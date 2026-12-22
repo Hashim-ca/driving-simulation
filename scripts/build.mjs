@@ -1,0 +1,24 @@
+// Puts the game together in dist/: the code as it is, every model as a small JSON file (base64, so that any static host serves it), and an index.html that
+// knows their sizes for the loading bar. Usage: node scripts/build.mjs [--cdn]   --cdn loads the PlayCanvas engine from jsDelivr instead of a local copy
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync, existsSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => join(root, ...p), CDN = 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.min.js';
+
+export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
+  const engine = at('node_modules/playcanvas/build'); if (!existsSync(engine)) throw new Error('The PlayCanvas engine is missing. Run "npm install" first.');
+  rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
+  const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
+  for (const f of [...js, 'city.json']) copyFileSync(at('src', f), join(out, f));
+  const sizes = {}; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb')).sort()) {
+    let b = readFileSync(at('models', dir, f)); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'), s = JSON.stringify(b.toString('base64')); writeFileSync(join(out, 'models', n + '.json'), s); sizes[n] = s.length;
+  }
+  const meta = JSON.parse(readFileSync(at('models/people/meta.json'))), speeds = []; for (let n = 0; `p${n}` in meta && `p${n}` in sizes; n++) speeds.push(meta['p' + n]); // walking speed of each person
+  const city = readFileSync(at('src/city.json')).length, total = Object.values(sizes).reduce((a, b) => a + b, 0) + city, models = Object.fromEntries(Object.entries(sizes).sort((a, b) => b[1] - a[1]));
+  const page = html.replace('const META = SPEEDS;', () => `window.BYTES = ${total}; window.CITY = ${city}; window.MODELS = ${JSON.stringify(models)}; const META = ${JSON.stringify(speeds)};`); if (page === html) throw new Error('src/index.html: the line "const META = SPEEDS;" is gone');
+  if (!cdn) copyFileSync(join(engine, 'playcanvas.min.js'), join(out, 'playcanvas.min.js')); writeFileSync(join(out, 'index.html'), page.replace('PCURL', cdn ? CDN : 'playcanvas.min.js'));
+  copyFileSync(join(engine, 'playcanvas.dbg.js'), join(out, 'pc.js')); writeFileSync(join(out, 'test.html'), page.replace('PCURL', 'pc.js')); // for the tests: the engine with its checks switched on
+  if (!quiet) console.log(`Built dist/: ${js.length} scripts, ${Object.keys(sizes).length} models, ${speeds.length} people, ${(total / 1e6).toFixed(1)} MB of data`); return { js, sizes, total };
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) build({ cdn: process.argv.includes('--cdn') });

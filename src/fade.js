@@ -1,0 +1,36 @@
+// Fade: how one level of detail turns into the next, and how things end far away. A fine pattern of pixels lets a growing share of the new model
+// through and the same share less of the old one, so nothing jumps and no hole opens. The code of a thing: 0 = whole, 0..1 = that share of its
+// pixels, -1..0 = the pixels the other model leaves free. Instanced things carry it in the unused last row of their matrix, their paint beside it.
+const Fade = {};
+{
+  const CUT = k => `{ float fk = ${k}; if (fk != 0.0) { float fn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (fk > 0.0 ? fn >= fk : fn < -fk) discard; } }`;
+  const INST = `
+    attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; varying vec4 vInst;
+    mat4 getModelMatrix() { vInst = vec4(instance_line2.w, instance_line3.w, instance_line4.w, instance_line1.w); return matrix_model * mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0)); }`;
+  const add = (m, decl, k) => { const c = m.shaderChunks.glsl; c.set('litUserDeclarationPS', (c.get('litUserDeclarationPS') || '') + '\n' + decl); c.set('litUserMainStartPS', (c.get('litUserMainStartPS') || '') + '\n' + CUT(k)); m.shaderChunksVersion = m.shaderChunksVersion || '2.24'; };
+  Fade.init = dev => pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).set('transformInstancingVS', INST); // for every instanced material that has none of its own
+  Fade.inst = m => { if (!m.fades) { m.fades = 1; add(m, 'varying vec4 vInst;', 'vInst.w'); } return m; }; // vInst.rgb: paint, vInst.a: code
+  Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
+  Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
+  Fade.band = (d, a, b) => d <= a ? 0 : d >= b ? 1 : (d - a) / (b - a);
+
+  // several parts in one mesh, so that they go in one draw
+  Fade.join = parts => { const P = [], N = [], C = [], I = []; for (const p of parts) { const k = P.length / 3, vp = [], vn = [], vc = [], ix = []; p.mesh.getPositions(vp); p.mesh.getNormals(vn); p.mesh.getColors(vc); p.mesh.getIndices(ix); const n = vp.length / 3, cs = vc.length / n, top = vc.reduce((a, b) => Math.max(a, b), 0), big = top > 256 ? 65535 : top > 1.01 ? 255 : 1; for (const v of vp) P.push(v); for (const v of vn) N.push(v); for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) C.push(q < cs ? Math.round(vc[i * cs + q] / big * 255) : 255); for (const v of ix) I.push(v + k); } const m = new pc.Mesh(parts[0].mesh.device); m.setPositions(P); m.setNormals(N); m.setColors32(new Uint8Array(C)); m.setIndices(I); m.update(); return m; };
+
+  // a coarser copy of a model for far away: points that share a cell of the grid, face the same way and are both paint or both not become one
+  Fade.thin = (parts, cell) => {
+    const P = [], N = [], C = [], I = [], M = new Map(), cnt = [], tri = new Set();
+    for (const p of parts) {
+      const vp = [], vn = [], vc = [], ix = [], map = []; p.mesh.getPositions(vp); p.mesh.getNormals(vn); p.mesh.getColors(vc); p.mesh.getIndices(ix); const n = vp.length / 3, cs = vc.length / n, top = vc.reduce((a, b) => Math.max(a, b), 0), big = top > 256 ? 65535 : top > 1.01 ? 255 : 1;
+      for (let i = 0; i < n; i++) {
+        const x = vp[i * 3], y = vp[i * 3 + 1], z = vp[i * 3 + 2], a = vn[i * 3], b = vn[i * 3 + 1], c = vn[i * 3 + 2], A = Math.abs(a), B = Math.abs(b), D = Math.abs(c), f = A > B && A > D ? (a > 0 ? 1 : 2) : B > D ? (b > 0 ? 3 : 4) : c > 0 ? 5 : 6, col = q => q < cs ? vc[i * cs + q] / big : 1;
+        const lum = (col(0) + col(1) + col(2)) / 3, key = [Math.round(x / cell), Math.floor(y / cell + .5), Math.round(z / cell), f, col(3) > .5 ? 2 : lum > .35 ? 1 : 0].join(); let k = M.get(key); if (k === undefined) { M.set(key, k = cnt.length); cnt.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0, 0); }
+        cnt[k]++; P[k * 3] += x; P[k * 3 + 1] += y; P[k * 3 + 2] += z; N[k * 3] += a; N[k * 3 + 1] += b; N[k * 3 + 2] += c; for (let q = 0; q < 4; q++) C[k * 4 + q] += col(q); map.push(k);
+      }
+      for (let i = 0; i < ix.length; i += 3) { const a = map[ix[i]], b = map[ix[i + 1]], c = map[ix[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((p, q) => p - q).join(); if (tri.has(k)) continue; tri.add(k); I.push(a, b, c); }
+    }
+    cnt.forEach((n, k) => { for (let q = 0; q < 3; q++) P[k * 3 + q] /= n; const l = Math.hypot(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]) || 1; for (let q = 0; q < 3; q++) N[k * 3 + q] /= l; for (let q = 0; q < 4; q++) C[k * 4 + q] = Math.round(C[k * 4 + q] / n * 255); });
+    const at = k => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], J = []; for (let i = 0; i < I.length; i += 3) { const a = at(I[i]), b = at(I[i + 1]), c = at(I[i + 2]), u = b.map((v, q) => v - a[q]), v = c.map((w, q) => w - a[q]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > cell * cell * .02) J.push(I[i], I[i + 1], I[i + 2]); }
+    const m = new pc.Mesh(parts[0].mesh.device); m.setPositions(P); m.setNormals(N); m.setColors32(new Uint8Array(C)); m.setIndices(J); m.update(); return m;
+  };
+}

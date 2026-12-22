@@ -1,0 +1,173 @@
+// Builds SoMa from city.json: ground, buildings, shops, streets, trees, street furniture.
+// Frame: metres, +x toward 2nd St (north-east), +z toward King St (south-east), y up.
+const City = {};
+{
+  const hex = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+  const H = s => hex(parseInt(s.slice(1), 16));
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shade = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
+
+  // ---------- geometry buffers, one per material and map tile
+  const TILE = 190;
+  // Col: a list of numbers kept in a typed array that grows. Plain JS arrays took 8 to 16 bytes a number and made phones run out of memory.
+  // It has push, length and slice like an array; read or write single numbers through .a (take .a afresh after a push, it may have moved).
+  // Typed arrays free their memory only when the browser gets round to it, which is too late on a phone: City.free gives it back at once, where that is possible.
+  const MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
+  class Col {
+    constructor(T = Float32Array, n = 96) { this.a = new T(n); this.length = 0; }
+    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 1.6 : 1.25)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
+    free() { City.free(this.a); this.a = null; this.length = 0; }
+    push() { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
+    trim() { if (MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
+    get view() { return this.a.subarray(0, this.length); }
+    slice(s, e) { return Array.from(this.view.subarray(s, e)); }
+    [Symbol.iterator]() { return this.view[Symbol.iterator](); }
+  }
+  City.Col = Col;
+  City.freeBuf = B => { for (const k of 'pntci') B[k].free(); };
+  class Buf {
+    constructor() { this.p = new Col(); this.n = new Col(); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
+    v(x, y, z, nx, ny, nz, u, w, c) {
+      const P = this.p, N = this.n, T = this.t, K = this.c, o = P.length, q = o / 3, k = q * 4; if (o + 3 > P.a.length) P.room(o + 3); if (o + 3 > N.a.length) N.room(o + 3); if (q * 2 + 2 > T.a.length) T.room(q * 2 + 2); if (k + 4 > K.a.length) K.room(k + 4);
+      let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = 255; P.length = N.length = o + 3; T.length = q * 2 + 2; K.length = k + 4; return q;
+    }
+    // corners a b c d counter-clockwise seen from outside
+    quad(a, b, c, d, col, uv = [0, 0, 1, 1], col2 = col, nrm) {
+      let n = nrm;
+      if (!n) {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+        n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        const l = Math.hypot(...n) || 1; n = [n[0] / l, n[1] / l, n[2] / l];
+      }
+      const X = n[0], Y = n[1], Z = n[2], k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
+      this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+  }
+  const bufs = new Map();
+  const buf = (mat, x, z) => {
+    const k = mat + '|' + Math.floor(x / TILE) + '|' + Math.floor(z / TILE);
+    let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf()); return b;
+  };
+  // box with yaw; (x,y,z) is the centre of the base
+  const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), P = (a, h, b) => [x + a * c + b * s, y + h, z - a * s + b * c], X = sx / 2, Z = sz / 2;
+    B.quad(P(-X, 0, Z), P(X, 0, Z), P(X, sy, Z), P(-X, sy, Z), col); B.quad(P(X, 0, -Z), P(-X, 0, -Z), P(-X, sy, -Z), P(X, sy, -Z), col);
+    B.quad(P(X, 0, Z), P(X, 0, -Z), P(X, sy, -Z), P(X, sy, Z), col); B.quad(P(-X, 0, -Z), P(-X, 0, Z), P(-X, sy, Z), P(-X, sy, -Z), col);
+    B.quad(P(-X, sy, Z), P(X, sy, Z), P(X, sy, -Z), P(-X, sy, -Z), top);
+  };
+  const cyl = (B, a, b, r0, r1, n, col, cap = true) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, w = d.map(v => v / l);
+    const t = Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
+    let u = [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
+    const q = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], s = B.p.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g), N = [0, 1, 2].map(k => u[k] * c + q[k] * z);
+      B.v(a[0] + N[0] * r0, a[1] + N[1] * r0, a[2] + N[2] * r0, ...N, i / n, 0, col); B.v(b[0] + N[0] * r1, b[1] + N[1] * r1, b[2] + N[2] * r1, ...N, i / n, 1, col);
+    }
+    for (let i = 0; i < n; i++) { const k = s + i * 2; B.i.push(k, k + 2, k + 3, k, k + 3, k + 1); }
+    if (cap) { const m = B.v(...b, ...w, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832; B.v(b[0] + (u[0] * Math.cos(g) + q[0] * Math.sin(g)) * r1, b[1] + (u[1] * Math.cos(g) + q[1] * Math.sin(g)) * r1, b[2] + (u[2] * Math.cos(g) + q[2] * Math.sin(g)) * r1, ...w, .5, .5, col); } for (let i = 0; i < n; i++) B.i.push(m, m + 1 + i, m + 2 + i); }
+  };
+
+  const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, muralTex, KIND } = Tex;
+  // ---------- lettering atlas: 4 x 4 cells of 512 x 64 px (the street names fill 12)
+  const textCell = {};
+  const TH = 1024; let textN = 0, tg, tc;
+  const addText = (s, bg, fg, font = '700 40px Overpass,Arial,sans-serif', border) => {
+    const key = s + bg + fg; if (textCell[key]) return textCell[key]; if (textN >= TH / 16) { console.warn('lettering atlas full, raise TH:', s); return null; } const x = (textN % 4) * 512, y = (textN >> 2) * 64; textN++;
+    tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; tg.textAlign = 'center'; tg.textBaseline = 'middle'; let z = parseInt(font.match(/(\d+)px/)[1]); do { tg.font = font.replace(/\d+px/, z + 'px'); z -= 2; } while (tg.measureText(s).width > 484 && z > 14); tg.fillText(s, x + 256, y + 35);
+    if (border) { tg.strokeStyle = fg; tg.lineWidth = 3; tg.strokeRect(x + 4, y + 4, 504, 56); }
+    return textCell[key] = [x / 2048 + .0008, 1 - (y + 63) / TH, (x + 512) / 2048 - .0008, 1 - (y + 1) / TH];
+  };
+  // ---------- terrain queries
+  City.h = (x, z) => {
+    const g = City.d.h, fx = Math.min(Math.max((x - g.x0) / g.s, 0), g.n - 1.001), fz = Math.min(Math.max((z - g.z0) / g.s, 0), g.m - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, D = g.d, k = j * g.n + i;
+    return ((D[k] * (1 - a) + D[k + 1] * a) * (1 - b) + (D[k + g.n] * (1 - a) + D[k + g.n + 1] * a) * b) / 100;
+  };
+  const GX = -350, GZ = -300, GS = .5, GW = 2740, GH = 1240; let grid;
+  const raster = (V, I, val) => {
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = V[a] / 100, z1 = V[a + 1] / 100, x2 = V[b] / 100, z2 = V[b + 1] / 100, x3 = V[c] / 100, z3 = V[c + 1] / 100, d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-6) continue;
+      const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - GX) / GS)), i1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - GX) / GS)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - GZ) / GS)), j1 = Math.min(GH - 1, Math.ceil((Math.max(z1, z2, z3) - GZ) / GS));
+      const e1 = z2 - z3, e2 = z3 - z1; for (let j = j0; j <= j1; j++) { // only the part of the row that can lie inside, plus a cell each side; the test itself is unchanged
+        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; const lim = (m, c) => { if (Math.abs(m) < 1e-9) return; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); };
+        lim(e1 / d, -.001 - U / d); lim(e2 / d, -.001 - W / d); lim(-(e1 + e2) / d, (U + W) / d - 1.001);
+        for (let i = lo; i <= hi; i++) { const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) grid[j * GW + i] = val; }
+      }
+    }
+  };
+  City.surf = (x, z) => { const i = Math.round((x - GX) / GS), j = Math.round((z - GZ) / GS); return i < 0 || j < 0 || i >= GW || j >= GH ? 0 : grid[j * GW + i]; }; // 0 road, 1 kerbed, 2 grass
+  City.ground = (x, z) => City.h(x, z) + (City.surf(x, z) ? .15 : 0);
+
+  // ---------- collision segments
+  const segs = new Map(), CS = 12;
+  const addSeg = (x1, z1, x2, z2) => { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 5)), s = [x1, z1, x2, z2], seen = new Set(); for (let i = 0; i <= n; i++) { const k = Math.floor((x1 + (x2 - x1) * i / n) / CS) * 4096 + Math.floor((z1 + (z2 - z1) * i / n) / CS); if (seen.has(k)) continue; seen.add(k); segs.has(k) ? segs.get(k).push(s) : segs.set(k, [s]); } };
+  City.near = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = segs.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } }; // cells are keyed by one number, so a look-up makes no garbage
+  City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
+  City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
+
+  // ---------- main build
+  // City.steps builds in small steps so the page can breathe in between (a number is the share done so far); City.build does it all at once.
+  City.build = (app, d) => { const s = City.steps(app, d); let r; do r = s.next(); while (!r.done); return r.value; };
+  City.steps = function* (app, d) {
+    City.app = app; City.d = d; d.h.d = Int16Array.from(d.h.d); Tex.device = app.graphicsDevice; Tex.full = true; grid = new Uint8Array(GW * GH);
+    tc = canvas(2048, TH); tg = tc.getContext('2d');
+    const h = City.h, C = v => v / 100;
+    raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);
+
+    const kit = City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
+    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
+    yield .33; yield* Buildings.build(d, kit, City.used = new Set());
+    yield .42; yield* Shops.build(d, kit); if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
+    yield .75; return yield* finish(app, d);
+  };
+
+  // One mesh from a Buf: interleaved, sent to the graphics chip at once. The copy in script memory is dropped
+  // unless keep is set (sky.js reads the roofs and tree crowns back; City.release drops those too when loading is over).
+  const GONE = new ArrayBuffer(0); let fmts;
+  City.drop = m => { for (const b of [m.vertexBuffer, ...m.indexBuffer]) if (b) { City.free(b.storage); b.storage = GONE; } };
+  City.release = (app, test) => { // loading is over: all still buffers are on the graphics chip, and most of the map data has been turned into meshes
+    for (const k in City.d) if (!/^(h|shore|play)$/.test(k)) delete City.d[k]; Street.inBld = Street.kerbAt = Street.ramps = Sky.shadeAt = null; if (!test) City.hw = Ground.lines = Buildings.list = Buildings.byId = null;
+    for (const b of app.graphicsDevice.buffers) if (b.usage === pc.BUFFER_STATIC && b.storage && b.storage.byteLength) b.storage = GONE;
+  };
+  // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
+  City.raw = (key, desc, data, n, P, I, keep) => {
+    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length, big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    m.aabb.compute(P, n); m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
+    m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
+  };
+  // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
+  City.meshFrom = (B, mat, keep, bare) => {
+    const n = B.p.length / 3, W = bare ? 5 : 7, data = new ArrayBuffer(n * W * 4), f = new Float32Array(data), s = new Int8Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, n);
+    for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * 127); s[h + 1] = Math.round(N[a + 1] * 127); s[h + 2] = Math.round(N[a + 2] * 127); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
+    return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]], data, n, P, B.i, keep), mat);
+  };
+
+  function* finish(app, d) {
+    const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
+    // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
+    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const k of [...bufs.keys()]) {
+      const B = bufs.get(k); bufs.delete(k); if (!B.i.length) continue; const n = k.split('|')[0], mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', /^(plain|two|leaf|text2glass)$/.test(n)), cs = !/road|walk|paint|grass|sign|text/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
+    }
+    yield .82;
+    const std = (f) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; f && f(m); m.update(); return m; };
+    const masked = t => std(m => { m.diffuseMap = t; m.diffuseMapChannel = 'rgb'; m.metalnessMap = t; m.metalnessMapChannel = 'a'; m.metalness = 1; m.glossMap = t; m.glossMapChannel = 'a'; m.gloss = 1.12; }), glazed = t => { const m = masked(t); Tex.slim(t, [m], 'glass'); return m; };
+    mats.road = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.road) || roadTex(); m.gloss = .28; }); mats.walk = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.walk) || walkTex(); m.gloss = .18; }); mats.grass = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.grass) || grassTex(); m.gloss = .1; }); mats.roof = std(m => { m.diffuseMap = mats.road.diffuseMap; m.gloss = .1; });
+    yield; mats.plain = std(m => { m.gloss = .38; }); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; });
+    mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
+    yield; mats.ground = glazed(groundTex()); yield; mats.groundb = glazed(groundTex('brick')); yield; mats.shop = glazed(shopTex()); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
+    yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
+    yield; mats.mural = std(m => { m.diffuseMap = muralTex(); }); Tex.slim(mats.mural.diffuseMap, [mats.mural]);
+    for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(facade(p, w)), n = Tex.facadeNrm && Tex.facadeNrm(p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
+    yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;
+    for (const [mi, n] of made) mi.material = mats[n];
+    for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
+    if (window.Tech) Tech.finish(tex, std, root); if (window.Lots) Lots.finish(tex, std, root); if (window.Posters) Posters.finish(std, root);
+    // signal lamps
+    City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
+    for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }
+    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); City.lampBuf = null; app.root.addChild(root); return root;
+  }
+  City.Buf = Buf; City.hex = H;
+}

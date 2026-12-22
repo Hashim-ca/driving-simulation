@@ -1,0 +1,56 @@
+[
+ {
+  "site": "4th & Brannan station (T Third)",
+  "platform": "single island platform at grade in the 4th St median",
+  "platform_x": -279,
+  "platform_z": [
+   -142,
+   -93
+  ],
+  "platform_z_note": "approximate, from OSM stop positions",
+  "tracks_x": [
+   -282,
+   -275
+  ],
+  "shelter": {
+   "x": -279,
+   "z": -113,
+   "material": "glass"
+  },
+  "sculpture": {
+   "name": "Microcosmic",
+   "artist": "Moto Ohtake",
+   "x": -279,
+   "z": -99,
+   "desc": "stainless steel kinetic sculpture, moving part about 14 x 17 ft on a 40 ft pole, 31 rotation points"
+  },
+  "src": [
+   "https://en.wikipedia.org/wiki/4th_and_Brannan_station",
+   "dataset"
+  ]
+ },
+ {
+  "site": "Central Subway ramp",
+  "desc": "Tracks run in an open cut in the 4th St median from about z=-370 to z=-280, reaching street level just north of Bryant, then on the surface to Brannan",
+  "src": [
+   "dataset"
+  ]
+ },
+ {
+  "site": "Parking lots",
+  "items": [
+   {
+    "name": "United SF Parking",
+    "address": "470 Brannan St",
+    "note": "Batman Gyro & Grill registered at this address Oct 2025; not confirmed trading"
+   },
+   {
+    "name": "Tower Valet Parking",
+    "address": "424 Brannan St"
+   }
+  ],
+  "src": [
+   "dataset"
+  ]
+ }
+]

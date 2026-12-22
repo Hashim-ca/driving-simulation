@@ -1,0 +1,52 @@
+# How it fits together
+
+`src/index.html` loads the engine and then the scripts below as plain `<script>` tags, in an order that matters. Each file defines one global (`Car`, `City`, `Sim`, `Shops`...). `main.js` starts everything.
+
+**Frame:** metres, y up, +x to the bay, +z to King Street. Cars face -z, and positive steer turns left. In `city.json`, map coordinates are whole centimetres.
+
+## Startup
+
+1. `main.js` fetches `city.json` and the car models, builds the world with `City.build`, then lets you drive.
+2. People, animals and trains load after that, in steps, to keep the memory peak low on phones.
+3. Data that is only needed for building is released with `City.release`.
+
+`scripts/build.mjs` wraps every `.glb` as base64 inside a `.json` file, because some static hosts only serve known web file types, and writes the file sizes into `index.html` for the loading bar. It also makes `dist/test.html`, the same game on the debug engine, used by the tests.
+
+## Files
+
+| File | Job |
+|---|---|
+| `main.js` | Engine setup, player, camera, pickups, controls, minimap |
+| `car.js` | The player's car: rigid body on four sprung wheels, tire grip, engine and 8-speed gearbox, 120 steps a second |
+| `sim.js` | Signals, traffic, buses, trains, pedestrians |
+| `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
+| `city.js` | Turns `city.json` into the world and calls the builders below |
+| `ground.js` | Roads, paint, kerbs, sidewalks, tracks, seawall |
+| `buildings.js` | Ordinary buildings, from footprint, height and material |
+| `heroes*.js` | Buildings modelled by hand, one entry each, by building id |
+| `shops.js` | Shopfronts, signs, awnings, lit rooms |
+| `tech.js`, `tech_list.js` | Signs of tech offices. The list is generated from `data/out_tech.json` |
+| `posters.js` | Posters, banners, window lettering |
+| `street.js` | Lamps, signals, signs, meters, wires, stops |
+| `lots.js`, `lots_data.js` | Parking lots and garage entrances |
+| `plants.js` | Trees, palms, shrubs, grass |
+| `animals.js`, `trains.js`, `water.js`, `sky.js` | What their names say |
+| `edge.js` | The purple wall at the end of the map |
+| `fade.js` | Dissolves between levels of detail, so nothing pops |
+| `textures.js` | Every surface texture, drawn in code |
+
+## Models
+
+| Script | Makes |
+|---|---|
+| `cars.py` | The player's coupe, modern traffic, robotaxis |
+| `street_vehicles.py` | Bus, trucks, coach, scooters, bikes, riders |
+| `trains.py` | Light rail car and commuter train |
+| `animals.py` | Dogs, birds, seals |
+| `mkpeople.py` | People. `cast.py` says who they are, `pface.py`, `phair.py`, `pcloth.py` and `pmove.py` make face, hair, clothes and walk |
+
+Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
+
+## Poking at it
+
+Open `http://localhost:8080/test.html?test`. `SOMA` in the browser console has the car, the simulation and `SOMA.tp(x, z, heading)` to jump anywhere. `?test` also stops the game from lowering its picture quality on slow machines. `SOMA` is there on the normal page too.

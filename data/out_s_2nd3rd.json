@@ -1,0 +1,593 @@
+[
+ {
+  "id": "B062",
+  "material": "stucco",
+  "landmark": "Rosenberg Bros. Warehouse, 1905/1909; stucco over brick",
+  "shops": [
+   {
+    "name": "GitHub",
+    "kind": "office",
+    "street": "Colin P Kelly Jr St",
+    "number": "88",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B138",
+  "features": [
+   "roll_up_door"
+  ],
+  "shops": [
+   {
+    "name": "Casa Sofia",
+    "kind": "restaurant",
+    "street": "2nd St",
+    "number": "701",
+    "status": "open",
+    "src": "https://www.opentable.com/r/casa-sofia-san-francisco"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B141",
+  "wall": "#9c4a3a",
+  "trim": "#7d8184",
+  "material": "brick",
+  "windows": "punched",
+  "landmark": "Red precast-brick panels with visible white joints, square windows in thin dark projecting sills, battleship-gray sunshades",
+  "shops": [
+   {
+    "name": "Rooh",
+    "kind": "restaurant",
+    "street": "Brannan St",
+    "number": "333",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B162",
+  "wall": "#b5674a",
+  "trim": "#7d8184",
+  "landmark": "345 Brannan: long terracotta panels over red masonry base, metal spandrels, broad windows, angled bay facing Jack London Alley",
+  "conf": "medium"
+ },
+ {
+  "id": "B143",
+  "material": "brick",
+  "landmark": "South End California Warehouse, 1905-06",
+  "shops": [
+   {
+    "name": "United SF Parking",
+    "kind": "garage",
+    "street": "2nd St",
+    "number": "625",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B145",
+  "shops": [
+   {
+    "name": "The Bagel Bakery Cafe",
+    "kind": "cafe",
+    "street": "Townsend St",
+    "number": "151",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B147",
+  "material": "stucco",
+  "landmark": "California Warehouse, 1882: only two historic facades survive, with a modern addition behind",
+  "conf": "medium"
+ },
+ {
+  "id": "B150",
+  "material": "stucco",
+  "shops": [
+   {
+    "name": "Tower Valet Parking",
+    "kind": "garage",
+    "street": "Townsend St",
+    "number": "148",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B151",
+  "material": "brick",
+  "features": [
+   "ghost_sign"
+  ],
+  "landmark": "Haslett Warehouse (Southern Pacific), 1903: old HASLETT name sign on the front",
+  "conf": "medium"
+ },
+ {
+  "id": "B152",
+  "material": "stucco",
+  "landmark": "M.J. Brandenstein Building, 1916",
+  "conf": "medium"
+ },
+ {
+  "id": "B153",
+  "material": "brick",
+  "landmark": "Historic brick shell of 1888/1906 at the Townsend front",
+  "shops": [
+   {
+    "name": "Saison",
+    "kind": "restaurant",
+    "street": "Townsend St",
+    "number": "178",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B159",
+  "wall": "#c9a45c",
+  "material": "brick",
+  "features": [
+   "cornice"
+  ],
+  "landmark": "Moore Shipbuilding workshop, 1918: patterned yellow brick, recessed panels, zigzag parapet",
+  "shops": [
+   {
+    "name": "Chronicle Books",
+    "kind": "shop",
+    "street": "2nd St",
+    "number": "680",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "La Kalidad",
+    "kind": "cafe",
+    "street": "2nd St",
+    "number": "680A",
+    "status": "unsure",
+    "src": "https://www.tablehopper.com/newsletter/this-weeks-tablehopper-stacked-free/"
+   },
+   {
+    "name": "Birdbox",
+    "kind": "restaurant",
+    "street": "2nd St",
+    "number": "680",
+    "status": "closed",
+    "src": "https://www.tablehopper.com/newsletter/this-weeks-tablehopper-stacked-free/"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B160",
+  "material": "brick",
+  "landmark": "D.N. & E. Walter Building, 1909-10",
+  "shops": [
+   {
+    "name": "Public Storage",
+    "kind": "other",
+    "street": "2nd St",
+    "number": "601",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B163",
+  "wall": "#9c5442",
+  "conf": "low"
+ },
+ {
+  "id": "B185",
+  "wall": "#9c5442",
+  "shops": [
+   {
+    "name": "Bravado",
+    "kind": "cafe",
+    "street": "King St",
+    "number": "170",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "King St. Dental",
+    "kind": "office",
+    "street": "King St",
+    "number": "170",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B178",
+  "wall": "#9c5442",
+  "shops": [
+   {
+    "name": "Willie Mays Experience",
+    "kind": "other",
+    "street": "King St",
+    "number": "190",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B165",
+  "material": "brick",
+  "landmark": "Crane Co. Warehouse, 1927",
+  "shops": [
+   {
+    "name": "SAJJ Mediterranean",
+    "kind": "restaurant",
+    "street": "2nd St",
+    "number": "636",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B166",
+  "material": "brick",
+  "landmark": "Garcia & Maggini Warehouse, 1913, SF Landmark 229; focus of a July 3, 1934 waterfront-strike clash",
+  "shops": [
+   {
+    "name": "Underdogs Cantina",
+    "kind": "restaurant",
+    "street": "King St",
+    "number": "128",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B169",
+  "material": "stucco",
+  "conf": "medium"
+ },
+ {
+  "id": "B171",
+  "material": "stucco",
+  "conf": "medium"
+ },
+ {
+  "id": "B173",
+  "material": "brick",
+  "landmark": "Crane Co. Building, 1909, Lewis P. Hobart",
+  "conf": "medium"
+ },
+ {
+  "id": "B174",
+  "material": "stucco",
+  "landmark": "Fire Dept. Pump House No. 1, 1909-12: Beaux Arts, stucco walls, copper-clad roof",
+  "shops": [
+   {
+    "name": "SFFD Headquarters",
+    "kind": "office",
+    "street": "2nd St",
+    "number": "698",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B179",
+  "material": "stucco",
+  "shops": [
+   {
+    "name": "El Porteno Empanadas",
+    "kind": "cafe",
+    "street": "2nd St",
+    "number": "700",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "Cloudflare",
+    "kind": "office",
+    "street": "Townsend St",
+    "number": "101",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B180",
+  "material": "brick",
+  "conf": "medium"
+ },
+ {
+  "id": "B184",
+  "material": "stucco",
+  "features": [
+   "roll_up_door"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B186",
+  "material": "corrugated",
+  "landmark": "Clinton Fireproofing Building, 1913: corrugated iron on timber frame",
+  "shops": [
+   {
+    "name": "Sky Parking",
+    "kind": "garage",
+    "street": "Townsend St",
+    "number": "136",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B187",
+  "material": "brick",
+  "landmark": "Inglenook Vineyard Agency, 1906",
+  "shops": [
+   {
+    "name": "Merkado",
+    "kind": "restaurant",
+    "street": "Townsend St",
+    "number": "130",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B191",
+  "material": "stucco",
+  "landmark": "B.F. Goodrich building, 1923",
+  "conf": "medium"
+ },
+ {
+  "id": "B198",
+  "material": "stucco",
+  "shops": [
+   {
+    "name": "Momo's",
+    "kind": "restaurant",
+    "street": "2nd St",
+    "number": "760",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B199",
+  "material": "brick",
+  "landmark": "California Wine Association Building, 1903-05; survived the 1906 earthquake and fire",
+  "shops": [
+   {
+    "name": "Andreessen Horowitz",
+    "kind": "office",
+    "street": "Townsend St",
+    "number": "180",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B201",
+  "material": "concrete",
+  "conf": "medium"
+ },
+ {
+  "id": "B203",
+  "material": "stucco",
+  "landmark": "U.S. Radiator Building, 1926: stucco scored to look like stone",
+  "conf": "medium"
+ },
+ {
+  "id": "B204",
+  "wall": "#b0654a",
+  "trim": "#7f9482",
+  "windows": "punched",
+  "features": [
+   "roll_up_door"
+  ],
+  "landmark": "12-storey terracotta-tile hotel, metal window sunscreens, angled crown at the King St corner, 5.8 m glass-walled street bar, white-metal elevator bay on the alley",
+  "shops": [
+   {
+    "name": "Hotel VIA",
+    "kind": "hotel",
+    "street": "King St",
+    "number": "138",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "Bar VIA",
+    "kind": "bar",
+    "street": "King St",
+    "number": "136",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B205",
+  "material": "stucco",
+  "landmark": "Hooper's Grain Warehouse, 1874, stucco over brick",
+  "conf": "low"
+ },
+ {
+  "id": "B210",
+  "material": "stucco",
+  "shops": [
+   {
+    "name": "3rd & Townsend Corner Store",
+    "kind": "market",
+    "street": "3rd St",
+    "number": "699",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "Game Post",
+    "kind": "shop",
+    "street": "3rd St",
+    "number": "689",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B211",
+  "shops": [
+   {
+    "name": "George Fine Catering",
+    "kind": "other",
+    "street": "2nd St",
+    "number": "750",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B215",
+  "material": "stucco",
+  "conf": "medium"
+ },
+ {
+  "id": "B181",
+  "material": "brick",
+  "landmark": "Transcontinental Freight Building, 1909",
+  "shops": [
+   {
+    "name": "Ubisoft",
+    "kind": "office",
+    "street": "3rd St",
+    "number": "625",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B230",
+  "shops": [
+   {
+    "name": "The Port of Peri Peri",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "737",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "Candlestick Park Sports Bar",
+    "kind": "bar",
+    "street": "3rd St",
+    "number": "747",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "CardVault",
+    "kind": "shop",
+    "street": "3rd St",
+    "number": "761",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B237",
+  "material": "stucco",
+  "shops": [
+   {
+    "name": "Alchemist",
+    "kind": "bar",
+    "street": "3rd St",
+    "number": "679",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "Woodbury",
+    "kind": "bar",
+    "street": "3rd St",
+    "number": "685",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B303",
+  "material": "brick",
+  "windows": "arched",
+  "landmark": "Langermand Building, 1908: two bays of paired arched windows",
+  "conf": "high"
+ },
+ {
+  "id": "B311",
+  "shops": [
+   {
+    "name": "Hyatt Place San Francisco/Downtown",
+    "kind": "hotel",
+    "street": "3rd St",
+    "number": "701",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "Kaiyo Rooftop",
+    "kind": "bar",
+    "street": "3rd St",
+    "number": "701",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ }
+]

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>SoMa Drive</title>
+<meta name="claude:search" content="A 3D driving game set in San Francisco's SoMa, from 2nd to 4th Street and Bryant to King. You drive a car with touch or keyboard, pick up passengers at real shops and drop them off across the neighborhood. Buildings, streets, trees and signs come from city open data. A driving simulator, taxi game, car game and city sim.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#16181a;--paper:#f6f5f1;--red:#c8371e;--t:max(12px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#b9c8d2;color:var(--ink);font:600 16px/1.35 Overpass,"Highway Gothic",Arial,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px var(--ink)}
+canvas#c{position:fixed;inset:0;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body class="load">
+<canvas id="c"></canvas>
+<style>
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--t) + 40px) max(6vw,var(--l)) calc(var(--b) + 22px);background:linear-gradient(#b9c8d2f2,#b9c8d200 34%,#b9c8d200 62%,#16181acc)}
+.load #menu{background:#b9c8d2}.drive #menu{display:none}
+h1{margin:0;font-weight:900;font-size:clamp(52px,17vw,112px);line-height:.88;letter-spacing:-.02em}
+#menu p{margin:12px 0 0;font-size:18px;max-width:23em}
+#foot{display:flex;flex-direction:column;gap:14px;max-width:420px}
+#msg{color:#fff;margin:0;font-size:17px}.load #msg{color:var(--ink)}
+#go{position:relative;overflow:hidden;height:64px;border-radius:8px;background:var(--red);color:#fff;font-weight:800;font-size:24px;padding-top:3px}
+#go:disabled{background:#7d8b95}#track{height:6px;border-radius:3px;background:#94a5b0;overflow:hidden}#bar{height:100%;width:0;background:var(--ink)}.menu #track{display:none}
+#src{margin:0;font-size:13px;color:#e9ecee}.load #src{color:#33424c}
+@media (orientation:landscape) and (max-height:520px){#menu{padding-top:calc(var(--t) + 6px)}h1{font-size:60px}}
+</style>
+<section id="menu"><div><h1>SoMa Drive</h1><p>2nd to 4th, Bryant to King, San Francisco</p></div>
+<div id="foot"><p id="msg">Loading the neighborhood</p><div id="track"><div id="bar"></div></div><button id="go" disabled>Loading</button>
+<p id="src">Map © OpenStreetMap contributors. Data: City of San Francisco, USGS. Some details are guesses.</p></div></section>
+<style>
+#ui{position:fixed;inset:0;display:none}.drive #ui{display:block}
+#card{position:absolute;left:var(--l);top:var(--t);max-width:min(58vw,330px);background:#f4f4f1;border:2px solid var(--ink);border-radius:7px;padding:9px 13px 7px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 11px;align-items:center}
+#arrow{width:34px;height:34px;grid-row:1/4}#job{font-size:13px;line-height:1.2}#dest{font-weight:800;font-size:19px;line-height:1.12;overflow-wrap:anywhere}#line{font-size:14px;display:flex;flex-wrap:wrap;gap:0 9px}#clock{color:var(--red);font-weight:800}
+#map{position:absolute;right:var(--r);top:var(--t);width:118px;height:118px;border-radius:50%;border:2px solid var(--ink);background:#e8e6df}
+#pay{position:absolute;right:var(--r);top:calc(var(--t) + 126px);width:118px;text-align:center;font-weight:800;font-size:19px;color:#fff;text-shadow:0 1px 3px #000b}
+#tools{position:absolute;left:var(--l);top:calc(var(--t) + 126px);display:flex;gap:8px}
+#tools button{width:46px;height:46px;border-radius:50%;background:#16181ab0;color:#fff;display:grid;place-items:center}#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#mute.off .w{display:none}#mute:not(.off) .x{display:none}
+#dash{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);text-align:center;color:#fff;text-shadow:0 1px 4px #000c;pointer-events:none;white-space:nowrap}
+#mph{font-weight:900;font-size:52px;line-height:.9;font-variant-numeric:tabular-nums}#dash small{font-size:14px;display:block}#gear{display:inline-block;min-width:1.25em;margin-left:5px;padding:1px 0 0;border-radius:4px;background:#f4f4f1;color:#111;text-shadow:none}#dash i{display:block;width:104px;height:5px;margin:7px auto 0;border-radius:3px;background:#0007;overflow:hidden}#revs{display:block;height:100%;background:#fff;transform-origin:0 50%;transform:scaleX(.1)}#street{display:inline-block;margin-top:6px;background:#f4f4f1;color:#111;text-shadow:none;border:2px solid #111;border-radius:5px;font-weight:800;font-size:14px;padding:3px 10px 0}
+#steer{position:absolute;left:0;bottom:0;width:46vw;height:44vh;display:flex;align-items:flex-end;padding:0 0 var(--b) var(--l)}
+#wheel{width:132px;height:132px;opacity:.86;will-change:transform;pointer-events:none}
+#ped{position:absolute;right:var(--r);bottom:var(--b);display:flex;align-items:flex-end;gap:12px}
+#ped button{border-radius:12px;background:#16181aa8;border:2px solid #ffffff90;color:#fff;font-weight:800;font-size:15px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:9px}#gas{width:78px;height:134px}#brake{width:78px;height:92px}#ped button.on{background:var(--red);transform:scale(.96)}
+body.ride #steer,body.ride #ped,body.ride #dash,body.ride #card{display:none}
+#toast{position:absolute;left:50%;top:27%;transform:translate(-50%,-8px);background:var(--ink);color:#fff;border-radius:8px;padding:12px 20px 9px;text-align:center;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:86vw}#toast.on{opacity:1;transform:translate(-50%,0)}#tA{font-weight:900;font-size:25px;line-height:1.1}#tB{font-size:15px}
+#street{position:absolute;left:var(--l);bottom:calc(var(--b) + 144px);margin:0}
+@media (orientation:portrait){#dash{left:calc(50vw - 18px);bottom:calc(var(--b) + 10px)}#mph{font-size:44px}}
+@media (hover:hover) and (pointer:fine){#wheel{opacity:.5}}
+</style>
+<section id="ui" aria-label="Driving controls">
+<div id="steer"><svg id="wheel" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="56" fill="#16181a55" stroke="#16181a" stroke-width="17"/><circle cx="66" cy="66" r="56" fill="none" stroke="#5a6065" stroke-width="3"/><path d="M12 62h108M66 74v48" stroke="#16181a" stroke-width="15"/><circle cx="66" cy="66" r="19" fill="#26292c" stroke="#5a6065" stroke-width="2"/><path d="M66 3v14" stroke="#e4582f" stroke-width="7"/></svg></div>
+<div id="ped"><button id="brake" aria-label="Brake and reverse">Brake</button><button id="gas" aria-label="Gas">Gas</button></div>
+<div id="card"><svg id="arrow" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2 31 30 17 23 3 30Z" fill="#c8371e"/></svg><span id="job"></span><b id="dest"></b><span id="line"><span id="addr"></span><span id="dist"></span><span id="clock"></span></span></div>
+<canvas id="map" width="260" height="260"></canvas><div id="pay"><span id="cash">$0</span></div>
+<div id="tools"><button id="cam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="reset" aria-label="Put car back on the road"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/></svg></button><button id="horn" aria-label="Horn"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l8 5V5l-8 5zM7 14l1 5h2.500l-1-3.500"/><path d="M18.500 9.500a4 4 0 0 1 0 5"/></svg></button><button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/><path class="x" d="m17 9 5 6M22 9l-5 6"/></svg></button></div>
+<div id="dash"><span id="mph">0</span><small>mph <b id="gear">1</b></small><i><u id="revs"></u></i></div><span id="street"></span>
+<div id="toast" role="status"><div id="tA"></div><div id="tB"></div></div>
+</section>
+<p id="why" role="alert" hidden></p>
+<style>#why{position:fixed;left:var(--l);right:var(--r);top:42%;margin:0;background:#16181a;color:#fff;border-radius:8px;padding:14px 16px;font-size:15px;overflow-wrap:anywhere;z-index:9}</style>
+<script>
+// Says on the phone itself what went wrong. STAGE(name) is called at each loading step and remembered: if the phone closes the page
+// half way (it does so without any error when memory runs out), the next visit can tell where it stopped.
+{
+  const get = () => { try { return localStorage.getItem('soma.stage'); } catch { return null; } }, set = v => { try { v ? localStorage.setItem('soma.stage', v) : localStorage.removeItem('soma.stage'); } catch { } };
+  const why = document.getElementById('why'), last = get();
+  window.WHY = t => { why.textContent = t; why.hidden = !t; };
+  window.STAGE = v => { window.STAGE.now = v; set(v === 'done' ? '' : v); };
+  window.DIED = last || '';
+  if (last) document.getElementById('msg').textContent = 'Trying again. Last time your phone stopped at: ' + last;
+  addEventListener('pagehide', () => set('')); // leaving on purpose is not a crash
+  let shown = 0; const bad = m => { if (shown++ < 1) WHY('Something broke: ' + m); };
+  addEventListener('error', e => { if (e.message) bad(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ' ' + e.lineno + ')' : '')); });
+  addEventListener('unhandledrejection', e => bad((e.reason && e.reason.message) || e.reason));
+  document.getElementById('c').addEventListener('webglcontextlost', () => WHY('Your phone took back the graphics memory. Close other tabs or apps, then reopen the game.'));
+  document.getElementById('c').addEventListener('webglcontextrestored', () => { WHY('Tap here to restart the game.'); why.onclick = () => location.reload(); });
+  const g = document.createElement('canvas').getContext('webgl2'); if (!g) WHY('This browser has no WebGL 2, which the game needs. Try Safari or Chrome, up to date.'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+}
+</script>
+<script src="PCURL" onerror="document.getElementById('msg').textContent='The game engine did not load. Check your connection and reload.'"></script>
+<script>const META = SPEEDS;</script>
+<script src="car.js"></script><script src="textures.js"></script><script src="fade.js"></script><script src="ground.js"></script><script src="buildings.js"></script><script src="heroes.js"></script><script src="heroes_second.js"></script><script src="heroes_third.js"></script><script src="heroes_fourth.js"></script><script src="heroes_bay.js"></script><script src="plants.js"></script><script src="shops.js"></script><script src="tech_list.js"></script><script src="tech.js"></script><script src="lots_data.js"></script><script src="lots.js"></script><script src="street.js"></script><script src="posters.js"></script><script src="city.js"></script><script src="sky.js"></script><script src="edge.js"></script><script src="water.js"></script><script src="animals.js"></script><script src="audio.js"></script><script src="sim.js"></script><script src="trains.js"></script><script src="main.js"></script>
+</body></html>

@@ -1,0 +1,384 @@
+[
+ {
+  "id": "B267",
+  "material": "stucco",
+  "windows": "punched",
+  "roof": "flat",
+  "features": [
+   "cornice"
+  ],
+  "landmark": "Gran Oriente Filipino Hotel (104-106 South Park): 3 storeys, stucco over original wood siding, double-hung wood windows, wide modillion cornice, metal entry gate with lettering \"Gran Oriente Filipino\"",
+  "conf": "high"
+ },
+ {
+  "id": "B304",
+  "material": "wood",
+  "windows": "bay",
+  "roof": "flat",
+  "features": [
+   "cornice"
+  ],
+  "landmark": "Gran Oriente Filipino Residence (45-49 South Park): 3 storeys on a raised brick basement, horizontal wood siding, rounded corner bays with angled bays between, bracketed cornice, columned twin entries",
+  "conf": "high"
+ },
+ {
+  "id": "B285",
+  "material": "stucco",
+  "windows": "few",
+  "roof": "flat",
+  "features": [
+   "cornice"
+  ],
+  "landmark": "Gran Oriente Filipino Masonic Temple, 95 Jack London Alley: 1951, 2 storeys, textured stucco, pointed-arch entry between two pillars, incised name above door",
+  "conf": "high"
+ },
+ {
+  "id": "B235",
+  "wall": "#a8382e",
+  "windows": "ribbon",
+  "landmark": "164 South Park: Stanley Saitowitz facade of large red panels in stretcher bond, ribbon window following the curve of the oval and dropping to a glazed entry recess, slender canopy; sidewalk plaque says Twitter and Instagram were founded here",
+  "conf": "high"
+ },
+ {
+  "id": "B064",
+  "material": "concrete",
+  "features": [
+   "roof_deck"
+  ],
+  "shops": [
+   {
+    "name": "Farmacy",
+    "kind": "restaurant",
+    "street": "South Park",
+    "number": "1",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "South Park Animal Hospital",
+    "kind": "other",
+    "street": "South Park",
+    "number": "1",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "landmark": "One South Park: 1920s concrete tobacco warehouse converted to 35 homes over ground-floor commercial, with preserved rail-spur terrace opening to the sidewalk",
+  "conf": "medium"
+ },
+ {
+  "id": "B072",
+  "shops": [
+   {
+    "name": "Blue Bottle Coffee",
+    "kind": "cafe",
+    "street": "South Park",
+    "number": "2",
+    "status": "open",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B310",
+  "shops": [
+   {
+    "name": "Caffe Centro",
+    "kind": "cafe",
+    "street": "South Park",
+    "number": "102",
+    "sign": "#2f6b45",
+    "status": "open",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   }
+  ],
+  "landmark": "Former Bo Chow Hotel; affordable SRO housing above Caffe Centro, the only operating restaurant on the park as of July 2026",
+  "conf": "medium"
+ },
+ {
+  "id": "B079",
+  "shops": [
+   {
+    "name": "Hotel Madrid",
+    "kind": "hotel",
+    "street": "South Park",
+    "number": "22",
+    "status": "open",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   },
+   {
+    "name": "Mexico Au Parc",
+    "kind": "vacant",
+    "street": "South Park",
+    "number": "24",
+    "status": "closed",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   }
+  ],
+  "landmark": "Former Eimoto Hotel, now the Madrid SRO; ground-floor restaurant space vacant since 2021",
+  "conf": "medium"
+ },
+ {
+  "id": "B318",
+  "shops": [
+   {
+    "name": "South Park Cafe",
+    "kind": "vacant",
+    "street": "South Park",
+    "number": "108",
+    "sign": "#2f5a3c",
+    "signtext": "#c9a24a",
+    "status": "closed",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   }
+  ],
+  "landmark": "Closed March 2020, but the green storefront, large windows and gold \"South Park Cafe\" lettering were still there in July 2026",
+  "conf": "medium"
+ },
+ {
+  "id": "B319",
+  "shops": [
+   {
+    "name": "Flour & Branch",
+    "kind": "cafe",
+    "street": "South Park",
+    "number": "155A",
+    "status": "unsure",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   },
+   {
+    "name": "The Velvet Raven",
+    "kind": "vacant",
+    "street": "South Park",
+    "number": "155A",
+    "status": "closed",
+    "src": "dataset"
+   }
+  ],
+  "landmark": "155A was The Butler and the Chef until the end of 2017",
+  "conf": "medium"
+ },
+ {
+  "id": "B177",
+  "shops": [
+   {
+    "name": "Notable Capital",
+    "kind": "office",
+    "street": "South Park",
+    "number": "21",
+    "status": "open",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   },
+   {
+    "name": "Coatue",
+    "kind": "office",
+    "street": "South Park",
+    "number": "21",
+    "status": "open",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B268",
+  "shops": [
+   {
+    "name": "Flourish Ventures",
+    "kind": "office",
+    "street": "South Park",
+    "number": "140",
+    "status": "open",
+    "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/"
+   },
+   {
+    "name": "Thomvest",
+    "kind": "office",
+    "street": "South Park",
+    "number": "138",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B202",
+  "shops": [
+   {
+    "name": "Accel",
+    "kind": "office",
+    "street": "South Park",
+    "number": "35",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B239",
+  "shops": [
+   {
+    "name": "Kleiner Perkins",
+    "kind": "office",
+    "street": "South Park",
+    "number": "101",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B298",
+  "shops": [
+   {
+    "name": "Touring Capital",
+    "kind": "office",
+    "street": "South Park",
+    "number": "115",
+    "status": "open",
+    "src": "dataset"
+   },
+   {
+    "name": "Icon Ventures",
+    "kind": "office",
+    "street": "South Park",
+    "number": "117",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B295",
+  "shops": [
+   {
+    "name": "Jazz Venture Partners",
+    "kind": "office",
+    "street": "South Park",
+    "number": "123",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "landmark": "Stand-alone one-storey office with courtyard, built 1985, renovated 2020",
+  "conf": "low"
+ },
+ {
+  "id": "B269",
+  "shops": [
+   {
+    "name": "Playstudios",
+    "kind": "office",
+    "street": "South Park",
+    "number": "112",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B306",
+  "shops": [
+   {
+    "name": "Multistudio",
+    "kind": "office",
+    "street": "South Park",
+    "number": "156",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B317",
+  "shops": [
+   {
+    "name": "Curie.Bio",
+    "kind": "office",
+    "street": "South Park",
+    "number": "158",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B265",
+  "shops": [
+   {
+    "name": "Zetta Venture Partners",
+    "kind": "office",
+    "street": "South Park",
+    "number": "168",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B106",
+  "shops": [
+   {
+    "name": "Maschmeyer Group Ventures",
+    "kind": "office",
+    "street": "South Park",
+    "number": "46",
+    "status": "open",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B111",
+  "shops": [
+   {
+    "name": "GrowthPoint Technology Partners",
+    "kind": "office",
+    "street": "South Park",
+    "number": "70",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B212",
+  "shops": [
+   {
+    "name": "State Farm",
+    "kind": "office",
+    "street": "South Park",
+    "number": "188",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B115",
+  "landmark": "86-96 South Park: corner mixed-use building framed in light steel, 4 homes and 2 commercial units",
+  "conf": "low"
+ },
+ {
+  "id": "B290",
+  "landmark": "Jack London Alley side of the 86-96 South Park mixed-use building",
+  "conf": "low"
+ },
+ {
+  "id": "B218",
+  "landmark": "181 South Park: courtyard office building; second floor advertised for lease in 2026",
+  "conf": "low"
+ }
+]

@@ -1,0 +1,1173 @@
+[
+ {
+  "id": "B054",
+  "material": "wood",
+  "windows": "bay",
+  "roof": "flat",
+  "features": [
+   "cornice",
+   "awning"
+  ],
+  "facade_note": "Painted tongue-and-groove wood siding; rounded corner bay plus canted bays with pediments and brackets; bracketed cornice with egg-and-dart and dentil molding; one-over-one double-hung wood windows; awnings cover the ground-floor transoms. Paint colour not given in source.",
+  "landmark": "Hotel Utah, 1908, four-storey wood-frame corner hotel, SF landmark; the dome over the corner bay is gone",
+  "shops": [
+   {
+    "name": "Hotel Utah Saloon",
+    "kind": "bar",
+    "street": "4th St",
+    "number": "500",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   },
+   {
+    "name": "The Utah Inn",
+    "kind": "hotel",
+    "street": "4th St",
+    "number": "504",
+    "status": "open",
+    "note": "OSM check 2025-11-30",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "https://default.sfplanning.org/Preservation/landmarks_designation/hp_landmark_report_hotel_utah.pdf",
+   "dataset"
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B009",
+  "material": "metal",
+  "trim": "#a8643f",
+  "stories_now": 6,
+  "height_now_m": 19.8,
+  "facade_note": "New building. Brushed and patina metal panels with a copper grid over a post-and-lintel frame; large floor-to-ceiling windows in heavy metal frames; 20 ft ground floor. trim hex is my approximation of the sourced word \"copper\". Retail faces Bryant, micro-retail bays face Zoe.",
+  "landmark": "531 Bryant, six-storey, 65 ft office by Handel Architects, completed 2024; replaces the 1918 building in this record and covers B026",
+  "shops": [
+   {
+    "name": "Palmetto Superfoods",
+    "kind": "cafe",
+    "street": "Bryant St",
+    "number": "531",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading. Suite 150, registered 2024-07.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "https://handelarchitects.com/project/531-bryant",
+   "https://sfyimby.com/2023/07/facade-installation-underway-for-531-bryant-street-in-soma-san-francisco.html",
+   "dataset"
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B026",
+  "landmark": "Now part of the new 531 Bryant (see B009), 65% footprint overlap; history board \"The National Cleaning & Dyeing Works\" stands at the Zoe St side",
+  "src": [
+   "dataset",
+   "https://handelarchitects.com/project/531-bryant"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B007",
+  "windows": "bay",
+  "features": [
+   "roof_deck"
+  ],
+  "stories_now": 16,
+  "height_now_m": 48.8,
+  "facade_note": "New building. Five alternating rows of sawtooth bay windows; two second-level courtyards; H-shaped roof with terraces; eight two-storey townhomes with stoops along Welsh St. Facade material and colour not found.",
+  "landmark": "Quincy, 555 Bryant: 16-storey, 501-unit apartment tower by SCB, built on the merged site of B004, B007, B024, B028, B041, B048, B050 and B058",
+  "shops": [
+   {
+    "name": "Highwire Coffee",
+    "kind": "cafe",
+    "street": "Bryant St",
+    "number": "555",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading. Suite 100, registered 2026-07.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html",
+   "https://scb.com/?p=50500",
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B004",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B024",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B028",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B041",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B048",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B050",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B058",
+  "demolished": true,
+  "replaced_by": "B007",
+  "landmark": "Old low-rise record: footprint is now the 16-storey Quincy (555 Bryant), see B007",
+  "src": [
+   "dataset",
+   "https://sfyimby.com/2024/04/facade-installation-starts-for-555-bryant-street-in-soma-san-francisco.html"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B014",
+  "redevelopment": "Approved office tower (12-13 storeys), marketed as shovel-ready with 2029 completion in a May 2026 listing. No source confirms demolition.",
+  "landmark": "490 Brannan: single-storey former Wells Fargo branch, reported vacant June 2023; planned tower site",
+  "shops": [
+   {
+    "name": "Former Wells Fargo",
+    "kind": "vacant",
+    "street": "Brannan St",
+    "number": "490",
+    "status": "closed",
+    "note": "Reported vacant June 2023; current state of building unconfirmed",
+    "src": "https://sfyimby.com/2023/06/new-renderings-for-490-brannan-street-in-soma-san-francisco.html"
+   }
+  ],
+  "src": [
+   "https://sfyimby.com/2023/06/new-renderings-for-490-brannan-street-in-soma-san-francisco.html",
+   "https://www.loopnet.ca/Listing/490-Brannan-St-San-Francisco-CA/40492590/",
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B030",
+  "landmark": "598 Bryant Shell canopy; 33-storey, about 355 ft apartment tower cleared city review Feb 2026, no evidence of construction",
+  "shops": [
+   {
+    "name": "Shell",
+    "kind": "garage",
+    "street": "Bryant St",
+    "number": "598",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check. Still mapped as a fuel canopy.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "https://sfyimby.com/?p=44874",
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B042",
+  "landmark": "Small building on the 598 Bryant Shell lot",
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B266",
+  "features": [
+   "mural"
+  ],
+  "mural_faces": [
+   "Brannan front",
+   "west wall",
+   "roof"
+  ],
+  "landmark": "466 Brannan is mapped with murals on its Brannan front, its west side and its roof",
+  "shops": [
+   {
+    "name": "Side Labs",
+    "kind": "office",
+    "street": "Brannan St",
+    "number": "466",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B251",
+  "features": [
+   "mural"
+  ],
+  "mural_faces": [
+   "west wall",
+   "Freelon St end"
+  ],
+  "landmark": "Mural continues along the west wall and the Freelon St end",
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B221",
+  "features": [
+   "mural"
+  ],
+  "mural_faces": [
+   "east edge (x=-176); could belong to the west wall of B236"
+  ],
+  "shops": [
+   {
+    "name": "US Post Office, Brannan Street Station",
+    "kind": "other",
+    "street": "Brannan St",
+    "number": "460",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "landmark": "Post office",
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B055",
+  "features": [
+   "billboard"
+  ],
+  "landmark": "Billboard mapped at the Stillman St edge",
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B006",
+  "features": [
+   "billboard"
+  ],
+  "landmark": "Billboard mapped at the Stillman St edge, beside the freeway",
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B001",
+  "features": [
+   "billboard"
+  ],
+  "landmark": "539 Bryant, four-storey 1912 office building; billboard mapped at its west Bryant St corner",
+  "shops": [
+   {
+    "name": "Bessemer Venture Partners",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "539",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B005",
+  "features": [
+   "solar"
+  ],
+  "landmark": "Rows of solar panels cover the roof",
+  "shops": [
+   {
+    "name": "RHL Rehearsal",
+    "kind": "other",
+    "street": "4th St",
+    "number": "525",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check. Registered on floor 2.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B008",
+  "shops": [
+   {
+    "name": "Hakashi Japanese Sushi Bar & Grill",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "474",
+    "status": "open",
+    "note": "OSM check 2026-07-07",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B021",
+  "shops": [
+   {
+    "name": "Dartealing Lounge",
+    "kind": "cafe",
+    "street": "3rd St",
+    "number": "470",
+    "status": "unsure",
+    "note": "OSM check 2024-11-09",
+    "src": "dataset"
+   },
+   {
+    "name": "Polished Nest",
+    "kind": "salon",
+    "street": "3rd St",
+    "number": "470",
+    "status": "unsure",
+    "note": "OSM check 2024-11-09",
+    "src": "dataset"
+   },
+   {
+    "name": "GSports Physical Therapy",
+    "kind": "vacant",
+    "street": "3rd St",
+    "number": "470",
+    "status": "closed",
+    "note": "Suite 120, marked disused 2024-11",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B027",
+  "shops": [
+   {
+    "name": "Lava Restaurant & Lounge",
+    "kind": "bar",
+    "street": "Bryant St",
+    "number": "527",
+    "status": "open",
+    "note": "OSM check 2026-07-07",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B038",
+  "shops": [
+   {
+    "name": "Chili Lemon Garlic",
+    "kind": "vacant",
+    "street": "Bryant St",
+    "number": "",
+    "status": "closed",
+    "note": "Former Thai restaurant, marked disused 2026-07-07",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B017",
+  "shops": [
+   {
+    "name": "Black Hammer Brewing",
+    "kind": "bar",
+    "street": "Bryant St",
+    "number": "544",
+    "status": "closed",
+    "note": "Marked disused 2026-07-07. \"Blk Hammer & Co\" registered here 2026-09-01, so it may be reopening.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B126",
+  "shops": [
+   {
+    "name": "Marlowe",
+    "kind": "restaurant",
+    "street": "Brannan St",
+    "number": "500",
+    "status": "open",
+    "note": "OSM check 2026-04-14",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B124",
+  "shops": [
+   {
+    "name": "Former bar",
+    "kind": "vacant",
+    "street": "Brannan St",
+    "number": "510",
+    "status": "closed",
+    "note": "Marked disused in OSM; Reeves was registered here in 2019",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B132",
+  "shops": [
+   {
+    "name": "STIIIZY",
+    "kind": "shop",
+    "street": "Brannan St",
+    "number": "518",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check. Cannabis shop.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B131",
+  "shops": [
+   {
+    "name": "Former dive shop",
+    "kind": "vacant",
+    "street": "4th St",
+    "number": "584",
+    "status": "closed",
+    "note": "Marked disused, check 2026-12-06",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B123",
+  "shops": [
+   {
+    "name": "Side",
+    "kind": "office",
+    "street": "4th St",
+    "number": "580",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B128",
+  "shops": [
+   {
+    "name": "Quê Việt",
+    "kind": "restaurant",
+    "street": "4th St",
+    "number": "570",
+    "status": "unsure",
+    "note": "Conflict: a Dec 2025 OSM entry lists it with hours, the building outline is tagged former restaurant",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B052",
+  "shops": [
+   {
+    "name": "Taksim",
+    "kind": "restaurant",
+    "street": "4th St",
+    "number": "564",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B044",
+  "shops": [
+   {
+    "name": "Oasis Arts",
+    "kind": "vacant",
+    "street": "4th St",
+    "number": "560",
+    "status": "closed",
+    "note": "Marked disused in OSM; another business registered here 2026-09",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B002",
+  "shops": [
+   {
+    "name": "SingleStore",
+    "kind": "office",
+    "street": "4th St",
+    "number": "534",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B013",
+  "shops": [
+   {
+    "name": "The Grand",
+    "kind": "club",
+    "street": "4th St",
+    "number": "520",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B015",
+  "shops": [
+   {
+    "name": "Thriller Social Club",
+    "kind": "bar",
+    "street": "4th St",
+    "number": "508",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check. Two-floor arcade bar.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B000",
+  "shops": [
+   {
+    "name": "Andrea Schwartz Gallery",
+    "kind": "gallery",
+    "street": "4th St",
+    "number": "545",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   },
+   {
+    "name": "Huge Design",
+    "kind": "office",
+    "street": "4th St",
+    "number": "565",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check. Registered here 2026-08.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "landmark": "The Palms, 8-storey residential block",
+  "conf": "low"
+ },
+ {
+  "id": "B003",
+  "shops": [
+   {
+    "name": "Foundation",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "617",
+    "status": "unsure",
+    "note": "Listed active in OSM without a dated check.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B019",
+  "shops": [
+   {
+    "name": "Creative Paint",
+    "kind": "shop",
+    "street": "Bryant St",
+    "number": "600",
+    "status": "unsure",
+    "note": "OSM check 2025-03-30; Benjamin Moore dealer",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B020",
+  "shops": [
+   {
+    "name": "Pacific Auto Works",
+    "kind": "garage",
+    "street": "Bryant St",
+    "number": "564",
+    "status": "unsure",
+    "note": "OSM check 2023-05-09",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B056",
+  "shops": [
+   {
+    "name": "Pro Speed Auto Body",
+    "kind": "garage",
+    "street": "Bryant St",
+    "number": "562",
+    "status": "unsure",
+    "note": "OSM check 2023-05-09",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B016",
+  "shops": [
+   {
+    "name": "Standard Metal Products",
+    "kind": "other",
+    "street": "Bryant St",
+    "number": "558",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B051",
+  "shops": [
+   {
+    "name": "Ridecell",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "514",
+    "status": "unsure",
+    "note": "OSM check 2023-05-09; Matter Intelligence registered here 2026-07",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B022",
+  "shops": [
+   {
+    "name": "Dream Labs",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "530",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B033",
+  "shops": [
+   {
+    "name": "Trilobio",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "536",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B227",
+  "shops": [
+   {
+    "name": "Cafe Buenos Aires",
+    "kind": "cafe",
+    "street": "3rd St",
+    "number": "590",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   },
+   {
+    "name": "Kinoko",
+    "kind": "office",
+    "street": "3rd St",
+    "number": "592",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   },
+   {
+    "name": "Former dry cleaner",
+    "kind": "vacant",
+    "street": "3rd St",
+    "number": "588",
+    "status": "closed",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   },
+   {
+    "name": "Buhler Commercial Construction",
+    "kind": "office",
+    "street": "Brannan St",
+    "number": "400",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   },
+   {
+    "name": "Divine Yoga Studio",
+    "kind": "gym",
+    "street": "Brannan St",
+    "number": "406",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   },
+   {
+    "name": "J Body Works",
+    "kind": "gym",
+    "street": "Brannan St",
+    "number": "410",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B280",
+  "shops": [
+   {
+    "name": "Epic Church",
+    "kind": "other",
+    "street": "Brannan St",
+    "number": "414",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B256",
+  "shops": [
+   {
+    "name": "Brickhouse Cafe and Bar",
+    "kind": "cafe",
+    "street": "Brannan St",
+    "number": "426",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B200",
+  "shops": [
+   {
+    "name": "Olivia Travel",
+    "kind": "office",
+    "street": "Brannan St",
+    "number": "434",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B219",
+  "shops": [
+   {
+    "name": "440 Brannan Studio/Boutique",
+    "kind": "shop",
+    "street": "Brannan St",
+    "number": "440",
+    "status": "unsure",
+    "note": "OSM entry last edited 2023-05",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B241",
+  "shops": [
+   {
+    "name": "Alexander's Steakhouse",
+    "kind": "vacant",
+    "street": "Brannan St",
+    "number": "448",
+    "status": "closed",
+    "note": "Marked former steakhouse, check 2026-07-03",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B236",
+  "shops": [
+   {
+    "name": "Miroculus",
+    "kind": "office",
+    "street": "Brannan St",
+    "number": "458",
+    "status": "unsure",
+    "note": "OSM entry last edited 2018",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B155",
+  "shops": [
+   {
+    "name": "Bay Area Laundry Service",
+    "kind": "other",
+    "street": "3rd St",
+    "number": "574",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B182",
+  "shops": [
+   {
+    "name": "Cognition AI",
+    "kind": "office",
+    "street": "3rd St",
+    "number": "550",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading. Registered 2025-12.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B025",
+  "shops": [
+   {
+    "name": "Robot.com",
+    "kind": "office",
+    "street": "Ritch St",
+    "number": "218",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B226",
+  "shops": [
+   {
+    "name": "Uplift Barbell",
+    "kind": "gym",
+    "street": "Ritch St",
+    "number": "236",
+    "status": "unsure",
+    "note": "City business registration only; not proof it is trading.",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B238",
+  "shops": [
+   {
+    "name": "Wabi-Sabi SF",
+    "kind": "restaurant",
+    "street": "Ritch St",
+    "number": "246",
+    "status": "open",
+    "note": "OSM check 2026-04-26",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B209",
+  "shops": [
+   {
+    "name": "CRV",
+    "kind": "office",
+    "street": "Zoe St",
+    "number": "52",
+    "status": "open",
+    "note": "OSM check 2025-11-30",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B057",
+  "shops": [
+   {
+    "name": "Robotics Center of Silicon Valley",
+    "kind": "office",
+    "street": "Welsh St",
+    "number": "90",
+    "status": "open",
+    "note": "Added to OSM July 2026; registered June 2026",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B130",
+  "shops": [
+   {
+    "name": "Strata Landscape Architecture",
+    "kind": "office",
+    "street": "Freelon St",
+    "number": "136",
+    "status": "unsure",
+    "note": "OSM check 2023-05-21",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B029",
+  "shops": [
+   {
+    "name": "The Sarap Shop",
+    "kind": "restaurant",
+    "street": "Stillman St",
+    "number": "171",
+    "status": "open",
+    "note": "OSM check 2025-11-13",
+    "src": "dataset"
+   }
+  ],
+  "src": [
+   "dataset"
+  ],
+  "conf": "medium"
+ }
+]

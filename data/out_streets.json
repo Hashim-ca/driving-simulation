@@ -1,0 +1,4665 @@
+[
+ {
+  "street": "2nd St",
+  "from": "Bryant St",
+  "to": "Taber Pl",
+  "axis": "z",
+  "span_m": [
+   -256,
+   -216
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.57,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.57,
+    "dir": "-z"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.57,
+    "dir": "-z",
+    "note": "right turn (OSM through|right northbound)"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "Taber Pl",
+  "to": "Federal St",
+  "axis": "z",
+  "span_m": [
+   -216,
+   -190
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "-z"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "Federal St",
+  "to": "South Park",
+  "axis": "z",
+  "span_m": [
+   -190,
+   -161
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.0,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.4,
+    "dir": null,
+    "note": "Muni boarding island, concrete, platform mapped in OSM x278.8..281.0 z-184..-166"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "South Park",
+  "to": "De Boom St",
+  "axis": "z",
+  "span_m": [
+   -161,
+   -130
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 2.4,
+    "dir": null,
+    "note": "Muni boarding island, concrete, platform mapped in OSM x268.6..271.2 z-149..-131"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.0,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-z"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "De Boom St",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   -130,
+   -101
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "-z"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "mid-block",
+  "to": "Brannan St",
+  "axis": "z",
+  "span_m": [
+   -101,
+   -64
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.57,
+    "dir": "+z",
+    "note": "right turn"
+   },
+   {
+    "type": "general",
+    "width_m": 3.57,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.57,
+    "dir": "-z"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "Brannan St",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   -64,
+   -26
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.57,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.57,
+    "dir": "-z"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.57,
+    "dir": "-z",
+    "note": "right turn"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed. Active meters start on the -x side at z~-6."
+ },
+ {
+  "street": "2nd St",
+  "from": "mid-block",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   -26,
+   70
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "-z"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed."
+ },
+ {
+  "street": "2nd St",
+  "from": "mid-block",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   70,
+   129
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+z",
+    "note": "raised one-way protected cycletrack"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "raised/post buffer (width assumed)"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.07,
+    "dir": "+z",
+    "note": "right turn (from z~90)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.07,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.07,
+    "dir": "-z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.4,
+    "dir": null,
+    "note": "Muni boarding island, concrete, platform mapped in OSM x278.8..281.2 z70..87"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "raised one-way protected cycletrack"
+   }
+  ],
+  "kerb_pos_m": [
+   267.6,
+   283.7
+  ],
+  "curb_to_curb_m": 16.1,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "derived: 10 ft dataset + widening to 15 ft (2013 design; widening confirmed by SF Public Works)",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "https://sf.streetsblog.org/2013/05/28/details-on-2nd-street-protected-bike-lanes-ped-upgrades-come-into-focus",
+   "https://sfpublicworks.org/node/34974"
+  ],
+  "note": "City kerb file (19.05 m) predates the project; kerbs here moved in 1.52 m per side for the 10->15 ft widening. Built width not confirmed. Island ends at z=87."
+ },
+ {
+  "street": "2nd St",
+  "from": "Townsend St",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   129,
+   176
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+z",
+    "note": "sharrow"
+   },
+   {
+    "type": "median",
+    "width_m": 2.8,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-z"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "painted Class II"
+   },
+   {
+    "type": "median",
+    "width_m": 2.4,
+    "dir": null,
+    "note": "kerb zone, no parking tagged by OSM north of z~164"
+   }
+  ],
+  "kerb_pos_m": [
+   267.0,
+   283.6
+  ],
+  "curb_to_curb_m": 16.6,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "sidewalkw.json"
+  ],
+  "note": "Southbound is shared-lane (sharrow), northbound has painted lane."
+ },
+ {
+  "street": "2nd St",
+  "from": "mid-block",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   176,
+   197
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+z",
+    "note": "sharrow"
+   },
+   {
+    "type": "median",
+    "width_m": 4.2,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-z"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "painted Class II"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   266.6,
+   284.6
+  ],
+  "curb_to_curb_m": 18.0,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "sidewalkw.json"
+  ],
+  "note": "Active meters: -x side z158..190, +x side z180..217."
+ },
+ {
+  "street": "2nd St",
+  "from": "mid-block",
+  "to": "King St",
+  "axis": "z",
+  "span_m": [
+   197,
+   238
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "turn",
+    "width_m": 3.6,
+    "dir": "+z",
+    "note": "right turn, sharrow"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.6,
+    "dir": "+z",
+    "note": "left turn"
+   },
+   {
+    "type": "median",
+    "width_m": 3.6,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-z"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-z",
+    "note": "painted Class II"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   266.4,
+   285.0
+  ],
+  "curb_to_curb_m": 18.6,
+  "sidewalk_m": [
+   4.57,
+   4.57
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "sidewalkw.json"
+  ],
+  "note": "OSM turn:lanes left|right southbound at King."
+ },
+ {
+  "street": "3rd St",
+  "from": "Bryant St",
+  "to": "South Park",
+  "axis": "z",
+  "span_m": [
+   -256,
+   -150
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.41,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.41,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.41,
+    "dir": "-z"
+   },
+   {
+    "type": "bus",
+    "width_m": 3.41,
+    "dir": "-z",
+    "note": "transit lane; signs: BUSES TAXIS ONLY AT ALL TIMES. Red paint assumed"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.0,
+    "dir": "-z",
+    "note": "kerb lane: right turns 7-9AM/4-7PM (sign), metered parking otherwise"
+   }
+  ],
+  "kerb_pos_m": [
+   -10.0,
+   9.1
+  ],
+  "curb_to_curb_m": 19.04,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json"
+  ],
+  "note": "Bus lane is also the first of two right-turn lanes from z=-159 to Bryant."
+ },
+ {
+  "street": "3rd St",
+  "from": "South Park",
+  "to": "Brannan St",
+  "axis": "z",
+  "span_m": [
+   -150,
+   -63
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.56,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.56,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.56,
+    "dir": "-z"
+   },
+   {
+    "type": "bus",
+    "width_m": 3.56,
+    "dir": "-z",
+    "note": "transit lane; signs: BUSES TAXIS ONLY AT ALL TIMES. Red paint assumed"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -10.0,
+   9.1
+  ],
+  "curb_to_curb_m": 19.04,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json"
+  ],
+  "note": "Leftmost lane merges right just north of Brannan."
+ },
+ {
+  "street": "3rd St",
+  "from": "Brannan St",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   -63,
+   -18
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.41,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.41,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.41,
+    "dir": "-z"
+   },
+   {
+    "type": "bus",
+    "width_m": 3.41,
+    "dir": "-z",
+    "note": "transit lane; signs: BUSES TAXIS ONLY AT ALL TIMES. Red paint assumed"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.0,
+    "dir": "-z",
+    "note": "kerb lane: right turns 7-9AM/4-7PM (sign), metered parking otherwise"
+   }
+  ],
+  "kerb_pos_m": [
+   -10.4,
+   8.6
+  ],
+  "curb_to_curb_m": 19.04,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "3rd St",
+  "from": "mid-block",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   -18,
+   129
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.56,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.56,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.56,
+    "dir": "-z"
+   },
+   {
+    "type": "bus",
+    "width_m": 3.56,
+    "dir": "-z",
+    "note": "transit lane; signs: BUSES TAXIS ONLY AT ALL TIMES. Red paint assumed"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -10.4,
+   8.6
+  ],
+  "curb_to_curb_m": 19.04,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json"
+  ],
+  "note": "Muni bus bulb on +x side at z~71 (3rd & Brannan E-MB/BB)."
+ },
+ {
+  "street": "3rd St",
+  "from": "Townsend St",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   129,
+   146
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "-z"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.4,
+    "dir": "-z",
+    "note": "right turn"
+   },
+   {
+    "type": "median",
+    "width_m": 0.6,
+    "dir": null,
+    "note": "posts"
+   },
+   {
+    "type": "bike",
+    "width_m": 3.0,
+    "dir": "both",
+    "note": "two-way protected bikeway, posts (and parking)"
+   }
+  ],
+  "kerb_pos_m": [
+   -10.7,
+   8.9
+  ],
+  "curb_to_curb_m": 19.6,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json",
+   "bike.json",
+   "https://www.sfmta.com/projects/3rd-street-quick-build-project"
+  ],
+  "note": "4 lanes per OSM. If parking is kept, lanes come out narrow; parking near the corner not confirmed."
+ },
+ {
+  "street": "3rd St",
+  "from": "mid-block",
+  "to": "King St",
+  "axis": "z",
+  "span_m": [
+   146,
+   235
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.63,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.63,
+    "dir": "-z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.63,
+    "dir": "-z"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel, floating"
+   },
+   {
+    "type": "median",
+    "width_m": 0.9,
+    "dir": null,
+    "note": "post buffer"
+   },
+   {
+    "type": "bike",
+    "width_m": 3.0,
+    "dir": "both",
+    "note": "two-way protected bikeway, posts (and parking)"
+   }
+  ],
+  "kerb_pos_m": [
+   -10.7,
+   8.9
+  ],
+  "curb_to_curb_m": 19.6,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json",
+   "bike.json",
+   "https://www.sfmta.com/projects/3rd-street-quick-build-project"
+  ],
+  "note": "OSM tags 4 lanes for the whole block; bike.json says parking-protected and active meters sit at z146..212 on +x side, so 3 lanes + floating parking inferred. Bikeway side from OSM (+x). Quick-build finished March 2024."
+ },
+ {
+  "street": "4th St",
+  "from": "Bryant St",
+  "to": "Freelon/platform",
+  "axis": "z",
+  "span_m": [
+   -256,
+   -158
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.92,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "median",
+    "width_m": 2.92,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   }
+  ],
+  "kerb_pos_m": [
+   -286.9,
+   -267.9
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "Both roadways run +z (southbound) here, one each side of the tracks. No parking. Kerb file may predate Central Subway works. Tracks at x~-279 and -276; subway portal is north of Bryant (z<-280)."
+ },
+ {
+  "street": "4th St",
+  "from": "near Freelon St",
+  "to": "platform",
+  "axis": "z",
+  "span_m": [
+   -158,
+   -142
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "median",
+    "width_m": 2.45,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   }
+  ],
+  "kerb_pos_m": [
+   -286.9,
+   -267.9
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "Both roadways run +z (southbound) here, one each side of the tracks. No parking. Kerb file may predate Central Subway works."
+ },
+ {
+  "street": "4th St",
+  "from": "platform",
+  "to": "platform end",
+  "axis": "z",
+  "span_m": [
+   -142,
+   -93
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.0,
+    "dir": "+z"
+   },
+   {
+    "type": "rail",
+    "width_m": 2.9,
+    "dir": "+z",
+    "note": "T track"
+   },
+   {
+    "type": "median",
+    "width_m": 4.4,
+    "dir": null,
+    "note": "4th & Brannan island platform, concrete, 0.86 m high, x-281.0..-276.6 z-142.3..-92.9, shelter"
+   },
+   {
+    "type": "rail",
+    "width_m": 2.9,
+    "dir": "-z",
+    "note": "T track"
+   },
+   {
+    "type": "median",
+    "width_m": 2.45,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z",
+    "note": "left;through"
+   }
+  ],
+  "kerb_pos_m": [
+   -286.9,
+   -267.9
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "Both roadways run +z (southbound) here, one each side of the tracks. No parking. Kerb file may predate Central Subway works."
+ },
+ {
+  "street": "4th St",
+  "from": "platform end",
+  "to": "Brannan St",
+  "axis": "z",
+  "span_m": [
+   -93,
+   -63
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.92,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "median",
+    "width_m": 2.92,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   }
+  ],
+  "kerb_pos_m": [
+   -286.9,
+   -267.9
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "Both roadways run +z (southbound) here, one each side of the tracks. No parking. Kerb file may predate Central Subway works. Tracks spread to x-282 and -275."
+ },
+ {
+  "street": "4th St",
+  "from": "Brannan St",
+  "to": "mid-block",
+  "axis": "z",
+  "span_m": [
+   -63,
+   -22
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "median",
+    "width_m": 2.93,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "median",
+    "width_m": 2.93,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   }
+  ],
+  "kerb_pos_m": [
+   -286.7,
+   -267.6
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "Both roadways run +z (southbound) here, one each side of the tracks. No parking. Kerb file may predate Central Subway works."
+ },
+ {
+  "street": "4th St",
+  "from": "mid-block",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   -22,
+   129
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "median",
+    "width_m": 2.45,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.4,
+    "dir": "+z"
+   }
+  ],
+  "kerb_pos_m": [
+   -286.6,
+   -267.6
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "Both roadways run +z (southbound) here, one each side of the tracks. No parking. Kerb file may predate Central Subway works. Track crossovers at z36..100."
+ },
+ {
+  "street": "4th St",
+  "from": "Townsend St",
+  "to": "King St",
+  "axis": "z",
+  "span_m": [
+   129,
+   238
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.3,
+    "dir": "+z",
+    "note": "right turn at z<186; through;right after"
+   },
+   {
+    "type": "general",
+    "width_m": 3.3,
+    "dir": "+z",
+    "note": "through; left at King after z=186"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-z",
+    "note": "T Third track, 1435 mm, overhead wire 600 V"
+   },
+   {
+    "type": "median",
+    "width_m": 2.45,
+    "dir": null,
+    "note": "unallocated width: striping/raised track edge not confirmed"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.4,
+    "dir": "-z",
+    "note": "right turn only onto Townsend"
+   }
+  ],
+  "kerb_pos_m": [
+   -287.9,
+   -269.1
+  ],
+  "curb_to_curb_m": 18.85,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 20,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "+x roadway runs -z (northbound). Rightmost southbound lane closed since summer 2023 (OSM note). Marked bike route (Class III), no lane."
+ },
+ {
+  "street": "Bryant St",
+  "from": "4th St",
+  "to": "3rd St",
+  "axis": "x",
+  "span_m": [
+   -270,
+   -1
+  ],
+  "oneway": "+x",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.09,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.09,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "general",
+    "width_m": 3.09,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.09,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.09,
+    "dir": "+x"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -263.9,
+   -243.7
+  ],
+  "curb_to_curb_m": 20.23,
+  "sidewalk_m": [
+   2.45,
+   2.45
+  ],
+  "sidewalk_basis": "derived: (82.5 ft right of way - kerb width)/2; 82.5 ft assumed",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "5 lanes; the two left lanes are left-turn lanes (toward 3rd -z). No bus lane in the data. 8/8AX/8BX and SamTrans buses mapped here."
+ },
+ {
+  "street": "Bryant St",
+  "from": "3rd St",
+  "to": "2nd St",
+  "axis": "x",
+  "span_m": [
+   -1,
+   276
+  ],
+  "oneway": "+x",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.86,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "general",
+    "width_m": 3.86,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.86,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.86,
+    "dir": "+x"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -264.3,
+   -244.1
+  ],
+  "curb_to_curb_m": 20.25,
+  "sidewalk_m": [
+   2.45,
+   2.45
+  ],
+  "sidewalk_basis": "derived: (82.5 ft right of way - kerb width)/2; 82.5 ft assumed",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "speed.json"
+  ],
+  "note": "4 lanes. Long motorcycle bays (black-cap meters) on -z side."
+ },
+ {
+  "street": "Brannan St",
+  "from": "4th St",
+  "to": "Ritch St",
+  "axis": "x",
+  "span_m": [
+   -270,
+   -67
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.55,
+    "dir": "both",
+    "note": "two-way left-turn lane"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -70.6,
+   -51.5
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Brannan St",
+  "from": "Ritch St",
+  "to": "3rd St",
+  "axis": "x",
+  "span_m": [
+   -67,
+   -1
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.55,
+    "dir": "+x",
+    "note": "left turn"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -70.6,
+   -51.5
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Brannan St",
+  "from": "3rd St",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   -1,
+   44
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.55,
+    "dir": "-x",
+    "note": "right turn"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -70.6,
+   -51.5
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ],
+  "note": "OSM: 2 lanes toward 3rd (through|right)."
+ },
+ {
+  "street": "Brannan St",
+  "from": "mid-block",
+  "to": "Jack London Al",
+  "axis": "x",
+  "span_m": [
+   44,
+   115
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.55,
+    "dir": "both",
+    "note": "two-way left-turn lane"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -71.0,
+   -52.0
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Brannan St",
+  "from": "Jack London Al",
+  "to": "Jack London Al",
+  "axis": "x",
+  "span_m": [
+   115,
+   137
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.55,
+    "dir": "+x",
+    "note": "left turn"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -71.0,
+   -52.0
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Brannan St",
+  "from": "Jack London Al",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   137,
+   235
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.55,
+    "dir": "both",
+    "note": "two-way left-turn lane"
+   },
+   {
+    "type": "general",
+    "width_m": 3.55,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -71.0,
+   -52.0
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Brannan St",
+  "from": "mid-block",
+  "to": "2nd St",
+  "axis": "x",
+  "span_m": [
+   235,
+   276
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.26,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.26,
+    "dir": "+x",
+    "note": "left turn"
+   },
+   {
+    "type": "general",
+    "width_m": 3.26,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2019)"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.26,
+    "dir": "+x",
+    "note": "right turn"
+   }
+  ],
+  "kerb_pos_m": [
+   -71.0,
+   -52.0
+  ],
+  "curb_to_curb_m": 19.05,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "speed.json",
+   "sidewalkw.json"
+  ],
+  "note": "OSM: left|through|right toward 2nd; +z-side parking dropped here to fit (inferred), OSM still tags parking both sides."
+ },
+ {
+  "street": "Townsend St",
+  "from": "4th St",
+  "to": "Lusk St",
+  "axis": "x",
+  "span_m": [
+   -270,
+   -151
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "median",
+    "width_m": 2.4,
+    "dir": null,
+    "note": "kerb zone: no parking tagged west of x-189; some meters"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.77,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.77,
+    "dir": "-x",
+    "note": "left turn at 4th"
+   },
+   {
+    "type": "general",
+    "width_m": 3.77,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "bus zone x-241..-189 (30/45 terminal), then parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   122.5,
+   142.2
+  ],
+  "curb_to_curb_m": 19.7,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ],
+  "note": "Bikeway through this block is painted; the protected section starts west of 4th. 30/45 stop on the +z kerb at x~-241 and -149."
+ },
+ {
+  "street": "Townsend St",
+  "from": "Lusk St",
+  "to": "Clyde St",
+  "axis": "x",
+  "span_m": [
+   -151,
+   -100
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.6,
+    "dir": "-x",
+    "note": "OSM: second -x lane; bus-only sign for eastbound starts here (x~-112)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   122.7,
+   141.9
+  ],
+  "curb_to_curb_m": 19.2,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ],
+  "note": "30/45 stop at x~-130 on +z side."
+ },
+ {
+  "street": "Townsend St",
+  "from": "Clyde St",
+  "to": "Ritch St",
+  "axis": "x",
+  "span_m": [
+   -100,
+   -83
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 3.5,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   122.6,
+   141.7
+  ],
+  "curb_to_curb_m": 19.1,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ]
+ },
+ {
+  "street": "Townsend St",
+  "from": "Ritch St",
+  "to": "3rd St",
+  "axis": "x",
+  "span_m": [
+   -83,
+   -1
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "-x"
+   },
+   {
+    "type": "bus",
+    "width_m": 3.53,
+    "dir": "+x",
+    "note": "CENTER LANE BUSES ONLY AT ALL TIMES, eastbound (signs 2023); buses turn left into 3rd. Red paint assumed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   122.4,
+   141.4
+  ],
+  "curb_to_curb_m": 19.0,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ],
+  "note": "OSM tags this lane as left turn; signs make it bus only. Meters on +z side currently inactive (T)."
+ },
+ {
+  "street": "Townsend St",
+  "from": "3rd St",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   -1,
+   33
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 3.4,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   122.2,
+   141.2
+  ],
+  "curb_to_curb_m": 19.0,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ]
+ },
+ {
+  "street": "Townsend St",
+  "from": "mid-block",
+  "to": "Stanford St",
+  "axis": "x",
+  "span_m": [
+   33,
+   218
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.53,
+    "dir": "both",
+    "note": "two-way left-turn lane"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   122.0,
+   141.0
+  ],
+  "curb_to_curb_m": 19.0,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ]
+ },
+ {
+  "street": "Townsend St",
+  "from": "Stanford St",
+  "to": "2nd St",
+  "axis": "x",
+  "span_m": [
+   218,
+   276
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.53,
+    "dir": "+x",
+    "note": "left turn"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II (2010)"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   121.8,
+   140.8
+  ],
+  "curb_to_curb_m": 19.0,
+  "sidewalk_m": [
+   3.05,
+   3.05
+  ],
+  "sidewalk_basis": "dataset",
+  "mph": 25,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "bike.json",
+   "signs.json",
+   "stops: muni.json"
+  ]
+ },
+ {
+  "street": "King St",
+  "from": "4th St",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   -262,
+   -212
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.13,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.13,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.13,
+    "dir": "-x",
+    "note": "left"
+   },
+   {
+    "type": "median",
+    "width_m": 3.2,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.9,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.9,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 3.4,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.53,
+    "dir": "+x"
+   }
+  ],
+  "kerb_pos_m": [
+   232.6,
+   269.0
+  ],
+  "curb_to_curb_m": 36.4,
+  "sidewalk_m": [
+   4.57,
+   6.5
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ],
+  "note": "Track zone includes crossovers x-236..-181."
+ },
+ {
+  "street": "King St",
+  "from": "mid-block",
+  "to": "mid-block signal",
+  "axis": "x",
+  "span_m": [
+   -212,
+   -138
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 4.15,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 4.3,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.65,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.65,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 4.0,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   }
+  ],
+  "kerb_pos_m": [
+   232.6,
+   269.3
+  ],
+  "curb_to_curb_m": 36.7,
+  "sidewalk_m": [
+   4.57,
+   6.5
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ],
+  "note": "Signalised mid-block crossing at x~-136. S roadway left lane is a left/turn pocket from x-172."
+ },
+ {
+  "street": "King St",
+  "from": "mid-block",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   -138,
+   -104
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.45,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.45,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 3.3,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.0,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.0,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 2.4,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "median",
+    "width_m": 3.99,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   }
+  ],
+  "kerb_pos_m": [
+   232.4,
+   270.2
+  ],
+  "curb_to_curb_m": 37.8,
+  "sidewalk_m": [
+   4.57,
+   6.5
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ],
+  "note": "S roadway widening for turn lanes."
+ },
+ {
+  "street": "King St",
+  "from": "mid-block",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   -104,
+   -57
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.45,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.45,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 3.3,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.0,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.0,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 2.2,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.04,
+    "dir": "+x",
+    "note": "U/left"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.04,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.04,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "general",
+    "width_m": 3.04,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.04,
+    "dir": "+x"
+   }
+  ],
+  "kerb_pos_m": [
+   232.4,
+   270.4
+  ],
+  "curb_to_curb_m": 38.0,
+  "sidewalk_m": [
+   4.57,
+   6.5
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ],
+  "note": "-z parking is mostly short-term and motorcycle meters x-135..-92."
+ },
+ {
+  "street": "King St",
+  "from": "mid-block",
+  "to": "3rd St",
+  "axis": "x",
+  "span_m": [
+   -57,
+   -3
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.9,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.9,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 3.8,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.9,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.9,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 1.9,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.18,
+    "dir": "+x",
+    "note": "U/left"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.18,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.18,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "general",
+    "width_m": 3.18,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.18,
+    "dir": "+x",
+    "note": "through;right"
+   }
+  ],
+  "kerb_pos_m": [
+   233.8,
+   271.0
+  ],
+  "curb_to_curb_m": 37.2,
+  "sidewalk_m": [
+   4.57,
+   6.5
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ]
+ },
+ {
+  "street": "King St",
+  "from": "3rd St",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   -3,
+   68
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.98,
+    "dir": "-x",
+    "note": "sharrow"
+   },
+   {
+    "type": "general",
+    "width_m": 3.98,
+    "dir": "-x"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.98,
+    "dir": "-x",
+    "note": "left"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.98,
+    "dir": "-x",
+    "note": "left"
+   },
+   {
+    "type": "median",
+    "width_m": 3.0,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.9,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.9,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 4.7,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "general",
+    "width_m": 4.1,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 4.1,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II"
+   }
+  ],
+  "kerb_pos_m": [
+   229.1,
+   270.5
+  ],
+  "curb_to_curb_m": 41.4,
+  "sidewalk_m": [
+   2.0,
+   8.1
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ],
+  "note": "Oracle Park frontage on +z side."
+ },
+ {
+  "street": "King St",
+  "from": "mid-block",
+  "to": "platform",
+  "axis": "x",
+  "span_m": [
+   68,
+   138
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-x",
+    "note": "sharrow"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 3.1,
+    "dir": null,
+    "note": "left-over width; paint/wide lane not confirmed"
+   },
+   {
+    "type": "median",
+    "width_m": 7.9,
+    "dir": null,
+    "note": "median with -x low side platform x88..115 z241.3..245.7"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.3,
+    "dir": "-x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "rail",
+    "width_m": 4.3,
+    "dir": "+x",
+    "note": "N Judah (and S Shuttle) track, overhead wire"
+   },
+   {
+    "type": "median",
+    "width_m": 4.8,
+    "dir": null,
+    "note": "median with +x side platform x91..121 z255.9..259.9"
+   },
+   {
+    "type": "general",
+    "width_m": 3.95,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.95,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II"
+   }
+  ],
+  "kerb_pos_m": [
+   229.1,
+   270.4
+  ],
+  "curb_to_curb_m": 41.3,
+  "sidewalk_m": [
+   2.0,
+   8.1
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ]
+ },
+ {
+  "street": "King St",
+  "from": "platform",
+  "to": "mid-block",
+  "axis": "x",
+  "span_m": [
+   138,
+   219
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II"
+   },
+   {
+    "type": "general",
+    "width_m": 3.1,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.1,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 4.7,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-x",
+    "note": "N/S track"
+   },
+   {
+    "type": "median",
+    "width_m": 4.7,
+    "dir": null,
+    "note": "2nd & King island platform x145.3..242.4 z248.1..252.8, 0.86 m high, shelters"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+x",
+    "note": "N/S track"
+   },
+   {
+    "type": "median",
+    "width_m": 3.3,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "general",
+    "width_m": 3.75,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.75,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II"
+   }
+  ],
+  "kerb_pos_m": [
+   231.4,
+   270.2
+  ],
+  "curb_to_curb_m": 38.8,
+  "sidewalk_m": [
+   4.3,
+   8.1
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ],
+  "note": "Surface tagged paved."
+ },
+ {
+  "street": "King St",
+  "from": "mid-block",
+  "to": "2nd St",
+  "axis": "x",
+  "span_m": [
+   219,
+   276
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "-x",
+    "note": "painted Class II"
+   },
+   {
+    "type": "general",
+    "width_m": 4.3,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 4.3,
+    "dir": "-x"
+   },
+   {
+    "type": "median",
+    "width_m": 4.8,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "-x",
+    "note": "N/S track"
+   },
+   {
+    "type": "median",
+    "width_m": 4.6,
+    "dir": null,
+    "note": "island platform to x=242.4"
+   },
+   {
+    "type": "rail",
+    "width_m": 3.2,
+    "dir": "+x",
+    "note": "N/S track"
+   },
+   {
+    "type": "median",
+    "width_m": 1.5,
+    "dir": null,
+    "note": "raised median island"
+   },
+   {
+    "type": "turn",
+    "width_m": 3.07,
+    "dir": "+x",
+    "note": "left"
+   },
+   {
+    "type": "general",
+    "width_m": 3.07,
+    "dir": "+x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.07,
+    "dir": "+x"
+   },
+   {
+    "type": "bike",
+    "width_m": 1.8,
+    "dir": "+x",
+    "note": "painted Class II"
+   }
+  ],
+  "kerb_pos_m": [
+   231.3,
+   270.0
+  ],
+  "curb_to_curb_m": 38.7,
+  "sidewalk_m": [
+   4.3,
+   8.1
+  ],
+  "sidewalk_basis": "N 3rd-4th dataset 15 ft; others measured kerb to nearest building, includes plazas/setbacks",
+  "mph": 30,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json (kerbs+islands)",
+   "meters.json",
+   "bike.json",
+   "speed.json"
+  ]
+ },
+ {
+  "street": "Taber Pl",
+  "from": "3rd St",
+  "to": "2nd St",
+  "axis": "x",
+  "span_m": [
+   -1,
+   276
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "both",
+    "note": "single unmarked shared lane"
+   }
+  ],
+  "kerb_pos_m": [
+   -215.9,
+   -212.3
+  ],
+  "curb_to_curb_m": 3.6,
+  "sidewalk_m": [
+   1.22,
+   1.22
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": 15,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "signs.json",
+   "sidewalkw.json"
+  ],
+  "note": "OSM says no sidewalk; City width table says 4 ft. 15 mph signs."
+ },
+ {
+  "street": "Varney Pl",
+  "from": "3rd St",
+  "to": "Jack London Al",
+  "axis": "x",
+  "span_m": [
+   -1,
+   137
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.65,
+    "dir": "both",
+    "note": "single unmarked shared lane"
+   }
+  ],
+  "kerb_pos_m": [
+   -105.0,
+   -101.3
+  ],
+  "curb_to_curb_m": 3.65,
+  "sidewalk_m": [
+   1.3,
+   1.3
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json"
+  ],
+  "note": "No speed posted in data."
+ },
+ {
+  "street": "South Park (west stub)",
+  "from": "3rd St",
+  "to": "ring",
+  "axis": "x",
+  "span_m": [
+   -1,
+   52
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 5.2,
+    "dir": "-x",
+    "note": "90 degree"
+   },
+   {
+    "type": "general",
+    "width_m": 3.15,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.15,
+    "dir": "+x"
+   },
+   {
+    "type": "parking",
+    "width_m": 5.2,
+    "dir": "+x",
+    "note": "90 degree"
+   }
+  ],
+  "kerb_pos_m": [
+   -165.6,
+   -148.9
+  ],
+  "curb_to_curb_m": 16.7,
+  "sidewalk_m": [
+   3.6,
+   3.6
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json"
+  ],
+  "note": "90 degree parking confirmed by signs and 2.7 m meter spacing. Sidewalks approximate."
+ },
+ {
+  "street": "South Park (east stub)",
+  "from": "ring",
+  "to": "2nd St",
+  "axis": "x",
+  "span_m": [
+   223,
+   276
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 5.2,
+    "dir": "-x",
+    "note": "90 degree"
+   },
+   {
+    "type": "general",
+    "width_m": 3.65,
+    "dir": "-x"
+   },
+   {
+    "type": "general",
+    "width_m": 3.65,
+    "dir": "+x"
+   },
+   {
+    "type": "parking",
+    "width_m": 5.2,
+    "dir": "+x",
+    "note": "90 degree"
+   }
+  ],
+  "kerb_pos_m": [
+   -166.9,
+   -149.2
+  ],
+  "curb_to_curb_m": 17.7,
+  "sidewalk_m": [
+   3.6,
+   3.6
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json"
+  ],
+  "note": "Meters x229..262."
+ },
+ {
+  "street": "South Park (north arc)",
+  "from": "ring east",
+  "to": "ring west",
+  "axis": "x",
+  "span_m": [
+   52,
+   223
+  ],
+  "oneway": "-x",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "-x"
+   }
+  ],
+  "kerb_pos_m": [
+   -178.0,
+   -172.0
+  ],
+  "curb_to_curb_m": 6.0,
+  "sidewalk_m": [
+   4.0,
+   0
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "parkreg.json"
+  ],
+  "note": "One-way ring, counter-clockwise seen from above with +x right and +z down. 2 h limit parking on record on both kerbs; only one row fits comfortably, building-side row assumed. Park is on the +z side."
+ },
+ {
+  "street": "South Park (south arc)",
+  "from": "ring west",
+  "to": "ring east",
+  "axis": "x",
+  "span_m": [
+   52,
+   223
+  ],
+  "oneway": "+x",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 3.6,
+    "dir": "+x"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -143.0,
+   -137.0
+  ],
+  "curb_to_curb_m": 6.0,
+  "sidewalk_m": [
+   0,
+   1.8
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "parkreg.json"
+  ],
+  "note": "Park is on the -z side. Parking row on building side assumed."
+ },
+ {
+  "street": "Welsh St",
+  "from": "Zoe St",
+  "to": "4th St",
+  "axis": "x",
+  "span_m": [
+   -270,
+   -126
+  ],
+  "oneway": "-x",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-x",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 4.0,
+    "dir": "-x"
+   }
+  ],
+  "kerb_pos_m": [
+   -190.2,
+   -183.8
+  ],
+  "curb_to_curb_m": 6.4,
+  "sidewalk_m": [
+   2.1,
+   2.1
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": 15,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json"
+  ],
+  "note": "Meters on -z side. 15 mph sign Jan 2026."
+ },
+ {
+  "street": "Freelon St",
+  "from": "4th St",
+  "to": "Zoe St",
+  "axis": "x",
+  "span_m": [
+   -271,
+   -126
+  ],
+  "oneway": "+x",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+x",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 4.0,
+    "dir": "+x"
+   }
+  ],
+  "kerb_pos_m": [
+   -131.1,
+   -124.7
+  ],
+  "curb_to_curb_m": 6.4,
+  "sidewalk_m": [
+   2.13,
+   2.13
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": 15,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json",
+   "sidewalkw.json"
+  ],
+  "note": "Meters on -z side. 15 mph sign Jan 2026."
+ },
+ {
+  "street": "Zoe St",
+  "from": "Bryant St",
+  "to": "Brannan St",
+  "axis": "z",
+  "span_m": [
+   -256,
+   -63
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 5.85,
+    "dir": "-z"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   -129.6,
+   -121.3
+  ],
+  "curb_to_curb_m": 8.25,
+  "sidewalk_m": [
+   1.2,
+   1.2
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": 15,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json",
+   "signs.json"
+  ],
+  "note": "Meters on +x side. 15 mph sign Jan 2026 (Welsh-Freelon)."
+ },
+ {
+  "street": "Ritch St",
+  "from": "Bryant St",
+  "to": "Brannan St",
+  "axis": "z",
+  "span_m": [
+   -256,
+   -64
+  ],
+  "oneway": "+z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 8.6,
+    "dir": "+z"
+   }
+  ],
+  "kerb_pos_m": [
+   -71.5,
+   -62.9
+  ],
+  "curb_to_curb_m": 8.6,
+  "sidewalk_m": [
+   2.8,
+   null
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "low",
+  "src": [
+   "OSM map.osm",
+   "curbs.json"
+  ],
+  "note": "Only the -x kerb is drawn in the City file; +x kerb estimated. No meters."
+ },
+ {
+  "street": "Ritch St",
+  "from": "Brannan St",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   -64,
+   129
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 8.2,
+    "dir": "-z"
+   }
+  ],
+  "kerb_pos_m": [
+   -72.8,
+   -62.2
+  ],
+  "curb_to_curb_m": 10.6,
+  "sidewalk_m": [
+   0,
+   0
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "low",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json"
+  ],
+  "note": "No kerb lines in City file, width is frontage to frontage and includes any sidewalk. Meters on -x side."
+ },
+ {
+  "street": "Jack London Al",
+  "from": "Bryant St",
+  "to": "South Park",
+  "axis": "z",
+  "span_m": [
+   -256,
+   -177
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 2.5,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 2.5,
+    "dir": "-z"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   132.6,
+   142.4
+  ],
+  "curb_to_curb_m": 9.8,
+  "sidewalk_m": [
+   1.22,
+   1.22
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "parkreg.json",
+   "sidewalkw.json"
+  ],
+  "note": "Kerbs narrow to x134.4..140.5 between Taber and South Park (z-210..-182). 2 h limit parking both sides."
+ },
+ {
+  "street": "Jack London Al",
+  "from": "South Park",
+  "to": "Brannan St",
+  "axis": "z",
+  "span_m": [
+   -143,
+   -64
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "+z",
+    "note": "parallel"
+   },
+   {
+    "type": "general",
+    "width_m": 2.45,
+    "dir": "+z"
+   },
+   {
+    "type": "general",
+    "width_m": 2.45,
+    "dir": "-z"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   132.6,
+   142.3
+  ],
+  "curb_to_curb_m": 9.7,
+  "sidewalk_m": [
+   1.22,
+   1.22
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "high",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "parkreg.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Stanford St",
+  "from": "Brannan St",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   -64,
+   129
+  ],
+  "oneway": "-z",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 8.1,
+    "dir": "-z"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "parallel"
+   }
+  ],
+  "kerb_pos_m": [
+   203.4,
+   213.9
+  ],
+  "curb_to_curb_m": 10.5,
+  "sidewalk_m": [
+   0,
+   0
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "low",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "parkreg.json"
+  ],
+  "note": "No kerb lines in City file, width is frontage to frontage. 2 h limit parking recorded; side assumed."
+ },
+ {
+  "street": "Clarence Pl",
+  "from": "dead end",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   34,
+   129
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 8.3,
+    "dir": "both",
+    "note": "single unmarked shared lane"
+   },
+   {
+    "type": "parking",
+    "width_m": 2.4,
+    "dir": "-z",
+    "note": "motorcycle/car meters x70..71"
+   }
+  ],
+  "kerb_pos_m": [
+   60.8,
+   71.5
+  ],
+  "curb_to_curb_m": 10.7,
+  "sidewalk_m": [
+   0,
+   0
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "unknown",
+  "conf": "low",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "meters.json"
+  ],
+  "note": "No kerb lines in City file, width is frontage to frontage. 11 black (motorcycle) meters."
+ },
+ {
+  "street": "Clyde St",
+  "from": "Lusk link",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   36,
+   129
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 2.5,
+    "dir": "both",
+    "note": "single unmarked shared lane"
+   }
+  ],
+  "kerb_pos_m": [
+   -99.7,
+   -97.2
+  ],
+  "curb_to_curb_m": 2.5,
+  "sidewalk_m": [
+   0,
+   0.61
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt/concrete",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "sidewalkw.json"
+  ],
+  "note": "Concrete surface from z93 to Townsend, asphalt north of it."
+ },
+ {
+  "street": "Lusk St",
+  "from": "Lusk link",
+  "to": "Townsend St",
+  "axis": "z",
+  "span_m": [
+   76,
+   129
+  ],
+  "oneway": "both",
+  "facing": "-z",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 5.6,
+    "dir": "both",
+    "note": "single unmarked shared lane"
+   }
+  ],
+  "kerb_pos_m": [
+   -141.0,
+   -135.4
+  ],
+  "curb_to_curb_m": 5.6,
+  "sidewalk_m": [
+   1.22,
+   1.22
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json",
+   "sidewalkw.json"
+  ]
+ },
+ {
+  "street": "Lusk St (link)",
+  "from": "Lusk St",
+  "to": "Clyde St",
+  "axis": "x",
+  "span_m": [
+   -137,
+   -100
+  ],
+  "oneway": "both",
+  "facing": "+x",
+  "lanes": [
+   {
+    "type": "general",
+    "width_m": 2.5,
+    "dir": "both",
+    "note": "single unmarked shared lane"
+   }
+  ],
+  "kerb_pos_m": [
+   36.8,
+   39.3
+  ],
+  "curb_to_curb_m": 2.5,
+  "sidewalk_m": [
+   0,
+   0
+  ],
+  "sidewalk_basis": "kerb width + right-of-way arithmetic, checked against sidewalkw.json where filled",
+  "mph": null,
+  "surface": "asphalt",
+  "conf": "medium",
+  "src": [
+   "OSM map.osm",
+   "curbs.json"
+  ],
+  "note": "Tagged as parking aisle/alley."
+ }
+]

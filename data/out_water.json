@@ -1,0 +1,334 @@
+[
+ {
+  "id": "W000",
+  "shops": [
+   {
+    "name": "Spinnaker Sailing",
+    "kind": "other",
+    "street": "The Embarcadero",
+    "number": "Pier 40",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "City Kayak",
+    "kind": "other",
+    "street": "The Embarcadero",
+    "number": "Pier 40",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "W007",
+  "shops": [
+   {
+    "name": "Frankie's Java House",
+    "kind": "restaurant",
+    "street": "The Embarcadero",
+    "number": "Pier 40",
+    "status": "unsure",
+    "src": "https://startpage.mapquest.com/us/california/frankies-java-house-429553663"
+   }
+  ],
+  "landmark": "Small stand-alone eatery at Pier 40; a 2025 review mentions cornhole boards out front",
+  "conf": "medium"
+ },
+ {
+  "id": "W001",
+  "landmark": "Steamboat Point affordable housing (108 flats, architect Backen, Arrigoni & Ross) around a large interior courtyard; cafe in the corner retail unit",
+  "shops": [
+   {
+    "name": "South Beach Cafe",
+    "kind": "cafe",
+    "street": "The Embarcadero",
+    "number": "800",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "W003",
+  "landmark": "Steamboat Point affordable housing (108 flats, architect Backen, Arrigoni & Ross) around a large interior courtyard",
+  "conf": "medium"
+ },
+ {
+  "id": "W004",
+  "landmark": "Steamboat Point affordable housing (108 flats, architect Backen, Arrigoni & Ross) around a large interior courtyard",
+  "conf": "medium"
+ },
+ {
+  "id": "W012",
+  "landmark": "Part of the Delancey Street Foundation block: four storeys around a Mediterranean-style courtyard, shops at street level and housing above, built by its residents",
+  "shops": [
+   {
+    "name": "Delancey Street Restaurant",
+    "kind": "restaurant",
+    "street": "The Embarcadero",
+    "number": "600",
+    "status": "open",
+    "src": "https://opentable.com/r/delancey-street-restaurant-san-francisco"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "W026",
+  "landmark": "Part of the Delancey Street Foundation block: four storeys around a Mediterranean-style courtyard, shops at street level and housing above, built by its residents",
+  "shops": [
+   {
+    "name": "Aveda",
+    "kind": "shop",
+    "street": "Brannan St",
+    "number": "155",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "City Dogs",
+    "kind": "shop",
+    "street": "Brannan St",
+    "number": "177",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "Peter Panos",
+    "kind": "shop",
+    "street": "Brannan St",
+    "number": "199",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "W029",
+  "landmark": "Part of the Delancey Street Foundation block: four storeys around a Mediterranean-style courtyard, shops at street level and housing above, built by its residents",
+  "conf": "medium"
+ },
+ {
+  "id": "W043",
+  "landmark": "Part of the Delancey Street Foundation block: four storeys around a Mediterranean-style courtyard, shops at street level and housing above, built by its residents",
+  "conf": "medium"
+ },
+ {
+  "id": "W050",
+  "landmark": "Part of the Delancey Street Foundation block: four storeys around a Mediterranean-style courtyard, shops at street level and housing above, built by its residents",
+  "conf": "medium"
+ },
+ {
+  "id": "W013",
+  "landmark": "H.S. Crocker Building, 1907, by Henry Schulze: utilitarian American Commercial style light-industrial block",
+  "shops": [
+   {
+    "name": "Splunk",
+    "kind": "office",
+    "street": "Brannan St",
+    "number": "250",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "W014",
+  "material": "brick",
+  "landmark": "Oriental Warehouse, 1868, last Pacific Mail Steamship Company building in the city; roof burned in 1995, restored as housing in 1996 by Fisher-Friedman",
+  "conf": "high"
+ },
+ {
+  "id": "W015",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "shops": [
+   {
+    "name": "Noor",
+    "kind": "restaurant",
+    "street": "Brannan St",
+    "number": "100",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "W016",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "shops": [
+   {
+    "name": "L'Academy",
+    "kind": "other",
+    "street": "Brannan St",
+    "number": "140",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "W017",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W018",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W020",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W022",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W027",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W041",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W042",
+  "features": [
+   "balconies"
+  ],
+  "landmark": "Bayside Village: gated 862-unit complex with landscaped courtyards; the site shares two heated pools, a spa and two rooftop decks",
+  "conf": "medium"
+ },
+ {
+  "id": "W011",
+  "shops": [
+   {
+    "name": "AFI Real Estate",
+    "kind": "office",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "W023",
+  "shops": [
+   {
+    "name": "House of Hunan",
+    "kind": "restaurant",
+    "street": "Townsend St",
+    "number": "2",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "Town's End Restaurant & Bakery",
+    "kind": "restaurant",
+    "street": "Townsend St",
+    "number": "2",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "Bateau Hair Salon",
+    "kind": "salon",
+    "street": "Townsend St",
+    "number": "2",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "W025",
+  "shops": [
+   {
+    "name": "Scott Richards Contemporary Art",
+    "kind": "gallery",
+    "street": "Bryant St",
+    "number": "355",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "W031",
+  "shops": [
+   {
+    "name": "Suchada",
+    "kind": "other",
+    "street": "Bryant St",
+    "number": "38",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "W032",
+  "shops": [
+   {
+    "name": "Steep Creamery & Tea",
+    "kind": "cafe",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "W033",
+  "shops": [
+   {
+    "name": "Academy of Art University",
+    "kind": "other",
+    "street": "Federal St",
+    "number": "60",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ }
+]

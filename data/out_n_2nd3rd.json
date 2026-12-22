@@ -1,0 +1,408 @@
+[
+ {
+  "id": "B059",
+  "material": "stucco",
+  "landmark": "Clocktower Lofts, the former Schmidt Lithograph plant: brick, clad in stucco when restored, with a 180 ft (55 m) clock tower beside the Bay Bridge viaduct",
+  "conf": "high"
+ },
+ {
+  "id": "B060",
+  "features": [
+   "roof_deck"
+  ],
+  "landmark": "7-storey office block built 1925, renovated 1985, with a roof terrace",
+  "conf": "medium"
+ },
+ {
+  "id": "B084",
+  "material": "brick",
+  "landmark": "Auerbach Building, three storeys over basement",
+  "conf": "high"
+ },
+ {
+  "id": "B101",
+  "material": "brick",
+  "landmark": "Dahlia Loeb Warehouse, brick with sheet-metal detailing",
+  "conf": "high"
+ },
+ {
+  "id": "B073",
+  "material": "brick",
+  "landmark": "MacDonald & Kahn Building, two storeys",
+  "conf": "high"
+ },
+ {
+  "id": "B083",
+  "material": "stucco",
+  "landmark": "Footprint merges 525 and 533 2nd St; the stucco-over-brick finish is documented only for 525 (Auerbach Warehouse)",
+  "conf": "low"
+ },
+ {
+  "id": "B080",
+  "material": "stucco",
+  "shops": [
+   {
+    "name": "Cadre",
+    "kind": "shop",
+    "street": "2nd St",
+    "number": "543",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B086",
+  "material": "wood",
+  "landmark": "Vosti Grocery Building, three-storey wood-frame Colonial Revival",
+  "shops": [
+   {
+    "name": "Movida",
+    "kind": "restaurant",
+    "street": "2nd St",
+    "number": "555",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B077",
+  "material": "stucco",
+  "landmark": "Howard Realty Company Building; housed the 21st Amendment brewpub, which announced its closure in September 2025",
+  "shops": [
+   {
+    "name": "21st Amendment Brewery",
+    "kind": "bar",
+    "street": "2nd St",
+    "number": "563",
+    "status": "closed",
+    "src": "https://sfist.com/2025/09/05/21st-amendment-shutting-down-permanently-both-sf-taproom-and-east-bay-brewery-will-close"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B063",
+  "material": "stucco",
+  "landmark": "Los Angeles Soap Company Warehouse, reinforced concrete",
+  "conf": "high"
+ },
+ {
+  "id": "B076",
+  "material": "stucco",
+  "conf": "high"
+ },
+ {
+  "id": "B061",
+  "material": "stucco",
+  "landmark": "Hawley Terminal Building, six-storey reinforced concrete",
+  "conf": "high"
+ },
+ {
+  "id": "B175",
+  "material": "stucco",
+  "landmark": "Blinn Estate Building, six-storey reinforced concrete",
+  "shops": [
+   {
+    "name": "South Park Animal Hospital",
+    "kind": "other",
+    "street": "Brannan St",
+    "number": "300",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B234",
+  "material": "concrete",
+  "conf": "high"
+ },
+ {
+  "id": "B229",
+  "material": "concrete",
+  "landmark": "Former Sherman and Clay building, three storeys",
+  "conf": "high"
+ },
+ {
+  "id": "B197",
+  "material": "stucco",
+  "conf": "medium"
+ },
+ {
+  "id": "B217",
+  "material": "concrete",
+  "conf": "high"
+ },
+ {
+  "id": "B287",
+  "material": "concrete",
+  "conf": "medium"
+ },
+ {
+  "id": "B321",
+  "material": "concrete",
+  "landmark": "One-storey wine tasting room set back from the street behind a garden patio with olive trees and a fire pit",
+  "shops": [
+   {
+    "name": "JAX Vineyards",
+    "kind": "bar",
+    "street": "Brannan St",
+    "number": "326",
+    "status": "open",
+    "src": "https://www.exploretock.com/jaxvineyardssf/"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B253",
+  "shops": [
+   {
+    "name": "The Natural",
+    "kind": "gym",
+    "street": "Brannan St",
+    "number": "358",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B225",
+  "shops": [
+   {
+    "name": "Standard Sheet Metal & Marine Plumbing",
+    "kind": "other",
+    "street": "Brannan St",
+    "number": "366",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B270",
+  "shops": [
+   {
+    "name": "Garaje",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "475",
+    "status": "open",
+    "src": "https://joinpearl.co/restaurants/san-francisco/garaje"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B272",
+  "shops": [
+   {
+    "name": "Jack's Market",
+    "kind": "market",
+    "street": "3rd St",
+    "number": "471",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B316",
+  "shops": [
+   {
+    "name": "Soma Pizza",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "483",
+    "status": "unsure",
+    "src": "https://pos.do/en/san-francisco/restaurant/soma-pizza"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B293",
+  "shops": [
+   {
+    "name": "Copper Chimney",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "489",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B313",
+  "shops": [
+   {
+    "name": "Shawarmaji",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "493",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B213",
+  "shops": [
+   {
+    "name": "Limn",
+    "kind": "shop",
+    "street": "3rd St",
+    "number": "501",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B302",
+  "shops": [
+   {
+    "name": "Neill's Grocery & Liquor",
+    "kind": "market",
+    "street": "3rd St",
+    "number": "521",
+    "status": "unsure",
+    "src": "dataset"
+   },
+   {
+    "name": "Churreria SF",
+    "kind": "restaurant",
+    "street": "3rd St",
+    "number": "521A",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B263",
+  "shops": [
+   {
+    "name": "Shell",
+    "kind": "garage",
+    "street": "3rd St",
+    "number": "551",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B194",
+  "shops": [
+   {
+    "name": "Golden Goat Coffee",
+    "kind": "cafe",
+    "street": "3rd St",
+    "number": "599",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B091",
+  "shops": [
+   {
+    "name": "SusieCakes Cake Kitchen",
+    "kind": "other",
+    "street": "Bryant St",
+    "number": "409",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B092",
+  "shops": [
+   {
+    "name": "Murphy Printing and Marketing",
+    "kind": "shop",
+    "street": "Bryant St",
+    "number": "424",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B089",
+  "shops": [
+   {
+    "name": "Lewis & Taylor Building Maintenance",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "440",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B102",
+  "shops": [
+   {
+    "name": "Sand Studios",
+    "kind": "office",
+    "street": "Bryant St",
+    "number": "449",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B242",
+  "shops": [
+   {
+    "name": "Lamplighters Music Theatre",
+    "kind": "other",
+    "street": "Bryant St",
+    "number": "469",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B297",
+  "shops": [
+   {
+    "name": "SOMA Daycare & Preschool",
+    "kind": "other",
+    "street": "Bryant St",
+    "number": "473",
+    "status": "unsure",
+    "src": "dataset"
+   }
+  ],
+  "conf": "low"
+ }
+]

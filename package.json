@@ -1,0 +1,14 @@
+{
+  "name": "soma-drive",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A phone-browser 3D driving game set in San Francisco's SoMa and South Beach, built with PlayCanvas and real map data.",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node tests/check.js map"
+  },
+  "dependencies": { "playcanvas": "2.24.2" }
+}

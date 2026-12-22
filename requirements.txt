@@ -1,0 +1,14 @@
+# Only for rebuilding models (models/), baking the map (data/tools/) and the browser tests. The game itself needs none of this.
+bpy==5.3.1
+numpy
+scipy
+shapely
+mapbox_earcut
+scikit-image
+opencv-python-headless
+pillow
+matplotlib
+pyproj
+laspy
+tifffile
+playwright

@@ -1,0 +1,2198 @@
+{
+ "frame": "game metres, see geo.py",
+ "area": [
+  -345,
+  1012,
+  -292,
+  312
+ ],
+ "lots": [
+  {
+   "name": "Bayside Lot, 1 Bryant",
+   "corner": "Embarcadero, Bryant and Beale (Seawall Lot 330)",
+   "entrance": "Bryant between Main and Beale",
+   "entrance_points": [
+    [
+     841,
+     -244
+    ]
+   ],
+   "osm_way": "27956168",
+   "polygon": [
+    [
+     921.3,
+     -224.0
+    ],
+    [
+     912.0,
+     -234.4
+    ],
+    [
+     907.7,
+     -239.0
+    ],
+    [
+     903.6,
+     -243.2
+    ],
+    [
+     899.2,
+     -244.4
+    ],
+    [
+     837.1,
+     -243.9
+    ],
+    [
+     837.2,
+     -235.7
+    ],
+    [
+     832.0,
+     -235.7
+    ],
+    [
+     832.0,
+     -200.9
+    ],
+    [
+     837.3,
+     -200.8
+    ],
+    [
+     837.3,
+     -199.5
+    ],
+    [
+     837.3,
+     -191.8
+    ],
+    [
+     837.2,
+     -187.1
+    ],
+    [
+     837.3,
+     -164.4
+    ],
+    [
+     830.8,
+     -164.4
+    ],
+    [
+     830.6,
+     -152.0
+    ],
+    [
+     837.5,
+     -151.4
+    ],
+    [
+     921.3,
+     -224.0
+    ]
+   ],
+   "stalls": 289,
+   "stalls_drawn": 115,
+   "rows": [
+    [
+     847.4,
+     -227.4,
+     847.4,
+     -173,
+     20,
+     1,
+     0,
+     0.5,
+     "n"
+    ],
+    [
+     853.3,
+     -227.4,
+     853.3,
+     -181,
+     17,
+     -1,
+     0,
+     0.5,
+     "n"
+    ],
+    [
+     865.2,
+     -227.4,
+     865.2,
+     -188,
+     14,
+     1,
+     0,
+     0.5,
+     "n"
+    ],
+    [
+     870.8,
+     -227.4,
+     870.8,
+     -198,
+     11,
+     -1,
+     0,
+     0.4,
+     "n"
+    ],
+    [
+     882.8,
+     -227.4,
+     882.8,
+     -205,
+     8,
+     1,
+     0,
+     0.6,
+     "n"
+    ],
+    [
+     888.6,
+     -227.4,
+     888.6,
+     -207,
+     7,
+     -1,
+     0,
+     0.6,
+     "n"
+    ],
+    [
+     900.4,
+     -227,
+     900.4,
+     -219,
+     3,
+     1,
+     0,
+     0.6,
+     ""
+    ],
+    [
+     847,
+     -241.8,
+     901,
+     -241.8,
+     20,
+     0,
+     -1,
+     0.55,
+     "ns"
+    ],
+    [
+     906.4,
+     -239.6,
+     916.4,
+     -228.4,
+     6,
+     0.745,
+     -0.665,
+     0.6,
+     "s"
+    ],
+    [
+     840,
+     -201,
+     840,
+     -164,
+     6,
+     0,
+     1,
+     0.4,
+     "p"
+    ],
+    [
+     834.4,
+     -161,
+     834.4,
+     -153,
+     3,
+     -1,
+     0,
+     0.5,
+     ""
+    ]
+   ],
+   "exists": "yes: housing application filed, work not before Jan 2028",
+   "drawn_before": "surface, stalls, cars",
+   "drawn_now": true,
+   "sources": [
+    "https://lots.impark.com/IMP/en/details/27/26?csr=0",
+    "https://sfyimby.com/2026/05/formal-application-for-seawall-lot-330-san-francisco.html"
+   ],
+   "confidence": "high; the 289 stalls quoted by the operator may predate the shelter on the site, about 115 traced"
+  },
+  {
+   "name": "Pier 30-32",
+   "corner": "Embarcadero at Bryant",
+   "entrance": "Embarcadero at Bryant",
+   "entrance_points": [],
+   "osm_way": "1287222480",
+   "polygon": [
+    [
+     1090.0,
+     44.0
+    ],
+    [
+     1044.3,
+     100.2
+    ],
+    [
+     861.6,
+     -55.7
+    ],
+    [
+     856.3,
+     -59.8
+    ],
+    [
+     850.6,
+     -63.9
+    ],
+    [
+     844.5,
+     -67.3
+    ],
+    [
+     838.9,
+     -69.6
+    ],
+    [
+     843.7,
+     -73.8
+    ],
+    [
+     881.2,
+     -106.7
+    ],
+    [
+     909.2,
+     -87.8
+    ],
+    [
+     950.6,
+     -52.8
+    ],
+    [
+     985.8,
+     -44.7
+    ],
+    [
+     1090.0,
+     44.0
+    ]
+   ],
+   "stalls": 1000,
+   "stalls_drawn": 315,
+   "rows": [
+    [
+     882.3,
+     -86.6,
+     919.3,
+     -53.6,
+     19,
+     0.66,
+     -0.75,
+     0.03,
+     ""
+    ],
+    [
+     870.3,
+     -75.6,
+     906.3,
+     -45.6,
+     16,
+     0.66,
+     -0.75,
+     0,
+     ""
+    ],
+    [
+     929.3,
+     -53.6,
+     1001.3,
+     11.4,
+     34,
+     0.66,
+     -0.75,
+     0,
+     ""
+    ],
+    [
+     906.3,
+     -43.6,
+     946.3,
+     -8.6,
+     18,
+     0.66,
+     -0.75,
+     0.03,
+     ""
+    ],
+    [
+     949.3,
+     -3.6,
+     981.3,
+     19.4,
+     14,
+     0.66,
+     -0.75,
+     0,
+     ""
+    ],
+    [
+     961.3,
+     -40.6,
+     1013.3,
+     5.4,
+     24,
+     0.66,
+     -0.75,
+     0,
+     ""
+    ],
+    [
+     946.3,
+     -133.6,
+     967.3,
+     -113.6,
+     10,
+     0.66,
+     -0.75,
+     0.2,
+     ""
+    ],
+    [
+     986.3,
+     -126.6,
+     1044.3,
+     -74.6,
+     28,
+     0.66,
+     -0.75,
+     0.3,
+     ""
+    ],
+    [
+     1023.3,
+     -134.6,
+     1081.3,
+     -83.6,
+     27,
+     0.66,
+     -0.75,
+     0.1,
+     ""
+    ],
+    [
+     1016.3,
+     -160.6,
+     1089.3,
+     -106.6,
+     30,
+     0.66,
+     -0.75,
+     0.2,
+     ""
+    ],
+    [
+     978.3,
+     -173.6,
+     995.3,
+     -158.6,
+     9,
+     0.66,
+     -0.75,
+     0.8,
+     ""
+    ],
+    [
+     967.3,
+     -164.6,
+     986.3,
+     -148.6,
+     9,
+     0.66,
+     -0.75,
+     0.8,
+     ""
+    ],
+    [
+     957.3,
+     -153.6,
+     971.3,
+     -141.6,
+     7,
+     0.66,
+     -0.75,
+     0.8,
+     ""
+    ],
+    [
+     998.3,
+     -154.6,
+     1009.3,
+     -145.6,
+     6,
+     0.66,
+     -0.75,
+     0.7,
+     ""
+    ],
+    [
+     871.3,
+     -52.6,
+     971.3,
+     32.4,
+     40,
+     0.66,
+     -0.75,
+     0,
+     ""
+    ],
+    [
+     976.3,
+     32.4,
+     1041.3,
+     87.4,
+     24,
+     0.66,
+     -0.75,
+     0,
+     ""
+    ]
+   ],
+   "exists": "yes, rebuilding not started; daily use in Dec 2026 not confirmed",
+   "drawn_before": "board deck, fence closed, no visible stalls",
+   "drawn_now": true,
+   "sources": [
+    "https://parkmobile.io/parking/locations/ca/san-francisco-parking/parking-lot/pier-30-lot"
+   ],
+   "confidence": "medium; capacity up to 1,000, 6 am to 11 pm, 8 ft 2 in; about 315 stalls traced"
+  },
+  {
+   "name": "470 Brannan",
+   "corner": "Brannan and 4th",
+   "entrance": "Brannan (3), 4th, Freelon",
+   "entrance_points": [
+    [
+     -205,
+     -77
+    ],
+    [
+     -221,
+     -77
+    ],
+    [
+     -237.6,
+     -77
+    ],
+    [
+     -262,
+     -116
+    ],
+    [
+     -205,
+     -122
+    ]
+   ],
+   "osm_way": "114711558",
+   "polygon": [
+    [
+     -197.3,
+     -125.1
+    ],
+    [
+     -197.1,
+     -100.1
+    ],
+    [
+     -196.9,
+     -85.9
+    ],
+    [
+     -196.8,
+     -76.2
+    ],
+    [
+     -243.6,
+     -75.9
+    ],
+    [
+     -243.4,
+     -101.7
+    ],
+    [
+     -265.5,
+     -101.9
+    ],
+    [
+     -265.8,
+     -124.7
+    ],
+    [
+     -197.3,
+     -125.1
+    ]
+   ],
+   "stalls": 115,
+   "stalls_drawn": 112,
+   "rows": [
+    [
+     -199.3,
+     -123.2,
+     -199.3,
+     -74.8,
+     20,
+     1,
+     0,
+     0.85,
+     "sn"
+    ],
+    [
+     -215,
+     -123.2,
+     -215,
+     -79.7,
+     18,
+     1,
+     0,
+     0.85,
+     "n"
+    ],
+    [
+     -209.7,
+     -123.2,
+     -209.7,
+     -79.7,
+     18,
+     -1,
+     0,
+     0.85,
+     "n"
+    ],
+    [
+     -226,
+     -123.2,
+     -226,
+     -81.5,
+     17,
+     -1,
+     0,
+     0.65,
+     "n"
+    ],
+    [
+     -226,
+     -79,
+     -226,
+     -76.4,
+     1,
+     -1,
+     0,
+     0,
+     "a"
+    ],
+    [
+     -231.2,
+     -120.5,
+     -231.2,
+     -76.5,
+     14,
+     0.857,
+     -0.515,
+     0.6,
+     ""
+    ],
+    [
+     -240.4,
+     -109.2,
+     -240.4,
+     -77,
+     11,
+     -0.883,
+     -0.469,
+     0.5,
+     "s"
+    ],
+    [
+     -260.4,
+     -120.3,
+     -243.8,
+     -120.3,
+     7,
+     0,
+     -1,
+     0.6,
+     "sn"
+    ],
+    [
+     -261.7,
+     -112.2,
+     -261.7,
+     -102.8,
+     4,
+     -1,
+     0,
+     0.7,
+     "s"
+    ],
+    [
+     -246,
+     -110.2,
+     -246,
+     -107.5,
+     1,
+     1,
+     0,
+     0,
+     "a"
+    ],
+    [
+     -246,
+     -105,
+     -246,
+     -102.6,
+     1,
+     1,
+     0,
+     0,
+     "a"
+    ]
+   ],
+   "exists": "yes, sold online Nov 2026",
+   "drawn_before": "surface, stalls, cars",
+   "drawn_now": true,
+   "sources": [
+    "https://spothero.com/destination/san-francisco/470-brannan-street-parking"
+   ],
+   "confidence": "high"
+  },
+  {
+   "name": "424 Brannan",
+   "corner": "Brannan and Ritch",
+   "entrance": "Brannan, Ritch, Zoe",
+   "entrance_points": [
+    [
+     -83.5,
+     -77
+    ],
+    [
+     -76,
+     -135.5
+    ],
+    [
+     -119,
+     -141
+    ]
+   ],
+   "osm_way": "124889469",
+   "polygon": [
+    [
+     -76.1,
+     -144.3
+    ],
+    [
+     -79.8,
+     -144.3
+    ],
+    [
+     -83.1,
+     -144.3
+    ],
+    [
+     -89.9,
+     -144.4
+    ],
+    [
+     -97.8,
+     -144.1
+    ],
+    [
+     -97.7,
+     -154.1
+    ],
+    [
+     -100.4,
+     -154.2
+    ],
+    [
+     -120.7,
+     -154.3
+    ],
+    [
+     -120.8,
+     -140.8
+    ],
+    [
+     -121.0,
+     -129.3
+    ],
+    [
+     -98.4,
+     -129.2
+    ],
+    [
+     -98.3,
+     -110.5
+    ],
+    [
+     -98.3,
+     -98.7
+    ],
+    [
+     -90.4,
+     -98.7
+    ],
+    [
+     -90.4,
+     -76.1
+    ],
+    [
+     -82.4,
+     -76.2
+    ],
+    [
+     -75.6,
+     -76.4
+    ],
+    [
+     -76.0,
+     -134.7
+    ],
+    [
+     -76.1,
+     -144.3
+    ]
+   ],
+   "stalls": 60,
+   "stalls_drawn": 61,
+   "rows": [
+    [
+     -119.6,
+     -149.5,
+     -100.2,
+     -149.5,
+     8,
+     0,
+     -1,
+     0.6,
+     "s"
+    ],
+    [
+     -119.6,
+     -130.6,
+     -97.2,
+     -130.6,
+     9,
+     0,
+     1,
+     0.6,
+     "s"
+    ],
+    [
+     -95.2,
+     -139.7,
+     -80,
+     -139.7,
+     6,
+     0,
+     -1,
+     0.5,
+     "s"
+    ],
+    [
+     -94.5,
+     -127,
+     -94.5,
+     -99.6,
+     11,
+     -1,
+     0,
+     0.6,
+     "s"
+    ],
+    [
+     -87.3,
+     -97,
+     -87.3,
+     -79,
+     7,
+     -1,
+     0,
+     0.6,
+     ""
+    ],
+    [
+     -76.8,
+     -126.4,
+     -76.8,
+     -75.6,
+     20,
+     1,
+     0,
+     0.6,
+     "sn"
+    ]
+   ],
+   "exists": "yes, sold online 2026; also listed for sale as a building site",
+   "drawn_before": "surface, stalls, cars; fence closed",
+   "drawn_now": true,
+   "sources": [
+    "https://spothero.com/destination/san-francisco/470-brannan-street-parking",
+    "https://www.loopnet.com/Listing/424-Brannan-St-San-Francisco-CA/29453110"
+   ],
+   "confidence": "high"
+  },
+  {
+   "name": "500 3rd St side lot",
+   "corner": "3rd north of Brannan",
+   "entrance": "3rd and Ritch",
+   "entrance_points": [
+    [
+     -14,
+     -172.8
+    ],
+    [
+     -61,
+     -172.8
+    ]
+   ],
+   "osm_way": "124889493",
+   "polygon": [
+    [
+     -14.1,
+     -185.4
+    ],
+    [
+     -14.7,
+     -166.1
+    ],
+    [
+     -62.0,
+     -164.8
+    ],
+    [
+     -62.0,
+     -184.5
+    ],
+    [
+     -14.1,
+     -185.4
+    ]
+   ],
+   "stalls": 39,
+   "stalls_drawn": 39,
+   "rows": [
+    [
+     -61.6,
+     -179,
+     -13.2,
+     -179,
+     20,
+     0,
+     -1,
+     0.65,
+     "sn"
+    ],
+    [
+     -61.6,
+     -166.6,
+     -15.6,
+     -166.6,
+     19,
+     0,
+     1,
+     0.65,
+     "sn"
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls, cars",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "Ritch St lot",
+   "corner": "Ritch south of Brannan",
+   "entrance": "Ritch",
+   "entrance_points": [
+    [
+     -76,
+     11.5
+    ]
+   ],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 17,
+   "stalls_drawn": 15,
+   "rows": [
+    [
+     -96.6,
+     6.5,
+     -75,
+     6.5,
+     8,
+     0,
+     -1,
+     0.7,
+     "s"
+    ],
+    [
+     -95,
+     16.3,
+     -75,
+     16.3,
+     7,
+     0,
+     1,
+     0.7,
+     "s"
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls, cars; gate closed",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "Lot behind 601 3rd",
+   "corner": "3rd south of Brannan",
+   "entrance": "3rd",
+   "entrance_points": [
+    [
+     -13,
+     -21
+    ]
+   ],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 9,
+   "stalls_drawn": 9,
+   "rows": [
+    [
+     -24.5,
+     -25.4,
+     -14,
+     -25.4,
+     4,
+     0,
+     -1,
+     0.6,
+     "s"
+    ],
+    [
+     -27.5,
+     -16.6,
+     -14.4,
+     -16.6,
+     5,
+     0,
+     1,
+     0.6,
+     ""
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface only",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium; stalls estimated"
+  },
+  {
+   "name": "Yard at 4th and Bluxome",
+   "corner": "4th and Bluxome",
+   "entrance": "4th",
+   "entrance_points": [
+    [
+     -292,
+     14
+    ]
+   ],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 18,
+   "stalls_drawn": 18,
+   "rows": [
+    [
+     -312,
+     11.8,
+     -296,
+     11.8,
+     6,
+     0,
+     -1,
+     0.6,
+     ""
+    ],
+    [
+     -327,
+     21,
+     -308.5,
+     21,
+     7,
+     0,
+     1,
+     0.5,
+     ""
+    ],
+    [
+     -325.3,
+     4.6,
+     -325.3,
+     17,
+     5,
+     -1,
+     0,
+     0.4,
+     ""
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface only, gate closed",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "low; in shadow, stalls estimated"
+  },
+  {
+   "name": "Bank lot, 4th and Brannan",
+   "corner": "4th and Brannan",
+   "entrance": "closed (fenced)",
+   "entrance_points": [],
+   "osm_way": "1119498391",
+   "polygon": [
+    [
+     -291.2,
+     -34.2
+    ],
+    [
+     -291.1,
+     -21.6
+    ],
+    [
+     -290.9,
+     -14.1
+    ],
+    [
+     -313.6,
+     -14.2
+    ],
+    [
+     -317.9,
+     -14.1
+    ],
+    [
+     -291.2,
+     -34.2
+    ]
+   ],
+   "stalls": 3,
+   "stalls_drawn": 3,
+   "rows": [
+    [
+     -313,
+     -17.3,
+     -305,
+     -17.3,
+     3,
+     0,
+     1,
+     0.7,
+     ""
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface only",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "617 Bryant rear",
+   "corner": "Bryant west of 4th",
+   "entrance": "Bryant side drive",
+   "entrance_points": [],
+   "osm_way": "216220339",
+   "polygon": [
+    [
+     -321.6,
+     -243.1
+    ],
+    [
+     -321.5,
+     -233.6
+    ],
+    [
+     -321.5,
+     -217.4
+    ],
+    [
+     -321.3,
+     -194.3
+    ],
+    [
+     -325.9,
+     -194.3
+    ],
+    [
+     -357.4,
+     -194.2
+    ],
+    [
+     -357.5,
+     -210.8
+    ],
+    [
+     -328.9,
+     -210.9
+    ],
+    [
+     -328.9,
+     -212.9
+    ],
+    [
+     -329.1,
+     -243.1
+    ],
+    [
+     -321.6,
+     -243.1
+    ]
+   ],
+   "stalls": 5,
+   "stalls_drawn": 5,
+   "rows": [
+    [
+     -345,
+     -197.5,
+     -331,
+     -197.5,
+     5,
+     0,
+     1,
+     0.7,
+     ""
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, cars",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium; mostly outside the play area"
+  },
+  {
+   "name": "Freelon St yard",
+   "corner": "Freelon west of 4th",
+   "entrance": "Freelon",
+   "entrance_points": [],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 4,
+   "stalls_drawn": 4,
+   "rows": [
+    [
+     -326,
+     -120,
+     -326,
+     -108,
+     4,
+     1,
+     0,
+     0.7,
+     ""
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, cars",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "low"
+  },
+  {
+   "name": "274 Brannan",
+   "corner": "Brannan and De Boom",
+   "entrance": "Brannan and De Boom",
+   "entrance_points": [
+    [
+     325.4,
+     -76
+    ],
+    [
+     325.4,
+     -124
+    ]
+   ],
+   "osm_way": "112775865",
+   "polygon": [
+    [
+     317.6,
+     -125.3
+    ],
+    [
+     333.3,
+     -125.4
+    ],
+    [
+     333.9,
+     -76.4
+    ],
+    [
+     318.0,
+     -76.3
+    ],
+    [
+     317.6,
+     -125.3
+    ]
+   ],
+   "stalls": 16,
+   "stalls_drawn": 16,
+   "rows": [
+    [
+     331,
+     -121,
+     331,
+     -82,
+     16,
+     1,
+     0,
+     0.45,
+     "sn"
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls, cars; gates closed",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "301 Bryant",
+   "corner": "Bryant west of Rincon",
+   "entrance": "Bryant",
+   "entrance_points": [
+    [
+     499,
+     -243
+    ]
+   ],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 11,
+   "stalls_drawn": 11,
+   "rows": [
+    [
+     505.6,
+     -240,
+     505.6,
+     -227,
+     5,
+     1,
+     0,
+     0.7,
+     "s"
+    ],
+    [
+     480.8,
+     -236,
+     480.8,
+     -228.4,
+     3,
+     -1,
+     0,
+     0.7,
+     ""
+    ],
+    [
+     490.4,
+     -236,
+     490.4,
+     -228.4,
+     3,
+     1,
+     0,
+     0.4,
+     ""
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls, cars",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "363 Bryant side lot",
+   "corner": "Bryant east of 2nd",
+   "entrance": "Bryant",
+   "entrance_points": [
+    [
+     354,
+     -186
+    ]
+   ],
+   "osm_way": "147508670",
+   "polygon": [
+    [
+     345.6,
+     -185.2
+    ],
+    [
+     361.4,
+     -184.9
+    ],
+    [
+     362.0,
+     -160.8
+    ],
+    [
+     345.9,
+     -160.4
+    ],
+    [
+     345.8,
+     -179.9
+    ],
+    [
+     345.6,
+     -185.2
+    ]
+   ],
+   "stalls": 7,
+   "stalls_drawn": 7,
+   "rows": [
+    [
+     352.6,
+     -182.5,
+     352.6,
+     -164.5,
+     7,
+     -1,
+     0,
+     0.5,
+     ""
+    ]
+   ],
+   "exists": "OSM; in shadow in the aerial",
+   "drawn_before": "surface only",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "low; stall layout assumed"
+  },
+  {
+   "name": "Federal St yard",
+   "corner": "Federal St end",
+   "entrance": "Federal",
+   "entrance_points": [],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 2,
+   "stalls_drawn": 2,
+   "rows": [],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface only",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "375 Brannan",
+   "corner": "Brannan east of 3rd",
+   "entrance": "Brannan",
+   "entrance_points": [
+    [
+     41,
+     -48
+    ]
+   ],
+   "osm_way": "1169236101",
+   "polygon": [
+    [
+     34.7,
+     -48.0
+    ],
+    [
+     43.4,
+     -48.0
+    ],
+    [
+     52.7,
+     -47.9
+    ],
+    [
+     52.8,
+     -14.4
+    ],
+    [
+     46.9,
+     -18.1
+    ],
+    [
+     46.4,
+     -17.8
+    ],
+    [
+     46.3,
+     -9.1
+    ],
+    [
+     39.1,
+     -8.8
+    ],
+    [
+     31.2,
+     -8.8
+    ],
+    [
+     31.2,
+     -22.4
+    ],
+    [
+     34.6,
+     -22.4
+    ],
+    [
+     34.7,
+     -48.0
+    ]
+   ],
+   "stalls": 21,
+   "stalls_drawn": 21,
+   "rows": [
+    [
+     37.6,
+     -44,
+     37.6,
+     -21,
+     8,
+     -0.84,
+     0.54,
+     0.5,
+     "s"
+    ],
+    [
+     48.2,
+     -43,
+     48.2,
+     -17.5,
+     9,
+     0.77,
+     0.64,
+     0.85,
+     "s"
+    ],
+    [
+     35.8,
+     -13.2,
+     46.3,
+     -13.2,
+     4,
+     0,
+     1,
+     1,
+     "s"
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls at the wrong angle, cars; gate closed",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium; gate shown open [assumed]"
+  },
+  {
+   "name": "Lot behind 41 Stanford",
+   "corner": "Varney Pl side",
+   "entrance": "lane at the south end",
+   "entrance_points": [],
+   "osm_way": null,
+   "polygon": null,
+   "stalls": 12,
+   "stalls_drawn": 12,
+   "rows": [
+    [
+     91.4,
+     -6.5,
+     91.4,
+     24.5,
+     12,
+     1,
+     0,
+     0.85,
+     "s"
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls, cars",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "56 Stanford",
+   "corner": "Stanford, behind 333 Brannan",
+   "entrance": "Stanford (2)",
+   "entrance_points": [
+    [
+     203,
+     42
+    ],
+    [
+     203,
+     57.4
+    ]
+   ],
+   "osm_way": "129176902",
+   "polygon": [
+    [
+     158.1,
+     31.8
+    ],
+    [
+     157.6,
+     41.3
+    ],
+    [
+     158.0,
+     71.1
+    ],
+    [
+     178.1,
+     71.1
+    ],
+    [
+     177.9,
+     65.8
+    ],
+    [
+     203.1,
+     66.0
+    ],
+    [
+     203.4,
+     31.8
+    ],
+    [
+     162.4,
+     31.6
+    ],
+    [
+     158.1,
+     31.8
+    ]
+   ],
+   "stalls": 45,
+   "stalls_drawn": 43,
+   "rows": [
+    [
+     168.5,
+     35.6,
+     202,
+     35.6,
+     13,
+     0,
+     -1,
+     0.8,
+     "sn"
+    ],
+    [
+     166,
+     47,
+     177.5,
+     47,
+     4,
+     0,
+     1,
+     0.8,
+     "n"
+    ],
+    [
+     166,
+     52.3,
+     177.5,
+     52.3,
+     4,
+     0,
+     -1,
+     0.8,
+     "n"
+    ],
+    [
+     182,
+     45.6,
+     198,
+     45.6,
+     6,
+     0,
+     1,
+     0.7,
+     "n"
+    ],
+    [
+     191.5,
+     51,
+     201.5,
+     51,
+     4,
+     0,
+     -1,
+     0.3,
+     ""
+    ],
+    [
+     186.4,
+     62.2,
+     203,
+     62.2,
+     6,
+     0,
+     1,
+     0.8,
+     "sn"
+    ],
+    [
+     162.5,
+     68.3,
+     178.5,
+     68.3,
+     6,
+     0,
+     1,
+     0.7,
+     "s"
+    ]
+   ],
+   "exists": "yes, sold online 2026",
+   "drawn_before": "surface, stalls, cars; fence closed",
+   "drawn_now": true,
+   "sources": [
+    "https://spothero.com/destination/san-francisco/153-townsend-street-parking",
+    "https://spothero.com/destination/san-francisco/136-townsend-street-parking"
+   ],
+   "confidence": "high"
+  },
+  {
+   "name": "Pier 40 lot",
+   "corner": "Embarcadero at Townsend",
+   "entrance": "Embarcadero, between the white walls",
+   "entrance_points": [
+    [
+     517.5,
+     198.5
+    ]
+   ],
+   "osm_way": "475154470",
+   "polygon": [
+    [
+     532.5,
+     244.1
+    ],
+    [
+     566.1,
+     272.9
+    ],
+    [
+     565.7,
+     266.1
+    ],
+    [
+     578.5,
+     250.5
+    ],
+    [
+     577.8,
+     243.9
+    ],
+    [
+     546.0,
+     217.0
+    ],
+    [
+     546.3,
+     223.4
+    ],
+    [
+     539.2,
+     229.2
+    ],
+    [
+     531.3,
+     238.1
+    ],
+    [
+     532.5,
+     244.1
+    ]
+   ],
+   "stalls": 48,
+   "stalls_drawn": 47,
+   "rows": [
+    [
+     549.3,
+     220.9,
+     581.3,
+     249.4,
+     18,
+     0.665,
+     -0.747,
+     0.5,
+     "s"
+    ],
+    [
+     543.8,
+     232.9,
+     570.3,
+     255.9,
+     14,
+     0.665,
+     -0.747,
+     0.35,
+     ""
+    ],
+    [
+     537.6,
+     244.5,
+     567.3,
+     270.4,
+     15,
+     -0.665,
+     0.747,
+     0.5,
+     "s"
+    ]
+   ],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface, stalls, cars",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "260 Townsend side lot",
+   "corner": "Townsend west of Lusk",
+   "entrance": "Townsend",
+   "entrance_points": [
+    [
+     -189,
+     116
+    ]
+   ],
+   "osm_way": "311723348",
+   "polygon": [
+    [
+     -181.9,
+     92.8
+    ],
+    [
+     -195.8,
+     92.9
+    ],
+    [
+     -195.5,
+     117.0
+    ],
+    [
+     -181.7,
+     116.9
+    ],
+    [
+     -181.9,
+     92.8
+    ]
+   ],
+   "stalls": 5,
+   "stalls_drawn": 5,
+   "rows": [
+    [
+     -191,
+     99,
+     -191,
+     111.5,
+     5,
+     -1,
+     0,
+     0.4,
+     ""
+    ]
+   ],
+   "exists": "OSM, checked Apr 2023",
+   "drawn_before": "surface only",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "low; stall layout assumed"
+  },
+  {
+   "name": "Yard at 4th and Townsend",
+   "corner": "4th and Townsend",
+   "entrance": "closed (walled)",
+   "entrance_points": [],
+   "osm_way": "216223191",
+   "polygon": [
+    [
+     -265.9,
+     107.1
+    ],
+    [
+     -265.9,
+     117.1
+    ],
+    [
+     -253.5,
+     116.8
+    ],
+    [
+     -246.4,
+     116.7
+    ],
+    [
+     -246.1,
+     97.2
+    ],
+    [
+     -250.8,
+     94.3
+    ],
+    [
+     -254.4,
+     91.5
+    ],
+    [
+     -257.8,
+     96.1
+    ],
+    [
+     -264.1,
+     104.6
+    ],
+    [
+     -265.9,
+     107.1
+    ]
+   ],
+   "stalls": 2,
+   "stalls_drawn": 2,
+   "rows": [],
+   "exists": "yes (aerial)",
+   "drawn_before": "surface only",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "medium"
+  },
+  {
+   "name": "Delancey St bays",
+   "corner": "Delancey south of Brannan",
+   "entrance": "street",
+   "entrance_points": [],
+   "osm_way": "1174904716",
+   "polygon": [
+    [
+     542.4,
+     -41.2
+    ],
+    [
+     547.8,
+     -41.1
+    ],
+    [
+     547.6,
+     -28.1
+    ],
+    [
+     542.2,
+     -28.2
+    ],
+    [
+     542.4,
+     -41.2
+    ]
+   ],
+   "stalls": 28,
+   "stalls_drawn": 23,
+   "rows": [
+    [
+     545.2,
+     -40.6,
+     545.2,
+     -28.4,
+     5,
+     -1,
+     0,
+     0.6,
+     ""
+    ],
+    [
+     545.2,
+     -19.6,
+     545.2,
+     -5.2,
+     6,
+     -1,
+     0,
+     0.6,
+     ""
+    ],
+    [
+     545.2,
+     1.4,
+     545.2,
+     13.6,
+     5,
+     -1,
+     0,
+     0.6,
+     ""
+    ],
+    [
+     545.2,
+     16.6,
+     545.2,
+     33.6,
+     7,
+     -1,
+     0,
+     0.6,
+     ""
+    ]
+   ],
+   "exists": "OSM and aerial",
+   "drawn_before": "surface; cars parallel, wrong way round",
+   "drawn_now": true,
+   "sources": [],
+   "confidence": "high"
+  }
+ ],
+ "garages": [
+  {
+   "name": "148 Townsend",
+   "x": 126,
+   "z": 118.2,
+   "faces": [
+    0,
+    1
+   ],
+   "clearance": "6'-8\"",
+   "use": "public",
+   "sources": [
+    "https://www.spothero.com/facility/94893/148-townsend-st-4-parking"
+   ],
+   "confidence": "high; valet, weekdays 7 am to 5 pm"
+  },
+  {
+   "name": "136 Townsend",
+   "x": 167,
+   "z": 118.75,
+   "faces": [
+    0,
+    1
+   ],
+   "clearance": null,
+   "use": "public",
+   "sources": [
+    "https://spothero.com/destination/san-francisco/136-townsend-street-parking"
+   ],
+   "confidence": "high; height limit not found"
+  },
+  {
+   "name": "475 Brannan",
+   "x": -211.9,
+   "z": -46.6,
+   "faces": [
+    0,
+    -1
+   ],
+   "clearance": null,
+   "use": "public",
+   "sources": [
+    "https://spothero.com/destination/san-francisco/470-brannan-street-parking"
+   ],
+   "confidence": "high"
+  },
+  {
+   "name": "The Beacon, west",
+   "x": -150.45,
+   "z": 153.4,
+   "faces": [
+    1,
+    0
+   ],
+   "clearance": null,
+   "use": "public",
+   "sources": [
+    "https://spothero.com/destination/san-francisco/470-brannan-street-parking"
+   ],
+   "confidence": "OSM entrance; which one is public not confirmed"
+  },
+  {
+   "name": "The Beacon, east",
+   "x": -129.4,
+   "z": 154.8,
+   "faces": [
+    -1,
+    0
+   ],
+   "clearance": null,
+   "use": "public",
+   "sources": [
+    "https://spothero.com/destination/san-francisco/470-brannan-street-parking"
+   ],
+   "confidence": "OSM entrance; which one is public not confirmed"
+  },
+  {
+   "name": "153 Townsend",
+   "x": 146.4,
+   "z": 142.8,
+   "faces": [
+    0,
+    -1
+   ],
+   "clearance": null,
+   "use": "public",
+   "sources": [
+    "https://spothero.com/destination/san-francisco/153-townsend-street-parking"
+   ],
+   "confidence": "garage confirmed, place of the door along the front assumed"
+  },
+  {
+   "name": "4th St, 601 4th",
+   "x": -288.45,
+   "z": 72,
+   "faces": [
+    1,
+    0
+   ],
+   "clearance": "10'-0\"",
+   "use": "garage",
+   "sources": [],
+   "confidence": "OSM parking_entrance"
+  },
+  {
+   "name": "Bluxome St",
+   "x": -314.4,
+   "z": 45.55,
+   "faces": [
+    0,
+    -1
+   ],
+   "clearance": null,
+   "use": "garage",
+   "sources": [],
+   "confidence": "OSM parking_entrance"
+  },
+  {
+   "name": "555 4th, Freelon St",
+   "x": -221.4,
+   "z": -133.9,
+   "faces": [
+    0,
+    1
+   ],
+   "clearance": "7'-11\"",
+   "use": "resident",
+   "sources": [],
+   "confidence": "OSM parking_entrance"
+  },
+  {
+   "name": "200 Brannan",
+   "x": 526,
+   "z": -75.65,
+   "faces": [
+    0,
+    1
+   ],
+   "clearance": null,
+   "use": "resident",
+   "sources": [],
+   "confidence": "OSM parking_entrance"
+  },
+  {
+   "name": "Delancey St",
+   "x": 565.35,
+   "z": 8,
+   "faces": [
+    -1,
+    0
+   ],
+   "clearance": null,
+   "use": "resident",
+   "sources": [],
+   "confidence": "OSM parking_entrance"
+  },
+  {
+   "name": "Brannan St, Bayside",
+   "x": 634.6,
+   "z": -50.95,
+   "faces": [
+    0,
+    -1
+   ],
+   "clearance": "6'-8\"",
+   "use": "resident",
+   "sources": [],
+   "confidence": "OSM parking_entrance"
+  },
+  {
+   "name": "2 Townsend, Colin P Kelly",
+   "x": 383.5,
+   "z": 31,
+   "faces": [
+    -1,
+    0
+   ],
+   "clearance": null,
+   "use": "garage",
+   "sources": [],
+   "confidence": "garage confirmed from the aerial, place of the door assumed"
+  }
+ ],
+ "left_out": [
+  {
+   "what": "625 2nd St",
+   "why": "a parking company is registered there, no garage door found"
+  },
+  {
+   "what": "Bayside Village gates at (588,-133), (642,-93), (701,-220), (743,-165)",
+   "why": "already drawn as gates"
+  },
+  {
+   "what": "Brannan towers garage (465,-24)",
+   "why": "reached by a private drive, no wall to put it on"
+  },
+  {
+   "what": "Underground parking point (219,60)",
+   "why": "OSM gives no entrance"
+  },
+  {
+   "what": "Parking under the Bryant ramp (386..448,-316..-258)",
+   "why": "under the ramp, mostly outside, not visible"
+  },
+  {
+   "what": "Caltrans and Bryant St lots under I-80, z below -293",
+   "why": "outside the play area; none inside"
+  },
+  {
+   "what": "Harbor and ballpark lots z above 312",
+   "why": "outside the play area; left as they were"
+  },
+  {
+   "what": "Yard of the Giants (315..370,281..324)",
+   "why": "private yard, empty in the aerial, no stalls"
+  },
+  {
+   "what": "2 Townsend roof deck",
+   "why": "12 m up; its cars had been standing inside the building and are gone"
+  },
+  {
+   "what": "400 3rd St lot",
+   "why": "north of Bryant, outside"
+  }
+ ],
+ "sources": [
+  "OpenStreetMap contributors (ODbL), local extract",
+  "USGS NAIP aerial, public domain"
+ ]
+}

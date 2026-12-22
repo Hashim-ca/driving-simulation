@@ -1,0 +1,1463 @@
+[
+ {
+  "id": "B122",
+  "wall": "#b8aa92",
+  "trim": "#8a8076",
+  "material": "stucco",
+  "windows": "ribbon",
+  "floors": 2,
+  "features": [
+   "roll_up_door"
+  ],
+  "note": "Plain beige two-storey front; pale metal roll-up doors covered in graffiti at street level.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/5e1a238f-0ab9-4090-96f7-5063089e6f43",
+  "conf": "medium"
+ },
+ {
+  "id": "B124",
+  "wall": "#3c3c42",
+  "trim": "#2a2a2e",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 2,
+  "note": "Near-black two-storey front beside 512 Brannan; ficus trees in front.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/5e1a238f-0ab9-4090-96f7-5063089e6f43",
+  "conf": "low"
+ },
+ {
+  "id": "B132",
+  "wall": "#3f4043",
+  "trim": "#2b2c2e",
+  "material": "stucco",
+  "windows": "few",
+  "floors": 1,
+  "note": "Flat charcoal single-storey shopfront; white sign letters flanked by bright green crosses.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/5e1a238f-0ab9-4090-96f7-5063089e6f43",
+  "conf": "medium"
+ },
+ {
+  "id": "B117",
+  "wall": "#b9b2a6",
+  "trim": "#4d5f78",
+  "material": "concrete",
+  "windows": "industrial_grid",
+  "floors": 5,
+  "note": "Greige concrete loft block broken up by full-height slate-blue vertical bays; large multi-pane windows; dark charcoal ground floor.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/5e1a238f-0ab9-4090-96f7-5063089e6f43",
+  "conf": "medium"
+ },
+ {
+  "id": "B119",
+  "wall": "#a0643f",
+  "trim": "#3a3a3a",
+  "windows": "few",
+  "floors": 1,
+  "note": "Low modern pavilion clad in copper-brown panels, dark door openings, planted court beside it. The new glass office next door (505 Brannan) has a different look, see report.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/5e1a238f-0ab9-4090-96f7-5063089e6f43",
+  "conf": "medium"
+ },
+ {
+  "id": "B014",
+  "wall": "#b39a78",
+  "trim": "#6e5a45",
+  "windows": "few",
+  "floors": 1,
+  "note": "Tan single-storey former bank, brown fascia band, dark glazed corner entry, surface parking around it.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/955f3673-b3fe-4cd0-a11f-28012f7da564",
+  "conf": "high"
+ },
+ {
+  "id": "B266",
+  "wall": "#2f3437",
+  "trim": "#e6e4dc",
+  "windows": "garage",
+  "floors": 2,
+  "features": [
+   "mural",
+   "billboard"
+  ],
+  "note": "Whole front is a black, white and teal mural; two stacked billboards on the west side; mural carries on along the long low side wall in pale blue and white.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/538e6f98-78c1-4b6c-83f7-37bc0b824903",
+  "conf": "high"
+ },
+ {
+  "id": "B221",
+  "wall": "#b9a88c",
+  "trim": "#2b4f94",
+  "material": "stucco",
+  "windows": "few",
+  "floors": 1,
+  "features": [
+   "roll_up_door"
+  ],
+  "note": "Post office: beige band above, royal-blue base and blue roll-up doors between beige piers, white-and-blue signs, flagpole.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/ac4621f9-f9e6-4384-b580-7c8011401775",
+  "conf": "high"
+ },
+ {
+  "id": "B236",
+  "wall": "#3a3d40",
+  "trim": "#6b5648",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "note": "Charcoal front with tall multi-pane windows in dark frames; row of small street trees.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/ac4621f9-f9e6-4384-b580-7c8011401775",
+  "conf": "high"
+ },
+ {
+  "id": "B241",
+  "wall": "#a8794a",
+  "trim": "#2c2a28",
+  "material": "brick",
+  "windows": "arched",
+  "floors": 2,
+  "note": "Golden-brown brick with a run of large round-headed openings filled with dark glazing; tall fan palms in front; pale street number high on the wall.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/0522bbc8-7a41-469b-9180-36475a779dc9",
+  "conf": "high"
+ },
+ {
+  "id": "B219",
+  "wall": "#c9ccce",
+  "trim": "#4b5663",
+  "material": "corrugated",
+  "windows": "few",
+  "floors": 1,
+  "note": "Light grey corrugated-metal gable over a slate-blue painted base; Zoe St side wall is slate blue with small square windows.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/0522bbc8-7a41-469b-9180-36475a779dc9",
+  "conf": "high"
+ },
+ {
+  "id": "B200",
+  "wall": "#aeb6bf",
+  "trim": "#dfe3e6",
+  "material": "concrete",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "note": "Pale blue-grey painted concrete, fluted full-height pilasters rising above the parapet, wide multi-pane windows with white frames, magenta sign letters.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/b4f16172-aef0-46b5-b38a-c37c50edb09e",
+  "conf": "high"
+ },
+ {
+  "id": "B256",
+  "wall": "#8c4a38",
+  "trim": "#2f2622",
+  "material": "brick",
+  "windows": "punched",
+  "floors": 2,
+  "features": [
+   "awning"
+  ],
+  "note": "Small red-brick bar building, dark timber front, covered dark-timber parklet with fairy-light style decoration in the kerb lane.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/43727b99-3dad-42e5-ba5a-ad83fa371395",
+  "conf": "medium"
+ },
+ {
+  "id": "B280",
+  "wall": "#ddd2ba",
+  "trim": "#3a3d44",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 3,
+  "features": [
+   "balconies"
+  ],
+  "note": "Ritch St face is cream with small square windows and one black iron balcony; the Brannan wall is dark charcoal behind big ficus trees.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/1613f8d9-81f7-4f33-ba0d-bee29ef729d0",
+  "conf": "medium"
+ },
+ {
+  "id": "B277",
+  "wall": "#3c4560",
+  "trim": "#8a6a4a",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 2,
+  "note": "Dark navy front, clay-tile coping, round-arched entry with a patterned fanlight, tall bronze-framed windows.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/3c04b072-03b6-490c-a061-1188b97bf6d8",
+  "conf": "high"
+ },
+ {
+  "id": "B271",
+  "wall": "#c6c8c4",
+  "trim": "#2b2b2d",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 2,
+  "features": [
+   "awning",
+   "roll_up_door"
+  ],
+  "note": "Light grey upper floor, black base, black awnings with white lettering, wide dark garage door.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/3c04b072-03b6-490c-a061-1188b97bf6d8",
+  "conf": "medium"
+ },
+ {
+  "id": "B227",
+  "wall": "#c9c7bd",
+  "trim": "#2b2b2d",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 2,
+  "features": [
+   "awning"
+  ],
+  "note": "Corner of 3rd and Brannan: pale warm-grey upper floor, black base band and row of black awnings with white lettering on both streets.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/f5219d18-0553-42fc-abc1-9bf7894a1a28",
+  "conf": "high"
+ },
+ {
+  "id": "B142",
+  "wall": "#e4dcc6",
+  "trim": "#4a5a52",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Cream stucco with chamfered corner, very large multi-pane windows in dark green-grey frames, barred basement vents; dense ficus canopy hides much of the front.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/955f3673-b3fe-4cd0-a11f-28012f7da564",
+  "conf": "high"
+ },
+ {
+  "id": "B137",
+  "wall": "#c99a58",
+  "trim": "#5f8794",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 4,
+  "features": [
+   "cornice"
+  ],
+  "note": "Ochre walls with banded pilasters, blue-grey window frames, cornice and entry columns; set-back top floor in brick-red metal siding with white windows; darker ochre base with louvred vents; red-lined garage door at the east end.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/ac4621f9-f9e6-4384-b580-7c8011401775",
+  "conf": "high"
+ },
+ {
+  "id": "B148",
+  "wall": "#c4a878",
+  "trim": "#6e5a44",
+  "material": "stucco",
+  "windows": "ribbon",
+  "floors": 2,
+  "note": "Plain buff front with two continuous window bands, thin slab canopy over a dark recessed entry, three flagpoles on the parapet.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/b4f16172-aef0-46b5-b38a-c37c50edb09e",
+  "conf": "high"
+ },
+ {
+  "id": "B192",
+  "wall": "#5b5c5f",
+  "trim": "#a9a79f",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "features": [
+   "cornice"
+  ],
+  "note": "Dark grey front with paler grey panels in the parapet frieze, wide white-framed multi-pane windows, black entry portals.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/43727b99-3dad-42e5-ba5a-ad83fa371395",
+  "conf": "high"
+ },
+ {
+  "id": "B247",
+  "wall": "#a9b27a",
+  "trim": "#cf6f3a",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "note": "Sage-green upper storey over a bright orange ground floor; white multi-pane windows; wraps the Ritch St corner.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/3c04b072-03b6-490c-a061-1188b97bf6d8",
+  "conf": "high"
+ },
+ {
+  "id": "B264",
+  "wall": "#b9bbb8",
+  "trim": "#8c4a36",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 2,
+  "note": "Narrow pale-grey front with a small red clay-tile roof edge and dark doors.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/3c04b072-03b6-490c-a061-1188b97bf6d8",
+  "conf": "medium"
+ },
+ {
+  "id": "B252",
+  "wall": "#d3cfc0",
+  "trim": "#4a4b4d",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 2,
+  "features": [
+   "awning"
+  ],
+  "note": "Off-white upper floor, charcoal ground floor over a red-brick plinth, black sign panel, long covered parklet with orange trim on Brannan.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/a49698c5-feff-4f4a-b986-369715a89863",
+  "conf": "high"
+ },
+ {
+  "id": "B201",
+  "wall": "#e2dfd2",
+  "trim": "#5a5f66",
+  "material": "concrete",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "features": [
+   "cornice"
+  ],
+  "note": "Two very tall storeys in off-white with dark grey window bays and flat pilasters, dark parapet line, hedge along the base.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/1ac660f5-f39d-41e9-83c7-8f5ec39bfbb6",
+  "conf": "high"
+ },
+ {
+  "id": "B194",
+  "wall": "#dcb964",
+  "trim": "#6b7379",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "note": "Warm yellow stucco, wide white-framed grouped windows, one projecting grey metal bay carried on a V-shaped brace above the entry, slightly paler base.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/f5219d18-0553-42fc-abc1-9bf7894a1a28",
+  "conf": "high"
+ },
+ {
+  "id": "B155",
+  "wall": "#5a443d",
+  "trim": "#c9b795",
+  "material": "painted_brick",
+  "windows": "punched",
+  "floors": 3,
+  "features": [
+   "fire_escape",
+   "cornice",
+   "billboard"
+  ],
+  "note": "Dark chocolate-brown upper floors with shallow-arched white windows, beige ground floor with brown pilasters, black fire escapes, blue sign, rooftop billboard.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/86dca72a-0c59-44f3-b4f5-6b5543f4af8f",
+  "conf": "high"
+ },
+ {
+  "id": "B312",
+  "wall": "#2c2f31",
+  "trim": "#1d1f20",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "features": [
+   "roll_up_door"
+  ],
+  "note": "Almost black two-storey front with dark multi-pane glazing.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/86dca72a-0c59-44f3-b4f5-6b5543f4af8f",
+  "conf": "medium"
+ },
+ {
+  "id": "B182",
+  "wall": "#dfdacb",
+  "trim": "#b8b2a4",
+  "material": "stucco",
+  "windows": "few",
+  "floors": 2,
+  "features": [
+   "roof_deck"
+  ],
+  "note": "Off-white; long blank north wall beside a parking lot, tall narrow glazed openings on 3rd, planting visible on the roof.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/f52f711f-5acc-4a14-adfe-9863026a9131",
+  "conf": "medium"
+ },
+ {
+  "id": "B146",
+  "wall": "#a9a59c",
+  "trim": "#5b5d5e",
+  "material": "concrete",
+  "windows": "industrial_grid",
+  "floors": 6,
+  "features": [
+   "fire_escape",
+   "cornice"
+  ],
+  "note": "Light warm-grey concrete frame filled with huge blue-green multi-pane steel windows, dark grey storefront band, dark cornice, fire escape on 3rd, row of roof flags.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/e5fa7a7e-7489-4762-ac1e-7d567f7da5bf",
+  "conf": "high"
+ },
+ {
+  "id": "B213",
+  "wall": "#9a5038",
+  "trim": "#d8d2c4",
+  "material": "brick",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Red brick piers, wide bands of pale-framed multi-pane windows, thin tan cornice.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/e5fa7a7e-7489-4762-ac1e-7d567f7da5bf",
+  "conf": "high"
+ },
+ {
+  "id": "B302",
+  "wall": "#a3573b",
+  "trim": "#c8a878",
+  "material": "brick",
+  "windows": "punched",
+  "floors": 3,
+  "features": [
+   "fire_escape",
+   "cornice",
+   "awning"
+  ],
+  "note": "Orange-red brick, tan bracketed cornice, central fire escape, burnt-orange awning with neon in the window, black shopfront next to it.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/e5fa7a7e-7489-4762-ac1e-7d567f7da5bf",
+  "conf": "high"
+ },
+ {
+  "id": "B008",
+  "wall": "#c4b9a6",
+  "trim": "#7c2f2a",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 4,
+  "note": "Greige zigzag bays with big horizontal-pane windows in dark red frames, small curved eaves; ground floor clad in multicoloured slate tile (ochre, grey, green).",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/53337cd6-4b25-4887-bc37-e30a2e88f30b",
+  "conf": "high"
+ },
+ {
+  "id": "B021",
+  "wall": "#e6e2d6",
+  "trim": "#2a2624",
+  "material": "stucco",
+  "windows": "bay",
+  "floors": 2,
+  "features": [
+   "cornice"
+  ],
+  "note": "White upper storey with an angled bay and bracketed cornice over a black timber bar front.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/53337cd6-4b25-4887-bc37-e30a2e88f30b",
+  "conf": "medium"
+ },
+ {
+  "id": "B316",
+  "wall": "#ddd0a8",
+  "trim": "#3a3a3c",
+  "material": "wood",
+  "windows": "bay",
+  "floors": 3,
+  "features": [
+   "fire_escape",
+   "cornice"
+  ],
+  "note": "Pale yellow-cream bay-windowed flats over a dark grey-black shopfront with red and blue neon.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/53337cd6-4b25-4887-bc37-e30a2e88f30b",
+  "conf": "medium"
+ },
+ {
+  "id": "B293",
+  "wall": "#d8cba6",
+  "trim": "#6e5638",
+  "material": "wood",
+  "windows": "bay",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Cream Italianate front with two angled bays, brown bracketed cornice, arched door, bright red shop sign band.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/53337cd6-4b25-4887-bc37-e30a2e88f30b",
+  "conf": "medium"
+ },
+ {
+  "id": "B313",
+  "wall": "#dfd3a9",
+  "trim": "#3f4a52",
+  "material": "wood",
+  "windows": "bay",
+  "floors": 2,
+  "features": [
+   "cornice"
+  ],
+  "note": "Cream upper floor with shallow bays and gold window trim; dark slate shopfront.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/53337cd6-4b25-4887-bc37-e30a2e88f30b",
+  "conf": "medium"
+ },
+ {
+  "id": "B273",
+  "wall": "#2b2b2d",
+  "trim": "#b0342c",
+  "windows": "few",
+  "floors": 3,
+  "note": "Black block set behind a fenced lot, small red sign mark near the top.",
+  "seen": "photo",
+  "src": "https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/0c30ff3b-ff74-46a5-85ae-043a03410e13",
+  "conf": "low"
+ },
+ {
+  "id": "B154",
+  "wall": "#b39a78",
+  "trim": "#5b6470",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "note": "Tan Art Deco front, pale gold shield ornaments at the top of each pier, large blue-grey multi-pane windows, scalloped arched entry; north and south flank walls are pale yellow.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1566 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B149",
+  "wall": "#94694a",
+  "trim": "#3b3330",
+  "material": "brick",
+  "windows": "punched",
+  "floors": 4,
+  "features": [
+   "fire_escape",
+   "cornice"
+  ],
+  "note": "Brown-tan brick, patterned brick bands, castellated parapet, dark double-hung windows, black fire escapes, thin dark canopy over the entry.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1561 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B181",
+  "wall": "#b0583a",
+  "trim": "#7a3d2a",
+  "material": "brick",
+  "note": "Orange-red brick, notched brick pilaster caps standing above the parapet.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1566 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B172",
+  "wall": "#8f3b2c",
+  "trim": "#c3c8cc",
+  "material": "stucco",
+  "windows": "bay",
+  "floors": 5,
+  "features": [
+   "balconies",
+   "cornice"
+  ],
+  "note": "Brick-red stucco with black-framed projecting window boxes and small black balconies; the 3rd and Townsend corner is pale grey panel with big grid windows under a wide dark flat eave; light grey shop base.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1556 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B210",
+  "wall": "#b08f45",
+  "trim": "#6a4552",
+  "material": "stucco",
+  "windows": "few",
+  "floors": 2,
+  "features": [
+   "roll_up_door"
+  ],
+  "note": "Mustard-yellow walls between purple-brown brick piers, small red clay-tile eave, corner-store sign, metal roll-up door.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1550 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B311",
+  "wall": "#7a3a2e",
+  "trim": "#5b5f62",
+  "windows": "curtain",
+  "note": "Dark red-brown panel walls with a fully glazed corner bay and thin horizontal metal sunshades; dark glass ground floor.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1546 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B135",
+  "wall": "#b9b3a8",
+  "trim": "#4a4442",
+  "material": "concrete",
+  "windows": "punched",
+  "features": [
+   "balconies"
+  ],
+  "note": "Pale grey-beige concrete frames with wide dark windows, dark bronze glass corner bays, thin rust-red eave line, brick-red podium with street awnings; 7 to 16 storeys.",
+  "seen": "photo",
+  "src": "https://www.sgh.com/project/the-beacon/ ; KartaView sequence 2057142 frame 1550 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B136",
+  "wall": "#b9b3a8",
+  "trim": "#4a4442",
+  "material": "concrete",
+  "windows": "punched",
+  "features": [
+   "balconies"
+  ],
+  "note": "Same scheme as the east half: pale concrete, dark bronze glass bays, rust-red eaves, brick-red podium; 7 to 16 storeys.",
+  "seen": "photo",
+  "src": "https://www.sgh.com/project/the-beacon/",
+  "conf": "medium"
+ },
+ {
+  "id": "B059",
+  "wall": "#e3e5e6",
+  "trim": "#c3c8cc",
+  "material": "stucco",
+  "windows": "arched",
+  "floors": 3,
+  "note": "White recessed panels between pale blue-grey piers, tall multi-pane windows, round-arched on the top floor; matching clock tower with black dials and a pale gold pyramid spire.",
+  "seen": "photo",
+  "src": "https://www.dbarchitect.com/projects/clock-tower-lofts ; KartaView sequence 2057142 frame 1472 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B060",
+  "wall": "#dedbd2",
+  "trim": "#3f5357",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 7,
+  "features": [
+   "cornice"
+  ],
+  "note": "Off-white, strongly vertical piers, dark teal-black windows, grey ornamental panels near the top, slightly wider lower block.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1472 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B066",
+  "wall": "#b07d58",
+  "trim": "#50545a",
+  "material": "brick",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Orange-tan painted piers and cornice, buff brick panels, dark grey spandrels and dark window frames.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1472 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B084",
+  "wall": "#a65f42",
+  "trim": "#4a4a4c",
+  "material": "painted_brick",
+  "windows": "punched",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Terracotta-coloured walls, dark grey projecting cornice, tall narrow windows.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1480 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B101",
+  "wall": "#a58a66",
+  "trim": "#d6cdb8",
+  "material": "brick",
+  "windows": "bay",
+  "floors": 4,
+  "features": [
+   "cornice",
+   "ghost_sign"
+  ],
+  "note": "Buff-brown brick with metal-trimmed bays, pale dentilled cornice above the shopfront; faded painted lettering and a red band on the exposed north side wall.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1472 (street photo, 2019-11-24) ; KartaView sequence 2057142 frame 1480 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B073",
+  "wall": "#9c5f42",
+  "trim": "#3d3f42",
+  "material": "brick",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "note": "Orange-brown brick with stepped piers, large multi-pane windows, flagpole.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1480 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B072",
+  "wall": "#8e4f3a",
+  "trim": "#3f5563",
+  "material": "brick",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "note": "Red-brown brick with very large blue-tinted multi-pane windows, corner of South Park.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1485 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B083",
+  "wall": "#8d8e90",
+  "trim": "#5a4030",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Mid-grey stucco, chamfered corner, dentilled cornice, shallow-arched dark sash windows, brown timber shopfronts. Seen on the corner building, 525 2nd.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1485 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B080",
+  "wall": "#efeeea",
+  "trim": "#2f3a3a",
+  "material": "stucco",
+  "windows": "few",
+  "floors": 1,
+  "note": "Bright white single-storey shopfront; the tall side wall of its neighbour above it is black with a large teal graphic.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1485 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B086",
+  "wall": "#eceae3",
+  "trim": "#3b3b3b",
+  "material": "wood",
+  "windows": "bay",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "White with crisp bay windows and deep bracketed cornices; dark ground-floor shopfront.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1489 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B077",
+  "wall": "#8f9ba1",
+  "trim": "#a8492f",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "features": [
+   "cornice"
+  ],
+  "note": "Blue-grey upper front, orange-red window frames, white bracketed cornice with a small gable.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1489 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B063",
+  "wall": "#c4b48f",
+  "trim": "#4b4a48",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "note": "Sand-beige with rounded pier tops carrying cross-shaped ornaments, wide dark-framed multi-pane windows, ivy over the north corner.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1493 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B064",
+  "wall": "#a6a69f",
+  "trim": "#d9d3c2",
+  "material": "concrete",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Grey with a cream cornice and belt course; ground floor of tall round arches with dark multi-pane glazing; set-back dark penthouse.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1489 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B175",
+  "wall": "#8f938f",
+  "trim": "#45494b",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 6,
+  "features": [
+   "cornice"
+  ],
+  "note": "Grey with charcoal bands and base, chamfered corner, dark wide overhanging eave.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1497 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B173",
+  "wall": "#874a37",
+  "trim": "#d5cfc2",
+  "material": "brick",
+  "windows": "punched",
+  "floors": 6,
+  "features": [
+   "cornice"
+  ],
+  "note": "Dark red brick with cream stone belt courses and sills, regular sash windows.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1497 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B160",
+  "wall": "#b07448",
+  "trim": "#7a2f2c",
+  "material": "brick",
+  "windows": "arched",
+  "floors": 5,
+  "features": [
+   "fire_escape",
+   "awning"
+  ],
+  "note": "Orange-brown brick; the lower floors facing Brannan are painted in a grey band above a dark red base; small shallow-arched windows, black fire escapes, dark green corner awning.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1497 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B143",
+  "wall": "#b9774c",
+  "trim": "#5a5c5c",
+  "material": "brick",
+  "windows": "arched",
+  "floors": 4,
+  "features": [
+   "fire_escape"
+  ],
+  "note": "Orange-tan brick, narrow shallow-arched windows, charcoal-painted ground floor with white-screened openings, black fire escapes.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1508 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B147",
+  "wall": "#b87d52",
+  "trim": "#2f4a4c",
+  "material": "brick",
+  "windows": "industrial_grid",
+  "floors": 4,
+  "features": [
+   "balconies"
+  ],
+  "note": "Patterned orange-tan brick with tall dark-teal metal windows and black railings; planted fenced strip along 2nd.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1512 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B165",
+  "wall": "#7d4235",
+  "trim": "#ddd6c4",
+  "material": "brick",
+  "windows": "punched",
+  "floors": 3,
+  "note": "Dark red brick, white belt course, cream painted base.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1508 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B203",
+  "wall": "#989186",
+  "trim": "#3a3d40",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 3,
+  "note": "Grey-beige scored like stone blocks, carved crest over a black entry, big dark-framed grid windows.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1512 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B191",
+  "wall": "#aaa69d",
+  "trim": "#4a6272",
+  "material": "concrete",
+  "windows": "industrial_grid",
+  "floors": 6,
+  "features": [
+   "fire_escape"
+  ],
+  "note": "Pale warm-grey with large blue-tinted grid windows and a black fire escape on the south end.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1512 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B159",
+  "wall": "#ae8a58",
+  "trim": "#efe9da",
+  "material": "brick",
+  "windows": "few",
+  "floors": 1,
+  "features": [
+   "cornice"
+  ],
+  "note": "Yellow-brown patterned brick with large white painted lettering across the parapet.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1512 (street photo, 2019-11-24)",
+  "conf": "high"
+ },
+ {
+  "id": "B138",
+  "wall": "#cfc3ab",
+  "trim": "#7f9bb0",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Beige residential tower and lower wings with blue-glass bay stacks and white-railed balconies.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1508 (street photo, 2019-11-24)",
+  "conf": "medium"
+ },
+ {
+  "id": "B151",
+  "wall": "#96553d",
+  "trim": "#2f3e48",
+  "material": "brick",
+  "windows": "arched",
+  "floors": 6,
+  "features": [
+   "fire_escape",
+   "ghost_sign"
+  ],
+  "note": "Red-brown brick with a curved gable; black painted band with white \"Townsend Bldg.\" letters at the top of the pictured wall; dark blue-grey arched windows, metal downpipes and fire escape.",
+  "seen": "photo",
+  "src": "https://www.webcor.com/projects/123-townsend",
+  "conf": "high"
+ },
+ {
+  "id": "B180",
+  "wall": "#7d4a3a",
+  "trim": "#2c3138",
+  "material": "brick",
+  "windows": "punched",
+  "floors": 6,
+  "note": "Dark red brick front with wide shallow-arched openings and dark windows; the exposed side wall is paler tan brick with narrow arched windows.",
+  "seen": "photo",
+  "src": "https://transwestern.com/property/139-townsend-st",
+  "conf": "high"
+ },
+ {
+  "id": "B184",
+  "wall": "#c3c4c0",
+  "trim": "#3a3c3e",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "features": [
+   "fire_escape"
+  ],
+  "note": "Pale grey neighbour at the edge of the 139 Townsend photo: multi-pane windows and black fire escapes.",
+  "seen": "photo",
+  "src": "https://transwestern.com/property/139-townsend-st",
+  "conf": "low"
+ },
+ {
+  "id": "B000",
+  "wall": "#e6e4dd",
+  "trim": "#c0703c",
+  "material": "concrete",
+  "windows": "bay",
+  "floors": 8,
+  "features": [
+   "balconies"
+  ],
+  "note": "Off-white frame with vertical burnt-orange panels, pale aqua glass bays in white frames, white metal roof trellis, orange base with steel canopies, row of palm trees.",
+  "seen": "photo",
+  "src": "https://www.clarkpacific.com/project/the-palms-condominiums/ ; https://api.panoramax.xyz/api/collections/8c668246-88aa-4b2e-b2d9-896258fa2ced/items/538e6f98-78c1-4b6c-83f7-37bc0b824903",
+  "conf": "high"
+ },
+ {
+  "id": "B267",
+  "wall": "#d9c9b4",
+  "trim": "#8fa39c",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 3,
+  "features": [
+   "cornice"
+  ],
+  "note": "Pale peach-cream upper floors with weathered grey-green pilasters and small moulded pediments; dark green-grey ground floor, metal gate. Photo is from 2015, before the building was rehabilitated, so check the current paint.",
+  "seen": "photo",
+  "src": "https://www.missionhousing.org/granoriente",
+  "conf": "medium"
+ },
+ {
+  "id": "B310",
+  "wall": "#e3d9ad",
+  "trim": "#2f6b4f",
+  "material": "wood",
+  "features": [
+   "awning"
+  ],
+  "note": "Only the cafe front was visible: pale yellow boards, blue corrugated canopy, green cloth sign with grey and gold letters.",
+  "seen": "photo",
+  "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/",
+  "conf": "medium"
+ },
+ {
+  "id": "B318",
+  "trim": "#2f5a45",
+  "note": "Closed cafe with a green storefront, large windows and gold lettering, described in the July 2026 picture caption; the colour is a reading of \"green\".",
+  "seen": "text",
+  "src": "https://missionlocal.org/2026/07/south-park-offices-overshadow-the-only-operating-restaurant/",
+  "conf": "medium"
+ },
+ {
+  "id": "W015",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W016",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W017",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W018",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W020",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W022",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W027",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W041",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W042",
+  "wall": "#cfc5b4",
+  "trim": "#efeeea",
+  "material": "stucco",
+  "windows": "bay",
+  "features": [
+   "balconies"
+  ],
+  "note": "Bayside Village: warm greige stucco, stacked angled bay windows in white, recessed balconies with dark rails, small grey-roofed stair towers and boxy chimneys; feather palms, mulch beds and lawns at the entrance. Two courtyard and entrance photos stand for the whole complex, not this block alone.",
+  "seen": "photo",
+  "src": "https://lyvwellapartments.com/our-communities/bayside-village/",
+  "conf": "medium"
+ },
+ {
+  "id": "W012",
+  "wall": "#b8624a",
+  "trim": "#e9dfcb",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 4,
+  "features": [
+   "awning",
+   "balconies"
+  ],
+  "note": "Delancey Street block: coral-terracotta stucco, red clay-tile roofs with deep eaves, cream window trim, green-and-white striped shop awnings; date palms and red-brick paving in front. One photo stands for the whole block.",
+  "seen": "photo",
+  "src": "https://www.delanceystreetfoundation.org/facsf.php",
+  "conf": "medium"
+ },
+ {
+  "id": "W026",
+  "wall": "#b8624a",
+  "trim": "#e9dfcb",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 4,
+  "features": [
+   "awning",
+   "balconies"
+  ],
+  "note": "Delancey Street block: coral-terracotta stucco, red clay-tile roofs with deep eaves, cream window trim, green-and-white striped shop awnings; date palms and red-brick paving in front. One photo stands for the whole block.",
+  "seen": "photo",
+  "src": "https://www.delanceystreetfoundation.org/facsf.php",
+  "conf": "medium"
+ },
+ {
+  "id": "W029",
+  "wall": "#b8624a",
+  "trim": "#e9dfcb",
+  "material": "stucco",
+  "windows": "punched",
+  "floors": 4,
+  "features": [
+   "awning",
+   "balconies"
+  ],
+  "note": "Delancey Street block: coral-terracotta stucco, red clay-tile roofs with deep eaves, cream window trim, green-and-white striped shop awnings; date palms and red-brick paving in front. One photo stands for the whole block.",
+  "seen": "photo",
+  "src": "https://www.delanceystreetfoundation.org/facsf.php",
+  "conf": "medium"
+ },
+ {
+  "id": "W043",
+  "wall": "#b8624a",
+  "trim": "#e9dfcb",
+  "material": "stucco",
+  "windows": "punched",
+  "features": [
+   "awning",
+   "balconies"
+  ],
+  "note": "Delancey Street block: coral-terracotta stucco, red clay-tile roofs with deep eaves, cream window trim, green-and-white striped shop awnings; date palms and red-brick paving in front. One photo stands for the whole block.",
+  "seen": "photo",
+  "src": "https://www.delanceystreetfoundation.org/facsf.php",
+  "conf": "medium"
+ },
+ {
+  "id": "W050",
+  "wall": "#b8624a",
+  "trim": "#e9dfcb",
+  "material": "stucco",
+  "windows": "punched",
+  "features": [
+   "awning",
+   "balconies"
+  ],
+  "note": "Delancey Street block: coral-terracotta stucco, red clay-tile roofs with deep eaves, cream window trim, green-and-white striped shop awnings; date palms and red-brick paving in front. One photo stands for the whole block.",
+  "seen": "photo",
+  "src": "https://www.delanceystreetfoundation.org/facsf.php",
+  "conf": "medium"
+ },
+ {
+  "id": "W010",
+  "material": "stucco",
+  "windows": "industrial_grid",
+  "floors": 2,
+  "features": [
+   "roll_up_door"
+  ],
+  "note": "Pier 38 street building, 1934-36, Mission Revival: central arched pavilion closed by a metal roll-up door, Spanish-tile gable with carved timber eaves, iron \"Pier 38\" letters over the arch, flagpole; two-storey wings; concrete shed behind. Wall colour not recorded.",
+  "seen": "text",
+  "src": "https://www.sfport.com/files/2022-12/EmbarcaderoRegisterNominationSec7.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W000",
+  "material": "concrete",
+  "features": [
+   "roll_up_door"
+  ],
+  "note": "Pier 40 shed: poured concrete walls on a steel frame, west wall now wood. The old tile-roofed street building was demolished between 1975 and 1983, so do not model it. Colour not recorded.",
+  "seen": "text",
+  "src": "https://www.sfport.com/files/2022-12/EmbarcaderoRegisterNominationSec7.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W007",
+  "material": "wood",
+  "floors": 1,
+  "note": "Flat-roofed lunch room about 15 by 6 m, grooved wood siding, aluminium windows, painted metal sign. Colour not recorded. Matched to this record by the Pier 40 position.",
+  "seen": "text",
+  "src": "https://www.sfport.com/files/2022-12/EmbarcaderoRegisterNominationSec7.pdf",
+  "conf": "low"
+ },
+ {
+  "id": "ORACLE_PARK",
+  "wall": "#8b4a3a",
+  "trim": "#e4ddcf",
+  "material": "brick",
+  "windows": "punched",
+  "note": "No record id in the dossier. 2nd St end of the King St side: red-brown brick clock tower with a dark grey-green pyramid roof, white clock face, orange-red sign letters and a tall window strip framed in cream; dark steel stands and light towers behind.",
+  "seen": "photo",
+  "src": "KartaView sequence 2057142 frame 1512 (street photo, 2019-11-24) ; https://sabr.org/bioproj/park/oracle-park-san-francisco/",
+  "conf": "high"
+ },
+ {
+  "id": "B061",
+  "material": "stucco",
+  "floors": 6,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B062",
+  "material": "stucco",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B197",
+  "material": "stucco",
+  "floors": 5,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B217",
+  "material": "concrete",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B229",
+  "material": "concrete",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B234",
+  "material": "concrete",
+  "floors": 2,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B166",
+  "material": "brick",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B187",
+  "material": "brick",
+  "floors": 1,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B186",
+  "material": "corrugated",
+  "floors": 2,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B179",
+  "material": "stucco",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B215",
+  "material": "stucco",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "B174",
+  "material": "stucco",
+  "floors": 1,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W024",
+  "material": "stucco",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W025",
+  "material": "brick",
+  "floors": 4,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W033",
+  "material": "stucco",
+  "floors": 5,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W045",
+  "material": "stucco",
+  "floors": 3,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W046",
+  "material": "stucco",
+  "floors": 11,
+  "note": "Material and storeys from the 2008 district survey; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ },
+ {
+  "id": "W011",
+  "material": "brick",
+  "floors": 9,
+  "note": "New in 2005, brick and glass; colour not recorded.",
+  "seen": "text",
+  "src": "https://sfplanninggis.org/docs/NatRegDistricts/2008-06-26_Final-NR-SouthEndHistDist.pdf",
+  "conf": "medium"
+ }
+]

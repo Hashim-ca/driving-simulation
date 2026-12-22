@@ -1,0 +1,672 @@
+[
+ {
+  "id": "B135",
+  "features": [
+   "balconies"
+  ],
+  "shops": [
+   {
+    "name": "Lucky Strike",
+    "kind": "club",
+    "street": "King Street",
+    "number": "200",
+    "status": "open",
+    "src": "https://www.costar.com/article/753524320/the-latest-sign-of-san-franciscos-ai-driven-real-estate-recovery-is-a-bowling-alley-deal"
+   },
+   {
+    "name": "Vacant storefront",
+    "kind": "vacant",
+    "street": "King Street",
+    "number": "216",
+    "status": "closed",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "The Yard Gym",
+    "kind": "gym",
+    "street": "King Street",
+    "number": "236",
+    "status": "unsure",
+    "src": "dataset (city registry, start 2026-10-01; not seen in OSM)"
+   },
+   {
+    "name": "Castle",
+    "kind": "shop",
+    "street": "King Street",
+    "number": "238",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Sutter Health Urgent Care",
+    "kind": "office",
+    "street": "King Street",
+    "number": "240",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Vacant (former Umami Burger)",
+    "kind": "vacant",
+    "street": "King Street",
+    "number": "242",
+    "status": "closed",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Taco Bell Cantina",
+    "kind": "restaurant",
+    "street": "3rd Street",
+    "number": "710",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-10-28)"
+   }
+  ],
+  "landmark": "The Beacon, east half: 2004 full-block complex by Johnson Fain, concrete buildings of 7 to 16 storeys",
+  "conf": "high"
+ },
+ {
+  "id": "B136",
+  "features": [
+   "balconies"
+  ],
+  "shops": [
+   {
+    "name": "Vacant (former Tender Greens)",
+    "kind": "vacant",
+    "street": "King Street",
+    "number": "266",
+    "status": "closed",
+    "src": "https://res.cloudinary.com/jll-global-sandbox/image/upload/v1786050550/MyListing/public/prod/property-626253/the-beacon-brochure-8-2026-compressed.pdf"
+   },
+   {
+    "name": "Pilates Addiction",
+    "kind": "gym",
+    "street": "King Street",
+    "number": "272",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Vacant (former Starbucks)",
+    "kind": "vacant",
+    "street": "King Street",
+    "number": "280",
+    "status": "closed",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Wells Fargo",
+    "kind": "bank",
+    "street": "King Street",
+    "number": "286",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Safeway",
+    "kind": "market",
+    "street": "King Street",
+    "number": "298",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "CosmoProf",
+    "kind": "shop",
+    "street": "King Street",
+    "number": "274",
+    "status": "unsure",
+    "src": "dataset (city registry)"
+   }
+  ],
+  "landmark": "The Beacon, west half: 2004 full-block complex by Johnson Fain with a street-level Safeway at the 4th and King end",
+  "conf": "high"
+ },
+ {
+  "id": "B139",
+  "shops": [
+   {
+    "name": "Flagship Athletic Performance",
+    "kind": "gym",
+    "street": "King Street",
+    "number": "201",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Earl of Sandwich",
+    "kind": "restaurant",
+    "street": "King Street",
+    "number": "213",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2024-09-02)"
+   },
+   {
+    "name": "Orangetheory Fitness",
+    "kind": "gym",
+    "street": "King Street",
+    "number": "215",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2023-05-06; still in city registry)"
+   },
+   {
+    "name": "The One",
+    "kind": "restaurant",
+    "street": "King Street",
+    "number": "217",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2023-05-06)"
+   },
+   {
+    "name": "Hanabi Sushi & Boba",
+    "kind": "restaurant",
+    "street": "King Street",
+    "number": "219",
+    "status": "unsure",
+    "src": "dataset (city registry, start 2025-09-04; not in OSM)"
+   },
+   {
+    "name": "Bubble Queen",
+    "kind": "cafe",
+    "street": "King Street",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2023-05-06)"
+   },
+   {
+    "name": "Amazing Nails",
+    "kind": "salon",
+    "street": "King Street",
+    "number": "221",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2023-05-06; still in city registry)"
+   },
+   {
+    "name": "Supercuts",
+    "kind": "salon",
+    "street": "King Street",
+    "number": "223",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2023-05-06; still in city registry)"
+   },
+   {
+    "name": "Happy King Pizza",
+    "kind": "restaurant",
+    "street": "King Street",
+    "number": "227",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B140",
+  "shops": [
+   {
+    "name": "Vacant (former Death by Taco)",
+    "kind": "vacant",
+    "street": "King Street",
+    "number": "301",
+    "status": "closed",
+    "src": "dataset (OSM marked disused, edited 2026-11-15)"
+   },
+   {
+    "name": "Vacant storefront",
+    "kind": "vacant",
+    "street": "King Street",
+    "status": "unsure",
+    "src": "dataset (OSM disused, checked 2024-09-02)"
+   },
+   {
+    "name": "Noches At Chao Pescao",
+    "kind": "restaurant",
+    "street": "King Street",
+    "number": "301 Ste B",
+    "status": "unsure",
+    "src": "dataset (city registry, start 2024-08-16)"
+   },
+   {
+    "name": "Bark Avenue SF",
+    "kind": "shop",
+    "street": "King Street",
+    "number": "301 Ste C",
+    "status": "unsure",
+    "src": "dataset (city registry, start 2025-06-03)"
+   }
+  ],
+  "landmark": "Avalon at Mission Bay, Phase II",
+  "conf": "medium"
+ },
+ {
+  "id": "B144",
+  "shops": [
+   {
+    "name": "Chase",
+    "kind": "bank",
+    "street": "King Street",
+    "number": "255 Ste D",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   },
+   {
+    "name": "Thy Spa",
+    "kind": "salon",
+    "street": "King Street",
+    "number": "255 Ste C",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B176",
+  "shops": [
+   {
+    "name": "San Francisco Dental Spa",
+    "kind": "office",
+    "street": "King Street",
+    "number": "255 Ste A",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   }
+  ],
+  "conf": "high"
+ },
+ {
+  "id": "B156",
+  "shops": [
+   {
+    "name": "Walgreens",
+    "kind": "shop",
+    "street": "4th Street",
+    "number": "670",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-08-01, house number there mistyped as 470)"
+   },
+   {
+    "name": "The UPS Store",
+    "kind": "shop",
+    "street": "4th Street",
+    "number": "660",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-11-15; city registry)"
+   },
+   {
+    "name": "Fanta Cleaners",
+    "kind": "shop",
+    "street": "4th Street",
+    "number": "650",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-11-15; city registry)"
+   }
+  ],
+  "landmark": "Underground parking entrance on 4th Street, signed 10 ft 0 in clearance",
+  "conf": "high"
+ },
+ {
+  "id": "B164",
+  "shops": [
+   {
+    "name": "Coffee Wafflee",
+    "kind": "cafe",
+    "street": "4th Street",
+    "number": "685",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-04-30; city registry)"
+   },
+   {
+    "name": "United Barbell",
+    "kind": "gym",
+    "street": "4th Street",
+    "number": "681",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2026-11-15; no city registration found)"
+   },
+   {
+    "name": "PayJoy",
+    "kind": "office",
+    "street": "4th Street",
+    "number": "655",
+    "status": "unsure",
+    "src": "dataset (OSM; city registry)"
+   }
+  ],
+  "landmark": "Outdoor seating area beside the cafe near Townsend",
+  "conf": "medium"
+ },
+ {
+  "id": "B189",
+  "shops": [
+   {
+    "name": "Vacant (former furniture store)",
+    "kind": "vacant",
+    "street": "Townsend Street",
+    "number": "290",
+    "status": "closed",
+    "src": "dataset (OSM disused, checked 2025-11-30)"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B196",
+  "shops": [
+   {
+    "name": "Saison Cellar & Wine Bar: Member's Cellar",
+    "kind": "club",
+    "street": "Townsend Street",
+    "number": "228",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2024-07-23; still in city registry)"
+   },
+   {
+    "name": "Guitar Solo",
+    "kind": "shop",
+    "street": "Townsend Street",
+    "number": "230",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2023-04-03; still in city registry)"
+   },
+   {
+    "name": "Saison Cellar & Wine Bar",
+    "kind": "bar",
+    "street": "Townsend Street",
+    "number": "234",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-05-20; city registry)"
+   },
+   {
+    "name": "Cafe Okawari",
+    "kind": "cafe",
+    "street": "Townsend Street",
+    "number": "236",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-11-15; city registry)"
+   },
+   {
+    "name": "Nirvana Soul",
+    "kind": "cafe",
+    "street": "Townsend Street",
+    "number": "242",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-10-24)"
+   },
+   {
+    "name": "Mulberrys Garment Care",
+    "kind": "shop",
+    "street": "Townsend Street",
+    "number": "244",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2023-04-03)"
+   }
+  ],
+  "landmark": "Parklet in the kerb lane outside 236 Townsend (mapped 2018, current state unconfirmed)",
+  "conf": "high"
+ },
+ {
+  "id": "B216",
+  "material": "brick",
+  "roof": "flat",
+  "shops": [
+   {
+    "name": "Bar Malone's",
+    "kind": "bar",
+    "street": "Townsend Street",
+    "number": "216",
+    "status": "open",
+    "src": "https://sfist.com/2026/06/05/this-week-in-food-new-bar-and-restaurant-near-ballpark/"
+   },
+   {
+    "name": "Mestiza",
+    "kind": "restaurant",
+    "street": "Townsend Street",
+    "number": "214",
+    "status": "unsure",
+    "src": "dataset (city registry, start 2022-07-26)"
+   },
+   {
+    "name": "Vacant storefront",
+    "kind": "vacant",
+    "street": "Townsend Street",
+    "number": "210",
+    "status": "unsure",
+    "src": "dataset (OSM two units marked disused, edited 2023-04-02)"
+   }
+  ],
+  "landmark": "Single-storey brick industrial building; Bar Malone's open by June 2026 in the former District space, brick-walled inside",
+  "conf": "high"
+ },
+ {
+  "id": "B149",
+  "material": "brick",
+  "shops": [
+   {
+    "name": "OpenGov",
+    "kind": "office",
+    "street": "3rd Street",
+    "number": "660",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-11-15)"
+   }
+  ],
+  "landmark": "660 Third St: four-storey 1906 Renaissance/Baroque brick building by William Koenig, contributor to the South End Historic District",
+  "conf": "high"
+ },
+ {
+  "id": "B154",
+  "landmark": "630 Third St: listed contributor to the South End Historic District",
+  "conf": "low"
+ },
+ {
+  "id": "B172",
+  "shops": [
+   {
+    "name": "Fremont Bank",
+    "kind": "bank",
+    "street": "Townsend Street",
+    "number": "200",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2023-04-03; still in city registry)"
+   }
+  ],
+  "landmark": "Five-storey steel-frame residential building that replaced a two-storey 1913 brick building",
+  "conf": "medium"
+ },
+ {
+  "id": "B223",
+  "shops": [
+   {
+    "name": "Twenty Five Lusk",
+    "kind": "restaurant",
+    "street": "Lusk Street",
+    "number": "25",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2023-11-18; still in city registry)"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B224",
+  "shops": [
+   {
+    "name": "Little Skillet",
+    "kind": "restaurant",
+    "street": "Ritch Street",
+    "number": "360",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2025-06-01; still in city registry)"
+   },
+   {
+    "name": "Victory Hall & Parlor",
+    "kind": "bar",
+    "street": "Ritch Street",
+    "number": "360",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2025-11-07; still in city registry)"
+   },
+   {
+    "name": "Cento",
+    "kind": "cafe",
+    "street": "Ritch Street",
+    "status": "unsure",
+    "src": "dataset (OSM not edited since 2012)"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B183",
+  "shops": [
+   {
+    "name": "INSEAD San Francisco Hub",
+    "kind": "office",
+    "street": "Townsend Street",
+    "number": "224",
+    "status": "unsure",
+    "src": "dataset (city registry, start 2020-03-11)"
+   }
+  ],
+  "conf": "low"
+ },
+ {
+  "id": "B148",
+  "shops": [
+   {
+    "name": "TechSoup",
+    "kind": "office",
+    "street": "Brannan Street",
+    "number": "435",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2026-11-15)"
+   },
+   {
+    "name": "ColorBloq",
+    "kind": "other",
+    "street": "Brannan Street",
+    "number": "435 Unit 110",
+    "status": "unsure",
+    "src": "dataset (OSM edited 2026-11-15)"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B252",
+  "shops": [
+   {
+    "name": "Local Tap",
+    "kind": "bar",
+    "street": "3rd Street",
+    "number": "600",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-11-15; city registry)"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B264",
+  "shops": [
+   {
+    "name": "The Closer Shave",
+    "kind": "salon",
+    "street": "Brannan Street",
+    "number": "411A",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-09-24; barber in city registry)"
+   }
+  ],
+  "conf": "medium"
+ },
+ {
+  "id": "B282",
+  "shops": [
+   {
+    "name": "Latte Express",
+    "kind": "cafe",
+    "street": "4th Street",
+    "number": "648",
+    "status": "unsure",
+    "src": "dataset (OSM checked 2023-05-07; still in city registry)"
+   }
+  ],
+  "landmark": "Small stand-alone kiosk building",
+  "conf": "medium"
+ },
+ {
+  "id": "B137",
+  "landmark": "475 Brannan (San Francisco Multimedia Center): four-storey 1908 office building renovated in 1999, with atrium, courtyard and balconies",
+  "conf": "medium"
+ },
+ {
+  "id": "B142",
+  "landmark": "Heublein Building: former wine distributorship converted to live/work lofts in 1990 by David Baker + Partners",
+  "conf": "medium"
+ },
+ {
+  "id": "B161",
+  "material": "glass",
+  "trim": "#e0b020",
+  "shops": [
+   {
+    "name": "Subway",
+    "kind": "restaurant",
+    "street": "4th Street",
+    "number": "700 Ste 111",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-09-06)"
+   },
+   {
+    "name": "Tazza D' Amore",
+    "kind": "cafe",
+    "street": "4th Street",
+    "number": "700",
+    "status": "open",
+    "src": "dataset (OSM edited 2026-11-15; city registry)"
+   },
+   {
+    "name": "Bank of America ATM",
+    "kind": "bank",
+    "street": "4th Street",
+    "number": "700",
+    "status": "open",
+    "src": "dataset (OSM checked 2026-05-29, indoors)"
+   }
+  ],
+  "landmark": "San Francisco Caltrain station: narrow single-storey glass station house with blue beams and yellow window framing, opened 1975 (see out_caltrain.md)",
+  "conf": "medium"
+ },
+ {
+  "id": "B260",
+  "shops": [
+   {
+    "name": "Caltrain Bike Station",
+    "kind": "garage",
+    "street": "Townsend Street",
+    "number": "311",
+    "status": "open",
+    "src": "https://www.caltrain.com/projects/san-francisco-bike-parking-facility"
+   }
+  ],
+  "landmark": "Staffed indoor bike parking for 230 bikes, opened 2007, run by BikeHub",
+  "conf": "medium"
+ },
+ {
+  "id": "B259",
+  "landmark": "Roof-only shelter on the Muni N Judah platform in the King Street median",
+  "conf": "medium"
+ },
+ {
+  "id": "B291",
+  "landmark": "Roof-only canopy at the Townsend Street end of the station",
+  "conf": "medium"
+ },
+ {
+  "id": "B320",
+  "landmark": "Roof-only canopy at the 4th and King corner of the station, next to a Bay Wheels dock",
+  "conf": "medium"
+ }
+]
