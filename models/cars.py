@@ -1345,91 +1345,149 @@ def cyclist():
 # ==================================================================== MODERN TRAFFIC: BEGIN
 # Everyday cars of the 2024-2026 kind, all our own designs. modern(name, q): q 2 = near (see-through glass, cabin), 1 = middle, 0 = far. All three are cut
 # from the same drawing, only with fewer points, so lamps, windows, wheels and outline stay put when the game changes from one to the next.
+import shapely.affinity
 INK, SMOKE, PIANO, CLAD, BRIGHT, GUN = lin('#0b0d10'), lin('#12171c'), lin('#0d0e10'), lin('#1c1d1f'), lin('#c9ccd0'), lin('#4a4d52')
-MRES = {2: dict(nr=3, tol=.0022, mx=.30, nb=.24, nA=34, sg=.19, dh=.16, bl=(.02,), al=(.018, .075), nT=18, rl=(0, .3, .65), nc=15, bs=.03, bp=.018),
-        1: dict(nr=1, tol=.007, mx=.75, nb=.7, nA=18, sg=.60, dh=.40, bl=(.038,), al=(.05,), nT=8, rl=(0, .5), nc=7, bs=.09, bp=.05),
-        0: dict(nr=0, tol=.018, mx=1.3, nb=1.2, nA=14, sg=1.1, dh=.7, bl=(), al=(), nT=6, rl=(.3,), nc=3, bs=.16, bp=.14)}
+SEAM, HOUSE, OPTIC, REDGL, REDDK = PAINT * [.10, .10, .105, 1], lin('#14171b'), lin('#59636d'), lin('#7c1016'), lin('#24070a')      # joint in the paint, lamp housing, unlit lens, unlit red glass, tail lamp housing
+MRES = {2: dict(nr=3, tol=.0022, mx=.30, nb=.24, nA=36, sg=.19, dh=.16, nT=16, rl=(0, .22, .45, .70), nc=15, bs=.03, bp=.018, ang=11.),
+        1: dict(nr=1, tol=.007, mx=.75, nb=.7, nA=18, sg=.60, dh=.40, nT=8, rl=(0, .5), nc=7, bs=.09, bp=.05, ang=26.),
+        0: dict(nr=0, tol=.018, mx=1.3, nb=1.2, nA=14, sg=1.1, dh=.7, nT=6, rl=(.3,), nc=3, bs=.16, bp=.14, ang=0)}
+def _sp(t, r): return .5 * (t + np.sqrt(t * t + r * r))         # the positive part of t with its corner eased: a crease of about radius r
+def _lerp(P):
+    P = np.array(sorted(P), float); f = PchipInterpolator(*P.T); return lambda x: f(np.clip(x, P[0, 0], P[-1, 0]))
+class MBody(Body):
+    """Body whose side is made of a few clean surfaces that meet in lines running the length of the car: a shoulder that looks up to the sky, a door face
+    that turns gently under it, a lower facet that catches the light again, a sill that tucks in. The mesh follows those lines, so reflections run straight."""
+    def __init__(s, c, lod, bump):
+        s.sh, s.ku, s.low, s.c = _smooth(c['sh']), _smooth(c['ku']), _smooth(c['low']) if c.get('low') else None, c; s.c1, s.c2 = c.get('under', (.05, .13)); s.r1 = c.get('edge', .014); s.kl = c.get('kl', .34)
+        super().__init__(c['prof'], W=c['W'], rock=[(3.2, c['rock']), (0, c['rock']), (-3.2, c['rock'])], belt=c['belt'], sec=[(0, 0), (1, 0)], axles=c['ax'], r=c['r'], lod=lod, ledge=0, tum=c['tum'], curv=c['curv'], flare=c.get('flare', .010), arch=c['arch'], bump=bump, res=MRES[lod])
+    def width(s, f, h):
+        sh, bt, rk = s.sh(f), s.belt(f), s.c['rock']; ku = s.ku(f); dn = _sp(sh - h, s.r1); t = _sp(h - bt, .012); x = s.Wf(f) - ku * _sp(h - sh, s.r1) - s.c1 * dn - s.c2 * dn * dn - (s.tum - ku) * t - s.curv * t * t
+        a, b = max(s.axles), min(s.axles); R = s.R
+        if s.low: k = _ss((a - R + .10 - f) / .22) * _ss((f - b - R + .10) / .22); e = s.low(f) - h; x = x + s.kl * k * (_sp(e, .010) - _sp(e - s.c.get('lowh', .11), .016) * 1.35)
+        x = x - .55 * _sp(rk + .045 - h, .015)
+        for q in s.axles: d = np.hypot(f - q, h - s.r - .012); z = np.clip((sh - h + .02) / .22, 0, 1); x = x + s.fl * np.exp(-(np.maximum(d - R - .02, 0) / .11) ** 2) * z * z * (3 - 2 * z)
+        return x
+    def stations(s, tol, mx):
+        """Cross cuts closer together where the outline bends."""
+        if not s.lod or tol == .008: return Body.stations(s, tol, mx)
+        ds = np.gradient(s.U); T = []
+        for i in (0, 2): d = np.gradient(s.F[:, i:i + 2], axis=0); T.append(np.unwrap(np.arctan2(d[:, 1], d[:, 0])))
+        an = np.maximum(np.abs(np.gradient(gaussian_filter1d(T[0], 6))), np.abs(np.gradient(gaussian_filter1d(T[1], 6)))); m = np.cumsum(ds / mx + np.degrees(an) / s.res['ang']); n = int(math.ceil(m[-1] - m[0])); return np.interp(np.linspace(m[0], m[-1], n + 1), m, s.U)
+    def feature(s):
+        """Heights, as functions of f, along which the side mesh is cut."""
+        rk, sh, bt, lo, hi = s.c['rock'], s.sh, s.belt, s.low, s.lod == 2; e, z = s.r1, s.c.get('lowh', .11); L = []
+        if not s.lod: return [sh, bt]
+        if lo: L += [lambda f, d=d: lo(f) + d for d in ((-z - .03, -z + .01, -.016, .001, .020) if hi else (-z, 0.))]
+        base = (lambda f: lo(f) + .02) if lo else (lambda f: rk + .16 + 0 * f)
+        if not lo: L.append(base)
+        L += [lambda f, k=k: base(f) + (sh(f) - e * 2.6 - base(f)) * k for k in ((.36, .72, 1) if hi else (1,))]
+        L += [lambda f, d=d: sh(f) + d * e for d in ((-1, 0, 1, 2.6) if hi else (1.5,))]
+        if hi: L += [lambda f: (sh(f) + bt(f)) / 2]
+        return L + [lambda f, d=d: bt(f) + d for d in ((-.012, .004, .024) if hi else (0,))]
+    def cheeks(s):
+        L = []
+        for z, a, b_ in ((s.c.get('cheek'), 'fb', 'cw'), (s.c.get('tcheek'), None, 're')):
+            if z:
+                v0, v1, d, h0, h1 = z; h = np.linspace(h0, h1, 5); a = a or ('su' if s.c.get('spoil') else 'dk'); u = np.array([s.uh(q, a, b_, 1) for q in h]); w = (v1 + (v0 - v1) * (h - h0) / (h1 - h0)); L += [np.stack([u, g * (w + e) * s.Wr], 1) for g in (1, -1) for e in (-.02, 0., .02)]
+        return L
+    def build(s, base='gloss', col=PAINT, xin=None, vcols=(.30, .62)):
+        m, lod, T = s.m, s.lod, lambda k, _: s.res[k]; Ept = s.tab(s.st)[:, 2:]; ff, fr = Ept[0, 0], Ept[-1, 0]; s._g = Polygon(np.concatenate([Ept, [[fr, s.z0 - .2], [ff, s.z0 - .2]]])).buffer(-.010)
+        ins = lambda A: np.array([p for p in A if s._g.contains(shapely.Point(*p)) and p[1] > s.rock(p[0]) + .004]).reshape(-1, 2)
+        nb = max(2, int((ff - fr) / T('nb', None))); rf = np.linspace(fr, ff, nb + 1)[1:-1]; dom = np.concatenate([Ept, np.stack([rf, s.rock(rf)], 1)]); nA = T('nA', None); ha = s.r + .012; arches = [circle((a, ha), s.R, nA) for a in s.axles]; sg = T('sg', None)
+        a, b, R = max(s.axles), min(s.axles), s.R; k = {2: (3, 7, 7, 7, 3), 1: (1, 3, 3, 3, 1), 0: (0, 2, 2, 2, 0)}[lod]; w = R + .06
+        x = np.unique(np.round(np.concatenate([np.linspace(p, q, n + 1) for (p, q), n in zip(((fr + .02, b - w), (b - w, b + w), (b + w, a - w), (a - w, a + w), (a + w, ff - .02)), k) if q > p and n] or [np.linspace(fr + .02, ff - .02, 4)]), 4)); lines = [ins(np.stack([x, g(x)], 1)) for g in s.feature()]
+        if lod == 2 and s.fl > .002: lines += [ins(circle((q, ha), R + d, nA)) for q in s.axles for d in (.03, .10)]
+        pts = ins([(x_, h) for x_ in np.arange(fr, ff, sg * 1.3) for h in np.arange(s.z0, Ept[:, 1].max(), T('dh', None)) if h > s.belt(x_) + .06])
+        for sd in (1, -1):
+            regs = [Reg(dom, base, col)] + [r for w, r in s.sregs if w in (0, sd)] + [Reg(q, None, None) for q in arches]; k = Mesh(); patch(k, s.side, regs, lines, pts, seg=sg, bseg=T('bs', None))
+            for q0 in s.axles:    # arch lip and tunnel
+                an = np.linspace(-.35, math.pi + .35, T('nT', None)); q = np.stack([q0 + R * np.cos(an), ha + R * np.sin(an)], 1); q[:, 1] = np.maximum(q[:, 1], s.rock(q[:, 0])); x_ = s.width(q[:, 0], q[:, 1]) + (.004 if s.c.get('clad') and lod == 2 else 0); xc = xin if lod else xin + .08
+                k.quads('matte', [[(x_[i], *q[i]), (x_[i + 1], *q[i + 1]), (xc, *q[i + 1]), (xc, *q[i])] for i in range(len(q) - 1)], dim(BLACK, .5), 60); k.tris('matte' if lod else base, [[(xc, q0, ha), (xc, *q[i]), (xc, *q[i + 1])] for i in range(len(q) - 1)], dim(BLACK, .5), 0)
+            if lod:              # floor
+                y = np.linspace(fr, ff, 9); y = np.array(sorted([v for v in y if all(abs(v - q) > R for q in s.axles)] + [q + e * R for q in s.axles for e in (-1, 1)])); h = s.rock(y); w = s.width(y, h)
+                k.quads('matte', [[(w[i], y[i], h[i]), (.0, y[i], h[i]), (.0, y[i + 1], h[i + 1]), (w[i + 1], y[i + 1], h[i + 1])][::-1] for i in range(len(y) - 1) if not any(abs((y[i] + y[i + 1]) / 2 - q) < R for q in s.axles)], BLACK, 0)
+            m.merge(k, None if sd == 1 else MIRX, sd == -1)
+        Wr = s.Wr; cols = sorted({v for c in (vcols if lod else (.55,)) for v in (c, -c)} | ({0.} if lod else set())); st = s.st
+        bd = np.concatenate([np.stack([st, np.full(len(st), Wr)], 1), [[st[-1], c * Wr] for c in sorted(cols, reverse=True)], np.stack([st[::-1], np.full(len(st), -Wr)], 1), [[0, c * Wr] for c in cols]])
+        no, ta = s.uk['hm'], s.uk['rg']; en = st[(st < no) | (st > ta)]      # nose and tail turn both ways and get more lines than the roof
+        def along(fn, U_): U_ = np.array(U_); br = np.flatnonzero(np.diff(U_) > .5); return [np.stack([z, fn(z)], 1) for z in np.split(U_, br + 1) if len(z) > 1]
+        rl = [l for g in (1, -1) for i, t in enumerate(T('rl', None)) for l in along(lambda z: g * Wr * (1 - np.clip(s.rho(z), .01, .95) * (1 - t)), st[1:-1] if lod < 2 or i % 2 == 0 else en[1:-1])]
+        rl += [l for c, U_ in [(c, st) for c in cols] + [(c * g, en) for c in s.c.get('ncols', (.16, .48)) for g in (1, -1)] for l in along(lambda z: np.full(len(z), c * Wr), U_[1:-1])] if lod == 2 else []
+        s.plines += s.cheeks() if lod == 2 else []; patch(m, s.strip, [Reg(bd, base, col)] + s.pregs, rl + s.plines, [(a_, c * Wr) for a_, g in zip(st[1:-1], np.minimum(np.diff(st)[1:], np.diff(st)[:-1])) for c in cols] if lod < 2 else [], seg=T('sg', None), bseg=T('bp', None))
+        if lod:
+            for u0, g in ((0, 1), (s.U[-1], -1)):   # close under the bumpers
+                q = s.strip(np.stack([np.full(9, u0), np.linspace(-Wr, Wr, 9)], 1)); f2 = ff - .2 if g == 1 else fr + .2; Q = [[q[i], q[i + 1], (q[i + 1][0], f2, q[i + 1][2]), (q[i][0], f2, q[i][2])] for i in range(8)]; m.quads('matte', [z[::-1] for z in Q] if g == 1 else Q, BLACK, 0)
+        return m
+def _smooth(P, g=.12):
+    """Soft curve through (f, value) pairs."""
+    P = np.array(sorted(P), float); f = PchipInterpolator(*P.T); x = np.linspace(P[0, 0] - .8, P[-1, 0] + .8, 1200); y = f(np.clip(x, P[0, 0], P[-1, 0])); return CubicSpline(x[::8], gaussian_filter1d(y, g / (x[1] - x[0]))[::8])
 def _pol(P): return [(R * math.sin(a), R * math.cos(a)) for R, a in P]
-def mwheel(r, w, q, style='blade', k=.76, face=BRIGHT, dark=PIANO, rim='gloss', tyre='matte'):
-    """Large alloy with a thin tyre, outside facing +x. The face is one drawing: openings are cut into a dished disc, the brake shows at the bottom of them."""
-    m = Mesh(); hw = w / 2; n = (12, 18, 30)[q]; R = r * (k - (.03 if q else 0)); T2 = dim(TYRE, .8)
+WHEELS = dict(      # openings and machined faces for one spoke, as (fraction of the face radius, angle in spoke pitches); crown = how far the spokes swell outward
+    aero=dict(n=5, dish=.012, crown=.004, holes=[[(.36, .22), (.80, .30), (.90, .34), (.90, .74), (.80, .72), (.40, .52)]], faces=[[(.24, .60), (.42, .60), (.80, .80), (.95, .82), (.95, 1.22), (.80, 1.18), (.34, 1.12), (.24, 1.05)]], far=[[(.3, .72), (.95, .82), (.95, 1.24), (.3, 1.1)]]),
+    twin=dict(n=5, dish=.030, crown=.006, holes=[[(.27, .24), (.60, .21), (.93, .24), (.93, .76), (.60, .79), (.27, .76)], [(.46, -.045), (.46, .045), (.93, .095), (.93, -.095)]], faces=[[(.20, .20), (.60, .19), (.965, .205), (.965, .125), (.60, .075), (.30, .06)], [(.30, -.06), (.60, -.075), (.965, -.125), (.965, -.205), (.60, -.19), (.20, -.20)]], far=[[(.24, -.17), (.96, -.21), (.96, .21), (.24, .17)]]),
+    turbine=dict(n=9, dish=.024, crown=.004, holes=[[(.34, .20), (.92, .42), (.92, 1.06), (.34, .74)]], faces=[[(.24, -.13), (.60, -.02), (.965, .13), (.965, .33), (.60, .14), (.24, .05)]], far=[]),
+    split=dict(n=6, dish=.028, crown=.006, holes=[[(.28, .22), (.92, .13), (.92, .60), (.62, .60), (.28, .70)], ], faces=[[(.22, -.16), (.62, -.32), (.965, -.33), (.965, .05), (.62, .10), (.22, .14)]], far=[[(.24, -.2), (.96, -.33), (.96, .08), (.24, .16)]]),
+    rough=dict(n=6, dish=.040, crown=.010, holes=[[(.36, .24), (.86, .19), (.86, .81), (.36, .76)]], faces=[], far=[]),
+    steel=dict(n=8, dish=.045, crown=0, holes=[[(.58, .22), (.82, .20), (.82, .80), (.58, .78)]], faces=[], far=[]))
+def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', tyre='matte'):
+    """Large alloy, outside facing +x: a tyre whose wall bulges past the rim, a rim lip, a face with real openings and the brake behind them."""
+    m = Mesh(); hw = w / 2; n = (12, 18, 30)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
     if q == 2:
-        lathe(m, tyre, [(-hw, r * .80), (-hw + .012, r * .962), (-hw + .032, r), (hw - .030, r), (hw - .010, r * .968), (hw, r * (k + 1) / 2), (hw - .007, r * k)], n, [T2, T2, TYRE, TYRE, TYRE, dim(TYRE, 1.1)], smooth=45)
-        lathe(m, rim, [(hw - .007, r * k), (hw - .001, r * (k - .010)), (hw - .012, R)], n, [face, dim(face, .8)], smooth=40)
-    elif q == 1: lathe(m, tyre, [(-hw, r * .7), (-hw, r * .985), (hw - .015, r), (hw, r * .95), (hw - .008, R)], n, [T2, TYRE, TYRE, TYRE], smooth=50)
-    else: lathe(m, tyre, [(-hw + .02, r * .98), (hw - .01, r), (hw - .008, R)], n, [TYRE, TYRE], smooth=0)
-    if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .005, r * .82)], n // 2, dim(BLACK, .6), smooth=0)
-    dish = {'six': .035, 'cargo': .045}.get(style, .022)
-    fn = lambda p: np.stack([hw - .012 - dish * (1 - np.clip(np.hypot(p[:, 0], p[:, 1]) / R, 0, 1) ** 2) + .010 * np.exp(-(np.hypot(p[:, 0], p[:, 1]) / (R * .18)) ** 4), p[:, 0], p[:, 1]], 1)
-    regs = [Reg(circle((0, 0), R, n), rim, dark if style not in ('six', 'cargo') else face)]; dp = {2: .05, 1: 0, 0: 0}[q]; rr = (0, 0, 2)[q]; well, brk = lin('#08090a'), dim(DISC, .62)
-    def hole(P, a, rad=.012):
-        """An opening, given in (fraction of the face radius, angle); its inner part shows the brake disc."""
-        X = np.array(_pol([(R * x, a + t) for x, t in P])); X = rnd(X, rad, rr); regs.append(Reg(X, rim if q < 1 else tyre, well, depth=dp, wall=dim(dark if style not in ('six', 'cargo') else GUN, .7)))
-        if q == 2 or (q and style != 'fork'):
-            g = Polygon(X).buffer(0).intersection(Polygon(circle((0, 0), R * .66, n)))
-            if not g.is_empty and g.geom_type == 'Polygon' and g.area > 1e-4: regs.append(Reg(np.array(g.exterior.coords)[:-1], rim if q < 1 else tyre, brk if math.sin(a + .4) > -.75 else dim(brk, .55), depth=dp, wall=dim(dark, .7)))
-    def skin(P, a, c=None): regs.append(Reg(_pol([(R * x, a + t) for x, t in P]), rim, face if c is None else c))
-    if style == 'blade':        # five wide machined blades, each leaning into the turn
-        for i in range(5):
-            a = i * 2 * math.pi / 5
-            hole([(.30, .20), (.93, .36), (.93, .86), (.34, .60)], a)
-            if q: skin([(.24, .02), (.97, .20), (.97, .33), (.27, .16)], a)
-            skin([(.27, .66), (.97, .92), (.97, 1.20), (.24, .98)], a) if q else skin([(.27, .66), (.97, .92), (.97, 1.56), (.24, 1.26)], a)
-    elif style == 'fork':       # five machined Y spokes on black
-        for i in range(5):
-            a = i * 2 * math.pi / 5
-            hole([(.27, .26), (.62, .19), (.93, .34), (.93, .92), (.62, 1.07), (.27, 1.0)], a)
-            if q == 2: hole([(.60, -.055), (.60, .055), (.93, .20), (.93, -.20)], a, .008)
-            if q: [skin([(.24, s * .20), (.60, s * .17), (.97, s * .31), (.97, s * .24), (.60, s * .085), (.24, s * .06)], a) for s in (-1, 1)]
-            else: skin([(.24, -.2), (.62, -.17), (.97, -.31), (.97, .31), (.62, .17), (.24, .2)], a)
-    elif style == 'vane':       # ten slim blades
-        for i in range(10):
-            a = i * math.pi / 5; hole([(.30, .12), (.93, .235), (.93, .60), (.30, .47)], a, .008)
-            if q == 2: skin([(.24, -.09), (.97, .03), (.97, .115), (.24, .02)], a)
-    elif style == 'disc':       # flat aero cover: closed centre, five hooked slots
-        skin([(.90, t) for t in np.linspace(0, 2 * math.pi, 26 if q == 2 else 14 if q else 9)[:-1]], 0, dim(face, .62))
-        for i in range(5):
-            a = i * 2 * math.pi / 5; hole([(.42, .10), (.88, .16), (.88, .62), (.76, .60), (.70, .30), (.46, .26)], a, .010)
-            if q: skin([(.44, .36), (.68, .38), (.74, .68), (.86, .70), (.86, 1.02), (.50, .98)], a)
-    elif style == 'six':        # six broad spokes for rough ground
-        for i in range(6):
-            a = i * math.pi / 3; hole([(.38, .20), (.88, .17), (.88, .88), (.38, .84)], a, .016)
-            if q == 2: skin([(.36, -.10), (.86, -.085), (.86, .085), (.36, .10)], a, dim(face, .55))
-    elif style == 'cargo':      # plain steel-look van wheel with ten holes
-        for i in range(10 if q else 5):
-            a = i * math.pi / (5 if q else 2.5); hole([(.60, .10), (.84, .08), (.84, .54), (.60, .52)] if q else [(.6, .1), (.84, .1), (.84, 1.1), (.6, 1.1)], a, .012)
-    if q: skin([(.155, t) for t in np.linspace(0, 2 * math.pi, 13 if q == 2 else 7)[:-1]], 0, dim(face, .5)); 
-    if q == 2: skin([(.095, t) for t in np.linspace(0, 2 * math.pi, 11)[:-1]], 0, dark); [regs.append(Reg(circle(_pol([(R * .20, i * 2 * math.pi / 5 + .3)])[0], .008, 5), rim, INK)) for i in range(5)]
-    patch(m, fn, regs, [], [], seg=.09 if q == 2 else .3, bseg=.02)
-    return m
+        d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .044, r), (hw - .022, r * .990), (hw - .006, r - d * .20), (hw + .001, r - d * .46), (hw - .002, r - d * .74), (hw - .012, r * k)], n, [T2, TYRE, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
+        lathe(m, rim, [(hw - .012, r * k), (hw - .006, r * (k - .008)), (hw - .016, R)], n, [face, dim(face, .75)], smooth=40)
+    elif q == 1: lathe(m, tyre, [(-hw, r * .985), (hw - .03, r), (hw - .002, r * .92), (hw - .012, R)], n, [TYRE, TYRE, TYRE], smooth=50)
+    else: lathe(m, tyre, [(-hw + .02, r * .98), (hw - .01, r), (hw - .010, R)], n, [TYRE, TYRE], smooth=0)
+    if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .010, r * .955)], n // 2, dim(BLACK, .6), smooth=0)
+    p = 2 * math.pi / ns
+    def fn(P):
+        e = np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1); an = np.arctan2(P[:, 0], P[:, 1]); return np.stack([hw - .016 - z['dish'] * (1 - e * e) + .012 * np.exp(-(e / .19) ** 4) + z['crown'] * np.cos(an * ns) * np.sin(np.pi * np.clip((e - .2) / .75, 0, 1)), P[:, 0], P[:, 1]], 1)
+    regs = [Reg(circle((0, 0), R, n), rim, base)]; dp = .045 if q == 2 else 0; well, brk = lin('#08090a'), dim(DISC, .60); shade = dim(base, .55)
+    for i in range(ns):
+        a = i * p
+        for H in z['holes'][:2 if q == 2 else 1]:
+            X = rnd(np.array(_pol([(R * e, a + t * p) for e, t in H])), .010, (0, 0, 2)[q]); regs.append(Reg(X, rim if q < 1 else tyre, well, depth=dp, wall=shade))
+            if q:
+                g = Polygon(X).buffer(0).intersection(Polygon(circle((0, 0), R * .70, n)))
+                if not g.is_empty and g.geom_type == 'Polygon' and g.area > 2e-4: cal = q == 2 and math.cos(a + H[0][1] * p - 1.9) > .72; regs.append(Reg(np.array(g.exterior.coords)[:-1], rim if q < 1 else tyre, dim(GUN, .8) if cal else brk, depth=dp * (.75 if cal else 1), wall=shade))
+        for F in z['faces'] if q else z['far']: regs.append(Reg(_pol([(R * e, a + t * p) for e, t in F]), rim, face))
+    if q: regs.append(Reg(circle((0, 0), R * .150, 12 if q == 2 else 7), rim, dim(base, 1.6) if not plain else dim(face, .6)))
+    if q == 2: [regs.append(Reg(circle(_pol([(R * .225, i * 2 * math.pi / 5 + .3)])[0], .008, 5), rim, INK)) for i in range(5)]
+    patch(m, fn, regs, [], [], seg=.10 if q == 2 else .3, bseg=.02); return m
 def mmirror(m, b, f, h, q, s=(.19, .115, .105), col=PAINT, foot=PIANO):
-    """Slim door mirror: painted cap over a dark lower half, on a thin arm."""
-    x = b.at(f, h - .02); k = Mesh(); c = np.array((x + .055 + s[0] / 2, f - .01, h + s[2] * .55))
+    """Slim door mirror: a painted cap with a dark edge round the glass, on a thin blade of an arm."""
+    x = b.at(f, h - .02); k = Mesh(); c = np.array((x + .060 + s[0] / 2, f - .01, h + s[2] * .62))
     if q == 0: cbox(k, 'gloss', c, s, col, 0); both(m, k); return
-    nose = lambda X: X * np.stack([1 - .10 * np.clip(-X[:, 2], 0, 1), np.where(X[:, 1] > 0, 1 - .30 * np.abs(X[:, 0]) ** 2, .62), 1 - .28 * np.clip(X[:, 0], 0, 1) ** 2], 1)
-    j = Mesh(); blob(j, 'gloss', c, s, col, .5, 12 if q == 2 else 7, 7 if q == 2 else 4, warp=nose)
-    for P, N, C in j.p['gloss']: C[P[..., 2].mean(1) < c[2] - s[2] * .16] = foot; k.add('gloss', P, N, C)
-    y = c[1] - s[1] * .31 - .0015; a, z = s[0] * .40, s[2] * .36; Q = rnd([(c[0] - a, c[2] - z), (c[0] + a, c[2] - z * .8), (c[0] + a, c[2] + z * .7), (c[0] - a, c[2] + z)], .025, 2 if q == 2 else 0); o = Q.mean(0)
+    nose = lambda X: X * np.stack([1 - .16 * np.clip(-X[:, 2], 0, 1), np.where(X[:, 1] > 0, 1 - .42 * np.abs(X[:, 0]) ** 2, .55), 1 - .34 * np.clip(X[:, 0], 0, 1) ** 2], 1)
+    j = Mesh(); blob(j, 'gloss', c, s, col, .42, 12 if q == 2 else 7, 7 if q == 2 else 4, warp=nose)
+    for P, N, C in j.p['gloss']: e = P.mean(1); C[(e[:, 2] < c[2] - s[2] * .26) | (e[:, 1] < c[1] - s[1] * .20)] = foot; k.add('gloss', P, N, C)
+    y = c[1] - s[1] * .275 - .0015; a, z = s[0] * .42, s[2] * .37; Q = rnd([(c[0] - a, c[2] - z), (c[0] + a, c[2] - z * .75), (c[0] + a, c[2] + z * .62), (c[0] - a, c[2] + z)], .025, 2 if q == 2 else 0); o = Q.mean(0)
     k.tris('gloss', [[(o[0], y, o[1]), (p[0], y, p[1]), (g[0], y, g[1])] for p, g in zip(Q, np.roll(Q, -1, 0))], lin('#8397a6'), 0)
-    tube(k, 'gloss', [(x - .02, f + .015, h - .025), (x + .05, f + .005, h + .005), (x + .10, f, h + .02)], [.024, .017, .016], foot, 5 if q == 2 else 4, False, ell=.6); both(m, k)
-def mplate(P, u, hs, sgn, q, W, H=.150, B=.305):
-    """California-style plate drawn flat on the bumper: P adds a region, u maps a height to the strip."""
-    v = B / 2 / W; a, z = hs + H / 2, hs - H / 2; sq = lambda h1, h0, v0, v1: [(u(h1), v0), (u(h1), v1), (u(h0), v1), (u(h0), v0)]
-    if q == 2: P(2, sq(a + .010, z - .010, -v - .011, v + .011), 'gloss', PIANO, .01)
-    P(0, sq(a, z, -v, v), 'gloss', dim(PLATE, .9), .008 if q == 2 else 0)
-    if q == 2: P(2, sq(a - .010, a - .026, -v * .40, v * .40), 'gloss', lin('#b3222c')); [P(2, sq(hs + .032, hs - .038, v * (x - .075), v * (x + .075)), 'gloss', lin('#33457c')) for x in (-.75, -.50, -.25, 0, .25, .50, .75)]
-    else: P(1, sq(hs + .026, hs - .034, -v * .84, v * .84), 'gloss', lin('#8d95ae'))
+    tube(k, 'gloss', [(x - .02, f + .02, h - .030), (x + .05, f + .010, h - .004), (x + .11, f, h + .016)], [.026, .017, .017], foot, 5 if q == 2 else 4, False, ell=.45); both(m, k)
+def mplate(m, f, h, sgn, q, text):
+    """Upright licence plate in a slim black holder: white, a red word on top, blue characters."""
+    k = Mesh(); W, H = .305, .152
+    if q == 2: cbox(k, 'matte', (0, -.006, 0), (W + .016, .012, H + .016), TRIM, .003)
+    face = lambda x0, x1, z0, z1, y, c: k.quads('gloss' if q < 2 else 'matte', [[(x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0)]], c, 0); face(-W / 2, W / 2, -H / 2, H / 2, .003, dim(PLATE, .92)); ink = lin('#223a78')
+    if q == 2:
+        face(-.050, .050, .048, .060, .0045, lin('#b3222c'))
+        for i, ch in enumerate(text):
+            x = -(i - (len(text) - 1) / 2) * .038; a, z, t = .0125, .037, .0085; seg = dict(a=(-a, a, z - t, z), d=(-a, a, -z, -z + t), g=(-a, a, -t / 2, t / 2), f=(a - t, a, 0, z), b=(-a, -a + t, 0, z), e=(a - t, a, -z, 0), c=(-a, -a + t, -z, 0))
+            for s in GLY[ch]: x0, x1, z0, z1 = seg[s]; face(x + x0, x + x1, z0 - .012, z1 - .012, .0045, ink)
+    elif q: face(-W * .42, W * .42, -.046, .024, .006, lin('#8d95ae'))
+    m.merge(k, shift((0, f, h)) if sgn > 0 else (lambda P: P * np.array([-1, -1, 1.]) + np.array([0, f, h])))
 def mcabin(m, b, c, q):
-    """Seats, dash, screen and wheel: enough to read through dark glass."""
-    mt = 'matte'; sh, sf = c['seat']; x0 = c.get('sx', .38); dk, md = lin('#1b1c1e'), c.get('trimcol', lin('#54565a')); lo = c['rock'] + .10; W = b.at(0, float(b.belt(0)) - .15) - .10; rear = c.get('rear', sf - .88)
-    cbox(m, mt, (0, sf - .15, lo), (W * 2, 2.9 if rear else 1.9, .04), dk, 0)
+    """Seats, dash, screens, wheel, door cards and roof lining: what can be read through dark glass."""
+    mt = 'matte'; sh, sf = c['seat']; x0 = c.get('sx', .38); dk, md = lin('#1b1c1e'), c.get('trimcol', lin('#6b6d70')); lo = c['rock'] + .10; hb = float(b.belt(0)); W = b.at(0, hb - .12) - .09; rear = c.get('rear', sf - .88)
+    f0, f1 = c['dash'] + .25, c.get('cabend', (rear or sf) - .75); cbox(m, mt, (0, sf - .15, lo), (W * 2, 2.9 if rear else 1.9, .04), dk, 0)
+    for s in (-1, 1): m.quads(mt, [[(s * W, f0, lo), (s * W, f0, hb), (s * W, f1, hb + .02), (s * W, f1, lo)][::-s]], dim(md, .55), 0); m.quads(mt, [[(s * W, f0, hb), (s * (W + .07), f0, hb + .012), (s * (W + .07), f1, hb + .032), (s * W, f1, hb + .02)][::-s]], dk, 0)
+    m.quads(mt, [[(-W, f1, lo), (W, f1, lo), (W, f1, hb + .02), (-W, f1, hb + .02)][::-1]], dk, 0)
     def one(x, f, h, w, wd=None):
-        back = rot('x', 16, (x, f - .24, h)); cbox(m, mt, (x, f, h - .06), (w, .50, .16), md, .05); cbox(m, mt, (x, f - .25, h + .27), (w * .92, .12, .60), md, .05, xf=back)
-        for e in wd or (0,): cbox(m, mt, (x + e, f - .25, h + .68), (.25, .08, .16), dk, .035, xf=back)
+        back = rot('x', 18, (x, f - .22, h)); cbox(m, mt, (x, f, h - .06), (w, .50, .15), md, .045); cbox(m, mt, (x, f - .24, h + .27), (w * .92, .11, .62), md, .05, xf=back)
+        for e in wd or (0,): cbox(m, mt, (x + e, f - .245, h + .685), (.25, .075, .15), md, .03, xf=back)
     for s in (-1, 1): one(s * x0, sf, sh, .50)
-    if rear: one(0, rear, sh + .03, 1.22, (-.42, 0, .42))
-    fd = c['dash']; hb = float(b.belt(fd)) - .02; cbox(m, mt, (0, fd, hb - .17), (W * 2 - .02, .34, .32), dk, .06); cbox(m, mt, (0, sf + .10, sh), (.20, .80, .20), dk, .03); cbox(m, 'gloss', (0, fd - .22, hb + .02), (.34, .02, .19), lin('#17242e'), .006); cbox(m, mt, (0, b.D(b.u('wt', -.10))[0], b.D(b.u('wt', -.10))[1] - .10), (.22, .03, .055), dk, .01)
-    torus(m, mt, (0, 0, 0), .178, .015, dk, 14, 4, xf=lambda P: rot('x', -24)(P) + np.array([-x0, sf + .50, sh + .36])); cbox(m, mt, (-x0, sf + .52, sh + .35), (.30, .03, .07), dk, .01, xf=rot('x', -24, (-x0, sf + .52, sh + .35)))
+    if rear: one(0, rear, sh + .03, 1.22, (-.42, .42))
+    fd = c['dash']; hb = float(b.belt(fd)) - .03; cbox(m, mt, (0, fd, hb - .15), (W * 2 - .02, .36, .28), dk, .05); cbox(m, mt, (0, sf + .10, sh), (.22, .80, .20), dk, .03); cbox(m, 'gloss', (0, fd - .24, hb + .03), (.36, .015, .20), lin('#1d2f3c'), .005); cbox(m, 'gloss', (-x0, fd - .20, hb + .045), (.26, .015, .075), lin('#1d2f3c'), .004); u = b.u('wt', -.10); cbox(m, mt, (0, b.D(u)[0], b.D(u)[1] - .09), (.22, .02, .05), dk, .008)
+    torus(m, mt, (0, 0, 0), .180, .015, dk, 14, 4, xf=lambda P: rot('x', -24)(P) + np.array([-x0, sf + .50, sh + .36])); cbox(m, mt, (-x0, sf + .52, sh + .35), (.30, .03, .07), dk, .01, xf=rot('x', -24, (-x0, sf + .52, sh + .35)))
 def mdriver():
     """Someone at the wheel for moving cars, seen through dark glass: hips at the origin, coat tinted by the game. Placed per type at MSEAT."""
     m = Mesh(); p = 'matte'; skin, hair = lin('#a87a5c'), lin('#1b1512'); n = 8; R = []
@@ -1438,223 +1496,125 @@ def mdriver():
     blob(m, p, (0, -.075, .745), (.150, .19, .235), skin, 1, 9, 7); blob(m, p, (0, -.105, .775), (.168, .185, .205), hair, .95, 9, 6)
     for s in (-1, 1): tube(m, p, [(s * .185, -.12, .47), (s * .25, .06, .25), (s * .15, .40, .37)], [.062, .050, .034], PAINT, 6, True, 70); blob(m, p, (s * .15, .43, .38), (.07, .09, .08), skin, .9, 6, 4)
     return m
-MSEC = [(0, .052), (.05, .030), (.10, .016, 1), (.20, .042), (.36, .050), (.58, .026), (.79, 0, 1), (.89, .014), (1.0, .034)]
 MOD = dict(
-    # long low hybrid sedan with a fast roof
-    sedan=dict(ax=(1.48, -1.43), r=.345, w=.225, xw=.80, k=.755, rock=.185, tum=.40, curv=.12, ledge=.022, flare=.012, arch=.032, pano=1, seat=(.43, .02), dash=.86, sx=.37, wheel=('fork', BRIGHT, PIANO),
-        prof=[('fb', (2.18, .160), (1.83, .160), 0, .36, .5, 0), ('fl', (2.325, .205), (1.93, .205), .035, .36, .5, 0), ('fm', (2.365, .43), (1.955, .43), .10, .36, .5, .004), ('fn', (2.305, .640), (1.895, .655), .055, .32, .5, .006), ('hm', (1.60, .835), (1.55, .800), .40, .09, .55, .010), ('cw', (1.02, .945), (.93, .893), .12, .05, .6, .010),
-              ('wt', (.12, 1.352), (.04, 1.285), .34, .075, .6, .010), ('rm', (-.42, 1.428), (-.44, 1.357), .45, .075, .6, .004), ('rr', (-1.12, 1.352), (-1.10, 1.283), .40, .075, .6, .014), ('rg', (-1.96, 1.080), (-1.80, 1.010), .10, .09, .6, .004), ('dk', (-2.315, 1.045), (-2.03, .960), .022, .22, .45, 0),
-              ('ds', (-2.295, .975), (-2.03, .905), .025, .30, .45, 0), ('tb', (-2.325, .77), (-2.055, .77), .06, .32, .45, 0), ('rb', (-2.375, .56), (-2.07, .56), .08, .32, .45, .004), ('rd', (-2.335, .32), (-2.03, .32), .04, .32, .45, 0), ('re', (-2.16, .195), (-1.86, .195), 0, .32, .45, 0)],
-        W=[(2.36, .80), (1.95, .875), (1.48, .915), (.7, .905), (-.4, .908), (-1.43, .928), (-1.95, .885), (-2.36, .82)], belt=[(2.3, .70), (1.9, .775), (1.48, .845), (.95, .900), (0, .930), (-1.0, .957), (-1.7, .965), (-2.2, .930)],
-        qtr=(-1.60, -1.40), pil=[(-.27, .050, .02), (-1.13, .035, .10)], doors=(.80, -.30, -1.20), han=(-.17, -1.02), hh=.80, mir=(.66, .945), crease=((.95, .33), (-.98, .44), .020), plates=(.40, .62)),
-    # family crossover
-    suv=dict(ax=(1.45, -1.42), r=.375, w=.235, xw=.825, k=.725, rock=.255, tum=.27, curv=.12, ledge=.024, flare=.016, arch=.040, clad=1, spoil=1, rails=1, seat=(.62, -.02), dash=.84, sx=.39, wheel=('blade', BRIGHT, PIANO),
-        prof=[('fb', (2.10, .235), (1.82, .235), 0, .34, .5, 0), ('fl', (2.26, .290), (1.90, .290), .04, .34, .5, 0), ('fm', (2.325, .58), (1.935, .58), .10, .34, .5, .004), ('fn', (2.275, .860), (1.885, .860), .060, .30, .5, .004), ('hm', (1.62, 1.030), (1.56, .985), .34, .09, .55, .010), ('cw', (1.04, 1.110), (.95, 1.050), .12, .05, .6, .008),
-              ('wt', (.24, 1.560), (.16, 1.490), .28, .075, .6, .008), ('rm', (-.36, 1.645), (-.39, 1.570), .4, .075, .6, .003), ('rr', (-1.66, 1.595), (-1.63, 1.515), .25, .075, .6, .006), ('sp', (-2.06, 1.545), (-1.86, 1.470), .015, .10, .6, 0), ('su', (-1.985, 1.500), (-1.86, 1.435), .02, .10, .6, 0), ('rg', (-2.215, 1.115), (-1.98, 1.110), .05, .20, .5, .010),
-              ('tb', (-2.275, .96), (-2.00, .96), .07, .30, .45, 0), ('rb', (-2.34, .70), (-2.02, .70), .08, .32, .45, .004), ('rd', (-2.30, .40), (-1.98, .40), .05, .32, .45, 0), ('re', (-2.12, .265), (-1.86, .265), 0, .32, .45, 0)],
-        W=[(2.3, .82), (1.9, .895), (1.45, .940), (.7, .930), (-.5, .932), (-1.42, .950), (-1.9, .915), (-2.3, .85)], belt=[(2.3, .89), (1.9, .935), (1.5, .99), (.95, 1.045), (0, 1.075), (-1.0, 1.105), (-1.8, 1.135), (-2.2, 1.13)],
-        qtr=(-1.72, -1.72), pil=[(-.24, .055, .02), (-1.14, .055, .05)], doors=(.82, -.27, -1.20), han=(-.14, -1.02), hh=.945, mir=(.68, 1.09), crease=((.95, .46), (-.95, .60), .020), sill=.125, sillh=.165, plates=(.46, .80)),
-    # small electric crossover: short nose, black roof that seems to float
-    hatch=dict(ax=(1.37, -1.29), r=.350, w=.215, xw=.775, k=.735, rock=.215, tum=.29, curv=.12, ledge=.022, flare=.014, arch=.036, clad=1, spoil=1, pano=1, dark_c=1, sill=.105, sillh=.145, seat=(.55, .00), rear=-.80, dash=.86, sx=.36, trimcol=lin('#8b8a86'), wheel=('disc', BRIGHT, PIANO), fincol=INK,
-        prof=[('fb', (1.93, .195), (1.66, .195), 0, .36, .5, 0), ('fl', (2.055, .245), (1.745, .245), .04, .36, .5, 0), ('fm', (2.105, .50), (1.78, .50), .11, .36, .5, .006), ('fn', (2.040, .765), (1.725, .770), .075, .32, .5, .010), ('hm', (1.58, .925), (1.52, .882), .30, .09, .55, .010), ('cw', (1.14, 1.010), (1.05, .952), .12, .05, .6, .010),
-              ('wt', (.30, 1.470), (.22, 1.402), .30, .075, .6, .008), ('rm', (-.34, 1.550), (-.36, 1.478), .4, .075, .6, .004), ('rr', (-1.45, 1.490), (-1.42, 1.415), .22, .075, .6, .008), ('sp', (-1.88, 1.430), (-1.69, 1.358), .015, .10, .6, 0), ('su', (-1.80, 1.385), (-1.69, 1.325), .02, .10, .6, 0), ('rg', (-2.005, 1.050), (-1.80, 1.040), .05, .22, .5, .012),
-              ('tb', (-2.050, .88), (-1.82, .88), .08, .32, .45, 0), ('rb', (-2.110, .63), (-1.84, .63), .08, .34, .45, .004), ('rd', (-2.070, .35), (-1.81, .35), .05, .34, .45, 0), ('re', (-1.91, .225), (-1.69, .225), 0, .34, .45, 0)],
-        W=[(2.1, .77), (1.7, .845), (1.37, .885), (.6, .872), (-.4, .874), (-1.29, .897), (-1.7, .865), (-2.1, .80)], belt=[(2.05, .80), (1.7, .855), (1.37, .905), (.95, .955), (0, .985), (-1.0, 1.025), (-1.7, 1.065), (-2.0, 1.06)],
-        qtr=(-1.34, -1.12), pil=[(-.20, .050, .02), (-1.07, .040, .10)], doors=(.90, -.23, -1.09), han=(-.10, -.92), hh=.865, mir=(.76, 1.00), crease=((1.02, .38), (-.86, .52), .018), plates=(.42, .74)),
-    # electric crossover with a coupe roof and closed nose
-    cross=dict(ax=(1.50, -1.43), r=.385, w=.245, xw=.830, k=.755, rock=.235, tum=.34, curv=.12, ledge=.022, flare=.018, arch=.036, clad=1, cladw=.030, pano=1, seat=(.58, .00), dash=.88, sx=.39, trimcol=lin('#a39d94'), wheel=('vane', GUN, PIANO), fin=0,
-        prof=[('fb', (2.15, .220), (1.80, .220), 0, .38, .5, 0), ('fl', (2.300, .275), (1.90, .275), .045, .38, .5, 0), ('fm', (2.355, .54), (1.945, .54), .13, .38, .5, .008), ('fn', (2.270, .805), (1.870, .815), .10, .34, .5, .014), ('hm', (1.66, .985), (1.60, .943), .36, .09, .55, .012), ('cw', (1.10, 1.075), (1.01, 1.015), .13, .05, .6, .012),
-              ('wt', (.16, 1.515), (.08, 1.445), .34, .075, .6, .010), ('rm', (-.42, 1.598), (-.44, 1.524), .45, .075, .6, .004), ('rr', (-1.16, 1.515), (-1.14, 1.440), .40, .075, .6, .014), ('rg', (-2.02, 1.215), (-1.85, 1.145), .08, .10, .6, .002), ('dk', (-2.330, 1.180), (-2.04, 1.095), .018, .24, .45, 0),
-              ('ds', (-2.290, 1.115), (-2.03, 1.050), .025, .32, .45, 0), ('tb', (-2.335, .90), (-2.06, .90), .08, .34, .45, 0), ('rb', (-2.400, .67), (-2.08, .67), .09, .34, .45, .004), ('rd', (-2.355, .38), (-2.03, .38), .05, .34, .45, 0), ('re', (-2.17, .245), (-1.87, .245), 0, .34, .45, 0)],
-        W=[(2.35, .81), (1.95, .895), (1.50, .945), (.7, .930), (-.4, .932), (-1.43, .960), (-1.95, .915), (-2.4, .845)], belt=[(2.3, .84), (1.9, .905), (1.5, .965), (.95, 1.015), (0, 1.045), (-1.0, 1.085), (-1.7, 1.105), (-2.2, 1.065)],
-        qtr=(-1.66, -1.36), pil=[(-.27, .050, .02), (-1.15, .035, .12)], doors=(.86, -.30, -1.20), han=(-.17, -1.03), hh=.915, mir=(.72, 1.065), crease=((.98, .42), (-.96, .58), .022), sill=.10, sillh=.145, plates=(.40, .70)),
-    # upright off-road style wagon
-    boxy=dict(ax=(1.42, -1.42), r=.410, w=.260, xw=.850, k=.640, rock=.345, tum=.115, curv=.06, ledge=.018, flare=.010, arch=.050, clad=1, cladw=.085, spoil=1, sill=.115, sillh=.160, sec=[(0, .030), (.06, .012), (.12, .004, 1), (.30, .012), (.62, .012), (.86, 0, 1), (.94, .008), (1, .014)], qs={2: (.12, .5, .86), 1: (.12, .5, .86), 0: (.86,)}, dome=.022, seat=(.74, -.06), rear=-.96, dash=.72, sx=.42, wheel=('six', GUN, PIANO), fincol=INK, finu=.10,
-        prof=[('fb', (2.10, .36), (1.92, .36), 0, .24, .4, 0), ('fl', (2.245, .43), (2.00, .43), .035, .24, .4, 0), ('fm', (2.275, .70), (2.015, .70), .06, .22, .4, 0), ('fn', (2.250, 1.055), (1.995, 1.035), .045, .20, .4, 0), ('hm', (1.70, 1.145), (1.65, 1.105), .22, .07, .5, .004), ('cw', (1.10, 1.185), (1.02, 1.135), .07, .05, .5, .004),
-              ('wt', (.60, 1.735), (.53, 1.675), .15, .07, .55, .004), ('rm', (.05, 1.845), (.03, 1.780), .25, .075, .55, .002), ('rr', (-1.80, 1.850), (-1.78, 1.782), .12, .075, .55, 0), ('sp', (-2.10, 1.835), (-2.00, 1.770), .018, .09, .5, 0), ('su', (-2.085, 1.790), (-2.00, 1.745), .02, .09, .5, 0), ('rg', (-2.165, 1.165), (-2.05, 1.160), .04, .13, .4, .002),
-              ('tb', (-2.185, 1.02), (-2.06, 1.02), .05, .18, .4, 0), ('rb', (-2.265, .72), (-2.07, .72), .06, .22, .4, 0), ('rd', (-2.235, .47), (-2.05, .47), .04, .22, .4, 0), ('re', (-2.10, .36), (-1.94, .36), 0, .22, .4, 0)],
-        W=[(2.3, .895), (1.9, .945), (1.42, .958), (0, .955), (-1.42, .958), (-2.0, .945), (-2.3, .905)], belt=[(2.3, 1.05), (1.9, 1.075), (1.4, 1.105), (1.0, 1.125), (0, 1.135), (-1.0, 1.140), (-2.2, 1.140)],
-        qtr=(-1.88, -1.88), pil=[(-.22, .075, 0), (-1.13, .085, 0)], doors=(.90, -.26, -1.17), han=(-.13, -1.00), hh=1.035, mir=(.80, 1.17), ms=(.20, .105, .150), mcol=PIANO, crease=None, plates=(.56, .86)),
-    # crew-cab truck with a one-piece light bar
-    pickup=dict(ax=(1.90, -1.76), r=.420, w=.270, xw=.858, k=.640, rock=.40, tum=.24, curv=.08, ledge=.024, flare=.018, arch=.055, clad=1, cladw=.045, bed=1, sill=.10, sillh=.15, sec=[(0, .040), (.06, .016), (.12, .006, 1), (.28, .024), (.55, .022), (.82, 0, 1), (.91, .010), (1, .022)], qs={2: (.12, .40, .82), 1: (.12, .82), 0: (.82,)}, ends=[(0, .030), (.12, .010), (.82, 0), (1, .022)], dome=.022, dend='rr', cabend=-.86, seat=(.80, .22), rear=-.52, dash=1.12, sx=.42, wheel=('six', BRIGHT, PIANO), finu=-.25, fincol=INK,
-        prof=[('fb', (2.72, .42), (2.42, .42), 0, .26, .4, 0), ('fl', (2.845, .50), (2.50, .50), .04, .26, .4, 0), ('fm', (2.885, .82), (2.525, .82), .07, .26, .4, 0), ('fn', (2.850, 1.165), (2.49, 1.135), .055, .22, .4, 0), ('hm', (2.12, 1.255), (2.07, 1.205), .28, .08, .5, .004), ('cw', (1.44, 1.295), (1.35, 1.238), .10, .055, .6, .006),
-              ('wt', (.68, 1.800), (.60, 1.735), .22, .075, .6, .006), ('rm', (.08, 1.895), (.05, 1.822), .35, .08, .6, .002), ('rr', (-.79, 1.850), (-.77, 1.782), .06, .08, .6, .004), ('rg', (-.895, 1.345), (-.87, 1.305), .03, .06, .3, .004), ('bf', (-.97, 1.298), (-.97, 1.268), .02, .05, .3, 0), ('dk', (-2.79, 1.298), (-2.71, 1.268), .025, .05, .3, 0),
-              ('tb', (-2.835, 1.06), (-2.745, 1.06), .04, .10, .3, 0), ('rb', (-2.825, .76), (-2.735, .76), .01, .10, .3, 0), ('rd', (-2.910, .71), (-2.72, .71), .02, .14, .3, 0), ('re', (-2.87, .50), (-2.63, .50), 0, .14, .3, 0)],
-        W=[(2.9, .90), (2.4, .965), (1.9, .988), (.6, .982), (-1.76, .988), (-2.8, .965)], belt=[(2.9, 1.17), (2.4, 1.19), (1.9, 1.222), (1.3, 1.245), (0, 1.262), (-1.0, 1.272), (-2.8, 1.276)],
-        qtr=(-.72, -.70), pil=[(.10, .070, 0)], doors=(1.18, .06, -.80), han=(.20, -.62), hh=1.115, mir=(.98, 1.27), ms=(.22, .12, .20), mcol=PIANO, hoodl=None, crease=((1.30, .62), (-1.20, .68), .012), plates=(.62, .605)),
-    # high-roof electric delivery van
-    van=dict(ax=(2.04, -1.70), r=.360, w=.235, xw=.868, k=.655, rock=.27, tum=.050, curv=.055, ledge=.012, flare=.012, arch=.045, van=1, sill=.13, sillh=.16, sec=[(0, .040), (.06, .014), (.13, .004, 1), (.35, .010), (.70, .006), (1, 0)], qs={2: (.13, .5), 1: (.13,), 0: (.13,)}, ends=[(0, .040), (.12, .012), (.4, .004), (1, 0)], dome=.004, dend='rr', cabend=.55, dtop=1.985, bl=.030, rail=.05, seat=(.92, 1.02), rear=None, dash=1.72, sx=.42, wheel=('cargo', lin('#9ea2a6'), GUN), fin=0,
-        prof=[('fb', (2.66, .255), (2.40, .255), 0, .34, .5, 0), ('fl', (2.795, .325), (2.465, .325), .05, .34, .5, 0), ('fm', (2.845, .62), (2.49, .62), .12, .34, .5, .006), ('fn', (2.785, .930), (2.43, .930), .12, .30, .5, .012), ('hm', (2.58, 1.095), (2.36, 1.075), .16, .14, .55, .006), ('cw', (2.36, 1.205), (2.19, 1.160), .10, .07, .6, .006),
-              ('wt', (1.42, 2.200), (1.31, 2.115), .24, .10, .6, .014), ('rm', (.94, 2.450), (.89, 2.340), .32, .14, .6, .006), ('rt', (.2, 2.510), (.2, 2.390), .4, .14, .6, 0), ('rr', (-2.71, 2.490), (-2.69, 2.370), .07, .14, .5, 0), ('tb', (-2.815, 2.300), (-2.755, 2.270), .08, .10, .4, .006), ('rb', (-2.855, .62), (-2.78, .62), .02, .10, .4, 0), ('rc', (-2.89, .58), (-2.78, .58), .01, .12, .4, 0), ('rd', (-2.89, .42), (-2.77, .42), .03, .12, .4, 0), ('re', (-2.79, .30), (-2.69, .30), 0, .12, .4, 0)],
-        W=[(2.9, .855), (2.5, .930), (2.04, .972), (1.2, .985), (-2.0, .985), (-2.85, .968)], belt=[(2.9, .96), (2.5, 1.05), (2.1, 1.155), (1.6, 1.21), (0, 1.22), (-2.8, 1.22)],
-        qtr=(.90, .90), pil=[], doors=(1.98, .80, None), han=(.94,), hh=1.10, mir=(1.80, 1.27), ms=(.21, .12, .27), mcol=PIANO, crease=None, plates=(.44, .74)))
+    # electric crossover, the car seen most: closed nose, long cabin, roof that falls to a short lip
+    cross=dict(ax=(1.545, -1.425), r=.375, w=.245, xw=.830, k=.725, rock=.225, tum=.40, curv=.10, arch=.032, clad=.034, pano=1, seat=(.58, .00), dash=.90, sx=.39, trimcol=lin('#a39d94'), wheel=('aero', BRIGHT, PIANO), plate='8SFJ204',
+        prof=[('fb', (2.17, .215), (2.03, .215), 0, .27, .4, 0), ('fl', (2.300, .265), (2.050, .265), .035, .27, .36, 0), ('fm', (2.375, .60), (2.070, .60), .10, .26, .34, .004), ('fn', (2.330, .875), (2.040, .860), .040, .23, .34, .010), ('hm', (1.76, 1.030), (1.70, .985), .30, .085, .5, .012), ('cw', (1.20, 1.115), (1.10, 1.060), .10, .05, .6, .008),
+              ('wt', (.27, 1.535), (.18, 1.470), .30, .07, .6, .008), ('rm', (-.42, 1.618), (-.44, 1.550), .45, .07, .6, .004), ('rr', (-1.32, 1.545), (-1.29, 1.472), .36, .07, .6, .010), ('rg', (-2.10, 1.265), (-1.94, 1.205), .06, .09, .6, .002), ('dk', (-2.335, 1.235), (-2.07, 1.150), .012, .20, .45, 0),
+              ('ds', (-2.285, 1.165), (-2.060, 1.100), .018, .24, .40, 0), ('tb', (-2.335, .94), (-2.085, .94), .04, .25, .36, 0), ('rb', (-2.385, .66), (-2.095, .66), .045, .26, .36, .003), ('rd', (-2.345, .38), (-2.065, .38), .04, .27, .4, 0), ('re', (-2.18, .245), (-2.01, .245), 0, .27, .4, 0)],
+        W=[(2.38, .860), (2.05, .912), (1.545, .950), (.7, .932), (-.4, .934), (-1.425, .966), (-2.05, .930), (-2.38, .875)],
+        sh=[(2.35, .745), (2.0, .815), (1.545, .885), (1.0, .915), (0, .935), (-.8, .960), (-1.4, 1.005), (-2.35, 1.030)], belt=[(2.3, .85), (2.0, .905), (1.545, .985), (1.0, 1.045), (0, 1.070), (-.8, 1.098), (-1.5, 1.150), (-2.1, 1.170)],
+        ku=[(2.3, .50), (1.5, .62), (.9, .74), (-.3, .74), (-1.45, 1.05), (-2.2, .95)], low=[(1.05, .41), (.3, .435), (-.5, .490), (-.95, .560)], cheek=(.60, .54, .016, .40, .765), tcheek=(.86, .70, .012, .50, 1.02),
+        qtr=(-1.50, -1.80), pil=[(-.27, .055, .02), (-1.18, .040, .04)], doors=(.92, -.30, -1.21), han=(-.17, -1.04), hh=.880, mir=(.80, 1.098), sill=.085, fin=1, plates=(.475, .68)),
+)
+class Draw:
+    """The two drawings of a car, side and strip, with regions that appear from a given level of detail on (0 = always, 2 = near only). Depth shows near only."""
+    def __init__(s, b, c, q):
+        s.b, s.c, s.q, s.hi = b, c, q, q == 2; s.U, s.D, s.E = b.u, b.D, b.E; s.GL, s.LP, s.BR = ('glass', 'lamps', 'lamps') if q == 2 else ('gloss', 'lamps' if q else 'gloss', 'gloss'); s.Fa, s.Ra = max(c['ax']), min(c['ax']); s.rk = c['rock']
+        s.fas = lambda h: b.uh(h, 'fb', 'cw', 1); s.tk = c.get('tk', 'su' if c.get('spoil') else 'dk'); s.tail = lambda h: b.uh(h, s.tk, 're', 1)
+    def _k(s, k): return {**k, 'depth': k.get('depth', 0) if s.hi else 0}
+    def S(s, lv, poly, part, col, r=0., where=0, **k):
+        if s.q >= lv: s.b.S(poly, part, col, r if s.q else 0, True, where, **s._k(k))
+    def P(s, lv, poly, part, col, r=0., mir=False, **k):
+        if s.q >= lv: s.b.P(poly, part, col, r if s.q else 0, True, mir, **s._k(k))
+    def Pl(s, lv, L, w=.0055, mir=False, col=SEAM): s.q >= lv and s.b.Pgap(L, w if s.hi else w * 1.3, col, 'gloss' if col[3] > .5 else 'matte', mir)
+    def Sl(s, lv, L, w=.0055, where=0, col=SEAM): s.q >= lv and s.b.Sgap(L, w if s.hi else w * 1.3, col, 'gloss' if col[3] > .5 else 'matte', where)
+    def F(s, lv, L, part, col, r=0., mir=True, end=None, **k):
+        """Region on the nose from (height, v) pairs; T: the same on the tail. A region across the middle gives its right half with v = 0 at both ends and mir=False."""
+        u = end or s.fas; L = [(u(h), v) for h, v in L]
+        if not mir: z = Polygon(L).buffer(0); z = z.union(shapely.affinity.scale(z, 1, -1, origin=(0, 0))).simplify(1e-5); L = list(z.exterior.coords)[:-1]
+        s.P(lv, L, part, col, r, mir, **k)
+    def joint(s, hf, hr, af=42, ar=40):
+        """Joints between bumpers and wings: from the wheel arch up to the lamps."""
+        e = s.b.R + (s.c.get('clad') or 0) + .001; ha = s.b.r + .012; p = lambda q, g, a: (q + g * e * math.cos(math.radians(a)), ha + e * math.sin(math.radians(a))); s.Sl(1, [p(s.Fa, 1, af), tuple(s.E(s.fas(hf)))]); s.Sl(1, [p(s.Ra, -1, ar), tuple(s.E(s.tail(hr)) + [.03, 0])])
+    def T(s, *a, **k): s.F(*a, end=s.tail, **k)
 def modern(name, q=2):
-    c = MOD[name]; hi, mid = q == 2, q == 1; g, mt = 'gloss', 'matte'; GL, LP, BR = ('glass', 'lamps', 'lamps') if hi else ('gloss', 'lamps' if mid else 'gloss', 'gloss'); Fa, Ra = max(c['ax']), min(c['ax']); rk = c['rock']; r = c['r']
-    cr = c.get('crease'); a0 = r + c['arch']
-    def crl(f): (f0, h0), (f1, h1), _ = cr; return h0 + (h1 - h0) * np.clip((f0 - f) / (f0 - f1), 0, 1) ** 1.6
-    def wb(f, h, k):        # muscle over the wheels, and a hollow above the rising edge low on the doors
-        x = sum(.013 * np.exp(-((f - a) / .40) ** 2) * np.exp(-((k - .74) / .15) ** 2) for a in c['ax'])
-        if cr: (f0, _), (f1, _), d = cr; t = h - crl(f); x = x - d * _ss((f0 + .02 - f) / .25) * _ss((f - f1 + .02) / .25) * np.where(t > 0, np.exp(-t / .13), _ss(1 + t / .035))
-        return x
-    amp = c.get('dome', .010)
+    c = MOD[name]; hi = q == 2; g, mt = 'gloss', 'matte'; amp, hv0 = c.get('dome', (.010, .56)); r = c['r']
+    ck, tk_ = c.get('cheek'), c.get('tcheek')
+    def cheek(b, u, v, z, a0, a1):      # the middle of nose or tail set back between two upright edges
+        v0, v1, d_, h0, h1 = z; h = b.tab(u)[:, 1]; t = np.clip((h - h0) / (h1 - h0), 0, 1); w = v1 + (v0 - v1) * t; return d_ * (1 - _ss((np.abs(v) - w + .02) / .04)) * _ss((h - h0) / .04) * _ss((h1 - h) / .05) * ((u >= a0) & (u <= a1))
     def bump(b, u, v):      # bonnet: a raised centre between two soft edges
-        k = amp * (1 - _ss((np.abs(v) - .50) / .10)) * _ss((u - b.uk['fn'] - .06) / .35) * (1 - _ss((u - b.uk['cw'] + .22) / .18)); return np.stack([np.zeros_like(u), k], 1)
-    b = Body(c['prof'], W=c['W'], rock=[(3.2, rk), (0, rk), (-3.2, rk)], belt=c['belt'], sec=c.get('sec', MSEC), axles=c['ax'], r=r, lod=q, ledge=c['ledge'], tum=c['tum'], curv=c['curv'], flare=c['flare'], arch=c['arch'], bump=bump, wbump=wb,
-             ends=c.get('ends', [(0, .045), (.10, .024), (.25, .012), (.45, .006), (.79, .002), (1, .030)]), res=dict(MRES[q], qs=c.get('qs', {2: (.10, .30, .55, .755, .79, .825), 1: (.10, .36, .79), 0: (.10, .79)}[q])))
-    U, D, E, uh, W = b.u, b.D, b.E, b.uh, b.Wr; rho = lambda u: float(b.rho(u)); sgn = lambda v: 1 if v >= 0 else -1
-    # region adders: lv is the coarsest level that still shows the region (0 = always, 2 = near only)
-    def S(lv, poly, part, col, r=0., where=0, **k):
-        if q >= lv: k.update(depth=k.get('depth', 0) if hi else 0); b.S(poly, part, col, r if q else 0, True, where, **k)
-    def P(lv, poly, part, col, r=0., mir=False, **k):
-        if q >= lv: k.update(depth=k.get('depth', 0) if hi else 0); b.P(poly, part, col, r if q else 0, True, mir, **k)
-    def Pline(lv, L, w=.007, mir=False, col=GAP):
-        if q >= lv: b.Pgap(L, w if hi else w * 1.1, col, mt, mir)
-    def Sline(lv, L, w=.007, where=0, col=GAP):
-        if q >= lv: b.Sgap(L, w if hi else w * 1.1, col, mt if col[3] < .5 else g, where)
-    top = 'cw'; fas = lambda h: uh(h, 'fb', top, 1); tk = 'su' if c.get('spoil') else 'dk'; tail = lambda h: uh(h, c.get('tk', tk), 're', 1)
-    def band(lv, u, hs, v0, v1, part, col, r=0., wrap=None, depth=0., **k):
-        """Patch across nose or tail. hs = (low inner, high inner, low outer, high outer) heights; it reaches v0..v1 on both sides, or straight across when v0 < 0. wrap = (length, low height, high height) carries it round the corner."""
-        a, z, a1, z1 = hs if len(hs) == 4 else (*hs, *hs); X = [(u(a), v0), (u(z), v0), (u(z1), v1), (u(a1), v1)]
-        if v0 < 0: X = [(u(a1), -v1), (u(z1), -v1), (u(z), v0), (u(z), -v0), (u(z1), v1), (u(a1), v1), (u(a), -v0), (u(a), v0)]
-        P(lv, X, part, col, r, v0 >= 0, depth=depth, **k)
-        if wrap: d = -1 if u is fas else 1; e0, e1 = E(u(a1)), E(u(z1)); L, h0, h1 = wrap; S(lv, [e0 - [d * .004, 0], e1 - [d * .004, 0], (e1[0] + d * L, h1), (e0[0] + d * L, h0)], part, col, 0)
+        w = hv0 + .16 * np.clip((u - b.uk['fn']) / (b.uk['cw'] - b.uk['fn']), 0, 1); k = amp * (1 - _ss((np.abs(v) - w) / .07)) * _ss((u - b.uk['fn'] - .05) / .30) * (1 - _ss((u - b.uk['cw'] + .20) / .18)); z = np.zeros_like(u)
+        if ck: z = z - cheek(b, u, v, ck, 0, b.uk['fn'] + .05)
+        if tk_: z = z + cheek(b, u, v, tk_, b.uk['tb'] - .30, b.U[-1])
+        return np.stack([z, k], 1)
+    b = MBody(c, q, bump); d = Draw(b, c, q); U, D, E, S, P, Pl, Sl, GL, LP, BR, Fa, Ra, rk = d.U, d.D, d.E, d.S, d.P, d.Pl, d.Sl, d.GL, d.LP, d.BR, d.Fa, d.Ra, d.rk; ha = r + .012; rho = lambda u: float(b.rho(u)); van, bed, spoil = c.get('van'), c.get('bed'), c.get('spoil')
     # --- black parts low down and round the wheels
-    ha = r + .012
     if c.get('clad'):
-        for a in c['ax']: S(0, circle((a, ha), b.R + c.get('cladw', .045), (9, 18, 30)[q]), mt, CLAD)
-    sl = c.get('sill', .075); S(0, [(Fa - b.R + (.02 if not c.get('clad') else 0), rk + sl), (Fa - b.R, .05), (Ra + b.R, .05), (Ra + b.R - (.02 if not c.get('clad') else 0), rk + sl)], mt, CLAD)
-    if cr and q: x = np.linspace(cr[0][0] - .08, cr[1][0] + .08, 12 if hi else 6); S(1, line(np.stack([x, crl(x)], 1), .014), g, PAINT)
+        for a in c['ax']: S(0, circle((a, ha), b.R + c['clad'], (9, 18, 36)[q]), mt, CLAD, depth=-.004)
+    sl = c.get('sill', .075); S(0, [(Fa - b.R + .02, rk + sl), (Fa - b.R, .05), (Ra + b.R, .05), (Ra + b.R - .02, rk + sl)], mt, CLAD)
     # --- glass: screen, roof panel, rear window
     ws0, ws1 = U('cw', .035), U('wt', .02)
-    def pane(a, z, d, k=6): e = [(u, 1 - rho(u) * .92 - d) for u in np.linspace(a, z, (2, 3, k)[q])]; return e + [(u, -v) for u, v in e[::-1]]
-    P(1, [(ws0 - .050, -.93), (ws0 - .050, .93), (ws0 + .03, .92), (ws0 + .03, -.92)], mt, BLACK, .01)
-    P(1, pane(ws0 - .02, ws1 + .035, -.012), g, INK, .03); P(0, pane(ws0 + .008, ws1 - .01, .030), GL, SMOKE, .035)
-    van, bed = c.get('van'), c.get('bed')
-    if c.get('spoil'): rw0, rw1 = U('su', .025), U('rg', -.03)
-    elif van: rw0 = None
-    elif c.get('bed'): rw0, rw1 = U('rr', .08), U('rg', -.05)
+    def pane(a, z, d_, k=6): e = [(u, 1 - rho(u) * .92 - d_) for u in np.linspace(a, z, (2, 3, k)[q])]; return e + [(u, -v) for u, v in e[::-1]]
+    P(1, [(ws0 - .055, -.93), (ws0 - .055, .93), (ws0 + .03, .92), (ws0 + .03, -.92)], mt, BLACK, .01)
+    P(1, pane(ws0 - .02, ws1 + .035, -.012), g, INK, .03); P(0, pane(ws0 + .008, ws1 - .01, .022), GL, SMOKE, .035)
+    if spoil: rw0, rw1 = U('su', .025), U('rg', -.03)
+    elif bed: rw0, rw1 = U('rr', .08), U('rg', -.05)
     else: rw0, rw1 = U('rr', .05), U('rg', -.05)
-    d = c.get('rwd', .02 if not bed else .05)
-    if van: tl = lambda h: uh(h, 'tb', 'rb', 1); [P(1 if e else 0, [(tl(2.00 + e), .09 - e), (tl(2.00 + e), .80 + e), (tl(1.40 - e), .82 + e), (tl(1.40 - e), .09 - e)], *t, .04, True) for e, t in ((.022, (g, INK)), (0, (g, SMOKE)))]
-    else: P(1, pane(rw0 - .02, rw1 + .03, d - .03), g, INK, .04); P(0, pane(rw0, rw1, d + .015), GL, SMOKE, .045)
-    if c.get('spoil'): P(1, [(U('sp', -.030), -.16), (U('sp', -.030), .16), (U('sp', -.016), .16), (U('sp', -.016), -.16)], BR, RED, 0)
-    if c.get('pano'): P(0, pane(ws1 + .07, U('rr', -.02 if not c.get('spoil') else .0), .05), g, INK, .05)
+    e_ = c.get('rwd', .02 if not bed else .05)
+    if van: tl = lambda h: b.uh(h, 'tb', 'rb', 1); [P(1 if e else 0, [(tl(2.00 + e), .09 - e), (tl(2.00 + e), .80 + e), (tl(1.40 - e), .82 + e), (tl(1.40 - e), .09 - e)], *t, .04, True) for e, t in ((.022, (g, INK)), (0, (g, SMOKE)))]
+    else: P(1, pane(rw0 - .02, rw1 + .03, e_ - .03), g, INK, .04); P(0, pane(rw0, rw1, e_ + .012), GL, SMOKE, .045)
+    if spoil: P(1, [(U('sp', -.030), -.16), (U('sp', -.030), .16), (U('sp', -.016), .16), (U('sp', -.016), -.16)], BR, REDGL, 0)
+    if c.get('pano'): P(0, pane(ws1 + .055, U('rr', -.02 if not spoil else .0), .02), g, INK, .05); hi and Pl(2, [(U('rm', .02), -.90), (U('rm', .02), .90)], .010, col=dim(INK, .3))
     # --- side glass: everything between shoulder and roof rail, less a thin frame
-    k = (b.U >= U('cw')) & (b.U <= U(c.get('dend', 'sp' if c.get('spoil') else 'rg'))); X = b.F[k][::(120 if hi else 300)][:, 2:]; X = np.concatenate([X, b.F[k][-1:, 2:]]); A = Polygon(np.concatenate([X, [[X[-1, 0], .3], [X[0, 0], .3]]])).buffer(0)
-    x = np.linspace(X[-1, 0] - .1, X[0, 0] + .1, 14); above = Polygon(np.concatenate([np.stack([x, b.belt(x) + c.get('bl', .036)], 1), [[x[-1], 3], [x[0], 3]]])); f0, f1 = c['qtr']; hb, ht = float(b.belt(f0)), X[:, 1].max(); lim = Polygon([(f0 - (f1 - f0) * .3, hb - .3 * (ht - hb)), (f1 + (f1 - f0) * .3, ht + .3 * (ht - hb)), (4, ht + .5), (4, 0)])
+    k = (b.U >= U('cw')) & (b.U <= U(c.get('dend', 'sp' if spoil else 'rg'))); X = b.F[k][::(120 if hi else 300)][:, 2:]; X = np.concatenate([X, b.F[k][-1:, 2:]]); A = Polygon(np.concatenate([X, [[X[-1, 0], .3], [X[0, 0], .3]]])).buffer(0)
+    x = np.linspace(X[-1, 0] - .1, X[0, 0] + .1, 14); above = Polygon(np.concatenate([np.stack([x, b.belt(x) + c.get('bl', .014)], 1), [[x[-1], 3], [x[0], 3]]])); f0, f1 = c['qtr']; hb, ht = float(b.belt(f0)), X[:, 1].max(); lim = Polygon([(f0 - (f1 - f0) * .3, hb - .3 * (ht - hb)), (f1 + (f1 - f0) * .3, ht + .3 * (ht - hb)), (4, ht + .5), (4, 0)])
     if c.get('dtop'): lim = lim.intersection(shapely.box(-4, 0, 4, c['dtop']))
-    G = A.buffer(-c.get('rail', .036)).intersection(above).intersection(lim).buffer(-.022).buffer(.022, quad_segs=2 if hi else 1).simplify((.02, .008, .0015)[q]); S(0, np.array(G.exterior.coords)[:-1], g, INK if q else SMOKE)
+    G = A.buffer(-c.get('rail', .034)).intersection(above).intersection(lim).buffer(-.022).buffer(.022, quad_segs=2 if hi else 1).simplify((.02, .008, .0015)[q]); S(0, np.array(G.exterior.coords)[:-1], g, INK if q else SMOKE)
     if c.get('dark_c'): Z = A.intersection(above).difference(lim).buffer(-.002); [S(0, np.array(z.exterior.coords)[:-1], g, INK) for z in (Z.geoms if hasattr(Z, 'geoms') else [Z]) if z.area > .004]
-    H_ = G.buffer(-.011 if q else -.012); cut = [(9, 0)] + [v for p, w, s_ in c['pil'] for v in ((p + w / 2, s_), (p - w / 2, s_))] + [(-9, 0)]
+    H_ = G.buffer(-.010 if q else -.012); cut = [(9, 0)] + [v for p, w, s_ in c['pil'] for v in ((p + w / 2, s_), (p - w / 2, s_))] + [(-9, 0)]
     for i in range(0, len(cut), 2):         # pillars lean with the doors
         (a, sa), (z, sz) = cut[i], cut[i + 1]; t = lambda p, s_, h: p + s_ * (h - hb); y = H_.intersection(Polygon([(t(z, sz, 0), 0), (t(a, sa, 0), 0), (t(a, sa, 3), 3), (t(z, sz, 3), 3)]))
         if not y.is_empty: S(1, np.array(y.exterior.coords)[:-1], GL, SMOKE)
     # --- shut lines
     if van: X = X[X[:, 0] > .5]
-    d1, d2, d3 = c['doors']; bh = lambda f: float(b.belt(f)); si = rk + c.get('sillh', .118); R2 = b.R + .060; ang = [t for t in np.linspace(1.35, .10, 9) if d3 is not None and ha + R2 * math.sin(t) > si + .03 and Ra + R2 * math.cos(t) > d3 - .005]
-    da = [(d1 - .035, bh(d1) + .012), (d1 + .02, bh(d1) - .06), (d1 + .045, bh(d1) - .22), (d1 + .035, si + .16), (d1 - .005, si)]; Sline(1, spl(da, 10 if hi else 5)); Sline(1, [(d2, bh(d2) + .012), (d2 - .008, (bh(d2) + si) / 2), (d2, si)] if not van else [(1.36, 2.055), (d2, 2.055), (d2, si)])
-    if d3 is not None: dc = [(d3 - .01, bh(d3) + .014), (d3 - .012, bh(d3) - .06)] + [(Ra + R2 * math.cos(t), ha + R2 * math.sin(t)) for t in ang]; dc.append((dc[-1][0] + .02, si)); Sline(1, dc if hi else dc[::2] + dc[-1:])
-    Sline(1, [(x, si) for x in np.linspace(d1 - .005, dc[-1][0] if d3 is not None else d2, 8 if hi else 3)])
-    if van:                 # sliding door on the right, fine swages and sheet joints, seam below the roof
-        Sline(1, [(.74, si), (.74, 2.09), (-.60, 2.09), (-.60, si + .004)], where=1); S(1, [(-.62, 1.185), (-.62, 1.215), (-2.10, 1.215), (-2.10, 1.185)], mt, CLAD, .008, where=1); Sline(1, [(1.10, 2.235), (-2.74, 2.235)], .010)
-        for h in (1.40, 2.02): S(1, [(.72, h), (.72, h + .016), (-2.66, h + .016), (-2.66, h)], g, PAINT * [.62, .62, .63, 1], 0)
-        for x in (-1.72,): Sline(1, [(x, 2.235), (x, si)], .006, col=PAINT * [.45, .45, .46, 1])
-        for x in (-.60,): Sline(1, [(x, 2.235), (x, 2.09)], .006, col=PAINT * [.45, .45, .46, 1])
-        S(0, [(Fa + b.R + .01, rk + .13), (3, rk + .13), (3, .05), (Fa + b.R + .01, .05)], mt, CLAD); S(0, [(Ra - b.R + .01, rk + .13), (-3, rk + .13), (-3, .05), (Ra - b.R + .01, .05)], mt, CLAD)
-    if c.get('hood', 1): hv = [(U('cw', -.03), .89), (U('hm', 0), .86), (U('fn', .05), .74), (U('fn', .035), .4), (U('fn', .03), 0)] if van else [(U('cw', -.03), .90), (U('hm', -.02), .885), (U('fn', .20), .865), (U('fn', .07), .83), (U('fn', .035), .74), (U('fn', .03), 0)] if c.get('sec') else [(U('cw', -.03), .905), (U('hm', -.05), .885), (U('fn', .22), .82), (U('fn', .085), .72), (U('fn', .046), .52), (U('fn', .036), .28), (U('fn', .034), 0)]; hv = [tuple(p) for p in spl(hv[:-2], 14 if hi else 5)] + hv[-2:]; Pline(1, hv + [(u, -v) for u, v in hv[-2::-1]])
+    d1, d2, d3 = c['doors']; bh = lambda f: float(b.belt(f)); si = rk + c.get('sillh', .100); R2 = b.R + .062; ang = [t for t in np.linspace(1.35, .10, 9) if d3 is not None and ha + R2 * math.sin(t) > si + .03 and Ra + R2 * math.cos(t) > d3 - .005]
+    da = [(d1 - .035, bh(d1) + .012), (d1 + .015, bh(d1) - .06), (d1 + .035, bh(d1) - .22), (d1 + .028, si + .16), (d1 - .005, si)]; Sl(1, spl(da, 9 if hi else 5)); Sl(1, [(d2, bh(d2) + .012), (d2 - .008, (bh(d2) + si) / 2), (d2, si)] if not van else [(1.36, 2.055), (d2, 2.055), (d2, si)])
+    if d3 is not None: dc = [(d3 - .01, bh(d3) + .014), (d3 - .012, bh(d3) - .06)] + [(Ra + R2 * math.cos(t), ha + R2 * math.sin(t)) for t in ang]; dc.append((dc[-1][0] + .02, si)); Sl(1, dc if hi else dc[::2] + dc[-1:])
+    Sl(1, [(x, si) for x in np.linspace(d1 - .005, dc[-1][0] if d3 is not None else d2, 6 if hi else 3)])
+    if van: van_side(d)
+    if c.get('hood', 1): hv = [(U('cw', -.03), .89), (U('hm', 0), .86), (U('fn', .05), .74), (U('fn', .035), .4), (U('fn', .03), 0)] if van else c['hood'](U) if c.get('hood') else [(U('cw', -.03), .915), (U('hm', -.05), .900), (U('fn', .24), .860), (U('fn', .10), .800), (U('fn', .055), .66), (U('fn', .040), .40), (U('fn', .036), 0)]; hv = [tuple(p) for p in spl(hv[:-1], 14 if hi else 5)] + hv[-1:]; Pl(1, hv + [(u, -v) for u, v in hv[-2::-1]])
     for f in c['han']:      # flush door handles
-        h = c['hh'] + .02 * (f < d2) + c.get('hslope', 0) * f; S(1, [(f + .098, h - .015), (f + .098, h + .015), (f - .098, h + .017), (f - .098, h - .013)], *((mt, GAP) if hi else (g, PAINT * [.30, .30, .30, 1])), .012); S(2, [(f + .094, h - .011), (f + .094, h + .011), (f - .094, h + .013), (f - .094, h - .009)], g, PAINT, .010)
-    fh, rh = c['plates']; K = dict(locals()); MFACE[name](type('K', (), {k: staticmethod(v) if callable(v) and k in ('S', 'P', 'Pline', 'Sline', 'band', 'fas', 'tail', 'U', 'D', 'E', 'uh') else v for k, v in K.items()}))
+        h = c['hh'] + .025 * (f < d2); S(1, [(f + .100, h - .013), (f + .100, h + .013), (f - .100, h + .015), (f - .100, h - .011)], g, SEAM, .012); S(2, [(f + .096, h - .009), (f + .096, h + .009), (f - .096, h + .011), (f - .096, h - .007)], g, PAINT, .009)
+    if c.get('flap'): f, h, s_ = c['flap']; Sl(2, [*rnd([(f + .075, h - .075), (f + .075, h + .075), (f - .075, h + .080), (f - .075, h - .070)], .025, 3), ], .005, s_)
+    MFACE[name](d)
     if bed:                 # open box, gap behind the cab, dark step bumper
-        P(0, [(U('bf', .06), -.885), (U('bf', .06), .885), (U('dk', -.08), .885), (U('dk', -.08), -.885)], mt, CLAD, .02, depth=.48, dirn=(0, 0, -1), wall=dim(CLAD, 1.3)); Pline(1, [(U('rg', .035), -1), (U('rg', .035), 1)], .022); Sline(1, [(-.915, 1.40), (-.915, .40)], .014); Pline(1, [(U('dk', -.03), -.90), (U('dk', -.03), .90)])
-    m = b.build(vcols=c.get('vcols', (.30, .62) if q else (.5,)), liner=(lambda p: (p[:, 2] > np.asarray(b.belt(p[:, 1])) - .06) & (p[:, 1] < c['dash'] + .75) & (p[:, 1] > c.get('cabend', Ra - .5))) if hi else None, xin=c['xw'] - c['w'] / 2 - .04)
+        P(0, [(U('bf', .06), -.885), (U('bf', .06), .885), (U('dk', -.08), .885), (U('dk', -.08), -.885)], mt, CLAD, .02, depth=.48, dirn=(0, 0, -1), wall=dim(CLAD, 1.3)); Pl(1, [(U('rg', .035), -1), (U('rg', .035), 1)], .022, col=GAP); Sl(1, [(-.915, 1.40), (-.915, .40)], .014, col=GAP); Pl(1, [(U('dk', -.03), -.90), (U('dk', -.03), .90)], col=GAP)
+    m = b.build(vcols=c.get('vcols', (.32, .64) if q else (.5,)), xin=c['xw'] - c['w'] / 2 - .04)
     # --- fittings
-    mmirror(m, b, *c['mir'], q, c.get('ms', (.19, .115, .105)), c.get('mcol', PAINT))
-    if hi: wiper(m, b, ws0 - .012, .60, ws0 + .012, -.12); wiper(m, b, ws0 - .012, -.14, ws0 + .012, -.80); mcabin(m, b, c, q); cbox(m, mt, (0, (Fa + Ra) / 2, rk + .05), (1.10, Fa - Ra + .6, .10), BLACK, 0)
-    if q and c.get('fin', 1): fin(m, b, U('rr', c.get('finu', -.14)), c.get('fincol', PAINT))
-    if c.get('rails') and q: k = Mesh(); fs = np.linspace(-.02, -1.60, 6 if hi else 4); er = lambda f: float(np.interp(-f, -b.F[b.U < U('sp'), 2], b.F[b.U < U('sp'), 3])); tube(k, g, [(b.at(f, er(f)) - .055, f, er(f) + (.050 if 0 < i < len(fs) - 1 else .012)) for i, f in enumerate(fs)], .014, CLAD, 5 if hi else 4, False); both(m, k)
+    mmirror(m, b, *c['mir'], q, c.get('ms', (.19, .105, .105)), c.get('mcol', PAINT))
+    if hi:
+        av_liner(m, b, U('cw', .02), U('rr', .10) if van or bed else U('rg', -.02), bh(0) - .02); wiper(m, b, ws0 - .012, .60, ws0 + .012, -.12); wiper(m, b, ws0 - .012, -.14, ws0 + .012, -.80); mcabin(m, b, c, q); cbox(m, mt, (0, (Fa + Ra) / 2, rk + .05), (1.10, Fa - Ra + .6, .10), BLACK, 0)
+    if q and c.get('fin', 1): fin(m, b, U('rr', c.get('finu', -.10)), c.get('fincol', PAINT))
+    if c.get('rails') and q: k = Mesh(); fs = np.linspace(-.02, -1.60, 6 if hi else 4); er = lambda f: float(np.interp(-f, -b.F[b.U < U('sp'), 2], b.F[b.U < U('sp'), 3])); tube(k, g, [(b.at(f, er(f)) - .055, f, er(f) + (.046 if 0 < i < len(fs) - 1 else .012)) for i, f in enumerate(fs)], .013, CLAD, 5 if hi else 4, False); both(m, k)
     if bed and not hi: cbox(m, g, (0, -1.88, 1.262), (1.70, 1.72, .02), dim(CLAD, .6), 0)
     if van and hi: cbox(m, mt, (0, .62, 1.32), (1.78, .03, 1.56), lin('#8b8e92'), 0)
-    st, face, dark = c['wheel']; Q = mwheel(r, c['w'], q, st, c['k'], face if q else dim(face, .6 if st == 'fork' else .85), dark, g, mt)
+    if q: d.fit = getattr(d, 'fit', []); [fn(m) for fn in d.fit]
+    fh, rh = c['plates']; pf = max(D(d.fas(fh + e))[0] for e in (-.076, 0, .076)); pr = min(D(d.tail(rh + e))[0] for e in (-.076, 0, .076)) if c.get('pr') is None else c['pr']; mplate(m, pf + .010, fh, 1, q, c['plate']); mplate(m, pr + c.get('prd', .004), rh, -1, q, c['plate'])
+    st, face, dark = c['wheel']; Q = mwheel(r, c['w'], q, st, c['k'], face if q else dim(face, .7), dark, g, mt)
     for f in c['ax']: m.merge(Q, shift((c['xw'], f, r))); m.merge(Q, lambda p, f=f: p * np.array([-1, 1, 1.]) + np.array([-c['xw'], f, r]), True)
     if not q:               # far version: the arch tunnels share the lacquered material, so their normals face straight out and never catch a glancing reflection
         for part, L in m.p.items():
             for i, (p, n, col) in enumerate(L):
-                o = p.mean(1); k = (np.minimum(*(np.hypot(o[:, 1] - a, o[:, 2] - ha) for a in c['ax'])) < b.R + .015) & (np.abs(o[:, 0]) > .4) & (col[:, 0, 3] < .5) & ((np.abs(col[:, 0] - BLACK).max(1) < 1e-6) | (np.abs(col[:, 0] - dim(BLACK, .7)).max(1) < 1e-6)); n = n.copy(); n[k] = np.sign(o[k, 0])[:, None, None] * np.array([1., 0, 0]); L[i] = (p, n, col)
+                o = p.mean(1); k = (np.minimum(*(np.hypot(o[:, 1] - a, o[:, 2] - ha) for a in c['ax'])) < b.R + .015) & (np.abs(o[:, 0]) > .4) & (col[:, 0, 3] < .5) & ((np.abs(col[:, 0] - dim(BLACK, .5)).max(1) < 1e-6)); n = n.copy(); n[k] = np.sign(o[k, 0])[:, None, None] * np.array([1., 0, 0]); L[i] = (p, n, col)
     return m
-def f_sedan(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q
-    # thin blade lamps joined by a slim black slot; one wide dark mouth below
-    band(0, fas, (.598, .640, .612, .668), .50, 1, g, PIANO, 0, (.13, .672, .690)); band(0, fas, (.606, .634), -.50, .50, g, PIANO, .004)
-    band(0, fas, (.624, .634, .645, .658), .515, 1, LP, DRL, 0, (.11, .672, .682)); [band(2, fas, (.604, .619, .604 + .008 * i, .620 + .008 * i), .55 + .10 * i, .625 + .10 * i, LP, LAMP, .003) for i in range(3)]
-    band(0, fas, (.215, .390, .215, .325), -.52, .66, mt, BLACK, .02, depth=.05, wall=CLAD); [band(2, fas, (h, h + .007), -.60, .60, g, GUN, 0, depth=.022) for h in (.262, .305, .348)]
-    P(0, [(fas(.235), .76), (fas(.42), .84), (fas(.43), .93), (fas(.225), .95)], g, PIANO, .012, True, depth=.02, wall=CLAD); P(1, [(fas(.33), .82), (fas(.36), .835), (fas(.365), .915), (fas(.335), .915)], LP, LAMP, .003, True, depth=.012)
-    band(1, fas, (.165, .190), -1, 1, mt, CLAD); mplate(P, fas, .455, 1, q, W)
-    # tail: one light line right across, thicker toward the corners, under a ducktail
-    band(0, tail, (.866, .894, .826, .902), 0, 1, g, lin('#1a0507'), 0, (.20, .862, .897)); band(0, tail, (.874, .886, .878, .893), -.40, 1, BR, REDHI, 0, (.18, .881, .891)); band(1, tail, (.853, .866, .837, .864), .50, .985, BR, RED, .002)
-    Pline(1, [(tail(.905), .985), (tail(.68), .80), (tail(.665), .72), (tail(.665), 0)], mir=True); band(0, tail, (.19, .355, .19, .385), -.70, 1, mt, CLAD, .015); band(2, tail, (.23, .315), -.48, .54, mt, BLACK, .015, depth=.04, wall=CLAD); [P(2, [(tail(.33), v - .006), (tail(.33), v + .006), (tail(.21), v + .006), (tail(.21), v - .006)], mt, CLAD, 0, True) for v in (.14, .36)]
-    band(1, tail, (.405, .420, .415, .432), .70, .93, g, REDLO, .003); mplate(P, tail, .56, -1, q, W); Sline(1, [(-2.02, .40), tuple(E(tail(.80)) + [.02, 0])])
-def f_suv(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q
-    # slim upper lamps, a shield grille with a fine horizontal weave, low main beams in tall dark pockets
-    band(0, fas, (.800, .850, .815, .880), .56, 1, g, PIANO, 0, (.15, .860, .895)); band(0, fas, (.836, .846, .858, .872), .57, 1, LP, DRL, 0, (.13, .878, .889)); band(1, fas, (.804, .814, .820, .832), .57, .80, LP, DRL, 0)
-    P(0, [(fas(.44), -.40), (fas(.44), .40), (fas(.62), .53), (fas(.835), .545), (fas(.835), -.545), (fas(.62), -.53)], mt, INK, .03, depth=.03, wall=CLAD); [band(1, fas, (h, h + .013), -w, w, g, GUN, 0, depth=.012) for h, w in ((.49, .42), (.545, .455), (.60, .495), (.655, .515), (.71, .52), (.765, .525))]
-    P(0, [(fas(.50), .73), (fas(.72), .67), (fas(.735), .90), (fas(.49), .90)], g, PIANO, .02, True, depth=.018, wall=CLAD); [P(1, [(fas(h), .735), (fas(h + .055), .728), (fas(h + .055), .86), (fas(h), .865)], LP, LAMP, .008, True, depth=.012) for h in (.555, .640)]
-    band(0, fas, (.20, .385, .20, .44), -.62, 1, mt, CLAD, .015); band(1, fas, (.245, .330), -.50, .56, mt, BLACK, .015, depth=.04, wall=CLAD); band(1, fas, (.250, .270), -.42, .46, g, BRIGHT, .004)
-    mplate(P, fas, .455 if 0 else .50, 1, q, W)
-    band(0, tail, (.985, 1.060, .965, 1.085), .50, 1, g, lin('#1a0507'), 0, (.24, 1.030, 1.082)); band(0, tail, (1.028, 1.046, 1.040, 1.068), -.50, 1, BR, REDHI, 0, (.21, 1.050, 1.070)); band(1, tail, (.995, 1.012, .985, 1.014), .56, .985, BR, RED, .003); band(2, tail, (.995, 1.012, .990, 1.012), .64, .74, LP, LAMP, .003)
-    Pline(1, [(U('su', .02), .97), (tail(1.10), .955), (tail(.90), .86), (tail(.66), .78), (tail(.645), .70), (tail(.645), 0)], mir=True); band(0, tail, (.25, .50, .25, .56), -.68, 1, mt, CLAD, .015); band(1, tail, (.285, .345), -.44, .50, g, GUN, .008); band(1, tail, (.515, .532, .545, .565), .74, .95, g, REDLO, .003)
-    band(2, tail, (.715, .885), -.24, .26, g, PAINT, .03, depth=.012); mplate(P, tail, .80, -1, q, W); Sline(1, [(-1.93, .58), tuple(E(tail(.95)) + [.02, 0])])
-def f_hatch(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q
-    # closed nose under one light bar; the main beams sit in dark corner pods
-    band(0, fas, (.722, .752, .690, .788), 0, 1, g, PIANO, 0, (.13, .735, .800)); band(0, fas, (.730, .741, .742, .758), -.45, 1, LP, DRL, 0, (.11, .768, .784)); [band(1, fas, (.700 + .004 * i, .725 + .004 * i), .66 + .14 * i, .765 + .14 * i, LP, LAMP, .004) for i in range(2)]
-    P(0, [(fas(.36), .66), (fas(.47), .76), (fas(.55), .93), (fas(.34), .95)], g, PIANO, .015, True, depth=.02, wall=CLAD); P(1, [(fas(.405), .77), (fas(.435), .785), (fas(.445), .91), (fas(.41), .915)], LP, LAMP, .004, True, depth=.012)
-    band(0, fas, (.20, .335, .20, .31), -.60, 1, mt, CLAD, .015); band(1, fas, (.245, .315), -.50, .54, mt, BLACK, .012, depth=.04, wall=CLAD); band(2, fas, (.275, .283), -.48, .52, g, GUN, 0, depth=.02)
-    mplate(P, fas, .435, 1, q, W)
-    band(0, tail, (.925, .985, .905, 1.000), 0, 1, g, lin('#16070a'), 0, (.19, .940, .998)); band(0, tail, (.950, .962, .955, .972), -.50, 1, BR, REDHI, 0, (.16, .965, .980)); [band(1, tail, (.918, .936), .60 + .13 * i, .70 + .13 * i, BR, RED, .003) for i in range(3)]
-    Pline(1, [(U('su', .02), .97), (tail(1.03), .955), (tail(.86), .88), (tail(.60), .80), (tail(.585), .70), (tail(.585), 0)], mir=True); band(0, tail, (.21, .46, .21, .50), -.70, 1, mt, CLAD, .015); band(1, tail, (.25, .31), -.42, .48, g, GUN, .008); band(1, tail, (.475, .490, .505, .522), .76, .95, g, REDLO, .003)
-    band(2, tail, (.655, .825), -.24, .26, g, PAINT, .03, depth=.012); mplate(P, tail, .74, -1, q, W); Sline(1, [(-1.76, .52), tuple(E(tail(.90)) + [.02, 0])])
-def f_cross(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q
-    # smooth body-coloured nose; two rising strokes each side, main beams hidden in upright air slots
-    band(0, fas, (.690, .742, .772, .842), .52, 1, g, PIANO, 0, (.17, .835, .868)); band(0, fas, (.722, .734, .816, .832), .54, 1, LP, DRL, 0, (.14, .848, .862)); band(1, fas, (.700, .709, .772, .783), .62, .93, LP, DRL, 0)
-    P(0, [(fas(.36), .80), (fas(.60), .74), (fas(.62), .90), (fas(.34), .945)], g, PIANO, .015, True, depth=.03, wall=CLAD); [P(1, [(fas(h), .805 - (h - .44) * .15), (fas(h + .038), .800 - (h - .44) * .15), (fas(h + .038), .895), (fas(h), .905)], LP, LAMP, .005, True, depth=.016) for h in (.44, .50)]
-    band(0, fas, (.235, .350, .235, .300), -.56, .72, mt, BLACK, .02, depth=.05, wall=CLAD); [band(2, fas, (h, h + .007), -.52, .66, g, GUN, 0, depth=.022) for h in (.268, .300)]; band(0, fas, (.18, .222), -1, 1, mt, CLAD); mplate(P, fas, .435, 1, q, W)
-    band(0, tail, (.995, 1.035, .932, 1.045), 0, 1, g, lin('#16070a'), 0, (.22, .985, 1.040)); band(0, tail, (1.010, 1.022, 1.012, 1.028), -.50, 1, BR, REDHI, 0, (.19, 1.016, 1.030)); P(1, [(tail(.962), .60), (tail(.972), .60), (tail(.958), 1.0), (tail(.944), 1.0)], BR, REDHI, 0, True); [band(2, tail, (.985 - .010 * i, 1.000 - .010 * i, .975 - .010 * i, .992 - .010 * i), .56 + .12 * i, .66 + .12 * i, BR, RED, .002) for i in range(3)]
-    Pline(1, [(U('rg', -.02), .93), (U('dk', -.04), .90), (tail(1.06), .90), (tail(.72), .80), (tail(.70), .70), (tail(.70), 0)], mir=True); band(0, tail, (.23, .47, .23, .53), -.64, 1, mt, CLAD, .015); band(1, tail, (.29, .39), -.46, .54, mt, BLACK, .015, depth=.04, wall=CLAD); [P(2, [(tail(.40), v - .006), (tail(.40), v + .006), (tail(.27), v + .006), (tail(.27), v - .006)], mt, CLAD, 0, True) for v in (.13, .33)]
-    band(1, tail, (.485, .500, .515, .532), .72, .94, g, REDLO, .003); mplate(P, tail, .61, -1, q, W); Sline(1, [(-1.98, .54), tuple(E(tail(.93)) + [.02, 0])])
-def f_boxy(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q
-    # one dark panel with square lamps at its ends and three wide slats between
-    band(0, fas, (.800, 1.000), -.93, .93, g, PIANO, .03, depth=.012, wall=CLAD); [band(1, fas, (h, h + .022), -.54, .54, g, GUN, .004, depth=.004) for h in (.835, .889, .943)]
-    P(0, [(fas(.822), .64), (fas(.978), .64), (fas(.978), .905), (fas(.822), .905)], LP, DRL, .02, True, depth=.008); P(0, [(fas(.840), .665), (fas(.960), .665), (fas(.960), .880), (fas(.840), .880)], g, INK, .015, True, depth=.010); P(1, [(fas(.862), .70), (fas(.938), .70), (fas(.938), .845), (fas(.862), .845)], LP, LAMP, .012, True, depth=.006); P(2, [(fas(.896), .665), (fas(.904), .665), (fas(.904), .880), (fas(.896), .880)], g, INK, 0, True, depth=.004)
-    band(0, fas, (.33, .640, .33, .640), -1, 1, mt, CLAD, 0, (.60, .30, .640)); band(1, fas, (.455, .530), -.55, .55, mt, BLACK, .015, depth=.04, wall=CLAD); band(1, fas, (.355, .425), -.36, .40, g, lin('#8f9397'), .015); P(1, [(fas(.50), .70), (fas(.555), .70), (fas(.555), .82), (fas(.50), .82)], LP, LAMP, .010, True, depth=.010); [P(1, [(fas(.445), v), (fas(.500), v), (fas(.500), v + .07), (fas(.445), v + .07)], g, lin('#b5231d'), .012, True) for v in (.42,)]
-    mplate(P, fas, .585, 1, q, W)
-    P(0, [(tail(1.075), .845), (tail(1.075), 1), (tail(.800), 1), (tail(.800), .845)], g, PIANO, 0, True); P(0, [(tail(1.058), .865), (tail(1.058), .985), (tail(.905), .985), (tail(.905), .865)], BR, REDHI, .012, True); P(1, [(tail(1.035), .888), (tail(1.035), .962), (tail(.928), .962), (tail(.928), .888)], g, REDLO, .008, True); P(1, [(tail(.888), .870), (tail(.888), .982), (tail(.852), .982), (tail(.852), .870)], BR, AMBER, .005, True); P(1, [(tail(.842), .870), (tail(.842), .982), (tail(.815), .982), (tail(.815), .870)], g, LENS, .005, True)
-    S(0, [E(tail(1.075)) - [.004, 0], E(tail(1.075)) + [.05, 0], E(tail(.800)) + [.05, 0], E(tail(.800)) - [.004, 0]], g, REDLO); Pline(1, [(U('su', .02), .95), (tail(1.12), .94), (tail(1.09), .83), (tail(.70), .83), (tail(.70), 0)], mir=True)
-    band(0, tail, (.34, .670), -1, 1, mt, CLAD, 0); S(0, [(-2.4, .670), (K.Ra - K.b.R - .05, .640), (K.Ra - K.b.R - .05, .28), (-2.4, .28)], mt, CLAD); band(1, tail, (.375, .440), -.36, .40, g, lin('#8f9397'), .015); band(1, tail, (.60, .625), .70, .90, g, REDLO, .003); P(1, [(tail(.99), .62), (tail(.99), .74), (tail(.955), .74), (tail(.955), .62)], mt, BLACK, .008, depth=.015); mplate(P, tail, .86, -1, q, W)
-def f_pickup(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q
-    # tall flat face: light bar along the top, stacked beams at its ends, a dark grille with two body-coloured blades
-    band(0, fas, (1.060, 1.120, 1.045, 1.105), -.60, 1, g, PIANO, 0, (.16, 1.055, 1.105)); P(0, [(fas(.735), .70), (fas(1.065), .70), (fas(1.052), 1), (fas(.755), 1)], g, PIANO, .012, True); S(0, [E(fas(.760)) + [.004, 0], E(fas(1.05)) + [.004, 0], E(fas(1.05)) - [.12, 0], E(fas(.80)) - [.08, 0]], g, PIANO)
-    band(0, fas, (1.092, 1.106, 1.080, 1.094), -.60, 1, LP, DRL, 0, (.14, 1.080, 1.094)); P(0, [(fas(.770), .965), (fas(1.085), .965), (fas(1.085), .995), (fas(.775), .995)], LP, DRL, 0, True); [P(1, [(fas(h), .745), (fas(h + .040), .745), (fas(h + .040), .915), (fas(h), .915)], LP, LAMP, .008, True, depth=.010) for h in (.800, .890, .980)]
-    band(0, fas, (.700, 1.045), -.66, .66, mt, INK, .025, depth=.035, wall=CLAD); [band(1, fas, (h, h + .055), -.655, .655, g, PAINT, .010, depth=.004) for h in (.800, .920)]; [band(2, fas, (h, h + .010), -.64, .64, g, GUN, 0, depth=.018) for h in (.735, .765, .890, 1.005)]
-    band(0, fas, (.41, .545, .41, .565), -.62, 1, mt, CLAD, .012); S(0, [(2.60, .565), E(fas(.565)) - [.20, 0], (K.Fa + K.b.R, .555), (K.Fa + K.b.R, .30), (2.6, .3)], mt, CLAD); band(1, fas, (.450, .520), -.44, .48, mt, BLACK, .015, depth=.03, wall=CLAD); P(1, [(fas(.470), .68), (fas(.510), .68), (fas(.510), .80), (fas(.470), .80)], LP, LAMP, .008, True); P(1, [(fas(.44), .53), (fas(.50), .53), (fas(.50), .60), (fas(.44), .60)], g, lin('#8f9397'), .012, True)
-    mplate(P, fas, .625, 1, q, W)
-    P(0, [(tail(1.225), .855), (tail(1.225), 1), (tail(.800), 1), (tail(.800), .855)], g, lin('#1a0507'), 0, True); P(0, [(tail(1.205), .870), (tail(1.205), .985), (tail(1.175), .985), (tail(1.175), .902), (tail(.87), .902), (tail(.87), .870)], BR, REDHI, 0, True); P(1, [(tail(1.155), .918), (tail(1.155), .985), (tail(.97), .985), (tail(.97), .918)], BR, RED, .006, True); P(1, [(tail(.95), .918), (tail(.95), .985), (tail(.87), .985), (tail(.87), .918)], g, LENS, .006, True); S(0, [E(tail(1.225)) - [.01, 0], E(tail(1.225)) + [.075, 0], E(tail(.800)) + [.075, 0], E(tail(.800)) - [.01, 0]], g, REDLO)
-    Pline(1, [(U('dk', 0), .84), (tail(.775), .84)], mir=True); Pline(1, [(tail(.775), -.84), (tail(.775), .84)]); band(1, tail, (1.115, 1.215), -.70, .70, g, PAINT, .02, depth=.010); band(1, tail, (1.150, 1.185), -.13, .13, mt, BLACK, .01, depth=.012); band(1, tail, (.83, .845), -.70, .70, g, REDLO, .003)
-    P(0, [(U('rb', .006), -1), (U('rb', .006), 1), (U('re'), 1), (U('re'), -1)], mt, CLAD, 0); band(1, tail, (.545, .685), -.30, .30, g, GUN, .012); u = lambda h: K.uh(h, 'rd', 're', 1); mplate(P, u, .610, -1, q, W)
-def f_van(K):
-    S, P, Pline, Sline, band, fas, tail, U, E, g, mt, LP, BR, W, q = K.S, K.P, K.Pline, K.Sline, K.band, K.fas, K.tail, K.U, K.E, K.g, K.mt, K.LP, K.BR, K.W, K.q; tail = lambda h: K.uh(h, 'tb', 're', 1)
-    # dark visor between two slim lamps, plain bumper that can take a knock
-    band(0, fas, (.790, .905, .770, .985), -.46, 1, g, PIANO, .0, (.16, .860, 1.040)); band(0, fas, (.880, .892, .955, .972), .48, 1, LP, DRL, 0, (.13, .990, 1.012)); [band(1, fas, (.805 + .012 * i, .850 + .016 * i), .56 + .15 * i, .68 + .15 * i, LP, LAMP, .006) for i in range(2)]
-    band(0, fas, (.24, .540, .24, .600), -.60, 1, mt, CLAD, .01, (.16, .30, .600)); S(0, [E(fas(.600)) + [.004, 0], (K.Fa + K.b.R, .55), (K.Fa + K.b.R, .10), (2.6, .10)], mt, CLAD); band(1, fas, (.300, .400), -.55, .62, mt, BLACK, .015, depth=.04, wall=CLAD); [band(2, fas, (h, h + .008), -.54, .60, g, GUN, 0, depth=.018) for h in (.325, .355)]; P(1, [(fas(.45), .72), (fas(.49), .72), (fas(.49), .86), (fas(.45), .86)], LP, LAMP, .008, True)
-    mplate(P, fas, .485, 1, q, W)
-    P(0, [(tail(1.56), .905), (tail(1.56), 1), (tail(.96), 1), (tail(.96), .905)], g, lin('#1a0507'), 0, True); P(0, [(tail(1.54), .925), (tail(1.54), .985), (tail(1.24), .985), (tail(1.24), .925)], BR, REDHI, .008, True); P(1, [(tail(1.22), .925), (tail(1.22), .985), (tail(1.12), .985), (tail(1.12), .925)], BR, AMBER, .008, True); P(1, [(tail(1.10), .925), (tail(1.10), .985), (tail(.98), .985), (tail(.98), .925)], g, LENS, .008, True); S(0, [E(tail(1.56)) - [.01, 0], E(tail(1.56)) + [.05, 0], E(tail(.96)) + [.05, 0], E(tail(.96)) - [.01, 0]], g, REDLO)
-    Pline(1, [(U('tb', -.06), .885), (tail(.665), .885)], mir=True); Pline(1, [(tail(.665), -.885), (tail(.665), .885)]); Pline(1, [(U('tb', -.06), -.885), (U('tb', -.06), .885)]); Pline(1, [(U('tb', -.06), 0), (tail(.665), 0)], .010); P(0, [(U('rb', .006), -1), (U('rb', .006), 1), (U('re'), 1), (U('re'), -1)], mt, CLAD, 0); P(1, [(U('tb', -.105), -.14), (U('tb', -.105), .14), (U('tb', -.085), .14), (U('tb', -.085), -.14)], BR, RED, 0)
-    P(1, [(tail(1.12), .035), (tail(1.12), .085), (tail(1.00), .085), (tail(1.00), .035)], mt, BLACK, .008); [P(1, [(tail(h), .865), (tail(h), .90), (tail(h - .07), .90), (tail(h - .07), .865)], mt, CLAD, 0, True) for h in (2.05, .84)]; v = .38; P(1, [(tail(.815), v - .165), (tail(.815), v + .165), (tail(.665 + .0), v + .165), (tail(.665), v - .165)], g, dim(PLATE, .9), 0); P(2, [(tail(.772), v - .13), (tail(.772), v + .13), (tail(.702), v + .13), (tail(.702), v - .13)], g, lin('#8d95ae'), 0)
-MFACE = dict(sedan=f_sedan, suv=f_suv, hatch=f_hatch, cross=f_cross, boxy=f_boxy, pickup=f_pickup, van=f_van)
+def f_cross(d):
+    F, T, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.T, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'
+    # smooth nose with a slim two-storey lamp drawn round the corner; the air enters low, between two upright blades
+    F(0, [(.782, .565), (.822, .550), (.848, .78), (.866, .985), (.806, .985), (.776, .80)], g, HOUSE, .006, depth=.014, wall=dim(HOUSE, .6)); F(0, [(.806, .575), (.818, .568), (.842, .80), (.858, .980), (.844, .980), (.829, .80)], LP, DRL, 0, depth=.003, wall=DRL)
+    for i in range(3): F(1, [(.787 - .002 * i, .625 + .11 * i), (.808 + .008 * i, .620 + .11 * i), (.812 + .009 * i, .715 + .11 * i), (.786 + .003 * i, .720 + .11 * i)], g, OPTIC, .004, depth=.007, wall=PIANO)
+    F(0, [(.265, 0), (.385, 0), (.385, .46), (.350, .56), (.265, .62)], mt, BLACK, .015, False, depth=.05, wall=CLAD); [F(2, [(h, 0), (h + .008, 0), (h + .008, .55), (h, .56)], g, GUN, 0, False, depth=.020) for h in (.300, .335)]
+    F(0, [(.310, .765), (.610, .735), (.640, .835), (.640, .915), (.300, .925)], g, PIANO, .015, depth=.028, wall=CLAD); F(1, [(.430, .790), (.490, .785), (.490, .885), (.430, .890)], g, OPTIC, .006, depth=.014, wall=PIANO); F(1, [(.500, .786), (.511, .785), (.511, .883), (.500, .884)], LP, DRL, 0, depth=.012)
+    F(0, [(.15, 0), (.250, 0), (.250, .70), (.300, .80), (.300, 1.0), (.15, 1.0)], mt, CLAD, 0, False); F(1, [(.232, 0), (.246, 0), (.246, .62), (.232, .62)], g, BRIGHT, .003, False)
+    # tail: one thin line across the car, held in a dark groove that opens toward the corners
+    T(0, [(1.070, 0), (1.112, 0), (1.118, .70), (1.122, 1.0), (1.010, 1.0), (1.058, .62)], g, REDDK, 0, False, depth=.012, wall=dim(REDDK, .6)); T(0, [(1.086, 0), (1.098, 0), (1.106, .70), (1.110, 1.0), (1.090, 1.0), (1.092, .70)], BR, REDHI, 0, False, depth=.002, wall=RED)
+    for i in range(3): T(1, [(1.070 - .012 * i, .67 + .11 * i), (1.082, .67 + .11 * i), (1.080, .765 + .11 * i), (1.058 - .012 * i, .765 + .11 * i)], g, REDGL, .003, depth=.006, wall=REDDK)
+    a, z = E(d.tail(1.118)), E(d.tail(1.015)); S(0, [z + [.004, 0], a + [.004, 0], (a[0] + .20, a[1] - .012), (z[0] + .10, z[1] + .050)], g, REDDK); a, z = E(d.tail(1.110)), E(d.tail(1.090)); S(1, [z, a, (a[0] + .17, a[1] - .010), (z[0] + .16, z[1] - .002)], BR, REDHI)
+    Pl(1, [(U('rg', -.02), .93), (U('dk', -.04), .90), (d.tail(1.14), .90)], mir=True); Pl(1, [(d.tail(1.045), .88), (d.tail(.80), .80), (d.tail(.58), .73), (d.tail(.565), .66), (d.tail(.565), 0)], mir=True)
+    T(0, [(.780, 0), (.780, .29), (.590, .32), (.590, 0)], g, PAINT, .03, False, depth=.018)
+    T(0, [(.20, 0), (.450, 0), (.450, .62), (.510, .78), (.530, 1.0), (.20, 1.0)], mt, CLAD, .01, False); T(1, [(.285, 0), (.380, 0), (.380, .46), (.285, .52)], mt, BLACK, .015, False, depth=.04, wall=CLAD); [T(2, [(.385, v - .006), (.385, v + .006), (.27, v + .006), (.27, v - .006)], mt, CLAD, 0) for v in (.13, .33)]
+    T(1, [(.470, .80), (.485, .80), (.497, .95), (.482, .95)], g, REDGL, .003); d.joint(.84, 1.0)
+MFACE = dict(cross=f_cross)
 # ==================================================================== MODERN TRAFFIC: END
 def main(sel):
     os.makedirs(OUT, exist_ok=True); jobs = dict(ev=ev, coupe=coupe, bus=bus, lrv=lrv, scooter=scooter, ebike=ebike, cyclist=cyclist)
