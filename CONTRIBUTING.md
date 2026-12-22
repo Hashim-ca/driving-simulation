@@ -3,7 +3,7 @@
 1. Make a branch: `git checkout -b shorter-name-of-the-change`
 2. `npm start`, change files, reload the page
 3. `npm test` must end with `all ok`
-4. Open a pull request into `main`. GitHub runs the build and the tests by itself
+4. Commit small and often. The owner pushes straight to `main`; everyone else opens a pull request. GitHub runs the build and the tests either way
 
 `dist/` is made by the build and is not committed.
 
