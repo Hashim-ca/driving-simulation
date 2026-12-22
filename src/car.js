@@ -14,7 +14,7 @@
 // car.rear is the angle of the rear wheels, which steer a little too: against the front ones below 50 km/h, with them above 80.
 // For sound and lights: car.accel (m/s², + is speeding up), car.braking, car.reversing, car.skid (0..1), car.hit (m/s).
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
-const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, LONG = 1.15, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
+const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], torque = n => { let i = 1; while (i < TQ.length - 1 && TQ[i][0] < n) i++; const [a, p] = TQ[i - 1], [b, q] = TQ[i]; return p + (q - p) * Math.max(0, Math.min(1, (n - a) / (b - a))); }, 
   emotor = n => Math.min(150, 40000 * 9.549 / Math.max(n, 1)), G = { fx: .5, fz: .5, R: .5, hx: .5, hz: .5, X: .5, Z: .5, ax: .5, az: .5, ar: .5, n: 0, best: [9.5, 9.5, 9.5, 9.5], late: [], C: [] };
 const side = (p, q, r, t, u, w) => (r - p) * (w - q) - (t - q) * (u - p);
@@ -124,7 +124,7 @@ class Car {
     const back = this.gear < 0, go = back ? brake : gas, stop = back ? 0 : brake;
     // the pedal is a button on a phone, so the request builds over about half a second
     this.th += Math.max(-7 * dt, Math.min((this.th < .35 ? 1.6 : 2.6) * dt, go - this.th)); this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
-    const m = this.m, t = this.th, push = Math.pow(t, 1.6); let F = 0, B = 0; this.engine(sp, back ? 0 : t, dt);
+    const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.engine(sp, back ? 0 : t, dt);
     if (back) { if (sp > .5) B = 9000 * t; else F = -push * m * 2.6 * Math.max(0, Math.min(1, (6.5 + sp) / 1.5)); }
     else if (sp < -.5 && go > 0) B = 9000; else F = push * Math.min(m * 13, Math.min(610, torque(this.rpm) * (.52 + .48 * this.boost) + emotor(this.rpm)) * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? .8 : 1);
     const lift = Math.max(0, 1 - t / .12); let regen = 0;
@@ -133,18 +133,20 @@ class Car {
     this.braking = this.br > .05 || (back && B > 4000) || (sp < -.5 && go > 0) || (as < .22 && lift > .5);
   }
 
-  // Eight gears and two clutches. Light throttle shifts early and quietly; a full pedal holds each gear to 7,300; the next gear down is taken when the engine
-  // would labour, or at once when the pedal goes to the floor.
+  // Eight gears and two clutches. Light throttle shifts early and quietly; a full pedal holds each gear to 7,300. The next gear down is taken when the engine
+  // would labour, and on the brakes, which keeps the engine awake for the way out. A pedal pushed to the floor drops straight to the lowest gear that fits.
   engine(sp, t, dt) {
-    const at = n => Math.abs(sp) / ROLL * GEARS[n - 1] * FINAL * 9.549, up = 2300 + 5000 * Math.pow(t, 1.35), low = 1150 + 2300 * t * t; this.cut -= dt; this.hold -= dt; let n = this.cog;
+    const at = n => Math.abs(sp) / ROLL * GEARS[n - 1] * FINAL * 9.549; this.cut -= dt; this.hold -= dt; this.keep = this.br > .4 ? 1.2 : Math.max(0, (this.keep || 0) - dt); let n = this.cog;
+    const alert = this.keep > 0 && t < .5, up = alert ? 5200 : 2300 + 5000 * Math.pow(t, 1.35), low = alert ? 2100 : 1150 + 2300 * t * t;
     if (this.on && this.hold <= 0) {
-      if (n < 8 && at(n) > up && at(n + 1) > 1150) n++; else if (n > 1 && at(n) < low && at(n - 1) < 6900 && at(n - 1) < up * .93) n--;
-      if (n !== this.cog) { this.shift++; this.cut = .09; this.hold = n > this.cog ? .28 : .16; this.cog = n; }
+      if (n < 8 && at(n) > up && at(n + 1) > 1150) n++; else if (n > 1 && at(n) < low && at(n - 1) < 6900 && at(n - 1) < up * .93) { n--; if (t > .85) while (n > 1 && at(n) < low && at(n - 1) < 6600) n--; }
+      if (n !== this.cog) { this.shift++; this.cut = n > this.cog ? .07 : .12; this.hold = n > this.cog ? .28 : .16; this.cog = n; }
     }
     if (Math.abs(sp) < .3) this.cog = 1;
     const wheel = at(this.cog), slip = this.cog === 1 ? 780 + 2600 * Math.pow(t, .7) : 780, want = Math.max(slip, wheel); // the clutch slips on the way off the line
-    this.rpm += (Math.min(7550, want) - this.rpm) * Math.min(1, dt * (this.cut > 0 ? 22 : 14)); this.load += (t - this.load) * Math.min(1, dt * 16);
-    this.boost += (t * Math.max(0, Math.min(1, (this.rpm - 1100) / 1300)) - this.boost) * Math.min(1, dt * (t > this.boost ? 3.4 : 7)); // two small turbos take about a third of a second
+    this.rpm += (Math.min(7500, want) - this.rpm) * Math.min(1, dt * (this.cut > 0 ? 26 : 14)); this.load += (t - this.load) * Math.min(1, dt * 16);
+    this.boost += (t * Math.max(0, Math.min(1, (this.rpm - 700) / 900)) - this.boost) * Math.min(1, dt * (t > this.boost ? 3.4 : 7)); // a motor on the turbo's shaft: full boost in about 0.8 s from any revs
+    const v = Math.min(1, Math.abs(sp) / 9), e = t > .08 ? t * emotor(this.rpm) / 150 : -v * (.25 + .75 * this.br); this.hyb += (e - this.hyb) * Math.min(1, dt * 9); // pushes, or charges the battery
   }
 
   // underside, bumpers and roof against the ground
