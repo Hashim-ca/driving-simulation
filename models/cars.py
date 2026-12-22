@@ -342,11 +342,11 @@ class Body:
 
 # ---------------------------------------------------------------- output
 def soup(m, part): L = m.p[part]; return [np.concatenate([a[i] for a in L]) for i in range(3)]
-def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake', 'needle0', 'needle1', 'needle2'), wheels=True, seed=3):
+def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake', 'needle0', 'needle1', 'needle2'), wheels=True, seed=3, even=False):
     """Ambient occlusion into vertex colours: how much of the sky half-space each corner sees within reach, ground included."""
     parts = [p for p in m.p if p not in ('glass',)]; S = {p: soup(m, p) for p in m.p}; T = np.concatenate([S[p][0] for p in parts if wheels or p != 'wheels'])
     V = T.reshape(-1, 3); g = 6.; V2 = np.concatenate([V, [[-g, -g, 0], [g, -g, 0], [g, g, 0], [-g, g, 0]]]); k = len(V); F = [(i, i + 1, i + 2) for i in range(0, k, 3)] + [(k, k + 1, k + 2), (k, k + 2, k + 3)]
-    tree = BVHTree.FromPolygons([tuple(v) for v in V2], F); rg = np.random.default_rng(seed); d = rg.normal(size=(rays, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
+    tree = BVHTree.FromPolygons([tuple(v) for v in V2], F); rg = np.random.default_rng(seed); d = rg.normal(size=(rays, 3)) if not even else (lambda i: np.stack([np.cos(i * 2.39996) * np.sqrt(1 - (1 - 2 * (i + .5) / rays) ** 2), np.sin(i * 2.39996) * np.sqrt(1 - (1 - 2 * (i + .5) / rays) ** 2), 1 - 2 * (i + .5) / rays], 1))(np.arange(rays)); d /= np.linalg.norm(d, axis=1)[:, None]
     for p in m.p:
         P, N, C = S[p]
         if p not in skip:
@@ -1348,9 +1348,9 @@ def cyclist():
 import shapely.affinity
 INK, SMOKE, PIANO, CLAD, BRIGHT, GUN = lin('#0b0d10'), lin('#12171c'), lin('#0d0e10'), lin('#1c1d1f'), lin('#c9ccd0'), lin('#4a4d52')
 SEAM, HOUSE, OPTIC, REDGL, REDDK = PAINT * [.10, .10, .105, 1], lin('#14171b'), lin('#59636d'), lin('#7c1016'), lin('#24070a')      # joint in the paint, lamp housing, unlit lens, unlit red glass, tail lamp housing
-MRES = {2: dict(nr=3, tol=.0022, mx=.30, nb=.24, nA=36, sg=.19, dh=.16, nT=16, rl=(0, .22, .45, .70), nc=15, bs=.03, bp=.018, ang=11.),
-        1: dict(nr=1, tol=.007, mx=.75, nb=.7, nA=18, sg=.60, dh=.40, nT=8, rl=(0, .5), nc=7, bs=.09, bp=.05, ang=26.),
-        0: dict(nr=0, tol=.018, mx=1.3, nb=1.2, nA=14, sg=1.1, dh=.7, nT=6, rl=(.3,), nc=3, bs=.16, bp=.14, ang=0)}
+MRES = {2: dict(nr=3, tol=.0022, mx=.30, nb=.24, nA=34, sg=.26, dh=.16, nT=16, rl=(0, .22, .45, .70), nc=15, bs=.03, bp=.018, ang=15.),
+        1: dict(nr=1, tol=.007, mx=.75, nb=.7, nA=18, sg=.60, dh=.40, nT=8, rl=(0, .5), nc=7, bs=.09, bp=.05, ang=36.),
+        0: dict(nr=0, tol=.018, mx=1.3, nb=1.2, nA=12, sg=1.1, dh=.7, nT=6, rl=(.3,), nc=3, bs=.16, bp=.14, ang=0)}
 def _sp(t, r): return .5 * (t + np.sqrt(t * t + r * r))         # the positive part of t with its corner eased: a crease of about radius r
 def _lerp(P):
     P = np.array(sorted(P), float); f = PchipInterpolator(*P.T); return lambda x: f(np.clip(x, P[0, 0], P[-1, 0]))
@@ -1388,7 +1388,7 @@ class MBody(Body):
         L = []
         for z, a, b_ in ((s.c.get('cheek'), 'fb', 'cw'), (s.c.get('tcheek'), None, 're')):
             if z:
-                v0, v1, d, h0, h1 = z; h = np.linspace(h0, h1, 5); a = a or ('su' if s.c.get('spoil') else 'dk'); u = np.array([s.uh(q, a, b_, 1) for q in h]); w = (v1 + (v0 - v1) * (h - h0) / (h1 - h0)); L += [np.stack([u, g * (w + e) * s.Wr], 1) for g in (1, -1) for e in (-.02, 0., .02)]
+                v0, v1, d, h0, h1 = z; h = np.linspace(h0, h1, 5); a = a or ('su' if s.c.get('spoil') else 'dk'); u = np.array([s.uh(q, a, b_, 1) for q in h]); w = (v1 + (v0 - v1) * (h - h0) / (h1 - h0)); L += [np.stack([u, g * (w + e) * s.Wr], 1) for g in (1, -1) for e in (-.02, 0., .02)]; L += [np.stack([np.full(7, s.uh(q, a, b_, 1)), np.linspace(-1, 1, 7) * (v1 if q < (h0 + h1) / 2 else v0) * s.Wr], 1) for q in (h0 + .002, h0 + .038, h1 - .046, h1 - .002)]
         return L
     def build(s, base='gloss', col=PAINT, xin=None, vcols=(.30, .62)):
         m, lod, T = s.m, s.lod, lambda k, _: s.res[k]; Ept = s.tab(s.st)[:, 2:]; ff, fr = Ept[0, 0], Ept[-1, 0]; s._g = Polygon(np.concatenate([Ept, [[fr, s.z0 - .2], [ff, s.z0 - .2]]])).buffer(-.010)
@@ -1409,10 +1409,11 @@ class MBody(Body):
             m.merge(k, None if sd == 1 else MIRX, sd == -1)
         Wr = s.Wr; cols = sorted({v for c in (vcols if lod else (.55,)) for v in (c, -c)} | ({0.} if lod else set())); st = s.st
         bd = np.concatenate([np.stack([st, np.full(len(st), Wr)], 1), [[st[-1], c * Wr] for c in sorted(cols, reverse=True)], np.stack([st[::-1], np.full(len(st), -Wr)], 1), [[0, c * Wr] for c in cols]])
-        no, ta = s.uk['hm'], s.uk['rg']; en = st[(st < no) | (st > ta)]      # nose and tail turn both ways and get more lines than the roof
+        no, ta = s.uk['hm'], s.uk.get('rg', s.uk['rr']); en = st[(st < no) | (st > ta)]      # nose and tail turn both ways and get more lines than the roof
         def along(fn, U_): U_ = np.array(U_); br = np.flatnonzero(np.diff(U_) > .5); return [np.stack([z, fn(z)], 1) for z in np.split(U_, br + 1) if len(z) > 1]
         rl = [l for g in (1, -1) for i, t in enumerate(T('rl', None)) for l in along(lambda z: g * Wr * (1 - np.clip(s.rho(z), .01, .95) * (1 - t)), st[1:-1] if lod < 2 or i % 2 == 0 else en[1:-1])]
         rl += [l for c, U_ in [(c, st) for c in cols] + [(c * g, en) for c in s.c.get('ncols', (.16, .48)) for g in (1, -1)] for l in along(lambda z: np.full(len(z), c * Wr), U_[1:-1])] if lod == 2 else []
+        if lod == 2: w = np.array([-1, *sorted({c * g for c in (*vcols, *s.c.get('ncols', (.16, .48)), 0) for g in (1, -1)}), 1]) * Wr; rl += [np.stack([np.full(len(w) - 2, q), w[1:-1]], 1) for q, d in zip(st[1:-1], np.minimum(np.diff(st)[1:], np.diff(st)[:-1])) if d < .05]      # hold tight edges straight across the car
         s.plines += s.cheeks() if lod == 2 else []; patch(m, s.strip, [Reg(bd, base, col)] + s.pregs, rl + s.plines, [(a_, c * Wr) for a_, g in zip(st[1:-1], np.minimum(np.diff(st)[1:], np.diff(st)[:-1])) for c in cols] if lod < 2 else [], seg=T('sg', None), bseg=T('bp', None))
         if lod:
             for u0, g in ((0, 1), (s.U[-1], -1)):   # close under the bumpers
@@ -1431,13 +1432,13 @@ WHEELS = dict(      # openings and machined faces for one spoke, as (fraction of
     steel=dict(n=8, dish=.045, crown=0, holes=[[(.58, .22), (.82, .20), (.82, .80), (.58, .78)]], faces=[], far=[]))
 def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', tyre='matte'):
     """Large alloy, outside facing +x: a tyre whose wall bulges past the rim, a rim lip, a face with real openings and the brake behind them."""
-    m = Mesh(); hw = w / 2; n = (12, 18, 30)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
+    m = Mesh(); hw = w / 2; n = (9, 16, 28)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
     if q == 2:
-        d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .044, r), (hw - .022, r * .990), (hw - .006, r - d * .20), (hw + .001, r - d * .46), (hw - .002, r - d * .74), (hw - .012, r * k)], n, [T2, TYRE, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
+        d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .040, r), (hw - .012, r - d * .14), (hw + .001, r - d * .46), (hw - .003, r - d * .78), (hw - .012, r * k)], n, [T2, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
         lathe(m, rim, [(hw - .012, r * k), (hw - .006, r * (k - .008)), (hw - .016, R)], n, [face, dim(face, .75)], smooth=40)
     elif q == 1: lathe(m, tyre, [(-hw, r * .985), (hw - .03, r), (hw - .002, r * .92), (hw - .012, R)], n, [TYRE, TYRE, TYRE], smooth=50)
-    else: lathe(m, tyre, [(-hw + .02, r * .98), (hw - .01, r), (hw - .010, R)], n, [TYRE, TYRE], smooth=0)
-    if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .010, r * .955)], n // 2, dim(BLACK, .6), smooth=0)
+    else: lathe(m, tyre, [(hw - .05, r), (hw - .010, r), (hw - .010, R)], n, [TYRE, TYRE], smooth=0)
+    if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .010, r * .955)], n if q == 2 else n // 2, dim(BLACK, .6), smooth=0)
     p = 2 * math.pi / ns
     def fn(P):
         e = np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1); an = np.arctan2(P[:, 0], P[:, 1]); return np.stack([hw - .016 - z['dish'] * (1 - e * e) + .012 * np.exp(-(e / .19) ** 4) + z['crown'] * np.cos(an * ns) * np.sin(np.pi * np.clip((e - .2) / .75, 0, 1)), P[:, 0], P[:, 1]], 1)
@@ -1446,7 +1447,7 @@ def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', t
         a = i * p
         for H in z['holes'][:2 if q == 2 else 1]:
             X = rnd(np.array(_pol([(R * e, a + t * p) for e, t in H])), .010, (0, 0, 2)[q]); regs.append(Reg(X, rim if q < 1 else tyre, well, depth=dp, wall=shade))
-            if q:
+            if q == 2:
                 g = Polygon(X).buffer(0).intersection(Polygon(circle((0, 0), R * .70, n)))
                 if not g.is_empty and g.geom_type == 'Polygon' and g.area > 2e-4: cal = q == 2 and math.cos(a + H[0][1] * p - 1.9) > .72; regs.append(Reg(np.array(g.exterior.coords)[:-1], rim if q < 1 else tyre, dim(GUN, .8) if cal else brk, depth=dp * (.75 if cal else 1), wall=shade))
         for F in z['faces'] if q else z['far']: regs.append(Reg(_pol([(R * e, a + t * p) for e, t in F]), rim, face))
@@ -1459,7 +1460,7 @@ def mmirror(m, b, f, h, q, s=(.19, .115, .105), col=PAINT, foot=PIANO):
     if q == 0: cbox(k, 'gloss', c, s, col, 0); both(m, k); return
     nose = lambda X: X * np.stack([1 - .16 * np.clip(-X[:, 2], 0, 1), np.where(X[:, 1] > 0, 1 - .42 * np.abs(X[:, 0]) ** 2, .55), 1 - .34 * np.clip(X[:, 0], 0, 1) ** 2], 1)
     j = Mesh(); blob(j, 'gloss', c, s, col, .42, 12 if q == 2 else 7, 7 if q == 2 else 4, warp=nose)
-    for P, N, C in j.p['gloss']: e = P.mean(1); C[(e[:, 2] < c[2] - s[2] * .26) | (e[:, 1] < c[1] - s[1] * .20)] = foot; k.add('gloss', P, N, C)
+    for P, N, C in j.p['gloss']: C[P[..., 2].max(1) < c[2] - s[2] * .16] = foot; k.add('gloss', P, N, C)
     y = c[1] - s[1] * .275 - .0015; a, z = s[0] * .42, s[2] * .37; Q = rnd([(c[0] - a, c[2] - z), (c[0] + a, c[2] - z * .75), (c[0] + a, c[2] + z * .62), (c[0] - a, c[2] + z)], .025, 2 if q == 2 else 0); o = Q.mean(0)
     k.tris('gloss', [[(o[0], y, o[1]), (p[0], y, p[1]), (g[0], y, g[1])] for p, g in zip(Q, np.roll(Q, -1, 0))], lin('#8397a6'), 0)
     tube(k, 'gloss', [(x - .02, f + .02, h - .030), (x + .05, f + .010, h - .004), (x + .11, f, h + .016)], [.026, .017, .017], foot, 5 if q == 2 else 4, False, ell=.45); both(m, k)
@@ -1506,7 +1507,54 @@ MOD = dict(
         sh=[(2.35, .745), (2.0, .815), (1.545, .885), (1.0, .915), (0, .935), (-.8, .960), (-1.4, 1.005), (-2.35, 1.030)], belt=[(2.3, .85), (2.0, .905), (1.545, .985), (1.0, 1.045), (0, 1.070), (-.8, 1.098), (-1.5, 1.150), (-2.1, 1.170)],
         ku=[(2.3, .50), (1.5, .62), (.9, .74), (-.3, .74), (-1.45, 1.05), (-2.2, .95)], low=[(1.05, .41), (.3, .435), (-.5, .490), (-.95, .560)], cheek=(.60, .54, .016, .40, .765), tcheek=(.86, .70, .012, .50, 1.02),
         qtr=(-1.50, -1.80), pil=[(-.27, .055, .02), (-1.18, .040, .04)], doors=(.92, -.30, -1.21), han=(-.17, -1.04), hh=.880, mir=(.80, 1.098), sill=.085, fin=1, plates=(.475, .68)),
-)
+    # long low sedan with a fast roof
+    sedan=dict(ax=(1.545, -1.420), r=.345, w=.225, xw=.800, k=.735, rock=.170, tum=.42, curv=.10, arch=.030, flare=.014, pano=1, seat=(.43, .02), dash=.88, sx=.37, wheel=('twin', BRIGHT, PIANO), plate='9HLE563', under=(.05, .16), dome=(.009, .50),
+        prof=[('fb', (2.20, .155), (1.985, .155), 0, .28, .4, 0), ('fl', (2.325, .200), (2.005, .200), .03, .28, .4, 0), ('fm', (2.365, .46), (2.020, .46), .09, .27, .38, .004), ('fn', (2.300, .700), (1.990, .690), .035, .24, .38, .008), ('hm', (1.72, .862), (1.66, .815), .34, .085, .5, .010), ('cw', (1.12, .960), (1.02, .910), .10, .05, .6, .008),
+              ('wt', (.16, 1.350), (.07, 1.287), .32, .07, .6, .008), ('rm', (-.45, 1.430), (-.47, 1.364), .45, .07, .6, .004), ('rr', (-1.18, 1.352), (-1.16, 1.284), .42, .07, .6, .012), ('rg', (-2.00, 1.085), (-1.85, 1.020), .10, .09, .6, .002), ('dk', (-2.330, 1.050), (-2.055, .962), .012, .20, .45, 0),
+              ('ds', (-2.285, .985), (-2.045, .915), .018, .25, .42, 0), ('tb', (-2.330, .78), (-2.075, .78), .045, .27, .38, 0), ('rb', (-2.375, .55), (-2.080, .55), .05, .27, .38, .003), ('rd', (-2.340, .32), (-2.050, .32), .04, .28, .4, 0), ('re', (-2.19, .185), (-1.98, .185), 0, .28, .4, 0)],
+        W=[(2.36, .820), (2.02, .878), (1.545, .918), (.7, .904), (-.4, .906), (-1.42, .934), (-2.05, .895), (-2.36, .840)],
+        sh=[(2.35, .600), (2.0, .665), (1.545, .755), (1.0, .795), (0, .820), (-.9, .850), (-1.6, .880), (-2.35, .885)], belt=[(2.3, .690), (2.0, .750), (1.545, .845), (1.0, .905), (0, .935), (-.9, .962), (-1.6, .985), (-2.2, .975)],
+        ku=[(2.3, .50), (1.5, .60), (.9, .70), (-.3, .70), (-1.42, 1.00), (-2.2, .90)], low=[(1.05, .325), (.3, .345), (-.5, .390), (-.95, .445)], lowh=.095, cheek=(.60, .50, .014, .34, .60), tcheek=(.86, .72, .010, .42, .84),
+        qtr=(-1.62, -1.46), pil=[(-.27, .050, .02), (-1.15, .036, .10)], doors=(.86, -.30, -1.20), han=(-.17, -1.03), hh=.765, mir=(.72, .965), ms=(.185, .10, .10), sill=.060, sillh=.085, plates=(.435, .545)),
+    # family SUV: upright nose, flat bonnet, square shoulders, rails on the roof
+    suv=dict(ax=(1.500, -1.400), r=.378, w=.245, xw=.822, k=.700, rock=.255, tum=.25, curv=.10, arch=.036, clad=.045, spoil=1, rails=1, seat=(.62, -.02), dash=.92, sx=.39, trimcol=lin('#77726b'), wheel=('split', BRIGHT, PIANO), plate='7CJP918', edge=.012, dome=(.012, .54),
+        prof=[('fb', (2.17, .255), (2.005, .255), 0, .25, .36, 0), ('fl', (2.280, .310), (2.020, .310), .035, .25, .36, 0), ('fm', (2.325, .66), (2.035, .66), .07, .24, .32, .003), ('fn', (2.285, .985), (2.010, .965), .035, .21, .32, .006), ('hm', (1.74, 1.100), (1.68, 1.055), .24, .08, .5, .008), ('cw', (1.24, 1.160), (1.14, 1.105), .09, .05, .6, .006),
+              ('wt', (.44, 1.625), (.36, 1.560), .24, .07, .6, .006), ('rm', (-.24, 1.708), (-.27, 1.640), .38, .07, .6, .003), ('rr', (-1.70, 1.672), (-1.67, 1.600), .20, .07, .6, .003), ('sp', (-2.12, 1.625), (-1.96, 1.556), .012, .09, .6, 0), ('su', (-2.050, 1.585), (-1.955, 1.525), .018, .09, .6, 0), ('rg', (-2.235, 1.205), (-2.035, 1.195), .045, .18, .45, .006),
+              ('tb', (-2.280, 1.03), (-2.055, 1.03), .045, .24, .38, 0), ('rb', (-2.335, .73), (-2.060, .73), .045, .25, .36, .003), ('rd', (-2.300, .42), (-2.040, .42), .04, .25, .38, 0), ('re', (-2.15, .285), (-1.985, .285), 0, .25, .38, 0)],
+        W=[(2.33, .855), (2.03, .905), (1.50, .942), (.7, .930), (-.5, .932), (-1.40, .952), (-2.0, .925), (-2.33, .880)],
+        sh=[(2.3, .850), (2.0, .905), (1.5, .955), (1.0, .972), (0, .985), (-1.0, 1.000), (-1.7, 1.020), (-2.3, 1.030)], belt=[(2.3, .955), (2.0, 1.010), (1.5, 1.065), (1.0, 1.092), (0, 1.110), (-1.0, 1.130), (-1.8, 1.150), (-2.3, 1.155)],
+        ku=[(2.3, .50), (1.5, .60), (.9, .62), (-.3, .62), (-1.40, .82), (-2.2, .75)], low=[(1.0, .455), (.3, .470), (-.5, .505), (-.95, .560)], cheek=(.68, .66, .016, .52, .84), tcheek=(.84, .74, .012, .54, .97),
+        qtr=(-1.80, -1.72), pil=[(-.24, .060, .02), (-1.14, .060, .03)], doors=(.90, -.27, -1.18), han=(-.14, -1.01), hh=.925, mir=(.78, 1.135), ms=(.19, .11, .125), sill=.100, sillh=.120, plates=(.545, .80)),
+    # small electric hatchback that stands a little tall: short nose, black roof posts
+    hatch=dict(ax=(1.390, -1.300), r=.350, w=.215, xw=.782, k=.720, rock=.205, tum=.30, curv=.11, arch=.032, clad=.036, spoil=1, pano=1, dark_c=1, seat=(.55, .00), rear=-.80, dash=.90, sx=.36, trimcol=lin('#8b8a86'), wheel=('turbine', BRIGHT, PIANO), fincol=INK, plate='8UAS437', dome=(.010, .52),
+        prof=[('fb', (1.95, .195), (1.845, .195), 0, .27, .42, 0), ('fl', (2.055, .245), (1.865, .245), .035, .27, .42, 0), ('fm', (2.105, .56), (1.880, .56), .09, .27, .38, .004), ('fn', (2.060, .835), (1.850, .825), .040, .24, .38, .010), ('hm', (1.66, .968), (1.61, .925), .26, .085, .5, .010), ('cw', (1.24, 1.040), (1.14, .985), .10, .05, .6, .008),
+              ('wt', (.38, 1.478), (.30, 1.414), .28, .07, .6, .008), ('rm', (-.32, 1.553), (-.34, 1.487), .4, .07, .6, .004), ('rr', (-1.45, 1.497), (-1.42, 1.427), .20, .07, .6, .006), ('sp', (-1.890, 1.440), (-1.735, 1.372), .012, .09, .6, 0), ('su', (-1.820, 1.400), (-1.735, 1.342), .018, .09, .6, 0), ('rg', (-2.005, 1.085), (-1.845, 1.075), .045, .20, .45, .008),
+              ('tb', (-2.050, .93), (-1.860, .93), .05, .25, .40, 0), ('rb', (-2.105, .63), (-1.870, .63), .05, .26, .38, .003), ('rd', (-2.070, .35), (-1.850, .35), .04, .27, .4, 0), ('re', (-1.94, .220), (-1.795, .220), 0, .27, .4, 0)],
+        W=[(2.1, .800), (1.86, .848), (1.39, .888), (.6, .872), (-.4, .874), (-1.30, .902), (-1.85, .870), (-2.1, .825)],
+        sh=[(2.1, .705), (1.8, .765), (1.39, .825), (.9, .850), (0, .872), (-.8, .900), (-1.4, .945), (-2.1, .965)], belt=[(2.05, .805), (1.8, .860), (1.39, .925), (.95, .968), (0, .995), (-.8, 1.022), (-1.4, 1.062), (-2.05, 1.080)],
+        ku=[(2.0, .50), (1.4, .60), (.8, .70), (-.3, .70), (-1.30, 1.00), (-2.0, .90)], low=[(.92, .385), (.2, .410), (-.45, .460), (-.85, .520)], cheek=(.62, .56, .014, .40, .72), tcheek=(.84, .72, .012, .46, .90),
+        qtr=(-1.30, -1.52), pil=[(-.20, .050, .02), (-1.06, .040, .06)], doors=(.94, -.23, -1.09), han=(-.10, -.92), hh=.825, mir=(.82, 1.020), ms=(.185, .105, .11), sill=.085, sillh=.105, plates=(.455, .68)),
+    # upright off-road style wagon
+    boxy=dict(ax=(1.450, -1.420), r=.408, w=.260, xw=.850, k=.640, rock=.345, tum=.105, curv=.05, arch=.045, clad=.070, spoil=1, seat=(.74, -.06), rear=-.96, dash=.76, sx=.42, wheel=('rough', GUN, PIANO), fincol=INK, finu=.10, plate='8PHC260', edge=.010, under=(.02, .03), dome=(.020, .62), kl=.20,
+        prof=[('fb', (2.13, .365), (2.030, .365), 0, .17, .30, 0), ('fl', (2.245, .430), (2.045, .430), .03, .17, .28, 0), ('fm', (2.275, .70), (2.055, .70), .05, .16, .26, 0), ('fn', (2.255, 1.075), (2.035, 1.055), .032, .15, .26, 0), ('hm', (1.72, 1.150), (1.67, 1.110), .18, .06, .45, .003), ('cw', (1.14, 1.190), (1.06, 1.140), .06, .045, .5, .003),
+              ('wt', (.66, 1.740), (.59, 1.680), .12, .06, .55, .003), ('rm', (.08, 1.846), (.06, 1.785), .22, .06, .55, .002), ('rr', (-1.80, 1.850), (-1.78, 1.785), .10, .06, .55, 0), ('sp', (-2.10, 1.835), (-2.00, 1.772), .014, .08, .5, 0), ('su', (-2.080, 1.790), (-2.00, 1.745), .018, .08, .5, 0), ('rg', (-2.165, 1.180), (-2.055, 1.175), .035, .12, .35, .002),
+              ('tb', (-2.185, 1.02), (-2.060, 1.02), .035, .16, .3, 0), ('rb', (-2.265, .72), (-2.070, .72), .04, .18, .3, 0), ('rd', (-2.235, .47), (-2.050, .47), .035, .18, .3, 0), ('re', (-2.12, .36), (-1.985, .36), 0, .18, .3, 0)],
+        W=[(2.3, .915), (2.0, .948), (1.45, .960), (0, .955), (-1.42, .960), (-2.0, .950), (-2.3, .925)], sh=[(2.3, 1.010), (1.9, 1.035), (1.4, 1.050), (0, 1.060), (-2.2, 1.065)], belt=[(2.3, 1.075), (1.9, 1.100), (1.4, 1.120), (1.0, 1.130), (0, 1.140), (-2.2, 1.145)],
+        ku=[(2.3, .40), (1, .42), (-2.2, .42)], low=[(.95, .560), (-.95, .575)], lowh=.07, cheek=None,
+        qtr=(-1.88, -1.88), pil=[(-.22, .080, 0), (-1.13, .090, 0)], doors=(.96, -.26, -1.17), han=(-.13, -1.00), hh=.965, mir=(.86, 1.175), ms=(.20, .105, .150), mcol=PIANO, sill=.115, sillh=.140, plates=(.590, .86)),
+    # crew-cab truck
+    pickup=dict(ax=(1.900, -1.760), r=.420, w=.270, xw=.858, k=.640, rock=.40, tum=.23, curv=.08, arch=.050, clad=.045, bed=1, dend='rr', cabend=-.80, seat=(.80, .22), rear=-.32, dash=1.16, sx=.42, wheel=('rough', BRIGHT, PIANO), finu=-.25, fincol=INK, plate='6E40281', edge=.011, under=(.03, .06), dome=(.022, .58), kl=.24,
+        prof=[('fb', (2.75, .42), (2.480, .42), 0, .20, .32, 0), ('fl', (2.850, .49), (2.500, .49), .035, .20, .30, 0), ('fm', (2.885, .82), (2.515, .82), .06, .19, .28, 0), ('fn', (2.855, 1.180), (2.490, 1.155), .035, .17, .28, 0), ('hm', (2.12, 1.262), (2.07, 1.215), .22, .07, .5, .003), ('cw', (1.46, 1.300), (1.37, 1.245), .09, .05, .6, .004),
+              ('wt', (.72, 1.805), (.64, 1.742), .20, .065, .6, .005), ('rm', (.10, 1.896), (.07, 1.828), .32, .07, .6, .002), ('rr', (-.80, 1.850), (-.78, 1.785), .05, .07, .6, .003), ('rg', (-.895, 1.345), (-.87, 1.305), .03, .06, .3, .004), ('bf', (-.97, 1.298), (-.97, 1.268), .02, .05, .3, 0), ('dk', (-2.79, 1.298), (-2.71, 1.268), .022, .05, .3, 0),
+              ('tb', (-2.830, 1.06), (-2.745, 1.06), .03, .09, .26, 0), ('rb', (-2.825, .76), (-2.735, .76), .01, .09, .26, 0), ('rd', (-2.910, .71), (-2.72, .71), .018, .13, .26, 0), ('re', (-2.87, .50), (-2.63, .50), 0, .13, .26, 0)],
+        W=[(2.9, .925), (2.5, .965), (1.9, .988), (.6, .980), (-1.76, .988), (-2.8, .970)], sh=[(2.9, 1.040), (2.4, 1.090), (1.9, 1.120), (1.2, 1.135), (0, 1.145), (-2.8, 1.155)], belt=[(2.9, 1.145), (2.4, 1.195), (1.9, 1.228), (1.3, 1.248), (0, 1.264), (-1.0, 1.272), (-2.8, 1.276)],
+        ku=[(2.7, .42), (1.5, .48), (-1, .48), (-1.8, .60), (-2.8, .50)], low=[(1.3, .625), (-1.2, .660)], lowh=.08, qtr=(-.72, -.70), pil=[(.10, .070, 0)], doors=(1.22, .06, -.80), han=(.20, -.62), hh=1.045, mir=(1.02, 1.275), ms=(.22, .12, .20), mcol=PIANO, sill=.095, sillh=.120, plates=(.625, .605), pr=-2.900),
+    # high-roof electric delivery van
+    van=dict(ax=(2.040, -1.700), r=.360, w=.235, xw=.868, k=.655, rock=.27, tum=.050, curv=.050, arch=.040, van=1, dend='rr', cabend=.66, dtop=1.985, rail=.05, seat=(.92, 1.02), rear=None, dash=1.76, sx=.42, wheel=('steel', lin('#9ea2a6'), GUN), fin=0, plate='7L93604', edge=.014, under=(.012, .02), dome=(.004, .5), flare=.012,
+        prof=[('fb', (2.68, .255), (2.450, .255), 0, .26, .42, 0), ('fl', (2.800, .320), (2.475, .320), .045, .26, .40, 0), ('fm', (2.845, .64), (2.490, .64), .10, .26, .38, .005), ('fn', (2.790, .950), (2.450, .945), .07, .24, .38, .010), ('hm', (2.60, 1.110), (2.370, 1.085), .14, .12, .5, .006), ('cw', (2.38, 1.215), (2.210, 1.170), .09, .065, .6, .005),
+              ('wt', (1.46, 2.205), (1.35, 2.122), .24, .10, .6, .012), ('rm', (.96, 2.450), (.91, 2.345), .32, .14, .6, .006), ('rt', (.2, 2.510), (.2, 2.395), .4, .14, .6, 0), ('rr', (-2.71, 2.490), (-2.69, 2.375), .06, .14, .5, 0), ('tb', (-2.815, 2.300), (-2.755, 2.270), .07, .10, .36, .006), ('rb', (-2.855, .62), (-2.78, .62), .02, .10, .34, 0), ('rc', (-2.89, .58), (-2.78, .58), .01, .12, .34, 0), ('rd', (-2.89, .42), (-2.77, .42), .03, .12, .34, 0), ('re', (-2.79, .30), (-2.69, .30), 0, .12, .34, 0)],
+        W=[(2.9, .870), (2.5, .935), (2.04, .974), (1.2, .985), (-2.0, .985), (-2.85, .972)], sh=[(2.9, .850), (2.5, .955), (2.04, 1.060), (1.5, 1.100), (0, 1.105), (-2.8, 1.105)], belt=[(2.9, .960), (2.5, 1.070), (2.1, 1.170), (1.6, 1.215), (0, 1.220), (-2.8, 1.220)],
+        ku=[(2.8, .34), (2.0, .26), (1.2, .13), (-2.8, .10)], qtr=(.90, .90), pil=[], doors=(2.02, .80, None), han=(.94,), hh=1.045, mir=(1.84, 1.275), ms=(.21, .12, .27), mcol=PIANO, sill=.13, sillh=.150, plates=(.485, .74), pr=-2.870))
 class Draw:
     """The two drawings of a car, side and strip, with regions that appear from a given level of detail on (0 = always, 2 = near only). Depth shows near only."""
     def __init__(s, b, c, q):
@@ -1527,6 +1575,9 @@ class Draw:
     def joint(s, hf, hr, af=42, ar=40):
         """Joints between bumpers and wings: from the wheel arch up to the lamps."""
         e = s.b.R + (s.c.get('clad') or 0) + .001; ha = s.b.r + .012; p = lambda q, g, a: (q + g * e * math.cos(math.radians(a)), ha + e * math.sin(math.radians(a))); s.Sl(1, [p(s.Fa, 1, af), tuple(s.E(s.fas(hf)))]); s.Sl(1, [p(s.Ra, -1, ar), tuple(s.E(s.tail(hr)) + [.03, 0])])
+    def corners(s, hf, hr):
+        """Dark lower edge of the bumpers carried back to the wheel arches."""
+        R = s.b.R; s.S(0, [(s.Fa + R - .12, hf), (4, hf), (4, .02), (s.Fa + R - .12, .02)], 'matte', CLAD); s.S(0, [(s.Ra - R + .12, hr - .02), (-4, hr + .02), (-4, .02), (s.Ra - R + .12, .02)], 'matte', CLAD)
     def T(s, *a, **k): s.F(*a, end=s.tail, **k)
 def modern(name, q=2):
     c = MOD[name]; hi = q == 2; g, mt = 'gloss', 'matte'; amp, hv0 = c.get('dome', (.010, .56)); r = c['r']
@@ -1549,6 +1600,7 @@ def modern(name, q=2):
     P(1, [(ws0 - .055, -.93), (ws0 - .055, .93), (ws0 + .03, .92), (ws0 + .03, -.92)], mt, BLACK, .01)
     P(1, pane(ws0 - .02, ws1 + .035, -.012), g, INK, .03); P(0, pane(ws0 + .008, ws1 - .01, .022), GL, SMOKE, .035)
     if spoil: rw0, rw1 = U('su', .025), U('rg', -.03)
+    elif van: pass
     elif bed: rw0, rw1 = U('rr', .08), U('rg', -.05)
     else: rw0, rw1 = U('rr', .05), U('rg', -.05)
     e_ = c.get('rwd', .02 if not bed else .05)
@@ -1612,16 +1664,95 @@ def f_cross(d):
     a, z = E(d.tail(1.118)), E(d.tail(1.015)); S(0, [z + [.004, 0], a + [.004, 0], (a[0] + .20, a[1] - .012), (z[0] + .10, z[1] + .050)], g, REDDK); a, z = E(d.tail(1.110)), E(d.tail(1.090)); S(1, [z, a, (a[0] + .17, a[1] - .010), (z[0] + .16, z[1] - .002)], BR, REDHI)
     Pl(1, [(U('rg', -.02), .93), (U('dk', -.04), .90), (d.tail(1.14), .90)], mir=True); Pl(1, [(d.tail(1.045), .88), (d.tail(.80), .80), (d.tail(.58), .73), (d.tail(.565), .66), (d.tail(.565), 0)], mir=True)
     T(0, [(.780, 0), (.780, .29), (.590, .32), (.590, 0)], g, PAINT, .03, False, depth=.018)
-    T(0, [(.20, 0), (.450, 0), (.450, .62), (.510, .78), (.530, 1.0), (.20, 1.0)], mt, CLAD, .01, False); T(1, [(.285, 0), (.380, 0), (.380, .46), (.285, .52)], mt, BLACK, .015, False, depth=.04, wall=CLAD); [T(2, [(.385, v - .006), (.385, v + .006), (.27, v + .006), (.27, v - .006)], mt, CLAD, 0) for v in (.13, .33)]
+    T(0, [(.20, 0), (.450, 0), (.450, .62), (.510, .78), (.530, 1.0), (.20, 1.0)], mt, CLAD, .01, False); T(1, [(.285, 0), (.380, 0), (.380, .46), (.285, .52)], mt, BLACK, .015, False, depth=.04, wall=CLAD); d.corners(.300, .530)
     T(1, [(.470, .80), (.485, .80), (.497, .95), (.482, .95)], g, REDGL, .003); d.joint(.84, 1.0)
-MFACE = dict(cross=f_cross)
+def f_sedan(d):
+    F, T, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.T, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'
+    # narrow lamps that hook downward at the inner end, a dark slot between them, one low wide mouth
+    F(0, [(.640, 0), (.654, 0), (.654, .52), (.640, .53)], g, PIANO, 0, False)
+    F(0, [(.560, .515), (.655, .500), (.672, .80), (.686, .985), (.640, .985), (.622, .78), (.606, .60), (.566, .565)], g, HOUSE, .006, depth=.013, wall=dim(HOUSE, .6)); F(0, [(.572, .530), (.640, .518), (.662, .80), (.678, .980), (.666, .980), (.649, .80), (.627, .553), (.576, .553)], LP, DRL, 0, depth=.003, wall=DRL)
+    for i in range(3): F(1, [(.612 + .006 * i, .590 + .115 * i), (.630 + .008 * i, .588 + .115 * i), (.638 + .008 * i, .688 + .115 * i), (.622 + .007 * i, .690 + .115 * i)], g, OPTIC, .004, depth=.007, wall=PIANO)
+    F(0, [(.215, 0), (.350, 0), (.350, .44), (.310, .60), (.215, .66)], mt, BLACK, .015, False, depth=.05, wall=CLAD); [F(2, [(h, 0), (h + .007, 0), (h + .007, .57), (h, .58)], g, GUN, 0, False, depth=.020) for h in (.250, .283, .316)]
+    F(0, [(.230, .775), (.470, .800), (.485, .880), (.470, .930), (.225, .930)], g, PIANO, .012, depth=.024, wall=CLAD); F(1, [(.275, .795), (.288, .795), (.292, .915), (.279, .915)], LP, DRL, .002, depth=.010)
+    F(0, [(.12, 0), (.195, 0), (.195, .70), (.220, .80), (.220, 1.0), (.12, 1.0)], mt, CLAD, 0, False); F(1, [(.178, 0), (.190, 0), (.190, .66), (.178, .66)], g, GUN, .003, False)
+    # tail: two long lamps that taper to nothing toward the middle, joined by an unlit strip
+    T(0, [(.880, 0), (.902, 0), (.922, .60), (.936, 1.0), (.848, 1.0), (.862, .62)], g, REDDK, 0, False, depth=.012, wall=dim(REDDK, .6)); T(0, [(.893, .16), (.914, .60), (.928, 1.0), (.912, 1.0), (.901, .60)], BR, REDHI, 0, depth=.002, wall=RED); T(1, [(.868, .64), (.892, .64), (.898, .975), (.858, .975)], g, REDGL, .004, depth=.006, wall=REDDK); T(1, [(.872, .66), (.879, .66), (.876, .97), (.866, .97)], BR, REDHI, 0, depth=.004)
+    a, z = E(d.tail(.932)), E(d.tail(.853)); S(0, [z + [.004, 0], a + [.004, 0], (a[0] + .22, a[1] - .006), (z[0] + .13, z[1] + .045)], g, REDDK); a, z = E(d.tail(.928)), E(d.tail(.912)); S(1, [z, a, (a[0] + .19, a[1] - .008), (z[0] + .18, z[1])], BR, REDHI)
+    Pl(1, [(U('rg', -.02), .93), (U('dk', -.04), .90), (d.tail(.955), .90)], mir=True); Pl(1, [(d.tail(.872), .84), (d.tail(.72), .80), (d.tail(.660), .74), (d.tail(.650), .66), (d.tail(.650), 0)], mir=True)
+    T(0, [(.640, 0), (.640, .28), (.455, .31), (.455, 0)], g, PAINT, .025, False, depth=.016)
+    T(0, [(.14, 0), (.320, 0), (.320, .60), (.385, .78), (.400, 1.0), (.14, 1.0)], mt, CLAD, .01, False); T(1, [(.195, 0), (.275, 0), (.275, .46), (.195, .52)], mt, BLACK, .015, False, depth=.04, wall=CLAD); d.corners(.220, .400)
+    T(1, [(.345, .80), (.358, .80), (.368, .95), (.355, .95)], g, REDGL, .003); d.joint(.668, .85)
+def f_suv(d):
+    F, T, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.T, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'
+    # two short light strips high up, a broad shallow grille of horizontal bars between, main lamps in tall corner pockets below
+    F(0, [(.885, .640), (.930, .630), (.940, .985), (.898, .985)], g, HOUSE, .006, depth=.012, wall=dim(HOUSE, .6)); [F(0 if i == 0 else 1, [(.902 + .002 * i, a), (.920 + .003 * i, a), (.922 + .004 * i, z), (.904 + .003 * i, z)], LP, DRL, .003, depth=.003, wall=DRL) for i, (a, z) in enumerate(((.655, .800), (.815, .975)))]
+    F(0, [(.700, 0), (.925, 0), (.925, .600), (.760, .625), (.700, .570)], g, PIANO, .018, False, depth=.022, wall=CLAD); [F(1, [(h, 0), (h + .020, 0), (h + .020, w), (h, w)], g, GUN, .004, False, depth=.008, wall=PIANO) for h, w in ((.722, .565), (.762, .596), (.802, .596), (.842, .592), (.882, .586))]
+    F(0, [(.560, .760), (.800, .725), (.815, .900), (.560, .925)], g, PIANO, .018, depth=.026, wall=CLAD); [F(1, [(h, .772 - (h - .58) * .10), (h + .068, .765 - (h - .58) * .10), (h + .068, .885), (h, .890)], g, OPTIC, .008, depth=.012, wall=PIANO) for h in (.590, .686)]; F(1, [(.664, .768), (.676, .767), (.676, .886), (.664, .887)], LP, DRL, 0, depth=.010)
+    F(0, [(.18, 0), (.455, 0), (.455, .62), (.500, .74), (.515, 1.0), (.18, 1.0)], mt, CLAD, .01, False); F(1, [(.345, 0), (.440, 0), (.440, .54), (.345, .58)], mt, BLACK, .012, False, depth=.04, wall=CLAD); F(0, [(.262, 0), (.315, 0), (.315, .50), (.262, .56)], g, lin('#9a9ea2'), .012, False); d.corners(.505, .560)
+    # tail: an upright stroke at each corner that turns in along the hatch
+    T(0, [(1.120, .56), (1.120, 1.0), (.830, 1.0), (.830, .885), (1.050, .860), (1.066, .56)], g, REDDK, .006, depth=.010, wall=dim(REDDK, .6)); T(0, [(1.104, .575), (1.104, .965), (.850, .965), (.850, .940), (1.082, .935), (1.086, .575)], BR, REDHI, 0, depth=.002, wall=RED)
+    [T(1, [(a, .900), (a, .930), (z, .930), (z, .902)], g, REDGL, .003, depth=.005, wall=REDDK) for a, z in ((1.040, .970), (.962, .900))]; T(1, [(.890, .900), (.890, .930), (.848, .930), (.848, .902)], g, LENS, .003, depth=.005, wall=REDDK)
+    a, z = E(d.tail(1.120)), E(d.tail(.830)); S(0, [z - [.004, 0], a - [.004, 0], (a[0] + .13, a[1] - .02), (a[0] + .06, a[1] - .09), (z[0] + .035, z[1])], g, REDDK); S(1, [(a[0] + .002, a[1] - .035), (a[0] + .002, a[1] - .018), (a[0] + .105, a[1] - .030), (a[0] + .085, a[1] - .046)], BR, REDHI)
+    Pl(1, [(U('su', .02), .97), (d.tail(1.16), .955), (d.tail(1.13), .86)], mir=True); Pl(1, [(d.tail(1.048), .875), (d.tail(.80), .855), (d.tail(.66), .80), (d.tail(.640), .72), (d.tail(.640), 0)], mir=True)
+    T(0, [(.905, 0), (.905, .30), (.700, .33), (.700, 0)], g, PAINT, .03, False, depth=.018); T(1, [(.985, 0), (.985, .46), (.970, .46), (.970, 0)], g, GUN, .003, False)
+    T(0, [(.22, 0), (.535, 0), (.535, .60), (.555, .78), (.575, 1.0), (.22, 1.0)], mt, CLAD, .01, False); T(0, [(.325, 0), (.395, 0), (.395, .46), (.325, .52)], g, lin('#9a9ea2'), .012, False); T(1, [(.500, .78), (.516, .78), (.524, .95), (.508, .95)], g, REDGL, .003); d.joint(.885, .85, 48)
+def f_hatch(d):
+    F, T, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.T, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'
+    # closed nose; the lamps are small rounded tablets with a light line underneath that runs on to the middle
+    F(0, [(.712, 0), (.732, 0), (.732, .52), (.822, .60), (.832, .985), (.722, .985), (.712, .60)], g, HOUSE, .020, False, depth=.013, wall=dim(HOUSE, .6)); F(0, [(.717, 0), (.727, 0), (.727, .58), (.740, .985), (.728, .985), (.717, .58)], LP, DRL, 0, False, depth=.003, wall=DRL); [F(1, [(.750 + .004 * i, .660 + .165 * i), (.805 + .004 * i, .665 + .165 * i), (.806 + .004 * i, .800 + .165 * i), (.752 + .004 * i, .800 + .165 * i)], g, OPTIC, .020, depth=.006, wall=PIANO) for i in range(2)]
+    F(0, [(.250, 0), (.375, 0), (.375, .50), (.335, .60), (.250, .64)], mt, BLACK, .015, False, depth=.045, wall=CLAD); [F(2, [(h, 0), (h + .008, 0), (h + .008, .56), (h, .57)], g, GUN, 0, False, depth=.018) for h in (.285, .320)]
+    F(0, [(.300, .800), (.520, .765), (.540, .845), (.520, .915), (.290, .930)], g, PIANO, .020, depth=.024, wall=CLAD); F(1, [(.375, .815), (.387, .815), (.390, .905), (.378, .905)], LP, DRL, .002, depth=.010)
+    F(0, [(.14, 0), (.235, 0), (.235, .70), (.285, .80), (.285, 1.0), (.14, 1.0)], mt, CLAD, 0, False); d.corners(.285, .480)
+    # tail: a dark band with two rounded lamps at each end, outlined in light, like the ones in front
+    T(0, [(.955, 0), (1.020, 0), (1.040, .70), (1.040, 1.0), (.925, 1.0), (.935, .70)], g, REDDK, 0, False, depth=.010, wall=dim(REDDK, .6)); [T(0, [(1.024, a), (1.024, z), (.943, z), (.943, a)], BR, REDHI, .028, depth=.003, wall=RED) or T(0, [(1.012, a + .012), (1.012, z - .012), (.955, z - .012), (.955, a + .012)], g, REDGL, .020, depth=.006, wall=REDDK) for a, z in ((.655, .795), (.825, .965))]
+    a, z = E(d.tail(1.036)), E(d.tail(.930)); S(0, [z - [.004, 0], a - [.004, 0], (a[0] + .13, a[1] - .008), (z[0] + .06, z[1] + .02)], g, REDDK)
+    Pl(1, [(U('su', .02), .97), (d.tail(1.065), .955), (d.tail(1.045), .90)], mir=True); Pl(1, [(d.tail(.925), .87), (d.tail(.74), .82), (d.tail(.560), .76), (d.tail(.545), .68), (d.tail(.545), 0)], mir=True)
+    T(0, [(.785, 0), (.785, .30), (.585, .33), (.585, 0)], g, PAINT, .03, False, depth=.018)
+    T(0, [(.17, 0), (.400, 0), (.400, .60), (.460, .78), (.480, 1.0), (.17, 1.0)], mt, CLAD, .01, False); T(1, [(.255, 0), (.340, 0), (.340, .44), (.255, .50)], mt, BLACK, .015, False, depth=.04, wall=CLAD); T(1, [(.420, .80), (.434, .80), (.444, .95), (.430, .95)], g, REDGL, .003); d.joint(.735, .94)
+def f_boxy(d):
+    F, T, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.T, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'
+    # one dark panel across the nose; at each end an upright rounded lamp, three wide slats between
+    F(0, [(.790, 0), (1.020, 0), (1.020, .955), (.790, .955)], g, PIANO, .035, False, depth=.014, wall=CLAD); [F(1, [(h, 0), (h + .030, 0), (h + .030, .60), (h, .60)], g, GUN, .006, False, depth=.004, wall=PIANO) for h in (.825, .890, .955)]
+    F(0, [(.812, .700), (.998, .700), (.998, .870), (.812, .870)], LP, DRL, .060, depth=.004, wall=DRL); F(0, [(.828, .716), (.982, .716), (.982, .854), (.828, .854)], g, INK, .050, depth=.010, wall=PIANO); [F(1, [(h, .738), (h + .052, .738), (h + .052, .832), (h, .832)], g, OPTIC, .020, depth=.005, wall=INK) for h in (.846, .912)]
+    F(0, [(.30, 0), (.640, 0), (.640, 1.0), (.30, 1.0)], mt, CLAD, 0, False, depth=-.010); F(1, [(.485, 0), (.555, 0), (.555, .56), (.485, .56)], mt, BLACK, .015, False, depth=.03, wall=CLAD); F(0, [(.385, 0), (.452, 0), (.452, .40), (.385, .46)], g, lin('#9a9ea2'), .015, False, depth=-.014); F(1, [(.520, .73), (.575, .73), (.575, .85), (.520, .85)], g, OPTIC, .020, depth=.008, wall=PIANO); F(1, [(.470, .60), (.530, .60), (.530, .665), (.470, .665)], g, lin('#b5231d'), .012, depth=-.02)
+    # tail: upright rounded lamps, the plate off to nothing: a flat square door
+    T(0, [(1.075, .870), (1.075, .975), (.800, .975), (.800, .870)], g, PIANO, .030, depth=-.006); T(0, [(1.055, .888), (1.055, .957), (.930, .957), (.930, .888)], BR, REDHI, .025, depth=-.004); T(1, [(1.036, .905), (1.036, .940), (.949, .940), (.949, .905)], g, REDGL, .012, depth=0, wall=REDDK); T(1, [(.912, .890), (.912, .955), (.872, .955), (.872, .890)], g, lin('#a5560c'), .010, depth=-.002); T(1, [(.860, .890), (.860, .955), (.820, .955), (.820, .890)], g, LENS, .010, depth=-.002)
+    Pl(1, [(U('su', .02), .95), (d.tail(1.15), .945), (d.tail(1.11), .845), (d.tail(.72), .845), (d.tail(.72), 0)], mir=True); T(1, [(1.00, .62), (1.00, .74), (.965, .74), (.965, .62)], mt, BLACK, .008, depth=.012); T(0, [(.965, 0), (.965, .29), (.760, .29), (.760, 0)], g, PAINT, .02, False, depth=.014)
+    T(0, [(.30, 0), (.665, 0), (.665, 1.0), (.30, 1.0)], mt, CLAD, 0, False, depth=-.010); T(1, [(.405, 0), (.470, 0), (.470, .40), (.405, .46)], g, lin('#9a9ea2'), .015, False, depth=-.014); T(1, [(.585, .72), (.608, .72), (.608, .90), (.585, .90)], g, REDGL, .003, depth=-.012); d.corners(.640, .660)
+def f_pickup(d):
+    F, T, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.T, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'
+    # tall flat face: a grille of two deep openings with a painted beam between, lamps in two steps at its ends
+    F(0, [(.720, 0), (1.090, 0), (1.090, .660), (.720, .660)], g, PIANO, .025, False, depth=.030, wall=CLAD); F(0, [(.878, 0), (.948, 0), (.948, .655), (.878, .655)], g, PAINT, .010, False, depth=.004, wall=PAINT); [F(1, [(h, 0), (h + .016, 0), (h + .016, .640), (h, .640)], g, GUN, 0, False, depth=.016) for h in (.752, .792, .832, .985, .1025 + .92)]
+    F(0, [(.735, .700), (1.095, .690), (1.085, 1.0), (.745, 1.0)], g, HOUSE, .012, depth=.012, wall=dim(HOUSE, .6)); [F(0, [(h, a), (h + .024, a), (h + .022, z), (h - .002, z)], LP, DRL, .003, depth=.002, wall=DRL) for h, a, z in ((1.055, .705, .985), (.905, .820, .985), (.760, .705, .985))]; [F(1, [(h, .725), (h + .085, .725), (h + .085, .935), (h, .935)], g, OPTIC, .012, depth=.006, wall=PIANO) for h in (.948, .800)]
+    S(0, [E(d.fas(.755)) + [.004, 0], E(d.fas(1.070)) + [.004, 0], E(d.fas(1.070)) - [.10, .010], E(d.fas(.94)) - [.045, 0], E(d.fas(.755)) - [.045, 0]], g, HOUSE)
+    F(0, [(.38, 0), (.580, 0), (.580, 1.0), (.38, 1.0)], mt, CLAD, 0, False, depth=-.008); F(1, [(.450, 0), (.530, 0), (.530, .50), (.450, .50)], mt, BLACK, .015, False, depth=.03, wall=CLAD); F(1, [(.480, .68), (.528, .68), (.528, .80), (.480, .80)], g, OPTIC, .012, depth=.004, wall=PIANO); F(1, [(.445, .555), (.510, .555), (.510, .620), (.445, .620)], g, lin('#8f9397'), .012, depth=-.016); d.corners(.580, .30)
+    # tail: tall lamps with one bright upright, a pressed panel, a step in the bumper
+    T(0, [(1.225, .860), (1.225, 1), (.810, 1), (.810, .860)], g, REDDK, 0, depth=.008, wall=dim(REDDK, .6)); T(0, [(1.205, .952), (1.205, .985), (.830, .985), (.830, .952)], BR, REDHI, .003, depth=.001, wall=RED); [T(1, [(a, .878), (a, .938), (z, .938), (z, .878)], g, k, .006, depth=.004, wall=REDDK) for a, z, k in ((1.205, 1.055, REDGL), (1.040, .950, LENS), (.935, .830, REDGL))]; a, z = E(d.tail(1.225)), E(d.tail(.810)); S(0, [z - [.01, 0], a - [.01, 0], a + [.060, 0], z + [.060, 0]], g, REDDK)
+    Pl(1, [(U('dk', 0), .845), (d.tail(.775), .845)], mir=True); Pl(1, [(d.tail(.775), -.845), (d.tail(.775), .845)]); T(1, [(1.120, 0), (1.120, .74), (.860, .74), (.860, 0)], g, PAINT, .03, False, depth=.010); T(1, [(1.200, 0), (1.200, .13), (1.160, .13), (1.160, 0)], mt, BLACK, .01, False, depth=.012); T(1, [(1.240, 0), (1.240, .16), (1.228, .16), (1.228, 0)], BR, REDGL, .002, False)
+    d.P(0, [(U('rb', .006), -1), (U('rb', .006), 1), (U('re'), 1), (U('re'), -1)], mt, CLAD, 0); u = lambda h: d.b.uh(h, 'rd', 're', 1); F(1, [(.700, 0), (.700, .30), (.535, .30), (.535, 0)], mt, BLACK, .015, False, end=u, depth=.02, wall=CLAD); d.S(0, [(-2.60, .715), (-4, .715), (-4, .1), (d.Ra - d.b.R + .05, .1), (d.Ra - d.b.R + .05, .545), (-2.60, .545)], mt, CLAD)
+def van_side(d):
+    """Sliding door on the right, a pressed frame in each big panel, one sheet joint, a gutter below the roof."""
+    S, Sl, c, rk = d.S, d.Sl, d.c, d.rk; g, mt = 'gloss', 'matte'; si = rk + c['sillh']; soft = PAINT * [.42, .42, .43, 1]
+    Sl(1, [(.74, si), (.74, 2.09), (-.62, 2.09), (-.62, si + .004)], where=1); S(1, [(-.64, 1.185), (-.64, 1.212), (-2.12, 1.212), (-2.12, 1.185)], mt, CLAD, .008, where=1, depth=.006, wall=BLACK); Sl(1, [(1.10, 2.235), (-2.74, 2.235)], .008)
+    for a, z in ((.64, -.52), (-.76, -2.60)): [S(1, rnd([(a - e, 1.36 + e), (a - e, 2.02 - e), (z + e, 2.02 - e), (z + e, 1.36 + e)], .06, 2 if d.hi else 0), g, k) for e, k in ((0, soft), (.007, PAINT), (.014, PAINT * [.75, .75, .76, 1]), (.018, PAINT))]
+    Sl(1, [(-.66, 2.235), (-.66, 2.10)], .004, col=soft); [Sl(1, [(x, 1.33), (x, si)], .004, -1, soft) for x in (-.66,)]
+    S(0, [(d.Fa + d.b.R + .01, rk + .13), (3, rk + .13), (3, .05), (d.Fa + d.b.R + .01, .05)], mt, CLAD); S(0, [(d.Ra - d.b.R + .01, rk + .13), (-3, rk + .13), (-3, .05), (d.Ra - d.b.R + .01, .05)], mt, CLAD)
+def f_van(d):
+    F, S, Pl, Sl, U, E, LP, BR, q, g, mt = d.F, d.S, d.Pl, d.Sl, d.U, d.E, d.LP, d.BR, d.q, 'gloss', 'matte'; tail = d.tail = lambda h: d.b.uh(h, 'tb', 're', 1); T = d.T
+    # dark visor that widens into a lamp at each end, plain bumper that can take a knock
+    F(0, [(.800, 0), (.880, 0), (.895, .50), (.985, .985), (.830, .985), (.795, .50)], g, HOUSE, .010, False, depth=.014, wall=dim(HOUSE, .6)); F(0, [(.876, .52), (.888, .515), (.972, .975), (.954, .975)], LP, DRL, 0, depth=.003, wall=DRL); [F(1, [(.815 + .010 * i, .575 + .125 * i), (.858 + .022 * i, .575 + .125 * i), (.866 + .024 * i, .680 + .125 * i), (.820 + .010 * i, .680 + .125 * i)], g, OPTIC, .008, depth=.006, wall=PIANO) for i in range(3)]
+    F(0, [(.15, 0), (.555, 0), (.555, .60), (.610, 1.0), (.15, 1.0)], mt, CLAD, .01, False); F(1, [(.300, 0), (.395, 0), (.395, .58), (.300, .62)], mt, BLACK, .015, False, depth=.04, wall=CLAD); [F(2, [(h, 0), (h + .008, 0), (h + .008, .57), (h, .58)], g, GUN, 0, False, depth=.018) for h in (.325, .357)]; F(1, [(.470, .74), (.482, .74), (.486, .90), (.474, .90)], LP, DRL, .002); d.corners(.610, .30)
+    T(0, [(1.62, .910), (1.62, 1), (.98, 1), (.98, .910)], g, REDDK, 0, depth=-.003); T(0, [(1.60, .955), (1.60, .985), (1.00, .985), (1.00, .955)], BR, REDHI, .004, depth=-.005, wall=RED); [T(1, [(a, .920), (a, .946), (z, .946), (z, .920)], g, k, .004, depth=-.004) for a, z, k in ((1.60, 1.33, REDGL), (1.31, 1.18, lin('#a5560c')), (1.16, 1.00, LENS))]; a, z = E(tail(1.62)), E(tail(.98)); S(0, [z - [.01, 0], a - [.01, 0], a + [.045, 0], z + [.045, 0]], g, REDDK)
+    Pl(1, [(U('tb', -.06), .890), (tail(.665), .890)], mir=True); Pl(1, [(tail(.665), -.890), (tail(.665), .890)]); Pl(1, [(U('tb', -.06), -.890), (U('tb', -.06), .890)]); Pl(1, [(U('tb', -.06), 0), (tail(.665), 0)], .008); d.P(0, [(U('rb', .006), -1), (U('rb', .006), 1), (U('re'), 1), (U('re'), -1)], mt, CLAD, 0); d.P(1, [(U('tb', -.105), -.14), (U('tb', -.105), .14), (U('tb', -.085), .14), (U('tb', -.085), -.14)], BR, REDGL, 0)
+    d.P(1, [(tail(1.12), .035), (tail(1.12), .085), (tail(1.00), .085), (tail(1.00), .035)], mt, BLACK, .008); [T(1, [(h, .870), (h, .905), (h - .07, .905), (h - .07, .870)], mt, CLAD, 0, depth=-.01) for h in (2.05, .84)]; [T(1, [(1.28 - e, .10 + e), (1.28 - e, .80 - e), (.86 + e, .80 - e), (.86 + e, .10 + e)], g, k, .04) for e, k in ((0, PAINT * [.42, .42, .43, 1]), (.007, PAINT))]
+MFACE = dict(cross=f_cross, sedan=f_sedan, suv=f_suv, hatch=f_hatch, boxy=f_boxy, pickup=f_pickup, van=f_van)
 # ==================================================================== MODERN TRAFFIC: END
 def main(sel):
     os.makedirs(OUT, exist_ok=True); jobs = dict(ev=ev, coupe=coupe, bus=bus, lrv=lrv, scooter=scooter, ebike=ebike, cyclist=cyclist)
     for n in sel or ['coupe', *MOD, 'driver', *AVS, 'lrv']:
         if n in AVS: av_write(n)
         elif n in MOD:
-            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=24); write(m if q else one_part(m), f'{OUT}/{n}{e}.glb')
+            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=64, even=True); write(m if q else one_part(m), f'{OUT}/{n}{e}.glb')
         elif n == 'driver': write(one_part(mdriver(), 'matte'), f'{OUT}/driver.glb')
         elif n in SPEC: m = auto(n); bake(m, .65, rays=24); write(m, f'{OUT}/{n}.glb'); write(one_part(auto(n, 0)), f'{OUT}/{n}_lo.glb')
         else: m = jobs[n](); bake(m, .7 if n in ('ev', 'coupe') else .55, rays=40 if n in ('ev', 'coupe') else 20, reach=.55 if n in ('ev', 'coupe', 'bus', 'lrv') else .25); write(m, f'{OUT}/{n}.glb')
