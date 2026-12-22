@@ -1,5 +1,5 @@
 {
-  "name": "soma-drive",
+  "name": "driving-simulation",
   "version": "1.0.0",
   "private": true,
   "description": "A phone-browser 3D driving game set in San Francisco's SoMa and South Beach, built with PlayCanvas and real map data.",

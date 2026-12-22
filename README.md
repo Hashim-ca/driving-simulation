@@ -9,8 +9,8 @@ A 3D driving game for the phone browser, set in a real piece of San Francisco: S
 You need [Node.js](https://nodejs.org) 20 or newer. Nothing else: no Blender, no Python, no accounts, no keys.
 
 ```bash
-git clone https://github.com/Hashim-ca/soma-drive.git
-cd soma-drive
+git clone https://github.com/Hashim-ca/driving-simulation.git
+cd driving-simulation
 npm install
 npm start
 ```
