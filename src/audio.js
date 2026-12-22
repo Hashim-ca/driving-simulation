@@ -13,7 +13,10 @@
 // Sources: walk signal timing (10 ticks a second during Walk, 0.15 s tone each second otherwise) is from the 2007 SF accessible
 // signals agreement.
 // The player's flat six: three firings per turn, the two banks taking turns, so the third order leads; unequal header pipes add the half orders between.
-// Assumed: exhaust resonances and their strength, which other vehicles are electric, bell and horn pitches.
+// Both banks feed one large turbo and leave through two pipes side by side, so they bleed into each other: a deeper, more gargling note than two small turbos give.
+// Road tests call the real thing guttural and deep, with a whirr of electric motors in it, a turbo that answers at once and vents on lift-off, and pops on
+// shifts (data/out_sportscar.md). Turbo whistle follows the shaft speed; the motor in the gearbox hums at a fixed multiple of engine speed, pushing or charging.
+// Assumed: exhaust resonances and their strength, pitch of the turbo and of the motor, which other vehicles are electric, bell and horn pitches.
 const Sound = {}; if (typeof window === 'undefined') self.window = self; window.Sound = Sound; // this file also runs as a worker, which renders the sound bank
 {
   const SR = 32000, TAU = 6.283185307, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, mix = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
@@ -50,12 +53,14 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     *flange() { const a = len(4.4), T = [[1385, .5], [2470, .7], [3820, 1], [5130, .35]].map(([f, g]) => ({ f, g, p: 0, e: 0, on: 0, n: 0, w: 0 })), N = bq('bp', 3300, 1.4); for (let i = 0; i < a.length; i++) { let v = N(rn()) * .16; for (const s of T) { if (s.n-- <= 0) { s.n = SR * (.12 + r01() * .5); s.on = r01() < .62 ? .4 + r01() * .6 : .04; } s.e += (s.on - s.e) * .0011; s.w += (rn() - s.w) * .002; s.p += TAU * s.f * (1 + s.w * .10 + s.e * .006) / SR; v += (Math.sin(s.p) + .25 * Math.sin(2 * s.p)) * s.e * s.g; } a[i] = v; if (!(i & 4095)) yield; } return [rms(seam(a, 6400), .2)]; },
     // tyre squeal: rubber stick-slip, two tyres slightly apart, pitch never still
     *squeal() { const a = len(3.4), N = bq('bp', 1900, .8), L = bq('lp', 5200), H = [1, .62, .5, .26, .16, .09, .05], V = [815, 958].map(f => ({ f, p: 0, s: 0, q: 0, e: .5, c: .5 })); for (let i = 0; i < a.length; i++) { let v = N(rn()) * .75; for (const s of V) { s.s += (rn() - s.s) * .0007; s.q += (rn() - s.q) * .03; if (!(i % 1700)) s.c = .45 + r01() * .55; s.e += (s.c - s.e) * .002; s.p += TAU * s.f * (1 + s.s * 1.5 + s.q * .16) / SR; let h = 0; for (let k = 0; k < 7; k++) h += Math.sin(s.p * (k + 1) + k * .7) * H[k]; v += h * s.e * .8; } a[i] = L(v); if (!(i & 4095)) yield; } return [rms(seam(a, 6400), .2)]; },
-    // the player's flat six at three engine speeds, which are blended: pressure pulses from six header pipes of unequal length into two exhausts, through the
-    // resonances of pipe and silencer, then slightly overdriven, which is where the rasp comes from
-    ...Object.fromEntries([['six0', 1000, 15, 1.1, .12], ['six1', 2800, 40, 2.4, .12], ['six2', 5600, 70, 4.2, .12]].map(([n, rpm, turns, drive, air]) => [n, function* () {
-      const P = Math.round(SR * 120 / rpm), L = P * turns, a = new Float32Array(L), G = [1, .74, .90, .78, .96, 1.06], D = [0, .8, .3, .6, .1, .45].map(v => v * .0011), jit = [], R = [[92, 1.6, 1.0], [178, 2.0, .95], [330, 2.2, .85], [560, 2.6, .75], [980, 2.2, .55], [1750, 1.8, .38], [3100, 1.4, .20]].map(([f, q, g], k) => [[bq('bp', f, q), bq('bp', f * (1.05 + k * .012), q)], g]);
-      for (let k = 0; k < turns * 6; k++) jit.push(1 + rn() * (rpm < 1500 ? .16 : .07), rn() * (rpm < 1500 ? .0005 : .00008)); const tau = 60 / rpm * (rpm < 1500 ? .10 : rpm < 4000 ? .06 : .045); let l = 0, h = 0, dc = 0;
-      for (let i = -L; i < L; i++) { const j = (i + L) % L, t = j / SR; let v = 0; for (const s of [0, 1]) { let e = 0; const c = Math.floor(j / P * 6); for (let k = c; k > c - 5; k--) { const m = ((k % 6) + 6) % 6; if (m % 2 !== s) continue; const K = ((k % (turns * 6)) + turns * 6) % (turns * 6), d = t - k * P / 6 / SR - D[m] - jit[K * 2 + 1] - .0008; if (d > 0) e += G[m] * jit[K * 2] * Math.min(1, d / .00025) * Math.exp(-d / tau); } const x = e + e * rn() * air * 2.2; for (const [F, g] of R) v += F[s](x) * g; v += x * .10; } v = Math.tanh(v * drive) / drive; dc += (v - dc) * .003; v -= dc; if (i >= 0) a[i] = v; if (!(i & 2047)) yield; }
+    // the player's flat six under load at four engine speeds, which are blended, and one loop of it being dragged along by the car with the throttle shut:
+    // pressure pulses from six header pipes of unequal length into two exhausts, through the resonances of pipe and silencer, then slightly overdriven,
+    // which is where the rasp comes from. rough: how much one firing differs from the next
+    ...Object.fromEntries([['six0', 900, 14, 1.2, .12, .15], ['six1', 2300, 34, 2.2, .12, .08], ['six2', 4200, 56, 3.4, .11, .06], ['sixo', 2600, 40, .9, .22, .42], ['six3', 6500, 80, 4.4, .10, .05]].map(([n, rpm, turns, drive, air, rough]) => [n, function* () {
+      const P = Math.round(SR * 120 / rpm), L = P * turns, a = new Float32Array(L), G = [1, .74, .92, .78, .98, 1.06], D = [0, .8, .3, .6, .1, .45].map(v => v * .0011), jit = [], R = [[84, 1.5, 1.05], [166, 1.9, 1.0], [305, 2.2, .9], [530, 2.5, 1.0], [930, 2.2, .86], [1700, 1.8, .52], [3000, 1.4, .24]].map(([f, q, g], k) => [[bq('bp', f, q), bq('bp', f * (1.05 + k * .012), q)], g]);
+      for (let k = 0; k < turns * 6; k++) jit.push(1 + rn() * rough, rn() * (rpm < 1500 ? .0005 : .00008)); const tau = 60 / rpm * (rpm < 1500 ? .10 : rpm < 4000 ? .06 : .045), e = [0, 0]; let dc = 0;
+      for (let i = -L; i < L; i++) { const j = (i + L) % L, t = j / SR; let v = 0; e[0] = e[1] = 0; const c = Math.floor(j / P * 6); for (let k = c; k > c - 5; k--) { const m = ((k % 6) + 6) % 6, K = ((k % (turns * 6)) + turns * 6) % (turns * 6), d = t - k * P / 6 / SR - D[m] - jit[K * 2 + 1] - .0008; if (d > 0) e[m % 2] += G[m] * jit[K * 2] * Math.min(1, d / .00025) * Math.exp(-d / tau); }
+        for (const s of [0, 1]) { const p = e[s] + .38 * e[1 - s], x = p + p * rn() * air * 2.2; for (const [F, g] of R) v += F[s](x) * g; v += x * .10; } v = Math.tanh(v * drive) / drive; dc += (v - dc) * .003; v -= dc; if (i >= 0) a[i] = v; if (!(i & 2047)) yield; }
       return [rms(a, .2)]; }])),
     // twin-tone car horn (420 and 525 Hz), one second so it can be held
     *horn() { const a = len(1), T = f => Math.tanh(Math.sin(f) * 2.6 + .35), R = bq('bp', 2500, .9), Q = bq('bp', 700, .6); for (let i = -4000; i < a.length; i++) { const t = (i + SR) / SR, v = T(TAU * 420 * t) + T(TAU * 525 * t), o = v * .18 + R(v) * 1.1 + Q(v) * .5; if (i >= 0) a[i] = o; } yield; return [rms(a, .25)]; },
@@ -170,8 +175,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     const band = (type, f, q, from, to) => { const b = filt(type, f, q), g = gain(0, to); from.connect(b); b.connect(g); return { f: par(b.frequency, f), g: par(g.gain, 0), b }; };
     // player's car
     const osc = parts => { const im = new Float32Array(64), re = new Float32Array(64); for (const [k, v] of parts) im[k] = v; const w = A.createPeriodicWave(re, im, { disableNormalization: true }); return () => { const o = A.createOscillator(); o.setPeriodicWave(w); return o; }; };
-    const ex = filt('lowpass', 1200, .6, n.car), er = gain(.16, n.rev); ex.connect(er); n.exF = par(ex.frequency, 1200); n.six = [1000, 2800, 5600].map((rpm, i) => ({ rpm, l: new Loop('six' + i, ex) })); // exhaust, behind the camera's view of the car and off the buildings
-    n.turbo = new Loop(osc([[1, .5], [2, .08]]), n.car); n.spool = band('bandpass', 2600, 1.2, n.st2, n.car);
+    const ex = filt('lowpass', 1200, .6, n.car), er = gain(.16, n.rev); ex.connect(er); n.exF = par(ex.frequency, 1200); n.six = [900, 2300, 4200, 6500, 2600].map((rpm, i) => ({ rpm, l: new Loop('six' + (i < 4 ? i : 'o'), ex) })); // exhaust, behind the camera's view of the car and off the buildings
+    n.turbo = new Loop(osc([[1, .5], [2, .08]]), n.car); n.motor = new Loop(osc([[1, .5], [2, .26], [3, .07], [4, .10]]), n.car); n.spool = band('bandpass', 2600, 1.2, n.st2, n.car);
     n.roar = band('bandpass', 210, .55, n.st, n.car); n.hiss = band('bandpass', 950, .6, n.st, n.car); n.wind = band('bandpass', 420, .4, n.st2, n.car); n.scrub = band('bandpass', 1700, .7, n.st2, n.car);
     n.squeal = new Loop('squeal', n.car); n.horn = new Loop('horn', n.car); const hs = gain(.35, n.rev); n.horn.out.connect(hs); const ss = gain(.2, n.rev); n.squeal.out.connect(ss);
     // passing vehicles
@@ -209,17 +214,23 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     const da = (v - me.v) / Math.max(dt, .004); me.a += (da - me.a) * Math.min(1, dt * 7); me.v = v; const acc = car && isFinite(car.accel) && car.accel !== null ? car.accel * (sp < 0 ? -1 : 1) : me.a, gas = input ? input.gas || 0 : 0, brk = car && car.braking !== undefined ? +car.braking : input && sp > .6 ? input.brake || 0 : 0, back = car && car.reversing !== undefined ? !!car.reversing : sp < -.3 || (sp < .3 && input && input.brake > 0);
     const tin = E.inside ? .8 : 1;
     { // engine: car.js works out the revs, the gear, the load and the boost. Loud and bright on the throttle, a hollow mumble off it, and it blips when you get in
-      const drv = on || state === 'over', idle = 800; me.start = drv ? Math.min(9, (me.start === undefined || !me.was ? 0 : me.start) + dt) : 9; me.was = drv; const flare = drv && me.start < 1.3 ? 1500 * Math.sin(Math.PI * clamp((me.start - .12) / 1.18, 0, 1)) : 0;
-      const n0 = car && car.rpm ? car.rpm : idle, rpm = Math.max(n0, idle + flare) + (n0 < 900 ? 14 * Math.sin((me.wob = (me.wob || 0) + dt) * 5.3) : 0), ld = car ? Math.max(car.load || 0, flare / 5000) : 0, cut = car && car.cut > 0, hi = mix(rpm, 1000, 7000);
-      const w = [1 - mix(rpm, 1300, 2100), mix(rpm, 1300, 2100) * (1 - mix(rpm, 3300, 4800)), mix(rpm, 3300, 4800)], vol = drv ? (.115 + .10 * hi + ld * (.10 + .17 * hi)) * (cut ? .45 : 1) * (E.inside ? .72 : 1) : 0;
-      n.six.forEach((s, i) => s.l.set(vol * Math.sqrt(w[i]), rpm / s.rpm, cut ? .012 : .045)); set(n.exF, (E.inside ? .45 : 1) * (650 + 1500 * hi + ld * (2200 + 4800 * hi)), .05);
-      const bo = drv && car ? car.boost || 0 : 0; n.turbo.set(bo > .1 ? .0045 * bo * (E.inside ? 1.6 : 1) : 0, 2300 + bo * 3600 + rpm * .35, .12); set(n.spool.g, .022 * bo * bo * tin, .1); set(n.spool.f, 1500 + bo * 2200, .1);
-      if (drv && car) { if (car.shift !== me.sh && me.sh !== undefined && v > 2) shot('thump', { g: .03 + ld * .07, rate: 1.5, bus: n.car }); me.sh = car.shift;
-        if ((me.ld || 0) > .45 && ld < .3 && !me.off) { me.off = 1; if ((me.bo || 0) > .5) shot('air', { g: .035 * me.bo * tin, rate: 1.5, bus: n.car }); me.pop = rpm > 3600 ? .9 : 0; } if (ld > .5) me.off = 0; me.ld = ld; me.bo = Math.max(bo, (me.bo || 0) - dt * 2);
-        if (me.pop > 0 && ld < .3) { me.pop -= dt; if (rpm > 2600 && Math.random() < dt * 13) shot('pop', { g: (.05 + Math.random() * .12) * tin * mix(rpm, 2400, 5200), rate: .8 + Math.random() * .5, pan: rn() * .15, rev: .3, bus: n.car }); } } }
+      const drv = on || state === 'over', idle = 780; me.start = drv ? Math.min(9, (me.start === undefined || !me.was ? 0 : me.start) + dt) : 9; me.was = drv; const flare = drv && me.start < 1.3 ? 1500 * Math.sin(Math.PI * clamp((me.start - .12) / 1.18, 0, 1)) : 0;
+      const shifted = drv && car && car.shift !== me.sh && me.sh !== undefined, down = car && car.cog < me.cg; if (shifted && down && v > 2) me.blip = .16; me.blip = Math.max(0, (me.blip || 0) - dt); // the gearbox revs the engine up to the next gear down
+      const n0 = car && car.rpm ? car.rpm : idle, rpm = Math.max(n0, idle + flare) + (n0 < 900 ? 14 * Math.sin((me.wob = (me.wob || 0) + dt) * 5.3) : 0), ld = car ? Math.max(car.load || 0, flare / 5000, me.blip > 0 ? .55 : 0) : 0, cut = car && car.cut > 0 && !(me.blip > 0), hi = mix(rpm, 1000, 7000);
+      const a = mix(rpm, 1200, 1900), b = mix(rpm, 2700, 3700), c = mix(rpm, 4700, 6000), drag = (1 - ld) * (1 - ld) * mix(rpm, 1150, 1900) * .9, w = [1 - a, a * (1 - b), b * (1 - c), c]; for (let k = 0; k < 4; k++) w[k] *= 1 - drag; w.push(drag);
+      const vol = drv ? (.115 + .10 * hi + ld * (.10 + .17 * hi)) * (cut ? .42 : 1) * (E.inside ? .72 : 1) : 0;
+      n.six.forEach((s, k) => s.l.set(vol * Math.sqrt(w[k]), rpm / s.rpm, cut ? .012 : .045)); set(n.exF, (E.inside ? .45 : 1) * (900 + 1500 * hi + ld * (3000 + 4600 * hi)), .05);
+      // turbo: a motor on the shaft spins it up in well under a second, and it coasts down slower than the boost goes
+      const bo = drv && car ? car.boost || 0 : 0, was = me.tb || 0, goal = Math.max(bo, drv ? .30 * hi : 0); me.tb = was + (goal - was) * Math.min(1, dt * (goal > was ? 9 : 1.6)); const up = clamp((me.tb - was) / Math.max(dt, .004) * .5, 0, 1);
+      n.turbo.set(me.tb > .12 ? (.0095 * me.tb * me.tb + .0110 * up) * (E.inside ? 1.6 : 1) : 0, 1500 + me.tb * 5200, .06); set(n.spool.g, (.020 * bo * bo + .012 * up) * tin, .06); set(n.spool.f, 1300 + me.tb * 2600, .06);
+      const hy = drv && car && car.hyb && v > .4 ? car.hyb : 0; n.motor.set(Math.abs(hy) > .04 ? (hy > 0 ? .028 : .042) * Math.abs(hy) * (E.inside ? 1.5 : 1) : 0, Math.max(60, rpm / 60 * 16), .05);
+      if (drv && car) { if (shifted && v > 2) { shot('thump', { g: .03 + ld * .07, rate: 1.5, bus: n.car }); if (!down && ld > .8 && rpm > 5200) shot('pop', { g: .13 * tin, rate: .72 + Math.random() * .16, pan: rn() * .1, rev: .35, bus: n.car }); } // full-throttle upshift: a dull crack
+        if ((me.ld || 0) > .45 && ld < .3 && !me.off) { me.off = 1; if ((me.bo || 0) > .5) { shot('air', { g: .045 * me.bo * tin, rate: 1.35, bus: n.car }); } me.pop = rpm > 3600 ? .9 : 0; } if (ld > .5) me.off = 0; me.ld = ld; me.bo = Math.max(bo, (me.bo || 0) - dt * 2);
+        if (me.pop > 0 && ld < .3) { me.pop -= dt; if (rpm > 2600 && Math.random() < dt * 13) shot('pop', { g: (.05 + Math.random() * .12) * tin * mix(rpm, 2400, 5200), rate: .8 + Math.random() * .5, pan: rn() * .15, rev: .3, bus: n.car }); } }
+      if (car) { me.sh = car.shift; me.cg = car.cog; } }
     // tyres and wind
     const sf = W && W.surf && v > .1 ? W.surf(px, pz) : 0, u = v / 13.4, air = car && car.on === 0 ? .15 : 1, grass = sf === 2, skid = car ? clamp(car.skid || 0, 0, 1) * mix(v, 1, 5) : 0;
-    set(n.roar.g, tin * air * .27 * Math.pow(u, 1.35) * (grass ? 1.5 : sf ? 1.15 : 1) / (1 + .25 * u), .07); set(n.roar.f, grass ? 120 : 185 + v * 3, .1);
+    set(n.roar.g, (E.inside ? .95 : 1) * air * .28 * Math.pow(u, 1.35) * (grass ? 1.5 : sf ? 1.15 : 1) / (1 + .25 * u), .07); set(n.roar.f, grass ? 120 : 185 + v * 3, .1);
     set(n.hiss.g, tin * air * (E.inside ? .4 : 1) * .25 * Math.pow(u, 1.45) * (grass ? .8 : sf ? .8 : 1) / (1 + .22 * u), .07); set(n.hiss.f, grass ? 2700 : sf ? 760 : 930 + v * 5, .1);
     me.gt -= dt; if (me.gt < 0) { me.gt = .5 + Math.random() * 1.6; me.gust = Math.random(); }
     set(n.wind.g, tin * .12 * Math.pow(v / 20, 2.3) * (.85 + .3 * me.gust), .15); set(n.wind.f, 330 + v * 16, .2);
