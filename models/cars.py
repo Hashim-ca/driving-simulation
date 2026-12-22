@@ -342,7 +342,7 @@ class Body:
 
 # ---------------------------------------------------------------- output
 def soup(m, part): L = m.p[part]; return [np.concatenate([a[i] for a in L]) for i in range(3)]
-def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake'), wheels=True, seed=3):
+def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake', 'needle0', 'needle1', 'needle2'), wheels=True, seed=3):
     """Ambient occlusion into vertex colours: how much of the sky half-space each corner sees within reach, ground included."""
     parts = [p for p in m.p if p not in ('glass',)]; S = {p: soup(m, p) for p in m.p}; T = np.concatenate([S[p][0] for p in parts if wheels or p != 'wheels'])
     V = T.reshape(-1, 3); g = 6.; V2 = np.concatenate([V, [[-g, -g, 0], [g, -g, 0], [g, g, 0], [-g, g, 0]]]); k = len(V); F = [(i, i + 1, i + 2) for i in range(0, k, 3)] + [(k, k + 1, k + 2), (k, k + 2, k + 3)]
@@ -359,7 +359,7 @@ def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake'), wh
                 o[i] = hit / rays
             C = C.copy(); C[..., :3] *= (1 - amount * o[inv.ravel()]).reshape(-1, 3, 1)
         m.p[p] = [(P, N, C)]
-def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake')):
+def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2')):
     """Weld corners and write a compact binary glTF: float positions, byte normals, byte linear colours."""
     J = dict(asset=dict(version='2.0', generator='SoMa Drive cars.py'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[]); B = bytearray(); st = {}
     def acc(a, ct, ty, target, stride=None, **k):
@@ -482,7 +482,7 @@ def fin(m, b, u, col=PAINT, q=1):
     R = np.array(R) + c; Q = [[A[j], A[j + 1], B[j + 1], B[j]] for A, B in zip(R, R[1:]) for j in range(4)]; m.quads('gloss', Q, col, 70); m.tris('gloss', [[R[-1][0], R[-1][j + 1], R[-1][j]][::1] for j in range(1, 4)], col, 0)
 
 # ---------------------------------------------------------------- the player's car: an original electric sedan
-def person(m, c, q=2, grip=None):
+def person(m, c, q=2, grip=None, move=False):
     """Seated driver, hips at c, facing forward. Plain clothes, no likeness."""
     x, f, h = c; skin, hair, coat, trs = lin('#a87a5c'), lin('#1e1714'), lin('#2c3a4a'), lin('#1f2227'); n = 14 if q == 2 else 8; p = 'matte'
     prof = [(-.03, -.02, .17, .12), (-.05, .12, .165, .115), (-.085, .28, .185, .12), (-.105, .42, .205, .115), (-.105, .49, .185, .095), (-.10, .535, .09, .07), (-.095, .56, .055, .055)]; R = []
@@ -495,7 +495,9 @@ def person(m, c, q=2, grip=None):
         blob(m, p, (x + s * .077, f - .06, h + .705), (.02, .045, .06), skin, 1, 6, 5)
         sh = np.array((x + s * .185, f - .10, h + .45)); el = np.array((x + s * .235, f + .10, h + .22)); ha = np.array((x + s * .155, f + .36, h + .36));
         if grip: el = np.array((x + s * .27, f + .20, h + .20)); ha = np.array((x + s * grip[0], f + grip[1], h + grip[2]))
-        tube(m, p, [sh, (sh + el) / 2 + [s * .01, 0, 0], el, (el + ha) / 2, ha], [.062, .056, .05, .042, .034], coat, 9, True, 70); blob(m, p, ha + [0, .03, .01], (.075, .10, .08), skin, .9, 8, 6)
+        if move:         # forearm and hand on their own, turned about the elbow by the game
+            a = 'arm0' if s < 0 else 'arm1'; tube(m, p, [sh, (sh + el) / 2 + [s * .01, 0, 0], el], [.062, .056, .05], coat, 9, True, 70); blob(m, a, el, (.104, .104, .104), coat, 1, 9, 6); tube(m, a, [el, (el + ha) / 2, ha], [.05, .042, .034], coat, 9, True, 70); blob(m, a, ha + [0, .03, .01], (.075, .10, .08), skin, .9, 8, 6)
+        else: tube(m, p, [sh, (sh + el) / 2 + [s * .01, 0, 0], el, (el + ha) / 2, ha], [.062, .056, .05, .042, .034], coat, 9, True, 70); blob(m, p, ha + [0, .03, .01], (.075, .10, .08), skin, .9, 8, 6)
         tube(m, p, [(x + s * .09, f - .02, h + .02), (x + s * .11, f + .22, h + .08), (x + s * .11, f + .44, h + .10), (x + s * .10, f + .62, h - .12)], [.085, .08, .068, .05], trs, 9, True, 70)
 def seat(m, c, q=2, w=.50, col=lin('#3a3c40'), acc=lin('#5a5d62')):
     x, f, h = c; p = 'matte'; n = (12, 6) if q == 2 else (10, 5); back = rot('x', 17, (x, f - .24, h))
@@ -576,8 +578,8 @@ def ev():
     extrude(m, mt, rnd([(1.10, .60), (1.10, .895), (.95, .915), (.70, .905), (.60, .875), (.60, .80), (.66, .77), (.72, .60)], .03, 3), -.80, .80, dk, 40); extrude(m, mt, rnd([(.60, .845), (.592, .845), (.592, .815), (.60, .815)], .002, 1), -.78, .78, lin('#9a7c58'), 0)
     cbox(m, mt, (0, .555, .915), (.40, .016, .235), lin('#0b0c0e'), .007, rot('x', -14, (0, .555, .915))); scr = rot('x', -14, (0, .555, .915)); sc = lambda x0, x1, z0, z1, c, o=.0088: m.quads('lamps', scr(np.array([(x0, .555 - o, z0), (x1, .555 - o, z0), (x1, .555 - o, z1), (x0, .555 - o, z1)])), c, 0)
     sc(-.19, .19, .805, 1.022, lin('#1c2836')); sc(-.185, -.07, .83, 1.015, lin('#2e3a48'), .0095); sc(-.06, .185, .83, 1.015, lin('#4a6a62'), .0095); sc(-.02, .02, .835, 1.01, lin('#d9e4ea'), .0102); sc(-.06, .185, .90, .915, lin('#d9e4ea'), .0102); sc(-.17, -.09, .95, .99, lin('#7fb0d8'), .0102)
-    cbox(m, mt, (-.37, .70, .925), (.27, .02, .07), lin('#0b0c0e'), .006); wx = rot('x', 24, (-.37, .47, .835)); torus(m, mt, (-.37, .47, .835), .178, .0155, lin('#1a1b1d'), 36, 8, wx := (lambda P, r=rot('x', 24, (-.37, .47, .835)), q=rot('h', 90, (-.37, .47, .835)): r(q(P)))); w2 = rot('x', 24, (-.37, .47, .835))
-    blob(m, mt, (-.37, .475, .835), (.15, .05, .10), md, .6, 16, 8, w2); cbox(m, mt, (-.37, .48, .84), (.34, .014, .03), md, .005, w2); cbox(m, mt, (-.37, .48, .755), (.03, .014, .15), md, .005, w2); tube(m, mt, [(-.37, .49, .83), (-.37, .72, .74)], .035, dk, 10, False)
+    cbox(m, mt, (-.37, .70, .925), (.27, .02, .07), lin('#0b0c0e'), .006); wx = rot('x', 24, (-.37, .47, .835)); torus(m, mt, (-.37, .47, .835), .178, .0155, lin('#1a1b1d'), 36, 8, wx := (lambda P, r=rot('x', 24, (-.37, .47, .835)), q=rot('h', 90, (-.37, .47, .835)): r(q(P)))); w2 = rot('x', -24, (-.37, .47, .780))
+    blob(m, mt, (-.37, .475, .780), (.15, .05, .10), md, .6, 16, 8, w2); cbox(m, mt, (-.37, .48, .84), (.34, .014, .03), md, .005, w2); cbox(m, mt, (-.37, .48, .755), (.03, .014, .15), md, .005, w2); tube(m, mt, [(-.37, .49, .83), (-.37, .72, .74)], .035, dk, 10, False)
     extrude(m, mt, rnd([(.60, .36), (.60, .56), (-.05, .60), (-.38, .66), (-.40, .36)], .03, 3), -.115, .115, md, 40); cbox(m, mt, (0, -.2, .635), (.20, .32, .04), dk, .015)
     for x in (-.37, .37): seat(m, (x, -.12, .485), 2)
     blob(m, mt, (0, -1.02, .47), (1.32, .52, .20), md, .35, 24, 8); bk = rot('x', 24, (0, -1.26, .5)); blob(m, mt, (0, -1.27, .80), (1.30, .15, .66), md, .35, 24, 8, bk)
@@ -685,22 +687,22 @@ def coupe():
     extrude(C, t, rnd([(1.05, .60), (1.05, .895), (.95, .915), (.70, .905), (.60, .875), (.60, .80), (.66, .77), (.72, .60)], .03, 3), -.77, .77, dk, 40); extrude(C, t, rnd([(.60, .845), (.592, .845), (.592, .815), (.60, .815)], .002, 1), -.75, .75, lin('#8d9196'), 0)
     cbox(C, t, (0, .600, .835), (.26, .016, .13), lin('#0b0c0e'), .007); C.quads('lamps', [[(-.115, .5905, .785), (.115, .5905, .785), (.115, .5905, .885), (-.115, .5905, .885)]], lin('#22384a'), 0)
     cbox(C, t, (-.37, .70, .925), (.30, .05, .08), lin('#0b0c0e'), .012)
-    for x, r, a in ((-.37, .041, 2.3), (-.460, .030, 2.8), (-.280, .030, 1.2)):      # dials: black face, light ring and ticks, red needle
+    for i_, (x, r) in enumerate(((-.37, .041), (-.460, .030), (-.280, .030))):      # dials: black face, light ring and ticks, red needle resting on the first tick (part needle0..2, turned by the game)
         D = lambda R, t, y=.6715: (x + R * math.sin(t), y, .925 + R * math.cos(t)); T = np.linspace(0, 2 * np.pi, 25); C.tris('matte', [[(x, .6735, .925), D(r, T[i], .6735), D(r, T[i + 1], .6735)][::k] for i in range(24) for k in (1, -1)], lin('#08090a'), 0)
         two = lambda q, col: C.quads('lamps', [q, q[::-1]], col, 0); [two([D(r, T[i]), D(r, T[i + 1]), D(r * .93, T[i + 1]), D(r * .93, T[i])], lin('#b9bec2')) for i in range(24)]
         for k in range(9): t0 = -2.2 + k * .55; two([D(r * .86, t0 - .035), D(r * .86, t0 + .035), D(r * .70, t0 + .035), D(r * .70, t0 - .035)], lin('#d9dcde'))
-        two([D(r * .78, a - 3.4 - .03, .6705), D(r * .78, a - 3.4 + .03, .6705), D(r * .1, a - 3.4 + .5, .6705), D(r * .1, a - 3.4 - .5, .6705)], lin('#e0442a'))
+        q = [D(r * .80, -2.2 - .03, .6705), D(r * .80, -2.2 + .03, .6705), D(r * .1, -2.2 + .5, .6705), D(r * .1, -2.2 - .5, .6705)]; C.quads(f'needle{i_}', [q, q[::-1]], lin('#e0442a'), 0)
     for x, r in (): c = circle((x, .925), r, 18); C.tris('lamps', [[(x, .672, .925), (*c[i][:1], .672, c[i][1]), (*c[(i + 1) % 18][:1], .672, c[(i + 1) % 18][1])] for i in range(18)], lin('#d7dde0') * .5 + lin('#0b0c0e') * .5, 0)
-    w2 = rot('x', 24, (-.37, .47, .835)); torus(C, t, (-.37, .47, .835), .172, .0155, lin('#141516'), 40, 8, w2); blob(C, t, (-.37, .475, .835), (.13, .05, .09), md, .6, 16, 8, w2)
-    for a, z, W_, H_ in ((-.37, .84, .33, .028), (-.37, .755, .028, .15)): cbox(C, t, (a, .48, z), (W_, .014, H_), lin('#8d9196'), .005, w2)
-    tube(C, t, [(-.37, .49, .83), (-.37, .72, .74)], .035, dk, 10, False); m.merge(C, shift((0, -.40, -.075)))
+    w2 = rot('x', -24, (-.37, .47, .780)); torus(C, 'steer', (-.37, .47, .780), .170, .0155, lin('#141516'), 40, 8, w2); blob(C, 'steer', (-.37, .475, .780), (.13, .05, .09), md, .6, 16, 8, w2)
+    for a, z, W_, H_ in ((-.37, .785, .33, .028), (-.37, .700, .028, .15)): cbox(C, 'steer', (a, .48, z), (W_, .014, H_), lin('#8d9196'), .005, w2)
+    tube(C, t, [(-.37, .49, .775), (-.37, .72, .70)], .035, dk, 10, False); m.merge(C, shift((0, -.40, -.075)))
     extrude(m, mt, [(.58, .55), (.58, .832), (.70, .846), (.79, .846), (.79, .45), (.72, .45)], -.79, .79, dk, 30); [extrude(m, mt, [(.60, .80), (.66, h_ - .012), (.742, h_), (.755, h_ - .01), (.755, .70), (.60, .70)], x0, x1, dk, 30) for x0, x1, h_ in ((-.40, .40, .884), (-.60, -.40, .876), (.40, .60, .876), (-.74, -.60, .862), (.60, .74, .862))]            # dash top runs on to the foot of the screen, and a bulkhead below it
     extrude(m, mt, rnd([(.25, .30), (.25, .50), (-.35, .52), (-.62, .58), (-.64, .30)], .03, 3), -.115, .115, md, 40); tube(m, mt, [(0, -.12, .50), (0, -.13, .60)], .012, lin('#8d9196'), 8); blob(m, mt, (0, -.13, .625), (.045, .06, .06), dk, .8, 10, 8)
     for s in (-1, 1):            # door trims with an arm rest and a pull
         cbox(m, mt, (s * .775, .02, .560), (.03, 1.40, .61), dk, .008); cbox(m, mt, (s * .735, -.18, .630), (.07, .62, .055), md, .015); cbox(m, mt, (s * .750, .12, .735), (.02, .20, .022), lin('#8d9196'), .006)
     for x in (-.36, .36): seat(m, (x, -.42, .400), 2, .50, dk, md)
     cbox(m, mt, (0, -1.27, .760), (1.30, .95, .03), dk, .01); cbox(m, g, (0, -.10, 1.135), (.21, .03, .050), lin('#101113'), .012)
-    k = Mesh(); person(k, (0, 0, 0), grip=(.185, .535, .40)); m.merge(k, lambda P: P * .90 + np.array([-.36, -.43, .420]))
+    k = Mesh(); person(k, (0, 0, 0), grip=(.185, .535, .345), move=True); m.merge(k, lambda P: P * .90 + np.array([-.36, -.43, .420]))
     for f, wd, r_ in ((F0, .235, .335), (F1, .285, .357)):
         W = coupe_wheel(r_, wd); m.merge(W, shift((.80, f, r_))); m.merge(W, lambda P, f=f, r_=r_: P * np.array([-1, 1, 1.]) + np.array([-.80, f, r_]), True)
     return m

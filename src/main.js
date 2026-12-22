@@ -203,18 +203,30 @@
   function unstick() { // nearest traffic lane, facing the right way
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true;
   }
-  let snap = true, menuT = 0;
+  let snap = true, menuT = 0, cabin; const CAB = /^(steer|arm\d|needle\d)$/;
   function start() { if (state !== 'menu') return; Sound.start(muted); state = 'drive'; document.body.className = 'drive'; snap = true; nextRide(false); toast('Drive safely', 'Follow the arrow to your first pickup'); }
 
   // ---------- camera
   const ro = {}, cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }; let cy = 0;
   const wallHit = s => { if (wallP.hit) return; const a = s[0], b = s[1], ex = s[2] - a, ez = s[3] - b, u = Math.max(0, Math.min(1, ((wallP.x - a) * ex + (wallP.z - b) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(wallP.x - a - ex * u, wallP.z - b - ez * u) < .55) wallP.hit = true; };
+  // ---------- the parts of the cabin that move (models/cars.py: steer, arm0, arm1, needle0..2). Their points are in the car's frame, so each turns about its own pivot
+  const HUB = new pc.Vec3(-.37, .705, -.07), COL = new pc.Vec3(0, .407, .914), DIAL = [[-.37, .85, -.2705], [-.46, .85, -.2705], [-.28, .85, -.2705]], ELBOW = [[-.603, .60, .25], [-.117, .60, .25]], HAND = [[-.5265, .7305, -.0515], [-.1935, .7305, -.0515]], needle = [0, 0, 0], v0 = new pc.Vec3(), v1 = new pc.Vec3(), v2 = new pc.Vec3(), qc = new pc.Quat(); let swing = 0;
+  const about = (e, q, c, x = 0, y = 0, z = 0) => { q.transformVector(c, v0); e.setLocalRotation(q); e.setLocalPosition(c.x - v0.x + x, c.y - v0.y + y, c.z - v0.z + z); };
+  function cockpit(dt) {
+    const show = camMode === 2; for (let i = 0; i < 3; i++) cabin['needle' + i].enabled = show; if (Math.abs(car.steer * 9 - swing) < .002 && !show) return;
+    swing += (car.steer * 9 - swing) * Math.min(1, dt * 18); qc.setFromAxisAngle(COL, swing * R2D); about(cabin.steer, qc, HUB);
+    qc.setFromAxisAngle(COL, Math.tanh(swing / 1.05) * 1.05 * R2D); // the hands go with the rim for about 60 degrees, then let it slide through
+    for (let i = 0; i < 2; i++) { const e = v1.fromArray(ELBOW[i]), h = v2.fromArray(HAND[i]); h.sub(HUB); qc.transformVector(h, h); h.add(HUB).sub(e); const l = h.length(); h.mulScalar(1 / l); const r = new pc.Vec3().fromArray(HAND[i]).sub(e), k = l - r.length(); r.normalize(); about(cabin['arm' + i], qa.setFromDirections(r, h), e, h.x * k, h.y * k, h.z * k); }
+    if (!show) return; const go = [car.rpm / 8000, Math.abs(P.speed) * 2.237 / 180, car.boost]; // revs, speed, boost: 0 to 1 from the first tick to the last
+    for (let i = 0; i < 3; i++) { needle[i] += (Math.max(0, Math.min(1, go[i])) - needle[i]) * Math.min(1, dt * 12); about(cabin['needle' + i], qa.setFromEulerAngles(0, 0, -needle[i] * 252.1), v1.fromArray(DIAL[i])); }
+  }
   function camera(dt) {
     const wide = app.graphicsDevice.width / app.graphicsDevice.height, port = wide < 1; const p = car.p, a = alpha, x = car.pp[0] + (p[0] - car.pp[0]) * a, y = car.pp[1] + (p[1] - car.pp[1]) * a, z = car.pp[2] + (p[2] - car.pp[2]) * a;
     player.setPosition(x, y, z); const u = car.pq, w = car.q; qa.set(u[0], u[1], u[2], u[3]); qb.set(w[0], w[1], w[2], w[3]); player.setRotation(EU.slerp(qa, qb, a));
     for (let i = 0; i < 4; i++) { const w = wheels[i], s = car.wheels[i]; w.setLocalPosition(s.x, s.y - .05, s.z); qa.setFromEulerAngles(-s.spin * R2D % 360, 0, 0); if (s.front) { EU.setFromEulerAngles(0, car.steer * R2D, 0); w.setLocalRotation(EU.mul(qa)); } else w.setLocalRotation(qa); }
     if (state !== 'drive') { menuT += dt * (reduce ? 0 : 1); const g = 2.55 + Math.sin(menuT * .07) * .5, r = port ? 8.2 : 6.9; cam.setPosition(x + Math.sin(g) * r, y + 1.10, z + Math.cos(g) * r); cam.lookAt(x, y + (port ? 0 : .45), z); cam.camera.fov = port ? 54 : 40; return; }
     if (camMode === 3 && Trains.rideCamera(ro)) { cam.setPosition(ro.pos); cam.lookAt(ro.look); cam.camera.fov = port ? Math.max(ro.fov, 68) : ro.fov; return; }
+    cockpit(dt);
     if (camMode === 2) { const o = car.rot([-.36, .600, .22]), f = car.rot([-.36, .50, -10]); cam.setPosition(x + o[0], y + o[1], z + o[2]); cam.lookAt(x + f[0], y + f[1], z + f[2]); cam.camera.fov = port ? 80 : 66; cam.translateLocal(0, 0, -.13); return; }
     const vx = car.v[0], vz = car.v[2], sp = Math.hypot(vx, vz), back = P.speed < -1.5 && input.brake; let want = car.yaw; if (sp > 5 && P.speed > 0) { let d = Math.atan2(-vx, -vz) - want; d = Math.atan2(Math.sin(d), Math.cos(d)); want += d * .35; } let d = want - cy; d = Math.atan2(Math.sin(d), Math.cos(d)); cy += snap ? d : d * (1 - Math.exp(-dt * 4.2));
     const D = (camMode ? 10.5 : port ? 6.3 : 5.7) + Math.min(1.3, sp * .05) + Math.max(-.35, Math.min(.40, car.accel * .045)), Hh = camMode ? 5.2 : port ? 2.30 : 1.80; const wx = x + Math.sin(cy) * D, wz = z + Math.cos(cy) * D; // pull in if a wall is in the way
@@ -277,9 +289,10 @@
       // player: the black coupe; body, glass, lamps and four turning wheels
       player = new pc.Entity('player'); const pm = models.coupe, WX = .80, body = new pc.Entity('body'), probe = new Car({ ground: () => 0, surf: () => 0 }); for (let i = 0; i < 360; i++) probe.step({ steer: 0, gas: 0, brake: 1, hand: 0 }, 1 / 120); body.setLocalPosition(0, -probe.p[1], -probe.aft);
       const mats = { gloss: paint('#0b0c0e', true), matte: paint('#ffffff', false), glass: paint('#ffffff', true), lamps: paint('#ffffff', true), brake: paint('#ffffff', true) }; mats.gloss.clearCoat = 1; mats.gloss.clearCoatGloss = 1; mats.gloss.metalness = 0; mats.gloss.gloss = .97; mats.gloss.update(); mats.glass.opacity = .5; mats.glass.gloss = .95; mats.glass.metalness = .1; mats.glass.blendType = pc.BLEND_NORMAL; mats.glass.depthWrite = false; mats.glass.update(); for (const k of ['lamps', 'brake']) { mats[k].emissive = new pc.Color(1, 1, 1); mats[k].emissiveVertexColor = true; mats[k].emissiveIntensity = k === 'lamps' ? 1.2 : .25; mats[k].update(); }
-      body.addComponent('render', { meshInstances: pm.parts.filter(p => p.name !== 'wheels').map(p => { const mi = new pc.MeshInstance(p.mesh, mats[p.name] || mats.matte); if (p.name === 'glass') mi.castShadow = false; return mi; }), castShadows: true }); player.addChild(body); player.brake = mats.brake;
+      body.addComponent('render', { meshInstances: pm.parts.filter(p => p.name !== 'wheels' && !CAB.test(p.name)).map(p => { const mi = new pc.MeshInstance(p.mesh, mats[p.name] || mats.matte); if (p.name === 'glass') mi.castShadow = false; return mi; }), castShadows: true }); player.addChild(body); player.brake = mats.brake;
       const wm = pm.parts.find(p => p.name === 'wheels').mesh, vp = [], vn = [], vc = [], ix = []; wm.getPositions(vp); wm.getNormals(vn); wm.getColors(vc); wm.getIndices(ix); const cs = vc.length / (vp.length / 3), big = vc.slice(0, 4000).reduce((a, b) => Math.max(a, b), 0) > 1.01 ? 255 : 1;
       const mat = paint('#ffffff', false); mat.gloss = .5; mat.update(); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const WR = probe.wheels[sz < 0 ? 0 : 2].r, WZ = (probe.wheels[sz < 0 ? 0 : 2].z + probe.aft) * sz; const w = new pc.Mesh(app.graphicsDevice), I = []; for (let i = 0; i < ix.length; i += 3) { const a = ix[i]; if (Math.sign(vp[a * 3]) === sx && Math.sign(vp[a * 3 + 2]) === sz) I.push(ix[i], ix[i + 1], ix[i + 2]); } const map = new Map(), p = [], nn = [], c = [], J = I.map(v => { if (!map.has(v)) { map.set(v, p.length / 3); p.push(vp[v * 3] - sx * WX, vp[v * 3 + 1] - WR, vp[v * 3 + 2] - sz * WZ); nn.push(vn[v * 3], vn[v * 3 + 1], vn[v * 3 + 2]); for (let q = 0; q < 4; q++) c.push(q < cs ? Math.round(vc[v * cs + q] / big * 255) : 255); } return map.get(v); }); w.setPositions(p); w.setNormals(nn); w.setColors32(new Uint8Array(c)); w.setIndices(J); w.update(); const e = new pc.Entity('w'); e.addComponent('render', { meshInstances: [new pc.MeshInstance(w, mat)], castShadows: true }); player.addChild(e); wheels.push(e); }
+      cabin = Object.fromEntries(pm.parts.filter(p => CAB.test(p.name)).map(p => { const e = new pc.Entity(p.name), needle = p.name[0] === 'n', mi = new pc.MeshInstance(p.mesh, needle ? mats.lamps : mats.matte); e.addComponent('render', { meshInstances: [mi], castShadows: false }); body.addChild(e); return [p.name, e]; }));
       app.root.addChild(player);
       parked = [];
       const PG = new Map(), K = (x, z) => Math.floor(x / 14) * 4096 + Math.floor(z / 14);

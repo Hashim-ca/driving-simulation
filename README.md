@@ -76,7 +76,7 @@ python3 models/mkpeople.py p4            # one person (no name = all 18, about 6
 ## Known gaps
 
 - Frame rate has only been measured on a computer without a graphics chip, not on real phones. Reports are welcome.
-- Riders' legs and wheels do not turn. Hands and gauges in the driver's-seat view are static.
+- Riders' legs and wheels do not turn.
 - Buildings follow the city's real footprints and heights, but many facades are simplified. About 27 storefronts could not be confirmed.
 - Company signs are plain lettering, not logos. Vehicles are original designs, and the robotaxi companies in the game are invented.
 
