@@ -137,15 +137,13 @@ const Cabin = {}; window.Cabin = Cabin;
     ${NOISE}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
-      float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004); vec2 g = vec2(vU.y, d - 0.011) / 0.0026; g.x += 0.5 * mod(floor(g.y), 2.0); float row = side > 0.5 ? -1.0 : floor(g.y), rad = 0.48 - row * 0.070, q = length(fract(g) - 0.5), f = max(fwidth(g.y), 0.02); float dt = row >= 0.0 && rad > 0.05 ? mix(smoothstep(rad + f * 0.5, rad - f * 0.5, q), rad * rad * 3.0, smoothstep(0.5, 1.1, f)) : 0.0;
-      float frit = max(solid, dt * 0.96); a = 0.035;
+      float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004);
+      float frit = max(solid, 0.9 * (1.0 - smoothstep(0.010, 0.022, d)) * step(side, 0.5)); a = 0.035; // a soft printed edge: the dots of a real one flicker on a phone
       if (side < 0.5) {
         float band = smoothstep(1.150, 1.232, vP.y + 0.010 * vP.x * vP.x); c += vec3(0.010, 0.030, 0.045) * band * 0.5; a = mix(a, 0.52, band);
-        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.90, p.z) * smoothstep(-0.385, -0.42, p.z) * smoothstep(0.74, 0.70, abs(p.x));
-        float line = 1.0 + 1.2 * (1.0 - smoothstep(0.003, 0.006, abs(p.z + 0.435))) - 0.6 * smoothstep(0.016, 0.010, abs(p.z + 0.862)) * step(abs(p.x), 0.52);
-        float lit = 0.0; if (vOut > 0.01 && in_ > 0.0) { vec3 z = (cb_sunM * vec4(p + vec3(0.0, 0.004, 0.0), 1.0)).xyz; lit = texture(cb_shadow, z - vec3(0.0, 0.0, 0.002)); } c += in_ * F * line * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * lit * cb_sun.y);
+        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
+        c += in_ * F * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * cb_sun.y * 0.12); // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
       }
-      float s = max(0.0, dot(v, cb_sun)); if (s > 0.3 && vOut > 0.01) { float dust = cbNoise(vP.xy * 210.0) * 0.5 + cbNoise(vP.xz * vec2(31.0, 47.0)) * 0.8, wipe = 0.5 + 0.5 * cbNoise(vec2(length(vP.xz - vec2(-0.25, -1.05)) * 160.0, 3.0)); c += cb_sunC * vOut * (0.0012 + 0.030 * pow(s, 10.0)) * dust * mix(1.0, wipe, 0.6) * (1.0 - side * 0.5) * smoothstep(0.3, 0.45, s); }
       vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); gl_FragColor = vec4(col, a);
     }`;
 
