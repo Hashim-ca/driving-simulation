@@ -1,0 +1,4 @@
+> driving-simulation@1.0.0 build
+> node scripts/build.mjs
+
+Built dist/: 30 scripts, 113 models, 18 people, 32.6 MB of data
