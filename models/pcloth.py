@@ -310,7 +310,7 @@ def fabric(S,o,c):
         if sl>0:seam=np.maximum(seam,np.exp(-((al-.02-.06*np.sign(5.2-y)*(np.abs(y-5.2)/1.5)**2)/.010)**2)*(S['arm']>.15)*.40)                   # armhole
         seam=np.maximum(seam,np.exp(-((z-.25)/.022)**2)*(ax>1.0)*(y<3.6)*(~onarm)*.30)      # side seam
         if o.get('zip'):
-            zc=rgb(o['zip']);m=front&(ax<.055)&(S['pid']<.5);C[m]=col*.55;m2=front&(ax<.020);C[m2]=zc*(.75+.5*(np.mod(P[m2,1],.006)<.003))[:,None]
+            zc=rgb(o['zip']);up_=y>o.get('zipto',-9);m=front&(ax<.055)&(S['pid']<.5)&up_;C[m]=col*.55;m2=front&(ax<.020)&up_;C[m2]=zc*(.75+.5*(np.mod(P[m2,1],.006)<.003))[:,None]
         if o.get('placket'):
             seam=np.maximum(seam,np.exp(-((ax-.16)/.012)**2)*front*(S['pid']<.5)*.35);yb=np.mod(y-.35,.85)-.42;m=front&((x**2+yb**2)<.05**2)&(S['pid']<.5);C[m]=rgb(o['placket'])
         if o.get('apron'):
@@ -332,6 +332,11 @@ def fabric(S,o,c):
                 q=np.maximum(np.abs(ax-cx)-wx,np.abs(y-cy)-wy);seam=np.maximum(seam,np.exp(-(q/.018)**2)*front*.65);seam=np.maximum(seam,np.exp(-((y-cy-wy+.16)/.016)**2)*(q<0)*front*.4)
         if o.get('pockets')=='flap':
             for(cx,cy,wx,wy) in((.92,.55,.42,.12),):q=np.maximum(np.abs(ax-cx)-wx,np.abs(y-cy)-wy);seam=np.maximum(seam,np.exp(-(q/.018)**2)*front*.7)
+        if o.get('pockets')=='chest':          # overshirt: two pockets with flaps on the chest, a button on each
+            q=np.maximum(np.abs(ax-.80)-.36,np.abs(y-3.55)-.44);seam=np.maximum(seam,np.exp(-(q/.018)**2)*front*.65);q=np.maximum(np.abs(ax-.80)-.39,np.abs(y-3.92)-.13);seam=np.maximum(seam,np.exp(-(q/.018)**2)*front*.75);m=front&(((ax-.80)**2+(y-3.85)**2)<.055**2);C[m]=rgb(o.get('buttons','#2a2622'))
+        if o.get('fpocket'):          # one pocket of another cloth on a fleece
+            q=np.maximum(np.abs(x-.80)-.34,np.abs(y-3.75)-.36);m=front&(q<0)&(S['pid']<.5);C[m]=rgb(o['fpocket'])*(1+.04*vnoise(P[m],420))[:,None];seam=np.maximum(seam,np.exp(-(q/.018)**2)*front*.6);seam=np.maximum(seam,np.exp(-((y-3.92)/.018)**2)*(q<0)*front*.8)
+        if o.get('print'):C=printed(C,x,y,front&(S['pid']<.5)&~onarm&(S['inn']<.3),o['print'],col)
         if o.get('yoke'):seam=np.maximum(seam,np.exp(-((y-4.35)/.018)**2)*(~onarm)*.45)
         if o.get('quilt') and 'qb' in S:lum*=.70+.36*smooth(.05,.75,S['qb'])
         if o.get('block'):m=(y>o['block'][0])&~onarm|(onarm&(al<o['block'][2]));C[m]=rgb(o['block'][1])*(1 if 1 else 0)
@@ -365,6 +370,15 @@ def fabric(S,o,c):
     if st is not None:
         q=np.clip(np.exp(-((seam-.33)/.10)**2),0,1)*(np.mod(P.sum(1),.006)<.0036)*.4*(y>-.4);C=C*(1-q[:,None])+st*q[:,None]
     C[S['inn']>.6]*=.45;return C
+def printed(C,x,y,ok,q,col):
+    """small pictures of our own on a chest: (kind, colour, middle x, middle y, size in decimetres)"""
+    kd,cc,cx,cy,s=q;u=(x-cx)/s*-1;v=(y-cy)/s;d=np.full(len(x),9.)          # u to the reader's right
+    if kd=='prompt':d=np.minimum(np.minimum(line2(u,v,(-.55,.42),(-.10,0)),line2(u,v,(-.55,-.42),(-.10,0))),line2(u,v,(.10,-.45),(.62,-.45)))-.10
+    elif kd=='waves':d=np.min([np.where(np.abs(u)<.8,np.abs(v-a-.13*np.sin(u*5.2)),9) for a in(-.42,-.06,.30)],0)-.075
+    elif kd=='sun':d=np.minimum(np.hypot(u,v)-.36,np.where((np.hypot(u,v)>.5)&(np.hypot(u,v)<.8),np.abs(np.mod(np.arctan2(v,u)/math.pi*5,1)-.5)-.2,9))
+    elif kd=='blocks':d=np.where((np.abs(u)<.75)&(np.abs(v)<.75)&(np.mod(np.floor(u*2)+np.floor(v*2),2)<1),-1,9)
+    elif kd=='lines':d=np.min([np.where((u>-.85)&(u<e),np.abs(v-a),9) for a,e in((.45,.8),(.15,.35),(-.15,.62),(-.45,-.1))],0)-.075
+    m=ok&(d<0);C[m]=rgb(cc)*(.92+.08*np.sin(x[m]*60))[:,None];return C
 def line2(x,y,a,b):
     e=np.array(b)-np.array(a);t=np.clip(((x-a[0])*e[0]+(y-a[1])*e[1])/(e@e),0,1);return np.hypot(x-a[0]-e[0]*t,y-a[1]-e[1]*t)
 def clothpart(name,m,c,tris,dens=1.,fold=1.1):
@@ -398,7 +412,8 @@ def shoes(c,VP,J,sole):
             for j in range(nA):PP.append(an*np.array([1,0,1])+ax*xz[j,0]+rt*xz[j,1]+np.array([0,y[j],0]));At.append([(xz[j,0]-Lh)/L,(xz[j,1]-rc)/wd*sg,i])
         n=len(lay);FF=[[i*nA+j,i*nA+(j+1)%nA,(i+1)*nA+(j+1)%nA,(i+1)*nA+j] for i in range(n-1) for j in range(nA)];FF.append(list(range(nA))[::-1])
         PP=np.array(PP);At=np.array(At)
-        if np.dot(np.cross(PP[FF[3*nA][1]]-PP[FF[3*nA][0]],PP[FF[3*nA][3]]-PP[FF[3*nA][0]]),PP[FF[3*nA][0]]-an)<0:FF=[f[::-1] for f in FF]
+        q4=np.array(FF[:6*nA]);nn_=np.cross(PP[q4[:,1]]-PP[q4[:,0]],PP[q4[:,3]]-PP[q4[:,0]]);cc_=PP[:6*nA].mean(0)          # outwards, judged by all the lower rings together
+        if ((PP[q4].mean(1)-cc_)*nn_).sum()<0:FF=[f[::-1] for f in FF]
         tw=smooth(.66,.76,At[:,0])*(At[:,2]<10);w=one(len(PP),f'foot.{s}')*(1-tw)[:,None]+one(len(PP),f'toe.{s}')*tw[:,None]
         def paint(S,sg=sg):
             t,r,i=S['at'].T;C=np.tile(rgb(o['c']),(len(t),1))*(1+.05*fbm(S['P'],60,2))[:,None];so=i<3.55;up=~so
@@ -413,7 +428,7 @@ def shoes(c,VP,J,sole):
             C[so]=rgb(o.get('sole','#e6e3da'))*(1-.12*smooth(.2,.8,vnoise(S['P'][so],70)))[:,None]
             m=so&(i<1.1);C[m]=rgb(o.get('tread','#4a4744'));m=so&(i>1.8)&(i<2.2)&bool(o.get('line'));C[m]=rgb(o.get('line','#000000'))
             C[i>n-1.9]=rgb('#1a1a1c');return C
-        p=Part('shoe'+s,PP,FF,w,paint,{'at':At},None,None,1.15);p.ao=1.;p.nA=nA;out.append(p)
+        p=Part('shoe'+s,PP,FF,w,paint,{'at':At},None,None,1.15);p.ao=.6;p.nA=nA;out.append(p)
     return out
 # ---------- soft boxes, straps and carried things
 def blob(c0,sz,R,nu=10,nv=8,e=.35):
@@ -513,14 +528,20 @@ def held(c,V,VP,R,H,J):
     """phone or cup in the hand, in the bind pose. The hold record tells the clips how the thing sits in the hand"""
     out=[];hold={};s_=c['h']/1.72
     for s,k in c.get('grip',{}).items():
+        k={'ice':'cup'}.get(k,k)
         sg=1 if s=='L' else -1;h=lambda b,e='head':H[b+'.'+s]
         w_=H[f'wrist.{s}'];mc=(H[f'finger3-1.{s}']+H[f'finger4-1.{s}'])/2;f=unit(mc-w_);t=H[f'finger2-1.{s}']-H[f'finger5-1.{s}'];t=unit(t-f*(t@f));n=unit(np.cross(f,t))*sg      # f fingers, t thumb side, n out of the palm
         tip=np.mean([H[f'finger{i}-3.{s}'] for i in(3,4)],0)
-        if k=='laptop':
-            sz=(.232,.318,.017);sd=t;c0=w_+f*.055*s_+n*.030+t*.012;R_=np.array([f,sd,np.cross(f,sd)]).T;P,FF,U=blob(c0-f*.045,sz,R_,12,4,.18)
-            def pl(S):
-                u_=S['U'];C=np.tile(rgb(c.get('lapc','#75787d')),(len(u_),1));C[np.abs(u_[:,2])<.10]*=.35;return C
-            p=Part('laptop',P,FF,one(len(P),f'hand.{s}'),pl,{'U':U},None,None,.5);p.ao=.5;out.append(p);hold[s]={'kind':'side'};continue
+        if k=='laptop':          # under the arm and not quite shut, so that what runs on it keeps running: the hinge lies in the fingers, the lid stands off towards the body
+            hg=w_+f*.118*s_+n*.036+t*.010;cr=np.cross(f,t);cr=cr*np.sign(cr@n);P=[];FF=[];U=[];sc=0
+            for q,(an_,th) in enumerate(((3.,.013),(-c.get('ajar',17.),.007))):          # the base along the forearm, then the lid
+                a_=math.radians(an_);d_=unit(-f*math.cos(a_)-cr*math.sin(a_));nn_=unit(np.cross(d_,t));R_=np.array([d_,t,nn_]).T;P_,F_,U_=blob(hg+d_*.112+cr*(.0 if q==0 else .006),(.224,.312,th),R_,12,4,.18);FF+=[[i+len(P)*1 for i in g_] for g_ in F_];P=P+list(P_);U+=[(a[0],a[1],a[2]*np.sign(nn_@n)+(4 if q else 0)) for a in U_]
+            P=np.array(P)
+            def pl(S):          # x: from the hinge, y: across, z: which side (+ = towards the body)
+                x_,y_,z_=S['U'].T;lid=z_>2;zz=np.where(lid,z_-4,z_);C=np.tile(rgb(c.get('lapc','#75787d')),(len(x_),1));q=lid&(zz<-.2)&(np.abs(y_)<.95)&(np.abs(x_)<.93);C[q]=rgb('#1a222c');ln=q&(np.mod(x_*9,1)<.42)&(y_>-.8)&(y_<-.8+1.4*(.35+.6*np.mod(np.floor(x_*9)*.37,1)));C[ln]=rgb('#8fd0b4');b=(~lid)&(zz>.2)&(np.abs(y_)<.86)&(x_<.35)&(x_>-.75);C[b]=rgb('#22252a');C[b&(np.mod(y_*13,1)<.2)|b&(np.mod(x_*7,1)<.2)]*=2.2
+                for (sx,sy,sr,sc_) in c.get('stick',()):m_=lid&(zz>.2)&((x_-sx)**2*.52+(y_-sy)**2<sr**2);C[m_]=rgb(sc_);m_&=((x_-sx)**2*.52+(y_-sy)**2>(sr*.72)**2);C[m_]=C[m_]*.4+.35
+                return C
+            p=Part('laptop',P,FF,one(len(P),'prop'),pl,{'U':np.array(U,float)},None,None,.55);p.ao=.5;out.append(p);hold[s]={'kind':'side','lap':1};continue
         if k=='strap':
             hold[s]={'kind':'cup','u':t,'n':n,'c':mc+n*.018+f*.012*s_,'p':c['_strap'][0],'d':c['_strap'][1]};continue
         if k=='bar':
@@ -531,7 +552,7 @@ def held(c,V,VP,R,H,J):
             def pp(S,sgn=sgn):
                 u_=S['U'];z=u_[:,2]*sgn;C=np.tile(rgb(c.get('case','#1c2430')),(len(z),1));fr=(z>.75);C[fr]=.006;q=fr&(np.abs(u_[:,0])<.90)&(np.abs(u_[:,1])<.95)
                 y=u_[q,1];x=u_[q,0];C2=np.tile(rgb('#dfe6ee')*.9,(q.sum(),1));C2[y>.72]=rgb('#5a86c4');b=(np.mod(y*5.2,1)<.62)&(y<.66);C2[b&(np.mod(np.floor(y*5.2),2)<1)&(x>-.7)&(x<.35)]=rgb('#ffffff');C2[b&(np.mod(np.floor(y*5.2),2)>=1)&(x>-.25)&(x<.75)]=rgb('#4f8fe0');C[q]=C2;return C
-            p=Part('phone',P,FF,one(len(P),f'hand.{s}'),pp,{'U':U},None,None,1.5);p.ao=.5;out.append(p);hold[s]={'kind':'phone','u':u,'n':n,'c':c0}
+            p=Part('phone',P,FF,one(len(P),'prop'),pp,{'U':U},None,None,1.5);p.ao=.5;out.append(p);hold[s]={'kind':'phone','u':u,'n':n,'c':c0}
         else:
             ax=t;c0=mc+n*.040+f*.026*s_+t*.012;r0,r1,hh=.030,.040,.118;rg=[(0,-.5),(r0*.98,-.5),(r0,-.49),(.0335,-.15),(.037,.22),(r1,.44),(r1+.003,.455),(r1+.003,.485),(r1-.002,.50),(r1-.004,.53),(.0,.53)];e1=n;e2=np.cross(ax,e1);P=[];U=[];nu=14
             for i,(r,y) in enumerate(rg):
@@ -539,8 +560,13 @@ def held(c,V,VP,R,H,J):
             P=np.array(P);FF=[[i*nu+j,i*nu+(j+1)%nu,(i+1)*nu+(j+1)%nu,(i+1)*nu+j] for i in range(len(rg)-1) for j in range(nu)];g_=FF[4*nu]
             if np.cross(P[g_[1]]-P[g_[0]],P[g_[3]]-P[g_[0]])@(P[g_[0]]-c0-ax*((P[g_[0]]-c0)@ax))<0:FF=[g[::-1] for g in FF]
             def pc(S):
-                y=S['U'][:,1];C=np.tile(rgb('#efe9dd'),(len(y),1));m=(y>-.26)&(y<.20);C[m]=rgb('#8a6a48')*(1+.08*np.sin(S['P'][m]@ax*2600))[:,None];C[y>.45]=rgb('#26231f');return C
-            p=Part('cup',P,FF,one(len(P),f'hand.{s}'),pc,{'U':np.array(U,float)},None,None,.9);p.ao=.6;out.append(p);hold[s]={'kind':'cup','u':ax,'n':n,'c':c0}
+                y=S['U'][:,1]
+                if c.get('drink'):          # iced, in a clear cup: milk below, the drink above, ice, a flat lid and a straw
+                    a_,b_=(rgb(v) for v in c['drink']);kz=smooth(-.35,.15,y+.16*fbm(S['P'],55,2))[:,None];C=a_*(1-kz)+b_*kz;ic=vnoise(S['P'],62)>.25;C[ic&(y>-.25)&(y<.40)]=C[ic&(y>-.25)&(y<.40)]*.62+.27;C[y>.36]=rgb('#cfd3d0')*.85;C[y>.44]=rgb('#e3e6e4');C[y>.56]=rgb('#2c3a34');return C
+                C=np.tile(rgb('#efe9dd'),(len(y),1));m=(y>-.26)&(y<.20);C[m]=rgb('#8a6a48')*(1+.08*np.sin(S['P'][m]@ax*2600))[:,None];C[y>.45]=rgb('#26231f');return C
+            if c.get('drink'):
+                Q=[c0+ax*(y*hh)+(e1*(.010+.05*(y-.5))+(e1*math.cos(a)+e2*math.sin(a))*.0038) for y in(.5,1.0) for a in(0,2.1,4.2)];n0=len(P);P=np.r_[P,np.array(Q)];U+=[[0,.75,20]]*6;FF=FF+[[n0+i,n0+(i+1)%3,n0+3+(i+1)%3,n0+3+i] for i in range(3)]
+            p=Part('cup',P,FF,one(len(P),'prop'),pc,{'U':np.array(U,float)},None,None,.9);p.ao=.6;out.append(p);hold[s]={'kind':'cup','u':ax,'n':n,'c':c0}
     return out,hold
 def tote(c,m,J):
     """canvas bag on the shoulder: two long handles over the shoulder, the bag flat against the side behind the arm"""
@@ -548,7 +574,8 @@ def tote(c,m,J):
     P,FF,U=blob(cb,sz,R,12,7,.30);k=np.clip(U[:,1],0,1)[:,None];P=P*(1-0*k);P[:,0]-=sg*k[:,0]*.5*(P[:,0]*sg-(xo+.008)).clip(0);P[:,2]=cb[2]+(P[:,2]-cb[2])*(1+.04*U[:,1])
     def pb(S):
         u=S['U'];C=np.tile(rgb(o['c']),(len(u),1))*(1+.05*fbm(S['P'],30,2)+.07*vnoise(S['P'],420))[:,None];e=np.exp(-((u[:,1]-.80)/.03)**2);C=C*(1-.45*e[:,None])
-        if o.get('c2'):q=u[:,1]<-.35;C[q]=rgb(o['c2'])*(1+.05*vnoise(S['P'][q],420))[:,None]
+        if o.get('c2') and not o.get('print'):q=u[:,1]<-.35;C[q]=rgb(o['c2'])*(1+.05*vnoise(S['P'][q],420))[:,None]
+        if o.get('print'):C=printed(C,u[:,0]*sg,u[:,1],(u[:,2]>.2),(o['print'],o['c2'],0.,-.12,.46),None)
         return C
     out.append(Part('bag',P,FF,w(P),pb,{'U':U},None,None,.8));grip=None
     for z0,k_ in((.055,0),(-.055,1)):
@@ -618,6 +645,14 @@ def scarf(c,m,J):
     pts=[];Ns=[]
     for i in range(9):y=nk[1]-.045-.030*i;q,n=onsurf(tree,np.array([.045+.004*i,y,0]),np.array([0,0,1.]),.016);pts.append(q);Ns.append(n)
     P,FF,U=ribbon(smoothpath(pts),np.array(Ns)*0+np.array([0,.1,1.]),.085,.014);out.append(Part('scarf2',P,FF,near(P,m),pt,{'U':np.c_[U[:,0]*.7,U[:,1]*.3,U[:,0]*0]},None,None,.8));return out
+def pockets(c,m,J):
+    """move=J(pocket='LR' or 'L' or 'R', kanga=1): where the wrists lie when the hands are in the pockets, measured on the finished clothes"""
+    v=c.get('move',{});o={};k=c['h']/1.72;kg=v.get('kanga')
+    for s in v.get('pocket',''):
+        sg=1 if s=='L' else -1;y=J['hips'][1]+(.135 if kg else .055)*k;a=math.radians(34 if kg else 62);d=np.array([sg*math.sin(a),0,math.cos(a)]);p,_=onsurf(m.torso,np.array([0,y,0]),d)
+        if p is None:continue
+        o[s]=dict(b='spine' if kg else 'hips',p=p-d*(.022 if kg else .030)+np.array([0,.012,0]),u=unit((np.array([-sg*.9,-.42,.05]) if kg else np.array([-sg*.18,-1,.20]))-d*.22),n=-d)
+    return o
 def ccw(P,FF,c0,torus=False):
     """orient faces outwards: from a point, or from the ring centre line for a torus round the neck"""
     f=FF[len(FF)//2];n=np.cross(P[f[1]]-P[f[0]],P[f[2]]-P[f[0]]);q=P[f].mean(0)
@@ -655,7 +690,7 @@ def dress(c,V,VP,J,R,H,H0,pose):
     tb=c.get('budget',{})
     for m in fin:
         if not m.F:continue
-        inner=m.name.startswith('top') and m is not fin[-1];bare=inner and fin[-1].o.get('sleeve',2.)<0;m.o['_inner']=inner and not bare;n=tb.get(m.name,{'pants':1080}.get(m.name,950 if bare else 620 if inner else 2000));parts.append(clothpart(m.name,m,c,n,1. if m.name!='pants' else .85,m.o.get('fold',1.1)))
+        inner=m.name.startswith('top') and m is not fin[-1];bare=inner and fin[-1].o.get('sleeve',2.)<0;m.o['_inner']=inner and not bare;n=tb.get(m.name,{'pants':1080}.get(m.name,950 if bare else 760 if inner else 1850));parts.append(clothpart(m.name,m,c,n,1. if m.name!='pants' else .85,m.o.get('fold',1.1)))
     c['_outer']=fin[-1];c['_all']=fin
     parts+=shoes(c,VP,J,sole)
     fin[-1].torso=torso(c)
@@ -676,7 +711,7 @@ def dress(c,V,VP,J,R,H,H0,pose):
         def pl(S):
             u=S['U'];C=np.tile(rgb('#eceef0'),(len(u),1));C[u[:,1]>.45]=rgb(c['lanyard']);C[(np.abs(u[:,0]+.35)<.38)&(np.abs(u[:,1]+.05)<.32)]=rgb('#8d7a6c');C[(u[:,1]<-.5)&(u[:,1]>-.62)&(np.abs(u[:,0])<.6)]=.05;return C
         parts.append(Part('badge',P,FF,one(len(P),'chest'),pl,{'U':U},None,None,1.2))
-    hp,hold=held(c,V,VP,R,H,J);parts+=hp
+    c['_pocket']=pockets(c,fin[-1],J);hp,hold=held(c,V,VP,R,H,J);parts+=hp
     if c.get('barelegs'):
         import pface;lg=pface.legpart(c,VP,W,-7.75,c['bottom'].get('len',-7.5)+.7);parts.append(lg)
     return parts,hold,sole

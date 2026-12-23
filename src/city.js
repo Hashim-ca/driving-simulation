@@ -69,7 +69,7 @@ const City = {};
     if (cap) { const m = B.v(...b, ...w, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832; B.v(b[0] + (u[0] * Math.cos(g) + q[0] * Math.sin(g)) * r1, b[1] + (u[1] * Math.cos(g) + q[1] * Math.sin(g)) * r1, b[2] + (u[2] * Math.cos(g) + q[2] * Math.sin(g)) * r1, ...w, .5, .5, col); } for (let i = 0; i < n; i++) B.i.push(m, m + 1 + i, m + 2 + i); }
   };
 
-  const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, muralTex, KIND } = Tex;
+  const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, KIND } = Tex;
   // ---------- lettering atlas: 4 x 48 cells of 512 x 64 px (the street names fill about 30)
   const textCell = {};
   const TH = 3072; let textN = 0, tg, tc;
@@ -121,7 +121,7 @@ const City = {};
     yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
     yield .75; return yield* finish(app, d);
   };
 
@@ -133,10 +133,20 @@ const City = {};
     for (const k in City.d) if (!/^(h|shore|play)$/.test(k)) delete City.d[k]; Street.inBld = Street.kerbAt = Street.ramps = Sky.shadeAt = null; if (!test) City.hw = Ground.lines = Buildings.list = Buildings.byId = null;
     for (const b of app.graphicsDevice.buffers) if (b.usage === pc.BUFFER_STATIC && b.storage && b.storage.byteLength) b.storage = GONE;
   };
+  // Corners that are the same in every byte are sent once: the picture stays the same to the pixel, the ground needs 57% less memory and the chip works out each corner
+  // once. Packs data in place, renumbers the triangles and returns how many corners are left.
+  let seat = new Int32Array(0); const weld = (u, n, W, I, c) => {
+    let size = 1024; while (size < n * 2) size *= 2; if (seat.length < size) seat = new Int32Array(size); const M = size - 1, to = new Uint32Array(n); seat.fill(0, 0, size); let d = 0;
+    for (let i = 0, o = 0; i < n; i++, o += W) {
+      let h = 0; for (let q = 0; q < W; q++) h = Math.imul(h ^ u[o + q], 0x9E3779B1) ^ h >>> 15; h = (h ^ h >>> 13) & M;
+      for (; ; h = h + 1 & M) { const j = seat[h] - 1; if (j < 0) { if (d < i) for (let q = 0; q < W; q++) u[d * W + q] = u[o + q]; seat[h] = d + 1; to[i] = d++; break; } let q = 0; while (q < W && u[j * W + q] === u[o + q]) q++; if (q === W) { to[i] = j; break; } }
+    }
+    for (let i = 0; i < c; i++) I[i] = to[I[i]]; return d;
+  };
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length, big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
-    m.aabb.compute(P, n); m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
+    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
@@ -164,12 +174,11 @@ const City = {};
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     yield; mats.ground = glazed(groundTex()); yield; mats.groundb = glazed(groundTex('brick')); yield; mats.shop = glazed(shopTex()); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
-    yield; mats.mural = std(m => { m.diffuseMap = muralTex(); }); Tex.slim(mats.mural.diffuseMap, [mats.mural]);
     for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(facade(p, w)), n = Tex.facadeNrm && Tex.facadeNrm(p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
     yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;
     for (const [mi, n] of made) mi.material = mats[n];
     for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
-    if (window.Tech) Tech.finish(tex, std, root); if (window.Lots) Lots.finish(tex, std, root); if (window.Posters) Posters.finish(std, root);
+    if (window.Tech) Tech.finish(tex, std, root); if (window.Lots) Lots.finish(tex, std, root); if (window.Posters) Posters.finish(std, root); if (window.Art) Art.finish(std, root); if (window.Ads) Ads.finish(std, root);
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }

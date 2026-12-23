@@ -27,7 +27,7 @@ While `npm start` is running, every change in `src/` or `models/` is picked up. 
 
 | | Phone | Keyboard |
 |---|---|---|
-| Steer | drag the wheel | ← → or A D |
+| Steer | slide the left thumb sideways | ← → or A D |
 | Gas | Gas | ↑ or W |
 | Brake, then reverse | Brake | ↓ or S |
 | Handbrake | | Space |

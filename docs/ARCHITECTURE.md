@@ -29,6 +29,8 @@
 | `shops.js` | Shopfronts, signs, awnings, lit rooms |
 | `tech.js`, `tech_list.js` | Signs of tech offices. The list is generated from `data/out_tech.json` |
 | `posters.js` | Posters, banners, window lettering |
+| `ads.js` | Billboards, platform and shelter panels, pasted rows, ads on buses and trucks. Real companies: name and one plain line, sources in `data/out_ads.md`. The rest is satire about invented ones |
+| `life.js` | Scenes on the pavement: lines, tables, benches, deliveries |
 | `street.js` | Lamps, signals, signs, meters, wires, stops |
 | `lots.js`, `lots_data.js` | Parking lots and garage entrances |
 | `plants.js` | Trees, palms, shrubs, grass |
