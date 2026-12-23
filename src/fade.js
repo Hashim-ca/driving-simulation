@@ -20,20 +20,28 @@ const Fade = {};
   Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
   Fade.band = (d, a, b) => d <= a ? 0 : d >= b ? 1 : (d - a) / (b - a);
 
-  // several parts in one mesh, so that they go in one draw
-  Fade.join = parts => { const P = [], N = [], C = [], I = []; for (const p of parts) { const k = P.length / 3, vp = [], vn = [], vc = [], ix = []; p.mesh.getPositions(vp); p.mesh.getNormals(vn); p.mesh.getColors(vc); p.mesh.getIndices(ix); const n = vp.length / 3, cs = vc.length / n, top = vc.reduce((a, b) => Math.max(a, b), 0), big = top > 256 ? 65535 : top > 1.01 ? 255 : 1; for (const v of vp) P.push(v); for (const v of vn) N.push(v); for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) C.push(q < cs ? Math.round(vc[i * cs + q] / big * 255) : 255); for (const v of ix) I.push(v + k); } const m = new pc.Mesh(parts[0].mesh.device); m.setPositions(P); m.setNormals(N); m.setColors32(new Uint8Array(C)); m.setIndices(I); m.update(); return m; };
+  // the points of a mesh in arrays of fixed size: lists that grow lay about by the ten megabytes while the cars were made. n points, cs numbers a colour, big: the value of white. Fade.free gives them back
+  Fade.read = mesh => { const f = mesh.vertexBuffer.format.elements.find(e => e.name === pc.SEMANTIC_COLOR), n = mesh.vertexBuffer.numVertices, cs = f ? f.numComponents : 0, vp = new Float32Array(n * 3), vn = new Float32Array(n * 3), vc = new Float32Array(n * cs), ix = new Uint32Array(mesh.indexBuffer[0] ? mesh.indexBuffer[0].numIndices : 0); mesh.getPositions(vp); mesh.getNormals(vn); if (cs) mesh.getColors(vc); mesh.getIndices(ix); let top = 0; for (let i = 0; i < vc.length; i++) if (vc[i] > top) top = vc[i]; return { n, cs, vp, vn, vc, ix, big: top > 256 ? 65535 : top > 1.01 ? 255 : 1 }; };
+  Fade.free = r => { for (const k of ['vp', 'vn', 'vc', 'ix']) City.free(r[k]); };
+
+  // several parts in one mesh, so that they go in one draw. alpha(part): what a dull or lit part is marked with, if anything
+  Fade.join = (parts, alpha) => {
+    const R = parts.map(p => Fade.read(p.mesh)), n = R.reduce((a, r) => a + r.n, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint8Array(n * 4), I = new Uint32Array(R.reduce((a, r) => a + r.ix.length, 0)); let k = 0, o = 0;
+    R.forEach((r, w) => { P.set(r.vp, k * 3); N.set(r.vn, k * 3); const a = alpha ? alpha(parts[w]) : 0; for (let i = 0; i < r.n; i++) for (let q = 0; q < 4; q++) { const v = q < r.cs ? Math.round(r.vc[i * r.cs + q] / r.big * 255) : 255; C[(k + i) * 4 + q] = q === 3 && a && v < 40 ? a : v; } for (let i = 0; i < r.ix.length; i++) I[o++] = r.ix[i] + k; k += r.n; Fade.free(r); });
+    const m = new pc.Mesh(parts[0].mesh.device); m.setPositions(P); m.setNormals(N); m.setColors32(C); m.setIndices(I); m.update(); for (const a of [P, N, C, I]) City.free(a); return m;
+  };
 
   // a coarser copy of a model for far away: points that share a cell of the grid, face the same way and are both paint or both not become one
   Fade.thin = (parts, cell) => {
     const P = [], N = [], C = [], I = [], M = new Map(), cnt = [], tri = new Set();
     for (const p of parts) {
-      const vp = [], vn = [], vc = [], ix = [], map = []; p.mesh.getPositions(vp); p.mesh.getNormals(vn); p.mesh.getColors(vc); p.mesh.getIndices(ix); const n = vp.length / 3, cs = vc.length / n, top = vc.reduce((a, b) => Math.max(a, b), 0), big = top > 256 ? 65535 : top > 1.01 ? 255 : 1;
+      const r = Fade.read(p.mesh), { vp, vn, vc, ix, n, cs, big } = r, map = [];
       for (let i = 0; i < n; i++) {
         const x = vp[i * 3], y = vp[i * 3 + 1], z = vp[i * 3 + 2], a = vn[i * 3], b = vn[i * 3 + 1], c = vn[i * 3 + 2], A = Math.abs(a), B = Math.abs(b), D = Math.abs(c), f = A > B && A > D ? (a > 0 ? 1 : 2) : B > D ? (b > 0 ? 3 : 4) : c > 0 ? 5 : 6, col = q => q < cs ? vc[i * cs + q] / big : 1;
         const lum = (col(0) + col(1) + col(2)) / 3, key = [Math.round(x / cell), Math.floor(y / cell + .5), Math.round(z / cell), f, col(3) > .5 ? 2 : lum > .35 ? 1 : 0].join(); let k = M.get(key); if (k === undefined) { M.set(key, k = cnt.length); cnt.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0, 0); }
         cnt[k]++; P[k * 3] += x; P[k * 3 + 1] += y; P[k * 3 + 2] += z; N[k * 3] += a; N[k * 3 + 1] += b; N[k * 3 + 2] += c; for (let q = 0; q < 4; q++) C[k * 4 + q] += col(q); map.push(k);
       }
-      for (let i = 0; i < ix.length; i += 3) { const a = map[ix[i]], b = map[ix[i + 1]], c = map[ix[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((p, q) => p - q).join(); if (tri.has(k)) continue; tri.add(k); I.push(a, b, c); }
+      for (let i = 0; i < ix.length; i += 3) { const a = map[ix[i]], b = map[ix[i + 1]], c = map[ix[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((p, q) => p - q).join(); if (tri.has(k)) continue; tri.add(k); I.push(a, b, c); } Fade.free(r);
     }
     cnt.forEach((n, k) => { for (let q = 0; q < 3; q++) P[k * 3 + q] /= n; const l = Math.hypot(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]) || 1; for (let q = 0; q < 3; q++) N[k * 3 + q] /= l; for (let q = 0; q < 4; q++) C[k * 4 + q] = Math.round(C[k * 4 + q] / n * 255); });
     const at = k => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], J = []; for (let i = 0; i < I.length; i += 3) { const a = at(I[i]), b = at(I[i + 1]), c = at(I[i + 2]), u = b.map((v, q) => v - a[q]), v = c.map((w, q) => w - a[q]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > cell * cell * .02) J.push(I[i], I[i + 1], I[i + 2]); }

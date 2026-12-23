@@ -105,7 +105,7 @@ const Look = {}; window.Look = Look;
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) Fade.inst(m); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
-  Look.join = parts => { const mesh = Fade.join(parts), C = []; mesh.getColors(C); let k = 0; for (const p of parts) { const P = []; p.mesh.getPositions(P); const a = p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0; for (let i = 0; i < P.length / 3; i++, k++) if (a && C[k * 4 + 3] < 40) C[k * 4 + 3] = a; } mesh.setColors32(new Uint8Array(C)); mesh.update(); return mesh; };
+  Look.join = parts => Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
 
   // ---------- the mirror cube
   const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]]; // what goes right, up and into each side of a cube map
