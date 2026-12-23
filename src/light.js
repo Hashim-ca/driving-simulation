@@ -6,7 +6,7 @@
 //   Light.DECL            shader code: vec3 cityLight(place, normal), float skyOpen(place, normal); needs skyCity() from sky.js
 //   Light.surfaces(mats)  weather for the city's materials
 //
-// lt_g: the ground, 0.64 m a point. lt_w: walls and open air, 1.5 m, in eight layers that lie closer together near the street. Both hold two numbers as
+// lt_g: the ground, 0.64 m a point. lt_w: walls and open air, 2 m, in eight layers that lie closer together near the street. Both hold two numbers as
 // square roots: the share of the sky that is seen, and the light thrown back. light.json: {sizes, d: planes in base64}, each plane guessed from its
 // neighbours with the errors in an adaptive binary code (scripts/light/bake.py packs it).
 const Light = {}; window.Light = Light;
@@ -26,7 +26,7 @@ const Light = {}; window.Light = Light;
   Light.build = function* (app) {
     while (!Light.here) yield; // the file comes down while the city is built
     const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), D = Light.data, t0 = performance.now(), E = pc.ADDRESS_CLAMP_TO_EDGE; let d = D, G, W; Light.data = null; if (!d) { console.warn('no baked light'); d = { x0: 0, z0: 0, gs: 4, gw: 4, gh: 4, ws: 4, ww: 4, wh: 4, wl: 8 }; }
-    G = new Uint8Array(d.gw * d.gh * 2); W = new Uint8Array(d.ww * d.wh * d.wl * 2); const T = new Uint8Array((d.tw || 1) * (d.th || 1)); if (!D) { for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; } } else for (const [k, w, h, o, gap, at, mul] of [[0, d.gw, d.gh, G, 2, 0, d.step], [1, d.gw, d.gh, G, 2, 1, d.step], [2, d.ww, d.wh * d.wl, W, 2, 0, d.step], [3, d.ww, d.wh * d.wl, W, 2, 1, d.step], [4, d.tw, d.th, T, 1, 0, 1]]) { const b = bytes(d.d[k]); d.d[k] = null; yield; yield* plane(b, w, h, o, gap, at, mul); }
+    G = new Uint8Array(d.gw * d.gh * 2); W = new Uint8Array(d.ww * d.wh * d.wl * 2); const T = new Uint8Array((d.tw || 1) * (d.th || 1)); if (!D) { for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; } } else for (const [k, w, h, o, gap, at, mul] of [[0, d.gw, d.gh, G, 2, 0, d.step], [1, d.gw, d.gh, G, 2, 1, d.step], [2, d.ww, d.wh * d.wl, W, 2, 0, d.step + 1], [3, d.ww, d.wh * d.wl, W, 2, 1, d.step + 1], [4, d.tw, d.th, T, 1, 0, 1]]) { const b = bytes(d.d[k]); d.d[k] = null; yield; yield* plane(b, w, h, o, gap, at, mul); }
     const o = { format: pc.PIXELFORMAT_RG8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E }; yield;
     set('lt_g', Tex.sent(new pc.Texture(dev, { ...o, name: 'light ground', width: d.gw, height: d.gh, levels: [G] }))); yield; set('lt_w', Tex.sent(new pc.Texture(dev, { ...o, name: 'light walls', width: d.ww, height: d.wh, depth: d.wl, volume: true, addressW: E, levels: [W] }))); set('lt_gr', [d.x0, d.z0, 1 / (d.gw * d.gs), 1 / (d.gh * d.gs)]); set('lt_wr', [d.x0, d.z0, 1 / (d.ww * d.ws), 1 / (d.wh * d.ws)]);
     { const w = d.ww * d.ws / (d.tw || 1), h = d.wh * d.ws / (d.th || 1); Light.tint = D ? (x, z) => { const u = Math.max(0, Math.min(d.tw - 1.001, (x - d.x0) / w - .5)), v = Math.max(0, Math.min(d.th - 1.001, (z - d.z0) / h - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.tw + i; return ((T[q] * (1 - a) + T[q + 1] * a) * (1 - b) + (T[q + d.tw] * (1 - a) + T[q + d.tw + 1] * a) * b) / 63; } : () => .2; }
@@ -39,8 +39,8 @@ const Light = {}; window.Light = Light;
     #define LT_DECL
       uniform sampler2D lt_g; uniform highp sampler3D lt_w; uniform vec4 lt_gr; uniform vec4 lt_wr; uniform vec3 lt_sky; uniform vec3 lt_sun; float ltOpen = 1.0; vec4 ltC = vec4(0.0);
       vec2 ltAt(vec3 p, vec3 n, float h) {
-        vec2 g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg, w = textureLod(lt_w, vec3((p.xz + n.xz * 0.9 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; g *= g * vec2(1.3, 0.45); w *= w * vec2(1.3, 0.45);
-        vec2 u = mix(g, vec2(max(g.x, 0.98), g.y * 0.6), smoothstep(0.8, 16.0, h)), d = vec2(w.x * 0.22, w.y * 0.8 + g.y * 0.3); return mix(w, n.y > 0.0 ? u : d, n.y * n.y);
+        vec2 g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg, w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; g = mix(g, g * g, 0.45) * vec2(1.32, 0.50); w = mix(w, w * w, 0.45) * vec2(1.32, 0.50); // not quite the square: an eye in the shade opens
+        vec2 u = mix(g, vec2(max(g.x, 1.05), g.y * 0.6), smoothstep(0.8, 16.0, h)), d = vec2(w.x * 0.22, w.y * 0.8 + g.y * 0.3); return mix(w, n.y > 0.0 ? u : d, n.y * n.y);
       }
       float skyOpen(vec3 p, vec3 n) { vec2 e = ltAt(p, n, p.y - skyCity(p, n).a - 0.15); return min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); }
       vec3 cityLight(vec3 p, vec3 n) {

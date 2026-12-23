@@ -5,8 +5,8 @@ import sys, os, json, time, subprocess, base64, glob
 import numpy as np
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(sys.argv[1]); END = time.time() + float(sys.argv[2] if len(sys.argv) > 2 else 500); OUT = os.environ.get('OUT', os.path.join(HERE, '..', '..', 'src', 'light.json'))
-X0, Z0, GS, GW, GH = -370., -328., .64, 2200, 1024; WS, WW, WH, WL = 1.5, 940, 440, 8; LA, LK = 1.5, 1.7   # ground map; map of walls: height of layer l = LA * (2 ^ (l / LK) - 1)
-R0 = (24, 16); R1 = (int(os.environ.get('GRAYS', 192)), int(os.environ.get('WRAYS', 144)))
+X0, Z0, GS, GW, GH = -370., -328., .64, 2200, 1024; WS, WW, WH, WL = 2., 705, 330, 8; LA, LK = 1.5, 1.7   # ground map; map of walls: height of layer l = LA * (2 ^ (l / LK) - 1)
+R0 = (24, 16); R1 = (int(os.environ.get('GRAYS', 160)), int(os.environ.get('WRAYS', 128)))
 ALEV = np.array([LA * (2 ** (l / LK) - 1) for l in range(WL)], 'f4')
 # crowns by tree code: where they start and how wide they are as a share of the height, and how much they stop per metre
 CROWN = dict(P=(.31, .33, .12), E=(.26, .41, .1), Q=(.3, .37, .1), C=(.31, .39, .45), F=(.31, .37, 1.1), M=(.3, .29, 1.1), B=(.3, .27, .9), V=(.33, .37, 1.1), X=(.28, .4, 1.1), O=(.33, .38, .6), G=(.31, .27, .15), R=(.29, .23, .5), L=(.33, .31, .12), K=(.32, .28, .45), H=(.34, .45, .12), W=(.14, .1, .25))
@@ -44,11 +44,14 @@ def fill(a, ok):  # spots inside buildings take the nearest open one, so that no
     i = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True); return a[tuple(i)]
 
 def quiet(a, ok, s, tol):  # take out the grain of the ray casting but keep edges: weights fall with the difference in value
-    o = np.zeros_like(a); W = np.zeros(ok.shape, 'f4'); l = a[..., 0] + a[..., 1:].mean(-1) * .7; r = 2 if s > 1 else 1; dims = ok.ndim
+    o = np.zeros_like(a); W = np.zeros(ok.shape, 'f4'); l = np.sqrt(np.maximum(a[..., 0], 0)) + .7 * np.sqrt(np.maximum(a[..., 1:].mean(-1), 0)); r = 2 if s > .9 else 1
     for dj in range(-r, r + 1):
         for di in range(-r, r + 1):
             b = np.roll(a, (dj, di), (0, 1)); k = np.roll(ok, (dj, di), (0, 1)); m = np.roll(l, (dj, di), (0, 1)); w = k * np.exp(-(di * di + dj * dj) / (2 * s * s) - ((m - l) / tol) ** 2); o += b * w[..., None]; W += w
     return o / np.maximum(W, 1e-6)[..., None]
+
+def smooth(a, ok, s):  # plain blur among the open spots
+    k = nd.gaussian_filter(ok.astype('f4'), s); return np.stack([nd.gaussian_filter(a[..., c] * ok, s) / np.maximum(k, 1e-4) for c in range(4)], -1)
 
 def amb(g, w):  # light level near the ground on a 4.5 m grid, for the second round
     gg = fill(g, g[..., 0] >= 0); sc = json.load(open(D + '/scene.json')); sky = np.array(sc['sky'], 'f4'); E = gg[..., :1] * sky + gg[..., 1:]; k = 7; H2, W2 = GH // k, GW // k; E = E[:H2 * k, :W2 * k].reshape(H2, k, W2, k, 3).mean((1, 3))
@@ -72,10 +75,13 @@ def pack(a):
     L = ctypes.CDLL(so); L.pack.restype = ctypes.c_long; a = np.ascontiguousarray(a, 'u1'); o = np.zeros(a.size * 2 + 64, 'u1'); n = L.pack(a.ctypes.data_as(ctypes.c_void_p), a.shape[1], a.shape[0], o.ctypes.data_as(ctypes.c_void_p)); return o[:n].tobytes()
 
 def finish(g, w):
-    sun = np.array(json.load(open(D + '/scene.json'))['sunRGB'], 'f4'); lum = np.array([.2126, .7152, .0722], 'f4'); STEP = int(os.environ.get('STEP', 3))
-    og, ow = g[..., 0] >= 0, w[..., 0] >= 0; g = quiet(quiet(g, og, 1.2, .10), og, .8, .06); w = quiet(quiet(w, ow, 1.0, .12), ow, .8, .07); g = fill(g, og); w = np.stack([fill(w[:, :, l], ow[:, :, l]) for l in range(WL)], 2)
-    enc = lambda v, top: np.clip(np.sqrt(np.clip(v, 0, None) / top) * 255 / STEP + .5, 0, 255 // STEP).astype('u1')   # roots: finer steps in the dark
-    Gs, Gb = enc(g[..., 0], 1.3), enc(g[..., 1:] @ lum / (sun @ lum), .45); Wv, Wb = enc(w[..., 0], 1.3), enc(w[..., 1:] @ lum / (sun @ lum), .45)
+    sun = np.array(json.load(open(D + '/scene.json'))['sunRGB'], 'f4'); lum = np.array([.2126, .7152, .0722], 'f4'); STEP = int(os.environ.get('STEP', 4))
+    og, ow, air = g[..., 0] >= 0, w[..., 0] >= 0, w[..., 1] < 0; w[..., 1] = np.abs(w[..., 1]); w = np.where(ow[..., None], w, 0); g = fill(quiet(quiet(g, og, 1.4, .09), og, 1., .06), og)
+    L = []
+    for l in range(WL): k = ow[:, :, l] & ~air[:, :, l]; q = quiet(quiet(w[:, :, l], k, 1.4, .10), k, 1.2, .06); z = smooth(w[:, :, l], ow[:, :, l], 1.2 if l < 4 else 2.4); L.append(fill(np.where(k[..., None], q, z), ow[:, :, l]))   # walls keep their edges, the air between them is soft
+    w = np.stack(L, 2)
+    enc = lambda v, top, st=STEP: np.clip(np.sqrt(np.clip(v, 0, None) / top) * 255 / st + .5, 0, 255 // st).astype('u1')   # roots: finer steps in the dark
+    Gs, Gb = enc(g[..., 0], 1.3), enc(g[..., 1:] @ lum / (sun @ lum), .45); Wv, Wb = enc(w[..., 0], 1.3, STEP + 1), enc(w[..., 1:] @ lum / (sun @ lum), .45, STEP + 1)
     # colour of the returned light, red against blue, on a 3 m grid: near the ground, walls and street together
     B = w[:, :, 1:5, 1:].mean(2) + .3 * w[:, :, 0, 1:]; q = (B[..., 0] / sun[0]) / np.maximum(B[..., 2] / sun[2], 1e-4); q = nd.zoom(nd.gaussian_filter(q, 1.2), .5, order=1); tint = np.clip(np.log2(np.maximum(q, .5)) / 2.0 * 63 + .5, 0, 63).astype('u1')
     P = [Gs, Gb] + [np.concatenate([v[:, :, l] for l in range(WL)], 0) for v in (Wv, Wb)] + [tint]; raw = [pack(p) for p in P]; print('kB', [len(r) // 1000 for r in raw], 'mean', [round(float(p.mean()), 1) for p in P])

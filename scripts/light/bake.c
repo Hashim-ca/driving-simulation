@@ -60,7 +60,7 @@ static void *work(void *z) {
     if (!PASS) for (int i = 0; i < GW; i++) { float *o = OUT + ((size_t)(j - A) * GW + i) * 4, x = X0 + (i + .5f) * GS, zz = Z0 + (j + .5f) * GS, y = hgt(x, zz); o[0] = -1; if (y < WATER + .3f && y < .3f) y = fmaxf(y, WATER); V p = {x, y + 1.4f, zz}; if (inside(p, &r)) continue; float t; int h = trace(p, (V){0.001f, -1, 0.001f}, 3, 0, &r, &t); if (h >= 0 && h < nT && T[h].n.y > .7f && p.y - t < y + .6f && p.y - t > y - .4f) p.y -= t - .03f; else p.y = y + .18f; spot(p, (V){0, 1, 0}, 0, RAYS, &r, o); }
     else for (int i = 0; i < WW; i++) for (int l = 0; l < WL; l++) { float *o = OUT + (((size_t)(j - A) * WW + i) * WL + l) * 4, x = X0 + (i + .5f) * WS, zz = Z0 + (j + .5f) * WS; V p = {x, hgt(x, zz) + .15f + fmaxf(ALEV[l], .12f), zz}; o[0] = -1; float bt = 2.7f; int bh = -1; V bd = {0, 0, 0};
         for (int k = 0; k < 20; k++) { V d = {cosf(k * .314159f + .1f), 0, sinf(k * .314159f + .1f)}; float t; int h = trace(p, d, bt, 0, &r, &t); if (h >= 0 && h < nT && fabsf(T[h].n.y) < .4f && T[h].area > .7f && T[h].op == 1) { bt = t; bh = h; bd = d; } }
-        if (bh >= 0) { V n = T[bh].n; n.y = 0; n = unit(n); V q = add(add(p, bd, bt), n, .04f); spot(q, n, 0, RAYS, &r, o); } else { if (inside(p, &r)) continue; spot(p, (V){0, 1, 0}, 1, RAYS / 2, &r, o); } }
+        if (bh >= 0) { V n = T[bh].n; n.y = 0; n = unit(n); V q = add(add(p, bd, bt), n, .04f); spot(q, n, 0, RAYS, &r, o); } else { if (inside(p, &r)) continue; spot(p, (V){0, 1, 0}, 1, RAYS / 2, &r, o); o[1] = -o[1] - 1e-6f; /* a minus sign marks open air */ } }
   }
 }
 int main(int c, char **v) {
