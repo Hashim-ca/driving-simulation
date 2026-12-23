@@ -252,17 +252,21 @@
   let lit = null, hud = 0, wasHit = 0;
   // Slower phones: watch the real time between frames, second by second, leaving out the three longest (a hitch is not a slow phone). Below 27 frames a
   // second for two seconds, or below 20 for one, take the next step down; a phone held at 30 by its battery saver is left alone. When fewer pixels did
-  // not help, the processor is the brake and the steps that save its work come first. The last two steps are only for less than 20.
-  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, kind: '', left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
+  // not help, the processor is the brake: the pixels are given back and the steps that save its work come first. The last two steps are only for less than
+  // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
+  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
   function recall() { // what this phone needed the last three days it is given from the start
     try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } } catch { }
   }
   function tune() {
     const p = pace, now = performance.now(), ms = now - p.last; p.last = now; if (document.hidden || ms > 1000) { p.sum = p.n = 0; p.top.fill(0); p.rest = 1; return; } if (p.rest > 0) { p.rest -= ms / 1000; return; }
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
-    const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || (p.left.length < 3 && mean <= 50)) return;
-    let i = 0; if (p.kind === 'px' && mean > p.was * .94) { i = p.left.findIndex(s => s[0] !== 'px'); if (i < 0) i = 0; } const [kind, k] = p.left.splice(i, 1)[0], g = app.graphicsDevice; p.was = mean; p.kind = kind; p.bad = 0; p.rest = .7;
-    if (kind === 'px') g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, Math.min(g.maxPixelRatio, devicePixelRatio || 1) * k); else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; store.set('soma-pace', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far]));
+    const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far])), px = s => s[0] === 'px';
+    if (p.back) { const b = p.back; p.back = 0; if (mean > 37 && mean > p.was * .88) { g.maxPixelRatio = b; p.cpu = 1; p.left = [...p.left.filter(s => !px(s)), ['px', .75], ...p.left.filter(px)]; p.bad = 1; p.rest = .3; keep(); return; } }
+    p.good = mean < 17.8 ? p.good + 1 : 0; if (p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
+    p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
+    const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
+    if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; keep();
   }
   function frame(dt) {
     dt = step = Math.min(dt, .066); if (state === 'load') return; sweep(dt); input.read(dt); const drv = state === 'drive' && camMode !== 3 ? input : { steer: 0, gas: 0, brake: 1, hand: 0 };
@@ -319,7 +323,7 @@
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P); $('cash').textContent = '$' + ride.cash.toFixed(0);
       controls(); stage('warming up'); await warm(); state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
-      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); if (INNER && !test) setTimeout(Cabin.load, 4000); }));
+      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); if (INNER && !test) setTimeout(Cabin.load, 4000); }));
       if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }
   }
