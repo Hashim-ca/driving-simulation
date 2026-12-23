@@ -643,10 +643,10 @@ def quiet(a):
     return a
 import time as _t; t0_ = _t.time(); 
 def passes():
-    """Three passes with other rays each, kept in a scratch file, so that a stopped run goes on where it was"""
+    """Passes with other rays each (PASSES=3 is smoother and takes three times as long), kept in a scratch file, so that a stopped run goes on where it was"""
     import hashlib, tempfile; h = hashlib.md5(b''.join(np.round(p[k] * 1e4).astype('i4').tobytes() for g in LITG for p in C.g[g] for k in ('P', 'LM'))).hexdigest()[:12]; f = os.path.join(tempfile.gettempdir(), 'cabin_light_%s.npz' % h); a, n = np.zeros((SIZE, SIZE, 3), 'f4'), 0
     if os.path.exists(f): z = np.load(f); a, n = z['a'], int(z['n'])
-    lim = int(os.environ.get('PASSES', 1 if FAST else 3))
+    lim = int(os.environ.get('PASSES', 1))
     while n < lim: a = a + bake(n); n += 1; np.savez(f, a=a, n=n); print('pass', n, 'after %.0f s' % (_t.time() - t0_), flush=True)
     return quiet(a / n)
 LM = np.full((SIZE, SIZE, 3), .12, 'f4') if NOBAKE else passes(); print('bake %.0f s, mean %.3f max %.2f' % (_t.time() - t0_, LM.mean(), LM.max()), flush=True)
