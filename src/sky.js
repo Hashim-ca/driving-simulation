@@ -130,7 +130,7 @@ const Sky = {}; window.Sky = Sky;
       if (d.y > 0.015) {
         vec2 p = d.xz / (d.y + 0.10); float fade = smoothstep(0.015, 0.16, d.y);
         vec4 a = texture2D(sky_cloud, p * 0.060 + sky_wind), b = texture2D(sky_cloud, p.yx * vec2(-0.17, 0.17) + sky_wind * 1.7);
-        float far = smoothstep(0.30, 0.05, d.y), cover = smoothstep(0.34 - 0.10 * far, 0.74, a.g + 0.10 * dot(d.xz, vec2(0.5, 0.35))); cl = cover * smoothstep(0.30, 0.95, a.r * 0.80 + b.b * 0.42) * fade; // more of it toward the ocean side, seen edge on near the horizon
+        float far = smoothstep(0.30, 0.05, d.y), cover = smoothstep(0.22 - 0.10 * far, 0.62, a.g + 0.12 * dot(d.xz, vec2(0.5, 0.35))); cl = cover * smoothstep(0.30, 0.95, a.r * 0.80 + b.b * 0.42) * fade; // more of it toward the ocean side, seen edge on near the horizon
         cl = max(cl, (0.10 + 0.10 * a.b) * cover * fade); cl = 1.0 - exp(-1.9 * cl);
         float hg = 0.25 + 0.32 * pow(max(0.0, 0.5 + 0.5 * C), 8.0) + 0.6 * pow(max(0.0, C), 60.0);
         vec3 lit = sky_sunRGB * hg + sky_amb * 0.75; col = mix(col, max(lit, col * 1.02), cl * 0.72);

@@ -318,7 +318,7 @@ const Tex = { full: false };
     City.free(T); return pack(n, l, h, 17, gl, 'walk');
   };
   // small plain copies for roofs and the few things that want an ordinary picture
-  const greyTex = (name, v) => { const n = 256, b = field(256, 4, 6, .6), w = white(), d = new Uint8ClampedArray(n * n * 4); for (let i = 0; i < n * n; i++) { const q = v * (1 + b[i] * .06 + w[i] * .07); d[i * 4] = q; d[i * 4 + 1] = q * .997; d[i * 4 + 2] = q * .985; d[i * 4 + 3] = 255; } return upload(d, n, n, { name }); };
+  const greyTex = (name, v, flags) => { const n = flags ? 512 : 256, b = field(256, 4, 6, .6), w = white(), d = new Uint8ClampedArray(n * n * 4), h = n >> 8; for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { let q = v * (1 + b[(y >> h) * 256 + (x >> h)] * .06 + w[(y & 255) * 256 + (x * 5 + (y >> 8) * 77 & 255)] * .05); if (flags) { const e = Math.min(x & 127, 127 - (x & 127), y & 127, 127 - (y & 127)); q *= (e < 1 ? .55 : e < 2 ? .85 : e < 6 ? 1.03 : 1) * (.93 + .12 * hash(x >> 7, (y >> 7) + 40)); } d[i] = q; d[i + 1] = q * .997; d[i + 2] = q * .985; d[i + 3] = 255; } return upload(d, n, n, { name }); };
   // mown lawn seen from standing height: short blades as fine streaks, soft clumps, a little clover and dry thatch
   const grassTex = () => {
     const n = 512, w = white(), big = field(256, 4, 5, .55), clump = field(256, 32, 3, .6), d = new Uint8ClampedArray(n * n * 4);

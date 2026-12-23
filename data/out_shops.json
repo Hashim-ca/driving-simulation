@@ -1089,14 +1089,14 @@
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, on-site check 2026-04; city business registry (active)",
+"src": "OpenStreetMap, on-site check 2026-04; city business registry (active); entrance on Varney Place: FLTR Magazine 2026-11-02 and Google Maps position",
 "checked": "2026-04",
 "place": {
 "kind": 2,
-"x": 12.35,
-"z": -95.69,
-"yaw": -1.5514,
-"w": 6.4
+"x": 17.6,
+"z": -99.12,
+"yaw": -3.1389,
+"w": 3.8
 }
 },
 {

@@ -271,11 +271,11 @@ const Ground = {}; window.Ground = Ground;
     };
     // ---------- paint
     // mark: a stripe from a to b (metres), width w. k 1 white, 2 yellow, 3 green, 4 red. o0/o1: this end carries on into the next piece
-    const mark = (k, a, b, w, wear, o0 = 0, o1 = 0, part = 'paint', up = .006) => {
+    const mark = (k, a, b, w, wear, o0 = 0, o1 = 0, part = 'paint', up = k > 2 ? .005 : .018) => { // lines lie clearly above the coloured lanes: both follow the road only to within 4 mm, and would cut into each other
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .04) return; const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = [-t[1], t[0]], e = .02, W = w / 2 + e, f = o0 ? 0 : e, g = o1 ? 0 : e, P = [[-f, -W], [l + g, -W], [l + g, W], [-f, W]].map(([s, u]) => [a[0] + t[0] * s + p[0] * u, a[1] + t[1] * s + p[1] * u]);
       const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], Lt = l + f + g + (o0 ? 60 : 0) + (o1 ? 60 : 0), s0 = f + (o0 ? 60 : 0), m = [Math.floor((w + 2 * e) * 100 + .5) + clamp(wear, .01, .98), Lt]; lay('paint', P, up, (x, z) => [(x - a[0]) * p[0] + (z - a[1]) * p[1] + W, (x - a[0]) * t[0] + (z - a[1]) * t[1] + s0, m[0], m[1]], asphalt(c[0], c[1]), k, part);
     };
-    const shape = (k, P, wear, up = .010) => { const c = mid(P); lay('paint', P, up, (x, z) => [50, 50, 10000 + clamp(wear, .01, .98), 100], asphalt(c[0], c[1]), k, 'symbols'); };
+    const shape = (k, P, wear, up = k > 2 ? .008 : .020) => { const c = mid(P); lay('paint', P, up, (x, z) => [50, 50, 10000 + clamp(wear, .01, .98), 100], asphalt(c[0], c[1]), k, 'symbols'); };
     const place = (x, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return (a, b) => [x + a * c + b * s, z - a * s + b * c]; }; // a to the driver's right, b toward the driver
 
     yield; { // stripes and crossings from the map data, with repairs
@@ -587,7 +587,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
   // ---------- materials and meshes
   function* finish(app, T0) {
     const dev = app.graphicsDevice, noise = noiseTex(dev); yield;
-    const road = Tex.roadTex(), walk = Tex.walkTex(), grass = Tex.grassTex(); Ground.tex = { road: Tex.greyTex('road grey', 206), walk: Tex.greyTex('walk grey', 226), grass, noise };
+    const road = Tex.roadTex(), walk = Tex.walkTex(), grass = Tex.grassTex(); Ground.tex = { road: Tex.greyTex('road grey', 206), walk: Tex.greyTex('walk grey', 222, 1), grass, noise };
     const water = (window.Water && Water.level !== undefined ? Water.level : -.4).toFixed(2);
     const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road);
       const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = 1.0; }'); m.update(); return m; };
