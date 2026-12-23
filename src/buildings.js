@@ -114,7 +114,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   // called once the engine materials exist; safe to call twice
   Buildings.materials = mats => {
-    if (mats.iron) return; if (window.Heroes) Heroes.materials(mats); const t = ironTex(), m = mats.iron = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .35; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.alphaTest = .4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update(); Tex.slim(t, [m], 'cut');
+    if (mats.iron) return; if (window.Heroes && !mats.hero) { Heroes.materials(mats); Tex.slim(mats.hero.diffuseMap, [mats.hero], 'glass'); } const t = ironTex(), m = mats.iron = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .35; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.alphaTest = .4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update(); Tex.slim(t, [m], 'cut');
   };
 
   let K, d0, USED, H, shade; // kit, data, set of facade materials
@@ -147,7 +147,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     put(u, y, o) { return [this.x + this.tx * u + this.nx * o, y, this.z + this.tz * u + this.nz * o]; }
     ground(u, o = .6) { return City.h(this.x + this.tx * u + this.nx * o, this.z + this.tz * u + this.nz * o) + .15; }
     b(mat) { return buf(mat, this.mx, this.mz); }
-    rect(mat, u0, u1, y0, y1, o, c, uv, c2) { if (u1 - u0 < .004 || y1 - y0 < .004) return; o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
+    rect(mat, u0, u1, y0, y1, o, c, uv, c2) { if (u1 - u0 < .004 || y1 - y0 < .004) return; if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) { c = [c[0], c[1], c[2], 120]; c2 = [c2[0], c2[1], c2[2], 120]; } /* dark below, sky-coloured above: how the hand-made buildings paint a pane. light.js makes a real one of it */ o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
     up(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o1), this.at(u1, y, o1), this.at(u1, y, o0), this.at(u0, y, o0), c, uv, c, [0, 1, 0]); }
     down(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o0), this.at(u1, y, o0), this.at(u1, y, o1), this.at(u0, y, o1), c, uv, c, [0, -1, 0]); }
     side(mat, u, y0, y1, o0, o1, dir, c, uv) { const a = dir > 0 ? o1 : o0, b = dir > 0 ? o0 : o1; if (o1 > o0 && y1 > y0) u += dir * settle(0, this.tx * dir, this.tz * dir, (this.x * this.tx + this.z * this.tz + u) * dir, dir > 0 ? -(this.x * this.nx + this.z * this.nz + o1) : this.x * this.nx + this.z * this.nz + o0, o1 - o0, y0, y1); this.b(mat).quad(this.at(u, y0, a), this.at(u, y0, b), this.at(u, y1, b), this.at(u, y1, a), c, uv, c, [this.tx * dir, 0, this.tz * dir]); }
@@ -198,7 +198,17 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   // plain wall with the blank picture at a constant scale, so brick courses stay the right size
   const BLANK = { brick: 'brick_blank', pbrick: 'flat_blank', conc: 'conc_blank', flat: 'flat_blank', panel: 'flat_blank', siding: 'flat_blank', corr: 'corr_blank', glass: 'flat_blank' };
-  function plainWall(F, pat, u0, u1, y0, y1, o, wall, dirt = 1, sh = 0) { const key = BLANK[pat] || 'flat_blank', p = key.split('_')[0], c = tint(p, wall); F.rect('f_' + key, u0, u1, y0, y1, o, dirt === 1 ? c : shade(c, dirt), [(u0 + sh) / 20, y0 / 14.4, (u1 + sh) / 20, y1 / 14.4], c); }
+  function plainWall(F, pat, u0, u1, y0, y1, o, wall, dirt = 1, sh = 0) { const key = BLANK[pat] || 'flat_blank', p = key.split('_')[0], c = tint(p, wall); F.rect('f_' + key, u0, u1, y0, y1, o, dirt === 1 ? c : shade(c, dirt), [(u0 + sh) / 20, y0 / 14.4, (u1 + sh) / 20, y1 / 14.4], c);  fixtures(F, u0, u1, y0, y1, o, wall); }
+  // what hangs on a big bare wall: a downpipe, a meter box with its conduit, a lamp, a camera, a louvre. Kept to the ends and off the shopfronts. GUESS, all of it
+  function fixtures(F, u0, u1, y0, y1, o, wall) {
+    const w = u1 - u0; if (w < 5 || o > .1 || !prime(F)) return; const m = (u0 + u1) / 2, g = F.ground(m); if (y0 > g + .6 || y1 - g < 4.6) return; const r = stream(F.mx * 3.1 + F.mz * 7.7 + u0 * 11), B = F.b('plain'), s = r() < .5 ? 1 : -1, end = s > 0 ? u0 : u1, U = d => end + s * d, top = Math.min(y1 - .15, g + 14), pc = r() < .6 ? shade(wall, .86) : [128, 130, 130], line = (a, b, rr, c, n = 5) => K.cyl(B, F.at(a[0], a[1], o + a[2]), F.at(b[0], b[1], o + b[2]), rr, rr, n, c, false);
+    const free = u => { const p = F.at(u, 0, 0); return !(d0.shops || []).some(q => Math.hypot(q[0] / 100 - p[0], q[1] / 100 - p[2]) < q[3] / 200 + .7); }; if (!free(U(.5)) || !free(U(1.7))) return;
+    line([U(.42), g + .12, .07], [U(.42), top, .07], .052, pc, 6); F.block('plain', U(.42) - .14, U(.42) + .14, top - .02, top + .2, o, o + .2, pc); for (let y = g + 1.6; y < top; y += 3) F.block('plain', U(.42) - .08, U(.42) + .08, y, y + .04, o, o + .125, shade(pc, .8), 'lr'); // downpipe with its hopper
+    const by = g + 1.15 + r() * .3, bx = U(1.05), grey = [146, 149, 148]; F.block('plain', bx - .2, bx + .2, by, by + .62, o, o + .17, grey, 'b'); F.rect('plain', bx - .13, bx + .13, by + .3, by + .52, o + .173, [70, 74, 76]); if (r() < .6) F.block('plain', U(1.5) - .12, U(1.5) + .12, by + .1, by + .46, o, o + .11, shade(grey, .9), 'b');
+    const ly = Math.min(y1 - .6, g + 4.1 + r() * .5); line([bx, by + .6, .04], [bx, ly, .04], .016, shade(grey, .92), 4); const lx = Math.min(u1 - .6, Math.max(u0 + .6, U(1.05 + Math.min(w * .4, 3.4)))); if (free(lx)) { line([bx, ly, .04], [lx, ly, .04], .016, shade(grey, .92), 4); F.block('plain', lx - .15, lx + .15, ly - .1, ly + .1, o, o + .16, [52, 54, 56], 'b'); F.down('plain', lx - .13, lx + .13, ly - .1, o + .02, o + .15, [226, 226, 214]); }
+    if (r() < .55) { const cx = U(.85), cy = g + 3.55; F.block('plain', cx - .05, cx + .05, cy, cy + .1, o, o + .22, [222, 224, 224], 'b'); K.cyl(B, F.at(cx, cy, o + .22), F.at(cx, cy - .11, o + .22), .075, .045, 6, [38, 40, 42]); } // camera under its bracket
+    if (w > 8 && r() < .7) { const vx = U(w * (.55 + r() * .25)), vy = g + 3.0 + r() * 1.2; if (free(vx)) { F.block('plain', vx - .5, vx + .5, vy, vy + .7, o, o + .05, shade(wall, .72), 'f'); F.rect('iron', vx - .46, vx + .46, vy + .04, vy + .66, o + .052, shade(wall, .8), rowUv('louvre', 0, .92)); } }
+  }
 
   // ---------- street level: bays of doors, sash, roll-ups between the shopfronts that shops.js draws
   function module(F, name, a, b, top, g, wall, mat, flat) {
@@ -563,7 +573,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   // ---------- the city
   Buildings.build = function* (d, kit, used) {
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
-    K = kit; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
+    K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
     if (!Buildings.hook || Plants.materials !== Buildings.hook) { const pm = Plants.materials; Buildings.hook = Plants.materials = m => { if (pm) pm.call(Plants, m); Buildings.materials(m); }; } // until city.js calls Buildings.materials itself
     d.b.forEach((b, i) => { const ed = b[8]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, a = 0; for (const e of ed) { x0 = Math.min(x0, e[0]); x1 = Math.max(x1, e[0]); z0 = Math.min(z0, e[1]); z1 = Math.max(z1, e[1]); a += (e[0] * e[3] - e[2] * e[1]) / 2e4; } list.push({ b, i, x0: x0 / 100, x1: x1 / 100, z0: z0 / 100, z1: z1 / 100, area: Math.abs(a), top: b[3] / 100, id: d.bid && d.bid[i] || null, trim: d.trim ? d.trim[i] : -1 }); });
     const inside = (q, x, z) => { if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) return false; let c = false; for (const e of q.b[8]) { const ax = e[0] / 100, az = e[1] / 100, bx = e[2] / 100, bz = e[3] / 100; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
