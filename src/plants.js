@@ -81,7 +81,7 @@ const Plants = {}; window.Plants = Plants;
     S('twFine', { twig: [104, 90, 78], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     S('twUp', { twig: [112, 98, 80], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
-    S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .52, L: 22, per: 11, behind: 1, cols: [[48, 64, 34], [58, 74, 38], [40, 54, 30], [72, 86, 46]] });
+    S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .52, L: 17, per: 15, behind: 1, cols: [[48, 62, 36], [57, 71, 41], [40, 53, 32], [68, 81, 47]] });
     S('lfMagnolia', { twig: [96, 82, 66], tw: 6, dep: 1, kids: 6, kind: 'oval', w: .42, L: 58, per: 5, behind: .8, cols: [[42, 58, 32], [52, 70, 38], [36, 50, 28], [60, 76, 44], [46, 62, 34], [54, 70, 38], [40, 56, 30], [96, 72, 46]] });
     S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .36, L: 33, per: 9, t0: .3, behind: .7, cols: [[74, 90, 46], [88, 102, 52], [60, 74, 38], [108, 116, 60]] });
     S('lfPitto', { twig: [96, 86, 70], tw: 4, dep: 1, kids: 8, kind: 'oval', w: .4, L: 34, per: 7, behind: .8, cols: [[62, 80, 42], [74, 92, 48], [50, 66, 36], [90, 102, 54]] });
@@ -332,7 +332,7 @@ const Plants = {}; window.Plants = Plants;
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
       #endif
       plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
-      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.32, 0.34, 0.0) * plLeaf * b * b * b; // lit from behind: warmer and brighter
+      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.20, 0.24, 0.0) * plLeaf * b * b * b; // lit from behind: warmer and brighter
     }`;
   // leaves scatter light round their edges and let some through
   const LAMBERT = `
@@ -358,12 +358,12 @@ const Plants = {}; window.Plants = Plants;
   let S = null; // everything update() needs
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, 1, 0], M: [['M1', 'M2'], 1, 1, 0], B: [['B1', 'B2'], 1, 1, 0], T: [['B1', 'B2'], .85, .8, 0], V: [['V'], 1, 1, 0], X: [['X'], 1, 1, 0], O: [['O'], .9, 1, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, 1, 0] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, .60, -.22], M: [['M1', 'M2'], 1, .74, -.12], B: [['B1', 'B2'], 1, .72, -.10], T: [['B1', 'B2'], .85, .62, -.14], V: [['V'], 1, .70, -.15], X: [['X'], 1, .68, -.16], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, 1, 0] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
   // whole rows measured the same way: [x0, x1, z0, z1, species codes, crown width, least height]
-  const ROWS = [[560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
+  const ROWS = [[5, 14, -196, -172, 'F', 9.4, 10], [-64, -46, -76, -68, 'F', 9.6, 13], [560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
   const LITTER = { P: [70, 0, 1, 'A'], E: [24, 3, 3, 'B'], Q: [80, 0, 1, 'A'], C: [26, 2, 3, 'B'], G: [170, 2, 2, 'A'], R: [60, 3, 3, 'A'], L: [20, 3, 1, 'B'], K: [44, 0, 0, 'B'], M: [15, 1, 1, 'B'], B: [8, 2, 1, 'B'], F: [9, 2, 3, 'B'], H: [10, 0, 3, 'B'], W: [16, 3, 3, 'B'] }; // count, first and last picture, sheet
   Plants.build = function* (d, kit) {
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf, dev = City.app.graphicsDevice;
@@ -387,7 +387,7 @@ const Plants = {}; window.Plants = Plants;
     const trees = [], marks = [], wells = [], shrubs = [], out = { moved: 0, dropped: 0, empty: 0 };
     const plant = (x, z, code, well, hh, r, yard, crown) => {
       for (const [x0, x1, z0, z1, c, w, h1] of ROWS) if (c.includes(code) && x > x0 && x < x1 && z > z0 && z < z1) { crown = crown || w * (.9 + (r * 19 % 1) * .2); hh = max(hh, h1 * (.88 + (r * 23 % 1) * .24)); break; }
-      const [names, hf, tint, warm] = PLANT[code] || PLANT.L, name = names[floor(r * 97) % names.length], m = CODES.indexOf(name), M = models[m], sc = crown ? crown / 2 / M.r : 0, sy = max(hh * hf / M.h, sc * .62), k = kerb(x, z, 7), w = wall(x, z, 7), inPark = x > 55 && x < 220 && z > -173 && z < -146, sx = sc || sy * (.92 + (r * 13 % 1) * .2) * (inPark ? 1.05 : 1), y = City.ground(x, z) - (yard ? 0 : .02);
+      const [names, hf, tint, warm] = PLANT[code] || PLANT.L, name = names[floor(r * 97) % names.length], m = CODES.indexOf(name), M = models[m], sc = crown ? crown / 2 / M.r : 0, sy = max(hh * hf / M.h, sc * .62), k = kerb(x, z, 7), w = wall(x, z, 7), inPark = x > 55 && x < 220 && z > -173 && z < -146, sx = sc || sy * (.92 + (r * 13 % 1) * .2) * (inPark ? 1.05 : code === 'F' ? 1.28 : 1), y = City.ground(x, z) - (yard ? 0 : .02);
       const e = [0, 0, 0, 0], palmy = /[DNU]/.test(code); if (w && !palmy) { const lim = max(.8, w[2] - (w[2] > 2.2 ? 1.15 : .45)); if (lim < M.r * sx * 1.25) { e[0] = w[0] / lim; e[1] = w[1] / lim; } } if (k && !palmy && !inPark) { const lim = max(.45, k[2]); e[2] = k[0] / lim; e[3] = k[1] / lim; }
       const T = { x, y, z, yaw: r * 6.2832, sx, sy, tint: tint * (.9 + (r * 31 % 1) * .2), warm: warm + ((r * 57 % 1) - .5) * .16, e, m, code, k, h: M.h * sy, r }; trees.push(T); addPost(x, z, palmy ? (code === 'D' ? .42 : code === 'N' ? .22 : .13) : max(.14, SPEC[name].rt * sy * 1.1));
       if (well !== 'g' && well !== 'y' && !yard) wells.push([x, z, well, k, code, r]); if (!/[NU]/.test(code)) { const full = /[FMBTVXO]/.test(code); for (let i = 0; i < (full ? 14 : 3); i++) { const a = i * 2.4 + r * 6, q = sqrt((i + .5) / (full ? 14 : 3)) * M.r * sx * .85; marks.push(x + cos(a) * q, y + T.h * (.72 + .25 * cos(i)), z + sin(a) * q); } }
