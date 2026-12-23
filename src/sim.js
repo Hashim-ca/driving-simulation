@@ -452,7 +452,7 @@ const Sim = {};
     else if (q.mode === 'line') queue(q, dt, base);
     else if (q.mode === 'pick') pickup(q, dt, base);
     else if (q.mode === 'with') beside(q, base);
-    else if (q.mode === 'in' || q.mode === 'out') { const o = q.door || q.L; if (q.mode === 'in') { W.tx = o.x; W.tz = o.z; } else { q.L.at(q.d, tmp); W.tx = tmp[0]; W.tz = tmp[1]; } W.go = base * .85; q.t += dt; if (hypot(W.tx - q.x, W.tz - q.z) < .4 || q.t > 9) { if (q.mode === 'in' && r > NEAR) { q.on = false; q.door = null; return; } q.door = null; q.mode = 'loop'; } }
+    else if (q.mode === 'in' || q.mode === 'out') { const o = q.door || q.L; if (q.mode === 'in') { W.tx = o.x; W.tz = o.z; } else { q.L.at(q.d, tmp); W.tx = tmp[0]; W.tz = tmp[1]; } W.go = base * .85; q.t += dt; if (hypot(W.tx - q.x, W.tz - q.z) < .4 || q.t > 9) { if (q.mode === 'in' && r > NEAR && (r > 82 || unseen(q.x, q.z, P))) { q.on = false; q.door = null; return; } q.door = null; q.mode = 'loop'; } }
 
     if (q.mode !== 'cross' && !q.held && q.mode !== 'scene' && !q.line && !(q.lead && q.lead.mode === 'cross') && q.fear <= 0 && !kerbed(q.x, q.z)) { if ((q.lost = (q.lost || 0) + dt) > 9 && unseen(q.x, q.z, P)) { q.lost = 0; place(q, P, true); return; } } else q.lost = 0; // could not find the way back to the pavement
     meet(q, dt, cx, cz);

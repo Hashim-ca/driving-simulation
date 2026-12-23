@@ -161,7 +161,7 @@ const Ground = {}; window.Ground = Ground;
 
     // ---------- curb ramps where marked crossings meet a kerb, and driveways at garages
     const ramps = [], dipG = new Grid(4);
-    const addRamp = (x, z, n, w, f, D, H0, dome) => { if (ramps.some(r => Math.hypot(r.x - x, r.z - z) < (r.w + w) / 2 + .5)) return; const r = { x, z, n, w: w / 2, a: w / 2 + f, f, D, H0, dome }; ramps.push(r); dipG.add(x - 3.4, z - 3.4, x + 3.4, z + 3.4, r); };
+    const addRamp = (x, z, n, w, f, D, H0, dome) => { if (Math.hypot(x - 502.6, z - 153.6) < 1.6 /* this kerb is drawn whole, a dip would only sink the feet */ || ramps.some(r => Math.hypot(r.x - x, r.z - z) < (r.w + w) / 2 + .5)) return; const r = { x, z, n, w: w / 2, a: w / 2 + f, f, D, H0, dome }; ramps.push(r); dipG.add(x - 3.4, z - 3.4, x + 3.4, z + 3.4, r); };
     Ground.dip = dipper(dipG.m);
     if (mine) for (const [X1, Z1, X2, Z2] of d.x || []) for (const s of [1, -1]) {
       const a = s > 0 ? [C(X1), C(Z1)] : [C(X2), C(Z2)], b = s > 0 ? [C(X2), C(Z2)] : [C(X1), C(Z1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; let best = null;
