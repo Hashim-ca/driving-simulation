@@ -79,5 +79,7 @@ if (process.argv[2] === 'map') {
 { // a // comment on the last line of a shader text swallows whatever is joined on behind it, and the sky or the water is gone
   const fs = require('fs'), D = require('path').join(__dirname, '../src'), hit = []; for (const f of fs.readdirSync(D).filter(f => f.endsWith('.js'))) for (const s of fs.readFileSync(D + '/' + f, 'utf8').match(/`[^`]*`/g) || []) if (/(vec[234]|float|uniform|void main)/.test(s) && /;[^\n]*[^:]\/\/[^\n]*`$/.test(s)) hit.push(f + ': ' + s.slice(-60));
   if (hit.length) console.log(hit.join('\n')); ok('shader texts that end in a comment', hit.length, 0, 0);
+  // the engine takes in a line that declares two uniforms as one, and every car, or whatever wears that shader, is gone
+  const two = []; for (const f of fs.readdirSync(D).filter(f => f.endsWith('.js'))) for (const s of fs.readFileSync(D + '/' + f, 'utf8').match(/uniform\s+(?:(?:lowp|mediump|highp)\s+)?(?:float|int|vec[234]|mat[234]|sampler\w+)\s+[^;`]*,[^;`]*;/g) || []) two.push(f + ': ' + s.slice(0, 90)); if (two.length) console.log(two.join('\n')); ok('lines that declare two uniforms', two.length, 0, 0);
 }
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exitCode = bad ? 1 : 0;
