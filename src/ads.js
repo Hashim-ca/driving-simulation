@@ -374,9 +374,9 @@ const Ads = {}; window.Ads = Ads;
   // thin cloth lets the light through, so most of its colour is its own and both sides read alike from everywhere; the plane is lifted a little too, or its belly is black against the sky
   const CLOTH = (q, map) => { q.diffuseMap = q.emissiveMap = map; q.diffuse = new pc.Color(.38, .38, .38); q.emissive = new pc.Color(1, 1, 1); q.emissiveIntensity = .86; q.emissiveVertexColor = true; q.gloss = .1; }, HULL = q => { q.gloss = .55; q.emissive = new pc.Color(1, 1, 1); q.emissiveIntensity = .3; q.emissiveVertexColor = true; q.opacityVertexColor = true; q.opacityVertexColorChannel = 'a'; q.blendType = pc.BLEND_NORMAL; };
   Ads.mats = (m, end) => { const c = m.shaderChunks.glsl; c.set('litUserDeclarationVS', 'uniform vec4 tw;\nuniform vec4 tw_l;'); c.set('litUserMainEndVS', end); m.shaderChunksVersion = '2.24'; m.update(); };
-  Ads.finish = (std, root) => { // called with the other materials
+  Ads.finish = function* (std, root) { // called with the other materials
     if (!Ads.buf || !Ads.buf.i.length) return; const sheet = (real, bias) => std(m => { m.diffuseMap = Tex.tex(Ads.paint(real), null, { clamp: 1, name: real ? 'ads-real' : 'ads' }); m.gloss = .22; m.depthBias = m.slopeDepthBias = bias; });
-    const m = sheet(false, -1), mr = sheet(true, -2); const cloth = std(q => CLOTH(q, m.diffuseMap)), hull = std(HULL); Ads.mats(cloth, TOWVS); Ads.mats(hull, BLADES); Tex.slim(m.diffuseMap, [m, cloth]); Tex.slim(mr.diffuseMap, [mr]);
+    const m = sheet(false, -1); yield; const mr = sheet(true, -2); yield; const cloth = std(q => CLOTH(q, m.diffuseMap)), hull = std(HULL); Ads.mats(cloth, TOWVS); Ads.mats(hull, BLADES); Tex.slim(m.diffuseMap, [m, cloth]); Tex.slim(mr.diffuseMap, [mr]);
     for (const [n, b, q] of [['ads', Ads.buf, m], ['ads-real', Ads.bufR, mr]]) { const e = new pc.Entity(n); e.addComponent('render', { meshInstances: [City.meshFrom(b, q)], castShadows: false }); root.addChild(e); City.freeBuf(b); } Ads.buf = Ads.bufR = null; movers(root, cloth, mr, hull);
   };
 }
