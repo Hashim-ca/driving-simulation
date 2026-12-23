@@ -37,7 +37,7 @@ const Light = {}; window.Light = Light;
   Light.DECL = `
     #ifndef LT_DECL
     #define LT_DECL
-      uniform sampler2D lt_g; uniform highp sampler3D lt_w; uniform vec4 lt_gr; uniform vec4 lt_wr; uniform vec3 lt_sky; uniform vec3 lt_sun; float ltOpen = 1.0; vec4 ltC = vec4(0.0);
+      uniform sampler2D lt_g; uniform highp sampler3D lt_w; uniform vec4 lt_gr; uniform vec4 lt_wr; uniform vec3 lt_sky; uniform vec3 lt_sun; float ltOpen = 1.0; vec3 ltBack = vec3(0.0); vec4 ltC = vec4(0.0);
       vec2 ltAt(vec3 p, vec3 n, float h) {
         vec2 g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg, w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; g = mix(g, g * g, 0.45) * vec2(1.32, 0.50); w = mix(w, w * w, 0.45) * vec2(1.32, 0.50); // not quite the square: an eye in the shade opens
         vec2 u = mix(g, vec2(max(g.x, 1.05), g.y * 0.6), smoothstep(0.8, 16.0, h)), d = vec2(w.x * 0.22, w.y * 0.8 + g.y * 0.3); return mix(w, n.y > 0.0 ? u : d, n.y * n.y);
@@ -50,7 +50,7 @@ const Light = {}; window.Light = Light;
           vec4 c = skyCity(p, n);
         #endif
         float h = p.y - c.a - 0.15; vec2 e = ltAt(p, n, h); e *= 1.0 - 0.38 * (1.0 - abs(n.y)) * exp(-7.0 * max(h, 0.0)); // the last hand's breadth above the pavement
-        ltOpen = mix(0.22, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); return lt_sky * e.x + lt_sun * e.y * vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4));
+        ltOpen = mix(0.22, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 b = lt_sun * e.y * vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4)); ltBack = b * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + b; // ltBack: what a pane sees instead of the sky, the walls across the street
       }
     #endif`;
 
