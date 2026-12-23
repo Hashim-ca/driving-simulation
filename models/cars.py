@@ -1342,7 +1342,7 @@ def av_steer():
     for x in (-1, 1): cbox(m, 'matte', (x * .112, .008, -.004), (.11, .018, .034), dim(SEATD, .7), .006)
     cbox(m, 'matte', (0, .010, -.095), (.042, .016, .09), dim(SEATD, .7), .005); return m
 def av_pax(i=0):
-    m = Mesh(); av_rider(m, (0, 0, 0), 1, PAINT, *((lin('#1d1613'), lin('#9c7053')), (lin('#4a3324'), lin('#c39a7d')))[i], phone=not i); return m
+    m = Mesh(); av_rider(m, (0, 0, 0), 1, PAINT, *((lin('#1b1a1a'), lin('#8a7467')), (lin('#3d342e'), lin('#a89488')))[i], phone=not i); return m
 def av_dirt(m, b, r, seed=3):
     """What a week of streets leaves: brake dust on the wheels, road film low down and behind the wheels, thinner towards the waist."""
     rg = np.random.default_rng(seed); w = rg.uniform(-6, 6, (3, 3)); D = np.array([.20, .172, .138])

@@ -63,7 +63,7 @@ const Animals = {}; window.Animals = Animals;
   }
 
   // ---------- the shared dynamic mesh
-  const VMAX = 10000, IMAX = 45000, STRIDE = 20; let vb, ib, mesh, meshI, f32, i8, u8, u16, nv = 0, ni = 0;
+  const VMAX = 10000, IMAX = 45000, STRIDE = 20; let vb, ib, mesh, meshI, f32, i8, u8, u16, nv = 0, ni = 0, list = 0, sent = -1; // list: a number for which shapes are in the mesh, in order
   const kinds = {};
   function dynamicMesh() {
     const dev = app.graphicsDevice, fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }]);
@@ -78,7 +78,7 @@ const Animals = {}; window.Animals = Animals;
     const e = r.instantiateRenderEntity(); for (const c of e.findComponents('render')) for (const mi of c.meshInstances) {
       const p = [], n = [], u = [], col = [], ix = []; mi.mesh.getPositions(p); mi.mesh.getNormals(n); mi.mesh.getUvs(0, u); mi.mesh.getColors(col); mi.mesh.getIndices(ix); const N = p.length / 3, cs = col.length / N, big = col.reduce((a, b) => Math.max(a, b), 0), dv = big > 256 ? 65535 : big > 1.01 ? 255 : 1, part = i => Math.floor(u[i * 2] * 16), ord = Array.from({ length: N }, (_, i) => i).sort((a, b) => part(a) - part(b)), inv = new Uint16Array(N); ord.forEach((v, i) => inv[v] = i);
       const s = { n: N, p: new Float32Array(N * 3), q: new Float32Array(N * 3), i: Uint16Array.from(ix, v => inv[v]), start: new Array(9).fill(0), c: [] }; ord.forEach((v, i) => { for (let k = 0; k < 3; k++) { s.p[i * 3 + k] = p[v * 3 + k]; s.q[i * 3 + k] = n[v * 3 + k]; } s.start[part(v) + 1]++; }); for (let k = 1; k < 9; k++) s.start[k] += s.start[k - 1];
-      const name = c.entity.name, tints = TINT[name.split('_')[0]] || [[1, 1, 1]]; for (const t of tints) { const a = new Uint8Array(N * 4); ord.forEach((v, i) => { for (let k = 0; k < 3; k++) a[i * 4 + k] = srgb(Math.min(1, col[v * cs + k] / dv * t[k])); a[i * 4 + 3] = 255; }); s.c.push(a); } kinds[name] = s;
+      const name = c.entity.name, tints = TINT[name.split('_')[0]] || [[1, 1, 1]]; for (const t of tints) { const a = new Uint8Array(N * 4); ord.forEach((v, i) => { for (let k = 0; k < 3; k++) a[i * 4 + k] = srgb(Math.min(1, col[v * cs + k] / dv * t[k])); a[i * 4 + 3] = 255; }); s.c.push(a); } kinds[name] = s; s.id = Object.keys(kinds).length;
     } e.destroy();
   }
   // 3x4 matrices: columns x y z then translation
@@ -93,7 +93,7 @@ const Animals = {}; window.Animals = Animals;
   function emit(s, tint) {
     if (nv + s.n > VMAX || ni + s.i.length > IMAX) return; const c = s.c[tint % s.c.length], P = s.p, Q = s.q;
     for (let k = 0; k < 8; k++) { const m = M8[k], sc = 127 / (Math.hypot(m[0], m[1], m[2]) || 1); for (let i = s.start[k], e = s.start[k + 1]; i < e; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = Q[i * 3], b = Q[i * 3 + 1], g = Q[i * 3 + 2], o = (nv + i) * 5, w = o * 4 + 12; f32[o] = m[0] * x + m[3] * y + m[6] * z + m[9]; f32[o + 1] = m[1] * x + m[4] * y + m[7] * z + m[10]; f32[o + 2] = m[2] * x + m[5] * y + m[8] * z + m[11]; i8[w] = (m[0] * a + m[3] * b + m[6] * g) * sc; i8[w + 1] = (m[1] * a + m[4] * b + m[7] * g) * sc; i8[w + 2] = (m[2] * a + m[5] * b + m[8] * g) * sc; u8[w + 4] = c[i * 4]; u8[w + 5] = c[i * 4 + 1]; u8[w + 6] = c[i * 4 + 2]; u8[w + 7] = 255; } }
-    const I = s.i; for (let i = 0; i < I.length; i++) u16[ni + i] = I[i] + nv; nv += s.n; ni += I.length;
+    const I = s.i; for (let i = 0; i < I.length; i++) u16[ni + i] = I[i] + nv; nv += s.n; ni += I.length; list = Math.imul(list ^ s.id, 16777619);
   }
   const same = a => { for (const k of a) M8[k].set(M8[0]); };
   // is it worth drawing, and how finely
@@ -301,7 +301,7 @@ const Animals = {}; window.Animals = Animals;
     g.ring ? RP.copy(g.ring.getPosition()) : RP.set(g.x, g.y + .4, g.z); const dx = RP.x - hx, dy = RP.y - hy, dz = RP.z - hz, D = Math.hypot(dx, dy, dz); if (D > 3) return; const want = Math.min(1.75, D * 1.10 + .10); g.L = g.L ? mix(g.L, want, .06) : want; const slack = Math.max(0, g.L - D), sag = Math.min(.42, Math.sqrt(slack * D * .375)), n = r < 14 ? 12 : 6, w = Math.max(.0055, r * .0007), W = 3, k0 = nv; if (nv + (n + 1) * W > VMAX || ni + n * W * 6 > IMAX) return;
     const hd = Math.hypot(dx, dz) || 1, sx = dz / hd, sz = -dx / hd, c = g.leash, bow = sag * clamp(1 - hd / D * 1.3, 0, 1) * .7, bx = Math.sin(g.yaw) * bow, bz = Math.cos(g.yaw) * bow; // a short, steep leash bows back over the shoulders instead of down
     for (let i = 0; i <= n; i++) { const t = i / n, y = hy + dy * t - sag * 4 * t * (1 - t), u1 = 4 * t * (1 - t), x = hx + dx * t + bx * u1, z = hz + dz * t + bz * u1, fl = Math.max(City.h(x, z) + .02, y); for (let j = 0; j < W; j++) { const a = j / W * TAU, u = Math.cos(a), v = Math.sin(a), o = nv * 5, b = o * 4 + 12; f32[o] = x + sx * u * w; f32[o + 1] = fl + v * w; f32[o + 2] = z + sz * u * w; i8[b] = sx * u * 127; i8[b + 1] = v * 127; i8[b + 2] = sz * u * 127; u8[b + 4] = c[0]; u8[b + 5] = c[1]; u8[b + 6] = c[2]; u8[b + 7] = 255; nv++; } }
-    for (let i = 0; i < n; i++) for (let j = 0; j < W; j++) { const a = k0 + i * W + j, b = k0 + i * W + (j + 1) % W; u16[ni++] = a; u16[ni++] = b; u16[ni++] = b + W; u16[ni++] = a; u16[ni++] = b + W; u16[ni++] = a + W; }
+    for (let i = 0; i < n; i++) for (let j = 0; j < W; j++) { const a = k0 + i * W + j, b = k0 + i * W + (j + 1) % W; u16[ni++] = a; u16[ni++] = b; u16[ni++] = b + W; u16[ni++] = a; u16[ni++] = b + W; u16[ni++] = a + W; } list = Math.imul(list ^ 1000 + n, 16777619);
   }
 
   // ---------- setup and frame
@@ -315,12 +315,12 @@ const Animals = {}; window.Animals = Animals;
   };
   let started = false;
   Animals.step = function (dt, P, camPos, state) {
-    if (!ready || !window.Sim && typeof Sim === 'undefined') return; dt = Math.min(dt, .066); time += dt; nv = ni = 0; cam = cam || app.root.findByName('cam'); cx = camPos.x; cy = camPos.y; cz = camPos.z; if (cam) { const f = cam.forward, l = Math.hypot(f.x, f.z) || 1; fwd.x = f.x / l; fwd.z = f.z / l; }
+    if (!ready || !window.Sim && typeof Sim === 'undefined') return; dt = Math.min(dt, .066); time += dt; nv = ni = 0; list = 2166136261; cam = cam || app.root.findByName('cam'); cx = camPos.x; cy = camPos.y; cz = camPos.z; if (cam) { const f = cam.forward, l = Math.hypot(f.x, f.z) || 1; fwd.x = f.x / l; fwd.z = f.z / l; }
     if (!started) { started = true; flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 7, i ? 60 : 17, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else { spawnGull(g, P); g.x = P.x + rng(-50, 50); g.z = P.z + rng(-50, 50); g.y = Math.max(rng(16, 30), roof(g.x, g.z) + 6); } }); }
     if (Math.hypot(P.x - (Animals.lx ?? P.x), P.z - (Animals.lz ?? P.z)) > 30) { flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 8, i ? 60 : 20, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else spawnGull(g, P); }); } Animals.lx = P.x; Animals.lz = P.z; // the car was moved
     if ((wt -= dt) < 0) { wt = .5; nearWater = false; for (const s of shore) if (Math.abs(s.x - P.x) < 190 && Math.abs(s.z - P.z) < 190) { nearWater = true; break; } }
     for (const g of dogs) dogStep(g, dt, P); pigeons(dt, P, state); gullStep(dt, P); if (nearWater) { pelicans(dt, P); cormorants(dt, P); sealStep(dt, P); }
-    mesh.primitive[0].count = ni; meshI.visible = ni > 0; if (ni) { vb.unlock(0, nv * STRIDE); ib.unlock(0, (ni * 2 + 3) & ~3); } Animals.stats = { tris: ni / 3, verts: nv };
+    mesh.primitive[0].count = ni; meshI.visible = ni > 0; if (ni) { vb.unlock(0, nv * STRIDE); if (list !== sent) { sent = list; ib.unlock(); } } /* the triangle list goes whole, and only when it is another one: sent in part, Safari waits for the graphics chip in the middle of the picture to read it back */ Animals.stats = { tris: ni / 3, verts: nv };
   };
   Animals.debug = { lamps, ledges, inWater, sit, spawnGull, settle, adopt, dogs, flocks, gulls, pel, seals, corm, piles, shore, kinds, flush: P => flocks.forEach(f => flush(f, P, P)), roof: (x, z) => roof(x, z) };
 }
