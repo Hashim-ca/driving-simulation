@@ -81,7 +81,7 @@ const Plants = {}; window.Plants = Plants;
     S('twFine', { twig: [104, 90, 78], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     S('twUp', { twig: [112, 98, 80], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
-    S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .52, L: 22, per: 11, behind: 1, cols: [[48, 64, 34], [58, 74, 38], [40, 54, 30], [72, 86, 46]] });
+    S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .52, L: 17, per: 15, behind: 1, cols: [[48, 62, 36], [57, 71, 41], [40, 53, 32], [68, 81, 47]] });
     S('lfMagnolia', { twig: [96, 82, 66], tw: 6, dep: 1, kids: 6, kind: 'oval', w: .42, L: 58, per: 5, behind: .8, cols: [[42, 58, 32], [52, 70, 38], [36, 50, 28], [60, 76, 44], [46, 62, 34], [54, 70, 38], [40, 56, 30], [96, 72, 46]] });
     S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .36, L: 33, per: 9, t0: .3, behind: .7, cols: [[74, 90, 46], [88, 102, 52], [60, 74, 38], [108, 116, 60]] });
     S('lfPitto', { twig: [96, 86, 70], tw: 4, dep: 1, kids: 8, kind: 'oval', w: .4, L: 34, per: 7, behind: .8, cols: [[62, 80, 42], [74, 92, 48], [50, 66, 36], [90, 102, 54]] });
@@ -220,7 +220,7 @@ const Plants = {}; window.Plants = Plants;
   // ---------- palms
   function palm(kind) {
     seed(kind === 'D' ? 501 : 777); const hi = new Geo(), lo = new Geo(), queen = kind === 'U', big = kind === 'D', date = big || queen, h = big ? 11 : queen ? 4.6 : 14, yc = big ? 8.6 : queen ? 3.5 : 12.6, one = () => 1; const bend = p => pow(clamp(p[1] / h, 0, 1), 2) * (date ? .1 : .22), lx = date ? .1 : .35, line = n => Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [lx * t * t, i ? t * yc : -.15, lx * .4 * t * t]; });
-    const rt = queen ? (t => .10 + .05 * Math.exp(-t * 12)) : date ? (t => t < .06 ? .47 : t > .82 ? mix(.37, .52, (t - .82) / .18) : .37 + .03 * sin(t * 17)) : (t => .15 + .13 * Math.exp(-t * 9) + .02 * (1 - t)); for (const [B, n, sd] of [[hi, queen ? 7 : date ? 16 : 14, big ? 12 : 8], [lo, 8, 8]]) tube(B, line(n), i => rt(i / (n - 1)), sd, big ? 'palm' : 'smooth', () => date ? .95 : .88, bend, date ? .3 : .5);
+    const rt = queen ? (t => .10 + .05 * Math.exp(-t * 12)) : date ? (t => t < .06 ? .47 : t > .82 ? mix(.37, .52, (t - .82) / .18) : .37 + .03 * sin(t * 17)) : (t => .25 + .17 * Math.exp(-t * 8) + .05 * (1 - t) + (t > .9 ? .07 * (t - .9) / .1 : 0)); for (const [B, n, sd] of [[hi, queen ? 7 : date ? 16 : 14, big ? 12 : 8], [lo, 8, 8]]) tube(B, line(n), i => rt(i / (n - 1)), sd, big ? 'palm' : 'smooth', () => date ? .95 : .88, bend, date ? .3 : .5);
     hi.lines.push([line(6), big ? .38 : queen ? .1 : .17]); const top = [lx, yc, lx * .4];
     if (date) { // the trimmed "pineapple" of old leaf bases under the crown
       if (big) for (const [B, n] of [[hi, 12], [lo, 12]]) { const Y = [-1.15, -.55, .1, .75], Q = [.40, .66, .70, .3], [X0, Y0] = cellXY(CELL.stub), row = Y.map((y, j) => Array.from({ length: n + 1 }, (_, q) => { const a = q / n * 6.2832, N = [cos(a), .1, sin(a)]; return B.v([top[0] + N[0] * Q[j], top[1] + y, top[2] + N[2] * Q[j]], N, (X0 + 3 + 250 * (q / n * 3 % 1.0001)) / AW, (Y0 + 250 - j / 3 * 244) / AH, mix(1, .5, j / 3), .1); })); for (let j = 0; j < 3; j++) for (let q = 0; q < n; q++) B.i.push(row[j][q], row[j + 1][q], row[j + 1][q + 1], row[j][q], row[j + 1][q + 1], row[j][q + 1]); }
@@ -229,14 +229,14 @@ const Plants = {}; window.Plants = Plants;
         const W = big ? .62 : .42; let last; for (let i = 0; i <= segs; i++) { const t = i / segs, u = (FX + 2 + t * 508) / AW, c = P0[i], up = [-cos(a) * sin(E[i]), cos(E[i]), -sin(a) * sin(E[i])], n = norm(add(up, [cos(a), .2, sin(a)], .4)), f = .15 + t * .75, kk = k * mix(.55, 1.05, smooth(0, .4, t)), hw = W, eL = add(add(c, s, -hw), up, .2), eR = add(add(c, s, hw), up, .2), side = (G, p, y, k, m) => { G.k = m; const q = G.v(p, n, u, (FY + y) / AH, k, f); G.k = null; return q; }, row = [side(hi, eL, 3, kk), side(hi, c, 128, kk * .9, [...add(c, up, .2), 1]), side(hi, eR, 253, kk)], flat = [side(lo, eL, 3, kk * .97), side(lo, eR, 253, kk * .97)]; if (last2) lo.i.push(last2[0], flat[0], flat[1], last2[0], flat[1], last2[1]); last2 = flat; if (last) for (let q = 0; q < row.length - 1; q++) B.i.push(last[q], row[q], row[q + 1], last[q], row[q + 1], last[q + 1]); last = row; }
         for (let i = 0; i < segs; i++) hi.sprites.push([P0[i], norm(add(P0[i + 1], P0[i], -1)), s, L / segs * 1.04, W * 2, [FX + i / segs * 512, FY, 512 / segs, 256, 1], k]);
       };
-      const nf = big ? 64 : 17, Lf = big ? [2.9, 4.1] : [1.5, 2.1], dn = big ? -.62 : -.15; for (let i = 0; i < nf; i++) { const t = i / (nf - 1), el = mix(1.38, dn, pow(t, .85)); frond(hi, i * 2.39996 + R() * .2, el + (R() - .5) * .12, mix(Lf[0], Lf[1], min(1, t * 2.4)) * (.92 + R() * .14), 5, mix(1, .62, t)); } // the simple palm has the same fronds without the fold along the middle, which flattens out with distance
+      const nf = big ? 82 : 17, Lf = big ? [2.9, 4.1] : [1.5, 2.1], dn = big ? -.98 : -.15; for (let i = 0; i < nf; i++) { const t = i / (nf - 1), el = mix(1.38, dn, pow(t, .85)); frond(hi, i * 2.39996 + R() * .2, el + (R() - .5) * .12, mix(Lf[0], Lf[1], min(1, t * 2.4)) * (.92 + R() * .14), 5, big ? mix(.86, .50, t) : mix(1, .62, t)); } // the simple palm has the same fronds without the fold along the middle, which flattens out with distance
       if (big) for (let i = 0; i < 7; i++) { const a = i * 2.2, d = norm([cos(a), .15, sin(a)]); for (const B of [hi, lo]) B.card(add(top, [0, .45, 0]), d, norm(cross(d, [0, 1, 0])), 1.7, .9, 'fruit', .95, [0, 1, 0], .1, .5); }
     } else for (let i = 0, n = 46; i < n; i++) {
-      const t = i / (n - 1), a = i * 2.39996 + R() * .3, el = mix(1.35, -.95, pow(t, .9)), dead = t > .86, d = [cos(a) * cos(el), sin(el), sin(a) * cos(el)], s = [-sin(a), 0, cos(a)], stalk = dead ? .55 : mix(.75, 1.15, t), b = add(top, [cos(a) * .12, .15 - (dead ? .35 : 0), sin(a) * .12]), e = add(b, d, stalk), fd = norm(add(d, [0, -1, 0], .55)), up = norm(cross(s, fd)).map(v => -v), k = mix(1, .66, t), n0 = norm([d[0] * .6, .8, d[2] * .6]), S = 1.15 * (.9 + R() * .2), cell = dead ? 'fanDead' : 'fan';
+      const t = i / (n - 1), a = i * 2.39996 + R() * .3, el = mix(1.35, -.95, pow(t, .9)), dead = t > .72, d = [cos(a) * cos(el), sin(el), sin(a) * cos(el)], s = [-sin(a), 0, cos(a)], stalk = dead ? .55 : mix(.75, 1.15, t), b = add(top, [cos(a) * .12, .15 - (dead ? .35 : 0), sin(a) * .12]), e = add(b, d, stalk), fd = norm(add(d, [0, -1, 0], .55)), up = norm(cross(s, fd)).map(v => -v), k = mix(.82, .5, t), n0 = norm([d[0] * .6, .8, d[2] * .6]), S = 1.5 * (.9 + R() * .2), cell = dead ? 'fanDead' : 'fan';
       { const B = hi, v0 = (cellXY(CELL.agave)[0] + 128) / AW, vy = (cellXY(CELL.agave)[1] + 100) / AH, q = B.v(add(b, s, -.03), n0, v0, vy, [.5, .5, .25], .1); B.v(add(b, s, .03), n0, v0, vy, [.5, .5, .25], .1); B.v(add(e, s, .02), n0, v0, vy, [.55, .55, .28], .5); B.v(add(e, s, -.02), n0, v0, vy, [.55, .55, .28], .5); B.i.push(q, q + 1, q + 2, q, q + 2, q + 3); }
       for (const B of [hi, lo]) B.card(add(e, fd, -S * .18), fd, s, S, S * 1.08, cell, k, n0, .5, .95);
     }
-    return { art: hi, hi, lo, h: big ? 12.3 : queen ? 5 : 14, r: big ? 4.2 : queen ? 1.9 : 2.2, y0: yc, bark: big ? 'palm' : 'smooth' };
+    return { art: hi, hi, lo, h: big ? 12.3 : queen ? 5 : 14, r: big ? 4.2 : queen ? 1.9 : 2.6, y0: yc, bark: big ? 'palm' : 'smooth' };
   }
 
   // ---------- shrubs, grasses and succulents
@@ -332,7 +332,7 @@ const Plants = {}; window.Plants = Plants;
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
       #endif
       plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
-      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.32, 0.34, 0.0) * plLeaf * b * b * b; // lit from behind: warmer and brighter
+      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.20, 0.24, 0.0) * plLeaf * b * b * b; // lit from behind: warmer and brighter
     }`;
   // leaves scatter light round their edges and let some through
   const LAMBERT = `
@@ -358,12 +358,12 @@ const Plants = {}; window.Plants = Plants;
   let S = null; // everything update() needs
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, 1, 0], M: [['M1', 'M2'], 1, 1, 0], B: [['B1', 'B2'], 1, 1, 0], T: [['B1', 'B2'], .85, .8, 0], V: [['V'], 1, 1, 0], X: [['X'], 1, 1, 0], O: [['O'], .9, 1, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, 1, 0] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, .60, -.22], M: [['M1', 'M2'], 1, .74, -.12], B: [['B1', 'B2'], 1, .72, -.10], T: [['B1', 'B2'], .85, .62, -.14], V: [['V'], 1, .70, -.15], X: [['X'], 1, .68, -.16], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, 1, 0] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
   // whole rows measured the same way: [x0, x1, z0, z1, species codes, crown width, least height]
-  const ROWS = [[560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
+  const ROWS = [[-262, -228, -54, -48, 'F', 8.6, 11], [5, 14, -196, -172, 'F', 9.4, 10], [-64, -46, -76, -68, 'F', 9.6, 13], [560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
   const LITTER = { P: [70, 0, 1, 'A'], E: [24, 3, 3, 'B'], Q: [80, 0, 1, 'A'], C: [26, 2, 3, 'B'], G: [170, 2, 2, 'A'], R: [60, 3, 3, 'A'], L: [20, 3, 1, 'B'], K: [44, 0, 0, 'B'], M: [15, 1, 1, 'B'], B: [8, 2, 1, 'B'], F: [9, 2, 3, 'B'], H: [10, 0, 3, 'B'], W: [16, 3, 3, 'B'] }; // count, first and last picture, sheet
   Plants.build = function* (d, kit) {
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf, dev = City.app.graphicsDevice;
@@ -387,7 +387,7 @@ const Plants = {}; window.Plants = Plants;
     const trees = [], marks = [], wells = [], shrubs = [], out = { moved: 0, dropped: 0, empty: 0 };
     const plant = (x, z, code, well, hh, r, yard, crown) => {
       for (const [x0, x1, z0, z1, c, w, h1] of ROWS) if (c.includes(code) && x > x0 && x < x1 && z > z0 && z < z1) { crown = crown || w * (.9 + (r * 19 % 1) * .2); hh = max(hh, h1 * (.88 + (r * 23 % 1) * .24)); break; }
-      const [names, hf, tint, warm] = PLANT[code] || PLANT.L, name = names[floor(r * 97) % names.length], m = CODES.indexOf(name), M = models[m], sc = crown ? crown / 2 / M.r : 0, sy = max(hh * hf / M.h, sc * .62), k = kerb(x, z, 7), w = wall(x, z, 7), inPark = x > 55 && x < 220 && z > -173 && z < -146, sx = sc || sy * (.92 + (r * 13 % 1) * .2) * (inPark ? 1.05 : 1), y = City.ground(x, z) - (yard ? 0 : .02);
+      if (code === 'N' && x < 75 && z > 269) hh = max(hh, 17 + r * 3.6); /* the plaza's fan palms stand 17 to 21 m high (street view, January 2025, measured against the clock tower) */ const [names, hf, tint, warm] = PLANT[code] || PLANT.L, name = names[floor(r * 97) % names.length], m = CODES.indexOf(name), M = models[m], sc = crown ? crown / 2 / M.r : 0, sy = max(hh * hf / M.h, sc * .62), k = kerb(x, z, 7), w = wall(x, z, 7), inPark = x > 55 && x < 220 && z > -173 && z < -146, sx = sc || sy * (.92 + (r * 13 % 1) * .2) * (inPark ? 1.05 : code === 'F' ? 1.28 : 1), y = City.ground(x, z) - (yard ? 0 : .02);
       const e = [0, 0, 0, 0], palmy = /[DNU]/.test(code); if (w && !palmy) { const lim = max(.8, w[2] - (w[2] > 2.2 ? 1.15 : .45)); if (lim < M.r * sx * 1.25) { e[0] = w[0] / lim; e[1] = w[1] / lim; } } if (k && !palmy && !inPark) { const lim = max(.45, k[2]); e[2] = k[0] / lim; e[3] = k[1] / lim; }
       const T = { x, y, z, yaw: r * 6.2832, sx, sy, tint: tint * (.9 + (r * 31 % 1) * .2), warm: warm + ((r * 57 % 1) - .5) * .16, e, m, code, k, h: M.h * sy, r }; trees.push(T); addPost(x, z, palmy ? (code === 'D' ? .42 : code === 'N' ? .22 : .13) : max(.14, SPEC[name].rt * sy * 1.1));
       if (well !== 'g' && well !== 'y' && !yard) wells.push([x, z, well, k, code, r]); if (!/[NU]/.test(code)) { const full = /[FMBTVXO]/.test(code); for (let i = 0; i < (full ? 14 : 3); i++) { const a = i * 2.4 + r * 6, q = sqrt((i + .5) / (full ? 14 : 3)) * M.r * sx * .85; marks.push(x + cos(a) * q, y + T.h * (.72 + .25 * cos(i)), z + sin(a) * q); } }
