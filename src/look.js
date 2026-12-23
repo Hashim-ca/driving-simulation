@@ -81,7 +81,7 @@ const Look = {}; window.Look = Look;
   // The cube was taken from one spot, a car is metres long: walk along the mirrored ray to the road or to where the house fronts stand, and look there from
   // the cube's own middle. Other cars have the street of the player's car, seen from their own place in it.
   const REFLECT = `
-    uniform float material_reflectivity;
+    uniform float material_reflectivity, lk_dim; // lk_dim: share taken from the mirror image, for the player's paint seen from the seat
     vec3 calcReflection(vec3 r, float gloss) {
       vec3 a = abs(r); int f = a.x > a.y && a.x > a.z ? (r.x > 0.0 ? 0 : 1) : a.y > a.z ? (r.y > 0.0 ? 2 : 3) : (r.z > 0.0 ? 4 : 5);
       vec3 o = vPositionW - mir_c[f].xyz; o.xz *= 1.0 - smoothstep(3.0, 8.0, length(o.xz)); o.y = clamp(vObj.y, 0.0, 3.0) - ${EYE.toFixed(1)};
@@ -89,7 +89,7 @@ const Look = {}; window.Look = Look;
       vec3 dx = dFdx(r), dy = dFdy(r); float lod = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7);
       vec3 c = textureLod(mir_map, r * t + o, clamp(lod, 0.0, LKSIZE - 1.0)).rgb;
       float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, road)) : 1.0; // the car shades the road beside it
-      return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45));
+      return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45) * (1.0 - lk_dim));
     }
     void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`;
 
@@ -182,7 +182,7 @@ const Look = {}; window.Look = Look;
     // the cars that drive nearby
     near.length = 0; for (const s of Sim.cars) if (s.type !== 'lrv' && Math.abs(s.x - x) + Math.abs(s.z - z) < 42 && near.length < S.DYN) near.push(s); { const f = new Float32Array(S.dynD), b = new Int8Array(S.dynD), u = new Uint8Array(S.dynD); let k = 0; for (const s of near) shell(s, S.colour(s), (X, Y, Z, a, c, d, col) => { f[k * 5] = X; f[k * 5 + 1] = Y; f[k * 5 + 2] = Z; b[k * 20 + 12] = a * 127; b[k * 20 + 13] = c * 127; b[k * 20 + 14] = d * 127; for (let q = 0; q < 3; q++) u[k * 20 + 16 + q] = Math.sqrt(col[q]) * 255; u[k * 20 + 19] = SHELL * 40; k++; }); S.dn = near.length; S.prim2.count = S.dn * SHELLI.length; if (S.dn) { new Uint8Array(S.dvb.lock()).set(u); S.dvb.unlock(); } }
     if (all === undefined && Look.sides < 1 && beat++ & 1) return;
-    for (let k = all ? 6 : Math.max(1, Look.sides); k > 0; k--) { const i = S.face, p = S.pass[i]; S.face = (i + 1) % 6; p.colorOps.genMipmaps = i === 5; Look.C.set([x, y, z, y - EYE], i * 4); p.render(); } // the blurred copies are made once per round
+    if (all) S.face = 0; for (let k = all ? 6 : Math.max(1, Look.sides); k > 0; k--) { const i = S.face, p = S.pass[i]; S.face = (i + 1) % 6; p.colorOps.genMipmaps = i === 5; Look.C.set([x, y, z, y - EYE], i * 4); p.render(); } // the blurred copies are made once per round
   };
 
   // ---------- glow round lit lamps, one draw for all
