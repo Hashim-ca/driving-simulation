@@ -14,6 +14,7 @@ Photos were only looked at. KV = KartaView (photo number), PX = Panoramax, 17 Ju
 | 625, 650, 660 3rd | B181 B154 B149 | generic | KV 556708090, 556708166, 1304057, 7184801 |
 | 260 Townsend | B195 | three rows of small windows, blind above: now bands and deep dark windows, garden wall | KV 6132648, 11001996 |
 | 599 3rd | B194 | piers far too yellow; Brannan side without its slate metal box | KV 3298174, 369990043; PX |
+| 505 Brannan; 530 to 548 Brannan | X505 B117 X536 X548 | dark box with small windows; blank grey: now teal glass in a black frame over an open lobby; beige lofts with slate base and blue metal bays | PX 955f3673, a60573ed, 5e1a238f, 3ab5bb58, 4c6663ce |
 | Station, 4th Street side | | thick black bollards were missing | KV 7184725, 7184727 |
 
 ## Boards: city building permits (data.sf.gov i98e-djp9, read 23 December 2026)

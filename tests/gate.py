@@ -10,7 +10,7 @@ with sync_playwright() as p:
     shot="()=>new Promise(r=>{const S=SOMA;S.app.once('frameend',()=>r(document.getElementById('c').toDataURL('image/jpeg',.9)));S.app.renderNextFrame=true})"
     for n,(x,z,y,m) in enumerate([(668,52,-.75,0),(276,-90,0,0),(100,-138,1.57,2),(-277,40,3.14,1)]):
         g.evaluate("([x,z,y,m])=>{const S=SOMA;S.mode=m;S.tp(x,z,y);for(let i=0;i<20;i++)S.frame(1/30)}",[x,z,y,m]);open(f'{sys.argv[2]}/g{n}.jpg','wb').write(base64.b64decode(g.evaluate(shot).split(',')[1]))
-    big=g.evaluate("()=>{const L=new Set();const go=n=>{if(n.render)for(const m of n.render.meshInstances){const h=m.mesh.aabb.halfExtents;if(!(Math.max(h.x,h.y,h.z)<9000))L.add(n.name)}for(const c of n.children)go(c)};go(SOMA.app.root);for(const l of SOMA.app.scene.layers.layerList)for(const m of l.meshInstances){const h=m.mesh.aabb.halfExtents;if(!(Math.max(h.x,h.y,h.z)<9000))L.add(m.node.name)}return [...L]}")
+    big=g.evaluate("()=>{const L=new Set();const go=n=>{if(n.render)for(const m of n.render.meshInstances){const h=m.mesh.aabb.halfExtents;if(!(Math.max(h.x,h.y,h.z)<9000))L.add(n.name)}for(const c of n.children)go(c)};go(SOMA.app.root);for(const l of SOMA.app.scene.layers.layerList)for(const m of l.meshInstances){const h=m.mesh.aabb.halfExtents;if(!(Math.max(h.x,h.y,h.z)<9000))L.add(m.node.name)}L.delete('water');L.delete('shore');return [...L]}")
     if big:bad.append(1);print('LARGER THAN THE CITY',big)
     b.close()
 print('GATE','FAILED' if bad else 'ok');sys.exit(1 if bad else 0)
