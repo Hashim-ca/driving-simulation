@@ -359,8 +359,8 @@ def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake', 'ne
                 o[i] = hit / rays
             C = C.copy(); C[..., :3] *= (1 - amount * o[inv.ravel()]).reshape(-1, 3, 1)
         m.p[p] = [(P, N, C)]
-def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('wheels',)):
-    """Weld corners and write a compact binary glTF: float positions, byte normals, byte linear colours."""
+def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('wheels',), grain=0):
+    """Weld corners and write a compact binary glTF: float positions, byte normals, byte linear colours. grain: positions and full normals in steps of 1/grain, which pack smaller."""
     J = dict(asset=dict(version='2.0', generator='SoMa Drive cars.py'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[]); B = bytearray(); st = {}
     def acc(a, ct, ty, target, stride=None, **k):
         while len(B) % 4: B.append(0)
@@ -377,6 +377,7 @@ def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake',
             while len(left):
                 k0 = c[left[0]]; s = (n[left] @ n[left[0]] > .982) & (np.abs(c[left] - k0).max(1) <= max(.14 * k0[:3].max(), 2.01)); a = left[s]; v = n[a].sum(0); vid[a] = len(PP); PP.append(p[a[0]]); NN.append(v / max(np.linalg.norm(v), 1e-9)); CC.append(c[a].mean(0)); left = left[~s]
         I = vid.reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])].reshape(-1); p, nn, c = np.array(PP, '<f4'), np.array(NN, '<f4'), np.round(np.array(CC)).astype('u1')
+        if grain: p, nn = np.round(p * grain) / np.float32(grain), np.round(nn * 2048) / np.float32(2048)
         if part in fine: na = acc(nn, 5126, 'VEC3', 34962)
         else: nb = np.zeros((len(nn), 4), 'i1'); nb[:, :3] = np.round(nn * 127); na = acc(nb, 5120, 'VEC3', 34962, 4, normalized=True)
         pa = acc(p, 5126, 'VEC3', 34962, min=[float(x) for x in p.min(0)], max=[float(x) for x in p.max(0)]); ca = acc(c, 5121, 'VEC4', 34962, normalized=True); big = len(p) > 65535; ia = acc(I.astype('<u4' if big else '<u2'), 5125 if big else 5123, 'SCALAR', 34963)

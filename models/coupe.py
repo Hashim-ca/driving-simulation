@@ -40,7 +40,7 @@ class Shell:
         s.sc = c((1.0, 0), (.75, .008), (.3, .018), (-.2, .028), (-.55, .030), (-.80, .010), (-1.0, 0), g=.09)      # hollow in the door
         # top skin of bonnet, wings, haunches and deck: centre height, crest height, crest position, width of the valley
         s.tc = c((2.35, .430), (2.05, .512), (1.7, .604), (1.4, .684), (1.15, .755), (.95, .805), (.6, .845), (-.5, .855), (-1.2, .855), (-1.7, .835), (-1.90, .838), (-2.06, .864), (-2.18, .900), (-2.30, .935), g=.06)
-        s.hc = c((2.35, .500), (2.10, .585), (1.85, .695), (1.60, .782), (1.35, .826), (1.10, .832), (.8, .822), (.3, .826), (-.3, .850), (-.8, .908), (-1.19, .952), (-1.55, .944), (-1.90, .908), (-2.06, .893), (-2.18, .905), (-2.30, .935), g=.08)
+        s.hc = c((2.35, .500), (2.10, .585), (1.85, .695), (1.60, .806), (1.35, .860), (1.12, .858), (.8, .824), (.3, .826), (-.3, .850), (-.8, .908), (-1.19, .952), (-1.55, .944), (-1.90, .908), (-2.06, .893), (-2.18, .905), (-2.30, .935), g=.08)
         s.xc = c((2.3, .66), (1.7, .690), (1.26, .700), (.5, .72), (-.3, .745), (-1.19, .760), (-1.8, .760), (-2.3, .78)); s.dr = c((2.3, .10), (1.26, .12), (.3, .10), (-.5, .09), (-1.19, .12), (-1.8, .09), (-2.3, .03))
         s.kt = c((2.3, .09), (1.26, .14), (.4, .11), (-.3, .11), (-1.19, .18), (-1.8, .11), (-2.10, .035), (-2.3, .022))
         # nose and tail in side view (h, f) at the middle, and their curve in plan
@@ -340,7 +340,7 @@ def coupe(quick=False):
     for t in ((A[:-1], C[:-1], C[1:]), (A[:-1], C[1:], A[1:])): s.m.add(g, np.stack(t, 1)[ok_], np.stack([N[:-1], N[:-1] if t[1] is not C[1:] else N[1:], N[1:]], 1)[ok_], PAINT)
     # ---------- arches
     ip = lambda *P: (lambda th: PchipInterpolator([p[0] for p in P], [p[1] for p in P])(th))
-    arch(m, k, k.FA, k.FR, .366, -14, 196, ip((-14, .440), (10, .470), (40, .505), (68, .480), (90, .462), (112, .475), (140, .540), (170, .560), (196, .560)), ip((-14, .925), (20, .955), (60, .978), (120, .980), (170, .968), (196, .958)), lambda t: .058 * _ss((t - 128) / 30), 0, .52)
+    arch(m, k, k.FA, k.FR, .366, -14, 196, ip((-14, .440), (10, .470), (40, .505), (68, .496), (90, .486), (112, .494), (140, .540), (170, .560), (196, .560)), ip((-14, .925), (20, .955), (60, .978), (120, .980), (170, .968), (196, .958)), lambda t: .058 * _ss((t - 128) / 30), 0, .52)
     arch(m, k, k.RA, k.RR, .390, -20, 166, ip((-20, .470), (5, .550), (35, .620), (62, .590), (90, .562), (115, .580), (140, .665), (166, .775)), ip((-20, .935), (15, .970), (60, 1.012), (110, 1.020), (166, .998)), lambda t: .050 * _ss((48 - t) / 30), 0, .56, nt=60, nv=14)
     # mirrors: a slim wing on a blade
     M = Mesh(); K = np.array([(.772, .505, .868, .150, .020), (.800, .500, .876, .140, .020), (.835, .492, .894, .128, .026), (.866, .486, .918, .124, .046), (.895, .482, .934, .126, .064), (.940, .478, .942, .126, .070), (.985, .472, .943, .112, .062), (1.006, .468, .942, .084, .044), (1.014, .465, .941, .040, .020)]); T = np.linspace(0, 1, 26); K = PchipInterpolator(np.linspace(0, 1, len(K)), K)(T); t = np.linspace(0, 2 * np.pi, 25)[:-1]; e = lambda v, p: np.sign(v) * np.abs(v) ** p
@@ -365,11 +365,29 @@ def coupe(quick=False):
     fs_ = np.linspace(.850, -.740, 14); xs_ = k.side(np.stack([fs_, 0 * fs_ + .165], 1))[:, 0]; xo = .905 + .030 * _ss((.3 - fs_) / 1.0); P = lambda h: np.stack([np.stack([xs_ - .02, fs_, 0 * fs_ + h], 1), np.stack([xo, fs_, 0 * fs_ + h], 1)], 1); _sheet(m, mt, P(.150), CARBON, out=(0, 0, 1.)); _sheet(m, mt, P(.136), CARBON, out=(0, 0, -1.)); m.quads(mt, [[(xo[i], fs_[i], .136), (xo[i], fs_[i], .150), (xo[i + 1], fs_[i + 1], .150), (xo[i + 1], fs_[i + 1], .136)] for i in range(13)], CARBON, 40)
     extrude(m, mt, rnd([(-.500, .148), (-.735, .148), (-.735, .275), (-.690, .285), (-.600, .190)], [0, 0, .01, .01, .05], 3), .924, .931, CARBON, 0)
     wing(m, k)
-    k2 = Mesh(); both(k2, m); s.m = m = k2; plate(m, float(k.ring(np.array([[SE, .565]]))[0, 1]) + .006, .565, -1, '0SFA000', 0, 2)
+    details(s)
+    k2 = Mesh(); both(k2, m); s.m = m = k2; loose(m, k); plate(m, float(k.ring(np.array([[SE, .565]]))[0, 1]) + .006, .565, -1, '0SFA000', 0, 2)
     if not quick: coupe_cabin(s, m)
     for a, x, r, w, ds, dish, ca in ((k.FA, .8225, k.FR, .285, .60, .050, -1.25), (k.RA, .8225, k.RR, .345, .55, .098, 1.25)):
         W, xd = coupe_wheel(r, w, dish, disc=ds); W2 = Mesh(); W2.merge(W); W2.merge(coupe_caliper(r, ds, ca, xd)); both(m, (lambda o: (o.merge(W2, shift((x, a, r))), o)[1])(Mesh()))
     return m
+def details(s):
+    """On both sides: pins that hold the bonnet, a lashing eye in the sill"""
+    k, m = s.k, s.m
+    for x, f in ((.345, 1.790),): P = k.top([(x, f)])[0]; lathe(m, 'gloss', [(-.002, .021), (.003, .020), (.003, .009), (.012, .008), (.012, 0)], 14, [SATIN, SATIN, STEEL, STEEL], _frame(P, k.N(P[None])[0], (0, 1, 0)), 40)
+def loose(m, k):
+    """What there is only one of: tow straps, front left and rear right, and the wiper"""
+    def strap(P, out, w=.034):
+        P = spl(P, 14); W = np.array([w / 2, 0, 0]); _sheet(m, 'matte', np.stack([P - W, P + W], 1), CALIPER, out=out, two=True)
+        for i in (1, 12): c = P[i]; cbox(m, 'matte', c, (w * 1.02, .006, .012), dim(CALIPER, .35), 0)
+    strap([(.470, -2.150, .300), (.470, -2.235, .296), (.470, -2.290, .262), (.470, -2.285, .220), (.470, -2.235, .226), (.470, -2.150, .280)], (0, -1, 0)); strap([(-.430, 2.050, .205), (-.430, 2.150, .204), (-.430, 2.205, .176), (-.430, 2.195, .142), (-.430, 2.150, .150), (-.430, 2.050, .190)], (0, 1, 0))
+    T = np.linspace(0, 1, 9); P = k.top(np.stack([-.50 + .74 * T, 1.020 - .055 * np.sin(np.pi * T) + .035 * T], 1)); N = k.N(P); tube(m, 'matte', P + N * .012, .0055, BLACK, 4, False); tube(m, 'matte', [P[0] + N[0] * .004 + [.02, .045, 0], P[2] + N[2] * .028, P[5] + N[5] * .020], [.010, .008, .005], BLACK, 5, False)
+def dust(m):
+    """A dry film of road dust low on the paint, thicker behind the wheels, in clouds: the paint gives way to the colour of the road (alpha below 1), never by much."""
+    rg = np.random.default_rng(5); K = rg.normal(size=(9, 3)) * [5, 5, 9]; ph = rg.uniform(0, 6.28, 9)
+    for i, (P, N, C) in enumerate(m.p['gloss']):
+        paint = C[..., 3] > .99; x, f, h = np.abs(P[..., 0]), P[..., 1], P[..., 2]; n = np.mean(np.sin(P @ K.T + ph), -1) * 1.4 + .5; near = np.maximum.reduce([np.exp(-((f - a + .55) / .30) ** 2) for a in (Shell.FA, Shell.RA)])
+        k = paint * _ss((.30 + .22 * near + .12 * np.clip(n, 0, 1) - h) / .26) * (.55 + .45 * np.clip(n, 0, 1)) * (np.abs(f) < 2.05); C = C.copy(); C[..., 3] = np.where(paint, 1 - .27 * k, C[..., 3]); C[..., :3] *= 1 - k[..., None] * (1 - np.array([.80, .72, .62])); m.p['gloss'][i] = (P, N, C)
 def wing(m, k):
     """A tall wing on two uprights: a main blade that bends down to its ends, a slotted flap above its rear edge, big side plates."""
     g = 'gloss'; n = 15; X = np.linspace(0, .915, n); drop = .050 * _ss((X - .40) / .50); f0 = -1.985 - .035 * _ss(X / .9); h0 = 1.205 - drop
@@ -435,5 +453,5 @@ def coupe_cabin(s, m):
     cbox(m, mt, (0, -1.45, .905), (1.02, .34, .02), dk, .01); cbox(m, g, (0, -.02, 1.150), (.215, .022, .046), INK, .010)
     P_ = Mesh(); person(P_, (0, 0, 0), grip=(.185, .535, .345), move=True); hr = lin('#1c1613'); blob(P_, mt, (0, -.080, .790), (.178, .205, .150), hr, .9, 16, 9); cbox(P_, g, (0, .036, .728), (.128, .020, .036), INK, .008); [cbox(P_, g, (e * .073, -.010, .732), (.006, .10, .008), INK, .002) for e in (-1, 1)]; m.merge(P_, lambda P: P * .90 + np.array([-.36, -.43, .420]))
 def main():
-    quick = 'QUICK' in os.environ; m = coupe(quick); quick or bake(m, .7, rays=40, reach=.55); os.makedirs(cars.OUT, exist_ok=True); write(m, os.path.join(cars.OUT, 'coupe.glb'), fine=('wheels', 'gloss'))      # the player's paint is looked at closely: full normals
+    quick = 'QUICK' in os.environ; m = coupe(quick); quick or bake(m, .7, rays=40, reach=.55); dust(m); os.makedirs(cars.OUT, exist_ok=True); write(m, os.path.join(cars.OUT, 'coupe.glb'), fine=('gloss',), grain=8192)      # the player's paint is looked at closely: full normals
 if __name__ == '__main__': main()
