@@ -129,7 +129,7 @@ const Shops = {}; window.Shops = Shops;
     cv = Tex.canvas(S); g = cv.getContext('2d'); rows = []; rowY = TEXT_TOP; lost = 0; cells = {}; seed = 11; plateX = null; g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); const PIC = pictures();
     const t0 = performance.now(); City.shops = []; const FR = Shops.fronts = []; let snapped = 0; const shut = []; const walls = yield* wallIndex(d, buf), rooms = [], TREE = d.trees.map(t => [t[0] / 100, t[1] / 100]), SIGN = (d.signs || []).map(t => [t[0] / 100, t[1] / 100]);
     const nearTree = (x, z, r) => TREE.some(t => Math.abs(t[0] - x) < r && Math.abs(t[1] - z) < r);
-    let heroSigns = 0; const SIGNED = /^(Hotel Utah|The Utah Inn|Caffe Centro|Copper Chimney|Hakashi|Hotel Madrid|Soma Pizza|South Park Cafe|Marlowe|Olivia Travel|City Dogs|Delancey Street Rest|Blue Bottle|Farmacy|Public Storage|SAJJ|South Park Animal|Underdogs|Neill|Golden Goat|Splunk|GitHub|United SF)/; // names those buildings already show
+    let heroSigns = 0; const SIGNED = /^(Noor$|Hotel Utah|The Utah Inn|Caffe Centro|Copper Chimney|Hakashi|Hotel Madrid|Soma Pizza|South Park Cafe|Marlowe|Olivia Travel|City Dogs|Delancey Street Rest|Blue Bottle|Farmacy|Public Storage|SAJJ|South Park Animal|Underdogs|Neill|Golden Goat|Splunk|GitHub|United SF)/; // names those buildings already show
     const count = () => { let n = 0; for (const b of touched) n += b.i.length; return n / 3; }, touched = new Set(); let base = 0;
 
     // Shops.fronts: what posters.js needs to dress the glass
