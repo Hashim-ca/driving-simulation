@@ -6,7 +6,7 @@
 const Touch = {};
 {
   const { min, max, abs, sign, sin, cos, atan2, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a));
-  const K = Touch.K = { TRAVEL: .20, DEAD: .02, SOFT: 0, SOFTER: .45, SLOW: 5, FAST: 16, LEAST: .5, TAU: .01, OUT: 8, CALM: 3, BACK: 8, HELP: .3, NEAR: .2, FIRM: 1.5, CRUISE: 13.4 };
+  const K = Touch.K = { TRAVEL: .20, DEAD: .02, SOFT: 0, SOFTER: .45, SLOW: 5, FAST: 16, LEAST: 1, TAU: .01, OUT: 8, CALM: 3, BACK: 8, HELP: .3, NEAR: .2, FIRM: 1.5, CRUISE: 13.4, OVER: .40, WELL: .85, CORNER: 7.2, BRUSH: .62 };
   Touch.travel = (w, h) => clamp(min(w, h) * K.TRAVEL, 64, 96); // in CSS pixels, each way
   const fast = v => clamp((abs(v) - K.SLOW) / (K.FAST - K.SLOW), 0, 1); // 0 in a junction, 1 on an open road (m/s)
   // share of the travel (-1..1) to share of the lock: a straight line, mixed with a cube the faster the car goes
@@ -22,6 +22,12 @@ const Touch = {};
       const v = car ? car.speed : 0; this.slow += (this.raw - this.slow) * (1 - Math.exp(-dt / K.TAU));
       const goal = Touch.curve(this.slow, v) * Touch.most(v), out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * fast(v) : K.BACK) * dt; this.wish += clamp(goal - this.wish, -r, r);
       return clamp(this.wish + (car && this.links ? this.help(dt, car, v) : 0), -1, 1);
+    }
+    // The feet. With the thumb well over, the holding gas and no gas at all let the speed come down to what a corner takes, by lifting and brushing the brakes; full gas stays full gas
+    feet(dt, car, gas, brake, full, turn = abs(this.raw)) {
+      const v = car.speed, over = clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1), goal = K.CRUISE + 3 + (K.CORNER - K.CRUISE - 3) * over * (2 - over), fast = v - goal;
+      const want = over > 0 && !full && !brake ? clamp(fast * .3, 0, K.BRUSH) : 0, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0 }); F.ease += clamp(want - F.ease, -4 * dt, 5 * dt);
+      F.gas = full || brake ? gas : over > 0 ? min(gas, clamp(.14 + (goal - v) * .3, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = max(brake, v > 3 && !full ? F.ease : 0); return F;
     }
     help(dt, car, v) {
       this.rest += (this.raw - this.rest) * min(1, dt * 3); let e = null; // rest: where the thumb has been lying. Trembling around it is not a wish to turn

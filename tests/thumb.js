@@ -45,7 +45,7 @@ function drive(make, R, seed, fps, pace) {
   }
   return m;
 }
-module.exports = { route, drive, wheel, slider, Sim, Touch };
+module.exports = { route, drive, wheel, slider, Sim, Touch, City, world };
 if (require.main === module) {
   const N = +process.argv[2] || 24, routes = []; for (let i = 1; routes.length < N; i++) { const R = route(i); if (R) routes.push(R); } console.log(`${N} routes, ${(routes.reduce((a, R) => a + R.P.len, 0) / 1000).toFixed(1)} km, ${routes.reduce((a, R) => a + R.J.length, 0)} turns at junctions`); const kinds = process.argv[3] === 'new' ? { slider: slider(true) } : { wheel, 'slider, no help': slider(false), slider: slider(true) };
   for (const pace of [11.2, 15.6]) for (const fps of [60, 30]) for (const [n, make] of Object.entries(kinds)) { const a = {}; routes.forEach((R, i) => { const m = drive(make, R, i + 1, fps, pace); for (const k in m) a[k] = (a[k] || 0) + m[k]; });
