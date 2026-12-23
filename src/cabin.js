@@ -118,7 +118,7 @@ const Cabin = {}; window.Cabin = Cabin;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
         dif *= vec3(0.82, 0.775, 0.755); vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
-        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.56 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.30, 0.045, 0.015) * smoothstep(0.35, -0.55, gl))); }
+        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.16, 0.035, 0.014) * smoothstep(0.35, -0.55, gl))); }
       else
       #endif
       c = dif * (amb + sun * max(nl, 0.0) * sh);
