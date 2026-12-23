@@ -1,0 +1,273 @@
+// Cabin: the inside of the player's car, drawn only in the driver's-seat view. The model is models/cars/cabin.glb (models/cabin.py makes it).
+//
+//   Cabin.init(app, {body, parts, load, map, names})   once the car stands. load(): the model as an ArrayBuffer; map(): the drawn map {c, x0, z0, s}
+//   Cabin.load()                                 fetches, unpacks and warms it, in small steps. Called when the game idles, or by the first look
+//   Cabin.step(dt, show, {car, P, ride, input, street, still})   everything that moves: wheel, hands, screens, light
+//   Cabin.view(dt, car, wide)                    where the driver's head is: {p: [x, y, z] in the car model's frame, yaw, pitch, fov}
+//
+// Light: a baked map says how much of the light outside gets to each spot through the front, the left and the right windows. The sun comes on top with a
+// shadow picture of its own (512 x 512 for the cabin alone, 4 mm a point), so patches of sun wander over the dashboard as the car turns. Grain,
+// weave, stitches and knurling are drawn here in code: one stack of small tiles, normals and height. All solid parts share one shader; what a spot is made of
+// is a number in its vertex colour (MATS in cabin.py, MAT below).
+const Cabin = {}; window.Cabin = Cabin;
+{
+  const R2D = 180 / Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  let app, dev, o, state = 0, ent, node = {}, meta, mats = [], shade, scr = [], U = {}, wait; const EYE = [-.37, 1.07, .38];
+  const pause = () => new Promise(r => setTimeout(r, 0)), idle = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 30));
+
+  // ---------- detail tiles: heights from -1 to 1, turned into normals. b holds the height, or what is thread and what is leather
+  // The function stands alone: it runs in a worker, so that nobody notices, or here in slices where a page may not start one.
+  const TILES = 13, N = 256, tiles = () => {
+  const N = 256, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t; let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, M = N - 1;
+  const noise = (nx, ny) => { const L = new Float32Array(nx * ny), f = new Float32Array(N * N); for (let i = 0; i < L.length; i++) L[i] = rnd() * 2 - 1; for (let y = 0; y < N; y++) { const v = y * ny / N, b = v | 0, q = (v - b) * (v - b) * (3 - 2 * (v - b)), r0 = b * nx, r1 = (b + 1) % ny * nx; for (let x = 0; x < N; x++) { const u = x * nx / N, a = u | 0, p = (u - a) * (u - a) * (3 - 2 * (u - a)), c = (a + 1) % nx; f[y * N + x] = mix(mix(L[r0 + a], L[r0 + c], p), mix(L[r1 + a], L[r1 + c], p), q); } } return f; };
+  const cells = (n, jit, edge) => { // cracked skin: distance to the border between cells, tileable
+    const P = new Float32Array(n * n * 3), f = new Float32Array(N * N); for (let i = 0; i < n * n; i++) { P[i * 3] = .5 + (rnd() - .5) * jit; P[i * 3 + 1] = .5 + (rnd() - .5) * jit; P[i * 3 + 2] = rnd(); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x * n / N, v = y * n / N, i = u | 0, j = v | 0; let a = 9, b = 9, h = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const k = ((j + q + n) % n * n + (i + p + n) % n) * 3, dx = i + p + P[k] - u, dy = j + q + P[k + 1] - v, d = Math.sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; h = P[k + 2]; } else if (d < b) b = d; } f[y * N + x] = Math.min(1, (b - a) / edge) * (.75 + .25 * h); } return f; };
+  const dots = (nx, r, s = 1) => { const f = new Float32Array(N * N), c = N / nx, h = c * .5; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const j = Math.floor(y / h), u = (x + (j & 1 ? h : 0)) % c - h, v = y - j * h - h / 2; let d = Math.hypot(u, v * s); const u2 = (x + (j & 1 ? 0 : h)) % c - h; d = Math.min(d, Math.hypot(u2, (h - Math.abs(v)) * s)); f[y * N + x] = clamp((d - r * c) * 1.2 + .5, 0, 1); } return f; };
+  const each = g => { const f = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) f[y * N + x] = g(x / N, y / N, y * N + x); return f; }, T = 6.283185;
+  const LAYERS = [ // [height, strength of the slope, what goes in b (height if none)]
+    () => { const c = cells(46, .95, .34), d = cells(17, 1, .5), n = noise(64, 64), w = noise(8, 8); return [each((x, y, i) => c[i] * .62 + d[i] * .22 + n[i] * .06 + w[i] * .2), 1.5]; }, // 0 leather
+    () => { const c = cells(40, .95, .4), h = dots(8, .115), n = noise(64, 64); return [each((x, y, i) => Math.min(c[i] * .22 + n[i] * .03, 0) + c[i] * .22 + (h[i] - 1) * 1.6), 1.35, h]; }, // 1 perforated leather
+    () => { const a = noise(128, 128), b = noise(9, 13), c = noise(22, 30), d = noise(64, 40); return [each((x, y, i) => a[i] * .55 + d[i] * .35), .7, each((x, y, i) => .5 + b[i] * .22 + c[i] * .16 + a[i] * .12)]; }, // 2 suede: the nap lies this way and that
+    () => { const c = cells(84, .9, .5), n = noise(128, 128); return [each((x, y, i) => c[i] * .5 + n[i] * .12), .9]; }, // 3 soft plastic
+    () => { const a = noise(5, 256), b = noise(11, 128), c = noise(3, 90); const f = each((x, y, i) => a[i] * .5 + b[i] * .35 + c[i] * .25); return [f, .45, each((x, y, i) => .5 + .4 * f[i])]; }, // 4 brushed metal
+    () => { const f = each((x, y) => { const a = Math.abs(((x + y) * 14) % 1 - .5) * 2, b = Math.abs(((x - y + 1) * 14) % 1 - .5) * 2; return Math.min(1, Math.min(a, b) * 1.7); }); return [f, 2.6]; }, // 5 knurling
+    () => { const a = noise(70, 70), b = noise(128, 128), c = noise(12, 12); return [each((x, y, i) => a[i] * .8 + b[i] * .6), 2.2, each((x, y, i) => .5 + a[i] * .28 + b[i] * .16 + c[i] * .1)]; }, // 6 carpet
+    () => { const n = noise(90, 60), th = [.30, .70], m = new Float32Array(N * N), h = each((x, y, i) => { let v = n[i] * .02 - Math.exp(-(((y - .5) / .035) ** 2)) * 1.4 - .18 * Math.exp(-(((y - .5) / .16) ** 2)); for (const c of th) { const u = x * 8, k = Math.floor(u), l = (u - k - .5) / .40, w = (y - c - (u - k - .5) * .035) / .050, d = l * l * l * l + w * w; if (d < 1) { const q = Math.sqrt(1 - d); v = .35 + q * .75 + .09 * Math.sin((u * 5 + w * 1.1) * T); m[i] = Math.min(1, q * 2.4); } else v -= .5 * Math.exp(-(d - 1) * 1.6); } return v; }); return [h, 3.4, m]; }, // 7 a seam with a row of stitches on either side
+    () => { const f = each((x, y) => { const u = x * 26, v = y * 20 + .32 * Math.sin(u * T); return .55 * Math.cos(v * T) * (.6 + .4 * Math.cos(u * T)); }), n = noise(20, 20), k = noise(128, 128); return [each((x, y, i) => f[i] + k[i] * .2), 1.1, each((x, y, i) => .5 + .22 * f[i] + .10 * n[i] + .06 * k[i])]; }, // 8 knit
+    () => { const a = cells(38, 1, .42), b = noise(50, 90), c = noise(128, 128), d = noise(14, 34); return [each((x, y, i) => a[i] * .45 + b[i] * .16 + d[i] * .2 + c[i] * .06), .8]; }, // 9 skin
+    () => { const n = noise(128, 128), w = noise(40, 6), z = noise(6, 40), f = each((x, y) => { const u = x * 32, v = y * 32, k = ((Math.floor(u) + Math.floor(v)) % 4 + 4) % 4 < 2, a = u % 1 - .5, b = v % 1 - .5; return k ? (1 - a * a * 3.2) * .9 : (1 - b * b * 3.2) * .55; }); return [each((x, y, i) => f[i] + n[i] * .2), 1.3, each((x, y, i) => .32 + .30 * f[i] + .08 * n[i] + .08 * w[i] + .08 * z[i])]; }, // 10 twill
+    () => [each((x, y) => { const u = x * 10, v = y * 14, z = Math.abs(v % 2 - 1); return .5 + .5 * Math.cos((u + z * 1.0) * T); }), 1.6], // 11 belt webbing
+    () => { const d = dots(6, .30); return [each((x, y, i) => (d[i] < .5 ? 1 - d[i] : 0) * -1.2 + 1), 1.6, each((x, y, i) => d[i])]; }, // 12 pierced metal
+  ];
+  function tile(k) { const [h, s, b] = LAYERS[k](), d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = (h[y * N + (x + 1 & M)] - h[y * N + (x - 1 & M)]) * s, dy = (h[(y + 1 & M) * N + x] - h[(y - 1 & M) * N + x]) * s, l = 127 / Math.sqrt(1 + dx * dx + dy * dy); d[i * 4] = 128 - dx * l; d[i * 4 + 1] = 128 - dy * l; d[i * 4 + 2] = clamp((b ? b[i] : .5 + h[i] * .5) * 255, 0, 255); d[i * 4 + 3] = 255; } return d; }
+  return tile; };
+  async function detailTiles() {
+    try { const w = new Worker(URL.createObjectURL(new Blob([`const t = (${tiles})(); onmessage = e => { const d = t(e.data); postMessage(d, [d.buffer]); };`], { type: 'text/javascript' }))), L = []; for (let k = 0; k < TILES; k++) L.push(await new Promise((ok, no) => { const t = setTimeout(no, 8000, new Error('slow')); w.onmessage = e => { clearTimeout(t); ok(e.data); }; w.onerror = e => { clearTimeout(t); no(e); }; w.postMessage(k); })); w.terminate(); return L; }
+    catch { const t = tiles(), L = []; for (let k = 0; k < TILES; k++) { L.push(t(k)); await idle(); } return L; }
+  }
+
+  // ---------- signs on the keys: an own set, eight by eight, strokes on a field of 24
+  const SIGNS = { phone: 'M7 4c-3 2-3 6 2 11s9 5 11 2l-3-3-3 1-5-5 1-3z', voice: 'M12 4v9M9 6v5M15 6v5M6 8v2M18 8v2M12 16v4M8 20h8', up: 'M6 15l6-7 6 7', down: 'M6 9l6 7 6-7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', ok: 'M5 12l5 5 9-10', menu: 'M5 7h14M5 12h14M5 17h14', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', lane: 'M7 20L10 4M17 20L14 4M12 5v3M12 11v3M12 17v3', mode: 'M12 4v8M7 7a7 7 0 1 0 10 0', lamp: 'M10 6c-6 0-6 12 0 12zM13 7h7M13 10.500h7M13 14h7M13 17.500h7', wiper: 'M4 9c5-5 11-5 16 0l-3 8H7zM12 16L8 8', fan: 'M12 12c-1-6 4-8 5-6s-1 5-5 6c6-1 8 4 6 5s-5-1-6-5c1 6-4 8-5 6s1-5 5-6c-6 1-8-4-6-5s5 1 6 5', defrost: 'M4 8c5-4 11-4 16 0l-2 5H6zM8 21c-2-2 2-3 0-5M12 21c-2-2 2-3 0-5M16 21c-2-2 2-3 0-5', rdefrost: 'M4 6h16v8H4zM8 21c-2-2 2-3 0-5M16 21c-2-2 2-3 0-5', seat: 'M8 4l1 9h7l1 6M8 19h9M12 9c-1-1 1-2 0-4M16 9c-1-1 1-2 0-4', heat: 'M7 20c-4-5 4-7 0-14M12 20c-4-5 4-7 0-14M17 20c-4-5 4-7 0-14', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', hazard: 'M12 4l9 16H3zM12 10l3.500 6h-7z', park: 'M12 3a9 9 0 1 0 .01 0M10 17V8h3a2.500 2.500 0 0 1 0 5h-3', start: 'M12 4v8', cam: 'M4 8h11v9H4zM15 11l5-3v9l-5-3', mute: 'M5 10v4h3l4 4V6l-4 4zM16 9l5 6M21 9l-5 6', cool: 'M12 3v18M4 8l16 8M20 8L4 16', ac: 'M12 3v18M4.500 7.500l15 9M19.500 7.500l-15 9M9 4l3 3 3-3M9 20l3-3 3 3', recirc: 'M18 9a6 6 0 1 0 1 5M18 4v5h-5', handl: 'M5 12h14', home: 'M4 12l8-7 8 7M7 11v8h10v-8', map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14', car: 'M4 15v-3l3-5h10l3 5v3zM7 15v3M17 15v3M4 12h16', auto: 'M4 18L9 6l5 12M6 14h6M17 7v11M14.500 9.500L17 7l2.500 2.500', beam: 'M4 12h16', track: 'M12 12h1', winup: 'M5 20V8l5-4h9v16zM12 17v-6M9 13l3-3 3 3', windn: 'M5 20V8l5-4h9v16z', mirror: 'M4 7h14l2 5-2 5H7c-2 0-3-4-3-10zM12 17v3', key: 'M4 12h16', light: 'M12 4a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9M10 19h4', airbag: 'M4 12h16', belt: 'M4 12h16', fuel: 'M4 12h16', gear_p: 'P', gear_r: 'R', gear_n: 'N', gear_d: 'D', vol: 'M5 10v4h3l4 4V6l-4 4zM15 9c2 2 2 4 0 6', esc: 'M8 5h8l2 4-1 6H7L6 9zM7 21c3-2-1-3 2-5M15 21c3-2-1-3 2-5', hold: 'M12 5a7 7 0 1 0 .01 0M12 9v4M12 15.500v.5M3 8c-1 3-1 5 0 8M21 8c1 3 1 5 0 8', usb: 'M12 3l7 3v6c0 5-4 7-7 9-3-2-7-4-7-9V6z', wash: 'M4 12h16', horn: 'M4 12h16', mark: 'M12 4l9 8-9 8-9-8zM8 15l8-6', s1: '1', s2: '2', dot: 'M12 12h.01' };
+  function signs() { const c = document.createElement('canvas'), S = 512, g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = S; g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 1.9; g.textAlign = 'center'; g.textBaseline = 'middle'; Object.values(SIGNS).forEach((p, i) => { g.setTransform(2.35, 0, 0, 2.35, (i % 8) * 64 + 3.8, (i >> 3) * 64 + 3.8); if (p.length < 2) { g.font = '800 22px Overpass,Arial,sans-serif'; g.fillText(p, 12, 13.5); } else g.stroke(new Path2D(p)); }); const q = g.getImageData(0, 0, S, S).data, d = new Uint8Array(S * S); for (let i = 0; i < d.length; i++) d[i] = q[i * 4]; return d; }
+
+  // ---------- shaders. Everything is reckoned in the car model's own frame; cb_car takes it to the world
+  // number: [detail tile or -1, strength of its relief, roughness, metal], [brightness of its reflections, how much the tile's height colours it, velvet, special]
+  const MAT = [[0, .85, .50, 0, 1, .20, 0, 0], [1, 1, .50, 0, 1, .3, 0, 1], [2, .45, .92, 0, .3, .26, 1, 0], [3, .55, .62, 0, .8, .12, .05, 0], [-1, 0, .07, 0, 1, 0, 0, 0], [4, .32, .34, 1, 1, .16, 0, 0], [5, 1, .28, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .82, 0, .35, .1, 0, 0], [7, 1, .62, 0, .7, 0, 0, 2],
+    [8, .5, .95, 0, .2, .3, .6, 0], [9, .8, .50, 0, .75, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .7, 0, .35, 0, 0, 0], [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .13, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .62, 0, .7, 0, 0, 8], [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0]];
+  const GLOB = `
+    uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
+  const VERT = arm => `
+    attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? 'attribute vec4 aOpen; uniform mat4 cb_fore; uniform float cb_open;' : ''}
+    uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    void main(void) { vec3 p = aPosition.xyz * cb_q.w + cb_q.xyz, n = aNormal.xyz;
+      ${arm ? 'float w = aOpen.w; w = w * w * (3.0 - 2.0 * w); p += aOpen.xyz * 0.1 * cb_open; vP = mix((cb_fore * vec4(p, 1.0)).xyz, (cb_part * vec4(p, 1.0)).xyz, w); vN = mix(mat3(cb_fore) * n, mat3(cb_part) * n, w);' : 'vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;'}
+      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
+  // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
+  const WINDOWS = `
+    float cbWindow(vec3 p, vec3 r, float s) {
+      vec3 n = vec3(0.0, 0.931, 0.366); float d = dot(n, vec3(0.0, 0.84, -0.93)) , t = (d + 0.0 - dot(n, p)) / max(dot(n, r), 1e-3); vec3 q = p + r * t; float e = s * (0.4 + t) + 0.004, w = 0.0;
+      if (t > 0.0) w = smoothstep(-e, e, q.y - 0.875) * smoothstep(-e, e, 1.222 - q.y) * smoothstep(-e, e, mix(0.685, 0.50, (q.y - 0.85) * 2.6) - abs(q.x));
+      float x = 0.75, u = (sign(r.x) * x - p.x) / (abs(r.x) < 1e-3 ? 1e-3 : r.x); vec3 g = p + r * u; e = s * (0.4 + u) + 0.004;
+      if (u > 0.0) w = max(w, smoothstep(-e, e, g.y - 0.895) * smoothstep(-e, e, min(1.13, 1.03 + (g.z + 0.30) * 0.3) - g.y) * smoothstep(-e, e, g.z + 0.42) * smoothstep(-e, e, 0.66 - g.z));
+      return w;
+    }`;
+  const LIGHT = `
+    float cbShadow(vec3 p, float b) { vec3 q = (cb_sunM * vec4(p, 1.0)).xyz; q.z -= b; vec2 d = vec2(0.0011); float s = 0.0; s += texture(cb_shadow, q); s += texture(cb_shadow, q + vec3(d.x, d.y * 0.4, 0.0)); s += texture(cb_shadow, q + vec3(-d.x, -d.y * 0.4, 0.0)); s += texture(cb_shadow, q + vec3(-d.x * 0.4, d.y, 0.0)); s += texture(cb_shadow, q + vec3(d.x * 0.4, -d.y, 0.0)); return s * 0.2; }
+    vec3 cbStreet(vec3 r, float rough) { vec3 c = textureLod(mir_map, mat3(cb_car) * r, rough * 6.5).rgb; return c * c * 8.0; }`;
+  const NOISE = `float cbHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float cbNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cbHash(i), cbHash(i + vec2(1, 0)), f.x), mix(cbHash(i + vec2(0, 1)), cbHash(i + vec2(1, 1)), f.x), f.y); }`;
+  const FRAG = `
+    #include "gammaPS"
+    #include "tonemappingPS"
+    ${GLOB} uniform samplerCube mir_map; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${WINDOWS} ${LIGHT} ${NOISE}
+    void main(void) {
+      int id = int(vId * 255.0 + 0.5); vec4 m = cb_m[id], k = cb_k[id]; int sp = int(k.w + 0.5); vec3 al = vC.rgb * vC.rgb, V = normalize(cb_eye - vP), g = normalize(vN), n = g; float rough = m.z, metal = m.w, a = 1.0, cave = 1.0; vec3 em = vec3(0.0);
+      vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vU), uy = dFdy(vU);
+      if (m.x >= 0.0) {
+        vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y; vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
+        al *= 1.0 + (t.z - 0.5) * 2.0 * k.y;
+        if (sp == 1) { cave = mix(0.25, 1.0, t.z); }
+        if (sp == 2 || sp == 8 || sp == 10) { al = mix(al * 0.82, sp == 2 ? vec3(0.56, 0.36, 0.22) : sp == 8 ? vec3(0.085, 0.052, 0.036) : al * 1.9, t.z); rough = mix(rough, 0.75, t.z); }
+        if (sp == 9) { cave = mix(1.0, 0.10, 1.0 - t.z); al *= cave; }
+        rough = clamp(rough + (0.5 - t.z) * 0.12 * m.y, 0.05, 1.0);
+      }
+      vec3 lm = texture(cb_light, vL).rgb; lm *= lm; float open = lm.r + lm.g + lm.b;
+      vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * (open * 0.4 + 1e-4)); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
+      if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
+      if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
+      if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
+      float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
+      if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.005 + cb_sun * 0.012, 0.002) * smoothstep(0.0, 0.42, dot(g, cb_sun)) : cbShadow(vP + g * 0.0035, 0.0012); // light creeps round skin, so its edge is soft
+      vec3 dif = al * (1.0 - metal) * cave, c;
+      if (sp == 3) { dif *= vec3(0.84, 0.76, 0.72); vec3 w = vec3(0.42, 0.20, 0.12); c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * max(vec3(0.0), (nl + w) / (1.0 + w)) * mix(vec3(sh), vec3(1.0), 0.0)); }
+      else c = dif * (amb + sun * max(nl, 0.0) * sh);
+      c += k.z * al * pow(1.0 - nv, 2.5) * (amb * 1.6 + sun * sh * 0.35); // the pile of velvet and wool catches the light edge-on
+      vec3 F0 = mix(vec3(0.04) * k.x, al, metal), r = reflect(-V, n); vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; vec3 F = F0 * ab.x + ab.y * k.x;
+      float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
+      vec3 env = cbStreet(r, 0.12 + rough) * see * mix(occ, 1.0, 0.0) + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
+      if (sh > 0.0 && nl > 0.0) { vec3 h = normalize(V + cb_sun); float nh = max(dot(n, h), 0.0), A = max(rough * rough, 0.012), d = nh * nh * (A * A - 1.0) + 1.0, D = A * A / (d * d), G = 0.25 / mix(nv * nl, 1.0, A * 0.6 + 0.05); c += min(D * G, 60.0) * nl * F * sun * sh * 0.32 * cave; }
+      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.05); w.z = 1.0; c = textureLod(mir_map, mat3(cb_car) * normalize(w), 0.0).rgb; c = c * c * 8.0 * vec3(0.66, 0.70, 0.72) / cb_gain; } // the picture of the street that the paint mirrors, a little wider than a flat mirror would show it
+      gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_gain + em)) + (cbHash(gl_FragCoord.xy * 0.37) - 0.5) / 255.0, a);
+    }`;
+  const SCREEN = `
+    #include "gammaPS"
+    #include "tonemappingPS"
+    ${GLOB} uniform samplerCube mir_map; uniform sampler2D cb_pic; uniform vec4 cb_rev; uniform float cb_lum; uniform float cb_gain;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${WINDOWS} ${LIGHT}
+    void main(void) {
+      vec3 c = texture(cb_pic, vU).rgb; c *= c; vec3 V = normalize(cb_eye - vP), n = normalize(vN), r = reflect(-V, n);
+      if (cb_rev.w > 0.5) { // the bar of revs grows smoothly between two pictures of the dial
+        float x = (vU.x - 0.045) / 0.91, e = abs(vU.x * 2.0 - 1.0), y = vU.y - (0.125 + 0.42 * pow(e, 2.2)), sl = 0.72 * pow(e, 1.2), h = 0.034 * sqrt(1.0 + sl * sl), w = fwidth(vU.y), wx = fwidth(vU.x), in_ = smoothstep(h + w, h - w, abs(y)) * step(0.0, x) * step(x, 1.0), seg = smoothstep(0.0, wx * 1.4, abs(fract(x * 40.0 + 0.5) - 0.5) / 40.0 - 0.0007);
+        vec3 k = mix(vec3(0.80, 0.86, 0.90), vec3(1.0, 0.42, 0.10), smoothstep(0.55, 0.80, x)); k = mix(k, vec3(1.0, 0.07, 0.03), smoothstep(0.835, 0.845, x));
+        float on = smoothstep(cb_rev.x + wx, cb_rev.x - wx, x), tip = exp(-abs(x - cb_rev.x) * 26.0) * step(x, cb_rev.x + 0.004); c = mix(c, k * (0.035 + on * (0.42 + 0.9 * tip)) * mix(0.35, 1.0, seg), in_);
+        if (cb_rev.y > 0.5) c += vec3(1.0, 0.10, 0.04) * in_ * 0.8 * on;
+      }
+      float nv = clamp(dot(n, V), 0.0, 1.0), F = 0.03 + 0.6 * pow(1.0 - nv, 5.0); vec3 env = cbStreet(r, 0.18) * cbWindow(vP, r, 0.02) * F; float sh = vOut > 0.01 && dot(n, cb_sun) > 0.0 ? cbShadow(vP + n * 0.003, 0.001) : 0.0; env += cb_sunC * vOut * sh * dot(n, cb_sun) * 0.0055;
+      gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_lum + env * cb_gain)), 1.0);
+    }`;
+  // the glass seen from inside: a printed edge that breaks up into dots, a darker band at the top, the dashboard mirrored in it, a breath of dust in the sun
+  const GLASS = `
+    #include "gammaPS"
+    #include "tonemappingPS"
+    ${GLOB} uniform float cb_gain; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${NOISE}
+    void main(void) {
+      float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
+      float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004); vec2 g = vec2(vU.y, d - 0.011) / 0.0026; g.x += 0.5 * mod(floor(g.y), 2.0); float row = side > 0.5 ? -1.0 : floor(g.y), rad = 0.48 - row * 0.070, q = length(fract(g) - 0.5), f = max(fwidth(g.y), 0.02); float dt = row >= 0.0 && rad > 0.05 ? mix(smoothstep(rad + f * 0.5, rad - f * 0.5, q), rad * rad * 3.0, smoothstep(0.5, 1.1, f)) : 0.0;
+      float frit = max(solid, dt * 0.96); a = 0.035;
+      if (side < 0.5) {
+        float band = smoothstep(1.150, 1.232, vP.y + 0.010 * vP.x * vP.x); c += vec3(0.010, 0.030, 0.045) * band * 0.5; a = mix(a, 0.52, band);
+        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.90, p.z) * smoothstep(-0.385, -0.42, p.z) * smoothstep(0.74, 0.70, abs(p.x));
+        float line = 1.0 + 1.2 * (1.0 - smoothstep(0.003, 0.006, abs(p.z + 0.435))) - 0.6 * smoothstep(0.016, 0.010, abs(p.z + 0.862)) * step(abs(p.x), 0.52);
+        float lit = 0.0; if (vOut > 0.01 && in_ > 0.0) { vec3 z = (cb_sunM * vec4(p + vec3(0.0, 0.004, 0.0), 1.0)).xyz; lit = texture(cb_shadow, z - vec3(0.0, 0.0, 0.002)); } c += in_ * F * line * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * lit * cb_sun.y);
+      }
+      float s = max(0.0, dot(v, cb_sun)); if (s > 0.3 && vOut > 0.01) { float dust = cbNoise(vP.xy * 210.0) * 0.5 + cbNoise(vP.xz * vec2(31.0, 47.0)) * 0.8, wipe = 0.5 + 0.5 * cbNoise(vec2(length(vP.xz - vec2(-0.25, -1.05)) * 160.0, 3.0)); c += cb_sunC * vOut * (0.0012 + 0.030 * pow(s, 10.0)) * dust * mix(1.0, wipe, 0.6) * (1.0 - side * 0.5) * smoothstep(0.3, 0.45, s); }
+      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); gl_FragColor = vec4(col, a);
+    }`;
+
+  // ---------- the model: the file's blocks go to the graphics chip as they are
+  function parse(buf) {
+    const v = new DataView(buf), n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), at = 28 + n, SEM = { POSITION: pc.SEMANTIC_POSITION, NORMAL: pc.SEMANTIC_NORMAL, TEXCOORD_0: pc.SEMANTIC_TEXCOORD0, COLOR_0: pc.SEMANTIC_COLOR, TEXCOORD_1: pc.SEMANTIC_TEXCOORD1, TEXCOORD_2: pc.SEMANTIC_TEXCOORD2 }, TYPE = { 5120: pc.TYPE_INT8, 5121: pc.TYPE_UINT8, 5122: pc.TYPE_INT16, 5123: pc.TYPE_UINT16 }, WIDE = { 5120: 4, 5121: 4, 5122: 2, 5123: 2 };
+    const part = nd => { const p = J.meshes[nd.mesh].primitives[0], A = Object.entries(p.attributes).map(([k, i]) => [k, J.accessors[i]]).sort((a, b) => a[1].byteOffset - b[1].byteOffset), bv = J.bufferViews[A[0][1].bufferView], cnt = A[0][1].count, I = J.accessors[p.indices], iv = J.bufferViews[I.bufferView], big = I.componentType === 5125;
+      const f = new pc.VertexFormat(dev, A.map(([k, a]) => ({ semantic: SEM[k], components: Math.max(k === 'POSITION' ? 4 : 0, WIDE[a.componentType] === 4 ? 4 : 2), type: TYPE[a.componentType], normalize: true }))); if (f.size !== bv.byteStride) throw new Error('cabin: vertex layout');
+      const m = new pc.Mesh(dev); m.vertexBuffer = new pc.VertexBuffer(dev, f, cnt, { data: buf.slice(at + bv.byteOffset, at + bv.byteOffset + bv.byteLength) }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, I.count, pc.BUFFER_STATIC, buf.slice(at + iv.byteOffset, at + iv.byteOffset + iv.byteLength)); m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: I.count, indexed: true }; m.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(3, 3, 3)); return { mesh: m, q: [...nd.translation, nd.scale[0]] }; };
+    const L = J.bufferViews[J.images[0].bufferView]; return { parts: Object.fromEntries(J.nodes.map(n => [n.name, part(n)])), extras: J.extras, light: new Blob([new Uint8Array(buf, at + L.byteOffset, L.byteLength)], { type: 'image/webp' }) };
+  }
+  const texture = (name, w, h, format, x = {}) => new pc.Texture(dev, { name, width: w, height: h, format, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, ...x }), sent = t => { t.upload(); return Tex.sent(t); };
+  Cabin.init = (a, opt) => { app = a; dev = a.graphicsDevice; o = opt; app.on('look', () => { if (state === 3 && ent.enabled) sunPass(); }); };
+  Cabin.load = () => wait || (wait = (async () => {
+    state = 1; const buf = await o.load(); await idle(); const G = parse(buf); meta = G.extras; await idle();
+    const img = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(G.light); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; }); if (img.decode) await img.decode().catch(() => { });
+    const light = texture('cabin light', img.width, img.height, pc.PIXELFORMAT_RGBA8, { mipmaps: false, minFilter: pc.FILTER_LINEAR }); light.setSource(img); light.upload(); await idle();
+    const L = await detailTiles(), detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
+    const sg = texture('cabin signs', 512, 512, pc.PIXELFORMAT_R8, { levels: [signs()], anisotropy: 4 }); sent(sg); await idle();
+    const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
+    const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), FRAG, { ...base, aOpen: pc.SEMANTIC_TEXCOORD2 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.alphaToCoverage = true; }
+    scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false }), t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1); return { n, c, g, t, m, w, h, key: '' }; });
+    const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
+    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k], mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), ...p }; mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
+    node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); app.root.addChild(ent); await idle(); sunInit(); for (const s of scr) draw(s, null);
+    // one frame with everything behind a closed shutter, so that the first look does not stutter
+    state = 2; place(0, null); if (seen) lights(0, seen); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', node[Object.keys(of)[i]].q); }); ent.enabled = false; state = 3;
+  })().catch(e => { console.error('cabin', e); state = -1; }));
+
+  // ---------- the sun's own picture of the cabin
+  let shadow, sunProg, sunSkin, pass; const sm = new Float32Array(16), prim = {};
+  function sunInit() {
+    shadow = new pc.Texture(dev, { name: 'cabin shadow', width: 512, height: 512, format: pc.PIXELFORMAT_DEPTH16, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, compareOnRead: true, compareFunc: pc.FUNC_LESSEQUAL }); dev.scope.resolve('cb_shadow').setValue(shadow);
+    const src = arm => `attribute vec4 aPosition; ${arm ? 'attribute vec4 aOpen; uniform mat4 cs_fore;' : ''} uniform mat4 cs_part; uniform vec4 cs_q; uniform mat4 cs_sun; void main(void) { vec4 p = vec4(aPosition.xyz * cs_q.w + cs_q.xyz, 1.0); ${arm ? 'p = mix(cs_fore * p, cs_part * p, aOpen.w);' : 'p = cs_part * p;'} gl_Position = cs_sun * p; }`, fs = 'void main(void) { gl_FragColor = vec4(1.0); }';
+    sunProg = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSun', attributes: { aPosition: pc.SEMANTIC_POSITION }, vertexGLSL: src(false), fragmentGLSL: fs }); sunSkin = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSunArm', attributes: { aPosition: pc.SEMANTIC_POSITION, aOpen: pc.SEMANTIC_TEXCOORD2 }, vertexGLSL: src(true), fragmentGLSL: fs });
+    const rt = new pc.RenderTarget({ name: 'cabin shadow', depthBuffer: shadow }); pass = new pc.RenderPass(dev); pass.init(rt); pass.setClearDepth(1); pass.name = 'cabin shadow'; const S = Object.fromEntries(['cs_part', 'cs_fore', 'cs_q', 'cs_sun'].map(k => [k, dev.scope.resolve(k)]));
+    pass.execute = () => { dev.setDrawStates(pc.BlendState.NOWRITE || pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE); S.cs_sun.setValue(sm); for (const k of ['static', 'shade', 'wheel', 'arm0', 'arm1']) { const p = node[k], arm = k[0] === 'a'; S.cs_q.setValue(p.q); S.cs_part.setValue(p.m.data); if (arm) S.cs_fore.setValue(p.fore.data); dev.setVertexBuffer(p.mesh.vertexBuffer); dev.setShader(arm ? sunSkin : sunProg); dev.draw(p.mesh.primitive[0], p.mesh.indexBuffer[0]); } };
+  }
+  const sun = [0, 1, 0], last = [9, 9, 9], look = new Float32Array(16); let lit = 0, beat = 0, moved = 9;
+  function sunMatrix() { // an upright box round what the driver sees, looked at from the sun; the part ahead of the seats fills the picture
+    const [x, y, z] = sun, h = Math.hypot(x, z) || 1, s = [z / h, 0, -x / h], t = [y * s[2] - z * s[1], z * s[0] - x * s[2], x * s[1] - y * s[0]], B = [[-.76, .74], [.30, 1.26], [-.96, .34]], lo = [9, 9], hi = [-9, -9]; for (let i = 0; i < 8; i++) { const p = [B[0][i & 1], B[1][i >> 1 & 1], B[2][i >> 2]]; [s, t].forEach((a, k) => { const v = a[0] * p[0] + a[1] * p[1] + a[2] * p[2]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }); }
+    for (let k = 0; k < 2; k++) { const a = k ? t : s, w = 2 / (hi[k] - lo[k]); for (let i = 0; i < 3; i++) sm[i * 4 + k] = a[i] * w; sm[12 + k] = -(hi[k] + lo[k]) / (hi[k] - lo[k]); } for (let i = 0; i < 3; i++) sm[i * 4 + 2] = -sun[i] / 2.6; sm[14] = (sun[0] * 0 + sun[1] * .8 + sun[2] * -.3) / 2.6; sm[3] = sm[7] = sm[11] = 0; sm[15] = 1;
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) look[c * 4 + r] = sm[c * 4 + r] * .5 + (c === 3 ? .5 : 0); look[3] = look[7] = look[11] = 0; look[15] = 1;
+  }
+  function sunPass() { if (lit <= 0) return; const d = Math.abs(sun[0] - last[0]) + Math.abs(sun[1] - last[1]) + Math.abs(sun[2] - last[2]); if (d < .003 && moved < .004) return; if (d < .02 && beat++ & 1) return; last[0] = sun[0]; last[1] = sun[1]; last[2] = sun[2]; moved = 0; sunMatrix(); pass.render(); }
+
+  // ---------- the hands: each holds the rim until the arm runs out, then lets go, moves back along the rim and takes hold again, never both at once
+  const V = () => new pc.Vec3(), qA = new pc.Quat(), qB = new pc.Quat(), mA = new pc.Mat4(), mB = new pc.Mat4(), va = V(), vb = V(), vc = V(), AX = V(), HUB = V(), HANDS = [{ s: -1, g: 0, d: 0, t: 1, a: 0, b: 0, open: 0 }, { s: 1, g: 0, d: 0, t: 1, a: 0, b: 0, open: 0 }];
+  const about = (m, q, c, dx = 0, dy = 0, dz = 0) => { m.setTRS(pc.Vec3.ZERO, q, pc.Vec3.ONE); m.transformPoint(c, va); m.data[12] = c.x - va.x + dx; m.data[13] = c.y - va.y + dy; m.data[14] = c.z - va.z + dz; return m; };
+  let swing = 0;
+  function hands(dt, still) {
+    const L = [deg(64), deg(84)]; // how far a hand goes down towards the lap, and up over the top
+    HANDS.forEach((h, i) => { const other = HANDS[1 - i], dn = h.s < 0 ? 1 : -1; // turning left (+) takes the left hand down
+      if (h.t < 1) { h.t = Math.min(1, h.t + dt / .30); const k = ss(0, 1, h.t); h.d = mix(h.a, h.b, k); h.open = Math.sin(Math.PI * h.t); if (h.t >= 1) { h.g = h.d - swing; h.open = 0; } }
+      else { let d = swing + h.g; const lo = dn > 0 ? -L[1] : -L[0], hi = dn > 0 ? L[0] : L[1], out = d > hi ? d - hi : d < lo ? d - lo : 0, home = Math.abs(swing) < .10 && Math.abs(h.g) > .12; if ((out || home) && other.t >= 1) { h.t = 0; h.a = clamp(d, lo - .3, hi + .3); h.b = home ? swing : out > 0 ? lo * .35 : hi * .35; d = h.a; } else if (out) { d = clamp(d, lo - .25, hi + .25); h.g = d - swing; } h.d = d; }
+      const A = meta.arms[i], n = node['arm' + i], w0 = va.set(...A.wrist).clone(), e0 = vb.set(...A.elbow).clone(), a = h.d, lift = h.open * .034; qA.setFromAxisAngle(AX, a * R2D);
+      const side = Math.PI * (h.s < 0 ? 1 : 0) + a, R = vc.set(Math.cos(side), Math.sin(side) * AX.z, -Math.sin(side) * AX.y).clone(); about(n.m, qA, HUB, AX.x * lift + R.x * lift * .5, AX.y * lift + R.y * lift * .5, AX.z * lift + R.z * lift * .5);
+      // the forearm runs from the wrist to an elbow that gives way a little, and takes over part of the hand's twist
+      const w1 = n.m.transformPoint(w0, V()), e1 = V().sub2(w1, w0); e1.set(e0.x + e1.x * .42 + h.s * Math.max(0, -a * dn) * .05, e0.y + e1.y * .30, e0.z + e1.z * .5); const d0 = V().sub2(e0, w0).normalize(), d1 = V().sub2(e1, w1).normalize(); qB.setFromDirections(d0, d1); const tw = qA.clone().mul(qB.clone().invert()), pr = d1.x * tw.x + d1.y * tw.y + d1.z * tw.z, an = 2 * Math.atan2(pr, tw.w); qA.setFromAxisAngle(d1, Math.atan2(Math.sin(an), Math.cos(an)) * .5 * R2D).mul(qB); about(n.fore, qA, w0, w1.x - w0.x, w1.y - w0.y, w1.z - w0.z);
+      n.mi.setParameter('cb_part', n.m.data); n.mi.setParameter('cb_fore', n.fore.data); n.mi.setParameter('cb_open', h.open); });
+  }
+  const deg = a => a / R2D;
+  function place(dt, C) { AX.set(...meta.axis); HUB.set(...meta.hub); qA.setFromAxisAngle(AX, swing * R2D); const w = node.wheel; w.m.setTRS(HUB, qA, pc.Vec3.ONE); w.mi.setParameter('cb_part', w.m.data); hands(dt); }
+
+  // ---------- light: what comes in by the front, the left and the right window, in the car's frame
+  const car_ = new pc.Mat4(), inv = new pc.Mat4(), s3 = [0, 0, 0], AMB = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], TO = [[0, -1], [-1, 0], [1, 0]]; let bright = 1;
+  function lights(dt, C) {
+    const m = o.body.getWorldTransform(); car_.copy(m); inv.copy(m).invert(); const S = Sky.sunDir, d = inv.data; for (let i = 0; i < 3; i++) sun[i] = d[i] * S[0] + d[4 + i] * S[1] + d[8 + i] * S[2];
+    let sunny = 0; const P = C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); for (const q of [-.6, .6]) sunny += Sky.sunny(P.x + fx * q, P.z + fz * q) * .5; lit = sunny; bright += (sunny - bright) * (1 - Math.exp(-dt * 5)); const h = Math.hypot(sun[0], sun[2]) || 1, sk = Sky.skyLight, sc = Sky.sunColor;
+    TO.forEach(([x, z], i) => { const face = Math.max(0, -(x * sun[0] + z * sun[2]) / h), toward = Math.max(0, (x * sun[0] + z * sun[2]) / h); for (let c = 0; c < 3; c++) AMB[i][c] = sk[c] * [1.32, 1.22, 1.08][c] * (1.05 + .5 * toward) + sc[c] * (.10 + .20 * face) + sc[c] * bright * [.055, .046, .038][c] * 1.4; });
+    for (const q of mats) { q.setParameter('cb_car', car_.data); q.setParameter('cb_sunM', look); q.setParameter('cb_sun', s3); q.setParameter('cb_sunC', sc); q.setParameter('cb_a0', AMB[0]); q.setParameter('cb_a1', AMB[1]); q.setParameter('cb_a2', AMB[2]); q.setParameter('cb_shade', sunny > 0 ? 1 : 0); q.setParameter('cb_eye', eye); q.setParameter('cb_gain', Cabin.gain); } s3[0] = sun[0]; s3[1] = sun[1]; s3[2] = sun[2];
+  }
+  Cabin.gain = 2.4;
+
+  // ---------- the driver's head: leans against braking and bends, rides over bumps, looks a little into the turn
+  const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, h: 0, vh: 0, on: false };
+  Cabin.view = (dt, car, wide, still) => {
+    const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } hd.yaw += ((clamp(car.steer * .42, -.13, .13)) - hd.yaw) * (1 - Math.exp(-dt * 3.5)); }
+    eye[0] = EYE[0] + hd.x; eye[1] = EYE[1] + hd.y; eye[2] = EYE[2] + hd.z; Cabin.V = { p: eye, yaw: hd.yaw, pitch: port ? -.075 : -.07, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+  };
+
+  // ---------- the two screens
+  const FONT = (w, s) => `${w} ${s}px Overpass,"Highway Gothic",Arial,sans-serif`, feet = d => d > 1000 ? (d / 1609).toFixed(1) + ' mi' : Math.round(d * 3.281 / 10) * 10 + ' ft', put = (g, s, x, y, f, c, a = 'left', max) => { g.font = f; g.fillStyle = c; g.textAlign = a; max ? g.fillText(s, x, y, max) : g.fillText(s, x, y); }, box = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const clock = () => { const d = new Date(), h = d.getHours() % 12 || 12; return h + ':' + String(d.getMinutes()).padStart(2, '0'); }, WIND = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
+  const INK = '#e9edf0', DIM = '#8d979f', HOT = '#ff7a3c', COOL = '#6fc3d8';
+  function arrow(g, x, y, r, a) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .72, r * .8); g.lineTo(0, r * .42); g.lineTo(-r * .72, r * .8); g.closePath(); g.fill(); g.restore(); }
+  const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
+  function dial(s, C) { // in front of the driver: revs across the top, the speed below, the job on the left, power on the right
+    const { g, w, h } = s, car = C && C.car, P = C && C.P, mph = P ? Math.round(Math.abs(P.speed) * 2.237) : 0, gear = !car ? 'N' : car.gear < 0 ? 'R' : Math.abs(P.speed) < .3 && car.th < .02 ? 'N' : 'D' + car.cog, t = C && C.ride.target, d = t ? Math.hypot(P.x - t.tx, P.z - t.tz) : 0, a = t ? Math.atan2(t.tx - P.x, -(t.tz - P.z)) + P.yaw : 0, push = car ? clamp(car.hyb || 0, -1, 1) : 0, boost = car ? clamp(car.boost || 0, 0, 1) : 0;
+    const key = [mph, gear, t && t.name, t && feet(d), Math.round(a * 14), Math.round(push * 12), Math.round(boost * 14), clock(), C && C.street, P && Math.round(P.yaw * 1.273)].join(); if (key === s.key) return false; s.key = key;
+    const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#0a0d10'); b.addColorStop(1, '#12171b'); g.fillStyle = b; g.fillRect(0, 0, w, h); g.textBaseline = 'alphabetic';
+    for (let i = 0; i <= 16; i++) { const u = .045 + .91 * i / 16, e = u * 2 - 1, y = arch(e) * h; g.fillStyle = i >= 13.4 ? '#ff4a30' : i % 2 ? '#56616a' : INK; const sl = Math.atan(.72 * Math.abs(e) ** 1.2) * Math.sign(e); g.save(); g.translate(u * w, y); g.rotate(sl); g.fillRect(-1, 13, 2, i % 2 ? 5 : 9); if (!(i % 2)) { g.translate(0, 34); g.rotate(-sl); put(g, String(i / 2), 0, 6, FONT(700, 17), i >= 13.4 ? '#ff5a40' : '#aeb8bf', 'center'); } g.restore(); }
+    put(g, String(mph), w / 2, 188, FONT(800, 112), '#ffffff', 'center'); put(g, 'MPH', w / 2, 214, FONT(700, 17), DIM, 'center');
+    box(g, w / 2 + 102, 100, 54, 42, 8); g.strokeStyle = gear === 'R' ? HOT : '#4a555d'; g.lineWidth = 2; g.stroke(); put(g, gear, w / 2 + 129, 131, FONT(800, 27), gear === 'R' ? HOT : INK, 'center');
+    if (t) { g.fillStyle = HOT; arrow(g, 62, 172, 20, a); put(g, feet(d), 92, 184, FONT(800, 32), INK, 'left', 116); put(g, t.name, 40, 212, FONT(700, 18), INK, 'left', 172); }
+    const x0 = w - 186, bw = 146; put(g, 'POWER', x0, 170, FONT(700, 13), DIM); g.fillStyle = '#273038'; box(g, x0, 176, bw, 8, 4); g.fill(); g.fillStyle = push < 0 ? '#63d08f' : COOL; const c0 = x0 + bw * .35; push < 0 ? g.fillRect(c0 + push * bw * .35, 176, -push * bw * .35, 8) : g.fillRect(c0, 176, push * bw * .65, 8); g.fillStyle = INK; g.fillRect(c0 - 1, 173, 2, 14);
+    put(g, 'BOOST', x0, 205, FONT(700, 13), DIM); for (let i = 0; i < 12; i++) { g.fillStyle = i / 12 < boost ? i > 9 ? HOT : INK : '#273038'; g.fillRect(x0 + i * (bw / 12), 211, bw / 12 - 2.5, 8); }
+    g.fillStyle = '#242c33'; g.fillRect(40, 224, w - 80, 1.5); put(g, clock(), 40, 248, FONT(700, 18), '#c3ccd2'); put(g, C ? C.street : '', w / 2, 248, FONT(700, 18), '#c3ccd2', 'center', 300); put(g, P ? WIND[Math.round((P.yaw / 6.28319 + 2) * 8) % 8] : 'N', w - 40, 248, FONT(700, 18), '#c3ccd2', 'right'); return true;
+  }
+  function nav(s, C) { // in the middle: the neighbourhood from above, the way the car is heading
+    const { g, w, h } = s, P = C && C.P, t = C && C.ride.target, map = o.map(), top = 44, foot = 58; g.textBaseline = 'alphabetic'; g.fillStyle = '#12171b'; g.fillRect(0, 0, w, h); if (!P || !map) return true;
+    g.save(); g.beginPath(); g.rect(0, top, w, h - top - foot); g.clip(); const k = 2.1, cx = w * .5, cy = top + (h - top - foot) * .64; g.translate(cx, cy); g.rotate(P.yaw); g.scale(k, k); g.translate(-(P.x - map.x0) * map.s, -(P.z - map.z0) * map.s); g.drawImage(map.c, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(map.c, 0, 0); g.fillStyle = '#74889a'; g.fillRect((P.x - map.x0) * map.s - 400, (P.z - map.z0) * map.s - 400, 800, 800); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#d7dde1'; for (const c of Sim.cars) if (Math.abs(c.x - P.x) + Math.abs(c.z - P.z) < 150) { g.beginPath(); g.arc((c.x - map.x0) * map.s, (c.z - map.z0) * map.s, 1.3, 0, 7); g.fill(); } g.restore();
+    if (t) { const dx = (t.tx - P.x) * map.s * k, dz = (t.tz - P.z) * map.s * k, co = Math.cos(P.yaw), si = Math.sin(P.yaw); let x = cx + dx * co - dz * si, y = cy + dx * si + dz * co; x = clamp(x, 14, w - 14); y = clamp(y, top + 14, h - foot - 14); g.strokeStyle = '#ff7a3c70'; g.lineWidth = 3; g.setLineDash([2, 7]); g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.fillStyle = HOT; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#0d1114'; g.lineWidth = 3; g.save(); g.translate(cx, cy); g.beginPath(); g.moveTo(0, -14); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.stroke(); g.fill(); g.restore();
+    g.fillStyle = '#12171b'; g.fillRect(0, 0, w, top); put(g, C.street || '', 16, 30, FONT(800, 21), INK, 'left', w - 120); put(g, clock(), w - 16, 30, FONT(700, 20), '#c3ccd2', 'right'); g.fillStyle = '#12171b'; g.fillRect(0, h - foot, w, foot); if (t) { const d = Math.hypot(P.x - t.tx, P.z - t.tz); put(g, C.ride.phase ? 'Drop off' : 'Pick up', 16, h - 34, FONT(700, 15), DIM); put(g, t.name, 16, h - 12, FONT(800, 20), INK, 'left', w - 130); put(g, feet(d), w - 16, h - 14, FONT(800, 25), HOT, 'right'); }
+    return true;
+  }
+  const draw = (s, C) => { if ((s.n === 'screen0' ? dial : nav)(s, C)) s.t.upload(); };
+  let tick = 0, turn = 0, rev = 0, seen = null;
+
+  Cabin.step = (dt, show, C) => {
+    seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
+    const was = swing; swing += (C.car.steer * 9 - swing) * Math.min(1, dt * 18); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 ? .05 : 0); place(dt, C); lights(dt, C);
+    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
+  };
+
+  // ---------- the simple cabin that the model of the car carries gives way: its triangles go to the end of the list and are left out while this one is drawn
+  const cut = []; let extra = [];
+  Cabin.strip = (meshes, more) => { extra = more; for (const mesh of meshes) { // the dull and the glossy parts of the body
+    const P = [], I = []; mesh.getPositions(P); mesh.getIndices(I); const A = [], B = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012) || meshes.length > 1 && mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && y < 1.30 && z > .06 && z < 1.45 || mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && z > -.925 && z <= .06 && y < glass - .010; (in_ ? B : A).push(I[i], I[i + 1], I[i + 2]); }
+    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length }); }
+  };
+  const strip = on => { for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
+  Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ node, scr, mats, HANDS, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
+}

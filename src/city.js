@@ -30,7 +30,7 @@ const City = {};
     constructor() { this.p = new Col(); this.n = new Col(); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
     v(x, y, z, nx, ny, nz, u, w, c) {
       const P = this.p, N = this.n, T = this.t, K = this.c, o = P.length, q = o / 3, k = q * 4; if (o + 3 > P.a.length) P.room(o + 3); if (o + 3 > N.a.length) N.room(o + 3); if (q * 2 + 2 > T.a.length) T.room(q * 2 + 2); if (k + 4 > K.a.length) K.room(k + 4);
-      let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = 255; P.length = N.length = o + 3; T.length = q * 2 + 2; K.length = k + 4; return q;
+      let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = c[3] ?? 255; P.length = N.length = o + 3; T.length = q * 2 + 2; K.length = k + 4; return q;
     }
     // corners a b c d counter-clockwise seen from outside
     quad(a, b, c, d, col, uv = [0, 0, 1, 1], col2 = col, nrm) {
@@ -70,15 +70,17 @@ const City = {};
   };
 
   const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, muralTex, KIND } = Tex;
-  // ---------- lettering atlas: 4 x 4 cells of 512 x 64 px (the street names fill 12)
+  // ---------- lettering atlas: 4 x 48 cells of 512 x 64 px (the street names fill about 30)
   const textCell = {};
-  const TH = 1024; let textN = 0, tg, tc;
+  const TH = 3072; let textN = 0, tg, tc;
   const addText = (s, bg, fg, font = '700 40px Overpass,Arial,sans-serif', border) => {
     const key = s + bg + fg; if (textCell[key]) return textCell[key]; if (textN >= TH / 16) { console.warn('lettering atlas full, raise TH:', s); return null; } const x = (textN % 4) * 512, y = (textN >> 2) * 64; textN++;
-    tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; tg.textAlign = 'center'; tg.textBaseline = 'middle'; let z = parseInt(font.match(/(\d+)px/)[1]); do { tg.font = font.replace(/\d+px/, z + 'px'); z -= 2; } while (tg.measureText(s).width > 484 && z > 14); tg.fillText(s, x + 256, y + 35);
+    if (s.paint) { tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; s.paint(tg, x, y); return textCell[key] = [x / 2048, 1 - (y + 64) / TH, (x + 512) / 2048, 1 - y / TH]; }
+    const [f, px] = Type.legacy(s, font), cap = Math.min(46, px * Type.cap(f)); tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; Type.line(tg, f, cap, s, x + 256, y + 32 + cap / 2 - (/[gjpqy]/.test(s) ? cap * .14 : 0), { w: 484, min: .86, tr: f === 'jo' || f === 'ci' ? .05 : 0 });
     if (border) { tg.strokeStyle = fg; tg.lineWidth = 3; tg.strokeRect(x + 4, y + 4, 504, 56); }
     return textCell[key] = [x / 2048 + .0008, 1 - (y + 63) / TH, (x + 512) / 2048 - .0008, 1 - (y + 1) / TH];
   };
+  City.textCells = () => textN;
   // ---------- terrain queries
   City.h = (x, z) => {
     const g = City.d.h, fx = Math.min(Math.max((x - g.x0) / g.s, 0), g.n - 1.001), fz = Math.min(Math.max((z - g.z0) / g.s, 0), g.m - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, D = g.d, k = j * g.n + i;

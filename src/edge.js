@@ -33,5 +33,5 @@ const Edge = {}; window.Edge = Edge;
     };
   };
   // on the small map: everything past the edge in purple squares
-  Edge.map = (g, X, Z, W, H, play) => { const [a, b, c, d] = [X(play[0] * 100), X(play[1] * 100), Z(play[2] * 100), Z(play[3] * 100)]; g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(a, c, b - a, d - c); g.clip('evenodd'); g.fillStyle = '#5b2fb4'; g.fillRect(0, 0, W, H); g.strokeStyle = '#a884f2'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x < W; x += 7) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = 0; y < H; y += 7) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke(); g.restore(); g.strokeStyle = '#8f5cf0'; g.lineWidth = 4; g.strokeRect(a, c, b - a, d - c); };
+  Edge.map = (g, X, Z, W, H, play) => { const [a, b, c, d] = [X(play[0] * 100), X(play[1] * 100), Z(play[2] * 100), Z(play[3] * 100)]; g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(a, c, b - a, d - c); g.clip('evenodd'); g.fillStyle = Edge.tint = '#34285a'; g.fillRect(0, 0, W, H); g.strokeStyle = '#5a4795'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x < W; x += 7) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = 0; y < H; y += 7) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke(); g.restore(); g.strokeStyle = '#9b78f0'; g.lineWidth = 3; g.strokeRect(a, c, b - a, d - c); };
 }

@@ -10,14 +10,15 @@ export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   const engine = at('node_modules/playcanvas/build'); if (!existsSync(engine)) throw new Error('The PlayCanvas engine is missing. Run "npm install" first.');
   rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
   const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
-  for (const f of [...js, 'city.json']) copyFileSync(at('src', f), join(out, f));
+  for (const f of [...js, 'city.json', 'light.json'].filter(f => f !== 'light.json' || existsSync(at('src', f)))) copyFileSync(at('src', f), join(out, f));
   if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen
   const sizes = {}; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb')).sort()) {
     let b = readFileSync(at('models', dir, f)); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'), s = JSON.stringify(b.toString('base64')); writeFileSync(join(out, 'models', n + '.json'), s); sizes[n] = s.length;
   }
   const meta = JSON.parse(readFileSync(at('models/people/meta.json'))), speeds = []; for (let n = 0; `p${n}` in meta && `p${n}` in sizes; n++) speeds.push(meta['p' + n]); // walking speed of each person
   const city = readFileSync(at('src/city.json')).length, total = Object.values(sizes).reduce((a, b) => a + b, 0) + city, models = Object.fromEntries(Object.entries(sizes).sort((a, b) => b[1] - a[1]));
-  const pics = existsSync(at('media/scenes.json')) ? JSON.parse(readFileSync(at('media/scenes.json'))) : [], scenes = pics.map(s => [s.file, s.focus.map(v => Math.round(v * 100) + '%').join(' ')]); // still pictures of the loading screen, the first one is also in index.html
+  const read = f => existsSync(at('media', f)) ? JSON.parse(readFileSync(at('media', f))) : null, words = read('posters.json') || {}; // the posters of the loading screen: picture, cut-out in front of the name, focus x y, top of the name (share of the height), lines, ink, side
+  const scenes = (read('scenes.json') || []).map(s => { const w = words[s.id] || { lines: [s.place], ink: '#fff' }; return [s.file, s.front || '', ...s.focus, s.sky ? s.sky[0] : .07, w.lines, w.ink, w.align === 'right' ? 1 : 0]; });
   const page = html.replace('S = SCENES', () => 'S = ' + JSON.stringify(scenes)).replace('const META = SPEEDS;', () => `window.BYTES = ${total}; window.CITY = ${city}; window.MODELS = ${JSON.stringify(models)}; const META = ${JSON.stringify(speeds)};`); if (page === html) throw new Error('src/index.html: the line "const META = SPEEDS;" is gone');
   if (!cdn) copyFileSync(join(engine, 'playcanvas.min.js'), join(out, 'playcanvas.min.js')); writeFileSync(join(out, 'index.html'), page.replace('PCURL', cdn ? CDN : 'playcanvas.min.js'));
   copyFileSync(join(engine, 'playcanvas.dbg.js'), join(out, 'pc.js')); writeFileSync(join(out, 'test.html'), page.replace('PCURL', 'pc.js')); // for the tests: the engine with its checks switched on

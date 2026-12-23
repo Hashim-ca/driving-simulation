@@ -15,8 +15,9 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 - Food truck permits: none marked approved or issued inside the map [D foodtrucks.json]. The three trucks in the game stand at assumed spots.
 
 ## Mix used (sim.js)
-- Moving, %: crossover 20, SUV 15, sedan 14, hatchback 10, robotaxi 9, robotaxi van 4, small shuttle 2, pickup 5, boxy 4, van 5, parcel step van 3, box truck 2, garbage truck 1, coach 1, parking cart 1, motorcycle 2, moped 2. City buses are added on 3rd St as before. No taxis in taxi yellow.
-- At the kerb, %: crossover 27, sedan 21, SUV 20, hatchback 15, pickup 6, van 5, boxy 5, robotaxi van 1.
+- The owner of the game, who knows these streets, asked on 22 December 2026 for far more driverless cars and electric cars than ordinary ones; the shares below follow that, not a count.
+- Moving, %: robotaxi 22, robotaxi van 9, small shuttle 9, electric crossover 22, electric sedan 16, SUV 5, hatchback 3, van 3, boxy 2, pickup 2, parcel step van 2, box truck 1, garbage truck 1, coach 1, motorcycle 1, moped 1. City buses are added on 3rd St as before. No taxis in taxi yellow.
+- At the kerb, %: electric crossover 36, electric sedan 28, SUV 12, hatchback 8, pickup 4, van 4, boxy 4, robotaxi 2, robotaxi van 2.
 - Bike lanes, %: own bicycles 42, share e-bikes 32, stand-up scooters 19, cargo bikes 7; about one rider for every three motor vehicles.
 - Trucks at the kerb stand at yellow and red meters; box trucks and step vans take turns at the red ones. Motorcycles and mopeds stand nose out at the black meters, about 7 in 10 spaces tried.
 - Not modelled: double-parked trucks (traffic here cannot overtake, one would block the street), ambulances, fire engines, dockless bikes left loose.

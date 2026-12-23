@@ -1,0 +1,470 @@
+[
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "448",
+   "name": "Vacant (former Alexander's Steakhouse)"
+  },
+  "shop": {
+   "building": "B241",
+   "name": "Lawrence (opening soon)",
+   "kind": "restaurant",
+   "street": "Brannan Street",
+   "number": "448",
+   "status": "closed",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "DataSF building permit 448 Brannan (kitchen, finishes, dining area) issued 2026-01-21; city business registry 2026-03; theinfatuation.com winter openings, 2026-12-08",
+   "checked": "2026-12"
+  },
+  "why": "A restaurant named Lawrence is being built here; not open yet. The front stays shut and unlit",
+  "source": "DataSF building permit 448 Brannan (kitchen, finishes, dining area) issued 2026-01-21; city business registry 2026-03; theinfatuation.com winter openings, 2026-12-08",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "440",
+   "name": "440 Brannan Studio"
+  },
+  "shop": {
+   "building": "B219",
+   "name": "Vacant (former 440 Brannan Studio)",
+   "kind": "vacant",
+   "street": "Brannan Street",
+   "number": "440",
+   "status": "closed",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "DataSF building permit 440 Brannan (demolition of partition walls, 1st and 2nd floor) complete 2025-02-20; Panoramax street photo 2026-07-17 (collection 8c668246)",
+   "checked": "2026-07"
+  },
+  "why": "Interior taken out in 2025, no current registration for the shop, sale or lease board on the front in July 2026",
+  "source": "DataSF building permit 440 Brannan (demolition of partition walls, 1st and 2nd floor) complete 2025-02-20; Panoramax street photo 2026-07-17 (collection 8c668246)",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "King Street",
+   "number": "301",
+   "name": "Bark Avenue SF"
+  },
+  "shop": {
+   "building": "B140",
+   "name": "Bark Avenue SF",
+   "kind": "shop",
+   "street": "King Street",
+   "number": "301",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Bark Avenue own page (undated copy); city business registry since 2025-06",
+   "checked": "2025-06"
+  },
+  "why": "Its own page gives 301 King Street for small dogs, weekdays 8 to 7",
+  "source": "Bark Avenue own page (undated copy); city business registry since 2025-06",
+  "checked": "2025-06"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "King Street",
+   "number": "301",
+   "name": "Vacant (former Death by Taco)"
+  },
+  "shop": {
+   "building": "B140",
+   "name": "Vacant (former Death by Taco)",
+   "kind": "vacant",
+   "street": "King Street",
+   "number": "301",
+   "status": "closed",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "whatnow.com 2026-01-14 (Noches, liquor licence, suite B); OpenStreetMap lists the restaurant as closed",
+   "checked": "2026-01"
+  },
+  "why": "Empty when last seen; a restaurant called Noches is planned for this suite, no opening date found",
+  "source": "whatnow.com 2026-01-14 (Noches, liquor licence, suite B); OpenStreetMap lists the restaurant as closed",
+  "checked": "2026-01"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "King Street",
+   "number": "274",
+   "name": "CosmoProf"
+  },
+  "shop": {
+   "building": "B136",
+   "name": "CosmoProf",
+   "kind": "shop",
+   "street": "King Street",
+   "number": "274",
+   "status": "unsure",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "JLL leasing brochure The Beacon, August 2026; DataSF permit 274 King issued 2026-07-29; city business registry 2026-09",
+   "checked": "2026-09"
+  },
+  "why": "On the landlord plan of August 2026 as tenant, building work permitted July 2026; no source says it is open, so it stays unsure",
+  "source": "JLL leasing brochure The Beacon, August 2026; DataSF permit 274 King issued 2026-07-29; city business registry 2026-09",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Bryant Street",
+   "number": "555",
+   "name": "Highwire Coffee"
+  },
+  "shop": {
+   "building": "B007",
+   "name": "Highwire Coffee",
+   "kind": "cafe",
+   "street": "Bryant Street",
+   "number": "555",
+   "status": "unsure",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "DataSF permit 555 Bryant suite 100 (coffee shop) issued 2026-07-28; city business registry 2026-07",
+   "checked": "2026-07"
+  },
+  "why": "Fit-out of the coffee shop permitted at the end of July 2026; no source says it is open, so it stays unsure",
+  "source": "DataSF permit 555 Bryant suite 100 (coffee shop) issued 2026-07-28; city business registry 2026-07",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "564",
+   "name": "Taksim"
+  },
+  "shop": {
+   "building": "B052",
+   "name": "Taksim",
+   "kind": "restaurant",
+   "street": "4th Street",
+   "number": "564",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "opentable.com booking page 2026-12-22; DataSF permit after a roof fire complete 2026-08-10",
+   "checked": "2026-12"
+  },
+  "why": "Confirmed open: tables bookable, reviews of this month",
+  "source": "opentable.com booking page 2026-12-22; DataSF permit after a roof fire complete 2026-08-10",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "570",
+   "name": "Quê Việt"
+  },
+  "shop": {
+   "building": "B128",
+   "name": "Quê Việt",
+   "kind": "restaurant",
+   "street": "4th Street",
+   "number": "570",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "order.online store page; city business registry since 2023-07; OpenStreetMap 2025-12 and 2026-11",
+   "checked": "2025-12"
+  },
+  "why": "Sources differ: the online ordering page is live and one map entry (December 2025) has it open, the map entry for the address (November 2026) says closed. Kept open; worth a look on the spot",
+  "source": "order.online store page; city business registry since 2023-07; OpenStreetMap 2025-12 and 2026-11",
+  "checked": "2025-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "545",
+   "name": "Andrea Schwartz Gallery"
+  },
+  "shop": {
+   "building": "B000",
+   "name": "Andrea Schwartz Gallery",
+   "kind": "gallery",
+   "street": "4th Street",
+   "number": "545",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "elainecoombs.com exhibition page 2026-02; sfada.com gallery page",
+   "checked": "2026-03"
+  },
+  "why": "Open in 2026: exhibition from February to March",
+  "source": "elainecoombs.com exhibition page 2026-02; sfada.com gallery page",
+  "checked": "2026-03"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "648",
+   "name": "Latte Express"
+  },
+  "shop": {
+   "building": "B282",
+   "name": "Latte Express",
+   "kind": "cafe",
+   "street": "4th Street",
+   "number": "648",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Panoramax street photo 2026-07-17 (collection 8c668246); city business registry since 2024-07",
+   "checked": "2026-07"
+  },
+  "why": "Its signs are up in the July 2026 street photo",
+  "source": "Panoramax street photo 2026-07-17 (collection 8c668246); city business registry since 2024-07",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "650",
+   "name": "Fanta Cleaners"
+  },
+  "shop": {
+   "building": "B156",
+   "name": "Fanta Cleaners",
+   "kind": "shop",
+   "street": "4th Street",
+   "number": "650",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "DataSF permit 650 4th (awning sign) complete 2025-07-10; OpenStreetMap 2026-11",
+   "checked": "2025-07"
+  },
+  "why": "New awning sign permitted and finished in 2025",
+  "source": "DataSF permit 650 4th (awning sign) complete 2025-07-10; OpenStreetMap 2026-11",
+  "checked": "2025-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "660",
+   "name": "The UPS Store"
+  },
+  "shop": {
+   "building": "B156",
+   "name": "The UPS Store",
+   "kind": "shop",
+   "street": "4th Street",
+   "number": "660",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "DataSF permit 660 4th issued 2026-09-03; chain store page",
+   "checked": "2026-09"
+  },
+  "why": "Shop refresh permitted September 2026",
+  "source": "DataSF permit 660 4th issued 2026-09-03; chain store page",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "4th Street",
+   "number": "685",
+   "name": "Coffee Wafflee"
+  },
+  "shop": {
+   "building": "B164",
+   "name": "Coffee Wafflee",
+   "kind": "cafe",
+   "street": "4th Street",
+   "number": "685",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": true,
+   "ghost": false,
+   "src": "DataSF permit 655 4th (painted sign) filed 2025-12-22; OpenStreetMap 2026-04; whatnow.com 2025-08",
+   "checked": "2026-04"
+  },
+  "why": "Painted sign applied for in December 2025, map entry of April 2026",
+  "source": "DataSF permit 655 4th (painted sign) filed 2025-12-22; OpenStreetMap 2026-04; whatnow.com 2025-08",
+  "checked": "2026-04"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "500",
+   "name": "Marlowe"
+  },
+  "shop": {
+   "building": "B126",
+   "name": "Marlowe",
+   "kind": "restaurant",
+   "street": "Brannan Street",
+   "number": "500",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "opentable.com; Panoramax street photo 2026-07-17 (collection 8c668246)",
+   "checked": "2026-07"
+  },
+  "why": "Seen open and lit in the street photo; bookable",
+  "source": "opentable.com; Panoramax street photo 2026-07-17 (collection 8c668246)",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "518",
+   "name": "STIIIZY"
+  },
+  "shop": {
+   "building": "B132",
+   "name": "STIIIZY",
+   "kind": "shop",
+   "street": "Brannan Street",
+   "number": "518",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "state cannabis licence C10-0001058; Panoramax street photo 2026-07-17 (collection 8c668246)",
+   "checked": "2026-07"
+  },
+  "why": "Name and green crosses seen on the front",
+  "source": "state cannabis licence C10-0001058; Panoramax street photo 2026-07-17 (collection 8c668246)",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "460",
+   "name": "US Post Office"
+  },
+  "shop": {
+   "building": "B221",
+   "name": "US Post Office",
+   "kind": "other",
+   "street": "Brannan Street",
+   "number": "460",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Panoramax street photo 2026-07-17 (collection 8c668246)",
+   "checked": "2026-07"
+  },
+  "why": "Seen in the street photo",
+  "source": "Panoramax street photo 2026-07-17 (collection 8c668246)",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Lusk Street",
+   "number": "25",
+   "name": "25 Lusk"
+  },
+  "shop": {
+   "building": "B223",
+   "name": "25 Lusk",
+   "kind": "restaurant",
+   "street": "Lusk Street",
+   "number": "25",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "opentable.com profile 49783, seen 2026-11-05; city business registry",
+   "checked": "2026-11"
+  },
+  "why": "Rooftop bookable, reviews to October 2026",
+  "source": "opentable.com profile 49783, seen 2026-11-05; city business registry",
+  "checked": "2026-11"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "King Street",
+   "number": "286",
+   "name": "Wells Fargo"
+  },
+  "shop": {
+   "building": "B136",
+   "name": "Wells Fargo",
+   "kind": "bank",
+   "street": "King Street",
+   "number": "286",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "DataSF permit 286 King complete 2026-02-27; OpenStreetMap on-site check 2026-11",
+   "checked": "2026-11"
+  },
+  "why": "New sign permitted and finished in February 2026",
+  "source": "DataSF permit 286 King complete 2026-02-27; OpenStreetMap on-site check 2026-11",
+  "checked": "2026-11"
+ }
+]
