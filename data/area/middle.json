@@ -344,5 +344,109 @@
   "why": "sign and awning colours read off the photo; open in July 2026",
   "source": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
   "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "471",
+   "name": "Jack's Market"
+  },
+  "shop": {
+   "building": "B272",
+   "name": "Jack's Market",
+   "kind": "market",
+   "street": "3rd Street",
+   "number": "471",
+   "status": "open",
+   "sign": "#6d2428",
+   "signtext": "#f1eee6",
+   "awning": "#6d2428",
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2024-06; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2024-06; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "475",
+   "name": "Garaje"
+  },
+  "shop": {
+   "building": "B270",
+   "name": "Garaje",
+   "kind": "restaurant",
+   "street": "3rd Street",
+   "number": "475",
+   "status": "open",
+   "sign": "#4b2320",
+   "signtext": "#f0e6cf",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2025-02; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2025-02; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "483",
+   "name": "Soma Pizza"
+  },
+  "shop": {
+   "building": "B316",
+   "name": "Soma Pizza",
+   "kind": "restaurant",
+   "street": "3rd Street",
+   "number": "483",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2025-02; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2025-02; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "489",
+   "name": "Copper Chimney"
+  },
+  "shop": {
+   "building": "B293",
+   "name": "Copper Chimney",
+   "kind": "restaurant",
+   "street": "3rd Street",
+   "number": "489",
+   "status": "open",
+   "sign": "#a8262c",
+   "signtext": "#f3ead8",
+   "awning": "#a8262c",
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, entry edited 2026-05; city business registry (active) since 2025-09; Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, entry edited 2026-05; city business registry (active) since 2025-09; Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
  }
 ]
