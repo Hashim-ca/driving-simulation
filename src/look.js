@@ -125,7 +125,7 @@ const Look = {}; window.Look = Look;
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
           float h = vP.y - city.a, shop = 1.0 - smoothstep(3.9, 4.1, h); vec2 g = vec2(dot(vP.xz, vec2(-n.z, n.x)) / mix(3.1, 4.6, shop), h / 3.9), w = fwidth(g) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
-          al = mix(al, vec3(0.022, 0.026, 0.03), glass); refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+          al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */ refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
         }
         else if (kind < 3.5) { al *= 0.65 + 0.7 * fract(sin(dot(floor(vP * 1.6), vec3(12.99, 78.23, 37.72))) * 43758.5); lit = max(lit, 0.35 * step(city.r, vP.y)); }
         float sun = kind > 2.5 && kind < 3.5 ? 0.35 + 0.45 * max(0.0, dot(n, sky_sun.xyz)) : max(0.0, dot(n, sky_sun.xyz));

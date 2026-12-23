@@ -144,7 +144,7 @@
     car.sigOn = !!car.sig && sigT * 1.45 % 1 < .52; if (car.sigOn !== !!was) Sound.play('tick', car.sigOn ? 1 : 0);
   }
   let day = 1; // how much sun lies on the player's car: the rings in front burn brighter in the shade, and so does the tail light
-  const RUN = [[.075, .032, 1.8], [.15, .13, .60]], BACKUP = [.285, .33, .375, .42], OUTLETS = { at: [[-.338, .388, 2.222], [.338, .388, 2.222]], dir: [0, .02, 1], r: .084 }; /* the mouths of the exhaust pipes in the model's frame, for smoke.js: models/coupe.py prints them */
+  const RUN = [[.075, .032, 1.8], [.15, .13, .60]], BACKUP = [.285, .33, .375, .42], OUTLETS = { at: [[-.338, .458, 2.215], [.338, .458, 2.215]], dir: [0, .02, 1], r: .080 }; /* the mouths of the exhaust pipes in the model's frame, for smoke.js: models/coupe.py prints them */
   function extras(m, V) { // the player's own: a white bar each side under the light line while reversing; the indicators
     if (car.reversing) for (const e of [-1, 1]) for (const a of BACKUP) { const p = a * e, x = m[0] * p + m[4] * .696 + m[8] * 2.165 + m[12], y = m[1] * p + m[5] * .696 + m[9] * 2.165 + m[13], z = m[2] * p + m[6] * .696 + m[10] * 2.165 + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l, h = Math.hypot(dx, dz) || 1; if (f > .1) for (const [w, u, g] of [[.045, .017, 1.5], [.10, .07, .22]]) Look.lamp(x, y, z, w, u, f * g, f * g * .98, f * g * .93, dz / h, -dx / h, V.x, V.y, V.z); }
     if (car.sig) blink(m, player.eyes, car.sig, V.x, V.y, V.z, car.sigOn, 1.35);
