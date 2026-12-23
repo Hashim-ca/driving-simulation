@@ -338,7 +338,7 @@ const Ads = {}; window.Ads = Ads;
     }
     foil([[0, .34, -2.55, 1.6, .07], [0, .62, -3.05, 1.25, .08], [0, 1.25, -3.5, .92, .07], [0, 1.62, -3.78, .56, .04]], (i, j, p, n) => dim(i ? RED : WHT, .92), true); tube([0, .1, -3.9], [0, -.16, -4.06], .035, 4, IRON); tube([.05, -.2, -4.08], [-.05, -.2, -4.08], .1, 8, TYRE, .1, true);
     // the propeller, turning too fast to be seen: a thin veil with two darker sweeps, drawn last since one looks through it
-    for (const f of [1, -1]) { const n = 24, k = B.v(...PROP, 0, 0, f, 0, 0, [60, 62, 66, 40]); for (let i = 0; i <= n; i++) { const a = i / n * TAU, h = Math.max(0, cos(a * 2)) ** 5; B.v(cos(a) * .98, PROP[1] + sin(a) * .98, PROP[2], 0, 0, f, 0, 0, [70, 70, 74, 34 + 120 * h]); } for (let i = 0; i < n; i++) B.i.push(...(f > 0 ? [k, k + 1 + i, k + 2 + i] : [k, k + 2 + i, k + 1 + i])); }
+    for (const f of [1, -1]) { const n = 24, k = B.v(...PROP, 0, 0, f, 0, 0, [88, 90, 94, 90]); for (let i = 0; i <= n; i++) { const a = i / n * TAU, h = Math.max(0, cos(a * 2)) ** 2; B.v(cos(a) * .98, PROP[1] + sin(a) * .98, PROP[2], 0, 0, f, 0, 0, [96, 98, 102, 62 + 44 * h]); } for (let i = 0; i < n; i++) B.i.push(...(f > 0 ? [k, k + 1 + i, k + 2 + i] : [k, k + 2 + i, k + 1 + i])); }
   };
   // both are moved in the vertex shader: waves run down the cloth from the pole to the loose end and grow on the way, the rope follows the tail of the plane, the blades turn. tw: time, place of the print shown, blades
   const TOW = { R: 205, W: 54, H: 6.75, gap: 24, size: 1.7 }; // radius of the circle, the cloth, the rope behind the tail; the plane well over life size, or a phone shows a fly
@@ -368,7 +368,7 @@ const Ads = {}; window.Ads = Ads;
   const movers = (root, cloth, mr, hull) => { const e = new pc.Entity('ad-wheels'); e.addComponent('render', { meshInstances: [wheels(mr)], castShadows: false }); root.addChild(e); flight(root, cloth, hull); };
   Ads.phase = 118;
   // thin cloth lets the light through, so most of its colour is its own and both sides read alike from everywhere; the plane is lifted a little too, or its belly is black against the sky
-  const CLOTH = (q, map) => { q.diffuseMap = q.emissiveMap = map; q.diffuse = new pc.Color(.42, .42, .42); q.emissive = new pc.Color(1, 1, 1); q.emissiveIntensity = .62; q.emissiveVertexColor = true; q.gloss = .1; }, HULL = q => { q.gloss = .55; q.emissive = new pc.Color(1, 1, 1); q.emissiveIntensity = .3; q.emissiveVertexColor = true; q.opacityVertexColor = true; q.opacityVertexColorChannel = 'a'; q.blendType = pc.BLEND_NORMAL; };
+  const CLOTH = (q, map) => { q.diffuseMap = q.emissiveMap = map; q.diffuse = new pc.Color(.38, .38, .38); q.emissive = new pc.Color(1, 1, 1); q.emissiveIntensity = .86; q.emissiveVertexColor = true; q.gloss = .1; }, HULL = q => { q.gloss = .55; q.emissive = new pc.Color(1, 1, 1); q.emissiveIntensity = .3; q.emissiveVertexColor = true; q.opacityVertexColor = true; q.opacityVertexColorChannel = 'a'; q.blendType = pc.BLEND_NORMAL; };
   Ads.mats = (m, end) => { const c = m.shaderChunks.glsl; c.set('litUserDeclarationVS', 'uniform vec4 tw;\nuniform vec4 tw_l;'); c.set('litUserMainEndVS', end); m.shaderChunksVersion = '2.24'; m.update(); };
   Ads.finish = (std, root) => { // called with the other materials
     if (!Ads.buf || !Ads.buf.i.length) return; const sheet = (real, bias) => std(m => { m.diffuseMap = Tex.tex(Ads.paint(real), null, { clamp: 1, name: real ? 'ads-real' : 'ads' }); m.gloss = .22; m.depthBias = m.slopeDepthBias = bias; });
