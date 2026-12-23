@@ -19,7 +19,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
   Street.build = function* (d, kit) { // a generator, see City.steps
     const { buf, box, cyl, shade, H, rand, addPost, addSeg, addText, Buf } = kit;
     const h = City.h, surf = City.surf, C = v => v / 100, pr = d.pr;
-    const gy = (x, z) => h(x, z) + .15 - (window.Ground && Ground.dip ? Ground.dip(x, z) : 0); // sidewalk surface
+    const gy = (x, z) => { // sidewalk surface as drawn. The map of what is kerbed is half a metre coarse: right at a kerb the pavement counts, a post well out on the carriageway stands on the road
+      if (City.kerbed(x, z)) return City.ground(x, z); const k = Street.kerbAt && Street.kerbAt(x, z); return Ground.height(x, z) + (k ? k.d < 1 && (x - k.x) * k.nx + (z - k.z) * k.nz <= .06 : surf(x, z)) * .15; };
     const GALV = H('#8f9598'), DARK = H('#34393c'), BLACK = H('#17191a'), BLUE = H('#4a6a80'), POWDER = H('#86a8bf'), blue = x => x > 480 ? POWDER : BLUE, // steel blue on King St, powder blue along the Embarcadero
       YEL = H('#e3b32c'), WHITE = H('#ecebe6'), CONC = H('#b9b5ab');
     const hw = City.hw = [], note = (k, x, y, z, r, top, o) => { hw.push([k, x, y, z, r, top, o]); }; // register, used by the checker script
@@ -111,6 +112,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     };
 
     // ---------- objects traced from aerial and street photos: the same kinds replace nearby city records, the rest are drawn at the end
+    { // what was traced a hand's breadth into a low wall stands beside it
+      const W = (d.site && d.site.lines || []).filter(q => q.t === 'wall' && (+q.h || 1.2) < 1.3); for (const o of d.site && d.site.objects || []) for (const q of W) for (let i = 0; i + 1 < q.p.length; i++) { const [ax, az] = q.p[i], ex = q.p[i + 1][0] - ax, ez = q.p[i + 1][1] - az, l = Math.hypot(ex, ez), t = ((o.x - ax) * ex + (o.z - az) * ez) / (l * l), v = ((o.x - ax) * -ez + (o.z - az) * ex) / l, need = /bench/.test(o.t + (o.note || '')) ? .55 : .36; if (t > 0 && t < 1 && Math.abs(v) < need) { const m = (v < 0 ? -need : need) - v; o.x += -ez / l * m; o.z += ex / l * m; } } }
     const SO = (d.site && d.site.objects) || [], traced = (re, t) => SO.filter(o => (!t || o.t === t) && re.test(o.note || '')).map(o => [o.x * 100, o.z * 100, o.yaw || 0]), join = (A, B, r) => [...A.filter((a, i) => !A.some((b, j) => j < i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 200)), ...(B || []).filter(b => !A.some(a => Math.hypot(a[0] - b[0], a[1] - b[1]) < r * 100))];
     const HYD = join(traced(/hydrant/i), pr.fire_hydrant, 9), BIN = join(traced(/litter bin/i), pr.waste_basket, 5), SEAT = join(traced(/wooden bench|metal bench|pale timber slats/i, 'bench'), pr.bench, 3), DOCKS = [...(pr.bicycle_rental || []), ...traced(/bay wheels/i).filter(a => !(pr.bicycle_rental || []).some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1500))];
 
@@ -336,7 +339,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         for (const [i, a] of [-2.2, -1.42, -1.0, -.36, .34, .78, 1.38, 2.1].entries()) { if ((i * 5 + k * 3) % 7 === 2) continue; const c = at(a, 1.02); leave(c, c[1], yaw + (i % 2 ? 0 : Math.PI), 'scooter', k); addPost(c[0], c[2], .3); } } }
     // shared-bike stations: dock counts as mapped in OpenStreetMap
     const DOCK = [[-331, 154, 23], [626, 95, 26], [298, -249, 24], [559, -98, 27], [246, -166, 29], [4, 290, 21], [-290, 217, 12], [328, -57, 30]];
-    yield; for (const [X, Z] of DOCKS) { const x = C(X), z = C(Z), rec = DOCK.find(q => Math.hypot(q[0] - x, q[1] - z) < 6), n = rec ? rec[2] : 15, g = kerbAt(x, z); if (!g) continue; const set = 2.25; let done = 0; for (let i = 0; i < n * 2 && done < n; i++) { const s = g.s + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .77, a = along(g.k.P, s); if (!a) continue; const px = a.x - a.nx * set, pz = a.z - a.nz * set, qx = a.x - a.nx * .7, qz = a.z - a.nz * .7; if (!surf(px, pz) || inBld(px, pz) || wall(px, pz) < .5 || !free(px, pz, .36) || !free(qx, qz, .3)) continue; const y = gy(px, pz), yaw = Math.atan2(a.nx, a.nz), B = buf('plain', px, pz), P = frame(px, y, pz, yaw); done++; taken(px, pz, .36); taken(qx, qz, .3); addPost(px, pz, .2); note('dock', px, y, pz, .2, .8); City.scoot.push([px, y, pz, yaw, done === 1 ? 'kiosk' : 'dock']); if (done > 1 && (i * 7) % 10 < 6) City.scoot.push([...P(0, .03, 1.09), yaw, 'ebike']); } }
+    yield; for (const [X, Z] of DOCKS) { const x = C(X), z = C(Z), rec = DOCK.find(q => Math.hypot(q[0] - x, q[1] - z) < 6), n = rec ? rec[2] : 15, g = kerbAt(x, z); if (!g) continue; const set = 2.25; let done = 0; for (let i = 0; i < n * 2 && done < n; i++) { const s = g.s + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .77, a = along(g.k.P, s); if (!a) continue; const px = a.x - a.nx * set, pz = a.z - a.nz * set, qx = a.x - a.nx * .7, qz = a.z - a.nz * .7; if (!surf(px, pz) || inBld(px, pz) || wall(px, pz) < .5 || !free(px, pz, .36) || !free(qx, qz, .3)) continue; const y = gy(px, pz), yaw = Math.atan2(a.nx, a.nz), B = buf('plain', px, pz), P = frame(px, y, pz, yaw); done++; taken(px, pz, .36); taken(qx, qz, .3); addPost(px, pz, .2); note('dock', px, y, pz, .2, .8); City.scoot.push([px, y, pz, yaw, done === 1 ? 'kiosk' : 'dock']); if (done > 1 && (i * 7) % 10 < 6) { const e = P(0, 0, 1.09); City.scoot.push([e[0], gy(e[0], e[2]) + .005, e[2], yaw, 'ebike']); }; } }
 
     // ---------- Muni stops
     const muni = sg.indexOf('muni'); for (const [X, Z, , sh] of pr.stop || []) {

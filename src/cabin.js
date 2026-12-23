@@ -196,19 +196,30 @@ const Cabin = {}; window.Cabin = Cabin;
   const V = () => new pc.Vec3(), qA = new pc.Quat(), qB = new pc.Quat(), mA = new pc.Mat4(), mB = new pc.Mat4(), va = V(), vb = V(), vc = V(), AX = V(), HUB = V(), HANDS = [{ s: -1, g: 0, d: 0, t: 1, a: 0, b: 0, open: 0 }, { s: 1, g: 0, d: 0, t: 1, a: 0, b: 0, open: 0 }];
   const about = (m, q, c, dx = 0, dy = 0, dz = 0) => { m.setTRS(pc.Vec3.ZERO, q, pc.Vec3.ONE); m.transformPoint(c, va); m.data[12] = c.x - va.x + dx; m.data[13] = c.y - va.y + dy; m.data[14] = c.z - va.z + dz; return m; };
   let swing = 0;
+  // Changing gear: when the next one is near, the right hand goes from the rim to the selector on the console, pushes it as the gear goes in, stays while more are to come and returns.
+  // In a bend and in a slide both hands stay on the wheel, and the fingers pull the paddle instead.
+  const STICK = { k: 0, on: 0, push: 0, dir: 1, was: null, cog: 1, pop: 0, pull: [0, 0] }, KNOB = new pc.Vec3(), qC = new pc.Quat(), qD = new pc.Quat();
+  function stick(dt, car) {
+    const S = STICK, calm = Math.abs(swing) < .42 && !(car.play > .15) && HANDS[1].t >= 1 && car.speed > .5; if (S.was === null) { S.was = car.shift; S.cog = car.cog; }
+    if (car.shift !== S.was) { S.dir = car.cog > S.cog ? 1 : -1; S.was = car.shift; S.cog = car.cog; S.pop = .45; if (calm) { S.on = Math.max(S.on, .95); S.push = S.k > .5 ? 1 : 1.35; } else S.pull[S.dir > 0 ? 1 : 0] = 1; } else if (car.soon && calm) S.on = Math.max(S.on, .5);
+    if (!calm) S.on = 0; S.on -= dt; const go = S.on > 0 ? 1 : 0; S.k = clamp(S.k + (go ? dt / .30 : -dt / .36), 0, 1); S.push = Math.max(0, S.push - dt / .26); S.pop = Math.max(0, S.pop - dt); for (const i of [0, 1]) S.pull[i] = Math.max(0, S.pull[i] - dt / .22);
+  }
   function hands(dt, still) {
     const L = [deg(64), deg(84)]; // how far a hand goes down towards the lap, and up over the top
     HANDS.forEach((h, i) => { const other = HANDS[1 - i], dn = h.s < 0 ? 1 : -1; // turning left (+) takes the left hand down
       if (h.t < 1) { h.t = Math.min(1, h.t + dt / .30); const k = ss(0, 1, h.t); h.d = mix(h.a, h.b, k); h.open = Math.sin(Math.PI * h.t); if (h.t >= 1) { h.g = h.d - swing; h.open = 0; } }
       else { let d = swing + h.g; const lo = dn > 0 ? -L[1] : -L[0], hi = dn > 0 ? L[0] : L[1], out = d > hi ? d - hi : d < lo ? d - lo : 0, home = Math.abs(swing) < .10 && Math.abs(h.g) > .12; if ((out || home) && other.t >= 1) { h.t = 0; h.a = clamp(d, lo - .3, hi + .3); h.b = home ? swing : out > 0 ? lo * .35 : hi * .35; d = h.a; } else if (out) { d = clamp(d, lo - .25, hi + .25); h.g = d - swing; } h.d = d; }
       const A = meta.arms[i], n = node['arm' + i], w0 = va.set(...A.wrist).clone(), e0 = vb.set(...A.elbow).clone(), a = h.d, lift = h.open * .034; qA.setFromAxisAngle(AX, a * R2D);
-      const side = Math.PI * (h.s < 0 ? 1 : 0) + a, R = vc.set(Math.cos(side), Math.sin(side) * AX.z, -Math.sin(side) * AX.y).clone(); about(n.m, qA, HUB, AX.x * lift + R.x * lift * .5, AX.y * lift + R.y * lift * .5, AX.z * lift + R.z * lift * .5);
+      const side = Math.PI * (h.s < 0 ? 1 : 0) + a, R = vc.set(Math.cos(side), Math.sin(side) * AX.z, -Math.sin(side) * AX.y).clone(); about(n.m, qA, HUB, AX.x * lift + R.x * lift * .5, AX.y * lift + R.y * lift * .5, AX.z * lift + R.z * lift * .5); let open = Math.max(h.open, Math.sin(Math.PI * STICK.pull[i]) * .30);
+      if (i === 1 && STICK.k > 0) { // over to the selector, in an arc, the palm turning down on the way
+        const k = ss(0, 1, STICK.k), hop = Math.sin(Math.PI * STICK.k), p = Math.min(1, STICK.push), nudge = Math.sin(Math.PI * p) * .022 * (STICK.dir > 0 ? 1 : -1); qC.setFromEulerAngles(...Cabin.grip.turn); qD.slerp(qA, qC, k); const at = n.m.transformPoint(w0, V()); KNOB.set(Cabin.grip.at[0], Cabin.grip.at[1], Cabin.grip.at[2] + nudge); at.lerp(at, KNOB, k); about(n.m, qD, w0, at.x - w0.x, at.y - w0.y + hop * .035, at.z - w0.z + hop * .03); open = Math.max(open, hop * .8, k * .16); qA.copy(qD); }
       // the forearm runs from the wrist to an elbow that gives way a little, and takes over part of the hand's twist
       const w1 = n.m.transformPoint(w0, V()), e1 = V().sub2(w1, w0); e1.set(e0.x + e1.x * .42 + h.s * Math.max(0, -a * dn) * .05, e0.y + e1.y * .30, e0.z + e1.z * .5); const d0 = V().sub2(e0, w0).normalize(), d1 = V().sub2(e1, w1).normalize(); qB.setFromDirections(d0, d1); const tw = qA.clone().mul(qB.clone().invert()), pr = d1.x * tw.x + d1.y * tw.y + d1.z * tw.z, an = 2 * Math.atan2(pr, tw.w); qA.setFromAxisAngle(d1, Math.atan2(Math.sin(an), Math.cos(an)) * .5 * R2D).mul(qB); about(n.fore, qA, w0, w1.x - w0.x, w1.y - w0.y, w1.z - w0.z);
-      n.mi.setParameter('cb_part', n.m.data); n.mi.setParameter('cb_fore', n.fore.data); n.mi.setParameter('cb_open', h.open); });
+      n.mi.setParameter('cb_part', n.m.data); n.mi.setParameter('cb_fore', n.fore.data); n.mi.setParameter('cb_open', open); });
   }
+  Cabin.grip = { at: [-.052, .650, -.045], turn: [-22, -4, 84] }; // the wrist over the selector, and how the hand is turned there, in degrees
   const deg = a => a / R2D;
-  function place(dt, C) { AX.set(...meta.axis); HUB.set(...meta.hub); qA.setFromAxisAngle(AX, swing * R2D); const w = node.wheel; w.m.setTRS(HUB, qA, pc.Vec3.ONE); w.mi.setParameter('cb_part', w.m.data); hands(dt); }
+  function place(dt, C) { AX.set(...meta.axis); HUB.set(...meta.hub); qA.setFromAxisAngle(AX, swing * R2D); const w = node.wheel; w.m.setTRS(HUB, qA, pc.Vec3.ONE); w.mi.setParameter('cb_part', w.m.data); if (dt > 0) stick(dt, C.car); hands(dt); }
 
   // ---------- light: what comes in by the front, the left and the right window, in the car's frame
   const car_ = new pc.Mat4(), inv = new pc.Mat4(), s3 = [0, 0, 0], AMB = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], TO = [[0, -1], [-1, 0], [1, 0]]; let bright = 1;
@@ -224,7 +235,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, h: 0, vh: 0, on: false };
   Cabin.view = (dt, car, wide, still) => {
     const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } hd.yaw += ((clamp(car.steer * .42, -.13, .13)) - hd.yaw) * (1 - Math.exp(-dt * 3.5)); }
-    eye[0] = EYE[0] + hd.x; eye[1] = EYE[1] + hd.y; eye[2] = EYE[2] + hd.z; Cabin.V = { p: eye, yaw: hd.yaw, pitch: port ? -.075 : -.07, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    eye[0] = EYE[0] + hd.x; eye[1] = EYE[1] + hd.y; eye[2] = EYE[2] + hd.z; Cabin.V = { p: eye, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: port ? -.075 : -.07, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens
@@ -235,11 +246,11 @@ const Cabin = {}; window.Cabin = Cabin;
   const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
   function dial(s, C) { // in front of the driver: revs across the top, the speed below, the job on the left, power on the right
     const { g, w, h } = s, car = C && C.car, P = C && C.P, mph = P ? Math.round(Math.abs(P.speed) * 2.237) : 0, gear = !car ? 'N' : car.gear < 0 ? 'R' : Math.abs(P.speed) < .3 && car.th < .02 ? 'N' : 'D' + car.cog, t = C && C.ride.target, d = t ? Math.hypot(P.x - t.tx, P.z - t.tz) : 0, a = t ? Math.atan2(t.tx - P.x, -(t.tz - P.z)) + P.yaw : 0, push = car ? clamp(car.hyb || 0, -1, 1) : 0, boost = car ? clamp(car.boost || 0, 0, 1) : 0;
-    const key = [mph, gear, t && t.name, t && feet(d), Math.round(a * 14), Math.round(push * 12), Math.round(boost * 14), clock(), C && C.street, P && Math.round(P.yaw * 1.273)].join(); if (key === s.key) return false; s.key = key;
+    const key = [mph, gear, t && t.name, t && feet(d), Math.round(a * 14), Math.round(push * 12), Math.round(boost * 14), clock(), C && C.street, P && Math.round(P.yaw * 1.273), STICK.pop > 0].join(); if (key === s.key) return false; s.key = key;
     const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#0a0d10'); b.addColorStop(1, '#12171b'); g.fillStyle = b; g.fillRect(0, 0, w, h); g.textBaseline = 'alphabetic';
     for (let i = 0; i <= 16; i++) { const u = .045 + .91 * i / 16, e = u * 2 - 1, y = arch(e) * h; g.fillStyle = i >= 13.4 ? '#ff4a30' : i % 2 ? '#56616a' : INK; const sl = Math.atan(.72 * Math.abs(e) ** 1.2) * Math.sign(e); g.save(); g.translate(u * w, y); g.rotate(sl); g.fillRect(-1, 13, 2, i % 2 ? 5 : 9); if (!(i % 2)) { g.translate(0, 34); g.rotate(-sl); put(g, String(i / 2), 0, 6, FONT(700, 17), i >= 13.4 ? '#ff5a40' : '#aeb8bf', 'center'); } g.restore(); }
     put(g, String(mph), w / 2, 188, FONT(800, 112), '#ffffff', 'center'); put(g, 'MPH', w / 2, 214, FONT(700, 17), DIM, 'center');
-    box(g, w / 2 + 102, 100, 54, 42, 8); g.strokeStyle = gear === 'R' ? HOT : '#4a555d'; g.lineWidth = 2; g.stroke(); put(g, gear, w / 2 + 129, 131, FONT(800, 27), gear === 'R' ? HOT : INK, 'center');
+    box(g, w / 2 + 102, 100, 54, 42, 8); const pop = STICK.pop > 0; if (pop) { g.fillStyle = HOT; g.fill(); } g.strokeStyle = gear === 'R' || pop ? HOT : '#4a555d'; g.lineWidth = 2; g.stroke(); put(g, gear, w / 2 + 129, 131, FONT(800, 27), pop ? '#101416' : gear === 'R' ? HOT : INK, 'center');
     if (t) { g.fillStyle = HOT; arrow(g, 62, 172, 20, a); put(g, feet(d), 92, 184, FONT(800, 32), INK, 'left', 116); put(g, t.name, 40, 212, FONT(700, 18), INK, 'left', 172); }
     const x0 = w - 186, bw = 146; put(g, 'POWER', x0, 170, FONT(700, 13), DIM); g.fillStyle = '#273038'; box(g, x0, 176, bw, 8, 4); g.fill(); g.fillStyle = push < 0 ? '#63d08f' : COOL; const c0 = x0 + bw * .35; push < 0 ? g.fillRect(c0 + push * bw * .35, 176, -push * bw * .35, 8) : g.fillRect(c0, 176, push * bw * .65, 8); g.fillStyle = INK; g.fillRect(c0 - 1, 173, 2, 14);
     put(g, 'BOOST', x0, 205, FONT(700, 13), DIM); for (let i = 0; i < 12; i++) { g.fillStyle = i / 12 < boost ? i > 9 ? HOT : INK : '#273038'; g.fillRect(x0 + i * (bw / 12), 211, bw / 12 - 2.5, 8); }
@@ -258,7 +269,7 @@ const Cabin = {}; window.Cabin = Cabin;
 
   Cabin.step = (dt, show, C) => {
     seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
-    const was = swing; swing += (C.car.steer * 9 - swing) * Math.min(1, dt * 18); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 ? .05 : 0); place(dt, C); lights(dt, C);
+    const was = swing; swing += (C.car.steer * 9 - swing) * Math.min(1, dt * 18); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
     rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
   };
 
