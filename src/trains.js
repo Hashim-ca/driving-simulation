@@ -2,7 +2,6 @@
 //   Trains.prep(cityData)                 before City.build: trims platform edges that would foul a passing car
 //   Trains.init(app, cityData, res, {small})   after Sim.init; res holds train_lrv, train_emu and the people p0..p9
 //   Trains.step(dt, player, camPos, state)     every frame, after Sim.step
-//   Trains.rideCamera(out)                fills out.pos and out.look (pc.Vec3) for a window seat on the nearest N; false if there is none
 //   Trains.near(x, z, f)                  calls f(x, z, radius, vx, vz) for discs covering train bodies near a point (for collisions)
 //   Trains.events                         [{type:'doors'|'bell'|'depart'|'arrive', x, z}] raised in the last frame
 //
@@ -20,16 +19,18 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   // ---------- track lines as drawn on the street
   const lines = D => { const o = (D.rail || []).filter(r => !r[0]).map(r => { const p = []; for (let i = 1; i + 1 < r.length; i += 2) p.push([C(r[i]), C(r[i + 1])]); return p; }); for (const l of D.railN || []) { const p = []; for (let i = 0; i < l.length; i += 2) p.push([C(l[i]), C(l[i + 1])]); o.push(p); } return o; };
   const nearest = (P, x, z) => { let b = [1e9]; for (let i = 0; i + 1 < P.length; i++) { const [a, c] = [P[i], P[i + 1]], ex = c[0] - a[0], ez = c[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), px = a[0] + ex * t, pz = a[1] + ez * t, q = hypot(x - px, z - pz); if (q < b[0]) b = [q, px, pz, i, t]; } return b; };
-// The narrow medians of 4th St are mapped up to a metre into the tracks beside them, so that a rail would run on top of the kerb and trains through it: they are cut back to where a train has room
+  // The narrow medians of 4th St are mapped up to a metre into the tracks beside them, so that a rail would run on top of the kerb and trains through it: they are cut back to where a train has room
   const medians = D => {
     const T = [[], []]; for (const L of D.rail) if (!L[0]) for (let i = 1; i + 3 < L.length; i += 2) { const [x, z, u, w] = L.slice(i, i + 4); if (x > -28400 && x < -27000 && Math.abs(u - x) < Math.abs(w - z) * .06) T[x > -27600 ? 1 : 0].push([x, z, u, w]); }
     const V = D.isl[0], off = new Set(); D.islk = D.islk.filter(L => { let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let k = 0; k < L.length; k += 2) { a = Math.min(a, L[k]); b = Math.max(b, L[k]); c = Math.min(c, L[k + 1]); e = Math.max(e, L[k + 1]); } if (a < -28600 || b > -26900 || b - a > 400) return true; let p = a, q = b;
       for (const t of T) { let lo = 1e9, hi = -1e9; for (const [x, z, u, w] of t) if (Math.max(z, w) > c && Math.min(z, w) < e) { lo = Math.min(lo, x, u); hi = Math.max(hi, x, u); } if (hi < -1e8 || hi + 138 <= a || lo - 138 >= b) continue; if (a + b > lo + hi) p = Math.max(p, hi + 138); else q = Math.min(q, lo - 138); }
-      if (p === a && q === b) return true; const keep = q - p > 45, to = x => Math.min(q, Math.max(p, x)); for (let k = 0; k < V.length; k += 2) if (V[k] > a - 3 && V[k] < b + 3 && V[k + 1] > c - 3 && V[k + 1] < e + 3) keep ? V[k] = to(V[k]) : off.add(k / 2); if (keep) for (let k = 0; k < L.length; k += 2) L[k] = to(L[k]); if (Trains.log) console.log(keep, a, b, p, q, c, e); return keep; });
+      if (p === a && q === b) return true; const keep = q - p > 45, to = x => Math.min(q, Math.max(p, x)); for (let k = 0; k < V.length; k += 2) if (V[k] > a - 3 && V[k] < b + 3 && V[k + 1] > c - 3 && V[k + 1] < e + 3) keep ? V[k] = to(V[k]) : off.add(k / 2); if (keep) for (let k = 0; k < L.length; k += 2) L[k] = to(L[k]); return keep; });
     if (off.size) { const I = D.isl[1], N = []; for (let k = 0; k < I.length; k += 3) if (!off.has(I[k])) N.push(I[k], I[k + 1], I[k + 2]); D.isl[1] = N; }
   };
-    Trains.prep = D => { // a 2.65 m car needs its platform edge at least 1.40 m from the track centre; the map has some at 1.0 m
+  Trains.prep = D => { // a 2.65 m car needs its platform edge at least 1.40 m from the track centre; the map has some at 1.0 m
     medians(D);
+    // the streetcar platforms beside the high ones lie level with the median (street view, May 2025): paving and hoops, no wall
+    const LOW = [[652, 43], [667, 48], [107, 259], [103, 245], [-314, 257], [-314, 243.7]]; D.low = []; if (D.plat) D.plat = D.plat.filter(q => { const V = q[1][0]; let x = 0, z = 0, m = V.length / 2; for (let i = 0; i < m; i++) { x += C(V[i * 2]) / m; z += C(V[i * 2 + 1]) / m; } if (!LOW.some(p => hypot(p[0] - x, p[1] - z) < 5)) return true; let r = 0; for (let i = 0; i < m; i++) r = max(r, hypot(C(V[i * 2]) - x, C(V[i * 2 + 1]) - z)); if (r < 7) return true; D.low.push(q); return false; });
     const L = lines(D); let n = 0; for (const q of D.plat || []) if (q[2] < 44) q[2] = 44; // the terminal yard lies at pavement height (+0.15 m), so its low platforms need raising to stand 0.2 m above the rails
     for (const [ring, t, hgt] of D.plat || []) { if (hgt < 50) continue; for (const V of [ring, t[0]]) for (let i = 0; i + 1 < V.length; i += 2) { const x = C(V[i]), z = C(V[i + 1]); let b = [1e9]; for (const p of L) { const q = nearest(p, x, z); if (q[0] < b[0]) b = q; } if (b[0] > CLEAR - .005 || b[0] < .2) continue; const k = CLEAR / b[0]; V[i] = Math.round((b[1] + (x - b[1]) * k) * 100); V[i + 1] = Math.round((b[2] + (z - b[2]) * k) * 100); n++; } } return n;
   };
@@ -277,9 +278,5 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
 
   // ---------- a window seat
   const RM = new pc.Mat4(), CP = new pc.Vec3();
-  Trains.rideCamera = function (out) {
-    if (!Trains.ready) return false; const T = Sim.cars.filter(c => c.type === 'lrv' && c.link && c.home.st === 'N'); if (!T.length) return false; if (time - ride.last > 1.5) ride.c = null; ride.last = time; if (!ride.c || !ride.c.link) { const e = app.root.findByName('cam'), p = e ? e.getPosition() : CP.set(0, 0, 0); ride.c = T.reduce((a, b) => hypot(b.x - p.x, b.z - p.z) < hypot(a.x - p.x, a.z - p.z) ? b : a); ride.j = 0; ride.k = 0; ride.c.tr.flip = 0; }
-    const c = ride.c; section(c, ride.j, ride.k, RM); out.pos = out.pos || new pc.Vec3(); out.look = out.look || new pc.Vec3(); const tall = innerHeight > innerWidth; local(RM, tall ? .62 : .80, FL + (tall ? 1.32 : 1.17), 5.34, out.pos); local(RM, tall ? 1.75 : 4.4, FL + (tall ? 1.0 : .92), 10.6, out.look); out.fov = tall ? 76 : 62; out.car = c; return true;
-  };
   Trains.near = function (x, z, f) { for (const c of Sim.cars) { if (c.type !== 'lrv' || !c.link || !c.tr) continue; if (abs(c.x - x) > 34 || abs(c.z - z) > 34) continue; const S = where(c), n = c.tr.cars * 2, vx = -sin(c.yaw) * c.v, vz = -cos(c.yaw) * c.v; for (let i = 0; i < n * 5; i++) { c.home.at(S + ((i + .5) / (n * 5) - .5) * (c.len - 1.6), at_); if (abs(at_[0] - x) < 9 && abs(at_[1] - z) < 9) f(at_[0], at_[1], 1.3, vx, vz, c); } } };
 }
