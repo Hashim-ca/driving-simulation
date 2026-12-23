@@ -144,7 +144,7 @@ def add(path):
                 for n in('arm.','forearm.','hand.'):D[n+s]=D[par[n+s]]@mat(src[(n+s,'rotation')])
                 continue
             if kind=='sit':tg=KN[s]*.62+P['thigh.'+s]*.38+ex(-sg*.015,.115,-.01);u=unit(ex(-sg*.35,-.30,1));palm=ex(0,-1,-.2)
-            elif kind in('lap','ground','tree'):q=math.sin(w*t*(5 if s=='L' else 4)+sg);tg=ex(sg*.085,LAPY[kind]+.062+.006*q,{'lap':-.205,'ground':.165,'tree':.085}[kind]+.004*q);u=unit(ex(-sg*.18,-.12,1));palm=ex(0,-1,-.1);hint=ex(sg*.7,-1,-.35)
+            elif kind in('lap','ground','tree'):q=math.sin(w*t*(5 if s=='L' else 4)+sg);tg=ex(sg*.085,LAPY[kind]+.072+.006*q,{'lap':-.205,'ground':.165,'tree':.085}[kind]+.004*q);u=unit(ex(-sg*.18,-.12,1));palm=ex(0,-1,-.1);hint=ex(sg*.7,-1,-.35)
             elif kind=='hold':
                 q=math.sin(w*t*4);tg=ex(-.02,1.005,.27) if s=='L' else ex(-.075,1.108+.007*q,.165+.004*q);u=unit(ex(-1,.0,.35)) if s=='L' else unit(ex(.22,-.15,1));palm=ex(0,1,0) if s=='L' else ex(0,-1,-.1);hint=ex(sg*.35,-1,-.4)
                 if s=='L':tg=ex(.075,1.005,.265)
