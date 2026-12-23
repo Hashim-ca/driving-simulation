@@ -1,7 +1,7 @@
 # The page as a phone has it, in Safari's engine: python3 tests/phone.py dist out_folder   (PLAYWRIGHT_BROWSERS_PATH where WebKit lies)
 # Turns the phone while driving and holds the display against the edges, checks that nothing scrolls or zooms, that Safari's own gestures stay out of the thumbs' way,
 # and that the sound starts at the first finger-up, comes back after the game was left, also when that takes no longer than a blink, and stays off when it was switched off.
-import sys,os,time,threading,functools,http.server
+import sys,os,time,base64,threading,functools,http.server
 from playwright.sync_api import sync_playwright
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None;srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=sys.argv[1]));threading.Thread(target=srv.serve_forever,daemon=True).start()
 O=sys.argv[2];bad=[]
@@ -20,6 +20,8 @@ with sync_playwright() as p:
     b=p.webkit.launch();ctx=b.new_context(**p.devices['iPhone 14']);g=ctx.new_page();g.set_default_timeout(500000);g.on('pageerror',lambda e:(bad.append('script'),print('PE',str(e)[:300])));g.on('console',lambda m:(bad.append('console'),print('C',m.text[:300])) if m.type=='error' and '404' not in m.text and 'Failed to load' not in m.text else None);g.on('crash',lambda *a:(bad.append('crash'),print('CRASH')))
     g.add_init_script(FAKE);t=time.time();g.goto(f'http://127.0.0.1:{srv.server_port}/test.html?test',wait_until='commit');g.wait_for_function('window.READY');print('ready after',round(time.time()-t),'s',flush=True);ok('the game is ready',g.evaluate('READY'),1)
     g.evaluate("()=>{const S=SOMA;S.start();S.app.off('update',S.frame);for(let i=0;i<10;i++)S.frame(1/30)}")
+    seen=g.evaluate("""()=>new Promise(r=>{const S=SOMA;S.app.once('frameend',()=>{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(document.getElementById('c'),0,0,24,24);const d=x.getImageData(0,0,24,24).data,n=new Set();for(let i=0;i<d.length;i+=4)n.add((d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4));r([n.size,document.getElementById('c').toDataURL('image/jpeg',.9)])});S.app.renderNextFrame=true})""")
+    open(O+'/phone.jpg','wb').write(base64.b64decode(seen[1].split(',')[1]));ok('the city is drawn, not one flat colour',seen[0]>20)
     for n,w,h in [('upright',390,664),('upright, bars closed',390,844),('across',750,342),('across, bars closed',844,390),('small',360,560),('large',430,932)]:
         g.set_viewport_size({'width':w,'height':h});time.sleep(.6);g.evaluate("()=>{SOMA.app.resizeCanvas();SOMA.app.updateCanvasSize();for(let i=0;i<4;i++)SOMA.frame(1/30)}");r=g.evaluate(BOX)
         ok(n+': all within the screen',r['out'],[]);ok(n+': nothing on top of another',r['hit'],[]);ok(n+': the picture fills the screen',r['fills']);ok(n+': the picture is not stretched',r['shape']);ok(n+': the page has not moved',r['still'])

@@ -47,6 +47,9 @@ const Cabin = {}; window.Cabin = Cabin;
     catch { const t = tiles(), L = []; for (let k = 0; k < TILES; k++) { L.push(t(k)); await idle(); } return L; }
   }
 
+  // the hand's own tile: the picture holds four grey ones, slope across and along above, lightness and nails below, which become its four channels
+  function skinTile(i) { const c = document.createElement('canvas'), S = N * 2; c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, S, S).data, o = new Uint8Array(N * N * 4); for (let k = 0; k < 4; k++) for (let y = 0; y < N; y++) for (let x = 0, a = ((y + (k >> 1) * N) * S + (k & 1) * N) * 4, b = (y * N) * 4 + k; x < N; x++, a += 4, b += 4) o[b] = d[a]; return o; }
+
   // ---------- signs on the keys: an own set, eight by eight, strokes on a field of 24
   const SIGNS = { phone: 'M7 4c-3 2-3 6 2 11s9 5 11 2l-3-3-3 1-5-5 1-3z', voice: 'M12 4v9M9 6v5M15 6v5M6 8v2M18 8v2M12 16v4M8 20h8', up: 'M6 15l6-7 6 7', down: 'M6 9l6 7 6-7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', ok: 'M5 12l5 5 9-10', menu: 'M5 7h14M5 12h14M5 17h14', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', lane: 'M7 20L10 4M17 20L14 4M12 5v3M12 11v3M12 17v3', mode: 'M12 4v8M7 7a7 7 0 1 0 10 0', lamp: 'M10 6c-6 0-6 12 0 12zM13 7h7M13 10.500h7M13 14h7M13 17.500h7', wiper: 'M4 9c5-5 11-5 16 0l-3 8H7zM12 16L8 8', fan: 'M12 12c-1-6 4-8 5-6s-1 5-5 6c6-1 8 4 6 5s-5-1-6-5c1 6-4 8-5 6s1-5 5-6c-6 1-8-4-6-5s5 1 6 5', defrost: 'M4 8c5-4 11-4 16 0l-2 5H6zM8 21c-2-2 2-3 0-5M12 21c-2-2 2-3 0-5M16 21c-2-2 2-3 0-5', rdefrost: 'M4 6h16v8H4zM8 21c-2-2 2-3 0-5M16 21c-2-2 2-3 0-5', seat: 'M8 4l1 9h7l1 6M8 19h9M12 9c-1-1 1-2 0-4M16 9c-1-1 1-2 0-4', heat: 'M7 20c-4-5 4-7 0-14M12 20c-4-5 4-7 0-14M17 20c-4-5 4-7 0-14', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', hazard: 'M12 4l9 16H3zM12 10l3.500 6h-7z', park: 'M12 3a9 9 0 1 0 .01 0M10 17V8h3a2.500 2.500 0 0 1 0 5h-3', start: 'M12 4v8', cam: 'M4 8h11v9H4zM15 11l5-3v9l-5-3', mute: 'M5 10v4h3l4 4V6l-4 4zM16 9l5 6M21 9l-5 6', cool: 'M12 3v18M4 8l16 8M20 8L4 16', ac: 'M12 3v18M4.500 7.500l15 9M19.500 7.500l-15 9M9 4l3 3 3-3M9 20l3-3 3 3', recirc: 'M18 9a6 6 0 1 0 1 5M18 4v5h-5', handl: 'M5 12h14', home: 'M4 12l8-7 8 7M7 11v8h10v-8', map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14', car: 'M4 15v-3l3-5h10l3 5v3zM7 15v3M17 15v3M4 12h16', auto: 'M4 18L9 6l5 12M6 14h6M17 7v11M14.500 9.500L17 7l2.500 2.500', beam: 'M4 12h16', track: 'M12 12h1', winup: 'M5 20V8l5-4h9v16zM12 17v-6M9 13l3-3 3 3', windn: 'M5 20V8l5-4h9v16z', mirror: 'M4 7h14l2 5-2 5H7c-2 0-3-4-3-10zM12 17v3', key: 'M4 12h16', light: 'M12 4a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9M10 19h4', airbag: 'M4 12h16', belt: 'M4 12h16', fuel: 'M4 12h16', gear_p: 'P', gear_r: 'R', gear_n: 'N', gear_d: 'D', vol: 'M5 10v4h3l4 4V6l-4 4zM15 9c2 2 2 4 0 6', esc: 'M8 5h8l2 4-1 6H7L6 9zM7 21c3-2-1-3 2-5M15 21c3-2-1-3 2-5', hold: 'M12 5a7 7 0 1 0 .01 0M12 9v4M12 15.500v.5M3 8c-1 3-1 5 0 8M21 8c1 3 1 5 0 8', usb: 'M12 3l7 3v6c0 5-4 7-7 9-3-2-7-4-7-9V6z', wash: 'M4 12h16', horn: 'M4 12h16', mark: 'M12 4l9 8-9 8-9-8zM8 15l8-6', s1: '1', s2: '2', dot: 'M12 12h.01' };
   function signs() { const c = document.createElement('canvas'), S = 512, g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = S; g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 1.9; g.textAlign = 'center'; g.textBaseline = 'middle'; Object.values(SIGNS).forEach((p, i) => { g.setTransform(2.35, 0, 0, 2.35, (i % 8) * 64 + 3.8, (i >> 3) * 64 + 3.8); if (p.length < 2) { g.font = '800 22px Overpass,Arial,sans-serif'; g.fillText(p, 12, 13.5); } else g.stroke(new Path2D(p)); }); const q = g.getImageData(0, 0, S, S).data, d = new Uint8Array(S * S); for (let i = 0; i < d.length; i++) d[i] = q[i * 4]; return d; }
@@ -57,12 +60,17 @@ const Cabin = {}; window.Cabin = Cabin;
     [8, .5, .95, 0, .2, .3, .6, 0], [9, .8, .50, 0, .75, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .7, 0, .35, 0, 0, 0], [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .13, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .62, 0, .7, 0, 0, 8], [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0]];
   const GLOB = `
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
+  const BEND = `
+    attribute vec4 aBone; attribute vec4 aWt; uniform vec4 cb_b[32];
+    // fifteen finger bones as dual quaternions (turn, shift): joints keep their volume when they bend. What the three shares leave open stays with the palm
+    void bend(inout vec3 p, inout vec3 n) { ivec3 i = ivec3(aBone.xyz * 255.0 + 0.5) * 2; vec4 r = vec4(0.0, 0.0, 0.0, 1.0 - aWt.x - aWt.y - aWt.z) + cb_b[i.x] * aWt.x + cb_b[i.y] * aWt.y + cb_b[i.z] * aWt.z, d = cb_b[i.x + 1] * aWt.x + cb_b[i.y + 1] * aWt.y + cb_b[i.z + 1] * aWt.z; float l = 1.0 / length(r); r *= l; d *= l;
+      p += 2.0 * (cross(r.xyz, cross(r.xyz, p) + r.w * p) + r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz)); n += 2.0 * cross(r.xyz, cross(r.xyz, n) + r.w * n); }`;
   const VERT = arm => `
-    attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? 'attribute vec4 aOpen; uniform mat4 cb_fore; uniform float cb_open;' : ''}
+    attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? BEND + ' uniform mat4 cb_fore; varying float vThin;' : ''}
     uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
     varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     void main(void) { vec3 p = aPosition.xyz * cb_q.w + cb_q.xyz, n = aNormal.xyz;
-      ${arm ? 'float w = aOpen.w; w = w * w * (3.0 - 2.0 * w); p += aOpen.xyz * 0.1 * cb_open; vP = mix((cb_fore * vec4(p, 1.0)).xyz, (cb_part * vec4(p, 1.0)).xyz, w); vN = mix(mat3(cb_fore) * n, mat3(cb_part) * n, w);' : 'vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;'}
+      ${arm ? 'float w = aBone.w; w = w * w * (3.0 - 2.0 * w); bend(p, n); vThin = aWt.w; vP = mix((cb_fore * vec4(p, 1.0)).xyz, (cb_part * vec4(p, 1.0)).xyz, w); vN = mix(mat3(cb_fore) * n, mat3(cb_part) * n, w);' : 'vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;'}
       vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
@@ -80,14 +88,18 @@ const Cabin = {}; window.Cabin = Cabin;
   const FRAG = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${GLOB} uniform samplerCube mir_map; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain;
+    ${GLOB} uniform samplerCube mir_map; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain; uniform vec4 cb_hand[2];
     varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${WINDOWS} ${LIGHT} ${NOISE}
     void main(void) {
-      int id = int(vId * 255.0 + 0.5); vec4 m = cb_m[id], k = cb_k[id]; int sp = int(k.w + 0.5); vec3 al = vC.rgb * vC.rgb, V = normalize(cb_eye - vP), g = normalize(vN), n = g; float rough = m.z, metal = m.w, a = 1.0, cave = 1.0; vec3 em = vec3(0.0);
+      int id = int(vId * 255.0 + 0.5); vec4 m = cb_m[id], k = cb_k[id]; int sp = int(k.w + 0.5); vec3 al = vC.rgb * vC.rgb, V = normalize(cb_eye - vP), g = normalize(vN), n = g; float rough = m.z, metal = m.w, a = 1.0, cave = 1.0, nail = 0.0; vec3 em = vec3(0.0);
       vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vU), uy = dFdy(vU);
       if (m.x >= 0.0) {
-        vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y; vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
+        vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y;
+        #ifdef SKIN
+        if (sp == 3) { vec4 h = textureGrad(cb_detail, vec3(vU * 0.125, 13.0), ux * 0.125, uy * 0.125); nail = h.a; r = r * (1.0 - nail) + (h.xy * 2.0 - 1.0) * 0.95; al *= pow(vec3(h.z * 2.0), vec3(0.75, 1.1, 1.2)) * (1.0 + nail * vec3(0.0, 0.03, 0.06)); rough = mix(rough, 0.24, nail); }
+        #endif
+        vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
         al *= 1.0 + (t.z - 0.5) * 2.0 * k.y;
         if (sp == 1) { cave = mix(0.25, 1.0, t.z); }
         if (sp == 2 || sp == 8 || sp == 10) { al = mix(al * 0.82, sp == 2 ? vec3(0.56, 0.36, 0.22) : sp == 8 ? vec3(0.085, 0.052, 0.036) : al * 1.9, t.z); rough = mix(rough, 0.75, t.z); }
@@ -99,11 +111,17 @@ const Cabin = {}; window.Cabin = Cabin;
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
+      vec3 h0 = vP - cb_hand[0].xyz, h1 = vP - cb_hand[1].xyz; amb *= (1.0 - cb_hand[0].w * exp(-dot(h0, h0) * 420.0)) * (1.0 - cb_hand[1].w * exp(-dot(h1, h1) * 420.0)); // a hand darkens what it lies on
       float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
-      if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.005 + cb_sun * 0.012, 0.002) * smoothstep(0.0, 0.42, dot(g, cb_sun)) : cbShadow(vP + g * 0.0035, 0.0012); // light creeps round skin, so its edge is soft
+      if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.004 + cb_sun * 0.004, 0.0015) : cbShadow(vP + g * 0.0035, 0.0012); // light creeps round skin, so its edge is soft
       vec3 dif = al * (1.0 - metal) * cave, c;
-      if (sp == 3) { dif *= vec3(0.84, 0.76, 0.72); vec3 w = vec3(0.42, 0.20, 0.12); c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * max(vec3(0.0), (nl + w) / (1.0 + w)) * mix(vec3(sh), vec3(1.0), 0.0)); }
-      else c = dif * (amb + sun * max(nl, 0.0) * sh);
+#ifdef SKIN
+      if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
+        dif *= vec3(0.82, 0.775, 0.755); vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
+        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.56 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.30, 0.045, 0.015) * smoothstep(0.35, -0.55, gl))); }
+      else
+      #endif
+      c = dif * (amb + sun * max(nl, 0.0) * sh);
       c += k.z * al * pow(1.0 - nv, 2.5) * (amb * 1.6 + sun * sh * 0.35); // the pile of velvet and wool catches the light edge-on
       vec3 F0 = mix(vec3(0.04) * k.x, al, metal), r = reflect(-V, n); vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; vec3 F = F0 * ab.x + ab.y * k.x;
       float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
@@ -149,25 +167,25 @@ const Cabin = {}; window.Cabin = Cabin;
 
   // ---------- the model: the file's blocks go to the graphics chip as they are
   function parse(buf) {
-    const v = new DataView(buf), n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), at = 28 + n, SEM = { POSITION: pc.SEMANTIC_POSITION, NORMAL: pc.SEMANTIC_NORMAL, TEXCOORD_0: pc.SEMANTIC_TEXCOORD0, COLOR_0: pc.SEMANTIC_COLOR, TEXCOORD_1: pc.SEMANTIC_TEXCOORD1, TEXCOORD_2: pc.SEMANTIC_TEXCOORD2 }, TYPE = { 5120: pc.TYPE_INT8, 5121: pc.TYPE_UINT8, 5122: pc.TYPE_INT16, 5123: pc.TYPE_UINT16 }, WIDE = { 5120: 4, 5121: 4, 5122: 2, 5123: 2 };
+    const v = new DataView(buf), n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), at = 28 + n, SEM = { POSITION: pc.SEMANTIC_POSITION, NORMAL: pc.SEMANTIC_NORMAL, TEXCOORD_0: pc.SEMANTIC_TEXCOORD0, COLOR_0: pc.SEMANTIC_COLOR, TEXCOORD_1: pc.SEMANTIC_TEXCOORD1, TEXCOORD_2: pc.SEMANTIC_TEXCOORD2, TEXCOORD_3: pc.SEMANTIC_TEXCOORD3 }, TYPE = { 5120: pc.TYPE_INT8, 5121: pc.TYPE_UINT8, 5122: pc.TYPE_INT16, 5123: pc.TYPE_UINT16 }, WIDE = { 5120: 4, 5121: 4, 5122: 2, 5123: 2 };
     const part = nd => { const p = J.meshes[nd.mesh].primitives[0], A = Object.entries(p.attributes).map(([k, i]) => [k, J.accessors[i]]).sort((a, b) => a[1].byteOffset - b[1].byteOffset), bv = J.bufferViews[A[0][1].bufferView], cnt = A[0][1].count, I = J.accessors[p.indices], iv = J.bufferViews[I.bufferView], big = I.componentType === 5125;
       const f = new pc.VertexFormat(dev, A.map(([k, a]) => ({ semantic: SEM[k], components: Math.max(k === 'POSITION' ? 4 : 0, WIDE[a.componentType] === 4 ? 4 : 2), type: TYPE[a.componentType], normalize: true }))); if (f.size !== bv.byteStride) throw new Error('cabin: vertex layout');
       const m = new pc.Mesh(dev); m.vertexBuffer = new pc.VertexBuffer(dev, f, cnt, { data: buf.slice(at + bv.byteOffset, at + bv.byteOffset + bv.byteLength) }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, I.count, pc.BUFFER_STATIC, buf.slice(at + iv.byteOffset, at + iv.byteOffset + iv.byteLength)); m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: I.count, indexed: true }; m.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(3, 3, 3)); return { mesh: m, q: [...nd.translation, nd.scale[0]] }; };
-    const L = J.bufferViews[J.images[0].bufferView]; return { parts: Object.fromEntries(J.nodes.map(n => [n.name, part(n)])), extras: J.extras, light: new Blob([new Uint8Array(buf, at + L.byteOffset, L.byteLength)], { type: 'image/webp' }) };
+    const pic = i => { const L = J.bufferViews[J.images[i].bufferView]; return new Blob([new Uint8Array(buf, at + L.byteOffset, L.byteLength)], { type: 'image/webp' }); }; return { parts: Object.fromEntries(J.nodes.map(n => [n.name, part(n)])), extras: J.extras, light: pic(0), hand: pic(1) };
   }
   const texture = (name, w, h, format, x = {}) => new pc.Texture(dev, { name, width: w, height: h, format, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, ...x }), sent = t => { t.upload(); return Tex.sent(t); };
   Cabin.init = (a, opt) => { app = a; dev = a.graphicsDevice; o = opt; app.on('look', () => { if (state === 3 && ent.enabled) sunPass(); }); };
   Cabin.load = () => wait || (wait = (async () => {
     state = 1; const buf = await o.load(); await idle(); const G = parse(buf); meta = G.extras; await idle();
-    const img = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(G.light); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; }); if (img.decode) await img.decode().catch(() => { });
+    const open = async b => { const i = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(b); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; }); if (i.decode) await i.decode().catch(() => { }); return i; }, img = await open(G.light);
     const light = texture('cabin light', img.width, img.height, pc.PIXELFORMAT_RGBA8, { mipmaps: false, minFilter: pc.FILTER_LINEAR }); light.setSource(img); light.upload(); await idle();
-    const L = await detailTiles(), detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
+    const L = await detailTiles(); L.push(skinTile(await open(G.hand))); const detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
     const sg = texture('cabin signs', 512, 512, pc.PIXELFORMAT_R8, { levels: [signs()], anisotropy: 4 }); sent(sg); await idle();
     const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
-    const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), FRAG, { ...base, aOpen: pc.SEMANTIC_TEXCOORD2 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.alphaToCoverage = true; }
+    const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), FRAG.replace('void main(void) {', '#define SKIN\n varying float vThin;\n void main(void) {'), { ...base, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.setParameter('cb_hand[0]', m === solid ? NEAR : new Float32Array(8)); m.alphaToCoverage = true; }
     scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1); return { n, c, g, t, m, w, h, key: '' }; });
     const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
-    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k], mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), ...p }; mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
+    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k], mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), bones: new Float32Array(128).fill(0), ...p }; if (k[0] === 'a') { node[k].bones[3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
     // one frame with everything behind a closed shutter, so that the first look does not stutter
     state = 2; place(0, null); if (seen) lights(0, seen); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', node[Object.keys(of)[i]].q); }); ent.enabled = false; state = 3;
@@ -177,10 +195,10 @@ const Cabin = {}; window.Cabin = Cabin;
   let shadow, sunProg, sunSkin, pass; const sm = new Float32Array(16), prim = {};
   function sunInit() {
     shadow = new pc.Texture(dev, { name: 'cabin shadow', width: 512, height: 512, format: pc.PIXELFORMAT_DEPTH16, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, compareOnRead: true, compareFunc: pc.FUNC_LESSEQUAL }); dev.scope.resolve('cb_shadow').setValue(shadow);
-    const src = arm => `attribute vec4 aPosition; ${arm ? 'attribute vec4 aOpen; uniform mat4 cs_fore;' : ''} uniform mat4 cs_part; uniform vec4 cs_q; uniform mat4 cs_sun; void main(void) { vec4 p = vec4(aPosition.xyz * cs_q.w + cs_q.xyz, 1.0); ${arm ? 'p = mix(cs_fore * p, cs_part * p, aOpen.w);' : 'p = cs_part * p;'} gl_Position = cs_sun * p; }`, fs = 'void main(void) { gl_FragColor = vec4(1.0); }';
-    sunProg = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSun', attributes: { aPosition: pc.SEMANTIC_POSITION }, vertexGLSL: src(false), fragmentGLSL: fs }); sunSkin = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSunArm', attributes: { aPosition: pc.SEMANTIC_POSITION, aOpen: pc.SEMANTIC_TEXCOORD2 }, vertexGLSL: src(true), fragmentGLSL: fs });
-    const rt = new pc.RenderTarget({ name: 'cabin shadow', depthBuffer: shadow }); pass = new pc.RenderPass(dev); pass.init(rt); pass.setClearDepth(1); pass.name = 'cabin shadow'; const S = Object.fromEntries(['cs_part', 'cs_fore', 'cs_q', 'cs_sun'].map(k => [k, dev.scope.resolve(k)]));
-    pass.execute = () => { dev.setDrawStates(pc.BlendState.NOWRITE || pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE); S.cs_sun.setValue(sm); for (const k of ['static', 'shade', 'wheel', 'arm0', 'arm1']) { const p = node[k], arm = k[0] === 'a'; S.cs_q.setValue(p.q); S.cs_part.setValue(p.m.data); if (arm) S.cs_fore.setValue(p.fore.data); dev.setVertexBuffer(p.mesh.vertexBuffer); dev.setShader(arm ? sunSkin : sunProg); dev.draw(p.mesh.primitive[0], p.mesh.indexBuffer[0]); } };
+    const src = arm => `attribute vec4 aPosition; ${arm ? BEND + ' uniform mat4 cs_fore;' : ''} uniform mat4 cs_part; uniform vec4 cs_q; uniform mat4 cs_sun; void main(void) { vec4 p = vec4(aPosition.xyz * cs_q.w + cs_q.xyz, 1.0); ${arm ? 'vec3 n = p.xyz; bend(p.xyz, n); p = mix(cs_fore * p, cs_part * p, aBone.w);' : 'p = cs_part * p;'} gl_Position = cs_sun * p; }`, fs = 'void main(void) { gl_FragColor = vec4(1.0); }';
+    sunProg = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSun', attributes: { aPosition: pc.SEMANTIC_POSITION }, vertexGLSL: src(false), fragmentGLSL: fs }); sunSkin = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSunArm', attributes: { aPosition: pc.SEMANTIC_POSITION, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }, vertexGLSL: src(true), fragmentGLSL: fs });
+    const rt = new pc.RenderTarget({ name: 'cabin shadow', depthBuffer: shadow }); pass = new pc.RenderPass(dev); pass.init(rt); pass.setClearDepth(1); pass.name = 'cabin shadow'; const S = Object.fromEntries(['cs_part', 'cs_fore', 'cs_q', 'cs_sun', 'cb_b[0]'].map(k => [k, dev.scope.resolve(k)]));
+    pass.execute = () => { dev.setDrawStates(pc.BlendState.NOWRITE || pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE); S.cs_sun.setValue(sm); for (const k of ['static', 'shade', 'wheel', 'arm0', 'arm1']) { const p = node[k], arm = k[0] === 'a'; S.cs_q.setValue(p.q); S.cs_part.setValue(p.m.data); if (arm) { S.cs_fore.setValue(p.fore.data); S['cb_b[0]'].setValue(p.bones); } dev.setVertexBuffer(p.mesh.vertexBuffer); dev.setShader(arm ? sunSkin : sunProg); dev.draw(p.mesh.primitive[0], p.mesh.indexBuffer[0]); } };
   }
   const sun = [0, 1, 0], last = [9, 9, 9], look = new Float32Array(16); let lit = 0, beat = 0, moved = 9;
   function sunMatrix() { // an upright box round what the driver sees, looked at from the sun; the part ahead of the seats fills the picture
@@ -195,27 +213,51 @@ const Cabin = {}; window.Cabin = Cabin;
   const about = (m, q, c, dx = 0, dy = 0, dz = 0) => { m.setTRS(pc.Vec3.ZERO, q, pc.Vec3.ONE); m.transformPoint(c, va); m.data[12] = c.x - va.x + dx; m.data[13] = c.y - va.y + dy; m.data[14] = c.z - va.z + dz; return m; };
   let swing = 0;
   // Changing gear: when the next one is near, the right hand goes from the rim to the selector on the console, pushes it as the gear goes in, stays while more are to come and returns.
-  // In a bend and in a slide both hands stay on the wheel, and the fingers pull the paddle instead.
-  const STICK = { k: 0, on: 0, push: 0, dir: 1, was: null, cog: 1, pop: 0, pull: [0, 0] }, KNOB = new pc.Vec3(), qC = new pc.Quat(), qD = new pc.Quat();
+  // In a bend and in a slide both hands stay on the wheel, and a finger pulls the paddle instead.
+  const STICK = { k: 0, on: 0, push: 0, dir: 1, was: null, cog: 1, pop: 0, pull: [0, 0] }, qC = new pc.Quat(), qD = new pc.Quat(), NEAR = new Float32Array(8);
   function stick(dt, car) {
     const S = STICK, calm = Math.abs(swing) < .42 && !(car.play > .15) && HANDS[1].t >= 1 && car.speed > .5; if (S.was === null) { S.was = car.shift; S.cog = car.cog; }
     if (car.shift !== S.was) { S.dir = car.cog > S.cog ? 1 : -1; S.was = car.shift; S.cog = car.cog; S.pop = .45; if (calm) { S.on = Math.max(S.on, .95); S.push = S.k > .5 ? 1 : 1.35; } else S.pull[S.dir > 0 ? 1 : 0] = 1; } else if (car.soon && calm) S.on = Math.max(S.on, .5);
-    if (!calm) S.on = 0; S.on -= dt; const go = S.on > 0 ? 1 : 0; S.k = clamp(S.k + (go ? dt / .30 : -dt / .36), 0, 1); S.push = Math.max(0, S.push - dt / .26); S.pop = Math.max(0, S.pop - dt); for (const i of [0, 1]) S.pull[i] = Math.max(0, S.pull[i] - dt / .22);
+    if (!calm) S.on = 0; S.on -= dt; const go = S.on > 0 ? 1 : 0; S.k = clamp(S.k + (go ? dt / .34 : -dt / .40), 0, 1); S.push = Math.max(0, S.push - dt / .26); S.pop = Math.max(0, S.pop - dt); for (const i of [0, 1]) S.pull[i] = Math.max(0, S.pull[i] - dt / .30);
   }
-  function hands(dt, still) {
+  // The joints: the file holds the hand closed on the rim, and for its other poses (open, a finger at the paddle, over the selector) how each finger bone turns against the one before it.
+  // Fingers do not move as one: the forefinger lands first, the little finger last. k: way to the selector, open: hand let go of the rim, pull: at the paddle
+  const share = new Float32Array(3), qt = new Float32Array(4);
+  function fingers(n, A, k, open, pull) {
+    const B = n.bones, X = A.poses, key = k * 97 + open * 11 + pull * 1.7; if (n.key === key) return; n.key = key;
+    for (let f = 0; f < 5; f++) {
+      const late = (f ? f - 1 : 1.5) * .035; share[2] = X[2] ? ss(.42 + late, .84 + late, k) : 0; share[0] = Math.max(open, ss(.02 + late * .6, .24 + late * .6, k)) * (1 - share[2]); share[1] = pull * (1 - share[0] - share[2]); const rest = 1 - share[0] - share[1] - share[2];
+      for (let j = 0; j < 3; j++) {
+        const b = f * 3 + j, c = A.joints[b], o = (b + 1) * 8, u = o - 8; qt[0] = qt[1] = qt[2] = 0; qt[3] = rest; for (let p = 0; p < X.length; p++) if (share[p] > 0) for (let i = 0; i < 4; i++) qt[i] += X[p][b][i] * share[p];
+        const l = 1 / Math.hypot(qt[0], qt[1], qt[2], qt[3]), x = qt[0] * l, y = qt[1] * l, z = qt[2] * l, w = qt[3] * l;
+        const P = j ? u : 0, a = j ? B[P] : 0, e = j ? B[P + 1] : 0, g = j ? B[P + 2] : 0, h = j ? B[P + 3] : 1; // the bone before this one, or the palm
+        const X_ = h * x + a * w + e * z - g * y, Y_ = h * y - a * z + e * w + g * x, Z_ = h * z + a * y - e * x + g * w, W_ = h * w - a * x - e * y - g * z; B[o] = X_; B[o + 1] = Y_; B[o + 2] = Z_; B[o + 3] = W_;
+        // the joint itself stays where the bone before it puts it: shift = moved(joint) - turned(joint)
+        let mx = c[0], my = c[1], mz = c[2]; if (j) { const d = turnAt(B, P, c), D = shiftOf(B, P); mx = d[0] + D[0]; my = d[1] + D[1]; mz = d[2] + D[2]; } const r = turnAt(B, o, c), tx = (mx - r[0]) * .5, ty = (my - r[1]) * .5, tz = (mz - r[2]) * .5;
+        B[o + 4] = tx * W_ + ty * Z_ - tz * Y_; B[o + 5] = ty * W_ + tz * X_ - tx * Z_; B[o + 6] = tz * W_ + tx * Y_ - ty * X_; B[o + 7] = -tx * X_ - ty * Y_ - tz * Z_;
+      }
+    }
+  }
+  const tA = new Float32Array(3), tB = new Float32Array(3); let tt = 0;
+  function turnAt(B, o, v) { const x = B[o], y = B[o + 1], z = B[o + 2], w = B[o + 3], a = y * v[2] - z * v[1] + w * v[0], b = z * v[0] - x * v[2] + w * v[1], c = x * v[1] - y * v[0] + w * v[2], r = (tt ^= 1) ? tA : tB; r[0] = v[0] + 2 * (y * c - z * b); r[1] = v[1] + 2 * (z * a - x * c); r[2] = v[2] + 2 * (x * b - y * a); return r; }
+  const tC = new Float32Array(3); function shiftOf(B, o) { const x = B[o], y = B[o + 1], z = B[o + 2], w = B[o + 3], a = B[o + 4], b = B[o + 5], c = B[o + 6], d = B[o + 7]; tC[0] = 2 * (w * a - d * x + y * c - z * b); tC[1] = 2 * (w * b - d * y + z * a - x * c); tC[2] = 2 * (w * c - d * z + x * b - y * a); return tC; }
+  const at0 = V(), w0 = V(), e0 = V(), w1 = V(), e1 = V(), d0 = V(), d1 = V(), R = V(), tw = new pc.Quat(), GO = V();
+  function hands(dt) {
     const L = [deg(64), deg(84)]; // how far a hand goes down towards the lap, and up over the top
     HANDS.forEach((h, i) => { const other = HANDS[1 - i], dn = h.s < 0 ? 1 : -1; // turning left (+) takes the left hand down
-      if (h.t < 1) { h.t = Math.min(1, h.t + dt / .30); const k = ss(0, 1, h.t); h.d = mix(h.a, h.b, k); h.open = Math.sin(Math.PI * h.t); if (h.t >= 1) { h.g = h.d - swing; h.open = 0; } }
+      if (h.t < 1) { h.t = Math.min(1, h.t + dt / .30); const k = ss(0, 1, h.t); h.d = mix(h.a, h.b, k); h.open = Math.min(1, 1.25 * Math.sin(Math.PI * h.t)); if (h.t >= 1) { h.g = h.d - swing; h.open = 0; } }
       else { let d = swing + h.g; const lo = dn > 0 ? -L[1] : -L[0], hi = dn > 0 ? L[0] : L[1], out = d > hi ? d - hi : d < lo ? d - lo : 0, home = Math.abs(swing) < .10 && Math.abs(h.g) > .12; if ((out || home) && other.t >= 1) { h.t = 0; h.a = clamp(d, lo - .3, hi + .3); h.b = home ? swing : out > 0 ? lo * .35 : hi * .35; d = h.a; } else if (out) { d = clamp(d, lo - .25, hi + .25); h.g = d - swing; } h.d = d; }
-      const A = meta.arms[i], n = node['arm' + i], w0 = va.set(...A.wrist).clone(), e0 = vb.set(...A.elbow).clone(), a = h.d, lift = h.open * .034; qA.setFromAxisAngle(AX, a * R2D);
-      const side = Math.PI * (h.s < 0 ? 1 : 0) + a, R = vc.set(Math.cos(side), Math.sin(side) * AX.z, -Math.sin(side) * AX.y).clone(); about(n.m, qA, HUB, AX.x * lift + R.x * lift * .5, AX.y * lift + R.y * lift * .5, AX.z * lift + R.z * lift * .5); let open = Math.max(h.open, Math.sin(Math.PI * STICK.pull[i]) * .30);
-      if (i === 1 && STICK.k > 0) { // over to the selector, in an arc, the palm turning down on the way
-        const k = ss(0, 1, STICK.k), hop = Math.sin(Math.PI * STICK.k), p = Math.min(1, STICK.push), nudge = Math.sin(Math.PI * p) * .022 * (STICK.dir > 0 ? 1 : -1); qC.setFromEulerAngles(...Cabin.grip.turn); qD.slerp(qA, qC, k); const at = n.m.transformPoint(w0, V()); KNOB.set(Cabin.grip.at[0], Cabin.grip.at[1], Cabin.grip.at[2] + nudge); at.lerp(at, KNOB, k); about(n.m, qD, w0, at.x - w0.x, at.y - w0.y + hop * .035, at.z - w0.z + hop * .03); open = Math.max(open, hop * .8, k * .16); qA.copy(qD); }
+      const A = meta.arms[i], n = node['arm' + i], a = h.d, lift = h.open * .034, S = STICK, k = i ? S.k : 0; w0.set(...A.wrist); e0.set(...A.elbow); qA.setFromAxisAngle(AX, a * R2D);
+      const side = Math.PI * (h.s < 0 ? 1 : 0) + a; R.set(Math.cos(side), Math.sin(side) * AX.z, -Math.sin(side) * AX.y); about(n.m, qA, HUB, AX.x * lift + R.x * lift * .5, AX.y * lift + R.y * lift * .5, AX.z * lift + R.z * lift * .5);
+      if (k > 0) { // off the rim towards the driver, over in an arc, down on the selector; the push comes from the wrist
+        const v = ss(.05, .94, k), hop = Math.sin(Math.PI * v), p = Math.sin(Math.PI * Math.min(1, S.push)) * (S.dir > 0 ? 1 : -1), T = A.lever, K = Cabin.grip; qC.set(...T.turn); if (p) qC.mul2(qB.setFromEulerAngles(-4 * p, 0, 0), qC); qD.slerp(qA, qC, v); n.m.transformPoint(w0, at0); GO.set(T.at[0] + K[0], T.at[1] + K[1], T.at[2] + K[2] - p * .009); at0.lerp(at0, GO, v); about(n.m, qD, w0, at0.x - w0.x, at0.y - w0.y + hop * .030, at0.z - w0.z + hop * .040); qA.copy(qD); }
+      const x = 1 - S.pull[i]; fingers(n, A, k, h.open, S.pull[i] > 0 ? ss(0, .35, x) * (1 - ss(.55, 1, x)) * (Math.abs(h.g) < .2 ? 1 : .35) : 0);
+      const c = A.palm; for (let q = 0; q < 3; q++) NEAR[i * 4 + q] = n.m.data[q] * c[0] + n.m.data[4 + q] * c[1] + n.m.data[8 + q] * c[2] + n.m.data[12 + q]; NEAR[i * 4 + 3] = .62;
       // the forearm runs from the wrist to an elbow that gives way a little, and takes over part of the hand's twist
-      const w1 = n.m.transformPoint(w0, V()), e1 = V().sub2(w1, w0); e1.set(e0.x + e1.x * .42 + h.s * Math.max(0, -a * dn) * .05, e0.y + e1.y * .30, e0.z + e1.z * .5); const d0 = V().sub2(e0, w0).normalize(), d1 = V().sub2(e1, w1).normalize(); qB.setFromDirections(d0, d1); const tw = qA.clone().mul(qB.clone().invert()), pr = d1.x * tw.x + d1.y * tw.y + d1.z * tw.z, an = 2 * Math.atan2(pr, tw.w); qA.setFromAxisAngle(d1, Math.atan2(Math.sin(an), Math.cos(an)) * .5 * R2D).mul(qB); about(n.fore, qA, w0, w1.x - w0.x, w1.y - w0.y, w1.z - w0.z);
-      n.mi.setParameter('cb_part', n.m.data); n.mi.setParameter('cb_fore', n.fore.data); n.mi.setParameter('cb_open', open); });
+      n.m.transformPoint(w0, w1); e1.sub2(w1, w0); e1.set(e0.x + e1.x * .42 + h.s * Math.max(0, -a * dn) * .05, e0.y + e1.y * .30, e0.z + e1.z * .5); d0.sub2(e0, w0).normalize(); d1.sub2(e1, w1).normalize(); qB.setFromDirections(d0, d1); tw.copy(qB).invert(); tw.mul2(qA, tw); const pr = d1.x * tw.x + d1.y * tw.y + d1.z * tw.z, an = 2 * Math.atan2(pr, tw.w); qA.setFromAxisAngle(d1, Math.atan2(Math.sin(an), Math.cos(an)) * .5 * R2D).mul(qB); about(n.fore, qA, w0, w1.x - w0.x, w1.y - w0.y, w1.z - w0.z);
+      n.mi.setParameter('cb_part', n.m.data); n.mi.setParameter('cb_fore', n.fore.data); });
   }
-  Cabin.grip = { at: [-.052, .650, -.045], turn: [-22, -4, 84] }; // the wrist over the selector, and how the hand is turned there, in degrees
+  Cabin.grip = [0, 0, 0]; // moves the wrist over the selector, metres, for trying things out
   const deg = a => a / R2D;
   function place(dt, C) { AX.set(...meta.axis); HUB.set(...meta.hub); qA.setFromAxisAngle(AX, swing * R2D); const w = node.wheel; w.m.setTRS(HUB, qA, pc.Vec3.ONE); w.mi.setParameter('cb_part', w.m.data); if (dt > 0) stick(dt, C.car); hands(dt); }
 
@@ -278,5 +320,5 @@ const Cabin = {}; window.Cabin = Cabin;
     const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length }); }
   };
   const strip = on => { for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
-  Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ node, scr, mats, HANDS, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
+  Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ node, scr, mats, HANDS, STICK, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
 }
