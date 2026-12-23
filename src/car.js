@@ -46,7 +46,7 @@ class Car {
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
     this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.pull = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.link = 0; this.angle = 0; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0; this.over = 0; this.stall = 0; this.want = 0; this.beat = 0;
-    for (const w of this.wheels) { w.T = 70; w.geo = w.X = w.Y = w.cap = 0; w.hub = w.rest; w.cy = w.hub - .4 * w.flat; w.y = w.hub + .05; w.vy = w.a = w.l = w.st = 0; w.slip = w.work = w.tx = w.tz = w.sv = 0; } this.save();
+    for (const w of this.wheels) { w.T = 70; w.geo = w.X = w.Y = w.cap = 0; w.hub = w.rest; w.cy = w.hub - .003; w.y = w.hub + .05; w.vy = w.a = w.l = w.st = 0; w.slip = w.work = w.tx = w.tz = w.sv = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; for (const w of this.wheels) { w.spin0 = w.spin; w.cy0 = w.cy; } if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
   rot(v) { const [x, y, z, w] = this.q, [a, b, c] = v, tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx]; }
@@ -105,7 +105,7 @@ class Car {
       const A = S.mw + dt * (cs + ct * un * un) + dt * dt * (ks + kt * un * un), B = S.mw * (u0 + bu) + dt * (-fs + cs * bu + ks * dt * bu + (hit ? un * (kt * (pen - dt * bn + dt * un * bu) - ct * (bn - un * bu)) : 0));
       let wu = B / A, u = Math.max(-6, Math.min(6, wu - bu)), cy = w.hub + u * dt; const lo = w.rest + S.droop, hi = w.rest + S.travel + .05; if (cy < lo) { cy = lo; u = 0; } if (cy > hi) { cy = hi; u = 0; }
       const N = hit ? Math.max(0, Math.min(24000, kt * (pen - dt * (bn + un * u)) - ct * (bn + un * u))) : 0, F = Math.max(-500, Math.min(26000, fs + (cs + ks * dt) * u));
-      w.vy = u; w.hub = cy; w.cy = cy - w.flat + (hit ? .6 * N / S.kt : 0); /* where it is drawn: always on the road, and pressed into it a little, 5 to 15 mm by its load, which gives the tyre its flat foot */ w.y = w.cy + .05; w.load = N; w.on = N > 0; J.push(F * up[0] * dt, F * up[1] * dt, F * up[2] * dt, c[0], c[1], c[2]);
+      w.vy = u; w.hub = cy; w.cy = cy - w.flat + (hit ? N / S.kt - .002 - .004 * Math.min(1, N / 9000) : 0); /* where it is drawn: always on the road and 2 to 6 mm in it by its load, for the flat foot that a round model does not have */ w.y = w.cy + .05; w.load = N; w.on = N > 0; J.push(F * up[0] * dt, F * up[1] * dt, F * up[2] * dt, c[0], c[1], c[2]);
       if (!w.on) { w.a *= .9; w.l = 0; w.slip = w.work = w.tx = w.tz = w.sv = 0; w.spin += (sp + (inp.gas ? 6 : 0)) / w.r * dt; continue; }
       on++;
       // contact patch, with the wheel's heading laid on the ground
@@ -157,7 +157,7 @@ class Car {
     this.th += Math.max(-7 * dt, Math.min((this.th < .35 ? 1.6 : as > 5 ? 4.5 : 2.6) * dt, go - this.th)); this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
     const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.engine(sp, back ? 0 : t, dt);
     if (back) { if (sp > .5) B = 9000 * t; else F = -push * m * 2.6 * Math.max(0, Math.min(1, (6.5 + sp) / 1.5)); }
-    else if (sp < -.5 && go > 0) B = 9000; else F = push * Math.min(m * 13, Math.min(610, torque(this.rpm) * (.52 + .48 * this.boost) + emotor(this.rpm)) * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? .8 : 1);
+    else if (sp < -.5 && go > 0) B = 9000; else F = push * Math.min(m * 13, Math.min(610, torque(this.rpm) * (.52 + .48 * this.boost) + emotor(this.rpm)) * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? .8 : 1) * (1 - .5 * Math.max(0, Math.min(1, this.stall * 2 - 1.4))); /* pushing against something: the control takes the drive back */
     const lift = Math.max(0, 1 - t / .12); let regen = 0; this.dragF = 0;
     if (lift > 0) { regen = lift * m * (.55 + .16 * GEARS[this.cog - 1] * Math.min(1, this.rpm / 3000)) * Math.max(.45, Math.min(1, as / 2.2)); this.dragF = regen; /* the engine brakes the rear wheels only: that is what brings the tail round */ if (as < .22) B += lift * 13000; } // engine braking, then a hold at standstill
     B += this.br * m * 14.0; this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
