@@ -46,7 +46,7 @@ class Shell:
         s.kt = c((2.3, .09), (1.26, .14), (.4, .11), (-.3, .11), (-1.19, .18), (-1.8, .11), (-2.10, .035), (-2.3, .022))
         # nose and tail in side view (h, f) at the middle, and their curve in plan
         s.nf = c((.05, 2.030), (.14, 2.095), (.25, 2.132), (.36, 2.138), (.46, 2.112), (.54, 2.056), (.62, 1.968), (.72, 1.83), (.88, 1.60), g=.030)
-        s.tf = c((.05, -1.98), (.20, -2.03), (.30, -2.085), (.40, -2.150), (.50, -2.210), (.555, -2.222), (.60, -2.196), (.66, -2.176), (.74, -2.176), (.80, -2.190), (.835, -2.222), (.872, -2.266), (.95, -2.270), g=.012)      # from the top: lip, a dark sheet set in, the bumper bar, then away under the car
+        s.tf = c((.05, -1.98), (.20, -2.03), (.30, -2.065), (.40, -2.110), (.50, -2.168), (.572, -2.216), (.605, -2.206), (.652, -2.178), (.74, -2.176), (.80, -2.190), (.835, -2.222), (.872, -2.266), (.95, -2.270), g=.012)      # from the top: lip, a dark sheet set in, the bumper bar, then away under the car
         # cabin: centre line, crown, half width at h = .88 and tumblehome
         s.rc = c((1.8, .43), (1.42, .655), (1.15, .790), (.85, .938), (.5, 1.090), (.2, 1.202), (-.05, 1.268), (-.27, 1.293), (-.5, 1.286), (-.8, 1.242), (-1.15, 1.150), (-1.5, 1.032), (-1.8, .920), (-2.05, .826), (-2.3, .735), g=.12)
         s.cr = c((1.3, .21), (.8, .20), (.1, .13), (-.4, .10), (-.9, .11), (-1.5, .13), (-2.2, .14)); s.cb = c((1.4, .74), (1.0, .765), (.7, .780), (.4, .782), (0, .775), (-.4, .762), (-.8, .738), (-1.2, .690), (-1.6, .615), (-2.0, .52), (-2.3, .45))
@@ -289,13 +289,13 @@ def tail(s, k):
     """A dark sheet from haunch to haunch with the light floating on it, a clean painted bar, and one dark field below with pipes, plate and air"""
     g, mt, SE = 'gloss', 'matte', s.k.SE; R_ = lambda P, *a, **q: s.reg('ring', [(SE - a_, h) for a_, h in P], *a, **q)
     R_([(-.3, .632), (.800, .632), (1.000, .668), (1.085, .722), (.985, .780), (.800, .812), (-.3, .822)], g, dim(INK, .55), [0, .10, .06, .03, .08, .1, 0], depth=.018, wall=INK); lightline(s, lambda x: .752 - .018 * _ss((x - .45) / .6), 1.045)
-    R_([(.640, .05), (1.60, .05), (1.60, .545), (1.10, .535), (.760, .520), (.655, .500), (.640, .460)], mt, SAT, 0)                                  # the slim flank behind the wheel belongs to the dark lower part
-    R_([(-.3, .288), (.560, .288), (.608, .330), (.612, .470), (.575, .506), (-.3, .496)], mt, SAT, [0, .04, .04, .03, .04, 0], depth=.020, wall=INK)
+    R_([(.640, .05), (1.60, .05), (1.60, .545), (1.10, .535), (.760, .530), (.655, .530), (.640, .500)], mt, SAT, 0)                                  # the slim flank behind the wheel belongs to the dark lower part
+    R_([(-.3, .362), (.560, .362), (.608, .396), (.612, .515), (.575, .548), (-.3, .542)], mt, SAT, [0, .04, .04, .03, .04, 0], depth=.020, wall=INK)
     R_([(.270, .690), (.450, .690), (.450, .7015), (.270, .7015)], g, lin('#1f2428'), .004, depth=.0185)      # the reversing lamp: a flush bar in the dark sheet, under the light
-    R_([(-.3, .292), (.172, .292), (.172, .462), (-.3, .462)], mt, SAT, 0, depth=.075, dirn=(0, 1, 0), wall=INK); pipes(s, .338, .388, .094, .030, SATIN)
+    R_([(-.3, .366), (.172, .366), (.172, .534), (-.3, .534)], mt, SAT, 0, depth=.075, dirn=(0, 1, 0), wall=INK); pipes(s, .338, .458, .090, .020, SATIN)
 def coupe(quick=False):
     k = Shell(); s = Draw(k); g, mt = 'gloss', 'matte'; SE = k.SE; m = s.m; v_ = lambda P: [(SE - a, h) for a, h in P]
-    bot = _crv((0, .118), (1.3, .122), (SE - 1.9, .128), (SE - 1.35, .140), (SE - 1.0, .150), (SE - .78, .175), (SE - .62, .245), (SE - .5, .272), (SE, .272), g=.03)
+    bot = _crv((0, .118), (1.3, .122), (SE - 1.9, .128), (SE - 1.35, .140), (SE - 1.0, .165), (SE - .78, .220), (SE - .62, .312), (SE - .5, .350), (SE, .350), g=.03)
     R_ = lambda P, *a, **q: s.reg('ring', P, *a, **q)
     # ---------- front
     X, H, _ = k.eye; Af = np.array([.17, 1., .23]); Af /= np.linalg.norm(Af); O = k.front([(X, H)])[0]; RL = .108
@@ -361,9 +361,9 @@ def coupe(quick=False):
     U = np.linspace(0, SE, 260); P = k.ring(np.stack([U, bot(U)], 1)); P[:, 2] += .001; P[0, 0] = P[-1, 0] = 0
     for a, z, r in k.arch: q = np.sqrt(r ** 2 - (z - .125) ** 2); w = np.abs(P[:, 1] - a) < q; P[w, 0] = .50
     P = P[P[:, 1] > -1.62]; P = P[:np.argmin(P[:, 1]) + 1]; C = P * [0, 1, 1]; Qf = np.stack([C[:-1], P[:-1], P[1:], C[1:]], 1); m.quads(mt, np.concatenate([Qf, Qf[:, ::-1] + [0, 0, .003]]), dim(BLACK, .7), 0)
-    X_ = np.linspace(0, .596, 11); fe = -2.200 + .030 * (X_ / .596) ** 2 + .085 * (X_ / .596) ** 6; hu = .296; top = np.stack([np.stack([X_, fe + .20, 0 * X_ + hu - .012], 1), np.stack([X_, fe + .02, 0 * X_ + hu], 1), np.stack([X_, fe, 0 * X_ + hu - .004], 1)], 1); _sheet(m, mt, top, SAT, out=(0, 0, 1.)); lo = top[:, 2] - [0, 0, .014]; _sheet(m, mt, np.stack([top[:, 2], lo], 1), dim(SAT, 1.6), out=(0, -1., 0)); _sheet(m, mt, np.stack([lo, np.stack([X_, 0 * X_ - 1.95, 0 * X_ + .205], 1), np.stack([X_, 0 * X_ - 1.60, 0 * X_ + .134], 1)], 1), dim(SAT, .7), out=(0, -.3, -1.))      # a ramp that ends in one long clean edge; nothing hangs out behind it
-    U = np.linspace(SE - 1.62, SE - .60, 26); hi = k.ring(np.stack([U, bot(U)], 1)) + [0, 0, .004]; lo = np.stack([np.minimum(.590, hi[:, 0] - .004), hi[:, 1], np.interp(hi[:, 1], [-2.115, -1.95, -1.60, -1.50], [.283, .205, .134, .128])], 1); _sheet(m, mt, np.stack([lo, hi], 1), dim(SAT, .7), out=(0, 0, -1.), two=True)      # closes the side between ramp and flank
-    fi = [(-1.62, .128), (-1.840, .128), (-1.970, .180), (-2.060, .262), (-1.95, .212), (-1.62, .140)]
+    X_ = np.linspace(0, .596, 11); fe = -2.142 + .030 * (X_ / .596) ** 2 + .085 * (X_ / .596) ** 6; hu = .366; top = np.stack([np.stack([X_, fe + .20, 0 * X_ + hu - .012], 1), np.stack([X_, fe + .02, 0 * X_ + hu], 1), np.stack([X_, fe, 0 * X_ + hu - .004], 1)], 1); _sheet(m, mt, top, SAT, out=(0, 0, 1.)); lo = top[:, 2] - [0, 0, .014]; _sheet(m, mt, np.stack([top[:, 2], lo], 1), dim(SAT, 1.6), out=(0, -1., 0)); _sheet(m, mt, np.stack([lo, np.stack([X_, 0 * X_ - 1.95, 0 * X_ + .268], 1), np.stack([X_, 0 * X_ - 1.60, 0 * X_ + .134], 1)], 1), dim(SAT, .7), out=(0, -.3, -1.))      # a ramp that ends in one long clean edge; nothing hangs out behind it
+    U = np.linspace(SE - 1.62, SE - .60, 26); hi = k.ring(np.stack([U, bot(U)], 1)) + [0, 0, .004]; lo = np.stack([np.minimum(.500, hi[:, 0] - .060), hi[:, 1], np.interp(hi[:, 1], [-2.115, -1.95, -1.60, -1.50], [.352, .268, .134, .128])], 1); _sheet(m, mt, np.stack([lo, hi], 1), dim(SAT, .7), out=(0, 0, -1.), two=True)      # closes the side between ramp and flank
+    fi = [(-1.62, .128), (-1.760, .135), (-1.900, .205), (-2.010, .300), (-1.95, .275), (-1.62, .140)]
     extrude(m, mt, fi, .205, .216, SAT, 0);
     # the edge of the tail: a thin satin blade let into the lip from haunch to haunch
     X_ = np.linspace(0, .775, 27); L = []
@@ -382,7 +382,7 @@ def coupe(quick=False):
     extrude(m, mt, rnd([(-.500, .148), (-.735, .148), (-.735, .275), (-.690, .285), (-.600, .190)], [0, 0, .01, .01, .05], 3), .924, .931, CARBON, 0)
     wing(m, k)
     details(s)
-    k2 = Mesh(); both(k2, m); s.m = m = k2; loose(m, k); plate(m, float(k.ring(np.array([[SE, .378]]))[0, 1]) + .022, .378, -1, '0SFA000', -8, 2)
+    k2 = Mesh(); both(k2, m); s.m = m = k2; loose(m, k); plate(m, float(k.ring(np.array([[SE, .450]]))[0, 1]) + .022, .450, -1, '0SFA000', -8, 2)
     if not quick: coupe_cabin(s, m)
     for a, x, r, w, ds, dish, ca in ((k.FA, .8225, k.FR, .285, .60, .050, -1.25), (k.RA, .8225, k.RR, .345, .55, .098, 1.25)):
         W, xd = coupe_wheel(r, w, dish, disc=ds); W2 = Mesh(); W2.merge(W); W2.merge(coupe_caliper(r, ds, ca, xd)); both(m, (lambda o: (o.merge(W2, shift((x, a, r))), o)[1])(Mesh()))
