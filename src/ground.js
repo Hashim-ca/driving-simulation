@@ -56,7 +56,7 @@ const Ground = {}; window.Ground = Ground;
   };
   // draw a polygon already on the terrain: up = height above it (number or function), map = (x, z) -> [u, v, s, t]
   const fill = (mat, P, up, map, col, kind, part) => {
-    const c = mid(P), B = buf(mat, c[0], c[1]), n = P.length, rev = area(P) < 0, id = []; for (let q = 0; q < n; q++) { const [x, z] = P[rev ? n - 1 - q : q]; id.push(B.v(x, ht(x, z) + (up.call ? up(x, z) : up), z, nrm(x, z), map(x, z), col.call ? col(x, z) : col, kind)); }
+    const c = mid(P), B = buf(mat, c[0], c[1]), n = P.length, rev = area(P) < 0, id = []; if (mat === 'walk' && (kind === 10 || kind === 12 || kind === 19 || kind > 27.5 && kind < 34.5)) P = P.map(([x, z]) => { const e = .008 / (Math.hypot(x - c[0], z - c[1]) || 1); return [x + (x - c[0]) * e, z + (z - c[1]) * e]; }); /* neighbours overlap by a hair, or the dark road below shows through the seams */ for (let q = 0; q < n; q++) { const [x, z] = P[rev ? n - 1 - q : q]; id.push(B.v(x, ht(x, z) + (up.call ? up(x, z) : up), z, nrm(x, z), map(x, z), col.call ? col(x, z) : col, kind)); }
     for (let q = 1; q < n - 1; q++) B.i.push(id[0], id[q], id[q + 1]); count(part || mat, n - 2);
   };
   const lay = (mat, P, up, map, col, kind, part, tol = .004) => drape(P, tol, Q => fill(mat, Q, up, map, col, kind, part));
@@ -484,7 +484,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     vec3 asphalt(vec2 p, vec3 tone) {
       vec4 a = texture2D(gd_noise, p * 0.0107), b = texture2D(gd_noise, p.yx * 0.043 + 0.31);
       vec4 s = texture2D(gd_road, p / 6.0), t = texture2D(gd_road, mat2(0.8, 0.6, -0.6, 0.8) * p / 6.9 + 0.37); s = mix(s, t, smoothstep(0.42, 0.58, b.g));
-      float m = 1.0 + (a.r - 0.5) * 0.34 + (b.r - 0.5) * 0.20; m *= 1.0 - 0.10 * smoothstep(0.58, 0.72, a.g + (b.b - 0.5) * 0.3); // old paving, drier and wetter places
+      vec4 c = texture2D(gd_noise, p * 0.19 + 0.17); float m = 1.0 + (a.r - 0.5) * 0.46 + (b.r - 0.5) * 0.36 + (c.b - 0.5) * 0.14; m *= 1.0 - 0.14 * smoothstep(0.55, 0.70, a.g + (b.b - 0.5) * 0.3); m *= 1.0 - 0.26 * smoothstep(0.66, 0.80, c.g + (b.b - 0.5) * 0.25); m *= 1.0 + 0.16 * smoothstep(0.62, 0.78, c.r) * smoothstep(0.45, 0.6, b.b); // old paving: spills, dry pale scuffs, places that never quite dry
       gN = vec3(s.g - 0.5, 0.0, s.b - 0.5) * 1.5; gG = s.a * 0.62 + 0.10 * a.g; float l = s.r * 2.0;
       return tone * mix(1.0, l * l * 0.9 + 0.1, 0.62) * m * mix(vec3(1.03, 1.0, 0.96), vec3(0.98, 1.0, 1.02), b.g);
     }`;
@@ -575,13 +575,13 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     varying vec4 vU; varying vec4 vC; varying vec3 vP; uniform sampler2D gd_noise; uniform vec3 view_position;
     void main(void) {
       float k = floor(vC.a * 255.0 + 0.5), s = vC.r, m = 1.0, far = length(vP - view_position); vec2 p = vP.xz; vec4 a = texture2D(gd_noise, p * 0.19), b = texture2D(gd_noise, p * 0.9 + 0.3), l = texture2D(gd_noise, vec2(vU.x * 0.35, vU.y * 0.012));
-      if (k < 1.5) { float o = abs(vU.x), tr = exp(-pow((o - 0.80) / 0.27, 2.0)), oil = exp(-pow(vU.x / 0.36, 2.0)), e = 1.0 - smoothstep(1.2, 1.5, o); m = 1.0 - e * s * (tr * (0.05 + 0.16 * l.r + 0.35 * max(0.0, s - 0.8)) + oil * (0.05 + 0.26 * a.r * l.g)); }
+      if (k < 1.5) { float o = abs(vU.x), tr = exp(-pow((o - 0.80) / 0.27, 2.0)), oil = exp(-pow(vU.x / 0.36, 2.0)), e = 1.0 - smoothstep(1.2, 1.5, o); m = 1.0 - e * s * (tr * (0.08 + 0.22 * l.r + 0.35 * max(0.0, s - 0.8)) + oil * (0.08 + 0.42 * a.r * l.g)); }
       else if (k < 2.5) { float r = min(min(vU.x, vU.z - vU.x), min(vU.y, vU.w - vU.y)) + (b.b - 0.5) * 0.02, w = max(0.035, fwidth(vU.x)); m = s * 2.0 * (0.94 + 0.12 * a.b); m = mix(m, 0.72, (1.0 - smoothstep(w * 0.7, w * 1.3, r)) * min(1.0, 0.05 / w)); }
-      else if (k < 3.5) { float o = abs(vU.x) / vU.z + (b.b - 0.5) * 0.5; m = 1.0 - 0.52 * s * (1.0 - smoothstep(0.65, 1.0, o)); }
+      else if (k < 3.5) { float o = abs(vU.x) / vU.z + (b.b - 0.5) * 0.5; float w = fwidth(o); m = 1.0 - 0.52 * s * (1.0 - smoothstep(0.65 - w * 0.5, 1.0 + w, o)) / (1.0 + w); }
       else if (k < 4.5) { float r = length(vU.xy) + (a.b - 0.5) * 0.5; m = 1.0 - s * 0.55 * (1.0 - smoothstep(0.1, 0.9, r)); }
       else if (k < 5.5) { m = 1.0 - s * 0.42 * (1.0 - smoothstep(0.55, 1.0, abs(vU.x) / vU.z)) * (0.5 + b.r); }
       else if (k < 6.5) { float r = length(vU.xy * vec2(1.0, 0.9)) + (a.b - 0.5) * 0.55 + (b.b - 0.5) * 0.2; m = 1.0 - 0.36 * s * (1.0 - smoothstep(0.55, 0.80, r)); }
-      else if (k < 7.5) { float o = abs(vU.x + (b.b - 0.5) * 0.06); m = 1.0 - 0.62 * s * (1.0 - smoothstep(0.004, 0.016, o)); }
+      else if (k < 7.5) { float o = abs(vU.x + (b.b - 0.5) * 0.06); float w = fwidth(vU.x); m = 1.0 - 0.62 * s * (1.0 - smoothstep(0.004, 0.016 + w, o)) * min(1.0, 0.016 / max(0.008, w)); }
       vec3 col = vec3(1.0); if (k > 7.5) { // sprayed by whoever has a pipe down there: blue water, orange phone, red power, green sewer, white for the digger
         vec2 u = vec2(vU.x + (a.r - 0.5) * 0.10, vU.y); float l = vU.w, y = abs(u.y - l * 0.5), w = 0.026 + 0.012 * b.r, d = max(abs(u.x) - w, y - l * 0.5 + 0.06), tip = max(abs(abs(u.x) - (l * 0.5 - 0.06 - y) * 0.7) - w * 0.8, abs(l * 0.5 - 0.15 - y) - 0.09); d = min(d, tip); if (vC.b > 0.5) d = min(d, max(abs(length(u - vec2(0.22, l * 0.62)) - 0.075) - 0.018, 0.0)); float in_ = (1.0 - smoothstep(-0.006, 0.016 + fwidth(vU.x), d)) * smoothstep(0.30, 0.52, b.b + s * 0.5);
         float q = floor(vC.g * 255.0 / 40.0 + 0.5); col = mix(vec3(1.0), q < 0.5 ? vec3(0.62, 1.15, 2.0) : q < 1.5 ? vec3(2.0, 1.15, 0.45) : q < 2.5 ? vec3(1.9, 0.55, 0.55) : q < 3.5 ? vec3(0.7, 1.6, 0.85) : vec3(1.9), in_ * s); m = 1.0; }
@@ -591,7 +591,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
   // ---------- materials and meshes
   function* finish(app, T0) {
     const dev = app.graphicsDevice, noise = noiseTex(dev); yield;
-    const road = Tex.roadTex(), walk = Tex.walkTex(), grass = Tex.grassTex(); Ground.tex = { road: Tex.greyTex('road grey', 206), walk: Tex.greyTex('walk grey', 222, 1), grass, noise };
+    const road = Tex.roadTex(), walk = Tex.walkTex(), grass = Tex.grassTex(); Ground.tex = { road: Tex.greyTex('road grey', 206), walk: Tex.greyTex('walk grey', 236, 1), grass, noise };
     const water = (window.Water && Water.level !== undefined ? Water.level : -.4).toFixed(2);
     const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road);
       const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = 1.0; }'); m.update(); return m; };

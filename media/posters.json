@@ -1,5 +1,13 @@
 {
- "bridge": { "lines": ["The", "Embarcadero"], "ink": "#fbf0da" },
- "second": { "lines": ["2nd", "Street"], "ink": "#fdf4e0" },
- "park":   { "lines": ["South", "Park"], "ink": "#22303f", "align": "right" }
+ "bridge": {"lines": ["The", "Embarcadero"], "ink": "#fbf0da"},
+ "second": {"lines": ["2nd", "Street"], "ink": "#fdf4e0"},
+ "park": {"lines": ["South", "Park"], "ink": "#22303f", "align": "right"},
+ "sajj": {"lines": ["Sajj"], "wide": "right", "ink": "#fbeeda"},
+ "goat": {"lines": ["Golden", "Goat"], "ink": "#3a332a"},
+ "embar": {"lines": ["South", "Beach"], "ink": "#fbf0da"},
+ "train": {"lines": ["The", "N Judah"], "ink": "#fbf0da"},
+ "ballpark": {"lines": ["Oracle", "Park"], "ink": "#fbf0da"},
+ "noor": {"lines": ["Noor"], "ink": "#fbeeda"},
+ "bluebottle": {"lines": ["Blue", "Bottle"], "ink": "#fbf0da"},
+ "harbor": {"lines": ["The", "Harbor"], "ink": "#fbf0da"}
 }

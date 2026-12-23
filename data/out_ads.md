@@ -1,7 +1,7 @@
 # AI advertising in the game (compiled 2026-12-22)
 
 ## Real companies, at the wish of the game's owner (22 December, 22:39)
-Name in ordinary open lettering of ours, on grounds and colours that are not theirs, and one plain line taken from what the company's own site says. No logo, mascot, slogan, number or customer. The owner works at Sixtyfour. This is not advertising the companies ordered, and none was asked.
+Name in ordinary open lettering of ours, in the main colours of each company (the owner's wish of 23:36, table below), and one plain line taken from what the company's own site says. No logo, mascot, slogan, number or customer. The owner works at Sixtyfour. This is not advertising the companies ordered, and none was asked.
 
 | Name | Line in the game | Source, read 22 December 2026 |
 |---|---|---|
@@ -14,7 +14,84 @@ Name in ordinary open lettering of ours, on grounds and colours that are not the
 | Delve | Automated compliance: SOC 2, HIPAA, GDPR | [S] https://delve.co/ |
 | Greptile | AI code review | [S] https://www.greptile.com/ |
 
-Where: wind screens of the light-rail platforms (Brannan, 2nd and King, 4th and King), shelters and kerbside cases (one side each), the three columns and the trailer on the Embarcadero, the column and the roof board at Caltrain, the side wall at 3rd and Townsend (Sixtyfour above, PostHog below), the roof at the Embarcadero and Brannan (Delve, Pylon), three pasted rows (4th, 3rd, Townsend), and the sides and rears of buses, box trucks and step vans, standing ones too. Satire is kept off all of these.
+### And 26 more, so that the city carries as many names as it does outside the game
+Title and description of each site read on 22 December 2026 [S]; the line is our plain wording of what stands there. The last column says why the company is here.
+
+| Name | Line in the game | Site | Why |
+|---|---|---|---|
+| Monaco | AI revenue platform | https://www.monaco.com | named by the owner; the sales platform for startups, launched February 2026 [T] techcrunch.com/2026/02/11 |
+| Brex | Company cards, banking and expenses | https://www.brex.com | named by the owner; office at 270 Brannan [D] |
+| Mercury | Online business banking | https://mercury.com | named by the owner |
+| Artisan | AI for outbound sales | https://www.artisan.co | advertises in the city [S] sfstandard.com/2026/09/02/anti-ai-billboard-graffiti |
+| 11x | AI sales agents | https://www.11x.ai | the coordinator's list |
+| Clay | Data and workflows for sales teams | https://www.clay.com | the coordinator's list |
+| Unify | AI agents for outbound sales | https://www.unifygtm.com | office at 501 2nd [D] |
+| Regie.ai | AI sales prospecting | https://regie.ai | the coordinator's list |
+| Rox | Revenue agents for large companies | https://www.rox.com | the coordinator's list |
+| Nooks | AI dialing and follow-up for sales | https://www.nooks.ai | same trade [A] |
+| HockeyStack | Revenue data platform | https://www.hockeystack.com | office at 210 King [D] |
+| Hyperbound | AI sales roleplay and coaching | https://www.hyperbound.ai | office at 512 2nd [D] |
+| Decagon | AI agents for customer service | https://decagon.ai | [A] in the city |
+| Sierra | AI for customer experience | https://sierra.ai | [A] in the city |
+| Harvey | AI for legal work | https://www.harvey.ai | [A] in the city |
+| Abridge | Clinical AI for healthcare | https://www.abridge.com | [A] in the city |
+| Cursor | AI coding agent | https://cursor.com | [A] in the city |
+| Factory | AI coding agents for software teams | https://factory.com | office at 475 Brannan [D] |
+| Recall.ai | API for meeting recording | https://www.recall.ai | office at 475 Brannan [D] |
+| WorkOS | Single sign-on for developers | https://workos.com | board on the 101 [S] sfstandard.com/2026/08/03/billboard-advertising-ai-arms-race |
+| Nebius | AI cloud | https://nebius.com | board on the 101, same source; office at 274 Brannan [D] |
+| Juicebox | AI recruiting platform | https://juicebox.ai | office at 77 Federal [D] |
+| Glean | Enterprise AI search and assistant | https://www.glean.com | office at 634 2nd [D] |
+| Profound | AI marketing platform | https://www.tryprofound.com | office at 260 Townsend [D] |
+| Parallel | Web search for AI agents | https://parallel.ai | office at 436 Bryant [D] |
+| Mintlify | Documentation platform | https://www.mintlify.com | board in Polk Gulch [S] sfstandard.com/2026/09/02/anti-ai-billboard-graffiti |
+
+Left out: Qualified (Salesforce has agreed to buy it [T]), OpenEvidence (its site refused the look-up).
+
+How they look: ground, name and small line in the company's own colours, in a typeface that is not the one of its wordmark, in a layout of ours.
+
+| Name | Ground | Name colour | Small line | Source, read 22 December 2026 | Note |
+|---|---|---|---|---|---|
+| Sixtyfour | #0a0a0a | #ffffff | #d4d4d4 | https://www.sixtyfour.ai/brand (black, ink, border grey) |  |
+| Devin | #317cff | #ffffff | #18181b | https://docs.devin.ai (theme blue and ink); its brand page gives no values | estimate |
+| Cognition | #f7f6f5 | #000000 | #2200ff | https://cognition.com, style sheet: background, text, accent |  |
+| Pylon | #5b0eff | #ffffff | #dbe1ff | https://www.usepylon.com, style sheet: brand and blueprint |  |
+| Judgment Labs | #ff4b2e | #1b1b1b | #1b1b1b | https://judgmentlabs.ai, style sheet: primary |  |
+| PostHog | #e5e7e0 | #1e1f23 | #f54e00 | https://posthog.com, theme colour and style sheet |  |
+| Delve | #1b1e26 | #f7f8fa | #fb4a02 | https://delve.co, style sheet: brand colours |  |
+| Greptile | #28e99f | #353345 | #353345 | https://www.greptile.com, style sheet: most used green, dark chart ground |  |
+| Monaco | #000000 | #ffffff | #c8c8c8 | https://www.monaco.com, seen as rendered: white on black | small line: estimate |
+| Brex | #ff5900 | #15191e | #15191e | https://www.brex.com, style sheet: most used orange and ink |  |
+| Mercury | #171721 | #ededf3 | #8f9bff | https://www.shadcn.io/design/mercury (third party); violet made lighter for contrast | estimate |
+| Artisan | #4c12a1 | #ffffff | #e4cdff | https://www.artisan.co, style sheet: primary-800 | small line: estimate |
+| 11x | #e2ddd7 | #12110d | #b43f21 | https://www.11x.ai, style sheet | rust made a little darker |
+| Clay | #fffaf0 | #0a0a0a | #5c5a55 | https://www.shadcn.io/design/clay (third party) | estimate |
+| Unify | #fffff9 | #241e20 | #e63600 | https://www.unifygtm.com, style sheet: accent red | red made a little darker |
+| Regie.ai | #0a0f0d | #fcfbf7 | #14c18c | https://regie.ai, style sheet: bg, accent |  |
+| Rox | #efeeec | #1c1917 | #2a72cf | https://www.rox.com, style sheet: most used | blue made a little darker |
+| Nooks | #d0bcf0 | #0f0f0f | #0f0f0f | https://www.nooks.ai, style sheet: most used lilac, primary black |  |
+| HockeyStack | #1f73fd | #ffffff | #f7f7f7 | https://www.hockeystack.com, style sheet: most used blue |  |
+| Hyperbound | #d7ff87 | #111111 | #222222 | https://www.hyperbound.ai, style sheet: main accent |  |
+| Decagon | #272591 | #ffffff | #ff8847 | https://decagon.ai, style sheet: most used indigo, accent orange |  |
+| Sierra | #ffffff | #302e2d | #006838 | https://www.webdesignhot.com/design.md/sierra/ (third party); its own page names dark green and white without values | estimate |
+| Harvey | #1f1d1a | #f7f6f4 | #e8e4dd | https://www.harvey.ai, theme colour and style sheet |  |
+| Abridge | #ea2c00 | #ffffff | #141312 | https://www.abridge.com, style sheet: red, theme colour |  |
+| Cursor | #14120b | #f7f7f4 | #f54e00 | https://cursor.com, theme colours, accent |  |
+| Factory | #ef6f2e | #020202 | #1d1a18 | https://factory.com, style sheet: accent, base |  |
+| Recall.ai | #f5f9ff | #011636 | #0d6efd | https://www.recall.ai, style sheet: primary-600, pale ground |  |
+| WorkOS | #6363f1 | #ffffff | #e6e7ff | https://workos.com, style sheet: brand purple |  |
+| Nebius | #052b42 | #ffffff | #e0ff4f | https://nebius.com, style sheet: navy, lime |  |
+| Juicebox | #6a2f8d | #f8f6f8 | #e7e4e7 | https://juicebox.ai, style sheet: its one purple | estimate: the site is mostly grey-violet |
+| Glean | #343ced | #ffffff | #d8fd49 | https://www.glean.com, style sheet: primary ultramarine, lime |  |
+| Profound | #08090a | #fafafa | #cdcdcd | https://www.tryprofound.com, theme colour, greys |  |
+| Parallel | #ebe9e3 | #181818 | #e04e08 | https://parallel.ai, style sheet: ground, ink, brand orange | orange made a little darker |
+| Mintlify | #0c8c5e | #ffffff | #e8f9f1 | https://www.mintlify.com, style sheet: most used green |  |
+
+Where the source is a style sheet, the values are the ones it names as brand, accent or background, or uses most.
+
+This is not advertising that anybody ordered. If Sixtyfour's own mark is to stand there, set `Ads.logo` in `src/ads.js` to an image before the sheets are painted: it takes the place of the name on all three of its designs.
+
+Where: 32 cases by the kerb, at least one try in every block of 2nd, 3rd, 4th, Brannan, Townsend and King, the 12 cases and two shelters of `posters.js` (both sides), six columns, three trailers, the wind screens of the light-rail platforms, the side wall at 3rd and Townsend (Sixtyfour above, PostHog below), two roofs (Embarcadero and Brannan: Monaco, Brex; Caltrain: Cognition, Mercury), four pasted rows, and buses, box trucks and step vans, standing ones too. `pick()` takes the name that is farthest away, so that none comes twice within 150 m. New cases keep 22 m away from any satire. Places of cases and trailers are our own choice [A].
 
 ## The rest is satire about invented companies
 What `src/ads.js` is based on, and the full text of every advertisement. Tags as in `out_culture.md`: [S] web source opened, [T] only a search result's title seen, [D] data in this folder, [A] assumption. Everything is paraphrased.
@@ -40,8 +117,8 @@ What `src/ads.js` is based on, and the full text of every advertisement. Tags as
 | Roof north of Bryant at 4th | 1 | the features list in `buildings.js` |
 | King by 3rd, column | 1 | OpenStreetMap 2023 |
 | 4th and King station | 1 on the roof, both sides, real names | the station sells digital screens (sign seller's list); a roof board is a guess |
-| Shelter and case panels | one side of each, real names | `street.js`, `posters.js` |
-| Seven more columns, a trailer on the Embarcadero, six side walls, two roofs, pasted rows, fence banners, vehicle sides, the plane | - | [A] usual kinds of place, not documented for these spots |
+| Shelter and case panels | both sides, real names | `street.js`, `posters.js` |
+| Eight more columns, 32 kerbside cases, three trailers, six side walls, two roofs, pasted rows, fence banners, vehicle sides, the plane | - | [A] usual kinds of place, not documented for these spots |
 
 Sign seller's list: https://www.alluvitmedia.com/inventory/94107.php . The city keeps a map of its licensed signs (https://sfplanning.org/resource/general-advertising-sign-map), but its data service asks for a login, so it was not used. NPR's piece on the boards is closed to automatic reading.
 

@@ -40,8 +40,8 @@ def cast(rnd):
 def read(rnd):
     g = np.concatenate([np.fromfile(f'{D}/r{rnd}_g{a}.f32', 'f4') for a in range(0, GH, 64)]).reshape(GH, GW, 4); w = np.concatenate([np.fromfile(f'{D}/r{rnd}_w{a}.f32', 'f4') for a in range(0, WH, 20)]).reshape(WH, WW, WL, 4); return g, w
 
-def fill(a, ok):  # spots inside buildings take the nearest open one, so that nothing dark leaks out through a wall
-    i = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True); return a[tuple(i)]
+def fill(a, ok):  # spots inside buildings take the nearest open one, so that nothing dark leaks out through a wall; deeper in it only has to pack well
+    d, i = nd.distance_transform_edt(~ok, return_indices=True); f = a[tuple(i)]; t = np.clip((d - 2) / 3, 0, 1)[..., None].astype('f4'); return f * (1 - t) + np.stack([nd.gaussian_filter(f[..., c], 6) for c in range(f.shape[-1])], -1) * t
 
 def quiet(a, ok, s, tol):  # take out the grain of the ray casting but keep edges: weights fall with the difference in value
     o = np.zeros_like(a); W = np.zeros(ok.shape, 'f4'); l = np.sqrt(np.maximum(a[..., 0], 0)) + .7 * np.sqrt(np.maximum(a[..., 1:].mean(-1), 0)); r = 2 if s > .9 else 1
@@ -76,14 +76,15 @@ def pack(a):
 
 def finish(g, w):
     sun = np.array(json.load(open(D + '/scene.json'))['sunRGB'], 'f4'); lum = np.array([.2126, .7152, .0722], 'f4'); STEP = int(os.environ.get('STEP', 4))
-    og, ow, air = g[..., 0] >= 0, w[..., 0] >= 0, w[..., 1] < 0; w[..., 1] = np.abs(w[..., 1]); w = np.where(ow[..., None], w, 0); g = fill(quiet(quiet(g, og, 1.4, .09), og, 1., .06), og)
+    air = w[..., 1] < 0; w[..., 1] = np.abs(w[..., 1]); og, ow = [(v[..., 0] >= 0) & (v[..., 0] + v[..., 1:].mean(-1) > .02) for v in (g, w)]  # pitch dark: inside a building after all
+    g = np.where(og[..., None], g, 0); w = np.where(ow[..., None], w, 0); g = fill(quiet(quiet(g, og, 1.4, .09), og, 1., .06), og)
     L = []
     for l in range(WL): k = ow[:, :, l] & ~air[:, :, l]; q = quiet(quiet(w[:, :, l], k, 1.4, .10), k, 1.2, .06); z = smooth(w[:, :, l], ow[:, :, l], 1.2 if l < 4 else 2.4); L.append(fill(np.where(k[..., None], q, z), ow[:, :, l]))   # walls keep their edges, the air between them is soft
     w = np.stack(L, 2)
     enc = lambda v, top, st=STEP: np.clip(np.sqrt(np.clip(v, 0, None) / top) * 255 / st + .5, 0, 255 // st).astype('u1')   # roots: finer steps in the dark
     Gs, Gb = enc(g[..., 0], 1.3), enc(g[..., 1:] @ lum / (sun @ lum), .45); Wv, Wb = enc(w[..., 0], 1.3, STEP + 1), enc(w[..., 1:] @ lum / (sun @ lum), .45, STEP + 1)
     # colour of the returned light, red against blue, on a 3 m grid: near the ground, walls and street together
-    B = w[:, :, 1:5, 1:].mean(2) + .3 * w[:, :, 0, 1:]; q = (B[..., 0] / sun[0]) / np.maximum(B[..., 2] / sun[2], 1e-4); q = nd.zoom(nd.gaussian_filter(q, 1.2), .5, order=1); tint = np.clip(np.log2(np.maximum(q, .5)) / 2.0 * 63 + .5, 0, 63).astype('u1')
+    B = w[:, :, 1:5, 1:].mean(2) + .3 * w[:, :, 0, 1:]; q = (B[..., 0] / sun[0]) / np.maximum(B[..., 2] / sun[2], 1e-4); q = nd.zoom(nd.gaussian_filter(q, 1.2), .5, order=1); tint = np.clip((.5 + np.log2(np.maximum(q, .05)) / 4) * 63 + .5, 0, 63).astype('u1')
     P = [Gs, Gb] + [np.concatenate([v[:, :, l] for l in range(WL)], 0) for v in (Wv, Wb)] + [tint]; raw = [pack(p) for p in P]; print('kB', [len(r) // 1000 for r in raw], 'mean', [round(float(p.mean()), 1) for p in P])
     json.dump(dict(x0=X0, z0=Z0, gs=GS, gw=GW, gh=GH, ws=WS, ww=WW, wh=WH, wl=WL, tw=tint.shape[1], th=tint.shape[0], step=STEP, d=[base64.b64encode(r).decode() for r in raw]), open(OUT, 'w')); np.save(D + '/g.npy', g.astype('f2')); np.save(D + '/w.npy', w.astype('f2')); print('written', OUT, os.path.getsize(OUT) // 1000, 'kB')
 

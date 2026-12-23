@@ -58,7 +58,7 @@ const Sky = {}; window.Sky = Sky;
   const HAZEFN = `
     uniform vec3 sky_f0; uniform vec3 sky_f1; uniform vec3 sky_f2; uniform vec4 sky_sun; uniform float sky_far;
     vec3 skyKnee(vec3 c) { float l = max(c.r, max(c.g, c.b)), t = max(0.0, l - 0.9); return l > 0.9 ? c * (0.9 + t / (1.0 + 0.62 * t)) / l : c; } // the glare round the sun keeps its colour, as a phone's camera makes it do
-    vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; return skyKnee(max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2)); }`;
+    vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; vec3 h = max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2); return skyKnee(mix(dot(h, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.01, 1.08), h, 0.45)); } // droplets scatter all colours alike`;
   const FOG = `
     float dBlendModeFogFactor = 1.0;
     #if (FOG != NONE)
@@ -124,7 +124,7 @@ const Sky = {}; window.Sky = Sky;
       vec3 ray = texture2DLod(sky_lut, q, 0.0).rgb, mie = texture2DLod(sky_lut, q + vec2(0.0, 0.5), 0.0).rgb;
       float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
-      col = mix(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.90), max(vec3(0.0), sky_f0) * vec3(1.05, 1.0, 0.95) * 1.04, (0.28 + 0.34 * bay * bay) * exp(-up * (11.0 - 5.0 * bay)));
+      col = mix(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.90), dot(max(vec3(0.0), sky_f0), vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.02, 1.12), (0.28 + 0.34 * bay * bay) * exp(-up * (11.0 - 5.0 * bay)));
       // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere
       cl = 0.0;
       if (d.y > 0.015) {
@@ -133,7 +133,7 @@ const Sky = {}; window.Sky = Sky;
         float far = smoothstep(0.30, 0.05, d.y), cover = smoothstep(0.22 - 0.10 * far, 0.62, a.g + 0.12 * dot(d.xz, vec2(0.5, 0.35))); cl = cover * smoothstep(0.30, 0.95, a.r * 0.80 + b.b * 0.42) * fade; // more of it toward the ocean side, seen edge on near the horizon
         cl = max(cl, (0.10 + 0.10 * a.b) * cover * fade); cl = 1.0 - exp(-1.9 * cl);
         float hg = 0.25 + 0.32 * pow(max(0.0, 0.5 + 0.5 * C), 8.0) + 0.6 * pow(max(0.0, C), 60.0);
-        vec3 lit = sky_sunRGB * hg + sky_amb * 0.75; col = mix(col, max(lit, col * 1.02), cl * 0.72);
+        vec3 lit = sky_sunRGB * hg + sky_amb * 0.75; lit = mix(dot(lit, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.98, 1.0, 1.03), lit, 0.4); col = mix(col, max(lit, col * 1.02), cl * 0.72);
       }
       return col;
     }`;
@@ -281,7 +281,7 @@ const Sky = {}; window.Sky = Sky;
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [LR, LM].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', (o => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => 1.38 * mix(l, v, .42)); })(skyLight)); set('lt_sun', SUNLIGHT); yield;
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', (o => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => 1.22 * mix(l, v, .42)); })(skyLight)); set('lt_sun', SUNLIGHT); yield;
     const t1 = performance.now(), map = yield* cityMap(app, small), t2 = performance.now(); set('sky_city', map.tex); set('sky_cityR', map.rect); Light.surfaces(City.mats, dev); yield; yield* environment(app); yield; Sky.stats = { parts: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round), mapMB: map.mb, SUNLIGHT, skyLight, amb: shadeTint(skyLight), farGround, fit };
 
     Sky.stats.ms = performance.now() - t0; const m = Math.max(...SUNLIGHT), sun = new pc.Entity('sun'); sun.addComponent('light', { type: 'directional', color: new pc.Color(...SUNLIGHT.map(v => enc(v / m) / 255)), intensity: m, castShadows: true, shadowDistance: small ? 58 : 85, shadowResolution: 2048, shadowBias: .02, normalOffsetBias: .02, shadowType: pc.SHADOW_PCF5_16F, numCascades: 1 });
