@@ -202,6 +202,6 @@ const Look = {}; window.Look = Look;
 
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
-    let s = 0; for (const [d, w] of [[4, .3], [12, .4], [26, .3]]) s += Sky.sunny(eye.x + f.x * d, eye.z + f.z * d) * w; const want = 1.48 - .50 * s; expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .9)); app.scene.exposure = expo;
+    let s = 0; for (const [d, w] of [[4, .3], [12, .4], [26, .3]]) s += Sky.sunny(eye.x + f.x * d, eye.z + f.z * d) * w; const want = 1.55 - .57 * s; expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .9)); app.scene.exposure = expo;
   };
 }
