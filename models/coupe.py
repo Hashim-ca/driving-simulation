@@ -271,12 +271,11 @@ def arch(m, k, a, z, R0, th0, th1, RJ, XL, slot, deep, inner, p=2.3, q=1.55, nt=
         _sheet(m, 'gloss', np.stack([E, F], 1), PAINT, out=n); F2 = F - n * .004; G2 = G - n * deep; _sheet(m, 'gloss', np.stack([F, F - n * .05], 1), dim(INK, .8), out=lambda Q: -np.broadcast_to(d[:, None], Q.shape)); _sheet(m, 'matte', np.stack([F - n * .045, G - n * .045], 1), dim(MESH, .7), out=n)
     return P
 def lightline(s, hf, v1, hs=.030):
-    """The tail lamp: a slot from side to side that runs on round the haunches. In it one thin, even line of light, deeper down the brake light as a second line, and dark fins that only show close up"""
+    """The tail lamp: a slot from side to side that runs on round the haunches. In it one thin, even line of light, deeper down the brake light as a second line: dark until the driver brakes"""
     k, SE, m = s.k, s.k.SE, s.m; tap = lambda v: 1 - .55 * _ss((v - v1 + .30) / .30); V = lambda dh, b=0.: [(SE - x, float(hf(x)) + dh * float(tap(x))) for x in np.linspace(0, v1 - b, 90)]
     s.R.append(Reg(np.array([(SE + .3, float(hf(0)) - hs / 2)] + V(-hs / 2) + V(hs / 2)[::-1] + [(SE + .3, float(hf(0)) + hs / 2)]), 'gloss', INK, depth=.040, wall=dim(INK, .8)))
     P, N = s.path('ring', V(hs * .20, .012), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('lamps', P[i], N[i], .0068, .010, -.003, REDHI, RED)
-    P, N = s.path('ring', V(-hs * .26, .030), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('brake', P[i], N[i], .0085, .012, -.014, REDHI, REDLO)
-    for a in np.arange(.020, v1 - .08, .050): P, N = s.path('ring', [(SE - a, float(hf(a)) + hs * .04), (SE - a, float(hf(a)) - hs * .42 * float(tap(a)))], smooth=False); s.bar('gloss', P[[0, -1]], N[[0, -1]], .0022, .026, -.010, dim(INK, 1.6), ends=False)
+    P, N = s.path('ring', V(-hs * .26, .030), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('brake', P[i], N[i], .0105, .012, -.012, REDHI, REDLO)
 def pipes(s, xq, hq, rq, out, col):
     """Two pipes as wide as a hand, set into the body: a raised collar, a dark gap, the rolled lip, then straw, violet and blue where the heat was"""
     k, m, g, mt, SE = s.k, s.m, 'gloss', 'matte', s.k.SE; s.reg('ring', [(SE - a, h) for a, h in circle((xq, hq), rq + .024, 44)], None, MESH, 0); y = min(float(k.rear([(xq, hq + e)])[0, 1]) for e in (-rq, 0, rq)); pp = _frame((xq, y - out, hq), (0, -1, .02)); cc = _frame((xq, y - .004, hq), (0, -1, 0)); R = rq + .026
@@ -360,9 +359,9 @@ def coupe(quick=False):
     U = np.linspace(0, SE, 260); P = k.ring(np.stack([U, bot(U)], 1)); P[:, 2] += .001; P[0, 0] = P[-1, 0] = 0
     for a, z, r in k.arch: q = np.sqrt(r ** 2 - (z - .125) ** 2); w = np.abs(P[:, 1] - a) < q; P[w, 0] = .50
     P = P[P[:, 1] > -1.62]; P = P[:np.argmin(P[:, 1]) + 1]; C = P * [0, 1, 1]; Qf = np.stack([C[:-1], P[:-1], P[1:], C[1:]], 1); m.quads(mt, np.concatenate([Qf, Qf[:, ::-1] + [0, 0, .003]]), dim(BLACK, .7), 0)
-    X_ = np.linspace(0, .596, 11); fe = -2.228 + .030 * (X_ / .596) ** 2 + .085 * (X_ / .596) ** 6; hu = .296; top = np.stack([np.stack([X_, fe + .20, 0 * X_ + hu - .012], 1), np.stack([X_, fe + .02, 0 * X_ + hu], 1), np.stack([X_, fe, 0 * X_ + hu - .004], 1)], 1); _sheet(m, mt, top, SAT, out=(0, 0, 1.)); lo = top[:, 2] - [0, 0, .014]; _sheet(m, mt, np.stack([top[:, 2], lo], 1), dim(SAT, 1.6), out=(0, -1., 0)); _sheet(m, mt, np.stack([lo, np.stack([X_, 0 * X_ - 1.95, 0 * X_ + .205], 1), np.stack([X_, 0 * X_ - 1.60, 0 * X_ + .134], 1)], 1), dim(SAT, .7), out=(0, -.3, -1.))      # a ramp that ends in one long clean edge; nothing hangs out behind it
-    fi = [(-1.62, .128), (-1.860, .128), (-2.000, .175), (-2.085, .268), (-1.95, .212), (-1.62, .140)]
-    extrude(m, mt, fi, .205, .216, SAT, 0); extrude(m, mt, [(-1.56, .122), (-1.860, .122), (-2.010, .175), (-2.095, .272), (-1.95, .212), (-1.56, .138)], .572, .586, SAT, 0)
+    X_ = np.linspace(0, .596, 11); fe = -2.200 + .030 * (X_ / .596) ** 2 + .085 * (X_ / .596) ** 6; hu = .296; top = np.stack([np.stack([X_, fe + .20, 0 * X_ + hu - .012], 1), np.stack([X_, fe + .02, 0 * X_ + hu], 1), np.stack([X_, fe, 0 * X_ + hu - .004], 1)], 1); _sheet(m, mt, top, SAT, out=(0, 0, 1.)); lo = top[:, 2] - [0, 0, .014]; _sheet(m, mt, np.stack([top[:, 2], lo], 1), dim(SAT, 1.6), out=(0, -1., 0)); _sheet(m, mt, np.stack([lo, np.stack([X_, 0 * X_ - 1.95, 0 * X_ + .205], 1), np.stack([X_, 0 * X_ - 1.60, 0 * X_ + .134], 1)], 1), dim(SAT, .7), out=(0, -.3, -1.))      # a ramp that ends in one long clean edge; nothing hangs out behind it
+    fi = [(-1.62, .128), (-1.840, .128), (-1.970, .180), (-2.060, .262), (-1.95, .212), (-1.62, .140)]
+    extrude(m, mt, fi, .205, .216, SAT, 0); extrude(m, mt, [(-1.56, .122), (-1.760, .122), (-1.940, .190), (-2.050, .262), (-1.95, .212), (-1.56, .138)], .560, .572, SAT, 0)
     # the edge of the tail: a thin satin blade let into the lip from haunch to haunch
     X_ = np.linspace(0, .800, 27); L = []
     for x in X_: f_ = np.linspace(-2.05, -2.32, 109); z = k.top(np.stack([np.full(109, x), f_], 1))[:, 2]; ok = np.abs(k.F(np.stack([np.full(109, x), f_, z], 1))) < 1e-3; n_ = k.N(np.stack([np.full(109, x), f_, z], 1))[:, 2]; ok &= n_ > .72; i = int(np.flatnonzero(ok)[-1]) if ok.any() else 0; L.append((f_[i], z[i]))
