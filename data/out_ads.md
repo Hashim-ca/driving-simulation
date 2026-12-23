@@ -91,7 +91,7 @@ Where the source is a style sheet, the values are the ones it names as brand, ac
 
 This is not advertising that anybody ordered. If Sixtyfour's own mark is to stand there, set `Ads.logo` in `src/ads.js` to an image before the sheets are painted: it takes the place of the name on all three of its designs.
 
-Where: 32 cases by the kerb, at least one try in every block of 2nd, 3rd, 4th, Brannan, Townsend and King, the 12 cases and two shelters of `posters.js` (both sides), six columns, three trailers, the wind screens of the light-rail platforms, the side wall at 3rd and Townsend (Sixtyfour above, PostHog below), two roofs (Embarcadero and Brannan: Monaco, Brex; Caltrain: Cognition, Mercury), four pasted rows, and buses, box trucks and step vans, standing ones too. `pick()` takes the name that is farthest away, so that none comes twice within 150 m. New cases keep 22 m away from any satire. Places of cases and trailers are our own choice [A].
+Where: see "Where boards stand" below. The prints are dealt anew on every visit (`?ads=7` in the address, or `Ads.seed`, always gives the same ones). Sixtyfour keeps the upper wall print at 3rd and Townsend and the trailer at the start, PostHog the lower print there. The eleven names asked for (Sixtyfour, Devin, Cognition, Pylon, Judgment Labs, PostHog, Delve, Greptile, Monaco, Brex, Mercury) share the other good places, each at least twice, and ride on the left and the back of buses. The other 23 are dealt from one shuffled pack to the far freeway board, the four screens in the station hall, the space between the doors of buses, and trucks. No name stands twice within 150 m, and no satire next to a real name.
 
 ## The rest is satire about invented companies
 What `src/ads.js` is based on, and the full text of every advertisement. Tags as in `out_culture.md`: [S] web source opened, [T] only a search result's title seen, [D] data in this folder, [A] assumption. Everything is paraphrased.
@@ -104,21 +104,32 @@ What `src/ads.js` is based on, and the full text of every advertisement. Tags as
 - In a street photo of 17 July 2026 the board north of 620 4th carried white type on a purple blend for an AI support firm, and the two at 466 Brannan were bare or half stripped (Panoramax, seen). So: flat colour, one large sans, a small name, much empty space. That reading of the photos is ours; the articles describe layouts very little.
 
 ## Where boards stand
-| Place | In the game | Basis |
+From a study of street photos (Panoramax, 17 July 2026; KartaView 2016 to 2019), OpenStreetMap, city permits and a sign seller's list, read on 22 and 23 December 2026. The rule it found: few, large and high, in clusters at 4th and Brannan, at 3rd and Townsend and on Bryant by the freeway; whole blocks between them carry nothing.
+
+| Place | In the game | Evidence |
 |---|---|---|
-| North of 620 4th | 2 prints on the truss | survey, July 2026 photo, a sign seller's list, OpenStreetMap |
-| 4th and Brannan, white pole | 2 prints | survey, July 2026 photo |
-| 466 Brannan, two stacked | 2 prints | survey, July 2026 photo |
-| 574 3rd, roof | 1 | survey, `heroes_third.js` |
-| 539 Bryant, V on the roof | 2 | survey, OpenStreetMap, `heroes_fourth.js` |
-| 3rd and Townsend, side wall over the corner shops | 2, real names | photos of 2016 (KartaView), sign seller's list |
-| Roof at Bryant and the bridge ramp, steel lattice | 2 | OpenStreetMap 2021, photos of 2016 and 2019. The second face and the height are guesses |
-| Beyond the freeway at the end of 2nd | 1 | wall prints are sold near there (sign seller's list); this place and its steel are guesses |
-| Roof north of Bryant at 4th | 1 | the features list in `buildings.js` |
-| King by 3rd, column | 1 | OpenStreetMap 2023 |
-| 4th and King station | 1 on the roof, both sides, real names | the station sells digital screens (sign seller's list); a roof board is a guess |
-| Shelter and case panels | both sides, real names | `street.js`, `posters.js` |
-| Eight more columns, 32 kerbside cases, three trailers, six side walls, two roofs, pasted rows, fence banners, vehicle sides, the plane | - | [A] usual kinds of place, not documented for these spots |
+| North of 620 4th, truss | 2 prints, satire | [S] photo July 2026 |
+| 4th and Brannan, white pole | 1 satire, plain white behind | [S] photo July 2026 |
+| 466 Brannan, two stacked | 2, the same invented advertiser; feet at 3.8 and 8.0 m | [S] photo July 2026, heights +-0.6 m |
+| 574 3rd, roof | 1 real name | [S] photos 2019 and July 2026 |
+| 555 Bryant, upper storeys | leasing print, 11 x 13.5 m | [S] photo July 2026; the words are ours |
+| 539 Bryant, roof | 1 satire towards 4th | [S] photos 2018 and 2019. The tower next door hides it from most places |
+| 3rd and Townsend, wall over the corner shops | 2 real names, 18 x 5.7 and 14.6 x 4.3 m | [S] photo 2016, sign seller's list |
+| Lattice on the roof by the bridge ramp | 1 satire towards the bridge; the other face bare, stained and rusty | [S] photos 2016 to 2019 |
+| Behind the filling station at 4th and Bryant | 1 real name, 12 x 4 m | [S] photos 2018 and 2019, OpenStreetMap |
+| By the freeway west of 3rd | 1 real name | place from OpenStreetMap; height and size [A] |
+| Three advertising columns, 4.4 m tall: King by 3rd, King at The Embarcadero, The Embarcadero at Bryant | 3 real names each | [S] OpenStreetMap 2023, photos 2016 and 2019, size from city planning papers |
+| Two shelters on Townsend | one end panel, both sides, real names | shelters mapped, panel [A] |
+| One case on each of four light-rail platforms | both sides, real names | [S] photos 2016 for the two on King at 4th and at 2nd; the other two [A] |
+| Caltrain hall | 4 screens, real names | that there are screens: sign seller's list; where [A] |
+| Lamp posts on 3rd | pairs of flags with street names, no companies | [S] photo July 2026, street permit October 2026; pictures and words ours |
+| Two lanes | five pasted sheets each, satire | [A] |
+| Buses | strip on the left, small plate between the doors, a plate on the back of two in three | sizes from the seller's media kit; cut to what our bus has below its rear window |
+| Trailer at the start | Sixtyfour, and one of the eleven behind | [A]; kept for the film |
+| Three standing trucks in four, one moving truck in three | real names | against the evidence: in the street hardly any truck carries advertising. Kept so that every one of the 34 names can be found |
+| Small plane | six cloths, another one each lap | [A] |
+
+Left out on purpose: six more boards mapped beside the freeway, because no street in the game has a view of them (worked out from the building outlines), and shelters on 2nd Street islands, because the game has no such islands. Taken away as nothing shows them in the street: poster cases by the kerb, six columns, side wall prints, roof boards at King and 3rd, The Embarcadero, Bryant and the station, the board at the end of 2nd, bills on yard walls, banners on fences. Bills in empty shops, flyers and stickers on poles were cut to about a third.
 
 Sign seller's list: https://www.alluvitmedia.com/inventory/94107.php . The city keeps a map of its licensed signs (https://sfplanning.org/resource/general-advertising-sign-map), but its data service asks for a login, so it was not used. NPR's piece on the boards is closed to automatic reading.
 
@@ -126,6 +137,7 @@ Sign seller's list: https://www.alluvitmedia.com/inventory/94107.php . The city 
 Each name below was put into a web search on 22 December 2026 and no AI company of exactly that name came up; that is a quick look, not a trademark search. Dropped because something close exists: Delegata, Nebulark, Autonomish, Syncless, Landlorde, Recruitle, Herdwell Capital, Unclearly, Swervely, Pivotry, Fourbit Coffee, Dutiful, Greige. Weakest: Yestoall (cookie notices are a crowded field) and Selfgrade, which describes what several test firms do.
 
 ## Texts
+Shown now: 1, 2, 5, 48 and 49, and from the lists below I’m not a robot, ad A and ad B, Your startup is a feature, Kevin, SOC 2, This poster cost, Missing. The others stay in `src/ads.js` and are not painted; add the key to `SHOWN` and hang it somewhere to use one.
 Pen or paint added by a passer-by is given after "scrawl".
 
 ### Bulletins, about 14 by 4 m
@@ -184,7 +196,9 @@ Pen or paint added by a passer-by is given after "scrawl".
 47. **beigely**: Temperature zero. Personality also zero.
 
 ### Behind the plane
+Six cloths, one each lap: two satirical ones, and Sixtyfour (its black and white, white as the ground), Devin, Greptile and Pylon with their lines from the table above.
 48. **no name**: STEALTH MODE. LOOK AWAY.
+49. **no name**: MARRY ME? SENT BY MY AGENT
 
 ## Choices
 - Every line laughs at hype, founders, investors or landlords. Nobody loses a job in them as a joke at that person's cost.
