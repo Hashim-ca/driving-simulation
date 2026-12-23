@@ -99,7 +99,7 @@ const Cabin = {}; window.Cabin = Cabin;
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
-      float nl = dot(n, cb_sun), nv = max(dot(n, V), 1e-3), sh = 0.0; vec3 sun = cb_sunC * vOut;
+      float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
       if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = cbShadow(vP + g * 0.0035, 0.0012);
       vec3 dif = al * (1.0 - metal) * cave, c;
       if (sp == 3) { vec3 w = vec3(0.42, 0.20, 0.12); c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * max(vec3(0.0), (nl + w) / (1.0 + w)) * mix(vec3(sh), vec3(1.0), 0.0)); }
@@ -121,12 +121,12 @@ const Cabin = {}; window.Cabin = Cabin;
     void main(void) {
       vec3 c = texture(cb_pic, vU).rgb; c *= c; vec3 V = normalize(cb_eye - vP), n = normalize(vN), r = reflect(-V, n);
       if (cb_rev.w > 0.5) { // the bar of revs grows smoothly between two pictures of the dial
-        float x = (vU.x - 0.045) / 0.91, e = abs(vU.x * 2.0 - 1.0), y = vU.y - (0.092 + 0.40 * pow(e, 2.2)), sl = 0.72 * pow(e, 1.2), h = 0.034 * sqrt(1.0 + sl * sl), w = fwidth(vU.y), wx = fwidth(vU.x), in_ = smoothstep(h + w, h - w, abs(y)) * step(0.0, x) * step(x, 1.0), seg = smoothstep(0.0, wx * 1.4, abs(fract(x * 40.0 + 0.5) - 0.5) / 40.0 - 0.0007);
+        float x = (vU.x - 0.045) / 0.91, e = abs(vU.x * 2.0 - 1.0), y = vU.y - (0.125 + 0.42 * pow(e, 2.2)), sl = 0.72 * pow(e, 1.2), h = 0.034 * sqrt(1.0 + sl * sl), w = fwidth(vU.y), wx = fwidth(vU.x), in_ = smoothstep(h + w, h - w, abs(y)) * step(0.0, x) * step(x, 1.0), seg = smoothstep(0.0, wx * 1.4, abs(fract(x * 40.0 + 0.5) - 0.5) / 40.0 - 0.0007);
         vec3 k = mix(vec3(0.80, 0.86, 0.90), vec3(1.0, 0.42, 0.10), smoothstep(0.55, 0.80, x)); k = mix(k, vec3(1.0, 0.07, 0.03), smoothstep(0.835, 0.845, x));
         float on = smoothstep(cb_rev.x + wx, cb_rev.x - wx, x), tip = exp(-abs(x - cb_rev.x) * 26.0) * step(x, cb_rev.x + 0.004); c = mix(c, k * (0.035 + on * (0.42 + 0.9 * tip)) * mix(0.35, 1.0, seg), in_);
         if (cb_rev.y > 0.5) c += vec3(1.0, 0.10, 0.04) * in_ * 0.8 * on;
       }
-      float nv = max(dot(n, V), 0.0), F = 0.03 + 0.6 * pow(1.0 - nv, 5.0); vec3 env = cbStreet(r, 0.18) * cbWindow(vP, r, 0.02) * F; float sh = vOut > 0.01 && dot(n, cb_sun) > 0.0 ? cbShadow(vP + n * 0.003, 0.001) : 0.0; env += cb_sunC * vOut * sh * dot(n, cb_sun) * 0.010;
+      float nv = clamp(dot(n, V), 0.0, 1.0), F = 0.03 + 0.6 * pow(1.0 - nv, 5.0); vec3 env = cbStreet(r, 0.18) * cbWindow(vP, r, 0.02) * F; float sh = vOut > 0.01 && dot(n, cb_sun) > 0.0 ? cbShadow(vP + n * 0.003, 0.001) : 0.0; env += cb_sunC * vOut * sh * dot(n, cb_sun) * 0.0055;
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_lum + env * cb_gain)), 1.0);
     }`;
   // the glass seen from inside: a printed edge that breaks up into dots, a darker band at the top, the dashboard mirrored in it, a breath of dust in the sun
@@ -141,7 +141,7 @@ const Cabin = {}; window.Cabin = Cabin;
       float frit = max(solid, dt * 0.96); a = 0.035;
       if (side < 0.5) {
         float band = smoothstep(1.150, 1.232, vP.y + 0.010 * vP.x * vP.x); c += vec3(0.010, 0.030, 0.045) * band * 0.5; a = mix(a, 0.52, band);
-        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - abs(dot(v, n)), 5.0), in_ = smoothstep(-0.95, -0.90, p.z) * smoothstep(-0.385, -0.42, p.z) * smoothstep(0.74, 0.70, abs(p.x));
+        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.90, p.z) * smoothstep(-0.385, -0.42, p.z) * smoothstep(0.74, 0.70, abs(p.x));
         float line = 1.0 + 1.2 * (1.0 - smoothstep(0.003, 0.006, abs(p.z + 0.435))) - 0.6 * smoothstep(0.016, 0.010, abs(p.z + 0.862)) * step(abs(p.x), 0.52);
         float lit = 0.0; if (vOut > 0.01 && in_ > 0.0) { vec3 z = (cb_sunM * vec4(p + vec3(0.0, 0.004, 0.0), 1.0)).xyz; lit = texture(cb_shadow, z - vec3(0.0, 0.0, 0.002)); } c += in_ * F * line * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * lit * cb_sun.y);
       }
@@ -232,7 +232,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const clock = () => { const d = new Date(), h = d.getHours() % 12 || 12; return h + ':' + String(d.getMinutes()).padStart(2, '0'); }, WIND = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
   const INK = '#e9edf0', DIM = '#8d979f', HOT = '#ff7a3c', COOL = '#6fc3d8';
   function arrow(g, x, y, r, a) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .72, r * .8); g.lineTo(0, r * .42); g.lineTo(-r * .72, r * .8); g.closePath(); g.fill(); g.restore(); }
-  const arch = e => .092 + .40 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
+  const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
   function dial(s, C) { // in front of the driver: revs across the top, the speed below, the job on the left, power on the right
     const { g, w, h } = s, car = C && C.car, P = C && C.P, mph = P ? Math.round(Math.abs(P.speed) * 2.237) : 0, gear = !car ? 'N' : car.gear < 0 ? 'R' : Math.abs(P.speed) < .3 && car.th < .02 ? 'N' : 'D' + car.cog, t = C && C.ride.target, d = t ? Math.hypot(P.x - t.tx, P.z - t.tz) : 0, a = t ? Math.atan2(t.tx - P.x, -(t.tz - P.z)) + P.yaw : 0, push = car ? clamp(car.hyb || 0, -1, 1) : 0, boost = car ? clamp(car.boost || 0, 0, 1) : 0;
     const key = [mph, gear, t && t.name, t && feet(d), Math.round(a * 14), Math.round(push * 12), Math.round(boost * 14), clock(), C && C.street, P && Math.round(P.yaw * 1.273)].join(); if (key === s.key) return false; s.key = key;

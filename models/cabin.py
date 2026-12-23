@@ -369,17 +369,25 @@ for s in (-1, 1):
 # ---------------------------------------------------------------- roof lining, pillars and the soft edge round each window
 def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5):
     """A padded trim that runs along a window's rim R (points in a plan, f gives the skin there). wd: its width over the roof"""
-    t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0215), (.0080, .0255), (.0180, .0275), (wd * .7, .0275), (wd * .95, .0250), (wd * 1.05, .0140)]; pr = []
+    t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0215), (.0080, .0255), (.0180, .0275), (wd * .7, .0275), (wd * .95, .0268), (wd * 1.03, .0120)]; pr = []
     B0 = [f(*(r + q * .004)) for r, q in zip(R, o)]
     for i, (r, q) in enumerate(zip(R, o)):
         h = B0[i] or B0[i - 1]; p0, n0 = h[0], unit(h[1]); g = f(*(r + q * .022)); nn = unit(n0 + (unit(g[1]) if g is not None else n0)); a3 = inn(q); a3 = unit(a3 - nn * (a3 @ nn)); pr.append((p0, nn, a3))
-    p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); P = np.stack([p0 + a3 * a - nn * d for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
+    p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); slim = 1 - .60 * (1 - ss(-.32, -.08, p0[:, 2]))[:, None] if mat == 'suede' and wd > .078 else 1.; P = np.stack([p0 + a3 * a * (slim if a > .02 else 1.) - nn * d for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
     if not brk: P = np.concatenate([P, P[:1]])
     cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02; return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
 _, HP = edge('static', WS, S.top, lambda q: v3(q[0], 0, q[1]), .076, SUEDE * 1.25, lambda p: p[1] > .853)
 for s in (-1, 1):
-    n0 = len(C.g['static']); edge('static', SW, lambda z, y: S.out(0, y, z, -1), lambda q: v3(0, q[1], q[0]), .058, SUEDE * 1.25, lambda p: p[1] > np.interp(p[2], [-.43, .69], [.902, .950])); d = C.g['static'][n0]
+    n0 = len(C.g['static']); edge('static', SW, lambda z, y: S.out(0, y, z, -1), lambda q: v3(0, q[1], q[0]), .080, SUEDE * 1.25, lambda p: p[1] > np.interp(p[2], [-.40, -.36, -.30, .69], [1.00, .975, .930, .950])); d = C.g['static'][n0]
     if s > 0: d['P'] = d['P'] * [-1, 1, 1]; d['N'] = d['N'] * [-1, 1, 1]; d['F'] = d['F'][:, ::-1]
+def y_ws(z): q = min((p for p in WS if p[0] < -.3), key=lambda p: abs(p[1] - z)); return ws_y(q[0] + .01, q[1])
+rows = []          # the small panel between windscreen pillar, side window and door, where the tweeter sits
+for z in np.linspace(-.90, -.330, 17):
+    y1 = max(.862, min(y_ws(z) + .004, np.interp(z, [-.50, -.45, -.33], [1.02, .945, .862]))); r_ = []
+    for y in np.linspace(.858, y1, 7): h = S.out(0, y, z, -1); q = h[0] - unit(h[1]) * .0165 if h else None; r_.append(q if q is not None and q[0] > -.775 else v3(r_[-1][0] + .35 * (y - r_[-1][1]), y, z) if r_ else v3(-.752, y, z))
+    rows.append(r_)
+sail = sm(np.array(rows), .8)
+for s in (-1, 1): grid('static', sail * [-s, 1, 1], 'suede', SUEDE * 1.25, out=lambda P: v3(-s, .2, 0) + 0 * P, w=.6)
 Zr = np.concatenate([np.arange(-.93, .30, .031), np.arange(.33, 1.4, .09)]); A = np.linspace(deg(4), deg(176), 47)
 def skin(z, a):
     d = v3(math.cos(a), math.sin(a), 0); h = S.ray(v3(0, .86, z) + d * 1.6, -d); return h
@@ -390,8 +398,8 @@ for i in range(len(Zr)):             # rays that found nothing take the place of
     elif i: LP[i] = LP[i - 1] + [0, 0, Zr[i] - Zr[i - 1]]
 def masked(grp, P, M, mat, col, out, w):
     p = grid(grp, P, mat, col, out=out, w=w); b = P.shape[1]; q = p['F'].min(1); i, j = q // b, q % b; p['F'] = p['F'][M[np.minimum(i, M.shape[0] - 1), np.minimum(j, M.shape[1] - 1)]]; return p
-cellok = ok[:-1, :-1] & ok[1:, :-1] & ok[1:, 1:] & ok[:-1, 1:]; ng = gl[:-1, :-1].astype(int) + gl[1:, :-1] + gl[1:, 1:] + gl[:-1, 1:]
-masked('static', LP, cellok & (ng < 1), 'knit', ROOF, lambda P: v3(0, .86, 0) * [0, 1, 0] - P * [1, 1, 0], .3)
+cellok = ok[:-1, :-1] & ok[1:, :-1] & ok[1:, 1:] & ok[:-1, 1:]; near_ = gl | np.roll(gl, 1, 1) | np.roll(gl, -1, 1); near_ = near_[:-1, :-1] & near_[1:, :-1] | near_[1:, 1:] & near_[:-1, 1:]; ng = gl[:-1, :-1].astype(int) + gl[1:, :-1] + gl[1:, 1:] + gl[:-1, 1:]
+masked('static', LP, cellok & (ng < 1) & ~near_, 'knit', ROOF, lambda P: v3(0, .86, 0) * [0, 1, 0] - P * [1, 1, 0], .3)
 # what only throws shade: the roof and pillars once more, coarse, with the rear end, for the sun's own shadow picture
 Q_ = (LP + (LP - v3(0, .8, 0)) * [.01, .01, 0])[:, ::2]; M_ = cellok & (ng < 3); masked('shade', Q_, M_[:, ::2] & M_[:, 1::2], 'black', INKY, lambda P: P - v3(0, .8, 0), .1)
 for x in (-.37, .37): bar('shade', Fr((x, .74, .47), (0, 1, -.22), (1, 0, 0)), (.66, .46, .12), .05, 'black', INKY, 1); bar('shade', Fr((x, .42, .10), (1, 0, 0), (0, 0, 1)), (.50, .52, .10), .03, 'black', INKY, 1)          # the seats, and who sits in the left one
@@ -531,8 +539,8 @@ for s, grp in (('L', 'arm0'), ('R', 'arm1')):
     if s == 'R':            # a shirt cuff looks out
         rows = [w0 + fa * d + (np.cos(a)[:, None] * (.0332 + b) * up + np.sin(a)[:, None] * (.0272 + b) * sd) for d, b in ((.012, -.0024), (.0000, -.0020), (-.0012, -.0004), (-.0005, .0008), (.004, .0014), (.022, .0010))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#cfd6de'), out=lambda q: q - cen2, cv=True, w=1.); d['bw'] = np.full(len(d['P']), .75)
     else:                   # and a watch on the left: strap, case, plain dial
-        rows = [w0 + fa * (.012 + x) + (np.cos(a)[:, None] * (.0318 + b) * up + np.sin(a)[:, None] * (.0252 + b) * sd) for x, b in ((-.0085, -.001), (-.0090, .0012), (-.0070, .0022), (.0070, .0022), (.0090, .0012), (.0085, -.001))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'leather', TAND * .6, out=lambda q: q - cen2, cv=True, w=1.); d['bw'] = np.full(len(d['P']), .8); m0_ = len(C.g[grp])
-        dd = unit(h['dorsal'] - fa * (h['dorsal'] @ fa)); k_ = 1 / math.sqrt(((dd @ up) / .0318) ** 2 + ((dd @ sd) / .0252) ** 2); f = Fr(w0 + fa * .012 + dd * (k_ + .0060), np.cross(fa, dd), fa); lathe(grp, f, [(.0165, -.0070), (.0182, -.0045), (.0184, -.0005), (.0172, .0016), (.0160, .0020), (.0152, .0008)], 'chrome', ALU * .85, 36, w=1.3); lathe(grp, f, [(.0153, .0010), (.010, .0010), (0, .0010)], 'lens', lin('#dcdad2'), 30); bar(grp, f.at(0, .0045, .0014, turn=90 - 0), (.0080, .0011, .0005), .0002, 'chrome', INKY, 1); bar(grp, f.at(.0048, -.0028, .0016, turn=-30), (.0115, .0008, .0005), .0002, 'chrome', INKY, 1); [quad(grp, f.at(.0128 * math.cos(q), .0128 * math.sin(q), .0012, turn=math.degrees(q)), .0024, .0006 if k_ % 3 else .0011, 'black', INKY) for k_, q in enumerate(np.arange(12) * math.pi / 6)]; bar(grp, f.at(.0192, 0, -.002), (.0040, .0040, .0040), .0012, 'knurl', ALU * .8, 1)
+        rows = [w0 + fa * (.0045 + x) + (np.cos(a)[:, None] * (.0328 + b) * up + np.sin(a)[:, None] * (.0260 + b) * sd) for x, b in ((-.0095, -.001), (-.0100, .0012), (-.0080, .0022), (.0080, .0022), (.0100, .0012), (.0095, -.001))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'leather', TAND * .6, out=lambda q: q - cen2, cv=True, w=1.); d['bw'] = np.full(len(d['P']), .8); m0_ = len(C.g[grp])
+        dd = unit(h['dorsal'] - fa * (h['dorsal'] @ fa)); k_ = 1 / math.sqrt(((dd @ up) / .0328) ** 2 + ((dd @ sd) / .0260) ** 2); f = Fr(w0 + fa * .0045 + dd * (k_ + .0060), np.cross(fa, dd), fa); lathe(grp, f, [(.0165, -.0070), (.0182, -.0045), (.0184, -.0005), (.0172, .0016), (.0160, .0020), (.0152, .0008)], 'chrome', ALU * .85, 36, w=1.3); lathe(grp, f, [(.0153, .0010), (.010, .0010), (0, .0010)], 'lens', lin('#dcdad2'), 30); bar(grp, f.at(0, .0045, .0014, turn=90 - 0), (.0080, .0011, .0005), .0002, 'chrome', INKY, 1); bar(grp, f.at(.0048, -.0028, .0016, turn=-30), (.0115, .0008, .0005), .0002, 'chrome', INKY, 1); [quad(grp, f.at(.0128 * math.cos(q), .0128 * math.sin(q), .0012, turn=math.degrees(q)), .0024, .0006 if k_ % 3 else .0011, 'black', INKY) for k_, q in enumerate(np.arange(12) * math.pi / 6)]; bar(grp, f.at(.0192, 0, -.002), (.0040, .0040, .0040), .0012, 'knurl', ALU * .8, 1)
         for d in C.g[grp][m0_:]: d['bw'] = np.full(len(d['P']), .8)
     C.arm = getattr(C, 'arm', []) + [dict(wrist=[round(float(x), 5) for x in h['wrist']], elbow=[round(float(x), 5) for x in h['elbow']])]
 
@@ -618,11 +626,12 @@ def bake(seed=0):
         me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
         if N is not None: me.normals_split_custom_set(B(N).tolist())
         me.materials.append(m); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); return o
-    def make(g): L = C.g[g]; T = np.concatenate([(turn(p['P'], 0) if g == 'wheel' else p['P'])[p['F']].reshape(-1, 3) for p in L]); f = lambda k: np.concatenate([p[k][p['F']].reshape(-1, p[k].shape[-1]) for p in L]); grey = f('C') @ np.array([.3, .6, .1]); return ob(g, T, f('LM'), np.clip(np.repeat(grey[:, None], 3, 1), .02, .8), N=f('N'))
-    O = {g: make(g) for g in LITG}; ob('gone', GONE, m=D_); V, F = S.gloss; ob('shell', V[F], m=D_); scr = np.concatenate([p['P'][p['F']] for g in ('screen0', 'screen1') for p in C.g[g]]); ob('scr', scr, m=D_)
+    sign = lambda p: int(p['m'][0]) == MATS['icon'][0]        # signs are printed on: they get light, but take none
+    def make(g, L):  T = np.concatenate([(turn(p['P'], 0) if g == 'wheel' else p['P'])[p['F']].reshape(-1, 3) for p in L]); f = lambda k: np.concatenate([p[k][p['F']].reshape(-1, p[k].shape[-1]) for p in L]); grey = f('C') @ np.array([.3, .6, .1]); return ob(g, T, f('LM'), np.clip(np.repeat(grey[:, None], 3, 1), .02, .8), N=f('N'))
+    O = {g: make(g, [p for p in C.g[g] if not sign(p)]) for g in LITG}; O['icons'] = make('icons', [dict(p, P=turn(p['P'], 0)) if g == 'wheel' else p for g in ('static', 'wheel') for p in C.g[g] if sign(p)]); ob('gone', GONE, m=D_); V, F = S.gloss; ob('shell', V[F], m=D_); scr = np.concatenate([p['P'][p['F']] for g in ('screen0', 'screen1') for p in C.g[g]]); ob('scr', scr, m=D_)
     def run(sel): bpy.ops.object.select_all(action='DESELECT'); [O[g].select_set(True) for g in sel]; bpy.context.view_layer.objects.active = O[sel[0]]; sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False; bpy.ops.object.bake(type='DIFFUSE', margin=3, use_clear=False)
-    for a in ('arm0', 'arm1'): O[a].hide_render = True          # the hands move, so they leave no shade on the car
-    run(['static', 'wheel']); O['arm0'].hide_render = O['arm1'].hide_render = False; run(['arm0', 'arm1'])
+    for a in ('arm0', 'arm1', 'icons'): O[a].hide_render = True          # the hands move, so they leave no shade on the car
+    run(['static', 'wheel']); O['icons'].hide_render = False; run(['icons']); O['icons'].hide_render = True; O['arm0'].hide_render = O['arm1'].hide_render = False; run(['arm0', 'arm1'])
     a = np.zeros(SIZE * SIZE * 4, 'f4'); img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
     return a
 def quiet(a):
@@ -666,4 +675,4 @@ def write(path):
     J['buffers'] = [dict(byteLength=len(B))]; j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     with open(path, 'wb') as f: f.write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(j) + len(B), len(j), 0x4E4F534A) + j + struct.pack('<II', len(B), 0x004E4942) + B)
     print(os.path.basename(path), 'tris', sum(st.values()), st, os.path.getsize(path) // 1024, 'KB', 'light', len(b.getvalue()) // 1024, 'KB', flush=True)
-write(os.path.join(OUT, 'cabin.glb'))
+write(os.environ.get('CABIN_OUT', os.path.join(OUT, 'cabin.glb')))
