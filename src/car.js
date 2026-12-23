@@ -38,7 +38,7 @@ class Car {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
-    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
+    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
     for (const w of this.wheels) { w.cy = w.rest; w.y = w.cy + .05; w.vy = w.a = w.l = w.st = 0; w.slip = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
@@ -65,15 +65,15 @@ class Car {
     // steering: the thumb asks for a share of the tightest line the tyres can hold at this speed, so the same movement
     // gives a similar feel at any speed. A little counter-steer is added when the tail steps out.
     const slide = as > 3 ? Math.atan2(v[0] * -f[2] + v[2] * f[0] + o[1] * RZ, as) : 0; // slip of the rear axle, + to the right
-    const lock = Car.lock(sp);
+    this.tight += ((inp.round || 0) * Math.max(0, Math.min(1, (10 - as) / 4)) - this.tight) * Math.min(1, dt * 5); const lock = Car.lock(sp) + .06 * this.tight; // turning round in a street (touch.js): both axles turn a little further than the real car's, so that it fits between the kerbs
     const want = Math.max(-1, Math.min(1, inp.steer || 0)), ds = want - this.sn, rate = (Math.abs(want) < Math.abs(this.sn) || want * this.sn < 0 ? 16 : 14) * dt;
     this.sn += Math.max(-rate, Math.min(rate, ds * Math.min(1, dt * 45)));
     const catchIt = sp > 5 ? Math.max(-.30, Math.min(.30, -(Math.abs(slide) > .05 ? slide - Math.sign(slide) * .05 : 0) * .9)) : 0;
     let st = this.sn * lock; // the front tyres are never turned past the angle where they hold best, against the way they really move: more would only push the nose wide
     if (sp > 2.5) { const go = Math.atan2(v[0] * f[2] - v[2] * f[0] - o[1] * FZ, as), most = PEAK * 1.08 + Math.max(0, 5 - sp) * .2; st = Math.max(Math.min(go, 0) - most, Math.min(Math.max(go, 0) + most, st)); }
-    this.steer = Math.max(-.56, Math.min(.56, st + catchIt)); const tn = Math.tan(this.steer); // the inner front wheel turns further than the outer one, as each rolls on its own circle
+    this.steer = Math.max(-.58, Math.min(.58, st + catchIt)); const tn = Math.tan(this.steer); // the inner front wheel turns further than the outer one, as each rolls on its own circle
     for (const w of this.wheels) w.st = w.front ? Math.atan2(tn, 1 + w.x * tn / WB) : 0;
-    { const k = Math.max(0, Math.min(1, (as - 13.9) / 8.3)), goal = Math.max(-.049, Math.min(.026, this.sn * lock * (-.09 + .25 * k))); this.rear += (goal - this.rear) * Math.min(1, dt * 12); }
+    { const k = Math.max(0, Math.min(1, (as - 13.9) / 8.3)), goal = Math.max(-.049, Math.min(.026, this.sn * lock * (-.09 + .25 * k))) - .06 * this.sn * this.tight; this.rear += (goal - this.rear) * Math.min(1, dt * 12); }
 
     this.help += ((inp.grip || 0) - this.help) * Math.min(1, dt * 8); const help = 1 + AID * this.help * Math.max(0, Math.min(1, (20 - as) / 6)); // a helping hand in town: a little more grip while the car eases itself round a corner (touch.js), none at speed or on full gas
     // A slide to play with. Full gas with the thumb well over, or a tap on the brake in a turn, loosens the rear tyres until the tail is out by an angle that the thumb sets; then they hold again.
