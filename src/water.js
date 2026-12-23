@@ -134,7 +134,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1, k = B.p.length / 3;
     for (const p of [a, b, c, d]) { B.p.push(...p); B.n.push(n[0] / l, n[1] / l, n[2] / l); B.c.push(col[0], col[1], col[2], hz); } B.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
-  const newBuf = () => new City.Buf();
+  const newBuf = () => new City.Buf(true); // normals as fractions: this file sends them to the chip itself
   // a member between two points with a rectangular section: w across (horizontal), h the other way
   const beam = (B, a, b, w, h, col, w2 = w, h2 = h, ref = [0, 1, 0]) => {
     const d = [0, 1, 2].map(k => b[k] - a[k]), l = Math.hypot(...d), t = d.map(v => v / l); if (Math.abs(t[0] * ref[0] + t[1] * ref[1] + t[2] * ref[2]) > .95) ref = [.0848, 0, .9964];

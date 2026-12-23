@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync, cpSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pack } from './pack.mjs';
+import { pack } from './pack.mjs'; import { lighter } from './engine.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => join(root, ...p), CDN = 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.min.js';
 
@@ -21,7 +21,7 @@ export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   const read = f => existsSync(at('media', f)) ? JSON.parse(readFileSync(at('media', f))) : null, words = read('posters.json') || {}; // the posters of the loading screen: picture, cut-out in front of the name, focus x y, top of the name (share of the height), lines, ink, side
   const scenes = (read('scenes.json') || []).map(s => { const w = words[s.id] || { lines: [s.place], ink: '#fff' }; return [s.file, s.front || '', ...s.focus, s.sky ? s.sky[0] : .07, w.lines, w.ink, (w.align === 'right' ? 1 : 0) + (w.wide === 'right' ? 2 : 0)]; });
   const page = html.replace('S = SCENES', () => 'S = ' + JSON.stringify(scenes)).replace('const META = SPEEDS;', () => `window.BYTES = ${total}; window.CITY = ${city}; window.MODELS = ${JSON.stringify(models)}; const META = ${JSON.stringify(speeds)};`); if (page === html) throw new Error('src/index.html: the line "const META = SPEEDS;" is gone');
-  if (!cdn) copyFileSync(join(engine, 'playcanvas.min.js'), join(out, 'playcanvas.min.js')); writeFileSync(join(out, 'index.html'), page.replace('PCURL', cdn ? CDN : 'playcanvas.min.js'));
+  if (!cdn) writeFileSync(join(out, 'playcanvas.min.js'), lighter(readFileSync(join(engine, 'playcanvas.min.js'), 'utf8'))); writeFileSync(join(out, 'index.html'), page.replace('PCURL', cdn ? CDN : 'playcanvas.min.js'));
   copyFileSync(join(engine, 'playcanvas.dbg.js'), join(out, 'pc.js')); writeFileSync(join(out, 'test.html'), page.replace('PCURL', 'pc.js')); // for the tests: the engine with its checks switched on
   if (!quiet) console.log(`Built dist/: ${js.length} scripts, ${Object.keys(sizes).length} models, ${speeds.length} people, ${(total / 1e6).toFixed(1)} MB of data`); return { js, sizes, total };
 }
