@@ -71,7 +71,7 @@ const Look = {}; window.Look = Look;
         vec3 c = clamp(vVertexColor.rgb, 0.0, 1.0); float lo = min(c.g, c.b), white = step(0.93, min(c.r, lo)), red = step(0.6, c.r) * step(c.g, 0.4), dim = step(0.3, c.r) * step(c.r, 0.6) * step(c.g, 0.1);
         float f = saturate(dot(dNormalW, dViewDirW)); f = 0.45 + 1.1 * f * f; // brightest seen straight on
         vec2 q = vObj.xy * 130.0, w = fwidth(q); q = cos(q * 6.2832); f *= 1.0 + 0.28 * q.x * q.y * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); // a row of diodes under the lens
-        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + vec3(1.0, 0.012, 0.010) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR + c * dim * 0.25 * LKREAR);
+        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + vec3(1.0, 0.012, 0.010) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
       #endif
     }`;
   const FRESNEL = `
@@ -97,8 +97,11 @@ const Look = {}; window.Look = Look;
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
     const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.y ? 1 : 0)}\n` + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
+    const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
+    if (o.fill) m.setParameter('lk_fill', 0);
     m.useMetalness = true; m.diffuseVertexColor = true; m.metalness = .5; m.gloss = kind === 'matte' ? .3 : .9; m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = 1; m.shaderChunksVersion = '2.24';
-    c.set('litUserDeclarationPS', def + DECL); c.set('litUserDeclarationVS', VARY); c.set('litUserMainEndVS', OBJ.replace('LKY', F(o.y || 0)));
+    c.set('litUserDeclarationPS', def + DECL + sweep); c.set('litUserDeclarationVS', VARY); c.set('litUserMainEndVS', o.y ? `\n  vObj = vec3(vertex_position.x, ${F(o.y)}, vertex_position.z);\n` : OBJ.replace('LKY', F(0))); /* a wheel turns under the light: its shade must not turn with it */
     for (const [k, v] of [['diffusePS', ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', src.get('ambientPS').replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO')]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
     if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; }
