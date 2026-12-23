@@ -14,7 +14,43 @@ Name in ordinary open lettering of ours, on grounds and colours that are not the
 | Delve | Automated compliance: SOC 2, HIPAA, GDPR | [S] https://delve.co/ |
 | Greptile | AI code review | [S] https://www.greptile.com/ |
 
-Where: wind screens of the light-rail platforms (Brannan, 2nd and King, 4th and King), shelters and kerbside cases (one side each), the three columns and the trailer on the Embarcadero, the column and the roof board at Caltrain, the side wall at 3rd and Townsend (Sixtyfour above, PostHog below), the roof at the Embarcadero and Brannan (Delve, Pylon), three pasted rows (4th, 3rd, Townsend), and the sides and rears of buses, box trucks and step vans, standing ones too. Satire is kept off all of these.
+### And 26 more, so that the city carries as many names as it does outside the game
+Title and description of each site read on 22 December 2026 [S]; the line is our plain wording of what stands there. The last column says why the company is here.
+
+| Name | Line in the game | Site | Why |
+|---|---|---|---|
+| Monaco | AI revenue platform | https://www.monaco.com | named by the owner; the sales platform for startups, launched February 2026 [T] techcrunch.com/2026/02/11 |
+| Brex | Company cards, banking and expenses | https://www.brex.com | named by the owner; office at 270 Brannan [D] |
+| Mercury | Online business banking | https://mercury.com | named by the owner |
+| Artisan | AI for outbound sales | https://www.artisan.co | advertises in the city [S] sfstandard.com/2026/09/02/anti-ai-billboard-graffiti |
+| 11x | AI sales agents | https://www.11x.ai | the coordinator's list |
+| Clay | Data and workflows for sales teams | https://www.clay.com | the coordinator's list |
+| Unify | AI agents for outbound sales | https://www.unifygtm.com | office at 501 2nd [D] |
+| Regie.ai | AI sales prospecting | https://regie.ai | the coordinator's list |
+| Rox | Revenue agents for large companies | https://www.rox.com | the coordinator's list |
+| Nooks | AI dialing and follow-up for sales | https://www.nooks.ai | same trade [A] |
+| HockeyStack | Revenue data platform | https://www.hockeystack.com | office at 210 King [D] |
+| Hyperbound | AI sales roleplay and coaching | https://www.hyperbound.ai | office at 512 2nd [D] |
+| Decagon | AI agents for customer service | https://decagon.ai | [A] in the city |
+| Sierra | AI for customer experience | https://sierra.ai | [A] in the city |
+| Harvey | AI for legal work | https://www.harvey.ai | [A] in the city |
+| Abridge | Clinical AI for healthcare | https://www.abridge.com | [A] in the city |
+| Cursor | AI coding agent | https://cursor.com | [A] in the city |
+| Factory | AI coding agents for software teams | https://factory.com | office at 475 Brannan [D] |
+| Recall.ai | API for meeting recording | https://www.recall.ai | office at 475 Brannan [D] |
+| WorkOS | Single sign-on for developers | https://workos.com | board on the 101 [S] sfstandard.com/2026/08/03/billboard-advertising-ai-arms-race |
+| Nebius | AI cloud | https://nebius.com | board on the 101, same source; office at 274 Brannan [D] |
+| Juicebox | AI recruiting platform | https://juicebox.ai | office at 77 Federal [D] |
+| Glean | Enterprise AI search and assistant | https://www.glean.com | office at 634 2nd [D] |
+| Profound | AI marketing platform | https://www.tryprofound.com | office at 260 Townsend [D] |
+| Parallel | Web search for AI agents | https://parallel.ai | office at 436 Bryant [D] |
+| Mintlify | Documentation platform | https://www.mintlify.com | board in Polk Gulch [S] sfstandard.com/2026/09/02/anti-ai-billboard-graffiti |
+
+Left out: Qualified (Salesforce has agreed to buy it [T]), OpenEvidence (its site refused the look-up).
+
+How they look: every ground colour keeps away from the main hues in the company's own style sheet. This is not advertising that anybody ordered. If Sixtyfour's own mark is to stand there, set `Ads.logo` in `src/ads.js` to an image before the sheets are painted: it takes the place of the name on all three of its designs.
+
+Where: 32 cases by the kerb, at least one try in every block of 2nd, 3rd, 4th, Brannan, Townsend and King, the 12 cases and two shelters of `posters.js` (both sides), six columns, three trailers, the wind screens of the light-rail platforms, the side wall at 3rd and Townsend (Sixtyfour above, PostHog below), two roofs (Embarcadero and Brannan: Monaco, Brex; Caltrain: Cognition, Mercury), four pasted rows, and buses, box trucks and step vans, standing ones too. `pick()` takes the name that is farthest away, so that none comes twice within 150 m. New cases keep 22 m away from any satire. Places of cases and trailers are our own choice [A].
 
 ## The rest is satire about invented companies
 What `src/ads.js` is based on, and the full text of every advertisement. Tags as in `out_culture.md`: [S] web source opened, [T] only a search result's title seen, [D] data in this folder, [A] assumption. Everything is paraphrased.
@@ -40,8 +76,8 @@ What `src/ads.js` is based on, and the full text of every advertisement. Tags as
 | Roof north of Bryant at 4th | 1 | the features list in `buildings.js` |
 | King by 3rd, column | 1 | OpenStreetMap 2023 |
 | 4th and King station | 1 on the roof, both sides, real names | the station sells digital screens (sign seller's list); a roof board is a guess |
-| Shelter and case panels | one side of each, real names | `street.js`, `posters.js` |
-| Seven more columns, a trailer on the Embarcadero, six side walls, two roofs, pasted rows, fence banners, vehicle sides, the plane | - | [A] usual kinds of place, not documented for these spots |
+| Shelter and case panels | both sides, real names | `street.js`, `posters.js` |
+| Eight more columns, 32 kerbside cases, three trailers, six side walls, two roofs, pasted rows, fence banners, vehicle sides, the plane | - | [A] usual kinds of place, not documented for these spots |
 
 Sign seller's list: https://www.alluvitmedia.com/inventory/94107.php . The city keeps a map of its licensed signs (https://sfplanning.org/resource/general-advertising-sign-map), but its data service asks for a login, so it was not used. NPR's piece on the boards is closed to automatic reading.
 
