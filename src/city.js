@@ -70,9 +70,9 @@ const City = {};
   };
 
   const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, muralTex, KIND } = Tex;
-  // ---------- lettering atlas: 4 x 4 cells of 512 x 64 px (the street names fill 12)
+  // ---------- lettering atlas: 4 x 24 cells of 512 x 64 px (the street names fill about 30)
   const textCell = {};
-  const TH = 1024; let textN = 0, tg, tc;
+  const TH = 1536; let textN = 0, tg, tc;
   const addText = (s, bg, fg, font = '700 40px Overpass,Arial,sans-serif', border) => {
     const key = s + bg + fg; if (textCell[key]) return textCell[key]; if (textN >= TH / 16) { console.warn('lettering atlas full, raise TH:', s); return null; } const x = (textN % 4) * 512, y = (textN >> 2) * 64; textN++;
     if (s.paint) { tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; s.paint(tg, x, y); return textCell[key] = [x / 2048, 1 - (y + 64) / TH, (x + 512) / 2048, 1 - y / TH]; }

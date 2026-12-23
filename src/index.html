@@ -57,7 +57,7 @@ h1{margin:0;font-weight:900;font-size:clamp(52px,17vw,112px);line-height:.88;let
 #wheel{width:132px;height:132px;will-change:transform;pointer-events:none;transition:opacity .5s}
 #ped{position:absolute;right:var(--r);bottom:var(--b);display:flex;align-items:flex-end;gap:10px;transition:opacity .5s}
 #ped button{position:relative;width:72px;border-radius:20px;background:var(--glass);font-weight:600;font-size:15px;line-height:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px;transition:background .12s,color .12s}#gas{height:132px}#brake{height:92px}
-#ped button::before{content:"";position:absolute;left:50%;top:18px;width:26px;height:15px;margin-left:-13px;border:solid currentColor;border-width:2px 0;opacity:.38;background:linear-gradient(currentColor,currentColor) 0 50%/100% 2px no-repeat}#ped #gas::before{height:28px}
+#ped button::before{content:"";position:absolute;left:50%;top:16px;width:30px;height:20px;margin-left:-15px;opacity:.42;background:radial-gradient(circle at 5px 5px,currentColor 1.7px,#0000 2.3px) 0 0/10px 10px}#ped #gas::before{height:50px}
 #ped button.on{background:#fff;color:#101416}#ped #brake.on{background:var(--hot);color:#101416}
 .moving #tools{opacity:.72}.moving #wheel,.moving #ped{opacity:.8}
 body.ride #steer,body.ride #ped,body.ride #dash,body.ride #card,body.ride #street{display:none}
