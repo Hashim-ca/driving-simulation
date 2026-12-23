@@ -1313,7 +1313,16 @@
   "evidence": "Company's own page states this address, read 2026-12-22; city registration open",
   "source": "https://scribe.com/terms",
   "date": "2026-08",
-  "sign": null
+  "sign": {
+   "kind": "over",
+   "at": [
+    -93.8,
+    -49.6,
+    4.7
+   ],
+   "look": "white letters about 2 m long on the dark beam over the door",
+   "seen": "Panoramax street photos of 17 July 2026"
+  }
  },
  {
   "name": "Bastion",
@@ -1340,12 +1349,21 @@
   "x": -113,
   "z": -22,
   "inside": true,
-  "status": "likely",
-  "confidence": "low",
-  "evidence": "City business registration (Techsoup Global) at this address, started 1988-08, still open in SF Registered Business Locations, snapshot 2026-12-21. Not checked against a second source; old filing, firms often do not close these when they move",
-  "source": "https://data.sfgov.org/d/g8m3-pdis",
-  "date": "1988-08",
-  "sign": null
+  "status": "current",
+  "confidence": "high",
+  "evidence": "Its blade sign hangs on the building in street photos of 17 July 2026; city registration open",
+  "source": "https://api.panoramax.xyz/api/search?bbox=-122.3990,37.7755,-122.3870,37.7850",
+  "date": "2026-07",
+  "sign": {
+   "kind": "blade",
+   "at": [
+    -108,
+    -49.8,
+    9.1
+   ],
+   "look": "a white blade from the parapet down to the canopy, orange letters reading downward",
+   "seen": "Panoramax street photos of 17 July 2026"
+  }
  },
  {
   "name": "Sorcerer",
@@ -3985,6 +4003,42 @@
   "evidence": "Left out: the address on its page may only be a sample of its product",
   "source": "https://repromptai.com/about",
   "date": "2026-12",
+  "sign": null
+ },
+ {
+  "name": "Wallarm",
+  "address": "415 Brannan St, San Francisco, CA",
+  "street": "Brannan St",
+  "number": "415",
+  "building": "B247",
+  "x": -53,
+  "z": -38,
+  "inside": true,
+  "status": "current",
+  "confidence": "high",
+  "evidence": "Its name stands on the front in street photos of 17 July 2026 (the hand-made building draws it); OpenStreetMap has it here since 2020. No city registration found",
+  "source": "https://api.panoramax.xyz/api/search?bbox=-122.3990,37.7755,-122.3870,37.7850",
+  "date": "2026-07",
+  "sign": {
+   "kind": "building",
+   "look": "grey letters on a white panel at the top of the Ritch Street corner",
+   "seen": "Panoramax street photos of 17 July 2026"
+  }
+ },
+ {
+  "name": "Gallery 16",
+  "address": "501 3rd St, San Francisco, CA",
+  "street": "3rd St",
+  "number": "501",
+  "building": "B213",
+  "x": null,
+  "z": null,
+  "inside": false,
+  "status": "current",
+  "confidence": "medium",
+  "evidence": "Left out: an art gallery, not a tech company. It is the \"G16\" on the white board over the door in street photos of 17 July 2026; SF Station lists Gallery 16 at 501 3rd Street (an old entry)",
+  "source": "https://www.sfstation.com/gallery-16-sixteen-b403",
+  "date": "2026-07",
   "sign": null
  }
 ]
