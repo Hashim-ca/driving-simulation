@@ -47,7 +47,7 @@ const Smoke = {}; window.Smoke = Smoke;
     #include "tonemappingPS"
     uniform sampler2D sm_a; uniform sampler2D sm_b; uniform sampler2D gd_noise; uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform vec3 sm_eye;
     varying vec3 vRay; varying vec3 vRayC; varying vec2 vU; varying float vSun; flat varying vec4 vP; flat varying vec3 vL; flat varying vec3 vT; flat varying vec4 vK; flat varying vec3 vAmT; flat varying vec3 vAmS; flat varying vec4 vFog; flat varying float vRed;
-    float box(vec3 d, vec3 c, vec3 h) { vec3 m = 1.0 / d, a = m * (sm_eye - c), k = abs(m) * h, u = -a - k, v = -a + k; float t = max(max(u.x, u.y), u.z); return t > min(min(v.x, v.y), v.z) || t < 0.0 ? 1e4 : t; }
+    vec2 box(vec3 d, vec3 c, vec3 h) { vec3 m = 1.0 / d, a = m * (sm_eye - c), k = abs(m) * h, u = -a - k, v = -a + k; float t = max(max(u.x, u.y), u.z), o = min(min(v.x, v.y), v.z); return t > o || t < 0.0 ? vec2(1e4, 0.0) : vec2(t, o - t); } // where the ray meets it, and how long it stays inside
     void main(void) {
       if (vP.w < -0.5) { float q = max(0.0, 1.0 - dot(vU, vU)), a = (1.0 - exp(-vP.y * q * q)) * 0.60 * vSun; if (a < 0.004) discard; gl_FragColor = vec4(vec3(0.010, 0.012, 0.018) * a, a); return; }
       float R = vP.x * 1.136, l = length(vRay), young = vK.y; vec3 d = vRay / l;
@@ -56,7 +56,7 @@ const Smoke = {}; window.Smoke = Smoke;
       float fine = texture2D(gd_noise, vU * (0.42 + 0.30 * R) + e.ba * 0.05 - vK.zz * vec2(0.7, 1.3)).b, D = max(0.0, A.a * (0.72 + 0.56 * fine) - (1.0 - young) * 0.30 * (1.0 - fine)) ;
       // how much of the puff lies before the road and the car
       float h = R * sqrt(1.0 - rr) * 0.9, t0 = l - h * (0.55 + 0.45 * (B.a * 2.0 - 1.0)), t1 = l + h, far = min(d.y < -0.002 ? (vP.z - view_position.y) / d.y : 1e4, 1e4); vec3 dc = normalize(vRayC);
-      float car = min(box(dc, vec3(0.0, 0.46, 0.0), vec3(0.83, 0.23, 2.02)), box(dc, vec3(0.0, 0.91, 0.50), vec3(0.55, 0.22, 0.74))) - 0.10; /* two boxes inside the body */ float part = clamp((far - t0) / (t1 - t0), 0.0, 1.0); part = mix(clamp((min(far, car) - t0) / (t1 - t0), 0.0, 1.0), part, smoothstep(0.3, 0.7, l - 0.45 * vP.x - car)); /* what is wholly behind the car, or seen through its windows, is left to the depth test */ part *= smoothstep(0.25, 1.4, t0);
+      vec2 b1 = box(dc, vec3(0.0, 0.42, 0.0), vec3(0.90, 0.28, 2.20)), b2 = box(dc, vec3(0.0, 0.91, 0.50), vec3(0.55, 0.22, 0.74)); float car = min(b1.x, b2.x) - 0.10, met = smoothstep(0.0, 0.45, max(b1.y, b2.y)); /* two boxes as large as the body; at their corners the smoke thins out instead of being cut */ float part = clamp((far - t0) / (t1 - t0), 0.0, 1.0); part = mix(part, mix(clamp((min(far, car) - t0) / (t1 - t0), 0.0, 1.0), part, smoothstep(0.3, 0.7, l - 0.45 * vP.x - car)), met); /* what is wholly behind the car, or seen through its windows, is left to the depth test */ part *= smoothstep(0.25, 1.4, t0);
       float tau = vP.y * D * part, a = 1.0 - exp(-tau); if (a < 0.004) discard;
       vec3 w = vL * vL, v = vT * vT; A.rgb *= A.rgb; B.rgb *= B.rgb; float sun = 1.56 * dot(w, vec3(vL.x > 0.0 ? A.r : A.g, vL.y > 0.0 ? A.b : B.r, vL.z > 0.0 ? B.g : B.b)), top = 1.56 * dot(v, vec3(vT.x > 0.0 ? A.r : A.g, vT.y > 0.0 ? A.b : B.r, vT.z > 0.0 ? B.g : B.b));
       float k = 1.0 - exp(-0.9 * vP.y * A.a); sun = mix(vK.x, sun * 0.80 + vK.x * 0.35 * (1.0 - a), k); // thin smoke scatters light once, thick smoke many times
