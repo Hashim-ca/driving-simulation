@@ -4,11 +4,17 @@
 const Fade = {};
 {
   const CUT = k => `{ float fk = ${k}; if (fk != 0.0) { float fn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (fk > 0.0 ? fn >= fk : fn < -fk) discard; } }`;
+  // The paint's green and blue may carry whole fours on top: how far the wheels are steered and turned (Fade.wheels writes them). With wheels in it, a material moves
+  // every point that lies inside a tyre round its axle: no part, no draw and no bone more. fd_wheel: front and rear axle along the car, tyre radius, inner face
   const INST = `
-    attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; varying vec4 vInst;
-    mat4 getModelMatrix() { vInst = vec4(instance_line2.w, instance_line3.w, instance_line4.w, instance_line1.w); return matrix_model * mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0)); }`;
+    attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; varying vec4 vInst; /*W0*/
+    mat4 getModelMatrix() { vec2 fk = vec2(instance_line3.w, instance_line4.w), fw = floor((abs(fk) + 1.0) / 4.0); vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w); mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0)); /*W1*/ return matrix_model * fm; }`,
+    ROLL = INST.replace('/*W0*/', 'uniform vec4 fd_wheel;').replace('/*W1*/', `if (fw.x + fw.y > 0.0 && abs(vertex_position.x) > fd_wheel.w) { bool fr = vertex_position.z < 0.0; vec3 fc = vec3(sign(vertex_position.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y); vec2 fq = vertex_position.yz - fc.yz;
+      if (dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02) { float a = -fw.y * 0.02454369, b = fr ? (fw.x - 16.0) * 0.035 : 0.0, c = cos(a), s = sin(a), d = cos(b), e = sin(b); mat3 fr3 = mat3(d, 0.0, -e, e * s, c, d * s, e * c, -s, d * c); fm = fm * mat4(vec4(fr3[0], 0.0), vec4(fr3[1], 0.0), vec4(fr3[2], 0.0), vec4(fc - fr3 * fc, 1.0)); } }`);
   const add = (m, decl, k) => { const c = m.shaderChunks.glsl; c.set('litUserDeclarationPS', (c.get('litUserDeclarationPS') || '') + '\n' + decl); c.set('litUserMainStartPS', (c.get('litUserMainStartPS') || '') + '\n' + CUT(k)); m.shaderChunksVersion = m.shaderChunksVersion || '2.24'; };
   Fade.init = dev => pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).set('transformInstancingVS', INST); // for every instanced material that has none of its own
+  Fade.roll = m => { m.shaderChunks.glsl.set('transformInstancingVS', ROLL); m.setParameter('fd_wheel', [0, 0, 0, 9]); m.update(); return m; };
+  const coat = [0, 0, 0]; Fade.wheels = (c, steer, turn) => { const k = Math.max(1, Math.min(31, Math.round(steer / .035) + 16)) * 4, n = (Math.floor(turn / 6.2831853 * 256) & 255) * 4; coat[0] = c[0]; coat[1] = c[1] + (c[1] < 0 ? -k : k); coat[2] = c[2] + (c[2] < 0 ? -n : n); return coat; };
   Fade.inst = m => { if (!m.fades) { m.fades = 1; add(m, 'varying vec4 vInst;', 'vInst.w'); } return m; }; // vInst.rgb: paint, vInst.a: code
   Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
   Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
