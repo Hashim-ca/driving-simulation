@@ -32,7 +32,7 @@ While `npm start` is running, every change in `src/` or `models/` is picked up. 
 | Brake, then reverse | Brake | ↓ or S |
 | Drift | Drift, above Brake: hold it and steer | Space |
 | Horn | horn button | H |
-| Camera: chase, high, driver's seat, ride the N train | camera button | C |
+| Camera: chase, high, driver's seat | camera button | C |
 | Put the car back on the road | arrow button | R |
 | Sound | speaker button | M |
 

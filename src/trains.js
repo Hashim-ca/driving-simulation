@@ -2,7 +2,6 @@
 //   Trains.prep(cityData)                 before City.build: trims platform edges that would foul a passing car
 //   Trains.init(app, cityData, res, {small})   after Sim.init; res holds train_lrv, train_emu and the people p0..p9
 //   Trains.step(dt, player, camPos, state)     every frame, after Sim.step
-//   Trains.rideCamera(out)                fills out.pos and out.look (pc.Vec3) for a window seat on the nearest N; false if there is none
 //   Trains.near(x, z, f)                  calls f(x, z, radius, vx, vz) for discs covering train bodies near a point (for collisions)
 //   Trains.events                         [{type:'doors'|'bell'|'depart'|'arrive', x, z}] raised in the last frame
 //
@@ -270,9 +269,5 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
 
   // ---------- a window seat
   const RM = new pc.Mat4(), CP = new pc.Vec3();
-  Trains.rideCamera = function (out) {
-    if (!Trains.ready) return false; const T = Sim.cars.filter(c => c.type === 'lrv' && c.link && c.home.st === 'N'); if (!T.length) return false; if (time - ride.last > 1.5) ride.c = null; ride.last = time; if (!ride.c || !ride.c.link) { const e = app.root.findByName('cam'), p = e ? e.getPosition() : CP.set(0, 0, 0); ride.c = T.reduce((a, b) => hypot(b.x - p.x, b.z - p.z) < hypot(a.x - p.x, a.z - p.z) ? b : a); ride.j = 0; ride.k = 0; ride.c.tr.flip = 0; }
-    const c = ride.c; section(c, ride.j, ride.k, RM); out.pos = out.pos || new pc.Vec3(); out.look = out.look || new pc.Vec3(); const tall = innerHeight > innerWidth; local(RM, tall ? .62 : .80, FL + (tall ? 1.32 : 1.17), 5.34, out.pos); local(RM, tall ? 1.75 : 4.4, FL + (tall ? 1.0 : .92), 10.6, out.look); out.fov = tall ? 76 : 62; out.car = c; return true;
-  };
   Trains.near = function (x, z, f) { for (const c of Sim.cars) { if (c.type !== 'lrv' || !c.link || !c.tr) continue; if (abs(c.x - x) > 34 || abs(c.z - z) > 34) continue; const S = where(c), n = c.tr.cars * 2, vx = -sin(c.yaw) * c.v, vz = -cos(c.yaw) * c.v; for (let i = 0; i < n * 5; i++) { c.home.at(S + ((i + .5) / (n * 5) - .5) * (c.len - 1.6), at_); if (abs(at_[0] - x) < 9 && abs(at_[1] - z) < 9) f(at_[0], at_[1], 1.3, vx, vz, c); } } };
 }
