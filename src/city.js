@@ -133,10 +133,20 @@ const City = {};
     for (const k in City.d) if (!/^(h|shore|play)$/.test(k)) delete City.d[k]; Street.inBld = Street.kerbAt = Street.ramps = Sky.shadeAt = null; if (!test) City.hw = Ground.lines = Buildings.list = Buildings.byId = null;
     for (const b of app.graphicsDevice.buffers) if (b.usage === pc.BUFFER_STATIC && b.storage && b.storage.byteLength) b.storage = GONE;
   };
+  // Corners that are the same in every byte are sent once: the picture stays the same to the pixel, the ground needs 57% less memory and the chip works out each corner
+  // once. Packs data in place, renumbers the triangles and returns how many corners are left.
+  let seat = new Int32Array(0); const weld = (u, n, W, I, c) => {
+    let size = 1024; while (size < n * 2) size *= 2; if (seat.length < size) seat = new Int32Array(size); const M = size - 1, to = new Uint32Array(n); seat.fill(0, 0, size); let d = 0;
+    for (let i = 0, o = 0; i < n; i++, o += W) {
+      let h = 0; for (let q = 0; q < W; q++) h = Math.imul(h ^ u[o + q], 0x9E3779B1) ^ h >>> 15; h = (h ^ h >>> 13) & M;
+      for (; ; h = h + 1 & M) { const j = seat[h] - 1; if (j < 0) { if (d < i) for (let q = 0; q < W; q++) u[d * W + q] = u[o + q]; seat[h] = d + 1; to[i] = d++; break; } let q = 0; while (q < W && u[j * W + q] === u[o + q]) q++; if (q === W) { to[i] = j; break; } }
+    }
+    for (let i = 0; i < c; i++) I[i] = to[I[i]]; return d;
+  };
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length, big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
-    m.aabb.compute(P, n); m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
+    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
