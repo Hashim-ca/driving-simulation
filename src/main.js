@@ -326,9 +326,21 @@
     };
   }
 
+  // Lists of cars, trees and moving meshes change every frame. If a part of a buffer is sent while the chip still reads the picture before, Safari makes a new
+  // buffer and has the chip copy the rest over: some thirty times a frame, half a megabyte. So on the chip a buffer is only as long as its list is now, in
+  // steps of two, and it always goes whole.
+  function lists(gl) {
+    const send = pc.VertexBuffer.prototype.unlock;
+    pc.VertexBuffer.prototype.unlock = function (at = 0, n = this.numBytes - at) {
+      const all = this.numBytes, had = this.fits || all, end = at + n; if (!this.impl.bufferId || this.usage !== pc.BUFFER_DYNAMIC || n === all && had === all || at && end <= had) return send.call(this, at, n);
+      const size = end > had || end * 4 < had ? Math.min(all, Math.max(256, 1 << Math.ceil(Math.log2(end)))) : had, S = this.storage, B = S.buffer || S; if (!this.bytes || this.bytes.buffer !== B) this.bytes = new Uint8Array(B, S.byteOffset || 0, all);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.impl.bufferId); if (size === had) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.bytes, 0, size); else { this.fits = size; gl.bufferData(gl.ARRAY_BUFFER, this.bytes, gl.DYNAMIC_DRAW, 0, size); }
+    };
+  }
+
   async function boot() {
     try {
-      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
+      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
