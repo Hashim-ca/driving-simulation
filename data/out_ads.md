@@ -116,7 +116,7 @@ From a study of street photos (Panoramax, 17 July 2026; KartaView 2016 to 2019),
 | 539 Bryant, roof | 1 satire towards 4th | [S] photos 2018 and 2019. The tower next door hides it from most places |
 | 3rd and Townsend, wall over the corner shops | 2 real names, 18 x 5.7 and 14.6 x 4.3 m | [S] photo 2016, sign seller's list |
 | Lattice on the roof by the bridge ramp | 1 satire towards the bridge; the other face bare, stained and rusty | [S] photos 2016 to 2019 |
-| Behind the filling station at 4th and Bryant | 1 real name, 12 x 4 m | [S] photos 2018 and 2019, OpenStreetMap |
+| Roof of 274 Brannan, with an aerial mast | 1 real name towards the bridge, about 30 x 9.6 m; rusty back towards 3rd | [S] photos 2016, city permit for its repair completed June 2025; length [A] |
 | By the freeway west of 3rd | 1 real name | place from OpenStreetMap; height and size [A] |
 | Three advertising columns, 4.4 m tall: King by 3rd, King at The Embarcadero, The Embarcadero at Bryant | 3 real names each | [S] OpenStreetMap 2023, photos 2016 and 2019, size from city planning papers |
 | Two shelters on Townsend | one end panel, both sides, real names | shelters mapped, panel [A] |
@@ -126,7 +126,7 @@ From a study of street photos (Panoramax, 17 July 2026; KartaView 2016 to 2019),
 | Two lanes | five pasted sheets each, satire | [A] |
 | Buses | strip on the left, small plate between the doors, a plate on the back of two in three | sizes from the seller's media kit; cut to what our bus has below its rear window |
 | Trailer at the start | Sixtyfour, and one of the eleven behind | [A]; kept for the film |
-| Three standing trucks in four, one moving truck in three | real names | against the evidence: in the street hardly any truck carries advertising. Kept so that every one of the 34 names can be found |
+| One standing truck in three, one moving truck in five | real names | against the evidence: in the street hardly any truck carries advertising. Kept so that every one of the 34 names can be found |
 | Small plane | six cloths, another one each lap | [A] |
 
 Left out on purpose: six more boards mapped beside the freeway, because no street in the game has a view of them (worked out from the building outlines), and shelters on 2nd Street islands, because the game has no such islands. Taken away as nothing shows them in the street: poster cases by the kerb, six columns, side wall prints, roof boards at King and 3rd, The Embarcadero, Bryant and the station, the board at the end of 2nd, bills on yard walls, banners on fences. Bills in empty shops, flyers and stickers on poles were cut to about a third.
