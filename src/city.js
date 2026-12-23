@@ -17,6 +17,7 @@ const City = {};
   class Col {
     constructor(T = Float32Array, n = 96) { this.a = new T(n); this.length = 0; }
     room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 1.6 : 1.25)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
+    fit(n) { if (n <= this.a.length) return; if (MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
     free() { City.free(this.a); this.a = null; this.length = 0; }
     push() { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
     trim() { if (MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
@@ -151,7 +152,7 @@ const City = {};
     yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit); trim();
     yield .75; return yield* finish(app, d);
   };
 
@@ -161,7 +162,7 @@ const City = {};
   City.drop = m => { for (const b of [m.vertexBuffer, ...m.indexBuffer]) if (b) { City.free(b.storage); b.storage = GONE; } };
   City.release = (app, test) => { // loading is over: all still buffers are on the graphics chip, and most of the map data has been turned into meshes
     for (const k in City.d) if (!/^(h|shore|play)$/.test(k)) delete City.d[k]; Street.inBld = Street.kerbAt = Street.ramps = null; if (Sky.forget) Sky.forget(); seat = new Int32Array(0); if (!test) City.hw = Ground.lines = Buildings.list = Buildings.byId = null;
-    for (const b of app.graphicsDevice.buffers) if (b.usage === pc.BUFFER_STATIC && b.storage && b.storage.byteLength) b.storage = GONE;
+    for (const b of app.graphicsDevice.buffers) if (b.usage === pc.BUFFER_STATIC && b.storage && b.storage.byteLength) { if (!b.impl.initialized) b.unlock(); b.storage = GONE; }
   };
   // Corners that are the same in every byte are sent once: the picture stays the same to the pixel, the ground needs 57% less memory and the chip works out each corner
   // once. Packs data in place, renumbers the triangles and returns how many corners are left.
@@ -198,7 +199,7 @@ const City = {};
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
   City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
     const L = new Map(); for (const [k, B] of bufs) { if (!B.i.length) { bufs.delete(k); continue; } const [n, i, j] = k.split('|'), at = (+i + 8) * 2 + (+j + 8 & 1) + (+j + 8 >> 1) * 64; if (!L.has(n)) L.set(n, []); L.get(n).push([at, k]); }
-    for (const [n, T] of L) { T.sort((a, b) => a[0] - b[0]); let A = null; for (const [, k] of T) { const B = bufs.get(k), m = B.p.length / 3; bufs.delete(k); if (A && A.p.length / 3 + m > 65000) { yield [n, A]; A = null; } if (!A) { A = B; continue; }
+    for (const [n, T] of L) { T.sort((a, b) => a[0] - b[0]); let A = null; const N = T.map(q => bufs.get(q[1]).p.length / 3), J_ = T.map(q => bufs.get(q[1]).i.length); for (let g = 0; g < T.length; g++) { const k = T[g][1], B = bufs.get(k), m = N[g]; bufs.delete(k); if (A && A.p.length / 3 + m > 65000) { yield [n, A]; A = null; } if (!A) { A = B; let v = 0, w = 0; for (let h = g; h < T.length && v + N[h] <= 65000; h++) { v += N[h]; w += J_[h]; } if (v > m) for (const [q, c] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) A[q].fit(v * c), A.i.fit(w); /* room for all that will join, no more */ continue; }
       const o = A.p.length / 3; A.t.room((o + m) * W); A.t.length = o * W; for (const [q, w] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) { const a = A[q], b = B[q]; a.room((o + m) * w); a.a.set(b.a.subarray(0, Math.min(b.length, m * w)), o * w); a.length = (o + m) * w; } const I = A.i, J = B.i, e = I.length; I.room(e + J.length); for (let q = 0; q < J.length; q++) I.a[e + q] = J.a[q] + o; I.length = e + J.length; City.freeBuf(B); }
       if (A) yield [n, A]; }
   };
