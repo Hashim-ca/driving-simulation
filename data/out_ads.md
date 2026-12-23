@@ -48,44 +48,52 @@ Title and description of each site read on 22 December 2026 [S]; the line is our
 
 Left out: Qualified (Salesforce has agreed to buy it [T]), OpenEvidence (its site refused the look-up).
 
-How they look: ground, name and small line in the company's own colours, in a typeface that is not the one of its wordmark, in a layout of ours.
+How they look (third round, 23 December 2026, after the owner's wish to be nearer to the real advertising): every home page was opened and looked at, its style sheet read for the colours. What was seen gives each print its colours, its kind of type and its mood. The arrangement and the shapes are ours; nothing of a site's pictures, mark, wordmark or slogans is redrawn. Where a first draft came too near to a site's own picture (Mercury's horizon, Mintlify's fan of lines, Hyperbound's curves) it was replaced.
 
-| Name | Ground | Name colour | Small line | Source, read 22 December 2026 | Note |
-|---|---|---|---|---|---|
-| Sixtyfour | #0a0a0a | #ffffff | #d4d4d4 | https://www.sixtyfour.ai/brand (black, ink, border grey) |  |
-| Devin | #317cff | #ffffff | #18181b | https://docs.devin.ai (theme blue and ink); its brand page gives no values | estimate |
-| Cognition | #f7f6f5 | #000000 | #2200ff | https://cognition.com, style sheet: background, text, accent |  |
-| Pylon | #5b0eff | #ffffff | #dbe1ff | https://www.usepylon.com, style sheet: brand and blueprint |  |
-| Judgment Labs | #ff4b2e | #1b1b1b | #1b1b1b | https://judgmentlabs.ai, style sheet: primary |  |
-| PostHog | #e5e7e0 | #1e1f23 | #f54e00 | https://posthog.com, theme colour and style sheet |  |
-| Delve | #1b1e26 | #f7f8fa | #fb4a02 | https://delve.co, style sheet: brand colours |  |
-| Greptile | #28e99f | #353345 | #353345 | https://www.greptile.com, style sheet: most used green, dark chart ground |  |
-| Monaco | #000000 | #ffffff | #c8c8c8 | https://www.monaco.com, seen as rendered: white on black | small line: estimate |
-| Brex | #ff5900 | #15191e | #15191e | https://www.brex.com, style sheet: most used orange and ink |  |
-| Mercury | #171721 | #ededf3 | #8f9bff | https://www.shadcn.io/design/mercury (third party); violet made lighter for contrast | estimate |
-| Artisan | #4c12a1 | #ffffff | #e4cdff | https://www.artisan.co, style sheet: primary-800 | small line: estimate |
-| 11x | #e2ddd7 | #12110d | #b43f21 | https://www.11x.ai, style sheet | rust made a little darker |
-| Clay | #fffaf0 | #0a0a0a | #5c5a55 | https://www.shadcn.io/design/clay (third party) | estimate |
-| Unify | #fffff9 | #241e20 | #e63600 | https://www.unifygtm.com, style sheet: accent red | red made a little darker |
-| Regie.ai | #0a0f0d | #fcfbf7 | #14c18c | https://regie.ai, style sheet: bg, accent |  |
-| Rox | #efeeec | #1c1917 | #2a72cf | https://www.rox.com, style sheet: most used | blue made a little darker |
-| Nooks | #d0bcf0 | #0f0f0f | #0f0f0f | https://www.nooks.ai, style sheet: most used lilac, primary black |  |
-| HockeyStack | #1f73fd | #ffffff | #f7f7f7 | https://www.hockeystack.com, style sheet: most used blue |  |
-| Hyperbound | #d7ff87 | #111111 | #222222 | https://www.hyperbound.ai, style sheet: main accent |  |
-| Decagon | #272591 | #ffffff | #ff8847 | https://decagon.ai, style sheet: most used indigo, accent orange |  |
-| Sierra | #ffffff | #302e2d | #006838 | https://www.webdesignhot.com/design.md/sierra/ (third party); its own page names dark green and white without values | estimate |
-| Harvey | #1f1d1a | #f7f6f4 | #e8e4dd | https://www.harvey.ai, theme colour and style sheet |  |
-| Abridge | #ea2c00 | #ffffff | #141312 | https://www.abridge.com, style sheet: red, theme colour |  |
-| Cursor | #14120b | #f7f7f4 | #f54e00 | https://cursor.com, theme colours, accent |  |
-| Factory | #ef6f2e | #020202 | #1d1a18 | https://factory.com, style sheet: accent, base |  |
-| Recall.ai | #f5f9ff | #011636 | #0d6efd | https://www.recall.ai, style sheet: primary-600, pale ground |  |
-| WorkOS | #6363f1 | #ffffff | #e6e7ff | https://workos.com, style sheet: brand purple |  |
-| Nebius | #052b42 | #ffffff | #e0ff4f | https://nebius.com, style sheet: navy, lime |  |
-| Juicebox | #6a2f8d | #f8f6f8 | #e7e4e7 | https://juicebox.ai, style sheet: its one purple | estimate: the site is mostly grey-violet |
-| Glean | #343ced | #ffffff | #d8fd49 | https://www.glean.com, style sheet: primary ultramarine, lime |  |
-| Profound | #08090a | #fafafa | #cdcdcd | https://www.tryprofound.com, theme colour, greys |  |
-| Parallel | #ebe9e3 | #181818 | #e04e08 | https://parallel.ai, style sheet: ground, ink, brand orange | orange made a little darker |
-| Mintlify | #0c8c5e | #ffffff | #e8f9f1 | https://www.mintlify.com, style sheet: most used green |  |
+| Name | Colours of the site | Its type and mood, seen | Our print | Site |
+|---|---|---|---|---|
+| Sixtyfour | light grey, near-black, one pale gold | grotesk, centred, a dark grainy panel | name left; a black block of 8 x 8 fields, one lit gold | https://www.sixtyfour.ai/ |
+| Devin | off-white, ink, dusty blue, one bright blue | light grotesk, calm, much paper | three windows one behind the other | https://devin.ai/ |
+| Cognition | warm white, black, accent #2200ff | grotesk and serif, thin column lines | serif name very large under a thin column grid | https://cognition.com/ |
+| Pylon | violet #5b0eff, dark to light, white | tight grotesk, blurred bands of light | the line is the headline, the name small; flat bands | https://www.usepylon.com/ |
+| Judgment Labs | #ff4b2e, white, black | grotesk, fine grid | red half, black half with grey bars and one red | https://judgmentlabs.ai/ |
+| PostHog | sage green, ink, marker yellow and blue, orange | heavy grotesk, marked words | two words marked with a pen | https://posthog.com/ |
+| Delve | grey blend, white, orange-red #fb4a02 | large white grotesk over boxes | grid with one orange box | https://delve.co/ |
+| Greptile | slate #3d3b4f, mint #28e99f | grotesk with mono capitals | rows of code, the middle one lit mint | https://www.greptile.com/ |
+| Monaco | black, white, grey | serif, centred, nearly empty | name alone in one soft light | https://www.monaco.com |
+| Brex | white, ink #15191e, orange #ff5900 | large tight grotesk | a plain orange card, tilted | https://www.brex.com |
+| Mercury | night indigo #171721 to violet, pale | grotesk, centred, very quiet | evening sky in seven even steps | https://mercury.com |
+| Artisan | violet #4c12a1 to lilac, white | roman capitals and serif, centred | three pale discs rising | https://www.artisan.co |
+| 11x | black, off-white, rust #c64a2a, peach | grotesk, glowing waves | eleven bars like a voice | https://www.11x.ai |
+| Clay | green, sky blue, bright toy colours, white | round grotesk, playful | four balls on two hills | https://www.clay.com |
+| Unify | #fffff9, ink #241e20, red #fe3c01 | heavy serif, blurred crowd in orange | streaks of orange below | https://www.unifygtm.com |
+| Regie.ai | #fcfbf7, black, mint #14c18c | grotesk, dot screens | dots that grow towards a corner | https://regie.ai |
+| Rox | dark brown, warm light, off-white | serif capitals over dim photographs | three huge letters, line small | https://www.rox.com |
+| Nooks | lilac #d0bcf0, pink #fb64fa, black | grotesk with mono | rings going out over a pink blend | https://www.nooks.ai |
+| HockeyStack | white, ink, blue #1f73fd | light grotesk, white space | stacked blue columns | https://www.hockeystack.com |
+| Hyperbound | black #111, lime #d7ff87 | mono capitals, marked words | a lime band right across | https://www.hyperbound.ai |
+| Decagon | indigo #272591, #5754ff; the page itself now light grey | grotesk | rings from a white dot | https://decagon.ai |
+| Sierra | white, sky blue, green #006838 | light grotesk, photographs | three ranges of hills | https://sierra.ai |
+| Harvey | ivory #fafaf9, ink, slate #333f40 | large light serif | the line is the headline; slate page of lines | https://www.harvey.ai |
+| Abridge | black #141312, red #ea2c00, white | thin grotesk over photographs | one very large red disc | https://www.abridge.com |
+| Cursor | #f7f7f4, ink #26251e, orange #f54e00 | grotesk and serif, white space | one orange upright bar | https://cursor.com |
+| Factory | orange #ef6f2e, black #020202, greys | capitals and mono, fine grid | orange floor plan with black fields | https://factory.com |
+| Recall.ai | blue #0d6efd to pale, navy, white | light grotesk | a talk as white bars, name on the right | https://www.recall.ai |
+| WorkOS | near-white, violet #6363f1 to sky blue | tight grotesk with a blend in the letters | one large switch, turned on | https://workos.com |
+| Nebius | lime #e0ff4f, navy #052b42 | heavy grotesk, very large | all lime, pale rings | https://nebius.com |
+| Juicebox | pale lilac, ink, violet #6a2f8d | grotesk with mono, screens of small squares | squares crowding in from both sides | https://juicebox.ai |
+| Glean | blue #343ced, lime #d8fd49, coral #ff7e4c | grotesk, white space | lime arch and a coral dot | https://www.glean.com |
+| Profound | black #08090a, white, blue #54a2ff | grotesk, centred | the line is the headline; blue light in a corner | https://www.tryprofound.com |
+| Parallel | #ebe9e3, ink, sky blue, orange #fb631b | grotesk with mono | five lines side by side, one orange | https://parallel.ai |
+| Mintlify | white, ink, greens #0c8c5e and #18e299 | serif headline | an open book | https://www.mintlify.com |
+
+Real boards of theirs, as far as written sources describe them: PostHog ran mock newspaper pages (https://posthog.com/blog/billboard-behind-the-scenes); Mintlify has white words on black on a roof (https://sfstandard.com/2026/09/02/anti-ai-billboard-graffiti/); Artisan showed a portrait and one sentence. None of these is copied. Articles say little about layout otherwise.
+
+Changes at the companies, found on the way, for the owner of the game to decide:
+- Cursor calls itself Grok Build now: https://cursor.com , https://grok.com/news/cursor-is-now-grok-build . The print still says Cursor.
+- Delve: former customer's allegations of false compliance reports, denied by the company; Y Combinator parted ways with it: https://techcrunch.com/2026/04/04/embattled-startup-delve-has-parted-ways-with-y-combinator/
+- Brex belongs to Capital One, the name goes on: https://www.brex.com/journal/capital-one-completes-acquisition-of-brex
+- 11x: a report of March 2025 on customers it did not have: https://techcrunch.com/2025/03/24/a16z-and-benchmark-backed-11x-has-been-claiming-customers-it-doesnt-have
 
 Where the source is a style sheet, the values are the ones it names as brand, accent or background, or uses most.
 
@@ -127,7 +135,7 @@ From a study of street photos (Panoramax, 17 July 2026; KartaView 2016 to 2019),
 | Buses | strip on the left, small plate between the doors, a plate on the back of two in three | sizes from the seller's media kit; cut to what our bus has below its rear window |
 | Trailer at the start | Sixtyfour, and one of the eleven behind | [A]; kept for the film |
 | One standing truck in three, one moving truck in five | real names | against the evidence: in the street hardly any truck carries advertising. Kept so that every one of the 34 names can be found |
-| Small plane | six cloths, another one each lap | [A] |
+| Small plane | six cloths, 54 x 6.75 m, another one each lap; it crosses ahead when the drive begins | [A] |
 
 Left out on purpose: six more boards mapped beside the freeway, because no street in the game has a view of them (worked out from the building outlines), and shelters on 2nd Street islands, because the game has no such islands. Taken away as nothing shows them in the street: poster cases by the kerb, six columns, side wall prints, roof boards at King and 3rd, The Embarcadero, Bryant and the station, the board at the end of 2nd, bills on yard walls, banners on fences. Bills in empty shops, flyers and stickers on poles were cut to about a third.
 
@@ -196,7 +204,8 @@ Pen or paint added by a passer-by is given after "scrawl".
 47. **beigely**: Temperature zero. Personality also zero.
 
 ### Behind the plane
-Six cloths, one each lap: two satirical ones, and Sixtyfour (its black and white, white as the ground), Devin, Greptile and Pylon with their lines from the table above.
+Six cloths, one each lap: two satirical ones, and Sixtyfour (its black and white, white as the ground), Devin, Greptile and Pylon with their lines from the table above, Devin's and Greptile's cloth in the bright colour of their style sheets, since a pale or dark one is lost in the sky.
+The plane is our own drawing: high wing, two seats one behind the other, tail wheel, of no maker. It is about 1.7 times life size, 41 m up over the water and higher over the houses, both so that a phone shows it [A].
 48. **no name**: STEALTH MODE. LOOK AWAY.
 49. **no name**: MARRY ME? SENT BY MY AGENT
 
