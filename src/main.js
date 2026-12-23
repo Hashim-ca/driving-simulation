@@ -356,7 +356,7 @@
   // Higher buckets come first; the engine's own is 127 and whoever has chosen another keeps it.
   function order() {
     const holes = new Map(), pierced = m => { let v = holes.get(m); if (v === undefined) { v = m.alphaTest > 0 || m.alphaToCoverage || m.shaderChunks && [...m.shaderChunks.glsl.values()].some(s => /\bdiscard\b/.test(s)); holes.set(m, v); } return v; };
-    const go = (e, k) => { if (e === player) k = 220; else if (e.name === 'ground') k = 120; else if (e.name === 'plants') return; if (e.render) for (const mi of e.render.meshInstances) if (mi.drawBucket === 127 && !mi.transparent) mi.drawBucket = pierced(mi.material) ? k > 200 ? 210 : 90 : k === 220 && mi.material === player.paint ? 222 : k; for (const c of e.children) go(c, k); }; go(app.root, 150);
+    const go = (e, k) => { if (e === player) k = 220; else if (e.name === 'cabin') k = 230; /* from the seat it hides most of the car's own body */ else if (e.name === 'ground') k = 120; else if (e.name === 'plants') return; if (e.render) for (const mi of e.render.meshInstances) if (mi.drawBucket === 127 && !mi.transparent) mi.drawBucket = pierced(mi.material) ? k > 200 ? k - 10 : 90 : k === 220 && mi.material === player.paint ? 222 : k; for (const c of e.children) go(c, k); }; go(app.root, 150);
   }
 
   // How the finished picture leaves the graphics chip. A phone's chip draws in small tiles and is fast as long as it may skip what is hidden and need not copy
