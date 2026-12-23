@@ -51,6 +51,7 @@ const Tex = { full: false };
   // graphics chip itself, one mip level at a time from the finished texture, so distant levels keep exactly their brightness.
   const SPLIT = hue => `uniform sampler2D yc_src; uniform float yc_lev; void main(void) { int l = int(yc_lev + 0.5); vec4 s = texelFetch(yc_src, min(ivec2(gl_FragCoord.xy), textureSize(yc_src, l) - 1), l); vec3 k = vec3(0.0031308), c = mix(1.055 * pow(max(s.rgb, k), vec3(1.0 / 2.4)) - 0.055, s.rgb * 12.92, vec3(lessThanEqual(s.rgb, k))); gl_FragColor = ${hue ? 'vec4((c.r - c.b) * 0.5 + 0.5019608, c.g * 0.5 - (c.r + c.b) * 0.25 + 0.5019608, 0.0, 1.0)' : 'vec4(dot(c, vec3(0.25, 0.5, 0.25)), s.a, 0.0, 1.0)'}; }`;
   const JOIN = '\n#ifndef YC_JOIN\n#define YC_JOIN\nuniform sampler2D yc_hue;\nvec3 ycJoin(float y, vec2 h) { h -= 0.5019608; float t = y - h.y; vec3 c = clamp(vec3(t + h.x, y + h.y, t - h.x), 0.0, 1.0); return mix(pow(c * 0.9478672986 + 0.0521327014, vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045)))); }\n#endif\n';
+  const TAP = 'float ycMask = 0.0; float ycTap(vec2 t) { ycMask = t.y; return t.x; }\n';
   const split = (t, mask) => {
     const dev = t.device, set = (n, v) => dev.scope.resolve(n).setValue(v), make = hue => {
       const q = new pc.Texture(dev, { name: t.name + (hue ? '-hue' : '-light'), width: hue ? t.width >> 1 : t.width, height: hue ? t.height >> 1 : t.height, format: hue || mask ? pc.PIXELFORMAT_RG8 : pc.PIXELFORMAT_R8, mipmaps: true, anisotropy: t.anisotropy, addressU: t.addressU, addressV: t.addressV, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR });
@@ -63,8 +64,8 @@ const Tex = { full: false };
   Tex.slim = (t, mats, mask) => {
     const r = split(t, mask), src = pc.ShaderChunks.get(Tex.device || r.hue.device, pc.SHADERLANGUAGE_GLSL);
     for (const m of mats) { for (const [map, chunk, N] of [['diffuseMap', 'diffusePS', 'STD_DIFFUSE_TEXTURE'], ['emissiveMap', 'emissivePS', 'STD_EMISSIVE_TEXTURE']]) if (m[map] === t) {
-      m[map] = r.light; const S = n => `texture2DBias(${n}, {${N}_UV}, {STD_TEXTURE_BIAS})`, a = `{${N}_DECODE}(${S(`{${N}_NAME}`)}).{${N}_CHANNEL}`, s = m.shaderChunks.glsl.get(chunk) || src.get(chunk), o = s.replace(a, `ycJoin(${S(`{${N}_NAME}`)}.r, ${S('yc_hue')}.rg)`); if (o === s) console.error('slim: engine chunk has changed', chunk); m.shaderChunks.glsl.set(chunk, JOIN + o); if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24'; }
-      if (mask === 'cut') { m.opacityMap = r.light; m.opacityMapChannel = 'g'; } else if (mask) { m.metalnessMap = m.glossMap = r.light; m.metalnessMapChannel = m.glossMapChannel = 'g'; } m.setParameter('yc_hue', r.hue); m.update(); }
+      m[map] = r.light; const S = n => `texture2DBias(${n}, {${N}_UV}, {STD_TEXTURE_BIAS})`, a = `{${N}_DECODE}(${S(`{${N}_NAME}`)}).{${N}_CHANNEL}`, s = m.shaderChunks.glsl.get(chunk) || src.get(chunk), g = mask === 'glass' && map === 'diffuseMap', o = s.replace(a, g ? `ycJoin(ycTap(${S(`{${N}_NAME}`)}.rg), ${S('yc_hue')}.rg)` : `ycJoin(${S(`{${N}_NAME}`)}.r, ${S('yc_hue')}.rg)`); if (o === s) console.error('slim: engine chunk has changed', chunk); m.shaderChunks.glsl.set(chunk, JOIN + (g ? TAP : '') + o); if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24'; }
+      if (mask === 'cut') { m.opacityMap = r.light; m.opacityMapChannel = 'g'; } else if (mask) { m.metalnessMap = m.glossMap = null; m.shaderChunks.glsl.set('metalnessPS', `void getMetalness() { dMetalness = ycMask * ${m.metalness.toFixed(3)}; }`); m.shaderChunks.glsl.set('glossPS', `void getGlossiness() { dGlossiness = ycMask * ${m.gloss.toFixed(3)} + 0.0000001;\n}`); } /* the glass mask came with the picture: no second and third look at it */ m.setParameter('yc_hue', r.hue); m.update(); }
   };
   Tex.free = () => { for (const k in fields) delete fields[k]; whiteN = null; }; // noise tables, only needed while painting
   // phones cap total canvas memory, so finished canvases are emptied at once
@@ -291,33 +292,33 @@ const Tex = { full: false };
     return normals(h, W, Hh, brick ? .42 : .5, 'n_' + key);
   };
 
-  // ---------- road: 7 m tile, 9 mm a texel
+  // ---------- road and sidewalk, four things in one picture so that one look gives them all: r = brightness (1/2 on average), g, b = slope of the surface, a = shine
+  const pack = (n, l, h, k, gl, name) => { let m = 0; for (let i = 0; i < l.length; i += 7) m += l[i]; m = 127 / (m / Math.ceil(l.length / 7)); const d = new Uint8Array(n * n * 4), c = v => v < 0 ? 0 : v > 255 ? 255 : v, M = n - 1; for (let y = 0, p = 0; y < n; y++) { const u = (y + M & M) * n, v = (y + 1 & M) * n, r = y * n; for (let x = 0; x < n; x++, p += 4) { d[p] = c(l[r + x] * m); d[p + 1] = c(127.5 + (h[r + (x + M & M)] - h[r + (x + 1 & M)]) * k); d[p + 2] = c(127.5 + (h[v + x] - h[u + x]) * k); d[p + 3] = gl[r + x]; } } City.free(l); City.free(h); City.free(gl); return upload(d, n, n, { name, linear: 1, aniso: 12 }); };
+  // asphalt, 6 m a tile: stones of all sizes in black binder. The largest stones are worn flat and pale, the binder between them holds the dirt
   const roadTex = () => {
-    const n = 768, big = field(256, 4, 6, .6), mid = field(256, 32, 3, .6), d = new Uint8ClampedArray(n * n * 4), w = white();
-    for (let y = 0, p = 0; y < n; y++) { const yy = (y / 3 | 0) * 256, w1 = (y & 255) << 8, w2 = ((y >> 1) + 60 & 255) << 8, o = (y >> 8) * 97, w3 = (y * 5 & 255) << 8; for (let x = 0; x < n; x++, p += 4) { const xx = x / 3 | 0, s = w[w1 + ((x + o + (x >> 8) * 61) & 255)] * .5 + w[w2 + ((x >> 1) + 31 & 255)] * .5 + mid[yy + xx] * .35, b = big[yy + xx]; let v = 206 + s * 18 + b * 9; if (s > .82) v += 24 * (s - .4); const q = w[w3 + (x * 3 & 255)] * 3; d[p] = v + q; d[p + 1] = v; d[p + 2] = v - q * .8 - 1; d[p + 3] = 255; } }
-    const c = canvas(n), g = ctx(c); stamp(g, new ImageData(d, n, n), 0, 0);
-    // hairline cracks and a few oil spots, faint so that the 7 m repeat does not read
-    g.lineCap = 'round'; for (let i = 0; i < 3; i++) { let x = rr(150, 600), y = rr(150, 600), a = rand() * 6.3; g.strokeStyle = 'rgba(24,24,26,.24)'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, y); for (let q = 0; q < 26; q++) { a += rr(-.6, .6); x += Math.cos(a) * 6; y += Math.sin(a) * 6; g.lineTo(x, y); } g.stroke(); }
-    for (let i = 0; i < 9; i++) { const x = rr(60, 700), y = rr(60, 700), r = rr(5, 26), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(18,18,20,${rr(.06, .16)})`); q.addColorStop(1, 'rgba(18,18,20,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-    return tex(c, null, { name: 'road', aniso: 12 });
+    const n = 1024, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), mid = field(256, 32, 3, .6), w = white();
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = 1 + m * .035 + q * .07; h[i] = q * .35; gl[i] = 78 + m * 14; }
+    for (let s = 0; s < 52000; s++) { const r = rand() < .10 ? rr(1.7, 2.7) : rr(.7, 1.5), X = rand() * n, Y = rand() * n, a = rand() * 3.14, c = Math.cos(a), e = Math.sin(a), f = rr(.6, 1), t = rand(), v = t < .06 ? rr(1.35, 1.75) : t < .55 ? rr(1.02, 1.22) : rr(.70, .96), R = Math.ceil(r + 1); // one stone
+      for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const u = (i * c + j * e) / r, o = (j * c - i * e) / (r * f), q = u * u + o * o; if (q > 1.25) continue; const k = (Y + j & n - 1) * n + (X + i & n - 1); if (q > .8) { l[k] *= .93; continue; } l[k] = l[k] * .25 + v * .75; h[k] = 1.1 - q * .4; gl[k] = 92 + 26 * v; } }
+    return pack(n, l, h, 40, gl, 'road');
   };
-  const roadNrm = () => { const n = 512, w = white(), f = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) f[y * n + x] = Math.max(-.4, w[((y & 255) << 8) + ((x + (y >> 8) * 97) & 255)]) * .8 + w[(((y >> 1) + 60 & 255) << 8) + ((x >> 1) + 31 & 255)] * .18; return normals(f, n, n, .3, 'roadN'); };
-
-  // ---------- sidewalk: 3.66 m tile, four 0.91 m squares each way
+  // sidewalk: 4 x 4 flags of 3 feet. 0-9 plain, each with its own broom strokes and stains; 10 cracked across, 11 a corner gone and filled, 12 stones laid bare, 13 the paver's stamp, 14 stained by rust, 15 patched
   const walkTex = () => {
-    const n = 512, big = field(256, 4, 6, .6), w = white(), d = new Uint8ClampedArray(n * n * 4);
-    for (let y = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, p += 4) {
-      const a = x & 127, b = y & 127, q = Math.min(a, 128 - a, b, 128 - b), t = hash(x >> 7, (y >> 7) + 40), st = big[(y >> 1) * 256 + (x >> 1)], st2 = big[((y * 2) & 255) * 256 + ((x * 2 + 50) & 255)], sp = w[((y & 255) << 8) + ((x + (y >> 8) * 53) & 255)];
-      let v = 226 + (t - .5) * 15 + st * 9 + st2 * 3.5 + sp * 5 + (sp > .9 ? -16 : 0); if (q < 1) v *= .58; else if (q < 2) v *= .86; else if (q < 6) v *= 1.012; else if (q < 12) v *= .994;
-      d[p] = v; d[p + 1] = v - .5; d[p + 2] = v - 3 - st * 1.5; d[p + 3] = 255;
-    }
-    const c = canvas(n), g = ctx(c); stamp(g, new ImageData(d, n, n), 0, 0);
-    for (let i = 0; i < 34; i++) { const r = rr(1.6, 3.6); g.fillStyle = `rgba(34,33,34,${rr(.16, .5)})`; g.beginPath(); g.ellipse(rr(8, 504), rr(8, 504), r, r * rr(.7, 1), rand() * 3, 0, 7); g.fill(); } // trodden gum
-    for (let i = 0; i < 7; i++) { const x = rr(60, 450), y = rr(60, 450), r = rr(12, 46), q = g.createRadialGradient(x, y, r * .3, x, y, r); q.addColorStop(0, `rgba(74,62,46,${rr(.05, .12)})`); q.addColorStop(.8, `rgba(74,62,46,${rr(.03, .08)})`); q.addColorStop(1, 'rgba(74,62,46,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-    g.strokeStyle = 'rgba(40,38,34,.4)'; g.lineWidth = .9; g.beginPath(); let x = 128, y = 300; g.moveTo(x, y); for (let i = 0; i < 14; i++) g.lineTo(x += rr(6, 12), y += rr(-6, 9)); g.stroke();
-    return tex(c, null, { name: 'walk', aniso: 12 });
+    const n = 1024, F = 256, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), big = field(256, 4, 6, .6), w = white(), c = canvas(n), g = ctx(c); g.fillStyle = '#808080'; g.fillRect(0, 0, n, n);
+    const at = (i, f) => { g.save(); g.translate((i & 3) * F, (i >> 2) * F); g.beginPath(); g.rect(3, 3, F - 6, F - 6); g.clip(); f(); g.restore(); }, crack = (x, y, a, m, o) => { g.strokeStyle = `rgba(26,24,22,${o})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); for (let q = 0; q < m; q++) { a += rr(-.55, .55); x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); } g.stroke(); };
+    for (let i = 0; i < 16; i++) at(i, () => { for (let q = 0, m = rr(1, 7) | 0; q < m; q++) { const x = rr(14, 242), y = rr(14, 242), r = rr(2.4, 5); g.fillStyle = `rgba(${rand() < .2 ? '196,190,182' : '44,42,43'},${rr(.35, .75)})`; g.beginPath(); g.ellipse(x, y, r, r * rr(.7, 1), rand() * 3, 0, 7); g.fill(); } // trodden gum, black after a week
+      for (let q = 0; q < 2; q++) { const x = rr(20, 236), y = rr(20, 236), r = rr(16, 60), z = g.createRadialGradient(x, y, r * .5, x, y, r), a = rr(.05, .20); z.addColorStop(0, `rgba(62,54,44,${a * .7})`); z.addColorStop(.86, `rgba(62,54,44,${a})`); z.addColorStop(1, 'rgba(62,54,44,0)'); g.fillStyle = z; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      if (rand() < .4) { const x = rr(30, 200), y = rr(10, 60); for (let q = 0; q < 14; q++) { g.fillStyle = `rgba(48,42,36,${rr(.1, .3)})`; g.beginPath(); g.arc(x + rr(-26, 26), y + q * 9 + rr(-6, 6), rr(1, 3.4), 0, 7); g.fill(); } } }); // drips from someone's cup
+    at(10, () => { crack(2, 88, .3, 34, .95); crack(120, 128, 1.4, 16, .8); }); at(11, () => { g.fillStyle = 'rgba(72,70,68,.8)'; g.beginPath(); g.moveTo(256, 150); g.lineTo(212, 176); g.lineTo(188, 214); g.lineTo(160, 256); g.lineTo(256, 256); g.fill(); crack(256, 146, 2.7, 9, .9); crack(200, 190, 3.6, 12, .7); });
+    at(13, () => { g.font = '700 21px "Barlow Condensed","Overpass",Arial,sans-serif'; g.textAlign = 'center'; for (const [o, k] of [[1.6, 'rgba(214,210,202,.9)'], [0, 'rgba(58,54,50,.95)']]) { g.fillStyle = g.strokeStyle = k; g.lineWidth = 2; g.strokeRect(66 + o, 92 + o, 124, 72); g.fillText('T. ROSSI', 128 + o, 118 + o); g.fillText('CEMENT WORK', 128 + o, 138 + o, 112); g.fillText('1926', 128 + o, 158 + o); } });
+    at(14, () => { for (let q = 0; q < 5; q++) { const x = rr(60, 190); g.fillStyle = `rgba(70,46,30,${rr(.12, .3)})`; g.fillRect(x, 0, rr(4, 16), rr(90, 250)); } }); at(15, () => { g.fillStyle = 'rgba(176,172,164,.75)'; g.fillRect(40, 60, 130, 116); g.strokeStyle = 'rgba(36,34,32,.8)'; g.lineWidth = 1.6; g.strokeRect(40, 60, 130, 116); });
+    const T = g.getImageData(0, 0, n, n).data; drop(c); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x, a = x & F - 1, b = y & F - 1, q = Math.min(a, F - a, b, F - b), id = (y >> 8) * 4 + (x >> 8), st = big[(y >> 2) * 256 + (x >> 2)], s2 = big[((y * 3 >> 1) & 255) * 256 + ((x * 3 >> 1) + 50 & 255)], sp = w[((y & 255) << 8) + (x + (y >> 8) * 53 & 255)], br = w[((id & 1 ? y : x) + id * 37 & 255) * 256 + ((id & 1 ? x : y) >> 5) + id * 11 & 65535], t = T[i * 4] / 128, bare = id === 12 && q > 5 ? 1 : 0;
+      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .52 : q < 3 ? .80 : q < 11 ? 1.035 : 1); h[i] = (q < 1.5 ? -5 : q < 4 ? -1.2 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
+    City.free(T); return pack(n, l, h, 17, gl, 'walk');
   };
-  const walkNrm = () => { const n = 512, w = white(), big = field(256, 32, 3, .6), h = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = x & 127, b = y & 127, q = Math.min(a, 128 - a, b, 128 - b); h[y * n + x] = (q < 1 ? -2.6 : q < 3 ? -.7 : 0) + w[((y & 255) << 8) + ((x + (y >> 8) * 53) & 255)] * .28 + big[(y >> 1) * 256 + (x >> 1)] * .35; } return normals(h, n, n, .34, 'walkN'); };
+  // small plain copies for roofs and the few things that want an ordinary picture
+  const greyTex = (name, v) => { const n = 256, b = field(256, 4, 6, .6), w = white(), d = new Uint8ClampedArray(n * n * 4); for (let i = 0; i < n * n; i++) { const q = v * (1 + b[i] * .06 + w[i] * .07); d[i * 4] = q; d[i * 4 + 1] = q * .997; d[i * 4 + 2] = q * .985; d[i * 4 + 3] = 255; } return upload(d, n, n, { name }); };
   // mown lawn seen from standing height: short blades as fine streaks, soft clumps, a little clover and dry thatch
   const grassTex = () => {
     const n = 512, w = white(), big = field(256, 4, 5, .55), clump = field(256, 32, 3, .6), d = new Uint8ClampedArray(n * n * 4);
@@ -513,5 +514,5 @@ const Tex = { full: false };
     for (let i = 0; i < 15; i++) { const x = 20 + i * 34, y = 520, h = rr(120, 230), l = rr(-30, 30), col = pick(['rgb(92,132,92)', 'rgb(176,92,64)', 'rgb(66,118,112)', 'rgb(214,170,96)']); g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x, y - h * .6, x + l, y - h); g.stroke(); g.fillStyle = col; for (let k = 0; k < 9; k++) for (const s of [-1, 1]) { const t = .25 + k / 9 * .75, X = x + l * t * t, Y = y - h * t; g.beginPath(); g.ellipse(X + s * 13, Y - 5, 15, 5, s * -.55, 0, 7); g.fill(); } }
     const d = g.getImageData(0, 0, n, n).data; for (let y = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, p += 4) { const b = .94 + big[(y >> 1) * 256 + (x >> 1)] * .07 + (y % 128 < 1 ? -.1 : 0); d[p] *= b; d[p + 1] *= b; d[p + 2] *= b; } return upload(d, n, n, { name: 'mural' });
   };
-  Object.assign(Tex, { canvas, tex, facade, facadeNrm, choose, roadTex: once(roadTex), roadNrm: once(roadNrm), walkTex: once(walkTex), walkNrm: once(walkNrm), grassTex: once(grassTex), groundTex, shopTex, leafTex, signTex, muralTex, KIND });
+  Object.assign(Tex, { canvas, tex, facade, facadeNrm, choose, roadTex: once(roadTex), walkTex: once(walkTex), greyTex, grassTex: once(grassTex), groundTex, shopTex, leafTex, signTex, muralTex, KIND });
 }
