@@ -79,5 +79,5 @@ window.TECH = [
 ["B072","South Park","2",[["FL 2","Lightspeed"]],["Lightspeed"],0,[263.67,-187.87,-0.85,0.88,263.66,-185.6,0.13,1]],
 ["B177","South Park","27",[["101","Lowercase Capital"],["201","Founders Circle"]],["Founders Circle","Lowercase Capital"],0,[205.23,-135.04,-0.38,1.58,203.2,-135.06,0,1]],
 ["B228","Brannan","380",[["","South Park Commons"]],["South Park Commons"],0,[58.66,-75,-0.3,1.1,60.26,-74.99,0,1]],
-["B180","Townsend","139",[["505","Index Ventures"]],["Index Ventures"],0,[157.1,142.8,-0.12,1,159.5,142.77,0.2,1]]
+["B180","Townsend","139",[["505","Index Ventures"]],["Index Ventures"],0,[157.1,142.8,0.2,1,159.5,142.77,0.52,1]]
 ];
