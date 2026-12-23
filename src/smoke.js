@@ -4,12 +4,12 @@
 // Mostly water vapour: thick and slow at idle, thrown out by the throttle and by gear changes, gone at speed. It is lit and shaded like everything else.
 const Smoke = {}; window.Smoke = Smoke;
 {
-  const N = 140, PIPES = [[-.35, .385, 2.27], [.35, .385, 2.27]], WIND = [.42, .05, .26], p = new Float32Array(N * 14); // x y z  vx vy vz  age life  size0 size1  alpha  grey  turn  spin
+  const N = 210, PIPES = [[-.35, .385, 2.27], [.35, .385, 2.27]], WIND = [.42, .05, .26], p = new Float32Array(N * 14); // x y z  vx vy vz  age life  size0 size1  alpha  grey  turn  spin
   const pos = new Float32Array(N * 12), col = new Uint8Array(N * 16), GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
   let mesh, mi, next = 0, rnd = 7, owe = 0, was = 0, shift = 0, tyre = 0, alive = 0; const R = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, tmp = [], v = { x: 0, y: 0, z: 0 };
   function puff(x, y, z, vx, vy, vz, life, s0, s1, a, g) { const o = next * 14; next = (next + 1) % N; p.set([x, y, z, vx, vy, vz, 0, life, s0, s1, a, g, R() * 6.28, (R() - .5) * 1.4], o); }
   // Rubber on the road: the last few dozen metres of each rear wheel's slide, as dark strips just above the ground. They fade towards the ends and the oldest pieces are used again.
-  const Q = 200, tp = new Float32Array(Q * 12), tc = new Uint8Array(Q * 16), end = [null, null]; let track = null, trackMi, tn = 0;
+  const Q = 420, tp = new Float32Array(Q * 12), tc = new Uint8Array(Q * 16), end = [null, null]; let track = null, trackMi, tn = 0;
   function tracks(car, burn) {
     let fresh = false; for (const k of [0, 1]) { const w = car.wheels[2 + k], r = car.rot([w.x, 0, w.z]), x = car.p[0] + r[0], z = car.p[2] + r[2], a = w.on ? burn * 105 : 0, e = end[k]; if (a < 4 || !w.on) { end[k] = null; continue; } if (!e) { end[k] = { x, z, l: null, a: 0 }; continue; }
       const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .28) continue; if (d > 3) { end[k] = null; continue; } const nx = -dz / d * .13, nz = dx / d * .13, H = (u, v) => car.w.ground(u, v) + .016, A = e.l || [e.x + nx, H(e.x + nx, e.z + nz), e.z + nz, e.x - nx, H(e.x - nx, e.z - nz), e.z - nz], B = [x + nx, H(x + nx, z + nz), z + nz, x - nx, H(x - nx, z - nz), z - nz];
@@ -33,8 +33,8 @@ const Smoke = {}; window.Smoke = Smoke;
     owe += dt * (7 + 13 * th) * (.35 + .65 * thin); while (owe > 1) { owe--; blow(1, .30 + .28 * th, 232 - 26 * th, .7 + th * 1.9); }
     if (th > .55 && was < .3 && sp < 9) blow(6, .55, 178, 2.6); was += (th - was) * Math.min(1, dt * 6); // a stab at the throttle from low speed
     if (car.shift !== shift) { if (shift !== undefined && th > .4) blow(2, .55, 170, 2.2); shift = car.shift; }
-    const burn = Math.max(0, Math.min(1, Math.max(((car.slipR || 0) - 1.15) / .75, (car.wheelspin || 0) * 2.4 - .9))); tracks(car, burn); // only when the rear tyres really slide or spin, not in every corner
-    if (burn > 0 && sp > 1) { tyre += dt * (10 + 40 * burn); while (tyre > 1) { tyre--; const w = at([R() < .5 ? -.78 : .78, .05, 1.25]); puff(w[0], w[1], w[2], vx * .22 + (R() - .5), .35 + R() * .5, vz * .22 + (R() - .5), 1.1 + R() * .9, .22, 1.1 + R() * .7, .42 * burn, 222); } }
+    const burn = Math.max(0, Math.min(1, Math.max(((car.slipR || 0) - 1.15) / .75, (car.wheelspin || 0) * 2.4 - .9, (car.play || 0) * (Math.abs(car.angle || 0) - 8) / 14))); tracks(car, burn); // only when the rear tyres really slide or spin, not in every corner
+    if (burn > 0 && sp > 1) { tyre += dt * (12 + 62 * burn); while (tyre > 1) { tyre--; const w = at([R() < .5 ? -.78 : .78, .05, 1.25]); puff(w[0], w[1], w[2], vx * .22 + (R() - .5), .35 + R() * .5, vz * .22 + (R() - .5), 1.1 + R() * .9, .22, 1.1 + R() * .7, .42 * burn, 222); } }
     if (cars) for (let i = 0; i < cars.length; i++) { const s = cars[i]; if (!GAS.test(s.type) || (s.type === 'hatch' || s.type === 'suv') && s.col % 2) continue; const dx = s.x - eye.x, dz = s.z - eye.z; if (dx * dx + dz * dz > 1700) continue; const big = BIG.test(s.type), k = Math.abs(s.v || 0); if (R() > dt * (big ? 6 : 3.2) * Math.max(.25, 1 - k / 14)) continue;
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), l = (Sim.TYPES[s.type] || 4.6) / 2, side = big ? -.9 : .55; puff(s.x - fx * l - fz * side, (s.y || 0) + (big ? .5 : .34), s.z - fz * l + fx * side, fx * k * .3 - fx * .6, .14 + R() * .1, fz * k * .3 - fz * .6, 1 + R() * .6, .06, big ? .62 : .42, (big ? .34 : .26) * Math.max(.2, 1 - k / 13), big ? 176 : 224); }
     let any = 0; const drag = Math.exp(-dt * 2.4);

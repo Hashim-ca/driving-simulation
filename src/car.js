@@ -16,7 +16,7 @@
 // For sound and lights: car.accel (m/s², + is speeding up), car.braking, car.reversing, car.skid (0..1), car.hit (m/s).
 // For sound, smoke and camera: car.gLat (g to the left, from the tyres), car.slipF and car.slipR (slip angle of the axle's worst wheel over the one with the best grip: 1 is the limit, a slide 1.5 to 3), car.wheelspin (0..1), car.play (0..1: a slide is on).
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
-const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, PEAK = .135, AID = .18, LOOSE = .50, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
+const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, PEAK = .135, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], torque = n => { let i = 1; while (i < TQ.length - 1 && TQ[i][0] < n) i++; const [a, p] = TQ[i - 1], [b, q] = TQ[i]; return p + (q - p) * Math.max(0, Math.min(1, (n - a) / (b - a))); }, 
   emotor = n => Math.min(150, 40000 * 9.549 / Math.max(n, 1)), G = { fx: .5, fz: .5, R: .5, hx: .5, hz: .5, X: .5, Z: .5, ax: .5, az: .5, ar: .5, n: 0, best: [9.5, 9.5, 9.5, 9.5], late: [], C: [] };
 const side = (p, q, r, t, u, w) => (r - p) * (w - q) - (t - q) * (u - p);
@@ -38,7 +38,7 @@ class Car {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
-    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.pull = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.link = 0; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
+    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.pull = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.link = 0; this.angle = 0; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
     for (const w of this.wheels) { w.cy = w.rest; w.y = w.cy + .05; w.vy = w.a = w.l = w.st = 0; w.slip = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
@@ -81,7 +81,7 @@ class Car {
     { const hold = Math.abs(this.sn), over = Math.max(0, Math.min(1, (hold - .42) / .28)), gas = inp.gas || 0, drift = inp.drift || 0, stamp = (inp.brake || 0) > .2, out = slide * Math.sign(this.sn); if (stamp && !this.stamp && hold > .4 && sp > 6) this.tap = .5; this.stamp = stamp; this.tap -= dt;
       if (this.play > .3 && Math.abs(slide) > .14 && gas > .5) this.link = 1.1; else this.link -= dt; // for a moment after a slide the thumb can throw the car straight into the next one, to the other side
       const ask = sp > (drift ? 2 : 3.5) && !inp.hand ? Math.max(drift * Math.max(0, Math.min(1, (hold - .06) / .14)), this.link > 0 && gas > .5 && !stamp ? Math.max(0, Math.min(1, (hold - .2) / .2)) * .9 : 0, gas > .97 ? over : 0, this.tap > 0 && hold > .3 ? 1 : 0, this.play > .3 && out > .1 && gas > .1 && !stamp && hold > .25 ? .8 : 0) : 0; this.play += (ask - this.play) * Math.min(1, dt * (ask > this.play ? 7 + 6 * drift : 5));
-      this.deep = (this.deep || 0) + (drift - (this.deep || 0)) * Math.min(1, dt * 4); this.aim = (.17 + .30 * hold + this.deep * (.05 + .10 * hold)) * Math.min(1, 18 / Math.max(as, 1)); /* the Drift button goes deeper */ this.loose = this.play * LOOSE * Math.max(0, Math.min(1, (1 - out / this.aim) * 2.5)); const far = this.play * Math.max(0, out - this.aim); o[1] *= 1 - Math.min(.5, far * 14 * dt); }
+      this.deep = (this.deep || 0) + (drift - (this.deep || 0)) * Math.min(1, dt * 4); this.aim = (.17 + .30 * hold + this.deep * (.05 + .10 * hold)) * Math.min(1, 18 / Math.max(as, 1)); /* the Drift button goes deeper */ this.loose = this.play * LOOSE * Math.max(0, Math.min(1, (1 - out / this.aim) * 2.5)); const far = this.play * Math.max(0, out - this.aim); o[1] *= 1 - Math.min(.5, far * 14 * dt); if (this.deep > .05 && this.play > .1 && as > 2.5) o[1] += Math.sign(this.sn) * Math.min(KICK, Math.max(0, this.aim - out) * 26) * this.deep * this.play * Math.min(1, as / 7) * dt; /* a kick of the clutch: the Drift button brings the tail round at once, in town too */ }
     let on = 0, skid = 0, sideF = 0, qF = 0, qR = 0, spinning = 0; const J = this.J || (this.J = []); J.length = 0;
     const W = this.wheels, roll0 = (W[0].cy - W[1].cy) * W[0].arb * 2, roll1 = (W[2].cy - W[3].cy) * W[2].arb * 2;
     for (let i = 0; i < 4; i++) {
@@ -118,6 +118,7 @@ class Car {
     v[1] -= this.g * dt; // gravity joins in here with the other forces, so that a parked car on a slope stays put
     for (let i = 0; i < J.length; i += 6) this.imp(J[i], J[i + 1], J[i + 2], J[i + 3], J[i + 4], J[i + 5]);
     { const k = Math.min(1, dt * 18); this.gLat += (sideF / m / this.g - this.gLat) * k; this.slipF += (qF - this.slipF) * k; this.slipR += (qR - this.slipR) * k; this.wheelspin += (spinning - this.wheelspin) * k; }
+    this.angle = sp > 3 ? Math.atan2(v[0] * -f[2] + v[2] * f[0], sp) * 57.3 : 0; // how far the car points away from the way it goes, degrees
     this.on = on; this.skid += (skid - this.skid) * Math.min(1, dt * 18);
     const air = 1 - DRAG * as / m * dt; v[0] *= air; v[2] *= air; // air drag
     const yd = on > 1 ? 1 - (.35 + 1.1 * Math.min(1, Math.abs(slide) * 3)) * dt : 1 - .2 * dt; o[1] *= yd; o[0] *= 1 - .35 * dt; o[2] *= 1 - .35 * dt;
