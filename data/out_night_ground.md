@@ -16,3 +16,7 @@ Compared with street photos on Panoramax: 82 panoramas of 17 July 2026 (evening)
 ## From memory
 - Salesforce Tower: rounded square, 326 m, drawing in from half its height; widths are estimates.
 - Species in December (bare lindens, planes with some leaves) are as before; the July photos cannot confirm them.
+
+## Lower Bryant (x 540 to 755)
+- The city's elevation grid has a point every 8 m; between the roadway and the service road below it, 4 to 7 m lower, it made a slope that covered the lanes. The roadway's height is now read from the grid rows that lie on it and held level across 5.4 m to each side [the width of the bank beside it is assumed]. No picture of this place has been compared yet.
+- 555 4th: brick red #b1543b, from the photos of the owner of 3rd and 4th Street.
