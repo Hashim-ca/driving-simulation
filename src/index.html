@@ -20,9 +20,7 @@ canvas#c{position:fixed;inset:0;display:block}
 #menu .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.1s linear}#menu .shot.on{opacity:1}
 #menu::after{content:"";position:absolute;inset:auto 0 0;height:38%;background:linear-gradient(#14161800,#1416188c);pointer-events:none}
 h1{position:absolute;left:max(24px,env(safe-area-inset-left));top:calc(var(--t) + 16px);margin:0;font-weight:600;font-size:19px;letter-spacing:.01em;text-shadow:0 1px 12px #0006}
-#go{position:absolute;z-index:1;left:0;right:0;bottom:calc(var(--b) + 44px);height:84px;font-weight:600;font-size:34px;letter-spacing:.01em;color:#fff;opacity:0;transition:opacity .8s;text-shadow:0 1px 18px #0008}.menu #go{opacity:1}#go::before{content:"";position:absolute;inset:-60vh 0 -60px}
-@media (orientation:landscape){#go{text-align:left;padding-left:max(24px,env(safe-area-inset-left));bottom:calc(var(--b) + 6px)}}
-#track{position:absolute;z-index:1;left:0;right:0;bottom:0;height:2px;background:#ffffff2e;transition:opacity .6s}#bar{height:100%;width:0;background:#fff;transition:width .3s}.menu #track,.drive #track{opacity:0}
+#track{position:absolute;z-index:1;left:0;right:0;bottom:0;height:2px;background:#ffffff2e;transition:opacity .6s}#bar{height:100%;width:0;background:#fff;transition:width .3s}.drive #track{opacity:0}
 #msg{position:absolute;z-index:1;left:24px;right:24px;bottom:calc(var(--b) + 24px);margin:0;font-size:15px;text-align:center}#msg:not(.say){width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #credits{position:absolute;z-index:3;right:max(24px,env(safe-area-inset-right));top:calc(var(--t) + 5px);height:44px;font-weight:600;font-size:15px;color:#fff;text-shadow:0 1px 12px #0007;touch-action:manipulation}
 #sheet{position:absolute;inset:0;z-index:4;background:#101214f2;overflow:auto;touch-action:pan-y;padding:calc(var(--t) + 16px) max(24px,env(safe-area-inset-right)) calc(var(--b) + 32px) max(24px,env(safe-area-inset-left))}#sheet[hidden]{display:none}
@@ -31,7 +29,7 @@ h1{position:absolute;left:max(24px,env(safe-area-inset-left));top:calc(var(--t) 
 @media (orientation:landscape) and (max-height:560px){#sheet h2{margin-bottom:14px}#sheet p{font-size:19px;max-width:none}#sheet dl{margin:18px 0;gap:12px 18px;grid-template-columns:1fr 1fr}#sheet dd{font-size:16px}#sheet small{max-width:none}#sheet div{max-width:720px}}
 </style>
 <section id="menu"><img class="shot" src="media/bridge.webp" alt="" style="object-position:62% 53%" onload="this.classList.add('on')"><h1>SoMa Drive</h1>
-<p id="msg" role="status">Loading</p><button id="go" disabled aria-label="Drive">Drive</button><div id="track"><div id="bar"></div></div><button id="credits" aria-haspopup="dialog">Credits</button>
+<p id="msg" role="status">Loading</p><div id="track"><div id="bar"></div></div><button id="credits" aria-haspopup="dialog">Credits</button>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Credits" hidden><div><h2>SoMa Drive</h2><p>The streets and places are real. The cars, the posters and the robotaxi companies are made up.</p>
 <dl><div><dt>Streets and shops</dt><dd><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></dd></div><div><dt>Buildings, trees, signals and meters</dt><dd>City of San Francisco open data</dd></div><div><dt>Hills and aerial survey</dt><dd>U.S. Geological Survey</dd></div><div><dt>Street views studied</dt><dd>Panoramax contributors</dd></div><div><dt>People</dt><dd>Built on MakeHuman</dd></div><div><dt>Engine</dt><dd>PlayCanvas</dd></div></dl>
 <small>Some details are guesses. The businesses you pass have no part in this game.</small></div><button id="shut" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M17 3 3 17"/></svg></button></div></section>
@@ -39,9 +37,9 @@ h1{position:absolute;left:max(24px,env(safe-area-inset-left));top:calc(var(--t) 
 { // the loading pictures: still images, one after the other, a plain fade that the browser runs by itself however busy the page is
   const menu = document.getElementById('menu'), sheet = document.getElementById('sheet'), S = SCENES, open = v => { sheet.hidden = !v; (v ? document.getElementById('shut') : document.getElementById('credits')).focus({ preventScroll: true }); };
   document.getElementById('credits').onclick = () => open(true); document.getElementById('shut').onclick = () => open(false); addEventListener('keydown', e => { if (!sheet.hidden) { if (e.code === 'Escape') open(false); if (e.code === 'Enter' && e.target.id !== 'shut') e.stopImmediatePropagation(); } }, true);
-  let n = 0, cur = menu.querySelector('.shot'); const over = () => document.body.classList.contains('drive');
-  const turn = async () => { if (over()) { setTimeout(() => menu.querySelectorAll('.shot').forEach(i => i.remove()), 1500); return; } if (S.length > 1) { const s = S[++n % S.length], i = new Image(); i.className = 'shot'; i.alt = ''; i.fetchPriority = 'low'; i.style.objectPosition = s[1]; i.src = 'media/' + s[0]; try { await i.decode(); if (over()) return turn(); cur.after(i); i.offsetWidth; i.classList.add('on'); const old = cur; cur = i; setTimeout(() => old.remove(), 1600); } catch { } } setTimeout(turn, 5200); };
-  setTimeout(turn, 5200);
+  let n = 0; for (let i = S.length - 1; i > 1; i--) { const j = 1 + Math.floor(Math.random() * i); [S[i], S[j]] = [S[j], S[i]]; } let cur = menu.querySelector('.shot'); const over = () => document.body.classList.contains('drive');
+  const turn = async () => { if (over()) { setTimeout(() => menu.querySelectorAll('.shot').forEach(i => i.remove()), 1500); return; } if (S.length > 1) { const s = S[++n % S.length], i = new Image(); i.className = 'shot'; i.alt = ''; i.fetchPriority = 'low'; i.style.objectPosition = s[1]; i.src = 'media/' + s[0]; try { await i.decode(); if (over()) return turn(); cur.after(i); i.offsetWidth; i.classList.add('on'); const old = cur; cur = i; setTimeout(() => old.remove(), 1600); } catch { } } setTimeout(turn, 4000); };
+  setTimeout(turn, 4000);
 }
 </script>
 <style>

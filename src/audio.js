@@ -326,7 +326,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   let turn = 0, cost = 0, seen = 0, lastT = 0, stall = 0;
   Sound.update = (dt, o) => {
-    if (!A) { build(o && o.state === 'menu' ? 5 : 0); return; } // in the menu: get the bank ready, make no sound
+    if (!A) { build(o && o.state === 'menu' ? 5 : 3); return; } // before the first touch: get the bank ready, make no sound
     build(3); if (!N || muted || (A.state !== 'running' && !force)) return;
     const t0 = performance.now(); now = A.currentTime; if (now === lastT) { if ((stall += dt) < .5) return; } else stall = 0; lastT = now; dt = clamp(dt || .016, .001, .1);
     try {

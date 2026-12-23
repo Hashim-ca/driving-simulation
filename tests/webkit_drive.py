@@ -21,7 +21,7 @@ with sync_playwright() as p:
     print(round(time.time()-t),s)
     try:print(pg.evaluate("(()=>{const g=document.createElement('canvas').getContext('webgl2');return g?['MAX_TEXTURE_IMAGE_UNITS','MAX_VARYING_VECTORS','MAX_VERTEX_UNIFORM_VECTORS','MAX_FRAGMENT_UNIFORM_VECTORS','MAX_TEXTURE_SIZE'].map(k=>k+' '+g.getParameter(g[k])):'no webgl2'})()"))
     except Exception as e:print(e)
-    pg.tap('#go',timeout=150000);time.sleep(3);
+    pg.wait_for_selector('body.drive',timeout=150000,state='attached');time.sleep(3);pg.touchscreen.tap(195,300)
     pg.evaluate("SOMA.input.tg=1");time.sleep(25)
     print(pg.evaluate("[document.body.className,SOMA.P.speed,SOMA.P.x|0,SOMA.P.z|0,document.getElementById('mph').textContent,document.getElementById('street').textContent,document.getElementById('why').textContent,localStorage.getItem('soma.stage')]"))
     pg.screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','webkit.png'),timeout=90000)
