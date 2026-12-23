@@ -10,7 +10,7 @@
 2. People, animals and trains load after that, in steps, to keep the memory peak low on phones.
 3. Data that is only needed for building is released with `City.release`.
 
-`scripts/build.mjs` wraps every `.glb` as base64 inside a `.json` file, because some static hosts only serve known web file types, and writes the file sizes into `index.html` for the loading bar. It also makes `dist/test.html`, the same game on the debug engine, used by the tests.
+`scripts/build.mjs` packs every `.glb` into a `.json` file (`scripts/pack.mjs`, undone by `src/unpack.js`): about a quarter less to download, bit for bit the same model. JSON, because some static hosts only serve known web file types. It also writes the file sizes into `index.html` for the loading bar. And it makes `dist/test.html`, the same game on the debug engine, used by the tests.
 
 ## Files
 
@@ -19,6 +19,7 @@
 | `media/scenes.json`, `media/posters.json` | Loading screen: pictures, their cut-outs and focus; names of the places and their colour. To add a poster, add it to both |
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
+| `unpack.js` | Turns the packed model files back into `.glb` |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire grip, engine and 8-speed gearbox, 120 steps a second |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
 | `audio.js` | All sound, synthesized in code: engine, tires, city, trains |

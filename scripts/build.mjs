@@ -1,8 +1,9 @@
-// Puts the game together in dist/: the code as it is, every model as a small JSON file (base64, so that any static host serves it), and an index.html that
+// Puts the game together in dist/: the code as it is, every model packed in a small JSON file (scripts/pack.mjs; any static host serves those), and an index.html that
 // knows their sizes for the loading bar. Usage: node scripts/build.mjs [--cdn]   --cdn loads the PlayCanvas engine from jsDelivr instead of a local copy
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync, cpSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pack } from './pack.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => join(root, ...p), CDN = 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.min.js';
 
@@ -13,7 +14,7 @@ export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   for (const f of [...js, 'city.json', 'light.json'].filter(f => f !== 'light.json' || existsSync(at('src', f)))) copyFileSync(at('src', f), join(out, f));
   if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen
   const sizes = {}; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb')).sort()) {
-    let b = readFileSync(at('models', dir, f)); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'), s = JSON.stringify(b.toString('base64')); writeFileSync(join(out, 'models', n + '.json'), s); sizes[n] = s.length;
+    let b = readFileSync(at('models', dir, f)); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'), s = pack(b); writeFileSync(join(out, 'models', n + '.json'), s); sizes[n] = s.length;
   }
   const meta = JSON.parse(readFileSync(at('models/people/meta.json'))), speeds = []; for (let n = 0; `p${n}` in meta && `p${n}` in sizes; n++) speeds.push(meta['p' + n]); // walking speed of each person
   const city = readFileSync(at('src/city.json')).length, total = Object.values(sizes).reduce((a, b) => a + b, 0) + city, models = Object.fromEntries(Object.entries(sizes).sort((a, b) => b[1] - a[1]));
