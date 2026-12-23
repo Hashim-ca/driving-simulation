@@ -64,4 +64,8 @@ if (process.argv[2] === 'map') {
   let ride = 0, stand = 0, stuck = 0; const seen = new Map(); for (let i = 0; i < 3 * 60 * 30; i++) { Sim.step(1 / 30, P); if (i % 5) continue; for (const c of Sim.cars) { if (!c.link) continue; if (c.bike) { c.v > 1 ? ride++ : stand++; const w = seen.get(c) || 0; seen.set(c, c.v < .1 ? w + 5 / 30 : 0); if (w > 90) stuck++; } if (i % 15 === 0) for (const p of P0) if (Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 20 && touch(p, c)) { stand = stand; hitP.set(c.type + '/' + p.type + ' ' + p.x.toFixed(0) + ',' + p.z.toFixed(0), 1); } } }
   console.log('     bike lanes', Sim.bikes.map(L => L.st + L.sg + ' ' + L.len.toFixed(0)).join(', ')); console.log('     riding', ride, 'waiting', stand); ok('riders stuck for more than 90 s', stuck, 0, 0); console.log('     moving against parked:', [...hitP.keys()].slice(0, 12).join(' | ') || 'none'); ok('moving vehicles touching parked ones', hitP.size, 0, 0); console.log('     moving', count(Sim.cars.filter(c => c.link))); console.log('     parked', count(P0));
 }
+{ // a // comment on the last line of a shader text swallows whatever is joined on behind it, and the sky or the water is gone
+  const fs = require('fs'), D = require('path').join(__dirname, '../src'), hit = []; for (const f of fs.readdirSync(D).filter(f => f.endsWith('.js'))) for (const s of fs.readFileSync(D + '/' + f, 'utf8').match(/`[^`]*`/g) || []) if (/(vec[234]|float|uniform|void main)/.test(s) && /;[^\n]*[^:]\/\/[^\n]*`$/.test(s)) hit.push(f + ': ' + s.slice(-60));
+  if (hit.length) console.log(hit.join('\n')); ok('shader texts that end in a comment', hit.length, 0, 0);
+}
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exitCode = bad ? 1 : 0;
