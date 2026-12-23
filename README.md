@@ -68,6 +68,7 @@ python3 models/cars.py hatch             # one car (no name = all)
 python3 models/street_vehicles.py bus    # bus, trucks, scooters, bikes
 python3 models/animals.py lab
 python3 models/trains.py
+python3 models/cabin.py                  # the driver's cabin with its baked light, 15 minutes (--fast: 1 minute, rough)
 
 python3 models/get_makehuman.py          # once, 31 MB, needed for people
 python3 models/mkpeople.py p4            # one person (no name = all 18, about 6 minutes)
