@@ -1,50 +1,152 @@
-// Smoke: what comes out of tail pipes on a cool December afternoon, and tire smoke. One mesh of soft puffs, one draw.
+// Smoke: what the tyres give off in a slide, and the vapour from tail pipes on a cool December afternoon. All of it in one draw; the rubber left on the road is another.
 //   Smoke.init(app)                       once, before the shaders are warmed up
-//   Smoke.step(dt, car, body, eye, cars)  car = the player's Car, body = its entity (the pipes are given in its frame), cars = Sim.cars
-// Mostly water vapour: thick and slow at idle, thrown out by the throttle and by gear changes, gone at speed. It is lit and shaded like everything else.
+//   Smoke.step(dt, car, body, eye, cars)  car = the player's Car, body = its entity (its frame: ground at y 0, -z ahead), cars = Sim.cars
+//   Smoke.level                           1, or less on a phone that has trouble (main.js): fewer and larger puffs, never more pixels
+//
+// Physics. A tyre that slides turns power into heat: friction force times sliding speed, 20 to 80 kW a wheel (car.js: w.work). The tread warms up in about a second and
+// cools over a few; only hot rubber smokes, so a flick leaves wisps and a long slide a cloud. Each puff starts in the contact patch with the speed of the rubber there, is
+// slowed by the air it mixes with, dragged along and rolled up by the car's wake, stirred by eddies (a flow without sources, so nothing bunches up), lifted by its heat and
+// carried by the wind. It widens with the square root of time and keeps its mass, so it thins as it grows. It cannot pass through the road or the car.
+// Light. A puff is one of four small clouds, each lit beforehand from six sides (scripts/smoke/bake.py). The sun and the sky are put together from those for the way the puff
+// is turned. Puffs shade each other, the car shades them, and so do the houses. How much shows in a pixel follows from the smoke that its line of sight really crosses
+// before it meets the road or the car: no hard edges there, and no copy of the depth picture is needed.
 const Smoke = {}; window.Smoke = Smoke;
 {
-  const N = 210, PIPES = [[-.35, .385, 2.27], [.35, .385, 2.27]], WIND = [.42, .05, .26], p = new Float32Array(N * 14); // x y z  vx vy vz  age life  size0 size1  alpha  grey  turn  spin
-  const pos = new Float32Array(N * 12), col = new Uint8Array(N * 16), GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
-  let mesh, mi, next = 0, rnd = 7, owe = 0, was = 0, shift = 0, tyre = 0, alive = 0; const R = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, tmp = [], v = { x: 0, y: 0, z: 0 };
-  function puff(x, y, z, vx, vy, vz, life, s0, s1, a, g) { const o = next * 14; next = (next + 1) % N; p.set([x, y, z, vx, vy, vz, 0, life, s0, s1, a, g, R() * 6.28, (R() - .5) * 1.4], o); }
-  // Rubber on the road: the last few dozen metres of each rear wheel's slide, as dark strips just above the ground. They fade towards the ends and the oldest pieces are used again.
-  const Q = 420, tp = new Float32Array(Q * 12), tc = new Uint8Array(Q * 16), end = [null, null]; let track = null, trackMi, tn = 0;
-  function tracks(car, burn) {
-    let fresh = false; for (const k of [0, 1]) { const w = car.wheels[2 + k], r = car.rot([w.x, 0, w.z]), x = car.p[0] + r[0], z = car.p[2] + r[2], a = w.on ? burn * 105 : 0, e = end[k]; if (a < 4 || !w.on) { end[k] = null; continue; } if (!e) { end[k] = { x, z, l: null, a: 0 }; continue; }
+  const N = 288, F = 22, p = new Float32Array(N * F), X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, R = 8, M = 9, HEAT = 10, TURN = 11, SPIN = 12, LOOK = 13, SUN = 14, SKY = 15, GY = 16, RED = 17, SPREAD = 18, KIND = 19, DIST = 20, SEEN = 21;
+  const order = new Uint16Array(N), SH = 40, data = new Float32Array((N + SH) * 12), PIPES = [[-.35, .385, 2.27], [.35, .385, 2.27]], WIND = [.55, 0, .34], GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
+  let big = .36, app, mi, vb, n = 0, rnd = 7, clock = 0, turn = 0, full = 0, owe = 0, was = 0, shift; const rand = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, clamp = (v, a, b) => v < a ? a : v > b ? b : v, step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+  Smoke.level = 1; Smoke.heat = [0, 0, 0, 0]; const due = [0, 0, 0, 0], at0 = new Float32Array(12), W = new Float32Array(3), H = new Float32Array(3), inv = new Float32Array(16), eyeC = new Float32Array(3);
+
+  // ---------- one more puff. When all places are taken the oldest goes, which by then can hardly be seen
+  function puff(x, y, z, vx, vy, vz, life, r, m, heat, spread, kind) {
+    let i = n; if (n < N) n++; else { let a = -1; for (let k = 0; k < N; k++) { const q = p[k * F + AGE] / p[k * F + LIFE]; if (q > a) { a = q; i = k; } } }
+    const o = i * F; p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + VX] = vx; p[o + VY] = vy; p[o + VZ] = vz; p[o + AGE] = 0; p[o + LIFE] = life; p[o + R] = r; p[o + M] = m; p[o + HEAT] = heat; p[o + TURN] = rand() * 6.283; p[o + SPIN] = (rand() - .5) * 1.6; p[o + LOOK] = Math.floor(rand() * 8); p[o + SUN] = -1; p[o + SKY] = 1; p[o + GY] = y; p[o + RED] = 0; p[o + SPREAD] = spread; p[o + KIND] = kind; p[o + SEEN] = 0; return o;
+  }
+
+  // ---------- drawing: eight-cornered plates that face the eye, one instance per puff
+  const VS = () => `
+    ${Sky.glsl.HAZEFN} ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
+    attribute vec3 aPosition; attribute vec4 aA; attribute vec4 aB; attribute vec4 aC;
+    uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform mat4 sm_car;
+    varying vec3 vRay; varying vec3 vRayC; varying vec2 vU; varying float vSun; flat varying vec4 vP; flat varying vec3 vL; flat varying vec3 vT; flat varying vec4 vK; flat varying vec3 vAmT; flat varying vec3 vAmS; flat varying vec4 vFog; flat varying float vRed;
+    void main(void) {
+      if (aB.y < -0.5) { // the shadow of a puff on the road, drawn out by the low sun
+        vec3 g = vec3(aA.x, aC.z, aA.z) - vec3(sky_L.x, 0.0, sky_L.z) / sky_L.y * (aA.y - aC.z); vec2 h = normalize(sky_L.xz); g.xz += (h * aPosition.x / sky_L.y + vec2(-h.y, h.x) * aPosition.y) * aA.w; vU = aPosition.xy; vP = vec4(aA.w, aB.z, 0.0, -1.0); vSun = skyFarSun(g + vec3(0.0, 0.2, 0.0), vec3(0.0)); vRay = vRayC = vL = vT = vAmT = vAmS = vec3(0.0); vK = vFog = vec4(0.0); vRed = 0.0;
+        gl_Position = matrix_viewProjection * vec4(g.x, g.y + 0.03, g.z, 1.0); gl_Position.z -= 0.0004 * gl_Position.w; return;
+      }
+      vec3 C = aA.xyz, w = view_position - C; float R = aA.w, d = length(w); w /= d; vec3 r = normalize(vec3(w.z, 0.0, -w.x)), u = cross(w, r); float c = cos(aB.x), s = sin(aB.x), look = floor(aB.y), f = look > 3.5 ? -1.0 : 1.0;
+      vec3 ex = (r * c + u * s) * f, ey = u * c - r * s, P = C + (ex * aPosition.x + ey * aPosition.y) * R; vU = aPosition.xy * 0.88; vRay = P - view_position; vRayC = mat3(sm_car) * vRay;
+      vP = vec4(R, aB.z, aC.z, look > 3.5 ? look - 4.0 : look); vRed = aB.y - look; vL = vec3(dot(sky_L, ex), dot(sky_L, ey), dot(sky_L, w)); vT = vec3(ex.y, ey.y, w.y);
+      vSun = skyFarSun(P + vec3(0.0, 0.15, 0.0), vec3(0.0)) * aC.x; float m = dot(sky_L, -w); vK = vec4(0.25 * (0.80 * 0.64 / pow(1.36 - 1.2 * m, 1.5) + 0.20 * 0.91 / pow(1.09 + 0.6 * m, 1.5)), aB.w, aC.w, d); // light scattered once: mostly onward, a little back
+      vec3 o = vec3(C.x, max(C.y, aC.z + 0.3), C.z); vAmT = cityLight(o, vec3(0.0, 1.0, 0.0)) * aC.y; vAmS = cityLight(o, normalize(vec3(w.x, 0.001, w.z))) * mix(0.6, 1.0, aC.y); vFog = vec4(skyHaze(-w), exp(-d * sky_sun.w));
+      // the plate lies in the front part of the puff and never below the road; only its depth moves, not its place in the picture
+      gl_Position = matrix_viewProjection * vec4(P, 1.0); vec3 q = vRay * max(0.15, 1.0 - 0.45 * R / d); float y = view_position.y - aC.z - 0.02; if (y > 0.0 && q.y < -y) q *= y / -q.y; vec4 g = matrix_viewProjection * vec4(view_position + q, 1.0); gl_Position.z = g.z / g.w * gl_Position.w;
+    }`;
+  const FS = `
+    #include "gammaPS"
+    #include "tonemappingPS"
+    uniform sampler2D sm_a; uniform sampler2D sm_b; uniform sampler2D gd_noise; uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform vec3 sm_eye;
+    varying vec3 vRay; varying vec3 vRayC; varying vec2 vU; varying float vSun; flat varying vec4 vP; flat varying vec3 vL; flat varying vec3 vT; flat varying vec4 vK; flat varying vec3 vAmT; flat varying vec3 vAmS; flat varying vec4 vFog; flat varying float vRed;
+    float box(vec3 d, vec3 c, vec3 h) { vec3 m = 1.0 / d, a = m * (sm_eye - c), k = abs(m) * h, u = -a - k, v = -a + k; float t = max(max(u.x, u.y), u.z); return t > min(min(v.x, v.y), v.z) || t < 0.0 ? 1e4 : t; }
+    void main(void) {
+      if (vP.w < -0.5) { float q = max(0.0, 1.0 - dot(vU, vU)), a = (1.0 - exp(-vP.y * q * q)) * 0.60 * vSun; if (a < 0.004) discard; gl_FragColor = vec4(vec3(0.010, 0.012, 0.018) * a, a); return; }
+      float R = vP.x * 1.136, l = length(vRay), young = vK.y; vec3 d = vRay / l;
+      vec4 e = texture2D(gd_noise, vU * (0.10 + 0.10 * R) + vK.zz * vec2(1.0, 0.618)); vec2 q = vU + (e.rg - 0.5) * (0.34 - 0.22 * young); // eddies pull the picture about, more and more
+      float rr = dot(q, q); if (rr > 0.98) discard; vec2 t = q * vec2(0.4844, 0.4844) * 0.5 + 0.25 + 0.5 * vec2(mod(vP.w, 2.0), floor(vP.w * 0.5)); vec4 A = texture2D(sm_a, t), B = texture2D(sm_b, t); // a: right, left, top, thickness; b: bottom, front, back, nearness
+      float fine = texture2D(gd_noise, vU * (0.42 + 0.30 * R) + e.ba * 0.05 - vK.zz * vec2(0.7, 1.3)).b, D = max(0.0, A.a * (0.72 + 0.56 * fine) - (1.0 - young) * 0.30 * (1.0 - fine)) ;
+      // how much of the puff lies before the road and the car
+      float h = R * sqrt(1.0 - rr) * 0.9, t0 = l - h * (0.55 + 0.45 * (B.a * 2.0 - 1.0)), t1 = l + h, far = min(d.y < -0.002 ? (vP.z - view_position.y) / d.y : 1e4, 1e4); vec3 dc = normalize(vRayC);
+      float car = min(box(dc, vec3(0.0, 0.46, 0.0), vec3(0.83, 0.23, 2.02)), box(dc, vec3(0.0, 0.91, 0.50), vec3(0.55, 0.22, 0.74))) - 0.10; /* two boxes inside the body */ if (car > t0) far = min(far, car); /* what is wholly behind the car is left to the depth test */ float part = clamp((far - t0) / (t1 - t0), 0.0, 1.0); part *= smoothstep(0.25, 1.4, t0);
+      float tau = vP.y * D * part, a = 1.0 - exp(-tau); if (a < 0.004) discard;
+      vec3 w = vL * vL, v = vT * vT; A.rgb *= A.rgb; B.rgb *= B.rgb; float sun = 1.56 * dot(w, vec3(vL.x > 0.0 ? A.r : A.g, vL.y > 0.0 ? A.b : B.r, vL.z > 0.0 ? B.g : B.b)), top = 1.56 * dot(v, vec3(vT.x > 0.0 ? A.r : A.g, vT.y > 0.0 ? A.b : B.r, vT.z > 0.0 ? B.g : B.b));
+      float k = 1.0 - exp(-0.9 * vP.y * A.a); sun = mix(vK.x, sun * 0.80 + vK.x * 0.35 * (1.0 - a), k); // thin smoke scatters light once, thick smoke many times
+      vec3 c = 0.90 * (sky_sunRGB * (vSun * sun) + (vAmT * mix(0.45, top, k) * 0.66 + vAmS * 0.42) * vec3(0.985, 1.0, 1.02)) + vRed * vec3(2.4, 0.16, 0.10);
+      c = mix(vFog.rgb, c, vFog.a); gl_FragColor = vec4((gammaCorrectOutput(toneMap(c)) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0) * a, a);
+    }`;
+  Smoke.init = (a, keep) => {
+    app = a; const dev = app.graphicsDevice, tex = name => new pc.Texture(dev, { name, width: 256, height: 256, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }), A = tex('smoke a'), B = tex('smoke b');
+    { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 256; c.height = 768; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const s = g.getImageData(0, 0, 256, 768).data, L = 256 * 256 * 4, a = new Uint8Array(L), b = new Uint8Array(L); c.width = 0; for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = ((255 - y) * 256 + x) * 4, o = (y * 256 + x) * 4; a[o] = s[i]; a[o + 1] = s[i + 1]; a[o + 2] = s[i + 2]; a[o + 3] = s[i + 2 * L]; b[o] = s[i + L]; b[o + 1] = s[i + L + 1]; b[o + 2] = s[i + L + 2]; b[o + 3] = s[i + 2 * L + 1]; } for (const [t, d] of [[A, a], [B, b]]) { t.lock().set(d); t.unlock(); } Smoke.ready = true; }; im.src = Smoke.puffs; Smoke.puffs = null; }
+    const m = new pc.ShaderMaterial({ uniqueName: 'smoke' + (keep || ''), attributes: { aPosition: pc.SEMANTIC_POSITION, aA: pc.SEMANTIC_ATTR11, aB: pc.SEMANTIC_ATTR12, aC: pc.SEMANTIC_ATTR14 }, vertexGLSL: VS(), fragmentGLSL: FS }); m.blendType = pc.BLEND_PREMULTIPLIED; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('sm_a', A); m.setParameter('sm_b', B); m.setParameter('gd_noise', Ground.tex.noise); m.update(); Smoke.mat = m;
+    const mesh = new pc.Mesh(dev), V = [], I = []; for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4, k = .98 / Math.cos(Math.PI / 8); V.push(Math.cos(a) * k, Math.sin(a) * k, 0); if (i > 1) I.push(0, i - 1, i); } mesh.setPositions(V); mesh.setIndices(I); mesh.update();
+    vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14].map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 }))), N + SH, { usage: pc.BUFFER_DYNAMIC, data }); mi = new pc.MeshInstance(mesh, m); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; mi.drawBucket = 100; /* after all other glass and glow */ m.setParameter('sm_car', inv); m.setParameter('sm_eye', eyeC);
+    const e = new pc.Entity('smoke'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); Smoke.mi = mi; Smoke.ent = e; marks(m); for (let i = 0; i < N; i++) order[i] = i;
+  };
+
+  // ---------- rubber on the road
+  let track, trackMi; const Q = 420, tp = new Float32Array(Q * 12), tc = new Uint8Array(Q * 16), end = [null, null]; let tn = 0;
+  function marks() {
+    const t = new pc.StandardMaterial(); t.diffuseVertexColor = true; t.opacityVertexColor = true; t.opacityVertexColorChannel = 'a'; t.blendType = pc.BLEND_NORMAL; t.depthWrite = false; t.cull = pc.CULLFACE_NONE; t.gloss = 0; t.specular = new pc.Color(0, 0, 0); t.useMetalness = false; t.depthBias = -2; t.slopeDepthBias = -2; t.update(); track = new pc.Mesh(app.graphicsDevice); track.clear(true, false); const n = new Float32Array(Q * 12), I = new Uint16Array(Q * 6); for (let i = 0; i < Q; i++) { for (let j = 0; j < 4; j++) n[i * 12 + j * 3 + 1] = 1; I.set([0, 1, 2, 0, 2, 3].map(q => q + i * 4), i * 6); } track.setPositions(tp); track.setNormals(n); track.setColors32(tc); track.setIndices(I); track.update(); trackMi = new pc.MeshInstance(track, t); trackMi.castShadow = false; trackMi.cull = false; trackMi.visible = false; const g = new pc.Entity('tracks'); g.addComponent('render', { meshInstances: [trackMi], castShadows: false }); app.root.addChild(g);
+  }
+  function tracks(car) {
+    let fresh = false; for (const k of [0, 1]) { const w = car.wheels[2 + k], r = car.rot([w.x, 0, w.z]), x = car.p[0] + r[0], z = car.p[2] + r[2], a = w.on && !w.grass ? Math.min(1, w.work / 30000) * 105 : 0, e = end[k]; if (a < 4 || !w.on) { end[k] = null; continue; } if (!e) { end[k] = { x, z, l: null, a: 0 }; continue; }
       const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .28) continue; if (d > 3) { end[k] = null; continue; } const nx = -dz / d * .13, nz = dx / d * .13, H = (u, v) => car.w.ground(u, v) + .016, A = e.l || [e.x + nx, H(e.x + nx, e.z + nz), e.z + nz, e.x - nx, H(e.x - nx, e.z - nz), e.z - nz], B = [x + nx, H(x + nx, z + nz), z + nz, x - nx, H(x - nx, z - nz), z - nz];
       tp.set(A, tn * 12); tp.set([B[3], B[4], B[5], B[0], B[1], B[2]], tn * 12 + 6); for (let j = 0; j < 4; j++) { const c = tn * 16 + j * 4; tc[c] = tc[c + 1] = tc[c + 2] = 16; tc[c + 3] = j < 2 ? e.a : a; } tn = (tn + 1) % Q; end[k] = { x, z, l: B, a }; fresh = true; }
     if (fresh && track) { track.setPositions(tp); track.setColors32(tc); track.update(pc.PRIMITIVE_TRIANGLES, false); trackMi.visible = true; }
   }
-  Smoke.init = app => {
-    const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); let k = 5; const r = () => (k = k * 16807 % 2147483647) / 2147483647; // a cluster of soft blots, so that no puff is a clean disc
-    for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 15, w = 7 + r() * 9, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, w); q.addColorStop(0, 'rgba(255,255,255,.17)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, S, S); }
-    const im = g.getImageData(0, 0, S, S); for (let i = 0; i < S * S; i++) { const e = Math.max(0, 1 - Math.hypot(i % S - 31.5, (i / S | 0) - 31.5) / 31); im.data[i * 4 + 3] *= Math.min(1, e * 2.2); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; } g.putImageData(im, 0, 0);
-    const t = new pc.Texture(app.graphicsDevice, { width: S, height: S, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, name: 'smoke' }); t.setSource(c);
-    const m = new pc.StandardMaterial(); m.diffuseVertexColor = true; m.opacityMap = t; m.opacityMapChannel = 'a'; m.opacityVertexColor = true; m.opacityVertexColorChannel = 'a'; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.gloss = 0; m.specular = new pc.Color(0, 0, 0); m.useMetalness = false; m.alphaTest = 0; m.update();
-    mesh = new pc.Mesh(app.graphicsDevice); mesh.clear(true, false); const uv = new Float32Array(N * 8), nr = new Float32Array(N * 12), ix = new Uint16Array(N * 6); for (let i = 0; i < N; i++) { uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8); for (let j = 0; j < 4; j++) nr[i * 12 + j * 3 + 1] = 1; ix.set([0, 1, 2, 0, 2, 3].map(q => q + i * 4), i * 6); }
-    mesh.setPositions(pos); mesh.setNormals(nr); mesh.setUvs(0, uv); mesh.setColors32(col); mesh.setIndices(ix); mesh.update(); mi = new pc.MeshInstance(mesh, m); mi.castShadow = false; mi.cull = false; const e = new pc.Entity('smoke'); e.addComponent('render', { meshInstances: [mi], castShadows: false }); app.root.addChild(e); Smoke.mi = mi;
-    { const t = m.clone(); t.opacityMap = null; t.depthBias = -2; t.slopeDepthBias = -2; t.update(); track = new pc.Mesh(app.graphicsDevice); track.clear(true, false); const n = new Float32Array(Q * 12), I = new Uint16Array(Q * 6); for (let i = 0; i < Q; i++) { for (let j = 0; j < 4; j++) n[i * 12 + j * 3 + 1] = 1; I.set([0, 1, 2, 0, 2, 3].map(q => q + i * 4), i * 6); } track.setPositions(tp); track.setNormals(n); track.setColors32(tc); track.setIndices(I); track.update(); trackMi = new pc.MeshInstance(track, t); trackMi.castShadow = false; trackMi.cull = false; trackMi.visible = false; const g = new pc.Entity('tracks'); g.addComponent('render', { meshInstances: [trackMi], castShadows: false }); app.root.addChild(g); }
-  };
-  Smoke.step = (dt, car, body, eye, cars) => {
-    if (!mesh || !dt) return; const sp = Math.abs(car.speed), th = Math.max(0, car.load || 0), f = car.rot([0, 0, -1]), vx = car.v ? car.v[0] : f[0] * car.speed, vz = car.v ? car.v[2] : f[2] * car.speed, M = body.getWorldTransform().data, thin = Math.max(.12, 1 - sp / 19);
-    const at = q => { for (let i = 0; i < 3; i++) tmp[i] = M[i] * q[0] + M[4 + i] * q[1] + M[8 + i] * q[2] + M[12 + i]; return tmp; };
-    const blow = (n, a, g, push) => { for (let i = 0; i < n; i++) for (const q of PIPES) { const w = at(q), b = push * (.7 + R() * .6), c = Math.max(0, .5 - sp * .02), e = R() * (n > 1 ? .22 : .03) * b; puff(w[0] - f[0] * e, w[1] - e * .12, w[2] - f[2] * e, vx * c - f[0] * b + (R() - .5) * .5, .06 + R() * .22, vz * c - f[2] * b + (R() - .5) * .5, .95 + R() * .8, .06 + R() * .02, .34 + R() * .26 + push * .07, Math.min(.8, a * thin * (.75 + R() * .5)), g); } };
-    owe += dt * (7 + 13 * th) * (.35 + .65 * thin); while (owe > 1) { owe--; blow(1, .30 + .28 * th, 232 - 26 * th, .7 + th * 1.9); }
-    if (th > .55 && was < .3 && sp < 9) blow(6, .55, 178, 2.6); was += (th - was) * Math.min(1, dt * 6); // a stab at the throttle from low speed
-    if (car.shift !== shift) { if (shift !== undefined && th > .4) blow(2, .55, 170, 2.2); shift = car.shift; }
-    const burn = Math.max(0, Math.min(1, Math.max(((car.slipR || 0) - 1.15) / .75, (car.wheelspin || 0) * 2.4 - .9, (car.play || 0) * (Math.abs(car.angle || 0) - 8) / 14))); tracks(car, burn); // only when the rear tyres really slide or spin, not in every corner
-    if (burn > 0 && sp > 1) { tyre += dt * (12 + 62 * burn); while (tyre > 1) { tyre--; const w = at([R() < .5 ? -.78 : .78, .05, 1.25]); const near = R() < .45; puff(w[0], w[1] + .05, w[2], vx * (near ? .72 : .4) + (R() - .5) * 1.6, .3 + R() * .8, vz * (near ? .72 : .4) + (R() - .5) * 1.6, .9 + R() * 1.1, .34, 1.7 + R() * 1.3, (near ? .8 : .62) * burn, 226 + R() * 14); /* some of it is dragged along by the car, the rest hangs in the street */ } }
-    if (cars) for (let i = 0; i < cars.length; i++) { const s = cars[i]; if (!GAS.test(s.type) || (s.type === 'hatch' || s.type === 'suv') && s.col % 2) continue; const dx = s.x - eye.x, dz = s.z - eye.z; if (dx * dx + dz * dz > 1700) continue; const big = BIG.test(s.type), k = Math.abs(s.v || 0); if (R() > dt * (big ? 6 : 3.2) * Math.max(.25, 1 - k / 14)) continue;
-      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), l = (Sim.TYPES[s.type] || 4.6) / 2, side = big ? -.9 : .55; puff(s.x - fx * l - fz * side, (s.y || 0) + (big ? .5 : .34), s.z - fz * l + fx * side, fx * k * .3 - fx * .6, .14 + R() * .1, fz * k * .3 - fz * .6, 1 + R() * .6, .06, big ? .62 : .42, (big ? .34 : .26) * Math.max(.2, 1 - k / 13), big ? 176 : 224); }
-    let any = 0; const drag = Math.exp(-dt * 2.4);
-    for (let i = 0; i < N; i++) {
-      const o = i * 14, q = i * 12, c = i * 16; if (!(p[o + 7] > 0)) continue; p[o + 6] += dt; const t = p[o + 6] / p[o + 7]; if (t >= 1) { p[o + 7] = 0; pos.fill(0, q, q + 12); any++; continue; } any++;
-      for (let j = 0; j < 3; j++) { p[o + 3 + j] = WIND[j] + (p[o + 3 + j] - WIND[j]) * drag; p[o + j] += p[o + 3 + j] * dt; } p[o + 12] += p[o + 13] * dt;
-      const x = p[o], y = p[o + 1], z = p[o + 2], s = p[o + 8] + (p[o + 9] - p[o + 8]) * Math.sqrt(t), ex = eye.x - x, ey = eye.y - y, ez = eye.z - z, l = Math.hypot(ex, ez) || 1, d = Math.hypot(l, ey) || 1, rx = ez / l, rz = -ex / l, ux = -ex * ey / (l * d), uy = l / d, uz = -ez * ey / (l * d), C = Math.cos(p[o + 12]) * s, S = Math.sin(p[o + 12]) * s;
-      const ax = rx * C + ux * S, ay = uy * S, az = rz * C + uz * S, bx = -rx * S + ux * C, by = uy * C, bz = -rz * S + uz * C; pos[q] = x - ax - bx; pos[q + 1] = y - ay - by; pos[q + 2] = z - az - bz; pos[q + 3] = x + ax - bx; pos[q + 4] = y + ay - by; pos[q + 5] = z + az - bz; pos[q + 6] = x + ax + bx; pos[q + 7] = y + ay + by; pos[q + 8] = z + az + bz; pos[q + 9] = x - ax + bx; pos[q + 10] = y - ay + by; pos[q + 11] = z - az + bz;
-      const a = 255 * p[o + 10] * Math.min(1, t * 9) * (1 - t) * (1 - t) * Math.min(1, Math.max(0, d - .8)), g = p[o + 11]; for (let j = 0; j < 4; j++) { col[c + j * 4] = col[c + j * 4 + 1] = g; col[c + j * 4 + 2] = Math.min(255, g + 4); col[c + j * 4 + 3] = a; }
+
+  // ---------- what makes smoke
+  const place = (B, x, y, z, O) => { O[0] = B[0] * x + B[4] * y + B[8] * z + B[12]; O[1] = B[1] * x + B[5] * y + B[9] * z + B[13]; O[2] = B[2] * x + B[6] * y + B[10] * z + B[14]; return O; }; // from the car's frame to the world
+  function tyres(dt, car, B, vx, vz) {
+    const sp = Math.hypot(vx, vz), lean = full > 1 ? full : 1;
+    for (let k = 0; k < 4; k++) {
+      const w = car.wheels[k], kw = w.on && !w.grass ? w.work / 1000 : 0, T = Smoke.heat[k] += dt * (kw / 34 * (1.15 - Smoke.heat[k] * .55) - Smoke.heat[k] * (.22 + sp * .012)); if (T < 0) Smoke.heat[k] = 0;
+      const wx = w.x * 1.01, wz = w.z + car.aft + .10, now = place(B, wx, .06, wz, W), ox = at0[k * 3], oy = at0[k * 3 + 1], oz = at0[k * 3 + 2]; at0[k * 3] = now[0]; at0[k * 3 + 1] = now[1]; at0[k * 3 + 2] = now[2];
+      const rate = Math.min(1.5, kw / 42) * step(.04, .75, T); if (rate < .02) { due[k] = Math.min(due[k], .9); continue; } if (Math.hypot(now[0] - ox, now[2] - oz) > 4) continue;
+      const many = clamp(16 + 30 * Math.sqrt(rate), 0, 46) * Smoke.level / lean, side = w.x < 0 ? -1 : 1; due[k] += dt * many; const c = Math.floor(due[k]); due[k] -= c; // each puff carries its share of the smoke, so fewer puffs are thicker ones
+      for (let i = 0; i < c; i++) { const s = (i + rand()) / c, x = ox + (now[0] - ox) * s, y = oy + (now[1] - oy) * s, z = oz + (now[2] - oz) * s, b = .12 + rand() * .50, out = side * (rand() * 2.0 - .5), j = .8 + sp * .12, old = rand() < .48, /* many small ones close to the tyre, from which fewer and thicker ones carry on */ r = .13 + rand() * .07;
+        puff(x + (rand() - .5) * .16, y + rand() * .1, z + (rand() - .5) * .16, vx * b + w.tx * .30 + B[0] * out + (rand() - .5) * j, .25 + rand() * .7, vz * b + w.tz * .30 + B[2] * out + (rand() - .5) * j, old ? 3 + 2 * Math.min(1, rate) + rand() * 1.5 : .55 + rand() * .5, r, 30 / many * rate * (.7 + rand() * .6) * (old ? 1.7 : .95), .6 + T, .85 + rand() * .6, 0); }
     }
-    if (any || alive) { mesh.setPositions(pos); mesh.setColors32(col); mesh.update(pc.PRIMITIVE_TRIANGLES, false); } mi.visible = any > 0; alive = any;
+  }
+  function pipes(dt, car, B, vx, vz, cars, eye) {
+    const sp = Math.abs(car.speed), th = Math.max(0, car.load || 0), thin = Math.max(.1, 1 - sp / 17), fx = -B[8], fz = -B[10], blow = (k, m, push) => { for (let i = 0; i < k; i++) for (const q of PIPES) { const w = place(B, q[0], q[1], q[2], W), b = push * (.7 + rand() * .6), e = rand() * (k > 1 ? .22 : .03) * b; puff(w[0] - fx * e, w[1] - e * .1, w[2] - fz * e, vx - fx * b + (rand() - .5) * .3, -.05 + rand() * .15, vz - fz * b + (rand() - .5) * .3, .8 + rand() * .7, .05 + rand() * .015, m * (.7 + rand() * .6) * thin, .5, .10 + push * .03, 1); } };
+    owe += dt * (7 + 9 * th) * (.35 + .65 * thin); while (owe > 1) { owe--; if (thin > .12) blow(1, .011 + .012 * th, .8 + th * 2); } if (th > .55 && was < .3 && sp < 9) blow(4, .03, 2.8); was += (th - was) * Math.min(1, dt * 6); // a stab at the throttle from low speed
+    if (car.shift !== shift) { if (shift !== undefined && th > .4 && sp < 14) blow(2, .025, 2.4); shift = car.shift; }
+    if (cars) for (let i = 0; i < cars.length; i++) { const s = cars[i]; if (!GAS.test(s.type) || (s.type === 'hatch' || s.type === 'suv') && s.col % 2) continue; const dx = s.x - eye.x, dz = s.z - eye.z; if (dx * dx + dz * dz > 1700) continue; const big = BIG.test(s.type), k = Math.abs(s.v || 0); if (rand() > dt * (big ? 6 : 3.2) * Math.max(.25, 1 - k / 14)) continue;
+      const gx = -Math.sin(s.yaw), gz = -Math.cos(s.yaw), l = (Sim.TYPES[s.type] || 4.6) / 2, side = big ? -.9 : .55; puff(s.x - gx * l - gz * side, (s.y || 0) + (big ? .5 : .34), s.z - gz * l + gx * side, gx * (k * .6 - .8), .1 + rand() * .1, gz * (k * .6 - .8), 1 + rand() * .6, big ? .08 : .05, (big ? .045 : .016) * Math.max(.2, 1 - k / 13), .5, big ? .2 : .1, 1); }
+  }
+
+  // ---------- one step
+  Smoke.step = (dt, car, body, eye, cars) => {
+    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); tracks(car); tyres(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye);
+    // the car's frame: across, up, behind. The wake lies along the way the car moves, not along its body, and is as wide as the car looks from ahead
+    const ax = B[0], ay = B[1], az = B[2], ux = B[4], uy = B[5], uz = B[6], bx = B[8], by = B[9], bz = B[10], cx = B[12], cy = B[13], cz = B[14], dx = sp > .5 ? vx / sp : -bx, dz = sp > .5 ? vz / sp : -bz, cs = Math.abs(dx * bx + dz * bz), sn = Math.abs(dx * ax + dz * az), wide = .95 * cs + 2.2 * sn, long = 2.25 * cs + .95 * sn, S = Sky.sunDir, red = car.braking ? 1 : .1;
+    const f = car.w.ground, gust = 1 + .5 * Math.sin(clock * .7) + .3 * Math.sin(clock * 1.9 + 1), curl = Math.min(3.2, sp * .20), stir = .32 + Math.min(1.5, sp * .085), T1 = clock * 1.1, T2 = clock * 2.3; let m = n; turn = (turn + 1) % 6;
+    const cam = app.systems.camera.cameras[0], vm = cam ? cam.viewMatrix.data : null, ky = cam ? 1 / Math.tan(cam.fov * .00872665) : 1, kx = ky / (app.graphicsDevice.width / app.graphicsDevice.height); let cover = 0;
+    for (let i = 0; i < m; i++) {
+      const o = i * F, age = p[o + AGE] += dt, life = p[o + LIFE]; if (age >= life) { m--; if (i < m) { p.copyWithin(o, m * F, m * F + F); i--; } continue; }
+      let x = p[o], y = p[o + 1], z = p[o + 2], r = p[o + R]; const kind = p[o + KIND];
+      // air: wind that grows with height, the wake, two rollers behind the car's corners, eddies of two sizes
+      const rx = x - cx, ry = y - cy, rz = z - cz, back = -(rx * dx + rz * dz), acr = rx * dz - rz * dx, hy = Math.max(0, ry), a = clamp(acr / wide, -2, 2), wake = sp > .5 && back > -long ? Math.exp(-Math.max(0, back - long) * .22) * Math.exp(-a * a * .8 - hy * hy * .45) * (back > long ? .74 : .40) : 0, roll = curl * wake;
+      const wd = gust * (.35 + .65 * Math.min(1, hy * .6)); let Ux = WIND[0] * wd + vx * wake + dz * a * roll * (1 - 1.1 * hy), Uy = roll * (a * a * 1.1 - .35 + .5 * Math.exp(-(back - long) * (back - long) * 2)), Uz = WIND[2] * wd + vz * wake - dx * a * roll * (1 - 1.1 * hy);
+      { const q = stir * (.35 + wake), s1 = Math.sin(1.5 * z + T1), c1 = Math.cos(1.5 * y - T1), s2 = Math.sin(1.5 * x + T1 * .8), c2 = Math.cos(1.5 * z), s3 = Math.sin(1.5 * y + T1), c3 = Math.cos(1.5 * x), e = .55 / (1 + r * 2); Ux += q * (s1 * .6 + c1 * .5 + e * (Math.sin(4.1 * z + T2) + Math.cos(4.1 * y))); Uy += q * (s2 * .45 + c2 * .3 + e * (Math.sin(4.1 * x - T2) + Math.cos(4.1 * z))); Uz += q * (s3 * .5 + c3 * .6 + e * (Math.sin(4.1 * y + T2) + Math.cos(4.1 * x))); }
+      const drag = 1 - Math.exp(-dt * (kind ? 4.5 : clamp(1.5 / r, 1.2, 7))); p[o + VX] += (Ux - p[o + VX]) * drag; p[o + VY] += (Uy - p[o + VY]) * drag + p[o + HEAT] * dt * 1.5; p[o + VZ] += (Uz - p[o + VZ]) * drag; p[o + HEAT] *= 1 - Math.min(1, dt * 1.1);
+      x += p[o + VX] * dt; y += p[o + VY] * dt; z += p[o + VZ] * dt; r = p[o + R] = Math.sqrt(r * r + p[o + SPREAD] * (1 + .5 * wake) * dt); p[o + TURN] += p[o + SPIN] * dt / (1 + age); const g = p[o + GY] = ((i + turn) % 3 && age > dt * 2) ? p[o + GY] : f(x, z);
+      { const lo = g + Math.min(.42 * r, .5); if (y < lo) { y += (lo - y) * Math.min(1, dt * 14); if (p[o + VY] < 0) p[o + VY] *= .6; } } // it spreads over the road, not into it
+      const qx = x - cx, qy = y - cy, qz = z - cz, lx = qx * ax + qy * ay + qz * az, ly = qx * ux + qy * uy + qz * uz, lz = qx * bx + qy * by + qz * bz;
+      if (age > .12 && lx > -1.6 && lx < 1.6 && lz > -2.9 && lz < 2.9 && ly < 1.7 && ly > .2) { const hx = .93 + r * .35, hz = 2.27 + r * .35, top = (Math.abs(lz - .3) < 1.4 ? 1.22 : .82) + r * .3, px = hx - Math.abs(lx), pz = hz - Math.abs(lz), py = top - ly; if (px > 0 && pz > 0 && py > 0) { const k = Math.min(1, dt * 9); if (px < pz && px < py) { const s = lx < 0 ? -k * px : k * px; x += ax * s; z += az * s; } else if (pz < py) { const s = lz < 0 ? -k * pz : k * pz; x += bx * s; z += bz * s; } else y += k * py; } } // round the body, not through it
+      p[o] = x; p[o + 1] = y; p[o + 2] = z;
+      const near = lz > 2 ? .022 * red * step(2, 2.6, lz) / (.10 + (lz - 2.3) * (lz - 2.3) + (ly - .7) * (ly - .7) + Math.max(0, Math.abs(lx) - .7) ** 2) : 0; p[o + RED] = near;
+      // the sun and the sky that get through the other puffs and past the car: a sixth of them each frame
+      if (p[o + SUN] < 0 || (i + turn) % 6 === 0) { let s = 0, u = 0; for (let j = 0; j < m; j++) { if (j === i) continue; const w = j * F, q = p[w + R], jx = p[w] - x, jy = p[w + 1] - y, jz = p[w + 2] - z, e = q * q; if (jx * jx + jz * jz > 30) continue; const al = jx * S[0] + jy * S[1] + jz * S[2], pp = jx * jx + jy * jy + jz * jz - al * al, t = p[w + SEEN]; if (al > 0 && pp < e) s += t * (1 - pp / e) * Math.min(1, al / q); const h = jx * jx + jz * jz; if (jy > 0 && h < e) u += t * (1 - h / e) * Math.min(1, jy / q); }
+        let hit = 0; { const sx = S[0] * ax + S[1] * ay + S[2] * az, sy = S[0] * ux + S[1] * uy + S[2] * uz, sz = S[0] * bx + S[1] * by + S[2] * bz, t = clamp(-(lx * sx + (ly - .6) * sy + lz * sz), 0, 6), mx = Math.abs(lx + sx * t) - .8, my = Math.abs(ly + sy * t - .62) - .5, mz = Math.abs(lz + sz * t) - 2.1; if (t > 0) hit = 1 - step(-.15, .35, Math.max(mx, my, mz)); }
+        const a = (.72 * Math.exp(-.55 * s) + .28 * Math.exp(-.10 * s)) * (1 - .8 * hit), b = .35 + .65 * Math.exp(-.30 * u), k = p[o + SUN] < 0 ? 1 : .5; p[o + SUN] = p[o + SUN] < 0 ? a : p[o + SUN] + (a - p[o + SUN]) * k; p[o + SKY] += (b - p[o + SKY]) * k; }
+      const t = age / life, tau = p[o + M] / (r * r) * (kind ? (1 - t) * (1 - t) * Math.min(1, age * 14) : Math.min(1, age * 16) * (1 - step(.55, 1, t))); p[o + SEEN] = Math.min(6, tau);
+      // how far, how much of the picture it takes; right before the eye it fades out
+      const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez); p[o + DIST] = d; const lim = big * (1.15 - .6 * t), see = 1 - step(lim * .45, lim, r / d); let area = 0;
+      if (vm && see > 0) { const w = -(vm[2] * x + vm[6] * y + vm[10] * z + vm[14]); if (w > .2) { const sx = (vm[0] * x + vm[4] * y + vm[8] * z + vm[12]) / w * kx, sy = (vm[1] * x + vm[5] * y + vm[9] * z + vm[13]) / w * ky, qx = r / w * kx, qy = r / w * ky; area = Math.max(0, Math.min(1, sx + qx) - Math.max(-1, sx - qx)) * Math.max(0, Math.min(1, sy + qy) - Math.max(-1, sy - qy)) * .19; } }
+      const shown = tau * see > .012; if (shown) cover += area; p[o + DIST] = shown ? d : -1;
+    }
+    n = m; { const most = 1.4 * Smoke.level; full += (cover / most - full) * Math.min(1, dt * 5); big += ((cover > most ? big * most / cover : .36) - big) * Math.min(1, dt * (cover > most ? 9 : 1)); } /* more than the phone can draw: the ones right before the eye, which take the most, go first, and new ones come fewer and thicker */ Smoke.cover = cover; Smoke.count = n;
+    draw(eye, B);
   };
+  // far ones first. The order hardly changes from frame to frame, so putting it right takes few steps
+  let last = 0; const vis = new Uint8Array(N);
+  function draw(eye, B) {
+    if (last !== n) { let k = 0; vis.fill(0); for (let i = 0; i < last; i++) if (order[i] < n) { vis[order[i]] = 1; order[k++] = order[i]; } for (let i = 0; i < n; i++) if (!vis[i]) order[k++] = i; last = n; }
+    for (let i = 1; i < n; i++) { const a = order[i], d = p[a * F + DIST]; let j = i - 1; while (j >= 0 && p[order[j] * F + DIST] < d) { order[j + 1] = order[j]; j--; } order[j + 1] = a; }
+    let c = 0; if (Smoke.level > .5) for (let i = 0; i < n && c < SH; i++) { const o = i * F, r = p[o + R], d = p[o + DIST]; if (p[o + LIFE] < 2 || p[o + KIND] || p[o + SEEN] < .1 || d < 0 || d > 40) continue; const q = c++ * 12; data[q] = p[o]; data[q + 1] = p[o + 1]; data[q + 2] = p[o + 2]; data[q + 3] = r * 1.25; data[q + 5] = -1; data[q + 6] = Math.min(1.2, p[o + SEEN] * .38) * step(.15, .6, p[o + AGE]) * p[o + SUN]; data[q + 10] = p[o + GY]; } // shadows first, then the puffs
+    for (let i = 0; i < n; i++) { const o = order[i] * F, d = p[o + DIST]; if (d < 0) break; const q = c++ * 12, r = p[o + R], t = p[o + AGE] / p[o + LIFE], tau = Math.min(9, p[o + SEEN]) * (1 - step(big * (1.15 - .6 * t) * .45, big * (1.15 - .6 * t), r / d)); data[q] = p[o]; data[q + 1] = p[o + 1]; data[q + 2] = p[o + 2]; data[q + 3] = r; data[q + 4] = p[o + TURN]; data[q + 5] = p[o + LOOK] + Math.min(.99, p[o + RED]); data[q + 6] = tau * 1.25; data[q + 7] = (1 - t) * (1 - t); data[q + 8] = p[o + SUN]; data[q + 9] = p[o + SKY]; data[q + 10] = p[o + GY]; data[q + 11] = p[o + SPIN] * 7.3 + p[o + AGE] * .05; }
+    mi.instancingCount = c; mi.visible = c > 0; Smoke.drawn = c; if (!c) return; vb.unlock(0, c * 48);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) inv[j * 4 + i] = B[i * 4 + j]; inv[15] = 1; const x = eye.x - B[12], y = eye.y - B[13], z = eye.z - B[14]; for (let i = 0; i < 3; i++) eyeC[i] = x * B[i * 4] + y * B[i * 4 + 1] + z * B[i * 4 + 2];
+  }
 }
