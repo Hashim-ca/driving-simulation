@@ -93,7 +93,7 @@ h1{position:absolute;z-index:1;left:max(24px,env(safe-area-inset-left));bottom:c
 body.slide #knob::before{background:var(--hot)}.moving #tools{opacity:.72}.moving #slide,.moving #ped{opacity:.8}
 body.seat #dash{display:none}
 @keyframes here{0%,100%{background:#0000;color:#fff}45%{background:var(--hot);color:#101416}}#cam.here{animation:here 1.1s ease-in-out 3}@media (prefers-reduced-motion:reduce){#cam.here{animation:none;background:var(--hot);color:#101416}}
-#toast{position:absolute;left:50%;top:calc(var(--t) + 196px);transform:translate(-50%,-6px);background:var(--glass);border-radius:18px;padding:12px 20px 13px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;width:max-content;max-width:min(86vw,420px)}#toast.on{opacity:1;transform:translate(-50%,0)}#tA{font-weight:600;font-size:24px;line-height:1.12;font-variant-numeric:tabular-nums}#tB{font-size:16px;line-height:1.3;margin-top:3px;color:#dfe5e8;text-wrap:balance}#tB:empty{display:none}
+#toast{position:absolute;left:50%;top:calc(var(--t) + 196px);transform:translate(-50%,-6px);background:var(--glass);border-radius:18px;padding:12px 20px 13px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;width:max-content;max-width:min(86vw,420px)}#toast.on{opacity:1;transform:translate(-50%,0)}#tA{font-weight:600;font-size:24px;line-height:1.12;font-variant-numeric:tabular-nums}#tB:empty{display:none}#tB{font-size:16px;line-height:1.3;margin-top:3px;color:#dfe5e8;text-wrap:balance}#tB:empty{display:none}
 @media (orientation:portrait){#ui{--long:min(200px,calc(100vw - var(--l) - var(--r) - 172px))}#dash{left:var(--l);bottom:calc(var(--b) + var(--up) + 78px);transform:none;display:grid;grid-template-columns:auto auto;align-items:end;justify-content:start;column-gap:9px}#mph{font-size:58px}#dash small{margin:0;gap:7px}#dash i{grid-column:1/3;width:auto;margin:9px 0 0}#street{bottom:calc(var(--b) + var(--up) + 150px)}body.seat #street{bottom:calc(var(--b) + var(--up) + 78px)}}
 @media (orientation:portrait) and (max-width:374px){#ui{--map:104px;--long:calc(100vw - var(--l) - var(--r) - 144px)}#ped button{width:60px}#gas{height:156px}#brake{height:92px}#ped #slip{height:54px;padding-bottom:19px}#ped{gap:8px;padding-left:20px}#mph{font-size:48px}}
 @media (orientation:landscape){#ui::after{background:radial-gradient(ellipse 300px 230px at 50% 100%,#0c1012c0,#0c1012a0 45%,#0c101255 72%,#0c101200)}#toast{top:calc(var(--t) + 92px);left:calc(50% + 40px)}#gas{height:156px}#brake{height:92px}#ped #slip{height:54px;padding-bottom:19px}}
@@ -121,12 +121,17 @@ body.seat #dash{display:none}
   window.STAGE = v => { window.STAGE.now = v; set(v === 'done' ? '' : v); };
   window.DIED = last || '';
   if (last) document.getElementById('msg').className = 'say', document.getElementById('msg').textContent = 'Trying again. Last time your phone stopped at: ' + last;
-  addEventListener('pagehide', () => set('')); // leaving on purpose is not a crash
+  // iPhones take the graphics memory, or the whole page, from a game in the background. The place of the car is kept until the page is left on purpose, and the
+  // game starts again by itself as soon as someone looks. If that happens twice within a minute, it waits for a tap.
+  let lost = false, left = false; const tab = (k, v) => { try { return v === undefined ? sessionStorage.getItem(k) : v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch { return null; } };
+  const keep = () => { if (left && !lost) return; const p = window.PLACE && PLACE(); if (p) tab('soma.place', JSON.stringify([Date.now(), ...p])); };
+  const again = () => { if (!lost || document.hidden) return; const t = +tab('soma.lost') || 0; tab('soma.lost', String(Date.now())); if (Date.now() - t > 60000 && tab('soma.lost')) return location.reload(); WHY('Your phone took back the graphics memory. Close other tabs or apps, then tap here to go on.'); why.onclick = () => location.reload(); };
+  addEventListener('pagehide', () => { set(''); left = true; if (!lost) tab('soma.place', ''); }); addEventListener('pageshow', () => left = false); // leaving on purpose is not a crash
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); else again(); });
   let shown = 0; const bad = m => { if (shown++ < 1) WHY('Something broke: ' + m); };
   addEventListener('error', e => { if (e.message) bad(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ' ' + e.lineno + ')' : '')); });
   addEventListener('unhandledrejection', e => bad((e.reason && e.reason.message) || e.reason));
-  document.getElementById('c').addEventListener('webglcontextlost', () => WHY('Your phone took back the graphics memory. Close other tabs or apps, then reopen the game.'));
-  document.getElementById('c').addEventListener('webglcontextrestored', () => { WHY('Tap here to restart the game.'); why.onclick = () => location.reload(); });
+  document.getElementById('c').addEventListener('webglcontextlost', () => { lost = true; keep(); again(); });
   const g = document.createElement('canvas').getContext('webgl2'); if (!g) WHY('This browser has no WebGL 2, which the game needs. Try Safari or Chrome, up to date.'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
 }
 </script>
