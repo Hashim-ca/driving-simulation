@@ -285,7 +285,7 @@ def tail(s, k):
     R_([(-.3, .632), (.800, .632), (1.000, .668), (1.085, .722), (.985, .780), (.800, .812), (-.3, .822)], g, dim(INK, .55), [0, .10, .06, .03, .08, .1, 0], depth=.018, wall=INK); lightline(s, lambda x: .752 - .018 * _ss((x - .45) / .6), 1.045)
     R_([(.640, .05), (1.60, .05), (1.60, .545), (1.10, .535), (.760, .530), (.655, .530), (.640, .500)], mt, SAT, 0)                                  # the slim flank behind the wheel belongs to the dark lower part
     R_([(-.3, .362), (.560, .362), (.608, .396), (.612, .515), (.575, .548), (-.3, .542)], mt, SAT, [0, .04, .04, .03, .04, 0], depth=.020, wall=INK)
-    R_([(.270, .690), (.450, .690), (.450, .7015), (.270, .7015)], g, lin('#1f2428'), .004, depth=.022)      # the reversing lamp: a flush bar in the dark sheet, under the light
+    R_([(.075, .690), (.255, .690), (.255, .7015), (.075, .7015)], g, lin('#1f2428'), .004, depth=.022)      # the reversing lamp: a flush bar in the dark sheet, under the light, clear of the sticker on the left (src/stickers.js)
     R_([(-.3, .366), (.172, .366), (.172, .534), (-.3, .534)], mt, SAT, 0, depth=.075, dirn=(0, 1, 0), wall=INK); pipes(s, .338, .458, .090, .020, SATIN)
 def coupe(quick=False):
     k = Shell(); s = Draw(k); g, mt = 'gloss', 'matte'; SE = k.SE; m = s.m; v_ = lambda P: [(SE - a, h) for a, h in P]
