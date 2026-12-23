@@ -346,7 +346,7 @@ def coupe(quick=False):
     for f in np.arange(.50, -1.70, -.045): x = np.linspace(.50, .84, 90); z = k.N(k.top(np.stack([x, np.full(90, f)], 1)))[:, 0]; val.append((x[int(np.argmax(np.diff(z) * -1))], f))
     val = np.array(val); val[:, 0] = gaussian_filter1d(val[:, 0], 1.5, mode='nearest'); s.val = val
     s.cut(k.top, dt, s.T, lines=[val + np.stack([c * .8 * k.ku(val[:, 1]), 0 * val[:, 1]], 1) for c in (-.9, -.45, 0, .45, 1)], a=9.0, small=.012)
-    U = np.linspace(0, SE, 900); P = k.ring(np.stack([U, s.hs(U)], 1)); N = k.N(P); B = np.cross(N, np.gradient(P, axis=0)); B /= np.linalg.norm(B, axis=1)[:, None]; i = _thin(P, N, .10, 5, False); A, C, N = (P - N * .0008 + B * .004)[i], (P - N * .0008 - B * .004)[i], N[i]; eye = k.front([(X, H)])[0]; far = np.linalg.norm(P[i] - eye, axis=1) > RL + .012; ok_ = far[:-1] & far[1:]
+    U = np.linspace(0, SE, 900); P = k.ring(np.stack([U, s.hs(U)], 1)); N = k.N(P); B = np.cross(N, np.gradient(P, axis=0)); B /= np.linalg.norm(B, axis=1)[:, None]; i = _thin(P, N, .10, 5, False); A, C, N = (P - N * .0015 + B * .007)[i], (P - N * .0015 - B * .007)[i], N[i]; eye = k.front([(X, H)])[0]; far = np.linalg.norm(P[i] - eye, axis=1) > RL + .012; ok_ = far[:-1] & far[1:]
     for t in ((A[:-1], C[:-1], C[1:]), (A[:-1], C[1:], A[1:])): s.m.add(g, np.stack(t, 1)[ok_], np.stack([N[:-1], N[:-1] if t[1] is not C[1:] else N[1:], N[1:]], 1)[ok_], PAINT)
     # ---------- arches
     ip = lambda *P: (lambda th: PchipInterpolator([p[0] for p in P], [p[1] for p in P])(th))
