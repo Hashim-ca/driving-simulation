@@ -65,6 +65,9 @@ STY={ # comb, volume in mm: top, front, side, back; edge = distance over which i
  'thin':dict(comb='back',top=5,front=4,side=6,back=8,edge=.6,card='wisp',n=60,len=.028),
  'coils':dict(comb='out',top=17,front=12,side=2.5,back=5,edge=.5,card='curl',n=70,len=.013,curl=1),
  'pixie':dict(comb='side',top=20,front=24,side=10,back=13,edge=.5,card='dense',n=78,len=.050),
+ 'mid':dict(comb='part',top=20,front=19,side=15,back=21,edge=.45,card='dense',n=84,len=.062),          # to the ears, parted near the middle
+ 'fringe':dict(comb='fwd',top=20,front=26,side=6,back=9,edge=.40,card='dense',n=84,len=.052),          # combed forward over the forehead
+ 'mop':dict(comb='out',top=30,front=26,side=6,back=10,edge=.45,card='curl',n=96,len=.024,curl=1),          # curls on top, short at the sides
  'buzz':None,'bald':None,
  'long':dict(comb='part',top=12,front=8,side=11,back=14,edge=.45,card='dense',n=44,len=.06,sheet=dict(len=.30,phi=66,clear=.013,th=.013,tuck=.10)),
  'wavy':dict(comb='part',top=15,front=11,side=15,back=17,edge=.45,card='wisp',n=44,len=.06,sheet=dict(len=.20,phi=66,clear=.018,th=.016,tuck=.12,wave=.006)),
@@ -86,7 +89,7 @@ def hairpaint(S,c,curl=0,H=None):
     return C*(.62+.38*smooth(0,.35,S['e']))[:,None]
 def hairparts(c,VP,parts):
     H=Head(c,VP);out=[];st=c['style'];Y=STY[st];rng=np.random.default_rng(int(c['n'][1:])*7+1);k=H.k;hat=c.get('hat');Y=dict(Y,**c.get('hairset',{})) if Y else None;H.part=c.get('part',.02);curl=Y.get('curl',0) if Y else 0
-    H.tie=H.cen+np.array([0,.062 if st=='bun' else .035,-.118])*k if st in('pony','bun') else None;hwt=lambda P:one(len(P),'head');recs=[];hatY=None
+    H.tie=H.cen+np.array([0,.050 if st=='bun' else .035,-.098 if st=='bun' else -.118])*k if st in('pony','bun') else None;hwt=lambda P:one(len(P),'head');recs=[];hatY=None
     if hat:hatY={'cap':7.60,'beanie':7.62,'helmet':7.66,'bike':7.72,'skull':7.66}[hat['kind']]
     hl=pface.hairline(c)
     if Y:
@@ -149,6 +152,7 @@ def hairparts(c,VP,parts):
     if hat:out+=hats(c,H,hat)
     if c.get('glasses'):out+=glasses(c,H)
     if c.get('phones'):out+=headphones(c,H)
+    if c.get('buds'):out+=earbuds(c,H)
     return out
 def unit_rows(v):return v/(np.linalg.norm(v,axis=1)[:,None]+1e-9)
 def fixout(P,FF,cen):
@@ -315,6 +319,14 @@ def orient(p,L,n,sun):
         if len(f)>4:F2.append(f if nn[2]>0 else f[::-1]);continue
         near_=[P[i] for i in range(len(P)) if np.linalg.norm(P[i]-q)<.012];c0=np.mean(near_,0) if near_ else q;F2.append(f if nn@(q-c0)>0 else f[::-1])
     p.F=F2;return p
+def earbuds(c,H):
+    out=[]
+    for s in(1,-1):
+        e=H.at((s*.735,7.135,.56));P=[];FF=[]
+        for sz,o_ in(((.011,.011,.012),(.001,.0,.002)),((.0055,.022,.0055),(.002,-.012,.006))):
+            q,f,_=blob(e+np.array([s*o_[0],o_[1],o_[2]]),sz,np.eye(3),6,4,.8);FF+=[[i+len(P) for i in g] for g in f];P+=list(q)
+        out.append(Part('bud',np.array(P),FF,one(len(P),'head'),lambda S:np.tile(rgb(c['buds']),(len(S['P']),1)),{'U':np.zeros((len(P),3))},None,None,.7))
+    return out
 def headphones(c,H):
     o=c['phones'];k=H.k;out=[];eL=H.at((.76,7.12,.50));r=abs(eL[0])+.012;top=H.P[:,1].max()+.016+o.get('lift',.010);cy=eL[1];z=eL[2]+.004;pts=[];Ns=[]
     for i in range(15):a=math.pi*i/14;pts.append([math.cos(a)*(r+.004),cy+.02+(top-cy-.02)*math.sin(a)**.8,z-.004]);Ns.append([math.cos(a),math.sin(a),0])

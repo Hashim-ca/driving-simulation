@@ -56,28 +56,30 @@ def clips(c,J,sole,hold):
     def hipy(t):return base+(-1.1 if run else 1)*A*math.cos(4*math.pi*(t-mid))
     sh=lambda s:J[f'shoulder.{s}'];UA={s:(np.linalg.norm(J[f'forearm.{s}']-J[f'arm.{s}']),np.linalg.norm(J[f'hand.{s}']-J[f'forearm.{s}'])) for s in 'LR'}
     def body(kind,t):
-        w=2*math.pi;D={};walk=kind.startswith('walk');ph='phone' in kind;lf={};I=np.eye(3)
+        w=2*math.pi;D={};walk=kind.startswith('walk');call=kind=='walkcall';ph='phone' in kind or call;lf={};I=np.eye(3)
         if walk:
             RP,o,side,yaw=pelvis(t);root=np.array([o[0],hipy(t),0]);D['hips']=RP@Rx(1 if not run else 6)
             bob=math.cos(4*math.pi*(t-mid));D['spine']=Ry(-yaw*.25)@Rz(m['list']*.15*side)@Rx(m['lean']*.6+(5 if run else 0));D['chest']=Ry(yaw*(.85 if not run else 1.6))@Rz(-1.2*side)@Rx(m['lean']+(5 if run else 0)+.6*bob)
             D['neck']=Ry(yaw*.3)@Rx(m['lean']*.8+m.get('slouch',0));D['head']=Ry(yaw*.12+m['look'])@Rz(.6*side+m.get('tilt',0))@Rx(1.2+.8*bob)
             for s,q in(('L',0),('R',.5)):lf[s]=foot(s,t+q)
         else:
-            sw=math.sin(w*t);br=math.sin(w*t*(2 if not ph else 2)+.6);k=m.get('hip',1);sx=(.030+.008*sw)*k;root=np.array([sx,0,.004*math.sin(w*t+1.1)]);RP=Rz(-3.6*k)@Ry(5*k+1.5*sw);D['hips']=RP
-            D['spine']=Rz(1.2*k)@Ry(2*k)@Rx(-.5);D['chest']=Rz(1.4*k)@Ry(-1+.8*sw)@Rx(1.5+.55*br);D['neck']=Rx(2+m.get('slouch',0));D['head']=I
+            sw=math.sin(w*t);br=math.sin(w*t*(2 if not ph else 2)+.6);k=m.get('hip',1);sx=(.036+.007*sw)*k;root=np.array([sx,0,.004*math.sin(w*t+1.1)]);RP=Rz(-4.6*k)@Ry(6*k+1.5*sw);D['hips']=RP
+            D['spine']=Rz(1.6*k)@Ry(2*k)@Rx(-1.5);D['chest']=Rz(2.6*k)@Ry(-1-2*k+.8*sw)@Rx(1.5+m.get('slouch',0)*.8+.55*br);D['neck']=Rx(2+m.get('slouch',0));D['head']=I
             look=cyc(t,[(0,-4),(.14,-5),(.26,17),(.44,19),(.56,3),(.70,-19),(.86,-16)]);D['head']=Ry(look)@Rz(m.get('tilt',1.5))@Rx(1.5+1.2*math.sin(w*t+2))
             if kind=='wait':          # at the kerb: a long look up the street, then down it, weight going from foot to foot
                 look=cyc(t,[(0,-4),(.09,-46),(.27,-52),(.38,-8),(.50,44),(.70,50),(.82,6),(.91,2)]);D['neck']=Ry(look*.22)@Rx(3+m.get('slouch',0));D['head']=Ry(look)@Rz(m.get('tilt',1.5)-.05*look)@Rx(2.5+1.2*math.sin(w*t+2));D['chest']=Ry(look*.10)@D['chest']
             if kind=='talk':          # to somebody in front: nods, small turns, hands that speak
                 nod=cyc(t,[(0,0),(.05,5),(.09,0),(.14,4),(.19,0),(.46,1),(.51,6),(.56,0),(.80,2)]);look=cyc(t,[(0,-3),(.2,2),(.36,-14),(.46,3),(.62,1),(.76,12),(.86,0)]);D['head']=Ry(look)@Rz(2.5*math.sin(w*t+1))@Rx(1+nod);D['chest']=Ry(2.2*math.sin(w*t+.8))@D['chest']
             for s,sg in(('L',1),('R',-1)):
-                free=(s=='R')==(k>0);wd=.085*c['h']/1.72;lf[s]=(np.array([sg*wd+(0 if not free else sg*.02),an[s][1],-.01 if not free else .085]),0.,0.)
+                free=(s=='R')==(k>0);wd=.078*c['h']/1.72;lf[s]=(np.array([sg*wd+(0 if not free else sg*(.035+.012*abs(k))),an[s][1],-.015 if not free else .09+.03*(abs(k)-1)]),0.,0.)
             y=9
             for s in 'LR':
                 hj=RP@(J[f'thigh.{s}']-hipm)+root;f=lf[s][0];l=sum(LB[s])*(.9965);y=min(y,f[1]+math.sqrt(l*l-(f[0]-hj[0])**2-(f[2]-hj[2])**2)-hj[1])
             root[1]=y
         if ph:
-            look=2*math.sin(w*t*(1 if not walk else 1));D['neck']=D['chest']@Rx(12);D['head']=Ry(-3+.4*look)@Rx(26+(.8*math.cos(4*math.pi*(t-mid)) if walk else .8*look))@Rz(1.5)
+            if call:D['neck']=D['chest']@Rx(4);D['head']=Ry(-5+3*math.sin(w*t+.6))@Rx(3+2.2*math.sin(w*2*t+1))@Rz(3)
+            look=2*math.sin(w*t*(1 if not walk else 1));
+            if not call:D['neck']=D['chest']@Rx(12);D['head']=Ry(-3+.4*look)@Rx(26+(.8*math.cos(4*math.pi*(t-mid)) if walk else .8*look))@Rz(1.5)
         D['shoulder.L']=D['shoulder.R']=D['chest']
         P={'hips':root+D['hips']@(J['hips']-hipm)}
         for n in('spine','chest','neck','head','shoulder.L','shoulder.R'):P[n]=P[PAR[n]]+D[PAR[n]]@(J[n]-J[PAR[n]])
@@ -85,7 +87,7 @@ def clips(c,J,sole,hold):
             for s,sg in(('L',1),('R',-1)):D[f'shoulder.{s}']=D['chest']@Rz(sg*.5*br)
         # eyes and lids: soft lids, a blink in the standing clips, looking down at a phone
         lid=m.get('lid',0.);ed=0.
-        if ph:lid=15;ed=11
+        if ph and not call:lid=15;ed=11
         if not walk:
             tt=t*96
             for f0 in((32,84) if not ph else (52,)):lid=max(lid,33*max(0,1-abs(tt-f0)/3.4))
@@ -99,10 +101,17 @@ def clips(c,J,sole,hold):
         # arms
         for s,sg in(('L',1),('R',-1)):
             Sj=P[f'shoulder.{s}']+D[f'shoulder.{s}']@(J[f'arm.{s}']-J[f'shoulder.{s}']);h=hold.get(s)
+            pk=c.get('_pocket',{}).get(s) if kind in('idle','wait') and not h else None
+            if pk:          # the wrist lies in the mouth of the pocket, the hand is inside the cloth
+                W_=P[pk['b']]+D[pk['b']]@(pk['p']-J[pk['b']]);L=sum(UA[s])*.985;d=W_-Sj
+                if np.linalg.norm(d)>L:W_=Sj+unit(d)*L
+                E=ik(Sj,W_,*UA[s],np.array([sg*.55,-.35,-1.]));D[f'arm.{s}']=between(J[f'forearm.{s}']-J[f'arm.{s}'],E-Sj);B_=between(D[f'arm.{s}']@(J[f'hand.{s}']-J[f'forearm.{s}']),W_-E)@D[f'arm.{s}']
+                R=frame(D[pk['b']]@pk['u'],D[pk['b']]@pk['n'])@frame(J[f'hand.{s}']-J[f'forearm.{s}'],np.array([-sg*1.,0,0])).T;D[f'forearm.{s}']=B_;D[f'hand.{s}']=R;continue
             if h and (h['kind']=='cup' or (h['kind']=='phone' and ph)):
                 # put the held thing where it is used, then solve the arm to the hand
                 if h['kind']=='phone':
                     ey=P['head']+D['head']@(h['eye']-J['head']);tgt_=P['chest']+D['chest']@(np.array([-.035,.0,.0]))+np.array([0,(ey[1]-P['chest'][1])-.33*c['h']/1.72,(ey[2]-P['chest'][2])+.235*c['h']/1.72])
+                    if call:tgt_=P['chest']+D['chest']@np.array([-.09,0,0])+np.array([0,(ey[1]-P['chest'][1])-.13*c['h']/1.72,(ey[2]-P['chest'][2])+.33*c['h']/1.72])
                     if walk:tgt_[1]+=.004*math.cos(4*math.pi*(t-mid)-.7)
                     nn=unit(ey-tgt_);up=unit(np.array([.10,1,0])-nn*(np.array([.10,1,0])@nn))
                 elif 'bar' in h:tgt_,up=h['bar'][0],unit(h['bar'][1]);nn=unit(np.array([0,-.75,.66]));nn=unit(nn-up*(nn@up))
@@ -120,22 +129,23 @@ def clips(c,J,sole,hold):
                 if walk:
                     a=(t+(.5 if s=='L' else 0));sw=math.cos(w*(a-.02));el=math.cos(w*(a-.07));am=m['arm']*(.38 if h and h['kind']=='side' else 1)
                     if run:fl=-8+30*sw;eb=78+10*el;inn=sg*-22*(.5+.5*sw);ab=sg*7
-                    else:fl=1+am*sw*(1. if sw<0 else 1.05);eb=6+11*(1+el)*am/19;inn=-sg*5*(.5+.5*sw);ab=sg*(1.5+.8*abs(sw)+m.get('ab',0)+(4 if h and h['kind']=='side' else 0))
+                    else:fl=1+am*sw*(1. if sw<0 else 1.05);eb=6+11*(1+el)*am/19;inn=-sg*5*(.5+.5*sw);ab=sg*(1.5+.8*abs(sw)+m.get('ab',0)+(4 if h and h['kind']=='side' else 0)+(5 if h and h.get('lap') else 0));eb+=14 if h and h.get('lap') else 0
                     D[f'arm.{s}']=D[f'shoulder.{s}']@Ry(sg*0)@Rz(ab)@Rx(-fl);D[f'forearm.{s}']=D[f'arm.{s}']@Ry(inn)@Rx(-eb);D[f'hand.{s}']=D[f'forearm.{s}']@Rx(-3-5*math.cos(w*(a-.16)))
                 else:
                     q=m.get('pose','down');lag=.6*math.sin(w*t-.5+sg)
                     fl,eb,inn,ab=(2+lag,9+lag,-sg*4,sg*(2.5+m.get('ab',0)))
                     if kind=='talk' and not(h and h['kind']=='side') and not(c.get('tote') and h):
                         e=cyc(t,[(0,0),(.06,.7),(.12,1),(.18,.72),(.24,1.),(.31,.55),(.38,.08),(.50,.0),(.60,.25),(.68,.75),(.74,.5),(.80,.7),(.88,.1)] if s=='R' else [(0,.1),(.10,.35),(.2,.42),(.32,.1),(.5,.0),(.62,.8),(.70,1.),(.76,.75),(.82,.95),(.90,.3)]);e=max(e,0)*(.8 if h else 1);fl,eb,inn,ab=fl+14*e,eb+70*e,-sg*(4+16*e+8*math.sin(6*math.pi*t)*e),sg*(2.5+m.get('ab',0)+7*e)
-                    if h and h['kind']=='side':ab+=sg*3.5
+                    if h and h['kind']=='side':ab+=sg*3.5;fl,eb,ab=(fl+4,eb+15,ab+sg*5) if h.get('lap') else (fl,eb,ab)
                     if q=='hip' and s=='R':fl,eb,inn,ab=(-6,10,-sg*2,sg*2)
                     D[f'arm.{s}']=D[f'shoulder.{s}']@Rz(ab-1.0*sg*0)@Rx(-fl);D[f'forearm.{s}']=D[f'arm.{s}']@Ry(inn)@Rx(-eb);D[f'hand.{s}']=D[f'forearm.{s}']@Rx(-4)
         return D,P['hips'],P
-    kinds=['walk','idle']+([] if run or c.get('stroller') else ['talk'])+['wait']+(['phone','walkphone'] if hold.get('R',{}).get('kind')=='phone' else []);out={}
+    kinds=['walk','idle']+([] if run or c.get('stroller') else ['talk'])+['wait']+(['phone','walkphone','walkcall'] if hold.get('R',{}).get('kind')=='phone' else []);out={}
     for k in kinds:
         if k.startswith('walk'):n=17 if run else 24;st_=1
         else:n=96;st_=4
         out[k]=[(f,)+body(k,(f/n)%1)[:2] for f in range(0,n+1,st_)]
+        for _,D,_r in out[k]:D['prop']=D[PAR['prop']]
     return out,v/T,foot
 def rig(c,J,CL):
     arm=bpy.data.armatures.new('rig');ao=bpy.data.objects.new('rig',arm);bpy.context.scene.collection.objects.link(ao);bpy.context.view_layer.objects.active=ao;bpy.ops.object.select_all(action='DESELECT');ao.select_set(True)
