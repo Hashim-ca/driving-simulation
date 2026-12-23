@@ -182,7 +182,7 @@ const Look = {}; window.Look = Look;
     // the cars that drive nearby
     near.length = 0; for (const s of Sim.cars) if (s.type !== 'lrv' && Math.abs(s.x - x) + Math.abs(s.z - z) < 42 && near.length < S.DYN) near.push(s); { const f = new Float32Array(S.dynD), b = new Int8Array(S.dynD), u = new Uint8Array(S.dynD); let k = 0; for (const s of near) shell(s, S.colour(s), (X, Y, Z, a, c, d, col) => { f[k * 5] = X; f[k * 5 + 1] = Y; f[k * 5 + 2] = Z; b[k * 20 + 12] = a * 127; b[k * 20 + 13] = c * 127; b[k * 20 + 14] = d * 127; for (let q = 0; q < 3; q++) u[k * 20 + 16 + q] = Math.sqrt(col[q]) * 255; u[k * 20 + 19] = SHELL * 40; k++; }); S.dn = near.length; S.prim2.count = S.dn * SHELLI.length; if (S.dn) { new Uint8Array(S.dvb.lock()).set(u); S.dvb.unlock(); } }
     if (all === undefined && Look.sides < 1 && beat++ & 1) return;
-    for (let k = all ? 6 : Math.max(1, Look.sides); k > 0; k--) { const i = S.face, p = S.pass[i]; S.face = (i + 1) % 6; p.colorOps.genMipmaps = i === 5; Look.C.set([x, y, z, y - EYE], i * 4); p.render(); } // the blurred copies are made once per round
+    if (all) S.face = 0; for (let k = all ? 6 : Math.max(1, Look.sides); k > 0; k--) { const i = S.face, p = S.pass[i]; S.face = (i + 1) % 6; p.colorOps.genMipmaps = i === 5; Look.C.set([x, y, z, y - EYE], i * 4); p.render(); } // the blurred copies are made once per round
   };
 
   // ---------- glow round lit lamps, one draw for all

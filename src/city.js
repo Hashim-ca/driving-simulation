@@ -175,13 +175,14 @@ const City = {};
   // A big mesh keeps its triangles sorted by squares of CELL metres, so that main.js (Seen) can have only the squares drawn that are in sight: same picture, same
   // number of draw calls, far fewer triangles. m.cells: box (centre, half sizes), first index and count of each square
   const CELL = 24; const sorted = (m, P, I, c) => {
-    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, k = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL) * 4096 + Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL); let n = at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } id[i] = n; const o = L[n]; o.n++; for (const v of [p, q, r]) for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < o.lo[j]) o.lo[j] = w; if (w > o.hi[j]) o.hi[j] = w; } }
+    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, u = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL), w = Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL), k = ((u >> 2) * 4096 + (w >> 2)) * 16 + (u & 3) * 4 + (w & 3); let n = at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } id[i] = n; const o = L[n]; o.n++; for (const v of [p, q, r]) for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < o.lo[j]) o.lo[j] = w; if (w > o.hi[j]) o.hi[j] = w; } }
     if (L.length < 2) return; const O = L.slice().sort((x, y) => x.k - y.k), b = new Uint32Array(c); let f = 0; for (const o of O) { o.first = o.to = f; f += o.n * 3; } for (let i = 0; i < t; i++) { const o = L[id[i]]; b[o.to++] = a[i * 3]; b[o.to++] = a[i * 3 + 1]; b[o.to++] = a[i * 3 + 2]; } a.set(b);
-    m.cells = O.map(({ lo, hi, first, n }) => ({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2, first, n: n * 3 }));
+    const box = ({ lo, hi }) => ({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2 }); m.cells = O.map(o => Object.assign(box(o), { first: o.first, n: o.n * 3 }));
+    m.blocks = []; let B = null; O.forEach((o, i) => { const id = Math.floor(o.k / 16); if (!B || B.id !== id) m.blocks.push(B = { id, from: i, to: i, lo: o.lo.slice(), hi: o.hi.slice() }); B.to = i + 1; for (let j = 0; j < 3; j++) { B.lo[j] = Math.min(B.lo[j], o.lo[j]); B.hi[j] = Math.max(B.hi[j], o.hi[j]); } }); m.blocks = m.blocks.map(q => Object.assign(box(q), { from: q.from, to: q.to })); // 4 x 4 squares: a whole block out of sight is one look
   };
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { if (c > 4500) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
     m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
@@ -192,11 +193,18 @@ const City = {};
     return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]], data, n, P, B.i, keep), mat);
   };
 
+  // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
+  City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
+    const L = new Map(); for (const [k, B] of bufs) { if (!B.i.length) { bufs.delete(k); continue; } const [n, i, j] = k.split('|'), at = (+i + 8) * 2 + (+j + 8 & 1) + (+j + 8 >> 1) * 64; if (!L.has(n)) L.set(n, []); L.get(n).push([at, k]); }
+    for (const [n, T] of L) { T.sort((a, b) => a[0] - b[0]); let A = null; for (const [, k] of T) { const B = bufs.get(k), m = B.p.length / 3; bufs.delete(k); if (A && A.p.length / 3 + m > 65000) { yield [n, A]; A = null; } if (!A) { A = B; continue; }
+      const o = A.p.length / 3; A.t.room((o + m) * W); A.t.length = o * W; for (const [q, w] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) { const a = A[q], b = B[q]; a.room((o + m) * w); a.a.set(b.a.subarray(0, Math.min(b.length, m * w)), o * w); a.length = (o + m) * w; } const I = A.i, J = B.i, e = I.length; I.room(e + J.length); for (let q = 0; q < J.length; q++) I.a[e + q] = J.a[q] + o; I.length = e + J.length; City.freeBuf(B); }
+      if (A) yield [n, A]; }
+  };
   function* finish(app, d) {
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
-    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const k of [...bufs.keys()]) {
-      const B = bufs.get(k); bufs.delete(k); if (!B.i.length) continue; const n = k.split('|')[0], mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', /^(plain|two|leaf|text2glass|wire)$/.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
+    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of City.packs(bufs)) {
+      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', /^(plain|two|leaf|text2glass|wire)$/.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
     const std = (f) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; f && f(m); m.update(); return m; };
