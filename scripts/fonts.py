@@ -6,7 +6,7 @@ SRC = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__))
 ASCII = ''.join(map(chr, range(32, 127))); UI = ASCII + '\u00a0©·–—‘’“”…×→←↑↓éêñōệü'; SIGN = ASCII + '\u00a0’·–éêñ'
 # name of the file: (package, weight, letters)
 SET = {
-  'barlow-500': ('barlow', 500, UI), 'barlow-600': ('barlow', 600, UI), 'barlow-title': ('barlow', 300, 'SoMa Drive'),
+  'barlow-500': ('barlow', 500, UI), 'barlow-600': ('barlow', 600, UI),
 }
 CAPS = ''.join(c for c in ASCII if not c.islower()) + '\u00a0’·–'
 SET.update({
