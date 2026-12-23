@@ -17,7 +17,7 @@ const Sky = {}; window.Sky = Sky;
   // ---------- atmosphere (red, green, blue at 680, 550, 440 nm); clear winter air with a light haze
   const RG = 6371e3, RT = 6451e3, HR = 8000, HM = 1200, AOD = .07, G = .76, BR = [5.8e-6, 13.5e-6, 33.1e-6], BO = [.65e-6, 1.88e-6, .085e-6], BM = [680, 550, 440].map(l => AOD * Math.pow(l / 550, -1.2) / HM);
   // camera: exposure of the sunlight, and white balance most of the way to neutral for sun + sky together
-  const EXPO = 7.2, WB = [.86, 1.02, 1.20], K = WB.map(v => v * EXPO), HAZE = 1.55e-4; // HAZE: extinction per metre, about 25 km visibility
+  const EXPO = 7.2, WB = [.86, 1.02, 1.20], K = WB.map(v => v * EXPO), HAZE = 3.6e-4; // HAZE: extinction per metre, a mild winter haze of about 11 km
   const phaseR = c => .75 * (1 + c * c) / (4 * Math.PI), phaseM = c => 3 / (8 * Math.PI) * (1 - G * G) * (1 + c * c) / ((2 + G * G) * Math.pow(1 + G * G - 2 * G * c, 1.5));
   const NA = 48, NE = 32, LR = new Float32Array(NA * NE * 3), LM = new Float32Array(NA * NE * 3); // sky tables: azimuth from the sun 0..180, elevation 0..90 (squared spacing)
   let SUNLIGHT;
@@ -107,7 +107,8 @@ const Sky = {}; window.Sky = Sky;
   const TONE = `
     vec3 toneMap(vec3 color) {
       vec3 x = max(vec3(0.0), color * getExposure()); x = x * (1.0 + x / 60.0) / (1.0 + 0.90 * x); x = min(x, vec3(1.0));
-      return mix(x, x * x * (3.0 - 2.0 * x), 0.46);
+      x = mix(x, x * x * (3.0 - 2.0 * x), 0.56); float l = dot(x, vec3(0.2126, 0.7152, 0.0722));
+      return clamp(mix(vec3(l), x, 1.10) * mix(vec3(0.985, 1.0, 1.03), vec3(1.018, 1.0, 0.972), smoothstep(0.04, 0.55, l)), 0.0, 1.0); // a little more colour, cool shadows, warm lights
     }`;
   const VS = `
     attribute vec3 aPosition; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec3 vDir; varying float vEye;

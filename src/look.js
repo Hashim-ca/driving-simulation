@@ -33,16 +33,16 @@ const Look = {}; window.Look = Look;
         lkLamp = 1.0;
       #endif
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
-      lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * step(vObj.y, 0.9); // bright metal among the dull parts: wheels
+      lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
     }`;
   const NORMAL = `
     void getNormal() {
       dNormalW = dVertexNormalW; vec3 a = dFdx(vNormalW), b = dFdy(vNormalW); lkVar = min(0.10, 0.45 * (dot(a, a) + dot(b, b))); // a bend smaller than a pixel spreads the highlight, so that thin glints do not crawl
-      lkAO = mix(0.34, 1.0, smoothstep(-0.20, 0.72, vObj.y + 0.42 * dNormalW.y));
+      lkAO = mix(0.34, 1.0, smoothstep(-0.28, 0.55, vObj.y + 0.42 * dNormalW.y));
       #if LK == 1
-        lkAO *= mix(1.0, 0.42, LKIN * step(abs(vObj.x), 0.66) * smoothstep(0.30, 0.36, vObj.y) * (1.0 - smoothstep(0.78, 1.25, vObj.y) * 0.55)); // the cabin gets its light through the windows only
+        lkAO *= mix(1.0, 0.60, LKIN * step(abs(vObj.x), 0.66) * smoothstep(0.30, 0.36, vObj.y) * (1.0 - smoothstep(0.78, 1.25, vObj.y) * 0.55)); // the cabin gets its light through the windows only
       #endif
     }`;
   const GLOSS = `
@@ -55,7 +55,7 @@ const Look = {}; window.Look = Look;
       #endif
       dGlossiness = lkSoft(g);
     }`;
-  const METAL = `void getMetalness() { dMetalness = max(lkMetal * 0.80, lkRim * 0.92);
+  const METAL = `void getMetalness() { dMetalness = max(lkMetal * 0.55, lkRim * 0.92);
       #if LK == 3
         dMetalness = 0.85 * smoothstep(0.25, 0.5, min(dAlbedo.r, min(dAlbedo.g, dAlbedo.b)));
       #endif
@@ -69,8 +69,9 @@ const Look = {}; window.Look = Look;
       dEmission = vec3(0.0);
       #if LK == 0 || LK == 3
         vec3 c = clamp(vVertexColor.rgb, 0.0, 1.0); float lo = min(c.g, c.b), white = step(0.93, min(c.r, lo)), red = step(0.6, c.r) * step(c.g, 0.4), dim = step(0.3, c.r) * step(c.r, 0.6) * step(c.g, 0.1);
-        float f = saturate(dot(dNormalW, dViewDirW)); f = 0.55 + 0.9 * f * f; // brightest seen straight on
-        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + c * red * LKREAR + c * dim * 0.25 * LKREAR);
+        float f = saturate(dot(dNormalW, dViewDirW)); f = 0.45 + 1.1 * f * f; // brightest seen straight on
+        vec2 q = vObj.xy * 130.0, w = fwidth(q); q = cos(q * 6.2832); f *= 1.0 + 0.28 * q.x * q.y * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); // a row of diodes under the lens
+        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + vec3(1.0, 0.012, 0.010) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR + c * dim * 0.25 * LKREAR);
       #endif
     }`;
   const FRESNEL = `
@@ -87,14 +88,14 @@ const Look = {}; window.Look = Look;
       float road = max(0.03, vObj.y) / max(-r.y, 0.001), t = min(min(road, 13.0 / max(length(r.xz), 0.05)), 40.0);
       vec3 dx = dFdx(r), dy = dFdy(r); float lod = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7);
       vec3 c = textureLod(mir_map, r * t + o, clamp(lod, 0.0, LKSIZE - 1.0)).rgb;
-      float dark = r.y < 0.0 ? mix(0.22, 1.0, smoothstep(0.0, 1.5, road)) : 1.0; // the car shades the road beside it
+      float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, road)) : 1.0; // the car shades the road beside it
       return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45));
     }
     void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`;
 
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n` + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.y ? 1 : 0)}\n` + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     m.useMetalness = true; m.diffuseVertexColor = true; m.metalness = .5; m.gloss = kind === 'matte' ? .3 : .9; m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = 1; m.shaderChunksVersion = '2.24';
     c.set('litUserDeclarationPS', def + DECL); c.set('litUserDeclarationVS', VARY); c.set('litUserMainEndVS', OBJ.replace('LKY', F(o.y || 0)));
     for (const [k, v] of [['diffusePS', ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', src.get('ambientPS').replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO')]]) c.set(k, v);
@@ -118,18 +119,18 @@ const Look = {}; window.Look = Look;
       vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
       if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)) * 1.15; float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
-        vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skyFarSun(vP, n), shut = 1.0;
-        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.085, 0.084, 0.082), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); }
+        vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skyFarSun(vP, n);
+        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); }
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
           float h = vP.y - city.a, shop = 1.0 - smoothstep(3.9, 4.1, h); vec2 g = vec2(dot(vP.xz, vec2(-n.z, n.x)) / mix(3.1, 4.6, shop), h / 3.9), w = fwidth(g) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
-          al = mix(al, vec3(0.022, 0.026, 0.03), glass); refl = skyHaze(r) * glass * (0.08 + 0.7 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+          al = mix(al, vec3(0.022, 0.026, 0.03), glass); refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
         }
         else if (kind < 3.5) { al *= 0.65 + 0.7 * fract(sin(dot(floor(vP * 1.6), vec3(12.99, 78.23, 37.72))) * 43758.5); lit = max(lit, 0.35 * step(city.r, vP.y)); }
         float sun = kind > 2.5 && kind < 3.5 ? 0.35 + 0.45 * max(0.0, dot(n, sky_sun.xyz)) : max(0.0, dot(n, sky_sun.xyz));
         c = al * (sky_sunRGB * sun * lit + sky_amb * skyOpen(vP, n) * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
-      gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), 1.0);
+      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.66); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), 1.0);
     }`;
 
   Look.init = (a, small) => {
@@ -139,9 +140,9 @@ const Look = {}; window.Look = Look;
   };
 
   Look.build = function* (cars, colour) {
-    const V = [], N = [], C = [], cells = new Map(), CELL = 48, tall = [], q8 = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(v) * 255))); let into; // positions, normals, colours; triangles by city cell
+    const V = new City.Col(), N = new City.Col(Int8Array), C = new City.Col(Uint8Array), cells = new Map(), CELL = 48, tall = [], q8 = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(v) * 255))); let into; // positions, normals, colours; triangles by city cell
     const at = (x, z) => { const k = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); into = cells.get(k); if (!into) cells.set(k, into = { x: (Math.floor(x / CELL) + .5) * CELL, z: (Math.floor(z / CELL) + .5) * CELL, i: [] }); return into; };
-    const v = (x, y, z, a, b, c, col, kind) => { V.push(x, y, z); N.push(a, b, c); C.push(q8(col[0]), q8(col[1]), q8(col[2]), kind * 40); return V.length / 3 - 1; }, tri = (...i) => into.i.push(...i), lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(w => Math.pow(w / 255, 2.2));
+    const v = (x, y, z, a, b, c, col, kind) => { V.push(x, y, z); N.push(Math.round(a * 127), Math.round(b * 127), Math.round(c * 127)); C.push(q8(col[0]), q8(col[1]), q8(col[2]), kind * 40); return V.length / 3 - 1; }, tri = (...i) => into.i.push(...i), lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(w => Math.pow(w / 255, 2.2));
     // sky box, always drawn last
     { const s = 10; for (let i = 0; i < 8; i++) v(i & 1 ? s : -s, i & 2 ? s : -s, i & 4 ? s : -s, 0, 1, 0, [0, 0, 0], SKY); } const box = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3, 2, 3, 7, 2, 7, 6, 0, 4, 5, 0, 5, 1];
     // ground, following the hills
@@ -153,8 +154,8 @@ const Look = {}; window.Look = Look;
     // crowns
     for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : t.warm > .35 ? [.20, .11, .04] : [.055, .075, .028], k = v(t.x, y + h, t.z, 0, 1, 0, col, CROWN); v(t.x, y - h, t.z, 0, -1, 0, col, CROWN); for (let i = 0; i < 6; i++) { const a = i * 1.0472 + t.yaw, c = Math.cos(a), s = Math.sin(a), w = r * (.86 + .28 * ((i * 7 + t.r * 13) % 1)); v(t.x + c * w, y + h * .12 * (i % 2 ? 1 : -1), t.z + s * w, c * .9, .35, s * .9, col, CROWN); } for (let i = 0; i < 6; i++) tri(k, k + 2 + i, k + 2 + (i + 1) % 6, k + 1, k + 2 + i, k + 2 + (i + 1) % 6); if (!palm && t.h > 4) { const w = .16, b = v(t.x - w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x + w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, t.y, t.z - w, 1, 0, 0, [.10, .085, .07], SHELL); v(t.x, t.y, t.z + w, 1, 0, 0, [.10, .085, .07], SHELL); tri(b, b + 1, b + 2, b + 3, b + 4, b + 2); } } yield;
     for (const s of cars) { at(s.x, s.z); const k = V.length / 3; shell(s, colour(s), (x, y, z, a, b, c, col) => v(x, y, z, a, b, c, col, SHELL)); for (const i of SHELLI) into.i.push(k + i); } yield;
-    const n = V.length / 3, D = new ArrayBuffer(n * 20), f = new Float32Array(D), b = new Int8Array(D), u = new Uint8Array(D); for (let i = 0; i < n; i++) { f[i * 5] = V[i * 3]; f[i * 5 + 1] = V[i * 3 + 1]; f[i * 5 + 2] = V[i * 3 + 2]; for (let q = 0; q < 3; q++) b[i * 20 + 12 + q] = Math.round(N[i * 3 + q] * 127); for (let q = 0; q < 4; q++) u[i * 20 + 16 + q] = C[i * 4 + q]; } yield;
-    const fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }]), vb = new pc.VertexBuffer(dev, fmt, n, { data: D }), list = [...cells.values(), ...tall].map(c => ({ x: c.x, z: c.z, r: tall.includes(c) ? 420 : 150, i: Uint32Array.from(c.i) })), CAP = 60000, I = new Uint32Array(CAP);
+    const n = V.length / 3, D = new ArrayBuffer(n * 20), f = new Float32Array(D), b = new Int8Array(D), u = new Uint8Array(D); { const P = V.a, Q = N.a, K = C.a; for (let i = 0; i < n; i++) { for (let q = 0; q < 3; q++) { f[i * 5 + q] = P[i * 3 + q]; b[i * 20 + 12 + q] = Q[i * 3 + q]; } for (let q = 0; q < 4; q++) u[i * 20 + 16 + q] = K[i * 4 + q]; } V.free(); N.free(); C.free(); } yield;
+    const fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }]), vb = new pc.VertexBuffer(dev, fmt, n, { data: D }), list = [...cells.values(), ...tall].map(c => ({ x: c.x, z: c.z, r: tall.includes(c) ? 420 : 115, i: Uint32Array.from(c.i) })), CAP = 60000, I = new Uint32Array(CAP);
     // which ground is road, kerbed or grass: one byte per 1.5 m
     const sw = 916, sh = 416, sx = -350, sz = -300, SS = 1.5, surf = new Uint8Array(sw * sh); for (let j = 0; j < sh; j++) { for (let i = 0; i < sw; i++) surf[j * sw + i] = City.surf(sx + (i + .5) * SS, sz + (j + .5) * SS) * 127; if (!(j & 63)) yield; }
     const st = Tex.sent(new pc.Texture(dev, { name: 'mirror ground', width: sw, height: sh, format: pc.PIXELFORMAT_R8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [surf] })); dev.scope.resolve('mir_surf').setValue(st); dev.scope.resolve('mir_surfR').setValue([sx, sz, 1 / (sw * SS), 1 / (sh * SS)]);
@@ -189,7 +190,7 @@ const Look = {}; window.Look = Look;
   function glows() {
     const D = new Float32Array(MAXG * 4 * 9), idx = new Uint16Array(MAXG * 6); for (let i = 0; i < MAXG; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     const mesh = new pc.Mesh(dev), vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_FLOAT32 }]), MAXG * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXG * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
-    const m = new pc.ShaderMaterial({ uniqueName: 'lampGlow', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec2 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec2 vU; varying vec4 vC; void main(void) { vU = aUv; vC = aCol; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: 'varying vec2 vU; varying vec4 vC; void main(void) { float r = dot(vU, vU), k = max(0.0, 1.0 - r); k *= k; gl_FragColor = vec4(vC.rgb * (0.55 * k * k + 0.45 * k * k * k * k * k), 1.0); }' });
+    const m = new pc.ShaderMaterial({ uniqueName: 'lampGlow', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec2 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec2 vU; varying vec4 vC; void main(void) { vU = aUv; vC = aCol; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: 'varying vec2 vU; varying vec4 vC; void main(void) { float r = dot(vU, vU), k = max(0.0, 1.0 - r); k *= k; gl_FragColor = vec4(vC.rgb * (0.4 * k * k + 0.6 * k * k * k * k), 1.0); }' });
     m.blendType = pc.BLEND_ADDITIVE; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.update(); const mi = new pc.MeshInstance(mesh, m); mi.cull = false; mi.drawOrder = 5; const e = new pc.Entity('glow'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); glow = { D, vb, mesh, e, n: 0 };
   }
   // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
@@ -200,6 +201,6 @@ const Look = {}; window.Look = Look;
 
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
-    let s = 0; for (const [d, w] of [[4, .3], [12, .4], [26, .3]]) s += Sky.sunny(eye.x + f.x * d, eye.z + f.z * d) * w; const want = 1.26 - .30 * s; expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .9)); app.scene.exposure = expo;
+    let s = 0; for (const [d, w] of [[4, .3], [12, .4], [26, .3]]) s += Sky.sunny(eye.x + f.x * d, eye.z + f.z * d) * w; const want = 1.48 - .50 * s; expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .9)); app.scene.exposure = expo;
   };
 }
