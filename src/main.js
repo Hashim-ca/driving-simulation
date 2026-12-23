@@ -294,7 +294,9 @@
   // second for two seconds, or below 20 for one, take the next step down; a phone held at 30 by its battery saver is left alone. When fewer pixels did
   // not help, the processor is the brake: the pixels are given back and the steps that save its work come first. The last two steps are only for less than
   // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
-  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
+  // A phone that has shown 60 and then stays between 27 and 52 for four seconds has grown warm: an eighth fewer pixels each way, twice at most and never below
+  // 1.5 per point, which the eye hardly finds. If that does not help (the battery saver holds it at 30), they come back and the next try waits four times as long.
+  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
   function recall() { // what this phone needed the last three days it is given from the start
     try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } calm(); } catch { }
   }
@@ -304,7 +306,11 @@
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
     const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far])), px = s => s[0] === 'px';
     if (p.back) { const b = p.back; p.back = 0; if (mean > 37 && mean > p.was * .88) { g.maxPixelRatio = b; p.cpu = 1; p.left = [...p.left.filter(s => !px(s)), ['px', .75], ...p.left.filter(px)]; p.bad = 1; p.rest = .3; keep(); return; } }
-    p.good = mean < 17.8 ? p.good + 1 : 0; if (p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
+    if (mean < 18.2) p.quick = 1; if (p.wait > 0) p.wait--; p.good = mean < 17.8 ? p.good + 1 : 0;
+    if (p.from) { const b = p.from; p.from = 0; if (mean > 18.5 && mean > p.was * .9) { g.maxPixelRatio = b; p.soft--; p.wait = p.span; p.span *= 4; p.rest = .7; return; } }
+    if (p.soft && p.good > 89 && !p.ease) { p.ease++; p.soft--; p.good = 0; p.rest = .7; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .875); return; }
+    { const r = Math.min(g.maxPixelRatio, devicePixelRatio || 1), k = r * .875; p.slow = p.quick && mean > 19 && mean <= 37 ? p.slow + 1 : 0; if (p.slow > 3 && !p.wait && p.soft < 2 && k >= 1.5) { p.from = r; p.was = mean; p.soft++; p.slow = p.bad = 0; p.rest = .7; g.maxPixelRatio = k; return; } }
+    if (!p.soft && p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
     p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
     const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
     if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; calm(); keep();
@@ -331,9 +337,40 @@
     finally { for (const [m, [v, c]] of was) { m.visible = v; m.cull = c; } }
   }
 
+  // How the finished picture leaves the graphics chip. A phone's chip draws in small tiles and is fast as long as it may skip what is hidden and need not copy
+  // out what nobody reads. (1) A canvas without alpha looks cheaper but is not: Metal has no such format, so Safari shields the alpha of every single draw, and
+  // a chip that has to keep one channel of what lies underneath must shade that too, hidden walls included. So the canvas has alpha, and the last step makes it
+  // solid. (2) The depths are thrown away before the picture is put together; else four of them per pixel are copied to memory every frame.
+  function finish(dev) {
+    const gl = dev.gl, end = dev.endRenderPass, solid = new pc.BlendState(false, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.BLENDMODE_ZERO, undefined, undefined, undefined, false, false, false, true);
+    dev.endRenderPass = function (p) {
+      if (this.renderTarget === this.backBuffer) { this.setBlendState(solid); gl.clearColor(0, 0, 0, 1); this.clearColor.set(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [this.backBuffer.impl._glFrameBuffer ? gl.DEPTH_ATTACHMENT : gl.DEPTH]); }
+      return end.call(this, p);
+    };
+  }
+
+  // Lists of cars, trees and moving meshes change every frame. If a part of a buffer is sent while the chip still reads the picture before, Safari makes a new
+  // buffer and has the chip copy the rest over: some thirty times a frame, half a megabyte. So on the chip a buffer is only as long as its list is now, in
+  // steps of two, and it always goes whole.
+  function lists(gl) {
+    const send = pc.VertexBuffer.prototype.unlock;
+    pc.VertexBuffer.prototype.unlock = function (at = 0, n = this.numBytes - at) {
+      const all = this.numBytes, had = this.fits || all, end = at + n; if (!this.impl.bufferId || this.usage !== pc.BUFFER_DYNAMIC || n === all && had === all || at && end <= had) return send.call(this, at, n);
+      const size = end > had || end * 4 < had ? Math.min(all, Math.max(256, 1 << Math.ceil(Math.log2(end)))) : had, S = this.storage, B = S.buffer || S; if (!this.bytes || this.bytes.buffer !== B) this.bytes = new Uint8Array(B, S.byteOffset || 0, all);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.impl.bufferId); if (size === had) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.bytes, 0, size); else { this.fits = size; gl.bufferData(gl.ARRAY_BUFFER, this.bytes, gl.DYNAMIC_DRAW, 0, size); }
+    };
+  }
+
+  // Screens of 120 or 144 pictures a second: twice the work, a hot phone, and a pace that jumps as soon as one picture is late. On a phone every second one is
+  // left out. The clock of the screen decides, not a count: after a late picture the next one is due at once, so the steps stay even.
+  function steady() {
+    const run = app.tick, gaps = new Float64Array(24); let last = 0, ran = 0, n = 0, wait = 0;
+    app.tick = (t, x) => { gaps[n++] = t - last; last = t; if (n === 24) { n = 0; gaps.sort(); const g = gaps[6]; wait = g > 2 && g < 10 ? (Math.floor(17.3 / g) - .5) * g : 0; } if (t - ran < wait) app.requestAnimationFrame(); else { ran = t; run(t, x); } };
+  }
+
   async function boot() {
     try {
-      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
+      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
@@ -365,7 +402,7 @@
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P); $('cash').textContent = '$' + ride.cash.toFixed(0);
       controls(); stage('warming up'); await warm(); if (INNER && !test) { stage('cabin'); await Promise.race([Cabin.load(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }); } state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
-      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
+      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; if (!test && matchMedia('(pointer:coarse)').matches) steady(); window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
       if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }
   }
