@@ -2,7 +2,8 @@
 Usage: python3 coupe.py      (or: python3 cars.py coupe). CARS_OUT picks the folder. After a change of the glass run cabin.py too.
 
 Author frame as in cars.py: x right, f forward, h up; axles at Shell.FA and Shell.RA, as in src/car.js.
-The theme is the circle. One round lamp a side in front and behind, lit as an eclipse: a crescent, thick outside, thin inside, round a dark disc. Two round pipes.
+Round are the eyes, each lit as an eclipse, a crescent round a dark disc, and the two pipes. The tail is one line: a thin light from haunch to haunch on a dark sheet, over a
+clean painted bar and one dark field that holds pipes, plate and the reversing lamps.
 Over the slim shell sit four wide arches, separate pieces with an edge, a shadow line and an open end, so that from behind the whole tread of the tyres shows.
 """
 import os, math
@@ -274,14 +275,15 @@ def lightline(s, hf, v1, hs=.035):
     """The tail lamp: a slot from side to side that runs on round the haunches. In it one thin, even line of light, deeper down the brake light as a second line: dark until the driver brakes"""
     k, SE, m = s.k, s.k.SE, s.m; tap = lambda v: 1 - .55 * _ss((v - v1 + .30) / .30); V = lambda dh, b=0.: [(SE - x, float(hf(x)) + dh * float(tap(x))) for x in np.linspace(0, v1 - b, 90)]
     s.R.append(Reg(np.array([(SE + .3, float(hf(0)) - hs / 2)] + V(-hs / 2) + V(hs / 2)[::-1] + [(SE + .3, float(hf(0)) + hs / 2)]), 'gloss', INK, depth=.040, wall=dim(INK, .8)))
-    P, N = s.path('ring', V(hs * .20, .012), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('lamps', P[i], N[i], .0068, .010, -.003, REDHI, RED)
-    P, N = s.path('ring', V(-hs * .22, .030), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('brake', P[i], N[i], .0140, .012, -.012, REDHI, REDLO)
+    P, N = s.path('ring', V(hs * .20, .012), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('lamps', P[i], N[i], .0068, .010, -.003, DUSK, dim(DUSK, .5))
+    P, N = s.path('ring', V(-hs * .16, .030), smooth=False); i = _thin(P, N, .05, 3, False); s.bar('brake', P[i], N[i], .0200, .012, -.010, REDHI, REDLO)
 def pipes(s, xq, hq, rq, out, col):
     """Two pipes as wide as a hand, set into the body: a raised collar, a dark gap, the rolled lip, then straw, violet and blue where the heat was"""
-    k, m, g, mt, SE = s.k, s.m, 'gloss', 'matte', s.k.SE; s.reg('ring', [(SE - a, h) for a, h in circle((xq, hq), rq + .024, 44)], None, MESH, 0); y = min(float(k.rear([(xq, hq + e)])[0, 1]) for e in (-rq, 0, rq)); pp = _frame((xq, y - out, hq), (0, -1, .02)); cc = _frame((xq, y - .004, hq), (0, -1, 0)); R = rq + .026
+    k, m, g, mt, SE = s.k, s.m, 'gloss', 'matte', s.k.SE; s.reg('ring', [(SE - a, h) for a, h in circle((xq, hq), rq + .024, 44)], None, MESH, 0); y = min(float(k.rear([(xq, hq + e)])[0, 1]) for e in (-rq, 0, rq)); pp = _frame((xq, y - out, hq), (0, -1, .02)); cc = _frame((xq, y - .004, hq), (0, -1, 0)); R = rq + .026; print('pipe outlets, model frame: x +-%.3f y %.3f z %.3f, radius %.3f, blowing along (0, .02, 1)' % (xq, hq, out - y, rq - .01))
     lathe(m, g, [(-.14, R + .004), (-.004, R + .004), (.004, R), (.005, R - .006), (.001, R - .011), (-.05, R - .013)], 44, [col, col, col, dim(col, .8), dim(INK, .7)], cc, 40); lathe(m, mt, [(-.05, R - .013), (-.12, R - .013), (-.12, rq * .8)], 32, dim(BLACK, .4), cc, 0)
     lathe(m, g, [(-.16, rq * .97), (-.020, rq), (-.003, rq), (.003, rq - .003), (.003, rq - .007), (-.003, rq - .010)], 44, [lin('#6d6a68'), STEEL, STEEL, lin('#a5a9ad'), STEEL], pp, 40)
     lathe(m, mt, [(-.003, rq - .010), (-.022, rq - .011), (-.045, rq - .012), (-.072, rq - .013), (-.105, rq - .014), (-.16, rq - .016), (-.20, rq - .020), (-.20, 0)], 40, [lin('#b7a27c'), lin('#a8824f'), lin('#7d5a6e'), lin('#46527f'), lin('#2d3138'), lin('#101113'), dim(BLACK, .3)], pp, 50)
+DUSK = lin('#ae1519')      # the shader burns this red low (look.js): the tail light by day. REDHI is the brake
 SAT = lin('#101215'); NET = lin('#0b0c0e')
 def tail(s, k):
     """A dark sheet from haunch to haunch with the light floating on it, a clean painted bar, and one dark field below with pipes, plate and air"""
@@ -289,7 +291,7 @@ def tail(s, k):
     R_([(-.3, .632), (.800, .632), (1.000, .668), (1.085, .722), (.985, .780), (.800, .812), (-.3, .822)], g, dim(INK, .55), [0, .10, .06, .03, .08, .1, 0], depth=.018, wall=INK); lightline(s, lambda x: .752 - .018 * _ss((x - .45) / .6), 1.045)
     R_([(.640, .05), (1.60, .05), (1.60, .545), (1.10, .535), (.760, .520), (.655, .500), (.640, .460)], mt, SAT, 0)                                  # the slim flank behind the wheel belongs to the dark lower part
     R_([(-.3, .288), (.560, .288), (.608, .330), (.612, .470), (.575, .506), (-.3, .496)], mt, SAT, [0, .04, .04, .03, .04, 0], depth=.020, wall=INK)
-    R_([(.478, .462), (.590, .462), (.578, .478), (.484, .478)], g, dim(INK, .6), .004, depth=.0185)      # the reversing lamp: dark and flush until it is lit
+    R_([(.270, .690), (.450, .690), (.450, .7015), (.270, .7015)], g, lin('#1f2428'), .004, depth=.0185)      # the reversing lamp: a flush bar in the dark sheet, under the light
     R_([(-.3, .292), (.172, .292), (.172, .462), (-.3, .462)], mt, SAT, 0, depth=.075, dirn=(0, 1, 0), wall=INK); pipes(s, .338, .388, .094, .030, SATIN)
 def coupe(quick=False):
     k = Shell(); s = Draw(k); g, mt = 'gloss', 'matte'; SE = k.SE; m = s.m; v_ = lambda P: [(SE - a, h) for a, h in P]
@@ -409,6 +411,7 @@ def wing(m, k):
         t = (1 - np.cos(np.linspace(0, np.pi, nn))) / 2; y = 5 * th * (.2969 * np.sqrt(t) - .126 * t - .3516 * t ** 2 + .2843 * t ** 3 - .1015 * t ** 4); cm = -camb * 4 * t * (1 - t); up = np.stack([t, cm + y], 1)[::-1]; lo = np.stack([t, cm - y], 1)[1:]; Q = np.concatenate([up, lo]); a = math.radians(aoa); Q = np.stack([-(Q[:, 0] * math.cos(a) + Q[:, 1] * -math.sin(a)), Q[:, 0] * math.sin(a) + Q[:, 1] * math.cos(a)], 1)
         P = np.stack([np.column_stack([np.full(len(Q), x), f + Q[:, 0] * c, h + Q[:, 1] * c]) for x, f, h, c in zip(X, f_, h_, sc)]); ce = P.mean(1, keepdims=True); _sheet(m, g, P, col, out=lambda P_: P_ - ce); return P
     P = foil(ch, .070, .060, 9, f0, h0, CARBON); _sheet(m, g, P[:, [0, -1]], CARBON, out=(0, -1., 0))
+    T = P[:, 0]; i = X <= .27; m.quads('brake', [[a + [0, -.003, .001], b + [0, -.003, .001], b + [0, .004, -.013], a + [0, .004, -.013]] for a, b in zip(T[i][:-1], T[i][1:])], REDHI, 0); m.quads('brake', [[a + [0, .004, -.013], b + [0, .004, -.013], b + [0, -.003, .001], a + [0, -.003, .001]] for a, b in zip(T[i][:-1], T[i][1:])], REDLO, 0)      # the third brake lamp, along the wing's rear edge
     E = P[-1]; e0, e1 = E[:, 1].max(), E[:, 1].min(); hh = float(E[:, 2].mean()); extrude(m, g, rnd([(e0 + .004, hh - .018), (e0 - .030, hh + .012), (e1 - .030, hh + .046), (e1 - .040, hh + .010), (e1 + .030, hh - .052), (e0 - .060, hh - .050)], [.012, .02, .008, .012, .03, .03], 4), W - .001, W + .005, CARBON, 20)      # side plates: small, swept back
     xm = .345; fa, ha, ca = [float(np.interp(xm, X, v)) for v in (f0, h0, ch)]; a = spl([(-1.640, .800), (-1.735, .930), (-1.830, 1.060), (fa + .075, ha + .035), (fa - .010, ha + .062), (fa - ca * .42, ha + .040)], 16); b = spl([(-1.830, .780), (-1.870, .910), (-1.915, 1.020), (fa + .022, ha - .004), (fa - .020, ha + .024), (fa - ca * .42, ha + .004)], 16); extrude(m, g, np.concatenate([a, b[::-1]]), xm - .007, xm + .007, CARBON, 40)
 
