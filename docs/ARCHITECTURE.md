@@ -48,6 +48,7 @@
 |---|---|
 | `cars.py` | The player's coupe, modern traffic, robotaxis |
 | `cabin.py` | The cabin as the driver sees it, with its baked light. Measures the windows on `coupe.glb`, so run it again when the body changes |
+| `hand.py` | The driver's hands for `cabin.py`: the MakeHuman hand with joints that bend within a person's limits, solved so that it closes on the wheel and the selector, and a small picture of its creases, veins and nails. The file holds the grip on the rim; the game turns fifteen finger bones to get to the other poses |
 | `street_vehicles.py` | Bus, trucks, coach, scooters, bikes, riders |
 | `trains.py` | Light rail car and commuter train |
 | `animals.py` | Dogs, birds, seals |
