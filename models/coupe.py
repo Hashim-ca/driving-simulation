@@ -185,7 +185,7 @@ class Draw:
         lo, up = out; dr = np.concatenate([lo, mid(k.SE, lo[-1, 1], up[-1, 1]), up[::-1], mid(0, up[0, 1], lo[0, 1])]); E3 = k.ring(up); E3[0, 0] = E3[-1, 0] = 0; c = np.stack([np.zeros(500), np.linspace(E3[-1, 1], E3[0, 1], 500)], 1); C3 = k.top(c); c = c[_thin(C3, k.N(C3), .10, 5, False)][1:-1]
         return dr, np.concatenate([E3[:, :2], c])
 INK, CARBON, MESH, SATIN = lin('#0a0b0d'), lin('#16181b'), lin('#0d0e10'), lin('#2a2d31')
-CALIPER, STEEL, LIP, FACE = lin('#ee7424'), lin('#8b9096'), lin('#c3c7cb'), lin('#4b4a47')
+CALIPER, STEEL, LIP = lin('#ee7424'), lin('#8b9096'), lin('#c3c7cb')
 GLINT = lin('#0a0b0d'); BARK = lin('#4f565c')
 def _rail(P, r, n=6): """Open path with rounded corners"""; q = rnd(P, [0] + [r] * (len(P) - 2) + [0], n); return q
 def _frame(c, A, up=(0, 0, 1)):
@@ -205,10 +205,10 @@ def _sheet(m, part, P, col, out=None, two=False, closed=False):
 
 # ---------------------------------------------------------------- wheels
 CANDY, NIGHT = np.array([1, 1, 1, 1.]), lin('#0b0b0c')      # candy: lacquer over metal in the colour the game gives the rims; night: gloss black
-def rim(r, w, style, deep, disc, n=42, part='wheels'):
-    """The other two rims, wide and concave: the face starts at the lip and falls to the hub like a bowl. V: seven pairs of thin blades, each pair one root and two tips, all tips evenly
-    spread. A: a nearly closed face of five broad leaves, each with a fold down its middle, and a leaning window between them through which the clamp shows"""
-    m = Mesh(); hw = w / 2; k = .755; R = r * k; ty = TYRE; wall = dim(ty, 1.18); gr = dim(ty, .35); lipc = LIP if style == 'V' else NIGHT; tread = [(-hw + .030, r * .990, ty)]
+def rim(r, w, deep, disc, n=42, part='wheels'):
+    """A concave aero rim: the face starts at a slim black lip and falls to the hub like a bowl. Five broad leaves in candy, each with a fold down its middle and black edges, and leaning
+    windows between them through which the clamp shows. The tyre has a tall wall and four grooves"""
+    m = Mesh(); hw = w / 2; k = .755; R = r * k; ty = TYRE; wall = dim(ty, 1.18); gr = dim(ty, .35); lipc = NIGHT; tread = [(-hw + .030, r * .990, ty)]
     for g in (-.62, -.22, .22, .62): x = g * hw * .94; tread += [(x - .0055, r, ty), (x - .0045, r - .007, gr), (x + .0045, r - .007, gr), (x + .0055, r, gr)]
     tread.append((hw - .030, r * .990, ty)); prof = [(-hw + .014, R + .004, wall), (-hw, r * .85, wall), (-hw + .008, r * .945, wall), *tread, (hw - .009, r * .950, ty), (hw - .001, r * .900, wall), (hw + .001, r * .860, wall), (hw - .002, r * .828, dim(ty, 1.45)), (hw - .003, r * .816, wall), (hw - .010, R + .006, wall)]
     lathe(m, part, [p[:2] for p in prof], n, [p[2] for p in prof[1:]], smooth=44)
@@ -216,46 +216,13 @@ def rim(r, w, style, deep, disc, n=42, part='wheels'):
     lathe(m, part, [(-hw + .03, R - .026), (-hw + .03, 0)], 20, dim(BLACK, .5), smooth=0); lathe(m, part, [(-hw + .02, 0), (-hw + .014, R + .004)], 20, BLACK, smooth=0)
     xd = f0 - deep - .012; D = r * disc; lathe(m, part, [(xd - .036, D), (xd - .022, D), (xd - .014, D), (xd, D), (xd, D * .58), (xd + .003, D * .56), (xd + .006, D * .48), (xd + .006, 0)], 40, [dim(DISC, .5), dim(DISC, .2), dim(DISC, .5), dim(DISC, .85), dim(DISC, .5), dim(BLACK, 1.2), dim(BLACK, 1.2)], smooth=25)
     m.tris(part, [[(xd + .0008, D * q * math.sin(t) + .0056 * math.sin(b), D * q * math.cos(t) + .0056 * math.cos(b)) for b in (0, 2.09, 4.19)] for j, q in enumerate((.66, .77, .88)) for t in (i * 2 * math.pi / 16 + j * .13 for i in range(16))], dim(DISC, .14), 0)
-    Rb = R - .017; bowl = lambda q: f0 - .006 - (deep - .030) * np.clip((1 - q) / .84, 0, 1) ** (1.45 if style == 'V' else 1.15); P3 = lambda q, a, dx=0.: np.stack([bowl(q) - dx, q * Rb * np.sin(a), q * Rb * np.cos(a)], -1)
-    if style == 'V':
-        for i in range(7):
-            for e in (-1, 1):
-                q = np.array([.17, .30, .45, .62, .80, 1.0]); a = i * 2 * math.pi / 7 + e * (.105 / (q / .17) + .2244 * ((q - .17) / .83) ** 1.15); half = np.interp(q, [.17, .45, 1.], [.0098, .0078, .0125]) / (q * Rb); th = np.interp(q, [.17, .6, 1.], [.030, .028, .018])
-                L = [P3(q, a - half, .0025), P3(q, a - half * .55), P3(q, a + half * .55), P3(q, a + half, .0025), P3(q, a + half * .55, th), P3(q, a - half * .55, th)]
-                for u, v, c in ((0, 1, CANDY), (1, 2, CANDY), (2, 3, CANDY), (3, 4, dim(CANDY, .55)), (4, 5, NIGHT), (5, 0, dim(CANDY, .55))): m.quads(part, np.stack([L[u][:-1], L[v][:-1], L[v][1:], L[u][1:]], 1), c, 25)
-    else:
-        for i in range(5):
-            q = np.linspace(.15, 1.0, 9); a = i * 2 * math.pi / 5 + .42 * q ** 1.4; half = np.interp(q, [.15, .38, .62, .90, 1.0], [.628, .490, .415, .450, .628]); u = np.array([0, .4, .78, .7801, 1.]); fold = np.interp(q, [.15, .4, .9, 1.0], [.0, .016, .018, .0])
-            for e in (-1, 1):
-                S_ = np.stack([P3(q, a + e * half * t, fold * t ** .8) for t in u], 1); _sheet(m, part, S_[:, :3], CANDY, out=(1., 0, 0)); _sheet(m, part, S_[:, 3:], NIGHT, out=(1., 0, 0)); ed = S_[:, -1]; bk = ed - np.stack([np.interp(q, [.15, .4, .9, 1.], [.004, .020, .016, .004]), 0 * q, 0 * q], 1); o_ = np.stack([0 * q, e * np.cos(a + e * half), -e * np.sin(a + e * half)], -1); _sheet(m, part, np.stack([ed, bk], 1), NIGHT, out=np.stack([o_, o_], 1))
-    x0 = float(bowl(np.array(.17))); c1 = CANDY if style == 'A' else NIGHT; lathe(m, part, [(x0 - .030, Rb * .20), (x0 - .002, Rb * .195), (x0 + .003, Rb * .180), (x0 + .003, Rb * .125), (x0 + .010, Rb * .115), (x0 + .010, Rb * .020), (x0 + .009, 0)], 32, [dim(c1, .6), c1, c1, NIGHT, NIGHT, NIGHT], smooth=35)
+    Rb = R - .017; bowl = lambda q: f0 - .006 - (deep - .030) * np.clip((1 - q) / .84, 0, 1) ** 1.15; P3 = lambda q, a, dx=0.: np.stack([bowl(q) - dx, q * Rb * np.sin(a), q * Rb * np.cos(a)], -1)
+    for i in range(5):
+        q = np.linspace(.15, 1.0, 9); a = i * 2 * math.pi / 5 + .42 * q ** 1.4; half = np.interp(q, [.15, .38, .62, .90, 1.0], [.628, .490, .415, .450, .628]); u = np.array([0, .4, .78, .7801, 1.]); fold = np.interp(q, [.15, .4, .9, 1.0], [.0, .016, .018, .0])
+        for e in (-1, 1):
+            S_ = np.stack([P3(q, a + e * half * t, fold * t ** .8) for t in u], 1); _sheet(m, part, S_[:, :3], CANDY, out=(1., 0, 0)); _sheet(m, part, S_[:, 3:], NIGHT, out=(1., 0, 0)); ed = S_[:, -1]; bk = ed - np.stack([np.interp(q, [.15, .4, .9, 1.], [.004, .020, .016, .004]), 0 * q, 0 * q], 1); o_ = np.stack([0 * q, e * np.cos(a + e * half), -e * np.sin(a + e * half)], -1); _sheet(m, part, np.stack([ed, bk], 1), NIGHT, out=np.stack([o_, o_], 1))
+    x0 = float(bowl(np.array(.17))); c1 = CANDY; lathe(m, part, [(x0 - .030, Rb * .20), (x0 - .002, Rb * .195), (x0 + .003, Rb * .180), (x0 + .003, Rb * .125), (x0 + .010, Rb * .115), (x0 + .010, Rb * .020), (x0 + .009, 0)], 32, [dim(c1, .6), c1, c1, NIGHT, NIGHT, NIGHT], smooth=35)
     for i in range(5): t = i * 2 * math.pi / 5 + .3; lathe(m, part, [(0, .0075), (.007, .0065), (.007, 0)], 6, dim(LIP, .7), shift((x0 + .002, Rb * .153 * math.sin(t), Rb * .153 * math.cos(t))))
-    return m, xd
-def coupe_wheel(r, w, dish, k=.70, disc=.60, n=42, part='wheels'):
-    """Three-piece wheel: a wide polished lip, a stepped barrel, and deep inside it a dark centre of seven forked blades, open to the disc. The tyre has a tall wall and four grooves."""
-    m = Mesh(); hw = w / 2; R = r * k; ty = TYRE; wall = dim(ty, 1.18); gr = dim(ty, .35)
-    G = [-.62, -.22, .22, .62]; tread = [(-hw + .030, r * .990, ty)]                    # the grooves
-    for g in G: x = g * hw * .94; tread += [(x - .0055, r, ty), (x - .0045, r - .007, gr), (x + .0045, r - .007, gr), (x + .0055, r, gr)]
-    tread.append((hw - .030, r * .990, ty)); prof = [(-hw + .014, R + .004, wall), (-hw, r * .84, wall), (-hw + .008, r * .945, wall), *tread, (hw - .009, r * .950, ty), (hw - .001, r * .895, wall), (hw + .001, r * .845, wall), (hw - .002, r * .790, dim(ty, 1.45)), (hw - .003, r * .775, wall), (hw - .012, R + .006, wall)]
-    lathe(m, part, [p[:2] for p in prof], n, [p[2] for p in prof[1:]], smooth=44)
-    lathe(m, part, [(hw - .012, R + .007), (hw + .001, R + .004), (hw + .002, R - .003), (hw - .004, R - .008), (hw - .012, R - .010), (hw - dish + .012, R - .016), (hw - dish + .004, R - .020)], n, [dim(LIP, .8), LIP, LIP, LIP, LIP, LIP], smooth=38)
-    f0 = hw - dish; lathe(m, part, [(f0 + .004, R - .020), (f0 - .002, R - .024), (f0 - .004, R - .046), (f0 - .030, R - .050), (-hw + .03, R - .030)], n, [LIP, FACE, FACE, dim(FACE, .5), dim(FACE, .35)], smooth=38)
-    lathe(m, part, [(-hw + .03, R - .03), (-hw + .03, 0)], 20, dim(BLACK, .5), smooth=0); lathe(m, part, [(-hw + .02, 0), (-hw + .014, R + .004)], 20, BLACK, smooth=0)
-    for i in range(21): a = i * 2 * math.pi / 21; q = R - .034; lathe(m, part, [(0, .0036), (.0035, .0036), (.0035, 0)], 5, LIP, shift((f0 - .003, q * math.sin(a), q * math.cos(a))), 0)      # bolts of the split rim
-    xd = f0 - .066; D = r * disc; lathe(m, part, [(xd - .036, D), (xd - .022, D), (xd - .014, D), (xd, D), (xd, D * .58), (xd + .004, D * .56), (xd + .022, D * .48), (xd + .022, 0)], 40, [dim(DISC, .5), dim(DISC, .2), dim(DISC, .5), dim(DISC, .85), dim(DISC, .5), dim(BLACK, 1.2), dim(BLACK, 1.2)], smooth=25)
-    holes = [(q, t * 2 * math.pi / 16 + j * .13) for j, q in enumerate((.66, .77, .88)) for t in range(16)]
-    m.tris(part, [[(xd + .0008, D * q * math.sin(t) + .0056 * math.sin(b), D * q * math.cos(t) + .0056 * math.cos(b)) for b in (z, z + 2.09, z + 4.19)] for q, t in holes for z in (0,)], dim(DISC, .14), 0)
-    Rb = R - .040; xf = lambda q: f0 - .006 - .024 * np.sin(np.clip(1 - q, 0, 1) * 2.0) + .012 * np.clip(.45 - q, 0, 1)
-    def blade(T, wd, th=.034):       # T: list of (radius share, angle)
-        q = np.array(T); c = np.stack([q[:, 0] * Rb * np.sin(q[:, 1]), q[:, 0] * Rb * np.cos(q[:, 1])], 1); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; b = np.stack([d[:, 1], -d[:, 0]], 1); x = xf(q[:, 0]); wd = np.asarray(wd)[:, None]; col = lambda dx, off: np.column_stack([x - dx, c + b * wd * off])
-        A, B, C, D_, E_, F_ = col(.005, -.5), col(0, -.36), col(0, .36), col(.005, .5), col(th, .40), col(th, -.40)
-        for p, q_, cc in ((A, B, dim(FACE, 1.5)), (B, C, FACE), (C, D_, dim(FACE, 1.5)), (D_, E_, dim(FACE, .7)), (E_, F_, dim(FACE, .3)), (F_, A, dim(FACE, .7))): m.quads(part, np.stack([p[:-1], q_[:-1], q_[1:], p[1:]], 1), cc, 30)
-    for i in range(7):
-        a = i * 2 * math.pi / 7
-        s = np.linspace(0, 1, 4); blade(np.stack([.20 + .27 * s, a + 0 * s], 1), np.interp(s, [0, 1], [.046, .036]))
-        for e in (-1, 1): s = np.linspace(0, 1, 5); blade(np.stack([.42 + .59 * s, a + e * (.045 + .175 * s ** .8)], 1), np.interp(s, [0, .3, 1], [.020, .021, .026]))
-    x0 = float(xf(np.array(.2))); lathe(m, part, [(x0 - .034, Rb * .27), (x0 - .002, Rb * .262), (x0 + .004, Rb * .245), (x0 + .004, Rb * .165), (x0 + .012, Rb * .155), (x0 + .012, Rb * .125), (x0 + .010, Rb * .115), (x0 + .012, 0)], 32, [FACE, dim(FACE, 1.5), FACE, INK, INK, CALIPER, INK], smooth=35)
-    for i in range(5): t = i * 2 * math.pi / 5 + .3; lathe(m, part, [(0, .0085), (.010, .0075), (.010, 0)], 6, dim(LIP, .8), shift((x0 + .003, Rb * .205 * math.sin(t), Rb * .205 * math.cos(t))))
     return m, xd
 def coupe_caliper(r, disc, a0, xd):
     """Clamp over the disc edge; it does not turn with the wheel (part 'caliper')."""
@@ -411,8 +378,8 @@ def coupe(quick=False):
     details(s)
     k2 = Mesh(); both(k2, m); s.m = m = k2; loose(m, k); plate(m, float(k.ring(np.array([[SE, .450]]))[0, 1]) + .022, .450, -1, '0SFA000', -8, 2)
     if not quick: coupe_cabin(s, m)
-    for a, x, r, w, ds, dish, ca in ((k.FA, .8225, k.FR, .285, .60, .050, -1.25), (k.RA, .8225, k.RR, .345, .55, .098, 1.25)):
-        W, xd = rim(r, w, os.environ['RIM'], (.078, .098)[r == k.RR], ds) if os.environ.get('RIM') else coupe_wheel(r, w, dish, disc=ds)
+    for a, x, r, w, ds, ca in ((k.FA, .8225, k.FR, .285, .60, -1.25), (k.RA, .8225, k.RR, .345, .55, 1.25)):
+        W, xd = rim(r, w, (.078, .098)[r == k.RR], ds)
         W.p = {q: [(P, N, np.concatenate([C[..., :3], np.where(C[..., 3:] > .5, 1, np.where(np.abs(C[..., :3] / np.maximum(NIGHT[:3], 1e-9) - 1).max(-1, keepdims=True) < .3, 0, 51 / 255))], -1)) for P, N, C in L] for q, L in W.p.items()}      # alpha tells the shader: 1 the rim's colour, 0 black lacquer, .2 rubber, iron and bare metal
         W2 = Mesh(); W2.merge(W); W2.merge(coupe_caliper(r, ds, ca, xd)); both(m, (lambda o: (o.merge(W2, shift((x, a, r))), o)[1])(Mesh()))
     return m
@@ -421,11 +388,7 @@ def details(s):
     k, m = s.k, s.m
     for x, f in ((.345, 1.790),): P = k.top([(x, f)])[0]; lathe(m, 'gloss', [(-.002, .021), (.003, .020), (.003, .009), (.012, .008), (.012, 0)], 14, [SATIN, SATIN, STEEL, STEEL], _frame(P, k.N(P[None])[0], (0, 1, 0)), 40)
 def loose(m, k):
-    """What there is only one of: tow straps, front left and rear right, and the wiper"""
-    def strap(P, out, w=.034):
-        P = spl(P, 14); W = np.array([w / 2, 0, 0]); _sheet(m, 'matte', np.stack([P - W, P + W], 1), CALIPER, out=out, two=True)
-        for i in (1, 12): c = P[i]; cbox(m, 'matte', c, (w * 1.02, .006, .012), dim(CALIPER, .35), 0)
-    strap([(-.430, 2.050, .205), (-.430, 2.150, .204), (-.430, 2.205, .176), (-.430, 2.195, .142), (-.430, 2.150, .150), (-.430, 2.050, .190)], (0, 1, 0))
+    """What there is only one of: the wiper"""
     T = np.linspace(0, 1, 9); P = k.top(np.stack([-.50 + .74 * T, 1.020 - .055 * np.sin(np.pi * T) + .035 * T], 1)); N = k.N(P); tube(m, 'matte', P + N * .012, .0055, BLACK, 4, False); tube(m, 'matte', [P[0] + N[0] * .004 + [.02, .045, 0], P[2] + N[2] * .028, P[5] + N[5] * .020], [.010, .008, .005], BLACK, 5, False)
 def dust(m):
     """A dry film of road dust low on the paint, thicker behind the wheels, in clouds: the paint gives way to the colour of the road (alpha below 1), never by much."""

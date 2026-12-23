@@ -1,5 +1,5 @@
 """The inside of the player's car as the driver sees it -> cars/cabin.glb (src/cabin.js loads and shades it).
-Usage: python3 cabin.py [--fast] [--nobake]     --fast bakes a rough light map for a quick look, --nobake none
+Usage: python3 cabin.py [--fast] [--nobake]     --fast bakes a rough light map for a quick look, --nobake none, --charm hangs a fog bank under the top of the windscreen
 
 Space: the car model's own, metres: x to the right, y up from the road, z backwards. The driver sits on the left and looks to -z.
 Everything is made of patches: a grid or a plate that knows its surface coordinates in metres, so that grain and weave keep their true size and
@@ -14,7 +14,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('CARS_OUT', os.path.join(HERE, 'cars')); FAST = '--fast' in sys.argv; NOBAKE = '--nobake' in sys.argv
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('CARS_OUT', os.path.join(HERE, 'cars')); FAST = '--fast' in sys.argv; NOBAKE = '--nobake' in sys.argv; CHARM = '--charm' in sys.argv
 EYE = np.array([-.37, 1.07, .38])
 # ---------------------------------------------------------------- materials: number, size of one tile of the detail picture in metres (along, across)
 MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .055), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .036), skin=(11, .024),
@@ -414,6 +414,21 @@ MO = v3(0, 1.158, -.030); mn = unit(unit(EYE - MO) + unit(v3(0, 1.06, 1.5) - MO)
 plate('static', f, O, .022, .0060, 'soft', SOFT, 3, w=1.); plate('static', f.at(0, 0, .0006), inset(O, .0035), .002, .0010, 'chrome', INKY, 2); C.add('static', *(lambda K: (f(K[:, 0], K[:, 1], np.full(len(K), .0010)), [(i, (i + 1) % (len(K) - 1), len(K) - 1) for i in range(len(K) - 1)], np.tile(f.n, (len(K), 1)), K, K))(np.concatenate([inset(O, .0055), [[0, 0]]])), (1, 1, 1), 'mirror', .2)
 h = S.top(0, -.135); gn = unit(h[1]); f = Fr(h[0] - gn * .022, (1, 0, 0), np.cross(-gn, (1, 0, 0))); plate('static', f, fil([(.050, -.085), (.066, .050), (-.066, .050), (-.050, -.085)], .016, 6, True), .020, .006, 'soft', SOFT * .8, 3); ribbon('static', [f.o + f.r * x + f.u * .020 + f.n * .0003 for x in np.linspace(-.044, .044, 6)], np.tile(f.n, (6, 1)), .012, 'vent', DARK, pitch=.010); tube('static', [f.o + f.u * -.040, f.o * .45 + MO * .55 + v3(0, .012, -.012), MO - mn * .018], [.0085, .0070, .0095], 'soft', SOFT * .8, 12, up=(1, 0, 0))
 
+# ---------------------------------------------------------------- what swings under the top of the windscreen: a fog bank cut from felt, out of which the head of a bridge tower looks. cabin.js moves it as a pendulum
+HANG = v3(-.185, 0, -.205); HANG[1] = ws_y(-.185, -.205) - .010
+def charm():
+    """In its own frame: the pin is the origin, the cord goes straight down, the front looks at the driver"""
+    g = 'hang'; f = face(EYE, HANG + v3(0, -.07, 0)); f = Fr(HANG, unit(np.cross((0, 1, 0), f.n * [1, 0, 1])), (0, 1, 0)); RED_, PALE, GREY = lin('#b5482c'), lin('#e9e8e4'), lin('#bfc4c8')
+    cloud = lambda P, r: resamp(fil(P, r, 6, True), 72, True)
+    lathe('static', Fr(HANG + v3(0, .0085, 0), (1, 0, 0), (0, 0, 1)), [(.0001, .0002), (.0085, .0002), (.0085, -.0020), (.0040, -.0030), (.0016, -.0085), (.0001, -.0088)], 'soft', SOFT, 16)                      # a clear little foot on the glass
+    tube(g, [f(0, y, z) for y, z in ((0, 0), (-.010, .0003), (-.0225, 0))], .00065, 'cloth', lin('#3a3b3e'), 6, up=(1, 0, 0)); f = f.at(0, .0110); lathe(g, Fr(f(0, -.0285), f.r, f.n), [(.0001, .0026), (.0018, .0020), (.0026, 0), (.0018, -.0020), (.0001, -.0026)], 'chrome', ALU, 12)
+    for s_ in (-1, 1): plate(g, f.at(s_ * .0068, -.058, 0), [(-.0021, -.022), (.0021, -.022), (.0016, .0205), (.0010, .0235), (-.0010, .0235), (-.0016, .0205)], .0030, .0005, 'soft', RED_, 1)                       # the tower: two legs, three beams, the upper ones lower
+    for y, h in ((-.0390, .0036), (-.0480, .0030), (-.0590, .0030)): plate(g, f.at(0, y, -.0003), rrect(.0135, h, .0004, 1), .0024, .0004, 'soft', RED_ * .92, 1)
+    for s_ in (-1, 1): t = np.linspace(0, 1, 9); tube(g, [f(s_ * (.0070 + .0300 * u), -.0355 - .0330 * (1 - (1 - u) ** 2) * .98, -.0014) for u in t], .00055, 'soft', RED_, 5, up=f.n)                                    # its cables run down into the fog
+    plate(g, f.at(-.004, -.0735, -.0052), cloud([(-.0310, -.0100), (.0360, -.0100), (.0400, -.0040), (.0290, .0010), (.0240, .0070), (.0130, .0065), (.0060, .0105), (-.0070, .0100), (-.0130, .0050), (-.0260, .0060), (-.0350, .0000)], [.004, .004, .004, .005, .006, .005, .006, .006, .005, .006, .005]), .0030, .0011, 'suede', GREY, 2)
+    plate(g, f.at(.002, -.0795, .0036), cloud([(-.0400, -.0085), (.0330, -.0085), (.0370, -.0035), (.0280, -.0005), (.0250, .0055), (.0120, .0060), (.0050, .0025), (-.0060, .0080), (-.0190, .0075), (-.0240, .0020), (-.0360, .0025), (-.0430, -.0030)], [.004, .004, .004, .005, .006, .005, .004, .007, .006, .005, .005, .004]), .0032, .0012, 'suede', PALE, 2)
+if CHARM: charm()
+
 # ---------------------------------------------------------------- floor, pedals, seats
 Zf = np.array([.62, .30, .0, -.30, -.58, -.70, -.80, -.92, -1.02]); Yf = np.array([.185, .180, .172, .170, .176, .200, .262, .380, .470]); Xf = np.linspace(-.70, .70, 15); grid('static', np.stack([[(x, y, z) for x in Xf] for z, y in zip(Zf, Yf)]), 'carpet', CARPET, out=lambda P: v3(0, 1, .2) + 0 * P, w=.25)
 for s in (-1, 1): f = Fr((s * .405, .181, -.36), (1, 0, 0), (0, 0, -1)); O = resamp(rrect(.440, .52, .05, 6), 60, True); plate('static', f, O, .010, .004, 'carpet', CARPET * 1.3, 2, w=.6); q = inset(O, .006); ribbon('static', f(q[:, 0], q[:, 1], np.full(60, .0008)), np.tile(f.n, (60, 1)), .012, 'hem', TAND, .0008, True, w=.4)
@@ -547,7 +562,7 @@ def cull_arms():
 print('before', {g: sum(len(p['F']) for p in L) for g, L in C.g.items()}, flush=True); cull_arms(); GONE = cull(); print('after', {g: sum(len(p['F']) for p in L) for g, L in C.g.items()}, flush=True)
 
 # ---------------------------------------------------------------- light map: every patch gets a rectangle, larger where the driver looks closely
-SIZE = 512 if FAST else 1024; LITG = ('static', 'wheel', 'arm0', 'arm1')
+SIZE = 512 if FAST else 1024; LITG = ('static', 'wheel', 'arm0', 'arm1') + (('hang',) if CHARM else ())
 def pack():
     ch = {}
     for g in LITG:
@@ -597,8 +612,11 @@ def bake(seed=0):
     def make(g, L):  T = np.concatenate([(turn(p['P'], 0) if g == 'wheel' else p['P'])[p['F']].reshape(-1, 3) for p in L]); f = lambda k: np.concatenate([p[k][p['F']].reshape(-1, p[k].shape[-1]) for p in L]); grey = f('C') @ np.array([.3, .6, .1]); return ob(g, T, f('LM'), np.clip(np.repeat(grey[:, None], 3, 1), .02, .8), N=f('N'))
     O = {g: make(g, [p for p in C.g[g] if not sign(p)]) for g in LITG}; O['icons'] = make('icons', [dict(p, P=turn(p['P'], 0)) if g == 'wheel' else p for g in ('static', 'wheel') for p in C.g[g] if sign(p)]); ob('gone', GONE, m=D_); V, F = S.gloss; ob('shell', V[F], m=D_); scr = np.concatenate([p['P'][p['F']] for g in ('screen0', 'screen1') for p in C.g[g]]); ob('scr', scr, m=D_)
     def run(sel): bpy.ops.object.select_all(action='DESELECT'); [O[g].select_set(True) for g in sel]; bpy.context.view_layer.objects.active = O[sel[0]]; sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False; bpy.ops.object.bake(type='DIFFUSE', margin=3, use_clear=False)
-    for a in ('arm0', 'arm1', 'icons'): O[a].hide_render = True          # the hands move, so they leave no shade on the car
-    run(['static', 'wheel']); O['icons'].hide_render = False; run(['icons']); O['icons'].hide_render = True; O['arm0'].hide_render = O['arm1'].hide_render = False; run(['arm0', 'arm1'])
+    free = [a for a in LITG if a not in ('static', 'wheel')]
+    for a in free + ['icons']: O[a].hide_render = True          # the hands move, so they leave no shade on the car
+    run(['static', 'wheel']); O['icons'].hide_render = False; run(['icons']); O['icons'].hide_render = True; 
+    for a in free: O[a].hide_render = False
+    run(free)
     a = np.zeros(SIZE * SIZE * 4, 'f4'); img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
     return a
 def heal(a):
@@ -636,7 +654,7 @@ def write(path):
     def view(b, **k):
         while len(B) % 4: B.append(0)
         J['bufferViews'].append(dict(buffer=0, byteOffset=len(B), byteLength=len(b), **k)); B.extend(b); return len(J['bufferViews']) - 1
-    im = Image.fromarray(np.clip(np.sqrt(np.clip(LM, 0, 1)) * 255 + .5, 0, 255).astype('u1')); b = BytesIO(); im.save(b, 'WEBP', quality=95, method=6); J['images'].append(dict(bufferView=view(b.getvalue()), mimeType='image/webp', name='light')); J['textures'].append(dict(extensions=dict(EXT_texture_webp=dict(source=0)))); g4 = [.5 + HANDPIC[..., 0] / hd.SLOPE / 2, .5 + HANDPIC[..., 1] / hd.SLOPE / 2, HANDPIC[..., 2] / 2, HANDPIC[..., 3]]; hp = np.clip(np.block([g4[:2], g4[2:]]) * 255 + .5, 0, 255).astype('u1')[..., None].repeat(3, 2); b2 = BytesIO(); Image.fromarray(hp).save(b2, 'WEBP', quality=90, method=6); J['images'].append(dict(bufferView=view(b2.getvalue()), mimeType='image/webp', name='hand')); print('picture of the hand', len(b2.getvalue()) // 1024, 'KB'); J['extras'] = dict(hub=HUB.tolist(), axis=WF.n.tolist(), rim=RIM, arms=C.arm); im.resize((SIZE, SIZE)).save('/tmp/cabin_light.png') if '--keep' in sys.argv else 0
+    im = Image.fromarray(np.clip(np.sqrt(np.clip(LM, 0, 1)) * 255 + .5, 0, 255).astype('u1')); b = BytesIO(); im.save(b, 'WEBP', quality=95, method=6); J['images'].append(dict(bufferView=view(b.getvalue()), mimeType='image/webp', name='light')); J['textures'].append(dict(extensions=dict(EXT_texture_webp=dict(source=0)))); g4 = [.5 + HANDPIC[..., 0] / hd.SLOPE / 2, .5 + HANDPIC[..., 1] / hd.SLOPE / 2, HANDPIC[..., 2] / 2, HANDPIC[..., 3]]; hp = np.clip(np.block([g4[:2], g4[2:]]) * 255 + .5, 0, 255).astype('u1')[..., None].repeat(3, 2); b2 = BytesIO(); Image.fromarray(hp).save(b2, 'WEBP', quality=90, method=6); J['images'].append(dict(bufferView=view(b2.getvalue()), mimeType='image/webp', name='hand')); print('picture of the hand', len(b2.getvalue()) // 1024, 'KB'); J['extras'] = dict(hub=HUB.tolist(), **(dict(hang=[float(v) for v in HANG]) if CHARM else {}), axis=WF.n.tolist(), rim=RIM, arms=C.arm); im.resize((SIZE, SIZE)).save('/tmp/cabin_light.png') if '--keep' in sys.argv else 0
     for g, L in C.g.items():
         f = lambda k: np.concatenate([p[k] for p in L]); P = f('P'); o = 0; I = []; n = len(P)
         for p in L: I.append(p['F'] + o); o += len(p['P'])

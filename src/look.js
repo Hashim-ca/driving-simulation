@@ -35,6 +35,7 @@ const Look = {}; window.Look = Look;
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
       lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
+      dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
     }`;
   const NORMAL = `
