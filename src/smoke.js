@@ -13,7 +13,7 @@
 const Smoke = {}; window.Smoke = Smoke;
 {
   const N = 288, F = 22, p = new Float32Array(N * F), X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, R = 8, M = 9, HEAT = 10, TURN = 11, SPIN = 12, LOOK = 13, SUN = 14, SKY = 15, GY = 16, RED = 17, SPREAD = 18, KIND = 19, DIST = 20, SEEN = 21;
-  const order = new Uint16Array(N), SH = 40, data = new Float32Array((N + SH) * 12), PIPES = [[-.29, .356, 2.32], [.29, .356, 2.32]], WIND = [.55, 0, .34], GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
+  const order = new Uint16Array(N), SH = 40, data = new Float32Array((N + SH) * 12), PIPES = [[-.338, .388, 2.28], [.338, .388, 2.28]], WIND = [.55, 0, .34], GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
   let big = .36, app, mi, vb, n = 0, rnd = 7, clock = 0, turn = 0, full = 0, owe = 0, was = 0, shift; const rand = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, clamp = (v, a, b) => v < a ? a : v > b ? b : v, step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   Smoke.level = 1; Smoke.heat = [0, 0, 0, 0]; const due = [0, 0, 0, 0], at0 = new Float32Array(12), W = new Float32Array(3), H = new Float32Array(3), inv = new Float32Array(16), eyeC = new Float32Array(3);
 
