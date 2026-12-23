@@ -82,13 +82,13 @@ h1{position:absolute;z-index:1;left:max(24px,env(safe-area-inset-left));bottom:c
 /* Steering: a slider. The whole left half of the lower screen takes the thumb, wherever it comes down; the track only shows how far it has gone. It sits above the strip where phones wait for a swipe to the next app */
 #steer{position:absolute;left:0;bottom:0;width:50vw;height:50%;touch-action:none}
 #slide{position:absolute;left:var(--l);bottom:calc(var(--b) + var(--up));width:var(--long);height:64px;border-radius:32px;background:var(--glass);pointer-events:none;transition:opacity .5s}
-#slide::before{content:"";position:absolute;left:32px;right:32px;top:31px;height:2px;border-radius:1px;background:#ffffff4d}#slide::after{content:"";position:absolute;left:50%;top:7px;width:4px;height:50px;margin-left:-2px;border-radius:2px;background:var(--hot)}
-#knob{position:absolute;z-index:1;left:32px;right:32px;top:10px;height:44px;will-change:transform}#knob::before{content:"";position:absolute;left:50%;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:#fff;transition:transform .15s}#steer.on #knob::before{transform:scale(1.14)}
+#slide::before{content:"";position:absolute;left:32px;right:32px;top:32px;height:2px;border-radius:1px;background:#ffffff4d}#slide::after{content:"";position:absolute;left:50%;top:0;width:4px;height:9px;margin-left:-2px;border-radius:0 0 2px 2px;background:var(--hot)}
+#knob{position:absolute;z-index:1;left:32px;right:32px;top:13px;height:40px;will-change:transform}#knob::before{content:"";position:absolute;left:50%;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#fff;transition:transform .15s}#steer.on #knob::before{transform:scale(1.14)}
 /* Pedals: the box takes the thumb, also beside, above and below them, and it may slide from one to the other. Gas has two halves: below a city pace that holds itself, above all there is */
 #ped{position:absolute;right:0;bottom:0;padding:34px var(--r) var(--b) 26px;display:flex;align-items:flex-end;gap:10px;transition:opacity .5s;touch-action:none}
 #ped button{position:relative;pointer-events:none;width:72px;border-radius:20px;background:var(--glass);font-weight:600;font-size:15px;line-height:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px;transition:color .12s}#gas{height:148px}#brake{height:112px}
 #ped button::before{content:"";position:absolute;left:50%;top:16px;width:30px;height:20px;margin-left:-15px;opacity:.42;background:radial-gradient(circle at 5px 5px,currentColor 1.7px,#0000 2.3px) 0 0/10px 10px}#ped #gas::before{height:50px}#gas::after{content:"";position:absolute;left:16px;right:16px;top:50%;height:1.5px;background:currentColor;opacity:.3}
-#ped #gas.low{background:linear-gradient(#0000 50%,#fff 50%),var(--glass)}#ped #gas.low::before{color:#fff}
+#ped #gas.low{background:linear-gradient(#0000 50%,#fff 50%),var(--glass);color:#101416}#ped #gas.low::before{color:#fff}
 #ped button.on{background:#fff;color:#101416}#ped #brake.on{background:var(--hot);color:#101416}
 .moving #tools{opacity:.72}.moving #slide,.moving #ped{opacity:.8}
 body.seat #dash{display:none}
