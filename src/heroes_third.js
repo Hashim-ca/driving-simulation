@@ -295,7 +295,7 @@
   const span = (n, a, b) => Array.from({ length: n }, (_, i) => a + (i + .5) * (b - a) / n);
   // steel or timber window of many panes: glass, a pale blind behind the upper part, thin bars. fat: thicker bars at these shares of the height
   function loft(F, u, w, y, h, nx, ny, fr, { d = .2, t = .045, rv = fr, blind = 0, fat = [], sill, bl = [190, 188, 178] } = {}) {
-    const a = u - w / 2, b = u + w / 2, z = -d + .035, n = Math.max(1, Math.round(w / 2.4)); reveal(F, u, w, y, h, d, rv); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); if (blind) F.rect(P, a, b, y + h * (1 - blind), y + h, -d + .012, sh(bl, .92), undefined, bl);
+    const a = u - w / 2, b = u + w / 2, z = -d + .035, n = Math.max(1, Math.round(w / 2.4)); reveal(F, u, w, y, h, d, rv); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); if (blind) F.rect(P, a, b, y + h * (1 - blind), y + h, -d + .02, sh(bl, .92), undefined, bl);
     for (let i = 0; i <= nx; i++) { const m = a + w * i / nx, k = i && i < nx ? t : t * 1.8; F.rect(P, Math.max(a, m - k / 2), Math.min(b, m + k / 2), y, y + h, z, fr); } for (let j = 0; j <= ny; j++) { const m = y + h * j / ny, k = j && j < ny ? t : t * 1.8; F.rect(P, a, b, Math.max(y, m - k / 2), Math.min(y + h, m + k / 2), z + .004, fr); } for (const f of fat) F.rect(P, a, b, y + h * f - .09, y + h * f + .09, z + .012, fr);
     if (sill) F.block(P, a - .06, b + .06, y - .1, y, 0, .08, sill, 'lr');
   }

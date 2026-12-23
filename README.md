@@ -65,6 +65,7 @@ python3.13 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 python3 models/cars.py hatch             # one car (no name = all)
+python3 models/coupe.py                 # the player's car
 python3 models/street_vehicles.py bus    # bus, trucks, scooters, bikes
 python3 models/animals.py lab
 python3 models/trains.py

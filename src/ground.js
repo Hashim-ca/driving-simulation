@@ -163,7 +163,7 @@ const Ground = {}; window.Ground = Ground;
 
     // ---------- curb ramps where marked crossings meet a kerb, and driveways at garages
     const ramps = [], dipG = new Grid(4);
-    const addRamp = (x, z, n, w, f, D, H0, dome) => { if (ramps.some(r => Math.hypot(r.x - x, r.z - z) < (r.w + w) / 2 + .5)) return; const r = { x, z, n, w: w / 2, a: w / 2 + f, f, D, H0, dome }; ramps.push(r); dipG.add(x - 3.4, z - 3.4, x + 3.4, z + 3.4, r); };
+    const addRamp = (x, z, n, w, f, D, H0, dome) => { if (Math.hypot(x - 502.6, z - 153.6) < 1.6 /* this kerb is drawn whole, a dip would only sink the feet */ || ramps.some(r => Math.hypot(r.x - x, r.z - z) < (r.w + w) / 2 + .5)) return; const r = { x, z, n, w: w / 2, a: w / 2 + f, f, D, H0, dome }; ramps.push(r); dipG.add(x - 3.4, z - 3.4, x + 3.4, z + 3.4, r); };
     Ground.dip = dipper(dipG.m);
     if (mine) for (const [X1, Z1, X2, Z2] of d.x || []) for (const s of [1, -1]) {
       const a = s > 0 ? [C(X1), C(Z1)] : [C(X2), C(Z2)], b = s > 0 ? [C(X2), C(Z2)] : [C(X1), C(Z1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; let best = null;
@@ -519,7 +519,11 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       vec4 s = texture2D(gd_road, p / 6.0), t = texture2D(gd_road, mat2(0.8, 0.6, -0.6, 0.8) * p / 6.9 + 0.37); s = mix(s, t, smoothstep(0.42, 0.58, b.g));
       vec4 c = texture2D(gd_noise, p * 1.31 + 0.17); // stones and the holes between them, a few millimetres each: what the eye reads as asphalt from the driver's seat. Dry paving is even over metres
       float m = (1.0 + (a.r - 0.5) * 0.18 + (b.r - 0.5) * 0.14) * (1.0 + (c.a - 0.5) * 0.34 + (c.b - 0.5) * 0.20); m *= 1.0 - 0.13 * smoothstep(0.70, 0.82, a.g + (b.b - 0.5) * 0.3); // and here and there an old spill
-      gN = vec3(s.g - 0.5, 0.0, s.b - 0.5) * 1.5; gG = s.a * 0.62 + 0.10 * a.g; float l = s.r * 2.0;
+      // the streets lie square on the map: x across, y along. Every pass of the paver left a strip of its own tone and a seam; later cracks were run full of tar
+      vec3 dx = abs(p.x - vec3(276.0, -1.0, -277.0)); vec2 q = min(dx.x, min(dx.y, dx.z)) < 11.0 ? p : p.yx; q.x += (b.b - 0.5) * 0.05; float px = length(fwidth(p)), lane = q.x / 3.7 + 0.18, e = (0.5 - abs(fract(lane) - 0.5)) * 3.7, sw = 0.012 + 0.6 * px, run = gHash(vec2(floor(lane), floor(q.y / 64.0)));
+      m *= 1.0 + (run - 0.5) * 0.13; m *= 1.0 - 0.30 * (1.0 - smoothstep(sw * 0.5, sw * 1.6, e)) * min(1.0, 0.016 / sw) * smoothstep(0.35, 0.55, b.a);
+      float v = abs(b.r - 0.5 + (c.b - 0.5) * 0.012), fv = fwidth(b.r) + 1e-4, tar = (1.0 - smoothstep(0.0028, 0.0036 + fv * 1.2, v)) * min(1.0, 0.0055 / fv) * smoothstep(0.50, 0.60, a.b); m *= 1.0 - 0.52 * tar;
+      gN = vec3(s.g - 0.5, 0.0, s.b - 0.5) * 1.5 * (1.0 - 0.8 * tar); gG = s.a * 0.62 + 0.25 * tar + 0.10 * a.g; float l = s.r * 2.0;
       return tone * mix(1.0, l * l * 0.9 + 0.1, 0.80) * m * mix(vec3(1.03, 1.0, 0.96), vec3(0.98, 1.0, 1.02), b.g);
     }`;
   const ROAD = HEAD + ASPHALT + `
@@ -603,16 +607,17 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
   const GRASS = HEAD + `
     void getAlbedo() {
       vec2 p = vPositionW.xz; vec4 a = texture2D(gd_noise, p * 0.021), b = texture2D(gd_noise, p.yx * 0.11 + 0.2); vec2 n = (texture2D(gd_road, p / 1.7).gb - 0.5) * 2.0; vec3 avg = decodeGamma(textureLod(gd_map, vec2(0.5), 9.0).rgb);
-      vec3 s = gTex(gd_map, p / 1.9), t = gTex(gd_map, mat2(0.6, 0.8, -0.8, 0.6) * p / 2.7); s = mix(s, t, smoothstep(0.35, 0.65, b.r)) / avg; vec3 c = vVertexColor.rgb; float m = 1.0 + (a.r - 0.5) * 0.5 + (b.b - 0.5) * 0.25;
+      vec3 s = gTex(gd_map, p / 1.9), t = gTex(gd_map, mat2(0.6, 0.8, -0.8, 0.6) * p / 2.7); s = mix(s, t, smoothstep(0.35, 0.65, b.r)) / avg; vec3 c = vVertexColor.rgb; float m = 1.0 + (a.r - 0.5) * 0.7 + (b.b - 0.5) * 0.45;
       float k = gKind(); if (k > 1.5) { vec4 l = texture2D(gd_noise, vec2(p.x + p.y, vPositionW.y) * 1.3), l2 = texture2D(gd_noise, vec2(p.x - p.y, vPositionW.y * 1.4) * 3.1); s = vec3(1.0); m = (0.35 + 1.05 * l.b * l2.b * 2.0) * (0.7 + 0.6 * l2.a); gN = vec3(l.b - 0.5, l2.b - 0.5, l2.r - 0.5) * 1.6; gG = 0.2; dAlbedo = material_diffuse * c * m; return; }
-      if (k < 0.5) c = mix(c, c * vec3(1.18, 1.02, 0.78), smoothstep(0.50, 0.78, a.g * 0.6 + b.g * 0.4)); else { s = mix(vec3(1.0), vec3(dot(s, vec3(0.333))), 0.8); m *= 0.70 + 0.6 * texture2D(gd_noise, p * 0.9).b; }
+      if (k < 0.5) { // clover and moss dark, thatch pale, bare where people cut across
+          vec4 f = texture2D(gd_noise, p * 0.62), g = texture2D(gd_noise, p.yx * 2.3); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); c *= mix(vec3(0.66, 0.80, 0.72), vec3(1.20, 1.04, 0.80), smoothstep(0.30, 0.70, b.r * 0.55 + a.g * 0.45)); c = mix(c, vec3(0.20, 0.165, 0.085), 0.42 * smoothstep(0.52, 0.74, f.b * 0.5 + b.g * 0.5)); m *= 0.66 + 0.42 * g.b + 0.28 * g.a; c = mix(c, vec3(0.120, 0.092, 0.062), 0.75 * smoothstep(0.66, 0.76, b.g * 0.6 + a.b * 0.4 + (f.b - 0.5) * 0.16)); } else { s = mix(vec3(1.0), vec3(dot(s, vec3(0.333))), 0.8); m *= 0.70 + 0.6 * texture2D(gd_noise, p * 0.9).b; }
       gN = vec3(n.x, 0.0, n.y) * 0.8; gG = 0.12; dAlbedo = material_diffuse * c * s * m;
     }`;
   const WEARF = `
     varying vec4 vU; varying vec4 vC; varying vec3 vP; uniform sampler2D gd_noise; uniform vec3 view_position;
     void main(void) {
       float k = floor(vC.a * 255.0 + 0.5), s = vC.r, m = 1.0, far = length(vP - view_position); vec2 p = vP.xz; vec4 a = texture2D(gd_noise, p * 0.19), b = texture2D(gd_noise, p * 0.9 + 0.3), l = texture2D(gd_noise, vec2(vU.x * 0.35, vU.y * 0.012));
-      if (k < 1.5) { float o = abs(vU.x), tr = exp(-pow((o - 0.80) / 0.27, 2.0)), oil = exp(-pow(vU.x / 0.36, 2.0)), e = (1.0 - smoothstep(1.2, 1.5, o)) * smoothstep(0.0, 7.0, min(vU.y, vU.w - vU.y)); m = 1.0 - e * s * (oil * (0.05 + 0.26 * l.g * l.g + 0.5 * max(0.0, s - 0.8)) - tr * (0.03 + 0.07 * l.r)); }
+      if (k < 1.5) { float o = abs(vU.x), tr = exp(-pow((o - 0.80) / 0.27, 2.0)), oil = exp(-pow(vU.x / 0.36, 2.0)), e = (1.0 - smoothstep(1.2, 1.5, o)) * smoothstep(0.0, 7.0, min(vU.y, vU.w - vU.y)); m = 1.0 - e * s * (oil * (0.09 + 0.40 * l.g * l.g + 0.5 * max(0.0, s - 0.8)) - tr * (0.07 + 0.13 * l.r)); }
       else if (k < 2.5) { float r = min(min(vU.x, vU.z - vU.x), min(vU.y, vU.w - vU.y)) + (b.b - 0.5) * 0.02, w = max(0.035, fwidth(vU.x)); m = s * 2.0 * (0.94 + 0.12 * a.b); m = mix(m, 0.72, (1.0 - smoothstep(w * 0.7, w * 1.3, r)) * min(1.0, 0.05 / w)); }
       else if (k < 3.5) { float o = abs(vU.x) / vU.z + (b.b - 0.5) * 0.5; float w = fwidth(o); m = 1.0 - 0.52 * s * (1.0 - smoothstep(0.65 - w * 0.5, 1.0 + w, o)) / (1.0 + w); }
       else if (k < 4.5) { float r = length(vU.xy) + (a.b - 0.5) * 0.5; m = 1.0 - s * 0.55 * (1.0 - smoothstep(0.1, 0.9, r)); }
