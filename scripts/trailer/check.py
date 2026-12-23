@@ -6,7 +6,7 @@ def run(out, y, S, cuts, rows, M, loud, db):
     os.makedirs(out, exist_ok=True); N = y.shape[1]; cut = lambda x, i: x[:, int(cuts[i] * SR):int((cuts[i + 1] if i + 1 < len(cuts) else N / SR) * SR)]
     phone = lambda x: f1(f1(((x[0] + x[1]) / 2)[None], 'highpass', 320, 4), 'lowpass', 9000)
     # a click is a jump that the sound around it does not explain: the largest second difference near the cut against its usual size in the quarter second around
-    d2 = np.abs(np.diff(y, 2, axis=1)).max(0); print('shot      kind   from  dist | mix LUFS crest | music   car  city | car-music | mono loss | phone: car-music | step at cut')
+    d2 = np.abs(np.diff(S['car'] + S['city'], 2, axis=1)).max(0); print('shot      kind   from  dist | mix LUFS crest | music   car  city | car-music | mono loss | phone: car-music | step at cut (car and city)')
     for i, r in enumerate(rows + [['card', '-', cuts[-1], 0, 0, 0]]):
         s = cut(y, i); L = [loud(cut(S[k], i), False) for k in ('mus', 'car', 'city')]; p = [dB(phone(cut(S[k], i)).std()) for k in ('mus', 'car')]; c = int(cuts[i] * SR); e = d2[max(0, c - 480):c + 480].max() / np.percentile(d2[max(0, c - 9600):c + 9600], 99.5) if i else 0
         m = (s[0] + s[1]) / 2; print(f'{r[0]:9s} {r[1]:6s} {r[2]:4.1f} {r[3]:5.1f} | {loud(s, False):7.1f} {dB(np.abs(s).max()) - dB(np.sqrt((s**2).mean())):6.1f} | {L[0]:6.1f} {L[1]:6.1f} {L[2]:6.1f} | {L[1]-L[0]:6.1f} | {loud(np.stack([m, m]), False) - loud(s, False):6.1f} | {p[1]-p[0]:6.1f} | {e:5.1f}')
@@ -23,4 +23,3 @@ def run(out, y, S, cuts, rows, M, loud, db):
         for i, c in enumerate(cuts): q.axvline(c, color='#19b5c9', lw=.7)
     for i, r in enumerate(rows): ax[0].text(cuts[i] + .05, 13500, r[0], color='w', fontsize=7)
     ax[0].set_xlim(0, N / SR); fig.savefig(f'{out}/overview.png', dpi=85); plt.close(fig)
-    import subprocess

@@ -43,14 +43,14 @@ def place(z): # the game always hears its own car from behind; here the camera m
     f = np.hypot(L[:, 4], L[:, 6]) + 1e-6; pan = (dx * -L[:, 6] + dz * L[:, 4]) / f / np.maximum(d, 1) * .75; g = 5.5 / np.maximum(5.5, d); sm = lambda v: uniform_filter1d(np.interp(t, T, v), int(.12 * SR), mode='nearest'); p = np.clip(sm(pan), -.8, .8); g = sm(g); lag = sm(d) / 343 * SR; pos = np.clip(np.arange(n) - (lag - lag[int(pre * SR)]), 0, n - 1); out = np.zeros((2, n))
     for c in (0, 1): y = np.ascontiguousarray(car[c]); C.readat(P(y), I(n), P(np.ascontiguousarray(pos)), P(out[c]), I(n))
     far = np.clip(1 - g, 0, 1); lp = f1(out, 'lowpass', 1500); out = out * (1 - .6 * far) + lp * .6 * far; q = (p + 1) * np.pi / 4; return np.stack([out[0] * np.cos(q) + out[1] * .25 * np.maximum(0, -p), out[1] * np.sin(q) + out[0] * .25 * np.maximum(0, p)]) * 1.41 * g, d
-AHEAD = {'start': 7., 'seat': 2.5, 'drift': 1.5, 'drive': -9., 'still': -17.} # loudness of the car against the music in the same shot, in LU
+AHEAD = {'start': 7., 'seat': 1.8, 'drift': .3, 'drive': -8., 'still': -17.} # loudness of the car against the music in the same shot, in LU
 stems = music.make(M, total); mus = sum(stems.values()); print('music done', round(loud(mus), 1), 'LUFS')
 kk = -17.5 - loud(mus[:, int(drop * SR):int(end * SR)]); mus *= db(kk); stems = {k: v * db(kk) for k, v in stems.items()}
 # the engine-led shots push the music down and take some of its middle away
 def ramp(pts): return np.exp(np.interp(tt, [p[0] for p in pts], np.log([p[1] for p in pts])))
 pts = [(0, 1.)]
 for i, k in enumerate(K):
-    if k in ('seat', 'drift'): pts += [(cuts[i] - .03, 1.), (cuts[i] + .03, db(-2.5 if k == 'seat' else -4.)), (cuts[i + 1] - .12, db(-2.5 if k == 'seat' else -4.)), (cuts[i + 1] - .005, 1.)]
+    if k in ('seat', 'drift'): h = .30 if k == 'seat' else 0; pts += [(cuts[i] - .03 + h, 1.), (cuts[i] + .03 + h * 1.8, db(-2.5 if k == 'seat' else -4.)), (cuts[i + 1] - .12, db(-2.5 if k == 'seat' else -4.)), (cuts[i + 1] - .005, 1.)]
 pts.append((total, 1.)); mus = mus * ramp(pts)
 car = np.zeros((2, N)); city = np.zeros((2, N)); rows = []; XF = .024 # short equal-power joints: the picture cuts hard, the sound almost
 def lay(dst, x, i0, t0, t1, fi=XF, fo=XF): # x sample i0 falls on time t0
@@ -60,13 +60,14 @@ def lay(dst, x, i0, t0, t1, fi=XF, fo=XF): # x sample i0 falls on time t0
     dst[:, s0:s0 + n] += seg * w
 for i, q in enumerate(shots):
     z = np.load(f"{a.cache}/{q['id']}.npz"); t0, t1 = cuts[i], cuts[i + 1]; x, d = place(z); w = z['world'].astype(float); c0 = int(round(float(z['pre']) * SR)); n = int(q['dur'] * SR); k = K[i]
+    if k == 'seat': x = x - f1(x, 'highpass', 1300, 1) * .35 # less rush of air, more engine
     x = f1(x, 'highpass', 45 if k in ('start', 'seat', 'drift') else 110); lm = loud(mus[:, int(t0 * SR):int(t1 * SR)], False); lx = loud(x[:, c0:c0 + n], False); lw = loud(w[:, c0:c0 + n], False); far = 20 * np.log10(5.5 / max(5.5, float(np.median(d))))
-    want = lm + AHEAD[k] + (.5 * far if k in ('drive', 'still') else 0); 
+    want = lm + (-5. if i == 1 and k == 'drive' else AHEAD[k]) + (.5 * far if k in ('drive', 'still') else 0); 
     if k == 'start': j = int(drop * SR); lx = loud(x[:, c0 + int(leave * SR):c0 + n], False); want = loud(mus[:, j:int(t1 * SR)], False) + 1.
-    g = float(np.clip(want - lx, -30, 24)); gw = float(np.clip(lm - (15 if k != 'seat' else 20) - lw, -30, 20))
+    g = float(np.clip(want - lx, -30, 24)); gw = float(np.clip(lm - {'seat': 20, 'still': 11}.get(k, 14) - lw, -30, 20))
     lay(car, x * db(g), c0, t0, t1, fo=XF if i < len(shots) - 1 else .5); lay(city, w * db(gw), c0, t0, t1, fo=XF if i < len(shots) - 1 else .5); rows.append([q['id'], k, t0, float(np.median(d)), g, gw])
     if i == 0: # the engine catches just before the car leaves: the first seconds of the recording, laid under the standing car
-        zi = np.load(f'{a.cache}/_ignition.npz'); y = f1(zi['car'].astype(float), 'highpass', 45); i0 = int(round(float(zi['pre']) * SR)); u = min(leave + .02, 1.3); s = np.zeros((2, N)); lay(s, y * db(g + 2), i0, 0, u, fi=0, fo=.12); car[:, :int((u + .1) * SR)] *= np.clip((tt[:int((u + .1) * SR)] - u + .10) / .16, .0, 1); s[:, :int(.05 * SR)] *= np.linspace(0, 1, int(.05 * SR)); car += s
+        zi = np.load(f'{a.cache}/_ignition.npz'); y = f1(zi['car'].astype(float), 'highpass', 45); i0 = int(round(float(zi['pre']) * SR)); u = min(leave + .02, 1.3); s = np.zeros((2, N)); lay(s, y * db(g - .5), i0, 0, u, fi=0, fo=.12); car[:, :int((u + .1) * SR)] *= np.clip((tt[:int((u + .1) * SR)] - u + .10) / .16, .0, 1); n0 = int(.55 * SR); s[:, :n0] *= np.linspace(0, 1, n0) ** 1.6; car += s
 # the car is squeezed a little so that it is heard on small speakers, and steps back under every kick except where it leads
 key = np.ascontiguousarray(np.abs(car).max(0)); l, r = (np.ascontiguousarray(c) for c in car); C.comp(P(l), P(r), P(key), I(N), D(-20), D(2.5), D(8), D(.012), D(.16), D(SR)); car = np.stack([l, r]) * db(2)
 if a.solo == 'music': car *= 0; city *= 0
@@ -81,7 +82,7 @@ def master(x):
 def limit(x, top): # looks 2.5 ms ahead at the true peak, four times oversampled
     pk = np.abs(resample_poly(x, 4, 1, axis=1)).max(0); pk = pk[:x.shape[1] * 4].reshape(-1, 4).max(1); g = np.minimum(1, top / np.maximum(pk, 1e-9)); w = 121; g = minimum_filter1d(g, 2 * w + 1); g = np.ascontiguousarray(g); C.release(P(g), I(len(g)), D(.09), D(SR)); g = uniform_filter1d(g, w); return x * g, g
 soft = lambda x, t=.62: np.where(np.abs(x) < t, x, np.sign(x) * (t + (1 - t) * np.tanh((np.abs(x) - t) / (1 - t))))
-pre = master(mix); f = np.ones(N); n = int(.35 * SR); f[-n:] = np.cos(np.linspace(0, np.pi / 2, n)) ** 2; pre *= f; gain = a.lufs - loud(pre)
+pre = master(mix); f = np.ones(N); n = int(.35 * SR); f[-n:] = np.cos(np.linspace(0, np.pi / 2, n)) ** 2; f[:2400] = np.linspace(0, 1, 2400); pre *= f; gain = a.lufs - loud(pre)
 for _ in range(8): y, red = limit(soft(pre * db(gain)), db(-1.35)); e = a.lufs - loud(y); gain += e; 
 y, red = limit(soft(pre * db(gain)), db(-1.35)); tp = 20 * np.log10(np.abs(resample_poly(y, 8, 1, axis=1)).max())
 os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True); o = np.clip(np.round((y + (np.random.default_rng(1).random((2, N)) - np.random.default_rng(2).random((2, N))) / 32768 / 256) * 8388607), -8388608, 8388607).astype('<i4').T.reshape(-1)

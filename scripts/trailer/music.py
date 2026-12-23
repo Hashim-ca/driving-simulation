@@ -114,15 +114,17 @@ def make(M, total):
     # ---- kick, and the dip it makes in everything else
     kicks = [t for t in np.arange(dr, en, BEAT) if not (bd - BEAT - eps <= t < bk - eps) and not (li - BEAT - eps <= t < li - eps) and not (t >= en - BEAT - eps)]; kk = kick(); 
     for t in kicks: B['kick'].add(t, kk, 1.)
+    soft = filt(kk, 'lowpass', 300); beat = [t for t in np.arange(bd, bk - .9, 2 * BEAT)] # a slow heartbeat in the breakdown
+    for t in beat: B['kick'].add(t, soft if t > bd else kk, .62 if t > bd else 1.)
     tt = np.arange(N) / SR; duck = np.ones(N)
-    for t in kicks + [en]: i = int(t * SR); n = min(N - i, int(.36 * SR)); u = np.arange(n) / SR; s = np.clip((u - .045) / .27, 0, 1); duck[i:i + n] = np.minimum(duck[i:i + n], np.clip(1 - u / .004, 0, 1) + np.clip(u / .004, 0, 1) * (s * s * (3 - 2 * s)))
+    for t in kicks + beat + [en]: i = int(t * SR); n = min(N - i, int(.36 * SR)); u = np.arange(n) / SR; s = np.clip((u - .045) / .27, 0, 1); duck[i:i + n] = np.minimum(duck[i:i + n], np.clip(1 - u / .004, 0, 1) + np.clip(u / .004, 0, 1) * (s * s * (3 - 2 * s)))
     dip = lambda depth: 1 - depth * (1 - duck)
     # ---- other drums
     sec = lambda t: next((b for b in bars if b[0] - eps <= t < b[1] - eps), None)
     for t in np.arange(dr, en - eps, BEAT):
         b = sec(t); k = int(round((t - b[0]) / BEAT)); s = b[3]
         if s == 'B' or (s in 'AC' and t >= (bd if s == 'A' else li) - BEAT - eps) or t >= en - BEAT - eps: continue
-        if k % 2 and t >= min(op, dr + 4) - eps: B['drums'].add(t, clap(.95)); B['room'].add(t, clap(.5))
+        if k % 2 and t >= dr + 2 - eps: B['drums'].add(t, clap(.95)); B['room'].add(t, clap(.5))
         busy = t >= op - eps; drift = df - eps <= t < da - eps
         if not (drift and t < df + 1): B['tops'].add(t + .25, st(hat(.085 if busy else .05, .62), .12)) # off-beat
         if busy and not drift:
@@ -139,7 +141,7 @@ def make(M, total):
         if u > .5 and q * S16 < bk - bd - S16 - eps: B['drums'].add(bd + q * S16, clap(.62 * ((u - .5) * 2) ** 1.5) * .8)
     # ---- bass
     PAT = {'A': [(2, 0, .9), (3, 0, .6), (6, 0, .9), (7, 12, .55), (10, 0, .9), (11, 0, .6), (13, 7, .5), (14, 0, .9), (15, 12, .65)], 'D': [(0, 0, .7), (2, 0, .95), (3, 0, .6), (5, 12, .5), (6, 0, .95), (7, 12, .6), (8, 0, .6), (10, 0, .95), (11, 7, .6), (13, 12, .6), (14, 0, .95), (15, 12, .7)]}; PAT['C'] = PAT['A']
-    cut = lambda t: float(np.interp(t, [dr, op, op + 3, bd - 1, bd, bk, li - .5, li, li + 4, df, da, en], [240, 420, 620, 420, 300, 420, 1100, 760, 980, 700, 900, 1250])) * (1 + .22 * np.sin(TAU * t / 5.3))
+    cut = lambda t: float(np.interp(t, [dr, op, op + 3, bd - 1, bd, bk, li - .5, li, li + 4, df, da, en], [420, 520, 680, 420, 300, 420, 1100, 760, 980, 700, 900, 1250])) * (1 + .22 * np.sin(TAU * t / 5.3))
     for a, b, (root, ch), s in bars:
         if s == 'B': B['sub'].add(a, sub(root, b - a - .02, .55)); continue
         stop = {'A': bd - BEAT, 'C': li - BEAT / 2, 'D': en - BEAT}[s] if b in (bd, li, en) else b
@@ -158,6 +160,11 @@ def make(M, total):
         for q, v in stab[s]:
             if a + q * S16 < b - .3:
                 for j, m in enumerate(ch[1:]): y = keys(m + (12 if s == 'B' else 0), .30 if s != 'B' else .7, v * rng.uniform(.9, 1.05)); B['keys'].add(a + q * S16 + j * (.004 if s != 'B' else .045), st(y, (-.35, .3, -.1, .45)[j % 4]))
+    call = {31: [(4, 86, .5), (7, 82, .4), (10, 81, .55)], 27: [(4, 79, .5), (7, 82, .4), (14, 81, .5)], 36: [(4, 82, .5), (7, 79, .4), (10, 74, .55)], 38: [(4, 81, .5), (7, 84, .4), (12, 77, .55)]} # a few high notes that answer the chords before the breakdown
+    for a, b, (root, ch), s in bars:
+        if s == 'A' and a >= op + 2 - eps:
+            for q, m, v in call[root]:
+                if a + q * S16 < min(b, bd - BEAT) - eps: B['keys'].add(a + q * S16, st(keys(m, .35, v * 1.5), .35 if q % 2 else -.3))
     # ---- arpeggio: groups of three against the beat of four
     for i, (a, b, (root, ch), s) in enumerate(bars):
         c = sorted(ch[:4]); seq = [c[0] + 12, c[2] + 12, c[1] + 24, c[3] + 12, c[2] + 12, c[1] + 12]
@@ -176,7 +183,7 @@ def make(M, total):
     fx = B['fx'].add; big = B['boom'].add
     fx(dr - 1.2, reverse(1.2, .75)); big(dr, impact(.9)); fx(dr, crash(.9, .55))
     if op - dr > 3: fx(op - .8, whoosh(1.25, .64, .40))
-    fx(bd - .5, reverse(.5, .45)); big(bd, impact(.72, 38.9, 1.3)); fx(bk - 1.6, riser(1.6, .50)); fx(bk, crash(.6, .35)); big(bk, impact(.45, 49, .5))
+    fx(bd - .5, reverse(.5, .45)); big(bd, impact(1.15, 38.9, 1.3)); fx(bk - 1.6, riser(1.6, .50)); fx(bk, crash(.6, .35)); big(bk, impact(.45, 49, .5))
     fx(li - 2., riser(2., .62, 250, 11000)); fx(li - 1., reverse(1., .7)); big(li, impact(.85, 46)); fx(li, crash(1.3, .75))
     if da > df: fx(df - .7, whoosh(1.2, .583, .55, -1)); fx(da - .8, reverse(.8, .5)); fx(da, crash(1., .55)); big(da, impact(.5, 43.6, .6))
     fx(en - 1.0, reverse(1.0, .95)); big(en, impact(1.15, 36.7, 1.9)); fx(en, crash(1.9, .95)); B['kick'].add(en, kk, 1.1)
@@ -186,12 +193,12 @@ def make(M, total):
         for q, m in enumerate((86, 81, 79, 74)): B['arp'].add(en + q * .375, st(pluck(m, .1, .7 - .13 * q, 2200 - 400 * q), (-.6, .6)[q % 2]))
     # ---- mix
     sw = lambda pts: auto(N, pts, True); X = {k: b.x for k, b in B.items()}
-    X['pad'] = np.stack([svf(svf(c, sw([(0, 220), (dr - .02, 900), (dr, 700), (op, 1700), (bd - .5, 3200), (bd - .02, 500), (bd, 650), (bk - .02, 3800), (bk, 1500), (li - .02, 5200), (li, 4600), (df - .02, 5200), (df, 700), (da - .02, 2600), (da, 5200), (en - .5, 7000), (en - .02, 900), (en, 12000), (total, 12000)]) * (1 + .18 * np.sin(TAU * tt / 4.1 + k)), .9), 170, .7, 'hp') for k, c in enumerate(X['pad'])]) * dip(.88) * auto(N, [(0, .25), (dr - .1, 1.0), (dr, .9), (op, .9), (bd, 1.35), (bk, 1.0), (li, 1.05), (total, 1.05)])
+    X['pad'] = np.stack([svf(svf(c, sw([(0, 220), (dr - .02, 900), (dr, 2600), (dr + 1.5, 1100), (op, 1700), (bd - .5, 3200), (bd - .02, 500), (bd, 650), (bk - .02, 3800), (bk, 1500), (li - .02, 5200), (li, 4600), (df - .02, 5200), (df, 700), (da - .02, 2600), (da, 5200), (en - .5, 7000), (en - .02, 900), (en, 12000), (total, 12000)]) * (1 + .18 * np.sin(TAU * tt / 4.1 + k)), .9), 170, .7, 'hp') for k, c in enumerate(X['pad'])]) * dip(.88) * auto(N, [(0, .25), (dr - .1, 1.0), (dr, .9), (op, .9), (bd, 1.35), (bk, 1.0), (li, 1.05), (total, 1.05)])
     X['bass'] = np.stack([filt(X['bass'][0], 'highpass', 90)] * 2) * dip(.62); X['sub'] = X['sub'] * dip(.92); b = X['bass']; h = filt(b, 'highpass', 500); X['bass'] = b + np.stack([h[0], np.roll(h[1], int(.011 * SR))]) * np.array([[.22], [.22]]) # only its overtones are wide
     trem = np.sin(TAU * tt * 4 / 1.5); X['keys'] = filt(X['keys'], 'highpass', 190) * np.stack([1 + .22 * trem, 1 - .22 * trem]) * dip(.55); X['arp'] = filt(X['arp'], 'highpass', 240) * dip(.5); X['lead'] = filt(X['lead'], 'highpass', 260) * dip(.35)
     e1 = echo(X['arp'] * .8 + X['lead'] * .36, .75, .48); e2 = echo(X['keys'] * .5, 1.5, .35, .25); ir, room = hall(2.3), hall(.55, .004, 7000)
     send = X['pad'] * .22 + X['arp'] * .20 + X['keys'] * .30 + X['lead'] * .26 + e1 * .35 + X['room'] * .30 + X['fx'] * .22 + X['drums'] * .07; long = filt(verb(send, ir), 'highpass', 220) * dip(.6) * 1.25; short = verb(X['drums'] * .30 + X['tops'] * .12, room)
     tops = X['tops'] * sw([(0, 1), (dr, .8), (op, 1), (df - .01, 1), (df, .7), (da - .01, .7), (da, 1), (total, 1)])
-    arc = sw([(0, .8), (dr, .80), (op - .02, .84), (op, .95), (bd, .95), (bk, .95), (li - .3, 1.0), (li, 1.12), (total, 1.12)]) # the whole grows towards the lift
+    arc = sw([(0, .8), (dr, .96), (op - .02, .92), (op, .97), (bd, .95), (bk, .95), (li - .3, 1.0), (li, 1.12), (total, 1.12)]) # the whole grows towards the lift
     out = {'kick': X['kick'] * 1.18, 'low': X['sub'] * .36 + X['boom'] * .48, 'bass': X['bass'] * .50, 'drums': X['drums'] * 1.12 + short * .90, 'tops': tops * .92, 'chords': width(X['pad'], 1.2) * .50 + X['keys'] * .13 + e2 * .10, 'arp': X['arp'] * .52 + e1 * .36, 'lead': X['lead'] * .52, 'space': long * .22, 'fx': X['fx'] * .60}
     return {k: v * (arc if k not in ('kick', 'low') else arc ** .5) for k, v in out.items()}
