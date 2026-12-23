@@ -38,7 +38,7 @@ class Car {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
-    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
+    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.pull = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.link = 0; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
     for (const w of this.wheels) { w.cy = w.rest; w.y = w.cy + .05; w.vy = w.a = w.l = w.st = 0; w.slip = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
@@ -78,9 +78,10 @@ class Car {
     this.help += ((inp.grip || 0) - this.help) * Math.min(1, dt * 8); const help = 1 + AID * this.help * Math.max(0, Math.min(1, (20 - as) / 6)); // a helping hand in town: a little more grip while the car eases itself round a corner (touch.js), none at speed or on full gas
     // A slide to play with. Full gas with the thumb well over, or a tap on the brake in a turn, loosens the rear tyres until the tail is out by an angle that the thumb sets; then they hold again.
     // Gas and thumb keep it there, steering back or lifting ends it. The front wheels follow the way the car really moves (above), so it catches itself.
-    { const hold = Math.abs(this.sn), over = Math.max(0, Math.min(1, (hold - .5) / .3)), gas = inp.gas || 0, stamp = (inp.brake || 0) > .2, out = slide * Math.sign(this.sn); if (stamp && !this.stamp && hold > .4 && sp > 6) this.tap = .5; this.stamp = stamp; this.tap -= dt;
-      const ask = sp > 3.5 && !inp.hand ? Math.max(gas > .97 ? over : 0, this.tap > 0 && hold > .3 ? 1 : 0, this.play > .3 && out > .1 && gas > .1 && !stamp && hold > .25 ? .8 : 0) : 0; this.play += (ask - this.play) * Math.min(1, dt * (ask > this.play ? 7 : 5));
-      this.aim = (.17 + .30 * hold) * Math.min(1, 18 / Math.max(as, 1)); this.loose = this.play * LOOSE * Math.max(0, Math.min(1, (1 - out / this.aim) * 2.5)); const far = this.play * Math.max(0, out - this.aim); o[1] *= 1 - Math.min(.5, far * 14 * dt); }
+    { const hold = Math.abs(this.sn), over = Math.max(0, Math.min(1, (hold - .42) / .28)), gas = inp.gas || 0, drift = inp.drift || 0, stamp = (inp.brake || 0) > .2, out = slide * Math.sign(this.sn); if (stamp && !this.stamp && hold > .4 && sp > 6) this.tap = .5; this.stamp = stamp; this.tap -= dt;
+      if (this.play > .3 && Math.abs(slide) > .14 && gas > .5) this.link = 1.1; else this.link -= dt; // for a moment after a slide the thumb can throw the car straight into the next one, to the other side
+      const ask = sp > (drift ? 2 : 3.5) && !inp.hand ? Math.max(drift * Math.max(0, Math.min(1, (hold - .06) / .14)), this.link > 0 && gas > .5 && !stamp ? Math.max(0, Math.min(1, (hold - .2) / .2)) * .9 : 0, gas > .97 ? over : 0, this.tap > 0 && hold > .3 ? 1 : 0, this.play > .3 && out > .1 && gas > .1 && !stamp && hold > .25 ? .8 : 0) : 0; this.play += (ask - this.play) * Math.min(1, dt * (ask > this.play ? 7 + 6 * drift : 5));
+      this.deep = (this.deep || 0) + (drift - (this.deep || 0)) * Math.min(1, dt * 4); this.aim = (.17 + .30 * hold + this.deep * (.05 + .10 * hold)) * Math.min(1, 18 / Math.max(as, 1)); /* the Drift button goes deeper */ this.loose = this.play * LOOSE * Math.max(0, Math.min(1, (1 - out / this.aim) * 2.5)); const far = this.play * Math.max(0, out - this.aim); o[1] *= 1 - Math.min(.5, far * 14 * dt); }
     let on = 0, skid = 0, sideF = 0, qF = 0, qR = 0, spinning = 0; const J = this.J || (this.J = []); J.length = 0;
     const W = this.wheels, roll0 = (W[0].cy - W[1].cy) * W[0].arb * 2, roll1 = (W[2].cy - W[3].cy) * W[2].arb * 2;
     for (let i = 0; i < 4; i++) {
@@ -145,14 +146,16 @@ class Car {
     this.braking = this.br > .05 || (back && B > 4000) || (sp < -.5 && go > 0) || (as < .22 && lift > .5);
   }
 
-  // Eight gears and two clutches. Light throttle shifts early and quietly; a full pedal holds each gear to 7,300. The next gear down is taken when the engine
-  // would labour, and on the brakes, which keeps the engine awake for the way out. A pedal pushed to the floor drops straight to the lowest gear that fits.
+  // Eight gears and two clutches. A full pedal holds each gear to 7,300; half a pedal to about 3,500, so that in town the revs climb and fall through two or three
+  // gears. After lifting off, the gear stays in for a moment while the revs drop with the car, then it shifts up one gear at a time. The next gear down is taken
+  // when the engine would labour, and on the brakes, which keeps the engine awake for the way out. A pedal pushed to the floor drops straight to the lowest gear that fits.
   engine(sp, t, dt) {
     const at = n => Math.abs(sp) / ROLL * GEARS[n - 1] * FINAL * 9.549; this.cut -= dt; this.hold -= dt; this.keep = this.br > .4 ? 1.2 : Math.max(0, (this.keep || 0) - dt); let n = this.cog;
-    const alert = this.keep > 0 && t < .5, up = alert ? 5200 : 2300 + 5000 * Math.pow(t, 1.35), low = alert ? 2100 : 1150 + 2300 * t * t;
+    if (t > .35) this.pull = Math.min(1, (this.pull || 0) + dt * 2); else if (t < .12 && this.pull > 0) { if (this.pull > .3) this.hold = Math.max(this.hold, 1.3); this.pull = 0; } if (t > .6) this.hold = Math.min(this.hold, .28);
+    const alert = this.keep > 0 && t < .5, up = alert ? 5200 : 2550 + 2000 * t + 2750 * Math.pow(Math.max(0, (t - .8) / .2), 1.2), low = alert ? 2100 : 1250 + 2200 * t * t;
     if (this.on && this.hold <= 0) {
-      if (n < 8 && at(n) > up && at(n + 1) > 1150) n++; else if (n > 1 && at(n) < low && at(n - 1) < 6900 && at(n - 1) < up * .93) { n--; if (t > .85) while (n > 1 && at(n) < low && at(n - 1) < 6600) n--; }
-      if (n !== this.cog) { this.shift++; this.cut = n > this.cog ? .07 : .12; this.hold = n > this.cog ? .28 : .16; this.cog = n; }
+      if (n < 8 && at(n) > up && at(n + 1) > 1300) n++; else if (n > 1 && at(n) < low && at(n - 1) < 6900 && at(n - 1) < up * .93) { n--; if (t > .85) while (n > 1 && at(n) < low && at(n - 1) < 6600) n--; }
+      if (n !== this.cog) { this.shift++; this.cut = n > this.cog ? .07 : .12; this.hold = n > this.cog ? (t > .9 ? .28 : .75) : .18; this.cog = n; }
     }
     if (Math.abs(sp) < .3) this.cog = 1;
     const wheel = at(this.cog), slip = this.cog === 1 ? 780 + 2600 * Math.pow(t, .7) : 780, want = Math.max(slip, wheel); // the clutch slips on the way off the line

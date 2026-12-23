@@ -17,6 +17,23 @@
   ]
  },
  {
+  "id": "goat",
+  "file": "goat.webp",
+  "place": "Golden Goat Coffee",
+  "focus": [
+   0.5,
+   0.6
+  ],
+  "w": 1080,
+  "h": 1920,
+  "kb": 114,
+  "front": "goat_front.webp",
+  "sky": [
+   0.1,
+   0.38
+  ]
+ },
+ {
   "id": "second",
   "file": "second.webp",
   "place": "2nd Street",
