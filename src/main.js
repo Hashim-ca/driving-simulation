@@ -45,7 +45,7 @@
   function instanced() {
     const dev = app.graphicsDevice, fmt = pc.VertexFormat.getDefaultInstancingFormat(dev), root = new pc.Entity('fleet'), mats = {}; app.root.addChild(root);
     const coat = name => mats[name] || (mats[name] = Look.material(name, { inst: true, inside: true })); // look.js. The signs of the paint say more: red below zero = metallic, green = braking, blue = lamps off
-    const list = (parts, cap, node, kind) => { const data = new Float32Array(cap * 16), vb = new pc.VertexBuffer(dev, fmt, cap, { usage: pc.BUFFER_DYNAMIC, data }), mis = parts.map(p => { const mi = new pc.MeshInstance(p.mesh, coat(/^(gloss|matte|glass|lamps)$/.test(p.name) ? p.name : 'gloss'), node); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; return mi; }); return { data, vb, mis, n: 0, cap }; };
+    const list = (parts, cap, node) => { cap = Math.min(cap, 12); /* put() makes it longer when needed: a phone copies the whole of a buffer that is changed in part */ const data = new Float32Array(cap * 16), vb = new pc.VertexBuffer(dev, fmt, cap, { usage: pc.BUFFER_DYNAMIC, data }), mis = parts.map(p => { const mi = new pc.MeshInstance(p.mesh, coat(/^(gloss|matte|glass|lamps)$/.test(p.name) ? p.name : 'gloss'), node); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; return mi; }); return { data, vb, mis, n: 0, cap, fmt }; };
     const mk = (key, parts, cap, kind) => { const e = new pc.Entity(key), g = list(parts, cap, null, kind); e.addComponent('render', { meshInstances: g.mis, castShadows: false }); root.addChild(e); g.e = e; g.S = null; return groups[key] = g; }, rgb = h => City.hex(h).map(v => Math.pow(v / 255, 2.2));
     for (const t in PAINT) { if (!models[t]) continue; const len = Sim.TYPES[t] || 1.9, tiny = len < 3.1, long = len > 6.5, H = models[t].parts, mid0 = models[t + '_mid']?.parts, mid = mid0 && [{ name: 'gloss', mesh: Look.join(mid0) }], own = models[t + '_lo']?.parts, lo = own || [{ mesh: Fade.thin(H, tiny ? .075 : long ? .22 : .12) }], far = tiny ? null : [{ mesh: Fade.thin(lo, long ? .6 : .34) }], few = long ? 14 : 0, kind = mid ? 'lacquer' : 'plain';
       const L = [[mk(t + '.hi', H, tiny ? 60 : few || 30, kind), ...(tiny ? mid ? [9, 14] : [20, 27] : mid ? small ? [13, 20] : [28, 38] : [38, 48])]]; if (mid) L.push([mk(t + '.mid', mid, few || 90, kind), ...(tiny ? [30, 40] : [50, 66])]); L.push([mk(t + '.lo', lo, few || (tiny ? 200 : 150), kind), ...(tiny ? [125, 155] : [108, 130])]); if (far) L.push([mk(t + '.far', far, few || 260, kind), 225, SHOW]);
@@ -118,9 +118,12 @@
   })();
 
   let zoom = 1; // distance times zoom = the distance at which a thing is as large on a phone held upright (860 px high, 66 degrees)
-  const put = (g, m, code, c) => { if (g.n >= g.cap) return; const o = g.n++ * 16, D = g.data; for (let i = 0; i < 16; i++) D[o + i] = m[i]; D[o + 3] = code; D[o + 7] = c[0]; D[o + 11] = c[1]; D[o + 15] = c[2]; };
+  function longer(g) { // a list of vehicles that has filled up gets twice the room
+    const d = new Float32Array((g.cap *= 2) * 16), old = g.vb; d.set(g.data); g.data = d; g.vb = new pc.VertexBuffer(app.graphicsDevice, g.fmt, g.cap, { usage: pc.BUFFER_DYNAMIC, data: d }); for (const mi of g.mis) { mi.setInstancing(g.vb); mi.cull = false; } old.destroy();
+  }
+  const put = (g, m, code, c) => { if (g.n >= g.cap) longer(g); const o = g.n++ * 16, D = g.data; for (let i = 0; i < 16; i++) D[o + i] = m[i]; D[o + 3] = code; D[o + 7] = c[0]; D[o + 11] = c[1]; D[o + 15] = c[2]; };
   const pose4 = (x, y, z, yaw, pitch, roll) => { EU.setFromEulerAngles(pitch * R2D, yaw * R2D, 0); V3.set(x, y, z); M.setTRS(V3, EU, ONE); const m = M.data; if (roll) { const c = Math.cos(roll), s = Math.sin(roll); for (let q = 0; q < 3; q++) { const a = m[q], b = m[4 + q]; m[q] = a * c + b * s; m[4 + q] = b * c - a * s; } } return m; }; // roll: two wheels lean into a bend
-  let parked, scoot = null, tick = 0, step = 0;
+  let parked, scoot = null, tick = 0, step = 0; const around = Object.assign([], { x: 1e9, z: 1e9, zoom: 0 });
   function glow(m, L, back, front, ex, ey, ez) { // the light that spills round lit lamps that look at the eye
     for (const q of L) { const p = q.p, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = ex - x, dy = ey - y, dz = ez - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l * (q.red ? 1 : -1); if (f < .15) continue; const k = f * f * (q.red ? back : front) * Math.min(1, 1.3 - l / 90); if (k < .01) continue; const h = Math.hypot(dx, dz) || 1; Look.lamp(x, y, z, q.w + .13, q.h + .15, k * (q.red ? .85 : .5), k * (q.red ? .07 : .5), k * (q.red ? .04 : .47), dz / h, -dx / h, ex, ey, ez); }
   }
@@ -138,8 +141,9 @@
   }
   function fleet() { // which vehicles to draw, and which throw a shadow
     tick++;    const C = cam.camera, D = app.graphicsDevice; zoom = Math.max(.7, Math.tan(C.fov * Math.PI / 360) * 1324 / (D.height / Math.min(D.maxPixelRatio, devicePixelRatio || 1))); for (const k in groups) { const g = groups[k]; g.n = 0; if (g.S) g.S.n = 0; }
-    for (const s of Sim.cars) if (s.type !== 'lrv') vehicle(s, null); for (const s of parked) vehicle(s, s.m || (s.m = pose4(s.x, s.y, s.z, s.yaw, s.pitch).slice()));
-    if (!scoot || scoot.of !== City.scoot) { scoot = City.scoot.map(([x, y, z, yaw, t, col = 0, roll = 0]) => ({ x, y, z, type: t, col, m: pose4(x, y, z, yaw, 0, roll).slice() })); scoot.of = City.scoot; } for (const s of scoot) vehicle(s, s.m);
+    for (const s of Sim.cars) if (s.type !== 'lrv') vehicle(s, null);
+    if (!scoot || scoot.of !== City.scoot) { scoot = City.scoot.map(([x, y, z, yaw, t, col = 0, roll = 0]) => ({ x, y, z, type: t, col, m: pose4(x, y, z, yaw, 0, roll).slice() })); scoot.of = City.scoot; for (const s of parked) s.m = pose4(s.x, s.y, s.z, s.yaw, s.pitch).slice(); around.x = 1e9; }
+    { const V = Seen.V, A = around; if (Math.abs(V.x - A.x) + Math.abs(V.z - A.z) > 8 || Math.abs(zoom - A.zoom) > .03) { A.x = V.x; A.z = V.z; A.zoom = zoom; A.length = 0; for (const L of [parked, scoot]) for (const s of L) { const r = Math.max(120, KIT[s.type].end / zoom * 1.05) + 9, dx = s.x - V.x, dz = s.z - V.z; if (dx * dx + dz * dz < r * r) A.push(s); } } for (let i = 0; i < A.length; i++) vehicle(A[i], A[i].m); } // of what stands still, only what is near is looked at
     for (const k in groups) { const g = groups[k], S = g.S; for (const mi of g.mis) mi.instancingCount = g.n; if (g.e.enabled !== g.n > 0) g.e.enabled = g.n > 0; if (g.n) g.vb.unlock(0, g.n * 64); if (!S) continue; for (const mi of S.mis) { mi.instancingCount = S.n; mi.visible = S.n > 0; } if (S.n) S.vb.unlock(0, S.n * 64); }
     if (player && player.glow) { const V = Seen.V; if (camMode !== 2) glow(player.children[0].getWorldTransform().data, player.glow, lit ? .62 : .10, .30, V.x, V.y, V.z); Look.lamps(); const far = Math.hypot(P.x - V.x, P.z - V.z) > 60; far ? Look.mirror(V.x, City.ground(V.x, V.z), V.z) : Look.mirror(car.p[0], City.ground(car.p[0], car.p[2]), car.p[2]); }
   }
@@ -308,10 +312,10 @@
   // appears, and hiccups later at things first met on the road. So draw one of each behind the loading screen, a few at a time; the canvas is small until loading is over (see boot).
   async function warm() {
     const was = new Map(), seen = new Set(), list = [], next = () => new Promise(r => { const t = setTimeout(r, 300); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
-    crowd.slice(0, PEOPLE).forEach(o => o.e.enabled = true); const fleet = new Map(); for (const k in groups) { groups[k].e.enabled = true; for (const m of groups[k].mis) fleet.set(m.material, 'fleet' + m.material.id); } // the paints differ in colour only
+    crowd.slice(0, PEOPLE).forEach(o => o.e.enabled = true); const off = []; app.root.forEach(e => { if (!e._enabled) off.push(e); }); for (const e of off) e.enabled = true; /* trains, the people at the stops, signal lamps: switched off until needed, but their programs are made now */ const fleet = new Map(); for (const k in groups) { groups[k].e.enabled = true; for (const m of groups[k].mis) fleet.set(m.material, 'fleet' + m.material.id); } // the paints differ in colour only
     for (const l of app.scene.layers.layerList) for (const m of [...l.meshInstances, ...l.shadowCasters]) { if (was.has(m) || !m.material) continue; was.set(m, [m.visible, m.cull]); m.visible = false; const k = [fleet.get(m.material) || m.material.id, m._shaderDefs, m.castShadows, m.mesh.vertexBuffer && m.mesh.vertexBuffer.format.batchingHash].join(); if (m.material !== City.mats.leaf && !seen.has(k)) { seen.add(k); list.push(m); } }
     try { let k = 2; for (let i = 0; i < list.length;) { const t = performance.now(), L = list.slice(i, i += k), n = L.map(m => m.instancingCount); L.forEach(m => { for (const b of [m.mesh.vertexBuffer, m.mesh.indexBuffer[0], m.instancingData && m.instancingData.vertexBuffer]) if (b && !b.impl.initialized) b.unlock(); m.visible = true; m.cull = false; if (m.instancingData) m.instancingCount = 1; }); app.renderNextFrame = true; await next(); L.forEach((m, k) => { m.visible = false; if (m.instancingData) m.instancingCount = n[k]; }); bar(1, .97 + .03 * i / list.length); k = performance.now() - t < 40 ? Math.min(12, k + 2) : 2; } }
-    finally { for (const [m, [v, c]] of was) { m.visible = v; m.cull = c; } }
+    finally { for (const [m, [v, c]] of was) { m.visible = v; m.cull = c; } for (const e of off) e.enabled = false; }
   }
 
   async function boot() {
