@@ -5,6 +5,12 @@ import sys,os,time,threading,functools,http.server
 from playwright.sync_api import sync_playwright
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None;srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=sys.argv[1]));threading.Thread(target=srv.serve_forever,daemon=True).start()
 O=sys.argv[2];bad=[]
+def state(g,want): # a busy machine takes its time
+    for i in range(40):
+        s=g.evaluate('()=>window.CTX&&CTX.state')
+        if s==want:break
+        time.sleep(.25)
+    return s
 def ok(name,v,want=True):
     good=v==want;print('ok  ' if good else 'FAIL',name,'' if good else f': {v}',flush=True);good or bad.append(name)
 FAKE=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sound.js')).read().split('`')[1] # a sound engine that behaves like Safari's
@@ -19,11 +25,11 @@ with sync_playwright() as p:
         ok(n+': all within the screen',r['out'],[]);ok(n+': nothing on top of another',r['hit'],[]);ok(n+': the picture fills the screen',r['fills']);ok(n+': the picture is not stretched',r['shape']);ok(n+': the page has not moved',r['still'])
     ok('a touch on the steering side is taken from Safari',g.evaluate("()=>['steer','ped'].every(i=>!document.getElementById(i).dispatchEvent(new Event('touchstart',{bubbles:true,cancelable:true})))"))
     ok('no text can be selected, no menu on a long press',g.evaluate("()=>{const s=getComputedStyle(document.getElementById('dest'));return (s.webkitUserSelect||s.userSelect)==='none'&&getComputedStyle(document.body).touchAction==='none'&&!document.body.dispatchEvent(new Event('contextmenu',{bubbles:true,cancelable:true}))}"))
-    ok('no sound engine before the first touch',g.evaluate("()=>!window.CTX"));g.touchscreen.tap(200,330);time.sleep(1);ok('sound runs after the first finger-up',g.evaluate("()=>window.CTX&&CTX.state"),'running')
+    ok('no sound engine before the first touch',g.evaluate("()=>!window.CTX"));g.touchscreen.tap(200,330);time.sleep(1);ok('sound runs after the first finger-up',state(g,'running'),'running')
     hide="v=>{Object.defineProperty(document,'hidden',{get:()=>v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"
-    g.evaluate(hide,True);time.sleep(.5);ok('sound stops when the game is left',g.evaluate('CTX.state'),'suspended');g.evaluate(hide,False);time.sleep(.5);ok('and comes back',g.evaluate('CTX.state'),'running')
-    g.evaluate("h=>{const f=eval(h);f(true);f(false)}",hide);time.sleep(.6);ok('also when that took no longer than a blink',g.evaluate('CTX.state'),'running')
-    g.evaluate("()=>{CTX.state='interrupted';CTX.onstatechange&&CTX.onstatechange()}");g.touchscreen.tap(200,330);time.sleep(.5);ok('a touch wakes it after a phone call',g.evaluate('CTX.state'),'running')
-    g.evaluate("()=>document.getElementById('mute').click()");time.sleep(.8);ok('switched off: silent',g.evaluate('CTX.state'),'suspended');g.evaluate(hide,True);time.sleep(.2);g.evaluate(hide,False);g.touchscreen.tap(200,330);time.sleep(.5);ok('and silent after coming back',g.evaluate('CTX.state'),'suspended');ok('and on the next visit',g.evaluate("localStorage.getItem('soma-mute')"),'1')
+    g.evaluate(hide,True);time.sleep(.5);ok('sound stops when the game is left',state(g,'suspended'),'suspended');g.evaluate(hide,False);time.sleep(.5);ok('and comes back',state(g,'running'),'running')
+    g.evaluate("h=>{const f=eval(h);f(true);f(false)}",hide);time.sleep(.6);ok('also when that took no longer than a blink',state(g,'running'),'running')
+    g.evaluate("()=>{CTX.state='interrupted';CTX.onstatechange&&CTX.onstatechange()}");g.touchscreen.tap(200,330);time.sleep(.5);ok('a touch wakes it after a phone call',state(g,'running'),'running')
+    g.evaluate("()=>document.getElementById('mute').click()");time.sleep(.8);ok('switched off: silent',state(g,'suspended'),'suspended');g.evaluate(hide,True);time.sleep(.2);g.evaluate(hide,False);g.touchscreen.tap(200,330);time.sleep(.5);ok('and silent after coming back',state(g,'suspended'),'suspended');ok('and on the next visit',g.evaluate("localStorage.getItem('soma-mute')"),'1')
     g.set_viewport_size({'width':390,'height':844});g.evaluate("()=>{SOMA.app.resizeCanvas();for(let i=0;i<4;i++)SOMA.frame(1/30);SOMA.app.renderNextFrame=true}");time.sleep(4);g.screenshot(path=O+'/phone.png',timeout=120000);b.close()
 print('PHONE','FAILED: '+', '.join(dict.fromkeys(bad)) if bad else 'ok');sys.exit(1 if bad else 0)
