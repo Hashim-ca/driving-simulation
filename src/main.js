@@ -278,7 +278,9 @@
   // second for two seconds, or below 20 for one, take the next step down; a phone held at 30 by its battery saver is left alone. When fewer pixels did
   // not help, the processor is the brake: the pixels are given back and the steps that save its work come first. The last two steps are only for less than
   // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
-  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
+  // A phone that has shown 60 and then stays between 27 and 52 for four seconds has grown warm: an eighth fewer pixels each way, twice at most and never below
+  // 1.5 per point, which the eye hardly finds. If that does not help (the battery saver holds it at 30), they come back and the next try waits four times as long.
+  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
   function recall() { // what this phone needed the last three days it is given from the start
     try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } } catch { }
   }
@@ -287,7 +289,11 @@
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
     const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far])), px = s => s[0] === 'px';
     if (p.back) { const b = p.back; p.back = 0; if (mean > 37 && mean > p.was * .88) { g.maxPixelRatio = b; p.cpu = 1; p.left = [...p.left.filter(s => !px(s)), ['px', .75], ...p.left.filter(px)]; p.bad = 1; p.rest = .3; keep(); return; } }
-    p.good = mean < 17.8 ? p.good + 1 : 0; if (p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
+    if (mean < 18.2) p.quick = 1; if (p.wait > 0) p.wait--; p.good = mean < 17.8 ? p.good + 1 : 0;
+    if (p.from) { const b = p.from; p.from = 0; if (mean > 18.5 && mean > p.was * .9) { g.maxPixelRatio = b; p.soft--; p.wait = p.span; p.span *= 4; p.rest = .7; return; } }
+    if (p.soft && p.good > 89 && !p.ease) { p.ease++; p.soft--; p.good = 0; p.rest = .7; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .875); return; }
+    { const r = Math.min(g.maxPixelRatio, devicePixelRatio || 1), k = r * .875; p.slow = p.quick && mean > 19 && mean <= 37 ? p.slow + 1 : 0; if (p.slow > 3 && !p.wait && p.soft < 2 && k >= 1.5) { p.from = r; p.was = mean; p.soft++; p.slow = p.bad = 0; p.rest = .7; g.maxPixelRatio = k; return; } }
+    if (!p.soft && p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
     p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
     const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
     if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; keep();
