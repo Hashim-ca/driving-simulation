@@ -16,6 +16,7 @@
 
 | File | Job |
 |---|---|
+| `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire grip, engine and 8-speed gearbox, 120 steps a second |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |

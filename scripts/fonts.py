@@ -12,7 +12,7 @@ CAPS = ''.join(c for c in ASCII if not c.islower()) + '\u00a0’·–'
 SET.update({
   'overpass-700': ('overpass', 700, SIGN), 'overpass-800': ('overpass', 800, SIGN),       # road signs, street names, plates, trains
   'hanken-grotesk': ('hanken-grotesk', 600, SIGN), 'jost': ('jost', 500, SIGN), 'archivo-black': ('archivo-black', 400, SIGN), 'archivo-narrow': ('archivo-narrow', 700, SIGN),
-  'krona-one': ('krona-one', 400, SIGN), 'league-gothic': ('league-gothic', 400, SIGN), 'rokkitt': ('rokkitt', 700, SIGN), 'fraunces': ('fraunces', 600, SIGN),
+  'syne': ('syne', 700, SIGN), 'league-gothic': ('league-gothic', 400, SIGN), 'rokkitt': ('rokkitt', 700, SIGN), 'fraunces': ('fraunces', 600, SIGN),
   'libre-caslon': ('libre-caslon-text', 700, SIGN), 'cinzel': ('cinzel', 600, CAPS), 'yellowtail': ('yellowtail', 400, SIGN), 'tilt-neon': ('tilt-neon', 400, SIGN),
   'fredoka': ('fredoka', 600, SIGN), 'dm-mono': ('dm-mono', 500, SIGN), 'caveat-brush': ('caveat-brush', 400, SIGN),
 })
