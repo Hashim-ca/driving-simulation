@@ -1,0 +1,348 @@
+[
+ {
+  "op": "change",
+  "match": {
+   "street": "Townsend Street",
+   "number": "200",
+   "name": "Fremont Bank"
+  },
+  "shop": {
+   "building": "B172",
+   "name": "Fremont Bank",
+   "kind": "bank",
+   "street": "Townsend Street",
+   "number": "200",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "fremontbank.com/locations/san-francisco read 2026-12-22; OpenStreetMap; city business registry (active)",
+   "checked": "2026-12"
+  },
+  "why": "was unsure; the bank lists the branch with hours and December 2026 holiday closings",
+  "source": "fremontbank.com/locations/san-francisco read 2026-12-22; OpenStreetMap; city business registry (active)",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Townsend Street",
+   "number": "214",
+   "name": "Mestiza"
+  },
+  "shop": {
+   "building": "B216",
+   "name": "Mestiza",
+   "kind": "restaurant",
+   "street": "Townsend Street",
+   "number": "214",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "order.toasttab.com/online/mestiza-214-townsend-st, stored 2026-12-12; city business registry (active) since 2022-07",
+   "checked": "2026-12"
+  },
+  "why": "was unsure; its own order page gives the next opening time",
+  "source": "order.toasttab.com/online/mestiza-214-townsend-st, stored 2026-12-12; city business registry (active) since 2022-07",
+  "checked": "2026-12"
+ },
+ {
+  "op": "add",
+  "match": {
+   "street": "Townsend Street",
+   "number": "224",
+   "name": "INSEAD San Francisco Hub"
+  },
+  "shop": {
+   "building": "B183",
+   "name": "INSEAD San Francisco Hub",
+   "kind": "other",
+   "street": "Townsend Street",
+   "number": "224",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "insead.edu/san-francisco-hub read 2026-12-22 (hours, events of September 2026); city business registry (active) since 2020-03",
+   "checked": "2026-12"
+  },
+  "why": "missing: whole building between Ritch and Clyde. Its own site also says the state refused to renew its approval and that it is appealing",
+  "source": "insead.edu/san-francisco-hub read 2026-12-22 (hours, events of September 2026); city business registry (active) since 2020-03",
+  "checked": "2026-12"
+ },
+ {
+  "op": "add",
+  "match": {
+   "street": "3rd Street",
+   "number": "24 Willie Mays Plaza",
+   "name": "Giants Dugout Store"
+  },
+  "shop": {
+   "building": null,
+   "name": "Giants Dugout Store",
+   "kind": "shop",
+   "street": "3rd Street",
+   "number": "24 Willie Mays Plaza",
+   "status": "open",
+   "sign": "#26282b",
+   "signtext": "#f07a35",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "mlb.com/giants/ballpark/dugout-stores read 2026-12-22; OpenStreetMap",
+   "checked": "2026-12",
+   "at": [
+    16.5,
+    348
+   ]
+  },
+  "why": "missing: open daily 10 to 5, also without a game. Building has no id (city.json outline 444); front drawn in heroes_third.js",
+  "source": "mlb.com/giants/ballpark/dugout-stores read 2026-12-22; OpenStreetMap",
+  "checked": "2026-12"
+ },
+ {
+  "op": "add",
+  "match": {
+   "street": "King Street",
+   "number": "24 Willie Mays Plaza",
+   "name": "58 Social"
+  },
+  "shop": {
+   "building": null,
+   "name": "58 Social",
+   "kind": "bar",
+   "street": "King Street",
+   "number": "24 Willie Mays Plaza",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, entry edited 2026-05; named on mlb.com/giants/ballpark/dugout-stores read 2026-12-22; city business registry (active) since 2024-03",
+   "checked": "2026-12",
+   "at": [
+    30.6,
+    309.4
+   ]
+  },
+  "why": "missing: bar and restaurant on the ballpark plaza. Building has no id (city.json outline 444); front drawn in heroes_third.js",
+  "source": "OpenStreetMap, entry edited 2026-05; named on mlb.com/giants/ballpark/dugout-stores read 2026-12-22; city business registry (active) since 2024-03",
+  "checked": "2026-12"
+ },
+ {
+  "op": "add",
+  "match": {
+   "street": "3rd Street",
+   "number": "525",
+   "name": "Southbeach Food Collective"
+  },
+  "shop": {
+   "building": "B302",
+   "name": "Southbeach Food Collective",
+   "kind": "restaurant",
+   "street": "3rd Street",
+   "number": "525",
+   "status": "unsure",
+   "sign": "#1c1c1e",
+   "signtext": "#e6e4dc",
+   "awning": "#222224",
+   "terrace": false,
+   "ghost": false,
+   "src": "one source only: Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "name on the black awning, shutter half down at 7.30 pm; no registration and no web page found",
+  "source": "one source only: Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "592",
+   "name": "Kinoko"
+  },
+  "shop": {
+   "building": "B227",
+   "name": "Kinoko",
+   "kind": "office",
+   "street": "3rd Street",
+   "number": "592",
+   "status": "open",
+   "sign": "#1b1c1e",
+   "signtext": "#f0f0ec",
+   "awning": "#1b1c1e",
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2026-04; Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2026-04; Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "590",
+   "name": "Cafe Buenos Aires"
+  },
+  "shop": {
+   "building": "B227",
+   "name": "Cafe Buenos Aires",
+   "kind": "cafe",
+   "street": "3rd Street",
+   "number": "590",
+   "status": "open",
+   "sign": "#1b1c1e",
+   "signtext": "#7fc4dc",
+   "awning": "#1b1c1e",
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2026-04; Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2026-04; Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "400",
+   "name": "Buhler Commercial Construction"
+  },
+  "shop": {
+   "building": "B227",
+   "name": "Buhler Commercial Construction",
+   "kind": "office",
+   "street": "Brannan Street",
+   "number": "400",
+   "status": "open",
+   "sign": "#1b1c1e",
+   "signtext": "#f0f0ec",
+   "awning": "#1b1c1e",
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2026-04; Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2026-04; Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "600",
+   "name": "Local Tap"
+  },
+  "shop": {
+   "building": "B252",
+   "name": "Local Tap",
+   "kind": "bar",
+   "street": "3rd Street",
+   "number": "600",
+   "status": "open",
+   "sign": "#1b1c1e",
+   "signtext": "#e8e4da",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, entry edited 2026-11; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, entry edited 2026-11; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "414",
+   "name": "Epic Church"
+  },
+  "shop": {
+   "building": "B280",
+   "name": "Epic Church",
+   "kind": "other",
+   "street": "Brannan Street",
+   "number": "414",
+   "status": "open",
+   "sign": "#22302f",
+   "signtext": "#e8e8e2",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "426",
+   "name": "Brickhouse Cafe & Bar"
+  },
+  "shop": {
+   "building": "B256",
+   "name": "Brickhouse Cafe & Bar",
+   "kind": "cafe",
+   "street": "Brannan Street",
+   "number": "426",
+   "status": "open",
+   "sign": "#23211f",
+   "signtext": "#e0b86a",
+   "awning": null,
+   "terrace": true,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "3rd Street",
+   "number": "521",
+   "name": "Neill's Grocery & Liquor"
+  },
+  "shop": {
+   "building": "B302",
+   "name": "Neill's Grocery & Liquor",
+   "kind": "market",
+   "street": "3rd Street",
+   "number": "521",
+   "status": "open",
+   "sign": "#9f4624",
+   "signtext": "#f0e2c4",
+   "awning": "#c2562c",
+   "terrace": false,
+   "ghost": false,
+   "src": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
+   "checked": "2026-07"
+  },
+  "why": "sign and awning colours read off the photo; open in July 2026",
+  "source": "OpenStreetMap, on-site check 2026-04; city business registry (active); Panoramax street photo of 2026-07-17",
+  "checked": "2026-07"
+ }
+]
