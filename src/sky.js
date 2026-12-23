@@ -124,7 +124,7 @@ const Sky = {}; window.Sky = Sky;
       vec3 ray = texture2DLod(sky_lut, q, 0.0).rgb, mie = texture2DLod(sky_lut, q + vec2(0.0, 0.5), 0.0).rgb;
       float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
-      col = mix(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.90), max(vec3(0.0), sky_f0) * vec3(1.05, 1.0, 0.95) * 1.04, (0.28 + 0.34 * bay * bay) * exp(-up * (11.0 - 5.0 * bay)));
+      col = mix(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 0.90), dot(max(vec3(0.0), sky_f0), vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.02, 1.12), (0.28 + 0.34 * bay * bay) * exp(-up * (11.0 - 5.0 * bay)));
       // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere
       cl = 0.0;
       if (d.y > 0.015) {
