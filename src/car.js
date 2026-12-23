@@ -17,7 +17,7 @@
 // For sound, smoke and camera: car.gLat (g to the left, from the tyres), car.slipF and car.slipR (slip angle of the axle's worst wheel over the one with the best grip: 1 is the limit, a slide 1.5 to 3), car.wheelspin (0..1), car.play (0..1: a slide is on).
 // For smoke and rubber on the road, each wheel: tx, tz = how fast its rubber slides over the road (m/s, world), work = the power lost in that (W), grass = it stands on grass.
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
-const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, PEAK = .135, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
+const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .359, GRIP = 1.20, PEAK = .135, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], torque = n => { let i = 1; while (i < TQ.length - 1 && TQ[i][0] < n) i++; const [a, p] = TQ[i - 1], [b, q] = TQ[i]; return p + (q - p) * Math.max(0, Math.min(1, (n - a) / (b - a))); }, 
   emotor = n => Math.min(150, 40000 * 9.549 / Math.max(n, 1)), G = { fx: .5, fz: .5, R: .5, hx: .5, hz: .5, X: .5, Z: .5, ax: .5, az: .5, ar: .5, n: 0, best: [9.5, 9.5, 9.5, 9.5], late: [], C: [] };
 const side = (p, q, r, t, u, w) => (r - p) * (w - q) - (t - q) * (u - p);
@@ -26,8 +26,8 @@ class Car {
     this.w = world; this.g = 9.81; this.m = 1700; this.ride = .46; this.aft = AFT;
     this.I = [2350, 2550, 580];               // pitch, yaw, roll inertia
     this.wb = WB; this.R = ROLL;
-    this.half = [.926, 2.2765]; this.round = .40; // body outline seen from above, with rounded corners
-    this.wheels = [[-.801, FZ], [.801, FZ], [-.7775, RZ], [.7775, RZ]].map(([x, z]) => ({ x, z, r: z < 0 ? .340 : .361, front: z < 0, cy: -.12, y: -.07, vy: 0, spin: 0, on: false, slip: 0, a: 0, l: 0, n: 0, load: 0, st: 0, tx: 0, tz: 0, work: 0, grass: false }));
+    this.half = [1.005, 2.235]; this.round = .42; // body outline seen from above, with rounded corners
+    this.wheels = [[-.8225, FZ], [.8225, FZ], [-.8225, RZ], [.8225, RZ]].map(([x, z]) => ({ x, z, r: z < 0 ? .341 : .362, front: z < 0, cy: -.12, y: -.07, vy: 0, spin: 0, on: false, slip: 0, a: 0, l: 0, n: 0, load: 0, st: 0, tx: 0, tz: 0, work: 0, grass: false }));
     // suspension and tyre numbers for one corner: stiffer at the back, where the engine is; more anti-roll at the front, so the nose runs wide first
     this.S = { mw: 42, kt: 240000, ct: 700, stop: 170000, travel: .080, droop: -.09 };
     for (const w of this.wheels) { const f = w.front, load = this.m * this.g / 2 * (f ? RZ : -FZ) / WB; w.k = f ? 40000 : 66000; w.bump = f ? 1900 : 3000; w.reb = f ? 3200 : 5200; w.arb = f ? 15000 : 6000; w.rest = w.r - this.ride; w.pre = load / w.k; w.flat = load / this.S.kt; }
