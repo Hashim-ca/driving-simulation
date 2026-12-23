@@ -276,8 +276,9 @@
   // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
   const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
   function recall() { // what this phone needed the last three days it is given from the start
-    try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } } catch { }
+    try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } calm(); } catch { }
   }
+  const calm = () => { Smoke.level = pace.left.length > 5 ? 1 : pace.left.length > 3 ? .7 : .45; }; // smoke in fewer puffs on a phone that has trouble
   function tune() {
     const p = pace, now = performance.now(), ms = now - p.last; p.last = now; if (document.hidden || ms > 1000) { p.sum = p.n = 0; p.top.fill(0); p.rest = 1; return; } if (p.rest > 0) { p.rest -= ms / 1000; return; }
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
@@ -286,7 +287,7 @@
     p.good = mean < 17.8 ? p.good + 1 : 0; if (p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
     p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
     const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
-    if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; keep();
+    if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; calm(); keep();
   }
   function frame(dt) {
     dt = step = Math.min(dt, .066); if (state === 'load') return; sweep(dt); input.read(dt); const drv = state === 'drive' && camMode !== 3 ? input : { steer: 0, gas: 0, brake: 1, hand: 0 };
