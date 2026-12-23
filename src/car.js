@@ -14,7 +14,7 @@
 // For sound: car.rpm, car.cog (1..8), car.load (0..1), car.boost (0..1), car.shift (counts shifts), car.hyb (-1..1, the electric motor pushing or charging).
 // car.rear is the angle of the rear wheels, which steer a little too: against the front ones below 50 km/h, with them above 80.
 // For sound and lights: car.accel (m/s², + is speeding up), car.braking, car.reversing, car.skid (0..1), car.hit (m/s).
-// For sound, smoke and camera: car.side (g to the left, from the tyres), car.slipF and car.slipR (0..1: how far each axle is past its best grip), car.wheelspin (0..1), car.play (0..1: a slide is on).
+// For sound, smoke and camera: car.gLat (g to the left, from the tyres), car.slipF and car.slipR (slip angle of the axle's worst wheel over the one with the best grip: 1 is the limit, a slide 1.5 to 3), car.wheelspin (0..1), car.play (0..1: a slide is on).
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
 const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, PEAK = .135, AID = .18, LOOSE = .50, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], torque = n => { let i = 1; while (i < TQ.length - 1 && TQ[i][0] < n) i++; const [a, p] = TQ[i - 1], [b, q] = TQ[i]; return p + (q - p) * Math.max(0, Math.min(1, (n - a) / (b - a))); }, 
@@ -38,7 +38,7 @@ class Car {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
-    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.side = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
+    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
     for (const w of this.wheels) { w.cy = w.rest; w.y = w.cy + .05; w.vy = w.a = w.l = w.st = 0; w.slip = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
@@ -109,14 +109,14 @@ class Car {
       const hold = this.brakeF * (w.front ? .305 : .195) + (inp.hand && !w.front ? 9000 : 0) + 45 + (srf === 2 ? 230 : 0), kl = 110000, cl = 5200;
       w.l += vf * dt; let G = -(kl * w.l + cl * vf); if (Math.abs(G) > hold) { G = Math.sign(G) * hold; w.l = -(G + cl * vf) / kl; const cap = hold / kl; w.l = Math.max(-cap, Math.min(cap, w.l)); } X += G;
       const kx = X > 0 && !w.front ? LONG : 1, tc = M * .97 * kx; X = Math.max(-tc, Math.min(tc, X)); const t = Math.hypot(X / kx, Y); if (t > M) { X *= M / t; Y *= M / t; }
-      { const k = Math.max(0, Math.min(1, (q - .72) / 1.5)); w.slip = k * (2 - k) * Math.min(1, Math.hypot(vf, vs) / 4); } if (Math.abs(G) > .9 * M && as > 6) w.slip = Math.max(w.slip, .35); skid = Math.max(skid, w.slip); sideF += Y; if (w.front) qF = Math.max(qF, w.slip); else qR = Math.max(qR, w.slip); if (!(inp.hand && !w.front)) w.spin += (vf + (w.front ? 0 : this.wheelspin * 5)) / w.r * dt;
+      { const k = Math.max(0, Math.min(1, (q - .72) / 1.5)); w.slip = k * (2 - k) * Math.min(1, Math.hypot(vf, vs) / 4); } if (Math.abs(G) > .9 * M && as > 6) w.slip = Math.max(w.slip, .35); skid = Math.max(skid, w.slip); sideF += Y; { const k = q * Math.min(1, avf / 3); if (w.front) qF = Math.max(qF, k); else qR = Math.max(qR, k); } if (!(inp.hand && !w.front)) w.spin += (vf + (w.front ? 0 : this.wheelspin * 5)) / w.r * dt;
       // the part of the ground force that the strut does not carry, and the tyre forces, act on the body. The suspension's
       // geometry takes some of the leaning moment, which the shorter arm stands for.
       const k = .72, X_ = X * dt, Y_ = Y * dt; J.push(X_ * fx + Y_ * sx + (nx * N - up[0] * N * un) * dt, X_ * fy + Y_ * sy + (ny * N - up[1] * N * un) * dt, X_ * fz + Y_ * sz + (nz * N - up[2] * N * un) * dt, rx, ry * k, rz);
     }
     v[1] -= this.g * dt; // gravity joins in here with the other forces, so that a parked car on a slope stays put
     for (let i = 0; i < J.length; i += 6) this.imp(J[i], J[i + 1], J[i + 2], J[i + 3], J[i + 4], J[i + 5]);
-    { const k = Math.min(1, dt * 18); this.side += (sideF / m / this.g - this.side) * k; this.slipF += (qF - this.slipF) * k; this.slipR += (qR - this.slipR) * k; this.wheelspin += (spinning - this.wheelspin) * k; }
+    { const k = Math.min(1, dt * 18); this.gLat += (sideF / m / this.g - this.gLat) * k; this.slipF += (qF - this.slipF) * k; this.slipR += (qR - this.slipR) * k; this.wheelspin += (spinning - this.wheelspin) * k; }
     this.on = on; this.skid += (skid - this.skid) * Math.min(1, dt * 18);
     const air = 1 - DRAG * as / m * dt; v[0] *= air; v[2] *= air; // air drag
     const yd = on > 1 ? 1 - (.35 + 1.1 * Math.min(1, Math.abs(slide) * 3)) * dt : 1 - .2 * dt; o[1] *= yd; o[0] *= 1 - .35 * dt; o[2] *= 1 - .35 * dt;
