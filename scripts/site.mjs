@@ -8,9 +8,12 @@ import { build } from './build.mjs';
 const [out, address] = process.argv.slice(2); if (!out || !address) { console.error('Usage: node scripts/site.mjs <folder> <address>'); process.exit(1); }
 const url = address.replace(/\/$/, ''), path = new URL(url).pathname + '/', about = 'Drive through San Francisco’s SoMa in your browser: South Park, the Embarcadero, 2nd to 4th Street.';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); build({ out });
-for (const f of ['pc.js', 'test.html', 'media/scenes.json']) rmSync(join(out, f), { force: true }); // only for the tests and the build
-copyFileSync(join(dirname(fileURLToPath(import.meta.url)), 'card.jpg'), join(out, 'card.jpg'));
+for (const f of ['pc.js', 'test.html', 'media/scenes.json', 'media/posters.json']) rmSync(join(out, f), { force: true }); // only for the tests and the build
+for (const f of ['card.jpg', 'icon.png']) copyFileSync(join(dirname(fileURLToPath(import.meta.url)), f), join(out, f));
+// opened from the Home Screen it runs without the browser's bars
+writeFileSync(join(out, 'app.webmanifest'), JSON.stringify({ name: 'SoMa Drive', short_name: 'SoMa Drive', start_url: path.replace(/\/$/, ''), scope: path.replace(/\/$/, ''), display: 'fullscreen', display_override: ['fullscreen', 'standalone'], background_color: '#16181a', theme_color: '#16181a', icons: [{ src: path + 'icon.png', sizes: '512x512', type: 'image/png' }] }));
 const head = `<base href="${path}">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon.png">
 <link rel="canonical" href="${url}"><meta name="description" content="${about}">
 <meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:title" content="SoMa Drive"><meta property="og:description" content="${about}">
 <meta property="og:image" content="${url}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;

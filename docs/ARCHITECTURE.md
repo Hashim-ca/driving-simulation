@@ -16,6 +16,7 @@
 
 | File | Job |
 |---|---|
+| `media/scenes.json`, `media/posters.json` | Loading screen: pictures, their cut-outs and focus; names of the places and their colour. To add a poster, add it to both |
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire grip, engine and 8-speed gearbox, 120 steps a second |
