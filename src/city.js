@@ -69,7 +69,7 @@ const City = {};
     if (cap) { const m = B.v(...b, ...w, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832; B.v(b[0] + (u[0] * Math.cos(g) + q[0] * Math.sin(g)) * r1, b[1] + (u[1] * Math.cos(g) + q[1] * Math.sin(g)) * r1, b[2] + (u[2] * Math.cos(g) + q[2] * Math.sin(g)) * r1, ...w, .5, .5, col); } for (let i = 0; i < n; i++) B.i.push(m, m + 1 + i, m + 2 + i); }
   };
 
-  const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, muralTex, KIND } = Tex;
+  const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, KIND } = Tex;
   // ---------- lettering atlas: 4 x 4 cells of 512 x 64 px (the street names fill 12)
   const textCell = {};
   const TH = 1024; let textN = 0, tg, tc;
@@ -119,7 +119,7 @@ const City = {};
     yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
     yield .75; return yield* finish(app, d);
   };
 
@@ -162,12 +162,11 @@ const City = {};
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     yield; mats.ground = glazed(groundTex()); yield; mats.groundb = glazed(groundTex('brick')); yield; mats.shop = glazed(shopTex()); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
-    yield; mats.mural = std(m => { m.diffuseMap = muralTex(); }); Tex.slim(mats.mural.diffuseMap, [mats.mural]);
     for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(facade(p, w)), n = Tex.facadeNrm && Tex.facadeNrm(p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
     yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;
     for (const [mi, n] of made) mi.material = mats[n];
     for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
-    if (window.Tech) Tech.finish(tex, std, root); if (window.Lots) Lots.finish(tex, std, root); if (window.Posters) Posters.finish(std, root);
+    if (window.Tech) Tech.finish(tex, std, root); if (window.Lots) Lots.finish(tex, std, root); if (window.Posters) Posters.finish(std, root); if (window.Art) Art.finish(std, root);
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }

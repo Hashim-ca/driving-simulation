@@ -466,7 +466,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
         if (S.feat.includes('g') && !k && L > 9 && TW - e.y0 > 3) { const m = L / 2; F.rect('iron', m - 4.5, m + 4.5, TW - 2.4, TW - 1.5, .03, WHITE, cellUv(f.id === 'B151' ? 'bldg' : 'haslett')); }
         continue;
       }
-      if (mural && L > 9) { F.rect('mural', 0, L, e.y0, TW - .1, 0, [255, 255, 255], [0, 0, Math.max(1, Math.round(L / 14)), 1]); continue; }
+      if (mural && f.id !== 'B221') { plainWall(F, 'flat', 0, L, e.y0, TW - .1, 0, [92, 100, 102], .95); continue; } // bare plaster: art.js paints on it (466 Brannan, 41 Freelon). The post office next door (B221) is plain blue and buff
       const zones = []; for (const q of ctx.shops) { const dx = q[0] / 100 - F.x, dz = q[1] / 100 - F.z, u = dx * F.tx + dz * F.tz, o = dx * F.nx + dz * F.nz; if (Math.abs(o) < .6 && u > -1 && u < L + 1) zones.push([Math.max(0, u - q[3] / 200 - .1), Math.min(L, u + q[3] / 200 + .1)]); } zones.sort((p, q) => p[0] - q[0]);
       if (s.bayside && e.set !== undefined) { const R = Math.round((T - e.set) / 3); if (R < 1 || ctx.form) plainWall(F, 'flat', 0, L, e.set - .3, Math.max(T, TW - .1), 0, vary); else { baysideWall(F, S, e.set, R, (T - e.set) / R, T, r, k === 1); plainWall(F, 'flat', 0, L, T, TW - .1, 0, vary); } continue; }
       if (s.bayside && zones.length && k === 2) { // shops at street level: bays start above them there and run to the ground elsewhere
