@@ -10,8 +10,8 @@ export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   const engine = at('node_modules/playcanvas/build'); if (!existsSync(engine)) throw new Error('The PlayCanvas engine is missing. Run "npm install" first.');
   rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
   const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
-  for (const f of [...js, 'city.json']) copyFileSync(at('src', f), join(out, f));
-  if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen, typefaces
+  for (const f of [...js, 'city.json', 'light.json'].filter(f => f !== 'light.json' || existsSync(at('src', f)))) copyFileSync(at('src', f), join(out, f));
+  if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen
   const sizes = {}; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb')).sort()) {
     let b = readFileSync(at('models', dir, f)); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'), s = JSON.stringify(b.toString('base64')); writeFileSync(join(out, 'models', n + '.json'), s); sizes[n] = s.length;
   }
