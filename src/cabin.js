@@ -52,11 +52,11 @@ const Cabin = {}; window.Cabin = Cabin;
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
   const VERT = arm => `
     attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? 'attribute vec4 aOpen; uniform mat4 cb_fore; uniform float cb_open;' : ''}
-    uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform mat4 matrix_viewProjection; ${Sky.glsl.HAZEFN} ${Sky.glsl.MAP}
+    uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
     varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vL; varying vec4 vC; varying float vOut;
     void main(void) { vec3 p = aPosition.xyz * cb_q.w + cb_q.xyz, n = aNormal.xyz;
       ${arm ? 'float w = aOpen.w; w = w * w * (3.0 - 2.0 * w); p += aOpen.xyz * 0.1 * cb_open; vP = mix((cb_fore * vec4(p, 1.0)).xyz, (cb_part * vec4(p, 1.0)).xyz, w); vN = mix(mat3(cb_fore) * n, mat3(cb_part) * n, w);' : 'vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;'}
-      vU = aUv * 32.0; vL = aLm; vC = aCol; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
+      vU = aUv * cb_uv; vL = aLm; vC = aCol; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
     float cbWindow(vec3 p, vec3 r, float s) {
@@ -162,10 +162,10 @@ const Cabin = {}; window.Cabin = Cabin;
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), FRAG, { ...base, aOpen: pc.SEMANTIC_TEXCOORD2 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.alphaToCoverage = true; }
     scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false }), t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1); return { n, c, g, t, m, w, h, key: '' }; });
     const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
-    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k], mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.castShadow = mi.receiveShadow = false; mi.setParameter('cb_q', p.q); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), ...p }; mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
+    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k], mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), ...p }; mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); app.root.addChild(ent); await idle(); sunInit(); for (const s of scr) draw(s, null);
     // one frame with everything behind a closed shutter, so that the first look does not stutter
-    state = 2; place(0, null); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', node[Object.keys(of)[i]].q); }); ent.enabled = false; state = 3;
+    state = 2; place(0, null); if (seen) lights(0, seen); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', node[Object.keys(of)[i]].q); }); ent.enabled = false; state = 3;
   })().catch(e => { console.error('cabin', e); state = -1; }));
 
   // ---------- the sun's own picture of the cabin
@@ -246,10 +246,10 @@ const Cabin = {}; window.Cabin = Cabin;
     return true;
   }
   const draw = (s, C) => { if ((s.n === 'screen0' ? dial : nav)(s, C)) s.t.upload(); };
-  let tick = 0, turn = 0, rev = 0;
+  let tick = 0, turn = 0, rev = 0, seen = null;
 
   Cabin.step = (dt, show, C) => {
-    if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
+    seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
     const was = swing; swing += (C.car.steer * 9 - swing) * Math.min(1, dt * 18); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 ? .05 : 0); place(dt, C); lights(dt, C);
     rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
   };
@@ -258,7 +258,7 @@ const Cabin = {}; window.Cabin = Cabin;
   let cut = null;
   Cabin.strip = (mesh, extra) => { // mesh: the dull parts of the body
     const P = [], I = []; mesh.getPositions(P); mesh.getIndices(I); const A = [], B = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .80 && y > .20 && y < 1.30 && z > -.925 && z < 1.45 && (z > .06 || y < glass - .010); (in_ ? B : A).push(I[i], I[i + 1], I[i + 2]); }
-    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; new T(ib.lock()).set([...A, ...B]); ib.unlock(); cut = { mesh, all: I.length, out: A.length, extra };
+    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut = { mesh, all: I.length, out: A.length, extra };
   };
   const strip = on => { if (!cut) return; cut.mesh.primitive[0].count = on ? cut.out : cut.all; for (const e of cut.extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ node, scr, mats, HANDS, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });

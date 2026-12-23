@@ -17,7 +17,7 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('CARS_OUT', os.path.join(HERE, 'cars')); FAST = '--fast' in sys.argv; NOBAKE = '--nobake' in sys.argv
 EYE = np.array([-.37, 1.07, .38])
 # ---------------------------------------------------------------- materials: number, size of one tile of the detail picture in metres (along, across)
-MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .080), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .030), skin=(11, .040),
+MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .080), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .036), skin=(11, .040),
             icon=(12, 1), glow=(13, 1), cloth=(14, .040), black=(15, 1), web=(16, .024), nail=(17, 1), chrome=(18, 1), vent=(19, 1), mirror=(20, 1), stitchd=(21, 1), mesh=(22, .012), thread=(23, 1), hem=(24, 1), lens=(25, 1))
 def lin(h, k=1.): c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return np.array([((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c]) * k
 CHAR, TAN, TAND = lin('#34353a'), lin('#93603f'), lin('#6d452e'); SOFT, INKY, DARK = lin('#2a2b2e'), lin('#0d0e10'), lin('#17181a')
@@ -55,7 +55,7 @@ def grid(grp, P, mat, col, out=None, cu=False, cv=False, w=1., uvs=None, N=None,
     if out is not None:
         o = out(P) if callable(out) else P - np.asarray(out, float)
         if (N * o).sum(-1).mean() < 0: N = -N; F = F[:, ::-1]
-    du = np.linalg.norm(np.diff(P, axis=0), axis=2); dv = np.linalg.norm(np.diff(P, axis=1), axis=2); U = np.concatenate([[0], np.cumsum(du.mean(1))]); W = np.concatenate([[0], np.cumsum(dv.max(0))]); uv = np.stack(np.broadcast_arrays(U[:, None], W[None]), -1).reshape(-1, 2)
+    du = np.linalg.norm(np.diff(P, axis=0), axis=2); dv = np.linalg.norm(np.diff(P, axis=1), axis=2); U = np.concatenate([[0], np.cumsum(du.mean(1))]); W = np.concatenate([[0], np.cumsum(np.percentile(dv, 80, axis=0))]); uv = np.stack(np.broadcast_arrays(U[:, None], W[None]), -1).reshape(-1, 2)
     d = uv if uvs is None else np.asarray(uvs, float).reshape(-1, 2)
     if uvs is None:                                     # surface coordinates follow each row's own length, measured from the middle, so that the grain does not stretch
         c = np.concatenate([np.zeros((a, 1)), np.cumsum(dv, 1)], 1); d = np.stack([np.broadcast_to(U[:, None], (a, b)), c - c[:, -1:] / 2], -1).reshape(-1, 2)
@@ -149,11 +149,11 @@ def ribbon(grp, P, N, wd, mat, col, lift=.0004, closed=False, w=1., pitch=.040, 
     return grid(grp, Q, mat, col, out=lambda q: N[:, None], w=w, uvs=uv)
 def threads(grp, A, B, N, r, col, lift=.3):
     """Real stitches: a short rounded thread from each A to its B, lying on the surface with normal N"""
-    A, B, N = map(lambda q: np.asarray(q, float), (A, B, N)); T = unit(B - A); S = unit(np.cross(N, T)); t = np.array([0, .18, .5, .82, 1]); h = np.array([-.5, .55, 1, .55, -.5]) * r; wd = np.array([.35, .9, 1, .9, .35]) * r
+    A, B, N = map(lambda q: np.asarray(q, float), (A, B, N)); T = unit(B - A); S = unit(np.cross(N, T)); t = np.array([0, .25, .75, 1]); h = np.array([-.5, .95, .95, -.5]) * r; wd = np.array([.4, 1, 1, .4]) * r
     P = A[:, None] + (B - A)[:, None] * t[None, :, None] + N[:, None] * h[None, :, None]; Q = np.stack([P - S[:, None] * wd[None, :, None] - N[:, None] * r * .5, P + N[:, None] * r * .55, P + S[:, None] * wd[None, :, None] - N[:, None] * r * .5], 2); n = len(A)
-    I = np.arange(15).reshape(5, 3); q = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); F = (np.arange(n)[:, None, None] * 15 + f[None]).reshape(-1, 3); nn = np.stack([-S * .85 + N * .5, N, S * .85 + N * .5], 1); nn = np.repeat(unit(nn)[:, None], 5, 1).reshape(-1, 3); V = Q.reshape(-1, 3)
-    a = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); F = F if (a * nn[F[:, 0]]).sum() > 0 else F[:, ::-1]; l = np.zeros((len(V), 2)); l[:, 0] = np.repeat(np.arange(n) * .004, 15); l[:, 1] = np.tile(np.repeat(t, 3) * .004, n)
-    k = max(1, int(math.sqrt(n))); l[:, 0] = np.repeat((np.arange(n) % k) * .004, 15) + np.tile(np.tile([0, .0015, .003], 5), n); l[:, 1] += np.repeat(np.arange(n) // k * .005, 15); return C.add(grp, V, F, nn, l, l, col, 'thread', .5)
+    I = np.arange(12).reshape(4, 3); q = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); F = (np.arange(n)[:, None, None] * 12 + f[None]).reshape(-1, 3); nn = np.stack([-S * .85 + N * .5, N, S * .85 + N * .5], 1); nn = np.repeat(unit(nn)[:, None], 4, 1).reshape(-1, 3); V = Q.reshape(-1, 3)
+    a = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); F = F if (a * nn[F[:, 0]]).sum() > 0 else F[:, ::-1]; l = np.zeros((len(V), 2)); l[:, 1] = np.tile(np.repeat(t, 3) * .004, n)
+    k = max(1, int(math.sqrt(n))); l[:, 0] = np.repeat((np.arange(n) % k) * .004, 12) + np.tile(np.tile([0, .0015, .003], 4), n); l[:, 1] += np.repeat(np.arange(n) // k * .005, 12); return C.add(grp, V, F, nn, l, l, col, 'thread', .5)
 ICONS = 'phone voice up down left right ok menu plus minus lane mode lamp wiper fan defrost rdefrost seat heat lock hazard park start cam mute cool ac recirc handl home map car auto beam track winup windn mirror key light airbag belt fuel gear_p gear_r gear_n gear_d vol esc hold usb wash horn mark s1 s2 dot'.split()
 def icon(grp, fr, name, size, col=(.8, .8, .8), lift=.0004, h=None):
     """A printed or lit sign on a button. Its picture comes from the sheet that cabin.js draws: 8 x 8 places in the order of ICONS"""
@@ -196,15 +196,16 @@ def sm(P, s, wrap=False): return np.stack([gaussian_filter1d(P[..., k], s, axis=
 print('windscreen x %.3f z %.3f..%.3f, side window z %.3f..%.3f y %.3f..%.3f' % (WS[:, 0].max(), WS[:, 1].min(), WS[:, 1].max(), SW[:, 0].min(), SW[:, 0].max(), SW[:, 1].min(), SW[:, 1].max()), flush=True)
 
 # ---------------------------------------------------------------- dashboard
-X = np.concatenate([np.linspace(-.735, -.60, 8), np.linspace(-.58, .58, 36), np.linspace(.60, .735, 8)])
-ZC = {x: ws_front(min(abs(x), .66)) - .03 for x in X}; wrap = lambda x: .085 * ss(.50, .76, abs(x)) ** 1.3                       # the ends sweep back into the doors
+X = np.unique(np.round(np.concatenate([np.linspace(-.735, -.60, 8), np.linspace(-.56, .56, 26), np.linspace(.60, .735, 8), *[np.array([c - h, c - h - .008, c - h - .016, c + h, c + h + .008, c + h + .016]) for c, h in ((-.370, .150), (-.004, .084))]]), 4))
+ZC = {x: ws_front(min(abs(x), .66)) - .03 for x in X}; sweep = lambda x: .085 * ss(.50, .76, abs(x)) ** 1.3                       # the ends sweep back into the doors
+niche = lambda x: -.078 * (1 - ss(.150, .166, abs(x + .370))) - .066 * (1 - ss(.084, .100, abs(x + .004))); wrap = lambda x: sweep(x) + niche(x)        # room for the two screens
 def dash_top(x):
     """(z, y) from under the windscreen to the nose and into the band"""
     w, zc = wrap(x), ZC[x]; yg = lambda z: ws_y(np.clip(x, -.70, .70), z) - .016; h = .868 - .004 * (x / .7) ** 2; a = max(zc, -.93)
     p = [(a, min(.835, yg(a + .012))), (a + .10, min(.853, yg(a + .10))), (min(-.62 + w * .5, a + .24), min(h, yg(min(-.62, a + .24)))), (-.455 + w, h - .001), (-.400 + w, h - .010), (-.396 + w, h - .032), (-.428 + w, .803), (-.462 + w, .800)]
     return fil(p, [0, .05, .08, .10, .016, .013, .010, 0], 4)
 q = np.stack([[(x, y, z) for z, y in dash_top(x)] for x in X]); C_DASH = q
-grid('static', q, 'leather', CHAR, out=lambda P: P - v3(0, .70, -.60), w=1.1)
+grid('static', q, 'leather', CHAR, out=lambda P: P - v3(0, .70, -.60), w=.62)
 N_ = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1))); N_ *= np.sign((N_ * (q - v3(0, .70, -.60))).sum(-1, keepdims=True))
 def dash_line(z0, x0, x1, n=60):
     """A line along the car on the dashboard's skin, z0 ahead of the nose"""
@@ -219,13 +220,13 @@ for x0, x1 in ((-.52, -.02), (.02, .52)):
 f = Fr((0, .873, -.555), (1, 0, 0), (0, .02, -1)); plate('static', f, circ(.052, 32), .010, .004, 'soft', SOFT, crown=.002); plate('static', f.at(0, 0, .0005), circ(.045, 32), .004, .001, 'mesh', GUN * .7, crown=.003); lathe('static', f, [(.0475, .0010), (.0468, .0028), (.0452, .0028), (.0446, .0010)], 'chrome', ALU, 32)
 f = Fr((0, .853, -.80), (1, 0, 0), (0, .1, -1)); lathe('static', f, [(.012, -.004), (.0115, .002), (.008, .0055), (.004, .0068), (0, .007)], 'piano', INKY, 16)
 # the band under the nose: brushed metal, a thread of light along its top edge
-def band(x): w = wrap(x); return fil([(-.460 + w, .8005), (-.474 + w, .796), (-.476 + w, .744), (-.462 + w, .738), (-.440 + w, .7365)], [0, .006, .006, .008, 0], 3)
-b_ = np.stack([[(x, y, z) for z, y in band(x)] for x in X]); grid('static', b_, 'brushed', BRONZE * .62, out=lambda P: v3(0, 0, 1.) + 0 * P, w=1.1)
+def band(x): w = wrap(x); return fil([(-.460 + w, .8005), (-.474 + w, .796), (-.476 + w, .744), (-.462 + w, .738), (-.4455 + w, .7362)], [0, .006, .006, .008, 0], 3)
+b_ = np.stack([[(x, y, z) for z, y in band(x)] for x in X]); grid('static', b_, 'brushed', BRONZE * .62, out=lambda P: v3(0, 0, 1.) + 0 * P, w=.8)
 P = np.stack([(x, .7985, -.4625 + wrap(x)) for x in X]); ribbon('static', P, np.tile(v3(0, -.75, .66), (len(X), 1)), .0035, 'glow', (1., .80, .55), .0008, w=.6)
 # lower panel: a padded roll in tan leather that runs from door to door
 def lower(x):
-    w = wrap(x); k = .020 * ss(.13, .22, abs(x)); return fil([(-.445 + w, .7365), (-.402 + w, .7345), (-.383 + w, .722), (-.374 + w, .690), (-.384 + w - k * .5, .640), (-.420 + w - k, .575), (-.520 + w, .520), (-.72, .48), (-.86, .47)], [0, .007, .012, .03, .05, .05, .06, .05, 0], 4)
-lo = np.stack([[(x, y, z) for z, y in lower(x)] for x in X]); cl = np.where((lo[..., 1] < .585)[..., None], CHAR, TAN); grid('static', lo, 'leather', cl, out=lambda P: P - v3(0, .62, -.75), w=1.0)
+    w = sweep(x); k = .020 * ss(.13, .22, abs(x)); return fil([(-.445 + wrap(x), .7365), (-.402 + w, .7345), (-.383 + w, .722), (-.374 + w, .690), (-.384 + w - k * .5, .640), (-.420 + w - k, .575), (-.520 + w, .520), (-.72, .48), (-.86, .47)], [0, .007, .012, .03, .05, .05, .06, .05, 0], 3)
+lo = np.stack([[(x, y, z) for z, y in lower(x)] for x in X]); cl = np.where((lo[..., 1] < .585)[..., None], CHAR, TAN); grid('static', lo, 'leather', cl, out=lambda P: P - v3(0, .62, -.75), w=.62)
 def on(G, Gn, x, k):
     i = np.interp(x, X, np.arange(len(X))); a = int(min(i, len(X) - 2)); t = i - a; b = int(min(k, G.shape[1] - 2)); u = k - b; return mix(mix(G[a, b], G[a, b + 1], u), mix(G[a + 1, b], G[a + 1, b + 1], u), t), unit(mix(Gn[a, b], Gn[a, b + 1], u))
 def sheet_n(G, c): n = unit(np.cross(np.gradient(G, axis=0), np.gradient(G, axis=1))); return n * np.sign((n * (G - c)).sum(-1, keepdims=True))
@@ -241,7 +242,7 @@ for x in (.165, .690): r = [on(lo, lon, x, k) for k in np.linspace(3, 30, 80)]; 
 p, n = on(lo, lon, .43, 12); p = low_line(.690, .43, .44, 2)[0][0]; plate('static', Fr(p + v3(0, 0, .0), (1, 0, 0), (0, 1, 0)), rrect(.085, .016, .006), .012, .003, 'brushed', ALU * .8)
 
 # vents: a metal frame, slats that can be told apart, darkness behind
-def vent(x, wd, y=.7695, hh=.0225, yaw=0):
+def vent(x, wd, y=.7690, hh=.0225, yaw=0):
     f = Fr((x, y, -.4655 + wrap(x)), (1, 0, 0), (0, 1, 0)).at(0, 0, 0, yaw=yaw); O = rrect(wd, hh * 2, .010, 4); In = rrect(wd - .007, hh * 2 - .007, .0068, 4)
     plate('static', f.at(0, 0, .0135), O, .014, .0016, 'chrome', ALU * .72, 2, hole=In, w=1.5); plate('static', f.at(0, 0, -.0085), In, .001, .0002, 'black', INKY * .5, 1)
     for i in range(4): bar('static', f.at(0, (i - 1.5) * .0098, .0040, tilt=-14), (wd - .008, .0024, .0155), .0010, 'soft', DARK * 1.5, 1, w=1.4)
@@ -263,7 +264,7 @@ Hd = np.stack(rows); Hc = np.concatenate([Hd, Hd[:, :1]], 1); hc = np.stack(cols
 grid('static', Hc[:4], 'soft', hc[:4] * .6, out=lambda P: DF.o + DF.n * .03 - P, cv=True, w=1.3); grid('static', Hc[3:], 'leather', CHAR, out=lambda P: P - (DF.o - DF.n * .06), cv=True, w=1.6)
 nh = sheet_n(Hc[3:], DF.o - DF.n * .06)[5]; ok = Hc[8, :72, 1] > .800; st = int(np.flatnonzero(ok & ~np.roll(ok, 1))[0]); path = [(st + i) % 72 for i in range(72) if ok[(st + i) % 72]]
 ribbon('static', mix(Hc[8, path], Hc[9, path], .10), nh[path], .012, 'stitch', CHAR, .0007, w=2)
-plate('static', DF.at(0, 0, .0005), resamp(hoodring(.003, 0), 72, True), .004, .0005, 'black', INKY * .4, 1, w=.7)
+plate('static', DF.at(0, 0, .0005), resamp(hoodring(.003, 0), 72, True), .004, .0005, 'black', INKY * .4, 1, w=.7)['keep'] = True
 SCR0 = (.290, .1185); plate('static', DF.at(0, .001, .0060), fil([(.153, -.0625), (.150, .0645), (-.150, .0645), (-.153, -.0625)], [.012, .020, .020, .012], 5, True), .005, .0012, 'lens', INKY * .35, 2, w=.8)
 def screen(grp, f, w, h, r, n=5):
     O = np.concatenate([rrect(w, h, r, n), [[0, 0]]]); k = len(O) - 1; F = [(i, (i + 1) % k, k) for i in range(k)]; C.add(grp, f(O[:, 0], O[:, 1], 0 * O[:, 0]), F, np.tile(f.n, (k + 1, 1)), np.stack([O[:, 0] / w + .5, .5 - O[:, 1] / h], 1), O, (1, 1, 1), 'lens', .3)
@@ -278,11 +279,11 @@ HUB = v3(-.37, .790, -.125); TILT = 24; WF = Fr((0, 0, 0), (1, 0, 0), (0, math.c
 def rim_r(t): s_ = np.sin(t); return RIM - .0135 * ss(.72, 1.0, -s_)
 def rim_c(t): return np.stack([np.cos(t) * rim_r(t), np.sin(t) * rim_r(t)], -1)
 deg = np.radians
-def rim_sec(t, k=20):
+def rim_sec(t, k=18):
     """Points of the rim's cross-section at angle t: leather over foam, thicker where the thumbs lie, flatter on the back"""
     t = np.asarray(t, float); g = sum(np.exp(-((np.angle(np.exp(1j * (t - deg(a))))) / deg(11)) ** 2) for a in (33, 147)); g2 = sum(np.exp(-((np.angle(np.exp(1j * (t - deg(a))))) / deg(16)) ** 2) for a in (0, 180)); a = np.linspace(0, 2 * np.pi, k + 1); ca, sa = np.cos(a), np.sin(a); e = lambda c: np.sign(c) * np.abs(c) ** .86
     ar = .0146 + .0034 * g[..., None] * (ca < .3) - .0008 * g2[..., None]; an = .0172 + .0016 * g[..., None] * (sa > 0) - .0010 * (sa < 0); return e(ca) * ar, e(sa) * an
-def rim_pt(t, k=20, only=None):
+def rim_pt(t, k=18, only=None):
     c = rim_c(t); er = np.stack([np.cos(t), np.sin(t)], -1); a, n = rim_sec(t, k); return WF(c[:, None, 0] + er[:, None, 0] * a, c[:, None, 1] + er[:, None, 1] * a, n)
 def rim_part(t0, t1, n, mat, col, w=1.6):
     t = deg(np.linspace(t0, t1, n)); P = rim_pt(t); cen = WF(*rim_c(t).T)[:, None]; return grid('wheel', P, mat, col, out=lambda q: q - cen, cv=True, w=w)
@@ -322,7 +323,7 @@ Z = np.concatenate([np.linspace(-.52, -.10, 18), np.linspace(-.06, .62, 14)]); t
 def cons(z): y = top(z); return fil([(-.150, .20), (-.150, y - .10), (-.140, y - .022), (-.112, y + .006), (-.096, y + .004), (-.092, y - .006), (.092, y - .006), (.096, y + .004), (.112, y + .006), (.140, y - .022), (.150, y - .10), (.150, .20)], [0, .05, .03, .012, .002, .002, .002, .002, .012, .03, .05, 0], 4)
 cg = np.stack([[(x, y, z) for x, y in cons(z)] for z in Z]); k = cg.shape[1]; cn = sheet_n(cg, v3(0, .35, 0)); c0, c1 = 21, k - 22
 xs = cg[0, :, 0]; ia, ib = int(np.argmin(np.abs(xs + .0945))), int(np.argmin(np.abs(xs - .0945))); i_, j_ = min(ia, ib), max(ia, ib)
-grid('static', cg[:, :i_ + 1], 'leather', TAN, out=lambda P: P - v3(0, .35, 0) * v3(0, 1, 0) - P * v3(0, 0, 1)); grid('static', cg[:, j_:], 'leather', TAN, out=lambda P: P - v3(0, .35, 0) * v3(0, 1, 0) - P * v3(0, 0, 1)); grid('static', cg[:, i_:j_ + 1], 'piano', INKY, out=lambda P: v3(0, 1, 0) + 0 * P, w=1.1)
+grid('static', cg[:, :i_ + 1], 'leather', TAN, out=lambda P: P - v3(0, .35, 0) * v3(0, 1, 0) - P * v3(0, 0, 1), w=.45); grid('static', cg[:, j_:], 'leather', TAN, out=lambda P: P - v3(0, .35, 0) * v3(0, 1, 0) - P * v3(0, 0, 1), w=.45); grid('static', cg[:, i_:j_ + 1], 'piano', INKY, out=lambda P: v3(0, 1, 0) + 0 * P, w=1.1)
 for s in (-1, 1): P = np.stack([(s * .124, top(z) - .0015, z) for z in Z]); ribbon('static', P, np.tile(v3(s * .55, 1, 0), (len(Z), 1)), .012, 'stitchd', TAN, .0022, w=1.2); P = np.stack([(s * .0945, top(z) + .0012, z) for z in Z]); tube('static', P, .0021, 'chrome', ALU * .7, 6, cap=False, w=.6)
 def ctop(z, x=0): t = v3(0, top(z - .004) - top(z + .004), -.008); return Fr((x, float(top(z)) - .0055, z), (1, 0, 0), t)
 # climate row where the panel meets the console: two knurled drums and a row of keys on a dark plate
@@ -349,7 +350,7 @@ dg = np.stack([[(x, y, z) for x, y in door(z)] for z in DZ]); nd = dg.shape[1]; 
 def seg_door(s, k0, k1, mat, col, w=.9): P = dg[:, k0:k1 + 1] * [s, 1, 1]; grid('static', P, mat, col, out=lambda q: v3(-s, .15, 0) + 0 * q, w=w)
 kb = int(np.argmin(np.abs(dg[20, :, 1] - .8015))); kc = int(np.argmin(np.abs(dg[20, :, 1] - .7385) + (np.arange(nd) < kb) * 9)); kd = int(np.argmin(np.abs(dg[20, :, 1] - .560))); 
 for s in (-1, 1):
-    seg_door(s, 0, kb, 'leather', CHAR, 1.); seg_door(s, kb, kc, 'brushed', BRONZE * .62); seg_door(s, kc, kd, 'leather', TAN, 1.); seg_door(s, kd, nd - 1, 'soft', SOFT * 1.2, .6)
+    seg_door(s, 0, kb, 'leather', CHAR, .6); seg_door(s, kb, kc, 'brushed', BRONZE * .62, .5); ke = int(np.argmin(np.abs(dg[20, :, 1] - .690) + (np.arange(nd) < kc) * 9)); kf = int(np.argmin(np.abs(dg[20, :, 1] - .648) + (np.arange(nd) < kc) * 9)); seg_door(s, kc, ke, 'leather', TAN, .5); seg_door(s, ke, kf, 'perf', TAN, .5); seg_door(s, kf, kd, 'leather', TAN, .5); seg_door(s, kd, nd - 1, 'soft', SOFT * 1.2, .25)
     dn = sheet_n(dg, v3(1.2, .6, 0)) * -1; m = [s, 1, 1]
     for y, mat, col, wd in ((.846, 'stitch', CHAR, .012), (.717, 'stitchd', TAN, .012)):
         P, N = [], []
@@ -368,44 +369,48 @@ for s in (-1, 1):
 # ---------------------------------------------------------------- roof lining, pillars and the soft edge round each window
 def off(p, n, d): return p - n * d
 def shell_top(x, z): h = S.top(x, z); return h
-def edge(grp, R, f, inn, wd, col, keep, wrapn=8, mat='suede', w=1., order=1):
+def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5):
     """A padded trim that runs along a window's rim R (points in a plan, f gives the skin there). wd: its width over the roof"""
-    t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0205), (.0080, .0235), (.0180, .0250), (wd * .7, .0250), (wd * .95, .0225), (wd * 1.05, .0140)]; pr = []
+    t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0215), (.0080, .0255), (.0180, .0275), (wd * .7, .0275), (wd * .95, .0250), (wd * 1.05, .0140)]; pr = []
     B0 = [f(*(r + q * .004)) for r, q in zip(R, o)]
     for i, (r, q) in enumerate(zip(R, o)):
         h = B0[i] or B0[i - 1]; p0, n0 = h[0], unit(h[1]); g = f(*(r + q * .022)); nn = unit(n0 + (unit(g[1]) if g is not None else n0)); a3 = inn(q); a3 = unit(a3 - nn * (a3 @ nn)); pr.append((p0, nn, a3))
-    p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 1.6, True), range(3)); nn, a3 = unit(nn), unit(a3); P = np.stack([p0 + a3 * a - nn * d for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
+    p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); P = np.stack([p0 + a3 * a - nn * d for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
     if not brk: P = np.concatenate([P, P[:1]])
     cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02; return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
-_, HP = edge('static', WS, S.top, lambda q: v3(q[0], 0, q[1]), .050, SUEDE * 1.25, lambda p: p[1] > .850)
+_, HP = edge('static', WS, S.top, lambda q: v3(q[0], 0, q[1]), .076, SUEDE * 1.25, lambda p: p[1] > .853)
 for s in (-1, 1):
-    n0 = len(C.g['static']); edge('static', SW, lambda z, y: S.out(0, y, z, -1), lambda q: v3(0, q[1], q[0]), .040, SUEDE * 1.25, lambda p: p[1] > .925); d = C.g['static'][n0]
+    n0 = len(C.g['static']); edge('static', SW, lambda z, y: S.out(0, y, z, -1), lambda q: v3(0, q[1], q[0]), .058, SUEDE * 1.25, lambda p: p[1] > np.interp(p[2], [-.43, .69], [.902, .950])); d = C.g['static'][n0]
     if s > 0: d['P'] = d['P'] * [-1, 1, 1]; d['N'] = d['N'] * [-1, 1, 1]; d['F'] = d['F'][:, ::-1]
 Zr = np.concatenate([np.arange(-.93, .30, .031), np.arange(.33, 1.4, .09)]); A = np.linspace(deg(4), deg(176), 47)
 def skin(z, a):
     d = v3(math.cos(a), math.sin(a), 0); h = S.ray(v3(0, .86, z) + d * 1.6, -d); return h
 H = [[skin(z, a) for a in A] for z in Zr]; ok = np.array([[h is not None for h in r] for r in H]); gl = np.array([[h is not None and h[2] for h in r] for r in H]); LP = np.array([[h[0] - unit(h[1]) * .021 if h else (0, 0, 0) for h in r] for r in H])
+for i in range(len(Zr)):             # rays that found nothing take the place of their neighbour
+    good = np.flatnonzero(ok[i]); 
+    if len(good): LP[i] = LP[i][good[np.argmin(np.abs(np.arange(len(A))[:, None] - good[None]), 1)]]
+    elif i: LP[i] = LP[i - 1] + [0, 0, Zr[i] - Zr[i - 1]]
 def masked(grp, P, M, mat, col, out, w):
     p = grid(grp, P, mat, col, out=out, w=w); b = P.shape[1]; q = p['F'].min(1); i, j = q // b, q % b; p['F'] = p['F'][M[np.minimum(i, M.shape[0] - 1), np.minimum(j, M.shape[1] - 1)]]; return p
 cellok = ok[:-1, :-1] & ok[1:, :-1] & ok[1:, 1:] & ok[:-1, 1:]; ng = gl[:-1, :-1].astype(int) + gl[1:, :-1] + gl[1:, 1:] + gl[:-1, 1:]
-masked('static', LP, cellok & (ng < 3), 'knit', ROOF, lambda P: v3(0, .86, 0) * [0, 1, 0] - P * [1, 1, 0], .7)
+masked('static', LP, cellok & (ng < 1), 'knit', ROOF, lambda P: v3(0, .86, 0) * [0, 1, 0] - P * [1, 1, 0], .3)
 # what only throws shade: the roof and pillars once more, coarse, with the rear end, for the sun's own shadow picture
 masked('shade', LP + (LP - v3(0, .8, 0)) * [0.01, .01, 0], cellok & (ng < 3), 'black', INKY, lambda P: P - v3(0, .8, 0), .1)
 # visors, roof console, mirror
 def roofpt(x, z, d): h = S.top(x, z); n = unit(h[1]); return Fr(h[0] - n * d, (1, 0, 0) if True else 0, np.cross(-n, (1, 0, 0)))
 for x in (-.355, .355):
-    f = roofpt(x, .185, .0335); f = Fr(f.o, (1, 0, 0), np.cross(f.n if f.n[1] < 0 else -f.n, (1, 0, 0))); O = resamp(rrect(.350, .135, .018, 6), 60, True); plate('static', f, O, .015, .006, 'leather', SUEDE * 1.5, 3, crown=.0015); q = resamp(rrect(.332, .117, .012, 6), 72, True); ribbon('static', f(q[:, 0], q[:, 1], np.full(72, .0002)), np.tile(f.n, (72, 1)), .006, 'hem', SUEDE * 1.5, .0004, True, w=.8); plate('static', f.at(0, 0, .0018), rrect(.150, .080, .008, 4), .003, .0008, 'soft', SUEDE * 1.2, 1); [tube('static', [f.o + f.r * a * .176 + f.u * -.055 * 1, f.o + f.r * a * .194 + f.u * -.055], .0045, 'soft', SOFT, 8) for a in (-1, 1)]
-f = roofpt(0, .215, .030); f = Fr(f.o, (1, 0, 0), np.cross(f.n if f.n[1] < 0 else -f.n, (1, 0, 0))); plate('static', f, resamp(rrect(.150, .115, .020, 6), 48, True), .014, .005, 'soft', SUEDE * 1.35, 3); plate('static', f.at(0, 0, .0004), rrect(.120, .085, .012, 5), .002, .0006, 'piano', INKY, 1)
+    f = roofpt(x, .192, .0440); f = Fr(f.o, (1, 0, 0), np.cross(f.n if f.n[1] < 0 else -f.n, (1, 0, 0))); O = resamp(rrect(.350, .135, .018, 6), 60, True); plate('static', f, O, .015, .006, 'leather', SUEDE * 1.5, 3, crown=.0015); q = resamp(rrect(.332, .117, .012, 6), 72, True); ribbon('static', f(q[:, 0], q[:, 1], np.full(72, .0002)), np.tile(f.n, (72, 1)), .006, 'hem', SUEDE * 1.5, .0004, True, w=.8); plate('static', f.at(0, 0, .0018), rrect(.150, .080, .008, 4), .003, .0008, 'soft', SUEDE * 1.2, 1); [tube('static', [f.o + f.r * a * .176 + f.u * -.055 * 1, f.o + f.r * a * .194 + f.u * -.055], .0045, 'soft', SOFT, 8) for a in (-1, 1)]
+f = roofpt(0, .215, .0400); f = Fr(f.o, (1, 0, 0), np.cross(f.n if f.n[1] < 0 else -f.n, (1, 0, 0))); plate('static', f, resamp(rrect(.150, .115, .020, 6), 48, True), .014, .005, 'soft', SUEDE * 1.35, 3); plate('static', f.at(0, 0, .0004), rrect(.120, .085, .012, 5), .002, .0006, 'piano', INKY, 1)
 for x, y, ic in ((-.040, 0, 'light'), (.040, 0, 'light'), (0, .018, 'esc'), (0, -.018, 'usb')): plate('static', f.at(x, y, .0018), rrect(.030, .060, .006, 4) if ic == 'light' else rrect(.024, .022, .004, 3), .003, .0010, 'lens' if ic == 'light' else 'soft', SOFT if ic != 'light' else ROOF, 2, crown=.001); icon('static', f.at(x, y, .0018), ic, .012, lift=.0012)
 MO = v3(0, 1.158, -.030); mn = unit(unit(EYE - MO) + unit(v3(0, 1.06, 1.5) - MO)); f = Fr(MO, np.cross((0, 1, 0), mn), np.cross(mn, np.cross((0, 1, 0), mn))); O = resamp(fil([(.112, -.026), (.120, .031), (-.120, .031), (-.112, -.026)], [.020, .022, .022, .020], 8, True), 64, True)
 plate('static', f, O, .022, .0060, 'soft', SOFT, 3, w=1.); plate('static', f.at(0, 0, .0006), inset(O, .0035), .002, .0010, 'chrome', INKY, 2); C.add('static', *(lambda K: (f(K[:, 0], K[:, 1], np.full(len(K), .0010)), [(i, (i + 1) % (len(K) - 1), len(K) - 1) for i in range(len(K) - 1)], np.tile(f.n, (len(K), 1)), K, K))(np.concatenate([inset(O, .0055), [[0, 0]]])), (1, 1, 1), 'mirror', .2)
 h = S.top(0, -.135); gn = unit(h[1]); f = Fr(h[0] - gn * .022, (1, 0, 0), np.cross(-gn, (1, 0, 0))); plate('static', f, fil([(.050, -.085), (.066, .050), (-.066, .050), (-.050, -.085)], .016, 6, True), .020, .006, 'soft', SOFT * .8, 3); ribbon('static', [f.o + f.r * x + f.u * .020 + f.n * .0003 for x in np.linspace(-.044, .044, 6)], np.tile(f.n, (6, 1)), .012, 'vent', DARK, pitch=.010); tube('static', [f.o + f.u * -.040, f.o * .45 + MO * .55 + v3(0, .012, -.012), MO - mn * .018], [.0085, .0070, .0095], 'soft', SOFT * .8, 12, up=(1, 0, 0))
 
 # ---------------------------------------------------------------- floor, pedals, seats
-Zf = np.array([.62, .30, .0, -.30, -.58, -.70, -.80, -.92, -1.02]); Yf = np.array([.185, .180, .172, .170, .176, .200, .262, .380, .470]); Xf = np.linspace(-.70, .70, 15); grid('static', np.stack([[(x, y, z) for x in Xf] for z, y in zip(Zf, Yf)]), 'carpet', CARPET, out=lambda P: v3(0, 1, .2) + 0 * P, w=.4)
+Zf = np.array([.62, .30, .0, -.30, -.58, -.70, -.80, -.92, -1.02]); Yf = np.array([.185, .180, .172, .170, .176, .200, .262, .380, .470]); Xf = np.linspace(-.70, .70, 15); grid('static', np.stack([[(x, y, z) for x in Xf] for z, y in zip(Zf, Yf)]), 'carpet', CARPET, out=lambda P: v3(0, 1, .2) + 0 * P, w=.25)
 for s in (-1, 1): f = Fr((s * .405, .181, -.36), (1, 0, 0), (0, 0, -1)); O = resamp(rrect(.440, .52, .05, 6), 60, True); plate('static', f, O, .010, .004, 'carpet', CARPET * 1.3, 2, w=.6); q = inset(O, .006); ribbon('static', f(q[:, 0], q[:, 1], np.full(60, .0008)), np.tile(f.n, (60, 1)), .012, 'hem', TAND, .0008, True, w=.4)
 for x, y, z, a, b, t, k in ((-.405, .330, -.735, .078, .060, 38, 1), (-.262, .285, -.735, .050, .135, 34, 1), (-.590, .300, -.780, .075, .190, 42, 0)):
-    f = Fr((x, y, z), (1, 0, 0), (0, math.cos(deg(t)), -math.sin(deg(t)))); plate('static', f, rrect(a, b, .008, 4), .006, .0016, 'brushed', ALU * .8, 2, w=.8); [plate('static', f.at(u, v, .0016), circ(.0052, 10), .002, .0008, 'rubber', RUBBER, 1, mids=0, w=.5) for u in np.arange(-(a / 2 - .012), a / 2 - .009, .0165) for v in np.arange(-(b / 2 - .013), b / 2 - .009, .0185)]
+    f = Fr((x, y, z), (1, 0, 0), (0, math.cos(deg(t)), -math.sin(deg(t)))); plate('static', f, rrect(a, b, .008, 4), .006, .0016, 'brushed', ALU * .8, 2, w=.8); [plate('static', f.at(u, v, .0016), circ(.0052, 8), .002, .0008, 'rubber', RUBBER, 1, mids=0, w=.5) for u in np.arange(-(a / 2 - .012), a / 2 - .009, .0165) for v in np.arange(-(b / 2 - .013), b / 2 - .009, .0185)]
     if k: tube('static', [(x, y + .01, z - .012), (x, y + .12, z - .09), (x, y + .22, z - .10)], .007, 'soft', SOFT, 8, w=.4)
 def seat(x):
     y0, z0 = .335, .10; zz = np.linspace(-.30, .30, 12); xx = np.linspace(-1, 1, 23); P = np.stack([[(x + .262 * u, y0 + .125 - .016 * math.cos(u * 2.2 * math.pi) * (abs(u) < .62) + .060 * ss(.58, .82, abs(u)) - .16 * ss(.90, 1.0, abs(u)) - .055 * ss(.75, 1, -t) ** 2 - .035 * (t + 1) / 2, z0 + .27 * t) for u in xx] for t in np.concatenate([np.linspace(-1, 1, 12)])]); 
@@ -417,14 +422,14 @@ seat(.37); seat(-.37); belt_ = [(.585, 1.05, .36), (.50, .88, .30), (.36, .66, .
 # ---------------------------------------------------------------- windscreen and door glass as seen from inside: uv.x = distance from the rim, uv.y unused
 def pane(R, f, inn, flip=1):
     rows = []; c = R.mean(0)
-    for d in (0, .004, .009, .016, .025, .040, .075): q = inset(R, d); rows.append((q, np.full(len(R), d)))
+    for d in (0, .009, .025, .060): q = inset(R, d); rows.append((q, np.full(len(R), d)))
     last = rows[-1][0]
-    for k in (.72, .42, .15, 0): rows.append((c + (last - c) * k, np.full(len(R), .2)))
+    for k in (.6, .25, 0): rows.append((c + (last - c) * k, np.full(len(R), .2)))
     P, D = [], []
     for q, d in rows: P.append([(lambda h: h[0] - unit(h[1]) * .0045 if h is not None else (np.nan,) * 3)(f(*p)) for p in q]); D.append(d)
     P = np.array(P); 
     for r in P: bad = np.isnan(r[:, 0]); r[bad] = r[~bad][0] if (~bad).any() else 0
-    P[:3] = P[:3] * 0 + sm(P[:3].transpose(1, 0, 2), 1.5, True).transpose(1, 0, 2); P = np.concatenate([P, P[:, :1]], 1); D = np.array(D); D = np.concatenate([D, D[:, :1]], 1); al = np.concatenate([np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))])[None]] * len(P)); return P, np.stack([D, al], -1)
+    P[:2] = P[:2] * 0 + sm(P[:2].transpose(1, 0, 2), 1.5, True).transpose(1, 0, 2); P = np.concatenate([P, P[:, :1]], 1); D = np.array(D); D = np.concatenate([D, D[:, :1]], 1); al = np.concatenate([np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))])[None]] * len(P)); return P, np.stack([D, al], -1)
 P, D = pane(WS, S.top, 1); p = grid('glass', P, 'lens', (0, 0, 0), out=lambda q: v3(0, .9, .6) - q, uvs=D, cv=True, w=.1)
 for s in (-1, 1): P, D = pane(SW, lambda z, y: S.out(0, y, z, -1), 1); grid('glass', P * [-s, 1, 1], 'lens', (0, 0, 1), out=lambda q: v3(0, 1, 0) - q, uvs=D, cv=True, w=.1)
 
@@ -486,11 +491,12 @@ def hand(s):
     nl = np.zeros((len(P), 3)); 
     for i in range(1, 6):
         b = f'finger{i}-3.{s}'; ax = TL[b] - J[b]; ln = np.linalg.norm(ax); ax = ax / ln; fl = unit(np.cross(ax, n0 if i > 1 else unit(n0 * .35 + k0 * .85 * 1))); dn = unit(np.cross(fl, ax)); dn = dn * (1 if i == 1 else (-1 if dn @ n0 > 0 else 1)); r = V - J[b]; on = W[:, bi[b]] > .55; q = np.stack([r @ ax / ln, r @ fl, r @ dn], 1); nl[on] = np.c_[q[on, 0], q[on, 1] / .0062, q[on, 2] / .006]
-    att('nail', nl); ob = bpy.data.objects.new('h', me); bpy.context.scene.collection.objects.link(ob); md = ob.modifiers.new('s', 'SUBSURF'); md.levels = 1; md.subdivision_type = 'CATMULL_CLARK'; md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = .36; dgp = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dgp).to_mesh(); ev.calc_loop_triangles(); nV = len(ev.vertices); get = lambda n: (lambda a: (ev.attributes[n].data.foreach_get('vector', a), a.reshape(-1, 3))[1])(np.zeros(nV * 3, 'f4'))
+    att('nail', nl); ob = bpy.data.objects.new('h', me); bpy.context.scene.collection.objects.link(ob); md = ob.modifiers.new('s', 'SUBSURF'); md.levels = 1; md.subdivision_type = 'CATMULL_CLARK'; md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = .30; dgp = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dgp).to_mesh(); ev.calc_loop_triangles(); nV = len(ev.vertices); get = lambda n: (lambda a: (ev.attributes[n].data.foreach_get('vector', a), a.reshape(-1, 3))[1])(np.zeros(nV * 3, 'f4'))
     X = np.zeros(nV * 3, 'f4'); ev.vertices.foreach_get('co', X); X = X.reshape(-1, 3).astype(float); Xo, A_, Nl = get('open').astype(float), get('a').astype(float), get('nail').astype(float); lt = np.array([t.loops[:] for t in ev.loop_triangles]); lv = np.array([l.vertex_index for l in ev.loops]); U = np.zeros(len(ev.loops) * 2, 'f4'); ev.uv_layers['u'].data.foreach_get('uv', U); U = U.reshape(-1, 2).astype(float); bpy.data.objects.remove(ob)
     F = lv[lt]; N = unit(fnormals(X, F, nV)); fa_ = np.linalg.norm(np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]), axis=1).sum(); a, b, c_ = U[lt[:, 0]], U[lt[:, 1]], U[lt[:, 2]]; ua = np.abs((b[:, 0] - a[:, 0]) * (c_[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c_[:, 0] - a[:, 0])).sum(); U = U * math.sqrt(fa_ / ua)
     key = np.round(np.c_[lv, U * 1e5]).astype(np.int64); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); F2 = inv.ravel()[lt]; vi = lv[fi]; UU = U[fi]
     return dict(P=X[vi], O=Xo[vi], N=N[vi], F=F2, U=UU, a=A_[vi], nail=Nl[vi], wrist=wrist, elbow=elbow, fa=fa, G=G, dorsal=p, side=kk, sg=sg)
+def quad(grp, fr, a, b, mat, col, lift=0): x = np.array([[-a, -b], [a, -b], [a, b], [-a, b]]) / 2; return C.add(grp, fr(x[:, 0], x[:, 1], np.full(4, lift)), [[0, 1, 2], [0, 2, 3]], np.repeat(fr.n[None], 4, 0), x, x, col, mat, .5)
 def rnd3(P, sc, seed):
     """Smooth value noise"""
     q = P * sc + seed * 7.13; i = np.floor(q).astype(int); f = q - i; f = f * f * (3 - 2 * f); r = 0; hsh = lambda a, b, c: np.abs(np.sin(a * 127.1 + b * 311.7 + c * 74.7 + seed) * 43758.5453) % 1
@@ -502,22 +508,25 @@ for s, grp in (('L', 'arm0'), ('R', 'arm1')):
     h = hand(s); P, tip, jn = h['P'], h['a'][:, 0], h['a'][:, 1]; dors = np.clip(h['N'] @ h['dorsal'], -1, 1)
     c = SKIN[None] * (1 + .07 * rnd3(P, 60, 1) + .06 * rnd3(P, 170, 2))[:, None]; c = c * (1 - (jn * .30 * ss(-.2, .5, dors))[:, None] * [.35, 1, 1.1]) * (1 + (tip * .22)[:, None] * [.35, -.10, -.05]); c = c * mix(np.array([1.06, .93, .90]), np.array([.96, 1, 1]), ss(-.5, .5, dors)[:, None])
     q = h['nail']; e = ((q[:, 0] - .74) / .27) ** 2 * 1. + q[:, 1] ** 2; nail = (e < 1.) & (q[:, 2] > .55) & (q[:, 0] > .2); fn = nail[h['F']].all(1); c = np.where((nail)[:, None], c * [1.12, 1.06, 1.12] + .02, c)
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    isle = connected_components(coo_matrix((np.ones(len(h['F']) * 2), (h['F'][:, [0, 1]].T.ravel(), h['F'][:, [1, 2]].T.ravel())), (len(P), len(P))), False)[1]         # the hand's skin lies in several islands
     for sel, mat in ((~fn, 'skin'), (fn, 'nail')):
         F = h['F'][sel]
         if not len(F): continue
-        ids = np.unique(F); r = np.zeros(len(P), int); r[ids] = np.arange(len(ids)); d = C.add(grp, P[ids], r[F], h['N'][ids], h['U'][ids], h['U'][ids], c[ids], mat, 1.3); d['open'] = h['O'][ids] - P[ids]; d['bw'] = h['a'][ids, 2]; d['chart'] = ('h' + s); d['Lraw'] = h['U'][ids]
+        for il in np.unique(isle[F[:, 0]]):
+            Fi = F[isle[F[:, 0]] == il]; ids = np.unique(Fi); r = np.zeros(len(P), int); r[ids] = np.arange(len(ids)); d = C.add(grp, P[ids], r[Fi], h['N'][ids], h['U'][ids], h['U'][ids], c[ids], mat, 1.0); d['open'] = h['O'][ids] - P[ids]; d['bw'] = h['a'][ids, 2]; d['chart'] = 'h%s%d' % (s, il); d['Lraw'] = h['U'][ids]
     # sleeve
-    w0, fa, sg = h['wrist'], h['fa'], h['sg']; up = unit(h['side'] - fa * (h['side'] @ fa)); sd = np.cross(fa, up); n, k = 34, 33; a = np.linspace(0, 2 * np.pi, k); L_ = .30; t0 = .030 if s == 'L' else .012; rows = []
+    w0, fa, sg = h['wrist'], h['fa'], h['sg']; up = unit(h['side'] - fa * (h['side'] @ fa)); sd = np.cross(fa, up); n, k = 40, 27; a = np.linspace(0, 2 * np.pi, k); L_ = .30; t0 = .030 if s == 'L' else .012; rows = []
     prof = [(-.004, -.0035), (-.0015, -.0008), (0, .0006), (.004, .0012)] + [(x, .0012) for x in np.linspace(.012, L_, n - 4)]
     for i, (d, b) in enumerate(prof):
-        u = max(d, 0) / L_; r1, r2 = mix(.0350, .050, u ** .8) + b, mix(.0290, .046, u ** .8) + b; q = w0 + fa * (t0 + max(d, -.004 if i else .010)) + np.cos(a)[:, None] * r1 * up + np.sin(a)[:, None] * r2 * sd; ph = a * 1.0; bend = ss(.03, .30, u) * (1 - .3 * u); fo = np.sin(u * 46 + 1.7 * np.sin(ph + .6) + sg * .8) * (.5 + .5 * np.cos(ph - 2.4 + u * 5)); fo2 = np.sin(u * 83 - 2.2 * np.cos(ph + 1.1) + 1.3 * u * 9) * (.5 + .5 * np.cos(2 * ph + 1.0 + u * 7)); bunch = math.exp(-((u - .10) / .07) ** 2)
-        am = (.0030 * bend * fo + .0016 * bend * fo2 + .0016 * bunch * np.sin(u * 150 + 1.3 * np.sin(ph * 2)))[:, None] * (i > 3); rad = unit(q - (w0 + fa * (t0 + d))); q = q + rad * am; q[-1] = q[0]; rows.append(q)
-    Q = np.stack(rows); cen = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#2c3a4e'), out=lambda q: q - cen, cv=True, w=1.); d['bw'] = np.repeat(.55 * (1 - ss(0, .30, np.array([max(q[0], 0) / L_ for q in prof]))), k); hem = Q[7]; ribbon(grp, Q[6][:-1], (Q[6] - cen[6])[:-1], .006, 'hem', lin('#2c3a4e'), .0006, True, w=.8); C.g[grp][-1]['bw'] = np.full(len(C.g[grp][-1]['P']), .5)
+        u = max(d, 0) / L_; r1, r2 = mix(.0345, .049, u ** .8) + b, mix(.0285, .045, u ** .8) + b; q = w0 + fa * (t0 + max(d, -.004 if i else .010)) + np.cos(a)[:, None] * r1 * up + np.sin(a)[:, None] * r2 * sd; rdg = lambda f, tw, p0, sh: np.clip(1 - np.abs((u * f + tw * np.sin(a + p0) + sh) % 1 * 2 - 1) * 1.0, 0, 1) ** 2.2      # creases: narrow crests, wide valleys
+        side_ = lambda p0, k_: (.5 + .5 * np.cos(a - p0)) ** k_; am = ((.0052 * rdg(5.2, .16, .6, .2) * side_(2.6, 1.5) + .0040 * rdg(7.7, -.22, 2.1, .55) * side_(.3, 2) + .0030 * rdg(11.3, .30, 4., .1) * side_(4.4, 1.2)) * ss(.02, .16, u) + .0024 * math.exp(-((u - .06) / .05) ** 2) * rdg(16, .12, 1., .3))[:, None] * (i > 3) - .0014 * ss(.05, .2, u); rad = unit(q - (w0 + fa * (t0 + d))); q = q + rad * am; q[-1] = q[0]; rows.append(q)
+    Q = np.stack(rows); cen = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#2c3a4e'), out=lambda q: q - cen, cv=True, w=.6); d['bw'] = np.repeat(.55 * (1 - ss(0, .30, np.array([max(q[0], 0) / L_ for q in prof]))), k); hem = Q[7]; ribbon(grp, Q[6][:-1], (Q[6] - cen[6])[:-1], .006, 'hem', lin('#2c3a4e'), .0006, True, w=.8); C.g[grp][-1]['bw'] = np.full(len(C.g[grp][-1]['P']), .5)
     if s == 'R':            # a shirt cuff looks out
         rows = [w0 + fa * d + (np.cos(a)[:, None] * (.0332 + b) * up + np.sin(a)[:, None] * (.0272 + b) * sd) for d, b in ((.012, -.0024), (.0000, -.0020), (-.0012, -.0004), (-.0005, .0008), (.004, .0014), (.022, .0010))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#cfd6de'), out=lambda q: q - cen2, cv=True, w=1.); d['bw'] = np.full(len(d['P']), .75)
     else:                   # and a watch on the left: strap, case, plain dial
         rows = [w0 + fa * (.012 + x) + (np.cos(a)[:, None] * (.0318 + b) * up + np.sin(a)[:, None] * (.0252 + b) * sd) for x, b in ((-.0085, -.001), (-.0090, .0012), (-.0070, .0022), (.0070, .0022), (.0090, .0012), (.0085, -.001))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'leather', TAND * .6, out=lambda q: q - cen2, cv=True, w=1.); d['bw'] = np.full(len(d['P']), .8); m0_ = len(C.g[grp])
-        dd = unit(h['dorsal'] - fa * (h['dorsal'] @ fa)); k_ = 1 / math.sqrt(((dd @ up) / .0318) ** 2 + ((dd @ sd) / .0252) ** 2); f = Fr(w0 + fa * .012 + dd * (k_ + .0060), np.cross(fa, dd), fa); lathe(grp, f, [(.0165, -.0070), (.0182, -.0045), (.0184, -.0005), (.0172, .0016), (.0160, .0020), (.0152, .0008)], 'chrome', ALU * .85, 36, w=1.3); lathe(grp, f, [(.0153, .0010), (.010, .0010), (0, .0010)], 'lens', lin('#dcdad2'), 30); bar(grp, f.at(0, .0045, .0014, turn=90 - 0), (.0080, .0011, .0005), .0002, 'chrome', INKY, 1); bar(grp, f.at(.0048, -.0028, .0016, turn=-30), (.0115, .0008, .0005), .0002, 'chrome', INKY, 1); [bar(grp, f.at(.0128 * math.cos(q), .0128 * math.sin(q), .0012, turn=math.degrees(q)), (.0024, .0006, .0004), .0001, 'chrome', INKY, 1) for q in np.arange(12) * math.pi / 6]; bar(grp, f.at(.0192, 0, -.002), (.0040, .0040, .0040), .0012, 'knurl', ALU * .8, 1)
+        dd = unit(h['dorsal'] - fa * (h['dorsal'] @ fa)); k_ = 1 / math.sqrt(((dd @ up) / .0318) ** 2 + ((dd @ sd) / .0252) ** 2); f = Fr(w0 + fa * .012 + dd * (k_ + .0060), np.cross(fa, dd), fa); lathe(grp, f, [(.0165, -.0070), (.0182, -.0045), (.0184, -.0005), (.0172, .0016), (.0160, .0020), (.0152, .0008)], 'chrome', ALU * .85, 36, w=1.3); lathe(grp, f, [(.0153, .0010), (.010, .0010), (0, .0010)], 'lens', lin('#dcdad2'), 30); bar(grp, f.at(0, .0045, .0014, turn=90 - 0), (.0080, .0011, .0005), .0002, 'chrome', INKY, 1); bar(grp, f.at(.0048, -.0028, .0016, turn=-30), (.0115, .0008, .0005), .0002, 'chrome', INKY, 1); [quad(grp, f.at(.0128 * math.cos(q), .0128 * math.sin(q), .0012, turn=math.degrees(q)), .0024, .0006 if k_ % 3 else .0011, 'black', INKY) for k_, q in enumerate(np.arange(12) * math.pi / 6)]; bar(grp, f.at(.0192, 0, -.002), (.0040, .0040, .0040), .0012, 'knurl', ALU * .8, 1)
         for d in C.g[grp][m0_:]: d['bw'] = np.full(len(d['P']), .8)
     C.arm = getattr(C, 'arm', []) + [dict(wrist=[round(float(x), 5) for x in h['wrist']], elbow=[round(float(x), 5) for x in h['elbow']])]
 
@@ -526,18 +535,23 @@ def turn(P, a, o=HUB): M = rotm(WF.n, a); return P @ M.T + o
 def soup_(grps, ang=0): return [(turn(p['P'], ang) if g == 'wheel' else p['P'])[p['F']] for g in grps for p in C.g[g]]
 def tree(T): V = T.reshape(-1, 3); return BVHTree.FromPolygons(V.tolist(), np.arange(len(V)).reshape(-1, 3).tolist())
 def cull():
-    heads = [EYE + v3(*o) for o in ((0, 0, 0), (.035, .02, -.05), (-.035, -.02, -.05), (0, .03, .03), (.05, -.015, .02), (-.05, .01, .02))]; bc = np.array([(1/3, 1/3, 1/3), (.9, .05, .05), (.05, .9, .05), (.05, .05, .9), (.48, .48, .04), (.48, .04, .48), (.04, .48, .48)])
+    heads = [EYE + v3(*o) for o in ((0, 0, 0), (.035, .02, -.05), (-.035, -.02, -.05), (0, .03, .03), (.05, -.015, .02), (-.05, .01, .02))]; bc = np.array([(1/3, 1/3, 1/3), (.9, .05, .05), (.05, .9, .05), (.05, .05, .9), (.48, .48, .04), (.48, .04, .48), (.04, .48, .48)]); fine = np.random.default_rng(1).dirichlet((1, 1, 1), 60)
     def vis(T, tr, only=None):
         n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); seen = np.zeros(len(T), bool)
         for e in heads:
             face_ = ((e - T[:, 0]) * n).sum(1) > 0; q = np.einsum('kj,tjd->tkd', bc, T); c = T[:, 0] - e; ahead = (T[..., 2].min(1) < e[2] + .02)
+            big = np.linalg.norm(n, axis=1) > 3e-4
             for i in np.flatnonzero(face_ & ~seen & ahead):
-                for p in q[i]:
+                for p in (q[i] if not big[i] else np.concatenate([q[i], fine @ T[i]])):
                     d = p - e; l = float(np.linalg.norm(d)); h = tr.ray_cast(tuple(e), tuple(d / l), l - 2e-4)
                     if h[0] is None: seen[i] = True; break
         return seen
     st = np.concatenate(soup_(['static'])); keep = vis(st, tree(st)); k = 0; gone = []
-    for p in C.g['static']: n = len(p['F']); m = keep[k:k + n]; k += n; gone.append(p['P'][p['F'][~m]]); p['F'] = p['F'][m]
+    for p in C.g['static']:
+        n = len(p['F']); m = keep[k:k + n].copy(); k += n; m |= bool(p.get('keep')); T_ = p['P'][p['F']]; nn = np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]); wide = (np.linalg.norm(nn, axis=1) > 8e-5) & (((EYE - T_[:, 0]) * nn).sum(1) > 0); ed = {}        # a large piece next to one that shows may show by a sliver that no test ray met
+        for i in np.flatnonzero(m): f = p['F'][i]; [ed.__setitem__((min(f[a], f[a - 1]), max(f[a], f[a - 1])), 1) for a in (0, 1, 2)]
+        for i in np.flatnonzero(wide & ~m): f = p['F'][i]; m[i] = any((min(f[a], f[a - 1]), max(f[a], f[a - 1])) in ed for a in (0, 1, 2))
+        gone.append(p['P'][p['F'][~m]]); p['F'] = p['F'][m]
     wh = np.concatenate(soup_(['wheel'], 0)); kw = np.zeros(len(wh), bool)
     for a in (0, 35, -35, 80, -80, 125, -125, 180): t = np.concatenate(soup_(['wheel'], a)); kw |= vis(t, tree(t))
     k = 0
@@ -624,7 +638,7 @@ def write(path):
         for p in L: I.append(p['F'] + o); o += len(p['P'])
         I = np.concatenate(I).ravel(); lo_, hi = P.min(0), P.max(0); c = (lo_ + hi) / 2; k = float((hi - lo_).max() / 2 * 1.0001); q = np.zeros((n, 4), '<i2'); q[:, :3] = np.round((P - c) / k * 32767); m = np.zeros((n, 4), 'i1'); m[:, :3] = np.round(unit(f('N')) * 127); cols = [('POSITION', q, 5122, 'VEC3'), ('NORMAL', m, 5120, 'VEC3')]        # one block of memory: the game hands it to the graphics chip as it is
         if g != 'shade':
-            uv = np.concatenate([p['UV'] - (np.round(p['UV'].mean(0)) if int(p['m'][0]) != MATS['icon'][0] and g[:2] not in ('sc', 'gl') else 0) for p in L]); assert np.abs(uv).max() < 32, uv.max(); cols.append(('TEXCOORD_0', np.round(uv / 32 * 32767).astype('<i2'), 5122, 'VEC2'))
+            uv = np.concatenate([p['UV'] - (np.round(p['UV'].mean(0)) if int(p['m'][0]) != MATS['icon'][0] and g[:2] not in ('sc', 'gl') else 0) for p in L]); assert np.abs(uv).max() < 40, [(g, list(MATS)[int(p['m'][0])], np.abs(p['UV'] - p['UV'].mean(0)).max(0)) for p in L if np.abs(p['UV'] - p['UV'].mean(0)).max() > 31]; cols.append(('TEXCOORD_0', np.round(uv / dict(sc=1.01, gl=6).get(g[:2], 40) * 32767).astype('<i2'), 5122, 'VEC2'))
             cols.append(('COLOR_0', np.round(np.c_[np.sqrt(np.clip(f('C'), 0, 1)) * 255, np.concatenate([p['m'] for p in L])]).astype('u1'), 5121, 'VEC4'))
             if g in LITG: cols.append(('TEXCOORD_1', np.round(f('LM') * 65535).astype('<u2'), 5123, 'VEC2'))
             if g[:3] == 'arm': op = np.concatenate([p.get('open', np.zeros_like(p['P'])) for p in L]); cols.append(('TEXCOORD_2', np.c_[np.round(np.clip(op / .1, -1, 1) * 127), np.round(f('bw') * 127)].astype('i1'), 5120, 'VEC4'))
