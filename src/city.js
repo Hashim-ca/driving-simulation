@@ -143,9 +143,16 @@ const City = {};
     }
     for (let i = 0; i < c; i++) I[i] = to[I[i]]; return d;
   };
+  // A big mesh keeps its triangles sorted by squares of CELL metres, so that main.js (Seen) can have only the squares drawn that are in sight: same picture, same
+  // number of draw calls, far fewer triangles. m.cells: box (centre, half sizes), first index and count of each square
+  const CELL = 24; const sorted = (m, P, I, c) => {
+    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, k = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL) * 4096 + Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL); let n = at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } id[i] = n; const o = L[n]; o.n++; for (const v of [p, q, r]) for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < o.lo[j]) o.lo[j] = w; if (w > o.hi[j]) o.hi[j] = w; } }
+    if (L.length < 2) return; const O = L.slice().sort((x, y) => x.k - y.k), b = new Uint32Array(c); let f = 0; for (const o of O) { o.first = o.to = f; f += o.n * 3; } for (let i = 0; i < t; i++) { const o = L[id[i]]; b[o.to++] = a[i * 3]; b[o.to++] = a[i * 3 + 1]; b[o.to++] = a[i * 3 + 2]; } a.set(b);
+    m.cells = O.map(({ lo, hi, first, n }) => ({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2, first, n: n * 3 }));
+  };
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { if (c > 4500) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
     m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
