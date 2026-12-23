@@ -228,9 +228,9 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         buf('walk', ...A).quad(Q(A, ya, 1.32, .021), Q(E, ye, 1.32, .021), Q(E, ye, -1.32, .021), Q(A, ya, -1.32, .021), bed, [0, 0, l / n / 3.66, .72], bed, [0, 1, 0]);
         const R = buf('paint', ...A); for (const s of [-.7525, .7525]) { const g = s > 0 ? -.05 : .05, u = .034 + (up ? 0 : Math.max(lift(A[0] + px * s, A[1] + pz * s), lift(E[0] + px * s, E[1] + pz * s))); R.quad(Q(A, ya, s + .035, u), Q(E, ye, s + .035, u), Q(E, ye, s - .035, u), Q(A, ya, s - .035, u), rc, [0, 0, 1, 1], rc, [0, 1, 0]); if (k % 2 === 0) { const E2 = [Math.min(1, (k + 2) / n)].map(t => [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t])[0], y2 = h(...E2); R.quad(Q(A, ya, s + g + .02, .033), Q(E2, y2, s + g + .02, .033), Q(E2, y2, s + g - .02, .033), Q(A, ya, s + g - .02, .033), H('#2b2c2c'), [0, 0, 1, 1], H('#2b2c2c'), [0, 1, 0]); } }
       }
-      cyl(buf('plain', x1, z1), [x1, h(x1, z1) + 5.75, z1], [x2, h(x2, z2) + 5.75, z2], .011, .011, 3, WIRE, false);
+      cyl(buf('wire', x1, z1), [x1, h(x1, z1) + 5.75, z1], [x2, h(x2, z2) + 5.75, z2], .011, .011, 3, WIRE, false);
     }
-    const strand = (pts, r = .009) => { for (let i = 0; i + 1 < pts.length; i++) cyl(buf('plain', pts[i][0], pts[i][2]), pts[i], pts[i + 1], r, r, 3, WIRE, false); };
+    const strand = (pts, r = .009) => { for (let i = 0; i + 1 < pts.length; i++) cyl(buf('wire', pts[i][0], pts[i][2]), pts[i], pts[i + 1], r, r, 3, WIRE, false); };
     // span wire from pole to pole that dips to the contact wires between them
     const span = (A, B, hits) => { const ya = A.y + Math.min(A.top, 7), yb = B.y + Math.min(B.top, 7); hits.sort((p, q) => Math.hypot(p[0] - A.x, p[2] - A.z) - Math.hypot(q[0] - A.x, q[2] - A.z)); strand([[A.x, ya, A.z], ...hits, [B.x, yb, B.z]]); };
     const ocs = []; // pairs of rail centres to support, with the direction out from the first toward the second
