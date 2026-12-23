@@ -25,6 +25,7 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 - Bike lanes, %: own bicycles 38, share e-bikes 28, stand-up scooters 28 (3 in 7 riders with a helmet), cargo bikes 6; about one rider for every three motor vehicles.
 - Trucks at the kerb stand at yellow and red meters; box trucks and step vans take turns at the red ones. Electric mopeds stand nose out at the black meters, about 7 in 10 spaces tried.
 - Scooters stand in rows of 1 to 5 beside every second City rack, in rows of 3 to 6 set back from the corners of the grid, and in seven corrals (spots [A], checked against lanes, bike lanes, crosswalks and parked cars). Six in ten rows are yellow, the rest orange; one scooter in six stands askew.
+- Driverless cars [A]: hold 99% of the limit, keep 2.6 m and 1.7 s behind others, stop 2 m before the line, wait for people who only stand at a crossing without a signal (7 s at most), pull in at 86 clear kerb stretches with hazard lights for 9 to 14 s. All shapes, names and markings are our own.
 - Not modelled: double-parked trucks (traffic here cannot overtake, one would block the street), ambulances, fire engines, dockless bikes left loose.
 
 ## Bike lanes ridden
