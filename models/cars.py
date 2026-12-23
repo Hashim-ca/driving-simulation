@@ -743,7 +743,11 @@ class Draw:
             k2 = (k + 1) % 3; A, B = P0[i, k], P0[i, k2]
             if j and dj: A, B = P[j[0], (j[1] + 1) % 3], P[j[0], j[1]]
             r = regs[own[i]] if abs(dep[i]) >= abs(dj) else regs[own[j[0]]]; W.setdefault(id(r), (r, []))[1].append([A, B, P[i, k2], P[i, k]])
-        for r, Q in W.values(): m.quads(r.part if r.part != 'glass' else 'gloss', Q, r.wall if r.wall is not None else r.col, 35)
+        for r, Q in W.values():
+            Q = np.array(Q); part = r.part if r.part != 'glass' else 'gloss'; col = r.wall if r.wall is not None else r.col; fz = np.cross(Q[:, 1] - Q[:, 0], Q[:, 3] - Q[:, 0]); up = (fz[:, 2] > .5 * np.linalg.norm(fz, axis=1)) & (r.depth >= .06)
+            if up.any():                                        # the sill of a deep intake lies in shade: it looks outward and at the road too
+                o = Q[up][:, :2].mean(1) - Q[up][:, 2:].mean(1); o[:, 2] = 0; o = o / np.maximum(np.linalg.norm(o, axis=1), 1e-9)[:, None] * .95 - [0, 0, .31]; [m.add(part, Q[up][:, j], np.repeat(o[:, None], 3, 1), dim(col, .6)) for j in ((0, 1, 2), (0, 2, 3))]
+            m.quads(part, Q[~up], col, 35)
         for i, r in enumerate(regs):
             z = own == i
             if r.part and z.any():
