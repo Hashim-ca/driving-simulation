@@ -754,7 +754,7 @@ class Draw:
         lo, up = out; dr = np.concatenate([lo, mid(k.SE, lo[-1, 1], up[-1, 1]), up[::-1], mid(0, up[0, 1], lo[0, 1])]); E3 = k.ring(up); E3[0, 0] = E3[-1, 0] = 0; c = np.stack([np.zeros(500), np.linspace(E3[-1, 1], E3[0, 1], 500)], 1); C3 = k.top(c); c = c[_thin(C3, k.N(C3), .10, 5, False)][1:-1]
         return dr, np.concatenate([E3[:, :2], c])
 INK, CARBON, MESH, SATIN = lin('#0a0b0d'), lin('#16181b'), lin('#0d0e10'), lin('#2a2d31')
-CALIPER, CUT = lin('#e8551c'), lin('#a9aeb4')
+CALIPER, CUT = lin('#ee7424'), lin('#a9aeb4')
 def _rail(P, r, n=6): """Open path with rounded corners"""; q = rnd(P, [0] + [r] * (len(P) - 2) + [0], n); return q
 def coupe_wheel(r, w, k=.795, face=CUT, dark=lin('#1a1c1f'), part='wheels', disc=.60, n=48):
     """Forged wheel: nine slim blades that lean with the turning direction, each with a short second arm to the rim; faces cut bright on one side, open to a drilled disc."""
@@ -789,13 +789,13 @@ def coupe():
     ring = s.k; R_ = lambda P, *a, **q: s.reg('ring', P, *a, **q)
     # one dark shape each side: a lamp slot that turns down at the corner and opens into a deep air intake
     R_([(.43, .478), (.415, .512), (.76, .543), (1.10, .586), (1.180, .580), (1.120, .200), (1.085, .176), (.720, .176), (.700, .205), (.735, .255), (.955, .350), (1.010, .385), (1.030, .470), (.975, .488)], g, INK, [.004, .004, .3, .02, .015, .02, .02, .015, .012, .02, .05, .03, .04, .08], depth=.034, wall=dim(INK, .8))
-    R_([(.752, .200), (.770, .240), (.975, .328), (1.075, .372), (1.090, .345), (1.066, .200)], mt, MESH, .010, depth=.110, wall=CARBON)
+    R_([(.752, .200), (.770, .240), (.975, .328), (1.075, .372), (1.090, .345), (1.066, .200)], g, MESH, .010, depth=.110, wall=CARBON)
     P, N = s.path('ring', _rail([(.432, .5035), (.76, .5325), (1.095, .5745), (1.146, .5695), (1.104, .385)], .035, 5), smooth=False); s.bar('lamps', P, N, .0085, .010, -.004, DRL, LAMP)
     for i in range(3):                                      # three low, wide lens blocks under the line
         u = .640 + i * .118; P, N = s.path('ring', [(u, .4930 + i * .009), (u + .090, .4995 + i * .009)], smooth=False); s.bar(g, P, N, .030, .02, -.012, SATIN); s.bar('lamps', P, N, .019, .004, -.0095, lin('#e9f1f8'))
     P, N = s.path('ring', [(.745, .216), (1.092, .292)], smooth=False); s.bar(mt, P, N, .008, .060, -.020, CARBON)
-    R_([(-.3, .176), (.600, .176), (.632, .222), (.545, .286), (-.3, .286)], mt, dim(MESH, .7), [0, .012, .012, .02, 0], depth=.120, wall=CARBON)
-    P, N = s.path('ring', [(0, .233), (.6235, .233)], smooth=False); s.bar(g, P, N, .0065, .045, -.012, lin('#5a5f66'), CARBON, ends=False)
+    R_([(-.3, .176), (.600, .176), (.632, .222), (.545, .286), (-.3, .286)], g, dim(MESH, .7), [0, .012, .012, .02, 0], depth=.120, wall=CARBON)
+    P, N = s.path('ring', [(0, .233), (.6235, .233)], smooth=False); s.bar(g, P, N, .0065, .012, -.012, lin('#5a5f66'), INK, ends=False)
     R_([(-.3, .05), (-.3, .152), (.62, .152), (1.16, .160), (1.62, .172), (1.62, .05)], g, CARBON, 0)
     s.gap('ring', [(1.165, .585), (1.24, .640), (1.36, .690)], .0040, on='rt')
     s.gap('top', [(0, 2.000), (.30, 1.985), (.50, 1.90), (.565, 1.76), (.585, 1.5), (.610, 1.25), (.660, 1.02)], .0040)
@@ -842,8 +842,8 @@ def coupe():
     s.gap('ring', v_([(1.19, .845), (1.30, .74), (1.42, .60)]), .0042, on='r')
     R_(v_([(.985, .585), (1.040, .600), (1.115, .315), (1.075, .285), (1.00, .375)]), mt, MESH, .014, depth=.045, wall=INK)
     R_(v_([(-.3, .438), (.60, .438), (.70, .412), (.86, .325), (1.02, .240), (1.30, .205), (1.30, .05), (-.3, .05)]), g, CARBON, [0, .05, .06, .1, .05, 0, 0, 0])
-    R_(v_([(-.3, .192), (.650, .192), (.610, .290), (-.3, .290)]), mt, MESH, [0, .012, .02, 0], depth=.110, dirn=(0, 1, 0), wall=CARBON)
-    for x in (0, .155, .31, .465): P, N = s.path('ring', v_([(x, .190), (x, .292)]), smooth=False); s.bar(mt, P, N, .008, .100, -.003, SATIN)
+    R_(v_([(-.3, .192), (.650, .192), (.610, .290), (-.3, .290)]), g, MESH, [0, .012, .02, 0], depth=.110, dirn=(0, 1, 0), wall=CARBON)
+    for x in (0, .155, .31, .465): P, N = s.path('ring', v_([(x, .190), (x, .292)]), smooth=False); s.bar(g, P, N, .008, .100, -.003, CARBON)
     xq, hq = .345, .382; o = lambda a, b, n=5: rnd([(xq - a, hq - b), (xq + a, hq - b), (xq + a, hq + b), (xq - a, hq + b)], b * .85, n); R_(v_(o(.092, .040)), None, MESH, 0)
     P, N = s.path('ring', v_([(.80, .478), (.965, .486)]), smooth=False); s.bar('lamps', P, N, .008, .004, .001, REDLO)
     yq = float(k.ring(np.array([[SE - xq, hq]]))[0, 1])     # exhausts: a thick lip, a dark bore
