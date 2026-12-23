@@ -1,7 +1,7 @@
 // Sound, all synthesised with Web Audio: no samples, nothing downloaded.
 //   Sound.start(muted)      call from a tap; the only place an AudioContext is made
 //   Sound.update(dt, {car, input, P, state, cam})   every frame, also in the menu (it builds the sound bank there, silently)
-//   Sound.play(name, strength)   'hit' (m/s), 'kerb', 'thump' (0..1), 'horn', 'pickup', 'dropoff', 'confirm', 'tap', 'late'
+//   Sound.play(name, strength)   'hit' (m/s), 'kerb', 'thump' (0..1), 'horn', 'pickup', 'dropoff', 'confirm', 'tap', 'late', 'tick' (1 on, 0 off)
 //   Sound.mute(bool), Sound.pause(bool)
 //   Sound.stats()           {voices, max, bank, ms, state} for checking
 // Optional inputs, used when present: car.accel (m/s2), car.braking, car.reversing, car.wheels[i].cy or .comp, car.skid, input.horn (held), Animals.debug.
@@ -127,6 +127,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // car door: latch, swing, thud
     *door() { const a = len(1.15); puff(a, 0, 'bp', 2300, 1.5, .006, .5); ding(a, .004, 620, .010, .3); puff(a, .05, 'bp', 1500, 1.5, .006, .25); const t = .74; ding(a, t, 92, .055, 1, 70); ding(a, t, 178, .03, .7, 160); ding(a, t, 390, .013, .3); puff(a, t, 'bp', 600, .7, .018, .8); puff(a, t + .012, 'bp', 2100, 1.4, .006, .35); yield; return [peak(fade(a))]; },
     ...Object.fromEntries([['c_pickup', [[0, 659.3], [.13, 880]]], ['c_drop', [[0, 880], [.11, 1108.7], [.22, 1318.5]]], ['c_ok', [[0, 987.8]]], ['c_late', [[0, 587.3], [.16, 493.9]]]].map(([n, N]) => [n, function* () { const a = len(N[N.length - 1][0] + 1); for (const [t, f] of N) { ding(a, t, f, .16, 1); ding(a, t, f * 2, .09, .3); ding(a, t, f * 3.99, .03, .16); } yield; return [peak(fade(a, 1500), .7)]; }])),
+    *tick() { const a = len(.05); puff(a, 0, 'bp', 2600, 1.2, .0022, 1, .0003); ding(a, 0, 1900, .003, .35); ding(a, .002, 760, .006, .4); yield; return [peak(fade(a), .6)]; },
     *c_tap() { const a = len(.08); ding(a, 0, 1500, .007, 1); ding(a, 0, 620, .008, .5); yield; return [peak(fade(a), .6)]; }
   };
   const raw = {}, B = {}; let job = null, todo = Object.keys(BANK); // most needed first, as written above
@@ -427,6 +428,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'pickup': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_pickup', { g: .42, at: .95, bus: U, keep: 1 }); break;
       case 'dropoff': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_drop', { g: .42, at: .12, bus: U, keep: 1 }); break;
       case 'late': shot('c_late', { g: .3, bus: U, keep: 1 }); break;
+      case 'tick': shot('tick', { g: s ? .085 : .06, rate: s ? 1.06 : .84, bus: C }); break; // the relay of the indicators
       case 'tap': shot('c_tap', { g: .3, bus: U, keep: 1 }); break;
       default: shot('c_ok', { g: .28, bus: U, keep: 1 });
     } } catch (e) { console.warn('Sound: ' + e); }
