@@ -338,6 +338,13 @@
     };
   }
 
+  // Screens of 120 or 144 pictures a second: twice the work, a hot phone, and a pace that jumps as soon as one picture is late. On a phone every second one is
+  // left out. The clock of the screen decides, not a count: after a late picture the next one is due at once, so the steps stay even.
+  function steady() {
+    const run = app.tick, gaps = new Float64Array(24); let last = 0, ran = 0, n = 0, wait = 0;
+    app.tick = (t, x) => { gaps[n++] = t - last; last = t; if (n === 24) { n = 0; gaps.sort(); const g = gaps[6]; wait = g > 2 && g < 10 ? (Math.floor(17.3 / g) - .5) * g : 0; } if (t - ran < wait) app.requestAnimationFrame(); else { ran = t; run(t, x); } };
+  }
+
   async function boot() {
     try {
       stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
@@ -372,7 +379,7 @@
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P); $('cash').textContent = '$' + ride.cash.toFixed(0);
       controls(); stage('warming up'); await warm(); if (INNER && !test) { stage('cabin'); await Promise.race([Cabin.load(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }); } state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
-      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
+      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; if (!test && matchMedia('(pointer:coarse)').matches) steady(); window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
       if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }
   }
