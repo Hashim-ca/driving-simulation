@@ -22,12 +22,16 @@ In the model:
 - In the contact patch it is hotter for a few thousandths of a second. The mean of it works out at about 1.5 degrees for each kW; the stones of the road touch only part of the rubber, so 3.4 degrees for each kW are used (E).
 - Together: first haze after about half a second of a good slide, thick smoke after one to two, none from a launch (10 to 13 kW) or from ABS (3 to 13 kW).
 
+- Two jets side by side use up the air between them and lean together. In a burnout on the spot part of the smoke therefore starts inwards, under the tail, and the rest is drawn to the middle behind the bumper, where it rises (E).
+- Smoke fill in a portrait picture of 480 x 800, mean and peak, in screens: drift 0.54 and 1.7, donut 0.45 and 1.9, burnout 0.72 and 2.0. The version before the wake was filled had 0.55 and 1.75, 0.47 and 2.35, 0.92 and 2.7.
+- The driver's mirrors show a model of the street, not the real picture. How much smoke hangs behind the car, on which side and how bright it is, is worked out from the puffs, and lumps of it are painted into the mirror.
+
 ## Wheelspin, traction control, ABS
 | | value | kind | source |
 |---|---|---|---|
 | Slip that launches best | around 10 % | S | [4] |
 
-The driven wheels now have a speed of their own (`car.over`), fed by the drive that the tyres cannot pass on. Traction control holds it at 1 m/s + 7 % of the road speed. In a slide that was asked for it lets go: 7 to 8 m/s faster than the road at 30 mph (E). Pushing against a pole it cuts in after 0.3 s and the wheels stand after 0.7 s. Gas and brake together make a burnout: 12 m/s of tread speed, 60 kW a wheel (E). Under ABS each wheel runs 2 to 9 % slower than the road, going up and down about eleven times a second (E). The forces on the car are the same as before, and so are the times in `tests/dynamics.js`.
+The driven wheels now have a speed of their own (`car.over`), fed by the drive that the tyres cannot pass on. Traction control holds it at 1 m/s + 7 % of the road speed. In a slide that was asked for it lets go: 7 to 8 m/s faster than the road at 30 mph (E). Pushing against a pole it cuts in after 0.3 s and the wheels stand after 0.7 s; half of the drive is taken back as well. Gas and brake together make a burnout: 12 m/s of tread speed, 60 kW a wheel (E). Under ABS each wheel runs 2 to 9 % slower than the road, going up and down about eleven times a second (E). The forces on the car are the same as before, and so are the times in `tests/dynamics.js`.
 
 ## Exhaust
 | | value | kind | source |
@@ -43,22 +47,22 @@ Exhaust holds about 12 % of water. Mixing it with air of 14 degrees and 75 % hum
 
 So a warm car shows nothing at all in this weather, and only the first minute after a cold start has a wisp. In the model the pipes warm up with a time of 45 s at idle, faster under load, and the vapour goes away between 48 and 78 degrees. A shimmer of hot air would need a copy of the finished picture, which costs too much on a phone, so there is none. Left to see: a breath of soot at a full-power shift, and a small flash when the foot comes off at more than 5,600 rpm, not each time (E).
 
-The engine breathes 0.01 m3/s at idle and about 1.5 m3/s hot at full power, through two pipes of 168 mm: 0.3 and 34 m/s (W).
+The engine breathes 0.01 m3/s at idle and about 1.5 m3/s hot at full power, through two pipes of 168 mm: 0.2 and 34 m/s (W). A jet slows down within a few pipe widths, so the vapour is drawn leaving at 1 to 10 m/s (E).
 
 ## The body on its springs
 | | value | kind | source |
 |---|---|---|---|
 | Natural frequency, road cars | 1.0 to 1.5 Hz | S | [6] |
 | Natural frequency, sports cars and road racers without much wing | 1.5 to 2.5 Hz | S | [6] |
-| Ours, front and rear | 2.0 and 2.0 Hz | W | |
-| Damping, share of critical, before and now | 0.37 and 0.46 | W | |
+| Ours, front and rear, on the springs alone | 2.1 and 2.1 Hz | W | |
+| Damping, share of critical, mean of both ways, before and now | front 0.40 and 0.49, rear 0.38 and 0.47 | W | |
 
 Roll 1.7 degrees per g, dive 1.9 degrees at 1.2 g, squat 1.6 degrees at 1.1 g. After a stop the nose comes up by 0.6 degrees and is still after one more nod.
 
-A tyre is 13 mm (front) and 21 mm (rear) flatter under the standing car than without load. When a wheel lost load it used to be drawn at the flat tyre's size, up to 11 mm above the road; now it touches the road as long as it carries anything.
+A tyre is 13 mm (front) and 21 mm (rear) flatter under the standing car than without load. When a wheel lost load it used to be drawn at the flat tyre's size, up to 11 mm above the road. Now every tyre that carries anything is drawn 2 to 6 mm in the road, more with more load (E), which gives the round model a small flat foot. At rest it is 3 mm in front and 4 mm behind.
 
 ## Straight braking
-On flat, sloping, crowned and rough roads a stop from 60 mph turns the car by 0 to 2 degrees. The slewed stop in the film was a head-on collision: the test drove on the wrong side of 2nd Street, into an oncoming car.
+On flat, sloping, crowned and rough roads a stop from 60 mph turns the car by 0 to 2 degrees. With the right wheels on grass it turns by 21 degrees. The slewed stop in the film was a collision, not the brakes: repeated from the same place, on the wrong side of 2nd Street, the car ran head-on into an oncoming one.
 
 ## Sources
 Read 2026-12-23, some as copies stored earlier. Not found: a measured temperature at which a tyre starts to smoke, and the exact slip that makers' launch controls hold.
