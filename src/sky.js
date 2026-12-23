@@ -82,25 +82,31 @@ const Sky = {}; window.Sky = Sky;
     #define SKY_CITY
       uniform sampler2D sky_city; uniform vec4 sky_cityR; uniform vec3 sky_L;
       vec4 skyCity(vec3 p, vec3 n) { return texture2DLod(sky_city, (p.xz + n.xz * 1.4 - sky_cityR.xy) * sky_cityR.zw, 0.0); }
-      float skyFarSun(vec3 p, vec3 n) { vec4 h = skyCity(p, n); float y = p.y + 0.35, t = smoothstep(-0.8, 0.8, y - h.g) + smoothstep(3.6, 5.2, h.g - y); return smoothstep(-0.5, 0.5, y - h.r) * mix(0.25, 1.0, min(1.0, t)); }
+      float skySunAt(vec4 h, float py) { float y = py + 0.35, t = smoothstep(-0.8, 0.8, y - h.g) + smoothstep(3.6, 5.2, h.g - y); return smoothstep(-0.5, 0.5, y - h.r) * mix(0.25, 1.0, min(1.0, t)); }
+      float skyFarSun(vec3 p, vec3 n) { return skySunAt(skyCity(p, n), p.y); }
     #endif`;
   Light.MAP = MAP;
-  // 5x5 filter with the depth of each tap moved along the lit surface, so contact stays tight without acne
-  const PCF = `${MAP}
+  // 5x5 filter with the depth of each tap moved along the lit surface, so contact stays tight without acne. (Efficiency:) nine reads only where they matter.
+  // Five will do, the middle and the four corners, if they agree, no tree throws its shadow here (a single leaf between them would show as a square), and either this is deep in the
+  // shade of a house or some way off, where a point of the shadow map is only a few pixels large. ltC, the city map at this spot, knows of houses and trees; addAmbient has read it before the sun is worked out.
+  const PCF = `${MAP}${Light.DECL}
     float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
       vec2 e = abs(sc.xy - 0.5); float w = smoothstep(0.495, 0.30, max(e.x, e.y)) * (1.0 - step(0.9995, sc.z));
-      float far = w < 1.0 ? skyFarSun(vPositionW, dVertexNormalW) : 1.0; if (w <= 0.0) return far;
+      float far = w < 1.0 ? skySunAt(ltC, vPositionW.y) : 1.0; if (w <= 0.0) return far;
       float px = 1.0 / shadowParams.x, det = dx.x * dy.y - dx.y * dy.x;
       vec2 g = abs(det) > 1e-14 ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : vec2(0.0); g = clamp(g * px, -0.0016, 0.0016);
       float z = sc.z - 0.00004 - (abs(g.x) + abs(g.y)) * 0.45;
       vec2 uv = sc.xy * shadowParams.x, b = floor(uv + 0.5), f = uv + 0.5 - b; b -= 0.5; vec2 fr = uv - b;
       vec3 wx = vec3(4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x), wy = vec3(4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y);
       vec3 ox = vec3((3.0 - 2.0 * f.x) / wx.x - 2.0, (3.0 + f.x) / wx.y, f.x / wx.z + 2.0), oy = vec3((3.0 - 2.0 * f.y) / wy.x - 2.0, (3.0 + f.y) / wy.y, f.y / wy.z + 2.0);
-      float s = 0.0;
-      for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec2 o = vec2(ox[i], oy[j]); s += wx[i] * wy[j] * textureShadow(shadowMap, vec3((b + o) * px, z + dot(g, o - fr))); }
-      return mix(far, clamp(s / 144.0, 0.0, 1.0), w);
+      #define SKY_TAP(X, Y) textureShadow(shadowMap, vec3((b + vec2(X, Y)) * px, z + dot(g, vec2(X, Y) - fr)))
+      vec4 q = vec4(SKY_TAP(ox.x, oy.x), SKY_TAP(ox.z, oy.x), SKY_TAP(ox.x, oy.z), SKY_TAP(ox.z, oy.z)); float m = SKY_TAP(ox.y, oy.y), t = m + q.x + q.y + q.z + q.w, s; bool off = dot(dx.xy, dx.xy) + dot(dy.xy, dy.xy) > 0.08 * px * px, bare = ltC.g < vPositionW.y - 1.0;
+      if (bare && t < 0.001 && (off || ltC.r - vPositionW.y > 2.5)) s = 0.0;
+      else if (bare && off && t > 4.999) s = 1.0;
+      else s = clamp((m * 49.0 + dot(q, vec4(wx.x * wy.x, wx.z * wy.x, wx.x * wy.z, wx.z * wy.z)) + 7.0 * (SKY_TAP(ox.y, oy.x) * wy.x + SKY_TAP(ox.x, oy.y) * wx.x + SKY_TAP(ox.z, oy.y) * wx.z + SKY_TAP(ox.y, oy.z) * wy.z)) / 144.0, 0.0, 1.0);
+      return mix(far, s, w);
     }
     float getShadowSpotPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { return getShadowPCF5x5(SHADOWMAP_PASS(shadowMap), sc, shadowParams); }`;
   // Tone curve: straight through the shadows, a long soft shoulder for sky and sunlit walls, a touch of contrast. It stands in for the
@@ -264,15 +270,33 @@ const Sky = {}; window.Sky = Sky;
         const k = (j * N + i) * 4, q3 = shadeTint([0, 1, 2].map(c => Math.min(6, mix(mix(F(c), W(c), g), o[c], t)))); for (let c = 0; c < 3; c++) a[k + c] = half(q3[c]); a[k + 3] = half(1);
       } faces.push(a);
     }
-    const t = new pc.Texture(app.graphicsDevice, { name: 'sky', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] }), src = pc.EnvLighting.generateLightingSource(t); yield; app.scene.envAtlas = pc.EnvLighting.generateAtlas(src); src.destroy(); t.destroy(); app.scene.skyboxIntensity = 1; app.scene.exposure = 1;
+    const t = new pc.Texture(app.graphicsDevice, { name: 'sky', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] }), src = pc.EnvLighting.generateLightingSource(t); yield; const atlas = pc.EnvLighting.generateAtlas(src); src.destroy(); t.destroy(); mirrors(app.graphicsDevice, atlas); app.scene.envAtlas = atlas; app.scene.skyboxIntensity = 1; app.scene.exposure = 1;
+  }
+
+  // the engine's atlas (sharp, then five steps of blur) laid out as a cube: side 128 sharp, 64 ... 4 blurred. Colours as roots, with a shared factor in alpha
+  function mirrors(dev, atlas) {
+    const cube = new pc.Texture(dev, { name: 'sky mirror', cubemap: true, width: 128, height: 128, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }), set = (n, v) => dev.scope.resolve(n).setValue(v); cube.keep = true;
+    const decode = { rgbp: 'c.rgb * (8.0 - 7.0 * c.a) * c.rgb * (8.0 - 7.0 * c.a)', rgbm: '64.0 * c.a * c.a * c.rgb * c.rgb', rgbe: 'c.rgb * exp2(c.a * 255.0 - 128.0)' }[atlas.encoding] || 'c.rgb';
+    const shader = pc.ShaderUtils.createShader(dev, { uniqueName: 'skyMirrors', attributes: { aPosition: pc.SEMANTIC_POSITION }, vertexGLSL: 'attribute vec2 aPosition; void main(void) { gl_Position = vec4(aPosition, 0.0, 1.0); }', fragmentGLSL: `
+      uniform sampler2D sky_atlas; uniform vec4 sky_side;
+      void main(void) {
+        vec2 q = gl_FragCoord.xy / sky_side.y * 2.0 - 1.0; float f = sky_side.x, L = sky_side.z, t = exp2(-L);
+        vec3 d = f < 0.5 ? vec3(1.0, -q.y, -q.x) : f < 1.5 ? vec3(-1.0, -q.y, q.x) : f < 2.5 ? vec3(q.x, 1.0, q.y) : f < 3.5 ? vec3(q.x, -1.0, -q.y) : f < 4.5 ? vec3(q.x, -q.y, 1.0) : vec3(-q.x, -q.y, -1.0); d = normalize(d) * vec3(-1.0, 1.0, 1.0);
+        vec2 uv = vec2(atan(d.x, d.z) / 6.2831853 + 0.5, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265); vec4 r = L < 0.5 ? vec4(0.0, 0.0, 1.0, 0.5) : vec4(0.0, 1.0 - t, t, t * 0.5);
+        vec4 c = texture2DLod(sky_atlas, mix(r.xy + 1.0 / 512.0, r.xy + r.zw - 1.0 / 512.0, uv), 0.0); vec3 g = sqrt(max(vec3(0.0), ${decode})); float m = clamp(max(g.r, max(g.g, g.b)), 1.0, 8.0), v = ceil((1.0 - (m - 1.0) / 7.0) * 255.0) / 255.0; gl_FragColor = vec4(g / (8.0 - 7.0 * v), v);
+      }` });
+    dev.setBlendState(pc.BlendState.NOBLEND); set('sky_atlas', atlas); for (let L = 0; L < 6; L++) for (let f = 0; f < 6; f++) { const rt = new pc.RenderTarget({ name: 'skyMirror', colorBuffer: cube, face: f, mipLevel: L, depth: false, samples: 1 }); set('sky_side', [f, 128 >> L, L, 0]); pc.drawQuadWithShader(dev, rt, shader); rt.destroy(); } set('sky_env', cube);
   }
 
   Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
     const t0 = performance.now();
     const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), chunks = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), fit = fogFit();
     chunks.set('fogPS', FOG); chunks.set('tonemappingAces2PS', TONE); chunks.set('shadowPCF5PS', PCF); chunks.set('ambientPS', MAP + Light.DECL + `
-      #define skyOpen(p, n) cityLight(p, n) // look.js multiplies this very text by the shade on a car's own body
+      #define skyOpen(p, n) cityLightAt(p, n) // look.js multiplies this very text by the shade on a car's own body
       void addAmbient(vec3 worldNormal) {
+        #ifndef LT_WEATHER
+          ltC = skyCity(vPositionW, dVertexNormalW); // light.js has read it already for walls that show weather
+        #endif
         #if LIT_AMBIENT_SOURCE == ENVALATLAS
           dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal));
         #else
@@ -280,7 +304,13 @@ const Sky = {}; window.Sky = Sky;
         #endif
       }
       #undef skyOpen`);
-    { const a = chunks.get('reflectionEnvPS'), b = a.replace(/vec3 linearA[\s\S]*?vec3 linear0 = mix\(linearA, linearB, weight\);/, 'vec3 linear0 = {reflectionDecode}(texture2D({LIT_ENV_ATLAS}, uv0)); if (ilevel == 0.0) linear0 = mix(linear0, {reflectionDecode}(texture2D({LIT_ENV_ATLAS}, uv1)), weight);').replace(/return (processEnvironment\([^;]*\));/, 'return $1 * ltOpen + ltBack;'); if (!/ltOpen/.test(b) || /linearA/.test(b)) console.error('sky: the engine reflection chunk has changed'); else chunks.set('reflectionEnvPS', MAP + Light.DECL + b); }
+    // what rough and shiny surfaces mirror: a small cube picture whose copies get blurrier step by step (mirrors(), below), so one read does the work of the engine's three or four from
+    // a flat atlas with two arcs worked out for each spot
+    chunks.set('reflectionEnvPS', MAP + Light.DECL + `
+      uniform samplerCube sky_env;
+      uniform float material_reflectivity;
+      vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return processEnvironment(c * c) * ltOpen + ltBack; }
+      void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`);
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [LR, LM].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
