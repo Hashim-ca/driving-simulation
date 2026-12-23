@@ -363,7 +363,7 @@ const Plants = {}; window.Plants = Plants;
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
   // whole rows measured the same way: [x0, x1, z0, z1, species codes, crown width, least height]
-  const ROWS = [[5, 14, -196, -172, 'F', 9.4, 10], [-64, -46, -76, -68, 'F', 9.6, 13], [560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
+  const ROWS = [[-262, -228, -54, -48, 'F', 8.6, 11], [5, 14, -196, -172, 'F', 9.4, 10], [-64, -46, -76, -68, 'F', 9.6, 13], [560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
   const LITTER = { P: [70, 0, 1, 'A'], E: [24, 3, 3, 'B'], Q: [80, 0, 1, 'A'], C: [26, 2, 3, 'B'], G: [170, 2, 2, 'A'], R: [60, 3, 3, 'A'], L: [20, 3, 1, 'B'], K: [44, 0, 0, 'B'], M: [15, 1, 1, 'B'], B: [8, 2, 1, 'B'], F: [9, 2, 3, 'B'], H: [10, 0, 3, 'B'], W: [16, 3, 3, 'B'] }; // count, first and last picture, sheet
   Plants.build = function* (d, kit) {
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf, dev = City.app.graphicsDevice;
