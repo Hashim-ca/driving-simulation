@@ -121,12 +121,17 @@ body.seat #dash{display:none}
   window.STAGE = v => { window.STAGE.now = v; set(v === 'done' ? '' : v); };
   window.DIED = last || '';
   if (last) document.getElementById('msg').className = 'say', document.getElementById('msg').textContent = 'Trying again. Last time your phone stopped at: ' + last;
-  addEventListener('pagehide', () => set('')); // leaving on purpose is not a crash
+  // iPhones take the graphics memory, or the whole page, from a game in the background. The place of the car is kept until the page is left on purpose, and the
+  // game starts again by itself as soon as someone looks. If that happens twice within a minute, it waits for a tap.
+  let lost = false, left = false; const tab = (k, v) => { try { return v === undefined ? sessionStorage.getItem(k) : v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch { return null; } };
+  const keep = () => { if (left && !lost) return; const p = window.PLACE && PLACE(); if (p) tab('soma.place', JSON.stringify([Date.now(), ...p])); };
+  const again = () => { if (!lost || document.hidden) return; const t = +tab('soma.lost') || 0; tab('soma.lost', String(Date.now())); if (Date.now() - t > 60000 && tab('soma.lost')) return location.reload(); WHY('Your phone took back the graphics memory. Close other tabs or apps, then tap here to go on.'); why.onclick = () => location.reload(); };
+  addEventListener('pagehide', () => { set(''); left = true; if (!lost) tab('soma.place', ''); }); addEventListener('pageshow', () => left = false); // leaving on purpose is not a crash
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); else again(); });
   let shown = 0; const bad = m => { if (shown++ < 1) WHY('Something broke: ' + m); };
   addEventListener('error', e => { if (e.message) bad(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ' ' + e.lineno + ')' : '')); });
   addEventListener('unhandledrejection', e => bad((e.reason && e.reason.message) || e.reason));
-  document.getElementById('c').addEventListener('webglcontextlost', () => WHY('Your phone took back the graphics memory. Close other tabs or apps, then reopen the game.'));
-  document.getElementById('c').addEventListener('webglcontextrestored', () => { WHY('Tap here to restart the game.'); why.onclick = () => location.reload(); });
+  document.getElementById('c').addEventListener('webglcontextlost', () => { lost = true; keep(); again(); });
   const g = document.createElement('canvas').getContext('webgl2'); if (!g) WHY('This browser has no WebGL 2, which the game needs. Try Safari or Chrome, up to date.'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
 }
 </script>
