@@ -36,6 +36,9 @@ NAMES=[r[0] for r in RB];NI={n:i for i,n in enumerate(NAMES)};PAR={r[0]:r[2] for
 SRC['orbicularis03.R']='lids';SRC['eye.R']='eyes'
 for s in 'LR':
     for t in '1345':SRC[f'toe{t}-1.{s}']=f'toe.{s}'
+# what somebody holds has a bone of its own on that hand: a clip in which both hands are busy can put the thing away (pseat.py)
+RB.append(('prop','wrist.R','hand.R'));NAMES.append('prop');NI['prop']=len(NAMES)-1;PAR['prop']='hand.R'
+def propside(s):RB[-1]=('prop',f'wrist.{s}',f'hand.{s}');PAR['prop']=f'hand.{s}'
 def red(b):
     while b not in SRC:b=SK['bones'][b]['parent']
     return SRC[b]
@@ -92,7 +95,7 @@ def stand(c,V):
             R[f'upperarm01.{s}']=A;R[f'upperarm02.{s}']=rot(u,ang*.12)@A
             R[f'lowerarm01.{s}']=rot(v,ang*.35)@B;R[f'lowerarm02.{s}']=rot(v,ang*.8)@B
             Hd=rot(v,ang)@B;f2=Hd@f;Hd=between(f2,unit(f2*.6+v*.4*(np.linalg.norm(f2))))@Hd;R[f'wrist.{s}']=Hd
-            grip=c.get('grip',{}).get(s);m=unit(f)
+            grip=c.get('grip',{}).get(s);grip={'ice':'cup'}.get(grip,grip);m=unit(f)
             for i in range(1,6):
                 ch=[f'finger{i}-{j}.{s}' for j in(1,2,3)]
                 fd=unit(H0[ch[1]]-H0[ch[0]]);par_=Hd

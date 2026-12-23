@@ -338,7 +338,7 @@ const Sim = {};
   const dense = P => !!(window.Life && Life.dense && Life.dense(P.x, P.z)); // where the view is heavy already: fewer people, and not all of them in front
   function scenes(P, now) {
     const far = S => S.r * (street(S.x - P.x, S.z - P.z, P) ? 1 : 1.8);
-    const n = Sim.peds.length * (dense(P) ? .42 : 1); let used = 0; for (const q of Sim.peds) if (q.scene || q.line) used++;
+    const n = Sim.peds.length * (dense(P) ? .62 : 1); let used = 0; for (const q of Sim.peds) if (q.scene || q.line) used++;
     for (const S of Sim.scenes) { S.r = hypot(S.x - P.x, S.z - P.z); if (S.on && S.r > (abs(P.speed) > 4 && !street(S.x - P.x, S.z - P.z, P) && unseen(S.x, S.z, P) ? 55 : 104)) for (const q of S.cast.slice()) { leaveScene(q); q.on = false; } }
     for (const S of Sim.scenes.filter(S => !S.on && S.r < (now ? 84 : 98)).sort((a, b) => (b.first || 0) - (a.first || 0) || far(a) - far(b))) { /* what lies ahead first */
       if (used + S.need > n * .68) break; if (!now && S.r < 84 && !S.parts.every(a => masked(a.x, a.z, 1, 2.2) || unseen(a.x, a.z, P))) continue; const got = [];
@@ -348,7 +348,7 @@ const Sim = {};
   }
   // ---------- a line at a counter (life.js: Life.lines). Its path runs from the counter outwards; everybody has a place on it and closes up when the first one has ordered.
   // Whoever has ordered steps aside, waits, takes the cup and goes. The line fills up again with people who come walking by.
-  const STEP = .84, spotAt = (L, k) => min(L.P.len, k ? L.gap + (k - 1) * STEP : 0), FREEHAND = [0, 4, 5, 8, 9, 10, 11, 13, 14, 15];
+  const STEP = .84, spotAt = (L, k) => min(L.P.len, k ? L.gap + (k - 1) * STEP : 0), FREEHAND = [0, 4, 5, 8, 9, 10, 13, 14, 15];
   const ticket = (q, k) => { q.act = q.phone ? 'phone' : k % 3 === 1 ? 'wait' : null; q.turn = ((q.i * 7 + k * 5) % 9 / 8 - .5) * 1.0; };
   function fill(L, P) {
     const want = min(L.want, floor(Sim.peds.length * .48)); let k = 0; for (const w of L.who) { if (k >= want) break; const q = Sim.peds.find(q => !q.held && !q.scene && !q.line && q.who % 18 === w); if (!q) continue; quit(q); part(q); L.P.at(spotAt(L, k), tmp); Object.assign(q, { x: tmp[0], z: tmp[1], yaw: tmp[2] + PI, on: true, mode: 'line', line: L, scene: null, role: null, clip: null, st: 'idle', talk: 0, idle: 0, phone: [2, 3, 12, 16].includes(w), k: 1, v: 0, dodge: 0, fear: 0, stuck: 0, lost: 0, home: null, w: null, seg: null, t: 0, near: k }); ticket(q, k); L.q.push(q); k++; }
@@ -378,7 +378,7 @@ const Sim = {};
 
   // One person per call, in short functions: a phone's browser keeps short ones compiled, and numbers handed over in W make no garbage.
   const W = { tx: .5, tz: .5, go: .5, face: .5, turn: .5 }, V = [], me = { x: .5, z: .5, yaw: .5, len: 4.8, v: .5 }, SLIP = [0, .5, -.5, 1, -1, 1.5, -1.5], STEPS = [.35, .8, 1.3], CUT = [.3, .6, .9], ROUND = [[1, 1], [1, -1], [-1, 1], [-1, -1]]; // W: where to, how fast, which way to face (NaN: no matter), how fast to turn
-  Sim.pedStep = function (dt, P, speeds) { if ((roll -= dt) < 0) { roll = .6; scenes(P, false); } if (Sim.lines.length) counters(dt, P); const fx = -sin(P.yaw), fz = -cos(P.yaw); for (const q of Sim.peds) person(q, dt, P, speeds, fx, fz); };
+  Sim.pedStep = function (dt, P, speeds) { if ((roll -= dt) < 0) { roll = .6; scenes(P, false); } if (Sim.lines.length) counters(dt, P); const fx = -sin(P.yaw), fz = -cos(P.yaw); for (const q of Sim.peds) person(q, dt, P, speeds, fx, fz); if (window.Life && Life.show) Life.show(Sim.peds, P.x, P.z); };
   function person(q, dt, P, speeds, fx, fz) {
     if (!q.on) { q.home = null; if (!q.held && rnd() < .08) place(q, P, true); return; }
     const base = speeds[q.who % speeds.length] || 1.35, dx = q.x - P.x, dz = q.z - P.z, r = hypot(dx, dz), av = abs(P.speed), dirP = P.speed < 0 ? -1 : 1; if ((r > 99 || r > 50 && av > 4 && !q.mate && !q.lead && dx * fx + dz * fz < -30) && !q.held && !q.scene && !q.line) { place(q, P, true); return; } if (q.held && (q.scene || q.line || q.lead || q.mate)) { leaveScene(q); part(q); q.clip = null; }
@@ -390,7 +390,7 @@ const Sim = {};
     else if (q.mode === 'loop') round(q, dt, base);
     else if (q.mode === 'kerb') kerb(q, dt, base, P);
     else if (q.mode === 'cross') cross(q, base);
-    else if (q.mode === 'scene') W.face = q.role.yaw;
+    else if (q.mode === 'scene') { const a = q.role; if (a.ring) { const g = atan2(q.x - a.cx, q.z - a.cz) + .5; W.tx = a.cx + sin(g) * a.ring; W.tz = a.cz + cos(g) * a.ring; W.go = base * .55; W.turn = 2.6; } else W.face = a.yaw; } // ring: on a call, round and round
     else if (q.mode === 'line') queue(q, dt, base);
     else if (q.mode === 'pick') pickup(q, dt, base);
     else if (q.mode === 'with') beside(q, base);

@@ -53,15 +53,15 @@ def assemble(c,parts,work):
         d=getattr(p,'fold',0)
         if d:n=S['N'];l=S['lN'];q=((n-l)@np.array([.10,.62,.42]))*d;img[k]*=np.clip(1+q,.55,1.4)[:,None]
     # hands and what they hold move a lot, so they must not leave a baked shadow on the clothes, nor the clothes on them
-    loose=[p for p in m0 if p.name[:4]=='hand' or p.name in('phone','cup')];a=np.ones((TH,TW),'f4')
+    loose=[p for p in m0 if p.name[:4]=='hand' or p.name in('phone','cup','laptop')];a=np.ones((TH,TW),'f4')
     for grp in([p for p in m0 if p not in loose],loose):
         ob=joinparts('body',grp);ob.data.materials.append(None);q=np.clip(bakeao(ob),0,1).astype('f4');a=np.minimum(a,cv2.medianBlur(np.where(maskof(grp),q,1).astype('f4'),3));bpy.data.objects.remove(ob)
     a=gaussian_filter(np.where(cov.reshape(TH,TW),a,0),.7)/np.maximum(gaussian_filter(cov.reshape(TH,TW).astype(float),.7),.2);a=np.clip(a.ravel(),0,1)
     a=np.maximum(1-(1-np.clip(a*1.12,0,1))*aw*.80,af);e=np.where(sk[:,None],np.array([.75,1.05,1.12]),1.);img=img*a[:,None]**e
     im=img.reshape(TH,TW,3);_,ix=distance_transform_edt(~cov.reshape(TH,TW),return_indices=True);im=im[ix[0],ix[1]];cv2.imwrite(work+'/%s_atlas.jpg'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'),[cv2.IMWRITE_JPEG_QUALITY,JQ,cv2.IMWRITE_JPEG_OPTIMIZE,1])
     return m0,hair,im,sc
-LODT=dict(head=640,eye=18,hand=96,hair=230,sheet=170,hat=250,brim=26,helmet=120,pants=330,shoe=66,pack=70,pack2=34,bag=44,cup=44,phone=14,tail=60,bun=70,lining=70,strap=44,scarf=90,scarf2=20,glasses=96,lan=8,badge=6,band=36,tote=70,laptop=12,apron=80,stroller=420,hijab=260)
-def lodmesh(m0,im,total=2480):
+LODT=dict(bud=4,head=430,eye=18,hand=96,hair=230,sheet=170,hat=250,brim=26,helmet=120,pants=330,shoe=66,pack=70,pack2=34,bag=44,cup=44,phone=14,tail=60,bun=70,lining=70,strap=44,scarf=90,scarf2=20,glasses=96,lan=8,badge=6,band=36,tote=70,laptop=12,apron=80,stroller=420,hijab=260)
+def lodmesh(m0,im,total=1640):
     """the mid-distance mesh: every part simplified on its own (so nothing tears), then the same picture put back on it. Each triangle takes the uv island under its
     middle; where that would run over an island edge the triangle gets plain vertex colours instead"""
     bl=np.stack([gaussian_filter(im[:,:,i],1.2) for i in range(3)],-1);smp=lambda uv:bl[np.clip(uv[...,1].astype(int),0,TH-1),np.clip(uv[...,0].astype(int),0,TW-1)]
@@ -71,7 +71,7 @@ def lodmesh(m0,im,total=2480):
     for i,p in enumerate(m0):          # sleeves that show under a waistcoat are half of the figure
         if p.name in outer[:-1] and getattr(p,'o',{}).get('collar')=='hood':want[i]=300
         if p.name in outer[:-1] and getattr(m0[[q.name for q in m0].index(outer[-1])],'o',{}).get('sleeve',2.)<0:want[i]=330
-    f=min(1.,(total-640-36)/max(1,sum(v for i,v in want.items() if not m0[i].name.startswith(('head','eye')))));out=[]
+    f=min(1.,(total-430-36)/max(1,sum(v for i,v in want.items() if not m0[i].name.startswith(('head','eye')))));out=[]
     jobs=[]
     for i,p in enumerate(m0):
         n=want[i] if p.name.startswith(('head','eye')) else max(6,int(want[i]*f));al_=np.arange(len(p.lF))
@@ -293,7 +293,7 @@ def tints(c):
 def json_verts(p):
     b=open(p,'rb').read();g=json.loads(b[20:20+struct.unpack('<I',b[12:16])[0]]);return [g['accessors'][q['attributes']['POSITION']]['count'] for m in g['meshes'] for q in m['primitives']]
 def build(c,outdir,work):
-    bpy.ops.wm.read_factory_settings(use_empty=True);V=shape(c);pose,H0=stand(c,V);R,H=pose(1.);VP=lbs(V,WF,R,H,H0);J={n:H[s] for n,s,_ in RB};J['lids']=np.array([0,J['lids'][1],(H['eye.L'][2]+H['eye.R'][2])/2]);J['eyes']=J['lids'].copy()
+    bpy.ops.wm.read_factory_settings(use_empty=True);propside(next((s for s,k in c.get('grip',{}).items() if k in('phone','cup','ice','laptop')),'R'));V=shape(c);pose,H0=stand(c,V);R,H=pose(1.);VP=lbs(V,WF,R,H,H0);J={n:H[s] for n,s,_ in RB};J['lids']=np.array([0,J['lids'][1],(H['eye.L'][2]+H['eye.R'][2])/2]);J['eyes']=J['lids'].copy()
     parts=[];hold={};sole=.022
     if 'layers' in c:
         import pcloth,phair
@@ -304,7 +304,7 @@ def build(c,outdir,work):
         for m in c['_all']:
             if m.name!='pants' and m.F:
                 t=pcloth.bvh(m.A['P'],m.F)
-                for p in skin:p.sub(pcloth.hide(p.P,p.F,t,.09,2 if p.name=='head' else 1))
+                for p in skin:p.sub(pcloth.hide(p.P,p.F,t,.09,4 if p.name=='head' else 1))
     hd=skin[0];X=hd.A['X'];e=X[:,1]-pface.hairline(c)(X)
     if any(q.name=='hair' for q in parts) and c['style'] not in('coils','buzz','bald'):hd.sub([f for f in hd.F if e[f].min()<.22])
     parts=skin+pface.eyeparts(c,VP)+parts
