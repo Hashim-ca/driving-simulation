@@ -20,7 +20,7 @@ The cloud browser was stopped during the first round of street pictures and not 
 | Two mast arms over Bryant | missing | "2nd St", "Bay Bridge", carpool hours | KV 556630058, 556630070 | Nov 2019 |
 | Homes over 701 2nd | pale, 5 storeys on the 16-storey tower, second tower and south wing missing | taupe, ribs, white bays, balconies, both towers | KV 556695262, 556706742, 556706770 | Nov 2019 |
 
-Compared on 2nd Street at ten places from Bryant to Townsend with KV sequence 2057142 (November 2019) and otherwise right: storeys, colours and order of the houses agree. The wooden poles seen there in 2019 were taken down with the rebuilding of the street and stay out.
+Compared on 2nd Street at ten places from Bryant to Townsend with KV sequence 2057142 (November 2019) and otherwise right: storeys, colours and order of the houses agree. The wooden poles seen there in 2019 stay out: the wires on 2nd Street went underground in 2021 (sfcta.org, celebrating completion of the Second Street project, March 2021). That page does not name the poles; that they are gone is concluded from it.
 
 ## Businesses
 - La Kalidad, 680A 2nd: still announced as "forthcoming" on theinfatuation.com, read 23 December 2026. Stays unsure, no sign.
