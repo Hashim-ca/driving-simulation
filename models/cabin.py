@@ -373,7 +373,7 @@ def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5):
     B0 = [f(*(r + q * .004)) for r, q in zip(R, o)]
     for i, (r, q) in enumerate(zip(R, o)):
         h = B0[i] or B0[i - 1]; p0, n0 = h[0], unit(h[1]); g = f(*(r + q * .022)); nn = unit(n0 + (unit(g[1]) if g is not None else n0)); a3 = inn(q); a3 = unit(a3 - nn * (a3 @ nn)); pr.append((p0, nn, a3))
-    p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); slim = 1 - .60 * (1 - ss(-.32, -.08, p0[:, 2]))[:, None] if mat == 'suede' and wd > .078 else 1.; P = np.stack([p0 + a3 * a * (slim if a > .02 else 1.) - nn * d for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
+    p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); slim = 1 - .60 * (1 - ss(-.32, -.08, p0[:, 2]))[:, None] if mat == 'suede' and wd > .078 else 1.; sink = 1 - .50 * (1 - ss(-.375, -.30, p0[:, 2]))[:, None] if wd > .078 else 1.; P = np.stack([p0 + a3 * a * (slim if a > .02 else 1.) - nn * d * sink for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
     if not brk: P = np.concatenate([P, P[:1]])
     cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02; return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
 _, HP = edge('static', WS, S.top, lambda q: v3(q[0], 0, q[1]), .076, SUEDE * 1.25, lambda p: p[1] > .853)
@@ -560,14 +560,15 @@ def cull():
                     d = p - e; l = float(np.linalg.norm(d)); h = tr.ray_cast(tuple(e), tuple(d / l), l - 2e-4)
                     if h[0] is None: seen[i] = True; break
         return seen
-    st = np.concatenate(soup_(['static'])); keep = vis(st, tree(st)); k = 0; gone = []
+    sg = MATS['icon'][0]; mark = lambda g: np.concatenate([np.full(len(p['F']), int(p['m'][0]) != sg) for p in C.g[g]])         # a sign does not hide the key it is printed on
+    st = np.concatenate(soup_(['static'])); keep = vis(st, tree(st[mark('static')])); k = 0; gone = []
     for p in C.g['static']:
         n = len(p['F']); m = keep[k:k + n].copy(); k += n; m |= bool(p.get('keep')); T_ = p['P'][p['F']]; nn = np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]); wide = (np.linalg.norm(nn, axis=1) > 8e-5) & (((EYE - T_[:, 0]) * nn).sum(1) > 0); ed = {}        # a large piece next to one that shows may show by a sliver that no test ray met
         for i in np.flatnonzero(m): f = p['F'][i]; [ed.__setitem__((min(f[a], f[a - 1]), max(f[a], f[a - 1])), 1) for a in (0, 1, 2)]
         for i in np.flatnonzero(wide & ~m): f = p['F'][i]; m[i] = any((min(f[a], f[a - 1]), max(f[a], f[a - 1])) in ed for a in (0, 1, 2))
         gone.append(p['P'][p['F'][~m]]); p['F'] = p['F'][m]
     wh = np.concatenate(soup_(['wheel'], 0)); kw = np.zeros(len(wh), bool)
-    for a in (0, 35, -35, 80, -80, 125, -125, 180): t = np.concatenate(soup_(['wheel'], a)); kw |= vis(t, tree(t))
+    for a in (0, 35, -35, 80, -80, 125, -125, 180): t = np.concatenate(soup_(['wheel'], a)); kw |= vis(t, tree(t[mark('wheel')]))
     k = 0
     for p in C.g['wheel']: n = len(p['F']); m = kw[k:k + n]; k += n; gone.append(turn(p['P'], 0)[p['F'][~m]]); p['F'] = p['F'][m]
     for g in ('static', 'wheel'): C.g[g] = [p for p in C.g[g] if len(p['F'])]

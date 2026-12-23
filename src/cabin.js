@@ -60,10 +60,10 @@ const Cabin = {}; window.Cabin = Cabin;
   const VERT = arm => `
     attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? 'attribute vec4 aOpen; uniform mat4 cb_fore; uniform float cb_open;' : ''}
     uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
-    varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vL; varying vec4 vC; varying float vOut;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     void main(void) { vec3 p = aPosition.xyz * cb_q.w + cb_q.xyz, n = aNormal.xyz;
       ${arm ? 'float w = aOpen.w; w = w * w * (3.0 - 2.0 * w); p += aOpen.xyz * 0.1 * cb_open; vP = mix((cb_fore * vec4(p, 1.0)).xyz, (cb_part * vec4(p, 1.0)).xyz, w); vN = mix(mat3(cb_fore) * n, mat3(cb_part) * n, w);' : 'vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;'}
-      vU = aUv * cb_uv; vL = aLm; vC = aCol; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
+      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
     float cbWindow(vec3 p, vec3 r, float s) {
@@ -81,10 +81,10 @@ const Cabin = {}; window.Cabin = Cabin;
     #include "gammaPS"
     #include "tonemappingPS"
     ${GLOB} uniform samplerCube mir_map; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain;
-    varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vL; varying vec4 vC; varying float vOut;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${WINDOWS} ${LIGHT} ${NOISE}
     void main(void) {
-      int id = int(vC.a * 255.0 + 0.5); vec4 m = cb_m[id], k = cb_k[id]; int sp = int(k.w + 0.5); vec3 al = vC.rgb * vC.rgb, V = normalize(cb_eye - vP), g = normalize(vN), n = g; float rough = m.z, metal = m.w, a = 1.0, cave = 1.0; vec3 em = vec3(0.0);
+      int id = int(vId * 255.0 + 0.5); vec4 m = cb_m[id], k = cb_k[id]; int sp = int(k.w + 0.5); vec3 al = vC.rgb * vC.rgb, V = normalize(cb_eye - vP), g = normalize(vN), n = g; float rough = m.z, metal = m.w, a = 1.0, cave = 1.0; vec3 em = vec3(0.0);
       vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vU), uy = dFdy(vU);
       if (m.x >= 0.0) {
         vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y; vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
@@ -116,7 +116,7 @@ const Cabin = {}; window.Cabin = Cabin;
     #include "gammaPS"
     #include "tonemappingPS"
     ${GLOB} uniform samplerCube mir_map; uniform sampler2D cb_pic; uniform vec4 cb_rev; uniform float cb_lum; uniform float cb_gain;
-    varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vL; varying vec4 vC; varying float vOut;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${WINDOWS} ${LIGHT}
     void main(void) {
       vec3 c = texture(cb_pic, vU).rgb; c *= c; vec3 V = normalize(cb_eye - vP), n = normalize(vN), r = reflect(-V, n);
@@ -133,7 +133,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const GLASS = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${GLOB} uniform float cb_gain; varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vL; varying vec4 vC; varying float vOut;
+    ${GLOB} uniform float cb_gain; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${NOISE}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
