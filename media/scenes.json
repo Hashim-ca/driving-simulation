@@ -1,0 +1,14 @@
+[
+ {
+  "id": "bridge",
+  "file": "bridge.webp",
+  "place": "The Embarcadero",
+  "focus": [
+   0.62,
+   0.53
+  ],
+  "w": 1080,
+  "h": 1920,
+  "kb": 111
+ }
+]
