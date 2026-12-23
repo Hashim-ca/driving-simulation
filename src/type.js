@@ -12,10 +12,10 @@ const Type = { base: "" }; window.Type = Type;
   };
   { const all = Object.values(FACE).map(([file, family, weight]) => { try { const f = new FontFace(family, `url(${Type.base}media/fonts/${file}.woff2) format("woff2")`, { weight: String(weight) }); document.fonts.add(f); return f.load().catch(e => console.warn('font', file, e.message)); } catch { return 0; } }); window.FONTS = Promise.race([Promise.all(all), new Promise(r => setTimeout(r, 9000))]); }
   const css = (f, px) => `${FACE[f][2]} ${px}px "${FACE[f][1]}",${FACE[f][3]}`, tall = {};
-  const cap = f => { if (tall[f]) return tall[f]; const g = document.createElement('canvas').getContext('2d'); g.font = css(f, 200); return tall[f] = (g.measureText('H').actualBoundingBoxAscent || 140) / 200; }; // height of a capital for a body size of 1
+  const cap = f => { if (tall[f]) return tall[f]; const g = document.createElement('canvas').getContext('2d'); g.font = css(f, 200); const h = +g.measureText('H').actualBoundingBoxAscent; return tall[f] = (h > 40 ? h : 140) / 200; }; // height of a capital for a body size of 1
   Type.css = css; Type.cap = cap; Type.px = (f, c) => c / cap(f);
   // width of a line with letter spacing tr (in body sizes); scripts are never spaced, their letters join
-  const adv = (g, t, px, tr) => { const w = g.measureText(t).width; return w + (tr ? tr * px * (t.length - 1) : 0); };
+  const adv = (g, t, px, tr) => { const w = +g.measureText(t).width || t.length * px * .55; return w + (tr ? tr * px * (t.length - 1) : 0); };
   const run = (g, t, x, y, px, tr, how = 'fill') => { if (!tr) { how === 'fill' ? g.fillText(t, x, y) : g.strokeText(t, x, y); return; } for (let i = 0; i < t.length; i++) { const a = x + g.measureText(t.slice(0, i + 1)).width - g.measureText(t[i]).width + i * tr * px; how === 'fill' ? g.fillText(t[i], a, y) : g.strokeText(t[i], a, y); } };
   Type.width = (g, f, c, t, tr = 0) => { const px = c / cap(f); g.font = css(f, px); return adv(g, t, px, tr); };
   // one line on a canvas: capitals c high, baseline y, squeezed to fit w (to .8 at most, then smaller). al: 0 left, .5 centre, 1 right
