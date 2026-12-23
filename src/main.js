@@ -28,10 +28,11 @@
   });
 
   // ---------- cars drawn with instancing: one draw per model part and colour
+  const SHARE = ['#eba61c', '#e8641b']; // share scooters and mopeds: a warm yellow fleet and an orange one
   const PAINT = { sedan: ['#eceeee', '#0e1012', '#8e9499', '#3a3e42', '#1b2f49', '#c2c6c9'], suv: ['#f0f1f0', '#0d0f11', '#686d71', '#a7abae', '#1c3028'], hatch: ['#eceded', '#7d8488', '#223c5e', '#141619', '#b7bbbb'], cross: ['#f1f2f2', '#101214', '#83888b', '#861a1d', '#1e324d'], boxy: ['#868b8c', '#0f1113', '#e4e3dd', '#37443a'], pickup: ['#e9eaea', '#131517', '#54585c', '#8d9296'], van: ['#f2f2f0', '#f2f2f0', '#d6d8d8', '#34373a'],
-    robotaxi: ['#fbfcfc'], robovan: ['#a9d5ee'], shuttle: ['#f4f7f8'], bus: ['#ffffff'], scooter: ['#ffffff'], ebike: ['#ffffff'],
-    stepvan: ['#e9e7df', '#56707a', '#44506a', '#6d7a5c'], boxtruck: ['#2f6d8c', '#b5532f', '#3f7a52'], garbage: ['#3d6f78', '#66704a'], coach: ['#f1f1ee', '#33383e', '#7d8a92', '#5a2630'], foodtruck: ['#2f7f86', '#d9a13a', '#a83a32'], cart: ['#ffffff'], moto: ['#16181a', '#7a1f1c', '#3c4a58', '#c9ccce'], moto_r: ['#16181a', '#7a1f1c', '#3c4a58', '#c9ccce'], moped: ['#cfd9cf', '#23262a', '#3f6f86', '#b03a2e'], moped_r: ['#cfd9cf', '#23262a', '#3f6f86', '#b03a2e'],
-    cyclist: ['#2b6f8f', '#1f2124', '#c9cdd0', '#a33a2a'], ebike_r: ['#e9ebec', '#1d1f22', '#7b2f2a'], scooter_r: ['#ffffff'], cargobike: ['#2f3a45', '#7a5a2a'], dock: ['#ffffff'], kiosk: ['#ffffff'] };
+    robotaxi: ['#fbfcfc'], robovan: ['#a9d5ee'], shuttle: ['#f4f7f8'], bus: ['#ffffff'], scooter: SHARE, ebike: ['#ffffff'],
+    stepvan: ['#e9e7df', '#56707a', '#44506a', '#6d7a5c'], boxtruck: ['#2f6d8c', '#b5532f', '#3f7a52'], garbage: ['#3d6f78', '#66704a'], coach: ['#f1f1ee', '#33383e', '#7d8a92', '#5a2630'], foodtruck: ['#2f7f86', '#d9a13a', '#a83a32'], cart: ['#ffffff'], moped: SHARE, moped_r: SHARE,
+    cyclist: ['#2b6f8f', '#1f2124', '#c9cdd0', '#a33a2a'], ebike_r: ['#e9ebec', '#1d1f22', '#7b2f2a'], scooter_r: SHARE, scooter_h: SHARE, cargobike: ['#2f3a45', '#7a5a2a'], dock: ['#ffffff'], kiosk: ['#ffffff'] };
   const SEAT = { sedan: [-.37, .43, -.02], suv: [-.39, .62, .02], hatch: [-.36, .55, 0], cross: [-.39, .58, 0], boxy: [-.42, .74, .06], pickup: [-.42, .80, -.22], van: [-.42, .92, -1.02] }, COAT = ['#23303f', '#5a5d60', '#7a2f2a']; // where the driver's hips are
   const lin = h => { const c = City.hex(h).map(v => v / 255); return new pc.Color(c[0], c[1], c[2]); };
   function flatten(res) { // glb -> list of {mesh, gloss} with node transforms applied
@@ -39,7 +40,7 @@
   }
   // Four levels of detail: the model itself, <name>_mid, <name>_lo and a coarse copy made here for far away. Which one is drawn goes by size on the screen as
   // seen from the camera, and each dissolves into the next (fade.js). All colours of a type go in one draw: the paint travels with each vehicle.
-  const SOLID = /^#(eceeee|f0f1f0|eceded|f1f2f2|e9eaea|f2f2f0|0e1012|0d0f11|101214|141619|0f1113|131517|83888b|868b8c|7d8488|e4e3dd|861a1d|fbfcfc|a9d5ee|f4f7f8)$/; // plain colours; the rest are metallic
+  const SOLID = /^#(eceeee|f0f1f0|eceded|f1f2f2|e9eaea|f2f2f0|0e1012|0d0f11|101214|141619|0f1113|131517|83888b|868b8c|7d8488|e4e3dd|861a1d|fbfcfc|a9d5ee|f4f7f8|eba61c|e8641b)$/; // plain colours; the rest are metallic
   const KIT = {}, LAMPS = {}, SHOW = 262; // type -> levels, colours, shadow list. Past SHOW metres a car is 3 or 4 dots
   function instanced() {
     const dev = app.graphicsDevice, fmt = pc.VertexFormat.getDefaultInstancingFormat(dev), root = new pc.Entity('fleet'), mats = {}; app.root.addChild(root);
@@ -128,7 +129,7 @@
   function fleet() { // which vehicles to draw, and which throw a shadow
     tick++;    const C = cam.camera, D = app.graphicsDevice; zoom = Math.max(.7, Math.tan(C.fov * Math.PI / 360) * 1324 / (D.height / Math.min(D.maxPixelRatio, devicePixelRatio || 1))); for (const k in groups) { const g = groups[k]; g.n = 0; if (g.S) g.S.n = 0; }
     for (const s of Sim.cars) if (s.type !== 'lrv') vehicle(s, null); for (const s of parked) vehicle(s, s.m || (s.m = pose4(s.x, s.y, s.z, s.yaw, s.pitch).slice()));
-    if (!scoot || scoot.of !== City.scoot) { scoot = City.scoot.map(([x, y, z, yaw, t]) => ({ x, y, z, type: t, col: 0, m: pose4(x, y, z, yaw, 0).slice() })); scoot.of = City.scoot; } for (const s of scoot) vehicle(s, s.m);
+    if (!scoot || scoot.of !== City.scoot) { scoot = City.scoot.map(([x, y, z, yaw, t, col = 0, roll = 0]) => ({ x, y, z, type: t, col, m: pose4(x, y, z, yaw, 0, roll).slice() })); scoot.of = City.scoot; } for (const s of scoot) vehicle(s, s.m);
     for (const k in groups) { const g = groups[k], S = g.S; for (const mi of g.mis) mi.instancingCount = g.n; if (g.e.enabled !== g.n > 0) g.e.enabled = g.n > 0; if (g.n) g.vb.unlock(0, g.n * 64); if (!S) continue; for (const mi of S.mis) { mi.instancingCount = S.n; mi.visible = S.n > 0; } if (S.n) S.vb.unlock(0, S.n * 64); }
     if (player && player.glow) { const V = Seen.V; if (camMode !== 2) glow(player.children[0].getWorldTransform().data, player.glow, lit ? .62 : .10, .30, V.x, V.y, V.z); Look.lamps(); const far = Math.hypot(P.x - V.x, P.z - V.z) > 60; far ? Look.mirror(V.x, City.ground(V.x, V.z), V.z) : Look.mirror(car.p[0], City.ground(car.p[0], car.p[2]), car.p[2]); }
   }
