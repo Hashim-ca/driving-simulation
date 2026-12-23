@@ -154,12 +154,13 @@ class Car {
   engine(sp, t, dt) {
     const at = n => Math.abs(sp) / ROLL * GEARS[n - 1] * FINAL * 9.549; this.cut -= dt; this.hold -= dt; this.keep = this.br > .4 ? 1.2 : Math.max(0, (this.keep || 0) - dt); let n = this.cog;
     if (t > .35) this.pull = Math.min(1, (this.pull || 0) + dt * 2); else if (t < .12 && this.pull > 0) { if (this.pull > .3) this.hold = Math.max(this.hold, 1.3); this.pull = 0; } if (t > .6) this.hold = Math.min(this.hold, .28);
-    const alert = this.keep > 0 && t < .5, up = alert ? 5200 : 2550 + 2000 * t + 2750 * Math.pow(Math.max(0, (t - .8) / .2), 1.2), low = alert ? 2100 : 1250 + 2200 * t * t;
+    this.soon = false; const alert = this.keep > 0 && t < .5, up = alert ? 5200 : 2550 + 2000 * t + 2750 * Math.pow(Math.max(0, (t - .8) / .2), 1.2), low = alert ? 2100 : 1250 + 2200 * t * t;
     if (this.on && this.hold <= 0) {
       if (n < 8 && at(n) > up && at(n + 1) > 1300) n++; else if (n > 1 && at(n) < low && at(n - 1) < 6900 && at(n - 1) < up * .93) { n--; if (t > .85) while (n > 1 && at(n) < low && at(n - 1) < 6600) n--; }
       if (n !== this.cog) { this.shift++; this.cut = n > this.cog ? .07 : .12; this.hold = n > this.cog ? (t > .9 ? .28 : .75) : .18; this.cog = n; }
     }
     if (Math.abs(sp) < .3) this.cog = 1;
+    this.soon = t > .1 && this.cog < 8 && this.accel > .4 && at(this.cog) > up - 420; // the next gear is near: the driver's hand is on its way
     const wheel = at(this.cog), slip = this.cog === 1 ? 780 + 2600 * Math.pow(t, .7) : 780, want = Math.max(slip, wheel); // the clutch slips on the way off the line
     this.rpm += (Math.min(7500, want) - this.rpm) * Math.min(1, dt * (this.cut > 0 ? 26 : 14)); this.load += (t - this.load) * Math.min(1, dt * 16);
     this.boost += (t * Math.max(0, Math.min(1, (this.rpm - 700) / 900)) - this.boost) * Math.min(1, dt * (t > this.boost ? 3.4 : 7)); // a motor on the turbo's shaft: full boost in about 0.8 s from any revs
