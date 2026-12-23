@@ -17,7 +17,7 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('CARS_OUT', os.path.join(HERE, 'cars')); FAST = '--fast' in sys.argv; NOBAKE = '--nobake' in sys.argv
 EYE = np.array([-.37, 1.07, .38])
 # ---------------------------------------------------------------- materials: number, size of one tile of the detail picture in metres (along, across)
-MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .080), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .036), skin=(11, .040),
+MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .055), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .036), skin=(11, .024),
             icon=(12, 1), glow=(13, 1), cloth=(14, .040), black=(15, 1), web=(16, .024), nail=(17, 1), chrome=(18, 1), vent=(19, 1), mirror=(20, 1), stitchd=(21, 1), mesh=(22, .012), thread=(23, 1), hem=(24, 1), lens=(25, 1))
 def lin(h, k=1.): c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return np.array([((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c]) * k
 CHAR, TAN, TAND = lin('#34353a'), lin('#93603f'), lin('#6d452e'); SOFT, INKY, DARK = lin('#2a2b2e'), lin('#0d0e10'), lin('#17181a')
@@ -244,7 +244,7 @@ p, n = on(lo, lon, .43, 12); p = low_line(.690, .43, .44, 2)[0][0]; plate('stati
 # vents: a metal frame, slats that can be told apart, darkness behind
 def vent(x, wd, y=.7690, hh=.0225, yaw=0):
     f = Fr((x, y, -.4655 + wrap(x)), (1, 0, 0), (0, 1, 0)).at(0, 0, 0, yaw=yaw); O = rrect(wd, hh * 2, .010, 4); In = rrect(wd - .007, hh * 2 - .007, .0068, 4)
-    plate('static', f.at(0, 0, .0135), O, .014, .0016, 'chrome', ALU * .72, 2, hole=In, w=1.5); plate('static', f.at(0, 0, -.0085), In, .001, .0002, 'black', INKY * .5, 1)
+    plate('static', f.at(0, 0, .0135), O, .014, .0016, 'chrome', ALU * .72, 2, hole=In, w=1.5); plate('static', f.at(0, 0, -.0085), In, .001, .0002, 'black', INKY * .5, 1)['keep'] = True
     for i in range(4): bar('static', f.at(0, (i - 1.5) * .0098, .0040, tilt=-14), (wd - .008, .0024, .0155), .0010, 'soft', DARK * 1.5, 1, w=1.4)
     for i in range(int(wd / .015)): bar('static', f.at(-wd / 2 + .0115 + i * .015, 0, -.0045), (.0016, hh * 2 - .008, .008), .0006, 'soft', DARK, 1, w=.6)
     bar('static', f.at(0, .0049, .0118, tilt=-14), (.017, .0066, .0066), .0022, 'knurl', ALU * .8, 2, w=1.5)
@@ -292,7 +292,7 @@ for t0 in (-32, 50, 130, 212):
     P = rim_pt(deg(np.array([t0 - .3, t0, t0 + .3])), 28)[1][:-1]; cen = WF(*rim_c(deg(t0))); ribbon('wheel', P, P - cen, .0016, 'black', INKY, .0002, True, w=.7)
 # the seam on the inner side: a dark joint with crossed threads
 def inner(t, d=0.): t = np.asarray(t, float); c = rim_c(t) - np.stack([np.cos(t), np.sin(t)], -1) * .0148; er = np.stack([np.cos(t), np.sin(t)], -1); return WF(c[..., 0], c[..., 1], .0036 + d), -(er[..., :1] * WF.r + er[..., 1:] * WF.u) * .96 + WF.n * .28
-for t0, t1 in ((18, 162), (198, 286 - 24), (278, 342)):
+for t0, t1 in ((23, 157), (203, 286 - 24), (278, 337)):
     t = deg(np.linspace(t0, t1, int((t1 - t0) / 4) + 2)); P, N = inner(t); ribbon('wheel', P, N, .0044, 'black', CHAR * .35, .0003, w=.8); m = int((t1 - t0) / 2.05); t = deg(np.linspace(t0 + 1, t1 - 1, m)); h = deg(.62)
     a, na = inner(t - h, -.0030); b, _ = inner(t + h, .0030); c, _ = inner(t - h, .0030); d, _ = inner(t + h, -.0030); threads('wheel', a, b, unit(na), .00062, THREAD); threads('wheel', c, d, unit(na), .00062, THREAD)
 # hub: the bag's cover, domed, with its parting line and a small mark
@@ -332,7 +332,7 @@ for s in (-1, 1):
     a = Fr(f(np.array(.103 * s - .0160), np.array(0.), np.array(.0040)), f.u, f.n); lathe('static', a, [(.0001, 0), (.0110, 0), (.0122, .0014), (.0122, .0306), (.0110, .0320), (.0001, .0320)], 'knurl', ALU * .8, 28, w=1.4)
 for i, ic in enumerate(('defrost', 'seat', 'fan', 'auto', 'ac', 'recirc', 'hazard')): x = (i - 3) * .0235; q = f.at(x, 0, .0034); plate('static', q, rrect(.0205, .0205, .003, 3), .004, .0010, 'soft', SOFT * 1.1, 2, crown=.0004, w=1.3); icon('static', q, ic, .0118, (.9, .12, .06) if ic == 'hazard' else (.8, .8, .8), .0007)
 # phone tray, selector, rotary control, keys, cups, arm rest
-f = ctop(-.335); plate('static', f.at(0, 0, .0015), resamp(rrect(.150, .092, .014, 6), 48, True), .006, .0018, 'chrome', GUN, 2, hole=resamp(rrect(.143, .085, .011, 6), 48, True)); plate('static', f.at(0, 0, .0005), rrect(.144, .086, .011, 5), .002, .0004, 'rubber', RUBBER, 1); [bar('static', f.at(0, y, .0010), (.128, .0022, .0018), .0008, 'rubber', RUBBER * 1.2, 1, w=.5) for y in np.linspace(-.034, .034, 11)]
+f = ctop(-.335); plate('static', f.at(0, 0, .0015), resamp(rrect(.150, .092, .014, 6), 48, True), .006, .0018, 'chrome', GUN, 2, hole=resamp(rrect(.143, .085, .011, 6), 48, True)); plate('static', f.at(0, 0, .0005), rrect(.144, .086, .011, 5), .002, .0004, 'rubber', RUBBER, 1); [bar('static', f.at(0, y, .0008), (.128, .0058, .0024), .0011, 'rubber', RUBBER * 1.2, 2, w=.5) for y in np.linspace(-.032, .032, 7)]
 f = ctop(-.205, -.030); plate('static', f.at(0, 0, .0010), rrect(.052, .100, .014, 6), .005, .0015, 'brushed', BRONZE * .7, 2, hole=rrect(.044, .092, .010, 6)); plate('static', f.at(0, 0, .0004), rrect(.0445, .0925, .010, 5), .002, .0004, 'black', INKY, 1); bar('static', f.at(0, .004, .016, tilt=-12, turn=90), (.058, .030, .030), .010, 'leather', CHAR, 3, w=1.2, bend=lambda P, t: P * 1.0); plate('static', f.at(0, -.0015, .0312, tilt=-12), rrect(.021, .046, .007, 5), .004, .0014, 'chrome', ALU * .7, 2, w=1.2); plate('static', f.at(0, .004, .0318, tilt=-12), rrect(.016, .020, .004, 4), .002, .0006, 'piano', INKY, 1)
 for i, ic in enumerate(('gear_p', 'gear_r', 'gear_n', 'gear_d')): icon('static', f.at(-.037, .030 - i * .020, .0004), ic, .0105, (1, .55, .25) if ic == 'gear_d' else (.75, .75, .75))
 f = ctop(-.190, .042); lathe('static', f, [(.0270, 0), (.0268, .003), (.0250, .0045), (.0246, .0045), (.0240, .0050), (.0240, .0200), (.0228, .0216), (.0180, .0222), (.0174, .0216), (.0100, .0212), (0, .0211)], 'knurl', ALU * .75, 36, w=1.3); lathe('static', f, [(.0176, .0219), (.0100, .0216), (0, .0215)], 'piano', INKY, 24); icon('static', f.at(0, 0, .0217), 'mark', .016)
@@ -440,7 +440,7 @@ for l in open(MH + 'base.obj'):
     elif l[:2] == 'v ': V0.append([float(x) for x in l.split()[1:4]])
     elif l[:3] == 'vt ': VT.append([float(x) for x in l.split()[1:3]])
     elif l[:2] == 'f ' and g_ == 'body': q = [x.split('/') for x in l.split()[1:]]; FV.append([int(a[0]) - 1 for a in q]); FT.append([int(a[1]) - 1 for a in q])
-V0 = np.array(V0) * [-.1, .1, -.1]; VT = np.array(VT); SKIN = lin('#b9805f')
+V0 = np.array(V0) * [-.1, .1, -.1]; VT = np.array(VT); SKIN = lin('#b48b75')
 def hand(s):
     """s 'L' or 'R'. Returns points gripping, points letting go, faces, uv..., all in the car's frame, and the wrist"""
     sg = -1 if s == 'L' else 1; J = {b: V0[SK['joints'][SK['bones'][b]['head']]].mean(0) for b in SK['bones']}; TL = {b: V0[SK['joints'][SK['bones'][b]['tail']]].mean(0) for b in SK['bones']}; hb = [f'wrist.{s}'] + [f'metacarpal{i}.{s}' for i in (1, 2, 3, 4)]; fb = [f'finger{i}-{j}.{s}' for i in range(1, 6) for j in (1, 2, 3)]; bones = hb + fb + [f'lowerarm02.{s}', f'lowerarm01.{s}']; bi = {b: i for i, b in enumerate(bones)}
@@ -486,14 +486,20 @@ def hand(s):
     for i in range(1, 6):
         for j in ((2, 3) if i > 1 else (2, 3)): b = f'finger{i}-{j}.{s}'; jw = np.maximum(jw, np.exp(-(np.linalg.norm(V - J[b], axis=1) / .0125) ** 2))
         b = f'finger{i}-1.{s}'; jw = np.maximum(jw, (.8 if i > 1 else .2) * np.exp(-(np.linalg.norm(V - J[b], axis=1) / .017) ** 2))
-    fw = W[:, bi[f'lowerarm02.{s}']] + W[:, bi[f'lowerarm01.{s}']]; att('a', np.stack([tipw, jw, 1 - fw], 1))
+    fw = W[:, bi[f'lowerarm02.{s}']] + W[:, bi[f'lowerarm01.{s}']]; att('a', np.stack([tipw, jw, 1 - fw], 1)); att('rest', V)
     # nails: the outer part of each last joint, seen from the back of the finger, in its own axes
     nl = np.zeros((len(P), 3)); 
     for i in range(1, 6):
-        b = f'finger{i}-3.{s}'; ax = TL[b] - J[b]; ln = np.linalg.norm(ax); ax = ax / ln; fl = unit(np.cross(ax, n0 if i > 1 else unit(n0 * .35 + k0 * .85 * 1))); dn = unit(np.cross(fl, ax)); dn = dn * (1 if i == 1 else (-1 if dn @ n0 > 0 else 1)); r = V - J[b]; on = W[:, bi[b]] > .55; q = np.stack([r @ ax / ln, r @ fl, r @ dn], 1); nl[on] = np.c_[q[on, 0], q[on, 1] / .0062, q[on, 2] / .006]
+        b = f'finger{i}-3.{s}'; ax = TL[b] - J[b]; ln = np.linalg.norm(ax); ax = ax / ln; Rq, Hq = RR[b]; m_ = Hq + Rq @ (TL[b] - J[b]) * .6 - HUB; m_ = m_ - WF.n * (m_ @ WF.n); near_ = HUB + unit(m_) * RIM; dn = Rq.T @ (Hq + Rq @ (TL[b] - J[b]) * .6 - near_); dn = unit(dn - ax * (dn @ ax)); fl = np.cross(ax, dn);         # away from the rim is the nail's side
+        r = V - J[b]; on = W[:, bi[b]] > .55; q = np.stack([r @ ax / ln, r @ fl, r @ dn], 1); nl[on] = np.c_[q[on, 0], q[on, 1] / .0062, q[on, 2] / .006]
     att('nail', nl); ob = bpy.data.objects.new('h', me); bpy.context.scene.collection.objects.link(ob); md = ob.modifiers.new('s', 'SUBSURF'); md.levels = 1; md.subdivision_type = 'CATMULL_CLARK'; md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = .30; dgp = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dgp).to_mesh(); ev.calc_loop_triangles(); nV = len(ev.vertices); get = lambda n: (lambda a: (ev.attributes[n].data.foreach_get('vector', a), a.reshape(-1, 3))[1])(np.zeros(nV * 3, 'f4'))
-    X = np.zeros(nV * 3, 'f4'); ev.vertices.foreach_get('co', X); X = X.reshape(-1, 3).astype(float); Xo, A_, Nl = get('open').astype(float), get('a').astype(float), get('nail').astype(float); lt = np.array([t.loops[:] for t in ev.loop_triangles]); lv = np.array([l.vertex_index for l in ev.loops]); U = np.zeros(len(ev.loops) * 2, 'f4'); ev.uv_layers['u'].data.foreach_get('uv', U); U = U.reshape(-1, 2).astype(float); bpy.data.objects.remove(ob)
-    F = lv[lt]; N = unit(fnormals(X, F, nV)); fa_ = np.linalg.norm(np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]), axis=1).sum(); a, b, c_ = U[lt[:, 0]], U[lt[:, 1]], U[lt[:, 2]]; ua = np.abs((b[:, 0] - a[:, 0]) * (c_[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c_[:, 0] - a[:, 0])).sum(); U = U * math.sqrt(fa_ / ua)
+    X = np.zeros(nV * 3, 'f4'); ev.vertices.foreach_get('co', X); X = X.reshape(-1, 3).astype(float); Rs = get('rest').astype(float); Xo, A_, Nl = get('open').astype(float), get('a').astype(float), get('nail').astype(float); lt = np.array([t.loops[:] for t in ev.loop_triangles]); lv = np.array([l.vertex_index for l in ev.loops]); U = np.zeros(len(ev.loops) * 2, 'f4'); ev.uv_layers['u'].data.foreach_get('uv', U); U = U.reshape(-1, 2).astype(float); bpy.data.objects.remove(ob)
+    F = lv[lt]; N = unit(fnormals(X, F, nV))
+    back = ss(.1, .7, N @ p) * A_[:, 2]; bump = np.zeros(nV); wr = J[f'wrist.{s}'] - m0 * 0       # bones and sinews on the back of the hand
+    for i in range(2, 6):
+        a, b = wr + (J[f'finger{i}-1.{s}'] - wr) * .22, J[f'finger{i}-1.{s}']; ab = b - a; t = np.clip((Rs - a) @ ab / (ab @ ab), 0, 1.0); r_ = Rs - a - t[:, None] * ab; r_ = r_ - n0 * (r_ @ n0)[:, None]; lat = np.linalg.norm(r_, axis=1); bump += .0016 * np.exp(-(lat / .0036) ** 2) * ss(.05, .6, t) * (1 - .4 * ss(.8, 1, t)); q_ = Rs - b; q_ = q_ - n0 * (q_ @ n0)[:, None]; bump += .0024 * np.exp(-((np.linalg.norm(q_, axis=1)) / .0085) ** 2)
+        for j in (2, 3): c_ = J[f'finger{i}-{j}.{s}']; bump += .0009 * np.exp(-(np.linalg.norm(Rs - c_, axis=1) / .009) ** 2)
+    bump -= .0007 * ss(.3, .8, A_[:, 2]) * (1 - A_[:, 1]); d_ = (N * (bump * back)[:, None]); X = X + d_; Xo = Xo + d_; N = unit(fnormals(X, F, nV)); fa_ = np.linalg.norm(np.cross(X[F[:, 1]] - X[F[:, 0]], X[F[:, 2]] - X[F[:, 0]]), axis=1).sum(); a, b, c_ = U[lt[:, 0]], U[lt[:, 1]], U[lt[:, 2]]; ua = np.abs((b[:, 0] - a[:, 0]) * (c_[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c_[:, 0] - a[:, 0])).sum(); U = U * math.sqrt(fa_ / ua)
     key = np.round(np.c_[lv, U * 1e5]).astype(np.int64); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); F2 = inv.ravel()[lt]; vi = lv[fi]; UU = U[fi]
     return dict(P=X[vi], O=Xo[vi], N=N[vi], F=F2, U=UU, a=A_[vi], nail=Nl[vi], wrist=wrist, elbow=elbow, fa=fa, G=G, dorsal=p, side=kk, sg=sg)
 def quad(grp, fr, a, b, mat, col, lift=0): x = np.array([[-a, -b], [a, -b], [a, b], [-a, b]]) / 2; return C.add(grp, fr(x[:, 0], x[:, 1], np.full(4, lift)), [[0, 1, 2], [0, 2, 3]], np.repeat(fr.n[None], 4, 0), x, x, col, mat, .5)
@@ -506,8 +512,8 @@ def rnd3(P, sc, seed):
     return r * 2 - 1
 for s, grp in (('L', 'arm0'), ('R', 'arm1')):
     h = hand(s); P, tip, jn = h['P'], h['a'][:, 0], h['a'][:, 1]; dors = np.clip(h['N'] @ h['dorsal'], -1, 1)
-    c = SKIN[None] * (1 + .07 * rnd3(P, 60, 1) + .06 * rnd3(P, 170, 2))[:, None]; c = c * (1 - (jn * .30 * ss(-.2, .5, dors))[:, None] * [.35, 1, 1.1]) * (1 + (tip * .22)[:, None] * [.35, -.10, -.05]); c = c * mix(np.array([1.06, .93, .90]), np.array([.96, 1, 1]), ss(-.5, .5, dors)[:, None])
-    q = h['nail']; e = ((q[:, 0] - .74) / .27) ** 2 * 1. + q[:, 1] ** 2; nail = (e < 1.) & (q[:, 2] > .55) & (q[:, 0] > .2); fn = nail[h['F']].all(1); c = np.where((nail)[:, None], c * [1.12, 1.06, 1.12] + .02, c)
+    c = SKIN[None] * (1 + .08 * rnd3(P, 60, 1) + .09 * rnd3(P, 190, 2))[:, None] * (1 + .05 * rnd3(P, 35, 5)[:, None] * [1.2, -.6, -1]); c = c * (1 - (jn * .30 * ss(-.2, .5, dors))[:, None] * [.35, 1, 1.1]) * (1 + (tip * .22)[:, None] * [.35, -.10, -.05]); c = c * mix(np.array([1.06, .93, .90]), np.array([.96, 1, 1]), ss(-.5, .5, dors)[:, None])
+    q = h['nail']; e = (np.abs(q[:, 0] - .70) / .30) ** 2.6 + np.abs(q[:, 1] / (1.18 if False else 1.)) ** 2.6; nail = (e < 1.) & (q[:, 2] > .45) & (q[:, 0] > .2); fn = nail[h['F']].all(1); c = np.where((nail)[:, None], c * [1.18, 1.10, 1.16] + .03 + .10 * ss(.90, .97, q[:, 0])[:, None], c); rimn = (e > 1.) & (e < 1.8) & (q[:, 2] > .3) & (q[:, 0] > .2); c = np.where(rimn[:, None], c * [.86, .74, .72], c)
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     isle = connected_components(coo_matrix((np.ones(len(h['F']) * 2), (h['F'][:, [0, 1]].T.ravel(), h['F'][:, [1, 2]].T.ravel())), (len(P), len(P))), False)[1]         # the hand's skin lies in several islands
     for sel, mat in ((~fn, 'skin'), (fn, 'nail')):
@@ -597,8 +603,8 @@ def pack():
         for p in q['p']: L = (p.get('Lraw', p['L']) - q['a']) / np.maximum(q['b'] - q['a'], 1e-9); L = L[:, ::-1] if r else L; p['LM'] = (np.array([x, y]) + .5 + L * np.array([w - 1, h - 1])) / SIZE
     return ch
 CH = pack()
-def bake():
-    sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.samples = 20 if FAST else 144; cy.max_bounces = 5; cy.diffuse_bounces = 5; cy.use_denoising = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; cy.sample_clamp_indirect = 3
+def bake(seed=0):
+    sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.samples = 20 if FAST else 48; cy.seed = seed; cy.max_bounces = 5; cy.diffuse_bounces = 5; cy.use_denoising = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; cy.sample_clamp_indirect = 3
     # the light outside: what comes from ahead is red, from the left green, from the right blue; together white. The road gives a third of the sky's light
     w, h = 128, 64; u = (np.arange(w) + .5) / w * 2 * np.pi - np.pi; v = (np.arange(h) + .5) / h * np.pi - np.pi / 2; dx, dy, dz = np.cos(v)[:, None] * np.sin(u), np.cos(v)[:, None] * np.cos(u), np.sin(v)[:, None] * np.ones(w)                 # Blender's axes: x right, y ahead, z up
     fr_, l_, r_ = np.maximum(dy, 0) ** 1.5 + .30, np.maximum(-dx, 0) ** 1.5 + .5 * np.maximum(-dy, 0) ** 1.5 + .15, np.maximum(dx, 0) ** 1.5 + .5 * np.maximum(-dy, 0) ** 1.5 + .15; k = mix(.30, 1., ss(-.06, .10, dz)) / (fr_ + l_ + r_); im = np.stack([fr_ * k, l_ * k, r_ * k, np.ones_like(k)], -1).astype('f4')
@@ -618,12 +624,22 @@ def bake():
     for a in ('arm0', 'arm1'): O[a].hide_render = True          # the hands move, so they leave no shade on the car
     run(['static', 'wheel']); O['arm0'].hide_render = O['arm1'].hide_render = False; run(['arm0', 'arm1'])
     a = np.zeros(SIZE * SIZE * 4, 'f4'); img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
+    return a
+def quiet(a):
     for q in CH:                # quieten the grain inside each rectangle
         x, y, w, h = q['r']; r = a[y:y + h, x:x + w]
         for c in range(3): z = r[..., c]; z = cv2.medianBlur(np.ascontiguousarray(z, 'f4'), 3) if min(z.shape) > 4 else z; r[..., c] = gaussian_filter(z, 1.0 if min(z.shape) > 6 else .5, mode='nearest')
         a[y - 1:y + h + 1, x - 1:x + w + 1] = np.pad(r, ((1, 1), (1, 1), (0, 0)), mode='edge')
     return a
-import time as _t; t0_ = _t.time(); LM = np.full((SIZE, SIZE, 3), .12, 'f4') if NOBAKE else bake(); print('bake %.0f s, mean %.3f max %.2f' % (_t.time() - t0_, LM.mean(), LM.max()), flush=True)
+import time as _t; t0_ = _t.time(); 
+def passes():
+    """Three passes with other rays each, kept in a scratch file, so that a stopped run goes on where it was"""
+    import hashlib, tempfile; h = hashlib.md5(b''.join(np.round(p[k] * 1e4).astype('i4').tobytes() for g in LITG for p in C.g[g] for k in ('P', 'LM'))).hexdigest()[:12]; f = os.path.join(tempfile.gettempdir(), 'cabin_light_%s.npz' % h); a, n = np.zeros((SIZE, SIZE, 3), 'f4'), 0
+    if os.path.exists(f): z = np.load(f); a, n = z['a'], int(z['n'])
+    lim = int(os.environ.get('PASSES', 1 if FAST else 3))
+    while n < lim: a = a + bake(n); n += 1; np.savez(f, a=a, n=n); print('pass', n, 'after %.0f s' % (_t.time() - t0_), flush=True)
+    return quiet(a / n)
+LM = np.full((SIZE, SIZE, 3), .12, 'f4') if NOBAKE else passes(); print('bake %.0f s, mean %.3f max %.2f' % (_t.time() - t0_, LM.mean(), LM.max()), flush=True)
 
 # ---------------------------------------------------------------- write
 def write(path):

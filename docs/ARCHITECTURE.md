@@ -32,6 +32,7 @@
 | `plants.js` | Trees, palms, shrubs, grass |
 | `animals.js`, `trains.js`, `water.js`, `sky.js` | What their names say |
 | `look.js` | Car paint, glass and lamps, and the moving picture of the street they mirror |
+| `cabin.js` | The inside of the player's car in the driver's-seat view: materials, sun patches, hands, screens, the driver's head. Loads after the first picture |
 | `edge.js` | The purple wall at the end of the map |
 | `fade.js` | Dissolves between levels of detail, so nothing pops |
 | `textures.js` | Every surface texture, drawn in code |
@@ -41,6 +42,7 @@
 | Script | Makes |
 |---|---|
 | `cars.py` | The player's coupe, modern traffic, robotaxis |
+| `cabin.py` | The cabin as the driver sees it, with its baked light. Measures the windows on `coupe.glb`, so run it again when the body changes |
 | `street_vehicles.py` | Bus, trucks, coach, scooters, bikes, riders |
 | `trains.py` | Light rail car and commuter train |
 | `animals.py` | Dogs, birds, seals |

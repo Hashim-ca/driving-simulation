@@ -11,12 +11,14 @@
 // is a number in its vertex colour (MATS in cabin.py, MAT below).
 const Cabin = {}; window.Cabin = Cabin;
 {
-  const N = 256, R2D = 180 / Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const R2D = 180 / Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   let app, dev, o, state = 0, ent, node = {}, meta, mats = [], shade, scr = [], U = {}, wait; const EYE = [-.37, 1.07, .38];
   const pause = () => new Promise(r => setTimeout(r, 0)), idle = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 30));
 
   // ---------- detail tiles: heights from -1 to 1, turned into normals. b holds the height, or what is thread and what is leather
-  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, M = N - 1;
+  // The function stands alone: it runs in a worker, so that nobody notices, or here in slices where a page may not start one.
+  const TILES = 13, N = 256, tiles = () => {
+  const N = 256, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t; let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, M = N - 1;
   const noise = (nx, ny) => { const L = new Float32Array(nx * ny), f = new Float32Array(N * N); for (let i = 0; i < L.length; i++) L[i] = rnd() * 2 - 1; for (let y = 0; y < N; y++) { const v = y * ny / N, b = v | 0, q = (v - b) * (v - b) * (3 - 2 * (v - b)), r0 = b * nx, r1 = (b + 1) % ny * nx; for (let x = 0; x < N; x++) { const u = x * nx / N, a = u | 0, p = (u - a) * (u - a) * (3 - 2 * (u - a)), c = (a + 1) % nx; f[y * N + x] = mix(mix(L[r0 + a], L[r0 + c], p), mix(L[r1 + a], L[r1 + c], p), q); } } return f; };
   const cells = (n, jit, edge) => { // cracked skin: distance to the border between cells, tileable
     const P = new Float32Array(n * n * 3), f = new Float32Array(N * N); for (let i = 0; i < n * n; i++) { P[i * 3] = .5 + (rnd() - .5) * jit; P[i * 3 + 1] = .5 + (rnd() - .5) * jit; P[i * 3 + 2] = rnd(); }
@@ -39,6 +41,11 @@ const Cabin = {}; window.Cabin = Cabin;
     () => { const d = dots(6, .30); return [each((x, y, i) => (d[i] < .5 ? 1 - d[i] : 0) * -1.2 + 1), 1.6, each((x, y, i) => d[i])]; }, // 12 pierced metal
   ];
   function tile(k) { const [h, s, b] = LAYERS[k](), d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = (h[y * N + (x + 1 & M)] - h[y * N + (x - 1 & M)]) * s, dy = (h[(y + 1 & M) * N + x] - h[(y - 1 & M) * N + x]) * s, l = 127 / Math.sqrt(1 + dx * dx + dy * dy); d[i * 4] = 128 - dx * l; d[i * 4 + 1] = 128 - dy * l; d[i * 4 + 2] = clamp((b ? b[i] : .5 + h[i] * .5) * 255, 0, 255); d[i * 4 + 3] = 255; } return d; }
+  return tile; };
+  async function detailTiles() {
+    try { const w = new Worker(URL.createObjectURL(new Blob([`const t = (${tiles})(); onmessage = e => { const d = t(e.data); postMessage(d, [d.buffer]); };`], { type: 'text/javascript' }))), L = []; for (let k = 0; k < TILES; k++) L.push(await new Promise((ok, no) => { const t = setTimeout(no, 8000, new Error('slow')); w.onmessage = e => { clearTimeout(t); ok(e.data); }; w.onerror = e => { clearTimeout(t); no(e); }; w.postMessage(k); })); w.terminate(); return L; }
+    catch { const t = tiles(), L = []; for (let k = 0; k < TILES; k++) { L.push(t(k)); await idle(); } return L; }
+  }
 
   // ---------- signs on the keys: an own set, eight by eight, strokes on a field of 24
   const SIGNS = { phone: 'M7 4c-3 2-3 6 2 11s9 5 11 2l-3-3-3 1-5-5 1-3z', voice: 'M12 4v9M9 6v5M15 6v5M6 8v2M18 8v2M12 16v4M8 20h8', up: 'M6 15l6-7 6 7', down: 'M6 9l6 7 6-7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', ok: 'M5 12l5 5 9-10', menu: 'M5 7h14M5 12h14M5 17h14', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', lane: 'M7 20L10 4M17 20L14 4M12 5v3M12 11v3M12 17v3', mode: 'M12 4v8M7 7a7 7 0 1 0 10 0', lamp: 'M10 6c-6 0-6 12 0 12zM13 7h7M13 10.500h7M13 14h7M13 17.500h7', wiper: 'M4 9c5-5 11-5 16 0l-3 8H7zM12 16L8 8', fan: 'M12 12c-1-6 4-8 5-6s-1 5-5 6c6-1 8 4 6 5s-5-1-6-5c1 6-4 8-5 6s1-5 5-6c-6 1-8-4-6-5s5 1 6 5', defrost: 'M4 8c5-4 11-4 16 0l-2 5H6zM8 21c-2-2 2-3 0-5M12 21c-2-2 2-3 0-5M16 21c-2-2 2-3 0-5', rdefrost: 'M4 6h16v8H4zM8 21c-2-2 2-3 0-5M16 21c-2-2 2-3 0-5', seat: 'M8 4l1 9h7l1 6M8 19h9M12 9c-1-1 1-2 0-4M16 9c-1-1 1-2 0-4', heat: 'M7 20c-4-5 4-7 0-14M12 20c-4-5 4-7 0-14M17 20c-4-5 4-7 0-14', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', hazard: 'M12 4l9 16H3zM12 10l3.500 6h-7z', park: 'M12 3a9 9 0 1 0 .01 0M10 17V8h3a2.500 2.500 0 0 1 0 5h-3', start: 'M12 4v8', cam: 'M4 8h11v9H4zM15 11l5-3v9l-5-3', mute: 'M5 10v4h3l4 4V6l-4 4zM16 9l5 6M21 9l-5 6', cool: 'M12 3v18M4 8l16 8M20 8L4 16', ac: 'M12 3v18M4.500 7.500l15 9M19.500 7.500l-15 9M9 4l3 3 3-3M9 20l3-3 3 3', recirc: 'M18 9a6 6 0 1 0 1 5M18 4v5h-5', handl: 'M5 12h14', home: 'M4 12l8-7 8 7M7 11v8h10v-8', map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14', car: 'M4 15v-3l3-5h10l3 5v3zM7 15v3M17 15v3M4 12h16', auto: 'M4 18L9 6l5 12M6 14h6M17 7v11M14.500 9.500L17 7l2.500 2.500', beam: 'M4 12h16', track: 'M12 12h1', winup: 'M5 20V8l5-4h9v16zM12 17v-6M9 13l3-3 3 3', windn: 'M5 20V8l5-4h9v16z', mirror: 'M4 7h14l2 5-2 5H7c-2 0-3-4-3-10zM12 17v3', key: 'M4 12h16', light: 'M12 4a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9M10 19h4', airbag: 'M4 12h16', belt: 'M4 12h16', fuel: 'M4 12h16', gear_p: 'P', gear_r: 'R', gear_n: 'N', gear_d: 'D', vol: 'M5 10v4h3l4 4V6l-4 4zM15 9c2 2 2 4 0 6', esc: 'M8 5h8l2 4-1 6H7L6 9zM7 21c3-2-1-3 2-5M15 21c3-2-1-3 2-5', hold: 'M12 5a7 7 0 1 0 .01 0M12 9v4M12 15.500v.5M3 8c-1 3-1 5 0 8M21 8c1 3 1 5 0 8', usb: 'M12 3l7 3v6c0 5-4 7-7 9-3-2-7-4-7-9V6z', wash: 'M4 12h16', horn: 'M4 12h16', mark: 'M12 4l9 8-9 8-9-8zM8 15l8-6', s1: '1', s2: '2', dot: 'M12 12h.01' };
@@ -46,8 +53,8 @@ const Cabin = {}; window.Cabin = Cabin;
 
   // ---------- shaders. Everything is reckoned in the car model's own frame; cb_car takes it to the world
   // number: [detail tile or -1, strength of its relief, roughness, metal], [brightness of its reflections, how much the tile's height colours it, velvet, special]
-  const MAT = [[0, .85, .50, 0, 1, .20, 0, 0], [1, 1, .50, 0, 1, .3, 0, 1], [2, .7, .92, 0, .3, .5, 1, 0], [3, .55, .62, 0, .8, .12, .05, 0], [-1, 0, .07, 0, 1, 0, 0, 0], [4, .8, .33, 1, 1, .22, 0, 0], [5, 1, .28, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, 1, .70, 0, .6, .1, 0, 0], [7, 1, .62, 0, .7, 0, 0, 2],
-    [8, .8, .95, 0, .2, .5, .6, 0], [9, .55, .46, 0, .8, .10, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .7, 0, .35, 0, 0, 0], [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .13, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .62, 0, .7, 0, 0, 8], [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0]];
+  const MAT = [[0, .85, .50, 0, 1, .20, 0, 0], [1, 1, .50, 0, 1, .3, 0, 1], [2, .45, .92, 0, .3, .26, 1, 0], [3, .55, .62, 0, .8, .12, .05, 0], [-1, 0, .07, 0, 1, 0, 0, 0], [4, .32, .34, 1, 1, .16, 0, 0], [5, 1, .28, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .82, 0, .35, .1, 0, 0], [7, 1, .62, 0, .7, 0, 0, 2],
+    [8, .5, .95, 0, .2, .3, .6, 0], [9, .8, .50, 0, .75, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .7, 0, .35, 0, 0, 0], [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .13, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .62, 0, .7, 0, 0, 8], [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0]];
   const GLOB = `
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
   const VERT = arm => `
@@ -102,7 +109,7 @@ const Cabin = {}; window.Cabin = Cabin;
       float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
       vec3 env = cbStreet(r, 0.12 + rough) * see * mix(occ, 1.0, 0.0) + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
       if (sh > 0.0 && nl > 0.0) { vec3 h = normalize(V + cb_sun); float nh = max(dot(n, h), 0.0), A = max(rough * rough, 0.012), d = nh * nh * (A * A - 1.0) + 1.0, D = A * A / (d * d), G = 0.25 / mix(nv * nl, 1.0, A * 0.6 + 0.05); c += min(D * G, 60.0) * nl * F * sun * sh * 0.32 * cave; }
-      if (sp == 7) { c = cbStreet(reflect(normalize(vP - cb_eye), g), 0.0) * 0.72; }
+      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.05); w.z = 1.0; c = textureLod(mir_map, mat3(cb_car) * normalize(w), 0.0).rgb; c = c * c * 8.0 * vec3(0.66, 0.70, 0.72) / cb_gain; } // the picture of the street that the paint mirrors, a little wider than a flat mirror would show it
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_gain + em)) + (cbHash(gl_FragCoord.xy * 0.37) - 0.5) / 255.0, a);
     }`;
   const SCREEN = `
@@ -130,7 +137,7 @@ const Cabin = {}; window.Cabin = Cabin;
     ${LIGHT.replace(/vec3 cbStreet[^}]*}/, '')} ${NOISE}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
-      float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d); vec2 g = vec2(vU.y, d - 0.011) / 0.0042; g.x += 0.5 * mod(floor(g.y), 2.0); float row = floor(g.y), rad = 0.50 - row * 0.085, q = length(fract(g) - 0.5), f = max(fwidth(g.y), 0.02); float dt = row >= 0.0 && rad > 0.05 ? mix(smoothstep(rad + f * 0.5, rad - f * 0.5, q), rad * rad * 3.0, smoothstep(0.5, 1.1, f)) : 0.0;
+      float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004); vec2 g = vec2(vU.y, d - 0.011) / 0.0026; g.x += 0.5 * mod(floor(g.y), 2.0); float row = side > 0.5 ? -1.0 : floor(g.y), rad = 0.48 - row * 0.070, q = length(fract(g) - 0.5), f = max(fwidth(g.y), 0.02); float dt = row >= 0.0 && rad > 0.05 ? mix(smoothstep(rad + f * 0.5, rad - f * 0.5, q), rad * rad * 3.0, smoothstep(0.5, 1.1, f)) : 0.0;
       float frit = max(solid, dt * 0.96); a = 0.035;
       if (side < 0.5) {
         float band = smoothstep(1.150, 1.232, vP.y + 0.010 * vP.x * vP.x); c += vec3(0.010, 0.030, 0.045) * band * 0.5; a = mix(a, 0.52, band);
@@ -156,7 +163,7 @@ const Cabin = {}; window.Cabin = Cabin;
     state = 1; const buf = await o.load(); await idle(); const G = parse(buf); meta = G.extras; await idle();
     const img = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(G.light); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; }); if (img.decode) await img.decode().catch(() => { });
     const light = texture('cabin light', img.width, img.height, pc.PIXELFORMAT_RGBA8, { mipmaps: false, minFilter: pc.FILTER_LINEAR }); light.setSource(img); light.upload(); await idle();
-    const L = []; for (let k = 0; k < LAYERS.length; k++) { L.push(tile(k)); await idle(); } const detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
+    const L = await detailTiles(), detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
     const sg = texture('cabin signs', 512, 512, pc.PIXELFORMAT_R8, { levels: [signs()], anisotropy: 4 }); sent(sg); await idle();
     const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), FRAG, { ...base, aOpen: pc.SEMANTIC_TEXCOORD2 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.alphaToCoverage = true; }
@@ -255,11 +262,11 @@ const Cabin = {}; window.Cabin = Cabin;
   };
 
   // ---------- the simple cabin that the model of the car carries gives way: its triangles go to the end of the list and are left out while this one is drawn
-  let cut = null;
-  Cabin.strip = (mesh, extra) => { // mesh: the dull parts of the body
-    const P = [], I = []; mesh.getPositions(P); mesh.getIndices(I); const A = [], B = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .80 && y > .20 && y < 1.30 && z > -.925 && z < 1.45 && (z > .06 || y < glass - .010); (in_ ? B : A).push(I[i], I[i + 1], I[i + 2]); }
-    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut = { mesh, all: I.length, out: A.length, extra };
+  const cut = []; let extra = [];
+  Cabin.strip = (meshes, more) => { extra = more; for (const mesh of meshes) { // the dull and the glossy parts of the body
+    const P = [], I = []; mesh.getPositions(P); mesh.getIndices(I); const A = [], B = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012) || meshes.length > 1 && mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && y < 1.30 && z > .06 && z < 1.45 || mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && z > -.925 && z <= .06 && y < glass - .010; (in_ ? B : A).push(I[i], I[i + 1], I[i + 2]); }
+    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length }); }
   };
-  const strip = on => { if (!cut) return; cut.mesh.primitive[0].count = on ? cut.out : cut.all; for (const e of cut.extra) e.enabled = !on; };
+  const strip = on => { for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ node, scr, mats, HANDS, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
 }
