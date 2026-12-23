@@ -255,7 +255,7 @@ tube('static', [(x, .770, -.4585 + .030 * ss(0, .025, min(x - .175, .555 - x))) 
 DC = v3(-.37, .8305, -.402); DF = face(EYE, DC, k=.80)
 def hoodring(g, d):
     """Outline of the hood, g larger all round, d along the depth: lines run to the dashboard"""
-    O = fil([(.166 + g, -.066 - g), (.158 + g, .067 + g), (-.158 - g, .067 + g), (-.166 - g, -.066 - g)], [.020 + g * .8, .034 + g * .8, .034 + g * .8, .020 + g * .8], 8, True); O = resamp(O, 72, True); O[:, 1] += .006 * (1 - (O[:, 0] / .16) ** 2) * (O[:, 1] > 0) * ss(0, .05, O[:, 1]); return O
+    O = fil([(.166 + g, -.066 - g), (.158 + g, .067 + g), (-.158 - g, .067 + g), (-.166 - g, -.066 - g)], [.020 + g * .8, .034 + g * .8, .034 + g * .8, .020 + g * .8], 10, True).reshape(4, 11, 2); O = np.concatenate([q for i, m in enumerate((3, 14, 3, 8)) for q in (O[i], O[i][-1] + (O[(i + 1) % 4][0] - O[i][-1]) * (np.arange(1, m + 1) / (m + 1))[:, None])]); O[:, 1] += .006 * (1 - (O[:, 0] / .16) ** 2) * (O[:, 1] > 0) * ss(0, .05, O[:, 1]); return O
 lip = lambda O: .036 * ss(-.07, .07, O[:, 1]) + .024                                                         # the hood reaches out further at the top
 rows = []; cols = []
 for g, k in ((.0005, .02), (.0010, .5), (.0022, .94), (.0045, 1.03), (.0085, 1.055), (.0125, 1.03), (.0150, .95), (.0165, .80), (.0170, .3), (.0150, -1.2), (.006, -4.0), (-.012, -7.5)):
@@ -264,7 +264,7 @@ Hd = np.stack(rows); Hc = np.concatenate([Hd, Hd[:, :1]], 1); hc = np.stack(cols
 grid('static', Hc[:4], 'soft', hc[:4] * .6, out=lambda P: DF.o + DF.n * .03 - P, cv=True, w=1.3); grid('static', Hc[3:], 'leather', CHAR, out=lambda P: P - (DF.o - DF.n * .06), cv=True, w=1.6)
 nh = sheet_n(Hc[3:], DF.o - DF.n * .06)[5]; ok = Hc[8, :72, 1] > .800; st = int(np.flatnonzero(ok & ~np.roll(ok, 1))[0]); path = [(st + i) % 72 for i in range(72) if ok[(st + i) % 72]]
 ribbon('static', mix(Hc[8, path], Hc[9, path], .10), nh[path], .012, 'stitch', CHAR, .0007, w=2)
-plate('static', DF.at(0, 0, .0005), resamp(hoodring(.003, 0), 72, True), .004, .0005, 'black', INKY * .4, 1, w=.7)['keep'] = True
+plate('static', DF.at(0, 0, .0005), hoodring(.003, 0), .004, .0005, 'black', INKY * .4, 1, w=.7)['keep'] = True
 SCR0 = (.290, .1185); plate('static', DF.at(0, .001, .0060), fil([(.153, -.0625), (.150, .0645), (-.150, .0645), (-.153, -.0625)], [.012, .020, .020, .012], 5, True), .005, .0012, 'lens', INKY * .35, 2, w=.8)
 def screen(grp, f, w, h, r, n=5):
     O = np.concatenate([rrect(w, h, r, n), [[0, 0]]]); k = len(O) - 1; F = [(i, (i + 1) % k, k) for i in range(k)]; C.add(grp, f(O[:, 0], O[:, 1], 0 * O[:, 0]), F, np.tile(f.n, (k + 1, 1)), np.stack([O[:, 0] / w + .5, .5 - O[:, 1] / h], 1), O, (1, 1, 1), 'lens', .3)
@@ -367,8 +367,6 @@ for s in (-1, 1):
     f = Fr((s * .716, .898, -.605), (.55 * s * s, 0, s * .84), (0, 1, .1)); f = face(v3(s * -.2, 1.05, .3), v3(s * .712, .893, -.600), k=.9); plate('static', f, circ(.0265, 24), .02, .003, 'soft', SOFT, 2); lathe('static', f, [(.0235, .0002), (.0230, .0022), (.0216, .0026), (.0210, .0012)], 'chrome', ALU * .8, 28); plate('static', f.at(0, 0, .0010), circ(.0210, 24), .001, .0003, 'mesh', GUN, 1, crown=.003)
 
 # ---------------------------------------------------------------- roof lining, pillars and the soft edge round each window
-def off(p, n, d): return p - n * d
-def shell_top(x, z): h = S.top(x, z); return h
 def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5):
     """A padded trim that runs along a window's rim R (points in a plan, f gives the skin there). wd: its width over the roof"""
     t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0215), (.0080, .0255), (.0180, .0275), (wd * .7, .0275), (wd * .95, .0250), (wd * 1.05, .0140)]; pr = []
@@ -395,7 +393,9 @@ def masked(grp, P, M, mat, col, out, w):
 cellok = ok[:-1, :-1] & ok[1:, :-1] & ok[1:, 1:] & ok[:-1, 1:]; ng = gl[:-1, :-1].astype(int) + gl[1:, :-1] + gl[1:, 1:] + gl[:-1, 1:]
 masked('static', LP, cellok & (ng < 1), 'knit', ROOF, lambda P: v3(0, .86, 0) * [0, 1, 0] - P * [1, 1, 0], .3)
 # what only throws shade: the roof and pillars once more, coarse, with the rear end, for the sun's own shadow picture
-masked('shade', LP + (LP - v3(0, .8, 0)) * [0.01, .01, 0], cellok & (ng < 3), 'black', INKY, lambda P: P - v3(0, .8, 0), .1)
+Q_ = (LP + (LP - v3(0, .8, 0)) * [.01, .01, 0])[:, ::2]; M_ = cellok & (ng < 3); masked('shade', Q_, M_[:, ::2] & M_[:, 1::2], 'black', INKY, lambda P: P - v3(0, .8, 0), .1)
+for x in (-.37, .37): bar('shade', Fr((x, .74, .47), (0, 1, -.22), (1, 0, 0)), (.66, .46, .12), .05, 'black', INKY, 1); bar('shade', Fr((x, .42, .10), (1, 0, 0), (0, 0, 1)), (.50, .52, .10), .03, 'black', INKY, 1)          # the seats, and who sits in the left one
+a_ = np.linspace(0, math.pi, 9); [lathe('shade', Fr((-.37, y, z), (1, 0, 0), (0, 0, -1)), [(r * math.sin(t), h_ * math.cos(t)) for t in a_], 'black', INKY, 12) for y, z, r, h_ in ((1.075, .515, .100, .125), (.76, .50, .200, .30))]
 # visors, roof console, mirror
 def roofpt(x, z, d): h = S.top(x, z); n = unit(h[1]); return Fr(h[0] - n * d, (1, 0, 0) if True else 0, np.cross(-n, (1, 0, 0)))
 for x in (-.355, .355):
@@ -410,7 +410,7 @@ h = S.top(0, -.135); gn = unit(h[1]); f = Fr(h[0] - gn * .022, (1, 0, 0), np.cro
 Zf = np.array([.62, .30, .0, -.30, -.58, -.70, -.80, -.92, -1.02]); Yf = np.array([.185, .180, .172, .170, .176, .200, .262, .380, .470]); Xf = np.linspace(-.70, .70, 15); grid('static', np.stack([[(x, y, z) for x in Xf] for z, y in zip(Zf, Yf)]), 'carpet', CARPET, out=lambda P: v3(0, 1, .2) + 0 * P, w=.25)
 for s in (-1, 1): f = Fr((s * .405, .181, -.36), (1, 0, 0), (0, 0, -1)); O = resamp(rrect(.440, .52, .05, 6), 60, True); plate('static', f, O, .010, .004, 'carpet', CARPET * 1.3, 2, w=.6); q = inset(O, .006); ribbon('static', f(q[:, 0], q[:, 1], np.full(60, .0008)), np.tile(f.n, (60, 1)), .012, 'hem', TAND, .0008, True, w=.4)
 for x, y, z, a, b, t, k in ((-.405, .330, -.735, .078, .060, 38, 1), (-.262, .285, -.735, .050, .135, 34, 1), (-.590, .300, -.780, .075, .190, 42, 0)):
-    f = Fr((x, y, z), (1, 0, 0), (0, math.cos(deg(t)), -math.sin(deg(t)))); plate('static', f, rrect(a, b, .008, 4), .006, .0016, 'brushed', ALU * .8, 2, w=.8); [plate('static', f.at(u, v, .0016), circ(.0052, 8), .002, .0008, 'rubber', RUBBER, 1, mids=0, w=.5) for u in np.arange(-(a / 2 - .012), a / 2 - .009, .0165) for v in np.arange(-(b / 2 - .013), b / 2 - .009, .0185)]
+    f = Fr((x, y, z), (1, 0, 0), (0, math.cos(deg(t)), -math.sin(deg(t)))); plate('static', f, rrect(a, b, .008, 4), .006, .0016, 'brushed', ALU * .8, 2, w=.8); [plate('static', f.at(u, v, .0016), circ(.0052, 6), .002, .0008, 'rubber', RUBBER, 1, mids=0, w=.5) for u in np.arange(-(a / 2 - .012), a / 2 - .009, .0165) for v in np.arange(-(b / 2 - .013), b / 2 - .009, .0185)]
     if k: tube('static', [(x, y + .01, z - .012), (x, y + .12, z - .09), (x, y + .22, z - .10)], .007, 'soft', SOFT, 8, w=.4)
 def seat(x):
     y0, z0 = .335, .10; zz = np.linspace(-.30, .30, 12); xx = np.linspace(-1, 1, 23); P = np.stack([[(x + .262 * u, y0 + .125 - .016 * math.cos(u * 2.2 * math.pi) * (abs(u) < .62) + .060 * ss(.58, .82, abs(u)) - .16 * ss(.90, 1.0, abs(u)) - .055 * ss(.75, 1, -t) ** 2 - .035 * (t + 1) / 2, z0 + .27 * t) for u in xx] for t in np.concatenate([np.linspace(-1, 1, 12)])]); 
@@ -513,7 +513,7 @@ def rnd3(P, sc, seed):
 for s, grp in (('L', 'arm0'), ('R', 'arm1')):
     h = hand(s); P, tip, jn = h['P'], h['a'][:, 0], h['a'][:, 1]; dors = np.clip(h['N'] @ h['dorsal'], -1, 1)
     c = SKIN[None] * (1 + .08 * rnd3(P, 60, 1) + .09 * rnd3(P, 190, 2))[:, None] * (1 + .05 * rnd3(P, 35, 5)[:, None] * [1.2, -.6, -1]); c = c * (1 - (jn * .30 * ss(-.2, .5, dors))[:, None] * [.35, 1, 1.1]) * (1 + (tip * .22)[:, None] * [.35, -.10, -.05]); c = c * mix(np.array([1.06, .93, .90]), np.array([.96, 1, 1]), ss(-.5, .5, dors)[:, None])
-    q = h['nail']; e = (np.abs(q[:, 0] - .70) / .30) ** 2.6 + np.abs(q[:, 1] / (1.18 if False else 1.)) ** 2.6; nail = (e < 1.) & (q[:, 2] > .45) & (q[:, 0] > .2); fn = nail[h['F']].all(1); c = np.where((nail)[:, None], c * [1.18, 1.10, 1.16] + .03 + .10 * ss(.90, .97, q[:, 0])[:, None], c); rimn = (e > 1.) & (e < 1.8) & (q[:, 2] > .3) & (q[:, 0] > .2); c = np.where(rimn[:, None], c * [.86, .74, .72], c)
+    q = h['nail']; e = (np.abs(q[:, 0] - .70) / .30) ** 2.6 + np.abs(q[:, 1]) ** 2.6; nail = (e < 1.) & (q[:, 2] > .45) & (q[:, 0] > .2); fn = nail[h['F']].all(1); c = np.where((nail)[:, None], c * [1.18, 1.10, 1.16] + .03 + .10 * ss(.90, .97, q[:, 0])[:, None], c); rimn = (e > 1.) & (e < 1.8) & (q[:, 2] > .3) & (q[:, 0] > .2); c = np.where(rimn[:, None], c * [.86, .74, .72], c)
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     isle = connected_components(coo_matrix((np.ones(len(h['F']) * 2), (h['F'][:, [0, 1]].T.ravel(), h['F'][:, [1, 2]].T.ravel())), (len(P), len(P))), False)[1]         # the hand's skin lies in several islands
     for sel, mat in ((~fn, 'skin'), (fn, 'nail')):
@@ -522,7 +522,7 @@ for s, grp in (('L', 'arm0'), ('R', 'arm1')):
         for il in np.unique(isle[F[:, 0]]):
             Fi = F[isle[F[:, 0]] == il]; ids = np.unique(Fi); r = np.zeros(len(P), int); r[ids] = np.arange(len(ids)); d = C.add(grp, P[ids], r[Fi], h['N'][ids], h['U'][ids], h['U'][ids], c[ids], mat, 1.0); d['open'] = h['O'][ids] - P[ids]; d['bw'] = h['a'][ids, 2]; d['chart'] = 'h%s%d' % (s, il); d['Lraw'] = h['U'][ids]
     # sleeve
-    w0, fa, sg = h['wrist'], h['fa'], h['sg']; up = unit(h['side'] - fa * (h['side'] @ fa)); sd = np.cross(fa, up); n, k = 40, 27; a = np.linspace(0, 2 * np.pi, k); L_ = .30; t0 = .030 if s == 'L' else .012; rows = []
+    w0, fa, sg = h['wrist'], h['fa'], h['sg']; up = unit(h['side'] - fa * (h['side'] @ fa)); sd = np.cross(fa, up); n, k = 35, 25; a = np.linspace(0, 2 * np.pi, k); L_ = .30; t0 = .030 if s == 'L' else .012; rows = []
     prof = [(-.004, -.0035), (-.0015, -.0008), (0, .0006), (.004, .0012)] + [(x, .0012) for x in np.linspace(.012, L_, n - 4)]
     for i, (d, b) in enumerate(prof):
         u = max(d, 0) / L_; r1, r2 = mix(.0345, .049, u ** .8) + b, mix(.0285, .045, u ** .8) + b; q = w0 + fa * (t0 + max(d, -.004 if i else .010)) + np.cos(a)[:, None] * r1 * up + np.sin(a)[:, None] * r2 * sd; rdg = lambda f, tw, p0, sh: np.clip(1 - np.abs((u * f + tw * np.sin(a + p0) + sh) % 1 * 2 - 1) * 1.0, 0, 1) ** 2.2      # creases: narrow crests, wide valleys
