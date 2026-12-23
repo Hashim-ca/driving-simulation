@@ -6,7 +6,7 @@
 const Touch = {};
 {
   const { min, max, abs, sign, sin, cos, atan2, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a));
-  const K = Touch.K = { TRAVEL: .20, DEAD: .04, SOFT: .1, SOFTER: .6, SLOW: 5, FAST: 16, LEAST: .5, TAU: .02, OUT: 8, CALM: 3, BACK: 8, HELP: .16, CRUISE: 13.4, SPLIT: .5 };
+  const K = Touch.K = { TRAVEL: .20, DEAD: .02, SOFT: 0, SOFTER: .45, SLOW: 5, FAST: 16, LEAST: .5, TAU: .01, OUT: 8, CALM: 3, BACK: 8, HELP: .3, NEAR: .2, FIRM: 1.5, CRUISE: 13.4 };
   Touch.travel = (w, h) => clamp(min(w, h) * K.TRAVEL, 64, 96); // in CSS pixels, each way
   const fast = v => clamp((abs(v) - K.SLOW) / (K.FAST - K.SLOW), 0, 1); // 0 in a junction, 1 on an open road (m/s)
   // share of the travel (-1..1) to share of the lock: a straight line, mixed with a cube the faster the car goes
@@ -25,9 +25,9 @@ const Touch = {};
     }
     help(dt, car, v) {
       this.rest += (this.raw - this.rest) * min(1, dt * 3); let e = null; // rest: where the thumb has been lying. Trembling around it is not a wish to turn
-      if (v > 3 && abs(this.raw) < .2 && abs(this.wish) < .1 && !(car.skid > .25)) e = this.lane(dt, car, v);
-      const calm = e === null ? 0 : (1 - clamp((abs(this.raw) - K.DEAD) / .12, 0, 1)) * (1 - clamp((abs(this.raw - this.rest) - .035) / .06, 0, 1)) * clamp((v - 3) / 3, 0, 1);
-      this.w += clamp(calm - this.w, -9 * dt, 1.8 * dt); if (e !== null) this.want = clamp(-(e * 1.5 - car.o[1] * .22), -K.HELP, K.HELP); // e: how far left the car has to turn; o[1]: how fast it does
+      if (v > 3 && abs(this.raw) < K.DEAD + K.NEAR && !(car.skid > .25)) e = this.lane(dt, car, v);
+      const calm = e === null ? 0 : (1 - clamp((abs(this.raw) - K.DEAD) / K.NEAR, 0, 1)) * (1 - clamp((abs(this.raw - this.rest) - .035) / .06, 0, 1)) * clamp((v - 3) / 3, 0, 1);
+      this.w += clamp(calm - this.w, -9 * dt, 1.8 * dt); if (e !== null) this.want = clamp(-(e * 1.5 - car.o[1] * .22) * K.FIRM / 1.5, -K.HELP, K.HELP); // e: how far left the car has to turn; o[1]: how fast it does
       this.aid += ((e === null ? 0 : this.want) - this.aid) * min(1, dt * 12); return this.aid * this.w;
     }
     lane(dt, car, v) { // angle from the car to the lane it is in, or null: in a junction, off the road, across the lane
