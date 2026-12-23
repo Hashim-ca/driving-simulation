@@ -25,10 +25,20 @@ Pictures: 16 still views, 5 drives of 8 pictures, one slide with smoke, before a
 | Of that really in use (rubbish collected four times a second) | 197 MB | 145 MB | |
 | In use once loaded | 153 MB | 130 MB | |
 | Longest loading task, processor time | 904 ms | 161 ms | |
-| Rubbish made by the shader preprocessor | 640 MB | 185 MB | same shaders: 3000 random texts compared, none different |
+| Rubbish while the shaders are made | 730 MB | 135 MB | all 156 shader texts the same, letter for letter but for indentation |
+| Rubbish per frame after 40 s of driving, 2nd / 3rd Street | 332 / 259 KB | 204 / 131 KB | |
 
 Draw order: solid things first (car, walls, ground), then what has holes, leaves last. The engine began with the leaves. A phone's chip can skip hidden pixels only in this order. How much that saves cannot be known without a phone.
 
 Found on the way: in the driver's-seat view all other cars had lost most of their mirror image. They took over the dimming meant for the player's hood. They are brighter now.
 
-Memory: `scripts/engine.mjs` changes two places in the copy of the engine that goes into `dist/` (not with `--cdn`, not in `test.html`). Normals are kept in bytes while the city is built. The plans the streets are drawn from, 13 MB, are dropped as soon as the ground stands. `tests/diag.py` now measures the page that players get. The highest value is mostly rubbish that the browser has not collected yet: it swings by 40 MB from load to load and grows when the machine is quick. An earlier version of this table said 229 and 226 MB; those were two lucky loads on a busy machine.
+Memory: `src/resolve.js` resolves the shaders' `#include` and `#if` lines before the engine does, with the engine's own event `shader:generate`; so it works with the CDN copy too. The build only rewrites 54 Japanese marks in our own engine copy (5.8 to 2.9 MB of text). Normals are kept in bytes while the city is built, and the plans the streets are drawn from are dropped as soon as the ground stands. `tests/diag.py` measures the page that players get.
+
+The highest value is mostly rubbish that the browser has not collected yet. It swings by 60 MB from load to load and grows when the machine is quick, so it did not improve with the savings above:
+
+| Highest script memory while loading, CDN build, 8 loads each | lowest | middle | highest |
+|---|---|---|---|
+| main ef14090 | 231 | 274 | 295 |
+| day-fast | 230 | 266 | 288 |
+
+What the game needs is less: with Chrome's old-object heap held to 96 MB, as on a small phone, it still loads, in 26 instead of 21 seconds, and the highest value is 176 MB (main: 166; one load each). How Safari on an iPhone behaves cannot be known here.

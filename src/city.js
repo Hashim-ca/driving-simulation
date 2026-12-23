@@ -126,13 +126,15 @@ const City = {};
   // Which spots can be reached on foot from the streets without going through a wall: everything else is inside a building or a closed yard, and nobody belongs there.
   // Walls are drawn into the half-metre map as closed edges between neighbouring cells, then the open ground is filled from the roadway. City.open(x, z) reads it.
   City.flood = function* () {
-    const E = new Uint8Array(GW * GH), done = new Set(), Q = []; // 1: shut towards +x, 2: shut towards +z
+    const E = new Uint8Array(GW * GH), done = new Set(); // 1: shut towards +x, 2: shut towards +z
     let turn = 0; for (const l of segs.values()) for (const s of l) { if (done.has(s)) continue; if (!(++turn & 1023)) yield; done.add(s); const ax = (s[0] - GX) / GS, az = (s[1] - GZ) / GS, bx = (s[2] - GX) / GS, bz = (s[3] - GZ) / GS;
       for (const [p, q, r, t, W, H, f, k] of [[ax, az, bx, bz, GH, GW, (i, j) => j * GW + i, 2], [az, ax, bz, bx, GW, GH, (i, j) => i * GW + j, 1]]) { /* where the wall crosses each line of cell middles */ const lo = Math.max(0, Math.ceil(Math.min(p, r) - .02)), hi = Math.min(H - 1, Math.floor(Math.max(p, r) + .02)); if (Math.abs(r - p) < 1e-9) continue; for (let i = lo; i <= hi; i++) { const v = q + (t - q) * Math.min(1, Math.max(0, (i - p) / (r - p))), j = Math.floor(v); if (j >= 0 && j < W - 1) E[f(i, j)] |= k; } } }
     // outlines of buildings count as inside from 3 m behind the front: that is how deep entrances and arcades are set back
     const inside = new Uint8Array(GW * GH), keep = grid; for (const b of City.d.b) { grid = inside; raster(b[0], b[1], 1); grid = keep; if (!(++turn & 63)) yield; } let next = []; yield;
-    for (let k = 0; k < grid.length; k++) if (!(grid[k] & 3) && !inside[k]) { grid[k] |= 8; Q.push(k); } yield;
-    for (let deep = 0; deep < 7; deep++) { while (Q.length) { if (!(++turn & 65535)) yield; const k = Q.pop(), i = k % GW, go = (n, shut) => { if (shut || grid[n] & 8) return; if (inside[n]) { next.push(n); return; } grid[n] |= 8; Q.push(n); }; if (i < GW - 1) go(k + 1, E[k] & 1); if (i) go(k - 1, E[k - 1] & 1); if (k < GW * (GH - 1)) go(k + GW, E[k] & 2); if (k >= GW) go(k - GW, E[k - GW] & 2); } if (deep < 6) for (const n of next) if (!(grid[n] & 8)) { grid[n] |= 8; Q.push(n); } next = []; } City.free(E); City.free(inside);
+    // cells still to look round from; each is marked as it goes in, so it goes in once and the list never outgrows the map
+    const Q = new Int32Array(GW * GH); let n = 0; const go = (k, shut) => { if (shut || grid[k] & 8) return; if (inside[k]) { next.push(k); return; } grid[k] |= 8; Q[n++] = k; };
+    for (let k = 0; k < grid.length; k++) if (!(grid[k] & 3) && !inside[k]) { grid[k] |= 8; Q[n++] = k; } yield;
+    for (let deep = 0; deep < 7; deep++) { while (n) { if (!(++turn & 65535)) yield; const k = Q[--n], i = k % GW; if (i < GW - 1) go(k + 1, E[k] & 1); if (i) go(k - 1, E[k - 1] & 1); if (k < GW * (GH - 1)) go(k + GW, E[k] & 2); if (k >= GW) go(k - GW, E[k - GW] & 2); } if (deep < 6) for (const k of next) if (!(grid[k] & 8)) { grid[k] |= 8; Q[n++] = k; } next = []; } City.free(Q); City.free(E); City.free(inside);
   };
   City.open = (x, z) => (City.layer(x, z) & 2) > 0;
   City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };

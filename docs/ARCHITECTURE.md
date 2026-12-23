@@ -20,6 +20,7 @@
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `unpack.js` | Turns the packed model files back into `.glb` |
+| `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_widebody.md` |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
 | `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
