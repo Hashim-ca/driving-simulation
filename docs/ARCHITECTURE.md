@@ -20,7 +20,7 @@
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `unpack.js` | Turns the packed model files back into `.glb` |
-| `car.js` | The player's car: rigid body on four sprung wheels, tire grip, engine and 8-speed gearbox, 120 steps a second |
+| `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_widebody.md` |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
 | `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
 | `city.js` | Turns `city.json` into the world and calls the builders below |
@@ -47,7 +47,8 @@
 
 | Script | Makes |
 |---|---|
-| `cars.py` | The player's coupe, modern traffic, robotaxis |
+| `coupe.py` | The player's car: a wide-body rear-engined coupe. `cars.py coupe` calls it |
+| `cars.py` | Modern traffic, robotaxis |
 | `cabin.py` | The cabin as the driver sees it, with its baked light. Measures the windows on `coupe.glb`, so run it again when the body changes |
 | `hand.py` | The driver's hands for `cabin.py`: the MakeHuman hand with joints that bend within a person's limits, solved so that it closes on the wheel and the selector, and a small picture of its creases, veins and nails. The file holds the grip on the rim; the game turns fifteen finger bones to get to the other poses |
 | `street_vehicles.py` | Bus, trucks, coach, scooters, bikes, riders |
