@@ -7,7 +7,11 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 - Hybrids: 22.1% of new registrations in California in the first half of 2026. The same page gives EVs as 17.8% in one place and figures that work out to 15.9% in another [S] https://gcn.com/hybrids-claim-record-california-new-vehicle/20107/
 - Colours, new retail registrations in California, 2023: white 27, grey 26, black 18, silver 8, dark blue 6% [S] https://stacker.com/stories/california/most-popular-car-colors-california . Four in five cars are white, grey, black or silver.
 - Robotaxis: one operator had about 15% of rideshare spending in San Francisco and Los Angeles together in June 2026, and about 4,000 cars nationally in September, 80% in California and Texas [S] https://research.contrary.com/cutting-edges/2026/robotaxis-reached-commercial-scale-expanding-fast . Over 1,000 in the Bay Area [out_streetlife.md]. No San Francisco count found.
-- Stand-up scooters: two permits of up to 3,250 each; one operator stopped on 1 December 2026, so one fleet is left [S] https://www.sfmta.com/projects/powered-scooter-share-permit-and-pilot-program . The page says badly parked scooters are cited; it does not state a lock-to rule.
+- Stand-up scooters: permits for two companies, up to 3,250 each, to 30 June 2027; one of them, whose scooters were orange, suspended service on 1 December 2026, so one fleet is left [S] https://www.sfmta.com/projects/powered-scooter-share-permit-and-pilot-program and https://scootradar.com/guides/e-scooters-san-francisco . Yellow and orange scooters in the game follow the owner of the game, not this count.
+- Where they may stand: locked to a rack, inside its footprint; without a rack to a sign or meter pole; without a pole upright in the strip by the kerb. Not near corners or ramps, not on sidewalks under 9 ft, not in the street except in corrals [S] https://www.sfmta.com/reports/mobility-device-parking-guidelines-summary
+- Corrals: racks in the street against the kerb, in red zones by an intersection; the first named one is at 16th & Sanchez, 2019 [S] https://www.sfmta.com/blog/bike-rack-effort-ramps-tandem-safety . No list for SoMa found, no source for paint and posts.
+- Seated share scooters: up to 500 of the fleet left [S, scootradar]. No permit or count for share mopeds in 2026 found; the mopeds at the black meters are [A].
+- Photos: none could be opened large enough to measure from; the look of racks and rows is [A].
 - Bike share: over 4 million trips in 2026 with three months to go, 364 stations, commute-hour cycling up 52% in 2025 over 2024 [S] https://www.sfmta.com/press-releases/press-release-san-francisco-riders-take-4-million-lyft-bike-trips-2026-topping-last-years-record-months-spare . The page gives no e-bike share of the fleet.
 - Loading: the City says goods loading is needed far more Downtown and on commercial streets than in homes areas, and that trucks, taxis and drop-offs double-park when there is no room [S] https://www.sfmta.com/node/21317
 - A model study of San Francisco takes 22 minutes per truck stop, 1 minute per ride-hail stop, and assumes trucks double-park every time; these are inputs of the model, not counts [S] https://www.escholarship.org/uc/item/3jn371hw.pdf (read in part)
@@ -16,10 +20,11 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 
 ## Mix used (sim.js)
 - The owner of the game, who knows these streets, asked on 22 December 2026 for far more driverless cars and electric cars than ordinary ones; the shares below follow that, not a count.
-- Moving, %: robotaxi 22, robotaxi van 9, small shuttle 9, electric crossover 22, electric sedan 16, SUV 5, hatchback 3, van 3, boxy 2, pickup 2, parcel step van 2, box truck 1, garbage truck 1, coach 1, motorcycle 1, moped 1. City buses are added on 3rd St as before. No taxis in taxi yellow.
+- Moving, %: robotaxi 22, robotaxi van 9, small shuttle 9, electric crossover 22, electric sedan 16, SUV 5, hatchback 3, van 3, boxy 2, pickup 2, parcel step van 2, box truck 1, garbage truck 1, coach 1, electric moped 2. No petrol motorcycles: the owner says they are very rare here. City buses are added on 3rd St as before. No taxis in taxi yellow.
 - At the kerb, %: electric crossover 36, electric sedan 28, SUV 12, hatchback 8, pickup 4, van 4, boxy 4, robotaxi 2, robotaxi van 2.
-- Bike lanes, %: own bicycles 42, share e-bikes 32, stand-up scooters 19, cargo bikes 7; about one rider for every three motor vehicles.
-- Trucks at the kerb stand at yellow and red meters; box trucks and step vans take turns at the red ones. Motorcycles and mopeds stand nose out at the black meters, about 7 in 10 spaces tried.
+- Bike lanes, %: own bicycles 38, share e-bikes 28, stand-up scooters 28 (3 in 7 riders with a helmet), cargo bikes 6; about one rider for every three motor vehicles.
+- Trucks at the kerb stand at yellow and red meters; box trucks and step vans take turns at the red ones. Electric mopeds stand nose out at the black meters, about 7 in 10 spaces tried.
+- Scooters stand in rows of 1 to 5 beside every second City rack, in rows of 3 to 6 set back from the corners of the grid, and in seven corrals (spots [A], checked against lanes, bike lanes, crosswalks and parked cars). Six in ten rows are yellow, the rest orange; one scooter in six stands askew.
 - Not modelled: double-parked trucks (traffic here cannot overtake, one would block the street), ambulances, fire engines, dockless bikes left loose.
 
 ## Bike lanes ridden
