@@ -100,7 +100,7 @@ const Cabin = {}; window.Cabin = Cabin;
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
       float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
-      if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = cbShadow(vP + g * 0.0035, 0.0012);
+      if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.005 + cb_sun * 0.012, 0.002) * smoothstep(0.0, 0.42, dot(g, cb_sun)) : cbShadow(vP + g * 0.0035, 0.0012); // light creeps round skin, so its edge is soft
       vec3 dif = al * (1.0 - metal) * cave, c;
       if (sp == 3) { dif *= vec3(0.84, 0.76, 0.72); vec3 w = vec3(0.42, 0.20, 0.12); c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * max(vec3(0.0), (nl + w) / (1.0 + w)) * mix(vec3(sh), vec3(1.0), 0.0)); }
       else c = dif * (amb + sun * max(nl, 0.0) * sh);
