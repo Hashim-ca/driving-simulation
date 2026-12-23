@@ -658,7 +658,7 @@ def write(path):
     def view(b, **k):
         while len(B) % 4: B.append(0)
         J['bufferViews'].append(dict(buffer=0, byteOffset=len(B), byteLength=len(b), **k)); B.extend(b); return len(J['bufferViews']) - 1
-    im = Image.fromarray(np.clip(np.sqrt(np.clip(LM, 0, 1)) * 255 + .5, 0, 255).astype('u1')); b = BytesIO(); im.save(b, 'WEBP', quality=88, method=6); J['images'].append(dict(bufferView=view(b.getvalue()), mimeType='image/webp', name='light')); J['textures'].append(dict(extensions=dict(EXT_texture_webp=dict(source=0)))); J['extras'] = dict(hub=HUB.tolist(), axis=WF.n.tolist(), rim=RIM, arms=C.arm); im.resize((SIZE, SIZE)).save('/tmp/cabin_light.png') if '--keep' in sys.argv else 0
+    im = Image.fromarray(np.clip(np.sqrt(np.clip(LM, 0, 1)) * 255 + .5, 0, 255).astype('u1')); b = BytesIO(); im.save(b, 'WEBP', quality=95, method=6); J['images'].append(dict(bufferView=view(b.getvalue()), mimeType='image/webp', name='light')); J['textures'].append(dict(extensions=dict(EXT_texture_webp=dict(source=0)))); J['extras'] = dict(hub=HUB.tolist(), axis=WF.n.tolist(), rim=RIM, arms=C.arm); im.resize((SIZE, SIZE)).save('/tmp/cabin_light.png') if '--keep' in sys.argv else 0
     for g, L in C.g.items():
         f = lambda k: np.concatenate([p[k] for p in L]); P = f('P'); o = 0; I = []; n = len(P)
         for p in L: I.append(p['F'] + o); o += len(p['P'])
