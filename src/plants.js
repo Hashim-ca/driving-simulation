@@ -69,7 +69,7 @@ const Plants = {}; window.Plants = Plants;
       } else if (x < 640) { // smooth grey with lenticels
         const m = tn(x, y, 40, 64, 8), l = tn(x, y, 16, 4, 10); k = .84 + (m - .5) * .3 + (f2 - .5) * .1 - (l > .8 ? .16 : 0); [r, gg, b] = [146, 140, 128];
       } else { // Brisbane box, tristania: pinkish brown, peeling to grey-green
-        const m = tn(x, y, 14, 128, 11) * .55 + tn(x, y, 30, 64, 12) * .45; [r, gg, b] = m > .56 ? [150, 142, 122] : m > .5 ? [160, 136, 114] : [124, 102, 85]; k = .88 + (f - .5) * .2 + (f2 - .5) * .14; if (abs(m - .56) < .014) k *= .72;
+        const m = tn(x, y, 14, 128, 11) * .55 + tn(x, y, 30, 64, 12) * .45; [r, gg, b] = m > .56 ? [142, 130, 112] : m > .5 ? [148, 126, 107] : [126, 106, 91]; k = .88 + (f - .5) * .2 + (f2 - .5) * .14; if (abs(m - .56) < .014) k *= .72;
       }
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
@@ -83,7 +83,7 @@ const Plants = {}; window.Plants = Plants;
     S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
     S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .54, L: 15, per: 18, behind: .5, cols: [[48, 62, 36], [57, 71, 41], [40, 53, 32], [68, 81, 47]] });
     S('lfMagnolia', { twig: [96, 82, 66], tw: 6, dep: 1, kids: 6, kind: 'oval', w: .42, L: 40, per: 9, behind: .4, cols: [[42, 58, 32], [52, 70, 38], [36, 50, 28], [60, 76, 44], [46, 62, 34], [54, 70, 38], [40, 56, 30], [96, 72, 46]] });
-    S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .36, L: 26, per: 13, t0: .25, behind: .35, cols: [[74, 90, 46], [88, 102, 52], [60, 74, 38], [108, 116, 60]] });
+    S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .54, L: 21, per: 15, t0: .2, behind: .5, cols: [[66, 84, 48], [76, 94, 54], [56, 72, 42], [90, 104, 62]] });
     S('lfPitto', { twig: [96, 86, 70], tw: 4, dep: 1, kids: 8, kind: 'oval', w: .42, L: 25, per: 11, behind: .4, cols: [[62, 80, 42], [74, 92, 48], [50, 66, 36], [90, 102, 54]] });
     S('lfOlive', { twig: [122, 116, 100], tw: 3.5, dep: 2, kids: 6, kind: 'oval', w: .2, L: 24, per: 7, cols: [[96, 108, 76], [120, 130, 100], [78, 92, 62], [138, 146, 118]] });
     S('lfMetro', { twig: [104, 92, 78], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .5, L: 20, per: 11, behind: .45, cols: [[66, 84, 52], [82, 98, 64], [54, 70, 44], [112, 122, 96]] });
@@ -217,7 +217,7 @@ const Plants = {}; window.Plants = Plants;
     const leafy = s.cells[0].startsWith('lf'), nl = leafy ? 300 : 170, ns = leafy ? 84 : 64, grow = pow(s.n / nl, .42), more = pow(nl / ns, .36); // the first nl cards make the simple model: with distance they grow while the others shrink away one after the other
     for (let i = 0; i < s.n; i++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]);
       const a = R() * 6.28, [u, w] = frame(e), side = [0, 1, 2].map(k => u[k] * cos(a) + w[k] * sin(a)), L = s.size * (.78 + R() * .44), b = add(p, e, -L * .16), tipP = add(b, e, L), mid = add(b, e, L / 2), q0 = add(b, e, L * .6), lb = N.lobes && N.lobes.reduce((a, c) => { const d = hypot(q0[0] - c.x, q0[1] - c.y, q0[2] - c.z) / c.r; return d < a[0] ? [d, c] : a; }, [9, null]), lo1 = lb ? [q0[0] - lb[1].x, q0[1] - lb[1].y, q0[2] - lb[1].z].map(v => v / lb[1].r) : null,
-      n0 = lb ? norm(add(add(add(out, [0, 1, 0], .35), lo1, .95), e, .2)) : norm(add(add(out, [0, 1, 0], .3), e, .25)), f = flex(p), f1 = min(1, flex(tipP) + .12), wide = leafy ? .98 : .92, k1 = shade(q0) * (.8 + R() * .28) * (lb ? mix(.50, 1.12, smooth(.25, 1.15, lb[0])) * mix(.74, 1.1, smooth(-.9, .7, lo1[1])) : 1), yg = lb ? (R() - .45) * .5 + smooth(.6, 1.2, lb[0]) * .22 : 0, k = lb ? [k1 * (1 + yg * .34), k1 * (1 + yg * .10), k1 * (1 - yg * .30)] : k1, cell = s.cells[i % s.cells.length];
+      n0 = lb ? norm(add(add(add(out, [0, 1, 0], .35), lo1, .95), e, .2)) : norm(add(add(out, [0, 1, 0], .3), e, .25)), f = flex(p), f1 = min(1, flex(tipP) + .12), wide = leafy ? .98 : .92, k1 = shade(q0) * (.8 + R() * .28) * (lb ? mix(.50, 1.12, smooth(.25, 1.15, lb[0])) * mix(.74, 1.1, smooth(-.9, .7, lo1[1])) : 1), yg = lb ? (R() - .45) * .5 + smooth(.6, 1.2, lb[0]) * .22 : 0, k = lb ? [k1 * (1 + yg * .20), k1 * (1 + yg * .07), k1 * (1 - yg * .16)] : k1, cell = s.cells[i % s.cells.length];
       hi.k = [...mid, i < nl ? 1 - grow : .02 + .88 * (i - nl) / (s.n - nl)]; hi.card(b, e, side, L, L * wide, cell, k, n0, f, f1); if (i >= nl) continue; const L1 = L * grow, L2 = L1 * more; lo.k = [...mid, i < ns ? 1 - more : .02 + .88 * (i - ns) / (nl - ns)]; lo.card(add(mid, e, -L1 / 2), e, side, L1, L1 * wide, cell, k, n0, f, f1); if (i < ns) low.card(add(mid, e, -L2 / 2), e, side, L2, L2 * wide, cell, k, n0, f, f1); } hi.k = lo.k = null;
     return { art: low, hi, lo, low, h: s.h, r: s.r + s.size * .4, y0: s.y0, bark: s.bark };
   }
@@ -336,7 +336,7 @@ const Plants = {}; window.Plants = Plants;
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
       #endif
       plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
-      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.42, 0.50, 0.04) * plLeaf * b * b; // lit from behind: warmer and brighter
+      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.30, 0.38, 0.06) * plLeaf * b * b; // lit from behind: warmer and brighter
     }`;
   // leaves scatter light round their edges and let some through
   const LAMBERT = `
@@ -347,6 +347,7 @@ const Plants = {}; window.Plants = Plants;
       dAlpha = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};
       #ifndef SHADOW_PASS
         dAlpha = clamp((dAlpha - 0.5) / max(fwidth(dAlpha), 0.0001) + 0.5, 0.0, 1.0); // sharp edge one pixel wide, softened by coverage
+        ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(dFdx(vPositionW), dFdy(vPositionW)), vw = vPositionW - view_position; dAlpha *= smoothstep(0.10, 0.34, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= clamp(vPl.w + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.25, 0.0, 1.0); // coverage has four steps: a little noise fills in between them, so a tree turns glassy instead of dotted' : ''}
       #endif
     }`;
@@ -362,7 +363,7 @@ const Plants = {}; window.Plants = Plants;
   let S = null; // everything update() needs
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, 1.02, -.10], M: [['M1', 'M2'], 1, 1.0, -.06], B: [['B1', 'B2'], 1, 1.0, -.03], T: [['B1', 'B2'], .85, .92, -.08], V: [['V'], 1, .98, -.06], X: [['X'], 1, .96, -.08], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .62, -.1] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .78, -.10], F: [['F1', 'F2'], 1, 1.02, -.16], M: [['M1', 'M2'], 1, 1.0, -.12], B: [['B1', 'B2'], 1, 1.0, -.12], T: [['B1', 'B2'], .85, .92, -.15], V: [['V'], 1, .98, -.06], X: [['X'], 1, .96, -.08], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .62, -.1] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
@@ -454,7 +455,7 @@ const Plants = {}; window.Plants = Plants;
     yield; for (let i = 0; i < marks.length; i += 3) { const B = buf('leaf', marks[i], marks[i + 2]), k = B.v(marks[i], marks[i + 1], marks[i + 2], 0, 1, 0, 0, 0, [0, 0, 0]); B.i.push(k, k, k); }
 
     // ----- materials and instanced meshes
-    const mat = material('foliage', atlas, { gloss: .34, vc: 1, vec: 3, inst: TREE_INST, pos: TREE_POS, leaf: `step(${(BX / AW).toFixed(4)}, vUv0.x)`, fade: 1 });
+    const mat = material('foliage', atlas, { gloss: .34, vc: 1, vec: 3, inst: TREE_INST, pos: TREE_POS, leaf: `step(${(BX / AW).toFixed(4)}, vUv0.x)`, fade: 2 });
     const uv = 'vec2 getUv0() { return plUv; }', nv = n => `mat3 dNormalMatrix; vec3 getNormal() { dNormalMatrix = mat3(1.0); return ${n}; }`;
     const far = material('trees-far', farTex, { gloss: .2, vec: 2, inst: FAR_INST, pos: FAR_POS, leaf: '1.0', fade: 1, uv, normal: nv('plN') });
     const lawn = material('lawn', atlas, { gloss: .22, vec: 1, inst: GRASS_INST, pos: GRASS_POS, leaf: '1.0', vc: 1, uv: 'vec2 getUv0() { return plUv + vertex_texCoord0 * pl_cell.z * vec2(1.0, 3.0); }', normal: nv('normalize(vec3(vertex_normal.x * 0.3, 1.0, vertex_normal.z * 0.3))') });
