@@ -79,7 +79,7 @@ const Ground = {}; window.Ground = Ground;
     const a = SX.find(s => x > s[1] && x < s[2]), b = x < 292 && SZ.find(s => z > s[1] && z < s[2]); if (a && b) return (AGE[a[0]] + AGE[b[0]]) / 2 * (.93 + .12 * hash(a[0], b[0]));
     if (a) { const k = CUTX[a[0]].filter(c => c < z).length; return AGE[a[0]] * (.88 + .26 * hash(a[0] * 7, k)); } if (b) { const k = CUTZ[b[0]].filter(c => c < x).length; return AGE[b[0]] * (.88 + .26 * hash(b[0] * 5, k)); } return 0;
   };
-  const ASPH = [109, 108, 107], tint = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
+  const ASPH = [117, 117, 118], tint = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
   const soft = (x, z) => 1.02 + .10 * Math.sin(x * .021 + z * .013 + 1.3) + .07 * Math.sin(z * .037 - x * .017); // off the grid and in the alleys: no hard joins
   const asphalt = (x, z) => tint(ASPH, region(x, z) || soft(x, z));
 
@@ -319,7 +319,7 @@ const Ground = {}; window.Ground = Ground;
     const surveyed = []; for (const k in SURVEY) {
       const V = SURVEY[k], at = V.at, st = V.path ? 9 : 24, ok = (a, b) => isRoad((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), line = (c, L, w, wr, off = 0) => spread(L, st, (p, q, o0, o1) => { const a = at(p[0], p[1] + off), b = at(q[0], q[1] + off); if (ok(a, b)) mark(c, a, b, w, wr, o0, o1, 'lines'); }), dash = (c, L, w, len, step, off = 0) => { for (let i = 1; i + 3 < L.length; i += 2) for (let s = L[i] + 1; s + len < L[i + 2]; s += step) { const o = t => L[i + 1] + (L[i + 3] - L[i + 1]) * (t - L[i]) / (L[i + 2] - L[i]) + off, a = at(s, o(s)), b = at(s + len, o(s + len)); if (ok(a, b)) mark(c, a, b, w, .32 + .2 * hash(s * 7, L[i]), 0, 0, 'lines'); } };
       for (const l of V.L) { const y = l[0], P = l.slice(1); if (y === 'd') dash(1, l, .12, 2.9, 9.8); else if (y === 'o') dash(1, l, .14, .75, 4.6); else if (y === 'w') line(1, P, .13, .30 + .12 * hash(P[0], P[1] * 10)); else if (y === 'B') line(1, P, .3, .3); else if (y === 'y') { line(2, P, .1, .30, -.12); line(2, P, .1, .30, .12); } else { const g = y === 'Y' ? 1 : -1; line(2, P, .1, .32, -.12 * g); dash(2, l, .1, 2.4, 6.2, .12 * g); } }
-      const area2 = (c, s0, s1, o0, o1, wr = .34) => { for (let s = s0; s < s1 - .01; s += 24) { const e = Math.min(s1, s + 24), a = at(s, (o0 + o1) / 2), b = at(e, (o0 + o1) / 2); if (ok(a, b)) mark(c, a, b, o1 - o0, wr, s > s0, e < s1, 'colour lanes'); } };
+      const area2 = (c, s0, s1, o0, o1, wr = .42) => { for (let s = s0; s < s1 - .01; s += 24) { const e = Math.min(s1, s + 24), a = at(s, (o0 + o1) / 2), b = at(e, (o0 + o1) / 2); if (ok(a, b)) mark(c, a, b, o1 - o0, wr, s > s0, e < s1, 'colour lanes'); } };
       for (const g of V.G || []) area2(3, ...g); for (const g of V.R || []) area2(4, ...g, .40); for (const [c, s0, s1, step, len, o0, o1] of V.T || []) for (let s = s0; s < s1; s += step) area2(c === 'g' ? 3 : 4, s, s + len, o0, o1, .40); for (const [w, ...P] of V.Gp || []) spread(P, 9, (p, q, o0, o1) => { const a = at(...p), b = at(...q); if (ok(a, b)) mark(3, a, b, w, .36, o0, o1, 'colour lanes'); });
       for (const t of V.tri || []) shape(4, [at(t[0], t[1]), at(t[2], t[3]), at(t[4], t[5])], .40);
       for (const [s, o0, o1] of V.M || []) { const a = at(s, o0), b = at(s, o1); if (ok(a, b)) mark(1, a, b, .32, .42, 0, 0, 'stop bars'); surveyed.push([s, (o0 + o1) / 2]); }
@@ -447,7 +447,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     yield; for (const [x, z] of Ground.stops) for (let i = 0; i < 4; i++) { const r = rr(.25, .8), a = x + rr(-.7, .7), b = z + rr(-.7, .7); wear([[a - r, b - r], [a - r, b + r], [a + r, b + r], [a + r, b - r]], .013, (u, v) => [(u - a) / r, (v - b) / r, r, 0], 4, rr(.3, .75), 'oil'); }
     const along = (ax, k, a, b, lo, hi, f) => { for (let s = lo; s < hi; s += rr(9, 19)) { if ((ax === 'x' ? SX : SZ).some(q => s > q[1] - 2 && s < q[2] + 2)) continue; const o = rr(a + 1.4, b - 1.4); f(ax === 'x' ? s : o, ax === 'x' ? o : s, ax === 'x' ? [1, 0] : [0, 1], AGE[k]); } };
     const work = (x, z, t, age) => { const p = [-t[1], t[0]], q = rand(), n = age < .9 ? .35 : 1; if (rand() > n) return; // utility cuts, trenches along and across, sealed and open cracks
-      if (q < .20) patch(x, z, t, rr(.9, 2.2), rr(1.2, 3.6), rr(.72, .92)); else if (q < .26) patch(x, z, t, rr(.8, 1.6), rr(1, 2), rr(1.10, 1.25)); else if (q < .38) patch(x, z, t, rr(.55, .8), rr(12, 34), rr(.74, .9)); else if (q < .47) patch(x, z, p, rr(.55, .85), rr(4, 8.5), rr(.74, .92)); else if (q < .66) wander(x, z, Math.atan2(t[1], t[0]) + (rand() < .3 ? 1.57 : 0), 6 + rand() * 12 | 0, rr(.5, .9), .042, 3, rr(.4, .75)); else if (q < .84) wander(x, z, rand() * 6.28, 5 + rand() * 9 | 0, .35, .05, 7, rr(.5, .9), .8); };
+      if (q < .20) patch(x, z, t, rr(.9, 2.2), rr(1.2, 3.6), rr(.72, .92)); else if (q < .26) patch(x, z, t, rr(.8, 1.6), rr(1, 2), rr(1.10, 1.25)); else if (q < .38) patch(x, z, t, rr(.55, .8), rr(8, 24), rr(.84, .95)); else if (q < .47) patch(x, z, p, rr(.55, .85), rr(4, 8.5), rr(.80, .94)); else if (q < .66) wander(x, z, Math.atan2(t[1], t[0]) + (rand() < .3 ? 1.57 : 0), 10 + rand() * 14 | 0, rr(.35, .7), .017, 3, rr(.45, .8), .75); else if (q < .84) wander(x, z, rand() * 6.28, 6 + rand() * 11 | 0, .33, .04, 7, rr(.5, .9), 1.0); };
     yield; for (const [k, a, b] of SX) for (let i = 0; i < 2; i++) along('z', k, a, b, -286, 300, work); for (const [k, a, b] of SZ) for (let i = 0; i < 2; i++) along('x', k, a, b, -338, 286, work);
     yield; for (const L of lanes) if (/King|Bryant|Brannan|Townsend/.test(L.st)) walkLine(L.P, 23, (x, z, t) => { if (x > 296 && rand() < .75) work(x + rr(-1, 1), z + rr(-1, 1), t, 1); });
     yield; for (const [, W] of d.names) for (const l of W) { const P = []; for (let i = 0; i < l.length; i += 2) P.push([C(l[i]), C(l[i + 1])]); walkLine(P, 14, (x, z, t) => { if (!inPlay(x, z) || !isRoad(x, z) || region(x, z) || track(x, z) > 0 && nearRun(x, z, 1)) return; if (x > 300 && laneG.at(x, z).length) return; if (rand() < .8) work(x + rr(-1.5, 1.5), z + rr(-1.5, 1.5), t, 1.2); }); }
@@ -509,9 +509,10 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     vec3 asphalt(vec2 p, vec3 tone) {
       vec4 a = texture2D(gd_noise, p * 0.0107), b = texture2D(gd_noise, p.yx * 0.043 + 0.31);
       vec4 s = texture2D(gd_road, p / 6.0), t = texture2D(gd_road, mat2(0.8, 0.6, -0.6, 0.8) * p / 6.9 + 0.37); s = mix(s, t, smoothstep(0.42, 0.58, b.g));
-      vec4 c = texture2D(gd_noise, p * 0.19 + 0.17); float m = 1.0 + (a.r - 0.5) * 0.46 + (b.r - 0.5) * 0.36 + (c.b - 0.5) * 0.14; m *= 1.0 - 0.14 * smoothstep(0.55, 0.70, a.g + (b.b - 0.5) * 0.3); m *= 1.0 - 0.26 * smoothstep(0.66, 0.80, c.g + (b.b - 0.5) * 0.25); m *= 1.0 + 0.16 * smoothstep(0.62, 0.78, c.r) * smoothstep(0.45, 0.6, b.b); // old paving: spills, dry pale scuffs, places that never quite dry
+      vec4 c = texture2D(gd_noise, p * 1.31 + 0.17); // stones and the holes between them, a few millimetres each: what the eye reads as asphalt from the driver's seat. Dry paving is even over metres
+      float m = (1.0 + (a.r - 0.5) * 0.18 + (b.r - 0.5) * 0.14) * (1.0 + (c.a - 0.5) * 0.34 + (c.b - 0.5) * 0.20); m *= 1.0 - 0.13 * smoothstep(0.70, 0.82, a.g + (b.b - 0.5) * 0.3); // and here and there an old spill
       gN = vec3(s.g - 0.5, 0.0, s.b - 0.5) * 1.5; gG = s.a * 0.62 + 0.10 * a.g; float l = s.r * 2.0;
-      return tone * mix(1.0, l * l * 0.9 + 0.1, 0.62) * m * mix(vec3(1.03, 1.0, 0.96), vec3(0.98, 1.0, 1.02), b.g);
+      return tone * mix(1.0, l * l * 0.9 + 0.1, 0.80) * m * mix(vec3(1.03, 1.0, 0.96), vec3(0.98, 1.0, 1.02), b.g);
     }`;
   const ROAD = HEAD + ASPHALT + `
     void getAlbedo() {
@@ -524,7 +525,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         if (k > 2.5) { float o = abs(u.x - W * 0.5); float t = exp(-pow((o - 0.8) / 0.32, 2.0)) * step(1.9, W) ; wear += t * 0.16; }
         float worn = h.b * 0.40 + f.b * 0.32 + g.r * 0.34, film = smoothstep(wear - 0.10, wear + 0.10, worn + 0.03) ; film = mix(film, 0.86 - wear * 0.55, smoothstep(0.004, 0.03, max(fw.x, fw.y)));
         float cover = inside * film * (0.95 - wear * 0.14);
-        vec3 ink = k < 1.5 ? vec3(0.70, 0.69, 0.65) : k < 2.5 ? vec3(0.72, 0.42, 0.055) : k < 3.5 ? vec3(0.060, 0.255, 0.115) : vec3(0.36, 0.060, 0.040);
+        vec3 ink = k < 1.5 ? vec3(0.70, 0.69, 0.65) : k < 2.5 ? vec3(0.72, 0.42, 0.055) : k < 3.5 ? vec3(0.150, 0.285, 0.140) : vec3(0.42, 0.045, 0.045);
         ink *= 0.80 + 0.22 * g.b + 0.12 * (h.a - 0.5); vec3 grit = c / max(vec3(0.02), vVertexColor.rgb); ink *= mix(vec3(1.0), grit, 0.35);
         c = mix(c, ink, cover); c *= 1.0 - 0.18 * cover * (1.0 - smoothstep(0.0, 0.012, min(ex, ey))) ; gN *= 1.0 - 0.45 * cover; gG = mix(gG, 0.34, cover);
       #endif
@@ -602,7 +603,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     varying vec4 vU; varying vec4 vC; varying vec3 vP; uniform sampler2D gd_noise; uniform vec3 view_position;
     void main(void) {
       float k = floor(vC.a * 255.0 + 0.5), s = vC.r, m = 1.0, far = length(vP - view_position); vec2 p = vP.xz; vec4 a = texture2D(gd_noise, p * 0.19), b = texture2D(gd_noise, p * 0.9 + 0.3), l = texture2D(gd_noise, vec2(vU.x * 0.35, vU.y * 0.012));
-      if (k < 1.5) { float o = abs(vU.x), tr = exp(-pow((o - 0.80) / 0.27, 2.0)), oil = exp(-pow(vU.x / 0.36, 2.0)), e = 1.0 - smoothstep(1.2, 1.5, o); m = 1.0 - e * s * (tr * (0.08 + 0.22 * l.r + 0.35 * max(0.0, s - 0.8)) + oil * (0.08 + 0.42 * a.r * l.g)); }
+      if (k < 1.5) { float o = abs(vU.x), tr = exp(-pow((o - 0.80) / 0.27, 2.0)), oil = exp(-pow(vU.x / 0.36, 2.0)), e = 1.0 - smoothstep(1.2, 1.5, o); m = 1.0 - e * s * (oil * (0.05 + 0.26 * l.g * l.g + 0.5 * max(0.0, s - 0.8)) - tr * (0.03 + 0.07 * l.r)); }
       else if (k < 2.5) { float r = min(min(vU.x, vU.z - vU.x), min(vU.y, vU.w - vU.y)) + (b.b - 0.5) * 0.02, w = max(0.035, fwidth(vU.x)); m = s * 2.0 * (0.94 + 0.12 * a.b); m = mix(m, 0.72, (1.0 - smoothstep(w * 0.7, w * 1.3, r)) * min(1.0, 0.05 / w)); }
       else if (k < 3.5) { float o = abs(vU.x) / vU.z + (b.b - 0.5) * 0.5; float w = fwidth(o); m = 1.0 - 0.52 * s * (1.0 - smoothstep(0.65 - w * 0.5, 1.0 + w, o)) / (1.0 + w); }
       else if (k < 4.5) { float r = length(vU.xy) + (a.b - 0.5) * 0.5; m = 1.0 - s * 0.55 * (1.0 - smoothstep(0.1, 0.9, r)); }
