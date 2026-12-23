@@ -363,7 +363,7 @@ const Plants = {}; window.Plants = Plants;
   let S = null; // everything update() needs
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .78, -.10], F: [['F1', 'F2'], 1, 1.02, -.16], M: [['M1', 'M2'], 1, 1.0, -.12], B: [['B1', 'B2'], 1, 1.0, -.12], T: [['B1', 'B2'], .85, .92, -.15], V: [['V'], 1, .98, -.06], X: [['X'], 1, .96, -.08], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .62, -.1] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .78, -.10], F: [['F1', 'F2'], 1, 1.22, -.14], M: [['M1', 'M2'], 1, 1.0, -.12], B: [['B1', 'B2'], 1, 1.0, -.12], T: [['B1', 'B2'], .85, .92, -.15], V: [['V'], 1, .98, -.06], X: [['X'], 1, .96, -.08], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .62, -.1] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
@@ -479,7 +479,7 @@ const Plants = {}; window.Plants = Plants;
     Plants.stats = { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, tB - tA, performance.now() - tB].map(Math.round) };
   };
   // sky.js calls this once its ambient light is in place: the sky shines through a leaf from the other side too
-  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 0.8 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
+  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 1.2 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
