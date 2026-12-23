@@ -39,6 +39,13 @@ vec3 finish(vec3 c, vec3 d, float dist, float strength) { // haze, tone curve, a
 void main() { vP = vertex_position; gl_Position = farClip(vP); }`;
   const WATER_FS = `varying vec3 vP;${SKY}
 uniform sampler2D uWave; uniform sampler2D uShore; uniform vec4 uBox; uniform float uT; uniform vec3 uBody; uniform float uChop;
+// the bridge in the water: where the mirrored ray crosses the plane of the bridge, is there roadway, truss or tower? It gets as soft as the water is rough, so chop breaks it into streaks
+float mirrored(vec2 p, vec3 R, float sg) {
+  vec2 n = vec2(.0848, .9964), a = vec2(.9964, -.0848), o = vec2(1006.5, -346.5) - p; float dn = dot(R.xz, n); if (abs(dn) < .02) return 0.0;
+  float t = dot(o, n) / dn; if (t < 0.0 || t > 4000.0) return 0.0; float s = dot(R.xz * t - o, a), y = R.y * t, b = 1.5 + sg * t * .10, road = 55.5 + min(max(s, -255.0) * .029, 26.0);
+  float deck = smoothstep(-b, b, y - road + 10.7) * smoothstep(-b, b, road + 1.0 - y) * .8 * smoothstep(-260.0, -250.0, s); vec2 q = abs(vec2(s) - vec2(356.0, 1060.0)); float tow = max(1.0 - smoothstep(3.0, 6.0 + b, q.x), 1.0 - smoothstep(3.0, 6.0 + b, q.y)) * (1.0 - smoothstep(-b, b, y - 146.0)); tow = max(tow, (1.0 - smoothstep(4.0, 7.0 + b, abs(s))) * (1.0 - smoothstep(-b, b, y - 46.0)));
+  return max(deck, tow) * (1.0 - smoothstep(1200.0, 3600.0, t));
+}
 // slopes in rg, squared slope in b: the mip chain keeps the variance that distance filters out, so far waves turn into roughness instead of shimmer
 void layer(vec2 uv, vec2 r, float w, inout vec2 s, inout float v) {
   vec3 t = texture2D(uWave, uv).rgb; vec2 q = t.rg * 2.0 - 1.0; v += w * w * max(t.b * 2.0 - dot(q, q), 0.0);
@@ -58,11 +65,12 @@ void main() {
   // far away the eye meets the wave faces that lean toward it
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
   float c = max(dot(N, V), .02), sg = sqrt(v), F = .02 + .98 * pow(1.0 - c, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
-  vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), .25); // a rough surface mixes in light from lower down
+  vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.25, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
   vec3 body = uBody * (sky_sunRGB * sky_sun.y + sky_amb) * mix(.72, 1.0, sh.r) * (1.0 + .7 * dot(s, V.xz) + patchy * .12);
   vec3 col = mix(body, sky, F);
   vec3 H = normalize(V + sky_sun.xyz); vec2 hs = -H.xz / max(H.y, .05) - vec2(s.x, s.y); float gv = v + .0016; // sun glitter: chance that a facet has the mirror slope
   float g = exp(-dot(hs, hs) / (2.0 * gv)) / (6.283 * gv) / max(4.0 * c * pow(H.y, 4.0), .04); col += sky_sunRGB * min(g * .0628, 12.0) * (1.0 - sh.g);
+  float lap = smoothstep(.085, .0, sh.r + .05 * patchy) * smoothstep(.56, .74, texture2D(uWave, p * .31 + uT * vec2(.03, -.02)).a * .6 + texture2D(uWave, p.yx * .083 - uT * .012).a * .5); col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45); // thin lace of foam where it slaps at walls and piles
   col *= mix(1.0, .22, sh.g);
   gl_FragColor = vec4(finish(col, d, dist, 1.0), 1.0);
 }`;
@@ -148,7 +156,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const seg = [[0, 55.8, W2, 139.6], [W2, 139.6, W3, 153], [W3, 153, W4 - 14, 87], [W4 + 14, 87, W5, 153], [W5, 153, W6, 139.6], [W6, 139.6, END, 62]].find(g => s <= g[2]) || [W6, 139.6, END, 62], t = clamp((s - seg[0]) / (seg[2] - seg[0]), 0, 1), L = seg[2] - seg[0]; return lerp(seg[1], seg[3], t) - 4 * SAG * (L / MAIN) ** 2 * t * (1 - t);
   };
   function bridge() {
-    const S = newBuf(), L = newBuf(), steel = [143, 150, 154], dark = [118, 125, 129], deck = [120, 122, 122], conc = [160, 157, 149], under = [104, 109, 112], HW = 10.05, DEP = 10.7, PAN = 9.2;
+    const S = newBuf(), L = newBuf(), steel = [112, 121, 128], dark = [90, 98, 104], deck = [120, 122, 122], conc = [160, 157, 149], under = [104, 109, 112], HW = 10.05, DEP = 10.7, PAN = 9.2;
     const sect = (s0, s1, u0, u1, a, b, col, bot = col) => { // slab from s0 to s1 between two offsets below the roadway
       const y0 = road(s0), y1 = road(s1), P = (s, y, u, v) => at(s, u, y + v); Q(S, P(s0, y0, u1, b), P(s1, y1, u1, b), P(s1, y1, u0, b), P(s0, y0, u0, b), col); Q(S, P(s0, y0, u0, a), P(s1, y1, u0, a), P(s1, y1, u1, a), P(s0, y0, u1, a), bot);
       Q(S, P(s0, y0, u1, a), P(s1, y1, u1, a), P(s1, y1, u1, b), P(s0, y0, u1, b), col); Q(S, P(s1, y1, u0, a), P(s0, y0, u0, a), P(s0, y0, u0, b), P(s1, y1, u0, b), col);
@@ -160,7 +168,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     // main cables with their hangers, one pair of rope groups per panel
     for (const u of [-HW, HW]) {
       const pts = [], add = (a, b, k) => { for (let i = 0; i < k; i++) pts.push([lerp(a, b, i / k), lerp(a, b, (i + 1) / k)]); }; add(0, W2, 12); add(W2, W3, 26); add(W3, W4 - 14, 12); add(W4 + 14, W5, 12); add(W5, W6, 22); add(W6, END, 8);
-      for (const [a, b] of pts) line(L, at(a, u, cable(a + 1e-6)), at(b, u, cable(b)), .40, [146, 152, 155]); line(L, at(START, u, road(START) - 9), at(0, u, 55.8), .40, dark);
+      for (const [a, b] of pts) line(L, at(a, u, cable(a + 1e-6)), at(b, u, cable(b)), .40, [118, 126, 131]); line(L, at(START, u, road(START) - 9), at(0, u, 55.8), .40, dark);
       for (let s = PAN; s < END; s += PAN) { if (Math.abs(s - W4) < 24 || TOP.some(t => Math.abs(s - t[0]) < 5)) continue; const y = cable(s), r = road(s); if (y > r + 1.6) line(L, at(s, u, y), at(s, u, r + .8), .10, [150, 156, 158]); }
     }
     // steel towers: two battered legs of stepped, cross-shaped section, X-braced
@@ -239,7 +247,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });
-    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.046, .070, .060]); wm.setParameter('uChop', .62); wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
+    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.043, .083, .080]); wm.setParameter('uChop', .62); wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
     const mesh = (B, m, name, bucket) => { const g = new pc.Mesh(dev), n = B.p.length / 3; g.setPositions(B.p.view); if (B.n.length) g.setNormals(B.n.view); if (B.t.length) g.setUvs(0, B.t.view); if (B.c.length) g.setColors32(B.c.view); g.setIndices(n > 65535 ? new Uint32Array(B.i) : new Uint16Array(B.i)); g.update(pc.PRIMITIVE_TRIANGLES); const mi = new pc.MeshInstance(g, m); if (bucket !== undefined) mi.drawBucket = bucket; const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); root.addChild(e); stats.tris += B.i.length / 3; stats.draws++; stats[name] = B.i.length / 3; return mi; };
     // beyond the far plane the engine would cull these, so test only the direction
     const f0 = new pc.Vec3(), facing = (cx, cz, r) => camera => { const n = camera._node || camera.node; if (!n) return true; const p = n.getPosition(), f = n.forward, dx = cx - p.x, dz = cz - p.z; return dx * f.x + dz * f.z > -r; };
@@ -256,7 +264,14 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const many = (B, m, n, name, aabb, dynamic, shared) => { const data = new Float32Array(n * 16), vb = new pc.VertexBuffer(dev, fmt, n, { usage: dynamic ? pc.BUFFER_DYNAMIC : pc.BUFFER_STATIC, data }), mi = shared ? new pc.MeshInstance(shared, m) : City.meshFrom(B, m); mi.setInstancing(vb, true); mi.fixed = aabb; /* the box round all of them, for main.js */ mi.instancingCount = n; mi.setCustomAabb(aabb); const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: true }); root.addChild(e); stats.tris += B.i.length / 3 * n; stats.draws++; stats[name] = B.i.length / 3 * n; return { data, vb, mi, e }; };
     yield; const boats = [], bm = base(.62, 0), HB = new pc.BoundingBox(new pc.Vec3(560, LV + 7, 430), new pc.Vec3(190, 12, 190));
     [[0, '#27466f'], [0, '#7d2f2c'], [0, '#2f5b4a'], [1, '#27466f']].forEach(([motor, cover], v) => { const list = SLIPS.filter((s, i) => s[4] === motor && (motor || i % 5 < 3 === (v === 0) && (v === 0 || i % 2 === v - 1))); if (list.length) boats.push({ list, ...many(boatMesh(motor, cover), bm, list.length, 'boats' + v, HB, true) }); });
-    const bob = t => { boats.forEach((g, q) => { g.list.forEach((s, i) => { const k = s[3] / 12, p = i * 2.4 + q; R.setFromEulerAngles(Math.sin(t * .9 + p) * .5, s[2] * 57.2958, Math.sin(t * .67 + p * 1.7) * 1.3); P3.set(s[0], LV + .02 + Math.sin(t * .8 + p) * .035, s[1]); S3.set(k, k, k); M.setTRS(P3, R, S3); g.data.set(M.data, i * 16); }); g.vb.setData(g.data); }); };
+    const bob = t => { boats.forEach((g, q) => { if (g.still) return; g.list.forEach((s, i) => { const k = s[3] / 12, p = i * 2.4 + q; R.setFromEulerAngles(Math.sin(t * .9 + p) * .5, s[2] * 57.2958, Math.sin(t * .67 + p * 1.7) * 1.3); P3.set(s[0], LV + .02 + Math.sin(t * .8 + p) * .035, s[1]); S3.set(k, k, k); M.setTRS(P3, R, S3); g.data.set(M.data, i * 16); }); g.vb.setData(g.data); }); };
+    yield; { // the rest of the marina: light hulls with mast and furled sail, 30 triangles each, along the seven docks (OpenStreetMap); which berths are taken is invented. Street view, April 2025: hardly a gap
+      let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, L = [], B = new City.Buf(), H = City.kit ? City.kit.H : null, w = [236, 236, 230], q = (a, b, c, e, col) => B.quad(a, b, c, e, col), cv = [48, 72, 108], al = [186, 190, 190], gl = [58, 66, 72], dk = [206, 202, 190];
+      const S = [[0, 5.9], [1.5, 2.2], [1.72, -1.2], [1.35, -5.6]], y = [1.25, 1.05, .95, .95]; for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const [a, z0] = S[i], [b, z1] = S[i + 1], p = [[a * s, y[i], z0], [b * s, y[i + 1], z1], [b * .8 * s, -.1, z1], [a * .8 * s, -.1, z0 - (i ? 0 : .7)]]; s > 0 ? q(p[3], p[2], p[1], p[0], w) : q(p[0], p[1], p[2], p[3], w); } q([-1.35, .95, -5.6], [1.35, .95, -5.6], [1.08, -.1, -5.6], [-1.08, -.1, -5.6], w); q([-1.5, 1.05, 2.2], [1.5, 1.05, 2.2], [0, 1.25, 5.9], [0, 1.25, 5.9], dk); q([-1.35, .95, -5.6], [1.35, .95, -5.6], [1.72, 1, -1.2], [-1.72, 1, -1.2], dk); q([-1.72, 1, -1.2], [1.72, 1, -1.2], [1.5, 1.05, 2.2], [-1.5, 1.05, 2.2], dk);
+      q([-1, 1.55, -2.4], [1, 1.55, -2.4], [.7, 1.45, 1.6], [-.7, 1.45, 1.6], w); for (const s of [-1, 1]) s > 0 ? q([1.05, 1, -2.4], [.8, 1, 1.9], [.7, 1.45, 1.6], [1, 1.55, -2.4], gl) : q([-.8, 1, 1.9], [-1.05, 1, -2.4], [-1, 1.55, -2.4], [-.7, 1.45, 1.6], gl);
+      for (const [a, c] of [[.1, 0], [0, .1]]) for (const s of [-1, 1]) q([-a * s, 1, .6 - c * s], [a * s, 1, .6 + c * s], [a * s * .7, 15.4, .6 + c * s * .7], [-a * s * .7, 15.4, .6 - c * s * .7], al); for (const s of [-1, 1]) q([.17 * s, 2.05, .5 * -s * -1], [.17 * s, 2.05, -4.2], [.02 * s, 2.6, -4.2], [.02 * s, 2.6, .5], cv), q([.02 * s, 2.6, .5], [.02 * s, 2.6, -4.2], [.17 * s, 2.05, -4.2], [.17 * s, 2.05, .5], cv);
+      for (let k = 0; k < 7; k++) { const t = k / 6, a = [484 + (314 - 484) * t, 284 + (484 - 284) * t], b = [671 + (464 - 671) * t, 444 + (612 - 444) * t], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; for (const s of [-1, 1]) for (let e = 9; e < l - 6; e += 5.3 + rnd() * .9) { const len = 9.5 + rnd() * 4, o = s * (len / 2 + 1.7), x = a[0] + u[0] * e + u[1] * o, z = a[1] + u[1] * e - u[0] * o; if (rnd() > (z > 440 ? .45 : .74) || SLIPS.some(p => Math.hypot(p[0] - x, p[1] - z) < 8 && Math.abs((p[0] - x) * u[0] + (p[1] - z) * u[1]) < 4.3) || !wetAt(d, x, z)) continue; L.push([x, z, Math.atan2(u[1] * s, -u[0] * s) + (rnd() < .8 ? 0 : Math.PI), len]); } }
+      if (L.length) { const g = many(B, bm, L.length, 'slim', HB, false); L.forEach((s, i) => { const k = s[3] / 12; R.setFromEulerAngles(0, s[2] * 57.2958, 0); P3.set(s[0], LV + .02, s[1]); S3.set(k, k * (.86 + .3 * ((i * 37 % 11) / 11)), k); M.setTRS(P3, R, S3); g.data.set(M.data, i * 16); }); g.vb.setData(g.data); g.still = 1; boats.push({ ...g, list: [] }); } }
     yield; { // timber fender piles along the pier decks, and guide piles beside the marina fingers
       const at = [], C = v => v / 100, box = [380, 1240, -456, 440]; for (const L of d.shore || []) for (let i = 0; i + 3 < L.length; i += 2) { const x1 = C(L[i]), z1 = C(L[i + 1]), x2 = C(L[i + 2]), z2 = C(L[i + 3]), l = Math.hypot(x2 - x1, z2 - z1), nx = (z2 - z1) / l, nz = -(x2 - x1) / l; for (let q = Math.min(2.5, l / 2); q < l; q += 7.5) for (const g of [-1, 1]) { const x = x1 + (x2 - x1) * q / l + nx * g * .32, z = z1 + (z2 - z1) * q / l + nz * g * .32; if (x < box[0] || x > box[1] || z < box[2] || z > box[3] || x < coast(z) + 38 || !wetAt(d, x + nx * g * 2.2, z + nz * g * 2.2)) continue; at.push([x, z, City.h(x, z) - LV - .25 + .25 * Math.sin(q * 7 + i), .17]); } }
       SLIPS.forEach(([x, z, a, l], i) => { if (i % 2) at.push([x + Math.cos(a) * l * .2, z - Math.sin(a) * l * .2, 3.4, .16]); });
