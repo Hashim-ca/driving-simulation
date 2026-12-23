@@ -6,7 +6,7 @@
   const PEOPLE = META.length, MODELS = window.MODELS || {};
   let app, city, cam, sun, player, car, wheels = [], state = 'load', camMode = 0, muted = store.get('soma-mute') === '1', last = 0, acc = 0, alpha = 1;
   const input = { steer: 0, gas: 0, brake: 0, hand: 0 }, keys = {}, P = { x: 0, z: 0, yaw: 0, speed: 0 }, models = {}, groups = {}, crowd = [];
-  const fail = e => { console.error(e); $('go').textContent = 'Could not load'; $('msg').className = 'say'; $('msg').textContent = 'The city did not load: ' + (e.message || e) + '. Reload to try again.'; };
+  const fail = e => { console.error(e); $('msg').className = 'say'; $('msg').textContent = 'The city did not load: ' + (e.message || e) + '. Reload to try again.'; };
 
   // ---------- loading. A phone closes the page when memory runs out, so nothing big is held twice: models are fetched, unpacked and sent to the
   // graphics chip a few at a time while the city is built in small steps, and every step hands the screen back after about 24 ms.
@@ -201,7 +201,7 @@
     st.addEventListener('pointerdown', e => { e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch { } id = e.pointerId; x0 = e.clientX; s0 = input.touch || 0; }); st.addEventListener('pointermove', e => { if (e.pointerId === id) input.touch = Math.max(-1, Math.min(1, s0 + (e.clientX - x0) / 78)); }); const end = e => { if (e.pointerId === id) { id = null; input.free = true; } }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); st.addEventListener('pointerdown', () => input.free = false);
     addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyC') $('cam').click(); if (e.code === 'KeyR') $('reset').click(); if (e.code === 'KeyM') $('mute').click(); if (e.code === 'Enter' && state === 'menu') start(); }); addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; input.tg = input.tb = 0; });
     for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault()); $('ui').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-    $('go').onclick = start; $('cam').onclick = () => { camMode = (camMode + 1) % 4; snap = true; document.body.classList.toggle('ride', camMode === 3); toast(['Chase view', 'High view', 'Driver’s seat', 'Ride the N train'][camMode], camMode === 3 ? 'Your car waits where you left it' : ''); }; $('mute').onclick = () => { muted = !muted; store.set('soma-mute', muted ? '1' : '0'); Sound.mute(muted); $('mute').setAttribute('aria-pressed', muted); $('mute').classList.toggle('off', muted); }; $('mute').classList.toggle('off', muted); $('reset').onclick = unstick;
+    $('cam').onclick = () => { camMode = (camMode + 1) % 4; snap = true; document.body.classList.toggle('ride', camMode === 3); toast(['Chase view', 'High view', 'Driver’s seat', 'Ride the N train'][camMode], camMode === 3 ? 'Your car waits where you left it' : ''); }; $('mute').onclick = () => { muted = !muted; store.set('soma-mute', muted ? '1' : '0'); Sound.mute(muted); $('mute').setAttribute('aria-pressed', muted); $('mute').classList.toggle('off', muted); }; $('mute').classList.toggle('off', muted); $('reset').onclick = unstick;
     document.addEventListener('visibilitychange', () => Sound.pause(document.hidden));
     input.read = dt => { const k = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); if (id === null) input.touch = (input.touch || 0) * Math.max(0, 1 - dt * 9); const tch = input.touch || 0; input.key = (input.key || 0) + ((k - (input.key || 0)) * Math.min(1, dt * 7)); const raw = Math.max(-1, Math.min(1, input.key + tch)); input.steer = -(Math.sign(raw) * Math.pow(Math.abs(raw), 1.25)); input.gas = Math.max(input.tg || 0, keys.ArrowUp || keys.KeyW ? 1 : 0); input.brake = Math.max(input.tb || 0, keys.ArrowDown || keys.KeyS ? 1 : 0); input.hand = keys.Space ? 1 : 0; input.horn = input.hn || keys.KeyH ? 1 : 0; spin('wheel', wh, raw * 110); };
   }
@@ -209,7 +209,9 @@
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true;
   }
   let snap = true, menuT = 0, cabin; const CAB = /^(steer|arm\d|needle\d)$/;
-  function start() { if (state !== 'menu') return; Sound.start(muted); state = 'drive'; document.body.className = 'drive'; snap = true; nextRide(false); toast('Drive safely', 'Follow the arrow to your first pickup'); }
+  // browsers only allow sound after a touch or a key: when the game starts by itself, sound joins at the first one
+  const wakeSound = () => { for (const e of ['pointerdown', 'keydown']) removeEventListener(e, wakeSound, true); Sound.start(muted); };
+  function start() { if (state !== 'menu') return; if (navigator.userActivation && navigator.userActivation.hasBeenActive) Sound.start(muted); else for (const e of ['pointerdown', 'keydown']) addEventListener(e, wakeSound, true); state = 'drive'; document.body.className = 'drive'; snap = true; nextRide(false); toast('Drive safely', 'Follow the arrow to your first pickup'); }
 
   // ---------- camera
   const ro = {}, cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }; let cy = 0;
@@ -312,8 +314,9 @@
       P.x = 650; P.z = 26; unstick(); { // open on the Embarcadero by Bayside Village, heading for the bridge
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P); $('cash').textContent = '$' + ride.cash.toFixed(0);
-      controls(); stage('warming up'); await warm(); state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('go').disabled = false; $('go').textContent = 'Drive'; $('msg').textContent = 'Pick people up, drop them off, and don’t hit anything.'; document.body.className = 'menu';
+      controls(); stage('warming up'); await warm(); state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
       window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => stage('done')));
+      if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }
   }
   boot();
