@@ -269,7 +269,7 @@ const Sim = {};
   // face, at the speed their legs show (q.k is the pace the animation plays at). Loops run round the blocks along the
   // pavement; the free width beside walls, posts and trees is worked out metre by metre the first time someone comes by.
   const BODY = .28, near2 = (x, z, a, b, c, d) => { const ex = c - a, ez = d - b, t = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1), 0, 1); return hypot(x - a - ex * t, z - b - ez * t); };
-  let X = [], stood = new Map(); const cell = (x, z) => floor(x / 12) * 1000 + floor(z / 12);
+  let X = [], HEAT = new Map(), DOORS = [], roll = 0, stood = new Map(); const cell = (x, z) => floor(x / 12) * 1000 + floor(z / 12);
   function clearOf(x, z, r) { // no wall, post or parked car within r
     let ok = true; City.near(x, z, s => { if (ok && min(s[0], s[2]) < x + r && max(s[0], s[2]) > x - r && min(s[1], s[3]) < z + r && max(s[1], s[3]) > z - r && near2(x, z, s[0], s[1], s[2], s[3]) < r) ok = false; }); if (!ok) return false;
     City.nearPosts(x, z, p => { if (ok && hypot(p[0] - x, p[1] - z) < p[2] + r) ok = false; }); return ok && !byCar(x, z, r);
@@ -278,13 +278,14 @@ const Sim = {};
   const inBox = (x, z, bx, bz, fx, fz, l, w) => { const dx = x - bx, dz = z - bz; return abs(dx * fx + dz * fz) < l && abs(dx * fz - dz * fx) < w; };
   function band(L, i) { // free sideways range (+ is right of the loop's direction) at metre i, or null
     const n = L.free.length; i = ((i % n) + n) % n; let f = L.free[i]; if (f !== undefined) return f; const o = L.at(i / n * L.len).slice(), c = cos(o[2]), s = sin(o[2]), W = [], Q = []; City.near(o[0], o[1], q => { if (near2(o[0], o[1], q[0], q[1], q[2], q[3]) < 3.2) W.push(q); }); City.nearPosts(o[0], o[1], q => { if (hypot(q[0] - o[0], q[1] - o[1]) < 3.4 + q[2]) Q.push(q); });
-    const T = Sim.rails.filter(R => R.near(o[0], o[1])[0] < 4.6);
-    const ok = u => { const x = o[0] + c * u, z = o[1] - s * u; for (const R of T) if (R.near(x, z)[0] < 1.95) return false; if (!kerbed(x, z) || !kerbed(x + c * .3, z - s * .3) || !kerbed(x - c * .3, z + s * .3)) return false; for (const q of W) if (near2(x, z, q[0], q[1], q[2], q[3]) < BODY + .12) return false; for (const q of Q) if (hypot(q[0] - x, q[1] - z) < q[2] + BODY + .08) return false; return !byCar(x, z, BODY); };
+    const T = Sim.rails.filter(R => R.near(o[0], o[1])[0] < 4.6), K = Sim.lines.filter(q => q.P.near(o[0], o[1])[0] < 3.4); // walkers keep clear of a standing line
+    const ok = u => { const x = o[0] + c * u, z = o[1] - s * u; for (const R of T) if (R.near(x, z)[0] < 1.95) return false; if (!kerbed(x, z) || !kerbed(x + c * .3, z - s * .3) || !kerbed(x - c * .3, z + s * .3)) return false; for (const q of W) if (near2(x, z, q[0], q[1], q[2], q[3]) < BODY + .12) return false; for (const q of Q) if (hypot(q[0] - x, q[1] - z) < q[2] + BODY + .08) return false; for (const q of K) if (q.P.near(x, z)[0] < .5) return false; return !byCar(x, z, BODY); };
     let best = null, a = null; for (let u = -2.4; u <= 2.61; u += .2) { const y = u < 2.5 && ok(u); if (y && a === null) a = u; if (!y && a !== null) { const b = u - .2, w = b - a - (a > 0 ? a : b < 0 ? -b : 0) * .8; if (!best || w > best[2]) best = [a, b, w]; a = null; } } return L.free[i] = best && best[1] - best[0] >= 0 ? best : null;
   }
   // walls and posts near one person, looked up again only every couple of steps
-  function gapFor(q, x, z) { if (!q.seg || hypot(x - q.nx, z - q.nz) > 1.2) { q.nx = x; q.nz = z; q.seg = []; q.post = []; City.near(x, z, s => { if (near2(x, z, s[0], s[1], s[2], s[3]) < 2) q.seg.push(s); }); City.nearPosts(x, z, p => { if (hypot(p[0] - x, p[1] - z) < 2 + p[2]) q.post.push(p); }); q.veh = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of stood.get(cell(x + i * 12, z + j * 12)) || []) if (hypot(s.x - x, s.z - z) < s.l + 2.6) q.veh.push(s); } let g = 9; for (const s of q.veh) if (inBox(x, z, s.x, s.z, s.fx, s.fz, s.l + BODY, s.w + BODY)) return -1; for (const s of q.seg) g = min(g, near2(x, z, s[0], s[1], s[2], s[3])); for (const p of q.post) g = min(g, hypot(p[0] - x, p[1] - z) - p[2]); return g; }
+  function gapFor(q, x, z) { if (q.line && q.line.room(x, z)) return 9; if (!q.seg || hypot(x - q.nx, z - q.nz) > 1.2) { q.nx = x; q.nz = z; q.seg = []; q.post = []; City.near(x, z, s => { if (near2(x, z, s[0], s[1], s[2], s[3]) < 2) q.seg.push(s); }); City.nearPosts(x, z, p => { if (hypot(p[0] - x, p[1] - z) < 2 + p[2]) q.post.push(p); }); q.veh = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of stood.get(cell(x + i * 12, z + j * 12)) || []) if (hypot(s.x - x, s.z - z) < s.l + 2.6) q.veh.push(s); } let g = 9; for (const s of q.veh) if (inBox(x, z, s.x, s.z, s.fx, s.fz, s.l + BODY, s.w + BODY)) return -1; for (const s of q.seg) g = min(g, near2(x, z, s[0], s[1], s[2], s[3])); for (const p of q.post) g = min(g, hypot(p[0] - x, p[1] - z) - p[2]); return g; }
   function* crowdInit(d, n) {
+    for (const L of Sim.lines = (window.Life && Life.lines) || []) L.P = new Path(L.path);
     Sim.loops = d.loops.map(l => { const p = []; for (let i = 0; i < l.length; i += 2) p.push([C(l[i]), C(l[i + 1])]); const L = new Path(p); L.free = new Array(max(1, Math.round(L.len))); L.doors = []; let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (const q of p) { a = min(a, q[0]); b = max(b, q[0]); c = min(c, q[1]); e = max(e, q[1]); } L.box = [a, b, c, e]; return L; });
     // crosswalks: join pieces that carry on across an island, then find the kerb at both ends
     let P = (d.x || []).map(x => [C(x[0]), C(x[1]), C(x[2]), C(x[3])]); for (let again = true; again;) { again = false; out: for (let i = 0; i < P.length; i++) for (let j = 0; j < P.length; j++) { if (i === j) continue; for (const a of [P[i], [P[i][2], P[i][3], P[i][0], P[i][1]]]) for (const b of [P[j], [P[j][2], P[j][3], P[j][0], P[j][1]]]) { const h = atan2(a[2] - a[0], a[3] - a[1]), g = atan2(b[2] - b[0], b[3] - b[1]), l = hypot(b[0] - a[2], b[1] - a[3]); if (abs(wrap(h - g)) < .22 && l < 7 && (l < 1 || abs(wrap(atan2(b[0] - a[2], b[1] - a[3]) - h)) < .3)) { P = P.filter((q, k) => k !== i && k !== j); P.push([a[0], a[1], b[2], b[3]]); again = true; break out; } } } }
@@ -295,7 +296,13 @@ const Sim = {};
     for (const w of X) if (!w.sig) { const x = w.x + w.ux * w.len / 2, z = w.z + w.uz * w.len / 2, j = J.find(j => j.s.t < 2 && hypot(j.x - x, j.z - z) < 21); if (j) { w.sig = j.s; w.ax = abs(w.ux) > .7 ? 'x' : 'z'; } }
     for (const w of X) for (const e of [0, 1]) { yield; const x = w.x + w.ux * w.len * e, z = w.z + w.uz * w.len * e; let b = [6.5]; for (const L of Sim.loops) { if (x < L.box[0] - 7 || x > L.box[1] + 7 || z < L.box[2] - 7 || z > L.box[3] + 7) continue; const [q, s] = L.near(x, z); if (q < b[0]) b = [q, s, L]; } if (!b[2]) continue; b[2].at(b[1], tmp); let ok = true; for (let t = 0; t <= 1; t += .2) { const px = x + (tmp[0] - x) * t, pz = z + (tmp[1] - z) * t; if (!kerbed(px, pz) || !clearOf(px, pz, .2)) ok = false; } if (ok) b[2].doors.push({ w, e, d: b[1] }), w['end' + e] = { L: b[2], d: b[1] }; }
     for (const L of Sim.loops) L.doors = L.doors.filter(o => o.w.end0 && o.w.end1); Sim.X = X;
-    Sim.peds = []; for (let i = 0; i < n; i++) Sim.peds.push({ i, who: i, talk: 0, pram: false, on: false, held: false, st: 'idle', x: 0, z: 0, yaw: 0, k: 1, dodge: 0, phone: false, L: null, d: 0, dir: 1, off: 0, v: 0, pace: 1, mode: 'loop', idle: 0, fear: 0, stuck: 0, home: null, w: null, e: 0, slot: 0, lat: 0, t: 0, u: 0, way: 0, hurry: 0, last: 0, side: 0, lost: 0, fs: 0, leap: 0, seg: null, post: null, veh: null, nx: 0, nz: 0, stepT: undefined });
+    // doors people go in and out of: open shops that a clear step joins to the pavement
+    for (const L of Sim.loops) L.shops = []; const OPEN = /^(cafe|restaurant|bar|market|shop|salon|gym|hotel|gallery|bank|tech|office)$/; HEAT = new Map(); DOORS = [];
+    for (const s of City.shops || []) { yield; const h = { cafe: 1, restaurant: .9, market: .8, bar: .6, hotel: .5, gym: .5, shop: .4 }[s.kind] || .22; if (!s.status) for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) { const k = cell(s.x + i * 12, s.z + j * 12); HEAT.set(k, (HEAT.get(k) || 0) + h / (1 + abs(i) + abs(j))); }
+      if (s.status || !OPEN.test(s.kind) || Sim.lines.some(L => hypot(L.x - s.x, L.z - s.z) < 9)) continue; const x = s.x + s.nx * .5, z = s.z + s.nz * .5; let b = [7]; for (const L of Sim.loops) { if (x < L.box[0] - 7 || x > L.box[1] + 7 || z < L.box[2] - 7 || z > L.box[3] + 7) continue; const [q, d] = L.near(x, z); if (q < b[0]) b = [q, d, L]; } if (!b[2] || !kerbed(x, z)) continue; b[2].at(b[1], tmp); let ok = true; for (let t = .15; t <= 1 && ok; t += .17) ok = clearOf(x + (tmp[0] - x) * t, z + (tmp[1] - z) * t, .22); if (ok) { const o = { x, z, d: b[1], L: b[2], yaw: atan2(-s.nx, -s.nz) }; b[2].shops.push(o); DOORS.push(o); } }
+    Sim.doors = DOORS; if (window.Life && Life.late) Life.late(Sim.standing); for (const S of Sim.scenes = (window.Life && Life.scenes) || []) { S.on = false; S.cast = []; }
+    for (const L of Sim.lines) { L.q = []; L.at = []; L.on = false; L.t = 6; L.more = 0; } roll = 0;
+    Sim.peds = []; for (let i = 0; i < n; i++) Sim.peds.push({ i, who: i, talk: 0, pram: false, on: false, held: false, st: 'idle', x: 0, z: 0, yaw: 0, k: 1, dodge: 0, phone: false, L: null, d: 0, dir: 1, off: 0, v: 0, pace: 1, mode: 'loop', idle: 0, fear: 0, stuck: 0, home: null, w: null, e: 0, slot: 0, lat: 0, t: 0, u: 0, way: 0, hurry: 0, last: 0, side: 0, lost: 0, fs: 0, leap: 0, clip: null, scene: null, role: null, lead: null, mate: null, flank: 0, door: null, line: null, act: null, spot: null, near: 0, turn: 0, seg: null, post: null, veh: null, nx: 0, nz: 0, stepT: undefined });
   }
   // is anyone on this crosswalk in the way of a vehicle that arrives at spot e after t seconds?
   function busy(e, t) { for (const q of this.on) { const r = (e.u - q.u) * q.way; if (r > -2.1 && r < 2.6 + 1.5 * min(t, 60)) return true; } return false; }
@@ -305,25 +312,73 @@ const Sim = {};
     const vx = -sin(P.yaw) * P.speed, vz = -cos(P.yaw) * P.speed; for (let t = 0; t <= 4; t += .5) { const dx = P.x + vx * t - w.x, dz = P.z + vz * t - w.z, u = dx * w.ux + dz * w.uz, v = abs(dx * w.uz - dz * w.ux); if (u > -2 && u < w.len + 2 && v < 3.4) return abs(P.speed) < .3 && v > 2.8; } return true;
   }
   function place(q, P, far) {
-    const N = Sim.loops.filter(L => P.x > L.box[0] - 88 && P.x < L.box[1] + 88 && P.z > L.box[2] - 88 && P.z < L.box[3] + 88), T = N.reduce((a, L) => a + L.len, 0); q.on = false; if (!N.length) return false;
-    for (let t = 0; t < (far ? 12 : 60); t++) { let u = rnd() * T, L = N[0]; for (const l of N) { L = l; if ((u -= l.len) < 0) break; } let d = rnd() * L.len; if (rnd() < .3 && L.doors.length) d = ((L.doors[floor(rnd() * L.doors.length)].d + (rnd() < .5 ? 5 : -5)) % L.len + L.len) % L.len; L.at(d, tmp); const dx = tmp[0] - P.x, dz = tmp[1] - P.z, r = hypot(dx, dz); if (r > 90 || r < (far ? 30 : 7)) continue; if (far && r < 82 && (-sin(P.yaw) * dx - cos(P.yaw) * dz) / r > -.1 && !masked(tmp[0], tmp[1], 3, 2.5)) continue; const b = band(L, Math.round(d)); if (!b) continue;
+    const N = Sim.loops.filter(L => P.x > L.box[0] - 88 && P.x < L.box[1] + 88 && P.z > L.box[2] - 88 && P.z < L.box[3] + 88), T = N.reduce((a, L) => a + L.len, 0); q.on = false; leaveScene(q); part(q); if (!N.length) return false;
+    if (far && rnd() < .5 && DOORS.length && !q.pram) { const o = DOORS[floor(rnd() * DOORS.length)], r = hypot(o.x - P.x, o.z - P.z); if (r > 15 && r < 75 && !Sim.peds.some(p => p !== q && p.on && hypot(p.x - o.x, p.z - o.z) < 1.2)) { quit(q); Object.assign(q, { L: o.L, d: o.d, dir: rnd() < .5 ? 1 : -1, off: (rnd() - .3) * 1.4, x: o.x, z: o.z, on: true, mode: 'out', st: 'walk', talk: 0, pace: .9 + rnd() * .24, k: 1, dodge: 0, fear: 0, stuck: 0, v: 0, phone: rnd() < .3, yaw: o.yaw, home: null, w: null, idle: 0, last: 4, t: 0 }); return true; } }
+    for (let t = 0; t < (far ? 12 : 60); t++) { let u = rnd() * T, L = N[0]; for (const l of N) { L = l; if ((u -= l.len) < 0) break; } let d = rnd() * L.len; if (rnd() < .3 && L.doors.length) d = ((L.doors[floor(rnd() * L.doors.length)].d + (rnd() < .5 ? 5 : -5)) % L.len + L.len) % L.len; L.at(d, tmp); const dx = tmp[0] - P.x, dz = tmp[1] - P.z, r = hypot(dx, dz); if (r > 90 || r < (far ? 30 : 7)) continue; if (far && r < 82 && (-sin(P.yaw) * dx - cos(P.yaw) * dz) / r > -.1 && !masked(tmp[0], tmp[1], 3, 2.5)) continue; if (rnd() > .3 + .3 * (HEAT.get(cell(tmp[0], tmp[1])) || 0)) continue; /* busier by the shops */ const b = band(L, Math.round(d)); if (!b) continue;
       const off = clamp((rnd() - .3) * 1.6, b[0], b[1]), dir = rnd() < .5 ? 1 : -1, f = clamp(off * dir, b[0], b[1]), x = tmp[0] + cos(tmp[2]) * f, z = tmp[1] - sin(tmp[2]) * f; if (Sim.peds.some(o => o !== q && o.on && hypot(o.x - x, o.z - z) < 1.1)) continue;
-      quit(q); Object.assign(q, { L, d, dir, off, x, z, on: true, mode: 'loop', st: rnd() < .15 ? 'idle' : 'walk', talk: 0, pace: .9 + rnd() * .24, k: 1, dodge: 0, fear: 0, stuck: 0, v: 0, phone: rnd() < .4, yaw: tmp[2] + (dir < 0 ? PI : 0), home: null, w: null }); q.idle = q.st === 'idle' ? 6 + rnd() * 20 : 0; if (q.idle) q.yaw += (rnd() - .5) * 2.6; if (q.phone) q.pace *= .92; if (q.idle && rnd() < .45) pair(q); return true; } return false;
+      quit(q); Object.assign(q, { L, d, dir, off, x, z, on: true, mode: 'loop', st: rnd() < .15 ? 'idle' : 'walk', talk: 0, pace: .9 + rnd() * .24, k: 1, dodge: 0, fear: 0, stuck: 0, v: 0, phone: rnd() < .4, yaw: tmp[2] + (dir < 0 ? PI : 0), home: null, w: null }); q.idle = q.st === 'idle' ? 6 + rnd() * 20 : 0; if (q.idle) q.yaw += (rnd() - .5) * 2.6; if (q.phone) q.pace *= .92; if (q.idle && rnd() < .45) pair(q); else if (!q.idle && !q.pram && q.who !== 7 && rnd() < .42) couple(q); return true; } return false;
   }
   function pair(q) { // two people who have stopped to talk
     const o = Sim.peds.find(o => !o.on && !o.held && o !== q && !o.pram); if (!o || q.pram) return; const a0 = q.yaw;
     for (const t of [0, .9, -.9, 1.8, -1.8, 2.7]) { const a = a0 + t, x = q.x - sin(a) * .98, z = q.z - cos(a) * .98; if (!open(x, z) || Sim.peds.some(e => e !== q && e !== o && e.on && hypot(e.x - x, e.z - z) < .8)) continue;
       quit(o); q.yaw = wrap(a); q.idle = 14 + rnd() * 24; q.talk = 1; q.phone = false; Object.assign(o, { L: q.L, d: q.d, dir: -q.dir, off: q.off, x, z, on: true, mode: 'loop', st: 'idle', talk: 1, pace: .9 + rnd() * .24, k: 1, dodge: 0, fear: 0, stuck: 0, v: 0, phone: false, yaw: wrap(a + PI), home: null, w: null, idle: q.idle + rnd() * 1.5 }); return; }
   }
+  function couple(q) { // two who walk side by side, at one pace, and wait and cross together
+    const o = Sim.peds.find(o => !o.on && !o.held && !o.scene && !o.line && o !== q && !o.pram && o.who !== 7); if (!o) return; quit(o); part(o); q.phone = false; q.pace = .9; q.mate = o; const s = rnd() < .5 ? 1 : -1, x = q.x + cos(q.yaw) * .72 * s, z = q.z - sin(q.yaw) * .72 * s;
+    Object.assign(o, { L: q.L, d: q.d, dir: q.dir, off: q.off, x: open(x, z) ? x : q.x + sin(q.yaw), z: open(x, z) ? z : q.z + cos(q.yaw), on: true, mode: 'with', st: 'walk', talk: 0, pace: .9, k: 1, dodge: 0, fear: 0, stuck: 0, v: 0, phone: false, yaw: q.yaw, home: null, w: null, idle: 0, lead: q, flank: s });
+  }
+  function part(q) { if (q.mate) { join(q.mate); q.mate = null; } if (q.lead) { q.lead.mate = null; q.lead = null; } }
+  function join(q) { // off on their own, along the nearest pavement
+    q.lead = null; q.clip = null; q.mode = 'loop'; let b = [1e9]; for (const L of Sim.loops) { if (q.x < L.box[0] - 12 || q.x > L.box[1] + 12 || q.z < L.box[2] - 12 || q.z > L.box[3] + 12) continue; const [r, d] = L.near(q.x, q.z); if (r < b[0]) b = [r, d, L]; } if (b[2]) { q.L = b[2]; q.d = b[1]; } else q.on = false; q.idle = 0; q.last = 3;
+  }
+  // ---------- scenes: life.js sets out places where people are doing something together (a table, a queue, a job) and which of the cast suit each part.
+  // Whoever is free and out of sight takes the parts when the player comes near, so the scene is already going on when it comes into view.
+  function leaveScene(q) { if (q.line) { for (const a of [q.line.q, q.line.at]) { const i = a.indexOf(q); if (i >= 0) a.splice(i, 1); } q.line = null; q.clip = null; } if (!q.scene) return; const S = q.scene, i = S.cast.indexOf(q); if (i >= 0) S.cast.splice(i, 1); if (!S.cast.length) S.on = false; q.scene = q.role = q.clip = null; }
+  function scenes(P, now) {
+    const n = Sim.peds.length; let used = 0; for (const q of Sim.peds) if (q.scene || q.line) used++;
+    for (const S of Sim.scenes) { S.r = hypot(S.x - P.x, S.z - P.z); if (S.on && S.r > 104) for (const q of S.cast.slice()) { leaveScene(q); q.on = false; } }
+    for (const S of Sim.scenes.filter(S => !S.on && S.r < (now ? 84 : 98)).sort((a, b) => (b.first || 0) - (a.first || 0) || a.r - b.r)) {
+      if (used + S.need > n * .68) break; if (!now && S.r < 84 && !S.parts.every(a => masked(a.x, a.z, 1, 2.2) || unseen(a.x, a.z, P))) continue; const got = [];
+      for (const a of S.parts) { if (used + got.length >= n * .7) break; const q = Sim.peds.find(q => !q.held && !q.scene && !q.line && !got.some(g => g[0] === q) && (!a.who || a.who.includes(q.who % 18)) && (!q.on || now || hypot(q.x - P.x, q.z - P.z) > 84 || unseen(q.x, q.z, P))); if (q) got.push([q, a]); else if (got.length < S.need) break; } if (got.length < S.need) continue;
+      S.on = true; for (const [q, a] of got) { quit(q); part(q); Object.assign(q, { x: a.x, z: a.z, yaw: a.yaw, on: true, mode: 'scene', scene: S, role: a, clip: a.clip || null, st: 'idle', talk: 0, idle: 0, phone: false, k: 1, v: 0, dodge: 0, fear: 0, stuck: 0, lost: 0, home: null, w: null, seg: null }); S.cast.push(q); used++; }
+    }
+  }
+  // ---------- a line at a counter (life.js: Life.lines). Its path runs from the counter outwards; everybody has a place on it and closes up when the first one has ordered.
+  // Whoever has ordered steps aside, waits, takes the cup and goes. The line fills up again with people who come walking by.
+  const STEP = .84, spotAt = (L, k) => min(L.P.len, k ? L.gap + (k - 1) * STEP : 0), FREEHAND = [0, 4, 5, 8, 9, 10, 11, 13, 14, 15];
+  const ticket = (q, k) => { q.act = q.phone ? 'phone' : k % 3 === 1 ? 'wait' : null; q.turn = ((q.i * 7 + k * 5) % 9 / 8 - .5) * 1.0; };
+  function fill(L, P) {
+    const want = min(L.want, floor(Sim.peds.length * .48)); let k = 0; for (const w of L.who) { if (k >= want) break; const q = Sim.peds.find(q => !q.held && !q.scene && !q.line && q.who % 18 === w); if (!q) continue; quit(q); part(q); L.P.at(spotAt(L, k), tmp); Object.assign(q, { x: tmp[0], z: tmp[1], yaw: tmp[2] + PI, on: true, mode: 'line', line: L, scene: null, role: null, clip: null, st: 'idle', talk: 0, idle: 0, phone: [2, 3, 12, 16].includes(w), k: 1, v: 0, dodge: 0, fear: 0, stuck: 0, lost: 0, home: null, w: null, seg: null, t: 0, near: k }); ticket(q, k); L.q.push(q); k++; }
+    L.on = true; L.t = 7; L.more = 5; const D = window.Animals && Animals.debug && Animals.debug.dogs, o = L.q.find((q, i) => i > 4 && FREEHAND.includes(q.who % 18)), g = L.dog = D && o && (D.find(g => g.name === 'dog_doodle') || D[0]); if (g) { g.ped = o; g.px = 1e6; } // one of them has a dog along
+  }
+  const hound = q => { const D = window.Animals && Animals.debug && Animals.debug.dogs; return D && D.find(g => g.ped === q); };
+  function counters(dt, P) {
+    for (const L of Sim.lines) { const r = hypot(L.x - P.x, L.z - P.z); if (L.on && r > 112) { for (const q of [...L.q, ...L.at]) { leaveScene(q); q.on = false; } L.on = false; continue; } if (!L.on) { if (r < 99 && (r > 88 || masked(L.x, L.z, 7, 3) || unseen(L.x, L.z, P))) fill(L, P); continue; }
+      if (L.dog) for (const q of L.q) { const g = hound(q); if (g && g !== L.dog) { g.ped = null; g.e.enabled = g.vis = false; } } // one dog in the line is enough
+      if ((L.t -= dt) < 0) { const q = L.q[0]; if (q && q.v < .1 && L.at.length < L.pick.length && hypot(q.x - L.path[0][0], q.z - L.path[0][1]) < .4 && (L.q.length > 9 || Sim.peds.length < 18)) { L.q.shift(); q.spot = L.pick.find(a => !L.at.some(o => o.spot === a)); L.at.push(q); q.mode = 'pick'; q.t = 9 + rnd() * 8; q.clip = null; L.t = 9 + rnd() * 9; } else L.t = 2; }
+      if ((L.more -= dt) < 0) { L.more = 2.5; if (L.q.length < min(L.want, floor(Sim.peds.length * .48))) { L.P.at(spotAt(L, L.q.length), tmp); let b = null, d = 17; for (const q of Sim.peds) { if (!q.on || q.held || q.mode !== 'loop' || q.mate || q.pram || q.last > 0 || q.fear > 0 || !L.from(q.x, q.z) || hound(q)) continue; const e = hypot(q.x - tmp[0], q.z - tmp[1]); if (e < d) { d = e; b = q; } } if (!b && L.door && !Sim.peds.some(q => q.on && hypot(q.x - L.door[0], q.z - L.door[1]) < 1)) { b = Sim.peds.find(q => !q.held && !q.scene && !q.line && !q.mate && !q.lead && !q.pram && q.who !== 7 && !hound(q) && (!q.on || unseen(q.x, q.z, P) || hypot(q.x - P.x, q.z - P.z) > 82)); if (b) Object.assign(b, { x: L.door[0], z: L.door[1], yaw: L.door[2], on: true, v: 0, seg: null, fear: 0, stuck: 0, st: 'idle' }); } /* down from the office upstairs */ if (b) { quit(b); b.mode = 'line'; b.line = L; b.idle = b.t = 0; ticket(b, L.q.length); L.q.push(b); b.near = L.q.length - 1; L.more = 6 + rnd() * 6; } } }
+    }
+  }
+  function queue(q, dt, base) { // keep one's place
+    const L = q.line, k = L.q.indexOf(q); if (k !== q.near) { q.near = k; q.t = .35 + k * .22 + rnd() * .5; } L.P.at(spotAt(L, k), tmp); const x = tmp[0], z = tmp[1], on = tmp[2] + PI, e = hypot(x - q.x, z - q.z); if ((q.t -= dt) > 0 && e < 1.6) { W.face = on + q.turn * .5; return; }
+    if (e > (q.v > 0 ? .06 : .16)) { W.tx = x; W.tz = z; W.go = clamp(e * 1.4, .32, base * (e > 2 ? .95 : .62)); q.clip = null; return; }
+    // two who came together turn to each other; the others look ahead, at a phone or up the street
+    const p = k % 5 === 2 ? L.q[k + 1] : k % 5 === 3 ? L.q[k - 1] : null; W.turn = 2.4; if (p && p.v < .1 && hypot(p.x - q.x, p.z - q.z) < 1.3) { W.face = atan2(q.x - p.x, q.z - p.z); if (q.v === 0) q.clip = floor(Sim.t / 7 + k) % 2 === (k % 5 === 2 ? 0 : 1) ? 'talk' : null; return; }
+    W.face = on + (k ? q.turn : 0); if (q.v === 0) q.clip = k ? q.act : floor(Sim.t / 5) % 2 ? 'talk' : null;
+  }
+  function pickup(q, dt, base) { // step aside, wait, take the cup from the counter, leave the way one came in
+    const a = q.spot, L = q.line; if (q.t < 0) { q.t -= dt; const g = L.out[q.near]; W.tx = g[0]; W.tz = g[1]; W.go = base * .8; if (hypot(g[0] - q.x, g[1] - q.z) < .4 && ++q.near >= L.out.length || q.t < -14) { leaveScene(q); join(q); q.last = 6; q.phone = false; const far = s => { q.L.at((q.d + s + q.L.len) % q.L.len, tmp); return hypot(tmp[0] - L.x, tmp[1] - L.z); }; q.dir = far(4) > far(-4) ? 1 : -1; } return; }
+    if (hypot(a.x - q.x, a.z - q.z) > .22) { W.tx = a.x; W.tz = a.z; W.go = base * .55; q.clip = null; return; } W.face = a.yaw; q.t -= dt; q.clip = q.t > 2.2 ? q.act : q.t > .5 ? 'reach' : null; if (q.t < 0) { q.near = 0; q.t = -.01; }
+  }
   function quit(q) { if (q.w) { let i = q.w.on.indexOf(q); if (i >= 0) q.w.on.splice(i, 1); for (const a of q.w.wait) { i = a.indexOf(q); if (i >= 0) a.splice(i, 1); } } q.w = null; }
   const open = (x, z, anyGround) => (anyGround || kerbed(x, z)) && clearOf(x, z, BODY);
 
   // One person per call, in short functions: a phone's browser keeps short ones compiled, and numbers handed over in W make no garbage.
   const W = { tx: .5, tz: .5, go: .5, face: .5, turn: .5 }, V = [], me = { x: .5, z: .5, yaw: .5, len: 4.8, v: .5 }, SLIP = [0, .5, -.5, 1, -1, 1.5, -1.5], STEPS = [.35, .8, 1.3], CUT = [.3, .6, .9], ROUND = [[1, 1], [1, -1], [-1, 1], [-1, -1]]; // W: where to, how fast, which way to face (NaN: no matter), how fast to turn
-  Sim.pedStep = function (dt, P, speeds) { const fx = -sin(P.yaw), fz = -cos(P.yaw); for (const q of Sim.peds) person(q, dt, P, speeds, fx, fz); };
+  Sim.pedStep = function (dt, P, speeds) { if ((roll -= dt) < 0) { roll = .6; scenes(P, false); } if (Sim.lines.length) counters(dt, P); const fx = -sin(P.yaw), fz = -cos(P.yaw); for (const q of Sim.peds) person(q, dt, P, speeds, fx, fz); };
   function person(q, dt, P, speeds, fx, fz) {
     if (!q.on) { q.home = null; if (!q.held && rnd() < .08) place(q, P, true); return; }
-    const base = speeds[q.who % speeds.length] || 1.35, dx = q.x - P.x, dz = q.z - P.z, r = hypot(dx, dz), av = abs(P.speed), dirP = P.speed < 0 ? -1 : 1; if (r > 99 && !q.held) { place(q, P, true); return; }
+    const base = speeds[q.who % speeds.length] || 1.35, dx = q.x - P.x, dz = q.z - P.z, r = hypot(dx, dz), av = abs(P.speed), dirP = P.speed < 0 ? -1 : 1; if (r > 99 && !q.held && !q.scene && !q.line) { place(q, P, true); return; } if (q.held && (q.scene || q.line || q.lead || q.mate)) { leaveScene(q); part(q); q.clip = null; }
     if (q.held && !q.home) { quit(q); q.home = [q.x, q.z, q.yaw]; q.mode = 'home'; q.v = 0; } if (!q.held && q.home) { q.home = null; place(q, P, true); return; }
     W.tx = q.x; W.tz = q.z; W.go = 0; W.face = NaN; W.turn = 4.5; const cx = -sin(q.yaw), cz = -cos(q.yaw);
 
@@ -332,8 +387,13 @@ const Sim = {};
     else if (q.mode === 'loop') round(q, dt, base);
     else if (q.mode === 'kerb') kerb(q, dt, base, P);
     else if (q.mode === 'cross') cross(q, base);
+    else if (q.mode === 'scene') W.face = q.role.yaw;
+    else if (q.mode === 'line') queue(q, dt, base);
+    else if (q.mode === 'pick') pickup(q, dt, base);
+    else if (q.mode === 'with') beside(q, base);
+    else if (q.mode === 'in' || q.mode === 'out') { const o = q.door || q.L; if (q.mode === 'in') { W.tx = o.x; W.tz = o.z; } else { q.L.at(q.d, tmp); W.tx = tmp[0]; W.tz = tmp[1]; } W.go = base * .85; q.t += dt; if (hypot(W.tx - q.x, W.tz - q.z) < .4 || q.t > 9) { if (q.mode === 'in') { q.on = false; q.door = null; return; } q.mode = 'loop'; } }
 
-    if (q.mode !== 'cross' && !q.held && q.fear <= 0 && !kerbed(q.x, q.z)) { if ((q.lost = (q.lost || 0) + dt) > 9 && unseen(q.x, q.z, P)) { q.lost = 0; place(q, P, true); return; } } else q.lost = 0; // could not find the way back to the pavement
+    if (q.mode !== 'cross' && !q.held && q.mode !== 'scene' && !q.line && !(q.lead && q.lead.mode === 'cross') && q.fear <= 0 && !kerbed(q.x, q.z)) { if ((q.lost = (q.lost || 0) + dt) > 9 && unseen(q.x, q.z, P)) { q.lost = 0; place(q, P, true); return; } } else q.lost = 0; // could not find the way back to the pavement
     meet(q, dt, cx, cz);
     if (W.go > 0) roundCars(q, dt, P, r);
     q.stuck = max(0, q.stuck - dt);
@@ -342,7 +402,7 @@ const Sim = {};
     const al = (dx * fx + dz * fz) * dirP, la = dx * fz - dz * fx, reach = 2.25 + av * 2.3 + .8, wide = .94 + BODY + .30; // la: which side of the car's line
     const inLine = av > .7 && al > -2.6 && al < reach; let flee = false; const tightBox = r < 4 && av > .05 && inBox(q.x, q.z, P.x, P.z, fx, fz, 2.25 + BODY + .3, .945 + BODY + .25);
     const lt = (W.tx - P.x) * fz - (W.tz - P.z) * fx; if ((inLine && abs(la) < wide + .12) || tightBox) flee = true; else if (inLine && W.go > 0 && abs(la) < wide + 1.4 && (lt * la < 0 || abs(lt) < abs(la) - .05)) { W.go = 0; if (q.mode !== 'home') W.face = atan2(q.x - P.x, q.z - P.z); } // about to walk into its path: stop and look
-    if (flee || q.fear > 0) run(q, dt, P, flee, fx, fz, dirP, la, wide, base);
+    if (flee && (q.mode === 'scene' || q.mode === 'line' || q.mode === 'pick' || q.mode === 'with' || q.mode === 'in' || q.mode === 'out')) { leaveScene(q); part(q); join(q); } if (flee || q.fear > 0) run(q, dt, P, flee, fx, fz, dirP, la, wide, base);
 
     // ---- turn, then move the way the body faces
     const go = W.go, turn = W.turn, ex = W.tx - q.x, ez = W.tz - q.z, el = hypot(ex, ez), h = go > 0 && el > .05 ? atan2(-ex, -ez) : W.face; let off = 0; if (h === h) { off = wrap(h - q.yaw); q.yaw = wrap(q.yaw + clamp(off, -turn * dt, turn * dt) * (flee ? 1 : min(1, .35 + abs(off)))); }
@@ -354,8 +414,13 @@ const Sim = {};
   function round(q, dt, base) { // along the pavement round the block
     let lo = -9, hi = 9, blocked = false; for (let i = 0; i <= 3; i++) { const b = band(q.L, Math.round(q.d + q.dir * i)); if (!b) { blocked = i > 0; if (blocked) break; continue; } if (max(lo, b[0]) > min(hi, b[1])) { if (i < 2) { lo = b[0]; hi = b[1]; } else { blocked = b[0] - hi > 1 || lo - b[1] > 1; break; } } else { lo = max(lo, b[0]); hi = min(hi, b[1]); } }
     if (blocked && q.stuck <= 0) { q.dir *= -1; q.stuck = 2; } let want = clamp(q.off * q.dir + (q.side || 0), lo, hi); q.L.at((q.d + q.dir * 1.3 + q.L.len) % q.L.len, tmp); W.tx = tmp[0] + cos(tmp[2]) * want; W.tz = tmp[1] - sin(tmp[2]) * want;
-    if (q.idle > 0) { q.idle -= dt; if (q.idle <= 0) q.talk = 0; return; } W.go = base * q.pace; if (hypot(W.tx - q.x, W.tz - q.z) < 1.75) { q.d += q.dir * dt * max(q.v, .3) * 1.02; if (q.d >= q.L.len) q.d -= q.L.len; if (q.d < 0) q.d += q.L.len; } if (rnd() < dt * .011) q.idle = 4 + rnd() * 13;
+    if (q.idle > 0) { q.idle -= dt; if (q.idle <= 0) q.talk = 0; if (q.mate) { W.face = atan2(q.x - q.mate.x, q.z - q.mate.z); q.clip = q.v === 0 && (q.idle * .25 & 1) ? 'talk' : null; if (q.idle <= 0) q.clip = null; } return; } W.go = base * q.pace; if (hypot(W.tx - q.x, W.tz - q.z) < 1.75) { q.d += q.dir * dt * max(q.v, .3) * 1.02; if (q.d >= q.L.len) q.d -= q.L.len; if (q.d < 0) q.d += q.L.len; } if (rnd() < dt * .011) q.idle = 4 + rnd() * 13;
+    if (!q.last && !q.mate && !q.pram) for (const o of q.L.shops) if (abs(o.d - q.d) < .4) { q.last = 5; if (rnd() < .2) { q.mode = 'in'; q.door = o; q.t = 0; return; } break; }
     if (q.last) { q.last -= dt; if (q.last < 0) q.last = 0; } else for (const o of q.L.doors) if (abs(o.d - q.d) < .5) { q.last = 4; if (rnd() < .55) { q.mode = 'kerb'; q.w = o.w; q.e = o.e; q.slot = o.w.wait[o.e].length; o.w.wait[o.e].push(q); q.lat = .35 + rnd() * .6; q.t = 0; } break; }
+  }
+  function beside(q, base) { // next to the other one, or a step behind where it is narrow
+    const o = q.lead; if (!o || !o.on || o.held) { part(q); join(q); return; } const fx = -sin(o.yaw), fz = -cos(o.yaw), s = q.flank, wide = o.mode === 'cross' || open(o.x - fz * .72 * s + fx * .4, o.z + fx * .72 * s + fz * .4), a = wide ? .72 * s : 0, b = wide ? o.v * .5 : -.95; W.tx = o.x - fz * a + fx * b; W.tz = o.z + fx * a + fz * b;
+    const e = hypot(W.tx - q.x, W.tz - q.z), al = (W.tx - o.v * .5 * fx - q.x) * fx + (W.tz - o.v * .5 * fz - q.z) * fz; if (o.v > .15) { W.go = clamp(o.v + al * .9, 0, base * 1.6); if (e < .12) W.go = o.v; q.clip = null; } else if (e > .45) { W.go = min(base * .7, e); q.clip = null; } else { W.face = o.mode === 'loop' ? atan2(q.x - o.x, q.z - o.z) : o.yaw; q.clip = q.v === 0 && o.mode === 'loop' && !(o.idle * .25 & 1) ? 'talk' : q.v === 0 && o.mode === 'kerb' ? 'wait' : null; }
   }
   function kerb(q, dt, base, P) { // waiting to cross
     const w = q.w, s = q.e ? -1 : 1, rx = -w.uz * s, rz = w.ux * s; // to the walker's right
@@ -367,7 +432,9 @@ const Sim = {};
     q.u = clamp((q.x - w.x) * w.ux + (q.z - w.z) * w.uz, 0, w.len); const left = q.e ? q.u : w.len - q.u, u = q.u + s * min(1.4, left + .3); W.tx = w.x + w.ux * u + rx * q.lat; W.tz = w.z + w.uz * u + rz * q.lat; W.go = base * q.hurry; if (w.sig && left > 4 && Sim.walkLeft(w.sig, w.ax) < left / W.go) W.go = base * 1.5; if (left < .35) { const o = w['end' + (1 - q.e)]; quit(q); q.mode = 'loop'; q.L = o.L; q.d = o.d; q.dir = rnd() < .5 ? 1 : -1; q.last = 6; }
   }
   function meet(q, dt, cx, cz) { // other people: keep to the right, step round, or wait a moment
-    let side = 0, room = 9; if (W.go > 0) for (const o of Sim.peds) { if (o === q || !o.on) continue; const ex = o.x - q.x, ez = o.z - q.z; if (ex > 3.4 || ex < -3.4 || ez > 3.4 || ez < -3.4) continue; const l = hypot(ex, ez); if (l > 3.4) continue; const a = ex * cx + ez * cz, b = -ex * cz + ez * cx, rel = q.v - (o.v || 0) * cos(o.yaw - q.yaw); if (a < -.1) continue; if (abs(b) < .8 && rel > .05) { const w = (.85 - abs(b)) * (b > .08 || (b > -.08 && q.i > o.i && (o.v || 0) < .2) ? -1 : 1) * clamp((3.4 - l) / 1.8, 0, 1); if (abs(w) > abs(side)) side = w; } if (abs(b) < .5) room = min(room, a - (q.pram || (o.pram && ex * sin(o.yaw) + ez * cos(o.yaw) > 0) ? 1.7 : .62)); }
+    let side = 0, room = 9, still = null; if (W.go > 0) for (const o of Sim.peds) { if (o === q || !o.on || o === q.lead || o === q.mate || q.line && o.line === q.line) continue; const ex = o.x - q.x, ez = o.z - q.z; if (ex > 3.4 || ex < -3.4 || ez > 3.4 || ez < -3.4) continue; const l = hypot(ex, ez); if (l > 3.4) continue; const a = ex * cx + ez * cz, b = -ex * cz + ez * cx, rel = q.v - (o.v || 0) * cos(o.yaw - q.yaw); if (a < -.1) continue; if (abs(b) < .8 && rel > .05) { const w = (.85 - abs(b)) * (b > .08 || (b > -.08 && q.i > o.i && (o.v || 0) < .2) ? -1 : 1) * clamp((3.4 - l) / 1.8, 0, 1); if (abs(w) > abs(side)) { side = w; still = (o.v || 0) < .1 && (o.scene || o.line || o.idle > 0) ? o : null; } } if (abs(b) < .5) room = min(room, a - (q.pram || (o.pram && ex * sin(o.yaw) + ez * cos(o.yaw) > 0) ? 1.7 : .62)); }
+    if (still && q.mode === 'loop') { // round somebody who stands there, on the side with more pavement
+      const a = (still.x - q.x) * cx + (still.z - q.z) * cz, i = (q.d + q.dir * a + q.L.len) % q.L.len, b = band(q.L, Math.round(i)); q.L.at(i, tmp); if (b) { const u = (still.x - tmp[0]) * cos(tmp[2]) - (still.z - tmp[1]) * sin(tmp[2]), r = b[1] - u, l = u - b[0], to = r > l ? min(b[1], u + .78) : max(b[0], u - .78); q.side = (q.side || 0) + (to - q.off * q.dir - (q.side || 0)) * min(1, dt * 4); if (room < .5) W.go = min(W.go, max(.18, room * 2)); return; } }
     q.side = (q.side || 0) + (side * (q.mode === 'loop' ? q.dir : 1) * 1.3 - (q.side || 0)) * min(1, dt * 3); if (q.mode !== 'loop' && side) { W.tx += -cz * side; W.tz += cx * side; } if (room < .5) W.go = min(W.go, max(0, room * 2)); if (room < 0 && q.v < .1) q.stuck += dt * 2;
   }
   function roundCars(q, dt, P, r) { // vehicles standing in the way: walk round the corner, or turn back
@@ -392,6 +459,6 @@ const Sim = {};
     const a = (q.x - P.x) * fx + (q.z - P.z) * fz, b = (q.x - P.x) * fz - (q.z - P.z) * fx, l = 2.25 + BODY, w = .945 + BODY; if (!(abs(a) < l && abs(b) < w)) return;
     let s = b >= 0 ? 1 : -1; const X1 = (s, o) => [P.x + fx * o + fz * s * (w + .02), P.z + fz * o - fx * s * (w + .02)]; let t = X1(s, a); if (!open(t[0], t[1], true)) { t = X1(-s, a); if (!open(t[0], t[1], true)) { const e = dirP * (l + .02); t = [P.x + fx * e + fz * b, P.z + fz * e - fx * b]; } } q.leap = max(q.leap || 0, hypot(t[0] - q.x, t[1] - q.z)); q.x = t[0]; q.z = t[1];
   }
-  Sim.placeAll = P => { for (const q of Sim.peds) if (!q.held) { q.on = false; } for (const q of Sim.peds) if (!q.held && !q.on) place(q, P, false); };
+  Sim.placeAll = P => { for (const q of Sim.peds) if (!q.held) { leaveScene(q); part(q); q.clip = null; q.on = false; } for (const L of Sim.lines) { L.on = false; L.q = []; L.at = []; if (hypot(L.x - P.x, L.z - P.z) < 90) fill(L, P); } scenes(P, true); for (const q of Sim.peds) if (!q.held && !q.on) place(q, P, false); };
 }
 if (typeof module !== 'undefined') module.exports = Sim;

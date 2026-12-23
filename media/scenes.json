@@ -1,0 +1,26 @@
+[
+ {
+  "id": "bridge",
+  "file": "bridge.webp",
+  "place": "The Embarcadero",
+  "focus": [
+   0.62,
+   0.53
+  ],
+  "w": 1080,
+  "h": 1920,
+  "kb": 111
+ },
+ {
+  "id": "second",
+  "file": "second.webp",
+  "place": "2nd Street",
+  "focus": [
+   0.72,
+   0.6
+  ],
+  "w": 1080,
+  "h": 1920,
+  "kb": 138
+ }
+]

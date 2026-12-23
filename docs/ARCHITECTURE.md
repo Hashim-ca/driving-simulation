@@ -32,6 +32,7 @@
 | `lots.js`, `lots_data.js` | Parking lots and garage entrances |
 | `plants.js` | Trees, palms, shrubs, grass |
 | `animals.js`, `trains.js`, `water.js`, `sky.js` | What their names say |
+| `smoke.js` | Exhaust vapour of the player and traffic, tire smoke |
 | `look.js` | Car paint, glass and lamps, and the moving picture of the street they mirror |
 | `edge.js` | The purple wall at the end of the map |
 | `fade.js` | Dissolves between levels of detail, so nothing pops |
