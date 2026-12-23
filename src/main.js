@@ -314,9 +314,21 @@
     finally { for (const [m, [v, c]] of was) { m.visible = v; m.cull = c; } }
   }
 
+  // How the finished picture leaves the graphics chip. A phone's chip draws in small tiles and is fast as long as it may skip what is hidden and need not copy
+  // out what nobody reads. (1) A canvas without alpha looks cheaper but is not: Metal has no such format, so Safari shields the alpha of every single draw, and
+  // a chip that has to keep one channel of what lies underneath must shade that too, hidden walls included. So the canvas has alpha, and the last step makes it
+  // solid. (2) The depths are thrown away before the picture is put together; else four of them per pixel are copied to memory every frame.
+  function finish(dev) {
+    const gl = dev.gl, end = dev.endRenderPass, solid = new pc.BlendState(false, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.BLENDMODE_ZERO, undefined, undefined, undefined, false, false, false, true);
+    dev.endRenderPass = function (p) {
+      if (this.renderTarget === this.backBuffer) { this.setBlendState(solid); gl.clearColor(0, 0, 0, 1); this.clearColor.set(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [this.backBuffer.impl._glFrameBuffer ? gl.DEPTH_ATTACHMENT : gl.DEPTH]); }
+      return end.call(this, p);
+    };
+  }
+
   async function boot() {
     try {
-      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
+      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
