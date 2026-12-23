@@ -86,25 +86,42 @@ const City = {};
     const g = City.d.h, fx = Math.min(Math.max((x - g.x0) / g.s, 0), g.n - 1.001), fz = Math.min(Math.max((z - g.z0) / g.s, 0), g.m - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, D = g.d, k = j * g.n + i;
     return ((D[k] * (1 - a) + D[k + 1] * a) * (1 - b) + (D[k + g.n] * (1 - a) + D[k + g.n + 1] * a) * b) / 100;
   };
-  const GX = -350, GZ = -300, GS = .5, GW = 2740, GH = 1240; let grid;
-  const raster = (V, I, val) => {
+  const GX = -350, GZ = -300, GS = .5, GW = 2960, GH = 1240; let grid;
+  const raster = (V, I, val, GX = -350, GZ = -300, or = 0) => { // or: add this bit instead of setting the value; the origin can be moved by part of a cell
     for (let k = 0; k < I.length; k += 3) {
       const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = V[a] / 100, z1 = V[a + 1] / 100, x2 = V[b] / 100, z2 = V[b + 1] / 100, x3 = V[c] / 100, z3 = V[c + 1] / 100, d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-6) continue;
       const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - GX) / GS)), i1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - GX) / GS)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - GZ) / GS)), j1 = Math.min(GH - 1, Math.ceil((Math.max(z1, z2, z3) - GZ) / GS));
       const e1 = z2 - z3, e2 = z3 - z1; for (let j = j0; j <= j1; j++) { // only the part of the row that can lie inside, plus a cell each side; the test itself is unchanged
         const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; const lim = (m, c) => { if (Math.abs(m) < 1e-9) return; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); };
         lim(e1 / d, -.001 - U / d); lim(e2 / d, -.001 - W / d); lim(-(e1 + e2) / d, (U + W) / d - 1.001);
-        for (let i = lo; i <= hi; i++) { const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) grid[j * GW + i] = val; }
+        for (let i = lo; i <= hi; i++) { const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
       }
     }
   };
-  City.surf = (x, z) => { const i = Math.round((x - GX) / GS), j = Math.round((z - GZ) / GS); return i < 0 || j < 0 || i >= GW || j >= GH ? 0 : grid[j * GW + i]; }; // 0 road, 1 kerbed, 2 grass
+  const cellOf = (x, z) => { const i = Math.round((x - GX) / GS), j = Math.round((z - GZ) / GS); return i < 0 || j < 0 || i >= GW || j >= GH ? -1 : j * GW + i; };
+  City.surf = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] & 3; }; // 0 road, 1 kerbed, 2 grass
+  City.kerbed = (x, z) => { const u = (x - GX) / GS, v = (z - GZ) / GS, i = Math.round(u), j = Math.round(v); return i >= 0 && j >= 0 && i < GW && j < GH && (grid[j * GW + i] >> (u > i ? 1 : 0) + (v > j ? 2 : 0) + 4 & 1) === 1; };
+  City.layer = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] >> 2 & 3; }; City.setLayer = (x, z) => { const k = cellOf(x, z); if (k >= 0) grid[k] |= 4; }; // what lies on top of the kerbed ground there, see the end of Ground.build
   City.ground = (x, z) => City.h(x, z) + (City.surf(x, z) ? .15 : 0);
+  // how something on four wheels stands: [height of its middle, nose up, right side up], from the ground under each wheel
+  City.rest = (x, z, yaw, len, half, g = City.ground, o = [0, 0, 0]) => { const l = len * .3, w = Math.max(.1, half - .16), s = Math.sin(yaw), c = Math.cos(yaw), a = g(x - s * l + c * w, z - c * l - s * w), b = g(x - s * l - c * w, z - c * l + s * w), e = g(x + s * l + c * w, z + c * l - s * w), f = g(x + s * l - c * w, z + c * l + s * w); o[0] = (a + b + e + f) / 4; o[1] = Math.atan2(a + b - e - f, l * 4); o[2] = Math.atan2(a + e - b - f, w * 4); return o; };
 
   // ---------- collision segments
   const segs = new Map(), CS = 12;
   const addSeg = (x1, z1, x2, z2) => { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 5)), s = [x1, z1, x2, z2], seen = new Set(); for (let i = 0; i <= n; i++) { const k = Math.floor((x1 + (x2 - x1) * i / n) / CS) * 4096 + Math.floor((z1 + (z2 - z1) * i / n) / CS); if (seen.has(k)) continue; seen.add(k); segs.has(k) ? segs.get(k).push(s) : segs.set(k, [s]); } };
   City.near = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = segs.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } }; // cells are keyed by one number, so a look-up makes no garbage
+  // Which spots can be reached on foot from the streets without going through a wall: everything else is inside a building or a closed yard, and nobody belongs there.
+  // Walls are drawn into the half-metre map as closed edges between neighbouring cells, then the open ground is filled from the roadway. City.open(x, z) reads it.
+  City.flood = () => {
+    const E = new Uint8Array(GW * GH), done = new Set(), Q = []; // 1: shut towards +x, 2: shut towards +z
+    for (const l of segs.values()) for (const s of l) { if (done.has(s)) continue; done.add(s); const ax = (s[0] - GX) / GS, az = (s[1] - GZ) / GS, bx = (s[2] - GX) / GS, bz = (s[3] - GZ) / GS;
+      for (const [p, q, r, t, W, H, f, k] of [[ax, az, bx, bz, GH, GW, (i, j) => j * GW + i, 2], [az, ax, bz, bx, GW, GH, (i, j) => i * GW + j, 1]]) { /* where the wall crosses each line of cell middles */ const lo = Math.max(0, Math.ceil(Math.min(p, r) - .02)), hi = Math.min(H - 1, Math.floor(Math.max(p, r) + .02)); if (Math.abs(r - p) < 1e-9) continue; for (let i = lo; i <= hi; i++) { const v = q + (t - q) * Math.min(1, Math.max(0, (i - p) / (r - p))), j = Math.floor(v); if (j >= 0 && j < W - 1) E[f(i, j)] |= k; } } }
+    // outlines of buildings count as inside from 3 m behind the front: that is how deep entrances and arcades are set back
+    const inside = new Uint8Array(GW * GH), keep = grid; for (const b of City.d.b) { grid = inside; raster(b[0], b[1], 1); } grid = keep; let next = [];
+    for (let k = 0; k < grid.length; k++) if (!(grid[k] & 3) && !inside[k]) { grid[k] |= 8; Q.push(k); }
+    for (let deep = 0; deep < 7; deep++) { while (Q.length) { const k = Q.pop(), i = k % GW, go = (n, shut) => { if (shut || grid[n] & 8) return; if (inside[n]) { next.push(n); return; } grid[n] |= 8; Q.push(n); }; if (i < GW - 1) go(k + 1, E[k] & 1); if (i) go(k - 1, E[k - 1] & 1); if (k < GW * (GH - 1)) go(k + GW, E[k] & 2); if (k >= GW) go(k - GW, E[k - GW] & 2); } if (deep < 6) for (const n of next) if (!(grid[n] & 8)) { grid[n] |= 8; Q.push(n); } next = []; }
+  };
+  City.open = (x, z) => (City.layer(x, z) & 2) > 0;
   City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
 
@@ -116,6 +133,7 @@ const City = {};
     tc = canvas(2048, TH); tg = tc.getContext('2d');
     const h = City.h, C = v => v / 100;
     raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);
+    yield; for (let q = 0; q < 4; q++) { for (const t of [d.side, d.isl, d.sf.grass, d.sf.bed]) raster(t[0], t[1], 16 << q, GX + (q & 1 ? .125 : -.125), GZ + (q & 2 ? .125 : -.125), 1); yield; } // and the same four times finer, for whoever stands or drives right at a kerb: City.kerbed
 
     const kit = City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
     yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);

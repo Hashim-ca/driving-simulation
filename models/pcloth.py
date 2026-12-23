@@ -209,7 +209,7 @@ def garment(o,V,VP,col,pose,H0,steps):
     if kind=='top':
         sl=o.get('sleeve',2.)            # 2 wrist, 1 elbow, <0 sleeveless
         m.clip(m.A['X'][:,1]-(o.get('hem',-.3)+o.get('hemcurve',0)*np.cos(np.clip(m.A['X'][:,0]/1.6,-1,1)*math.pi)));
-        if sl>0:m.clip(np.where(m.A['al']>-.5,sl-m.A['al'],1))
+        if sl>0:m.clip(np.where((m.A['al']>-.5)&(m.A['arm']>.2),sl-m.A['al'],1))          # only on the arm: seen along it, the belly lies as far out as the wrist
         else:X=m.A['X'];m.clip(np.where(np.abs(X[:,0])>.6,1.52+.10*np.abs(X[:,1]-5.3)-.0*X[:,1]-np.abs(X[:,0])+.28*gauss(X[:,1],3.9,.55),1))
         X=m.A['X'];nk=o.get('neck',5.62);slope=o.get('nslope',.42);m.A['nk']=np.zeros(m.n);f=nk+(.95-X[:,2])*slope-X[:,1]
         if o.get('vneck'):f=np.minimum(f,np.where(X[:,2]>.3,X[:,1]*0+ (np.abs(X[:,0])*o.get('vw',3.2)+o['vneck'])-X[:,1],9))
