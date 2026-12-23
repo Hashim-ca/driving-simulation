@@ -175,7 +175,8 @@ def bus():
     m = S.done(.86, lt_); axle(m, 3.55, 1.09, .48, .29); axle(m, -2.95, 1.09, .48, .29, True); wipers(m, S, 1.10, 1.24); cb(m, (0, .2, .40), (1.6, 11, .2), BLACK, 0, mt)
     cb(m, (0, .55, 3.13), (1.86, 7.6, .26), lt_, .09); cb(m, (0, -4.55, 3.10), (1.7, 1.7, .22), dk, .07); hi() and [cb(m, (0, f, 3.265), (1.3, .9, .012), GREY, 0, mt) for f in (3.2, 1.4, -.4, -2.2)]
     if hi():
-        q = S.b.D(S.H(2.72))[0]; k2 = Mesh(); K.sign(k2, '30', .52, 0, -.085, .17, 1, amb); K.sign(k2, '3rd', .18, 0, -.085, .17, 1, amb); m.merge(k2, lambda P: rot('x', 20)(P) + np.array([0, q + .012, 2.72])); K.sign(m, '30', -.12, S.b.D(S.T(2.78))[0] - .008, 2.725, .11, -1, amb); K.plate(m, 6.115, .60, 1); K.plate(m, -6.11, .56, -1)
+        q = S.b.D(S.H(2.72))[0]; k2 = Mesh(); K.sign(k2, '30', .52, 0, -.085, .17, 1, amb); K.sign(k2, '3rd', .18, 0, -.085, .17, 1, amb); m.merge(k2, lambda P: rot('x', 20)(P) + np.array([0, q + .012, 2.72])); fa, fb = (S.b.D(S.T(h))[0] for h in (2.71, 2.85)); k3 = Mesh(); K.sign(k3, '30', -.052, 0, 2.7155, .09, -1, amb); m.merge(k3, lambda P: np.stack([P[:, 0], fa + (P[:, 2] - 2.71) / .14 * (fb - fa) - .012, P[:, 2]], 1));      # leans with the back, or its lower half would lie inside the panel
+        K.plate(m, 6.115, .60, 1); K.plate(m, -6.11, .56, -1)
     for s in (1, -1): Q and tb(m, [(s * 1.15, 5.72, 2.74), (s * 1.31, 6.12, 2.70), (s * 1.34, 6.22, 2.48)], .02, BLACK, 5); cb(m, (s * 1.35, 6.22, 2.18), (.20, .10, .52), BLACK, .04, mt)
     if Q:                                                      # folded bicycle rack on the nose
         c = lin('#3b3f43'); tb(m, [(-.72, 6.06, .58), (-.72, 6.24, .58), (-.70, 6.26, 1.02), (.70, 6.26, 1.02), (.72, 6.24, .58), (.72, 6.06, .58)], .016, c, 6); hi() and [tb(m, [(x, 6.25, .60), (x, 6.26, 1.02)], .011, c, 5) for x in (-.42, -.2, .2, .42)]
