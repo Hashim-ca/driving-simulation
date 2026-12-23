@@ -1,9 +1,10 @@
 // Player car: a rear-engined, rear-wheel-drive hybrid coupe as a rigid body on four sprung wheels, stepped at 120 Hz.
 // Forward is -z, y is up, +steer turns left. Units are metres, seconds, kilograms, radians.
-// The numbers follow published and road-test data of the current rear-engined class reference; every figure and its source is in data/out_sportscar.md.
-// Published: sizes, tracks, tyres, 3.6 l and 570 Nm from the engine, 40 kW and 150 Nm from the motor in the gearbox, 610 Nm and 398 kW together,
-// eight ratios, turning circle. Measured by road testers: weight, 37/63 split, times, braking, grip. Assumed: height of the centre of mass, inertia,
-// springs, dampers, rear steering angles, shift times. Air drag is fitted to the measured speeds.
+// The numbers follow published and road-test data of rear-engined road and track cars; every figure and its source is in data/out_widebody.md (chassis, tyres, air)
+// and data/out_sportscar.md (engine, gearbox). Published: 3.6 l and 570 Nm from the engine, 40 kW and 150 Nm from the motor in the gearbox, 610 Nm and 398 kW
+// together, eight ratios, drag. Measured by road testers: split of the weight, times, braking, grip. Assumed: height of the centre of mass, inertia, springs, dampers,
+// the size of the wing's push, rear steering angles, shift times. tests/dynamics.js prints what comes out.
+// A real model with a thin layer on top: the thumb's share of the lock, a little counter-steer, stability control, slides on request (play), more grip in town (help).
 //
 // The body frame's origin is the centre of mass, which sits car.aft = .2585 m behind the middle of the body.
 // Placing the model: the model's ground plane sits at local y = -car.ride. Each entry of car.wheels has
@@ -20,7 +21,7 @@
 const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .359, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.16, HIGH = .46, LEAN = .72, TRACK = 1.645, DRAG = .528, DOWN = .95, AHEAD = .43, LOCK = .30, GRASS = .62, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], torque = n => { let i = 1; while (i < TQ.length - 1 && TQ[i][0] < n) i++; const [a, p] = TQ[i - 1], [b, q] = TQ[i]; return p + (q - p) * Math.max(0, Math.min(1, (n - a) / (b - a))); }, 
   emotor = n => Math.min(150, 40000 * 9.549 / Math.max(n, 1)), G = { fx: .5, fz: .5, R: .5, hx: .5, hz: .5, X: .5, Z: .5, ax: .5, az: .5, ar: .5, n: 0, best: [9.5, 9.5, 9.5, 9.5], late: [], C: [] };
-// The tyre: Pacejka's curve, scaled so that its top lies at slip 1 and height 1. Beyond it the side force falls slowly: 5 % at twice, 12 % at four times the best angle.
+// The tyre: Pacejka's curve, scaled so that its top lies at slip 1 and height 1. Beyond it the side force falls slowly: 6 % at twice, 14 % at four times the best angle.
 const MC = 1.45, ME = -.2, MB = 1.747, curve = q => { const x = MB * q; return Math.sin(MC * Math.atan(x - ME * (x - Math.atan(x)))); };
 const side = (p, q, r, t, u, w) => (r - p) * (w - q) - (t - q) * (u - p);
 class Car {

@@ -297,7 +297,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     me.gt -= dt; if (me.gt < 0) { me.gt = .5 + Math.random() * 1.6; me.gust = Math.random(); }
     set(n.wind.g, tin * .12 * Math.pow(v / 20, 2.3) * (.85 + .3 * me.gust), .15); set(n.wind.f, 330 + v * 16, .2);
     { // what each axle does: slip angle against the angle where a tyre holds best. Up to there it only whispers; past it, it lets go and howls
-      let f = 0, b = 0; if (car && car.wheels) for (const w of car.wheels) if (w.on !== false && w.a !== undefined) { const q = Math.abs(w.a) / .135; if (w.front) f = Math.max(f, q); else b = Math.max(b, q); }
+      let f = 0, b = 0; if (car && car.wheels) for (const w of car.wheels) if (w.on !== false && w.a !== undefined) { const q = Math.abs(w.a) / (w.best || .11); if (w.front) f = Math.max(f, q); else b = Math.max(b, q); }
       if (car && car.slipF !== undefined) f = Math.max(f, car.slipF); if (car && car.slipR !== undefined) b = Math.max(b, car.slipR); const spin = car ? clamp(car.wheelspin || 0, 0, 1) : 0, go = grass || air < 1 ? 0 : mix(v, 2.5, 6), gee = car ? Math.min(1.3, car.gLat !== undefined ? Math.abs(car.gLat) : car.o ? Math.abs(car.o[1] * sp) / 9.81 : 0) : 0;
       const ease = (k, goal) => me[k] = (me[k] || 0) + (goal - (me[k] || 0)) * Math.min(1, dt * (goal > (me[k] || 0) ? 11 : 5)), sF = ease('sF', mix(f, 1.22, 2.5) * go), sR = ease('sR', Math.max(mix(b, 1.22, 2.7) * go, spin * .8 * mix(v, .3, 3))), wh = ease('wh', Math.pow(mix(gee, .80, 1.02), 1.4) * mix(v, 4, 8) * (grass ? 0 : 1));
       const slick = lay & 1 || me.railT > 0 ? .45 : lay & 2 ? .7 : 1, up = lay & 1 ? 1.22 : me.railT > 0 ? 1.4 : 1; me.railT = Math.max(0, (me.railT || 0) - dt); // paint and steel let go with a higher, thinner note
