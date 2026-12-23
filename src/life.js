@@ -12,7 +12,7 @@ const Life = { scenes: [], lines: [], dense: (x, z) => x > 10 && x < 232 && z > 
   // who can play what (numbers in models/cast.py): nobody types with a phone in hand, leans with a bag on the back, or sits down in a long coat
   const LAP = [0, 4, 8, 9, 11], SIT = [0, 1, 2, 3, 4, 8, 9, 11, 14], PHONE = [2, 3, 12, 16], LEAN = [2, 3, 8, 9, 11, 12, 14, 0], STAND = [0, 1, 4, 5, 8, 9, 10, 11, 14, 15], ANY = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 14, 15, 16], CREW = [6], RIDER = [13, 0, 4, 11], VISIT = [5, 9, 10, 15, 16, 8, 1];
   const { sin, cos, hypot, abs, min, max, round, floor, PI } = Math; let seed = 41; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  const SHADE = []; // soft shade on the ground: [x, z, direction, half width, half depth]
+  const SHADE = Life.shade = []; // soft shade on the ground: [x, z, direction, half width, half depth]; art.js adds to it
   // a local frame on the ground: a to the right, u up, o the way it faces (fx, fz)
   const frame = (x, z, fx, fz) => { const y = City.ground(x, z), F = (a, u, o) => [x + a * fz + o * fx, y + u, z - a * fx + o * fz]; F.x = x; F.z = z; F.y = y; F.fx = fx; F.fz = fz; F.yaw = Math.atan2(fx, fz); return F; };
   // somebody at (a, o) who looks towards (da, dout); on a seat whose middle is (a, o)
