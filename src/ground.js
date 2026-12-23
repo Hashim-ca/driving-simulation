@@ -123,6 +123,10 @@ const Ground = {}; window.Ground = Ground;
   Ground.berms = [[106.9, -160.3, 2.3, .53], [97.7, -155.5, 2.4, .53], [97.7, -165.1, 2.2, .53], [98.9, -161.4, 1.8, .5]]; // x, z, radius, height; the hoops in buildings.js come down on them
   Ground.build = function* (d, kit) { // a generator: each yield lets the page breathe while loading
     const T0 = performance.now(), { shade, H } = kit, surf = City.surf, PL = d.play; bufs = new Map(); parts = {}; yield; terrain(d); yield;
+    { // bare soil on the Embarcadero that is lawn by now: in front of 100 Brannan (street picture of 2025), the strip by Pier 30 and the marina green
+      const S = (d.site || {}).ground || {}, LAWN = [[763, 781, -108, -81], [750, 764, -7, 9], [394, 412, 272, 286], [418, 482, 255, 291]]; if (S.dirt && S.lawn) { const [V, I] = S.dirt, [W, J] = S.lawn, keep = []; for (let k = 0; k < I.length; k += 3) { const t = [I[k], I[k + 1], I[k + 2]], x = (V[t[0] * 2] + V[t[1] * 2] + V[t[2] * 2]) / 300, z = (V[t[0] * 2 + 1] + V[t[1] * 2 + 1] + V[t[2] * 2 + 1]) / 300; if (LAWN.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])) for (const i of t) { J.push(W.length / 2); W.push(V[i * 2], V[i * 2 + 1]); } else keep.push(...t); } S.dirt[1] = keep; }
+      for (const [x, z, l, yaw] of [[765.4, -85.3, 3.4, .74], [769.0, -88.6, 2.8, .74], [772.9, -92.1, 3.6, .74], [776.8, -95.6, 2.8, .72], [768.2, -99.2, 3.2, .1], [773.6, -101.6, 2.6, .1]]) { const y = City.h(x, z) + UP, c = Math.cos(yaw), s = Math.sin(yaw), g = .92 + .16 * hash(x * 10, z); kit.box(kit.buf('plain', x, z), x, y - .06, z, l, .50, .56, yaw, tint([164, 160, 152], g), tint([182, 178, 170], g)); for (const o of [-.28, .28]) kit.addSeg(x - c * l / 2 + s * o, z + s * l / 2 + c * o, x + c * l / 2 + s * o, z - s * l / 2 + c * o); } // long blocks of granite to sit on
+    }
     const inPlay = (x, z, m = 0) => x > PL[0] - m && x < PL[1] + m && z > PL[2] - m && z < PL[3] + m, isRoad = (x, z) => inPlay(x, z, 4) && surf(x, z) === 0;
     const none = () => [0, 0, 0, 0], mine = !!(window.Street && Street.kerbBy === 'ground');
 
