@@ -27,10 +27,10 @@ const City = {};
   City.Col = Col;
   City.freeBuf = B => { for (const k of 'pntci') B[k].free(); };
   class Buf {
-    constructor() { this.p = new Col(); this.n = new Col(); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
+    constructor(fine) { this.p = new Col(); this.k = fine ? 1 : 127; /* normals are kept in bytes, as the graphics chip gets them; fine: as they are, for shops.js, which looks up walls by them */ this.n = new Col(fine ? Float32Array : Int8Array); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
     v(x, y, z, nx, ny, nz, u, w, c) {
       const P = this.p, N = this.n, T = this.t, K = this.c, o = P.length, q = o / 3, k = q * 4; if (o + 3 > P.a.length) P.room(o + 3); if (o + 3 > N.a.length) N.room(o + 3); if (q * 2 + 2 > T.a.length) T.room(q * 2 + 2); if (k + 4 > K.a.length) K.room(k + 4);
-      let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = c[3] ?? 255; P.length = N.length = o + 3; T.length = q * 2 + 2; K.length = k + 4; return q;
+      let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; if (this.k === 1) { a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; } else { a[o] = Math.round(nx * 127); a[o + 1] = Math.round(ny * 127); a[o + 2] = Math.round(nz * 127); } a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = c[3] ?? 255; P.length = N.length = o + 3; T.length = q * 2 + 2; K.length = k + 4; return q;
     }
     // corners a b c d counter-clockwise seen from outside
     quad(a, b, c, d, col, uv = [0, 0, 1, 1], col2 = col, nrm) {
@@ -43,11 +43,12 @@ const City = {};
       const X = n[0], Y = n[1], Z = n[2], k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
       this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
+    plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
-  const bufs = new Map();
+  const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
   const buf = (mat, x, z) => {
     const k = mat + '|' + Math.floor(x / TILE) + '|' + Math.floor(z / TILE);
-    let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf()); return b;
+    let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat))); return b;
   };
   // box with yaw; (x,y,z) is the centre of the base
   const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
@@ -130,7 +131,7 @@ const City = {};
     // outlines of buildings count as inside from 3 m behind the front: that is how deep entrances and arcades are set back
     const inside = new Uint8Array(GW * GH), keep = grid; for (const b of City.d.b) { grid = inside; raster(b[0], b[1], 1); } grid = keep; let next = [];
     for (let k = 0; k < grid.length; k++) if (!(grid[k] & 3) && !inside[k]) { grid[k] |= 8; Q.push(k); }
-    for (let deep = 0; deep < 7; deep++) { while (Q.length) { const k = Q.pop(), i = k % GW, go = (n, shut) => { if (shut || grid[n] & 8) return; if (inside[n]) { next.push(n); return; } grid[n] |= 8; Q.push(n); }; if (i < GW - 1) go(k + 1, E[k] & 1); if (i) go(k - 1, E[k - 1] & 1); if (k < GW * (GH - 1)) go(k + GW, E[k] & 2); if (k >= GW) go(k - GW, E[k - GW] & 2); } if (deep < 6) for (const n of next) if (!(grid[n] & 8)) { grid[n] |= 8; Q.push(n); } next = []; }
+    for (let deep = 0; deep < 7; deep++) { while (Q.length) { const k = Q.pop(), i = k % GW, go = (n, shut) => { if (shut || grid[n] & 8) return; if (inside[n]) { next.push(n); return; } grid[n] |= 8; Q.push(n); }; if (i < GW - 1) go(k + 1, E[k] & 1); if (i) go(k - 1, E[k - 1] & 1); if (k < GW * (GH - 1)) go(k + GW, E[k] & 2); if (k >= GW) go(k - GW, E[k - GW] & 2); } if (deep < 6) for (const n of next) if (!(grid[n] & 8)) { grid[n] |= 8; Q.push(n); } next = []; } City.free(E); City.free(inside);
   };
   City.open = (x, z) => (City.layer(x, z) & 2) > 0;
   City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
@@ -149,7 +150,7 @@ const City = {};
     const kit = City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
     yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
-    yield .42; yield* Shops.build(d, kit); if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
+    yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
     yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; for (const [k, B] of bufs) if (k.startsWith('f_')) for (const q of 'pntci') B[q].trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit);
     yield .75; return yield* finish(app, d);
   };
@@ -159,7 +160,7 @@ const City = {};
   const GONE = new ArrayBuffer(0); let fmts;
   City.drop = m => { for (const b of [m.vertexBuffer, ...m.indexBuffer]) if (b) { City.free(b.storage); b.storage = GONE; } };
   City.release = (app, test) => { // loading is over: all still buffers are on the graphics chip, and most of the map data has been turned into meshes
-    for (const k in City.d) if (!/^(h|shore|play)$/.test(k)) delete City.d[k]; Street.inBld = Street.kerbAt = Street.ramps = Sky.shadeAt = null; if (!test) City.hw = Ground.lines = Buildings.list = Buildings.byId = null;
+    for (const k in City.d) if (!/^(h|shore|play)$/.test(k)) delete City.d[k]; Street.inBld = Street.kerbAt = Street.ramps = null; if (Sky.forget) Sky.forget(); seat = new Int32Array(0); if (!test) City.hw = Ground.lines = Buildings.list = Buildings.byId = null;
     for (const b of app.graphicsDevice.buffers) if (b.usage === pc.BUFFER_STATIC && b.storage && b.storage.byteLength) b.storage = GONE;
   };
   // Corners that are the same in every byte are sent once: the picture stays the same to the pixel, the ground needs 57% less memory and the chip works out each corner
@@ -188,8 +189,9 @@ const City = {};
   };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
   City.meshFrom = (B, mat, keep, bare) => {
+    if (B.plain) B.plain(); const one = B.n.a instanceof Int8Array ? 1 : 127;
     const n = B.p.length / 3, W = bare ? 5 : 7, data = new ArrayBuffer(n * W * 4), f = new Float32Array(data), s = new Int8Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, n);
-    for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * 127); s[h + 1] = Math.round(N[a + 1] * 127); s[h + 2] = Math.round(N[a + 2] * 127); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
+    for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * one); s[h + 1] = Math.round(N[a + 1] * one); s[h + 2] = Math.round(N[a + 2] * one); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
     return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]], data, n, P, B.i, keep), mat);
   };
 

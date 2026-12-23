@@ -12,7 +12,7 @@ const Ground = {}; window.Ground = Ground;
   let seed = 11; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rand();
 
   // ---------- buffers: position, normal, two uv sets, colour with the surface kind in alpha
-  class GB { constructor() { const C = City.Col; this.p = new C(); this.n = new C(); this.t = new C(Float32Array, 128); this.c = new C(Uint8Array, 128); this.i = new C(Uint32Array, 48); } v(x, y, z, n, m, c, k) { this.p.push(x, y, z); this.n.push(n[0], n[1], n[2]); this.t.push(m[0], m[1], m[2], m[3]); this.c.push(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), Math.round(k)); return this.p.length / 3 - 1; } }
+  class GB { constructor() { const C = City.Col; this.p = new C(); this.n = new C(Int16Array); /* normals as the graphics chip gets them, a third less memory while loading */ this.t = new C(Float32Array, 128); this.c = new C(Uint8Array, 128); this.i = new C(Uint32Array, 48); } v(x, y, z, n, m, c, k) { this.p.push(x, y, z); this.n.push(Math.round(n[0] * 32767), Math.round(n[1] * 32767), Math.round(n[2] * 32767)); this.t.push(m[0], m[1], m[2], m[3]); this.c.push(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), Math.round(k)); return this.p.length / 3 - 1; } }
   let bufs; const buf = (mat, x, z) => { const k = mat + '|' + Math.floor(x / TILE) + '|' + Math.floor(z / TILE); let b = bufs.get(k); if (!b) bufs.set(k, b = new GB()); return b; };
   let parts; const count = (part, n) => parts[part] = (parts[part] || 0) + n;
 
@@ -473,7 +473,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       const onDeck = (x, z) => { let y = -1e9; if (x > all[0] && x < all[1] && z > all[2] && z < all[3]) for (const q of decks) if (q.y > y && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inPoly(q.L, x, z)) y = q.y; return y; }; Ground.deck = onDeck;
       City.ground = (x, z) => { const y = ht(x, z); if (!City.kerbed(x, z)) return y; let u = UP - Ground.dip(x, z) + (City.layer(x, z) & 1 ? .015 : surf(x, z) === 2 ? .018 : 0); if (x > 56 && x < 217 && z > -171 && z < -147) for (const q of M) { const e = Math.hypot(x - q[0], z - q[1]) / q[2]; if (e < 1) u = Math.max(u, UP + .012 + q[3] * Math.pow(Math.cos(e * Math.PI / 2), 1.5)); } return Math.max(y + u, onDeck(x, z)); };
     }
-    yield; shoreline(d, kit, wet); yield; for (const k in SURVEY) SURVEY[k].at = SURVEY[k].inv = SURVEY[k].dir = null; yield* finish(City.app, T0);
+    yield; shoreline(d, kit, wet); yield; for (const k in SURVEY) SURVEY[k].at = SURVEY[k].inv = SURVEY[k].dir = null; for (const a of [cg, bg, deep]) City.free(a); for (const g of [ink, laneG, segG, runG]) g.m.clear(); /* the plans the streets were drawn from, 13 MB: the functions that stay would hold on to them for good */ yield* finish(City.app, T0);
   };
 
   // ---------- seawall and railing, docks, pools. The wall also keeps cars out of the bay
@@ -642,7 +642,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     w.blendType = pc.BLEND_MULTIPLICATIVE2X; w.depthWrite = false; w.depthBias = -3; w.slopeDepthBias = -3; w.setParameter('gd_noise', noise); w.update();
     const list = []; let tris = 0; for (const [n, B] of City.packs(bufs, 4)) { // one mesh at a time, freed before the next
       yield; const w1 = n === 'wear', c = B.p.length / 3, S = w1 ? 8 : 10, data = new ArrayBuffer(c * S * 4), f = new Float32Array(data), s = new Int16Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, c);
-      for (let i = 0, o = 0; i < c; i++, o += S) { f[o] = P[i * 3]; f[o + 1] = P[i * 3 + 1]; f[o + 2] = P[i * 3 + 2]; u[o + 3] = K[i]; f[o + 4] = T[i * 4]; f[o + 5] = T[i * 4 + 1]; f[o + 6] = T[i * 4 + 2]; f[o + 7] = T[i * 4 + 3]; if (!w1) for (let q = 0; q < 3; q++) s[o * 2 + 16 + q] = Math.round(N[i * 3 + q] * 32767); }
+      for (let i = 0, o = 0; i < c; i++, o += S) { f[o] = P[i * 3]; f[o + 1] = P[i * 3 + 1]; f[o + 2] = P[i * 3 + 2]; u[o + 3] = K[i]; f[o + 4] = T[i * 4]; f[o + 5] = T[i * 4 + 1]; f[o + 6] = T[i * 4 + 2]; f[o + 7] = T[i * 4 + 3]; if (!w1) for (let q = 0; q < 3; q++) s[o * 2 + 16 + q] = N[i * 3 + q]; }
       const F = pc.TYPE_FLOAT32, m = City.raw(w1 ? 'wear' : 'ground', () => [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]], data, c, P, B.i);
       const mi = new pc.MeshInstance(m, mats[n]); mi.castShadows = false; if (w1) mi.drawOrder = -1; list.push(mi); tris += B.i.length / 3; City.freeBuf(B);
     }
