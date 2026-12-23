@@ -203,7 +203,7 @@ const Ground = {}; window.Ground = Ground;
       if (depth === 3 && (roofed(...mid(P)) || !P.some(p => !roofed(p[0], p[1]) && nearRun(p[0], p[1], 7)))) depth = 0;
       let one = null, two = null; for (const p of [...P, mid(P)]) { const r = nearRun(p[0], p[1]); if (!r) continue; if (!one) one = r; else if (r !== one && !two && Math.abs(Math.sin(r.th - one.th)) + Math.abs(r.v(p[0], p[1]) - one.v(p[0], p[1])) * .3 > .03) two = r; }
       if (two && depth) { const L = cut(P, one.n[0] - two.n[0], one.n[1] - two.n[1], -(one.a[0] * one.n[0] + one.a[1] * one.n[1]) + two.a[0] * two.n[0] + two.a[1] * two.n[1]); if (L[0] && L[1]) { for (const q of L) if (Math.abs(area(q)) > .01) top(q, kind, col, part, depth - 1); return; } }
-      const c = mid(P), r = nearRun(c[0], c[1]) || one || world; lay('walk', P, UP, flagMap(r), col, kind, part, depth || c[0] > 300 || cov(c[0], c[1]) ? .007 : .03);
+      const c = mid(P), r = nearRun(c[0], c[1]) || one || world; lay('walk', P, UP, flagMap(r), col, kind, part, depth || c[0] > 300 || cov(c[0], c[1]) ? .007 : .014); // pieces cut to different depths must not gape
     };
     const slab = (P, kind, col, part) => { // take the ramps out, then lay the rest
       let L = [P]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
