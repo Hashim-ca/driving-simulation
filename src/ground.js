@@ -123,6 +123,10 @@ const Ground = {}; window.Ground = Ground;
   Ground.berms = [[106.9, -160.3, 2.3, .53], [97.7, -155.5, 2.4, .53], [97.7, -165.1, 2.2, .53], [98.9, -161.4, 1.8, .5]]; // x, z, radius, height; the hoops in buildings.js come down on them
   Ground.build = function* (d, kit) { // a generator: each yield lets the page breathe while loading
     const T0 = performance.now(), { shade, H } = kit, surf = City.surf, PL = d.play; bufs = new Map(); parts = {}; yield; terrain(d); yield;
+    { // bare soil on the Embarcadero that is lawn by now: in front of 100 Brannan (street picture of 2025), the strip by Pier 30 and the marina green
+      const S = (d.site || {}).ground || {}, LAWN = [[763, 781, -108, -81], [750, 764, -7, 9], [394, 412, 272, 286], [418, 482, 255, 291]]; if (S.dirt && S.lawn) { const [V, I] = S.dirt, [W, J] = S.lawn, keep = []; for (let k = 0; k < I.length; k += 3) { const t = [I[k], I[k + 1], I[k + 2]], x = (V[t[0] * 2] + V[t[1] * 2] + V[t[2] * 2]) / 300, z = (V[t[0] * 2 + 1] + V[t[1] * 2 + 1] + V[t[2] * 2 + 1]) / 300; if (LAWN.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])) for (const i of t) { J.push(W.length / 2); W.push(V[i * 2], V[i * 2 + 1]); } else keep.push(...t); } S.dirt[1] = keep; }
+      for (const [x, z, l, yaw] of [[765.4, -85.3, 3.4, .74], [769.0, -88.6, 2.8, .74], [772.9, -92.1, 3.6, .74], [776.8, -95.6, 2.8, .72], [768.2, -99.2, 3.2, .1], [773.6, -101.6, 2.6, .1]]) { const y = City.h(x, z) + UP, c = Math.cos(yaw), s = Math.sin(yaw), g = .92 + .16 * hash(x * 10, z); kit.box(kit.buf('plain', x, z), x, y - .06, z, l, .50, .56, yaw, tint([164, 160, 152], g), tint([182, 178, 170], g)); for (const o of [-.28, .28]) kit.addSeg(x - c * l / 2 + s * o, z + s * l / 2 + c * o, x + c * l / 2 + s * o, z - s * l / 2 + c * o); } // long blocks of granite to sit on
+    }
     const inPlay = (x, z, m = 0) => x > PL[0] - m && x < PL[1] + m && z > PL[2] - m && z < PL[3] + m, isRoad = (x, z) => inPlay(x, z, 4) && surf(x, z) === 0;
     const none = () => [0, 0, 0, 0], mine = !!(window.Street && Street.kerbBy === 'ground');
 
@@ -187,10 +191,12 @@ const Ground = {}; window.Ground = Ground;
     // ---------- sidewalks: concrete flags scored from the kerb, cut around ramps, dropped under buildings
     const bg = new Uint8Array(1500 * 760), bx = -420, bz = -380; for (const b of d.b) { yield; const V = b[0], I = b[1]; for (let k = 0; k < I.length; k += 3) { const [x1, z1, x2, z2, x3, z3] = [0, 1, 2].flatMap(q => [C(V[I[k + q] * 2]) - bx, C(V[I[k + q] * 2 + 1]) - bz]), D = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(D) < 1e-6) continue; for (let j = Math.max(0, Math.ceil(Math.min(z1, z2, z3))); j <= Math.min(759, Math.max(z1, z2, z3)); j++) for (let i = Math.max(0, Math.ceil(Math.min(x1, x2, x3))); i <= Math.min(1499, Math.max(x1, x2, x3)); i++) { const u = ((z2 - z3) * (i - x3) + (x3 - x2) * (j - z3)) / D, v = ((z3 - z1) * (i - x3) + (x1 - x3) * (j - z3)) / D; if (u >= 0 && v >= 0 && u + v <= 1) bg[j * 1500 + i] = 1; } } }
     const roofed = (x, z) => { const i = Math.round(x - bx), j = Math.round(z - bz); if (i < 1 || j < 1 || i > 1498 || j > 758) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (!bg[(j + a) * 1500 + i + b]) return false; return true; };
-    const hidden = P => { for (let i = 0; i < 3; i++) { const a = P[i], b = P[(i + 1) % 3], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let q = 0; q <= n; q++) if (!roofed(a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n)) return false; } const c = mid(P); return roofed(c[0], c[1]); };
+    const deep = new Uint8Array(1500 * 760); { const t = new Uint8Array(1500 * 760), R = 3; for (let j = R; j < 760 - R; j++) for (let i = R; i < 1500 - R; i++) { let v = 1; for (let q = -R; q <= R; q++) v &= bg[j * 1500 + i + q]; t[j * 1500 + i] = v; } yield; for (let j = R; j < 760 - R; j++) for (let i = 0; i < 1500; i++) { let v = 1; for (let q = -R; q <= R; q++) v &= t[(j + q) * 1500 + i]; deep[j * 1500 + i] = v; } }
+    const under = (x, z) => { const i = Math.round(x - bx), j = Math.round(z - bz); return i > 0 && j > 0 && i < 1500 && j < 760 && !!deep[j * 1500 + i]; }; // well inside: entrances are set back up to 3 m, and there the pavement goes on
+    const hidden = P => { for (let i = 0; i < 3; i++) { const a = P[i], b = P[(i + 1) % 3], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let q = 0; q <= n; q++) if (!under(a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n)) return false; } const c = mid(P); return under(c[0], c[1]); };
     // generic sidewalk that a surveyed surface covers completely is left out
     const cg = new Uint8Array(3000 * 1520), cbx = -420, cbz = -380; for (const t in (d.site || {}).ground || {}) { const [V, I] = d.site.ground[t]; for (let k = 0; k < I.length; k += 3) { if (k % 96 === 0) yield; const [x1, z1, x2, z2, x3, z3] = [0, 1, 2].flatMap(q => [(C(V[I[k + q] * 2]) - cbx) * 2, (C(V[I[k + q] * 2 + 1]) - cbz) * 2]), D = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(D) < 1e-6) continue; for (let j = Math.max(0, Math.ceil(Math.min(z1, z2, z3))); j <= Math.min(1519, Math.max(z1, z2, z3)); j++) for (let i = Math.max(0, Math.ceil(Math.min(x1, x2, x3))); i <= Math.min(2999, Math.max(x1, x2, x3)); i++) { const u = ((z2 - z3) * (i - x3) + (x3 - x2) * (j - z3)) / D, v = ((z3 - z1) * (i - x3) + (x1 - x3) * (j - z3)) / D; if (u >= 0 && v >= 0 && u + v <= 1) cg[j * 3000 + i] = 1; } } }
-    const cov = (x, z) => { const i = Math.round((x - cbx) * 2), j = Math.round((z - cbz) * 2); if (i < 1 || j < 1 || i > 2998 || j > 1518) return false; return cg[j * 3000 + i - 1] && cg[j * 3000 + i + 1] && cg[(j - 1) * 3000 + i] && cg[(j + 1) * 3000 + i] || roofed(x, z); };
+    const cov = (x, z) => { const i = Math.round((x - cbx) * 2), j = Math.round((z - cbz) * 2); if (i < 1 || j < 1 || i > 2998 || j > 1518) return false; return cg[j * 3000 + i - 1] && cg[j * 3000 + i + 1] && cg[(j - 1) * 3000 + i] && cg[(j + 1) * 3000 + i] || under(x, z); };
     const covered0 = P => { const [a, b, c] = P, n = Math.max(1, Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])) * 1.5)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n; if (!cov(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v)) return false; } return true; };
     const inRing = (L, x, z) => { let c = false; for (let i = 0, n = L.length, j = n - 2; i < n; j = i, i += 2) { const zi = C(L[i + 1]), zj = C(L[j + 1]); if (zi > z !== zj > z && x < (C(L[j]) - C(L[i])) * (z - zi) / (zj - zi) + C(L[i])) c = !c; } return c; };
     const promB = (d.prom || []).map(L => { let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < L.length; i += 2) { a = Math.min(a, L[i]); b = Math.max(b, L[i]); c = Math.min(c, L[i + 1]); e = Math.max(e, L[i + 1]); } return [C(a), C(b), C(c), C(e), L]; }), prom = (x, z) => x > 300 && promB.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3] && inRing(b[4], x, z));
@@ -201,7 +207,7 @@ const Ground = {}; window.Ground = Ground;
       if (depth === 3 && (roofed(...mid(P)) || !P.some(p => !roofed(p[0], p[1]) && nearRun(p[0], p[1], 7)))) depth = 0;
       let one = null, two = null; for (const p of [...P, mid(P)]) { const r = nearRun(p[0], p[1]); if (!r) continue; if (!one) one = r; else if (r !== one && !two && Math.abs(Math.sin(r.th - one.th)) + Math.abs(r.v(p[0], p[1]) - one.v(p[0], p[1])) * .3 > .03) two = r; }
       if (two && depth) { const L = cut(P, one.n[0] - two.n[0], one.n[1] - two.n[1], -(one.a[0] * one.n[0] + one.a[1] * one.n[1]) + two.a[0] * two.n[0] + two.a[1] * two.n[1]); if (L[0] && L[1]) { for (const q of L) if (Math.abs(area(q)) > .01) top(q, kind, col, part, depth - 1); return; } }
-      const c = mid(P), r = nearRun(c[0], c[1]) || one || world; lay('walk', P, UP, flagMap(r), col, kind, part, depth || c[0] > 300 || cov(c[0], c[1]) ? .007 : .03);
+      const c = mid(P), r = nearRun(c[0], c[1]) || one || world; lay('walk', P, UP, flagMap(r), col, kind, part, depth || c[0] > 300 || cov(c[0], c[1]) ? .007 : .014); // pieces cut to different depths must not gape
     };
     const slab = (P, kind, col, part) => { // take the ramps out, then lay the rest
       let L = [P]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
@@ -352,6 +358,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       const c = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]; if (r.src || r.l < 24 || !inPlay(...c)) continue; const at = (s, v) => [r.a[0] + r.t[0] * s + r.n[0] * v, r.a[1] + r.t[1] * s + r.n[1] * v], low = ht(...r.a) < ht(...r.b), s = low ? 5.5 : r.l - 5.5; let p = at(s, -.35); if (isRoad(...at(s, -.9)) && !wet(...p)) { if (mine) strip('walk', at(s - .48, 0), at(s + .48, 0), -.55, -.1, .007, tint(IRON, .8), 22, 'iron'); (Ground.drains = Ground.drains || []).push([...p, r]); }
       for (let q = 7 + 6 * hash(c[0], c[1]); q < r.l - 7; q += 13 + 16 * hash(q * 3, c[0])) { p = at(q, .85); if (surf(...p) !== 1 || surf(...at(q, 1.8)) !== 1 || ramps.some(m => Math.hypot(m.x - p[0], m.z - p[1]) < 3)) continue; const big = hash(q, c[1]) > .72, w = big ? .5 : .22, h = big ? .75 : .3; const k = at(q - h, .62), e = at(q + h, .62); strip('walk', k, e, 0, 2 * w, UP + .004, big ? [128, 127, 122] : [150, 147, 139], 23, 'iron'); }
     }
+    for (const [x, z, w, l] of [[279.5, 36, 1.9, 3.1], [-5.5, -118, 1.6, 2.6], [82, -58.5, 2.6, 1.7]]) strip('walk', [x, z - l / 2], [x, z + l / 2], 0, w, .016, [120, 118, 114], 36, 'iron');
     // granite setts round the trees on 2nd St between Harrison and Brannan (SF Public Works)
     yield; for (const [X, Z] of d.trees) { const x = C(X), z = C(Z); if (Math.abs(x - 276) > 15 || z > -66 || z < -300 || surf(x, z) !== 1) continue; const e = .95; lay('walk', [[x - e, z - e], [x - e, z + e], [x + e, z + e], [x + e, z - e]], UP + .004, (a, b) => [a - x, b - z, 0, 0], [122, 120, 117], 26, 'tree wells'); }
     // the Embarcadero Ribbon: white concrete 1.52 m wide with a 0.2 m strip of glass block, from Townsend St north
@@ -426,6 +433,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     yield; for (const [k, a, b] of SX) for (let i = 0; i < 2; i++) along('z', k, a, b, -286, 300, work); for (const [k, a, b] of SZ) for (let i = 0; i < 2; i++) along('x', k, a, b, -338, 286, work);
     yield; for (const L of lanes) if (/King|Bryant|Brannan|Townsend/.test(L.st)) walkLine(L.P, 23, (x, z, t) => { if (x > 296 && rand() < .75) work(x + rr(-1, 1), z + rr(-1, 1), t, 1); });
     yield; for (const [, W] of d.names) for (const l of W) { const P = []; for (let i = 0; i < l.length; i += 2) P.push([C(l[i]), C(l[i + 1])]); walkLine(P, 14, (x, z, t) => { if (!inPlay(x, z) || !isRoad(x, z) || region(x, z) || track(x, z) > 0 && nearRun(x, z, 1)) return; if (x > 300 && laneG.at(x, z).length) return; if (rand() < .8) work(x + rr(-1.5, 1.5), z + rr(-1.5, 1.5), t, 1.2); }); }
+    { const spray = (x, z, a, l, up, c) => { const t = [Math.cos(a), Math.sin(a)], p = [-t[1], t[0]], P = [[0, -.36], [l, -.36], [l, .36], [0, .36]].map(([s, u]) => [x + t[0] * s + p[0] * u, z + t[1] * s + p[1] * u]); lay('wear', P, up, (u, v) => [(u - x) * p[0] + (v - z) * p[1], (u - x) * t[0] + (v - z) * t[1], .36, l], [150 + 100 * rand(), c * 40, rand() < .4 ? 255 : 0], 8, 'utility marks', .02); };
+      for (const r of runs) { if (r.src || r.l < 30 || hash(r.a[0], r.a[1]) < .35) continue; const n = 1 + (r.l / 45 | 0); for (let i = 0; i < n; i++) { const s = rr(6, r.l - 6), c = [0, 1, 1, 2, 3, 4, 4][rand() * 7 | 0], on = rand() < .4, v = on ? rr(.7, 1.6) : -rr(1.4, 4), x = r.a[0] + r.t[0] * s + r.n[0] * v, z = r.a[1] + r.t[1] * s + r.n[1] * v; if (!inPlay(x, z) || (on ? surf(x, z) !== 1 : !isRoad(x, z))) continue; const a = Math.atan2(r.t[1], r.t[0]) + (rand() < .3 ? 1.57 : 0); for (let q = 0; q < 1 + rand() * 2; q++) spray(x + r.t[0] * q * 2.3 + r.n[0] * q * .1, z + r.t[1] * q * 2.3 + r.n[1] * q * .1, a + rr(-.08, .08), rr(.6, 1.7), on ? UP + .012 : .014, c); } } }
     // seams where one paving job meets the next, and tyre arcs in the junctions
     yield; for (const [k, a, b] of SX) for (const q of [...CUTX[k], ...SZ.flatMap(s => [s[1], s[2]])]) wstrip([a + .4, q], [b - .4, q], .03, .014, 3, .42, 0, 'seams'); for (const [k, a, b] of SZ) for (const q of CUTZ[k]) wstrip([q, a + .4], [q, b - .4], .03, .014, 3, .42, 0, 'seams');
     yield; for (const [x, z, t] of d.sig) if (t === 0) for (let i = 0; i < 6; i++) { const sx = i & 1 ? 1 : -1, sz = i & 2 ? 1 : -1, r = rr(6.5, 11), cx = x + sx * rr(9, 11), cz = z + sz * rr(9, 11); let p = null; for (let q = 0; q <= 8; q++) { const a = q / 8 * 1.5708, n = [cx - sx * Math.cos(a) * r, cz - sz * Math.sin(a) * r]; if (p && isRoad(...n) && isRoad(...p)) wstrip(p, n, .14, .013, 5, rr(.18, .4), q, 'arcs'); p = n; } }
@@ -466,18 +475,18 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
 
   // ---------- shaders. Each works out colour, normal and gloss together in getAlbedo; the other chunks hand the results on
   const HEAD = `
-    uniform vec3 material_diffuse; uniform sampler2D gd_noise; uniform sampler2D gd_nrm; uniform sampler2D gd_map; vec3 gN; float gG;
+    uniform vec3 material_diffuse; uniform sampler2D gd_noise; uniform sampler2D gd_road; uniform sampler2D gd_map; vec3 gN; float gG;
     float gHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float gKind() { return floor(vVertexColor.a * 255.0 + 0.5); }
     vec3 gTex(sampler2D t, vec2 u) { return decodeGamma(texture2D(t, u).rgb); }`;
+  // gd_road, gd_map (walk): r brightness, gb slope, a shine (textures.js, pack)
   const ASPHALT = `
     vec3 asphalt(vec2 p, vec3 tone) {
-      vec4 a = texture2D(gd_noise, p * 0.0107), b = texture2D(gd_noise, p.yx * 0.043 + 0.31), c = texture2D(gd_noise, p * 0.21 + 0.17);
-      vec2 q = p / 7.0; vec3 s = gTex(gd_map, q), t = gTex(gd_map, mat2(0.8, 0.6, -0.6, 0.8) * q * 0.87 + 0.37), avg = textureLod(gd_map, vec2(0.5), 9.0).rgb; avg = decodeGamma(avg);
-      s = mix(s, t, smoothstep(0.38, 0.62, b.g)) / avg; s = mix(vec3(1.0), s, 1.25);
-      float m = 1.0 + (a.r - 0.5) * 0.42 + (b.r - 0.5) * 0.34 + (c.b - 0.5) * 0.16;
-      vec2 n = texture2D(gd_nrm, p / 1.7).xy * 2.0 - 1.0, n2 = texture2D(gd_nrm, p.yx / 0.61 + 0.4).xy * 2.0 - 1.0; gN = vec3(n.x + n2.y * 0.5, 0.0, n.y + n2.x * 0.5) * 0.55; gG = 0.24 + 0.10 * a.g;
-      return tone * s * m * mix(vec3(1.02, 1.0, 0.97), vec3(0.98, 1.0, 1.02), b.g);
+      vec4 a = texture2D(gd_noise, p * 0.0107), b = texture2D(gd_noise, p.yx * 0.043 + 0.31);
+      vec4 s = texture2D(gd_road, p / 6.0), t = texture2D(gd_road, mat2(0.8, 0.6, -0.6, 0.8) * p / 6.9 + 0.37); s = mix(s, t, smoothstep(0.42, 0.58, b.g));
+      float m = 1.0 + (a.r - 0.5) * 0.34 + (b.r - 0.5) * 0.20; m *= 1.0 - 0.10 * smoothstep(0.58, 0.72, a.g + (b.b - 0.5) * 0.3); // old paving, drier and wetter places
+      gN = vec3(s.g - 0.5, 0.0, s.b - 0.5) * 1.5; gG = s.a * 0.62 + 0.10 * a.g; float l = s.r * 2.0;
+      return tone * mix(1.0, l * l * 0.9 + 0.1, 0.62) * m * mix(vec3(1.03, 1.0, 0.96), vec3(0.98, 1.0, 1.02), b.g);
     }`;
   const ROAD = HEAD + ASPHALT + `
     void getAlbedo() {
@@ -497,17 +506,21 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       dAlbedo = material_diffuse * c;
     }`;
   const WALK = HEAD + `
-    uniform sampler2D gd_walkN;
     void getAlbedo() {
       vec2 p = vPositionW.xz, u = vUv0, e = vUv1; float k = gKind(); vec3 c = vVertexColor.rgb;
-      vec4 a = texture2D(gd_noise, p * 0.013), b = texture2D(gd_noise, p * 0.071 + 0.4), f = texture2D(gd_noise, p * 0.55); vec2 n = texture2D(gd_nrm, p / 1.3).xy * 2.0 - 1.0; vec2 fc = floor(fract(vec2(gHash(floor(u) + 3.0), gHash(floor(u) + 19.0))) * 4.0), fu = (fract(u) + fc) * 0.25, dx = dFdx(u) * 0.25, dy = dFdy(u) * 0.25, wn = textureGrad(gd_walkN, fu, dx, dy).xy * 2.0 - 1.0; vec3 wt = decodeGamma(textureGrad(gd_map, fu, dx, dy).rgb), avg = decodeGamma(textureLod(gd_map, vec2(0.5), 9.0).rgb);
-      vec2 fw = max(fwidth(u), vec2(1e-4)); float m = 1.0 + (a.r - 0.5) * 0.24 + (b.g - 0.5) * 0.22 + (f.b - 0.5) * 0.14; gG = 0.18; gN = vec3(n.x, 0.0, n.y) * 0.22;
+      vec4 a = texture2D(gd_noise, p * 0.013), b = texture2D(gd_noise, p * 0.071 + 0.4), f = texture2D(gd_noise, p * 0.55); vec2 id = floor(u); float pick = gHash(id + 3.0), cell = pick < 0.93 ? floor(pick * 10.75) : 10.0 + floor((pick - 0.93) * 85.0); // one flag in fifteen has something the matter
+      bool yard = k < 10.5 && k > 9.5 && e.x > 7.5 && p.x < 292.0; vec4 wt = yard ? texture2D(gd_road, p / 4.3) : textureGrad(gd_map, (fract(u) + vec2(mod(cell, 4.0), 3.0 - floor(cell * 0.25))) * 0.25, dFdx(u) * 0.25, dFdy(u) * 0.25);
+      vec2 fw = max(fwidth(u), vec2(1e-4)); float m = 1.0 + (a.r - 0.5) * 0.24 + (b.g - 0.5) * 0.22 + (f.b - 0.5) * 0.14; gG = 0.18; gN = vec3(f.r - f.g, 0.0, f.b - f.a) * 0.05;
       #define JOINT(d, w, s) (clamp(1.0 - (d) / max(w, s), 0.0, 1.0) * min(1.0, (w) / (s) * 1.4))
-      if (k < 12.5 && k != 11.0) { // scored flags
-        vec2 id = floor(u); float r = gHash(id), far = smoothstep(0.02, 0.35, max(fw.x, fw.y)); wt /= avg; wt = mix(vec3(1.0), wt, 0.85);
-        float job = gHash(floor(id / vec2(k < 11.0 ? 6.0 : 4.0, 9.0)) + 7.0); m *= 1.0 + (r - 0.5) * 0.10 * (1.0 - far) + (job - 0.5) * 0.17; if (r > 0.972) m *= k < 11.0 ? 0.80 : 0.92; else if (r < 0.02) m *= 1.15;
-        c = mix(c, c * vec3(0.96, 0.99, 1.04), job); float jx = abs(fract(u.x / 6.0) - 0.0); jx = min(jx, 1.0 - jx) * 6.0; m *= 1.0 - 0.45 * JOINT(jx, 0.016, fw.x); // expansion joint every sixth line
-        float ct = cos(e.y), st = sin(e.y); gN += (vec3(ct, 0.0, st) * wn.x + vec3(-st, 0.0, ct) * wn.y) * 0.55; m *= mix(0.86, 1.0, smoothstep(0.0, 0.9, e.x + (f.r - 0.5) * 0.5)); m *= 1.0 - 0.20 * smoothstep(0.60, 0.80, b.r + (f.b - 0.5) * 0.25); c *= wt;
+      if (yard) { // behind the sidewalk: old slabs and worn asphalt, poured whenever there was money
+        vec2 q = p * mat2(0.9994, 0.035, -0.035, 0.9994) / vec2(4.6, 5.3), g = floor(q), t = min(fract(q), 1.0 - fract(q)) * vec2(4.6, 5.3); float r = gHash(floor(q * vec2(0.5, 0.34)) + 11.0), r2 = gHash(g), j = 1.0 - smoothstep(0.006, 0.02 + length(fwidth(p)), min(t.x, t.y)); vec3 tar = vec3(0.150, 0.147, 0.143); float as = step(0.42, r);
+        c = mix(c * (0.62 + 0.25 * r2), tar * (0.85 + 0.35 * r2), as); m *= 1.0 - 0.5 * j; m *= mix(1.0, wt.r * 2.0, 0.22 + 0.36 * as); m *= 1.0 - 0.42 * smoothstep(0.56, 0.74, b.g + (f.b - 0.5) * 0.3) ; float cr = abs((fract(r2 * 9.0) > 0.5 ? fract(q.x) - 0.5 : fract(q.y) - 0.5) * 5.0 + (b.r - 0.5) * 2.4 + (f.b - 0.5) * 0.12), cw = 0.006 + 0.7 * length(fwidth(p)); m *= 1.0 - 0.5 * (1.0 - smoothstep(cw * 0.6, cw * 1.5, cr)) * step(0.55, r2) * min(1.0, 0.012 / cw); gN = vec3(wt.g - 0.5, 0.0, wt.b - 0.5); gG = 0.2;
+      } else if (k < 12.5 && k != 11.0) { // scored flags
+        float r = gHash(id), far = smoothstep(0.02, 0.35, max(fw.x, fw.y)), l = wt.r * 2.0, job = gHash(floor(id / vec2(k < 11.0 ? 6.0 : 4.0, 5.0)) + 7.0), age = gHash(floor(id / vec2(k < 11.0 ? 24.0 : 12.0, 9.0)) + 31.0); // the city mends its walks a few flags at a time
+        m *= 1.0 + (r - 0.5) * 0.12 * (1.0 - far) + (job - 0.5) * 0.20 + (age - 0.5) * 0.16; if (r > 0.965) m *= k < 11.0 ? 0.78 : 0.92; else if (r < 0.025) m *= 1.18; m *= mix(l, l * l, 0.35 + 0.4 * age);
+        c = mix(c * vec3(1.03, 1.0, 0.95), c * vec3(0.95, 0.99, 1.04), job); float jx = abs(fract(u.x / 6.0) - 0.0); jx = min(jx, 1.0 - jx) * 6.0; m *= 1.0 - 0.45 * JOINT(jx, 0.016, fw.x); // expansion joint every sixth line
+        float ct = cos(e.y), st = sin(e.y); gN += (vec3(ct, 0.0, st) * (wt.g - 0.5) + vec3(-st, 0.0, ct) * (wt.b - 0.5)) * 1.3; gG = wt.a * 0.8; m *= mix(0.80, 1.0, smoothstep(0.0, 0.9, e.x + (f.r - 0.5) * 0.5));
+        m *= 1.0 - 0.30 * smoothstep(0.56, 0.80, b.r + (f.b - 0.5) * 0.25) - 0.16 * smoothstep(0.55, 0.75, a.g + (b.b - 0.5) * 0.35); // trodden grime, old spills
       } else if (k < 11.5) { m *= mix(0.9, 1.0, smoothstep(0.0, 0.5, e.x)); float g = abs(fract(u.y * 5.0) - 0.5); m *= 1.0 - 0.10 * step(0.8, u.y) * smoothstep(0.38, 0.5, g); }
       else if (k < 13.5) { // South Park planks: long cast tablets with rounded ends, laid across the oval
         float w = 0.62, col = floor(u.x / w), r = gHash(vec2(col, 3.0)), l = 2.6 + 1.7 * r, y = u.y + r * 7.0, id = floor(y / l), q = gHash(vec2(col, id)); vec2 h = vec2(w, l) * 0.5, s = abs(vec2(fract(u.x / w) * w, fract(y / l) * l) - h); float rad = 0.17, dd = length(max(s - h + rad, 0.0)) - rad, j = smoothstep(-0.016 - fw.x, -0.004, dd);
@@ -534,7 +547,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       } else if (k < 25.5) { float o = u.y + (f.b - 0.5) * 0.10; m *= mix(0.62, 1.0, smoothstep(0.05, 0.34, o)); m *= 1.0 - 0.5 * JOINT(abs(fract(u.x / 3.05 + 0.5) - 0.5) * 3.05, 0.012, fw.x); m *= 1.0 - 0.5 * smoothstep(0.585, 0.608, u.y); m *= 1.0 - 0.22 * smoothstep(0.55, 0.8, b.g); }
       else if (k < 26.5) { vec2 q = u / 0.105; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 t = abs(fract(q) - 0.5); m *= 0.80 + 0.40 * gHash(floor(q)); m *= 1.0 - 0.55 * smoothstep(0.42, 0.48, max(t.x, t.y)); }
       else if (k > 27.5) {
-        if (k < 28.5) { // brick laid in herringbone at 45 degrees, bricks 0.1 by 0.2 m
+        if (k > 35.5) { // steel plate over a trench: rolled skin worn bright, rust at the rim, cold patch round it
+          float rim = min(min(u.x, e.x - u.x), min(u.y, e.y - u.y)); vec3 st = mix(vec3(0.075, 0.066, 0.060), vec3(0.17, 0.165, 0.16), smoothstep(0.35, 0.7, b.b + (a.g - 0.5) * 0.4)); st = mix(st, vec3(0.13, 0.062, 0.030), smoothstep(0.45, 0.7, f.g) * 0.8); c = rim > 0.16 + (f.b - 0.5) * 0.05 ? st : vec3(0.035); m = 1.0; gG = rim > 0.16 ? 0.55 : 0.2;
+        } else if (k < 28.5) { // brick laid in herringbone at 45 degrees, bricks 0.1 by 0.2 m
           vec2 q = mat2(0.7071, 0.7071, -0.7071, 0.7071) * u * 0.9144 / 0.1016; vec2 i = floor(q), r = fract(q); float g = mod(i.x + i.y, 4.0); float across = step(g, 1.5); vec2 id = across > 0.5 ? vec2(i.x - mod(g, 2.0), i.y) : vec2(i.x, i.y - mod(g, 2.0)); // two cells along x, then two along y
           float a1 = across > 0.5 ? min(r.y, 1.0 - r.y) : min(r.x, 1.0 - r.x), b1 = across > 0.5 ? (g < 0.5 ? r.x : 1.0 - r.x) : (g < 2.5 ? r.y : 1.0 - r.y); float far = smoothstep(0.15, 0.6, max(fw.x, fw.y) * 9.0), h = gHash(id + 0.5), j = (1.0 - smoothstep(0.05, 0.10, min(a1, b1))) * (1.0 - far); m *= mix(0.74 + 0.52 * h, 1.0, far * 0.8); c *= mix(vec3(1.0), vec3(1.12, 0.92, 0.84), h * (1.0 - far)); c = mix(c, vec3(0.30, 0.27, 0.23), j * 0.75); gN *= 1.3;
         } else if (k < 29.5) { vec2 q = u * vec2(1.5, 1.5); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 t = min(fract(q), 1.0 - fract(q)); float far = smoothstep(0.1, 0.5, max(fw.x, fw.y) * 1.5); m *= mix(0.84 + 0.32 * gHash(floor(q)), 1.0, far); c *= mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.03), gHash(floor(q) + 9.0)); m *= 1.0 - 0.45 * (1.0 - smoothstep(0.012, 0.03 + fw.x, min(t.x, t.y))) * (1.0 - far); }
@@ -550,7 +565,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     }`;
   const GRASS = HEAD + `
     void getAlbedo() {
-      vec2 p = vPositionW.xz; vec4 a = texture2D(gd_noise, p * 0.021), b = texture2D(gd_noise, p.yx * 0.11 + 0.2); vec2 n = texture2D(gd_nrm, p / 0.9).xy * 2.0 - 1.0; vec3 avg = decodeGamma(textureLod(gd_map, vec2(0.5), 9.0).rgb);
+      vec2 p = vPositionW.xz; vec4 a = texture2D(gd_noise, p * 0.021), b = texture2D(gd_noise, p.yx * 0.11 + 0.2); vec2 n = (texture2D(gd_road, p / 1.7).gb - 0.5) * 2.0; vec3 avg = decodeGamma(textureLod(gd_map, vec2(0.5), 9.0).rgb);
       vec3 s = gTex(gd_map, p / 1.9), t = gTex(gd_map, mat2(0.6, 0.8, -0.8, 0.6) * p / 2.7); s = mix(s, t, smoothstep(0.35, 0.65, b.r)) / avg; vec3 c = vVertexColor.rgb; float m = 1.0 + (a.r - 0.5) * 0.5 + (b.b - 0.5) * 0.25;
       float k = gKind(); if (k > 1.5) { vec4 l = texture2D(gd_noise, vec2(p.x + p.y, vPositionW.y) * 1.3), l2 = texture2D(gd_noise, vec2(p.x - p.y, vPositionW.y * 1.4) * 3.1); s = vec3(1.0); m = (0.35 + 1.05 * l.b * l2.b * 2.0) * (0.7 + 0.6 * l2.a); gN = vec3(l.b - 0.5, l2.b - 0.5, l2.r - 0.5) * 1.6; gG = 0.2; dAlbedo = material_diffuse * c * m; return; }
       if (k < 0.5) c = mix(c, c * vec3(1.18, 1.02, 0.78), smoothstep(0.50, 0.78, a.g * 0.6 + b.g * 0.4)); else { s = mix(vec3(1.0), vec3(dot(s, vec3(0.333))), 0.8); m *= 0.70 + 0.6 * texture2D(gd_noise, p * 0.9).b; }
@@ -566,16 +581,19 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       else if (k < 4.5) { float r = length(vU.xy) + (a.b - 0.5) * 0.5; m = 1.0 - s * 0.55 * (1.0 - smoothstep(0.1, 0.9, r)); }
       else if (k < 5.5) { m = 1.0 - s * 0.42 * (1.0 - smoothstep(0.55, 1.0, abs(vU.x) / vU.z)) * (0.5 + b.r); }
       else if (k < 6.5) { float r = length(vU.xy * vec2(1.0, 0.9)) + (a.b - 0.5) * 0.55 + (b.b - 0.5) * 0.2; m = 1.0 - 0.36 * s * (1.0 - smoothstep(0.55, 0.80, r)); }
-      else { float o = abs(vU.x + (b.b - 0.5) * 0.06); m = 1.0 - 0.62 * s * (1.0 - smoothstep(0.004, 0.016, o)); }
-      m = mix(m, 1.0, smoothstep(k < 1.5 ? 160.0 : 70.0, k < 1.5 ? 320.0 : 150.0, far)); gl_FragColor = vec4(vec3(clamp(m, 0.0, 2.0) * 0.5), 1.0);
+      else if (k < 7.5) { float o = abs(vU.x + (b.b - 0.5) * 0.06); m = 1.0 - 0.62 * s * (1.0 - smoothstep(0.004, 0.016, o)); }
+      vec3 col = vec3(1.0); if (k > 7.5) { // sprayed by whoever has a pipe down there: blue water, orange phone, red power, green sewer, white for the digger
+        vec2 u = vec2(vU.x + (a.r - 0.5) * 0.10, vU.y); float l = vU.w, y = abs(u.y - l * 0.5), w = 0.026 + 0.012 * b.r, d = max(abs(u.x) - w, y - l * 0.5 + 0.06), tip = max(abs(abs(u.x) - (l * 0.5 - 0.06 - y) * 0.7) - w * 0.8, abs(l * 0.5 - 0.15 - y) - 0.09); d = min(d, tip); if (vC.b > 0.5) d = min(d, max(abs(length(u - vec2(0.22, l * 0.62)) - 0.075) - 0.018, 0.0)); float in_ = (1.0 - smoothstep(-0.006, 0.016 + fwidth(vU.x), d)) * smoothstep(0.30, 0.52, b.b + s * 0.5);
+        float q = floor(vC.g * 255.0 / 40.0 + 0.5); col = mix(vec3(1.0), q < 0.5 ? vec3(0.62, 1.15, 2.0) : q < 1.5 ? vec3(2.0, 1.15, 0.45) : q < 2.5 ? vec3(1.9, 0.55, 0.55) : q < 3.5 ? vec3(0.7, 1.6, 0.85) : vec3(1.9), in_ * s); m = 1.0; }
+      m = mix(m, 1.0, smoothstep(k < 1.5 ? 160.0 : 70.0, k < 1.5 ? 320.0 : 150.0, far)); gl_FragColor = vec4(clamp(m * mix(col, vec3(1.0), smoothstep(40.0, 90.0, far)), 0.0, 2.0) * 0.5, 1.0);
     }`;
 
   // ---------- materials and meshes
   function* finish(app, T0) {
-    const dev = app.graphicsDevice, noise = noiseTex(dev); yield; const flatN = () => { const t = new pc.Texture(dev, { name: 'flatN', width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false }); t.lock().set(new Uint8Array(64).map((_, i) => [128, 128, 255, 255][i & 3])); t.unlock(); return t; };
-    const road = Tex.roadTex(), walk = Tex.walkTex(), roadN = Tex.roadNrm ? Tex.roadNrm() : flatN(), walkN = Tex.walkNrm ? Tex.walkNrm() : flatN(), grass = Tex.grassTex(); Ground.tex = { road, walk, roadN, walkN, grass, noise };
+    const dev = app.graphicsDevice, noise = noiseTex(dev); yield;
+    const road = Tex.roadTex(), walk = Tex.walkTex(), grass = Tex.grassTex(); Ground.tex = { road: Tex.greyTex('road grey', 206), walk: Tex.greyTex('walk grey', 222, 1), grass, noise };
     const water = (window.Water && Water.level !== undefined ? Water.level : -.4).toFixed(2);
-    const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_nrm', roadN); m.setParameter('gd_walkN', walkN);
+    const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road);
       const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = 1.0; }'); m.update(); return m; };
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
     const w = mats.wear = new pc.ShaderMaterial({ uniqueName: 'groundWear', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec4 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec4 vU; varying vec4 vC; varying vec3 vP; void main(void) { vU = aUv; vC = aCol; vP = aPosition; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: WEARF });
