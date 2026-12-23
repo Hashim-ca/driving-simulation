@@ -14,8 +14,9 @@
 // For sound: car.rpm, car.cog (1..8), car.load (0..1), car.boost (0..1), car.shift (counts shifts), car.hyb (-1..1, the electric motor pushing or charging).
 // car.rear is the angle of the rear wheels, which steer a little too: against the front ones below 50 km/h, with them above 80.
 // For sound and lights: car.accel (m/s², + is speeding up), car.braking, car.reversing, car.skid (0..1), car.hit (m/s).
+// For sound, smoke and camera: car.side (g to the left, from the tyres), car.slipF and car.slipR (0..1: how far each axle is past its best grip), car.wheelspin (0..1), car.play (0..1: a slide is on).
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
-const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, PEAK = .135, AID = .18, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
+const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .358, GRIP = 1.20, PEAK = .135, AID = .18, LOOSE = .50, LONG = 1.18, DRAG = .52, GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], torque = n => { let i = 1; while (i < TQ.length - 1 && TQ[i][0] < n) i++; const [a, p] = TQ[i - 1], [b, q] = TQ[i]; return p + (q - p) * Math.max(0, Math.min(1, (n - a) / (b - a))); }, 
   emotor = n => Math.min(150, 40000 * 9.549 / Math.max(n, 1)), G = { fx: .5, fz: .5, R: .5, hx: .5, hz: .5, X: .5, Z: .5, ax: .5, az: .5, ar: .5, n: 0, best: [9.5, 9.5, 9.5, 9.5], late: [], C: [] };
 const side = (p, q, r, t, u, w) => (r - p) * (w - q) - (t - q) * (u - p);
@@ -37,7 +38,7 @@ class Car {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
-    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0;
+    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.help = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.side = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0;
     for (const w of this.wheels) { w.cy = w.rest; w.y = w.cy + .05; w.vy = w.a = w.l = w.st = 0; w.slip = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
@@ -65,8 +66,8 @@ class Car {
     // gives a similar feel at any speed. A little counter-steer is added when the tail steps out.
     const slide = as > 3 ? Math.atan2(v[0] * -f[2] + v[2] * f[0] + o[1] * RZ, as) : 0; // slip of the rear axle, + to the right
     const lock = Car.lock(sp);
-    const want = Math.max(-1, Math.min(1, inp.steer || 0)), ds = want - this.sn, rate = (Math.abs(want) < Math.abs(this.sn) || want * this.sn < 0 ? 7.5 : 5.2) * dt;
-    this.sn += Math.max(-rate, Math.min(rate, ds * Math.min(1, dt * 15)));
+    const want = Math.max(-1, Math.min(1, inp.steer || 0)), ds = want - this.sn, rate = (Math.abs(want) < Math.abs(this.sn) || want * this.sn < 0 ? 16 : 14) * dt;
+    this.sn += Math.max(-rate, Math.min(rate, ds * Math.min(1, dt * 45)));
     const catchIt = sp > 5 ? Math.max(-.30, Math.min(.30, -(Math.abs(slide) > .05 ? slide - Math.sign(slide) * .05 : 0) * .9)) : 0;
     let st = this.sn * lock; // the front tyres are never turned past the angle where they hold best, against the way they really move: more would only push the nose wide
     if (sp > 2.5) { const go = Math.atan2(v[0] * f[2] - v[2] * f[0] - o[1] * FZ, as), most = PEAK * 1.08 + Math.max(0, 5 - sp) * .2; st = Math.max(Math.min(go, 0) - most, Math.min(Math.max(go, 0) + most, st)); }
@@ -75,7 +76,12 @@ class Car {
     { const k = Math.max(0, Math.min(1, (as - 13.9) / 8.3)), goal = Math.max(-.049, Math.min(.026, this.sn * lock * (-.09 + .25 * k))); this.rear += (goal - this.rear) * Math.min(1, dt * 12); }
 
     this.help += ((inp.grip || 0) - this.help) * Math.min(1, dt * 8); const help = 1 + AID * this.help * Math.max(0, Math.min(1, (20 - as) / 6)); // a helping hand in town: a little more grip while the car eases itself round a corner (touch.js), none at speed or on full gas
-    let on = 0, skid = 0; const J = this.J || (this.J = []); J.length = 0;
+    // A slide to play with. Full gas with the thumb well over, or a tap on the brake in a turn, loosens the rear tyres until the tail is out by an angle that the thumb sets; then they hold again.
+    // Gas and thumb keep it there, steering back or lifting ends it. The front wheels follow the way the car really moves (above), so it catches itself.
+    { const hold = Math.abs(this.sn), over = Math.max(0, Math.min(1, (hold - .5) / .3)), gas = inp.gas || 0, stamp = (inp.brake || 0) > .2, out = slide * Math.sign(this.sn); if (stamp && !this.stamp && hold > .4 && sp > 6) this.tap = .5; this.stamp = stamp; this.tap -= dt;
+      const ask = sp > 3.5 && !inp.hand ? Math.max(gas > .97 ? over : 0, this.tap > 0 && hold > .3 ? 1 : 0, this.play > .3 && out > .1 && gas > .1 && !stamp && hold > .25 ? .8 : 0) : 0; this.play += (ask - this.play) * Math.min(1, dt * (ask > this.play ? 7 : 5));
+      this.aim = (.17 + .30 * hold) * Math.min(1, 18 / Math.max(as, 1)); this.loose = this.play * LOOSE * Math.max(0, Math.min(1, (1 - out / this.aim) * 2.5)); const far = this.play * Math.max(0, out - this.aim); o[1] *= 1 - Math.min(.5, far * 14 * dt); }
+    let on = 0, skid = 0, sideF = 0, qF = 0, qR = 0, spinning = 0; const J = this.J || (this.J = []); J.length = 0;
     const W = this.wheels, roll0 = (W[0].cy - W[1].cy) * W[0].arb * 2, roll1 = (W[2].cy - W[3].cy) * W[2].arb * 2;
     for (let i = 0; i < 4; i++) {
       const w = W[i], c = this.turn(w.x, w.cy, w.z, RC), px = this.p[0] + c[0], py = this.p[1] + c[1], pz = this.p[2] + c[2];
@@ -94,22 +100,23 @@ class Car {
       const rx = c[0] - nx * w.r, ry = c[1] - ny * w.r, rz = c[2] - nz * w.r, st = w.front ? w.st : this.rear, d = this.turn(-Math.sin(st), 0, -Math.cos(st), RD), dn = d[0] * nx + d[1] * ny + d[2] * nz; let fx = d[0] - nx * dn, fy = d[1] - ny * dn, fz = d[2] - nz * dn; const fl = 1 / Math.hypot(fx, fy, fz); fx *= fl; fy *= fl; fz *= fl;
       const sx = ny * fz - nz * fy, sy = nz * fx - nx * fz, sz = nx * fy - ny * fx; // to the left of the wheel
       const wx = v[0] + o[1] * rz - o[2] * ry, wy = v[1] + o[2] * rx - o[0] * rz, wz = v[2] + o[0] * ry - o[1] * rx, vf = wx * fx + wy * fy + wz * fz, vs = wx * sx + wy * sy + wz * sz, avf = Math.abs(vf);
-      const srf = this.w.surf ? this.w.surf(px, pz) : 0, M = N * (srf === 2 ? .62 : GRIP) * (w.front ? 1 : 1.13) * (1 - .000012 * (N - 4500)) * (inp.hand && !w.front ? .55 : 1) * help;
+      const srf = this.w.surf ? this.w.surf(px, pz) : 0, M = N * (srf === 2 ? .62 : GRIP) * (w.front ? 1 : 1.13) * (1 - .000012 * (N - 4500)) * (inp.hand && !w.front ? .55 : 1) * help * (w.front ? 1 : 1 - this.loose);
       // sideways: slip builds up over a third of a metre of rolling, so a standing tyre acts as a spring and does not creep
       const len = .33, lim = avf < 2 ? .30 : 1.3; w.a = (w.a + dt * vs / len) / (1 + dt * avf / len); w.a = Math.max(-lim, Math.min(lim, w.a));
       const sl = Math.abs(w.a), q = sl / PEAK, grip = q < 1 ? q * (1.5 - .5 * q * q) : 1 - .20 * Math.min(1, (q - 1) / 4); let Y = -Math.sign(w.a) * grip * M - vs * 9000 * Math.max(0, 1 - avf / 5);
       // along the wheel: motor force, then brakes as dry friction that can hold a slope
-      let X = w.front ? 0 : this.motor * .5; { const t = LONG * Math.sqrt(Math.max(M * M * .92 - Y * Y, M * M * .05)); if (!inp.hand) X = Math.max(-t, Math.min(t, X)); } // traction control: the tyres hold the line first
+      let X = w.front ? 0 : this.motor * .5; { const t = LONG * Math.sqrt(Math.max(M * M * .92 - Y * Y, M * M * (.05 + .30 * this.play))); if (!w.front && X > t) spinning = Math.max(spinning, Math.min(1, (X - t) / (M * 1.5)) * Math.max(this.play, 1 - as / 5)); if (!inp.hand) X = Math.max(-t, Math.min(t, X)); } // traction control: the tyres hold the line first
       const hold = this.brakeF * (w.front ? .305 : .195) + (inp.hand && !w.front ? 9000 : 0) + 45 + (srf === 2 ? 230 : 0), kl = 110000, cl = 5200;
       w.l += vf * dt; let G = -(kl * w.l + cl * vf); if (Math.abs(G) > hold) { G = Math.sign(G) * hold; w.l = -(G + cl * vf) / kl; const cap = hold / kl; w.l = Math.max(-cap, Math.min(cap, w.l)); } X += G;
       const kx = X > 0 && !w.front ? LONG : 1, tc = M * .97 * kx; X = Math.max(-tc, Math.min(tc, X)); const t = Math.hypot(X / kx, Y); if (t > M) { X *= M / t; Y *= M / t; }
-      { const k = Math.max(0, Math.min(1, (q - .72) / 1.5)); w.slip = k * (2 - k) * Math.min(1, Math.hypot(vf, vs) / 4); } if (Math.abs(G) > .9 * M && as > 6) w.slip = Math.max(w.slip, .35); skid = Math.max(skid, w.slip); if (!(inp.hand && !w.front)) w.spin += vf / w.r * dt;
+      { const k = Math.max(0, Math.min(1, (q - .72) / 1.5)); w.slip = k * (2 - k) * Math.min(1, Math.hypot(vf, vs) / 4); } if (Math.abs(G) > .9 * M && as > 6) w.slip = Math.max(w.slip, .35); skid = Math.max(skid, w.slip); sideF += Y; if (w.front) qF = Math.max(qF, w.slip); else qR = Math.max(qR, w.slip); if (!(inp.hand && !w.front)) w.spin += (vf + (w.front ? 0 : this.wheelspin * 5)) / w.r * dt;
       // the part of the ground force that the strut does not carry, and the tyre forces, act on the body. The suspension's
       // geometry takes some of the leaning moment, which the shorter arm stands for.
       const k = .72, X_ = X * dt, Y_ = Y * dt; J.push(X_ * fx + Y_ * sx + (nx * N - up[0] * N * un) * dt, X_ * fy + Y_ * sy + (ny * N - up[1] * N * un) * dt, X_ * fz + Y_ * sz + (nz * N - up[2] * N * un) * dt, rx, ry * k, rz);
     }
     v[1] -= this.g * dt; // gravity joins in here with the other forces, so that a parked car on a slope stays put
     for (let i = 0; i < J.length; i += 6) this.imp(J[i], J[i + 1], J[i + 2], J[i + 3], J[i + 4], J[i + 5]);
+    { const k = Math.min(1, dt * 18); this.side += (sideF / m / this.g - this.side) * k; this.slipF += (qF - this.slipF) * k; this.slipR += (qR - this.slipR) * k; this.wheelspin += (spinning - this.wheelspin) * k; }
     this.on = on; this.skid += (skid - this.skid) * Math.min(1, dt * 18);
     const air = 1 - DRAG * as / m * dt; v[0] *= air; v[2] *= air; // air drag
     const yd = on > 1 ? 1 - (.35 + 1.1 * Math.min(1, Math.abs(slide) * 3)) * dt : 1 - .2 * dt; o[1] *= yd; o[0] *= 1 - .35 * dt; o[2] *= 1 - .35 * dt;
@@ -126,9 +133,9 @@ class Car {
     const gas = inp.gas || 0, brake = inp.brake || 0; if (!brake) this.released = true;
     this.still = as < .25 ? this.still + dt : 0;
     if (gas > 0) this.gear = 1; else if (brake > 0 && this.released && (this.gear < 0 || this.still > .30)) this.gear = -1; // brake held at a stop selects reverse
-    const back = this.gear < 0, go = back ? brake : gas, stop = back ? 0 : brake;
+    const back = this.gear < 0, go = back ? brake : gas, stop = back ? 0 : Math.max(brake, inp.drag || 0); // drag: the car easing itself for a corner
     // the pedal is a button on a phone, so the request builds over about half a second
-    this.th += Math.max(-7 * dt, Math.min((this.th < .35 ? 1.6 : 2.6) * dt, go - this.th)); this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
+    this.th += Math.max(-7 * dt, Math.min((this.th < .35 ? 1.6 : as > 5 ? 4.5 : 2.6) * dt, go - this.th)); this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
     const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.engine(sp, back ? 0 : t, dt);
     if (back) { if (sp > .5) B = 9000 * t; else F = -push * m * 2.6 * Math.max(0, Math.min(1, (6.5 + sp) / 1.5)); }
     else if (sp < -.5 && go > 0) B = 9000; else F = push * Math.min(m * 13, Math.min(610, torque(this.rpm) * (.52 + .48 * this.boost) + emotor(this.rpm)) * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? .8 : 1);
