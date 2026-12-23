@@ -45,7 +45,7 @@
   function instanced() {
     const dev = app.graphicsDevice, fmt = pc.VertexFormat.getDefaultInstancingFormat(dev), root = new pc.Entity('fleet'), mats = {}; app.root.addChild(root);
     const coat = name => mats[name] || (mats[name] = Look.material(name, { inst: true, inside: true })); // look.js. The signs of the paint say more: red below zero = metallic, green = braking, blue = lamps off
-    const list = (parts, cap, node) => { cap = Math.min(cap, 12); /* put() makes it longer when needed: a phone copies the whole of a buffer that is changed in part */ const data = new Float32Array(cap * 16), vb = new pc.VertexBuffer(dev, fmt, cap, { usage: pc.BUFFER_DYNAMIC, data }), mis = parts.map(p => { const mi = new pc.MeshInstance(p.mesh, coat(/^(gloss|matte|glass|lamps)$/.test(p.name) ? p.name : 'gloss'), node); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; return mi; }); return { data, vb, mis, n: 0, cap, fmt }; };
+    const list = (parts, cap, node, kind) => { const data = new Float32Array(cap * 16), vb = new pc.VertexBuffer(dev, fmt, cap, { usage: pc.BUFFER_DYNAMIC, data }), mis = parts.map(p => { const mi = new pc.MeshInstance(p.mesh, coat(/^(gloss|matte|glass|lamps)$/.test(p.name) ? p.name : 'gloss'), node); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; return mi; }); return { data, vb, mis, n: 0, cap }; };
     const mk = (key, parts, cap, kind) => { const e = new pc.Entity(key), g = list(parts, cap, null, kind); e.addComponent('render', { meshInstances: g.mis, castShadows: false }); root.addChild(e); g.e = e; g.S = null; return groups[key] = g; }, rgb = h => City.hex(h).map(v => Math.pow(v / 255, 2.2));
     for (const t in PAINT) { if (!models[t]) continue; const len = Sim.TYPES[t] || 1.9, tiny = len < 3.1, long = len > 6.5, H = models[t].parts, mid0 = models[t + '_mid']?.parts, mid = mid0 && [{ name: 'gloss', mesh: Look.join(mid0) }], own = models[t + '_lo']?.parts, lo = own || [{ mesh: Fade.thin(H, tiny ? .075 : long ? .22 : .12) }], far = tiny ? null : [{ mesh: Fade.thin(lo, long ? .6 : .34) }], few = long ? 14 : 0, kind = mid ? 'lacquer' : 'plain';
       const L = [[mk(t + '.hi', H, tiny ? 60 : few || 30, kind), ...(tiny ? mid ? [9, 14] : [20, 27] : mid ? small ? [13, 20] : [28, 38] : [38, 48])]]; if (mid) L.push([mk(t + '.mid', mid, few || 90, kind), ...(tiny ? [30, 40] : [50, 66])]); L.push([mk(t + '.lo', lo, few || (tiny ? 200 : 150), kind), ...(tiny ? [125, 155] : [108, 130])]); if (far) L.push([mk(t + '.far', far, few || 260, kind), 225, SHOW]);
@@ -119,10 +119,7 @@
   })();
 
   let zoom = 1; // distance times zoom = the distance at which a thing is as large on a phone held upright (860 px high, 66 degrees)
-  function longer(g) { // a list of vehicles that has filled up gets twice the room
-    const d = new Float32Array((g.cap *= 2) * 16), old = g.vb; d.set(g.data); g.data = d; g.vb = new pc.VertexBuffer(app.graphicsDevice, g.fmt, g.cap, { usage: pc.BUFFER_DYNAMIC, data: d }); for (const mi of g.mis) { mi.setInstancing(g.vb); mi.cull = false; } old.destroy();
-  }
-  const put = (g, m, code, c) => { if (g.n >= g.cap) longer(g); const o = g.n++ * 16, D = g.data; for (let i = 0; i < 16; i++) D[o + i] = m[i]; D[o + 3] = code; D[o + 7] = c[0]; D[o + 11] = c[1]; D[o + 15] = c[2]; };
+  const put = (g, m, code, c) => { if (g.n >= g.cap) return; const o = g.n++ * 16, D = g.data; for (let i = 0; i < 16; i++) D[o + i] = m[i]; D[o + 3] = code; D[o + 7] = c[0]; D[o + 11] = c[1]; D[o + 15] = c[2]; };
   const pose4 = (x, y, z, yaw, pitch, roll) => { EU.setFromEulerAngles(pitch * R2D, yaw * R2D, 0); V3.set(x, y, z); M.setTRS(V3, EU, ONE); const m = M.data; if (roll) { const c = Math.cos(roll), s = Math.sin(roll); for (let q = 0; q < 3; q++) { const a = m[q], b = m[4 + q]; m[q] = a * c + b * s; m[4 + q] = b * c - a * s; } } return m; }; // roll: two wheels lean into a bend
   let parked, scoot = null, tick = 0, step = 0; const around = Object.assign([], { x: 1e9, z: 1e9, zoom: 0 });
   function glow(m, L, back, front, ex, ey, ez) { // the light that spills round lit lamps that look at the eye
