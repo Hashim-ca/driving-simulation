@@ -344,7 +344,7 @@ const Plants = {}; window.Plants = Plants;
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale;
     void getOpacity() {
-      dAlpha = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};
+      dAlpha = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.8).{STD_OPACITY_TEXTURE_CHANNEL};
       #ifndef SHADOW_PASS
         dAlpha = clamp((dAlpha - 0.5) / max(1.6 * fwidth(dAlpha), 0.0001) + 0.5, 0.0, 1.0); // sharp edge one pixel wide, softened by coverage
         ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(dFdx(vPositionW), dFdy(vPositionW)), vw = vPositionW - view_position; dAlpha *= smoothstep(0.10, 0.34, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
