@@ -16,20 +16,19 @@ canvas#c{position:fixed;inset:0;display:block}
 <body class="load">
 <canvas id="c"></canvas>
 <style>
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--t) + 40px) max(6vw,var(--l)) calc(var(--b) + 22px);background:linear-gradient(#b9c8d2f2,#b9c8d200 34%,#b9c8d200 62%,#16181acc)}
-.load #menu{background:#b9c8d2}.drive #menu{display:none}
-h1{margin:0;font-weight:900;font-size:clamp(52px,17vw,112px);line-height:.88;letter-spacing:-.02em}
-#menu p{margin:12px 0 0;font-size:18px;max-width:23em}
-#foot{display:flex;flex-direction:column;gap:14px;max-width:420px}
-#msg{color:#fff;margin:0;font-size:17px}.load #msg{color:var(--ink)}
-#go{position:relative;overflow:hidden;height:64px;border-radius:8px;background:var(--red);color:#fff;font-weight:800;font-size:24px;padding-top:3px}
-#go:disabled{background:#7d8b95}#track{height:6px;border-radius:3px;background:#94a5b0;overflow:hidden}#bar{height:100%;width:0;background:var(--ink)}.menu #track{display:none}
-#src{margin:0;font-size:13px;color:#e9ecee}.load #src{color:#33424c}
-@media (orientation:landscape) and (max-height:520px){#menu{padding-top:calc(var(--t) + 6px)}h1{font-size:60px}}
+#menu{position:fixed;inset:0;overflow:hidden;background:#8d8a86 url(data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAADQBACdASoSACAAPu1gpk2ppSMiMAgBMB2JQBgbhDwuddPGd2PwR+pXYmddtUBNQAD+jC96QW06ms6PzCbC/BUhSBlPTSFwofvLgk6K8Apt0y/ITdpNTYUETMppBV+El9H530GfLuFoLE2e87kHsIXlnbK+R++3F7Tr0imgiM1mWkaER4FDY64DO4F2NUZWOdV2qAImWRkSrAAA) 58% 50%/cover;color:#fff;transition:opacity .7s}.drive #menu{opacity:0;pointer-events:none}
+#shot{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;object-position:58% 50%;opacity:0;transition:opacity .9s;animation:push 40s ease-out both}#shot.on{opacity:1}@keyframes push{from{transform:scale(1.09) translate(-1.2%,.8%)}to{transform:none}}
+#menu::after{content:"";position:absolute;inset:auto 0 0;height:38%;background:linear-gradient(#14161800,#1416188c);pointer-events:none}
+h1{position:absolute;left:max(24px,env(safe-area-inset-left));top:calc(var(--t) + 16px);margin:0;font-weight:600;font-size:19px;letter-spacing:.01em;text-shadow:0 1px 12px #0006}
+#go{position:absolute;z-index:1;left:0;right:0;bottom:calc(var(--b) + 44px);height:84px;font-weight:600;font-size:34px;letter-spacing:.01em;color:#fff;opacity:0;transition:opacity .8s;text-shadow:0 1px 18px #0008}.menu #go{opacity:1}#go::before{content:"";position:absolute;inset:-60vh 0 -60px}
+@media (orientation:landscape){#go{text-align:left;padding-left:max(24px,env(safe-area-inset-left));bottom:calc(var(--b) + 6px)}#shot{object-position:58% 47%}}
+#track{position:absolute;z-index:1;left:0;right:0;bottom:0;height:2px;background:#ffffff2e;transition:opacity .6s}#bar{height:100%;width:0;background:#fff;transition:width .3s}.menu #track,.drive #track{opacity:0}
+#msg{position:absolute;z-index:1;left:24px;right:24px;bottom:calc(var(--b) + 24px);margin:0;font-size:15px;text-align:center}#msg:not(.say){width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#about{position:absolute;z-index:2;right:max(18px,env(safe-area-inset-right));top:calc(var(--t) + 6px);margin:0;font-size:13px}#about summary{list-style:none;width:44px;height:44px;display:grid;place-items:center;margin-left:auto;font-size:16px;cursor:pointer;opacity:.75;touch-action:manipulation}#about summary::-webkit-details-marker{display:none}#about p{margin:0;max-width:240px;padding:12px 14px;border-radius:10px;background:#141618d9;line-height:1.4}
 </style>
-<section id="menu"><div><h1>SoMa Drive</h1><p>2nd to 4th, Bryant to King, San Francisco</p></div>
-<div id="foot"><p id="msg">Loading the neighborhood</p><div id="track"><div id="bar"></div></div><button id="go" disabled>Loading</button>
-<p id="src">Map © OpenStreetMap contributors. Data: City of San Francisco, USGS. Some details are guesses.</p></div></section>
+<section id="menu"><img id="shot" src="media/bridge.webp" alt="" onload="this.classList.add('on')"><h1>SoMa Drive</h1>
+<details id="about"><summary aria-label="About the map">i</summary><p>Map © OpenStreetMap contributors. Data: City of San Francisco, USGS. Some details are guesses.</p></details>
+<p id="msg" role="status">Loading</p><button id="go" disabled aria-label="Drive">Drive</button><div id="track"><div id="bar"></div></div></section>
 <style>
 #ui{position:fixed;inset:0;display:none}.drive #ui{display:block}
 #card{position:absolute;left:var(--l);top:var(--t);max-width:min(58vw,330px);background:#f4f4f1;border:2px solid var(--ink);border-radius:7px;padding:9px 13px 7px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 11px;align-items:center}
@@ -70,7 +69,7 @@ body.ride #steer,body.ride #ped,body.ride #dash,body.ride #card{display:none}
   window.WHY = t => { why.textContent = t; why.hidden = !t; };
   window.STAGE = v => { window.STAGE.now = v; set(v === 'done' ? '' : v); };
   window.DIED = last || '';
-  if (last) document.getElementById('msg').textContent = 'Trying again. Last time your phone stopped at: ' + last;
+  if (last) document.getElementById('msg').className = 'say', document.getElementById('msg').textContent = 'Trying again. Last time your phone stopped at: ' + last;
   addEventListener('pagehide', () => set('')); // leaving on purpose is not a crash
   let shown = 0; const bad = m => { if (shown++ < 1) WHY('Something broke: ' + m); };
   addEventListener('error', e => { if (e.message) bad(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ' ' + e.lineno + ')' : '')); });
@@ -80,7 +79,7 @@ body.ride #steer,body.ride #ped,body.ride #dash,body.ride #card{display:none}
   const g = document.createElement('canvas').getContext('webgl2'); if (!g) WHY('This browser has no WebGL 2, which the game needs. Try Safari or Chrome, up to date.'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
 }
 </script>
-<script src="PCURL" onerror="document.getElementById('msg').textContent='The game engine did not load. Check your connection and reload.'"></script>
+<script src="PCURL" onerror="document.getElementById('msg').className='say';document.getElementById('msg').textContent='The game engine did not load. Check your connection and reload.'"></script>
 <script>const META = SPEEDS;</script>
 <script src="car.js"></script><script src="textures.js"></script><script src="fade.js"></script><script src="look.js"></script><script src="ground.js"></script><script src="buildings.js"></script><script src="heroes.js"></script><script src="heroes_second.js"></script><script src="heroes_third.js"></script><script src="heroes_fourth.js"></script><script src="heroes_bay.js"></script><script src="plants.js"></script><script src="shops.js"></script><script src="tech_list.js"></script><script src="tech.js"></script><script src="lots_data.js"></script><script src="lots.js"></script><script src="street.js"></script><script src="posters.js"></script><script src="life.js"></script><script src="city.js"></script><script src="sky.js"></script><script src="edge.js"></script><script src="smoke.js"></script><script src="water.js"></script><script src="animals.js"></script><script src="audio.js"></script><script src="sim.js"></script><script src="trains.js"></script><script src="main.js"></script>
 </body></html>

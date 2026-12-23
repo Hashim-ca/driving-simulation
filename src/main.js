@@ -6,7 +6,7 @@
   const PEOPLE = META.length, MODELS = window.MODELS || {};
   let app, city, cam, sun, player, car, wheels = [], state = 'load', camMode = 0, muted = store.get('soma-mute') === '1', last = 0, acc = 0, alpha = 1;
   const input = { steer: 0, gas: 0, brake: 0, hand: 0 }, keys = {}, P = { x: 0, z: 0, yaw: 0, speed: 0 }, models = {}, groups = {}, crowd = [];
-  const fail = e => { console.error(e); $('go').textContent = 'Could not load'; $('msg').textContent = 'The city did not load: ' + (e.message || e) + '. Reload to try again.'; };
+  const fail = e => { console.error(e); $('go').textContent = 'Could not load'; $('msg').className = 'say'; $('msg').textContent = 'The city did not load: ' + (e.message || e) + '. Reload to try again.'; };
 
   // ---------- loading. A phone closes the page when memory runs out, so nothing big is held twice: models are fetched, unpacked and sent to the
   // graphics chip a few at a time while the city is built in small steps, and every step hands the screen back after about 24 ms.
