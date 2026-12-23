@@ -79,7 +79,7 @@ const Ground = {}; window.Ground = Ground;
     const a = SX.find(s => x > s[1] && x < s[2]), b = x < 292 && SZ.find(s => z > s[1] && z < s[2]); if (a && b) return (AGE[a[0]] + AGE[b[0]]) / 2 * (.93 + .12 * hash(a[0], b[0]));
     if (a) { const k = CUTX[a[0]].filter(c => c < z).length; return AGE[a[0]] * (.88 + .26 * hash(a[0] * 7, k)); } if (b) { const k = CUTZ[b[0]].filter(c => c < x).length; return AGE[b[0]] * (.88 + .26 * hash(b[0] * 5, k)); } return 0;
   };
-  const ASPH = [117, 117, 118], tint = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
+  const ASPH = [123, 122, 120], tint = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
   const soft = (x, z) => 1.02 + .10 * Math.sin(x * .021 + z * .013 + 1.3) + .07 * Math.sin(z * .037 - x * .017); // off the grid and in the alleys: no hard joins
   const asphalt = (x, z) => tint(ASPH, region(x, z) || soft(x, z));
 

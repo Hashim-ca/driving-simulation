@@ -61,7 +61,7 @@ const Plants = {}; window.Plants = Plants;
     for (let y = 0; y < 1024; y++) for (let x = 0; x < BX; x++) {
       let r, gg, b, k; const f = tn(x, y, 4, 4, 9), f2 = tn(x, y, 2, 2, 3);
       if (x < 256) { // London plane: cream, olive and grey-brown flakes
-        const m = tn(x, y, 52, 64, 1) * .6 + tn(x, y, 18, 32, 2) * .3 + f * .1, e = tn(x + 90, y, 40, 64, 4) * .65 + tn(x, y, 12, 16, 5) * .35; [r, gg, b] = m > .56 ? [186, 176, 146] : m > .5 ? [160, 152, 122] : e > .52 ? [128, 122, 100] : [104, 98, 82]; k = .86 + f2 * .14 + (f - .5) * .16; if (abs(m - .56) < .012 || abs(m - .5) < .01) k *= .74;
+        const m = tn(x, y, 32, 64, 1) * .55 + tn(x, y, 14, 32, 2) * .3 + tn(x, y, 6, 16, 6) * .15, e = tn(x + 90, y, 40, 128, 4) * .6 + tn(x, y, 12, 32, 5) * .4, q = smooth(.47, .53, m), v = smooth(.42, .62, e); [r, gg, b] = [mix(mix(121, 134, v), mix(158, 170, v), q), mix(mix(114, 126, v), mix(150, 161, v), q), mix(mix(97, 104, v), mix(124, 138, v), q)]; k = .88 + f2 * .10 + (f - .5) * .14 - (1 - smooth(0, .018, abs(m - .5))) * .10; // olive and grey-brown plates that fall and leave paler ones
       } else if (x < 384) { // Canary palm: diamond leaf scars
         const u = (x - 256) / 32, v = y / 32, s = (u + v) / 2, t = (u - v) / 2, a = abs(s - floor(s) - .5), q = abs(t - floor(t) - .5), e = max(a, q) * 2, up = (s - floor(s)) - (t - floor(t)); k = e > .8 ? .5 : .86 + up * .22 + (f - .5) * .3 + (f2 - .5) * .2; [r, gg, b] = [138, 121, 99];
       } else if (x < 512) { // furrowed grey-brown
@@ -69,7 +69,7 @@ const Plants = {}; window.Plants = Plants;
       } else if (x < 640) { // smooth grey with lenticels
         const m = tn(x, y, 40, 64, 8), l = tn(x, y, 16, 4, 10); k = .84 + (m - .5) * .3 + (f2 - .5) * .1 - (l > .8 ? .16 : 0); [r, gg, b] = [146, 140, 128];
       } else { // Brisbane box, tristania: pinkish brown, peeling to grey-green
-        const m = tn(x, y, 14, 128, 11) * .55 + tn(x, y, 30, 64, 12) * .45; [r, gg, b] = m > .56 ? [150, 140, 116] : m > .5 ? [168, 132, 104] : [128, 96, 76]; k = .88 + (f - .5) * .2 + (f2 - .5) * .14; if (abs(m - .56) < .014) k *= .72;
+        const m = tn(x, y, 14, 128, 11) * .55 + tn(x, y, 30, 64, 12) * .45; [r, gg, b] = m > .56 ? [150, 142, 122] : m > .5 ? [160, 136, 114] : [124, 102, 85]; k = .88 + (f - .5) * .2 + (f2 - .5) * .14; if (abs(m - .56) < .014) k *= .72;
       }
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
@@ -81,12 +81,12 @@ const Plants = {}; window.Plants = Plants;
     S('twFine', { twig: [104, 90, 78], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     S('twUp', { twig: [112, 98, 80], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
-    S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .52, L: 17, per: 15, behind: 1, cols: [[48, 62, 36], [57, 71, 41], [40, 53, 32], [68, 81, 47]] });
-    S('lfMagnolia', { twig: [96, 82, 66], tw: 6, dep: 1, kids: 6, kind: 'oval', w: .42, L: 58, per: 5, behind: .8, cols: [[42, 58, 32], [52, 70, 38], [36, 50, 28], [60, 76, 44], [46, 62, 34], [54, 70, 38], [40, 56, 30], [96, 72, 46]] });
-    S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .36, L: 33, per: 9, t0: .3, behind: .7, cols: [[74, 90, 46], [88, 102, 52], [60, 74, 38], [108, 116, 60]] });
-    S('lfPitto', { twig: [96, 86, 70], tw: 4, dep: 1, kids: 8, kind: 'oval', w: .4, L: 34, per: 7, behind: .8, cols: [[62, 80, 42], [74, 92, 48], [50, 66, 36], [90, 102, 54]] });
+    S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .54, L: 15, per: 18, behind: .5, cols: [[48, 62, 36], [57, 71, 41], [40, 53, 32], [68, 81, 47]] });
+    S('lfMagnolia', { twig: [96, 82, 66], tw: 6, dep: 1, kids: 6, kind: 'oval', w: .42, L: 40, per: 9, behind: .4, cols: [[42, 58, 32], [52, 70, 38], [36, 50, 28], [60, 76, 44], [46, 62, 34], [54, 70, 38], [40, 56, 30], [96, 72, 46]] });
+    S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .36, L: 26, per: 13, t0: .25, behind: .35, cols: [[74, 90, 46], [88, 102, 52], [60, 74, 38], [108, 116, 60]] });
+    S('lfPitto', { twig: [96, 86, 70], tw: 4, dep: 1, kids: 8, kind: 'oval', w: .42, L: 25, per: 11, behind: .4, cols: [[62, 80, 42], [74, 92, 48], [50, 66, 36], [90, 102, 54]] });
     S('lfOlive', { twig: [122, 116, 100], tw: 3.5, dep: 2, kids: 6, kind: 'oval', w: .2, L: 24, per: 7, cols: [[96, 108, 76], [120, 130, 100], [78, 92, 62], [138, 146, 118]] });
-    S('lfMetro', { twig: [104, 92, 78], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .5, L: 25, per: 8, behind: .9, cols: [[66, 84, 52], [82, 98, 64], [54, 70, 44], [112, 122, 96]] });
+    S('lfMetro', { twig: [104, 92, 78], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .5, L: 20, per: 11, behind: .45, cols: [[66, 84, 52], [82, 98, 64], [54, 70, 44], [112, 122, 96]] });
     S('lfGinkgo', { twig: [128, 116, 96], tw: 5, dep: 1, kids: 8, len: 215, min: 2.2, kind: 'fan', L: 24, w: 1, per: 5, keep: .1, cols: [[206, 170, 50], [190, 150, 44]] });
     S('lfGum', { twig: [98, 84, 70], tw: 4, dep: 2, kids: 5, kind: 'star', w: 1, L: 32, per: 3, keep: .6, droop: .8, cols: [[128, 40, 32], [158, 66, 34], [104, 30, 34], [170, 110, 44], [118, 56, 34]] });
     S('lfPear', { twig: [92, 78, 66], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .56, L: 28, per: 5, keep: .62, behind: .12, droop: .5, cols: [[104, 42, 36], [122, 60, 40], [84, 34, 34], [128, 92, 50], [84, 84, 46], [70, 76, 42]] });
@@ -139,8 +139,8 @@ const Plants = {}; window.Plants = Plants;
     v(p, n, u, w, k, f) { const m = this.k; if (m) this.g.push(...[0, 1, 2].map(q => clamp(Math.round((m[q] - p[q]) * 63.5), -127, 127)), Math.round(m[3] * 127)); else this.g.push(0, 0, 0, 0); this.p.push(p[0], p[1], p[2], f); this.n.push(n[0], n[1], n[2]); this.t.push(u, w); const q = typeof k === 'number' ? [k, k, k] : k; this.c.push(clamp(q[0] * 255, 0, 255), clamp(q[1] * 255, 0, 255), clamp(q[2] * 255, 0, 255), 255); return this.p.length / 4 - 1; }
     // a card growing from `b` along `d` (length L), `s` across (width W), cell name or [x,y,w,h] in atlas pixels
     card(b, d, s, L, W, cell, k, n, f0, f1, far = true) {
-      const r = typeof cell === 'string' ? [...cellXY(CELL[cell]), 256, 256] : cell, u0 = (r[0] + 2) / AW, u1 = (r[0] + r[2] - 2) / AW, v0 = (r[1] + 2) / AH, v1 = (r[1] + r[3] - .5) / AH, h = W / 2, e = add(b, d, L), k1 = typeof k === 'number' ? min(1, k * 1.12) : k;
-      const a = this.v(add(b, s, -h), n, u0, v1, k, f0); this.v(add(b, s, h), n, u1, v1, k, f0); this.v(add(e, s, h), n, u1, v0, k1, f1); this.v(add(e, s, -h), n, u0, v0, k1, f1); this.i.push(a, a + 1, a + 2, a, a + 2, a + 3); if (far) this.sprites.push([b, d, s, L, W, r, typeof k === 'number' ? k : .8]);
+      const r = typeof cell === 'string' ? [...cellXY(CELL[cell]), 256, 256] : cell, u0 = (r[0] + 2) / AW, u1 = (r[0] + r[2] - 2) / AW, v0 = (r[1] + 2) / AH, v1 = (r[1] + r[3] - .5) / AH, h = W / 2, e = add(b, d, L), k1 = typeof k === 'number' ? min(1, k * 1.12) : k.map(v => min(1, v * 1.12));
+      const a = this.v(add(b, s, -h), n, u0, v1, k, f0); this.v(add(b, s, h), n, u1, v1, k, f0); this.v(add(e, s, h), n, u1, v0, k1, f1); this.v(add(e, s, -h), n, u0, v0, k1, f1); this.i.push(a, a + 1, a + 2, a, a + 2, a + 3); if (far) this.sprites.push([b, d, s, L, W, r, typeof k === 'number' ? k : k[1] || .8]);
     }
     mesh() { const m = new pc.Mesh(City.app.graphicsDevice), n = this.p.length / 4; m.setPositions(this.p.view, 4); { const N = this.n.view, q = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i * 4 + k] = Math.round(N[i * 3 + k] * 127); m.setVertexStream(pc.SEMANTIC_NORMAL, q, 4, n, pc.TYPE_INT8, true); } m.setVertexStream(pc.SEMANTIC_ATTR13, this.g.view, 4, n, pc.TYPE_INT8, true); m.setUvs(0, this.t.view); m.setColors32(this.c.view); m.setIndices(n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i)); m.update(pc.PRIMITIVE_TRIANGLES); this.tris = this.i.length / 3; for (const a of [this.p, this.n, this.t, this.c, this.i, this.g]) if (a.free) a.free(); this.p = this.n = this.t = this.c = this.i = this.g = this.sprites = this.lines = null; City.drop(m); return m; } // the plan is not needed once the mesh is on the graphics chip
   }
@@ -186,7 +186,10 @@ const Plants = {}; window.Plants = Plants;
   function skeleton(s) {
     const N = [], put = (x, y, z, p) => { N.push({ x, y, z, p, c: [], r: 0 }); if (p >= 0) N[p].c.push(N.length - 1); return N.length - 1; }, prof = SHAPE[s.shape], ch = s.h - s.y0, D = s.h * .052;
     let i = put(0, -.15, 0, -1), wx = 0, wz = 0; i = put(0, .12, 0, i); const top = s.y0 + ch * s.lead; for (let y = .55; y < top; y += y < s.y0 ? .6 : D) { wx += (R() - .5) * .07 * (y < s.y0 ? 1 : 1.6); wz += (R() - .5) * .07 * (y < s.y0 ? 1 : 1.6); i = put(wx, y, wz, i); }
-    const T = []; for (let k = 0, g = 0; k < s.pts && g < 9999; g++) { const t = R(), a = R() * 6.2832, q = pow(R(), .42) * s.r * prof(t); if (q < .1 * s.r && R() < .5) continue; T.push({ x: cos(a) * q, y: s.y0 + .12 * ch * (1 - t) + t * ch, z: sin(a) * q, n: -1, d: 1e9 }); k++; }
+    // a leafy crown is a handful of boughs, each its own round mass with air between them, not one ball
+    const T = [], lobes = N.lobes = s.cells[0].startsWith('lf') && s.lobes !== 0 ? Array.from({ length: s.lobes || 9 }, (_, i) => { const t = clamp((i + .5) / (s.lobes || 9) * .92 + (R() - .5) * .12, .08, .92), a = i * 2.39996 + (R() - .5) * .9, q = s.r * prof(t) * (.42 + R() * .34) * (t > .86 ? .4 : 1); return { x: cos(a) * q, y: s.y0 + .10 * ch + t * ch * .9, z: sin(a) * q, r: s.r * (.40 + R() * .20) }; }) : null;
+    if (lobes) for (let k = 0; k < s.pts; k++) { const c = lobes[k % lobes.length], a = R() * 6.2832, e = R() * 2 - 1, q = pow(R(), .4) * c.r, w = sqrt(1 - e * e) * q; T.push({ x: c.x + cos(a) * w, y: max(s.y0 * .96, c.y + e * q * .8), z: c.z + sin(a) * w, n: -1, d: 1e9 }); }
+    else for (let k = 0, g = 0; k < s.pts && g < 9999; g++) { const t = R(), a = R() * 6.2832, q = pow(R(), .42) * s.r * prof(t); if (q < .1 * s.r && R() < .5) continue; T.push({ x: cos(a) * q, y: s.y0 + .12 * ch * (1 - t) + t * ch, z: sin(a) * q, n: -1, d: 1e9 }); k++; }
     const start = N.findIndex(n => n.y > s.y0 * .93), kill = D * 1.5, reach = s.h * .42; const see = (t, a, b) => { for (let k = a; k < b; k++) { const n = N[k], d = hypot(n.x - t.x, n.y - t.y, n.z - t.z); if (d < t.d) { t.d = d; t.n = k; } } }; let A = T.slice(), known = max(1, start); for (const t of A) see(t, known, N.length); known = N.length;
     for (let it = 0; it < 70 && A.length; it++) {
       const g = new Map(); for (const t of A) if (t.d < reach) { const n = N[t.n], v = g.get(t.n) || [0, 0, 0], l = t.d || 1; v[0] += (t.x - n.x) / l; v[1] += (t.y - n.y) / l; v[2] += (t.z - n.z) / l; g.set(t.n, v); } if (!g.size) break;
@@ -213,7 +216,8 @@ const Plants = {}; window.Plants = Plants;
     const site = []; N.forEach((n, k) => { if (n.r > .034 || n.y < s.y0 * .9) return; const p = P(k), q = P(n.p), d = norm(add(p, q, -1)), tips = !n.c.length; site.push([p, d, tips ? 0 : 1]); if (tips) site.push([p, d, 2], [add(p, d, -s.size * .3), d, 3]); }); for (let i = site.length - 1; i > 0; i--) { const j = floor(R() * (i + 1)); [site[i], site[j]] = [site[j], site[i]]; }
     const leafy = s.cells[0].startsWith('lf'), nl = leafy ? 300 : 170, ns = leafy ? 84 : 64, grow = pow(s.n / nl, .42), more = pow(nl / ns, .36); // the first nl cards make the simple model: with distance they grow while the others shrink away one after the other
     for (let i = 0; i < s.n; i++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]);
-      const a = R() * 6.28, [u, w] = frame(e), side = [0, 1, 2].map(k => u[k] * cos(a) + w[k] * sin(a)), L = s.size * (.78 + R() * .44), b = add(p, e, -L * .16), tipP = add(b, e, L), mid = add(b, e, L / 2), n0 = norm(add(add(out, [0, 1, 0], .3), e, .25)), f = flex(p), f1 = min(1, flex(tipP) + .12), wide = leafy ? .98 : .92, k = shade(add(b, e, L * .6)) * (.8 + R() * .28), cell = s.cells[i % s.cells.length];
+      const a = R() * 6.28, [u, w] = frame(e), side = [0, 1, 2].map(k => u[k] * cos(a) + w[k] * sin(a)), L = s.size * (.78 + R() * .44), b = add(p, e, -L * .16), tipP = add(b, e, L), mid = add(b, e, L / 2), q0 = add(b, e, L * .6), lb = N.lobes && N.lobes.reduce((a, c) => { const d = hypot(q0[0] - c.x, q0[1] - c.y, q0[2] - c.z) / c.r; return d < a[0] ? [d, c] : a; }, [9, null]), lo1 = lb ? [q0[0] - lb[1].x, q0[1] - lb[1].y, q0[2] - lb[1].z].map(v => v / lb[1].r) : null,
+      n0 = lb ? norm(add(add(add(out, [0, 1, 0], .35), lo1, .95), e, .2)) : norm(add(add(out, [0, 1, 0], .3), e, .25)), f = flex(p), f1 = min(1, flex(tipP) + .12), wide = leafy ? .98 : .92, k1 = shade(q0) * (.8 + R() * .28) * (lb ? mix(.50, 1.12, smooth(.25, 1.15, lb[0])) * mix(.74, 1.1, smooth(-.9, .7, lo1[1])) : 1), yg = lb ? (R() - .45) * .5 + smooth(.6, 1.2, lb[0]) * .22 : 0, k = lb ? [k1 * (1 + yg * .34), k1 * (1 + yg * .10), k1 * (1 - yg * .30)] : k1, cell = s.cells[i % s.cells.length];
       hi.k = [...mid, i < nl ? 1 - grow : .02 + .88 * (i - nl) / (s.n - nl)]; hi.card(b, e, side, L, L * wide, cell, k, n0, f, f1); if (i >= nl) continue; const L1 = L * grow, L2 = L1 * more; lo.k = [...mid, i < ns ? 1 - more : .02 + .88 * (i - ns) / (nl - ns)]; lo.card(add(mid, e, -L1 / 2), e, side, L1, L1 * wide, cell, k, n0, f, f1); if (i < ns) low.card(add(mid, e, -L2 / 2), e, side, L2, L2 * wide, cell, k, n0, f, f1); } hi.k = lo.k = null;
     return { art: low, hi, lo, low, h: s.h, r: s.r + s.size * .4, y0: s.y0, bark: s.bark };
   }
@@ -332,11 +336,11 @@ const Plants = {}; window.Plants = Plants;
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
       #endif
       plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
-      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.20, 0.24, 0.0) * plLeaf * b * b * b; // lit from behind: warmer and brighter
+      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.42, 0.50, 0.04) * plLeaf * b * b; // lit from behind: warmer and brighter
     }`;
   // leaves scatter light round their edges and let some through
   const LAMBERT = `
-    float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) { float d = dot(worldNormal, -lightDirNorm); return mix(max(d, 0.0), max((d + 0.45) / 1.45, 0.0) * 0.9 + 0.12 * max(-d, 0.0), plLeaf); }`;
+    float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) { float d = dot(worldNormal, -lightDirNorm); return mix(max(d, 0.0), max((d + 0.5) / 1.5, 0.0) * 0.86 + 0.40 * max(-d, 0.0), plLeaf); }`;
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale;
     void getOpacity() {
@@ -358,7 +362,7 @@ const Plants = {}; window.Plants = Plants;
   let S = null; // everything update() needs
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, .60, -.22], M: [['M1', 'M2'], 1, .74, -.12], B: [['B1', 'B2'], 1, .72, -.10], T: [['B1', 'B2'], .85, .62, -.14], V: [['V'], 1, .70, -.15], X: [['X'], 1, .68, -.16], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .62, -.1] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, 1, 0], F: [['F1', 'F2'], 1, 1.02, -.10], M: [['M1', 'M2'], 1, 1.0, -.06], B: [['B1', 'B2'], 1, 1.0, -.03], T: [['B1', 'B2'], .85, .92, -.08], V: [['V'], 1, .98, -.06], X: [['X'], 1, .96, -.08], O: [['O'], .9, .86, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .62, -.1] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
@@ -473,6 +477,8 @@ const Plants = {}; window.Plants = Plants;
     for (const q of [WG, PK, KEY, edgeN, hedgeAt]) q.clear(); City.free(BG); marks.length = edges.length = lawnT.length = 0; // only needed while planting; lawnY and the like keep this whole function alive
     Plants.stats = { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, tB - tA, performance.now() - tB].map(Math.round) };
   };
+  // sky.js calls this once its ambient light is in place: the sky shines through a leaf from the other side too
+  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 0.8 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
