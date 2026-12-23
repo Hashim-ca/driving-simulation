@@ -199,7 +199,7 @@ const Sky = {}; window.Sky = Sky;
     const MAXQ = 370, dev = app.graphicsDevice, mesh = new pc.Mesh(dev), D = new Float32Array(MAXQ * 28), idx = new Uint16Array(MAXQ * 6); for (let i = 0; i < MAXQ; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     const vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 4, type: pc.TYPE_FLOAT32 }]), MAXQ * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXQ * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
     const m = new pc.ShaderMaterial({ uniqueName: 'skyContact', attributes: { aPosition: pc.SEMANTIC_POSITION, aBox: pc.SEMANTIC_TEXCOORD0 }, vertexGLSL: `attribute vec3 aPosition; attribute vec4 aBox; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec4 vB; varying float vD; void main(void) { vB = aBox; vD = distance(aPosition, view_position); gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }`,
-      fragmentGLSL: `varying vec4 vB; varying float vD; void main(void) { vec2 h = abs(vB.zw), q = abs(vB.xy) - h; float s = min(0.34, min(h.x, h.y) * 0.8), feet = step(vB.z, 0.0); vec2 e = 1.0 - smoothstep(vec2(-s), vec2(s * 0.7), q); float a = e.x * e.y; if (vB.w < 0.0) { float r = h.x, d = length(vB.xy) - r; a = (1.0 - smoothstep(-0.2 * r, 0.12 + r * 1.0, d)); a *= a * 0.75 * smoothstep(44.0, 26.0, vD); } else a *= mix(0.72 * smoothstep(110.0, 70.0, vD), 0.42 * smoothstep(58.0, 38.0, vD), feet); gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` // the shade thins out long before it is left away
+      fragmentGLSL: `varying vec4 vB; varying float vD; void main(void) { vec2 h = abs(vB.zw), q = abs(vB.xy) - h; float s = min(0.34, min(h.x, h.y) * 0.8), feet = step(vB.z, 0.0); vec2 e = 1.0 - smoothstep(vec2(-s), vec2(s * 0.7), q); float a = e.x * e.y; if (vB.w < 0.0) { float r = h.x, d = length(vB.xy) - r; a = (1.0 - smoothstep(-0.2 * r, 0.12 + r * 1.0, d)); a *= a * 0.55 * smoothstep(44.0, 26.0, vD); } else a *= mix(0.72 * smoothstep(110.0, 70.0, vD), 0.42 * smoothstep(58.0, 38.0, vD), feet); gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` // the shade thins out long before it is left away
       });
     m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.depthBias = -3; m.slopeDepthBias = -3; m.update();
     const mi = new pc.MeshInstance(mesh, m); mi.cull = false; const e = new pc.Entity('contact'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); let n = 0;
@@ -269,7 +269,13 @@ const Sky = {}; window.Sky = Sky;
     const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), chunks = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), fit = fogFit();
     chunks.set('fogPS', FOG); chunks.set('tonemappingAces2PS', TONE); chunks.set('shadowPCF5PS', PCF); chunks.set('ambientPS', MAP + Light.DECL + `
       #define skyOpen(p, n) cityLight(p, n) // look.js multiplies this very text by the shade on a car's own body
-      void addAmbient(vec3 worldNormal) { dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal)); }
+      void addAmbient(vec3 worldNormal) {
+        #if LIT_AMBIENT_SOURCE == ENVALATLAS
+          dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal));
+        #else
+          dDiffuseLight += light_globalAmbient;
+        #endif
+      }
       #undef skyOpen`);
     { const a = chunks.get('reflectionEnvPS'), b = a.replace(/vec3 linearA[\s\S]*?vec3 linear0 = mix\(linearA, linearB, weight\);/, 'vec3 linear0 = {reflectionDecode}(texture2D({LIT_ENV_ATLAS}, uv0)); if (ilevel == 0.0) linear0 = mix(linear0, {reflectionDecode}(texture2D({LIT_ENV_ATLAS}, uv1)), weight);').replace(/return (processEnvironment\([^;]*\));/, 'return $1 * ltOpen;'); if (!/ltOpen/.test(b) || /linearA/.test(b)) console.error('sky: the engine reflection chunk has changed'); else chunks.set('reflectionEnvPS', MAP + Light.DECL + b); }
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);

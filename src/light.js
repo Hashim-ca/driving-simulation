@@ -75,7 +75,7 @@ const Light = {}; window.Light = Light;
         #if LT_KIND == 1
           wall *= mix(vec3(1.10, 0.95, 0.88), vec3(0.90, 1.0, 1.06), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.10, 0.34 * smoothstep(0.60, 0.80, a.g) * smoothstep(0.35, 0.6, s.g)); // salts bloom white on old brick
         #elif LT_KIND == 2
-          float cr = abs(a.g - 0.52), cw = fwidth(a.g); m *= 1.0 - 0.32 * (1.0 - smoothstep(0.5, 1.4, cr / max(cw, 0.0009))) * (1.0 - smoothstep(0.004, 0.012, cw)) * step(0.45, s.g); wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
+          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = abs((fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.10), cw = 0.004 + 0.8 * length(fwidth(q)); m *= 1.0 - 0.45 * (1.0 - smoothstep(cw * 0.6, cw * 1.4, cr)) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * min(1.0, 0.009 / cw) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
         #elif LT_KIND == 4
           wall = mix(wall, wall * vec3(1.05, 0.62, 0.40), 0.8 * smoothstep(0.55, 0.80, s.b * 0.6 + a.b * 0.5)); // rust
         #endif

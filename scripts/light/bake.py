@@ -61,7 +61,7 @@ static uint64_t lo; static uint32_t r; static int c; static long n; static uint8
 static void sh(void) { if (lo < 0xff000000u || lo > 0xffffffffu) { int t = c; while (n) { o[k++] = t + (lo >> 32); t = 255; n--; } c = (lo >> 24) & 255; } n++; lo = (lo & 0xffffff) << 8; }
 static void bit(uint16_t *P, int b) { uint32_t q = (r >> 11) * *P; if (!b) { r = q; *P += (2048 - *P) >> 5; } else { lo += q; r -= q; *P -= *P >> 5; } while (r < 1u << 24) { r <<= 8; sh(); } }
 long pack(const uint8_t *a, int W, int H, uint8_t *out) { // one plane, values 0..255
-  static uint16_t P[9][64]; for (int i = 0; i < 9 * 64; i++) P[0][i] = 1024; lo = 0; r = 0xffffffffu; c = 0; n = 1; o = out; k = 0; int e1 = 0;
+  static uint16_t P[9][64]; for (int j = 0; j < 9; j++) for (int i = 0; i < 64; i++) P[j][i] = 1024; lo = 0; r = 0xffffffffu; c = 0; n = 1; o = out; k = 0; int e1 = 0;
   for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int L = x ? a[y * W + x - 1] : y ? a[(y - 1) * W + x] : 0, U = y ? a[(y - 1) * W + x] : L, Q = x && y ? a[(y - 1) * W + x - 1] : U, g = L + U - Q, mx = L > U ? L : U, mn = L < U ? L : U, p = Q >= mx ? mn : Q <= mn ? mx : g, d = a[y * W + x] - p, v = mx - mn + (Q > mx ? Q - mx : Q < mn ? mn - Q : 0) + e1, t = v == 0 ? 0 : v < 2 ? 1 : v < 3 ? 2 : v < 5 ? 3 : v < 8 ? 4 : v < 13 ? 5 : v < 22 ? 6 : v < 40 ? 7 : 8, m = d < 0 ? -d : d; uint16_t *q = P[t]; e1 = m;
     bit(q, m > 0); if (m) { bit(q + 1, d < 0); int i = 1; for (; i < 40; i++) { bit(q + 1 + i, m > i); if (m == i) break; } if (i == 40) for (int b = 7; b >= 0; b--) bit(q + 50 + b, (m >> b) & 1); } }
   for (int i = 0; i < 5; i++) sh(); return k; }
