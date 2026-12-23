@@ -172,7 +172,7 @@ const Shops = {}; window.Shops = Shops;
       if (hero) { // the building draws its own front; add a hanging sign, or a small plate for an office, where that front shows no name
         const p = at(da, 0); City.shops.push({ x: p[0], z: p[1], nx, nz, name, kind, num, status, y, w }); if (!X || !name || kind === 'vacant' || SIGNED.test(name)) continue; const W2 = [255, 255, 255], a = small ? 0 : hw - .35, side_ = (m, a0, a1, u0, u1, o0, o1, c) => { const b = B(m); b.quad(P(a0, u0, o1), P(a1, u0, o1), P(a1, u1, o1), P(a0, u1, o1), c, PIC.dot); b.quad(P(a1, u0, o1), P(a1, u0, o0), P(a1, u1, o0), P(a1, u1, o1), c, PIC.dot); b.quad(P(a0, u0, o0), P(a0, u0, o1), P(a0, u1, o1), P(a0, u1, o0), c, PIC.dot); b.quad(P(a0, u1, o1), P(a1, u1, o1), P(a1, u1, o0), P(a0, u1, o0), c, PIC.dot); b.quad(P(a0, u0, o0), P(a1, u0, o0), P(a1, u0, o1), P(a0, u0, o1), c, PIC.dot); };
         if (small) { const c = art(st, 1.1, .34); if (c) { side_('plain', -c.w / 2 - .004, c.w / 2 + .004, 1.5, 1.508 + c.h, -.25, .03, shade(H(bg), .7)); B('text2').quad(P(-c.w / 2, 1.504, .034), P(c.w / 2, 1.504, .034), P(c.w / 2, 1.504 + c.h, .034), P(-c.w / 2, 1.504 + c.h, .034), W2, c.uv); } continue; }
-        hang(B, P, a, 0, 2.75, st, kind, id, side_); heroSigns++; continue; }
+        if (!st.small) { hang(B, P, a, 0, 2.75, st, kind, id, side_); heroSigns++; } continue; } // small: the name is on the glass, that is all
       const panel = walls.find(x, z, nx, nz, hw).filter(q => q.y0 < y + 1 && q.y1 > y + 2.6), top = panel.length ? Math.min(...panel.map(q => q.y1)) - y : 0;
       let Hs = top ? (top < 4.8 ? Math.min(top - .14, 3.95) : 3.75) : 3.45; if (Hs < 2.95) Hs = 3.3; const fh = small ? .34 : Math.min(.8, Math.max(.56, Hs - 2.6)), head = Hs - fh;
       // a front that could not be cut in stands before the wall; it has to clear whatever part of the wall comes forward
@@ -283,7 +283,7 @@ const Shops = {}; window.Shops = Shops;
         cyl(B('plain'), P(a0, uf - .02, of - .03), P(a1, uf - .02, of - .03), .014, .014, 4, H('#9ea3a5'), false);
       } }
       // hanging sign on a bracket
-      if (name && X && !small && !portal && (chance(37, .5) || kind === 'bar' || canopy || kind === 'club') && !/^(market|bank|vacant)$/.test(kind)) { const s = side > 0 ? -1 : 1, a = s * (hw - .16); if (walls.find(x, z, nx, nz, hw).some(q => q.y1 > y + Hs + (canopy ? 2.4 : 1.1)) && clear(a, .6, .9) && reach(.9)) hang(B, P, a, O, Math.max(Hs + .16, 2.9), st, kind, id, (m, a0, a1, u0, u1, o0, o1, c) => box(m, a0, a1, u0, u1, o0 - O, o1 - O, c, 'flrtbk')); }
+      if (name && X && !small && !st.small && !portal && (chance(37, .5) || kind === 'bar' || canopy || kind === 'club') && !/^(market|bank|vacant)$/.test(kind)) { const s = side > 0 ? -1 : 1, a = s * (hw - .16); if (walls.find(x, z, nx, nz, hw).some(q => q.y1 > y + Hs + (canopy ? 2.4 : 1.1)) && clear(a, .6, .9) && reach(.9)) hang(B, P, a, O, Math.max(Hs + .16, 2.9), st, kind, id, (m, a0, a1, u0, u1, o0, o1, c) => box(m, a0, a1, u0, u1, o0 - O, o1 - O, c, 'flrtbk')); }
       // the name again on the valance and on the glass, as film or gold leaf
       if (name && X && !dark && !small && fr) {
         if (hasAwn && chance(83, .6)) { const o = hasAwn + .016, u = Math.max(2.42, head - .03 - .42 - hasAwn * .18) - .1, bright = c => c[0] * .3 + c[1] * .59 + c[2] * .11 > 120; if (!(kind === 'cafe' && chance(31, .4))) film(0, u, o, .085, w * .7, bright(aw >= 0 ? hex(aw) : H(awnC)) ? [38, 36, 34] : [244, 238, 224]); }
