@@ -56,7 +56,7 @@ const Ground = {}; window.Ground = Ground;
   };
   // draw a polygon already on the terrain: up = height above it (number or function), map = (x, z) -> [u, v, s, t]
   const fill = (mat, P, up, map, col, kind, part) => {
-    const c = mid(P), B = buf(mat, c[0], c[1]), n = P.length, rev = area(P) < 0, id = []; for (let q = 0; q < n; q++) { const [x, z] = P[rev ? n - 1 - q : q]; id.push(B.v(x, ht(x, z) + (up.call ? up(x, z) : up), z, nrm(x, z), map(x, z), col.call ? col(x, z) : col, kind)); }
+    const c = mid(P), B = buf(mat, c[0], c[1]), n = P.length, rev = area(P) < 0, id = []; if (mat === 'walk' && (kind === 10 || kind === 12)) P = P.map(([x, z]) => { const e = .008 / (Math.hypot(x - c[0], z - c[1]) || 1); return [x + (x - c[0]) * e, z + (z - c[1]) * e]; }); /* neighbours overlap by a hair, or the dark road below shows through the seams */ for (let q = 0; q < n; q++) { const [x, z] = P[rev ? n - 1 - q : q]; id.push(B.v(x, ht(x, z) + (up.call ? up(x, z) : up), z, nrm(x, z), map(x, z), col.call ? col(x, z) : col, kind)); }
     for (let q = 1; q < n - 1; q++) B.i.push(id[0], id[q], id[q + 1]); count(part || mat, n - 2);
   };
   const lay = (mat, P, up, map, col, kind, part, tol = .004) => drape(P, tol, Q => fill(mat, Q, up, map, col, kind, part));

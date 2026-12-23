@@ -84,7 +84,7 @@ const Light = {}; window.Light = Light;
         ${glazed ? `glass = smoothstep(0.30, 0.55, ycMask);
         #if ${pane ? 1 : 0}
           // every window has its own story: blinds at their own height, someone's lamp, glass that never hangs quite true
-          vec2 id = floor(vUv0 * 4.0 + 0.002), f = fract(vUv0 * 4.0 + 0.002); id += floor(n.xz * 7.0) * 17.0; float r = ltHash(id), r2 = fract(r * 57.1), r3 = fract(r * 331.7); vec3 pane = dAlbedo * mix(0.45, 1.25, r2); ltTilt = (vec2(r2, r3) - 0.5) * 0.05 * glass + (s.rg - 0.5) * 0.02 * glass;
+          vec2 id = floor(vUv0 * 4.0 + 0.002), f = fract(vUv0 * 4.0 + 0.002); id += floor(n.xz * 7.0) * 17.0; float r = ltHash(id), r2 = fract(r * 57.1), r3 = fract(r * 331.7); vec3 pane = dAlbedo * mix(0.6, 1.25, r2); ltTilt = (vec2(r2, r3) - 0.5) * 0.05 * glass + (s.rg - 0.5) * 0.02 * glass;
           float drop = r3 > 0.45 ? step(mix(0.78, 0.25, fract(r3 * 9.0)), f.y) : 0.0; vec3 cloth = r2 < 0.5 ? vec3(0.46, 0.44, 0.39) : r2 < 0.8 ? vec3(0.30, 0.28, 0.25) : vec3(0.56, 0.55, 0.52); cloth *= 0.86 + 0.14 * step(0.35, fract(f.y * 34.0)); pane = mix(pane, cloth * 0.72, drop * step(0.38, r)); ycMask = mix(ycMask, 0.42, glass * drop * step(0.38, r) * 0.7);
           ltGlow = glass * (1.0 - drop) * step(0.80, r) * vec3(0.30, 0.215, 0.12) * (0.35 + 0.65 * smoothstep(0.45, 0.75, f.y)) * (0.4 + 0.8 * r2); dAlbedo = mix(wall * m, pane, glass);
         #else
