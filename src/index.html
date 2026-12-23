@@ -3,11 +3,16 @@
 <title>SoMa Drive</title>
 <meta name="claude:search" content="A 3D driving game set in San Francisco's SoMa, from 2nd to 4th Street and Bryant to King. You drive a car with touch or keyboard, pick up passengers at real shops and drop them off across the neighborhood. Buildings, streets, trees and signs come from city open data. A driving simulator, taxi game, car game and city sim.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800;900&display=swap">
+<link rel="preload" as="font" type="font/woff2" href="media/fonts/barlow-500.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="media/fonts/barlow-title.woff2" crossorigin>
+<style>
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(media/fonts/barlow-500.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(media/fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Title";font-weight:300;font-display:swap;src:url(media/fonts/barlow-title.woff2) format("woff2")}
+</style>
 <style>
 :root{color-scheme:light;--ink:#16181a;--paper:#f6f5f1;--red:#c8371e;--t:max(12px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden;background:#b9c8d2;color:var(--ink);font:600 16px/1.35 Overpass,"Highway Gothic",Arial,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+html,body{height:100%;margin:0;overflow:hidden;background:#b9c8d2;color:var(--ink);font:500 16px/1.35 Barlow,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px var(--ink)}
 canvas#c{position:fixed;inset:0;display:block}
@@ -80,6 +85,7 @@ body.ride #steer,body.ride #ped,body.ride #dash,body.ride #card{display:none}
   const g = document.createElement('canvas').getContext('webgl2'); if (!g) WHY('This browser has no WebGL 2, which the game needs. Try Safari or Chrome, up to date.'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
 }
 </script>
+<script src="type.js"></script>
 <script src="PCURL" onerror="document.getElementById('msg').textContent='The game engine did not load. Check your connection and reload.'"></script>
 <script>const META = SPEEDS;</script>
 <script src="car.js"></script><script src="textures.js"></script><script src="fade.js"></script><script src="look.js"></script><script src="ground.js"></script><script src="buildings.js"></script><script src="heroes.js"></script><script src="heroes_second.js"></script><script src="heroes_third.js"></script><script src="heroes_fourth.js"></script><script src="heroes_bay.js"></script><script src="plants.js"></script><script src="shops.js"></script><script src="tech_list.js"></script><script src="tech.js"></script><script src="lots_data.js"></script><script src="lots.js"></script><script src="street.js"></script><script src="posters.js"></script><script src="city.js"></script><script src="sky.js"></script><script src="edge.js"></script><script src="water.js"></script><script src="animals.js"></script><script src="audio.js"></script><script src="sim.js"></script><script src="trains.js"></script><script src="main.js"></script>

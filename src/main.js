@@ -279,7 +279,7 @@
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW); app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
-      stage('downloading'); const fonts = document.fonts && Promise.race([Promise.all([document.fonts.load('700 40px Overpass'), document.fonts.load('800 40px Overpass')]), new Promise(r => setTimeout(r, 1500))]).catch(() => { });
+      stage('downloading'); const fonts = document.fonts && Promise.race([Promise.resolve(window.FONTS), new Promise(r => setTimeout(r, 8000))]);
       const d = await fetched('city.json', window.CITY || 2.7e6, 'json'); await fonts; $('msg').textContent = 'Building the block'; const models_ = loadModels(); models_.catch(() => { }); await pause();
       for (const [n, L] of d.names) for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) names.push([n, l[i] / 100, l[i + 1] / 100, l[i + 2] / 100, l[i + 3] / 100]);
       stage('building the city'); Trains.prep(d); await pause(); await steps(City.steps(app, d), 0, .8); stage('sky and water'); await pause(); sky = await steps(Sky.build(app, { small }), .8, .86); sun = sky.sun; await pause(); Look.init(app); if (window.Water && Water.build && d.water) water = await steps(Water.build(app, d, { small }), .86, .9); await pause();

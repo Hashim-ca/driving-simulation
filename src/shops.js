@@ -3,18 +3,13 @@
 // Fills City.shops, which the rides use. Needs three materials (Shops.materials) and kit.shopMats = true; without them it falls back to plain colours.
 const Shops = {}; window.Shops = Shops;
 {
-  const S = 2048, ROW = 40, TEXT_TOP = 768;           // own atlas: pictures in the top 768 px, lettering rows below
-  let cv, g, sheet, rows, rowY, cells, seed, plateX, plateY, lost;
+  const S = 2048, TEXT_TOP = 768;           // own atlas: pictures in the top 768 px, lettering below. A second canvas of half the size, white where there are letters, becomes its alpha: signs are cut out along it
+  let cv, g, mk, m2, sheet, rows, rowY, cells, seed, lost, used;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h; };
   const uvOf = (x, y, w, h) => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
 
-  // ---------- lettering styles: plain type only, never a real logo
-  const FONT = {
-    sans: '700 27px Overpass,"Helvetica Neue",Arial,sans-serif', heavy: '900 28px Overpass,"Arial Black",Arial,sans-serif', light: '600 26px Overpass,"Helvetica Neue",Arial,sans-serif',
-    serif: '700 27px Georgia,"Times New Roman",serif', italic: 'italic 600 28px Georgia,"Times New Roman",serif', narrow: '700 30px "Arial Narrow","Avenir Next Condensed",Overpass,Arial,sans-serif', type: '700 26px "American Typewriter","Courier New",monospace'
-  };
-  // per kind: [sign, letters, frame, bulkhead, awning, font, capitals]
+  // per kind: [-, -, frame, bulkhead, awning]. The lettering and the colour of the sign come from type.js
   const LOOK = {
     cafe: [['#26352f', '#f2ead6', '#26352f', '#3c4a42', '#33493f', 'italic'], ['#efe7d8', '#3a2a20', '#3b2f27', '#5b4636', '#8a4b2f', 'serif'], ['#2b2725', '#f0dcb4', '#2b2725', '#6b4a33', '#b08a4a', 'type'], ['#dfe4e2', '#24424c', '#e6e5df', '#5f7b80', '#3b6270', 'light'], ['#d9a441', '#2a2118', '#2a2522', '#4b3c2c', '#2a2522', 'narrow', 1], ['#1f4e5a', '#f6efdc', '#e9e4d6', '#2c5b66', '#1f4e5a', 'serif']],
     restaurant: [['#1d1f22', '#efe3cc', '#1d1f22', '#2a2c2f', '#23272b', 'serif', 1], ['#6b2420', '#f7ead2', '#3a1f1a', '#4e2a22', '#7a2b24', 'sans'], ['#e9e2d4', '#22282b', '#4a3a2c', '#6a5440', '#3a4a42', 'narrow', 1], ['#22394a', '#f2ecdc', '#22394a', '#2f4656', '#27455a', 'sans'], ['#c98a2e', '#241a12', '#2d2620', '#3d332a', '#b5762a', 'heavy', 1], ['#1f5b4a', '#f7eed6', '#20342d', '#2b463c', '#1f5b4a', 'serif'], ['#b5432b', '#fff3dd', '#2b2320', '#41332c', '#b5432b', 'narrow', 1]],
@@ -53,47 +48,63 @@ const Shops = {}; window.Shops = Shops;
     cell(6, () => { wall('#b9b5aa', '#7f7b72'); for (let x = 150; x < 362; x += 9) { R('#8d6b48', x, 24, 6.4, 150); R('#5e452d', x + 6.4, 24, 2.6, 150); } R('#e9e6de', 170, 168, 172, 46); R('#cfcac0', 170, 164, 172, 6); R('#33393d', 214, 146, 40, 20); R('#5b6c4d', 60, 130, 44, 60); R('#d8d4ca', 68, 190, 28, 30); R('#41484c', 400, 176, 70, 34); R('#565f63', 400, 150, 70, 28); R('#f6f3ea', 0, 0, 512, 8); });
     cell(7, () => { wall('#94694a', '#4a3124'); R('#3a241a', 0, 118, 512, 6); R('#6e2f28', 0, 150, 512, 58); for (let x = 0; x < 512; x += 40) R('rgba(0,0,0,.25)', x, 150, 2, 58); R('#2a1a13', 0, 208, 512, 48); for (let i = 0; i < 4; i++) { const x = 40 + i * 122; R('#1f1a16', x, 40, 66, 56); R(['#a9b4a3', '#c9a36b', '#7f97a3', '#c9c1ae'][i], x + 5, 45, 56, 46); R('#ece6da', x - 6, 172, 60, 5); R('#241812', x + 21, 177, 5, 60); glow(x + 92, 46, 60, 'rgba(255,206,140,.7)'); } });
     // small cells, third row
-    const small = (x, w, h, f) => { g.save(); g.beginPath(); g.rect(x, 512, w, h); g.clip(); g.translate(x, 512); f(w, h); g.restore(); return uvOf(x, 512, w, h); };
+    const small = (x, w, h, f) => { g.save(); g.beginPath(); g.rect(x, 512, w, h); g.clip(); g.translate(x, 512); f(w, h); g.restore(); return uvOf(x, 512, w, h); }, small2 = (x, y, w, h, f) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); return uvOf(x, y, w, h); };
     const P = {};
     P.paper = small(0, 256, 256, (w, h) => { R('#b89f77', 0, 0, w, h); for (let x = 0; x < w; x += 64) { R('rgba(70,50,25,.28)', x, 0, 2, h); R('rgba(255,240,210,.18)', x + 3, 0, 8, h); } for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(${rnd() < .5 ? '80,58,30' : '240,222,190'},.20)`; g.beginPath(); const x = rnd() * w, y = rnd() * h; g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 60, y + (rnd() - .5) * 70); g.stroke(); } for (const x of [30, 160]) R('rgba(225,220,205,.8)', x, 10, 22, 7), R('rgba(225,220,205,.8)', x + 40, h - 18, 22, 7); });
     P.white = small(256, 256, 256, (w, h) => { R('#d9d7cf', 0, 0, w, h); for (let x = 0; x < w; x += 85) { R('rgba(60,60,55,.22)', x, 0, 2, h); } for (let i = 0; i < 22; i++) { g.strokeStyle = 'rgba(110,108,100,.2)'; g.beginPath(); const x = rnd() * w, y = rnd() * h; g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 70, y + (rnd() - .5) * 60); g.stroke(); } });
     P.roll = small(512, 256, 256, (w, h) => { for (let y = 0; y < h; y += 10) { const z = g.createLinearGradient(0, y, 0, y + 10); z.addColorStop(0, '#c0c4c5'); z.addColorStop(.55, '#93989a'); z.addColorStop(1, '#5d6264'); g.fillStyle = z; g.fillRect(0, y, w, 10); } for (let i = 0; i < 30; i++) R('rgba(70,58,44,.10)', rnd() * w, rnd() * h, 6 + rnd() * 30, 2 + rnd() * 40); R('#4b5052', 0, h - 9, w, 9); });
     const lines = (x, y, w, n, c, s) => { for (let i = 0; i < n; i++) { R(c, x, y + i * s, w * (.45 + rnd() * .3), 2); R(c, x + w - 10, y + i * s, 10, 2); } };
-    P.menu = small(768, 128, 180, (w, h) => { R('#2a2521', 0, 0, w, h); R('#f3eee1', 7, 7, w - 14, h - 14); g.fillStyle = '#5a2d22'; g.font = '700 17px Georgia,serif'; g.textAlign = 'center'; g.fillText('MENU', w / 2, 32); lines(18, 44, w - 36, 13, 'rgba(60,50,40,.7)', 9); });
-    P.chalk = small(896, 128, 180, (w, h) => { R('#6d5034', 0, 0, w, h); R('#24292a', 8, 8, w - 16, h - 16); g.fillStyle = '#f0ede2'; g.font = 'italic 700 24px Georgia,serif'; g.textAlign = 'center'; g.fillText('today', w / 2, 42); lines(22, 58, w - 44, 8, 'rgba(238,235,224,.75)', 13); });
-    P.lease = small(1024, 192, 128, (w, h) => { R('#f6f5f0', 0, 0, w, h); R('#a32a22', 0, 0, w, 30); g.fillStyle = '#f8f4ea'; g.textAlign = 'center'; g.font = '800 22px Overpass,Arial'; g.fillText('RETAIL SPACE', w / 2, 23); g.fillStyle = '#23272a'; g.font = '900 34px Overpass,Arial'; g.fillText('FOR LEASE', w / 2, 74); lines(40, 92, 112, 2, 'rgba(40,40,40,.6)', 12); });
-    P.open = small(1216, 192, 96, (w, h) => { R('#121214', 0, 0, w, h); g.textAlign = 'center'; g.font = '700 58px Overpass,Arial'; g.shadowColor = '#ff5a3c'; g.shadowBlur = 16; g.fillStyle = '#ff8a6a'; g.fillText('OPEN', w / 2, 68); g.shadowBlur = 5; g.fillStyle = '#ffd9cc'; g.fillText('OPEN', w / 2, 68); });
-    const neon = (i, t, c, hot, it) => { const X = 1830, Y = i * 62; g.save(); g.beginPath(); g.rect(X, 512 + Y, 216, 60); g.clip(); g.translate(X, 512 + Y); R('#131316', 0, 0, 216, 60); g.textAlign = 'center'; let px = 42; do g.font = `${it ? 'italic ' : ''}700 ${px--}px ${it ? 'Georgia,serif' : 'Overpass,Arial'}`; while (g.measureText(t).width > 194); g.shadowColor = c; g.shadowBlur = 13; g.fillStyle = c; g.fillText(t, 108, 43); g.shadowBlur = 4; g.fillStyle = hot; g.fillText(t, 108, 43); g.restore(); return uvOf(X, 512 + Y, 216, 60); };
-    P.neon = { bar: neon(0, 'Cocktails', '#ff3f7a', '#ffd3e0', 1), cafe: neon(1, 'COFFEE', '#ffa21f', '#ffeec9'), market: neon(2, 'COLD DRINKS', '#2fa8ff', '#d6f0ff'), restaurant: neon(3, 'Eat here', '#35e08a', '#dcffe9', 1) }; P.neon.club = P.neon.bar;
+    P.menu = small(768, 128, 180, (w, h) => { R('#2a2521', 0, 0, w, h); R('#f3eee1', 7, 7, w - 14, h - 14); g.fillStyle = '#5a2d22'; Type.line(g, 'ca', 10, 'MENU', w / 2, 30, { tr: .14 }); lines(18, 44, w - 36, 13, 'rgba(60,50,40,.7)', 9); });
+    P.chalk = small(896, 128, 180, (w, h) => { R('#6d5034', 0, 0, w, h); R('#24292a', 8, 8, w - 16, h - 16); g.fillStyle = '#f0ede2'; Type.line(g, 'cb', 21, 'TODAY', w / 2, 42, { tr: .03 }); lines(22, 58, w - 44, 8, 'rgba(238,235,224,.75)', 13); });
+    P.lease = small(1024, 192, 128, (w, h) => { R('#f6f5f0', 0, 0, w, h); R('#a32a22', 0, 0, w, 30); g.fillStyle = '#f8f4ea'; Type.line(g, 'an', 14, 'RETAIL SPACE', w / 2, 22, { tr: .06, w: w - 24 }); g.fillStyle = '#23272a'; Type.line(g, 'ab', 24, 'FOR LEASE', w / 2, 72, { w: w - 22 }); lines(40, 92, 112, 2, 'rgba(40,40,40,.6)', 12); });
+    // glass tubes: halo, coloured glass, hot core
+    const tube = (t, x, y, c, f, col, hot, w, tr) => { g.save(); for (const [b, a] of [[c * .9, .8], [c * .35, .9]]) { g.shadowColor = col; g.shadowBlur = b; g.globalAlpha = a; g.fillStyle = col; Type.line(g, f, c, t, x, y, { w, tr }); } g.shadowBlur = 0; g.globalAlpha = 1; g.fillStyle = hot; Type.line(g, f, c, t, x, y, { w, tr }); g.strokeStyle = col; g.lineWidth = c * .05; Type.line(g, f, c, t, x, y, { w, tr, how: 'stroke' }); g.restore(); };
+    P.open = small(1216, 192, 96, (w, h) => { R('#0f0f11', 0, 0, w, h); g.strokeStyle = '#3f8cff'; g.lineWidth = 5; g.shadowColor = '#3f8cff'; g.shadowBlur = 12; g.beginPath(); g.roundRect ? g.roundRect(11, 11, w - 22, h - 22, 20) : g.rect(11, 11, w - 22, h - 22); g.stroke(); g.strokeStyle = '#d5e6ff'; g.lineWidth = 1.6; g.shadowBlur = 0; g.stroke(); tube('OPEN', w / 2, 65, 34, 'tn', '#ff4a3a', '#ffd8cf', w - 50, .04); });
+    const neon = (i, t, c, hot, it) => { const X = 1830, Y = i * 62; g.save(); g.beginPath(); g.rect(X, 512 + Y, 216, 60); g.clip(); g.translate(X, 512 + Y); R('#101113', 0, 0, 216, 60); tube(t, 108, it ? 40 : 42, it ? 27 : 24, it ? 'ye' : 'tn', c, hot, 186, it ? 0 : .05); g.restore(); return uvOf(X, 512 + Y, 216, 60); };
+    P.neon = { bar: neon(0, 'Cocktails', '#ff3f7a', '#ffd3e0', 1), cafe: neon(1, 'espresso', '#ffa21f', '#ffeec9', 1), market: neon(2, 'COLD BEER', '#2fa8ff', '#d6f0ff'), restaurant: neon(3, 'eat here', '#ff6a3a', '#ffe0cf', 1) }; P.neon.club = P.neon.bar;
     P.tile = small(1408, 128, 128, (w, h) => { R('#d8d6ce', 0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = 205 + rnd() * 40 | 0; R(`rgb(${v},${v},${v - 4})`, x * 16 + 1, y * 16 + 1, 14, 14); } });
-    P.digits = {}; [...'0123456789ABC'].forEach((t, i) => { P.digits[t] = small(1540 + i * 22, 22, 34, (w, h) => { R('#23272a', 0, 0, w, h); g.fillStyle = '#ece8dc'; g.font = '700 29px Overpass,Arial'; g.textAlign = 'center'; g.fillText(t, w / 2, 28); }); });
+    P.digits = {}; [...'0123456789ABC'].forEach((t, i) => { P.digits[t] = small(1540 + i * 22, 22, 34, (w, h) => { R('#eceae2', 0, 0, w, h); }); m2.fillStyle = '#fff'; Type.line(m2, 'hg', 24, t, 1551 + i * 22, 512 + 29); }); // white film digits, cut out
+    // timber battens for sign boards, tinted by the vertex colour
+    P.wood = small2(1024, 642, 384, 124, (w, h) => { for (let i = 0; i < 6; i++) { const y = i * h / 6, v = 200 + rnd() * 50; const z = g.createLinearGradient(0, y, 0, y + h / 6); z.addColorStop(0, `rgb(${v},${v},${v})`); z.addColorStop(.86, `rgb(${v - 22},${v - 22},${v - 22})`); z.addColorStop(.9, 'rgb(30,30,30)'); z.addColorStop(1, 'rgb(40,40,40)'); g.fillStyle = z; g.fillRect(0, y, w, h / 6); for (let k = 0; k < 26; k++) R(`rgba(${rnd() < .6 ? '40,26,14' : '255,240,215'},${rnd() * .13})`, rnd() * w - 60, y + rnd() * h / 6 * .8, 60 + rnd() * 240, .6 + rnd() * 1.4); } });
     R('#ffffff', 1560, 620, 40, 40); P.dot = [1580 / S, 1 - 640 / S, 1580 / S, 1 - 640 / S];
     P.room = i => uvOf((i % 4) * 512, (i >> 2) * 256, 512, 256);
     return P;
   }
-  // first lettering row with room for w pixels
-  const slot = w => { for (const r of rows) if (r.x + w <= S) { r.x += w; return [r.x - w, r.y]; } if (rowY + ROW > S) return []; rows.push({ x: w, y: rowY }); rowY += ROW; return [0, rowY - ROW]; };
-  // a run of lettering: {uv, r: width over height}; null when the atlas is full
-  function letters(text, bg, fg, font, caps) {
-    const t = caps ? text.toUpperCase() : text, k = 'L' + t + bg + fg + font; if (cells[k]) return cells[k];
-    g.font = FONT[font]; let px = parseInt(FONT[font].match(/(\d+)px/)[1]), w = g.measureText(t).width; while (w > 700 && px > 16) { px -= 2; g.font = FONT[font].replace(/\d+px/, px + 'px'); w = g.measureText(t).width; }
-    w = Math.ceil(w) + 20; const [cx, cy] = slot(w); if (cy == null) { lost++; return null; }
-    g.fillStyle = bg; g.fillRect(cx, cy, w, ROW); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, cx + w / 2, cy + ROW / 2 + 2); g.textBaseline = 'alphabetic';
-    return cells[k] = { uv: uvOf(cx + 3, cy + 3, w - 6, ROW - 6), r: (w - 6) / (ROW - 6) };
+  // a free place of w x h pixels, on the shelf that fits it best; null when the sheet is full
+  const slot = (w, h) => { w = Math.ceil(w); h = Math.ceil(h); let b = null; for (const r of rows) if (r.x + w <= S && r.h >= h && r.h <= h * 1.22 + 4 && (!b || r.h < b.h)) b = r; if (!b) { if (rowY + h > S) { for (const r of rows) if (r.x + w <= S && r.h >= h && (!b || r.h < b.h)) b = r; if (!b) { lost++; return null; } } else { rows.push(b = { x: 0, y: rowY, h }); rowY += h; } } b.x += w; used += w * h; return [b.x - w, b.y, w, h]; };
+  // The sign of one shop: {uv, w, h: size in metres, k: metres to a pixel, up: middle of the capitals above the middle of the cell}. H0: height of the board where the board itself is painted (board, box, gold, plates)
+  function art(st, maxW, maxH, H0) {
+    const key = st.words.join('|') + st.f + st.make + st.bg; if (cells[key]) return cells[key]; const whole = /board|box|gold|brass|steel/.test(st.make), plate = /brass|steel/.test(st.make); let C = plate ? 25 : 34, q = Type.set(g, st, C); if (q.w > 430) { C = Math.max(17, C * 430 / q.w); q = Type.set(g, st, C); }
+    const px = whole ? C * (plate ? 1.1 : 1.15) : C * (st.make === 'neon' ? .5 : .22), py = whole ? 0 : px; let cm = st.capM; const hm = () => q.h * cm / C + (whole ? cm * (plate ? 1.3 : .5) : 0); if (hm() > maxH) cm *= maxH / hm(); if ((q.w + 2 * px) * cm / C > maxW) cm *= maxW / ((q.w + 2 * px) * cm / C);
+    const k = cm / C, w = q.w + px * 2, h = whole ? Math.max(q.h * 1.12, (H0 || hm()) / k) : q.h + py * 2, c = slot(w, h); if (!c) return null; const sy = c[1] + (h - q.h) / 2; Type.paint(g, m2, st, q, ...c, c[0] + px, sy);
+    return cells[key] = { uv: uvOf(...c), w: (c[2] - 2) * k, h: (c[3] - 2) * k, k, cm, whole, words: [uvOf(c[0] + px - 3, sy - 2, q.w + 6, q.h + 4), (q.w + 4) * k, (q.h + 2) * k] };
   }
-  // a hanging-sign face, words stacked, two rows tall
-  function plate(text, bg, fg, font, caps) {
-    const words = (caps ? text.toUpperCase() : text).replace(/ & /g, ' &\u00a0').split(' '), L = []; for (const w of words) { const p = L[L.length - 1]; if (p && (p + ' ' + w).length <= 9) L[L.length - 1] = p + ' ' + w; else L.push(w); } if (L.length > 3) L.length = 3;
-    const w = 128, h = ROW * 2;
-    if (plateX === null || plateX + w > S) { if (rowY + h > S) { lost++; return null; } plateX = 0; plateY = rowY; rowY += h; }
-    const x = plateX, y = plateY; plateX += w; g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let px = L.length === 1 ? 27 : L.length === 2 ? 24 : 19; const F = () => g.font = FONT[font].replace(/\d+px/, px + 'px'); F(); while (Math.max(...L.map(t => g.measureText(t).width)) > w - 24 && px > 10) { px--; F(); }
-    L.forEach((t, i) => g.fillText(t, x + w / 2, y + h / 2 + 2 + (i - (L.length - 1) / 2) * px * 1.08)); g.textBaseline = 'alphabetic'; return { uv: uvOf(x, y, w, h), r: w / h };
+  // simple pictures for round hanging signs, drawn in a square of size 2 around the origin
+  const ICON = {
+    cafe: q => { q.beginPath(); q.moveTo(-.55, -.25); q.lineTo(.4, -.25); q.lineTo(.3, .4); q.quadraticCurveTo(.25, .55, .1, .55); q.lineTo(-.25, .55); q.quadraticCurveTo(-.4, .55, -.45, .4); q.closePath(); q.fill(); q.beginPath(); q.arc(.45, .02, .2, -1.3, 1.6); q.stroke(); for (const x of [-.3, -.05, .2]) { q.beginPath(); q.moveTo(x, -.42); q.quadraticCurveTo(x - .12, -.56, x, -.68); q.quadraticCurveTo(x + .1, -.78, x, -.9); q.stroke(); } },
+    restaurant: q => { q.beginPath(); q.moveTo(-.28, -.1); q.lineTo(-.28, .8); q.stroke(); for (const x of [-.44, -.28, -.12]) { q.beginPath(); q.moveTo(x, -.8); q.lineTo(x, -.35); q.stroke(); } q.beginPath(); q.arc(-.28, -.35, .16, 0, Math.PI); q.stroke(); q.beginPath(); q.moveTo(.3, .8); q.lineTo(.3, -.8); q.quadraticCurveTo(.62, -.45, .5, .1); q.lineTo(.3, .1); q.fill(); q.stroke(); },
+    bar: q => { q.beginPath(); q.moveTo(-.6, -.65); q.lineTo(.6, -.65); q.lineTo(0, .05); q.closePath(); q.stroke(); q.beginPath(); q.moveTo(0, .05); q.lineTo(0, .7); q.moveTo(-.35, .7); q.lineTo(.35, .7); q.stroke(); q.beginPath(); q.arc(.18, -.42, .13, 0, 7); q.fill(); },
+    salon: q => { for (const s of [-1, 1]) { q.beginPath(); q.arc(s * .34, .5, .22, 0, 7); q.stroke(); q.beginPath(); q.moveTo(s * .22, .3); q.lineTo(-s * .38, -.85); q.stroke(); } },
+    gym: q => { q.fillRect(-.6, -.07, 1.2, .14); for (const s of [-1, 1]) { q.fillRect(s * .42 - .09, -.42, .18, .84); q.fillRect(s * .66 - .07, -.28, .14, .56); } },
+    shop: q => { q.beginPath(); q.moveTo(-.5, -.3); q.lineTo(.5, -.3); q.lineTo(.6, .7); q.lineTo(-.6, .7); q.closePath(); q.stroke(); q.beginPath(); q.arc(0, -.3, .26, Math.PI, 0); q.stroke(); }
+  };
+  // a hanging sign: [shape, width, height] in metres and its picture. round with a small picture, tall with the name running down, or a board with stacked words
+  function plate(st, kind, id) {
+    const key = 'P' + st.words[0] + st.bg + st.f; if (cells[key]) return cells[key]; const a = st.words[0], D = 150, script = st.f === 'ye', n = Math.floor(id / 23) % 10, shape = ICON[kind] && n < 4 && a.length < 15 ? 'round' : (n < 7 && a.length < 13 && !script && /bar|club|restaurant|gym|garage/.test(kind)) || kind === 'hotel' ? 'tall' : 'rect'; let W, H0; const L = []; g.save();
+    if (shape === 'rect') { for (const w of a.replace(/ & /g, ' &\u00a0').split(' ')) { const p = L[L.length - 1]; if (p && (p + ' ' + w).length <= 9) L[L.length - 1] = p + ' ' + w; else L.push(w); } if (L.length > 3) L.splice(2, 9, L.slice(2).join(' ')); W = .86; H0 = [.44, .56, .68][L.length - 1]; } else if (shape === 'round') W = H0 = .74; else { const l = Type.width(g, st.f, .24, a, .05); W = .40; H0 = Math.min(1.9, Math.max(1, l + .3)); }
+    const c = slot(W * D, H0 * D); if (!c) { g.restore(); return null; } const [x, y, w, h] = c, R2 = w / 2; g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = st.bg; g.fillRect(x, y, w, h); m2.fillStyle = '#fff'; g.lineJoin = g.lineCap = 'round'; const line = Type.mix(st.edge, st.bg, .2), up = (t, cy, c0, mw) => Type.line(g, st.f, c0, t, x + w / 2, cy, { w: mw, tr: Math.min(.06, st.tr), min: .72 });
+    if (shape === 'round') { m2.beginPath(); m2.arc(x + R2, y + R2, R2 - 2, 0, 7); m2.fill(); g.strokeStyle = line; g.lineWidth = 2.2; g.beginPath(); g.arc(x + R2, y + R2, R2 - 7, 0, 7); g.stroke(); g.fillStyle = g.strokeStyle = st.fg; const word = a.length < 9; g.save(); g.translate(x + R2, y + R2 * (word ? .74 : 1)); const z = R2 * (word ? .42 : .6); g.scale(z, z); g.lineWidth = .11; ICON[kind](g); g.restore(); if (word) up(a, y + R2 * 1.52, R2 * .24, w * .66); }
+    else { m2.fillRect(x, y, w, h); g.strokeStyle = line; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = st.fg; if (st.make === 'neon') { g.shadowColor = st.fg; g.shadowBlur = 9; g.fillStyle = Type.mix(st.fg, '#ffffff', .45); }
+      if (shape === 'tall') { g.translate(x + w / 2, y + h / 2); g.rotate(Math.PI / 2); Type.line(g, st.f, w * .42, a, 0, w * .21, { w: h - 30, tr: .05 }); } else { const s = h / (L.length + .55), c0 = s * (script ? .62 : .56); L.forEach((t, i) => up(t, y + h / 2 + (i - (L.length - 1) / 2) * s + c0 * .5, c0, w - 26)); } }
+    g.restore(); return cells[key] = { uv: uvOf(x + 1, y + 1, w - 2, h - 2), w: W, h: H0, shape };
   }
+  // text2 shows the sheet lit, text2in unlit. The alpha of the vertex colour says how: 1 solid, 0 cut out along the letters, 1/2 cut out and filled with the vertex colour alone (film, returns, gold)
+  const CUT = '\nvoid getOpacity() {\n    float cutA = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};\n    dAlpha = vVertexColor.a > 0.75 ? 1.0 : clamp((cutA - 0.5) / max(fwidth(cutA), 0.02) + 0.5, 0.0, 1.0);\n}\n';
   Shops.materials = function (mats, std) {
     const t = sheet; sheet = null;
     mats.text2 = std(m => { m.diffuseMap = t; m.gloss = .38; });
-    const i = mats.text2in = new pc.StandardMaterial(); i.useLighting = false; i.useSkybox = false; i.diffuse = new pc.Color(0, 0, 0); i.emissive = new pc.Color(1, 1, 1); i.emissiveMap = t; i.emissiveVertexColor = true; i.vertexColorGamma = true; i.update(); Tex.slim(t, [mats.text2, i]);
+    const i = mats.text2in = new pc.StandardMaterial(); i.useLighting = false; i.useSkybox = false; i.diffuse = new pc.Color(0, 0, 0); i.emissive = new pc.Color(1, 1, 1); i.emissiveMap = t; i.emissiveVertexColor = true; i.vertexColorGamma = true; i.update(); Tex.slim(t, [mats.text2, i], 'cut');
+    for (const [m, chunk, out] of [[mats.text2, 'diffusePS', 'dAlbedo'], [i, 'emissivePS', 'dEmission']]) { const c = m.shaderChunks.glsl, s = c.get(chunk), o = s.replace(/(\w+) \*= (saturate\(vVertexColor\.[^;]+);/, '$1 = vVertexColor.a > 0.25 && vVertexColor.a < 0.75 ? $2 : $1 * $2;'); if (o === s) console.error('signs: engine chunk has changed', chunk); c.set(chunk, o); c.set('opacityPS', CUT); m.alphaTest = .3; m.alphaToCoverage = true; m.update(); }
     mats.text2glass = std(m => { m.diffuse = new pc.Color(.05, .06, .065); m.diffuseVertexColor = false; m.metalness = 0; m.gloss = .93; m.useMetalnessSpecularColor = false; m.specularityFactor = 1; m.refractionIndex = 1 / 3.4; m.opacity = .30; m.blendType = pc.BLEND_NORMAL; m.opacityFadesSpecular = false; m.depthWrite = false; });
   };
 
@@ -125,17 +136,26 @@ const Shops = {}; window.Shops = Shops;
   }
 
   Shops.build = function* (d, kit) {
-    const { buf, cyl, shade, H, hex, addPost, addText } = kit, h = City.h, X = !!kit.shopMats;
-    cv = Tex.canvas(S); g = cv.getContext('2d'); rows = []; rowY = TEXT_TOP; lost = 0; cells = {}; seed = 11; plateX = null; g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); const PIC = pictures();
+    const { buf, cyl, shade, H, hex, addPost } = kit, h = City.h, X = !!kit.shopMats;
+    cv = Tex.canvas(S); g = cv.getContext('2d'); rows = []; rowY = TEXT_TOP; lost = used = 0; cells = {}; seed = 11; g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); mk = Tex.canvas(S / 2); m2 = mk.getContext('2d'); m2.scale(.5, .5); const PIC = pictures();
     const t0 = performance.now(); City.shops = []; const FR = Shops.fronts = []; let snapped = 0; const shut = []; const walls = yield* wallIndex(d, buf), rooms = [], TREE = d.trees.map(t => [t[0] / 100, t[1] / 100]), SIGN = (d.signs || []).map(t => [t[0] / 100, t[1] / 100]);
     const nearTree = (x, z, r) => TREE.some(t => Math.abs(t[0] - x) < r && Math.abs(t[1] - z) < r);
     let heroSigns = 0; const SIGNED = /^(Hotel Utah|The Utah Inn|Caffe Centro|Copper Chimney|Hakashi|Hotel Madrid|Soma Pizza|South Park Cafe|Marlowe|Olivia Travel|City Dogs|Delancey Street Rest|Blue Bottle|Farmacy|Public Storage|SAJJ|South Park Animal|Underdogs|Neill|Splunk|GitHub|United SF)/; // names those buildings already show
     const count = () => { let n = 0; for (const b of touched) n += b.i.length; return n / 3; }, touched = new Set(); let base = 0;
 
-    // Shops.fronts: what posters.js needs to dress the glass
-    yield; for (const [X0, Z0, yaw, W, name, kind, num, sc, aw, status, terrace, fgc] of d.shops) {
+    // a sign on a bracket, read from both ways along the pavement; bx draws boxes, O is where the wall face stands
+    const hang = (B, P, a, O, u0, st, kind, id, bx) => {
+      const c = plate(st, kind, id); if (!c) return; const W2 = [255, 255, 255], CUT = [255, 255, 255, 0], round = c.shape === 'round', tall = c.shape === 'tall', o0 = (tall ? .12 : .16) + O, o1 = o0 + c.w, u1 = u0 + c.h, e = round ? .025 : tall ? .06 : .03, b = B('text2'), iron = H('#191b1d'), f = e + .003, col = round ? CUT : W2;
+      b.quad(P(a + f, u0, o1), P(a + f, u0, o0), P(a + f, u1, o0), P(a + f, u1, o1), col, c.uv); b.quad(P(a - f, u0, o0), P(a - f, u0, o1), P(a - f, u1, o1), P(a - f, u1, o0), col, c.uv);
+      const rim = shade(H(st.bg), .55); if (round) for (let k = -2; k < 3; k++) { const q = a + k * e / 2.2, r = [...rim, 128]; b.quad(P(q, u0, o1), P(q, u0, o0), P(q, u1, o0), P(q, u1, o1), r, c.uv); b.quad(P(q, u0, o0), P(q, u0, o1), P(q, u1, o1), P(q, u1, o0), r, c.uv); } else bx('plain', a - e, a + e, u0, u1, o0, o1, rim);
+      if (tall) for (const u of [u0 + .2, u1 - .2]) bx('plain', a - .018, a + .018, u - .018, u + .018, O - .02, o0, iron); else { bx('plain', a - .013, a + .013, u1 + .07, u1 + .096, O - .02, o1 + .03, iron); bx('plain', a - .035, a + .035, u1 - .02, u1 + .2, O - .01, O + .012, iron); for (const o of round ? [(o0 + o1) / 2] : [o0 + .09, o1 - .09]) bx('plain', a - .006, a + .006, u1 - .01, u1 + .08, o - .006, o + .006, iron); }
+      return c;
+    }, SUN = window.Sky && Sky.sunDir || [-.92, .35, .17];
+
+    // Shops.fronts: what posters.js needs to dress the glass. word: [a0, a1, u0, u1] is taken by the shop's own lettering on the glass
+    yield; for (const [X0, Z0, yaw, W, name0, kind, num, sc, aw, status, terrace, fgc] of d.shops) { const name = Type.full(name0);
       yield;
-      let x = X0 / 100, z = Z0 / 100, nx = Math.sin(yaw), nz = Math.cos(yaw), tx = nz, tz = -nx; const w = W / 100, hw = w / 2, id = hash(name + X0 + kind), pick = n => Math.floor(id / 7) % n, chance = (k, p) => (Math.floor(id / k) % 100) < p * 100;
+      let x = X0 / 100, z = Z0 / 100, nx = Math.sin(yaw), nz = Math.cos(yaw), tx = nz, tz = -nx; const w = W / 100, hw = w / 2, id = hash(name0 + X0 + kind), pick = n => Math.floor(id / 7) % n, chance = (k, p) => (Math.floor(id / k) % 100) < p * 100;
       const hero = Object.keys(window.Heroes ? Heroes.list : {}).some(k => { const q = (Buildings.byId || {})[k]; return q && x > q.x0 - 1 && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + 1; });
       if (!hero) { // the list is measured on the map outline; where the drawn wall stands in front, behind or at a small angle, the shop moves onto it
         const y0 = h(x + nx * .5, z + nz * .5) + .15, on = walls.find(x, z, nx, nz, hw).some(q => q.y0 < y0 + 1 && q.y1 > y0 + 2.6), q = walls.nearest(x, z, nx, nz, hw, y0);
@@ -143,7 +163,7 @@ const Shops = {}; window.Shops = Shops;
       }
       const B = m => { const b = buf(m, x, z); if (!touched.has(b)) { touched.add(b); base += b.i.length / 3; } return b; };
       const look = (LOOK[kind] || LOOK.other), K = look[pick(look.length)], room = ROOM[kind] || ROOM.other;
-      const bg = sc >= 0 ? '#' + sc.toString(16).padStart(6, '0') : K[0], lum = c => { const v = H(c); return v[0] * .3 + v[1] * .59 + v[2] * .11; }, fg = fgc >= 0 && fgc != null ? '#' + fgc.toString(16).padStart(6, '0') : sc >= 0 ? (lum(bg) > 130 ? '#22252a' : '#f5efe0') : K[1], frame = sc >= 0 && lum(bg) < 130 ? shade(H(bg), .8) : H(K[2]), bulk = H(K[3]);
+      const st = Type.style(name, kind, id, sc, fgc), { bg, fg } = st, frame = sc >= 0 && st.dark ? shade(H(bg), .8) : st.dark ? H(['#1b1d1f', '#2a2c2e', bg][Math.floor(id / 71) % 3]) : H(['#23262a', '#b9bcbb', '#ece9e1', '#3a332c'][Math.floor(id / 71) % 4]), bulk = st.dark ? shade(frame, 1.25) : H(K[3]), awnC = st.dark && sc < 0 && !/neon|gold/.test(st.make) ? bg : K[4];
       // size of the opening
       const small = kind === 'office', portal = kind === 'garage', dw = small ? Math.min(1.5, w - .7) : kind === 'hotel' || kind === 'market' || kind === 'bank' || kind === 'gym' ? 1.9 : w < 3.4 ? 1.1 : chance(3, .5) ? 1.75 : 1.15;
       const side = small || w < 4.4 || kind === 'hotel' ? 0 : [0, -1, 1, 0][pick(4)], da = side * (hw - .34 - dw / 2 - (w > 7 ? 1.6 : .05));
@@ -151,9 +171,8 @@ const Shops = {}; window.Shops = Shops;
       const P = (a, u, o) => [x + tx * a + nx * o, y + u, z + tz * a + nz * o];
       if (hero) { // the building draws its own front; add a hanging sign, or a small plate for an office, where that front shows no name
         const p = at(da, 0); City.shops.push({ x: p[0], z: p[1], nx, nz, name, kind, num, status, y, w }); if (!X || !name || kind === 'vacant' || SIGNED.test(name)) continue; const W2 = [255, 255, 255], a = small ? 0 : hw - .35, side_ = (m, a0, a1, u0, u1, o0, o1, c) => { const b = B(m); b.quad(P(a0, u0, o1), P(a1, u0, o1), P(a1, u1, o1), P(a0, u1, o1), c, PIC.dot); b.quad(P(a1, u0, o1), P(a1, u0, o0), P(a1, u1, o0), P(a1, u1, o1), c, PIC.dot); b.quad(P(a0, u0, o0), P(a0, u0, o1), P(a0, u1, o1), P(a0, u1, o0), c, PIC.dot); b.quad(P(a0, u1, o1), P(a1, u1, o1), P(a1, u1, o0), P(a0, u1, o0), c, PIC.dot); b.quad(P(a0, u0, o0), P(a1, u0, o0), P(a1, u0, o1), P(a0, u0, o1), c, PIC.dot); };
-        if (small) { const c = letters(name, bg, fg, 'light'); if (c) { const t = Math.min(.2, 1.7 / c.r), l = t * c.r / 2; side_('plain', -l - .03, l + .03, 1.5, 1.56 + t, -.25, .09, shade(H(bg), .8)); B('text2').quad(P(-l, 1.53, .094), P(l, 1.53, .094), P(l, 1.53 + t, .094), P(-l, 1.53 + t, .094), W2, c.uv); } continue; }
-        const c = plate(name, bg, fg, K[5], K[6]); if (!c) continue; const t = .62, o0 = .28, o1 = o0 + t * c.r, u0 = 2.75, u1 = u0 + t, e = .035, b = B('text2'); side_('plain', a - e, a + e, u0 - .02, u1 + .02, o0 - .02, o1 + .02, shade(H(bg), .8)); side_('plain', a - .015, a + .015, u1 + .05, u1 + .08, -.3, o1, H('#1c1e20')); for (const o of [o0 + .1, o1 - .1]) side_('plain', a - .01, a + .01, u1, u1 + .06, o - .01, o + .01, H('#1c1e20'));
-        const f = e + .003; b.quad(P(a + f, u0, o1), P(a + f, u0, o0), P(a + f, u1, o0), P(a + f, u1, o1), W2, c.uv); b.quad(P(a - f, u0, o0), P(a - f, u0, o1), P(a - f, u1, o1), P(a - f, u1, o0), W2, c.uv); heroSigns++; continue; }
+        if (small) { const c = art(st, 1.1, .34); if (c) { side_('plain', -c.w / 2 - .004, c.w / 2 + .004, 1.5, 1.508 + c.h, -.25, .03, shade(H(bg), .7)); B('text2').quad(P(-c.w / 2, 1.504, .034), P(c.w / 2, 1.504, .034), P(c.w / 2, 1.504 + c.h, .034), P(-c.w / 2, 1.504 + c.h, .034), W2, c.uv); } continue; }
+        hang(B, P, a, 0, 2.75, st, kind, id, side_); heroSigns++; continue; }
       const panel = walls.find(x, z, nx, nz, hw).filter(q => q.y0 < y + 1 && q.y1 > y + 2.6), top = panel.length ? Math.min(...panel.map(q => q.y1)) - y : 0;
       let Hs = top ? (top < 4.8 ? Math.min(top - .14, 3.95) : 3.75) : 3.45; if (Hs < 2.95) Hs = 3.3; const fh = small ? .34 : Math.min(.8, Math.max(.56, Hs - 2.6)), head = Hs - fh;
       // a front that could not be cut in stands before the wall; it has to clear whatever part of the wall comes forward
@@ -174,17 +193,25 @@ const Shops = {}; window.Shops = Shops;
       };
       const IN = X ? 'text2in' : 'plain', TX = X ? 'text2' : null, WHITE = [255, 255, 255];
       const pic = (m, a0, a1, u0, u1, o, uv, col = WHITE) => quad(m, P(a0, u0, o + O), P(a1, u0, o + O), P(a1, u1, o + O), P(a0, u1, o + O), col, uv);
-      // name panel facing the street, centred on a; returns its height
-      const sign = (a, u, o, maxW, maxH, back = bg) => { if (!name) return 0; if (!X) { const uv = addText(name, back, fg); if (!uv) return 0; const s = Math.min(maxW, maxH * 8); pic('text', a - s / 2, a + s / 2, u - s / 16, u + s / 16, o, uv); return s / 8; } const c = letters(name, back, fg, K[5], K[6]); if (!c) return 0; const t = Math.min(maxH, maxW / c.r); pic(TX, a - t * c.r / 2, a + t * c.r / 2, u - t / 2, u + t / 2, o, c.uv); return t; };
+      // A name facing the street, its middle at a, u. Raised letters are the same picture cut out in several layers: the returns, then the face; the shadow lies where the sun throws it. Returns [width, height, art]
+      const sn = nx * SUN[0] + nz * SUN[2], sa = (tx * SUN[0] + tz * SUN[2]) / Math.max(sn, .2), su = SUN[1] / Math.max(sn, .2);
+      const sign = (a, u, o, maxW, maxH, H0) => {
+        if (!name || !X) return; const c = art(st, maxW, maxH, H0); if (!c) return; const w2 = c.w / 2, h2 = c.h / 2, put = (m, da, du, oo, col, col2) => quad(m, P(a - w2 + da, u - h2 + du, oo + O), P(a + w2 + da, u - h2 + du, oo + O), P(a + w2 + da, u + h2 + du, oo + O), P(a - w2 + da, u + h2 + du, oo + O), col, c.uv, col2);
+        put('text2', 0, 0, o, WHITE); if (st.make === 'neon') { put(IN, 0, 0, o + .035, [255, 255, 255, 0]); return c; } if (!/channel|flat/.test(st.make)) return c;
+        const deep = (st.make === 'channel' ? .28 : .11) * c.cm + .01, n = st.make === 'channel' ? 6 : 3, r = H(st.edge); if (sn > .12) { const l = c.cm * .4, q = Math.min(1, l / (deep * Math.hypot(sa, su))); put('text2', -sa * deep * q, -su * deep * q, o + .004, [...shade(H(bg), .52), 128]); }
+        for (let i = 0; i < n; i++) put('text2', 0, 0, o + .006 + (deep - .006) * i / n, [...shade(r, .62 + .3 * i / n), 128]); put('text2', 0, 0, o + deep, [255, 255, 255, 0]); return c;
+      };
+      // the name in film or gold leaf: cut out along the letters and filled with one colour
+      const film = (a, u, o, cm, maxW, c1, c2 = c1, back) => { if (!name || !X || kind === 'vacant') return; const c = art(st, 9, 9); if (!c) return; let k = cm / c.cm; const [uv, w, t] = c.words; if (w * k > maxW) k = maxW / w; const w2 = w * k / 2, h2 = t * k / 2; for (const [q, da, oo] of back ? [[1, .006 * cm / .1, -.002], [0, 0, 0]] : [[0, 0, 0]]) quad(TX, P(a - w2 + da, u - h2 - da, o + oo + O), P(a + w2 + da, u - h2 - da, o + oo + O), P(a + w2 + da, u + h2 - da, o + oo + O), P(a - w2 + da, u + h2 - da, o + oo + O), q ? [...back, 128] : [...c1, 128], uv, q ? [...back, 128] : [...c2, 128]); return [w2 * 2, h2 * 2]; };
       const glass = (a0, a1, u0, u1, o) => { if (X) quad('text2glass', P(a0, u0, o + O), P(a1, u0, o + O), P(a1, u1, o + O), P(a0, u1, o + O), WHITE); };
 
       const vac = kind === 'vacant', dark = status === 2 || vac, lit = dark ? .40 : .88, papered = vac && !chance(11, .3), C = i => shade(H(room[i]), lit), pier = small ? .16 : .3, sill = small ? .1 : { gym: .12, bank: .3, market: .55, gallery: .22, bar: .8, club: 1, shop: .4, salon: .4 }[kind] || .5, door = 2.25, bar = head - (head > 2.85 ? .5 : 0);
       // piers, sign band, cornice
       const pc_ = small ? shade(wallC, .92) : frame;
       for (const s of [-1, 1]) box('plain', s < 0 ? -hw : hw - pier, s < 0 ? -hw + pier : hw, low, head + .02, open ? -.12 : -1.9, .07, pc_, 'flr');
-      box('plain', -hw, hw, head, Hs, open ? -.12 : -1.9, .13, vac && !name ? shade(H(K[0]), .95) : H(bg), open ? 'flrb' : 'flrtb'); if (!small) box('plain', -hw - .03, hw + .03, Hs - .02, Hs + .07, -.02, .21, frame, 'flrtb');
+      box('plain', -hw, hw, head, Hs, open ? -.12 : -1.9, .13, vac && !name ? shade(H(K[0]), .95) : /board|box|gold/.test(st.make) && !small ? shade(frame, 1.08) : small ? shade(frame, 1.1) : H(bg), open ? 'flrb' : 'flrtb'); if (!small) box('plain', -hw - .03, hw + .03, Hs - .02, Hs + .07, -.02, .21, frame, 'flrtb');
 
-      let fr = null;
+      let fr = null; const g0_ = -.055; // the plane of the glass
       // ---------- the room
       const A0 = -hw + .08, A1 = hw - .08, rt = head - .003;
       { const f = C(2), lo = C(0), hi = C(1), o0 = -D, I = (p, q, r, s, c, uv, c2) => quad(IN, p, q, r, s, c, uv, c2); const o1 = -.09 + O, ob = o0 + O;
@@ -201,7 +228,7 @@ const Shops = {}; window.Shops = Shops;
       } else {
         // ---------- glazed bays and the recessed door
         FR.push(fr = { x, z, tx, tz, nx, nz, y, name, kind, status, vac, papered, dark, id, O, hw, sill, bar, head, Hs, w, small, da, dw, R, open, bays: [] });
-        const L = -hw + pier, Rr = hw - pier, dl = Math.max(L, da - dw / 2), dr = Math.min(Rr, da + dw / 2), g0 = -.055, m = .028, mullion = a => box('plain', a - m, a + m, sill, head, -.1, .03, frame, 'flr');
+        const L = -hw + pier, Rr = hw - pier, dl = Math.max(L, da - dw / 2), dr = Math.min(Rr, da + dw / 2), g0 = g0_, m = .028, mullion = a => box('plain', a - m, a + m, sill, head, -.1, .03, frame, 'flr');
         const bay = (a0, a1) => {
           const l = a1 - a0; if (l < .12) { box('plain', a0, a1, low, head, -.1, .03, frame, 'f'); return; }
           box('plain', a0, a1, low, sill, -.1, .02, bulk, 'f'); if (l > .8 && sill > .35) box('plain', a0 + .1, a1 - .1, .12, sill - .08, .02, .035, shade(bulk, .86), 'ft');
@@ -221,7 +248,7 @@ const Shops = {}; window.Shops = Shops;
         if (two) { leaf(dl + .035, (dl + dr) / 2 - .004, -1); leaf((dl + dr) / 2 + .004, dr - .035, 1); } else leaf(dl + .035, dr - .035, side || 1);
         if (X && !dark && (kind === 'cafe' || kind === 'restaurant' || kind === 'bar') && chance(17, .5)) pic(TX, (dl + dr) / 2 + (two ? -.62 : -.17), (dl + dr) / 2 + (two ? -.28 : .17), 1.42, 1.76, od + .03, PIC.menu);
         // number over the door
-        if (num && X && /^\d/.test(num) && !vac) { const T = [...num].filter(t => PIC.digits[t]), t = .15, q = t * .647; T.forEach((v, i) => pic(TX, (dl + dr) / 2 + (i - T.length / 2) * q, (dl + dr) / 2 + (i + 1 - T.length / 2) * q, door + .1, door + .1 + t, od + .03, PIC.digits[v])); }
+        if (num && X && /^\d/.test(num) && !vac) { const T = [...num].filter(t => PIC.digits[t]), t = .15, q = t * .647; T.forEach((v, i) => pic(TX, (dl + dr) / 2 + (i - T.length / 2) * q, (dl + dr) / 2 + (i + 1 - T.length / 2) * q, door + .1, door + .1 + t, od + .03, PIC.digits[v], [255, 255, 255, 0])); }
 
         // ---------- things in the room, only where there is depth to show them
         if (open && !papered && !dark && D > 1.6) {
@@ -241,20 +268,27 @@ const Shops = {}; window.Shops = Shops;
 
       // ---------- signs
       const canopy = kind === 'hotel', reach = v => [-hw, 0, hw].every(a => City.surf(...at(a, v + .35)) === 1), clear = (a, o, r) => !nearTree(...at(a, o), r);
-      if (name && !canopy) { const wide = kind === 'market' || kind === 'garage' || kind === 'gym' || kind === 'club'; if (small) sign(0, (head + Hs) / 2, .134, w - .3, .2); else if (chance(23, .3) && !wide && sc < 0) { const c = Math.min(w * .7, 4.6); box('plain', -c / 2, c / 2, head + .06, Hs - .07, .13, .19, shade(H(bg), .7), 'lrtb'); box('plain', -c / 2, c / 2, head + .06, Hs - .07, .18, .19, H(bg), 'f'); sign(0, (head + Hs) / 2, .194, c - .14, fh - .14); for (const s of [-.3, .3]) { const a = c * s; cyl(B('plain'), P(a, Hs + .05, .15 + O), P(a, Hs + .26, .42 + O), .013, .013, 4, H('#1b1d1f'), false); cyl(B('plain'), P(a, Hs + .28, .42 + O), P(a, Hs + .12, .5 + O), .035, .1, 7, H('#1b1d1f'), false); } } else sign(0, (head + Hs) / 2, .134, w * (wide ? .88 : .82), Math.min(fh - .06, wide ? .72 : .62)); }
-      if (canopy) { const c = Math.min(w, 4.4) / 2, o1 = reach(1.6) ? 1.5 : .9; box('plain', -c, c, 2.95 > head ? head - .28 : 2.75, 2.95 > head ? head : 3.07, 0, o1, H(bg), 'flrtb'); const u = (2.95 > head ? head - .14 : 2.91); sign(0, u, o1 + .004, c * 1.8, .25); }
+      let hasSign = 0; if (name && !canopy) { const mid = (head + Hs) / 2, whole = /board|box|gold/.test(st.make), lamps = c => { for (const s of c > 3 ? [-.36, 0, .36] : [-.3, .3]) { const a = c * s; cyl(B('plain'), P(a, Hs + .05, .15 + O), P(a, Hs + .28, .30 + O), .011, .011, 4, H('#1b1d1f'), false); cyl(B('plain'), P(a, Hs + .28, .30 + O), P(a, Hs + .26, .46 + O), .011, .011, 4, H('#1b1d1f'), false); cyl(B('plain'), P(a, Hs + .29, .45 + O), P(a, Hs + .15, .52 + O), .03, .105, 8, H('#1b1d1f'), false); } };
+        if (small) hasSign = sign(0, mid, .134, w - .4, .2);
+        else if (whole) { const t = fh - (st.make === 'box' ? .02 : .1), lift = st.make === 'box' ? .13 : .035, c = sign(0, mid, .134 + lift + .003, w * .94, t, t); if (c) { hasSign = c; const q = .03, m = H(st.make === 'box' ? '#a9adae' : st.edge); if (st.make === 'box') { box('plain', -c.w / 2 - q, c.w / 2 + q, mid - c.h / 2 - q, mid + c.h / 2 + q, .13, .13 + lift, m, 'flrtb'); for (const [a0, a1, u0, u1] of [[-1, 1, 1, 1], [-1, 1, -1, -1], [-1, -1, -1, 1], [1, 1, -1, 1]]) box('plain', a0 * c.w / 2 - (a0 === a1 ? q : q), a1 * c.w / 2 + q, mid + u0 * c.h / 2 - q, mid + u1 * c.h / 2 + q, .13 + lift, .13 + lift + .012, m, 'flrtb'); } else box('plain', -c.w / 2 - .012, c.w / 2 + .012, mid - c.h / 2 - .012, mid + c.h / 2 + .012, .13, .13 + lift, shade(H(bg), .8), 'flrtb'); if (st.make !== 'box' && chance(23, .6)) lamps(c.w); } }
+        else hasSign = sign(chance(73, .2) && w > 5 ? -w * .14 : 0, mid, .134, w * .84, fh - .06);
+        if (!whole && !small && st.make === 'flat' && chance(23, .3)) lamps(Math.min(w * .7, 4.6)); }
+      if (canopy) { const c = Math.min(w, 4.4) / 2, o1 = reach(1.6) ? 1.5 : .9; box('plain', -c, c, 2.95 > head ? head - .28 : 2.75, 2.95 > head ? head : 3.07, 0, o1, H(bg), 'flrtb'); const u = (2.95 > head ? head - .14 : 2.91); sign(0, u, o1 + .004, c * 1.8, .3); }
       // awning: canvas on a pipe frame with a loose valance
-      const wants = !small && !portal && !canopy && !vac && kind !== 'club' && kind !== 'bank' && kind !== 'gym' && kind !== 'gallery' && (aw >= 0 || chance(29, kind === 'cafe' || kind === 'restaurant' ? .55 : kind === 'market' ? .6 : .22)); let hasAwn = 0;
+      const wants = !small && !portal && !(st.make === 'wall') && !canopy && !vac && kind !== 'club' && kind !== 'bank' && kind !== 'gym' && kind !== 'gallery' && (aw >= 0 || chance(29, kind === 'cafe' || kind === 'restaurant' ? .55 : kind === 'market' ? .6 : .22)); let hasAwn = 0;
       if (wants && head > 2.72) { const de = reach(1.15) ? 1.1 : reach(.8) ? .75 : 0; if (de) {
-        hasAwn = de; const a0 = -hw + .06, a1 = hw - .06, ua = head - .03, uf = Math.max(2.42, ua - .42 - de * .18), v = .2, col = aw >= 0 ? hex(aw) : H(K[4]), stripe = kind === 'cafe' && chance(31, .4) ? H('#e9e2d2') : null, n = stripe ? Math.round((a1 - a0) / .42) | 1 : 1, T = 'two', oo = .1 + O, of = de + O;
+        hasAwn = de; const a0 = -hw + .06, a1 = hw - .06, ua = head - .03, uf = Math.max(2.42, ua - .42 - de * .18), v = .2, col = aw >= 0 ? hex(aw) : H(awnC), stripe = kind === 'cafe' && chance(31, .4) ? H('#e9e2d2') : null, n = stripe ? Math.round((a1 - a0) / .42) | 1 : 1, T = 'two', oo = .1 + O, of = de + O;
         for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n, c = stripe && i % 2 ? stripe : col; B(T).quad(P(p, uf, of), P(q, uf, of), P(q, ua, oo), P(p, ua, oo), c); B(T).quad(P(p, uf - v, of + .01), P(q, uf - v, of + .01), P(q, uf, of), P(p, uf, of), shade(c, .9)); }
         for (const [a, s] of [[a0, 1], [a1, -1]]) { B(T).quad(P(a, uf, oo), P(a, uf, of), P(a, uf, of), P(a, ua, oo), shade(col, .8)); B(T).quad(P(a, uf - v, oo), P(a, uf - v, of), P(a, uf, of), P(a, uf, oo), shade(col, .84)); const b = a + s * .05; cyl(B('plain'), P(b, uf - .02, oo - .05), P(b, uf - .02, of - .02), .014, .014, 4, H('#9ea3a5'), false); }
         cyl(B('plain'), P(a0, uf - .02, of - .03), P(a1, uf - .02, of - .03), .014, .014, 4, H('#9ea3a5'), false);
       } }
       // hanging sign on a bracket
-      if (name && X && !small && !portal && !canopy && (chance(37, .5) || kind === 'bar') && !/^(market|bank|club|vacant)$/.test(kind)) { const s = side > 0 ? -1 : 1, a = s * (hw - .16), c = plate(name, bg, fg, K[5], K[6]); if (c && walls.find(x, z, nx, nz, hw).some(q => q.y1 > y + Hs + .9) && clear(a, .6, .9) && reach(.9)) { const t = .6, o0 = .22 + O, o1 = o0 + t * c.r, u0 = Math.max(Hs + .16, 2.9), u1 = u0 + t, b = B('text2'), e = .03; b.quad(P(a + e, u0, o1), P(a + e, u0, o0), P(a + e, u1, o0), P(a + e, u1, o1), WHITE, c.uv); b.quad(P(a - e, u0, o0), P(a - e, u0, o1), P(a - e, u1, o1), P(a - e, u1, o0), WHITE, c.uv); box('plain', a - e, a + e, u0, u1, o0 - O, o1 - O, shade(H(bg), .8), 'ftbk'); box('plain', a - .015, a + .015, u1 + .03, u1 + .06, .0, o1 - O, H('#1c1e20'), 'flrtb'); } }
-      // tall upright sign for hotels and clubs with wall above
-      if ((canopy || kind === 'club') && X && name && walls.find(x, z, nx, nz, .5).some(q => q.y1 > y + 7.6)) { const c = letters(name, bg, fg, K[5], K[6]), a = hw - .3, t = .5; if (c) { const len = Math.min(3.4, t * c.r), t2 = len / c.r, o0 = .3 + O, o1 = o0 + t2, u0 = Hs + .3, u1 = u0 + len, b = B('text2'), e = .06; b.quad(P(a + e, u1, o1), P(a + e, u0, o1), P(a + e, u0, o0), P(a + e, u1, o0), WHITE, c.uv); b.quad(P(a - e, u1, o0), P(a - e, u0, o0), P(a - e, u0, o1), P(a - e, u1, o1), WHITE, c.uv); box('plain', a - e, a + e, u0, u1, o0 - O, o1 - O, shade(H(bg), .8), 'ftbk'); for (const u of [u0 + .3, u1 - .3]) box('plain', a - .02, a + .02, u, u + .04, 0, o0 - O, H('#1c1e20'), 'lrt'); } }
+      if (name && X && !small && !portal && (chance(37, .5) || kind === 'bar' || canopy || kind === 'club') && !/^(market|bank|vacant)$/.test(kind)) { const s = side > 0 ? -1 : 1, a = s * (hw - .16); if (walls.find(x, z, nx, nz, hw).some(q => q.y1 > y + Hs + (canopy ? 2.4 : 1.1)) && clear(a, .6, .9) && reach(.9)) hang(B, P, a, O, Math.max(Hs + .16, 2.9), st, kind, id, (m, a0, a1, u0, u1, o0, o1, c) => box(m, a0, a1, u0, u1, o0 - O, o1 - O, c, 'flrtbk')); }
+      // the name again on the valance and on the glass, as film or gold leaf
+      if (name && X && !dark && !small && fr) {
+        if (hasAwn && chance(83, .6)) { const o = hasAwn + .016, u = Math.max(2.42, head - .03 - .42 - hasAwn * .18) - .1, bright = c => c[0] * .3 + c[1] * .59 + c[2] * .11 > 120; if (!(kind === 'cafe' && chance(31, .4))) film(0, u, o, .085, w * .7, bright(aw >= 0 ? hex(aw) : H(awnC)) ? [38, 36, 34] : [244, 238, 224]); }
+        const b = fr.bays.filter(b => (b[1] - b[0]) / b[2] > .75).sort((p, q) => (q[1] - q[0]) / q[2] - (p[1] - p[0]) / p[2])[0]; if (b && chance(89, .55) && !/market|gym/.test(kind)) { const l = (b[1] - b[0]) / b[2], a = b[0] + l * (Math.floor(id / 97) % b[2] + .5), u = Math.max(sill + .3, 1.42), gold = st.make === 'gold' || chance(101, .3), r = gold ? film(a, u, g0_ + .012, .11, l - .3, [196, 146, 62], [246, 216, 142], [20, 18, 14]) : film(a, u, g0_ + .012, .095, l - .3, [240, 240, 236]); if (r) fr.word = [a - r[0] / 2, a + r[0] / 2, u - r[1] / 2, u + r[1] / 2]; }
+      }
 
       // ---------- on the pavement, always within 1.3 m of the wall
       const deep = [-hw, 0, hw].every(a => City.surf(...at(a, 2.7)) === 1), put = (a, o, r) => deep && clear(a, o, r + .5) && !SIGN.some(s => { const p = at(a, o); return Math.hypot(s[0] - p[0], s[1] - p[1]) < r + .3; }), solid = (a, o, r) => addPost(...at(a, o), r);
@@ -268,7 +302,7 @@ const Shops = {}; window.Shops = Shops;
       if (fr) { fr.aw = hasAwn; } if (!open) shut.push((name || num || kind) + ' ' + O.toFixed(1));
       const p = at(da, 0); City.shops.push({ x: p[0], z: p[1], nx, nz, name: kind === 'vacant' ? '' : name, kind, num, status, y, w });
     }
-    sheet = Tex.tex(cv, null, { clamp: 1, name: 'signs' }); cv = g = null; // straight to the graphics chip, so that this 17 MB canvas is gone before the plants are painted
-    Shops.stats = { tris: count() - base, shops: d.shops.length, atlas: Math.round((rowY - TEXT_TOP) / (S - TEXT_TOP) * 100) + '%', lost, snapped, heroSigns, shut: shut.join('; '), ms: Math.round(performance.now() - t0) };
+    sheet = Tex.tex(cv, mk, { clamp: 1, name: 'signs' }); cv = g = mk = m2 = null; // straight to the graphics chip, so that this 17 MB canvas is gone before the plants are painted
+    Shops.stats = { tris: count() - base, shops: d.shops.length, atlas: Math.round((rowY - TEXT_TOP) / (S - TEXT_TOP) * 100) + '%, ' + Math.round(used / S / (S - TEXT_TOP) * 100) + '% inked', lost, snapped, heroSigns, shut: shut.join('; '), ms: Math.round(performance.now() - t0) };
   };
 }

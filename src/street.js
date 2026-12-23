@@ -88,15 +88,27 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const stay = (x, z, set, r) => { const g = kerbAt(x, z); if (surf(x, z) && (!g || g.d > set) && !inBld(x, z) && wall(x, z) > r + .1 && free(x, z, r) && railAt(x, z) > 1.75 + r && !inLane(x, z, r)) return { x, z, y: gy(x, z), yaw: g ? Math.atan2(g.nx, g.nz) : 0, nx: g ? g.nx : 0, nz: g ? g.nz : 1 }; return spot(x, z, set, r); };
     const claim = (k, p, r, top, post = r) => { taken(p.x, p.z, r); if (post) addPost(p.x, p.z, post); note(k, p.x, p.y, p.z, r, top); return p; };
 
-    // ---------- lettering: several names share one atlas cell and each plate shows its own part
-    const mc = document.createElement('canvas').getContext('2d'), nameUV = {}, FONT = '700 27px Overpass,Arial,sans-serif'; mc.font = FONT;
-    const wide = s => (mc.measureText(s).width || s.length * 16);
-    const letter = names => { // pack names, widest first, into rows of at most 480 px
-      const rows = []; for (const n of [...new Set(names)].sort((a, b) => wide(b) - wide(a))) { const w = wide(n), r = rows.find(r => r.w + w + 28 < 480); if (r) { r.n.push(n); r.w += w + 28; } else rows.push({ n: [n], w }); }
-      const gap = ' \u2002', gw = wide(gap); for (const r of rows) { const s = r.n.join(gap), W = r.n.reduce((t, n) => t + wide(n), 0) + gw * (r.n.length - 1), uv = addText(s, '#f7f7f3', '#141414', FONT); if (!uv) continue; let x = 256 - W / 2; const U = (uv[2] - uv[0]) / 512; for (const n of r.n) { const w = wide(n); nameUV[n] = [uv[0] + (x - 5) * U, uv[1] + (uv[3] - uv[1]) * .25, uv[0] + (x + w + 5) * U, uv[1] + (uv[3] - uv[1]) * .74, (w + 10) / 31]; x += w + gw; } }
+    // ---------- street-name signs: white with black highway letters. The old ones on the corners are in capitals, with the hundred of the block and an
+    // arrow the way the numbers rise; the new ones on the mast arms are in upper and lower case. Several names share one atlas cell, each sign shows its part.
+    const mc = document.createElement('canvas').getContext('2d'), nameUV = {}, CAPH = 40, INKW = '#f3f3ee';
+    const wide = s => s === '>' ? 58 : Type.width(mc, 'ov', CAPH, s, .02);
+    const letter = names => { // pack names, widest first, into rows of at most 500 px
+      const rows = []; for (const n of [...new Set(names)].filter(n => !nameUV[n]).sort((a, b) => wide(b) - wide(a))) { const w = Math.min(496, wide(n)) + 12, r = rows.find(r => r.w + w <= 508); if (r) { r.n.push([n, r.w, w]); r.w += w; } else rows.push({ n: [[n, 0, w]], w }); }
+      for (const r of rows) { const uv = addText({ toString: () => 'names' + r.n.map(n => n[0]).join(), paint: (g, x, y) => { for (const [n, a, w] of r.n) if (n === '>') { g.fillRect(x + a + 8, y + 27, 32, 10); g.beginPath(); g.moveTo(x + a + 36, y + 12); g.lineTo(x + a + 62, y + 32); g.lineTo(x + a + 36, y + 52); g.fill(); } else Type.line(g, 'ov', CAPH, n, x + a + 6, y + 52, { tr: .02, al: 0, w: w - 12, min: .5 }); } }, INKW, '#101112'); if (!uv) continue; const U = (uv[2] - uv[0]) / 512, V = (uv[3] - uv[1]) / 64; for (const [n, a, w] of r.n) nameUV[n] = [uv[0] + (a + 2) * U, uv[1] + 1 * V, uv[0] + (a + w - 2) * U, uv[3] - 1 * V, (w - 4) / 62]; }
     };
-    // white blade with black letters and border, both sides; size in metres
-    const blade = (n, x, y, z, yaw, w, t) => { const uv = nameUV[n]; if (!uv) return; const P = frame(x, y, z, yaw), T = buf('text', x, z), B = buf('plain', x, z), tw = Math.min(w - .05, (t - .03) * uv[4]) / 2; for (const s of [1, -1]) { const Q = s > 0 ? P : frame(x, y, z, yaw + Math.PI); plate(B, Q, -w / 2, w / 2, 0, t, .008, BLACK); plate(B, Q, -w / 2 + .012, w / 2 - .012, .012, t - .012, .012, H('#f3f3ee')); plate(T, Q, -tw, tw, .018, t - .018, .016, [255, 255, 255], uv); } };
+    // the hundred of the block that begins at x, z and the way it runs; numbers rise toward King Street and toward 4th Street
+    const near1 = (T, v) => T.find(q => Math.abs(q[0] - v) < 9), HUND = { '2ND ST': [[-256, 500], [-63, 600], [129, 700]], '3RD ST': [[-256, 500], [-63, 600], [129, 700]], '4TH ST': [[-256, 500], [-63, 600], [129, 700]], 'DELANCEY ST': [[-210, 500], [-41, 600]], 'BRYANT ST': [[770, 200], [276, 400], [-1, 500], [-277, 600]], 'BRANNAN ST': [[757, 200], [276, 300], [-1, 400], [-277, 500]], 'TOWNSEND ST': [[276, 100], [-1, 200], [-277, 300]], 'KING ST': [[276, 100], [-1, 200], [-277, 300]] };
+    const block = (n, x, z) => { const T = HUND[n]; if (!T) return null; const ns = /^(\d|DEL)/.test(n), q = near1(T, ns ? z : x); return q && [String(q[1]), ns ? [0, 1] : [-1, 0]]; };
+    const mixed = n => n.toLowerCase().replace(/(^|[ .])([a-z])/g, (m, a, b) => a + b.toUpperCase()), short = n => n.replace(/ ST$/, '');
+    // black border, both sides; w, t in metres; b: [hundred, direction] or null. big: a mast-arm sign
+    const blade = (n, x, y, z, yaw, w, t, b, big) => {
+      const key = big ? mixed(n) : b ? short(n) : n, uv = nameUV[key]; if (!uv) return; const T = buf('text', x, z), B = buf('plain', x, z), WT = [255, 255, 255];
+      for (const s of [1, -1]) {
+        const Q = s > 0 ? frame(x, y, z, yaw) : frame(x, y, z, yaw + Math.PI), e = big ? .022 : .014; plate(B, Q, -w / 2, w / 2, 0, t, .008, BLACK); plate(T, Q, -w / 2 + e, w / 2 - e, e, t - e, .012, WT, [uv[0], uv[3] - .0006, uv[0] + .0004, uv[3] - .0002]);
+        const m = big ? .07 : .03, side = b && nameUV[b[0]] ? (big ? .30 : .17) : 0, room = w - 2 * m - side, h = t * (big ? .66 : .74) * 62 / 52, nw = Math.min(room, h * uv[4]), cx = -side / 2, u0 = (t - h) / 2 - t * .015; plate(T, Q, cx - nw / 2, cx + nw / 2, u0, u0 + h, .016, WT, uv);
+        if (side) { const q = nameUV[b[0]], v = nameUV['>'], hh = t * .42, qw = Math.min(side, hh * q[4]), c = w / 2 - m - side / 2 + .008, dir = Math.sign((Q(1, 0)[0] - Q(0, 0)[0]) * b[1][0] + (Q(1, 0)[2] - Q(0, 0)[2]) * b[1][1]) || 1, ah = t * .34, aw = ah * v[4]; plate(T, Q, c - qw / 2, c + qw / 2, t * .5, t * .5 + hh, .016, WT, q); plate(T, Q, c - aw / 2, c + aw / 2, t * .13, t * .13 + ah, .016, WT, dir > 0 ? v : [v[2], v[1], v[0], v[3]]); }
+      }
+    };
 
     // ---------- objects traced from aerial and street photos: the same kinds replace nearby city records, the rest are drawn at the end
     const SO = (d.site && d.site.objects) || [], traced = (re, t) => SO.filter(o => (!t || o.t === t) && re.test(o.note || '')).map(o => [o.x * 100, o.z * 100, o.yaw || 0]), join = (A, B, r) => [...A.filter((a, i) => !A.some((b, j) => j < i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 200)), ...(B || []).filter(b => !A.some(a => Math.hypot(a[0] - b[0], a[1] - b[1]) < r * 100))];
@@ -122,7 +134,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       const J = { x, z, t, ph: i % 2, U, V, nu, nv, wide: /King|Embarc/.test(nu || ''), legs: {} }; for (const [k, D] of [['U', U], ['-U', [-U[0], -U[1]]], ['V', V], ['-V', [-V[0], -V[1]]]]) J.legs[k] = t === 2 && /V/.test(k) ? false : leg(D);
       return J;
     });
-    const nice = n => (n || '').toUpperCase(); letter([...junctions.flatMap(j => [nice(j.nu), nice(j.nv)]), ...NAMES.map(n => n[2])].filter(Boolean));
+    const nice = n => (n || '').toUpperCase(); { const all = junctions.flatMap(j => [[j.nu, j], [j.nv, j]]).filter(q => q[0]).map(([n, j]) => [nice(n), block(nice(n), j.x, j.z)]); letter(['>', ...all.map(q => mixed(q[0])), ...all.map(([n, b]) => b ? short(n) : n), ...all.flatMap(q => q[1] ? [q[1][0]] : []), ...NAMES.flatMap(([X, Z, n]) => { const b = block(n, X / 10, Z / 10); return b ? [short(n), b[0]] : [n]; })]); }
 
     // a three-section vehicle head: x,y,z is the bottom centre of the housing
     const vhead = (x, y, z, yaw, key, small) => {
@@ -178,11 +190,11 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         if (p.arm) {
           const { r, L, yaw, t, name } = p.arm; lathe(B, x, y, z, [[.25, 0], [.22, .1], [.16, .7], [.13, .8], [.085, 6.5], [0, 6.56]], 8, PC); const tip = [x - r[0] * L, y + 6.35, z - r[1] * L];
           pipe(B, [[x, y + 5.45, z], [x - r[0] * L * .25, y + 6.0, z - r[1] * L * .25], [x - r[0] * L * .6, y + 6.28, z - r[1] * L * .6], tip], .065, .035, 5, PC);
-          vhead(tip[0] - t[0] * .12, y + 5.3, tip[2] - t[1] * .12, yaw, p.arm.key); if (name) blade(name, x - r[0] * L * .5 - t[0] * .1, y + 5.62, z - r[1] * L * .5 - t[1] * .1, yaw, 1.83, .4);
+          vhead(tip[0] - t[0] * .12, y + 5.3, tip[2] - t[1] * .12, yaw, p.arm.key); if (name) blade(name, x - r[0] * L * .5 - t[0] * .1, y + 5.62, z - r[1] * L * .5 - t[1] * .1, yaw, 1.83, .4, block(name, J.x, J.z), 1);
         } else lathe(B, x, y, z, [[.17, 0], [.15, .12], [.06, .16], [.057, 5.6], [0, 5.65]], 7, PC);
         addPost(x, z, .2); taken(x, z, .8); note('signal', x, y, z, .2, y + 6.5); masts.push({ x, z, y, r: p.arm ? .1 : .06 });
         // name blades on two opposite corners, each along its own street
-        if (a === b && J.t !== 2) { if (nice(J.nu)) blade(nice(J.nu), x + U[0] * -a * .5, y + 5.33, z + U[1] * -a * .5, Math.atan2(-U[1], U[0]), .914, .203); if (nice(J.nv)) blade(nice(J.nv), x + V[0] * -b * .5, y + 5.1, z + V[1] * -b * .5, Math.atan2(-V[1], V[0]), .914, .203); }
+        if (a === b && J.t !== 2) { if (nice(J.nu)) blade(nice(J.nu), x + U[0] * -a * .5, y + 5.33, z + U[1] * -a * .5, Math.atan2(-U[1], U[0]), .914, .203, block(nice(J.nu), J.x, J.z)); if (nice(J.nv)) blade(nice(J.nv), x + V[0] * -b * .5, y + 5.1, z + V[1] * -b * .5, Math.atan2(-V[1], V[0]), .914, .203, block(nice(J.nv), J.x, J.z)); }
         // pedestrian heads look across the road; the crossing runs with the traffic beside it
         const cross = J.t === 2 ? [['z', V, b, 1]] : [['x', U, a, J.legs[b > 0 ? 'V' : '-V']], ['z', V, b, J.legs[a > 0 ? 'U' : '-U']]];
         cross.forEach(([ax, D, s, ok], q) => { if (!ok) return; const f = [-D[0] * s, -D[1] * s], yaw = yawOf(f), e = [f[1], -f[0]], m = q ? -1 : 1; phead(x + f[0] * .2 + e[0] * m * .0, y + 2.28 + (q ? 0 : 0), z + f[1] * .2 + e[1] * m * .0, yaw, J.ph + ax);
@@ -277,7 +289,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     yield; for (let i = 0; i < PAY.length; i += 2) { const p = spot(PAY[i] / 10, PAY[i + 1] / 10, .62, .24); if (!p) continue; const B = buf('plain', p.x, p.z), yaw = p.yaw + Math.PI, P = frame(p.x, p.y, p.z, yaw), c = H('#3b4348'); box(B, p.x, p.y, p.z, .3, 1.5, .24, yaw, c, shade(c, 1.2)); plate(B, P, -.11, .11, 1.12, 1.3, .124, H('#8ea39a')); plate(B, P, -.11, .11, .82, 1.06, .124, H('#9ba1a3')); plate(B, P, -.05, .05, .6, .72, .124, H('#c8ccca')); cyl(B, P(0, 1.5), P(0, 1.78), .02, .02, 4, GALV, false); B.quad(P(-.17, 1.74, .12), P(.17, 1.74, .12), P(.17, 1.86, -.12), P(-.17, 1.86, -.12), H('#1d2a3d')); B.quad(P(.17, 1.74, .12), P(-.17, 1.74, .12), P(-.17, 1.86, -.12), P(.17, 1.86, -.12), DARK); claim('paystation', p, .24, 1.8); }
 
     // ---------- signs: on a lamp post when one stands close by, else on a steel post
-    const sg = d.sgn, SIZE = { stop: [.762, .762], oneway_r: [1.22, .41], oneway_l: [1.22, .41], dne: [.762, .762], ped: [.914, .914], noleft: [.61, .61], noright: [.61, .61], nouturn: [.61, .61], nor_red: [.61, .762], rtl: [.61, .762], ltl: [.61, .762], hump: [.61, .61], muni: [.46, .56], bikeway: [.61, .46], tow: [.31, .46], nopark: [.31, .46], p2hr: [.31, .46], load: [.31, .46], hc: [.31, .46], hist: [.46, .46] }, posts = {}, own = [];
+    const sg = d.sgn, SIZE = { stop: [.762, .762], oneway_r: [.914, .305], oneway_l: [.914, .305], dne: [.762, .762], ped: [.762, .762], noleft: [.61, .61], noright: [.61, .61], nouturn: [.61, .61], nor_red: [.61, .762], rtl: [.762, .762], ltl: [.762, .762], hump: [.61, .61], muni: [.46, .56], bikeway: [.61, .46], tow: [.31, .46], nopark: [.31, .46], p2hr: [.31, .46], load: [.31, .46], hc: [.31, .46], hist: [.46, .46] }, posts = {}, own = [];
     yield; for (const [k, X, Z, yaw0, lv] of d.signs) {
       const n = sg[k], [w, t] = SIZE[n] || [.61, .762], key = X + ',' + Z, park = /tow|nopark|p2hr|load|hc/.test(n); let S = posts[key];
       const x = C(X), z = C(Z), far = q => Math.hypot(q.x - x, q.z - z); if (S && S.u + t > S.max) S = null;
@@ -293,7 +305,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       note('face', ...F(0, 0, o), w / 2, y + t, { yaw: yaw0, n });
     }
     yield; for (const S of own) cyl(buf('plain', S.x, S.z), [S.x, S.y, S.z], [S.x, S.y + S.u + .02, S.z], .03, .03, 5, GALV, false);
-    yield; for (const [X, Z, n] of NAMES) { const x = X / 10, z = Z / 10, have = PG.at(x, z).filter(q => Math.hypot(q.x - x, q.z - z) < 4 && q.top > 5)[0]; let p = have; if (!p) { p = spot(x, z, .6, .12, 0, .3); if (!p) continue; cyl(buf('plain', p.x, p.z), [p.x, p.y, p.z], [p.x, p.y + 3.2, p.z], .038, .038, 6, GALV); claim('namepost', p, .12, 3.2, .06); p = stand(p.x, p.z, p.y, 3.2); p.top = 5.5; p.nm = 2.75; } const R = Object.keys(MAIN).length && roads.find(r => nice(r[0]).startsWith(n.slice(0, 7))), q = R ? R[1].map(l => near(l, p.x, p.z)).sort((a, b) => a[0] - b[0])[0] : [0, 0, 0, 1, 0]; p.nm = p.nm || 3.1; const s = (kerbAt(p.x, p.z) || { nx: 1, nz: 0 }), e = Math.sign(-(s.nx * q[3] + s.nz * q[4])) || 1; blade(n, p.x + q[3] * e * .54, p.y + p.nm, p.z + q[4] * e * .54, Math.atan2(-q[4], q[3]), .914, .203); p.nm += .22; }
+    yield; for (const [X, Z, n] of NAMES) { const x = X / 10, z = Z / 10, have = PG.at(x, z).filter(q => Math.hypot(q.x - x, q.z - z) < 4 && q.top > 5)[0]; let p = have; if (!p) { p = spot(x, z, .6, .12, 0, .3); if (!p) continue; cyl(buf('plain', p.x, p.z), [p.x, p.y, p.z], [p.x, p.y + 3.2, p.z], .038, .038, 6, GALV); claim('namepost', p, .12, 3.2, .06); p = stand(p.x, p.z, p.y, 3.2); p.top = 5.5; p.nm = 2.75; } const R = Object.keys(MAIN).length && roads.find(r => nice(r[0]).startsWith(n.slice(0, 7))), q = R ? R[1].map(l => near(l, p.x, p.z)).sort((a, b) => a[0] - b[0])[0] : [0, 0, 0, 1, 0]; p.nm = p.nm || 3.1; const s = (kerbAt(p.x, p.z) || { nx: 1, nz: 0 }), e = Math.sign(-(s.nx * q[3] + s.nz * q[4])) || 1; blade(n, p.x + q[3] * e * .54, p.y + p.nm, p.z + q[4] * e * .54, Math.atan2(-q[4], q[3]), .914, .203, block(n, x, z)); p.nm += .22; }
 
     // ---------- hydrants: slim white low-pressure ones and stout high-pressure ones with a blue top (Jones St zone, assumed here)
     HYD.forEach(([X, Z], i) => { const p = spot(C(X), C(Z), .6, .2); if (!p) return; const B = buf('plain', p.x, p.z), hp = i % 3 === 1, k = hp ? 1.3 : 1, top = hp ? H('#2a63a8') : WHITE, P = frame(p.x, p.y, p.z, p.yaw); lathe(B, p.x, p.y, p.z, [[.15 * k, 0], [.15 * k, .05], [.095 * k, .06], [.1 * k, .53], [.14 * k, .54], [.14 * k, .6, top], [.09 * k, .7, top], [.035, .8, top], [0, .86]], 6, WHITE); for (const [a, o] of [[1, 0], [-1, 0], [0, 1]]) { const r = o ? .06 * k : .045 * k, L = .1 * k; cyl(B, P(a * L * .7, .42, o * L * .7), P(a * L * 2, .42, o * L * 2), r, r, 4, hp ? H('#dcdad3') : WHITE); } claim('hydrant', p, .2, .86); });
@@ -385,8 +397,6 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         else continue; note('traced', x, y, z, .2, y + 1, { t: o.t, n, up });
       } }
 
-    // ---------- closed-street barricades wherever a road leaves the map
-    letter(['ROAD CLOSED']); const OR = H('#e2601d'), WH = H('#f0efe9');
     // streets that run on past the map have no barricades any more: edge.js puts up a wall of light
   };
 
