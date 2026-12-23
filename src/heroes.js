@@ -74,7 +74,8 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
   function awning(F, a, b, y, drop, out, c, edge) { const B = F.b('two'), q = (p1, p2, p3, p4, col) => B.quad(F.at(...p1), F.at(...p2), F.at(...p3), F.at(...p4), col); q([a, y - drop, out], [b, y - drop, out], [b, y, .05], [a, y, .05], c); q([a, y - drop - .24, out], [b, y - drop - .24, out], [b, y - drop, out], [a, y - drop, out], sh(c, .82)); F.rect(P, a, b, y - drop - .24, y - drop - .2, out + .004, edge); for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); } }
   Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, faces, uvOf, hexc, sh });
   Heroes.at = (x, z) => { F0 = [x, z]; }; // for pieces drawn outside a building's own turn: which square of the map they belong to
-  Heroes.draw = (q, x) => { X = x; F0 = q.c; Heroes.list[q.id](q, x); };
+  // a roof over the whole outline means that the house is solid up to there and hides what stands behind it (main.js, what can be seen)
+  Heroes.draw = (q, x) => { X = x; F0 = q.c; const lid = x.lidOf; x.lidOf = (m, b, y, c, up = 1) => { if (b === q.b && up > 0) q.hide = Math.max(q.hide || -9, y); lid(m, b, y, c, up); }; Heroes.list[q.id](q, x); };
 
   // ================= Hotel Utah, 500-504 4th Street, 1908 =================
   // SOURCED: outline (city survey), four angled bays, single windows between them and the round corner bay on Bryant, one bay and a fire escape on 4th, frieze, toothed cornice, gables on the
