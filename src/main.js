@@ -209,9 +209,10 @@
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true;
   }
   let snap = true, menuT = 0, cabin; const CAB = /^(steer|arm\d|needle\d)$/;
-  // browsers only allow sound after a touch or a key: when the game starts by itself, sound joins at the first one
-  const wakeSound = () => { for (const e of ['pointerdown', 'keydown']) removeEventListener(e, wakeSound, true); Sound.start(muted); };
-  function start() { if (state !== 'menu') return; if (navigator.userActivation && navigator.userActivation.hasBeenActive) Sound.start(muted); else for (const e of ['pointerdown', 'keydown']) addEventListener(e, wakeSound, true); state = 'drive'; document.body.className = 'drive'; snap = true; nextRide(false); toast('Drive safely', 'Follow the arrow to your first pickup'); }
+  // Browsers allow sound only from inside a finished touch, a click or a key, and phones ignore a sound engine made at any other moment (a finger going down is too early).
+  // So it is made there, and every further touch tries again until it really runs.
+  const GO = ['touchend', 'click', 'mousedown', 'keydown'], wakeSound = () => { if (state !== 'drive') return; Sound.start(muted); setTimeout(() => { if (muted || Sound.running()) for (const e of GO) removeEventListener(e, wakeSound, true); }, 400); };
+  function start() { if (state !== 'menu') return; for (const e of GO) addEventListener(e, wakeSound, true); state = 'drive'; document.body.className = 'drive'; snap = true; nextRide(false); toast('Drive safely', 'Follow the arrow to your first pickup'); }
 
   // ---------- camera
   const ro = {}, cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }; let cy = 0;
@@ -289,7 +290,7 @@
       stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
-      app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW); app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
+      app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
       stage('downloading'); const fonts = document.fonts && Promise.race([Promise.resolve(window.FONTS), new Promise(r => setTimeout(r, 8000))]);
       const d = await fetched('city.json', window.CITY || 2.7e6, 'json'); await fonts; $('msg').textContent = 'Building the block'; const models_ = loadModels(); models_.catch(() => { }); await pause();
       for (const [n, L] of d.names) for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) names.push([n, l[i] / 100, l[i + 1] / 100, l[i + 2] / 100, l[i + 3] / 100]);

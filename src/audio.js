@@ -344,6 +344,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     try { const K = window.AudioContext || window.webkitAudioContext; if (!ctx && !K) return; force = !!ctx; A = ctx || new K(); if (force) build(1e6); graph(); if (!force) { for (const e of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(e, wake, { passive: true }); A.onstatechange = () => { if (A.state !== 'running') stall = 0; }; } if (muted) { if (!force && A.suspend) A.suspend().catch(() => { }); } else wake(); } catch (e) { console.warn('Sound off: ' + e); A = null; N = null; todo = []; }
   };
   Sound.mute = m => { muted = !!m; if (!N) return; now = A.currentTime; N.master.gain.cancelScheduledValues(now); N.master.gain.setTargetAtTime(muted ? 0 : 1, now, .03); if (force) return; if (muted) setTimeout(() => { if (muted && A) A.suspend().catch(() => { }); }, 250); else wake(); };
+  Sound.running = () => !!A && A.state === 'running';
   Sound.pause = p => { held = !!p; if (!A || force) return; if (held) A.suspend().catch(() => { }); else wake(); };
   Sound.play = (name, s) => {
     if (!N || muted || (A.state !== 'running' && !force)) return; now = A.currentTime; const r = () => .93 + Math.random() * .14, C = N.car, U = N.ui;
