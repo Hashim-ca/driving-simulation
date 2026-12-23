@@ -1,0 +1,5 @@
+{
+ "bridge": { "lines": ["The", "Embarcadero"], "ink": "#fbf0da" },
+ "second": { "lines": ["2nd", "Street"], "ink": "#fdf4e0" },
+ "park":   { "lines": ["South", "Park"], "ink": "#22303f", "align": "right" }
+}

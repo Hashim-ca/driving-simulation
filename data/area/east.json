@@ -1,0 +1,336 @@
+[
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "",
+   "name": "Vacant storefront"
+  },
+  "shop": {
+   "building": "B080",
+   "name": "e2vc",
+   "kind": "office",
+   "street": "2nd Street",
+   "number": "545",
+   "status": "open",
+   "sign": "#e0dfda",
+   "signtext": "#5d6166",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09: name on the wall, desks behind the window; one source",
+   "checked": "2026-09"
+  },
+  "why": "The former deli is an office with the name e2vc over the window (z -156 on 2nd St). The front in heroes_second.js draws it",
+  "source": "Google Street View, looked at online, 2026-09: name on the wall, desks behind the window; one source",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "South Park",
+   "number": "1",
+   "name": "South Park Animal Hospital"
+  },
+  "shop": {
+   "building": "B175",
+   "name": "South Park Animal Hospital",
+   "kind": "other",
+   "street": "2nd Street",
+   "number": "598",
+   "status": "open",
+   "sign": "#2c68b2",
+   "signtext": "#ffffff",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; city registry, 598 2nd St since 2023-03",
+   "checked": "2026-09"
+  },
+  "why": "Wrong building: its blue board hangs on 598 2nd St (B175), and the city registers it there. Please move the place to about x 263.6, z -92, facing 2nd St",
+  "source": "Google Street View, looked at online, 2026-09; city registry, 598 2nd St since 2023-03",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "140",
+   "name": "L'Academy Preschool"
+  },
+  "shop": {
+   "building": "W016",
+   "name": "L'Academy Preschool",
+   "kind": "other",
+   "street": "Brannan Street",
+   "number": "120",
+   "status": "open",
+   "sign": "#1e2022",
+   "signtext": "#f2f2ee",
+   "awning": "#1e1f21",
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; city registry, 120 Brannan since 2026-05",
+   "checked": "2026-09"
+  },
+  "why": "One long front with a black awning, 120 to 140 Brannan; registered at 120 since May 2026",
+  "source": "Google Street View, looked at online, 2026-09; city registry, 120 Brannan since 2026-05",
+  "checked": "2026-09"
+ },
+ {
+  "op": "remove",
+  "match": {
+   "street": "Brannan Street",
+   "number": "120",
+   "name": "Vacant (former convenience store)"
+  },
+  "why": "Not empty: this front belongs to the preschool",
+  "source": "Google Street View, looked at online, 2026-09; city registry",
+  "checked": "2026-09"
+ },
+ {
+  "op": "remove",
+  "match": {
+   "street": "Bryant Street",
+   "number": "355",
+   "name": "Scott Richards Contemporary Art"
+  },
+  "why": "The gallery's own site gives 501 Pacific Avenue; the Bryant St registration is from 2005",
+  "source": "https://www.srcart.com/about/",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "525",
+   "name": "Toyota Ventures"
+  },
+  "shop": {
+   "building": "B083",
+   "name": "Toyota Ventures",
+   "kind": "office",
+   "street": "2nd Street",
+   "number": "525",
+   "status": "open",
+   "sign": "#e8e8e6",
+   "signtext": "#a63a3e",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; city registry, 533 2nd St",
+   "checked": "2026-09"
+  },
+  "why": "Long white board over the shopfront seen; the building is B083",
+  "source": "Google Street View, looked at online, 2026-09; city registry, 533 2nd St",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "543",
+   "name": "Cadre"
+  },
+  "shop": {
+   "building": "B080",
+   "name": "Cadre",
+   "kind": "shop",
+   "street": "2nd Street",
+   "number": "543",
+   "status": "open",
+   "sign": "#e0dfda",
+   "signtext": "#b0433f",
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; city registry since 2024-08",
+   "checked": "2026-09"
+  },
+  "why": "Name in red script on the white wall seen",
+  "source": "Google Street View, looked at online, 2026-09; city registry since 2024-08",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "555",
+   "name": "Movida"
+  },
+  "shop": {
+   "building": "B086",
+   "name": "Movida",
+   "kind": "restaurant",
+   "street": "2nd Street",
+   "number": "555",
+   "status": "open",
+   "sign": "#2c2c30",
+   "signtext": "#d9b469",
+   "awning": "#2c2c30",
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; Michelin guide listing 2026-12",
+   "checked": "2026-12"
+  },
+  "why": "Black awning with the name in gold seen",
+  "source": "Google Street View, looked at online, 2026-09; Michelin guide listing 2026-12",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "563",
+   "name": "Vacant (former 21st Amendment)"
+  },
+  "shop": {
+   "building": "B077",
+   "name": "Vacant (former 21st Amendment)",
+   "kind": "vacant",
+   "street": "2nd Street",
+   "number": "563",
+   "status": "closed",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; sfist.com 2025-09-05",
+   "checked": "2026-09"
+  },
+  "why": "Still empty; the brewery's green name board still hung over the front in September 2026, so the hand-made front shows it",
+  "source": "Google Street View, looked at online, 2026-09; sfist.com 2025-09-05",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "South Park",
+   "number": "1",
+   "name": "Farmacy"
+  },
+  "shop": {
+   "building": "B064",
+   "name": "Farmacy",
+   "kind": "restaurant",
+   "street": "South Park",
+   "number": "1",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": true,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; city registry since 2025-01",
+   "checked": "2026-09"
+  },
+  "why": "Green sign over the arched door seen",
+  "source": "Google Street View, looked at online, 2026-09; city registry since 2025-01",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "611",
+   "name": "Public Storage"
+  },
+  "shop": {
+   "building": "B160",
+   "name": "Public Storage",
+   "kind": "other",
+   "street": "2nd Street",
+   "number": "611",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09; city registry",
+   "checked": "2026-09"
+  },
+  "why": "Red signs on both sides seen",
+  "source": "Google Street View, looked at online, 2026-09; city registry",
+  "checked": "2026-09"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "701",
+   "name": "Casa Sofia"
+  },
+  "shop": {
+   "building": "B138",
+   "name": "Casa Sofia",
+   "kind": "restaurant",
+   "street": "2nd Street",
+   "number": "701",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": true,
+   "ghost": false,
+   "src": "https://www.opentable.com/r/casa-sofia-san-francisco, read 2026-12-22, newest dated review 2026-12-12; city registry since 2025-08",
+   "checked": "2026-12"
+  },
+  "why": "Bookable today, dated reviews of this month",
+  "source": "https://www.opentable.com/r/casa-sofia-san-francisco, read 2026-12-22, newest dated review 2026-12-12; city registry since 2025-08",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "2nd Street",
+   "number": "760",
+   "name": "MoMo's"
+  },
+  "shop": {
+   "building": "B198",
+   "name": "MoMo's",
+   "kind": "restaurant",
+   "street": "2nd Street",
+   "number": "760",
+   "status": "open",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": true,
+   "ghost": false,
+   "src": "https://opentable.com/r/momos-san-francisco, page of 2026-12-06; city registry",
+   "checked": "2026-12"
+  },
+  "why": "Opening hours Tuesday to Saturday on its booking page",
+  "source": "https://opentable.com/r/momos-san-francisco, page of 2026-12-06; city registry",
+  "checked": "2026-12"
+ },
+ {
+  "op": "change",
+  "match": {
+   "street": "Brannan Street",
+   "number": "270",
+   "name": "Vacant (former tea shop)"
+  },
+  "shop": {
+   "building": "W032",
+   "name": "Vacant (former tea shop)",
+   "kind": "vacant",
+   "street": "Brannan Street",
+   "number": "270",
+   "status": "closed",
+   "sign": null,
+   "signtext": null,
+   "awning": null,
+   "terrace": false,
+   "ghost": false,
+   "src": "Google Street View, looked at online, 2026-09",
+   "checked": "2026-09"
+  },
+  "why": "Still empty: for-lease posters in the windows",
+  "source": "Google Street View, looked at online, 2026-09",
+  "checked": "2026-09"
+ }
+]

@@ -1,18 +1,36 @@
-"""Turns out_tech.json into src/tech_list.js: buildings with the offices to show. Kept: evidence rated high or medium. Left out: old filings (rated low), ones marked former, and those without a building."""
+"""Turns out_tech.json (who has an office where, with sources) and tech_doors.json (where each front door is, measured by tech_doors.js) into src/tech_list.js.
+Kept: evidence rated high or medium. Left out: old filings (rated low), ones marked former, and those without a building in the model.
+Order: python3 data/tools/tech_make.py, node data/tools/tech_doors.js, python3 data/tools/tech_make.py"""
 import json,re,collections,os
 D=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-L=json.load(open(D+'/out_tech.json'));C=json.load(open(D+'/../src/city.json'));bid=set(C['bid'])-{None};by=collections.OrderedDict()
-BIG={'Glean','Cloudflare','Brex','OpenGov','Recall.ai','Flux','Contentful','SignalFire','Cognition','World Labs','OpenEvidence','Nebius','Runpod','Sixtyfour','SAP','Parallel Web Systems','Profound','Hyperbound','Sony Interactive Entertainment','Vizcom','Splunk','Side','GitHub','Foundation','Valon','Alembic','Braintrust','Pocket','Simple AI','Unify','Svix','HumanSignal','Juicebox','Stuut','Onlook','Robot.com','Haus','Trilobio','Fastino','Andromeda Robotics'}
-L.append(dict(name='GitHub',number='88',street='Colin P Kelly',building='B062',inside=True,status='likely',confidence='medium',date='2023-02'))
-SKIP={('B141','Cognition'),('B063','AGI Context')}; short={'Parallel Web Systems':'Parallel','Sony Interactive Entertainment':'Sony Interactive','The San Francisco AI Factory':'SF AI Factory','Autonomous Marketing SF':'Autonomous Marketing'}
+L=json.load(open(D+'/out_tech.json'));C=json.load(open(D+'/../src/city.json'));bid=set(C['bid'])-{None}
+DOORS=json.load(open(D+'/tech_doors.json')) if os.path.exists(D+'/tech_doors.json') else {}
+# companies whose business isn't AI: they come after the AI ones wherever there isn't room for all
+OTHER=set('OpenGov|Cloudflare|Brex|SignalFire|Contentful|Splunk|GitHub|GoodRx|Doximity|Bright Data|btrax|NewDealDesign|Network Right|Nestment|Side|SAP|Sony Interactive Entertainment|Gigs|Fermat|Arable|CompareNetworks|Appdome|Aarki|Antler|Peak XV Partners|Situational Awareness|Alkeon Capital|Menlo Ventures|DCVC|Sapphire Ventures|Amplify Partners|Bessemer Venture Partners|Aircall|CRV|Lightspeed|Founders Circle Capital|Lowercase Capital|South Park Commons|Index Ventures|Andreessen Horowitz|Counterpart Ventures|Uncountable|Etleap|Svix|Fastly|Woz|Robotics Center|Reservoir Neuroscience|Probably Genetic|Abby Care|Autonomy Bio|DNAForge|Nuna|Alio|Fathom|Bastion|Nash|Levro|Civ Robotics|Toi Labs|Haus'.split('|'))
+SHORT={'Parallel Web Systems':'Parallel','Sony Interactive Entertainment':'Sony Interactive','Autonomous Marketing SF':'Autonomous Marketing','Bessemer Venture Partners':'Bessemer','Andreessen Horowitz':'a16z','Founders Circle Capital':'Founders Circle','Reactor Technologies':'Reactor','Reservoir Neuroscience':'Reservoir Neuro'}
+KNOWN=set('Cognition|Glean|Brex|Cloudflare|OpenEvidence|World Labs|Factory|Recall.ai|Profound|Pylon|Parallel Web Systems|Sixtyfour|Hyperbound|Flux|Nebius|Vizcom|Runpod|Foundation|Hayden AI|Juicebox|HockeyStack|Harper|HumanSignal|Pocket|Unify|Braintrust|Andromeda Robotics|Alembic|OpenGov|Graphon Labs|Onlook|E2B|Core Automation|Causal Labs|Stuut|Scribe'.split('|'))
+SKIP={'AGI Context'} # its filing may be only a mail address
+ROWS=14 # a directory longer than this can't be read any more
+by=collections.OrderedDict()
+def unit(x,no):
+    m=re.search(r'\b(Ste|Suite|Fl|Unit|#)\s*([\w-]+)',x['address'].split(',',1)[1] if ',' in x['address'] else '')
+    if m:return ('FL ' if m[1]=='Fl' and len(m[2])<3 else '')+m[2].upper()
+    return ''
 for x in L:
-    if not x['inside'] or x['status']=='former' or x.get('confidence') not in('high','medium') or x['building'] not in bid:continue
+    if not x['inside'] or x['status'] in('former','unclear') or x.get('confidence') not in('high','medium') or x['building'] not in bid:continue
     n=re.sub(r'\s*\(.*?\)','',x['name']).strip()
-    if (x['building'],n) in SKIP:continue
-    if 'cafes' in x.get('evidence',''):continue
-    b=by.setdefault(x['building'],dict(st=re.sub(r' (St|Pl|Street)$','',x['street']),no=str(x['number']),n=[])); r=(0 if x.get('confidence')=='high' else 1,0 if n in BIG else 1,-int(x['date'].replace('-','')))
-    if n not in [q[1] for q in b['n']]:b['n'].append((r,short.get(n,n),n in BIG or x.get('confidence')=='high'))
+    if n in SKIP:continue
+    st=re.sub(r' (St|Pl|Street|Jr St)$','',x['street'])
+    b=by.setdefault((x['building'],st),dict(no=[],n=[]));no=str(x['number'])
+    if no not in b['no']:b['no'].append(no)
+    if n not in [q['n'] for q in b['n']]:b['n'].append(dict(n=n,no=no,u=unit(x,no),r=(n not in KNOWN,n in OTHER,x['confidence']!='high',-int(x['date'].replace('-','').ljust(6,'0')))))
 out=[]
-for k,b in by.items():
-    b['n'].sort(); names=[q[1] for q in b['n']]; big=[q[1] for q in b['n'] if q[2]][:3] or names[:1]; out.append([k,b['st'],b['no'],names,len(big)])
-open(D+'/../src/tech_list.js','w').write('// written by data/tools/tech_make.py: building, street, number, offices, how many of them go on the projecting sign\nwindow.TECH = '+json.dumps(out,ensure_ascii=False)+';\n');print(len(out),sum(len(o[3]) for o in out));[print(o) for o in out]
+for (k,st),b in by.items():
+    b['n'].sort(key=lambda q:q['r']);first=[SHORT.get(q['n'],q['n']) for q in b['n'][:3]];keep=b['n'][:ROWS];nos=sorted(b['no'],key=int);no=nos[0]+(('–' if len(nos)>2 else '/')+nos[-1] if len(nos)>1 else '')
+    num=lambda q:int((re.search(r'\d+',q['u']) or [0,0])[0] or 0)*(100 if q['u'].startswith('FL') else 1) or 99999
+    keep.sort(key=lambda q:(num(q),q['n'].lower()))
+    sign=next((x['sign']['kind'] for x in L if x['building']==k and x.get('sign')),'')
+    out.append([k,st,no,[[q['u'] or (q['no'] if len(nos)>1 else ''),SHORT.get(q['n'],q['n'])] for q in keep],first,sign,DOORS.get(k+'|'+st)])
+open(D+'/../src/tech_list.js','w').write('// written by data/tools/tech_make.py: building, street, number, [suite, office] for the plate at the door, the first three (best known AI companies first), outdoor sign if a\n// photo shows one, front door [x, z, distance of the door leaf behind the wall, half width of the opening, plate x, plate z, how far the plate stands out, 1 = a wall to hang on]\nwindow.TECH = [\n'+',\n'.join(json.dumps(o,ensure_ascii=False,separators=(',',':')) for o in out)+'\n];\n')
+if __name__=='__main__':
+    print(len(out),'buildings',sum(len(o[3]) for o in out),'offices,',sum(1 for q in by.values() for r in q['n'] if r['n'] not in OTHER),'AI companies, without a door:',[o[0] for o in out if not o[6]])
