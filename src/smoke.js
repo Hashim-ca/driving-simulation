@@ -5,7 +5,7 @@
 const Smoke = {}; window.Smoke = Smoke;
 {
   const N = 110, PIPES = [[-.35, .385, 2.27], [.35, .385, 2.27]], WIND = [.42, .05, .26], p = new Float32Array(N * 14); // x y z  vx vy vz  age life  size0 size1  alpha  grey  turn  spin
-  const pos = new Float32Array(N * 12), col = new Uint8Array(N * 16), GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch|moto|moto_r)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
+  const pos = new Float32Array(N * 12), col = new Uint8Array(N * 16), GAS = /^(pickup|van|suv|boxy|boxtruck|stepvan|garbage|foodtruck|bus|coach|hatch)$/, BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
   let mesh, mi, next = 0, rnd = 7, owe = 0, was = 0, shift = 0, tyre = 0, alive = 0; const R = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, tmp = [], v = { x: 0, y: 0, z: 0 };
   function puff(x, y, z, vx, vy, vz, life, s0, s1, a, g) { const o = next * 14; next = (next + 1) % N; p.set([x, y, z, vx, vy, vz, 0, life, s0, s1, a, g, R() * 6.28, (R() - .5) * 1.4], o); }
   Smoke.init = app => {

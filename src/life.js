@@ -17,7 +17,7 @@ const Life = { scenes: [], lines: [], dense: (x, z) => x > 10 && x < 232 && z > 
   const LAWN = [4, 11, 14, 3, 0, 2, 8, 1], REST = [2, 3, 8, 1, 4, 0], CUPS = [1, 10, 8]; // on the grass: no bag that would end up under it
   let lap = null; // the laptops, see make()
   const { sin, cos, hypot, abs, min, max, round, floor, PI } = Math; let seed = 41; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  const SHADE = []; // soft shade on the ground: [x, z, direction, half width, half depth]
+  const SHADE = Life.shade = []; // soft shade on the ground: [x, z, direction, half width, half depth]; art.js adds to it
   // a local frame on the ground: a to the right, u up, o the way it faces (fx, fz)
   const frame = (x, z, fx, fz) => { const y = City.ground(x, z), F = (a, u, o) => [x + a * fz + o * fx, y + u, z - a * fx + o * fz]; F.x = x; F.z = z; F.y = y; F.fx = fx; F.fz = fz; F.yaw = Math.atan2(fx, fz); return F; };
   // somebody at (a, o) who looks towards (da, dout); on a seat whose middle is (a, o)

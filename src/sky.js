@@ -58,7 +58,8 @@ const Sky = {}; window.Sky = Sky;
   const HAZEFN = `
     uniform vec3 sky_f0; uniform vec3 sky_f1; uniform vec3 sky_f2; uniform vec4 sky_sun; uniform float sky_far;
     vec3 skyKnee(vec3 c) { float l = max(c.r, max(c.g, c.b)), t = max(0.0, l - 0.9); return l > 0.9 ? c * (0.9 + t / (1.0 + 0.62 * t)) / l : c; } // the glare round the sun keeps its colour, as a phone's camera makes it do
-    vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; vec3 h = max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2); return skyKnee(mix(dot(h, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.01, 1.08), h, 0.45)); } // droplets scatter all colours alike`;
+    vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; vec3 h = max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2); return skyKnee(mix(dot(h, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.01, 1.08), h, 0.45)); } // droplets scatter all colours alike
+    `;
   const FOG = `
     float dBlendModeFogFactor = 1.0;
     #if (FOG != NONE)
@@ -140,7 +141,8 @@ const Sky = {}; window.Sky = Sky;
   const FS = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${HAZEFN} ${GRAIN}
+    ${HAZEFN}
+    ${GRAIN}
     ${SKYCOL}
     varying vec3 vDir; varying float vEye; uniform vec3 sky_ground;
     void main(void) {
@@ -158,7 +160,8 @@ const Sky = {}; window.Sky = Sky;
   const FS2 = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${HAZEFN} ${GRAIN}
+    ${HAZEFN}
+    ${GRAIN}
     varying vec3 vP; varying vec3 vN; varying vec4 vC; uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform vec3 sky_amb;
     void main(void) {
       vec3 v = vP - view_position, n = normalize(vN), d = normalize(v); float l = length(v), sunny = max(0.0, dot(n, sky_sun.xyz)); vec3 al = vC.rgb * vC.rgb;
