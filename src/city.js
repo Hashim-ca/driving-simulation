@@ -82,7 +82,18 @@ const City = {};
   };
   City.textCells = () => textN;
   // ---------- terrain queries
+  // Bryant below Beale: the roadway runs level across on the hillside and the bank down to the service road lies beside it. The 8 m grid spread that step over the lanes,
+  // so 2 m points take its place there: City.fine {x0, z0, s, n, m, d}, on the lines of the big grid. ground.js draws the same points
+  const terrace = d => {
+    const raw = City.h, g = City.fine = { x0: 536, z0: -280, s: 2, n: 113, m: 21, d: null }, D = new Float32Array(g.n * g.m), S = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, C = v => v / 100; City.fine = null;
+    const way = s => { const o = []; for (const L of d.lanes) if (L[0] === 'Bryant' && L[1] === s) for (let i = 2; i < L.length; i += 2) if (C(L[i]) > 480) o.push([C(L[i]), C(L[i + 1])]); return o.sort((a, b) => a[0] - b[0]); }, on = (P, x) => { let i = 0; while (i < P.length - 2 && P[i + 1][0] < x) i++; const a = P[i], b = P[i + 1]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1); }, E = way('+x'), W = way('-x'), mid = x => (on(E, x) + on(W, x)) / 2;
+    const level = x => { let s = 0; for (let q = -8; q <= 8; q += 2) { const u = x + q; s += mix(raw(u, -256), raw(u, -264), S(572, 592, u)); } return s / 9; }; // the grid rows that lie on the roadway itself
+    for (let i = 0; i < g.n; i++) { const x = g.x0 + i * 2, c = mid(x), y = level(x), k = S(540, 556, x) * (1 - S(738, 756, x)); for (let j = 0; j < g.m; j++) {
+      const z = g.z0 + j * 2, o = z - c, r = raw(x, z), low = z < -248 && x > 560 ? Math.min(r, mix(r, raw(x, -248), S(560, 576, x))) : r, v = o > 0 ? mix(y, low, S(5.4, 8.4, o)) : mix(y, r, S(5.4, 10, -o)); D[j * g.n + i] = j === 0 || j === g.m - 1 || i === 0 || i === g.n - 1 ? r : mix(r, v, k); } }
+    g.d = D; City.fine = g;
+  };
   City.h = (x, z) => {
+    if (x > 536 && x < 760 && z > -280 && z < -240 && City.fine) { const g = City.fine, a = (x - g.x0) / 2, b = (z - g.z0) / 2, i = a | 0, j = b | 0, u = a - i, v = b - j, k = j * g.n + i, D = g.d; return (D[k] * (1 - u) + D[k + 1] * u) * (1 - v) + (D[k + g.n] * (1 - u) + D[k + g.n + 1] * u) * v; }
     const g = City.d.h, fx = Math.min(Math.max((x - g.x0) / g.s, 0), g.n - 1.001), fz = Math.min(Math.max((z - g.z0) / g.s, 0), g.m - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, D = g.d, k = j * g.n + i;
     return ((D[k] * (1 - a) + D[k + 1] * a) * (1 - b) + (D[k + g.n] * (1 - a) + D[k + g.n + 1] * a) * b) / 100;
   };
@@ -129,7 +140,7 @@ const City = {};
   // City.steps builds in small steps so the page can breathe in between (a number is the share done so far); City.build does it all at once.
   City.build = (app, d) => { const s = City.steps(app, d); let r; do r = s.next(); while (!r.done); return r.value; };
   City.steps = function* (app, d) {
-    City.app = app; City.d = d; d.h.d = Int16Array.from(d.h.d); Tex.device = app.graphicsDevice; Tex.full = true; grid = new Uint8Array(GW * GH);
+    City.app = app; City.d = d; d.h.d = Int16Array.from(d.h.d); terrace(d); Tex.device = app.graphicsDevice; Tex.full = true; grid = new Uint8Array(GW * GH);
     tc = canvas(2048, TH); tg = tc.getContext('2d');
     const h = City.h, C = v => v / 100;
     raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);

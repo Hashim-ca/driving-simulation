@@ -81,7 +81,8 @@ const Look = {}; window.Look = Look;
   // The cube was taken from one spot, a car is metres long: walk along the mirrored ray to the road or to where the house fronts stand, and look there from
   // the cube's own middle. Other cars have the street of the player's car, seen from their own place in it.
   const REFLECT = `
-    uniform float material_reflectivity, lk_dim; // lk_dim: share taken from the mirror image, for the player's paint seen from the seat
+    uniform float material_reflectivity;
+    uniform float lk_dim; // share taken from the mirror image, for the player's paint seen from the seat
     vec3 calcReflection(vec3 r, float gloss) {
       vec3 a = abs(r); int f = a.x > a.y && a.x > a.z ? (r.x > 0.0 ? 0 : 1) : a.y > a.z ? (r.y > 0.0 ? 2 : 3) : (r.z > 0.0 ? 4 : 5);
       vec3 o = vPositionW - mir_c[f].xyz; o.xz *= 1.0 - smoothstep(3.0, 8.0, length(o.xz)); o.y = clamp(vObj.y, 0.0, 3.0) - ${EYE.toFixed(1)};

@@ -72,8 +72,14 @@ if (process.argv[2] === 'map') {
   ok('drift from side to side, smaller peak', Math.min(-l, r), 20, 40, ' deg'); ok('angle four seconds after', Math.abs(c.angle), 0, 2, ' deg');
   let k = 7; const rn = () => (k = k * 16807 % 2147483647) / 2147483647; for (let j = 0; j < 25; j++) { c = at(flat, 0, 0, 0, rn() * 55); let s = 0, d = 0, g = 1, q = 0; run(c, () => { if (q++ % 30 === 0) { s = rn() * 2 - 1; d = +(rn() < .6); g = rn() < .8 ? 1 : rn(); } return I({ steer: s, gas: g, drift: d }); }, 12, c => { if (c.speed > 4 && Math.abs(c.angle) > 55) spun++; }); } ok('spins with random hands on Drift', spun, 0, 0);
 }
+{ // what smokes and leaves rubber: nothing in ordinary driving, both rear wheels in a drift and the loaded one more, a locked wheel, and never on grass
+  const kW = (W, mph, inp, s = 2) => { const c = at(W, 0, 0, 0, mph), m = [0, 0, 0, 0]; run(c, I(inp), s, (c, t) => { if (t > .7) c.wheels.forEach((w, i) => m[i] = Math.max(m[i], w.grass ? 0 : w.work / 1000)); }); return m; }, d = kW(flat, 34, { steer: .75, gas: 1, drift: 1 });
+  ok('power lost in the tyres, a brisk corner', Math.max(...kW(flat, 30, { steer: .5, gas: .4 })), 0, 1, ' kW'); ok('drift, unloaded rear tyre', Math.min(d[2], d[3]), 20, 70, ' kW'); ok('drift, loaded rear tyre', Math.max(d[2], d[3]), 45, 130, ' kW'); ok('handbrake, rear tyres', kW(flat, 34, { steer: .3, hand: 1 }, 1)[3], 15, 90, ' kW'); ok('smoke from grass', Math.max(...kW({ ground: () => 0, surf: () => 2 }, 34, { steer: .75, gas: 1, drift: 1 })), 0, 0, ' kW');
+}
 { // a // comment on the last line of a shader text swallows whatever is joined on behind it, and the sky or the water is gone
   const fs = require('fs'), D = require('path').join(__dirname, '../src'), hit = []; for (const f of fs.readdirSync(D).filter(f => f.endsWith('.js'))) for (const s of fs.readFileSync(D + '/' + f, 'utf8').match(/`[^`]*`/g) || []) if (/(vec[234]|float|uniform|void main)/.test(s) && /;[^\n]*[^:]\/\/[^\n]*`$/.test(s)) hit.push(f + ': ' + s.slice(-60));
   if (hit.length) console.log(hit.join('\n')); ok('shader texts that end in a comment', hit.length, 0, 0);
+  // the engine takes in a line that declares two uniforms as one, and every car, or whatever wears that shader, is gone
+  const two = []; for (const f of fs.readdirSync(D).filter(f => f.endsWith('.js'))) for (const s of fs.readFileSync(D + '/' + f, 'utf8').match(/uniform\s+(?:(?:lowp|mediump|highp)\s+)?(?:float|int|vec[234]|mat[234]|sampler\w+)\s+[^;`]*,[^;`]*;/g) || []) two.push(f + ': ' + s.slice(0, 90)); if (two.length) console.log(two.join('\n')); ok('lines that declare two uniforms', two.length, 0, 0);
 }
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exitCode = bad ? 1 : 0;
