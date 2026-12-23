@@ -109,6 +109,11 @@ body.seat #dash{display:none}
 <div id="dash"><span id="mph">0</span><small>mph <b id="gear">1</b></small><i><u id="revs"></u></i></div><span id="street"></span>
 <div id="toast" role="status"><div id="tA"></div><div id="tB"></div></div>
 </section>
+<script>
+// Safari goes back a page when a finger comes in from the left edge, just where the steering thumb rests, and shows a magnifier under a thumb that lies still.
+// It leaves both be where the page takes the touch itself. The game follows the thumbs by pointer events, which are not affected.
+for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+</script>
 <p id="why" role="alert" hidden></p>
 <style>#why{position:fixed;left:var(--l);right:var(--r);top:42%;margin:0 auto;max-width:460px;background:#101416;color:#fff;border-radius:16px;padding:15px 18px;font-size:16px;overflow-wrap:anywhere;z-index:9}</style>
 <script>
