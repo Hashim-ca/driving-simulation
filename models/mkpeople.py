@@ -1,6 +1,6 @@
 """python3 mkpeople.py [p0 p3 ...]  builds people/pN.glb and people/meta.json (OUT=folder to build elsewhere)"""
 import sys,time,struct,re;import os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from people import *;import pface,pmove,pcloth,pseat
+from people import *;import pface,pmove,pcloth,pseat,pslim
 from scipy.ndimage import distance_transform_edt,gaussian_filter
 JQ=84
 def joinparts(name,parts,uvs=True):
@@ -327,6 +327,7 @@ def build(c,outdir,work):
     p=f'{outdir}/{c["n"]}.glb';bpy.ops.export_scene.gltf(filepath=p,export_format='GLB',export_yup=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_vertex_color='ACTIVE',export_normals=True,export_texcoords=True,export_skins=True,export_influence_nb=4,export_optimize_animation_size=False,export_image_format='AUTO')
     raw=os.path.getsize(p);squeeze(p);oneview(p);tris={}
     if not c.get('stroller'):pseat.add(p)          # sit, lean, kneel and reach
+    pslim.slim(p)
     for q in m0+hair:k=q.name;tris[k]=tris.get(k,0)+len(q.lF)
     for q in('_all','_outer'):c.pop(q,None)
     return sp,dict(tris=sum(tris.values()),lod=len(lo.data.polygons),verts=sum(json_verts(p)),raw=raw//1024,kb=os.path.getsize(p)//1024,atlas=os.path.getsize(work+'/%s_atlas.jpg'%c['n'])//1024,pxm=round(sc),parts=tris)

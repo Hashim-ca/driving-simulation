@@ -233,14 +233,13 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     }
 
     // ---------- track, overhead wire and its poles
-    const WIRE = H('#26292a'), rc = H('#a3a9ad'), bed = H('#9d978b'), lr = d.rail.filter(L => !L[0]).map(L => { const p = []; for (let i = 1; i + 1 < L.length; i += 2) p.push([C(L[i]), C(L[i + 1])]); return p; });
+    const WIRE = H('#26292a'), rc = H('#a3a9ad'), lr = d.rail.filter(L => !L[0]).map(L => { const p = []; for (let i = 1; i + 1 < L.length; i += 2) p.push([C(L[i]), C(L[i + 1])]); return p; });
     const lift = (x, z) => surf(x, z) === 1 ? .15 : 0, track = Street.track = []; // visible track pieces
     yield; for (const p of lr) for (let i = 0; i + 1 < p.length; i++) {
       const [x1, z1] = p[i], [x2, z2] = p[i + 1], l = Math.hypot(x2 - x1, z2 - z1); if (l < .1 || !within((x1 + x2) / 2, (z1 + z2) / 2, 45) || Math.abs(x1 + 278) < 6 && z1 < -285) continue;
       const px = -(z2 - z1) / l, pz = (x2 - x1) / l, n = Math.max(1, Math.round(l / 5.5)); track.push([x1, z1, x2, z2]);
-      for (let k = 0; k < n; k++) { // flush in the concrete track lane; follows raised crossings and the median
+      for (let k = 0; k < n; k++) { // flush in the track lane, whose paving is in ground.js; follows raised crossings and the median
         const A = [x1 + (x2 - x1) * k / n, z1 + (z2 - z1) * k / n], E = [x1 + (x2 - x1) * (k + 1) / n, z1 + (z2 - z1) * (k + 1) / n], ya = h(...A), ye = h(...E), up = Math.max(lift(...A), lift(...E), lift((A[0] + E[0]) / 2, (A[1] + E[1]) / 2)), Q = (e, y, o, q) => [e[0] + px * o, y + up + q, e[1] + pz * o];
-        if (!(up && A[0] > 300)) buf('walk', ...A).quad(Q(A, ya, 1.32, .021), Q(E, ye, 1.32, .021), Q(E, ye, -1.32, .021), Q(A, ya, -1.32, .021), bed, [0, 0, l / n / 3.66, .72], bed, [0, 1, 0]);
         const R = buf('paint', ...A); for (const s of [-.7525, .7525]) { const g = s > 0 ? -.05 : .05, u = .034 + (up ? 0 : Math.max(lift(A[0] + px * s, A[1] + pz * s), lift(E[0] + px * s, E[1] + pz * s))); R.quad(Q(A, ya, s + .035, u), Q(E, ye, s + .035, u), Q(E, ye, s - .035, u), Q(A, ya, s - .035, u), rc, [0, 0, 1, 1], rc, [0, 1, 0]); if (k % 2 === 0) { const E2 = [Math.min(1, (k + 2) / n)].map(t => [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t])[0], y2 = h(...E2); R.quad(Q(A, ya, s + g + .02, .033), Q(E2, y2, s + g + .02, .033), Q(E2, y2, s + g - .02, .033), Q(A, ya, s + g - .02, .033), H('#2b2c2c'), [0, 0, 1, 1], H('#2b2c2c'), [0, 1, 0]); } }
       }
       cyl(buf('wire', x1, z1), [x1, h(x1, z1) + 5.75, z1], [x2, h(x2, z2) + 5.75, z2], .011, .011, 3, WIRE, false);

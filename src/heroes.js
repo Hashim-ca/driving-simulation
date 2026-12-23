@@ -73,6 +73,7 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
   // sloping cloth awning with a loose valance
   function awning(F, a, b, y, drop, out, c, edge) { const B = F.b('two'), q = (p1, p2, p3, p4, col) => B.quad(F.at(...p1), F.at(...p2), F.at(...p3), F.at(...p4), col); q([a, y - drop, out], [b, y - drop, out], [b, y, .05], [a, y, .05], c); q([a, y - drop - .24, out], [b, y - drop - .24, out], [b, y - drop, out], [a, y - drop, out], sh(c, .82)); F.rect(P, a, b, y - drop - .24, y - drop - .2, out + .004, edge); for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); } }
   Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, faces, uvOf, hexc, sh });
+  Heroes.at = (x, z) => { F0 = [x, z]; }; // for pieces drawn outside a building's own turn: which square of the map they belong to
   Heroes.draw = (q, x) => { X = x; F0 = q.c; Heroes.list[q.id](q, x); };
 
   // ================= Hotel Utah, 500-504 4th Street, 1908 =================

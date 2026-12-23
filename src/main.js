@@ -52,7 +52,7 @@
       const S = list(lo, tiny ? 90 : few || 90, root, kind); for (const mi of S.mis) mi.castShadows = true; app.scene.layers.getLayerById(pc.LAYERID_WORLD).addShadowCasters(S.mis); L[0][0].S = S; // drawn and shadow casting vehicles are two lists: few are in both. The simple model, a few centimetres smaller so that it never speckles the finer ones, throws the shadow for all
       const b = [1e9, -1e9, 1e9, -1e9]; for (const p of H) { const q = p.mesh.aabb, c = q.center, h = q.halfExtents; b[0] = Math.min(b[0], c.x - h.x); b[1] = Math.max(b[1], c.x + h.x); b[2] = Math.min(b[2], c.z - h.z); b[3] = Math.max(b[3], c.z + h.z); } for (const l of L) l[0].e.plan = b; // floor plan for the shade underneath
       KIT[t] = { L, S, end: L[L.length - 1][2], col: PAINT[t].map(h => { const c = rgb(h).map(v => v + 1e-4); if (mid && !SOLID.test(h)) c[0] = -c[0]; return [c, [c[0], -c[1], c[2]], [c[0], c[1], -c[2]]]; }) /* lamps on, braking, lamps off */, glow: LAMPS[t] || [], seat: mid && models.driver && SEAT[t], r: long ? len * .6 : tiny ? 1.7 : 3.8, h: long ? 3.7 : tiny ? 1.9 : 2.4 }; for (const p of [...(own || H), ...(mid0 || [])]) City.drop(p.mesh); if (mid) for (const p of mid0) p.mesh.destroy(); }
-    if (models.pax) { const one = (k, name, n) => { const g = mk(k, models[k].parts.map(p => ({ mesh: p.mesh, name })), n, 'plain'); g.e.plan = [0, 0, 0, 0]; return g; }; KIT.av = { pax: one('pax', 'matte', 40), steer: one('steer', 'matte', 16), a: one('leaf_a', 'glass', 16), b: one('leaf_b', 'glass', 16), col: ['#4f6a5a', '#33506e', '#a79d87', '#2b2d31', '#7a3b34', '#8a8d92'].map(rgb) }; }
+    if (models.pax) { const one = (k, name, n) => { const g = mk(k, models[k].parts.map(p => ({ mesh: p.mesh, name })), n, 'plain'); g.e.plan = [0, 0, 0, 0]; return g; }; KIT.av = { pax: one('pax', 'matte', 40), steer: one('steer', 'matte', 16), a: one('leaf_a', 'glass', 16), b: one('leaf_b', 'glass', 16), col: ['#4a5049', '#3a434d', '#8f8a80', '#26282b', '#5a4643', '#777a7e'].map(rgb) }; }
     if (models.driver) { KIT.driver = { g: mk('driver', models.driver.parts.map(p => ({ mesh: p.mesh, name: 'matte' })), 24, 'plain'), col: COAT.map(rgb) }; KIT.driver.g.e.plan = [0, 0, 0, 0]; }
   }
   const M = new pc.Mat4(), EU = new pc.Quat(), V3 = new pc.Vec3(), ONE = new pc.Vec3(1, 1, 1), R2D = 180 / Math.PI;
@@ -170,10 +170,11 @@
     return { looks, pram };
   }
   function* people(res, n) {
+    const BOX = new pc.BoundingBox(new pc.Vec3(0, 1, 0), new pc.Vec3(1.4, 1.25, 1.4));
     speeds = Array.from({ length: PEOPLE }, (_, i) => META[i]); const dressed = res.slice(0, PEOPLE).map(dress); for (const r of res) for (const q of r.materials) if (q.resource) Fade.one(q.resource);
     for (let i = 0; i < n; i++) {
       yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }), o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name) };
-      for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[Math.floor(i / PEOPLE) % looks.length]; Sim.peds[i].pram = pram; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); } }
+      for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[Math.floor(i / PEOPLE) % looks.length]; Sim.peds[i].pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); } }
       e.addComponent('anim', { activate: true, speed: 1 }); o.anims = {}; r.animations.forEach(a => { const t = a.resource; o.anims[(t.name || a.name).split('.')[0]] = t; }); app.root.addChild(e); crowd.push(o); e.enabled = false;
     }
   }
@@ -183,9 +184,9 @@
     if (q.on) { if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) > 3) o.a = cut ? 1 : 0; o.x = q.x; o.z = q.z; } o.a = q.on ? cut ? 1 : Math.min(1, o.a + dt * 3) : Math.max(0, o.a - dt * 3); if (!o.a && q.leave) q.held = q.leave = false; // comes and goes in a third of a second
     const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); if (e.enabled !== vis) e.enabled = vis; if (!vis) return;
     const walk = q.st === 'walk' || q.dodge > 0, want = q.clip && o.anims[q.clip] ? q.clip : walk ? (q.phone && o.anims.walkphone ? 'walkphone' : 'walk') : q.talk && q.mode === 'loop' && o.anims.talk ? 'talk' : q.phone && o.anims.phone ? 'phone' : q.mode === 'kerb' && o.anims.wait ? 'wait' : 'idle', a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, .25); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
-    const half = d > 50; a.speed = (walk ? (q.dodge > 0 ? 2.2 : q.k) : 1) * (half ? 2 : 1); a.playing = !half || ((beat + o.i) & 1) === 0; // a figure this small gets a new pose every second frame
-    const far = d * zoom > (o.far ? LOD1 : LOD2); if (o.far === undefined || cut) o.ft = +far; o.far = far; o.ft = far ? Math.min(1, o.ft + dt * 4) : Math.max(0, o.ft - dt * 4); const t = o.ft, v = o.a * (1 - Fade.band(d, GONE1, GONE2)), hi = t < 1, lo = t > 0, kh = t > 0 ? -t : v < 1 ? v || .001 : 0, kl = t < 1 ? t : v < 1 ? v || .001 : 0; if (hi !== o.lh) { o.lh = hi; for (const r of o.hi) r.enabled = hi; } if (lo !== o.ll) { o.ll = lo; for (const r of o.lo) r.enabled = lo; } if (hi && kh !== o.kh) Fade.set(o.mh, o.kh = kh); if (lo && kl !== o.kl) Fade.set(o.ml, o.kl = kl);
-    const cs = d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); if (cs !== o.cs) { o.cs = cs; for (const r of o.hi) r.castShadows = cs; for (const r of o.lo) r.castShadows = cs; } // as far as the shadow map reaches, and into the picture
+    const every = d * zoom > 46 ? 3 : d * zoom > 22 ? 2 : 1; a.speed = (walk ? (q.dodge > 0 ? 2.2 : q.k) : 1) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // a figure this small gets a new pose every second or third frame
+    const far = d * zoom > (o.far ? LOD1 : LOD2); if (o.far === undefined || cut) o.ft = +far; o.far = far; o.ft = far ? Math.min(1, o.ft + dt * 4) : Math.max(0, o.ft - dt * 4); const t = o.ft, v = o.a * (1 - Fade.band(d, GONE1, GONE2)), hi = t < 1, lo = t > 0, kh = t > 0 ? -t : v < 1 ? v || .001 : 0, kl = t < 1 ? t : v < 1 ? v || .001 : 0; if (hi !== o.lh) { o.lh = hi; for (const r of o.hi) r.enabled = hi; } const cs = d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9), on = lo || cs, ks = lo ? kl : 0; o.show = lo; if (on !== o.ll) { o.ll = on; for (const r of o.lo) r.enabled = on; } if (hi && kh !== o.kh) Fade.set(o.mh, o.kh = kh); if (on && ks !== o.kl) Fade.set(o.ml, o.kl = ks);
+    if (cs !== o.cs) { o.cs = cs; for (const r of o.lo) r.castShadows = cs; } // as far as the shadow map reaches, and into the picture
     e.setPosition(o.x, y, o.z); e.setEulerAngles(0, q.yaw * R2D + 180, 0);
   }
 
@@ -240,7 +241,7 @@
       shown += (Math.max(-1, Math.min(1, S.raw + input.key)) - shown) * Math.min(1, dt * (S.on ? 40 : 13)); const at = Math.round(shown * 200) / 4; if (was.knob !== at) { was.knob = at; knob.style.transform = `translateX(${at}%)`; } };
   }
   function unstick() { // nearest traffic lane, facing the right way
-    let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true;
+    let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true; tick++; /* seen afresh: no vehicle is half way between two levels of detail */
   }
   let snap = true, menuT = 0, cabin; const CAB = /^(steer|arm\d|needle\d)$/;
   // Browsers allow sound only from inside a finished touch, a click or a key, and phones ignore a sound engine made at any other moment (a finger going down is too early).
@@ -293,7 +294,9 @@
   // second for two seconds, or below 20 for one, take the next step down; a phone held at 30 by its battery saver is left alone. When fewer pixels did
   // not help, the processor is the brake: the pixels are given back and the steps that save its work come first. The last two steps are only for less than
   // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
-  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
+  // A phone that has shown 60 and then stays between 27 and 52 for four seconds has grown warm: an eighth fewer pixels each way, twice at most and never below
+  // 1.5 per point, which the eye hardly finds. If that does not help (the battery saver holds it at 30), they come back and the next try waits four times as long.
+  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
   function recall() { // what this phone needed the last three days it is given from the start
     try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } calm(); } catch { }
   }
@@ -303,7 +306,11 @@
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
     const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far])), px = s => s[0] === 'px';
     if (p.back) { const b = p.back; p.back = 0; if (mean > 37 && mean > p.was * .88) { g.maxPixelRatio = b; p.cpu = 1; p.left = [...p.left.filter(s => !px(s)), ['px', .75], ...p.left.filter(px)]; p.bad = 1; p.rest = .3; keep(); return; } }
-    p.good = mean < 17.8 ? p.good + 1 : 0; if (p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
+    if (mean < 18.2) p.quick = 1; if (p.wait > 0) p.wait--; p.good = mean < 17.8 ? p.good + 1 : 0;
+    if (p.from) { const b = p.from; p.from = 0; if (mean > 18.5 && mean > p.was * .9) { g.maxPixelRatio = b; p.soft--; p.wait = p.span; p.span *= 4; p.rest = .7; return; } }
+    if (p.soft && p.good > 89 && !p.ease) { p.ease++; p.soft--; p.good = 0; p.rest = .7; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .875); return; }
+    { const r = Math.min(g.maxPixelRatio, devicePixelRatio || 1), k = r * .875; p.slow = p.quick && mean > 19 && mean <= 37 ? p.slow + 1 : 0; if (p.slow > 3 && !p.wait && p.soft < 2 && k >= 1.5) { p.from = r; p.was = mean; p.soft++; p.slow = p.bad = 0; p.rest = .7; g.maxPixelRatio = k; return; } }
+    if (!p.soft && p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
     p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
     const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
     if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; calm(); keep();
@@ -330,9 +337,40 @@
     finally { for (const [m, [v, c]] of was) { m.visible = v; m.cull = c; } }
   }
 
+  // How the finished picture leaves the graphics chip. A phone's chip draws in small tiles and is fast as long as it may skip what is hidden and need not copy
+  // out what nobody reads. (1) A canvas without alpha looks cheaper but is not: Metal has no such format, so Safari shields the alpha of every single draw, and
+  // a chip that has to keep one channel of what lies underneath must shade that too, hidden walls included. So the canvas has alpha, and the last step makes it
+  // solid. (2) The depths are thrown away before the picture is put together; else four of them per pixel are copied to memory every frame.
+  function finish(dev) {
+    const gl = dev.gl, end = dev.endRenderPass, solid = new pc.BlendState(false, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.BLENDMODE_ZERO, undefined, undefined, undefined, false, false, false, true);
+    dev.endRenderPass = function (p) {
+      if (this.renderTarget === this.backBuffer) { this.setBlendState(solid); gl.clearColor(0, 0, 0, 1); this.clearColor.set(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [this.backBuffer.impl._glFrameBuffer ? gl.DEPTH_ATTACHMENT : gl.DEPTH]); }
+      return end.call(this, p);
+    };
+  }
+
+  // Lists of cars, trees and moving meshes change every frame. If a part of a buffer is sent while the chip still reads the picture before, Safari makes a new
+  // buffer and has the chip copy the rest over: some thirty times a frame, half a megabyte. So on the chip a buffer is only as long as its list is now, in
+  // steps of two, and it always goes whole.
+  function lists(gl) {
+    const send = pc.VertexBuffer.prototype.unlock;
+    pc.VertexBuffer.prototype.unlock = function (at = 0, n = this.numBytes - at) {
+      const all = this.numBytes, had = this.fits || all, end = at + n; if (!this.impl.bufferId || this.usage !== pc.BUFFER_DYNAMIC || n === all && had === all || at && end <= had) return send.call(this, at, n);
+      const size = end > had || end * 4 < had ? Math.min(all, Math.max(256, 1 << Math.ceil(Math.log2(end)))) : had, S = this.storage, B = S.buffer || S; if (!this.bytes || this.bytes.buffer !== B) this.bytes = new Uint8Array(B, S.byteOffset || 0, all);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.impl.bufferId); if (size === had) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.bytes, 0, size); else { this.fits = size; gl.bufferData(gl.ARRAY_BUFFER, this.bytes, gl.DYNAMIC_DRAW, 0, size); }
+    };
+  }
+
+  // Screens of 120 or 144 pictures a second: twice the work, a hot phone, and a pace that jumps as soon as one picture is late. On a phone every second one is
+  // left out. The clock of the screen decides, not a count: after a late picture the next one is due at once, so the steps stay even.
+  function steady() {
+    const run = app.tick, gaps = new Float64Array(24); let last = 0, ran = 0, n = 0, wait = 0;
+    app.tick = (t, x) => { gaps[n++] = t - last; last = t; if (n === 24) { n = 0; gaps.sort(); const g = gaps[6]; wait = g > 2 && g < 10 ? (Math.floor(17.3 / g) - .5) * g : 0; } if (t - ran < wait) app.requestAnimationFrame(); else { ran = t; run(t, x); } };
+  }
+
   async function boot() {
     try {
-      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
+      stage('starting graphics'); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start();
@@ -346,7 +384,7 @@
       // player: the black coupe; body, glass, lamps and four turning wheels
       player = new pc.Entity('player'); const pm = models.coupe, body = new pc.Entity('body'), probe = new Car({ ground: () => 0, surf: () => 0 }); for (let i = 0; i < 360; i++) probe.step({ steer: 0, gas: 0, brake: 1, hand: 0 }, 1 / 120); body.setLocalPosition(0, -probe.p[1], -probe.aft);
       const mats = { gloss: Look.material('gloss', { metal: true }), matte: Look.material('matte', { inside: true }), glass: Look.material('glass', { opacity: .5 }), lamps: Look.material('lamps'), brake: Look.material('lamps') }; mats.gloss.diffuse = lin('#1f242b'); mats.gloss.update(); mats.lamps.emissiveIntensity = 2.6; mats.lamps.update(); mats.brake.emissiveIntensity = .8; mats.brake.update();
-      body.addComponent('render', { meshInstances: pm.parts.filter(p => p.name !== 'wheels' && !CAB.test(p.name)).map(p => { const mi = new pc.MeshInstance(p.mesh, mats[p.name] || mats.matte); mi.castShadow = p.name === 'gloss'; return mi; }), castShadows: true }); player.addChild(body); /* the shell alone makes the shadow: what is inside it or on it adds nothing */ player.brake = mats.brake; player.glow = LAMPS.coupe;
+      body.addComponent('render', { meshInstances: pm.parts.filter(p => p.name !== 'wheels' && !CAB.test(p.name)).map(p => { const mi = new pc.MeshInstance(p.mesh, mats[p.name] || mats.matte); mi.castShadows = p.name === 'gloss'; return mi; }), castShadows: true }); player.addChild(body); /* the shell alone makes the shadow: what is inside it or on it adds nothing */ player.brake = mats.brake; player.glow = LAMPS.coupe;
       const wm = pm.parts.find(p => p.name === 'wheels').mesh, vp = [], vn = [], vc = [], ix = []; wm.getPositions(vp); wm.getNormals(vn); wm.getColors(vc); wm.getIndices(ix); const cs = vc.length / (vp.length / 3), big = vc.slice(0, 4000).reduce((a, b) => Math.max(a, b), 0) > 1.01 ? 255 : 1;
       const mat = Look.material('matte', { y: .35 }); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const WR = probe.wheels[sz < 0 ? 0 : 2].r, WX = Math.abs(probe.wheels[sz < 0 ? 0 : 2].x), WZ = (probe.wheels[sz < 0 ? 0 : 2].z + probe.aft) * sz; const w = new pc.Mesh(app.graphicsDevice), I = []; for (let i = 0; i < ix.length; i += 3) { const a = ix[i]; if (Math.sign(vp[a * 3]) === sx && Math.sign(vp[a * 3 + 2]) === sz) I.push(ix[i], ix[i + 1], ix[i + 2]); } const map = new Map(), p = [], nn = [], c = [], J = I.map(v => { if (!map.has(v)) { map.set(v, p.length / 3); p.push(vp[v * 3] - sx * WX, vp[v * 3 + 1] - WR, vp[v * 3 + 2] - sz * WZ); nn.push(vn[v * 3], vn[v * 3 + 1], vn[v * 3 + 2]); for (let q = 0; q < 4; q++) c.push(q < cs ? Math.round(vc[v * cs + q] / big * 255) : 255); } return map.get(v); }); w.setPositions(p); w.setNormals(nn); w.setColors32(new Uint8Array(c)); w.setIndices(J); w.update(); const e = new pc.Entity('w'); e.addComponent('render', { meshInstances: [new pc.MeshInstance(w, mat)], castShadows: true }); player.addChild(e); wheels.push(e); }
       cabin = Object.fromEntries(pm.parts.filter(p => CAB.test(p.name)).map(p => { const e = new pc.Entity(p.name), needle = p.name[0] === 'n', mi = new pc.MeshInstance(p.mesh, needle ? mats.lamps : mats.matte); e.addComponent('render', { meshInstances: [mi], castShadows: false }); body.addChild(e); return [p.name, e]; }));
@@ -364,7 +402,7 @@
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P); $('cash').textContent = '$' + ride.cash.toFixed(0);
       controls(); stage('warming up'); await warm(); if (INNER && !test) { stage('cabin'); await Promise.race([Cabin.load(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }); } state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
-      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
+      window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; tick++; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; if (!test && matchMedia('(pointer:coarse)').matches) steady(); window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
       if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }
   }
