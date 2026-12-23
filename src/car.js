@@ -157,7 +157,7 @@ class Car {
     this.th += Math.max(-7 * dt, Math.min((this.th < .35 ? 1.6 : as > 5 ? 4.5 : 2.6) * dt, go - this.th)); this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
     const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.engine(sp, back ? 0 : t, dt);
     if (back) { if (sp > .5) B = 9000 * t; else F = -push * m * 2.6 * Math.max(0, Math.min(1, (6.5 + sp) / 1.5)); }
-    else if (sp < -.5 && go > 0) B = 9000; else F = push * Math.min(m * 13, Math.min(610, torque(this.rpm) * (.52 + .48 * this.boost) + emotor(this.rpm)) * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? .8 : 1);
+    else if (sp < -.5 && go > 0) B = 9000; else F = push * Math.min(m * 13, Math.min(610, torque(this.rpm) * (.52 + .48 * this.boost) + emotor(this.rpm)) * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? .8 : 1) * (1 - .5 * Math.max(0, Math.min(1, this.stall * 2 - 1.4))); /* pushing against something: the control takes the drive back */
     const lift = Math.max(0, 1 - t / .12); let regen = 0; this.dragF = 0;
     if (lift > 0) { regen = lift * m * (.55 + .16 * GEARS[this.cog - 1] * Math.min(1, this.rpm / 3000)) * Math.max(.45, Math.min(1, as / 2.2)); this.dragF = regen; /* the engine brakes the rear wheels only: that is what brings the tail round */ if (as < .22) B += lift * 13000; } // engine braking, then a hold at standstill
     B += this.br * m * 14.0; this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);

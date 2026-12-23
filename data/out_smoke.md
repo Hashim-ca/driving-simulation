@@ -19,7 +19,7 @@ Kinds of number: **P** published by a maker, **S** from a study or a trade artic
 In the model:
 - Power lost in a tyre = friction force x sliding speed. A drift at 30 mph gives 90 to 110 kW on the loaded rear tyre and 40 to 50 on the other (W).
 - The skin that heats up at once is about half a millimetre: 2.27 m round, 345 mm wide, 0.85 kJ/K (W). Half of 100 kW warms it by some 60 degrees a second, less what it passes on.
-- In the contact patch it is hotter for a few thousandths of a second. The mean of it works out at about 1.5 degrees for each kW; the stones of the road touch only part of the rubber, so 3 degrees for each kW are used (E).
+- In the contact patch it is hotter for a few thousandths of a second. The mean of it works out at about 1.5 degrees for each kW; the stones of the road touch only part of the rubber, so 3.4 degrees for each kW are used (E).
 - Together: first haze after about half a second of a good slide, thick smoke after one to two, none from a launch (10 to 13 kW) or from ABS (3 to 13 kW).
 
 ## Wheelspin, traction control, ABS
