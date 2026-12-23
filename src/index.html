@@ -71,6 +71,7 @@ h1{position:absolute;left:max(24px,env(safe-area-inset-left));top:calc(var(--t) 
 #ped button::before{content:"";position:absolute;left:50%;top:16px;width:30px;height:20px;margin-left:-15px;opacity:.42;background:radial-gradient(circle at 5px 5px,currentColor 1.7px,#0000 2.3px) 0 0/10px 10px}#ped #gas::before{height:50px}
 #ped button.on{background:#fff;color:#101416}#ped #brake.on{background:var(--hot);color:#101416}
 .moving #tools{opacity:.72}.moving #wheel,.moving #ped{opacity:.8}
+body.seat #dash{display:none}
 body.ride #steer,body.ride #ped,body.ride #dash,body.ride #card,body.ride #street{display:none}
 #toast{position:absolute;left:50%;top:calc(var(--t) + 196px);transform:translate(-50%,-6px);background:var(--glass);border-radius:18px;padding:12px 20px 13px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;width:max-content;max-width:min(86vw,420px)}#toast.on{opacity:1;transform:translate(-50%,0)}#tA{font-weight:600;font-size:24px;line-height:1.12;font-variant-numeric:tabular-nums}#tB{font-size:16px;line-height:1.3;margin-top:3px;color:#dfe5e8;text-wrap:balance}#tB:empty{display:none}
 @media (orientation:portrait){#dash{left:calc(50vw - 13px)}#mph{font-size:58px}#dash small{margin-top:9px}#dash i{width:78px}}
