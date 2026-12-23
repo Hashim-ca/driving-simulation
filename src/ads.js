@@ -244,7 +244,7 @@ const Ads = {}; window.Ads = Ads;
         const cy = cos(s.yaw), sy = sin(s.yaw), cp = cos(s.pitch || 0), sp = sin(s.pitch || 0), put = (o, x, y, z) => { const v = y * cp - z * sp, w = y * sp + z * cp; f[o] = s.x + x * cy + w * sy; f[o + 1] = s.y + v; f[o + 2] = s.z - x * sy + w * cy; };
         for (const [at_, k] of id) { const [ax, out, mid, y0, y1, w] = L_[at_], g_ = out > 0 ? 1 : -1, cell = (d, a0, a1, u, col) => { if (n >= cap) return; for (let i = 0; i < 4; i++) { const o = (n * 4 + i) * 7, [a, t] = corner[i], y = t ? y1 : y0, m = a < 0 ? a0 : a1; ax === 'x' ? put(o, out + g_ * d, y, mid - g_ * m) : put(o, mid + g_ * m, y, out + g_ * d); const h_ = o * 4 + 12; if (ax === 'x') { b[h_] = 127 * g_ * cy; b[h_ + 1] = 0; b[h_ + 2] = -127 * g_ * sy; } else { b[h_] = 127 * g_ * sy; b[h_ + 1] = 0; b[h_ + 2] = 127 * g_ * cy; } f[o + 4] = a < 0 ? u[0] : u[2]; f[o + 5] = t ? u[3] : u[1]; c[o + 6] = col; } n++; };
           if (w / (y1 - y0) > 4) { cell(0, -w / 2, w / 2, CELL['@s' + k], paper); continue; } const v = Math.min(w, (y1 - y0) * 2.72) / 2; if (v * 2 < w - .02) cell(0, -w / 2, w / 2, CELL['@dot'], ground[k]); cell(.006, -v, v, CELL['@v' + k], paper); } };
-      for (const s of Sim.cars) draw(s); for (const s of still) draw(s); mesh.primitive[0].count = n * 6; mi.visible = n > 0; if (n) vb.unlock(); Ads.riding = n;
+      for (const s of Sim.cars) draw(s); for (const s of still) draw(s); mesh.primitive[0].count = n * 6; mi.visible = n > 0; if (n) vb.unlock(0, n * 112); Ads.riding = n;
     }); return mi;
   };
   const movers = (root, cloth, mr) => {
