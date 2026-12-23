@@ -1,5 +1,22 @@
 # AI advertising in the game (compiled 2026-12-22)
 
+## Real companies, at the wish of the game's owner (22 December, 22:39)
+Name in ordinary open lettering of ours, on grounds and colours that are not theirs, and one plain line taken from what the company's own site says. No logo, mascot, slogan, number or customer. The owner works at Sixtyfour. This is not advertising the companies ordered, and none was asked.
+
+| Name | Line in the game | Source, read 22 December 2026 |
+|---|---|---|
+| Sixtyfour | AI agents that research people and companies | [S] https://www.sixtyfour.ai/ |
+| Devin | The autonomous software engineer | [S] https://devin.ai/ |
+| Cognition | The applied AI lab that makes Devin | [S] https://cognition.com/ |
+| Pylon | Customer support for B2B teams | [S] https://www.usepylon.com/ |
+| Judgment Labs (spelled so on its site) | Monitoring for AI agents | [S] https://judgmentlabs.ai/ |
+| PostHog | Product analytics and session replay | [S] https://posthog.com/ |
+| Delve | Automated compliance: SOC 2, HIPAA, GDPR | [S] https://delve.co/ |
+| Greptile | AI code review | [S] https://www.greptile.com/ |
+
+Where: wind screens of the light-rail platforms (Brannan, 2nd and King, 4th and King), shelters and kerbside cases (one side each), the three columns and the trailer on the Embarcadero, the column and the roof board at Caltrain, the side wall at 3rd and Townsend (Sixtyfour above, PostHog below), the roof at the Embarcadero and Brannan (Delve, Pylon), three pasted rows (4th, 3rd, Townsend), and the sides and rears of buses, box trucks and step vans, standing ones too. Satire is kept off all of these.
+
+## The rest is satire about invented companies
 What `src/ads.js` is based on, and the full text of every advertisement. Tags as in `out_culture.md`: [S] web source opened, [T] only a search result's title seen, [D] data in this folder, [A] assumption. Everything is paraphrased.
 
 ## How it looks in the city now
@@ -17,14 +34,14 @@ What `src/ads.js` is based on, and the full text of every advertisement. Tags as
 | 466 Brannan, two stacked | 2 prints | survey, July 2026 photo |
 | 574 3rd, roof | 1 | survey, `heroes_third.js` |
 | 539 Bryant, V on the roof | 2 | survey, OpenStreetMap, `heroes_fourth.js` |
-| 3rd and Townsend, side wall over the corner shops | 2 | photos of 2016 (KartaView), sign seller's list |
+| 3rd and Townsend, side wall over the corner shops | 2, real names | photos of 2016 (KartaView), sign seller's list |
 | Roof at Bryant and the bridge ramp, steel lattice | 2 | OpenStreetMap 2021, photos of 2016 and 2019. The second face and the height are guesses |
 | Beyond the freeway at the end of 2nd | 1 | wall prints are sold near there (sign seller's list); this place and its steel are guesses |
 | Roof north of Bryant at 4th | 1 | the features list in `buildings.js` |
 | King by 3rd, column | 1 | OpenStreetMap 2023 |
-| 4th and King station | 1 on the roof | the station sells digital screens (sign seller's list); a roof board is a guess |
-| Shelter panels | one side of each | `street.js`, `posters.js` |
-| Eight more columns, a trailer on the Embarcadero, seven side walls, two roofs, pasted rows, bus sides, the plane | - | [A] usual kinds of place, not documented for these spots |
+| 4th and King station | 1 on the roof, both sides, real names | the station sells digital screens (sign seller's list); a roof board is a guess |
+| Shelter and case panels | one side of each, real names | `street.js`, `posters.js` |
+| Seven more columns, a trailer on the Embarcadero, six side walls, two roofs, pasted rows, fence banners, vehicle sides, the plane | - | [A] usual kinds of place, not documented for these spots |
 
 Sign seller's list: https://www.alluvitmedia.com/inventory/94107.php . The city keeps a map of its licensed signs (https://sfplanning.org/resource/general-advertising-sign-map), but its data service asks for a login, so it was not used. NPR's piece on the boards is closed to automatic reading.
 
@@ -84,7 +101,7 @@ Pen or paint added by a passer-by is given after "scrawl".
 43. **Carbonbased**: WANTED: someone to turn it off and on again / Must have hands.
 44. **a person with a brush**: my rent raised a SERIES C / painted by hand, by me
 
-### Bus sides
+### Fence banners
 45. **no name, of course**: Honk if you’re in stealth.
 46. **Weigh & Byte**: Fresh tokens, $2/lb
 47. **beigely**: Temperature zero. Personality also zero.
