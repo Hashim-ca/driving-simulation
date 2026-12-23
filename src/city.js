@@ -57,7 +57,7 @@ const City = {};
     B.quad(P(-X, sy, Z), P(X, sy, Z), P(X, sy, -Z), P(-X, sy, -Z), top);
   };
   const cyl = (B, a, b, r0, r1, n, col, cap = true) => {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, w = d.map(v => v / l);
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), w = l > 1e-6 ? d.map(v => v / l) : [0, 1, 0]; // a flat ring has no length
     const t = Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
     let u = [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
     const q = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], s = B.p.length / 3;
@@ -220,6 +220,8 @@ const City = {};
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
     for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(facade(p, w)), n = Tex.facadeNrm && Tex.facadeNrm(p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
     yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;
+    // two surfaces in one plane: the windowed one wins over the bare wall, lettering over both. Three steps of the depth buffer, nothing anybody could see
+    for (const n in mats) { const k = n === 'text2glass' ? 4 : /^text/.test(n) ? 3 : /^f_.*_(curtain|grid)$|^ground$/.test(n) ? 2 : /^hero|^shop$|^groundb$|^f_.*_(punched|ribbon)$/.test(n) ? 1 : 0; if (k && !mats[n].depthBias) mats[n].depthBias = -3 * k; }
     for (const [mi, n] of made) mi.material = mats[n];
     for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
     if (window.Tech) Tech.finish(tex, std, root); if (window.Lots) Lots.finish(tex, std, root); if (window.Posters) Posters.finish(std, root); if (window.Art) Art.finish(std, root); if (window.Ads) Ads.finish(std, root);
