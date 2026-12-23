@@ -19,6 +19,7 @@ The cloud browser was stopped during the first round of street pictures and not 
 | Bryant 449, 457 and 2 Jack London Alley (B102, B114, B104) | ordinary; 457 without windows | olive box, black-green Victorian, brick with round gable | KV 556630046 to 556630054 | Nov 2019 |
 | Two mast arms over Bryant | missing | "2nd St", "Bay Bridge", carpool hours | KV 556630058, 556630070 | Nov 2019 |
 | Homes over 701 2nd | pale, 5 storeys on the 16-storey tower, second tower and south wing missing | taupe, ribs, white bays, balconies, both towers | KV 556695262, 556706742, 556706770 | Nov 2019 |
+| 601-615 2nd, Public Storage, the 2nd Street side (B160) | eight even columns of windows, no bay | four columns, fire escape by the corner, deep covered bay with barred windows and green door, bare brick to the south | KV 556695202, 556695206, 556695210; office door: publicstorage.com | Nov 2019, places about 1 m |
 
 Compared on 2nd Street at ten places from Bryant to Townsend with KV sequence 2057142 (November 2019) and otherwise right: storeys, colours and order of the houses agree. The wooden poles seen there in 2019 stay out: the wires on 2nd Street went underground in 2021 (sfcta.org, celebrating completion of the Second Street project, March 2021). That page does not name the poles; that they are gone is concluded from it.
 
