@@ -35,7 +35,7 @@
 | `lots.js`, `lots_data.js` | Parking lots and garage entrances |
 | `plants.js` | Trees, palms, shrubs, grass |
 | `animals.js`, `trains.js`, `water.js`, `sky.js` | What their names say |
-| `smoke.js` | Exhaust vapour of the player and traffic, tire smoke |
+| `smoke.js` | Tyre smoke, exhaust vapour of the player and traffic, their shadows (one draw); rubber on the road (one more). `smoke_puffs.js` holds the four puffs, made by `scripts/smoke/bake.py` |
 | `look.js` | Car paint, glass and lamps, and the moving picture of the street they mirror |
 | `cabin.js` | The inside of the player's car in the driver's-seat view: materials, sun patches, hands, screens, the driver's head. Loads after the first picture |
 | `edge.js` | The purple wall at the end of the map |
