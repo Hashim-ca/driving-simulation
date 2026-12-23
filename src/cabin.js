@@ -95,14 +95,14 @@ const Cabin = {}; window.Cabin = Cabin;
         rough = clamp(rough + (0.5 - t.z) * 0.12 * m.y, 0.05, 1.0);
       }
       vec3 lm = texture(cb_light, vL).rgb; lm *= lm; float open = lm.r + lm.g + lm.b;
-      vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * open * 0.4); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
+      vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * (open * 0.4 + 1e-4)); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
       float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
       if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = cbShadow(vP + g * 0.0035, 0.0012);
       vec3 dif = al * (1.0 - metal) * cave, c;
-      if (sp == 3) { vec3 w = vec3(0.42, 0.20, 0.12); c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * max(vec3(0.0), (nl + w) / (1.0 + w)) * mix(vec3(sh), vec3(1.0), 0.0)); }
+      if (sp == 3) { dif *= vec3(0.84, 0.76, 0.72); vec3 w = vec3(0.42, 0.20, 0.12); c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * max(vec3(0.0), (nl + w) / (1.0 + w)) * mix(vec3(sh), vec3(1.0), 0.0)); }
       else c = dif * (amb + sun * max(nl, 0.0) * sh);
       c += k.z * al * pow(1.0 - nv, 2.5) * (amb * 1.6 + sun * sh * 0.35); // the pile of velvet and wool catches the light edge-on
       vec3 F0 = mix(vec3(0.04) * k.x, al, metal), r = reflect(-V, n); vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; vec3 F = F0 * ab.x + ab.y * k.x;
