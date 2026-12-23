@@ -362,6 +362,14 @@
     finally { for (const [m, [v, c]] of was) { m.visible = v; m.cull = c; } for (const e of off) e.enabled = false; }
   }
 
+  // Which solid things are drawn first. A graphics chip can skip what is hidden only if whatever hides it came earlier, and a phone's chip only as long as nothing before it had holes
+  // (discard, coverage): so the player's car, then walls, then the ground, then things whose edges dissolve or have cut-outs, leaves last (plants.js). The engine would begin with those.
+  // Higher buckets come first; the engine's own is 127 and whoever has chosen another keeps it.
+  function order() {
+    const holes = new Map(), pierced = m => { let v = holes.get(m); if (v === undefined) { v = m.alphaTest > 0 || m.alphaToCoverage || m.shaderChunks && [...m.shaderChunks.glsl.values()].some(s => /\bdiscard\b/.test(s)); holes.set(m, v); } return v; };
+    const go = (e, k) => { if (e === player) k = 220; else if (e.name === 'cabin') k = 230; /* from the seat it hides most of the car's own body */ else if (e.name === 'ground') k = 120; else if (e.name === 'plants') return; if (e.render) for (const mi of e.render.meshInstances) if (mi.drawBucket === 127 && !mi.transparent) mi.drawBucket = pierced(mi.material) ? k > 200 ? k - 10 : 90 : k === 220 && mi.material === player.paint ? 222 : k; for (const c of e.children) go(c, k); }; go(app.root, 150);
+  }
+
   // How the finished picture leaves the graphics chip. A phone's chip draws in small tiles and is fast as long as it may skip what is hidden and need not copy
   // out what nobody reads. (1) A canvas without alpha looks cheaper but is not: Metal has no such format, so Safari shields the alpha of every single draw, and
   // a chip that has to keep one channel of what lies underneath must shade that too, hidden walls included. So the canvas has alpha, and the last step makes it
@@ -429,7 +437,7 @@
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       try { const [t, x, z, yaw] = JSON.parse(sessionStorage.getItem('soma.place')); if (!test && Date.now() - t < 18e5 && [x, z, yaw].every(Number.isFinite)) car.reset(x, z, yaw); } catch { } /* where the car stood when the phone closed the page, see index.html */ window.PLACE = () => state === 'drive' && [car.p[0], car.p[2], car.yaw];
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P); $('cash').textContent = '$' + ride.cash.toFixed(0);
-      controls(); stage('warming up'); await warm(); if (INNER && !test) { stage('cabin'); await Promise.race([Cabin.load(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }); } state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
+      controls(); stage('warming up'); await warm(); { const load = Cabin.load; Cabin.load = () => load().then(v => { order(); return v; }); } if (INNER && !test) { stage('cabin'); await Promise.race([Cabin.load(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }); } order(); state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); $('bar').style.width = '100%'; $('msg').textContent = 'Ready'; document.body.className = 'menu';
       window.SOMA = { app, car, P, Sim, City, ride, spots, cam, start, frame, input, groups, set mode(v) { camMode = v; snap = true; }, tp(x, z, y) { car.reset(x, z, y); snap = true; tick++; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; City.kit = null; City.release(app, test); if (!test) recall(); pace.full = ratio; app.graphicsDevice.maxPixelRatio = Math.min(ratio, pace.px || 9); app.resizeCanvas(); app.autoRender = !test; if (!test && matchMedia('(pointer:coarse)').matches) steady(); window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
       if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }

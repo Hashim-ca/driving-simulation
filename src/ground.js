@@ -26,10 +26,12 @@ const Ground = {}; window.Ground = Ground;
     }
   };
   const cellAt = (x, z) => clamp((z - G.z0) / G.s | 0, 0, G.m - 2) * G.n + clamp((x - G.x0) / G.s | 0, 0, G.n - 2);
+  // efficiency: no small functions made on the way. This runs hundreds of times a frame (every wheel, foot and paw), and they were a sixth of all garbage
+  const corner = (k, i, j, fine, p, r, q) => { const D = G.d; if (fine) return F2.d[(((G.z0 + j * G.s - F2.z0) / 2 | 0) + r) * F2.n + ((G.x0 + i * G.s - F2.x0) / 2 | 0) + p] * 100; p /= q; r /= q; return (D[k] * (1 - p) + D[k + 1] * p) * (1 - r) + (D[k + G.n] * (1 - p) + D[k + G.n + 1] * p) * r; };
   const ht = (x, z) => { // height of the drawn triangles
-    const k = cellAt(x, z), i = k % G.n, j = k / G.n | 0, q = sub[k], s = G.s / q, u = (x - G.x0 - i * G.s) / s, w = (z - G.z0 - j * G.s) / s, a = clamp(u | 0, 0, q - 1), b = clamp(w | 0, 0, q - 1), D = G.d, A = D[k], B = D[k + 1], E = D[k + G.n], F = D[k + G.n + 1];
-    const fine = inFine(i, j); const at = (p, r) => { if (fine) return F2.d[(((G.z0 + j * G.s - F2.z0) / 2 | 0) + r) * F2.n + ((G.x0 + i * G.s - F2.x0) / 2 | 0) + p] * 100; p /= q; r /= q; return (A * (1 - p) + B * p) * (1 - r) + (E * (1 - p) + F * p) * r; }, fu = u - a, fw = w - b, y0 = at(a, b + 1), y1 = at(a + 1, b); // the diagonal runs from (0, 1) to (1, 0)
-    return (fu + fw <= 1 ? (() => { const o = at(a, b); return o + (y1 - o) * fu + (y0 - o) * fw; })() : (() => { const o = at(a + 1, b + 1); return o + (y0 - o) * (1 - fu) + (y1 - o) * (1 - fw); })()) / 100;
+    const k = cellAt(x, z), i = k % G.n, j = k / G.n | 0, q = sub[k], s = G.s / q, u = (x - G.x0 - i * G.s) / s, w = (z - G.z0 - j * G.s) / s, a = clamp(u | 0, 0, q - 1), b = clamp(w | 0, 0, q - 1), fine = inFine(i, j), fu = u - a, fw = w - b;
+    const y0 = corner(k, i, j, fine, a, b + 1, q), y1 = corner(k, i, j, fine, a + 1, b, q), up = fu + fw <= 1, o = up ? corner(k, i, j, fine, a, b, q) : corner(k, i, j, fine, a + 1, b + 1, q); // the diagonal runs from (0, 1) to (1, 0)
+    return (up ? o + (y1 - o) * fu + (y0 - o) * fw : o + (y0 - o) * (1 - fu) + (y1 - o) * (1 - fw)) / 100;
   };
   Ground.height = ht; // road surface exactly as drawn (within 2 cm of City.h where wheels go)
   const nrm = (x, z) => { const k = cellAt(x, z), n = G.n; if (inFine(k % n, k / n | 0)) { const a = City.h(x - 1, z) - City.h(x + 1, z), b = City.h(x, z - 1) - City.h(x, z + 1), l = Math.hypot(a, 2, b); return [a / l, 2 / l, b / l]; } const u = clamp((x - G.x0) / G.s - k % n, 0, 1), w = clamp((z - G.z0) / G.s - (k / n | 0), 0, 1), L = f => (f[k] * (1 - u) + f[k + 1] * u) * (1 - w) + (f[k + n] * (1 - u) + f[k + n + 1] * u) * w, a = L(gx), b = L(gz), l = Math.hypot(a, 1, b); return [a / l, 1 / l, b / l]; };

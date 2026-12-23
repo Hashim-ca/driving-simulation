@@ -80,9 +80,16 @@ def stepvan(food=False):
     if not food:
         S.poly([(1.40, 1.40), (1.40, 1.62), (-3.7, 2.30), (-3.7, 1.95)], lin('#e3a13a'), 0, lo=True); S.poly([(1.40, 1.68), (1.40, 1.74), (-3.7, 2.48), (-3.7, 2.38)], lin('#f1eee4'), 0, lo=True)
         if hi(): [S.gap([(f, 1.12), (f, 2.68)], w=.011) for f in (.3, -.8, -1.9, -3.0)]
-    else: S.side(1.40, -3.40, .75, 1.05, lin('#f1eee4'), 0, lo=True); S.poly([(1.0, 1.12), (1.3, 2.68), (.9, 2.68), (.6, 1.12)], lin('#f1eee4'), 0, lo=True, where=-1)
-    S.end(.78, 2.66, -.80, .80, dim(rub, .92), .03, rear=True, lo=True)
-    if hi(): [S.end(h, h + .014, -.78, .78, STEEL, 0, rear=True) for h in np.arange(1.0, 2.6, .24)]
+    else: S.side(1.40, -3.40, .75, 1.05, lin('#f1eee4'), 0, lo=True); S.side(1.40, -3.40, 2.44, 2.68, lin('#c8452f'), 0, lo=True, where=-1); S.poly([(1.0, 1.12), (1.28, 2.42), (.92, 2.42), (.64, 1.12)], lin('#f1eee4'), 0, lo=True, where=-1)
+    if not food:
+        S.end(.78, 2.66, -.80, .80, dim(rub, .92), .03, rear=True, lo=True)
+        if hi(): [S.end(h, h + .014, -.78, .78, STEEL, 0, rear=True) for h in np.arange(1.0, 2.6, .24)]
+    else:                                                      # a kitchen's back: two doors in the paint of the truck, one window, bottles of gas, a ladder to the roof; blinds and vents on the road side
+        cr, dk = lin('#f1eee4'), lin('#2b2f31'); S.end(.75, 1.05, -.98, .98, cr, 0, rear=True, lo=True); S.end(2.44, 2.70, -.92, .92, lin('#c8452f'), 0, rear=True, lo=True)
+        S.end(1.62, 2.26, .10, .66, GASKET, .05, rear=True, lo=True); S.end(1.67, 2.21, .15, .61, GLASS, .04, rear=True, lo=True); S.end(1.40, 2.28, -.62, -.12, INK, .02, rear=True, lo=True)
+        if hi(): S.end(.70, 2.36, -.012, .012, GASKET, 0, rear=True); [S.end(h, h + .016, -.79, .79, GASKET, 0, rear=True) for h in (.70, 2.36)]; [S.end(2.14 - i * .11, 2.165 - i * .11, -.56, -.20 - .08 * (i % 3), WHITE if i else lin('#e3a13a'), 0, rear=True) for i in range(6)]; [S.end(h, h + .10, v, v + .05, STEEL, 0, rear=True) for h in (1.0, 2.0) for v in (-.76, .71)]
+        S.side(-1.55, -2.75, 1.36, 2.30, dk, .03, where=-1, lo=True); S.side(.10, -1.10, 1.50, 2.22, GASKET, .05, where=-1, lo=True); S.side(.04, -1.04, 1.56, 2.16, GLASS, .04, where=-1, lo=True)
+        if hi(): [S.side(-1.60, -2.70, 1.42 + i * .11, 1.47 + i * .11, GREY, 0, where=-1) for i in range(8)]; S.gap([(1.20, .52), (1.20, 2.62)], where=-1); S.gap([(-2.95, .75), (-2.95, 2.66)], where=-1)
     S.end(.44, .60, -1, 1, TRIM, 0, rear=True, lo=True, part=mt); m = S.done(.78)
     axle(m, 2.62, .90, .385, .23); axle(m, -2.12, .90, .385, .23, True); mirrors(m, 1.03, 2.62, 1.90); wipers(m, S, 1.50, 1.62)
     cb(m, (0, -3.56, .50), (1.9, .16, .08), TRIM, .02, mt); tail(m, -3.515, 1.05, .93); cb(m, (0, 0, .50), (1.3, 5.2, .22), BLACK, 0, mt)
@@ -94,6 +101,7 @@ def stepvan(food=False):
         for i in range(n):
             a, z = f0 + .08 + (f1 - f0 - .16) * i / n, f0 + .08 + (f1 - f0 - .16) * (i + 1) / n; col = lin('#c8452f') if i % 2 else lin('#f1eee4'); q = [(c[0][0], a, c[0][1]), (c[0][0], z, c[0][1]), (c[1][0], z, c[1][1]), (c[1][0], a, c[1][1])]; pane(m, mt, q, col); pane(m, mt, q[::-1], dim(col, .6)); v = [(c[1][0], a, c[1][1]), (c[1][0], z, c[1][1]), (c[1][0], z, c[1][1] - .16), (c[1][0], a, c[1][1] - .16)]; pane(m, mt, v, col); pane(m, mt, v[::-1], dim(col, .6))
         if Q: [tb(m, [(x, f, 1.95), (x + .86, f, 2.58)], .012, GREY, 5) for f in (f0 - .05, f1 + .05)]
+        for v in (-.62, -.30): lt(m, [(0, .02), (.02, .13), (.46, .13), (.54, .06), (.60, .05)], 12, lin('#d9dbd8'), lambda P, v=v: np.stack([v + P[:, 1], -3.68 + P[:, 2], P[:, 0] + .56], 1)) # two bottles of gas on the bumper
         cb(m, (x + .01, 1.32, 1.92), (.03, .42, .70), INK, .01, mt); hi() and [cb(m, (x + .028, 1.32, 2.12 - i * .09), (.004, .30 if i % 3 else .20, .022), WHITE, 0, mt) for i in range(6)]
         for f, r in ((-.4, .20), (-1.6, .16)): lt(m, [(0, r), (.30, r), (.33, r * 1.3), (.40, r * 1.3), (.46, 0)], 12, ALU, lambda P, f=f: np.stack([P[:, 1], f + P[:, 2], P[:, 0] + 2.93], 1))
         cb(m, (0, .9, 3.05), (1.0, .8, .22), WHITE, .05)

@@ -39,19 +39,15 @@ const Light = {}; window.Light = Light;
     #define LT_DECL
       uniform sampler2D lt_g; uniform highp sampler3D lt_w; uniform vec4 lt_gr; uniform vec4 lt_wr; uniform vec3 lt_sky; uniform vec3 lt_sun; float ltPane = 0.0; float ltOpen = 1.0; vec3 ltBack = vec3(0.0); vec4 ltC = vec4(0.0);
       vec2 ltAt(vec3 p, vec3 n, float h) {
-        vec2 g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg, w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; g = mix(g, g * g, 0.55) * vec2(1.42, 0.62); w = mix(w, w * w, 0.66) * vec2(1.38, 0.54); // not quite the square: an eye in the shade opens
+        vec2 g = vec2(0.0), w = vec2(0.0); if (abs(n.y) > 0.1) g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg; if (n.y < 0.996) w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; /* efficiency: upright walls do without the ground's picture, level ground without the walls': either counts for less than a hundredth there */ g = mix(g, g * g, 0.55) * vec2(1.42, 0.62); w = mix(w, w * w, 0.66) * vec2(1.38, 0.54); // not quite the square: an eye in the shade opens
         vec2 u = mix(g, vec2(max(g.x, 1.05), g.y * 0.6), smoothstep(0.8, 16.0, h)), d = vec2(w.x * 0.22, w.y * 0.8 + g.y * 0.3); return mix(w, n.y > 0.0 ? u : d, n.y * n.y);
       }
       float skyOpen(vec3 p, vec3 n) { vec2 e = ltAt(p, n, p.y - skyCity(p, n).a - 0.15); return min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); }
-      vec3 cityLight(vec3 p, vec3 n) {
-        #ifdef LT_WEATHER
-          vec4 c = ltC;
-        #else
-          vec4 c = skyCity(p, n);
-        #endif
-        float h = p.y - c.a - 0.15; vec2 e = ltAt(p, n, h); e *= 1.0 - 0.45 * (1.0 - abs(n.y)) * exp(-6.0 * max(h, 0.0)); // the last hand's breadth above the pavement
+      vec3 cityLightAt(vec3 p, vec3 n) { // ltC, the city map at this spot, has been read
+        vec4 c = ltC; float h = p.y - c.a - 0.15; vec2 e = ltAt(p, n, h); e *= 1.0 - 0.45 * (1.0 - abs(n.y)) * exp(-6.0 * max(h, 0.0)); // the last hand's breadth above the pavement
         ltOpen = mix(0.22, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 b = lt_sun * e.y * vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4)); ltBack = b * 1.25 * (1.0 - ltOpen); ltOpen *= 1.0 - ltPane; ltBack *= 1.0 - ltPane; /* a window pane brings its own mirror image, see ltWindow */ return lt_sky * e.x + b; // ltBack: what a pane sees instead of the sky, the walls across the street
       }
+      vec3 cityLight(vec3 p, vec3 n) { ltC = skyCity(p, n); return cityLightAt(p, n); }
     #endif`;
 
   // ---------- weather. Runs at the end of getAlbedo, so it can be added to any material
@@ -121,9 +117,9 @@ const Light = {}; window.Light = Light;
           #if LT_KIND == 3
             vec2 f = vec2(u / 2.44 + st, h / 1.22), d = abs(fract(f) - 0.5); d = (0.5 - d) * vec2(2.44, 1.22); vec2 b = abs(abs(fract(f) - 0.5) - vec2(0.28, 0.22)) * vec2(2.44, 1.22); m *= 1.0 + (ltHash(floor(f)) - 0.5) * 0.10; m *= 1.0 - 0.34 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, min(d.x, d.y))) * min(1.0, 0.012 / jw); m *= 1.0 - 0.55 * (1.0 - smoothstep(0.014, 0.022 + px, length(b))) * (1.0 - smoothstep(0.01, 0.03, px));
           #elif LT_KIND == 2
-            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.055; if (st > 0.25) m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.014 / jw);
+            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.014 / jw);
           #endif
-          vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.90, 0.905, 0.92) : vec3(1.07, 1.06, 1.045), in_ * step(0.45, fract(k * 37.0)));
+          vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.85, 0.86, 0.88) : vec3(1.09, 1.075, 1.05), in_ * step(0.45, fract(k * 37.0)));
         }` : ''}
         // tags that the city painted over, never quite in the right colour
         if (h < 3.0 && side > 0.5) { float id = floor(u / 4.3), r = ltHash(vec2(id, floor(dot(p.xz, n.xz) * 0.25) + 5.0)); if (r > 0.60) { float r2 = fract(r * 71.3), r3 = fract(r * 317.7); vec2 c = vec2((id + 0.3 + 0.4 * r2) * 4.3, 1.0 + 0.45 * r3), b = vec2(0.45 + 0.8 * r3, 0.28 + 0.40 * r2), o = abs(vec2(u, h) - c) - b + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05; float in_ = 1.0 - smoothstep(-0.02, 0.03, max(o.x, o.y)); vec3 coat = LT_KIND == 1 ? vec3(0.155, 0.085, 0.066) * (0.75 + 0.7 * r2) : wall * mix(vec3(0.74, 0.76, 0.80), vec3(1.16, 1.14, 1.08), r2); wall = mix(wall, coat, in_ * (LT_KIND == 1 ? 0.86 : 0.9)); m = mix(m, 1.0, in_ * 0.5); } }
