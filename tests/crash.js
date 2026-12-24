@@ -18,6 +18,8 @@ const T = { // name: obstacle, start [x, z, yaw], mph, what the driver does (t =
   'corner into a pole, 25 mph': [{ post: [[.72, 0, .15, 2]] }, [0, 8, 0], 25, () => ({})],
   'side swipe of a parked car, 25 mph': [{ cars: [{ x: 1.75, z: -6 }] }, [0, 6, -.06], 25, () => ({ gas: .2 })],
   'into the back of a car at 10 mph, 25 mph': [{ cars: [{ x: .3, z: -4, v: 4.47 }] }, [0, 6, 0], 25, () => ({})],
+  'struck from behind while standing, 10 mph': [{ cars: [{ x: .2, z: 8, v: 4.47 }] }, [0, 0, 0], 0, () => ({ brake: 1 })],
+  'tail touched at an angle, both at 25 mph': [{ cars: [{ x: 2.0, z: 2.2, v: 11.6, yaw: .13 }] }, [0, 0, 0], 25, () => ({ gas: .15 })],
   'kerb at 20 degrees, 20 mph': [{ kerb: (x, z) => x > 2 ? .15 : 0 }, [0, 4, -.35], 20, () => ({ gas: .15 })],
   'nose into a passing train': [{ cars: [{ type: 'lrv', x: 0, z: 0, yaw: PI / 2, v: 6.7 }] }, [2, 6, 0], 8, () => ({})],
   'scrape along a wall, 30 mph': [{ seg: [[1.6, 60, 1.6, -200, 0]] }, [0, 40, -.05], 30, () => ({ gas: .3, steer: -.12 })],
@@ -29,8 +31,8 @@ function run(name, out) {
   let t0 = -1, was = c.v.slice(), y0 = 0, spd0 = 0; const K = c.knock || 0, R = { pk: 0, stop: 0, reb: 0, yawR: 0, yaw: 0, P: [], Q: [], after: 0 };
   for (let i = 0; i < 8 * 120; i++) {
     const t = t0 < 0 ? -1 : i * DT - t0; c.save(); c.step({ steer: 0, gas: 0, brake: 0, ...drive(t) }, DT); W.step(); const a = hypot(c.v[0] - was[0], c.v[2] - was[2]) / DT / 9.81;
-    if (t0 < 0 && (c.hit > .02 || ob.kerb && c.wheels.some(w => w.jolt > .1))) { t0 = i * DT; y0 = c.yaw; spd0 = hypot(was[0], was[2]); R.dir = [was[0] / spd0, was[2] / spd0]; }
-    const t1 = t0 < 0 ? -1 : i * DT - t0; if (t1 >= 0) { const v = c.v[0] * R.dir[0] + c.v[2] * R.dir[1]; R.pk = max(R.pk, a); if (!R.stop && v < .1 * spd0) R.stop = t1 + DT; if (t1 < .6) R.reb = min(R.reb, v); R.yawR = max(R.yawR, abs(c.o[1])); if (t1 < 2.5) { R.P.push(c.pitch); R.Q.push(c.roll); } if (t1 < 1.5) { R.yaw = (c.yaw - y0) * D; R.after = hypot(c.v[0], c.v[2]); } }
+    if (t0 < 0 && (c.hit > .02 || ob.kerb && c.wheels.some(w => w.jolt > .1))) { t0 = i * DT; y0 = c.yaw; spd0 = hypot(was[0], was[2]); R.dir = spd0 > .1 ? [was[0] / spd0, was[2] / spd0] : [0, -1]; }
+    const t1 = t0 < 0 ? -1 : i * DT - t0; if (t1 >= 0) { const v = c.v[0] * R.dir[0] + c.v[2] * R.dir[1]; R.pk = max(R.pk, a); if (!R.stop && spd0 > .1 && v < .1 * spd0) R.stop = t1 + DT; if (t1 < .6) R.reb = min(R.reb, v); R.yawR = max(R.yawR, abs(c.o[1])); if (t1 < 2.5) { R.P.push(c.pitch); R.Q.push(c.roll); } if (t1 < 1.5) { R.yaw = (c.yaw - y0) * D; R.after = hypot(c.v[0], c.v[2]); } }
     if (out) out(t1, c, a, W); was = c.v.slice(); if (t1 > 3) break;
   }
   R.v0 = spd0; R.n = (c.knock || 0) - K; return R;
