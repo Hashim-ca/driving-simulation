@@ -66,7 +66,7 @@ const Light = {}; window.Light = Light;
       else c = mix(vec3(0.10, 0.10, 0.11), vec3(0.24, 0.17, 0.11), step(0.6, r2));
       c *= light; float zf = 0.7 + 1.5 * r2, f = zf / w.z; // desks and what stands on them
       if (f < t) { vec2 g = x + w.xy * f; float n = floor(g.x / 0.72), h = ltHash(vec2(n, id.x + id.y * 3.0)), a = abs(fract(g.x / 0.72) - 0.5) * 0.72, top = 0.74, m = h > 0.72 ? smoothstep(px + 0.004, -px, a - 0.17 - 0.05 * sin(g.y * 9.0)) * 0.62 : h > 0.30 ? smoothstep(px + 0.004, -px, a - 0.27) * step(0.10, g.y - 0.74) * 0.50 : 0.0; float s = 1.0 - smoothstep(-px, px + 0.001, g.y - top - m); vec3 k = g.y < top ? vec3(0.16, 0.14, 0.12) : h > 0.86 ? vec3(0.07, 0.12, 0.05) : h > 0.72 ? vec3(0.16, 0.10, 0.09) : vec3(0.03, 0.033, 0.04); c = mix(c, k * (on * 0.35 + 0.5 * exp(-0.55 * zf)), s * mix(1.0, 0.6, far)); }
-      return c * 0.42; // by day a room is a tenth as bright as the street, or less
+      return c * 0.26; // by day a room has a twentieth of the street's light, or less
     }
     vec3 ltMirror(vec3 p, float h, float u, vec3 r, vec3 n, float px) {
       vec2 t = vec2(n.z, -n.x); float s = min(21.0 / max(dot(r, n), 0.04), 130.0), a = u + dot(r.xz, t) * s, y = h + r.y * s, id = floor(a / 13.0) + floor(dot(p.xz, n.xz) / 40.0) * 7.0, k = ltHash(vec2(id, 3.0)), top = 7.0 + 11.0 * k, soft = 0.12 + px * 3.0 + s * 0.004;
@@ -106,8 +106,9 @@ const Light = {}; window.Light = Light;
         float m = 1.0 + (a.r - 0.5) * (0.12 + 0.22 * old) + (s.r - 0.5) * 0.16 * side * old;
         m *= 1.0 - side * 0.24 * old * smoothstep(0.52, 0.80, s.b) * smoothstep(0.35, 0.65, a.g);                       // rain has drawn dirt down from ledges
         m *= 1.0 - side * 0.42 * (0.35 + a.b) * (1.0 - smoothstep(0.05, 0.35 + 1.5 * a.g, h));                     // splash and soot at the foot
+        { float led = vVertexColor.a * 25.5; m *= 1.0 - side * (0.10 + 0.30 * old) * (1.0 - smoothstep(0.02, 0.30 + 2.8 * s.b * s.b, led)) * (0.35 + 0.65 * smoothstep(0.35, 0.70, s.r)); } // and it hangs under the parapet and the sills: Face.rect in buildings.js
         #if LT_KIND == 1
-          wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.80); wall *= mix(vec3(1.10, 0.95, 0.88), vec3(0.90, 1.0, 1.06), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.10, 0.34 * smoothstep(0.60, 0.80, a.g) * smoothstep(0.35, 0.6, s.g)); // salts bloom white on old brick
+          wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.80); wall *= mix(vec3(1.10, 0.95, 0.88), vec3(0.90, 1.0, 1.06), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.10, 0.20 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); // salts bloom white on old brick
         #elif LT_KIND == 2
           float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = abs((fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.10), cw = 0.004 + 0.8 * length(fwidth(q)); m *= 1.0 - 0.45 * (1.0 - smoothstep(cw * 0.6, cw * 1.4, cr)) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * min(1.0, 0.009 / cw) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
         #elif LT_KIND == 4

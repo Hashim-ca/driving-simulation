@@ -94,7 +94,7 @@ const Plants = {}; window.Plants = Plants;
     yield; clumps(g, CELL.lfMagnolia, { twig: [96, 82, 66], tw: 5, n: 7, r: 40, back: 7, mid: 8, front: 5, w: .46, L: 41, shine: .3, cols: [[42, 57, 32], [50, 67, 37], [36, 50, 28], [57, 73, 42], [45, 60, 33], [96, 74, 50]] });
     yield; clumps(g, CELL.lfBox, { twig: [122, 92, 72], tw: 5, n: 9, r: 35, back: 10, mid: 11, front: 8, w: .5, L: 26, cols: [[58, 74, 42], [66, 83, 47], [50, 65, 38], [78, 92, 54]] });
     yield; clumps(g, CELL.lfPitto, { twig: [96, 86, 70], tw: 4, n: 10, r: 34, back: 10, mid: 11, front: 8, w: .42, L: 27, cols: [[56, 73, 39], [66, 83, 44], [47, 61, 34], [80, 92, 50]] });
-    yield; S('lfOlive', { twig: [122, 116, 100], tw: 3.5, dep: 2, kids: 6, kind: 'oval', w: .2, L: 24, per: 7, cols: [[96, 108, 76], [120, 130, 100], [78, 92, 62], [138, 146, 118]] });
+    yield; clumps(g, CELL.lfOlive, { twig: [96, 88, 74], tw: 3.5, n: 14, r: 32, back: 12, mid: 15, front: 12, w: .2, L: 25, droop: .5, cols: [[70, 82, 54], [84, 94, 66], [58, 70, 45], [102, 110, 84]] });
     yield; clumps(g, CELL.lfMetro, { twig: [104, 92, 78], tw: 4, n: 13, r: 30, w: .5, L: 18, cols: [[58, 74, 47], [70, 85, 56], [49, 63, 41], [92, 102, 80]] });
     yield; S('lfGinkgo', { twig: [128, 116, 96], tw: 5, dep: 1, kids: 8, len: 215, min: 2.2, kind: 'fan', L: 24, w: 1, per: 5, keep: .1, cols: [[206, 170, 50], [190, 150, 44]] });
     yield; S('lfGum', { twig: [98, 84, 70], tw: 4, dep: 2, kids: 5, kind: 'star', w: 1, L: 32, per: 3, keep: .6, droop: .8, cols: [[128, 40, 32], [158, 66, 34], [104, 30, 34], [170, 110, 44], [118, 56, 34]] });
@@ -497,7 +497,7 @@ const Plants = {}; window.Plants = Plants;
     Plants.stats = { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, tB - tA, performance.now() - tB].map(Math.round) };
   };
   // sky.js calls this once its ambient light is in place: the sky shines through a leaf from the other side too
-  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 1.2 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
+  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 0.6 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
