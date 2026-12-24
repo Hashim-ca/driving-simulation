@@ -16,59 +16,55 @@ const City = {};
   const MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
   class Col {
     constructor(T = Float32Array, n = 96) { this.a = new T(n); this.length = 0; }
-    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 1.6 : 1.25)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
+    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 2 : 1.4)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
     fit(n) { if (n <= this.a.length) return; if (MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
     free() { City.free(this.a); this.a = null; this.length = 0; }
-    push() { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
+    push(p, q, r, s, t, u) { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; if (n === 3) { a[o] = p; a[o + 1] = q; a[o + 2] = r; } else if (n === 6) { a[o] = p; a[o + 1] = q; a[o + 2] = r; a[o + 3] = s; a[o + 4] = t; a[o + 5] = u; } else for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
     trim() { if (MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
     get view() { return this.a.subarray(0, this.length); }
     slice(s, e) { return Array.from(this.view.subarray(s, e)); }
     [Symbol.iterator]() { return this.view[Symbol.iterator](); }
   }
   City.Col = Col;
-  City.freeBuf = B => { for (const k of 'pntci') B[k].free(); };
-  class Buf {
+  City.freeBuf = B => { if (B.cooked) { B.q = null; return; } for (const k of 'pntci') B[k].free(); };
+  const UNIT = [0, 0, 1, 1]; class Buf {
     constructor(fine, bare) { this.bare = !!bare; /* a material without a picture: its places in one are not kept */ this.p = new Col(); this.k = fine ? 1 : 127; /* normals are kept in bytes, as the graphics chip gets them; fine: as they are, for shops.js, which looks up walls by them */ this.n = new Col(fine ? Float32Array : Int8Array); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
     v(x, y, z, nx, ny, nz, u, w, c) {
       const P = this.p, N = this.n, T = this.t, K = this.c, o = P.length, q = o / 3, k = q * 4; if (o + 3 > P.a.length) P.room(o + 3); if (o + 3 > N.a.length) N.room(o + 3); if (!this.bare && q * 2 + 2 > T.a.length) T.room(q * 2 + 2); if (k + 4 > K.a.length) K.room(k + 4);
       let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; if (this.k === 1) { a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; } else { a[o] = Math.round(nx * 127); a[o + 1] = Math.round(ny * 127); a[o + 2] = Math.round(nz * 127); } if (!this.bare) { a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; T.length = q * 2 + 2; } a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = c[3] ?? 255; P.length = N.length = o + 3; K.length = k + 4; return q;
     }
     // corners a b c d counter-clockwise seen from outside
-    quad(a, b, c, d, col, uv = [0, 0, 1, 1], col2 = col, nrm) {
-      let n = nrm;
-      if (!n) {
-        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-        n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-        const l = Math.hypot(...n) || 1; n = [n[0] / l, n[1] / l, n[2] / l];
+    quad(a, b, c, d, col, uv = UNIT, col2 = col, nrm) {
+      let X, Y, Z; if (nrm) { X = nrm[0]; Y = nrm[1]; Z = nrm[2]; } else {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1; X = x / l; Y = y / l; Z = z / l;
       }
-      const X = n[0], Y = n[1], Z = n[2], k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
+      const k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
       this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
   const BARE = /^(plain|two|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
-  const buf = (mat, x, z) => {
-    const k = mat + '|' + Math.floor(x / TILE) + '|' + Math.floor(z / TILE);
-    let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); return b;
+  let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
+    const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
+    const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
   };
   // box with yaw; (x,y,z) is the centre of the base
   const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
-    const c = Math.cos(yaw), s = Math.sin(yaw), P = (a, h, b) => [x + a * c + b * s, y + h, z - a * s + b * c], X = sx / 2, Z = sz / 2;
-    B.quad(P(-X, 0, Z), P(X, 0, Z), P(X, sy, Z), P(-X, sy, Z), col); B.quad(P(X, 0, -Z), P(-X, 0, -Z), P(-X, sy, -Z), P(X, sy, -Z), col);
-    B.quad(P(X, 0, Z), P(X, 0, -Z), P(X, sy, -Z), P(X, sy, Z), col); B.quad(P(-X, 0, -Z), P(-X, 0, Z), P(-X, sy, Z), P(-X, sy, -Z), col);
-    B.quad(P(-X, sy, Z), P(X, sy, Z), P(X, sy, -Z), P(-X, sy, -Z), top);
+    const c = Math.cos(yaw), s = Math.sin(yaw), X = sx / 2, Z = sz / 2, y1 = y + sy; y += 0;
+    const A = [x + -X * c + Z * s, y, z - -X * s + Z * c], C = [x + X * c + Z * s, y, z - X * s + Z * c], D = [x + X * c + -Z * s, y, z - X * s + -Z * c], E = [x + -X * c + -Z * s, y, z - -X * s + -Z * c], a = [A[0], y1, A[2]], b = [C[0], y1, C[2]], d = [D[0], y1, D[2]], e = [E[0], y1, E[2]];
+    B.quad(A, C, b, a, col); B.quad(D, E, e, d, col); B.quad(C, D, d, b, col); B.quad(E, A, a, e, col); B.quad(a, b, d, e, top);
   };
   const cyl = (B, a, b, r0, r1, n, col, cap = true) => {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), w = l > 1e-6 ? d.map(v => v / l) : [0, 1, 0]; // a flat ring has no length
-    const t = Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
-    let u = [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
-    const q = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], s = B.p.length / 3;
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz), no = !(l > 1e-6), wx = no ? 0 : dx / l, wy = no ? 1 : dy / l, wz = no ? 0 : dz / l; // a flat ring has no length
+    const up = Math.abs(wy) < .9, tx = up ? 0 : 1, ty = up ? 1 : 0;
+    let ux = ty * wz - 0 * wy, uy = 0 * wx - tx * wz, uz = tx * wy - ty * wx; const lu = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= lu; uy /= lu; uz /= lu;
+    const qx = wy * uz - wz * uy, qy = wz * ux - wx * uz, qz = wx * uy - wy * ux, s = B.p.length / 3, I = B.i;
     for (let i = 0; i <= n; i++) {
-      const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g), N = [0, 1, 2].map(k => u[k] * c + q[k] * z);
-      B.v(a[0] + N[0] * r0, a[1] + N[1] * r0, a[2] + N[2] * r0, ...N, i / n, 0, col); B.v(b[0] + N[0] * r1, b[1] + N[1] * r1, b[2] + N[2] * r1, ...N, i / n, 1, col);
+      const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g), X = ux * c + qx * z, Y = uy * c + qy * z, Z = uz * c + qz * z;
+      B.v(a[0] + X * r0, a[1] + Y * r0, a[2] + Z * r0, X, Y, Z, i / n, 0, col); B.v(b[0] + X * r1, b[1] + Y * r1, b[2] + Z * r1, X, Y, Z, i / n, 1, col);
     }
-    for (let i = 0; i < n; i++) { const k = s + i * 2; B.i.push(k, k + 2, k + 3, k, k + 3, k + 1); }
-    if (cap) { const m = B.v(...b, ...w, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832; B.v(b[0] + (u[0] * Math.cos(g) + q[0] * Math.sin(g)) * r1, b[1] + (u[1] * Math.cos(g) + q[1] * Math.sin(g)) * r1, b[2] + (u[2] * Math.cos(g) + q[2] * Math.sin(g)) * r1, ...w, .5, .5, col); } for (let i = 0; i < n; i++) B.i.push(m, m + 1 + i, m + 2 + i); }
+    for (let i = 0; i < n; i++) { const k = s + i * 2; I.push(k, k + 2, k + 3, k, k + 3, k + 1); }
+    if (cap) { const m = B.v(b[0], b[1], b[2], wx, wy, wz, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g); B.v(b[0] + (ux * c + qx * z) * r1, b[1] + (uy * c + qy * z) * r1, b[2] + (uz * c + qz * z) * r1, wx, wy, wz, .5, .5, col); } for (let i = 0; i < n; i++) I.push(m, m + 1 + i, m + 2 + i); }
   };
 
   const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, KIND } = Tex;
@@ -105,8 +101,9 @@ const City = {};
       const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = V[a] / 100, z1 = V[a + 1] / 100, x2 = V[b] / 100, z2 = V[b + 1] / 100, x3 = V[c] / 100, z3 = V[c + 1] / 100, d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-6) continue;
       const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - GX) / GS)), i1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - GX) / GS)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - GZ) / GS)), j1 = Math.min(GH - 1, Math.ceil((Math.max(z1, z2, z3) - GZ) / GS));
       const e1 = z2 - z3, e2 = z3 - z1; for (let j = j0; j <= j1; j++) { // only the part of the row that can lie inside, plus a cell each side; the test itself is unchanged
-        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; const lim = (m, c) => { if (Math.abs(m) < 1e-9) return; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); };
-        lim(e1 / d, -.001 - U / d); lim(e2 / d, -.001 - W / d); lim(-(e1 + e2) / d, (U + W) / d - 1.001);
+        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; let m = e1 / d, c = -.001 - U / d; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        m = e2 / d; c = -.001 - W / d; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        m = -(e1 + e2) / d; c = (U + W) / d - 1.001; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
         for (let i = lo; i <= hi; i++) { const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
       }
     }
@@ -141,21 +138,42 @@ const City = {};
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
 
   // ---------- main build
-  // City.steps builds in small steps so the page can breathe in between (a number is the share done so far); City.build does it all at once.
+  // City.steps builds in small steps so the page can breathe in between (a number is the share done so far, a promise is something to wait for); City.build does it all at once.
+  // Two halves: plan() works out every triangle, wall and place, finish() makes pictures, materials and meshes of them on the graphics chip. Where the browser can,
+  // builder.js runs the first half on a second processor and hands the results over, see City.save; else both run here.
   City.build = (app, d) => { const s = City.steps(app, d); let r; do r = s.next(); while (!r.done); return r.value; };
+  const ready = (d, painted) => { // what both halves stand on
+    City.d = d; if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
+    return City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
+  };
   City.steps = function* (app, d) {
-    City.app = app; City.d = d; d.h.d = Int16Array.from(d.h.d); terrace(d); Tex.device = app.graphicsDevice; Tex.full = true; grid = new Uint8Array(GW * GH);
-    tc = canvas(2048, TH); tg = tc.getContext('2d');
-    const h = City.h, C = v => v / 100;
+    City.app = app; Tex.device = app.graphicsDevice; Tex.full = true; const far = window.Builder && Builder.go(d), kit = ready(d);
+    if (far) { const got = yield* Builder.wait(); if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
+    yield* City.plan(d, kit); yield .75; return yield* finish(app, d);
+  };
+  City.plan = function* (d, kit = ready(d)) {
+    grid = new Uint8Array(GW * GH);
     raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);
     yield; for (let q = 0; q < 4; q++) { for (const t of [d.side, d.isl, d.sf.grass, d.sf.bed]) raster(t[0], t[1], 16 << q, GX + (q & 1 ? .125 : -.125), GZ + (q & 2 ? .125 : -.125), 1); yield; } // and the same four times finer, for whoever stands or drives right at a kerb: City.kerbed
 
-    const kit = City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
-    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
+    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook();
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit); trim();
-    yield .75; return yield* finish(app, d);
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); trim();
+  };
+
+  // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
+  const PARTS = () => ['Road', 'Ground', 'Buildings', 'Shops', 'Tech', 'Lots', 'Street', 'Posters', 'Life', 'Art', 'Ads', 'Plants'].filter(n => window[n] && window[n].save).map(n => [n, window[n]]);
+  City.save = function* () { // on the other processor: [name, value] one by one, a mesh as soon as it is worked out and before the next, so that little is held twice
+    for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
+    const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
+    yield ['City', 0, { grid, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
+    for (const [n, M] of PARTS()) yield [n, 0, M.save()];
+  };
+  let sent = null; City.load = function* (got, kit) {
+    for (const [p, v] of got.map) { let q = City.d; for (const k of p.slice(0, -1)) q = q[k]; q[p[p.length - 1]] = v; }
+    const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
+    for (const [n, M] of PARTS()) { yield; const r = M.load(got[n], kit); if (r && r.next) yield* r; got[n] = null; if (n === 'Ground') yield* Ground.finish(City.app); if (n === 'Plants') yield* Plants.finish(City.app); }
   };
 
   // One mesh from a Buf: interleaved, sent to the graphics chip at once. The copy in script memory is dropped
@@ -179,27 +197,39 @@ const City = {};
   // A big mesh keeps its triangles sorted by squares of CELL metres, so that main.js (Seen) can have only the squares drawn that are in sight: same picture, same
   // number of draw calls, far fewer triangles. m.cells: box (centre, half sizes), first index and count of each square
   const CELL = 24; const sorted = (m, P, I, c) => {
-    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, u = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL), w = Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL), k = ((u >> 2) * 4096 + (w >> 2)) * 16 + (u & 3) * 4 + (w & 3); let n = at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } id[i] = n; const o = L[n]; o.n++; for (const v of [p, q, r]) for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < o.lo[j]) o.lo[j] = w; if (w > o.hi[j]) o.hi[j] = w; } }
+    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; let was = NaN, wasN = 0; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, u = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL), w = Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL), k = ((u >> 2) * 4096 + (w >> 2)) * 16 + (u & 3) * 4 + (w & 3); let n = k === was ? wasN : at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } was = k; wasN = n; id[i] = n; const o = L[n], lo = o.lo, hi = o.hi; o.n++; for (let e = 0; e < 3; e++) { const v = e === 0 ? p : e === 1 ? q : r; for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < lo[j]) lo[j] = w; if (w > hi[j]) hi[j] = w; } } }
     if (L.length < 2) return; const O = L.slice().sort((x, y) => x.k - y.k), b = new Uint32Array(c); let f = 0; for (const o of O) { o.first = o.to = f; f += o.n * 3; } for (let i = 0; i < t; i++) { const o = L[id[i]]; b[o.to++] = a[i * 3]; b[o.to++] = a[i * 3 + 1]; b[o.to++] = a[i * 3 + 2]; } a.set(b);
     const box = ({ lo, hi }) => ({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2 }); m.cells = O.map(o => Object.assign(box(o), { first: o.first, n: o.n * 3 }));
     m.blocks = []; let B = null; O.forEach((o, i) => { const id = Math.floor(o.k / 16); if (!B || B.id !== id) m.blocks.push(B = { id, from: i, to: i, lo: o.lo.slice(), hi: o.hi.slice() }); B.to = i + 1; for (let j = 0; j < 3; j++) { B.lo[j] = Math.min(B.lo[j], o.lo[j]); B.hi[j] = Math.max(B.hi[j], o.hi[j]); } }); m.blocks = m.blocks.map(q => Object.assign(box(q), { from: q.from, to: q.to })); // 4 x 4 squares: a whole block out of sight is one look
   };
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
-    m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
+    const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(P, n); return serve(m, key, desc, boil(m, data, n, P, I, keep), keep);
+  };
+  const boil = (m, data, n, P, I, keep) => { const c = I.length; if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } return { data, n, c, i: n > 65535 ? I.a.slice(0, c) : new Uint16Array(I.view) }; };
+  const serve = (m, key, desc, { data, n, c, i }, keep) => {
+    const dev = City.app.graphicsDevice, big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, i);
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
+  // a mesh that was worked out elsewhere: { cooked, key, box, keep, m: the squares of it, q: its numbers, i.length }. City.cook makes it, City.meshFrom takes it like a Buf
+  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; for (let i = 3; i < n * 3; i += 3) for (let j = 0; j < 3; j++) { const v = P[i + j]; if (v < box[j]) box[j] = v; if (v > box[j + 3]) box[j + 3] = v; } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); const o = { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; return City.ship ? City.ship(o) : o; }; // City.ship: builder.js sends it off
+  City.early = o => { const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(o.box, 2); Object.assign(m, o.m); return serve(m, o.key, FORM[o.key], o.q, o.keep); }; // on the graphics chip as soon as it comes
+  City.serve = o => { if (!o.ship) return City.early(o); const m = City.made[o.ship]; delete City.made[o.ship]; return m; };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
-  City.meshFrom = (B, mat, keep, bare) => {
+  const woven = (B, bare) => {
     if (B.plain) B.plain(); const one = B.n.a instanceof Int8Array ? 1 : 127;
     const n = B.p.length / 3, W = bare ? 5 : 7, data = new ArrayBuffer(n * W * 4), f = new Float32Array(data), s = new Int8Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, n);
     for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * one); s[h + 1] = Math.round(N[a + 1] * one); s[h + 2] = Math.round(N[a + 2] * one); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
-    return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]], data, n, P, B.i, keep), mat);
+    return [data, n, P];
   };
+  const FORM = { bare: () => DESC(true)(), buf: () => DESC(false)(), ground: () => Ground.form(false), wear: () => Ground.form(true) }, DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
+  City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
+  const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
 
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
   City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
+    now = null;
     const L = new Map(); for (const [k, B] of bufs) { if (!B.i.length) { bufs.delete(k); continue; } const [n, i, j] = k.split('|'), at = (+i + 8) * 2 + (+j + 8 & 1) + (+j + 8 >> 1) * 64; if (!L.has(n)) L.set(n, []); L.get(n).push([at, k]); }
     for (const [n, T] of L) { T.sort((a, b) => a[0] - b[0]); let A = null; const N = T.map(q => bufs.get(q[1]).p.length / 3), J_ = T.map(q => bufs.get(q[1]).i.length); for (let g = 0; g < T.length; g++) { const k = T[g][1], B = bufs.get(k), m = N[g]; bufs.delete(k); if (A && A.p.length / 3 + m > 65000) { yield [n, A]; A = null; } if (!A) { A = B; let v = 0, w = 0; for (let h = g; h < T.length && v + N[h] <= 65000; h++) { v += N[h]; w += J_[h]; } if (v > m) for (const [q, c] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) if (q !== 't' || !A.bare) A[q].fit(v * c); if (v > m) A.i.fit(w); /* room for all that will join, no more */ continue; }
       const o = A.p.length / 3; if (!A.bare) { A.t.room((o + m) * W); A.t.length = o * W; } for (const [q, w] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) { if (q === 't' && A.bare) continue; const a = A[q], b = B[q]; a.room((o + m) * w); a.a.set(b.a.subarray(0, Math.min(b.length, m * w)), o * w); a.length = (o + m) * w; } const I = A.i, J = B.i, e = I.length; I.room(e + J.length); for (let q = 0; q < J.length; q++) I.a[e + q] = J.a[q] + o; I.length = e + J.length; City.freeBuf(B); }
@@ -208,7 +238,7 @@ const City = {};
   function* finish(app, d) {
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
-    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of City.packs(bufs)) {
+    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of sent || City.packs(bufs)) {
       const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
@@ -233,7 +263,7 @@ const City = {};
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }
-    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); City.lampBuf = null; app.root.addChild(root); return root;
+    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); sent = null; City.lampBuf = null; app.root.addChild(root); return root;
   }
   City.Buf = Buf; City.hex = H;
 }
