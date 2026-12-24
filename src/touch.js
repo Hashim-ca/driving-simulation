@@ -104,8 +104,8 @@ const Touch = {};
     }
     up() { this.on = ''; this.p = this.b = 0; }
     read(dt, car) { // what the pedals ask for now
-      const o = this.out, v = car.speed; o.gas = o.brake = o.drift = 0; if (this.on === 'gas') { this.flat = this.p >= (this.flat ? .90 : F.FLOOR); o.gas = this.flat ? 1 : Touch.gas(min(this.p, F.FLOOR - .001), v); } else if (this.on === 'drift') o.drift = 1;
-      else if (this.on === 'brake') { this.held += dt; if (!this.own) this.b = max(this.b, F.TOUCH + (F.PRESS - F.TOUCH) * clamp(this.held / F.SQUEEZE, 0, 1)); /* a thumb that only presses squeezes the brake in: a dab is light, holding it stops the car well */ o.brake = car.gear < 0 && v < .5 ? Touch.back(this.b, v) : this.b; }
+      const o = this.out, v = car.speed; o.gas = o.brake = o.drift = 0; this.held += dt; if (this.on === 'gas') { this.flat = this.p >= (this.flat ? .90 : F.FLOOR); o.gas = this.flat ? 1 : Touch.gas(min(this.p, F.FLOOR - .001), v); } else if (this.on === 'drift') o.drift = 1;
+      else if (this.on === 'brake') { if (!this.own) this.b = max(this.b, F.TOUCH + (F.PRESS - F.TOUCH) * clamp(this.held / F.SQUEEZE, 0, 1)); /* a thumb that only presses squeezes the brake in: a dab is light, holding it stops the car well */ o.brake = car.gear < 0 && v < .5 ? Touch.back(this.b, v) : this.b; }
       return o;
     }
   };
