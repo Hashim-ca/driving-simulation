@@ -84,11 +84,11 @@ const Plants = {}; window.Plants = Plants;
     }
     g.putImageData(im, 0, 0); City.free(D);
     const S = (n, o) => spray(g, CELL[n], o), tan = [[122, 94, 64], [106, 80, 55], [136, 112, 80], [92, 70, 50]];
-    S('twPlane', { twig: [84, 75, 65], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
-    S('twPlaneLf', { twig: [84, 75, 65], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
-    S('twElm', { twig: [70, 61, 53], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
-    yield; S('twFine', { twig: [80, 69, 60], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
-    yield; S('twUp', { twig: [86, 74, 60], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
+    S('twPlane', { twig: [70, 63, 55], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
+    S('twPlaneLf', { twig: [70, 63, 55], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
+    S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
+    yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
+    yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     yield; S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
     yield; clumps(g, CELL.lfFicus, { twig: [120, 112, 98], tw: 4, n: 13, r: 31, w: .56, L: 17, cols: [[46, 60, 35], [54, 68, 39], [39, 52, 31], [63, 76, 44]] });
     yield; clumps(g, CELL.lfMagnolia, { twig: [96, 82, 66], tw: 5, n: 7, r: 40, back: 7, mid: 8, front: 5, w: .46, L: 41, shine: .3, cols: [[42, 57, 32], [50, 67, 37], [36, 50, 28], [57, 73, 42], [45, 60, 33], [96, 74, 50]] });
@@ -312,9 +312,9 @@ const Plants = {}; window.Plants = Plants;
     attribute vec4 pl_card; uniform vec2 pl_near; // to the middle of the card (2 m = 1) and what becomes of it far away: see Geo.v
     vec4 getPosition() {
       dModelMatrix = getModelMatrix(); vec3 o = instance_line1.xyz; float near = smoothstep(pl_near.x, pl_near.y, distance(pl_cam.xz, o.xz)), cw = pl_card.w, go = cw < 0.0 || cw > 0.95 ? cw * near : cw > 0.0 ? smoothstep(cw * 0.7, cw * 0.7 + 0.35, near) : 0.0;
-      vec3 q = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0 * go, 1.0)).xyz - o; vec4 e = instance_line3; float m = dot(e.xy, e.xy);
-      if (m > 0.0) { float u = max(dot(q.xz, e.xy) - 0.45, 0.0); q.xz += e.xy / m * (0.5 * (1.0 - exp(-u / 0.5)) - u); }
-      float k = smoothstep(0.7, 1.3, dot(q.xz, e.zw)); q.y += k * max(0.0, 4.5 - q.y) * 0.9;
+      vec3 q = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0 * go, 1.0)).xyz - o; vec3 mq = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0, 1.0)).xyz - o; vec4 e = instance_line3; float m = dot(e.xy, e.xy); // mq: the middle of the spray. It is moved as a whole, or its leaves are drawn out into streaks
+      if (m > 0.0) { float u = max(dot(mq.xz, e.xy) - 0.45, 0.0); q.xz += e.xy / m * (0.5 * (1.0 - exp(-u / 0.5)) - u); }
+      float k = smoothstep(0.7, 1.3, dot(mq.xz, e.zw)); q.y += k * max(0.0, 4.5 - mq.y) * 0.9;
       q += plSway(q, o.xz, vertex_position.w); float d = distance(pl_cam.xz, o.xz); vPl = vec4(instance_line2.zw, 0.0, min(smoothstep(pl_lod.x, pl_lod.y, d), 1.0 - smoothstep(pl_lod.z, pl_lod.w, d)));
       dPositionW = o + q; return matrix_viewProjection * vec4(dPositionW, 1.0);
     }`;
@@ -351,7 +351,7 @@ const Plants = {}; window.Plants = Plants;
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
       #endif
       plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
-      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.30, 0.38, 0.06) * plLeaf * b * b; // lit from behind: warmer and brighter
+      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + 0.45 * plLeaf + vec3(0.30, 0.38, 0.06) * plLeaf * b * b; // lit from behind: warmer and brighter
     }`;
   // leaves scatter light round their edges and let some through
   const LAMBERT = `
