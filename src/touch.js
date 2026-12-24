@@ -73,12 +73,12 @@ const Touch = {};
   // ---------- the pedals. One rule for both: up is more. The thumb comes down anywhere on Gas and that spot means "go on as you are": from a stand it pulls away gently to PACE, at speed it holds
   // what the car does. From there it slides up for more and down for less; WAY of the short side of the screen is the whole range. Held still, the speed settles by itself.
   // 0 to CITY of the range are speeds (0 to TOP), beyond that it turns into plain power, and the last twentieth is the floor: everything there is, with kickdown.
-  const F = Touch.P = { WAY: .34, PACE: 11.6, CITY: .80, TOP: 22, BEND: 1.25, FLOOR: .95, PLAY: 1.3, SLACK: 10, STAB: 900, FIRST: 24, REST: 3, TOUCH: .20, PRESS: .44, SQUEEZE: .55, DEEP: 62, GRIP: 14 };
+  const F = Touch.P = { WAY: .34, PACE: 11.6, CITY: .88, TOP: 29, BEND: 1.3, FLOOR: .95, PLAY: 1.3, SLACK: 10, STAB: 900, FIRST: 24, REST: 3, TOUCH: .20, PRESS: .44, SQUEEZE: .55, DEEP: 62, GRIP: 14 };
   Touch.reach = (w, h) => clamp(min(w, h) * F.WAY, 112, 150); // in CSS pixels, from nothing to everything
   Touch.pace = p => p < .04 ? 0 : p <= F.CITY ? F.TOP * (p / F.CITY) ** F.BEND : F.TOP + (p - F.CITY) / (F.FLOOR - F.CITY) * 55; // the speed a place of the pedal stands for, m/s
   const place = Touch.place = v => v <= F.TOP ? F.CITY * max(0, v / F.TOP) ** (1 / F.BEND) : F.CITY + min(1, (v - F.TOP) / 55) * (F.FLOOR - F.CITY - .01); // and back
   // place of the pedal and speed of the car to throttle: enough to hold the pace, more the further the car is behind it, and never more than the place allows, so that a little pedal is a little push
-  Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.10 + (Touch.pace(p) - v) * .14, 0, p < F.CITY ? .22 + .50 * p / F.CITY : .72 + .24 * (p - F.CITY) / (F.FLOOR - F.CITY));
+  Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.10 + (Touch.pace(p) - v) * .14, 0, p < F.CITY ? .27 + .47 * p / F.CITY : .74 + .22 * (p - F.CITY) / (F.FLOOR - F.CITY));
   Touch.back = (p, v) => clamp((1.2 + 6 * p - abs(v)) * .8, 0, .35 + .65 * p); // reversing: a touch creeps, a slide up is quicker
   // A key is only up or down, a pedal is not: held, it goes down by itself, the first bit at once and all of it within a third of a second; let go, it comes back, fast at first. So a tap is a little gas.
   // other: the key of the other pedal is down, and one foot cannot be on both for long

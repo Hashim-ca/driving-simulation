@@ -20,10 +20,10 @@ function play(make, g, mph, land, path, secs, tremble = 1, seed = 5) {
 // a driver who wants a speed: looks at it four times a second, .3 s late, corrects when it is off by more than 1.2 mph
 function holds(make, name, g, goal, seed) {
   const P = make(g), c = start(goal), r = rng(seed * 7919), past = []; let y0 = g.low - g.gas * .45, x0 = g.gx, on = true, from = 0, to = 0, tm = 9, wait = 1, n = 0, e2 = 0, m = 0, drift = 0, most = 0, A = 0; P.down(x0, y0, 0, c.speed); let where = 'gas', want = 'gas', sh = 0;
-  const T = 60; for (let f = 0; f < T * 60; f++) {
+  const T = 60, pg = goal / MPH, pp = Touch.place ? Touch.place(pg) : 0, slope = (Touch.pace(pp + .01) - Touch.pace(pp - .01)) / .02; /* the hand has learnt by how much the pedal answers there */ for (let f = 0; f < T * 60; f++) {
     const t = f / 60; past.push(c.speed); const v = past[max(0, f - 18)], v1 = past[max(0, f - 42)], ahead = v + (v - v1) * 1.2, err = goal / MPH - ahead; tm += 1 / 60; wait += 1 / 60; drift += r.n() * .1 - drift * .02; let y = y0, x = x0;
     if (name === 'old') { if (wait > .35) { const k = err > .55 ? (goal > 29 ? 'full' : 'low') : err < -.55 ? 'off' : where === 'full' ? 'low' : where; if (k !== where) { where = k; wait = 0; n++; if (k === 'off') P.up(); } } y = g.low - g.gas * (where === 'full' ? .75 : .25); }
-    else { if (tm > .12 && wait > .4 && abs(err) > .55) { from = to; to += err / 22 * .8 * g.way * (.75 + r() * .5) + r.n() * 1.5; tm = 0; wait = 0; n++; } y = y0 - from - (to - from) * ease(tm / .12); }
+    else { if (tm > .12 && wait > .4 && abs(err) > .55) { from = to; to += err / slope * g.way * (.75 + r() * .5) + r.n() * 1.5; tm = 0; wait = 0; n++; } y = y0 - from - (to - from) * ease(tm / .12); }
     y += drift * .8 + 1.1 * sin(t * 53) + .6 * sin(t * 71 + 1); if (where !== 'off') P.move(x, Math.round(y * 3) / 3, t * 1000 + 1, c.speed); const q = P.read(1 / 60, c); for (let k = 0; k < 2; k++) { c.save(); c.step({ steer: 0, hand: 0, gas: q.gas, brake: q.brake }, DT); }
     if (t > 5) { const d = c.speed * MPH - goal; e2 += d * d; most = max(most, abs(d)); A += c.accel ** 2; m++; if (c.shift !== sh) { sh = c.shift; P.shifts = (P.shifts || 0) + 1; } }
   } return { rms: sqrt(e2 / m), most, n: n / T * 60, a: sqrt(A / m), sh: P.shifts || 0 };
@@ -32,7 +32,7 @@ if (require.main === module) {
   const g = G(PHONES['iPhone 15, 390 x 844']);
   console.log('place of the pedal -> settles at (mph), most throttle on the way'); console.log([.1, .2, .3, .4, .5, .6, .7, .8, .85, .9, .95].map(p => `${p}: ${p >= .95 ? 'all' : (Touch.pace(p) * MPH).toFixed(0)} / ${Touch.gas(p, -9).toFixed(2)}`).join('   '));
   console.log('\nholding a speed for a minute with a trembling thumb      off by (rms)   at most   corrections/min   push and pull   shifts');
-  for (const goal of [10, 15, 25, 35, 45]) for (const [n, mk] of [['old', old], ['now', now]]) { const R = [1, 2, 3, 4, 5].map(s => holds(mk, n, g, goal, s)), a = k => R.reduce((q, e) => q + e[k], 0) / R.length; console.log(`  ${String(goal).padStart(2)} mph ${n}`.padEnd(56), `${a('rms').toFixed(2)} mph`.padStart(9), `${a('most').toFixed(1)}`.padStart(9), a('n').toFixed(1).padStart(13), `${a('a').toFixed(2)} m/s2`.padStart(19), a('sh').toFixed(0).padStart(7)); if (n === 'now' && a('rms') > 1.3) bad.push(`holds ${goal} mph badly`); }
+  for (const goal of [10, 15, 25, 35, 45, 50, 60]) for (const [n, mk] of [['old', old], ['now', now]]) { const R = [1, 2, 3, 4, 5].map(s => holds(mk, n, g, goal, s)), a = k => R.reduce((q, e) => q + e[k], 0) / R.length; console.log(`  ${String(goal).padStart(2)} mph ${n}`.padEnd(56), `${a('rms').toFixed(2)} mph`.padStart(9), `${a('most').toFixed(1)}`.padStart(9), a('n').toFixed(1).padStart(13), `${a('a').toFixed(2)} m/s2`.padStart(19), a('sh').toFixed(0).padStart(7)); if (n === 'now' && a('rms') > 1.3) bad.push(`holds ${goal} mph badly`); }
   const traces = {}, show = (name, o, txt) => { traces[name] = o; console.log('  ' + name.padEnd(46), txt); }, at = (o, f) => (o.find(f) || { t: NaN }).t;
   for (const [phone, d] of Object.entries(PHONES)) {
     const g = G(d), mid = [g.gx, g.low - g.gas / 2], low = [g.gx, g.low - 26]; console.log(`\n${phone}: the whole range is ${g.way.toFixed(0)} px`);
