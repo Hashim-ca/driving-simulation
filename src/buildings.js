@@ -574,10 +574,16 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
 
   // ---------- the city
+  const hook = () => {
+    if (!Buildings.hook || Plants.materials !== Buildings.hook) { const pm = Plants.materials; Buildings.hook = Plants.materials = m => { if (pm) pm.call(Plants, m); Buildings.materials(m); }; } // until city.js calls Buildings.materials itself
+  };
+  // handing over from the other processor, see City.save. Of each house only what the game asks for later; lists that are the map's own are not sent, but looked up again
+  Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
+  Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
-    if (!Buildings.hook || Plants.materials !== Buildings.hook) { const pm = Plants.materials; Buildings.hook = Plants.materials = m => { if (pm) pm.call(Plants, m); Buildings.materials(m); }; } // until city.js calls Buildings.materials itself
+    hook();
     d.b.forEach((b, i) => { const ed = b[8]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, a = 0; for (const e of ed) { x0 = Math.min(x0, e[0]); x1 = Math.max(x1, e[0]); z0 = Math.min(z0, e[1]); z1 = Math.max(z1, e[1]); a += (e[0] * e[3] - e[2] * e[1]) / 2e4; } list.push({ b, i, x0: x0 / 100, x1: x1 / 100, z0: z0 / 100, z1: z1 / 100, area: Math.abs(a), top: b[3] / 100, id: d.bid && d.bid[i] || null, trim: d.trim ? d.trim[i] : -1 }); });
     const inside = (q, x, z) => { if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) return false; let c = false; for (const e of q.b[8]) { const ax = e[0] / 100, az = e[1] / 100, bx = e[2] / 100, bz = e[3] / 100; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
     const heart = q => { const [rv, ri] = q.b; let best = -1, p = [0, 0]; for (let i = 0; i < ri.length; i += 3) { const a = ri[i] * 2, b = ri[i + 1] * 2, c = ri[i + 2] * 2, s = Math.abs((rv[b] - rv[a]) * (rv[c + 1] - rv[a + 1]) - (rv[c] - rv[a]) * (rv[b + 1] - rv[a + 1])); if (s > best) { best = s; p = [(rv[a] + rv[b] + rv[c]) / 300, (rv[a + 1] + rv[b + 1] + rv[c + 1]) / 300]; } } return p; };
