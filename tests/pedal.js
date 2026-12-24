@@ -47,6 +47,10 @@ if (require.main === module) {
     { const o = play(now, g, 30, [g.bx, g.low - g.brk / 2], [[0, 0, 60, .12]], 4); show('stab on Brake at 30 mph', o, `nine tenths after ${(at(o, q => q.br > .9) * 1000).toFixed(0)} ms, stands after ${at(o, q => q.mph < .2).toFixed(2)} s`); }
     { const o = play(now, g, 30, [g.bx, g.low - g.brk / 2], [[.3, 0, 20, .2], [1.0, 0, -8, .5]], 4); show('light, firmer, eases off', o, `brake ${[10, 40, 100].map(i => o[i].brake.toFixed(2)).join(' > ')}`); }
   }
+  { // keys: a tap is a little gas, a held key all of it, and the start of a race loses nothing worth naming
+    const run = (on, secs, v0 = 0) => { const c = start(v0); let v = 0, z = 0, most = 0, full = 0, top = 0; for (let f = 0; f < secs * 60; f++) { top = max(top, c.speed * MPH); v = Touch.key(v, on(f / 60), 1 / 60); most = max(most, v); if (v === 1 && !full) full = (f + 1) / 60; for (let k = 0; k < 2; k++) c.step({ steer: 0, gas: v, brake: 0, hand: 0 }, DT); if (!z && c.speed * MPH > 60) z = f / 60; } return { mph: c.speed * MPH, z, most, full, top }; };
+    const a = run(() => true, 5), t = run(t => t < .1, 1.5), r = run(t => t % .5 < .12, 10); console.log(`\nkeys: held, all of it after ${a.full.toFixed(2)} s, 60 mph after ${a.z.toFixed(2)} s; one tap of .1 s: up to ${t.most.toFixed(2)}, ${t.top.toFixed(1)} mph; two taps a second for 10 s: ${r.mph.toFixed(0)} mph`); if (a.full > .4 || a.z > 2.95 || a.most !== 1 || t.most > .6 || t.top < .5 || t.top > 4) bad.push('keys');
+  }
   if (process.argv[2]) { for (const k in traces) traces[k] = traces[k].map(({ t, p, gas, brake, mph }) => ({ t, p, gas, brake, mph })); require('fs').writeFileSync(process.argv[2], JSON.stringify(traces)); console.log('\ntraces: ' + process.argv[2]); }
   console.log(bad.length ? '\nFAIL ' + bad.join('; ') : '\nok   the pedals'); process.exit(bad.length ? 1 : 0);
 }

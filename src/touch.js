@@ -80,6 +80,9 @@ const Touch = {};
   // place of the pedal and speed of the car to throttle: enough to hold the pace, more the further the car is behind it, and never more than the place allows, so that a little pedal is a little push
   Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.10 + (Touch.pace(p) - v) * .14, 0, p < F.CITY ? .22 + .50 * p / F.CITY : .72 + .24 * (p - F.CITY) / (F.FLOOR - F.CITY));
   Touch.back = (p, v) => clamp((1.2 + 6 * p - abs(v)) * .8, 0, .35 + .65 * p); // reversing: a touch creeps, a slide up is quicker
+  // A key is only up or down, a pedal is not: held, it goes down by itself, the first bit at once and all of it within a third of a second; let go, it comes back, fast at first. So a tap is a little gas.
+  // other: the key of the other pedal is down, and one foot cannot be on both for long
+  Touch.key = (v, on, dt, other) => on ? min(1, max(.3, v + dt * 2.4)) : max(0, v - dt * (other ? 10 : 1 + 3 * v));
   Touch.Foot = class {
     constructor() { this.on = ''; this.p = this.b = 0; this.y = this.x = this.t = this.vy = this.vx = 0; this.G = null; this.up_ = this.dn = 1; this.first = 0; this.held = 0; this.own = this.flat = false; this.out = { gas: 0, brake: 0, drift: 0 }; }
     // G: { mid: line between Gas and the two others, top: line between Drift and Brake, way: the whole range, foot: the lower edge of the screen }. v: speed of the car
