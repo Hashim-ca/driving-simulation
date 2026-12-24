@@ -36,6 +36,7 @@ The last step is hardly louder, because the limiter's ceiling (.97) is reached: 
 - 12 strips and the scrape voice are about 60 sound nodes that stand by.
 
 ## Open
+- The hiss follows Smoke.steam (dust), so it sounds as long as steam is seen.
 - The voices ("hey", three) are built but silent in the game: `Sound.voices = true` turns them on. They must be judged by an ear first.
 - With the iPhone's silent switch on, web sound may stay silent. We do not override it: that is the owner's choice.
 

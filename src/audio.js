@@ -373,7 +373,9 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     if (H.hold > 0) H.hold -= dt; else H.stun *= Math.exp(-dt / (.22 + .55 * H.stun)); if (H.stun < .003) H.stun = 0; const s = H.stun; set(n.cd, Math.pow(10, -(11 * s + 3 * H.sp * (1 - s)) / 20), H.hold > 0 ? .012 : .06); H.city = 1 - .68 * s;
     const still = car && Math.abs(car.speed) < 4; if (H.c1 > 0 && (H.c1 -= dt) <= 0 && still) lay(pick('creak'), .055 * (In ? 1.2 : 1), 4200, .92 + Math.random() * .2, H.pan * .5, 0); if (H.c2 > 0 && (H.c2 -= dt) <= 0 && still) lay(pick('creak'), .035 * (In ? 1.2 : 1), 3400, .80 + Math.random() * .15, H.pan * .3, 0);
     if (H.ticks > 0 && (H.tick -= dt) <= 0) { H.ticks--; H.tick = .35 + Math.pow(Math.random(), 1.6) * 1.9 + (9 - H.ticks) * .12; if (still) lay('cool', .030 * (.5 + Math.random() * .5), In ? 2500 : 9000, .86 + Math.random() * .3, .1, 0); }
-    if (H.hiss > 0) { H.hiss = still ? H.hiss - dt : 0; const t = 6.5 - H.hiss; set(n.leak.g, t > .7 && H.hiss > 0 ? .040 * mix(t, .7, 1.3) * Math.exp(-Math.max(0, t - 1.2) / 2.1) * (In ? .5 : 1) * (.9 + .1 * Math.sin(t * 23)) : 0, .06); }
+    // coolant: as much hiss as smoke.js shows steam at the bumper; without it, by the clock
+    const steam = typeof Smoke !== 'undefined' ? Smoke.steam : undefined; let hs = 0; if (steam !== undefined) hs = steam; else if (H.hiss > 0) { H.hiss = still ? H.hiss - dt : 0; const t = 6.5 - H.hiss; hs = mix(t, .3, 1.3) * Math.exp(-Math.max(0, t - 1.3) / 2.1) * mix(H.hiss, 0, .5); }
+    set(n.leak.g, hs > .004 ? .040 * hs * (In ? .5 : 1) * (.92 + .08 * Math.sin(now * 23)) : 0, .06);
   }
 
   // Others, at their place. Sim calls these, if they are there: a horn ('tap', 'two', 'long', 'panic', 'chirp'), an alarm (horn in pulses while Sim.t - who.since runs), locked wheels (0..1, 0 at the end)
