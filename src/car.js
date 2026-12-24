@@ -30,6 +30,7 @@
 //     car.kick 0..1, jumps up at a shift under power and fades within a quarter of a second; car.limit true on the limiter;
 //     car.lag 0..1, how much boost is still missing while the foot is down; car.overrun 0..1, foot off at high revs; car.pop counts bangs in the exhaust on the overrun
 //     car.launch 0..1, revs held against the brake at a stand
+//     car.run 1 the engine runs, 0 it is out (standing for a while; before the first gas); counters cranks (the motor begins to spin it up), fires (it runs), stops; car.out seconds since it went out; car.cold 1..0 over the first half minute
 //   control systems: car.abs, car.tc 0..1, how hard they work at this moment
 //   body: car.gLat (left), car.gLong (forward), in g, from the tyres; car.roll, car.pitch: how it stands on its springs, degrees (right side down is minus, nose up is plus)
 //     car.surge 0..1: the push out of a slide; car.trail 0..1: braking into a bend
@@ -60,7 +61,7 @@ class Car {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
     this.q = [cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr];
     this.p = [x, ((fl + fr) * RZ - (bl + br) * FZ) / (2 * WB) + this.ride, z]; this.v = [0, 0, 0]; this.o = [0, 0, 0];
-    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.pull = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.link = 0; this.angle = 0; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0; this.over = 0; this.stall = 0; this.want = 0; this.beat = 0; this.redline = 7500; this.clutch = 1; this.way = 1; this.kick = 0; this.limit = false; this.lag = 0; this.overrun = 0; this.pop = this.pop || 0; this.pops = 0; this.launch = 0; this.abs = 0; this.tc = 0; this.gLong = 0; this.held = 0; this.keen = 0; this.wish = 0; this.hard = 0; this.ice = 0; this.torque = 0; this.keep = 0; this.heat = 0; this.off = 1; this.roll = 0; this.pitch = 0; this.slid = 0; this.swing = 0; this.scrab = 0; this.surge = 0; this.most = 0; this.flick = 0; this.mild = false; this.sideT = 0; this.sideS = 0; this.trail = 0; this.deep = 0;
+    this.steer = 0; this.rear = 0; this.sn = 0; this.th = 0; this.br = 0; this.gear = 1; this.hit = 0; this.flip = 0; this.skid = 0; this.accel = 0; this.braking = false; this.reversing = false; this.still = 0; this.rpm = 800; this.cog = 1; this.load = 0; this.boost = 0; this.hyb = 0; this.shift = 0; this.cut = 0; this.hold = 0; this.pull = 0; this.help = 0; this.tight = 0; this.play = 0; this.loose = 0; this.tap = 0; this.stamp = false; this.aim = .3; this.link = 0; this.angle = 0; this.gLat = 0; this.slipF = 0; this.slipR = 0; this.wheelspin = 0; this.over = 0; this.stall = 0; this.want = 0; this.beat = 0; this.redline = 7500; this.clutch = 1; this.way = 1; this.kick = 0; this.limit = false; this.lag = 0; this.overrun = 0; this.pop = this.pop || 0; this.pops = 0; this.launch = 0; this.abs = 0; this.tc = 0; this.gLong = 0; this.held = 0; this.keen = 0; this.wish = 0; this.hard = 0; this.ice = 0; this.torque = 0; this.keep = 0; this.heat = 0; this.off = 1; if (this.run === undefined) { this.run = 0; this.cold = 1; this.cranks = this.fires = this.stops = 0; this.out = 99; } this.crank = this.flare = this.rest = this.went = this.quick = this.lit = 0; this.rpm = this.run ? 780 : 0; this.roll = 0; this.pitch = 0; this.slid = 0; this.swing = 0; this.scrab = 0; this.surge = 0; this.most = 0; this.flick = 0; this.mild = false; this.sideT = 0; this.sideS = 0; this.trail = 0; this.deep = 0;
     for (const w of this.wheels) { w.T = 70; w.geo = w.X = w.Y = w.cap = 0; w.hub = w.rest; w.cy = w.hub - .003; w.y = w.hub + .05; w.vy = w.a = w.l = w.st = 0; w.slip = w.work = w.tx = w.tz = w.sv = w.q = w.comp = w.jolt = 0; } this.save();
   }
   save() { const { p, q, pp, pq } = this; for (const w of this.wheels) { w.spin0 = w.spin; w.cy0 = w.cy; } if (!pp) { this.pp = p.slice(); this.pq = q.slice(); return; } pp[0] = p[0]; pp[1] = p[1]; pp[2] = p[2]; pq[0] = q[0]; pq[1] = q[1]; pq[2] = q[2]; pq[3] = q[3]; }
@@ -182,7 +183,7 @@ class Car {
     // The pedal itself is quick; what follows it is a car: the push builds within a tenth of a second or two, a little softer through the point where the drive takes up its slack
     if (!back && go > .97 && as < 1.5) this.scrab = 1; else this.scrab *= 1 - Math.min(1, dt * (go < .9 ? 8 : 1.9));
     { const d = go - this.th, m = d > 0 ? (go > .97 && !back ? inp.drift ? 4 : 9 /* the Drift button: the tail first, then the push */ : back ? 2.6 : this.th < .12 ? 2.4 : 3.6) : 6.5; this.th += Math.max(-m * dt, Math.min(m * dt, go > .97 || back ? d : d * Math.min(1, dt / .035))); } this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
-    const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.engine(sp, back ? 0 : t, dt, back ? 0 : go);
+    const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.wake(as, go, dt); this.engine(sp, back ? 0 : t, dt, back ? 0 : go);
     if (back) { if (sp > .5) B = 9000 * t; else F = -push * m * 2.6 * Math.max(0, Math.min(1, (6.5 + sp) / 1.5)); }
     else if (sp < -.5 && go > 0) B = 9000; else F = Math.min(m * 13, this.torque * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? 1 - (this.way > 0 ? .58 : .30) * this.hard : 1 + .34 * this.kick) * (1 + .16 * this.surge) * (1 - .5 * Math.max(0, Math.min(1, this.stall * 2 - 1.4))); /* pushing against something: the control takes the drive back */
     const lift = Math.max(0, 1 - t / .12); let regen = 0; this.dragF = 0;
@@ -191,6 +192,20 @@ class Car {
     { const e = Math.min(1, as / 2.2), hard = Math.max(0, Math.min(1, this.br * 1.5 - .5)), least = .16 + .56 * hard; B += this.br * m * 14.0 * (sp > 0 && !back ? least + (1 - least) * e * (2 - e) : 1); if (as < .05 && this.br > .05 && !back) B += 13000; }
     B += (this.deep > .1 && !back ? DAB * m * this.deep * Math.abs(this.sn) * Math.max(0, Math.min(1, (this.aim - Math.abs(this.slid)) / .25)) * Math.max(0, Math.min(1, (sp - 9) / 5)) : 0); /* at speed the Drift button starts with a dab of the brake, so that the slide fits into a crossing */ this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
     this.braking = this.br > .05 || (back && B > 4000) || (sp < -.5 && go > 0) || (as < .22 && lift > .5);
+  }
+
+  // Standing still for a moment the engine goes out, as in the real one, and the first touch of a pedal starts it: the motor in the gearbox spins it up in a sixth of a second (cold: a third) and
+  // pushes the car at once, so nobody waits for it. Who only moves a few metres, as in parking, keeps it running longer. Before the first touch of a drive it has not run yet.
+  //   run 1 the engine runs, 0 it is out     cranks, fires, stops: counters     cold 1 just started the first time .. 0 warm, half a minute later     out seconds since it went out
+  wake(as, go, dt) {
+    const f = this.head(HF); if (this.run) {
+      this.cold = Math.max(0, this.cold - dt / 32); this.went += as * dt; this.rest = go > 0 || as > .12 || this.held > 0 || this.gear < 0 ? 0 : this.rest + dt; this.lit += dt; if (this.lit > .10) this.flare *= 1 - Math.min(1, dt * 3.6);
+      if (this.rest > (this.went < 9 ? 6 : 2.4)) { this.run = 0; this.stops++; this.out = 0; this.crank = 0; }
+      return;
+    }
+    this.out += dt; if (this.crank > 0 || go > 0 || as > 1.5) { if (!this.crank) { this.cranks++; this.quick = 0; } this.crank += dt; this.quick = Math.max(this.quick, go);
+      if (this.crank > (this.cold > .5 ? .30 : .16) || as > 4) { this.run = 1; this.crank = 0; this.fires++; this.rest = this.went = 0; this.lit = 0; this.flare = 1050 + 1150 * Math.min(1, this.quick * 1.15) + 350 * this.cold; const j = this.I[2] * (.085 + .06 * this.quick); this.spinBy(f[0] * j, f[1] * j, f[2] * j); } } // it fires, and the body gives a nod to one side
+    else if (this.out < .5) { const j = this.I[2] * 4.5 * (1 - this.out * 2) * Math.sin(this.out * (62 - 42 * this.out)) * dt; this.spinBy(f[0] * j, f[1] * j, f[2] * j); } // the last turns shake it a little
   }
 
   // The pedal asks for a push at the wheels, not for a throttle angle, as in every new car: so and so much of what the car could give at this speed. That share grows evenly under the thumb and does not
@@ -212,14 +227,14 @@ class Car {
     }
     if (as < .3) this.cog = 1;
     this.soon = t > .1 && this.cog < 8 && this.accel > .4 && at(this.cog) > up - 420; // the next gear is near: the driver's hand is on its way
-    const g = GEARS[this.cog - 1], jar = this.jar || 0, wheel = at(this.cog) + this.over * (1 - this.play) * g * K, slip = this.cog === 1 ? 780 + 2500 * Math.pow(t, 1.2) + 1000 * this.scrab * t : 780, want = Math.max(slip, wheel); // the clutch slips on the way off the line
-    this.rpm += (Math.min(7500, want) - this.rpm) * Math.min(1, dt * (this.way > 0 ? 14 + 12 * this.hard : 15)); // a light shift slides from one clutch to the other, a hard one snaps
+    const g = GEARS[this.cog - 1], jar = this.jar || 0, wheel = at(this.cog) + this.over * (1 - this.play) * g * K, idle = 780 + 430 * this.cold * this.cold + this.flare, slip = Math.max(idle, this.cog === 1 ? 780 + 2500 * Math.pow(t, 1.2) + 1000 * this.scrab * t : 0), want = Math.max(slip, wheel); // the clutch slips on the way off the line
+    if (!this.run) this.rpm = this.crank ? this.rpm + (1000 - this.rpm) * Math.min(1, dt * (this.cold > .5 ? 9 : 17)) : Math.max(0, this.rpm - dt * (1500 + 700 * Math.sin(this.out * 40))); else this.rpm += (Math.min(7500, want) - this.rpm) * Math.min(1, dt * (this.way > 0 ? 14 + 12 * this.hard : 15)); // a light shift slides from one clutch to the other, a hard one snaps
     { // what is asked for at the crank, and who gives it
-      const lead = FINAL * g * .91 / ROLL, ask = floor && t > .9 ? 1e4 : Math.min(this.m * 13, 340000 / Math.max(as, 1)) * Math.pow(t, MAP) / lead, all = torque(this.rpm), own = all * BREATH, el = emotor(this.rpm);
-      const goal = Math.max(0, Math.min(1, (Math.min(ask, all) - own * .9) / (all - own * .9))) * Math.max(0, Math.min(1, (this.rpm - 700) / 900)); this.boost += (goal - this.boost) * Math.min(1, dt * (goal > this.boost ? 3.4 : 7)); this.lag = Math.max(0, goal - this.boost); // a motor on the turbo's shaft: full boost in about 0.8 s from any revs
+      const lead = FINAL * g * .91 / ROLL, ask = floor && t > .9 ? 1e4 : Math.min(this.m * 13, 340000 / Math.max(as, 1)) * Math.pow(t, MAP) / lead, rev = this.run ? this.rpm : Math.max(this.rpm, Math.min(3000, slip)) /* until it fires the motor does it alone */, all = torque(rev), own = all * BREATH, el = emotor(rev);
+      const goal = Math.max(0, Math.min(1, (Math.min(ask, all) - own * .9) / (all - own * .9))) * Math.max(0, Math.min(1, (rev - 700) / 900)); this.boost += (goal - this.boost) * Math.min(1, dt * (goal > this.boost ? 3.4 : 7)); this.lag = Math.max(0, goal - this.boost); // a motor on the turbo's shaft: full boost in about 0.8 s from any revs
       const can = Math.min(ask, own + (all - own) * this.boost); this.ice += (can - this.ice) * Math.min(1, dt * (floor ? 40 : 14)); const e = Math.max(0, Math.min(el, Math.min(ask, 610) - this.ice)); this.torque = t > 0 ? Math.min(610, this.ice + e) : 0;
-      this.load += (Math.min(1, this.ice / 570 * (1 - jar)) - this.load) * Math.min(1, dt * 20);
-      const v = Math.min(1, as / 9), s = t > .08 ? e / 150 : -v * (.25 + .75 * this.br); this.hyb += (s - this.hyb) * Math.min(1, dt * 14); // pushes, or charges the battery
+      this.load += ((this.run ? Math.min(1, this.ice / 570 * (1 - jar)) : 0) - this.load) * Math.min(1, dt * 20);
+      const v = Math.min(1, as / 9), s = this.crank ? 1 : t > .08 ? e / 150 : -v * (.25 + .75 * this.br); this.hyb += (s - this.hyb) * Math.min(1, dt * 14); // pushes, or charges the battery
     }
     if (this.cut <= 0) this.kick *= 1 - Math.min(1, dt * 11); this.limit = want > 7450 && t > .5; this.clutch = this.cut > 0 ? 0 : (this.cog === 1 ? Math.max(0, Math.min(1, wheel / slip)) : 1) * (1 - jar); this.launch = this.held || 0;
     { const o = t < .05 && this.br < .9 ? Math.max(0, Math.min(1, (this.rpm - 2600) / 2600)) : 0; this.overrun += (o - this.overrun) * Math.min(1, dt * 10); this.pops = o > .15 ? this.pops + dt * (2 + 9 * o) * (.35 + .65 * Math.abs(Math.sin(this.rpm * .031 + this.pop * 2.4))) : 0; if (this.pops > 1) { this.pops = 0; this.pop++; }

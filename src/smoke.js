@@ -136,11 +136,12 @@ const Smoke = {}; window.Smoke = Smoke;
   function blow(B, vx, vz, v, m, life, heat, len) {
     const O = Smoke.outlets || OUTLETS, D = O.dir; for (const q of O.at) { const w = place(B, q[0], q[1], q[2], W), e = rand() * len, u = v * (.8 + rand() * .4), dx = B[0] * D[0] + B[4] * D[1] + B[8] * D[2], dy = B[1] * D[0] + B[5] * D[1] + B[9] * D[2], dz = B[2] * D[0] + B[6] * D[1] + B[10] * D[2], j = .10 + v * .05; puff(w[0] + dx * e, w[1] + dy * e, w[2] + dz * e, vx + dx * u + (rand() - .5) * j, dy * u + (rand() - .4) * j, vz + dz * u + (rand() - .5) * j, life * (.8 + rand() * .5), O.r * (.55 + rand() * .15), m * (.6 + rand() * .8), heat, .05 + v * .035, 1); }
   }
-  let pop = 0, wait = 0, back4 = null, seenBack;
+  let fires, pop = 0, wait = 0, back4 = null, seenBack;
   function pipes(dt, car, B, vx, vz, cars, eye) {
     const sp = Math.abs(car.speed), th = Math.max(0, car.load || 0), rpm = car.rpm || 800, flow = rpm / 7500 * (.25 + .75 * th); // share of the most the engine breathes
     Smoke.pipe += dt * (60 + 420 * flow - Smoke.pipe) / 45; const wet = 1 - step(48, 78, Smoke.pipe), thin = Math.max(0, 1 - sp / 9); // at speed the wake tears it apart at once
-    if (wet * thin > .03) { owe += dt * (9 + 9 * th); while (owe > 1) { owe--; blow(B, vx, vz, .9 + 9 * flow, .0042 * wet * thin, 1.2, 1.1, .06); } }
+    if (car.run === 0) owe = 0; if (car.fires !== fires) { if (fires !== undefined) for (let i = 0; i < 9; i++) blow(B, vx, vz, 2.5 + 5 * rand(), .0030 + .0075 * wet, .8 + 1.1 * wet, 1.2, .5); fires = car.fires; } /* the engine catches: a breath out of cold pipes, thin when they are hot */
+    if (car.run !== 0 && wet * thin > .03) { owe += dt * (9 + 9 * th); while (owe > 1) { owe--; blow(B, vx, vz, .9 + 9 * flow, .0042 * wet * thin, 1.2, 1.1, .06); } }
     if (car.shift !== shift) { if (shift !== undefined && th > .7 && rpm > 5200) for (let i = 0; i < 3; i++) blow(B, vx, vz, 7, .0022, .32, .4, .25); shift = car.shift; } // a full-power shift: a breath of soot
     if (was > .75 && th < .25) { if (rpm > 5600 && wait <= 0 && rand() < .7) { pop = .5; wait = 4; } was = th; } else if (th > was) was = th; else was += (th - was) * Math.min(1, dt * 2.5); wait -= dt; // the foot off at high revs: a crackle, not each time
     if (pop > 0) { pop -= dt; if (rand() < dt * 9) { blow(B, vx, vz, 5, .02, .055, 0, .10); for (let i = 1; i < 3; i++) p[(n - i) * F + LOOK] = 32; blow(B, vx, vz, 6, .0018, .3, .5, .2); } }
