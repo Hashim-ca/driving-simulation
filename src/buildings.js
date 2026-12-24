@@ -789,9 +789,10 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     for (const s of segs) {
       const { P, len, w } = s, n = P.length, hw = w / 2, y0 = node.get(key(P[0])).y, y1 = node.get(key(P[n - 1])).y; if (s.L < .5) continue;
       const Y = P.map((p, i) => Math.max(City.h(...p) + .12, s.main ? lift(s, p[0]) : y0 + (y1 - y0) * len[i] / s.L)), D = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }), at = (i, o, y) => [P[i][0] + D[i][0] * o, y, P[i][1] + D[i][1] * o];
-      let since = 9;
+      let since = 9, drawn = false;
       for (let i = 0; i < n - 1; i++) {
-        const a = Y[i], b = Y[i + 1], g = (City.h(...P[i]) + City.h(...P[i + 1])) / 2, air = (a + b) / 2 - g; if (Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) < .2) continue; if (!s.br && air < .5 && P[i][1] > -300) continue; // here it is an ordinary street
+        let a = Y[i]; const b = Y[i + 1], g = (City.h(...P[i]) + City.h(...P[i + 1])) / 2, air = (a + b) / 2 - g; if (Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) < .2) continue; if (!s.br && air < .5 && P[i][1] > -300) continue; // here it is an ordinary street
+        if (!drawn && !s.br) { a = City.h(...P[i]) + .03; for (const o of [-1, 1]) { const y = City.h(...P[i]); buf('two', ...P[i]).quad(at(i, o * hw, y - .3), at(i, o * (hw - .4), y - .3), at(i, o * (hw - .4), a + .86), at(i, o * hw, a + .86), barrier); } } drawn = true; // a ramp begins level with the street, its side walls closed at the end
         const B = buf('plain', ...P[i]), deck = buf('two', ...P[i]); deck.quad(at(i, hw, a), at(i + 1, hw, b), at(i + 1, -hw, b), at(i, -hw, a), road);
         const wall = (o, t, b0, h) => { const e = o * hw, f = o * (hw - .4); const q = (p0, p1, q0, q1, c) => o > 0 ? B.quad(at(i, p0, a + p1), at(i + 1, p0, b + p1), at(i + 1, q0, b + q1), at(i, q0, a + q1), c) : B.quad(at(i + 1, p0, b + p1), at(i, p0, a + p1), at(i, q0, a + q1), at(i + 1, q0, b + q1), c); q(e, b0, e, h, t); q(e, h, f, 0, shade(barrier, 1.0)); };
         if (air < 2.4) { const drop = -(air + 1.2); for (const o of [-1, 1]) wall(o, gird, drop, .86); continue; } // on fill, held by walls
