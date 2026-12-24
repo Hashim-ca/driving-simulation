@@ -12,7 +12,7 @@
 const Look = {}; window.Look = Look;
 {
   const RANGE = 8, EYE = 1.0; // brightest value the cube can hold (stored as a square root); its height above the road
-  const AHEAD = [4, 12, 26], SHARE = [.42, .36, .22]; let app, dev, S = null, expo = 1;
+  const AHEAD = [4, 7, 10, 13, 17]; /* the eye is about 4 m behind the car's middle */ let app, dev, S = null, now = 0, mean = 0, turning = false;
 
   // ---------- vehicle materials. vObj: the place on the car, in the car's own frame, ground at 0
   const VARY = 'varying vec3 vObj;', OBJ = '\n  vObj = vertex_position.xyz + vec3(0.0, LKY, 0.0);\n';
@@ -274,7 +274,8 @@ const Look = {}; window.Look = Look;
 
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
-    let L = 0; for (let i = 0; i < 3; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .68 + Light.open(x, z) * .40) * SHARE[i]; } // light on the street ahead, sun and sky together: 1 in the open sun
-    const want = Math.min(3, Math.max(.94, .94 * Math.pow(Math.max(.05, L), -.75))); expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .75)); app.scene.exposure = expo; // a phone opens up in the shade, by 1.6 stops at most, and takes its time
+    let L = 0; for (let i = 0; i < 5; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .68 + Light.open(x, z) * .40) * .2; } // light on the street from the car to 15 m ahead of it, sun and sky together: 1 in the open sun
+    const q = Math.log2(Math.min(2.16, Math.max(.94, .94 / Math.sqrt(Math.max(.05, L))))); if (cut) now = mean = q; mean += (q - mean) * (1 - Math.exp(-dt / 2)); // in stops, 1.2 at most, from the light of the last two seconds
+    const e = mean - now; if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false; now += e * (1 - Math.exp(-dt / (turning ? 1 : 12))); app.scene.exposure = Math.pow(2, now); // as a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
   };
 }
