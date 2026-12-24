@@ -8,7 +8,7 @@ const street=process.env.WALL?+process.env.WALL:11;const car={p:[0,0,0],yaw:0,sp
 let surf=0;G.City_={surf:()=>surf,d:{},near:(x,z,f)=>{if(street<40)for(const s of[-street,street])f([s,car.p[2]-30,s,car.p[2]+30]);}};vm.runInThisContext('var City=globalThis.City_;');vm.runInThisContext(fs.readFileSync(path.join(dir,'audio.js'),'utf8'),{filename:'audio.js'});
 const L=(a,b,t)=>a+(b-a)*Math.max(0,Math.min(1,t)),I={steer:0,gas:0,brake:0,hand:0,horn:false};
 const S={ // each: [end, function(t, car, I)]
- steady:()=>{const P=[];for(const ld of [1,.3,0])for(const n of [900,1500,2500,3500,4500,5500,6500,7200])if(!(n==900&&ld==1))P.push([n,ld]);return [P.length*3+3,(t)=>{const i=Math.max(0,Math.min(P.length-1,Math.floor((t-3)/3)));const [n,l]=P[i];car.rpm=t<3?800:n;car.load=t<3?0:l;car.boost=l;car.speed=t<3?0:6;},P];},
+ steady:()=>{const P=[];if(process.env.GRID)for(const q of process.env.GRID.split(','))P.push(q.split(':').map(Number));/* GRID=1700:.08,2500:.5 for other points: revs:load */else for(const ld of [1,.3,0])for(const n of [900,1500,2500,3500,4500,5500,6500,7200])if(!(n==900&&ld==1))P.push([n,ld]);return [P.length*3+3,(t)=>{const i=Math.max(0,Math.min(P.length-1,Math.floor((t-3)/3)));const [n,l]=P[i];car.rpm=t<3?800:n;car.load=t<3?0:l;car.boost=l;car.speed=t<3?0:6;},P];},
  idle:()=>[24,t=>{}],
  sweep:()=>[20,t=>{const u=t-4;car.speed=u>0?8:0;car.rpm=u<0?800:u<8?L(1000,7450,u/8):u<13?L(7450,1400,(u-8)/5):800;car.load=u>0&&u<8?1:0;car.boost=car.load;car.accel=u>8&&u<13?-3:u>0&&u<8?6:0;}],
  cruise:()=>[34,t=>{car.speed=t>4?13:0;car.rpm=t>4?2300:800;car.load=t>4?.15:0;}],
