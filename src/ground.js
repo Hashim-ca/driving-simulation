@@ -589,14 +589,14 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       c = vec4(0.5); if (px < 0.05) c = textureLod(gd_noise, p * 1.31 + 0.17, max(0.0, log2(px * 260.0))); // not seen from 25 m on
       float bad = cut ? 0.0 : al * 0.005025, old = smoothstep(0.045, 0.13, tone.g), l = (1.0 + (s.r * 2.0 - 1.0) * (0.55 + 0.45 * old)) * (0.77 + c.a * 0.30 + c.b * 0.16);
       // wheels rub the binder off the stones and polish them; between them engines drip
-      float o = abs(uv.x) - 0.84, tr = exp(-o * o * 9.5) * min(1.0, uv.y), oil = exp(-uv.x * uv.x * 7.0) * uv.y, m = 0.87 + b.r * 0.16 + b.b * 0.10 + tr * (0.05 + 0.09 * b.r) * old - oil * (0.07 + 0.17 * b.b) - max(0.0, uv.y - 1.0) * (oil + tr) * 0.10, n = 1.05 - 0.35 * tr;
+      float o = abs(uv.x) - 0.84, tr = exp(-o * o * 9.5) * min(1.0, uv.y), oil = exp(-uv.x * uv.x * 7.0) * uv.y, m = 0.83 + b.r * 0.20 + b.b * 0.14 + tr * (0.05 + 0.09 * b.r) * old - oil * (0.07 + 0.17 * b.b) - max(0.0, uv.y - 1.0) * (oil + tr) * 0.10, n = 1.05 - 0.35 * tr;
       // every pass of the paver left a strip of its own and a seam, which opens first; age and buses do the cracks across. Some were run full of tar
       vec2 st = vec2(q.x * 0.27 + 0.18, q.y * 0.1176), id = floor(st), h = gHash(id); float on = fract(id.x * 0.618 + floor(q.y * 0.0435) * 0.7548);
       vec2 e = vec2((fract(st.x + 0.5) - 0.5) * 3.7 + b.b * 0.10 + c.r * 0.05 - 0.075, (fract(st.y) - 0.3 - 0.4 * h.x) * 8.5 + b.r * 1.1 + c.g * 0.07 - 0.585), tar = step(vec2(0.62, 0.66), vec2(fract(on * 5.3), h.y)), w = 0.004 + 0.026 * tar + c.b * 0.008;
       vec2 k = vec2(step(on, 0.15 + bad * 0.95) * smoothstep(0.36, 0.44, b.a), step(h.x, bad * 0.92));
       if (cut) { vec2 f = (1.0 - abs(uv.zw)) / max(fwidth(uv.zw), vec2(1e-5)); e = vec2(min(f.x, f.y) * px * 0.7 + (c.r - 0.5) * 0.03, 1.0); w = vec2(0.022); tar = vec2(0.8, 0.0); k = vec2(1.0, 0.0); } // the tarred edge of a patch
       float pw = 0.55 * px; k *= clamp((w + pw + 0.002 - abs(e)) / (pw + 0.002), 0.0, 1.0) * min(vec2(1.0), w / pw); vec2 sl2 = k * tar; float ck = max(k.x, k.y), sl = max(sl2.x, sl2.y);
-      m *= 1.0 - ck * (0.62 - 0.10 * sl); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.43, sl); k *= sign(e) * 0.12 * clamp(1.25 - 25.0 * px, 0.0, 1.0); vec2 g = (s.gb - 0.5) * n * (1.0 - 0.75 * sl) + (sq ? k : k.yx); gN = vec3(g.x, 0.0, g.y);
+      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.43, sl); k *= sign(e) * 0.12 * clamp(1.25 - 25.0 * px, 0.0, 1.0); vec2 g = (s.gb - 0.5) * n * (1.0 - 0.75 * sl) + (sq ? k : k.yx); gN = vec3(g.x, 0.0, g.y);
       return tone * (l * m) * vec3(1.0225 - 0.045 * b.g, 1.0, 0.97 + 0.055 * b.g);
     }`;
   const ROAD = HEAD + ASPHALT + `
@@ -611,7 +611,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         float film = smoothstep(wear - 0.07, wear + 0.07, f.b * 0.40 + f.g * 0.30 + f.r * 0.22 + 0.24 - 0.16 * top + (k > 2.5 ? 0.12 : 0.0));
         float sp = abs(fract(u.y * 0.57 + f.r * 0.04) - 0.5) * 1.75 + f.b * 0.06 - 0.03, sw = 0.003 + 0.010 * wear, hw = 0.5 * fw.y; if (k < 2.5 && wear > 0.2 && u.y < 49.0) film *= 1.0 - clamp((sw + hw + 0.002 - sp) / (hw + 0.002), 0.0, 1.0) * min(1.0, sw / hw) * 0.9;
         film = mix(film, 0.90 - wear * 0.50, smoothstep(0.004, 0.03, max(fw.x, fw.y)));
-        float cover = i.x * i.y * film * (0.96 - wear * 0.10); vec3 ink = k < 1.5 ? vec3(0.72, 0.71, 0.67) : k < 2.5 ? vec3(0.66, 0.37, 0.045) : k < 3.5 ? vec3(0.170, 0.310, 0.120) : vec3(0.460, 0.058, 0.056);
+        float cover = i.x * i.y * film * (0.96 - wear * 0.10); vec3 ink = k < 1.5 ? vec3(0.72, 0.71, 0.67) : k < 2.5 ? vec3(0.66, 0.37, 0.045) : k < 3.5 ? vec3(0.170, 0.310, 0.120) : vec3(0.370, 0.047, 0.046);
         ink *= (0.76 + 0.26 * f.r - 0.20 * wear) * (1.0 - 0.34 * dirt * (0.6 + 0.8 * f.r)) * mix(1.0, top, k < 2.5 ? 0.22 : 0.45);
         c = mix(c, ink, cover); gN *= 1.0 - 0.5 * cover; gG = mix(gG, k < 2.5 ? 0.40 - 0.1 * wear : 0.26, cover);
       #endif
