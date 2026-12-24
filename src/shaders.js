@@ -73,7 +73,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
   }
 
   Shaders.early = function* () {
-    while (!D) { if (none || lost || free) return; yield 2; } const par = !!dev.extParallelShaderCompile, bit = Math.min(innerWidth, innerHeight) < 620 ? 1 : 4 /* phone or big screen, as in main.js */; lost = false;
+    while (!D) { if (none || lost || free) return; yield 2; } const par = !!dev.extParallelShaderCompile, bit = Math.min(innerWidth, innerHeight) < 620 ? 1 : 2 /* phone or big screen, as in main.js */; lost = false;
     const pipes = new Map(); for (const p of D.pipes) if (p[0] & bit) pipes.has(p[1]) ? pipes.get(p[1]).push(p) : pipes.set(p[1], [p]); const vs = new Map(), fs = new Map(), todo = D.progs.map((q, i) => ({ q, i })).filter(e => e.q[0] & bit), sent = [];
     let room = 6, rest = 0, gap = 24, mark = null; const apple = /Apple/.test(navigator.vendor); /* in Safari even a fence is a question that waits, so there the clock decides */ const now = () => performance.now(), over = () => lost || !D || free;
     for (let at = 0; at < todo.length || sent.length;) {
@@ -81,7 +81,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
       if (at < todo.length && sent.length < room) {
         const { q, i } = todo[at++], [, v, f, a, u, all, l] = q, V = text(v), F = text(f), k = key(id(vid, V), id(fid, F), a); if (L.has(k)) { yield; continue; }
         if (!vs.has(v)) vs.set(v, make(gl.VERTEX_SHADER, V)); if (!fs.has(f)) fs.set(f, make(gl.FRAGMENT_SHADER, F)); const p = gl.createProgram(); gl.attachShader(p, vs.get(v)); gl.attachShader(p, fs.get(f)); for (const n in a) gl.bindAttribLocation(p, a[n], n); gl.linkProgram(p);
-        const r = { program: p, n: 0, k, early: 1, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
+        const r = { program: p, parts: [vs.get(v), fs.get(f)], n: 0, k, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
       }
       if (now() < rest) { yield 1; continue; } if (mark) { if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && now() < rest + 3000) { yield 1; continue; } gl.deleteSync(mark); mark = null; }
       const r = sent[0], t = now(); if (par && !gl.getProgramParameter(r.program, COMPLETE)) { rest = now() + 8; if (now() - t > 12) room = Math.max(3, room - 1); else room = Math.min(16, room + 1); yield 1; continue; }
@@ -91,7 +91,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
     Shaders.all = 1;
   };
   Shaders.done = () => {
-    free = true; if (!lost && gl) { for (const r of own) { if (!r.n) { gl.deleteProgram(r.program); L.delete(r.k); Shaders.left = (Shaders.left || 0) + 1; } else for (const s of gl.getAttachedShaders(r.program) || []) { gl.detachShader(r.program, s); gl.deleteShader(s); } }
+    free = true; if (!lost && gl) { for (const r of own) { if (!r.n) { gl.deleteProgram(r.program); L.delete(r.k); Shaders.left = (Shaders.left || 0) + 1; } else for (const s of r.parts) { gl.detachShader(r.program, s); gl.deleteShader(s); } }
       for (const f of targets.values()) if (f) { for (const b of f.rb) gl.deleteRenderbuffer(b); gl.deleteFramebuffer(f); } if (zero) for (const b of [...zero, blocks]) gl.deleteBuffer(b); } own.clear(); zero = null; targets.clear(); vid.clear(); fid.clear(); D = null; if (dev) for (const s of dev.shaders) if (s.impl && s.ready) s.impl._vsource = s.impl._fsource = null;
   };
 }

@@ -138,6 +138,8 @@ const City = {};
     const Q = []; for (let k = 0; k < n; k += PART) { roadway(grid, inside, k, k + PART); yield; } for (let k = 0; k < n; k += PART) { edges(grid, inside, E, k, k + PART, Q, next); yield; }
     for (let deep = 0; deep < 7; deep++) { while (Q.length) { if (!(++turn & 65535)) yield; lookRound(grid, inside, E, Q.pop(), Q, next); } if (deep < 6) for (const k of next) if (!(grid[k] & 8)) { grid[k] |= 8; Q.push(k); } next = []; } City.free(E); City.free(inside);
   };
+  // the result of the fill as one bit a place, to send it from one processor to the other: without o it is read, with o it is put in
+  City.openMap = o => { const n = GW * GH; if (!o) { o = new Uint8Array(n + 7 >> 3); for (let k = 0; k < n; k++) if (grid[k] & 8) o[k >> 3] |= 1 << (k & 7); return o; } for (let k = 0; k < n; k++) if (o[k >> 3] >> (k & 7) & 1) grid[k] |= 8; };
   City.open = (x, z) => (City.layer(x, z) & 2) > 0;
   City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
@@ -172,7 +174,8 @@ const City = {};
   City.save = function* () { // on the other processor: [name, value] one by one, a mesh as soon as it is worked out and before the next, so that little is held twice
     for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
     const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
-    yield ['City', 0, { grid, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
+    const G = grid; grid = G.slice(); // a copy stays here for Sim.give, what is sent is gone
+    yield ['City', 0, { grid: G, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
     for (const [n, M] of PARTS()) yield [n, 0, M.save()];
   };
   let sent = null; City.load = function* (got, kit) {
