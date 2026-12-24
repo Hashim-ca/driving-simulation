@@ -17,14 +17,14 @@
   async function steps(gen, k, a = 0, b = 1) { let t = performance.now(); for (; ;) { const s = gen.next(); if (s.done) { if (k) bar(k, b); return s.value; } if (s.value && s.value.then) { await s.value; t = performance.now(); continue; } if (k && typeof s.value === 'number') bar(k, a + (b - a) * s.value); if (performance.now() - t > STEP) { await pause(); t = performance.now(); } } }
   // The programs for the graphics chip are begun with everything else, one small step at a time between the slices of the others, or alone while all of them wait (shaders.js). warm() does the rest
   let early = { next: () => ({ done: true }) }; async function programs() { while (state === 'load' && !early.over) { const s = early.next(); if (s.done) return; if (s.value) await new Promise(r => setTimeout(r, s.value === 2 ? 30 : 8)); else await pause(); } }
-  async function loadModels() { // each model as it comes: what it is needed for later is kept, the rest only lives on the graphics chip
-    const res = {}; await Load.models(async (n, glb) => {
+  function loadModels(res) { // each model as it comes: what it is needed for later is kept, the rest only lives on the graphics chip
+    return Load.models(async (n, glb) => {
       if (n === 'cabin') return inner.give(glb); await pause(); res[n] = await container(n, glb); City.free(glb); if (PAINT[n]) LAMPS[n] = Look.lampsOf(res[n].renders.flatMap(q => q.resource.meshes));
       if (!/^(p\d|coupe$|bird|dog|train)|_(lo|mid)$/.test(n) && !(PAINT[n] && !MODELS[n + '_lo'])) for (const q of res[n].renders) q.resource.meshes.forEach(City.drop); /* the others are read back later */ await pause();
-    }); return res;
+    });
   }
   // The driver's cabin: a drive begins in the seat, so it is built beside everything else. Without its file, or if that takes too long, the drive begins behind the car
-  const inner = { ms: 9000 }; inner.file = new Promise(r => inner.give = r);
+  const fonts = () => document.fonts && Promise.race([Promise.resolve(window.FONTS), new Promise(r => setTimeout(r, 8000))]), inner = { ms: 9000 }; inner.file = new Promise(r => inner.give = r);
   const cabinFile = async () => { const glb = !test && await inner.file; inner.file = null; return glb || Load.model('cabin'); };
   const container = (name, buf) => new Promise((ok, no) => {
     const a = new pc.Asset(name, 'container', { url: name + '.glb', filename: name + '.glb', contents: buf }); a.on('error', e => no(new Error(name + ': ' + e))); app.assets.add(a); a.on('load', () => {
@@ -455,8 +455,8 @@
   }
 
   // The garage: the camera, every kind of car, the player's and its cabin, trains, birds and people before they are given a place. Needs the models but nothing of the city, so it runs beside the builders
-  async function garage(models_) {
-    Look.init(app); const res = await models_;
+  async function garage() {
+    const res = {}, come = loadModels(res); Look.init(app); await come.cars;
     cam = new pc.Entity('cam'); cam.addComponent('camera', { clearColor: new pc.Color(.76, .82, .87), farClip: 950, nearClip: .12, fov: 60, toneMapping: pc.TONEMAP_ACES2, gammaCorrection: pc.GAMMA_SRGB }); app.root.addChild(cam);
     for (const n in res) if (!/^p\d+$/.test(n) && !/^(train|bird|dog|gull|pigeon|pelican|corm|seal|sealion)/.test(n)) models[n] = flatten(res[n]); await pause(); await steps(instanced(), 'garage'); await pause();
     // player: the black coupe; body, glass, lamps and four turning wheels
@@ -469,7 +469,10 @@
     const HUBX = [.815, .791], mat = Look.material('gloss', { wheel: true, metal: true }); /* HUBX: WX in models/coupe.py */ mat.diffuse = lin('#780910'); mat.update(); /* the colour of the rims, where the model leaves it to the game */ for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const WR = probe.wheels[sz < 0 ? 0 : 2].r, WX = HUBX[sz < 0 ? 0 : 1], WZ = (probe.wheels[sz < 0 ? 0 : 2].z + probe.aft) * sz; const w = new pc.Mesh(app.graphicsDevice), I = []; for (let i = 0; i < ix.length; i += 3) { const a = ix[i]; if (Math.sign(vp[a * 3]) === sx && Math.sign(vp[a * 3 + 2]) === sz) I.push(ix[i], ix[i + 1], ix[i + 2]); } const map = new Map(), p = [], nn = [], c = [], J = I.map(v => { if (!map.has(v)) { map.set(v, p.length / 3); p.push(vp[v * 3] - sx * WX, vp[v * 3 + 1] - WR, vp[v * 3 + 2] - sz * WZ); nn.push(vn[v * 3], vn[v * 3 + 1], vn[v * 3 + 2]); for (let q = 0; q < 4; q++) c.push(q < cs ? Math.round(vc[v * cs + q] / big * 255) : 255); } return map.get(v); }); w.setPositions(p); w.setNormals(nn); w.setColors32(new Uint8Array(c)); w.setIndices(J); w.update(); const e = new pc.Entity('w'); e.addComponent('render', { meshInstances: [new pc.MeshInstance(w, mat)], castShadows: false }); player.addChild(e); const o = turned[wheels.length], mi = e.render.meshInstances[0]; o.size[0] = WR; o.size[1] = sz < 0 ? .1275 : .1575; o.spin[1] = 1; o.up[1] = o.up[3] = 1; mi.setParameter('lk_size', o.size); mi.setParameter('lk_spin', o.spin); mi.setParameter('lk_up', o.up); wheels.push(e); }
     cabin = Object.fromEntries(pm.parts.filter(p => p.name === 'steer').map(p => { const e = new pc.Entity(p.name), mi = new pc.MeshInstance(p.mesh, mats.matte); e.addComponent('render', { meshInstances: [mi], castShadows: false }); body.addChild(e); return [p.name, e]; }));
     Cabin.strip(['matte', 'gloss', 'lamps'].map(n => pm.parts.find(p => p.name === n).mesh), [...Object.values(cabin), ...wheels, player.blade, player.neck]); /* the driver never sees the wheels */ Cabin.init(app, { body, load: cabinFile, map: () => mapImg && { c: mapImg.c, x0: mapImg.x0, z0: mapImg.z0, s: MS } });
-    app.root.addChild(player); if (window.Animals) Animals.early(app, res, { small }); await pause(); await (document.fonts ? Promise.race([Promise.resolve(window.FONTS), new Promise(r => setTimeout(r, 8000))]) : 0); await steps(Trains.early(app, res, { small })); await steps(people(Array.from({ length: PEOPLE }, (_, i) => res['p' + i]))); inner.stands = INNER && !test ? Cabin.make(pause).then(() => true, e => { console.warn('cabin', e); return false; }) : false; return res;
+    app.root.addChild(player); inner.stands = INNER && !test ? Cabin.make(pause).then(() => true, e => { console.warn('cabin', e); return false; }) : false;
+    // every bundle is taken in hand as soon as it is there: on a slow line the last ones come long after the cars
+    await come.people; await steps(people(Array.from({ length: PEOPLE }, (_, i) => res['p' + i]))); await come.rest; await fonts();
+    if (window.Animals) Animals.early(app, res, { small }); await pause(); await steps(Trains.early(app, res, { small })); return res;
   }
 
   // What waits for what. Downloads: from the first bytes of the page (index.html, load.js). Workers: one unpacks the models, one works out the city (builder.js). On the page
@@ -480,8 +483,8 @@
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); addEventListener('resize', () => app.resizeCanvas()); app.autoRender = false; app.start(); if (INNER && !test) Cabin.start(cabinFile);
-      stage('downloading'); const fonts = document.fonts && Promise.race([Promise.resolve(window.FONTS), new Promise(r => setTimeout(r, 8000))]);
-      programs().catch(() => { }); if (window.Builder) Builder.start(); const garage_ = garage(loadModels()); garage_.catch(() => { }); Load.over.then(() => window.NETFREE && NETFREE()); const d = await Load.json(MAP[0]); await fonts; $('msg').textContent = 'Building the block'; await pause();
+      stage('downloading');
+      programs().catch(() => { }); if (window.Builder) Builder.start(); const garage_ = garage(); garage_.catch(() => { }); Load.over.then(() => window.NETFREE && NETFREE()); const d = await Load.json(MAP[0]); await fonts(); $('msg').textContent = 'Building the block'; await pause();
       for (const [n, L] of d.names) for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) names.push([n, l[i] / 100, l[i + 1] / 100, l[i + 2] / 100, l[i + 3] / 100]);
       stage('building the city'); Trains.prep(d); if (window.Builder) Builder.go(d); await pause(); const light_ = steps(Light.build(app)); light_.catch(() => { }); await steps(City.steps(app, d), 'city'); stage('sky and water'); await light_; await pause(); sky = await steps(Sky.build(app, { small }), 'sky', 0, .6); sun = sky.sun; await pause(); if (window.Water && Water.build && d.water) water = await steps(Water.build(app, d, { small }), 'sky', .6, 1); await pause();
       stage('people and cars'); const res = await garage_; if (window.Animals && Animals.init) Animals.init(app, d, res, { small }); await pause();

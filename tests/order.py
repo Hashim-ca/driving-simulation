@@ -8,7 +8,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=D));srv.daemon_threads=True;threading.Thread(target=srv.serve_forever,daemon=True).start()
 HOOK="""{const wait=ms=>new Promise(r=>setTimeout(r,ms)),on=(name,f)=>{let v;Object.defineProperty(window,name,{configurable:true,get:()=>v,set:x=>{v=x;Promise.resolve().then(()=>f(x))}})},stood=(async()=>{while(!(window.STAGE&&/people|warming|picture/.test(STAGE.now||'')))await wait(50)})();
-const models=go=>on('Load',L=>{const o=L.models;L.models=give=>o(async(n,g)=>{await go(n);return give(n,g)})});const C='CASE';
+const models=go=>on("Load",L=>{const o=L.models;L.models=give=>o(async(n,g)=>{await go(n);return give(n,g)})});const C='CASE';
 if(C==='slowgarage')models(()=>wait(120));if(C==='modelslast')models(()=>stood);if(C==='noworker')window.Worker=function(){throw new Error('none')};
 if(C==='citylast')on('Builder',B=>{const o=B.wait;B.wait=function*(){yield wait(25000);return yield*o()}});
 if(C==='slowworkers'){const W=window.Worker;window.Worker=class{constructor(u){this.w=new W(u);let last=Promise.resolve();this.w.onmessage=e=>last=last.then(()=>wait(30)).then(()=>this.onmessage&&this.onmessage(e));this.w.onerror=e=>this.onerror&&this.onerror(e)}postMessage(...a){this.w.postMessage(...a)}terminate(){this.w.terminate()}}}}"""
