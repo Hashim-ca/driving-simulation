@@ -1,110 +1,91 @@
 [
  {
-  "id": "bridge",
-  "file": "bridge.webp",
+  "id": "embarcadero",
+  "file": "embarcadero.webp",
   "place": "The Embarcadero",
   "focus": [
-   0.62,
-   0.53
+   0.8,
+   0.55
   ],
   "w": 1080,
   "h": 1920,
-  "kb": 111,
-  "front": "bridge_front.webp",
+  "kb": 112,
+  "front": "embarcadero_front.webp",
   "sky": [
-   0.05,
-   0.23
+   0.108,
+   0.285
   ],
-  "tiny": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAADwBACdASoSACAAPrVOnksnJCKhsBgIAOAWiUAXYAI+3RFcs7i70kzXrckhfsnOo4AA/sVeLSX2o76NZV3cGKlV7VtISvuYO2anZ3ElR5MUybihm7dztB051cb6BB9wIYKC1oAIBYSLTCT1dhMd++lgb+inZyDU31Kvx80uwIc1MjyFxZyMSGzexLLaS8nmYRwQs9fqGSvmDtOq2/t1ABnKGGhJsGmwfWFB2AAA"
+  "tiny": "data:image/webp;base64,UklGRsAAAABXRUJQVlA4ILQAAADQBACdASoSACAAPrVKnUmnJCKhMAgA4BaJQBahJABW+JpVos/H3aSRrQud5krJAAD3Jwvm9WOZb9cYmyv75wuNMZ82y6bWMNQWo8lp8IROzxJxNzkXbeKvAuQAlbRkBbRFsJixjhkQI7/d+csQMVQuWnnFOxa8sZWG0akcNLwicrPe1bTFgQbxDllU3sRQocWz6Jmm4cgBXjKfu98DSCHJ15sgQ4+eddL/YgYm+DBj8NsAAAA="
  },
  {
-  "id": "goat",
-  "file": "goat.webp",
-  "place": "Golden Goat Coffee",
-  "focus": [
-   0.5,
-   0.6
-  ],
-  "w": 1080,
-  "h": 1920,
-  "kb": 114,
-  "front": "goat_front.webp",
-  "sky": [
-   0.1,
-   0.38
-  ],
-  "tiny": "data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAACwBACdASoSACAAPrFEnUmnI6KhN/VYAOAWCUAVgDuAL5vbjQ1RYN57N66XY9UAAP7Q/9pHfrnddpKuRwgmMyIJJXhcJmfshmx5JsOHtZm6B79s29eDJvev+vUbUfFxLD08c9iO5/9+LDWEDzklyP1F4izqncmwNoW1Qq9o4YlO40fs34JVxUE0FMkxqwJfPxOci+aLizIP1KQ/XRWF6AAA"
- },
- {
-  "id": "second",
-  "file": "second.webp",
+  "id": "second-street",
+  "file": "second-street.webp",
   "place": "2nd Street",
   "focus": [
-   0.72,
+   0.7,
    0.6
   ],
   "w": 1080,
   "h": 1920,
-  "kb": 138,
-  "front": "second_front.webp",
+  "kb": 116,
+  "front": "second-street_front.webp",
   "sky": [
-   0.09,
-   0.32
+   0.085,
+   0.33
   ],
-  "tiny": "data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAABwBQCdASoSACAAPq1Gm0mmJCKhMAwAwBWJYwC3udwA9EHpAMNZDdlAkagLuTNZxHVAa8LAAP7UiivrvJxhDhl0n7SvLPx5Ov28szX18sMkLrVQk0LbcExbXLKjkrQ9dVZ4FHRYDbpJGd7tfHZDcqKf19/cRkmyFYCzYoi9Q6j+wj7v0GeJpvVLBIGKb/dJz6Hr8wfUUZbXUMkLogAAAA=="
+  "tiny": "data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAAAwBQCdASoSACAAPrVQn0qnJSKhsBgIAOAWiWMAAI8r9VqvbPMm+/4kUBvaUli6vyqJgAD+WSvPbq7PpGB4xG7wnijDcjO2Knxq5TP779F8U53rfyLPZMrE/m86W0pan8FBUeLU5Zm77OwuUgan6qLMXb7pNkYzBqDv0FuI6ObCU+vqXIXyJ4STbjCSPUCLX27S+Ec9c21V7iltwAA="
  },
  {
-  "id": "park",
-  "file": "park.webp",
+  "id": "south-park",
+  "file": "south-park.webp",
   "place": "South Park",
   "focus": [
-   0.68,
+   0.0,
    0.58
   ],
   "w": 1080,
   "h": 1920,
-  "kb": 144,
-  "front": "park_front.webp",
+  "kb": 199,
   "sky": [
-   0.07,
-   0.27
+   0.075,
+   0.31
   ],
-  "tiny": "data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAAAQBQCdASoSACAAPrVOoEsnJCMhsBgIAOAWiWMAuwAyvrAPjW8X/EChUetkmE6G+djAAP71WyUKWqxpkYK0PYdzOlY1U42HZE8KTUbMQXndhF5P4Wx8xWbOVTmdyCnaxNGPjB3K63luPKUXVFLSR2uGc8tG1RVUY4+JPGV5d2TuD5NBli3CPkT9RgDQPbi100mczLh1KbtrPWTtlEjF9iKPXsOUxx3jUAA="
+  "tiny": "data:image/webp;base64,UklGRu4AAABXRUJQVlA4IOIAAADQBQCdASoSACAAPrVOoEsnJCMhsBgIAOAWiWMAgu2JWMBVHYptSakgKwkIswUM9V2bip390GsAAP6vKrcxrG//pxHJYoNP94mQqrO2I2U6CWnsg2N/RfkG3jUgP1DDZl0CLJx5/nTf2hYnEZ9Tfbfx3Gv7Xkqf7MWpoGcfC/cGySb7rz1drzqSAD3TKE/t2slExLGObUPGNj4YR8M57hSvQsvexnci0r58/1mgDfglNyobTrMkKZRT/eFmPDRUyqZEa4NNWYgCx5PrP2PmfSywuNZWYa8kjiL1IizB9nRhxvAA"
  },
  {
-  "id": "ballpark",
-  "file": "ballpark.webp",
-  "place": "Oracle Park",
+  "id": "south-beach",
+  "file": "south-beach.webp",
+  "place": "South Beach",
   "focus": [
    0.5,
-   0.5
+   0.45
   ],
   "w": 1080,
   "h": 1920,
-  "kb": 143,
-  "front": "ballpark_front.webp",
+  "kb": 118,
+  "front": "south-beach_front.webp",
   "sky": [
-   0.06,
-   0.28
+   0.115,
+   0.35
   ],
-  "tiny": "data:image/webp;base64,UklGRtgAAABXRUJQVlA4IMwAAABQBQCdASoSACAAPrVIoUunI6MhsBgIAOAWiWYAnRtHQImx8mAGQlFg8AZbb0gV14mdmAAA/d3/CF8/5DanYpQOKBbZ2vmX72YWywbBIpWoC6qdOa6XUZ6+6tp7AjiN9FSwW+esIreRzerKN9dU5p+qqAGMR9WUms8YJJALyHN8dbsN5TfGJnZ8RtC5vkiVS4ywgHJgHfTVnY4fNuhG7zt5Kr2qjiQ1ecf3cI016oU9JwlZW0NAODMSN0i7COPmAnyFPSkFuFqW9rsgAAA="
+  "tiny": "data:image/webp;base64,UklGRgABAABXRUJQVlA4IPQAAABwBgCdASoSACAAPrVOn0snJCKhsBgIAOAWiWMAux1/4ABz/4tjas3f63sos/Kuz+TfxZMI0n4mMaDZVeAA/vtrz8qRaSiSFqtHC0K9u5jejZMxjJ64otUOL3lvW86i+527xsd8+7cNoRrMe4g84nK5Qgx4U2ZGlEd9QQJ2ieRY+YCw1O2+LeVCix0mAK6BCNbzdhGIJ+BujyHxYs87EeO9AuR0aF+lcA7I8dfd6qLEMmA1XjTjJguNCUuF9QEjwSF+wxh06PRHOPcQa+/Gs+Rw0D/LsiTi+yc8wuy7jjnEa0tim4HrYIbLAkYO+GeY7y9p4gAA"
  },
  {
-  "id": "sajj",
-  "file": "sajj.webp",
-  "place": "SAJJ",
+  "id": "king-street",
+  "file": "king-street.webp",
+  "place": "King Street",
   "focus": [
-   0.35,
-   0.66
+   0.55,
+   0.55
   ],
   "w": 1080,
   "h": 1920,
-  "kb": 127,
-  "front": "sajj_front.webp",
+  "kb": 116,
+  "front": "king-street_front.webp",
   "sky": [
-   0.05,
-   0.25
+   0.085,
+   0.33
   ],
-  "tiny": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4IKoAAAAwBQCdASoSACAAPrVKoEunJCMhsBgIAOAWiWMAqPQ0c0Qm+m/bB1+vE+WTQRXtdPDS4AD+3sw7eb+0Oq0yM6MBhpnkLJKAZz5vkDVsyWryPOKTISG8nBrkeu56ijFjgNHCyqUqTx+lnXNKhb4jgsOnTbEy2H3Tv0mZ1ZX3EEj9xlhIq7wJMuxgKozBLfQferbGeKiTC6RXB4N3Rlk/EmaiHq5AIrxZ1AAAAA=="
+  "tiny": "data:image/webp;base64,UklGRvAAAABXRUJQVlA4IOQAAADQBQCdASoSACAAPrVIoUunI6MhsBgIAOAWiWUAv1ip+CrOT2f5b4lwrO/O8PLXYD6TbpP5Fy+AAPksLDmLvy/vnyXJ0NACYZxqoAhhGNG7UCpzMhodHSTEGg1qkPUtl4x6+uC/msRGcAx/4q2dy8Taup18lgfK75X17VBdTWqQBiAUcB/PckTfr9dt+bD6xW8fNiWmBGSbiShCh+LmKvCv01C6ni0Z4yznF2iNdOX9Xe1Yk4cWksbwPByoRNQ2plzkDemWVbEjYvEe62GjT5uPdOBOZUmsqptWeLbRJR5oYPWt+AA="
  }
 ]
