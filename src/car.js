@@ -1,7 +1,7 @@
 // Player car: a rear-engined, rear-wheel-drive hybrid coupe as a rigid body on four sprung wheels, stepped at 120 Hz.
 // Forward is -z, y is up, +steer turns left. Units are metres, seconds, kilograms, radians.
 // The numbers follow published and road-test data of rear-engined road and track cars; every figure and its source is in data/out_widebody.md (chassis, tyres, air)
-// and data/out_sportscar.md (engine, gearbox). Published: 3.6 l and 570 Nm from the engine, 40 kW and 150 Nm from the motor in the gearbox, 610 Nm and 398 kW
+// and data/out_sportscar.md (engine, gearbox), and data/out_drive.md (how it feels, with a table of the road, before and now). Published: 3.6 l and 570 Nm from the engine, 40 kW and 150 Nm from the motor in the gearbox, 610 Nm and 398 kW
 // together, eight ratios, drag. Measured by road testers: split of the weight, times, braking, grip. Assumed: height of the centre of mass, inertia, springs, dampers,
 // the size of the wing's push, rear steering angles, shift times. tests/dynamics.js prints what comes out.
 // A real model with a thin layer on top: the thumb's share of the lock, a little counter-steer, stability control, slides on request (play), more grip in town (help).
@@ -121,7 +121,7 @@ class Car {
     for (let i = 0; i < 4; i++) {
       const w = W[i], c = this.turn(w.x, w.hub, w.z, RC), px = this.p[0] + c[0], py = this.p[1] + c[1], pz = this.p[2] + c[2];
       const e = .2, h = this.gh(px, pz), nx0 = (this.gh(px - e, pz) - this.gh(px + e, pz)) / (2 * e), nz0 = (this.gh(px, pz - e) - this.gh(px, pz + e)) / (2 * e), nl = 1 / Math.hypot(nx0, 1, nz0), nx = nx0 * nl, ny = nl, nz = nz0 * nl;
-      const road = this.w.road, bump = road ? road.h(px, pz, Math.max(.1, as * dt)) : 0, on_ = road ? road.on : 0, pen = w.r + w.flat - (py - h - bump) * ny, un = Math.max(.2, up[0] * nx + up[1] * ny + up[2] * nz), good = up[1] > .3;
+      const road = this.w.road, bump = road ? (road.p[0] = px, road.p[1] = pz, road.p[2] = Math.max(.1, as * dt), road.feel(), road.y[0]) : 0, on_ = road ? road.on : 0, pen = w.r + w.flat - (py - h - bump) * ny, un = Math.max(.2, up[0] * nx + up[1] * ny + up[2] * nz), good = up[1] > .3;
       // velocity of the body at the wheel, then the wheel's own travel along the strut, solved implicitly so it cannot ring
       const bx = v[0] + o[1] * c[2] - o[2] * c[1], by = v[1] + o[2] * c[0] - o[0] * c[2], bz = v[2] + o[0] * c[1] - o[1] * c[0], bu = bx * up[0] + by * up[1] + bz * up[2], bn = bx * nx + by * ny + bz * nz;
       const x = w.hub - w.rest, sq = Math.max(0, x + w.pre), over = Math.max(0, x - S.travel), ks = w.k + (over > 0 ? S.stop : 0), fs = w.k * sq + S.stop * over + (w.x < 0 ? 1 : -1) * (w.front ? roll0 : roll1) + (pen > 0 ? w.geo : 0), u0 = w.vy, cs = u0 > 0 ? w.bump : w.reb, hit = pen > 0 && good, kt = hit ? S.kt : 0, ct = hit ? S.ct : 0;
@@ -144,7 +144,7 @@ class Car {
       const hold = this.brakeF * (w.front ? .305 : .195 * soft) + (w.front ? (esc && w.x * slide > 0 ? esc : 0) : this.dragF * .5 * soft) + (inp.hand && !w.front ? 9000 : 0) + 45 + (srf === 2 ? 230 : 0), kl = 110000, cl = 5200;
       w.l += vf * dt; let G = -(kl * w.l + cl * vf); if (Math.abs(G) > hold) { G = Math.sign(G) * hold; w.l = -(G + cl * vf) / kl; const cap = hold / kl; w.l = Math.max(-cap, Math.min(cap, w.l)); } X += G;
       const kx = X > 0 && !w.front ? LONG : 1, tc = M * (X < 0 ? .955 : .97) * kx; /* the ABS finds nine tenths of what is there */ X = Math.max(-tc, Math.min(tc, X)); const t = Math.hypot(X / kx, Y); if (t > M) { X *= M / t; Y *= M / t; } w.X = X; w.Y = Y; w.q = Math.max(q, Math.abs(X) / (tc || 1) * .97); sideX += X; if (Math.abs(G) > .9 * M && as > 1.2) lock_++;
-      { const k = Math.max(0, Math.min(1, (q - .72) / 1.5)); w.slip = k * (2 - k) * Math.min(1, Math.hypot(vf, vs) / 4); } if (Math.abs(G) > .9 * M && as > 6) w.slip = Math.max(w.slip, .35); skid = Math.max(skid, w.slip); sideF += Y; { const k = q * Math.min(1, avf / 3); if (w.front) qF = Math.max(qF, k); else qR = Math.max(qR, k); } { const bite = Math.abs(G) > .9 * M && as > 1.2; w.sv = inp.hand && !w.front && bite ? -vf : bite ? -vf * (.055 + .035 * Math.sin(this.beat + i * 1.7)) : w.front ? 0 : this.over; // locked by the handbrake; ABS lets go and bites again some ten times a second
+      { const k = Math.max(0, Math.min(1, (q - .72) / 1.5)); w.slip = k * (2 - k) * Math.min(1, Math.hypot(vf, vs) / 4); } if (Math.abs(G) > .9 * M && as > 6) w.slip = Math.max(w.slip, .35); skid = Math.max(skid, w.slip); sideF += Y; { const k = q * Math.min(1, avf / 3); if (w.front) qF = Math.max(qF, k); else qR = Math.max(qR, k); } { const bite = Math.abs(G) > .9 * M && as > 1.2; w.sv = inp.hand && !w.front && bite ? -vf : bite ? -vf * (.055 + .035 * Math.sin(this.beat + i * 1.7)) : w.front ? 0 : this.over * Math.max(.6, Math.min(1.5, 1 + .55 * (W[5 - i].load - N) / (W[5 - i].load + N + 1))); // the wheel with less weight on it spins faster, as far as the limited slip lets it; locked by the handbrake; ABS lets go and bites again some ten times a second
         const k = Math.max(0, Math.min(1, Math.max((q - .95) / .7, (Math.abs(w.sv) - 1.5) / 3))), F = this.held > .05 && !w.front ? M * .85 : Math.min(M, Math.hypot(X, Y)); w.tx = -w.sv * fx + vs * sx * k; w.tz = -w.sv * fz + vs * sz * k; w.work = F * Math.hypot(w.sv, vs * k); w.grass = srf === 2; // a tyre that spins has no side left to hold with: it slides both ways at once
         w.T += dt * ((w.work * .30 + Math.abs(vf) * N * .004) / 900 - (.0055 + .0011 * avf) * (w.T - 30)); if (w.T > 170) w.T = 170; w.spin += (vf + w.sv) / w.r * dt; }
       // the part of the ground force that the strut does not carry, and the tyre forces, act on the body. The suspension's
@@ -176,7 +176,7 @@ class Car {
     const gas = inp.gas || 0, brake = inp.brake || 0; if (!brake) this.released = true;
     this.still = as < .25 ? this.still + dt : 0;
     if (gas > 0) this.gear = 1; else if (brake > 0 && this.released && (this.gear < 0 || this.still > .30)) this.gear = -1; // brake held at a stop selects reverse
-    const back = this.gear < 0, go = back ? brake : gas, over = Math.max(0, Math.min(1, (Math.abs(this.sn) - .25) / .5)) * Math.max(0, Math.min(1, (sp - 5) / 4)), stop = back ? 0 : Math.max(brake * (1 - .50 * over), inp.drag || 0); // drag: the car easing itself for a corner
+    const back = this.gear < 0, go = back ? brake : gas, over = Math.max(0, Math.min(1, (Math.abs(this.sn) - .25) / .5)) * Math.max(0, Math.min(1, (sp - 5) / 4)), stop = back ? 0 : Math.max(brake * (1 - .40 * over), inp.drag || 0); // drag: the car easing itself for a corner
     // the pedal is a button on a phone, so the request builds over about half a second
     if (!back && go > .97 && as < 1.5) this.scrab = 1; else this.scrab *= 1 - Math.min(1, dt * (go < .9 ? 8 : 1.9));
     this.th += Math.max(-8 * dt, Math.min((go > .97 && !back ? 7.5 : this.th < .35 ? 1.6 : as > 5 ? 4.5 : 2.6) * dt, go - this.th)); this.br += Math.max(-9 * dt, Math.min(5.5 * dt, stop - this.br));
