@@ -33,6 +33,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_drive.md` and `data/out_widebody.md`; `node tests/endure.js` drives it wildly for twenty minutes |
 | `road.js` | What lies in the road under each wheel: worn asphalt, patches, covers, slabs, rails, in millimetres. Felt, not seen |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
+| `folk.js` | How people move when the player's car comes too close: quick steps, a jump clear, a start, a look, gestures. Worked out for each picture from feet that stand still, no stored clips. Who does what is decided in `sim.js`; facts and tests in `data/out_feel_folk.md` |
 | `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
 | `city.js` | Turns `city.json` into the world and calls the builders below |
 | `ground.js` | Roads, paint, kerbs, sidewalks, tracks, seawall |
@@ -65,7 +66,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `street_vehicles.py` | Bus, trucks, coach, scooters, bikes, riders |
 | `trains.py` | Light rail car and commuter train |
 | `animals.py` | Dogs, birds, seals |
-| `mkpeople.py` | People. `cast.py` says who they are, `pface.py`, `phair.py`, `pcloth.py` and `pmove.py` make face, hair, clothes and walk |
+| `mkpeople.py` | People. `cast.py` says who they are, `pface.py`, `phair.py`, `pcloth.py` and `pmove.py` make face, hair, clothes and walk, `pstrap.py` keeps the straps of bags on the trunk |
 
 Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
 
