@@ -40,6 +40,12 @@ const Look = {}; window.Look = Look;
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
       lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
+      #ifdef LKFLAKE
+        { vec3 q = vObj * 620.0, w = fwidth(q); float near = 1.0 - smoothstep(0.35, 1.1, max(w.x, max(w.y, w.z))); if (near > 0.0) { float k = fract(sin(dot(floor(q), vec3(12.9898, 78.233, 37.719))) * 43758.5453); dAlbedo *= 1.0 + near * lkPaint * (6.0 * smoothstep(0.90, 1.0, k) - 0.3); } } // flakes under the lacquer, a millimetre and a half: only from close by
+      #endif
+      #ifdef LKOWN
+        if (lkLamp > 0.5) dAlbedo *= 1.0 - 0.88 * step(0.3, c.r) * step(c.g, 0.4 * c.r); // a red lamp that is off is dark glass: with the low sun on it, it looked lit
+      #endif
       dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
       #ifdef LKTYRE
@@ -127,13 +133,17 @@ const Look = {}; window.Look = Look;
         vec3 c = clamp(vVertexColor.rgb, 0.0, 1.0); float lo = min(c.g, c.b), white = step(0.93, min(c.r, lo)), red = step(0.6, c.r) * step(c.g, 0.4), dim = step(0.3, c.r) * step(c.r, 0.6) * step(c.g, 0.1);
         float f = saturate(dot(dNormalW, dViewDirW)); f = 0.45 + 1.1 * f * f; // brightest seen straight on
         vec2 q = vObj.xy * 130.0, w = fwidth(q); q = cos(q * 6.2832); f *= 1.0 + 0.28 * q.x * q.y * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); // a row of diodes under the lens
-        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + vec3(1.0, 0.012, 0.010) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
+        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + mix(vec3(1.0, 0.012, 0.010), vec3(1.0, 0.020, 0.010), smoothstep(6.0, 16.0, LKREAR)) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
       #endif
     }`;
   const FRESNEL = `
     float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
-    vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { float f = pow5(1.0 - saturate(cosTheta)); return specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f; }
-    float getFresnelCC(float cosTheta) { return 0.045 + 0.955 * pow5(1.0 - saturate(cosTheta)); }`;
+    vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { float f = pow5(1.0 - saturate(cosTheta));
+      #if LK == 2
+        float once = 0.043 + 0.957 * f; return vec3(2.0 * once / (1.0 + once)); // a pane mirrors twice, at its outer and its inner face
+      #endif
+      return specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f; }
+    float getFresnelCC(float cosTheta) { return 0.052 + 0.948 * pow5(1.0 - saturate(cosTheta)); }`;
   // The cube was taken from one spot, a car is metres long: walk along the mirrored ray to the road or to where the house fronts stand, and look there from
   // the cube's own middle. Other cars have the street of the player's car, seen from their own place in it.
   const REFLECT = `
@@ -152,7 +162,7 @@ const Look = {}; window.Look = Look;
 
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n' : '') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);
@@ -161,7 +171,7 @@ const Look = {}; window.Look = Look;
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', src.get('ambientPS').replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO')]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
-    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; }
+    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', 'uniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a)); }'); /* alpha 1: a clear cover over a lamp */ }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) Fade.inst(m); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
