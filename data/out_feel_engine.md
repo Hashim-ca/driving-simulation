@@ -32,7 +32,7 @@ Push after half a second, g, and gear:
 | 35 % | .23 > .22 | .23 > .22 | .09 > .22 | .09 > .21 | .05 > .13 |
 | 50 % | .42 > .41 | .41 > .41 | .18 > .41 | .17 > .37 | .11 > .26 |
 | 70 % | .70 > .72 | .72 > .72 | .47 > .72 | .32 > .58 | .22 > .41 |
-| 100 % | 1.15 > 1.15 | 1.14 > 1.15 | 1.11 > .89 | .88 > .85 | .59 > .58 |
+| 100 % | 1.15 > 1.14 | 1.14 > 1.15 | 1.11 > .89 | .88 > .85 | .59 > .58 |
 
 - Steady speed, gear and revs: 15 mph 1st 2,661 > 2nd 1,726; 25 mph 3rd 1,933 > 3rd 1,942; 30 mph 3rd 2,318 > 4th 1,689; 35 mph 3rd 2,703 > 4th 1,968.
 - At 25 mph on the floor it now takes second, not first: less push (.89 against 1.11 g), one shift instead of three.
