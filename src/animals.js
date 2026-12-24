@@ -151,7 +151,7 @@ const Animals = {}; window.Animals = Animals;
     for (const f of flocks) {
       const r = Math.hypot(f.x - P.x, f.z - P.z); if (r > 105 || (r > 60 && !seen(f.x, f.z, 4))) { const s = flockSpot(f, P, 22, 70, true); if (s) settle(f, s); else if (r > 130) continue; }
       if (!f.up && !f.ledge) { // the car, a walker or a dog too close
-        if (r < 3.2 + vs * .85) flush(f, P, P); else for (const q of Sim.peds) if (q.on && Math.abs(q.x - f.x) < 3 && Math.abs(q.z - f.z) < 3) { for (const b of f.b) { const e = Math.hypot(b.x - q.x, b.z - q.z); if (e < .62 && b.st !== 'wait') { flush(f, P, q); break; } if (e < 1.6 && b.st !== 'fly' && b.st !== 'wait') { b.st = 'walk'; b.t = .8; b.gx = b.x + (b.x - q.x) / e * 1.5; b.gz = b.z + (b.z - q.z) / e * 1.5; b.v = .75; } } if (f.up) break; }
+        if (r < 3.2 + vs * .85) flush(f, P, P); else if (boom.r && Math.hypot(f.x - boom.x, f.z - boom.z) < boom.r) flush(f, P, boom); else for (const q of Sim.peds) if (q.on && Math.abs(q.x - f.x) < 3 && Math.abs(q.z - f.z) < 3) { for (const b of f.b) { const e = Math.hypot(b.x - q.x, b.z - q.z); if (e < .62 && b.st !== 'wait') { flush(f, P, q); break; } if (e < 1.6 && b.st !== 'fly' && b.st !== 'wait') { b.st = 'walk'; b.t = .8; b.gx = b.x + (b.x - q.x) / e * 1.5; b.gz = b.z + (b.z - q.z) / e * 1.5; b.v = .75; } } if (f.up) break; }
         if (!f.up) for (const g of dogs) if (g.vis && Math.hypot(g.x - f.x, g.z - f.z) < 2.6) { flush(f, P, g); break; }
       } else if (f.ledge && !f.up && (f.cool += dt) > f.stay) { f.stay = rng(18, 45); flush(f, P, { x: f.x, z: f.z }); }
       let flying = false;
@@ -318,12 +318,13 @@ const Animals = {}; window.Animals = Animals;
     if (shore.length && kinds.seal) { for (let i = 0; i < 5; i++) pel.b.push({ i, roll: 0, pitch: 0 }); for (let i = 0; i < 4; i++) seals.push({ i, st: 'away', t: i * 1.3, lion: i === 3 }); piles.forEach((p, i) => { if (i % 4 !== 1) { p.by = corm.length + 1; corm.push({ i, p, look: 0, t: rnd() * 3, dry: i % 5 === 2 }); } }); }
     ready = true;
   };
-  let started = false;
+  let started = false; const boom = { n: -1, r: 0, x: .5, z: .5 };
   Animals.step = function (dt, P, camPos, state) {
     if (!ready || !window.Sim && typeof Sim === 'undefined') return; dt = Math.min(dt, .066); time += dt; nv = ni = 0; list = 2166136261; cam = cam || app.root.findByName('cam'); cx = camPos.x; cy = camPos.y; cz = camPos.z; if (cam) { const f = cam.forward, l = Math.hypot(f.x, f.z) || 1; fwd.x = f.x / l; fwd.z = f.z / l; }
     if (!started) { started = true; flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 7, i ? 60 : 17, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else { spawnGull(g, P); g.x = P.x + rng(-50, 50); g.z = P.z + rng(-50, 50); g.y = Math.max(rng(16, 30), roof(g.x, g.z) + 6); } }); }
     if (Math.hypot(P.x - (Animals.lx ?? P.x), P.z - (Animals.lz ?? P.z)) > 30) { flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 8, i ? 60 : 20, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else spawnGull(g, P); }); } Animals.lx = P.x; Animals.lz = P.z; // the car was moved
     if ((wt -= dt) < 0) { wt = .5; nearWater = false; for (const s of shore) if (Math.abs(s.x - P.x) < 190 && Math.abs(s.z - P.z) < 190) { nearWater = true; break; } }
+    boom.r = 0; if (P.knocks) { if (boom.n < 0 || P.knock < boom.n) boom.n = P.knock; for (; boom.n < P.knock; boom.n++) { const k = P.knocks[boom.n % P.knocks.length], g = Math.max(Math.abs(k.dv), Math.abs(k.v) * .7); if (g > 2 && k.what !== 'kerb') { boom.r = Math.min(45, 8 + g * 5); boom.x = k.x; boom.z = k.z; } } } // a loud crash: pigeons go up
     for (const g of dogs) dogStep(g, dt, P); pigeons(dt, P, state); gullStep(dt, P); if (nearWater) { pelicans(dt, P); cormorants(dt, P); sealStep(dt, P); }
     mesh.primitive[0].count = ni; meshI.visible = ni > 0; if (ni) { vb.unlock(0, nv * STRIDE); if (list !== sent) { sent = list; ib.unlock(); } } /* the triangle list goes whole, and only when it is another one: sent in part, Safari waits for the graphics chip in the middle of the picture to read it back */ Animals.stats = { tris: ni / 3, verts: nv };
   };
