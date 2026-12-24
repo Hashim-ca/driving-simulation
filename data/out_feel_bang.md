@@ -31,7 +31,8 @@ Not found: a spectrum of a real collision with figures, sound levels of low-spee
 | | 13 | -11 | -11 | -11 |
 The last step is hardly louder, because the limiter's ceiling (.97) is reached: it differs by length, folding and the quiet afterwards.
 - tests/sound.js: heard .2 ms after the call; no node made in the frame of a hit; peak .970; four variations, never one twice in a row; scrape begins and ends without a jump; .6 s or so after a heavy hit it is over 4 dB quieter than the idle before, and back 3 s later.
-- Bank +2.95 MB (3.38 new, .43 gone), +.36 s of processor time in the worker, 74 KB of source more or less unchanged in kind (+9 KB gzipped).
+- Bank +2.95 MB (3.38 new, .43 gone), +.36 s of processor time in the worker, +9 KB on the line (gzip).
+- Frame of a hit: .09 ms of script, an ordinary frame .03 ms (node, median).
 - 12 strips and the scrape voice are about 60 sound nodes that stand by.
 
 ## Open

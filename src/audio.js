@@ -572,6 +572,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   Sound.play = (name, s, at) => {
     if (!N || muted || (A.state !== 'running' && !force)) return; now = A.currentTime; const r = () => .93 + Math.random() * .14, C = N.car, U = N.ui;
     try { switch (name) {
+      case 'hit': break; // told by car.knocks
       case 'land': { if (!at) break; const o = place(at.x, at.z), g = .75 * (s === undefined ? 1 : s) * 3 / Math.max(3, o.d), lp = airF(o.d, o.back, 0); if (o.d > 40) break; for (const t of [0, .055]) shot('step' + Math.floor(Math.random() * 4), { g: g * (t ? .7 : 1), at: t, rate: .72 + Math.random() * .10, pan: o.pan, lp, rev: .15 }); break; } // two feet come down
       case 'hey': { if (!at || !Sound.voices) break; const o = place(at.x, at.z); if (o.d < 45) shot('hey' + (at.i === undefined ? Math.floor(Math.random() * 3) : at.i % 3), { g: .26 * (s === undefined ? 1 : s) * 4 / Math.max(4, o.d), rate: .95 + Math.random() * .1, pan: o.pan, lp: Math.min(6500, airF(o.d, o.back, blocked(at.x, at.z))), rev: .3 }); break; }
       case 'kerb': { const k = s === undefined ? .5 : clamp(s, 0, 1); shot('kerb', { g: .16 + .6 * k, rate: r(), pan: rn() * .2, bus: C, keep: 1 }); break; }
