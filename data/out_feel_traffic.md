@@ -1,0 +1,44 @@
+# The other drivers: before a hit and after one (24 December 2026)
+
+Code: the block "trouble" in `src/sim.js`. Test: `node tests/traffic.js [crashes] [seed]`. Kinds of number: **M** measured in a study, **P** published by an authority or maker, **R** reported, **A** assumed by us.
+
+## Facts, and what the game does with them
+| Fact | Kind | In the game |
+|---|---|---|
+| Time until a driver brakes: .7 s when he expects it, about 1.25 s for brake lights ahead, 1.5 s for something from the side. Steering comes .15 to .3 s sooner [1] | M | .45 to .8 s for who follows the player, .75 to 1.5 s for everything else, swerve .2 s before the brake. Cut short when waiting would mean a hit that can be avoided |
+| In near-crashes behind a braking car 99 % braked; the hardest moment was .74 g in the middle case, .94 g in one of ten; reaction 1.3 s [2] | M | 4.2 to 8.4 m/s2, as much as is needed and a fifth more |
+| Of 286 crashes and near-crashes 89 % were answered by braking, 11 % by steering; who did both braked first [3] | M | everybody brakes; the swerve stays inside the lane, half a metre at most |
+| Bodies of ordinary cars bounce, pitch and roll at 1.2 to 2 Hz [4] | R | roll 1.2 Hz, pitch 1.25 Hz, quiet after two or three swings, 2.6 degrees at most |
+| After a knock without injuries: stop, move the car out of the way, exchange data; otherwise it is hit and run [5] | P | a tap (under .5 m/s): 2 to 5 s, then on. A knock: hazard lights after 1 to 2 s, on after 7 to 14 s. A hard one: stands with hazard lights until the player has gone, 48 s at most. In a crossing 5 to 9 s |
+| Real drivers take minutes for that | A | shortened, or the street would be blocked for good |
+| A driverless car after a collision may go on to a safer place, tells its support, and staff come [6]. The city takes some 20 minutes to answer a call about a blocked street, clearing one can take an hour [7] | P, R | stops at once, hazard lights after a quarter of a second, 34 to 54 s, 16 s in a crossing |
+| Driverless cars honk with a quick double chirp, mostly when somebody backs into them, seldom [8] | P | kind 'chirp', three times in ten |
+| At a green light half to 84 % of drivers honked within 12 s at a car that did not move [9] | M | not everybody honks: about half after a knock, one in three after a cut in; one horn at a time, 5 to 10 s of rest after it |
+| A factory alarm: horn in pulses and hazard lights for about 30 s [10] | P | 8 to 18 s, three in ten from .6 m/s on, never two in a row, 45 s of rest |
+| Tyres on dry asphalt hold .7 to .8 g | A | a pushed car slides against 7.2 m/s2 |
+
+## How it works
+- Whoever is not within 50 m of the player and not off his line costs one comparison. The dice are their own: 60 s of traffic without the player are bit for bit the same as before (two places, places, speeds, tilt, lamps and people).
+- The player's car is looked 2.5 s ahead (3.25 s for riders) by how it really moves, not where its nose points. From this come reaction, brake, swerve, flash or horn.
+- Offset and heading against the lane are carried like a car's: it gets sideways only by rolling, with a turning circle of 5.3 m. A push, the swerve, the way round and the way back are the same few lines.
+- Going round: the whole way is tried in thought against kerbs, posts, parked cars, rails and everybody who could come within a good second. If it does not work, the car backs off up to 4 m, or waits.
+- Riders move aside up to 1.5 m and stay there until the player is past. If the player's car would still touch, `Sim.save` = 1: it brakes by itself, as new cars do for cyclists.
+- A slide is at most what the free ground allows: every step is checked against kerb, posts, parked and moving vehicles.
+
+## Not physical on purpose
+- Speeds of a push above 3.5 m/s count half, so that a struck car moves one or two metres and not five.
+- The wheels tilt with the body (they are one model): hence the limit of 2.6 degrees, 3 cm at the wheel.
+- Trains do not answer, buses hardly.
+
+## Sources
+Read 24 December 2026, partly as stored copies; [2] only its first third.
+1. Visual Expert: https://visualexpert.com/Resources/reactiontime.html
+2. NHTSA, rear-end crashes and near-crashes: https://www.nhtsa.gov/sites/nhtsa.gov/files/analyses20of20rear-end20crashes20and20near-crashes2028dot20hs208102084629.pdf
+3. Sarkar and others, steer or brake, 2021: https://eprints.whiterose.ac.uk/171780/1/Steer%20or%20Brake_Sarkar%20et%20al%20_AAP_Feb2021.pdf
+4. AutoSpeed on natural frequencies: https://autospeed.com.au/cms/a_112686/article.html
+5. California DMV: https://dmv.ca.gov/portal/driver-education-and-safety/educational-materials/fast-facts/vehicle-collisions-ffdl-16
+6. Waymo help, after a collision: https://support.google.com/waymo/answer/15510171?hl=en
+7. Fast Company on blocked streets: https://fastcompany.com/91501807/waymo-robotaxis-san-francisco-uncovered-records-exclusive
+8. Cruise on honking, 2023: https://getcruise.com/news/blog/2023/to-honk-or-not-to-honk-that-is-the-question
+9. Doob and Gross 1968, told by PsyBlog: https://www.spring.org.uk/?p=17426
+10. Mazda owner's manual: https://owners-manual.mazda.com/gen/en/mx-5/mx-5_8ja8ee19k/contents/04080301.html
