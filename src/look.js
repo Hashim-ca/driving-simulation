@@ -75,6 +75,7 @@ const Look = {}; window.Look = Look;
       vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.30, 1.24, 1.14), smoothstep(0.90, 0.97, q));
       dAlbedo = mix(dAlbedo, mix(wall, tread, smoothstep(0.955, 0.970, q)) * ao, lkRub);
       float turn = b * 0.88 * step(q, 0.768); dAlbedo = mix(dAlbedo, material_diffuse * mix(0.70, 0.46, q) + 0.004, turn); lkPaint = mix(lkPaint, 0.55, turn); lkMetal = mix(lkMetal, 0.55, turn); lkMatte = mix(lkMatte, 0.30, turn); lkRim *= 1.0 - turn;
+      dAlbedo *= mix(1.0, mix(0.42, 1.0, smoothstep(0.18, 0.66, q)), lkPaint * (1.0 - lkRub)); // deep in the bowl less light gets to the lacquer
     }`;
   const NORMAL = `
     void getNormal() {
@@ -105,7 +106,17 @@ const Look = {}; window.Look = Look;
         dMetalness = 0.85 * smoothstep(0.25, 0.5, min(dAlbedo.r, min(dAlbedo.g, dAlbedo.b)));
       #endif
     }`;
-  const COAT = 'void getClearCoat() { ccSpecularity = 1.0 - lkMatte; }', COATG = 'void getClearCoatGlossiness() { ccGlossiness = lkSoft(0.92); }';
+  const COAT = `void getClearCoat() { ccSpecularity = 1.0 - lkMatte;
+      #ifdef LKTYRE
+        ccSpecularity *= 0.55;
+      #endif
+    }`, COATG = `void getClearCoatGlossiness() {
+      #ifdef LKTYRE
+        ccGlossiness = lkSoft(0.70); // the rims are satin
+      #else
+        ccGlossiness = lkSoft(0.92);
+      #endif
+    }`;
   const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(dVertexNormalW + 0.0022 * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat
   // light sources burn, reflectors and housings do not
   const EMIT = `
@@ -246,7 +257,7 @@ const Look = {}; window.Look = Look;
   // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
   Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez) => { if (glow.n >= MAXG) return; const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
   // light of lamps on the road, in the same draw: a soft patch w metres to each side and l metres to each end, lying on the ground; (fx, fz) is the way it points
-  Look.pool = (x, z, fx, fz, w, l, r, g, b) => { if (glow.n >= MAXG) return; const D = glow.D; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1, X = x + fx * c * l - fz * a * w, Z = z + fz * c * l + fx * a * w; D[o] = X; D[o + 1] = City.ground(X, Z) + .035; D[o + 2] = Z; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
+  Look.pool = (x, z, fx, fz, w, l, r, g, b) => { if (glow.n >= MAXG) return; const D = glow.D; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1, X = x + fx * c * l - fz * a * w, Z = z + fz * c * l + fx * a * w; D[o] = X; D[o + 1] = City.ground(X, Z) + .035; D[o + 2] = Z; D[o + 3] = a; D[o + 4] = c; { const k = Sky.sunny ? 1 - Sky.sunny(X, Z) : 1; /* nothing of it shows in the sun */ D[o + 5] = r * k; D[o + 6] = g * k; D[o + 7] = b * k; D[o + 8] = 1; } } };
   Look.lamps = () => { const n = glow.n; glow.mesh.primitive[0].count = n * 6; if (n) glow.vb.unlock(0, n * 144); glow.e.enabled = n > 0; glow.n = 0; };
   // where the lamps of a model are: the middle and the width of the lit points, by colour and side
   Look.lampsOf = meshes => { const B = {}; for (const mesh of meshes) { const V = [], C = []; mesh.getPositions(V); mesh.getColors(C); const n = V.length / 3, s = C.length / n, k = C.reduce((a, b) => Math.max(a, b), 0) > 1.01 ? 255 : 1; for (let i = 0; i < n; i++) { const r = C[i * s] / k, g = C[i * s + 1] / k, b = C[i * s + 2] / k, x = V[i * 3], z = V[i * 3 + 2], t = Math.min(r, g, b) > .93 && z < 0 ? 'w' : r > .6 && g < .15 && z > 0 ? 'r' : ''; if (!t || Math.abs(x) < .3 || s > 3 && C[i * s + 3] / k > .5) continue; const q = B[t + (x < 0 ? 0 : 1)] || (B[t + (x < 0 ? 0 : 1)] = { t, a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9] }); for (let j = 0; j < 3; j++) { q.a[j] = Math.min(q.a[j], V[i * 3 + j]); q.b[j] = Math.max(q.b[j], V[i * 3 + j]); } } } return Object.values(B).map(q => ({ red: q.t === 'r', p: [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, q.t === 'r' ? q.b[2] : q.a[2]], w: (q.b[0] - q.a[0]) / 2, h: (q.b[1] - q.a[1]) / 2 })); };
@@ -254,6 +265,6 @@ const Look = {}; window.Look = Look;
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
     let L = 0; for (let i = 0; i < 3; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .68 + Light.open(x, z) * .40) * SHARE[i]; } // light on the street ahead, sun and sky together: 1 in the open sun
-    const want = Math.min(3, Math.max(1, Math.pow(Math.max(.05, L), -.65))); expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .75)); app.scene.exposure = expo; // a phone opens up in the shade, by 1.6 stops at most, and takes its time
+    const want = Math.min(3, Math.max(.94, .94 * Math.pow(Math.max(.05, L), -.75))); expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .75)); app.scene.exposure = expo; // a phone opens up in the shade, by 1.6 stops at most, and takes its time
   };
 }
