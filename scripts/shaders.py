@@ -77,10 +77,16 @@ def pack(got):
             progs[prog[k]][0] |= 1 << bit; at[i] = prog[k]
         for q in G['pipes']:
             if q[0] not in at: continue
-            e = [at[q[0]], *q[1:6], [x for a in q[6] for x in a]]; k = json.dumps(e)
+            # The chip's code depends on the kind of each attribute that is really read and on its step, not on where in the buffer it begins (as long as that is a multiple of four)
+            g = progs[at[q[0]]]; read = {g[3][n] for n in g[6] if n in g[3]}; A = [[*a[:5], a[5] % 4 + 8, *a[6:]] for a in q[6] if a[0] in read]
+            e = [at[q[0]], *q[1:6], [x for a in A for x in a]]; k = json.dumps(e)
             if k not in pipe: pipe[k] = len(pipes); pipes.append([0, *e])
             pipes[pipe[k]][0] |= 1 << bit
-    return {'lines': lines, 'texts': texts, 'progs': progs, 'pipes': pipes}
+    # Order: first what paints pictures while the city is built, then the short ones, the long ones last. Safari 17 and later keep the chip's code for 64 to 96 programs and forget the
+    # ones not used for longest: with this order that hits pictures already painted and programs that are quickly made again
+    size = [sum(n for _, n in zip(texts[g[1]][::2], texts[g[1]][1::2])) + sum(n for _, n in zip(texts[g[2]][::2], texts[g[2]][1::2])) for g in progs]
+    paint = {q[1] for q in pipes if q[4] and not q[4]['d']}; order = sorted(range(len(progs)), key=lambda i: (0, i) if i in paint else (1, size[i])); new = {i: k for k, i in enumerate(order)}
+    return {'lines': lines, 'texts': texts, 'progs': [progs[i] for i in order], 'pipes': [[q[0], new[q[1]], *q[2:]] for q in pipes]}
 
 if __name__ == '__main__':
     G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist')); d = {'mark': os.environ.get('MARK', ''), **pack(G)}
