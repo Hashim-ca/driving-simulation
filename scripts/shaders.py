@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Writes src/shaders.json: every shader program the game makes while it loads, as finished text, with what src/shaders.js needs to make it ahead.
 
-    python3 scripts/shaders.py [DIST]     after "npm run build"; DIST: a built game (default dist/)
+    npm run shaders                       builds, runs this, builds again
+    python3 scripts/shaders.py [DIST]     this step alone, two loads; DIST: a build of the code as it is now (default dist/)
 
-scripts/build.mjs runs it by itself when the shaders have changed (MARK: their fingerprint). A stale file does no harm: what the engine asks for is compared letter by letter, and anything that is not in the
-file is made the old way, only later. tests/shaders.py tells whether the file is up to date.
+Needed after any change to the game's code (scripts/mark.mjs says so): the file carries the fingerprint of the code it was made for, and the build leaves it out if that no longer
+fits. The game compares every text letter by letter as well: what is not in the file is made the old way, only later. tests/shaders.py counts that.
 """
-import sys, os, re, json, threading, functools, http.server
+import sys, os, re, subprocess, json, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -53,7 +54,7 @@ def record(dist, kinds=KINDS):
             c = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, is_mobile=touch, has_touch=touch, **({'user_agent': ua} if ua else {})); g = c.new_page(); g.add_init_script(JS)
             g.route('**/fonts.g*/**', lambda r: r.abort()); g.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit'); g.wait_for_function('window.READY', timeout=500000, polling=200); ok = g.evaluate('window.READY')
             if ok != 1: sys.exit(f'{name}: the game did not load: {str(ok)[:900]}')
-            g.wait_for_timeout(3000)
+            g.wait_for_timeout(3000); got.setdefault('mark', g.evaluate('window.SHADERMARK'))
             got[name] = g.evaluate(END); b.close(); print(name, len(got[name]['progs']), 'programs', len(got[name]['pipes']), 'pipelines', flush=True)
     srv.shutdown(); return got
 
@@ -91,7 +92,10 @@ def pack(got):
     return {'lines': lines, 'texts': texts, 'progs': [progs[i] for i in order], 'pipes': [[q[0], new[q[1]], *q[2:]] for q in pipes]}
 
 if __name__ == '__main__':
-    G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist')); d = {'mark': os.environ.get('MARK', ''), **pack(G)}
+    G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist'))
+    now = subprocess.run(['node', '-e', "import('./scripts/mark.mjs').then(m => console.log(m.mark()))"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if G['mark'] != now: sys.exit('This build was made from other code: build again first')
+    d = {'mark': now, **pack(G)}
     if os.environ.get('RAW'): json.dump(G, open(os.environ['RAW'], 'w'))
     s = json.dumps(d, separators=(',', ':'), ensure_ascii=True); open(os.path.join(ROOT, 'src/shaders.json'), 'w').write(s)
     import gzip; print('src/shaders.json', len(s), 'bytes,', len(gzip.compress(s.encode(), 9)), 'gzip;', len(d['progs']), 'programs,', len(d['pipes']), 'pipelines,', len(d['texts']), 'texts')
