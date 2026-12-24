@@ -36,32 +36,31 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const len = (s, sr = SR) => new Float32Array(Math.round(s * sr));
   const peak = (a, p = .9) => { let m = 1e-9; for (const v of a) if (Math.abs(v) > m) m = Math.abs(v); for (let i = 0; i < a.length; i++) a[i] *= p / m; return a; };
   const rms = (a, r) => { let s = 0; for (const v of a) s += v * v; const k = r / Math.sqrt(s / a.length + 1e-12); for (let i = 0; i < a.length; i++) a[i] *= k; return a; };
+  const rms2 = (A, r) => { let s = 0; for (const a of A) for (const v of a) s += v * v; const k = r / Math.sqrt(s / A.length / A[0].length); for (const a of A) for (let i = 0; i < a.length; i++) a[i] *= k; };
   const seam = (a, n) => { const L = a.length - n, o = a.slice(0, L); for (let i = 0; i < n; i++) { const t = i / n; o[i] = a[i] * Math.sqrt(t) + a[L + i] * Math.sqrt(1 - t); } return o; }; // crossfade the tail into the head: a loop with no click
   const fade = (a, n = 200) => { for (let i = 0; i < n; i++) a[a.length - 1 - i] *= i / n; return a; };
   // add a decaying sine at time t: the building block for anything that is struck
   const ding = (a, t, f, tau, g, f2 = f, wrap = false, sr = SR) => { let p = r01() * .3, i0 = Math.round(t * sr); const n = Math.min(Math.round(tau * 7 * sr), wrap ? a.length : a.length - i0), k = Math.exp(-1 / (tau * sr)), at = Math.max(8, sr * .0006); let e = g; for (let i = 0; i < n; i++) { a[(i0 + i) % a.length] += Math.sin(p) * e * (i < at ? i / at : 1); e *= k; p += TAU * (f2 + (f - f2) * Math.exp(-i / (tau * sr) * 1.5)) / sr; } };
   const puff = (a, t, type, f, q, tau, g, att = .001, wrap = false) => { const F = bq(type, f, q), i0 = Math.round(t * SR), n = Math.min(Math.round(tau * 7 * SR), wrap ? a.length : a.length - i0), k = Math.exp(-1 / (tau * SR)), at = Math.max(1, att * SR); let e = g; for (let i = 0; i < n; i++) { const v = F(rn()) * (i < at ? i / at : e); if (i >= at) e *= k; a[(i0 + i) % a.length] += (i < at ? g : 1) * v; } };
 
-  const cyc = rpm => Math.round(SR * 120 / rpm), SIX = [ // name, revs, turns of the cam in the loop, kind, overdrive, how unlike the cylinders are, how unlike one firing is to the next
-    ['on0', 950, 17, 'on', 1.2, .74, .18], ['on1', 1700, 30, 'on', 1.8, .76, .11], ['on2', 2700, 42, 'on', 2.3, .60, .08], ['on3', 4000, 58, 'on', 2.9, .40, .06], ['on4', 5500, 74, 'on', 3.4, .25, .05], ['on5', 7000, 88, 'on', 4.0, .16, .045],
-    ['off0', 1500, 27, 'off', 1.0, .5, .26], ['off1', 2900, 46, 'off', 1.2, .42, .30], ['off2', 5000, 66, 'off', 1.5, .3, .28], ['air0', 3300, 46, 'in', 1.3, .26, .05], ['air1', 5700, 72, 'in', 1.7, .14, .04]];
+  // name, revs, turns of the cam in the loop, thrust or drag, fall and rise of a pulse (ms), how unlike the cylinders are, how unlike one firing is to the next, breath, right bank late by (ms), sample rate
+  const SIX = [['on0', 850, 37, 1, 2.1, .34, .20, .16, .5, 1.15, 16000], ['on1', 2000, 29, 1, 1.35, .20, .15, .07, .30, 1.0, SR], ['on2', 4200, 59, 1, .82, .11, .11, .05, .22, .62, SR], ['on3', 6900, 89, 1, .52, .060, .07, .04, .18, .22, SR], ['off0', 1700, 23, 0, 2.3, .9, .22, .22, 1.2, 1.1, SR], ['off1', 4600, 59, 0, 1.15, .42, .16, .20, 1.0, .6, SR]], cyc = (rpm, sr) => Math.round(sr * 120 / rpm);
   const BANK = {
-    // the flat six at one engine speed. on: under load; off: dragged along by the car; air: what the intake sings. The same crank angle sits at the start of every loop.
-    ...Object.fromEntries(SIX.map(([n, rpm, turns, kind, drive, uneven, rough]) => [n, function* () {
-      const P = cyc(rpm), L = P * turns, a = new Float32Array(L), on = kind === 'on', air = kind === 'in', hi = clamp((rpm - 900) / 6100, 0, 1), G = [.55, -.75, .35, -.5, .85, -.1].map(v => 1 + v * uneven), D = [0, .8, .3, .6, .1, .45].map(v => v * .0013), J = [];
-      for (let k = 0; k < turns * 6; k++) { const miss = kind === 'off' && r01() < .22; J.push(miss ? .15 + r01() * .3 : 1 + rn() * rough + (kind === 'off' && r01() < .08 ? .9 : 0), rn() * (rpm < 1400 ? .0006 : .00012) + (miss ? .0011 : 0)); }
-      const R = (air ? [[330, 3, .7], [470, 5, 1.2], [760, 6, 1.1], [1150, 5, .7], [1900, 3, .25]] : on ? [[72, 1.3, .70 - .2 * hi], [122, 1.6, .88 - .2 * hi], [208, 2, 1.35], [335, 2.6, 1.95 - .3 * hi], [505, 3, 1.85 - .35 * hi], [735, 2.8, 1.30 - .1 * hi], [1080, 2.4, .85], [1750, 1.8, .42 + .36 * hi], [2900, 1.8, .06 + .46 * hi], [4300, 2, .36 * hi * hi]] : [[82, 1.5, .85], [185, 3, 1.15], [310, 4, 1.45], [500, 4, 1.15], [760, 3, .65], [1500, 1.4, .30]]).map(([f, q, g], k) => [bq('bp', f, q), bq('bp', f * (1.06 + k * .009), q), g]);
-      const tau = (air ? 1.8e-3 : lerp(2.1e-3, .55e-3, Math.sqrt(hi))) * (kind === 'off' ? 1.5 : 1), rise = lerp(.0005, .00007, hi) * (on ? 1 : 2.4), pipe = [0, 1].map(s => ({ b: new Float32Array(Math.round(SR * [.0041, .0050][s])), i: 0, l: 0 })), back = air ? .25 : on ? .42 : .60, low = lerp(.62, .44, hi); let dc = 0, bass = 0;
-      for (let i = -Math.min(L, 6400); i < L; i++) { const j = (i + L) % L, t = j / SR, e = [0, 0]; let v = 0; const c = Math.floor(j / P * 6); // each cylinder pushes its puff into the pipe of its own bank
-        for (let k = c; k > c - 5; k--) { const m = ((k % 6) + 6) % 6, K = (((k % (turns * 6)) + turns * 6) % (turns * 6)) * 2, d = t - k * P / 6 / SR - D[m] - J[K + 1] - .001; if (d > 0) e[m % 2] += G[m] * J[K] * Math.min(1, d / rise) * Math.exp(-d / tau); }
-        for (const s of [0, 1]) { const q = pipe[s], u = q.b[q.i]; q.l += (u - q.l) * .45; let p = e[s] + .34 * e[1 - s] - q.l * back; q.b[q.i] = p; q.i = (q.i + 1) % q.b.length; p += p * rn() * (air ? .5 : on ? .30 - .1 * hi : .55); for (const F of R) v += F[s](p) * F[2]; if (on) v += p * (.06 + .06 * hi); }
-        v = Math.tanh(v * drive + (on ? .22 : 0)) / drive; dc += (v - dc) * .003; v -= dc; bass += (v - bass) * .062; v -= bass * low; if (i >= 0) a[i] = v; if (!(i & 2047)) yield; } // bass: what a phone cannot play is held back, so that the rest can be loud
-      return [rms(a, .2)]; }])),
+    // The flat six at one engine speed: the puffs of gas as they leave the valves. Firing order 1-6-2-4-3-5, so the banks take turns and each fires every 240 degrees. Left channel: mostly
+    // the left bank, right channel: mostly the right one. The same crank angle sits at the start of every loop.
+    ...Object.fromEntries(SIX.map(([n, rpm, turns, on, fall, rise, uneven, rough, breath, late, sr]) => [n, function* () {
+      const P = cyc(rpm, sr), L = P * turns, a = [new Float32Array(L), new Float32Array(L)], G = [.6, -.5, -.2, .9, -1, .3], D = [0, .7, -.3, .5, .9, -.6], N = Math.ceil(sr * fall * .009), E = new Float32Array(N), kr = sr * rise / 1000, kf = sr * fall / 1000; let hp = 0;
+      for (let i = 0; i < N; i++) E[i] = (1 - Math.exp(-i / kr)) * Math.exp(-i / kf) - .16 * (i / kf / 3) * Math.exp(1 - i / kf / 3); // a sharp front, a long back, then a little suction
+      for (let k = 0; k < turns * 6; k++) { const m = k % 6, b = m & 1, weak = !on && r01() < .16 ? .4 : 1, g = (1 + G[m] * uneven) * (1 + rn() * rough * 1.6) * weak, at = (k * P / 6 + (D[m] * .16 + (b ? late : 0) + rn() * rough * .9) * sr / 1000 + L) % L, i0 = Math.floor(at), fr = at - i0, X = a[b], Y = a[1 - b]; let nz = 0;
+        for (let i = 1; i < N; i++) { nz += (rn() - nz) * .7; const e = E[i] + (E[i - 1] - E[i]) * fr, v = g * (e + nz * breath * Math.max(0, e)), j = (i0 + i) % L; X[j] += v; Y[j] += v * .42; } if (k % 60 === 59) yield; }
+      for (const X of a) { let m = 0; for (const v of X) m += v; m /= L; for (let i = 0; i < L; i++) X[i] -= m; } rms2(a, .2); a[0].sr = sr; return a; }])),
     // the starter turns it over, and it catches
     *crank() { const a = len(.42); for (let k = 0; k < 4; k++) { const t = .02 + k * .082; ding(a, t, 118, .020, .8, 96); puff(a, t, 'bp', 520, 1.2, .018, .9, .006); } const F = bq('bp', 1450, 5), G = bq('bp', 720, 4); for (let i = 0; i < .36 * SR; i++) { const t = i / SR, w = (i * (92 + 26 * t) / SR) % 1 - .5, e = Math.min(1, t / .015, (.36 - t) / .05) * (.7 + .3 * Math.sin(TAU * 12.2 * t)); a[i] += (F(w) * 1.1 + G(w) * .9 + rn() * .02) * e; } yield; return [peak(fade(a), .8)]; },
     // fuel that lights late, in the pipe: a dull one, a sharp one, and a run of small ones
     *pop() { const a = len(.24); ding(a, 0, 128, .020, .8, 90); ding(a, 0, 300, .018, 1, 250); ding(a, 0, 610, .010, .7, 560); puff(a, 0, 'bp', 820, .8, .013, 1.1); puff(a, .006, 'bp', 2300, .9, .006, .3); ding(a, .031, 280, .02, .28); yield; return [peak(fade(a))]; },
     *crack() { const a = len(.30); ding(a, 0, 230, .016, .8, 190); ding(a, 0, 480, .012, 1, 430); ding(a, 0, 940, .007, .7); puff(a, 0, 'bp', 1500, .6, .009, 1.5, .0004); puff(a, .001, 'hp', 3200, .7, .004, .5, .0003); puff(a, .024, 'bp', 900, .8, .020, .35); puff(a, .058, 'bp', 700, .8, .035, .16); yield; return [peak(fade(a))]; },
+    // the boost let go when the throttle shuts: a short sigh that sinks and flutters a little
+    *sigh() { const a = len(.55); let l = 0, b = 0; for (let i = 0; i < a.length; i++) { const t = i / SR, f = 1300 + 3300 * Math.exp(-t / .12), w = TAU * f / SR, e = Math.min(1, t / .008) * Math.exp(-t / .13) * (1 - .35 * Math.exp(-t / .2) * (.5 + .5 * Math.sin(TAU * 31 * t))) * Math.min(1, (.55 - t) / .05); l += w * b; b += w * (rn() - l - b * .9); a[i] = b * e; } yield; return [peak(a, .8)]; },
     ...Object.fromEntries([0, 1].map(v => ['gurgle' + v, function* () { const a = len(.5); let t = .004; while (t < .36) { const g = (.4 + r01() * .6) * (1 - t * 1.7), f = 210 + r01() * 170; ding(a, t, f, .014, g, f * .86); ding(a, t, f * 2.1, .008, g * .5); puff(a, t, 'bp', 700 + r01() * 500, .8, .008, g * .7); t += .022 + Math.pow(r01(), 1.6) * .085; } yield; return [peak(fade(a))]; }])),
     // six separate channels of pink-ish noise from one source: tyres, wind, freeway and every passing car take their hiss from here
     *noise() { const ch = []; for (let c = 0; c < 6; c++) { const a = len(4.2); let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < a.length; i++) { const w = rn(); b0 = .99765 * b0 + w * .0990460; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913; a[i] = b0 + b1 + b2 + w * .1848; } ch.push(rms(seam(a, 6400), .2)); yield; } return ch; },
@@ -81,8 +80,11 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     *rub() { const a = len(2.6); let t = 0; while (t < 2.55) { const f = 240 + r01() * 190, g = .35 + r01() * .65; ding(a, t, f, .007, g, f * .9, true); ding(a, t, f * 2.3, .004, g * .4, f * 2.3, true); puff(a, t, 'bp', 900 + r01() * 700, 1, .006, g * .8, .002, true); t += .011 + Math.pow(r01(), 2) * .05; } yield; const N = bq('bp', 760, .8); for (let i = 0; i < a.length; i++) a[i] += N(rn()) * .25; return [rms(seam(a, 4800), .2)]; },
     // unit pavers under the wheels at 10 m/s, a joint every 20 cm
     *setts() { const a = len(2); for (let k = 0; k < 100; k++) { const t = k / 50 + rn() * .0012 + .002, g = .6 + r01() * .4; ding(a, t, 165, .006, g, 140, true); ding(a, t, 420, .004, g * .5, 400, true); puff(a, t, 'bp', 900, .8, .004, g * .6, .0008, true); } yield; return [rms(a, .2)]; },
-    // twin-tone car horn (420 and 525 Hz), one second so it can be held
-    *horn() { const a = len(1), T = f => Math.tanh(Math.sin(f) * 2.6 + .35), R = bq('bp', 2500, .9), Q = bq('bp', 700, .6); for (let i = -4000; i < a.length; i++) { const t = (i + SR) / SR, v = T(TAU * 420 * t) + T(TAU * 525 * t), o = v * .18 + R(v) * 1.1 + Q(v) * .5; if (i >= 0) a[i] = o; } yield; return [rms(a, .25)]; },
+    // Electric fanfare horns: a membrane that strikes its stop once a turn drives a small trumpet, so the third and fourth partial are as strong as the first, and it is bright up to 5 kHz.
+    // The pair stands a major third apart, but not exactly: the low one's fifth partial and the high one's fourth rub at 5 Hz. 'horn' is other people's, both in one
+    ...Object.fromEntries([['horn1', [405]], ['horn2', [505]], ['horn', [418, 512]]].map(([n, T]) => [n, function* () { const a = len(1), H = [.42, .72, 1, .86, .60, .44, .30, .21, .15, .10, .06, .04];
+      for (const f of T) for (let k = 0; k < 12 && f * (k + 1) < 6200; k++) { const g = H[k] * (1 + rn() * .15), p = k * .9 + rn() * .4, w = (k + 1) * .035; for (let i = 0; i < SR; i++) { const t = i / SR; a[i] += g * (1 + .05 * Math.sin(TAU * 7 * t + k)) * Math.sin(TAU * f * (k + 1) * t + p + w * Math.sin(TAU * 3 * t + f) + w * .4 * Math.sin(TAU * 11 * t)); } }
+      yield; const N = bq('bp', 2300, .8); for (let i = 0; i < SR; i++) a[i] += N(rn()) * .10; return [rms(a, .25)]; }])),
     // walk indication: ten sharp ticks a second, strongest at 880 Hz. Locator: one short tone a second.
     *walk() { const a = len(1); for (let k = 0; k < 10; k++) { ding(a, k / 10, 880, .006, 1); ding(a, k / 10, 1760, .004, .5); ding(a, k / 10, 2690, .003, .4); puff(a, k / 10, 'bp', 3000, .8, .0015, .8, .0003); } yield; return [peak(a, .8)]; },
     *locate() { const a = len(1); for (let i = 0; i < SR * .1; i++) { const t = i / SR; a[i] = (Math.sin(TAU * 880 * t) + .3 * Math.sin(TAU * 1760 * t)) * Math.min(1, t / .004, (.1 - t) / .03); } yield; return [peak(a, .6)]; },
@@ -167,12 +169,21 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   }
   // the engine's loops: all of them run all the time at the same crank angle, only their shares change. They count as one voice
   class Six {
-    constructor() { this.mix = gain(1); this.air = gain(1); this.v = SIX.map(([n, rpm, , kind]) => { const g = gain(0, kind === 'in' ? this.air : this.mix); return { n, k: cyc(rpm) / SR / 120, g, w: par(g.gain, 0), s: null }; }); this.on = false; this.rpm = 0; }
+    constructor() { this.mix = gain(1); this.v = SIX.map(q => { const g = gain(0, this.mix); return { n: q[0], k: cyc(q[1], q[10]) / q[10] / 120, g, w: par(g.gain, 0), s: null }; }); this.on = false; this.rpm = 0; }
     run(rpm) {
       if (!this.on) { if (this.v.some(q => !buf(q.n))) return false; const t = now + .04; for (const q of this.v) { const s = q.s = A.createBufferSource(); s.buffer = buf(q.n); s.loop = true; s.playbackRate.value = rpm * q.k; s.connect(q.g); s.start(t, 0); } this.on = true; this.rpm = rpm; live++; }
-      if (Math.abs(rpm - this.rpm) > this.rpm * .0015) { this.rpm = rpm; for (const q of this.v) q.s.playbackRate.setTargetAtTime(rpm * q.k, now, .028); } return true;
+      if (Math.abs(rpm - this.rpm) > this.rpm * .0015) { this.rpm = rpm; for (const q of this.v) q.s.playbackRate.setTargetAtTime(rpm * q.k, now, .022); } return true;
     }
     stop() { if (!this.on) return; for (const q of this.v) { try { q.s.stop(); } catch { } q.s.disconnect(); q.s = null; } this.on = false; live--; }
+  }
+  // What the exhaust makes of a puff, as an echo of 45 ms, one channel for each bank: some twenty resonances of silencers and tailpipes from 70 Hz to 4.5 kHz, and the pipe itself, whose open end sends
+  // every puff back upside down. They stand still while the revs run through them, and no two pipes are alike: that is what keeps the note alive on the way up.
+  function pipes() {
+    const sr = A.sampleRate, L = Math.round(sr * .045), ir = A.createBuffer(2, L, sr), H = [[55, -9], [85, -1], [140, 2], [230, 3], [360, 4], [560, 4], [820, 2], [1200, -1], [1800, -3], [2700, -7], [4500, -13]], S = [.21, -.62, .48, -.11, .77, -.35, -.80, .55, .08, -.47, .66, -.2, .35, -.7, .1, .52, -.3, .6, -.55, .25, -.05, .4, -.65];
+    for (const c of [0, 1]) { const d = ir.getChannelData(c), e = new Float32Array(L);
+      for (let k = 0; k < 21; k++) { const f = 72 * Math.pow(62, k / 20) * (1 + (c ? .05 : -.02) + S[(k + c * 7) % 23] * .045); let i = 0; while (i < H.length - 2 && H[i + 1][0] < f) i++; const u = clamp(Math.log(f / H[i][0]) / Math.log(H[i + 1][0] / H[i][0]), 0, 1), dB = lerp(H[i][1], H[i + 1][1], u) + S[(k * 2 + c * 5) % 23] * 4, q = 2.8 + 1.1 * S[(k * 3 + c) % 23], tau = q / Math.PI / f, g = 2 * Math.pow(10, dB / 20) / (tau * sr) * (k & 1 ? -1 : 1), w = TAU * f / sr, r = Math.exp(-1 / (tau * sr)), c1 = 2 * r * Math.cos(w), c2 = r * r; let a = 0, b = Math.sin(w) * r * g; for (let i = 1; i < L; i++) { e[i] += b; const n = c1 * b - c2 * a; a = b; b = n; } }
+      const T = Math.round(sr * (c ? .0049 : .0057)); for (let i = 0; i < L; i++) d[i] = (e[i] - (i >= T ? .42 * e[i - T] : 0) + (i >= 2 * T ? .17 * e[i - 2 * T] : 0)) * Math.min(1, (L - i) / (sr * .008)); }
+    const v = A.createConvolver(); v.normalize = false; v.buffer = ir; return v;
   }
   // a one-off. o: g gain, rate, pan, lp (Hz), rev (0..1), at (s from now), bus, dur, keep (never dropped for voice count)
   function shot(name, o = {}) {
@@ -204,14 +215,15 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // player's car
     const osc = parts => { const im = new Float32Array(64), re = new Float32Array(64); for (const [k, v] of parts) im[k] = v; const w = A.createPeriodicWave(re, im, { disableNormalization: true }); return () => { const o = A.createOscillator(); o.setPeriodicWave(w); return o; }; };
     n.six = new Six(); { // loops -> drive -> saturation -> tone -> loudness -> car, and from there to the street's walls and its reverb
-      const ex = n.exO = gain(0, n.car), er = gain(.15, n.rev), tone = filt('lowpass', 1400, .6, ex), post = gain(1, tone), sh = A.createWaveShaper(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1); c[i] = (Math.tanh(x * 3 + .25) - Math.tanh(.25)) * .8; } sh.curve = c; sh.connect(post); const pre = gain(.33, sh); n.six.mix.connect(pre); ex.connect(er);
+      const ex = n.exO = gain(0, n.car), er = gain(.15, n.rev), tone = filt('lowpass', 1400, .6, ex), post = gain(1, tone), sh = A.createWaveShaper(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1); c[i] = (Math.tanh(x * 3 + .25) - Math.tanh(.25)) * .8; } sh.curve = c; sh.connect(post); const pre = gain(.33, sh), cv = n.pipe = pipes(); cv.connect(pre); n.six.mix.connect(cv); ex.connect(er);
       n.exV = par(ex.gain, 0); n.exF = par(tone.frequency, 1400); n.exP = par(pre.gain, .33); n.exQ = par(post.gain, 1);
-      const io = gain(0, n.car), form = filt('bandpass', 520, 1.1, io), thru = gain(.35, io), ir_ = gain(.10, n.rev); n.six.air.connect(form); n.six.air.connect(thru); io.connect(ir_); n.inV = par(io.gain, 0); n.inF = par(form.frequency, 520);
-      n.wall = [-1, 1].map(s => { const d = A.createDelay(.25), l = filt('lowpass', 2600, .4), g = gain(0), p = panner(n.car); d.delayTime.value = .06; if (p.pan) p.n.pan.value = .85 * s; ex.connect(d); io.connect(d); d.connect(l); l.connect(g); g.connect(p.n); return { t: par(d.delayTime, .06), g: par(g.gain, 0), d: 99 }; }); }
+      // the air box hears both banks as one, so the half orders drop out and the plain chord of a six is left
+      const io = gain(0, n.car), form = filt('bandpass', 420, 1.5, io), edge = filt('bandpass', 1150, 1.3, io), one = gain(1), ir_ = gain(.10, n.rev); one.channelCount = 1; one.channelCountMode = 'explicit'; n.six.mix.connect(one); one.connect(form); one.connect(edge); io.connect(ir_); n.inV = par(io.gain, 0); n.inF = par(form.frequency, 420);
+      n.wall = [-1, 1].map(s => { const d = A.createDelay(.25), l = filt('lowpass', 2600, .4), g = gain(0), p = panner(n.car); d.delayTime.value = .06; if (p.pan) p.n.pan.value = .85 * s; ex.connect(d); io.connect(d); d.connect(l); l.connect(g); g.connect(p.n); (n.walls = n.walls || []).push(d); return { t: par(d.delayTime, .06), g: par(g.gain, 0), d: 99 }; }); }
     n.turbo = new Loop(osc([[1, .5], [2, .08]]), n.car); n.motor = new Loop(osc([[1, .5], [2, .26], [3, .07], [4, .10]]), n.car); n.spool = band('bandpass', 2600, 1.2, n.st2, n.car);
     n.roar = band('bandpass', 210, .55, n.st, n.car); n.hiss = band('bandpass', 950, .6, n.st, n.car); n.wind = band('bandpass', 420, .4, n.st2, n.car); n.scrub = band('bandpass', 1700, .7, n.st2, n.car);
     n.whis = band('bandpass', 1250, 1.1, n.st, n.car); n.gear = new Loop(osc([[1, .5], [2, .30], [3, .12], [5, .05]]), n.car); n.rub = new Loop('rub', n.car); n.setts = new Loop('setts', n.car);
-    const sq = [-.12, .12].map(p => { const q = panner(n.car); if (q.pan) q.n.pan.value = p; return q.n; }); n.squeal = new Loop('squeal', sq[0]); n.squeal2 = new Loop('squeal', sq[1]); n.horn = new Loop('horn', n.car); const hs = gain(.35, n.rev); n.horn.out.connect(hs); const ss = gain(.2, n.rev); n.squeal.out.connect(ss); n.squeal2.out.connect(ss);
+    const sq = [-.12, .12].map(p => { const q = panner(n.car); if (q.pan) q.n.pan.value = p; return q.n; }); n.squeal = new Loop('squeal', sq[0]); n.squeal2 = new Loop('squeal', sq[1]); n.horn = [1, 2].map(k => { const p = panner(n.car); if (p.pan) p.n.pan.value = k * .4 - .6; return new Loop('horn' + k, p.n); }); const hs = gain(.55, n.rev); for (const h of n.horn) { h.out.connect(hs); for (const d of n.walls) h.out.connect(d); } const ss = gain(.2, n.rev); n.squeal.out.connect(ss); n.squeal2.out.connect(ss);
     // passing vehicles
     n.slots = [2, 3, 4, 5, 2].map(ch => { const p = panner(n.world), air = filt('lowpass', 9000, .5, p.n), m = gain(1, air), send = gain(.16, n.rev); air.connect(send); const f = filt('bandpass', 900, .5), g = gain(0, m); sp.connect(f, ch); f.connect(g); return { car: null, next: null, p, air: par(air.frequency, 9000), eng: new Loop('ice', m), tf: par(f.frequency, 900), tg: par(g.gain, 0), t: 0, d: 0, dop: 1, occ: 0, rpm: 750, v: 0 }; });
     // train
@@ -225,7 +237,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   const city = () => typeof City !== 'undefined' ? City : null, sim = () => typeof Sim !== 'undefined' ? Sim : null; // top-level consts are not on window
   // ============================================================ the listener
-  const E = { x: 0, y: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, inside: 0 };
+  const E = { x: 0, y: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0, inside: 0, front: 0 };
   function place(x, z) { const dx = x - E.x, dz = z - E.z, d = Math.hypot(dx, dz) || 1e-3, near = Math.min(1, d / 5); return { d, pan: (dx * E.rx + dz * E.rz) / d * .88 * near, back: (dx * E.fx + dz * E.fz) / d < 0 ? 1 : 0 }; }
   const airF = (d, back, occ) => clamp(15000 / (1 + d / 28) * (back ? .72 : 1) * (1 - .86 * occ), 320, 15000); // distance, facing away and buildings in between all take the top off
   function blocked(x, z) { // is there a building wall between the listener and x,z?
@@ -241,7 +253,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function nearestSea() { if (!shore) shoreline(); if (!shore.length) { sea.x = 545; sea.z = E.z; sea.d = Math.abs(545 - E.x); if (E.x > 545) sea.d = 0; return; } const n = Math.min(120, shore.length); for (let k = 0; k < n; k++) { const q = shore[sea.i], d = Math.hypot(q[0] - E.x, q[1] - E.z); if (d < sea.bd) { sea.bd = d; sea.bi = sea.i; } if (++sea.i >= shore.length) { sea.i = 0; sea.d = sea.bd; sea.x = shore[sea.bi][0]; sea.z = shore[sea.bi][1]; sea.bd = 1e9; } } }
 
   // ============================================================ per frame
-  const ON = SIX.slice(0, 6).map(q => q[1]), OFF = SIX.slice(6, 9).map(q => q[1]), AIR = SIX.slice(9).map(q => q[1]);
+  const ON = SIX.slice(0, 4).map(q => q[1]), OFF = SIX.slice(4).map(q => q[1]);
   function facade(x, z, dx, dz) { // metres from the car to the first wall in this direction, 99 if there is none within 40
     const C = city(); let best = 99; for (const s of [8, 26]) { if (best < 99) break; C.near(x + dx * s, z + dz * s, w => { const ex = w[2] - w[0], ez = w[3] - w[1], q = dx * ez - dz * ex; if (Math.abs(q) < 1e-6) return; const t = ((w[0] - x) * ez - (w[1] - z) * ex) / q, k = ((w[0] - x) * dz - (w[1] - z) * dx) / q; if (t > 1 && t < best && t < 40 && k >= 0 && k <= 1) best = t; }); } return best;
   }
@@ -255,7 +267,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function under(x, z, yaw, v) { // bits: 1 a front or rear wheel is on paint, 2 on pavers
     if (!lie || v < .3) return 0; let r = 0; const c = Math.cos(yaw), s = Math.sin(yaw); for (const [a, b] of [[-.8, -1.5], [.8, -1.5], [-.8, .9], [.8, .9]]) { const i = Math.round((x + a * c + b * s - lie.x0) * 2) + Math.round((z - a * s + b * c - lie.z0) * 2) * lie.w; if (i >= 0 && i < lie.w * lie.h) for (const k of [0, 1]) if (lie.bit[k][i >> 3] >> (i & 7) & 1) r |= 1 << k; } return r;
   }
-  const me = { v: 0, a: 0, comp: null, cool: 0, front: null, rear: null, x: 0, z: 0, dist: 0, gust: 0, gt: 0, rails: [] };
+  const HORN = .17, me = { v: 0, a: 0, comp: null, cool: 0, front: null, rear: null, x: 0, z: 0, dist: 0, gust: 0, gt: 0, rails: [] };
   function player(dt, car, input, state) {
     const W = city(), n = N, sp = car ? car.speed : 0, v = Math.abs(sp), on = state === 'drive', px = car ? car.p[0] : 0, pz = car ? car.p[2] : 0, yaw = car ? car.yaw : 0, jump = Math.hypot(px - me.x, pz - me.z) > 4; me.x = px; me.z = pz; if (jump) { me.comp = null; me.front = null; me.v = v; me.rails.length = 0; }
     const da = (v - me.v) / Math.max(dt, .004); me.a += (da - me.a) * Math.min(1, dt * 7); me.v = v; const acc = car && isFinite(car.accel) && car.accel !== null ? car.accel * (sp < 0 ? -1 : 1) : me.a, gas = input ? input.gas || 0 : 0, brk = car && car.braking !== undefined ? +car.braking : input && sp > .6 ? input.brake || 0 : 0, back = car && car.reversing !== undefined ? !!car.reversing : sp < -.3 || (sp < .3 && input && input.brake > 0);
@@ -268,24 +280,25 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       const rpm = Math.max(n0, 780 + 1750 * bark + sett) + blip * (180 + n0 * .06) + hunt * (n0 < 950 ? 13 : n0 * .0016), ld = car ? Math.max(car.load || 0, bark * .85, blip * .75) : 0, cut = me.snap > .09 ? 1 : 0, hi = mix(rpm, 1000, 7000);
       me.lq = (me.lq || 0) + (ld - (me.lq || 0)) * Math.min(1, dt * 16); const lq = me.lq, idle = 1 - mix(rpm, 950, 1500), pull = Math.max(Math.pow(lq, .6), idle * .8); // idling is a light load, not a closed throttle on the move
       if (drv && n.six.run(rpm)) {
-        const share = (list, k0, amt) => { let i = 0; while (i < list.length - 2 && rpm > list[i + 1]) i++; const x = clamp(Math.log(rpm / list[i]) / Math.log(list[i + 1] / list[i]), 0, 1); for (let k = 0; k < list.length; k++) set(n.six.v[k0 + k].w, amt * (k === i ? Math.pow(1 - x, .6) : k === i + 1 ? Math.pow(x, .6) : 0), .03); };
-        share(ON, 0, Math.pow(pull, .5)); share(OFF, 6, Math.pow(1 - pull, .7) * .85); share(AIR, 9, 1);
-        const vol = (.26 + .07 * mix(rpm, 1000, 2000) + .05 * hi + lq * (.10 + .10 * hi)) * (cut ? .30 : me.snap > 0 ? 1 + .35 * lq : 1) * (E.inside ? .74 : 1); set(n.exV, vol, cut || me.snap > .06 ? .010 : .04);
-        const dr = .22 + lq * (.18 + .40 * hi); set(n.exP, dr, .04); set(n.exQ, .30 / Math.pow(dr, .72), .04); // the harder it works the more it overdrives, at about the same loudness
-        set(n.exF, (E.inside ? .42 : 1) * (1500 + 1300 * hi + lq * (2300 + 6200 * hi)), .05);
-        const howl = Math.pow(mix(rpm, 2000, 5000), 1.3) * Math.pow(lq, 1.3); set(n.inV, howl * (.34 + .10 * hi) * (E.inside ? 1.05 : 1) * (cut ? .3 : 1), cut ? .012 : .05); set(n.inF, 380 + 820 * mix(rpm, 2300, 6800), .05);
+        const share = (list, k0, amt) => { let i = 0; while (i < list.length - 2 && rpm > list[i + 1]) i++; const x = clamp(Math.log(rpm / list[i]) / Math.log(list[i + 1] / list[i]), 0, 1); for (let k = 0; k < list.length; k++) set(n.six.v[k0 + k].w, amt * (k === i ? 1 - x : k === i + 1 ? x : 0), .025); };
+        share(ON, 0, pull); share(OFF, 4, (1 - pull) * .9);
+        // loudness climbs all the way to the red line, and with the pedal: that is what makes one want to pull through
+        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-13.5 + 8 * Math.pow(re, .8) + lq * (4 + 5 * re)) / 20) * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
+        const dr = .16 + lq * (.16 + .44 * hi); set(n.exP, dr, .04); set(n.exQ, .30 / Math.pow(dr, .72), .04); // the harder it works the more it overdrives, at about the same loudness
+        set(n.exF, (E.inside ? .40 : E.front ? .6 : 1) * (cut ? .35 : 1) * (1900 + 1500 * hi + lq * (2600 + 5200 * hi)), cut ? .01 : .04);
+        const howl = Math.pow(mix(rpm, 1800, 6600), 1.2) * Math.pow(lq, 1.2); set(n.inV, howl * 1.1 * (E.inside ? 1.15 : 1) * (cut ? .15 : 1), cut ? .008 : .05); set(n.inF, 300 + 430 * mix(rpm, 2300, 7200), .05);
       } else if (!drv) { set(n.exV, 0, .05); set(n.inV, 0, .05); if (n.six.on && (me.halt = (me.halt || 0) + dt) > .6) { me.halt = 0; n.six.stop(); } }
       // the street answers: how far the walls are on each side, one look every few frames
       if (car && W && W.near) { const i = me.look = ((me.look || 0) + 1) % 12; if (i === 0 || i === 6) n.wall[i ? 1 : 0].d = facade(px, pz, i ? Math.cos(yaw) : -Math.cos(yaw), i ? -Math.sin(yaw) : Math.sin(yaw)); for (const q of n.wall) { const near = 1 - mix(q.d, 7, 34); set(q.g, near * (.50 + .20 * near) * (E.inside ? .22 : 1), .25); if (q.d < 40) set(q.t, clamp(q.d * 2 / 343, .012, .24), .35); } me.narrow = 2 - mix(n.wall[0].d, 7, 34) - mix(n.wall[1].d, 7, 34); }
       // turbo: a motor on the shaft spins it up in well under a second, and it coasts down slower than the boost goes
       const bo = drv && car ? car.boost || 0 : 0, was = me.tb || 0, goal = Math.max(bo, drv ? .30 * hi : 0); me.tb = was + (goal - was) * Math.min(1, dt * (goal > was ? 9 : 1.6)); const up = clamp((me.tb - was) / Math.max(dt, .004) * .5, 0, 1);
-      n.turbo.set(me.tb > .12 ? (.0080 * me.tb * me.tb + .0110 * up) * (E.inside ? 1.6 : 1) : 0, 1500 + me.tb * 5200, .06); set(n.spool.g, (.020 * bo * bo + .014 * up) * tin, .06); set(n.spool.f, 1300 + me.tb * 2600, .06);
+      n.turbo.set(me.tb > .12 ? (.0070 * me.tb * me.tb + .0110 * up) * (E.inside ? 1.6 : 1) : 0, 480 + me.tb * 1600, .06); set(n.spool.g, (.020 * bo * bo + .014 * up) * tin, .06); set(n.spool.f, 1300 + me.tb * 2600, .06);
       // gearbox: the motor in it sings with the revs, the gears with the road, clearest when the engine is quiet
       const hy = drv && car && car.hyb && v > .4 ? car.hyb : 0; n.motor.set(Math.abs(hy) > .04 ? (hy > 0 ? .020 : .040) * Math.abs(hy) * (E.inside ? 1.5 : 1) : 0, Math.max(60, rpm / 60 * 16), .05);
       n.gear.set(drv ? mix(v, 1, 9) * (1 - .5 * mix(v, 18, 40)) * (.0022 + .0058 * mix(-(car ? car.accel || 0 : 0), .4, 3)) * (E.inside ? 1.6 : 1) * (1 + .25 * hunt) : 0, Math.max(40, v * 47), .07);
       if (drv && car) {
         if (shifted && v > 2) { shot('thump', { g: .03 + lq * .07, rate: 1.5, bus: n.car }); if (!down && ld > .55) shot('crack', { g: (.05 + .20 * hi) * ld * tin, at: .055, rate: .9 + Math.random() * .16, pan: rn() * .1, rev: .35, bus: n.car }); }
-        if (ld > .4) { me.fuel = Math.max(me.fuel || 0, mix(rpm, 2300, 6200)); me.off = 0; } else if (ld < .2 && !me.off && me.fuel > 0) { me.off = 1; me.over = me.fuel; me.fuel = 0; me.next = .09 + Math.random() * .08; me.volley = me.over > .35 ? 2 + (Math.random() * 3 | 0) : 0; /* wide pipes with little in them: lifting off at high revs lets a short volley go, then single ones */ if ((me.bo || 0) > .5) shot('air', { g: .040 * me.bo * tin, rate: 1.35, bus: n.car }); }
+        if (ld > .4) { me.fuel = Math.max(me.fuel || 0, mix(rpm, 2300, 6200)); me.off = 0; } else if (ld < .2 && !me.off && me.fuel > 0) { me.off = 1; me.over = me.fuel; me.fuel = 0; me.next = .09 + Math.random() * .08; me.volley = me.over > .35 ? 2 + (Math.random() * 3 | 0) : 0; /* wide pipes with little in them: lifting off at high revs lets a short volley go, then single ones */ if ((me.bo || 0) > .5) shot('sigh', { g: .085 * me.bo * tin, rate: .92 + Math.random() * .16, bus: n.car, rev: .2 }); }
         if (me.off && me.over > .02) { me.over -= dt * .50; me.next -= dt; if (rpm < 1600) me.over = 0; else if (me.next < 0) { const o = clamp(me.over, 0, 1), z = Math.random(); // a few, uneven, dying away
           if (z < .55 && !me.volley) shot('gurgle' + (Math.random() * 2 | 0), { g: (.05 + .11 * o) * tin, rate: .85 + Math.random() * .4, pan: rn() * .15, rev: .25, bus: n.car }); else shot(z < .9 ? 'pop' : 'crack', { g: (.05 + .15 * o * Math.random()) * tin, rate: .70 + Math.random() * .34, pan: rn() * .15, rev: .35, bus: n.car });
           me.next = me.volley > 0 && me.volley-- ? .045 + Math.random() * .06 : Math.random() < .3 ? .05 + Math.random() * .06 : .18 + Math.random() * .55 + (1 - o) * .3; } }
@@ -307,7 +320,9 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       set(n.whis.g, tin * (.055 * wh + .05 * Math.max(sF, sR)), .06); set(n.whis.f, 1050 + v * 12, .1); const abs = brk > .7 && skid > .3; set(n.scrub.g, tin * (Math.max(sF, sR) * .10 + (abs ? .09 : 0)) * (grass ? 2 : 1), .05); set(n.scrub.f, grass ? 900 : 1500, .1);
       const st = car ? car.steer || 0 : 0, sr = Math.abs(st - (me.st || 0)) / Math.max(dt, .004); me.st = st; me.tw = (me.tw || 0) + (Math.min(1, sr / 1.6) - (me.tw || 0)) * Math.min(1, dt * 10); // at walking pace the wheels are turned against the road
       n.rub.set(grass || v > 5 ? 0 : tin * (1 - mix(v, 2.6, 5)) * (.055 * me.tw * (1 - .6 * mix(v, .5, 3)) + .040 * mix(Math.abs(st), .20, .5) * mix(v, .15, .9)), .75 + .25 * mix(v, 0, 3) + .15 * me.tw, .06); }
-    n.horn.set(on && input && input.horn ? .22 : 0, 1, .012);
+    { // The horn: the membranes need some thirty milliseconds to get going, a little flat and one after the other, and ring out as fast. A tap stays short and soft at the edges; held, the pair stands full in the street
+      const want = on && input && input.horn; me.toot = want ? (me.toot || 0) + dt : me.toot > 0 && me.toot < .085 ? me.toot + dt : 0; const down = me.toot > 0; // even the shortest tap is a proper beep
+      for (const k of [0, 1]) { const h = n.horn[k]; if (down && !me.horn) { h.stop(); h.go(1); if (h.src) { const t = now + k * .009, p = h.out.gain, r = h.src.playbackRate; p.cancelScheduledValues(now); p.setValueAtTime(0, t); p.setTargetAtTime(HORN * .7, t, .009); p.setTargetAtTime(HORN * (E.inside ? .6 : 1), t + .03, .035); h.g.v = HORN; r.setValueAtTime(.952 + k * .012, t); r.setTargetAtTime(1, t, .020); } } else if (!down && me.horn && h.src) { const p = h.out.gain, r = h.src.playbackRate; p.cancelScheduledValues(now); p.setTargetAtTime(0, now, .022); r.setTargetAtTime(.972, now, .05); h.g.v = 0; } else if (!down) h.set(0); } me.horn = down; }
     // each wheel going up or down a kerb; and struts that move fast for any other reason
     me.cool -= dt; if (car && car.wheels && !jump) { const c = Math.cos(yaw), s = Math.sin(yaw), C = [], K = []; for (const w of car.wheels) { C.push(w.comp !== undefined ? w.comp : w.cy !== undefined ? w.cy : w.y || 0); K.push(W && W.surf && W.surf(px + w.x * c + w.z * s, pz - w.x * s + w.z * c) ? 1 : 0); }
       if (me.comp && me.comp.length === C.length && v > .5) { let up = 0, down = 0, r = 0; for (let k = 0; k < C.length; k++) { if (K[k] > me.kerb[k]) up++; else if (K[k] < me.kerb[k]) down++; r = Math.max(r, Math.abs(C[k] - me.comp[k]) / Math.max(dt, 1 / 60)); } if ((up || down) && me.cool < .05) { me.cool = .13; Sound.play('kerb', clamp(v / 10, .08, 1) * (up ? 1 : .55)); } else if (r > 1.05 && me.cool < 0) { me.cool = .15; Sound.play('thump', clamp((r - .7) / 2.6, .1, .9)); } } me.comp = C; me.kerb = K; }
@@ -402,7 +417,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     build(3); if (!N || muted || (A.state !== 'running' && !force)) return;
     const t0 = performance.now(); now = A.currentTime; if (now === lastT) { if ((stall += dt) < .5) return; } else stall = 0; lastT = now; dt = clamp(dt || .016, .001, .1);
     try {
-      if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) E.inside = Math.hypot(c.x - o.car.p[0], c.y - o.car.p[1], c.z - o.car.p[2]) < 1.5 ? 1 : 0; }
+      if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) { const k = o.car, dx = c.x - k.p[0], dz = c.z - k.p[2]; E.inside = Math.hypot(dx, c.y - k.p[1], dz) < 1.5 ? 1 : 0; E.front = !E.inside && -dx * Math.sin(k.yaw || 0) - dz * Math.cos(k.yaw || 0) > 1.5 ? 1 : 0; } }
       set(N.wf, E.inside ? 1500 : 18000, .08); set(N.wl, E.inside ? .5 : 1, .08); N.noise.set(1, 1, .3); turn++;
       player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); street(dt, o.P, o.state); bad = 0;
     } catch (e) { if (++bad === 1) console.warn('Sound: ' + (e.stack || e)); if (bad > 30) { muted = true; N.master.gain.value = 0; } }
@@ -424,7 +439,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'hit': { const v = clamp(s === undefined ? 4 : s, .5, 22), n = v < 3.2 ? 'bump' : v < 8 ? 'crunch' : 'crash', g = v < 3.2 ? lerp(.3, .75, mix(v, 1.2, 3.2)) : v < 8 ? lerp(.8, 1.6, mix(v, 3.2, 8)) : lerp(1.7, 2.8, mix(v, 8, 18)); shot(n, { g, rate: r(), pan: rn() * .15, rev: .25, bus: C, keep: 1 }); break; }
       case 'kerb': { const k = s === undefined ? .5 : clamp(s, 0, 1); shot('kerb', { g: .16 + .6 * k, rate: r(), pan: rn() * .2, bus: C, keep: 1 }); break; }
       case 'thump': { const k = s === undefined ? .4 : clamp(s, 0, 1); shot('thump', { g: .06 + .5 * k, rate: r(), pan: rn() * .2, bus: C }); break; }
-      case 'horn': shot('horn', { g: .24, dur: s > 0 ? Math.min(3, s) : .38, rev: .35, bus: C, keep: 1 }); break;
+      case 'horn': for (const k of [1, 2]) shot('horn' + k, { g: HORN, dur: s > 0 ? Math.min(3, s) : .38, rev: .5, pan: k * .4 - .6, bus: C, keep: 1 }); break;
       case 'pickup': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_pickup', { g: .42, at: .95, bus: U, keep: 1 }); break;
       case 'dropoff': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_drop', { g: .42, at: .12, bus: U, keep: 1 }); break;
       case 'late': shot('c_late', { g: .3, bus: U, keep: 1 }); break;
