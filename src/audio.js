@@ -44,14 +44,14 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const puff = (a, t, type, f, q, tau, g, att = .001, wrap = false) => { const F = bq(type, f, q), i0 = Math.round(t * SR), n = Math.min(Math.round(tau * 7 * SR), wrap ? a.length : a.length - i0), k = Math.exp(-1 / (tau * SR)), at = Math.max(1, att * SR); let e = g; for (let i = 0; i < n; i++) { const v = F(rn()) * (i < at ? i / at : e); if (i >= at) e *= k; a[(i0 + i) % a.length] += (i < at ? g : 1) * v; } };
 
   // name, revs, turns of the cam in the loop, thrust or drag, fall and rise of a pulse (ms), how unlike the cylinders are, how unlike one firing is to the next, breath, right bank late by (ms), sample rate
-  const SIX = [['on0', 850, 37, 1, 2.1, .34, .20, .16, .5, 1.15, 16000], ['on1', 2000, 29, 1, 1.35, .20, .15, .07, .30, 1.0, SR], ['on2', 4200, 59, 1, .82, .11, .11, .05, .22, .62, SR], ['on3', 6900, 89, 1, .52, .060, .07, .04, .18, .22, SR], ['off0', 1700, 23, 0, 2.3, .9, .22, .22, 1.2, 1.1, SR], ['off1', 4600, 59, 0, 1.15, .42, .16, .20, 1.0, .6, SR]], cyc = (rpm, sr) => Math.round(sr * 120 / rpm);
+  const SIX = [['on0', 850, 37, 1, 1.5, .24, .20, .14, .5, 1.0, 16000], ['on1', 2000, 29, 1, 1.0, .14, .14, .06, .28, .75, SR], ['on2', 4200, 59, 1, .62, .085, .10, .045, .22, .40, SR], ['on3', 6900, 89, 1, .42, .050, .06, .035, .18, .13, SR], ['off0', 1700, 23, 0, 1.9, .6, .20, .09, .5, .85, SR], ['off1', 4600, 59, 0, .95, .30, .14, .05, .35, .42, SR]], cyc = (rpm, sr) => Math.round(sr * 120 / rpm);
   const BANK = {
     // The flat six at one engine speed: the puffs of gas as they leave the valves. Firing order 1-6-2-4-3-5, so the banks take turns and each fires every 240 degrees. Left channel: mostly
     // the left bank, right channel: mostly the right one. The same crank angle sits at the start of every loop.
     ...Object.fromEntries(SIX.map(([n, rpm, turns, on, fall, rise, uneven, rough, breath, late, sr]) => [n, function* () {
       const P = cyc(rpm, sr), L = P * turns, a = [new Float32Array(L), new Float32Array(L)], G = [.6, -.5, -.2, .9, -1, .3], D = [0, .7, -.3, .5, .9, -.6], N = Math.ceil(sr * fall * .009), E = new Float32Array(N), kr = sr * rise / 1000, kf = sr * fall / 1000; let hp = 0;
       for (let i = 0; i < N; i++) E[i] = (1 - Math.exp(-i / kr)) * Math.exp(-i / kf) - .16 * (i / kf / 3) * Math.exp(1 - i / kf / 3); // a sharp front, a long back, then a little suction
-      for (let k = 0; k < turns * 6; k++) { const m = k % 6, b = m & 1, weak = !on && r01() < .16 ? .4 : 1, g = (1 + G[m] * uneven) * (1 + rn() * rough * 1.6) * weak, at = (k * P / 6 + (D[m] * .16 + (b ? late : 0) + rn() * rough * .9) * sr / 1000 + L) % L, i0 = Math.floor(at), fr = at - i0, X = a[b], Y = a[1 - b]; let nz = 0;
+      for (let k = 0; k < turns * 6; k++) { const m = k % 6, b = m & 1, weak = !on && r01() < .08 ? .6 : 1, g = (1 + G[m] * uneven) * (1 + rn() * rough * 1.6) * weak, at = (k * P / 6 + (D[m] * .16 + (b ? late : 0) + rn() * rough * .9) * sr / 1000 + L) % L, i0 = Math.floor(at), fr = at - i0, X = a[b], Y = a[1 - b]; let nz = 0;
         for (let i = 1; i < N; i++) { nz += (rn() - nz) * .7; const e = E[i] + (E[i - 1] - E[i]) * fr, v = g * (e + nz * breath * Math.max(0, e)), j = (i0 + i) % L; X[j] += v; Y[j] += v * .42; } if (k % 60 === 59) yield; }
       for (const X of a) { let m = 0; for (const v of X) m += v; m /= L; for (let i = 0; i < L; i++) X[i] -= m; } rms2(a, .2); a[0].sr = sr; return a; }])),
     // the starter turns it over, and it catches
@@ -176,13 +176,13 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     }
     stop() { if (!this.on) return; for (const q of this.v) { try { q.s.stop(); } catch { } q.s.disconnect(); q.s = null; } this.on = false; live--; }
   }
-  // What the exhaust makes of a puff, as an echo of 45 ms, one channel for each bank: some twenty resonances of silencers and tailpipes from 70 Hz to 4.5 kHz, and the pipe itself, whose open end sends
-  // every puff back upside down. They stand still while the revs run through them, and no two pipes are alike: that is what keeps the note alive on the way up.
+  // What the exhaust makes of a puff, as an echo of 45 ms, one channel for each bank: the resonances of silencer and tailpipe one after the other, and the open end, which sends every puff back
+  // upside down. They stand still while the revs run through them, and the two pipes are not alike: that is what keeps the note alive on the way up.
+  const PIPE = [[95, 1.5, .5], [165, 2, -.30], [240, 2, .6], [345, 2.4, -.22], [480, 2.4, 1], [700, 2.6, .4], [930, 2.8, 1.1], [1350, 2.4, -.25], [1900, 2, .8], [2900, 2, .5]]; // Hz, sharpness, how much is added
   function pipes() {
-    const sr = A.sampleRate, L = Math.round(sr * .045), ir = A.createBuffer(2, L, sr), H = [[55, -9], [85, -1], [140, 2], [230, 3], [360, 4], [560, 4], [820, 2], [1200, -1], [1800, -3], [2700, -7], [4500, -13]], S = [.21, -.62, .48, -.11, .77, -.35, -.80, .55, .08, -.47, .66, -.2, .35, -.7, .1, .52, -.3, .6, -.55, .25, -.05, .4, -.65];
-    for (const c of [0, 1]) { const d = ir.getChannelData(c), e = new Float32Array(L);
-      for (let k = 0; k < 21; k++) { const f = 72 * Math.pow(62, k / 20) * (1 + (c ? .05 : -.02) + S[(k + c * 7) % 23] * .045); let i = 0; while (i < H.length - 2 && H[i + 1][0] < f) i++; const u = clamp(Math.log(f / H[i][0]) / Math.log(H[i + 1][0] / H[i][0]), 0, 1), dB = lerp(H[i][1], H[i + 1][1], u) + S[(k * 2 + c * 5) % 23] * 4, q = 2.8 + 1.1 * S[(k * 3 + c) % 23], tau = q / Math.PI / f, g = 2 * Math.pow(10, dB / 20) / (tau * sr) * (k & 1 ? -1 : 1), w = TAU * f / sr, r = Math.exp(-1 / (tau * sr)), c1 = 2 * r * Math.cos(w), c2 = r * r; let a = 0, b = Math.sin(w) * r * g; for (let i = 1; i < L; i++) { e[i] += b; const n = c1 * b - c2 * a; a = b; b = n; } }
-      const T = Math.round(sr * (c ? .0049 : .0057)); for (let i = 0; i < L; i++) d[i] = (e[i] - (i >= T ? .42 * e[i - T] : 0) + (i >= 2 * T ? .17 * e[i - 2 * T] : 0)) * Math.min(1, (L - i) / (sr * .008)); }
+    const sr = A.sampleRate, L = Math.round(sr * .045), ir = A.createBuffer(2, L, sr);
+    for (const c of [0, 1]) { const d = ir.getChannelData(c), F = PIPE.map(([f, q, g], k) => [bq('bp', f * (c ? 1.05 + .03 * (k % 3) : 1), q, sr), g * (c && k % 2 ? .7 : 1)]), hp = bq('hp', 62, .7, sr), lp = bq('lp', 4200, .6, sr), T = Math.round(sr * (c ? .0043 : .0059)), e = new Float32Array(L);
+      for (let i = 0; i < L; i++) { let v = lp(hp(i ? 0 : 1)); for (const [f, g] of F) v += g * f(v); e[i] = v; d[i] = (v - (i >= T ? .24 * e[i - T] : 0)) * Math.min(1, (L - i) / (sr * .008)); } }
     const v = A.createConvolver(); v.normalize = false; v.buffer = ir; return v;
   }
   // a one-off. o: g gain, rate, pan, lp (Hz), rev (0..1), at (s from now), bus, dur, keep (never dropped for voice count)
