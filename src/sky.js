@@ -36,6 +36,9 @@ const Sky = {}; window.Sky = Sky;
     for (let j = 0; j < NE; j++) for (let i = 0; i < NA; i++) { ray(Math.max(.004, (j / (NE - 1)) ** 2 * Math.PI / 2), i / (NA - 1) * Math.PI, 26); for (let c = 0; c < 3; c++) { LR[(j * NA + i) * 3 + c] = R[c] * Math.PI * K[c]; LM[(j * NA + i) * 3 + c] = M[c] * Math.PI * K[c]; } }
     SUNLIGHT = T0.map((v, c) => Math.pow(v, .72) * .92 * EXPO * [.945, .97, 1.02][c] * .965); // slightly less orange than three single wavelengths give; the camera's white: level concrete in the sun comes out neutral, as phones make it (data/out_real_light.md)
   }
+  // What a phone makes of the sky next to a sunlit street: half as bright again as it is higher up, and bluer (measured in photos, data/out_real_light.md). For what is
+  // seen and mirrored, never for the light on things. It goes into the tables, so it costs nothing in the picture.
+  const seenAs = y => { const t = step(0, .24, y), g = 1 + .55 * step(.02, .45, y); return [g * mix(1, .74, t), g, g * mix(1, 1.4, t)]; }, tinted = T => { const o = new Float32Array(T.length); for (let j = 0; j < NE; j++) { const q = seenAs(Math.sin((j / (NE - 1)) ** 2 * Math.PI / 2)); for (let i = 0; i < NA * 3; i++) o[j * NA * 3 + i] = T[j * NA * 3 + i] * q[i % 3]; } return o; };
   const clear = (x, y, z, o) => { // clear sky radiance, y >= 0, unit direction
     const h = Math.hypot(x, z) || 1e-6, u = Math.acos(clamp((x * SUN[0] + z * SUN[2]) / (h * SUNH), -1, 1)) / Math.PI * (NA - 1), v = Math.sqrt(Math.asin(clamp(y, 0, 1)) / (Math.PI / 2)) * (NE - 1), i = Math.min(NA - 2, u | 0), j = Math.min(NE - 2, v | 0), a = u - i, b = v - j, q = (j * NA + i) * 3, C = x * SUN[0] + y * SUN[1] + z * SUN[2], pr = phaseR(C), pm = Math.min(3.2, phaseM(C)), f = T => c => mix(mix(T[q + c], T[q + 3 + c], a), mix(T[q + NA * 3 + c], T[q + NA * 3 + 3 + c], a), b), r = f(LR), m = f(LM); for (let c = 0; c < 3; c++) o[c] = r(c) * pr + m(c) * pm; return o;
   };
@@ -44,6 +47,7 @@ const Sky = {}; window.Sky = Sky;
     const shadeTint = (o, k = 1.2, hue = .65) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue its white balance leaves there
   const farGround = FAR.map((a, c) => a * (skyLight[c] + SUNLIGHT[c] * SUN[1] * .5));
   Sky.radiance = (x, y, z) => { const l = Math.hypot(x, y, z) || 1, o = [0, 0, 0]; x /= l; y /= l; z /= l; if (y >= 0) return clear(x, y, z, o); const h = Math.hypot(x, z) || 1e-6; clear(x / h, .012, z / h, o); const t = Math.exp(HAZE * 14 / y); return o.map((v, c) => mix(v, farGround[c], t)); };
+  Sky.seen = (x, y, z) => { const o = Sky.radiance(x, y, z), l = Math.hypot(x, y, z) || 1; return y > 0 ? seenAs(y / l).map((v, c) => v * o[c]) : o; }; // the same as the dome shows it
   const enc = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, v), 1 / 2.4) - .055);
   Sky.color = (x, y, z) => Sky.radiance(x, y, z).map(enc); Sky.sunColor = SUNLIGHT; Sky.sunDir = SUN; Sky.skyLight = skyLight;
 
@@ -51,14 +55,14 @@ const Sky = {}; window.Sky = Sky;
   const fogFit = () => {
     const m = [0, 0, 0].map(() => [0, 0, 0]), Y = [0, 0, 0].map(() => [0, 0, 0]), o = [0, 0, 0], h = SUN[0] / SUNH, g = SUN[2] / SUNH, det = q => q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]);
     for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI, x = Math.cos(a), y = Math.sin(a), b = [1, x, ((1 + x) / 2) ** 6]; clear((h * x - g * y) * .9998, .02, (g * x + h * y) * .9998, o); const w = 1 / (.1 + o[1]); for (let r = 0; r < 3; r++) { for (let q = 0; q < 3; q++) m[r][q] += b[r] * b[q] * w; for (let c = 0; c < 3; c++) Y[r][c] += b[r] * o[c] * w; } }
-    const D = det(m); return [0, 1, 2].map(k => [0, 1, 2].map(c => det(m.map((r, i) => r.map((v, j) => j === k ? Y[i][c] : v))) / D));
+    const D = det(m); return [0, 1, 2].map(k => { const f = [0, 1, 2].map(c => det(m.map((r, i) => r.map((v, j) => j === k ? Y[i][c] : v))) / D), l = .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; return f.map((v, c) => mix(l, v, .65) * [.98, 1.14, 1.38][c]); }); // droplets scatter all colours alike; the pale blue is the one phones show over a clear bay
   };
 
   // ---------- shaders
   const HAZEFN = `
     uniform vec3 sky_f0; uniform vec3 sky_f1; uniform vec3 sky_f2; uniform vec4 sky_sun; uniform float sky_far;
     vec3 skyKnee(vec3 c) { float l = max(c.r, max(c.g, c.b)), t = max(0.0, l - 0.9); return l > 0.9 ? c * (0.9 + t / (1.0 + 0.62 * t)) / l : c; } // the glare round the sun keeps its colour, as a phone's camera makes it do
-    vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; vec3 h = max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2); return skyKnee(mix(dot(h, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.01, 1.08), h, 0.45)); } // droplets scatter all colours alike
+    vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; return skyKnee(max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2)); }
     `;
   const FOG = `
     float dBlendModeFogFactor = 1.0;
@@ -130,16 +134,15 @@ const Sky = {}; window.Sky = Sky;
       vec3 ray = texture2DLod(sky_lut, q, 0.0).rgb, mie = texture2DLod(sky_lut, q + vec2(0.0, 0.5), 0.0).rgb;
       float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
-      col = mix(col, dot(max(vec3(0.0), sky_f0), vec3(0.2126, 0.7152, 0.0722)) * vec3(0.95, 1.02, 1.12), (0.28 + 0.34 * bay * bay) * exp(-up * (11.0 - 5.0 * bay)));
+      col = mix(col, max(vec3(0.0), sky_f0) * 1.06, (0.10 + 0.22 * bay * bay) * exp(-up * (14.0 - 5.0 * bay)));
       // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere
       cl = 0.0;
-      if (d.y > 0.015) {
-        vec2 p = d.xz / (d.y + 0.10); float fade = smoothstep(0.015, 0.16, d.y);
-        vec4 a = texture2D(sky_cloud, p * 0.060 + sky_wind), b = texture2D(sky_cloud, p.yx * vec2(-0.17, 0.17) + sky_wind * 1.7);
-        float far = smoothstep(0.30, 0.05, d.y), cover = smoothstep(0.22 - 0.10 * far, 0.62, a.g + 0.12 * dot(d.xz, vec2(0.5, 0.35))); cl = cover * smoothstep(0.30, 0.95, a.r * 0.80 + b.b * 0.42) * fade; // more of it toward the ocean side, seen edge on near the horizon
-        cl = max(cl, (0.10 + 0.10 * a.b) * cover * fade); cl = 1.0 - exp(-1.9 * cl);
-        float hg = 0.25 + 0.32 * pow(max(0.0, 0.5 + 0.5 * C), 8.0) + 0.6 * pow(max(0.0, C), 60.0);
-        vec3 lit = sky_sunRGB * hg + sky_amb * 0.75; lit = mix(dot(lit, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.98, 1.0, 1.03), lit, 0.4); col = mix(col, max(lit, col * 1.02), cl * 0.72);
+      if (d.y > 0.01) {
+        vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
+        vec4 a = texture2D(sky_cloud, p * 0.075 + vec2(0.31, 0.12) + sky_wind), b = texture2D(sky_cloud, p * vec2(0.23, 0.29) + vec2(0.1, 0.6) + sky_wind * 1.7);
+        float cover = smoothstep(0.24, 0.85, a.g + 0.16 * smoothstep(0.30, 0.05, d.y) + 0.12 * dot(d.xz, vec2(0.42, 0.29))); // more of it seen edge on near the horizon
+        cl = cover * (0.18 + 0.82 * smoothstep(0.15, 0.95, a.r * 0.75 + b.b * 0.35)) * (0.55 + 0.45 * b.r) * smoothstep(0.01, 0.12, d.y);
+        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.05, 1.25, 1.525); col = mix(col, max(lit, col * 1.03), cl * 0.85);
       }
       return col;
     }`;
@@ -156,7 +159,7 @@ const Sky = {}; window.Sky = Sky;
       col = skyKnee(col); float ang = acos(clamp(C, -1.0, 1.0)), r = ang / 0.00465;
       col += sky_sunRGB * (1.0 - 0.75 * cl) * (90.0 * (1.0 - smoothstep(0.90, 1.12, r)) * (1.0 - 0.45 * min(1.0, r * r)) + 2.2 * exp(-ang * 60.0) + 0.22 * exp(-ang * 14.0));
       if (d.y < 0.0) { float t = exp(1.6 * sky_sun.w * (vEye - 1.0) / min(-0.0002, d.y)); col = mix(skyHaze(d), sky_ground, t); }
-      else col = mix(skyHaze(d), col, smoothstep(0.0, 0.03, d.y)) * mix(1.0, 1.5 * pow(getExposure(), -0.8), smoothstep(0.02, 0.45, d.y)); // the eye opens for the street, less so for the sky: what a phone does with its frames
+      else col = mix(skyHaze(d), col, smoothstep(0.0, 0.03, d.y)) * mix(1.0, pow(getExposure(), -0.8), smoothstep(0.02, 0.45, d.y)); // the eye opens for the street, less so for the sky: what a phone does with its frames
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(col)) + grain(), 1.0);
     }`;
   const VS2 = `
@@ -233,12 +236,14 @@ const Sky = {}; window.Sky = Sky;
     };
   }
 
-  // ---------- cloud texture: r = combed wisps, g = where there is cloud, b = fine break-up. Tiles, made once
+  // ---------- cloud texture: r = ice threads drawn out by the wind, g = where there is cloud, b = finer threads. Tiles, made once
   function cloudTex(app) {
     const S = 256, H = new Float32Array(65536); let seed = 3; for (let i = 0; i < 65536; i++) { seed = seed * 16807 % 2147483647; H[i] = seed / 2147483647; }
     const n = (x, y, px, py, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * a * (a * (a * 6 - 15) + 10), w = b * b * b * (b * (b * 6 - 15) + 10), h = (i, j) => H[(((i % px) + px) % px * 73 + ((j % py) + py) % py * 1117 + s * 4099) & 65535]; return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), w); };
-    const fbm = (x, y, p, q, s, o) => { let v = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { v += a * n(x * p, y * q, p, q, s + k); t += a; a *= .55; p *= 2; q *= 2; } return v / t; }, D = new Uint8Array(S * S * 4);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i / S, y = j / S, w1 = fbm(x, y, 3, 3, 11, 3) - .5, w2 = fbm(x, y, 3, 3, 23, 3) - .5, k = (j * S + i) * 4; D[k] = 255 * clamp(fbm(x + w1 * .22, y + w2 * .30 + .05 * Math.sin(6.2832 * x), 3, 14, 37, 5) * 1.5 - .25, 0, 1); D[k + 1] = 255 * clamp(fbm(x + w2 * .2, y + w1 * .2, 4, 4, 51, 4) * 1.7 - .35, 0, 1); D[k + 2] = 255 * clamp(fbm(x + w1 * .1, y + w2 * .1, 9, 9, 71, 4) * 1.6 - .3, 0, 1); D[k + 3] = 255; }
+    const fbm = (x, y, p, q, s, o, g = .55) => { let v = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { v += a * n(x * p, y * q, p, q, s + k); t += a; a *= g; p *= 2; q *= 2; } return v / t; }, D = new Uint8Array(S * S * 4);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i / S, y = j / S, w1 = fbm(x, y, 2, 2, 11, 3) - .5, w2 = fbm(x, y, 3, 3, 23, 3) - .5, k = (j * S + i) * 4, Y = y + w1 * .34 + w2 * .10, X = x + w2 * .16;
+      const f = fbm(X, Y, 2, 13, 37, 5, .66), g = fbm(X, Y, 5, 40, 91, 3, .6); // hair-fine ice threads drawn out by the wind, in bundles
+      D[k] = 255 * clamp((f * .72 + g * .28) * 2.3 - .68, 0, 1); D[k + 1] = 255 * clamp(fbm(x + w2 * .25, y + w1 * .25, 3, 4, 51, 5) * 2.4 - .78, 0, 1); D[k + 2] = 255 * clamp(g * 2.2 - .6, 0, 1); D[k + 3] = 255; }
     return Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'cloud', width: S, height: S, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [D] }));
   }
 
@@ -264,7 +269,7 @@ const Sky = {}; window.Sky = Sky;
     const N = 128, half = pc.FloatPacking.float2Half, dirs = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]], wall = [.40, .36, .31], road = [.17, .165, .155], amb = c => skyLight[c] * .62 + SUNLIGHT[c] * .055, faces = [];
     for (const f of dirs) {
       yield; const a = new Uint16Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const d = f((i + .5) / N * 2 - 1, (j + .5) / N * 2 - 1), l = Math.hypot(...d), x = d[0] / l, y = d[1] / l, z = d[2] / l, az = Math.atan2(z, x), o = Sky.radiance(x, Math.max(y, .001), z), e = Math.atan2(y, Math.hypot(x, z)) / RAD, q = Math.abs(Math.sin(az * 2)), roof = 9 + 13 * q + 3 * Math.sin(az * 7 + 1) + 2 * Math.sin(az * 17);
+        const d = f((i + .5) / N * 2 - 1, (j + .5) / N * 2 - 1), l = Math.hypot(...d), x = d[0] / l, y = d[1] / l, z = d[2] / l, az = Math.atan2(z, x), o = Sky.seen(x, Math.max(y, .001), z), e = Math.atan2(y, Math.hypot(x, z)) / RAD, q = Math.abs(Math.sin(az * 2)), roof = 9 + 13 * q + 3 * Math.sin(az * 7 + 1) + 2 * Math.sin(az * 17);
         const facing = Math.max(0, -(Math.abs(x) > Math.abs(z) ? Math.sign(x) * SUN[0] : Math.sign(z) * SUN[2])), sunny = facing * step(-6, 10, e), W = c => wall[c] * (amb(c) * .85 + SUNLIGHT[c] * sunny * .62) * (.88 + .12 * Math.sin(az * 23)), F = c => road[c] * (amb(c) + SUNLIGHT[c] * SUN[1] * .42), t = step(roof - 2, roof + 2, e), g = step(-14, -3, e);
         const k = (j * N + i) * 4, q3 = shadeTint([0, 1, 2].map(c => Math.min(6, mix(mix(F(c), W(c), g), o[c], t))), 1.1, .85); for (let c = 0; c < 3; c++) a[k + c] = half(q3[c]); a[k + 3] = half(1);
       } faces.push(a);
@@ -312,8 +317,8 @@ const Sky = {}; window.Sky = Sky;
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`);
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
-    const lut = new Uint16Array(NA * NE * 2 * 4); [LR, LM].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 1.15)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 1.15)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
     const t1 = performance.now(), map = yield* cityMap(app, small), t2 = performance.now(); set('sky_city', map.tex); set('sky_cityR', map.rect); Light.surfaces(City.mats, dev); if (window.Plants && Plants.lit) Plants.lit(chunks); yield; yield* environment(app); yield; Sky.stats = { parts: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round), mapMB: map.mb, SUNLIGHT, skyLight, amb: shadeTint(skyLight), farGround, fit };
 
     Sky.stats.ms = performance.now() - t0; const m = Math.max(...SUNLIGHT), sun = new pc.Entity('sun'); sun.addComponent('light', { type: 'directional', color: new pc.Color(...SUNLIGHT.map(v => enc(v / m) / 255)), intensity: m, castShadows: true, shadowDistance: small ? 58 : 85, shadowResolution: 2048, shadowBias: .02, normalOffsetBias: .02, shadowType: pc.SHADOW_PCF5_16F, numCascades: 1 });

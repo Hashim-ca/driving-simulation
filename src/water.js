@@ -114,7 +114,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
   // Upper half of the sky squashed into a disc: middle = straight up, rim = horizon
   function skyTex(dev) {
     const N = 96, a = new Uint16Array(N * N * 4), half = pc.FloatPacking.float2Half;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let x = (i + .5) / N * 2 - 1, z = (j + .5) / N * 2 - 1, r = Math.hypot(x, z); if (r > .985) { x *= .985 / r; z *= .985 / r; r = .985; } const y = (1 - r * r) / (1 + r * r), k = 1 + y, c = Sky.radiance(x * k, y, z * k), m = (j * N + i) * 4; for (let q = 0; q < 3; q++) a[m + q] = half(Math.min(c[q], 6)); a[m + 3] = half(1); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let x = (i + .5) / N * 2 - 1, z = (j + .5) / N * 2 - 1, r = Math.hypot(x, z); if (r > .985) { x *= .985 / r; z *= .985 / r; r = .985; } const y = (1 - r * r) / (1 + r * r), k = 1 + y, c = Sky.seen(x * k, y, z * k), m = (j * N + i) * 4; for (let q = 0; q < 3; q++) a[m + q] = half(Math.min(c[q], 6)); a[m + 3] = half(1); }
     return new pc.Texture(dev, { name: 'watersky', width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [a] });
   }
   // Around the shore: distance to the nearest wall, what is under a deck, and how sheltered the water is
