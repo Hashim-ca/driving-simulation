@@ -473,7 +473,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
           for (const T of ears(L)) { Bt.i.push(...T.map(p => Bt.v(p[0], top[L.indexOf(p)], p[1], [0, 1, 0], own(p[0], p[1]), tint(c, 1.04), 31))); count('site edges', 1); } continue;
         }
         for (let i = 0; i + 1 < P.length; i++) {
-          const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const n = Math.max(1, Math.round(l / (t === 'bollards' ? 1.5 : t === 'guardrail' ? 1.9 : 2.4))), at = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; if (t !== 'bollards') kit.addSeg(a[0], a[1], b[0], b[1]);
+          const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const n = Math.max(1, Math.round(l / (t === 'bollards' ? 1.5 : t === 'guardrail' ? 1.9 : 2.4))), at = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; if (t !== 'bollards') kit.addSeg(a[0], a[1], b[0], b[1], t === 'wall' || t === 'hedge' ? 0 : 4);
           if (t === 'wall') { if (/seat wall/i.test(q.note) && a[0] > 640) q.c = '#96928a'; const m = Math.max(1, Math.ceil(l / 8)); for (let k = 0; k < m; k++) { block('walk', at(k / m), at((k + 1) / m), -.05, hgt - .07, .10, rgb(q.c, '#b7b0a2'), 24); block('walk', at(k / m), at((k + 1) / m), hgt - .07, hgt, .14, tint(rgb(q.c, '#b7b0a2'), 1.08), 24); } continue; }
           if (t === 'hedge') { const m = Math.max(1, Math.ceil(l / 6)); for (let k = 0; k < m; k++) block('grass', at(k / m), at((k + 1) / m), 0, hgt, .38, rgb(q.c, '#4d6336'), 2); continue; }
           const kerbside = /ballpark kerb/.test(q.note), c = kerbside ? H('#2f463c') : rgb(q.c, t === 'guardrail' ? '#a5a9aa' : '#2c2f31'), K = kit.buf('plain', ...a), T = kit.buf('two', ...a);
@@ -566,7 +566,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         quad(B, [P(b, yb - .1, .09), P(a, ya - .1, .09), P(a, ya + T, .09), P(b, yb + T, .09)], [nx, .1, nz], [[u1, .1, .1, 0], [u0, .1, .1, 0], [u0, 1, 1, 0], [u1, 1, 1, 0]], cope, 24); quad(B, [P(b, yb + T, .09), P(a, ya + T, .09), P(a, ya + T, -W), P(b, yb + T, -W)], [0, 1, 0], [[u1, 1.1, 1.1, 0], [u0, 1.1, 1.1, 0], [u0, 1.3, 1.3, 0], [u1, 1.3, 1.3, 0]], cope, 24); quad(B, [P(a, ya - .02, -W), P(b, yb - .02, -W), P(b, yb + T, -W), P(a, ya + T, -W)], [-nx, .1, -nz], [[u0, .1, .1, 0], [u1, .1, .1, 0], [u1, 1, 1, 0], [u0, 1, 1, 0]], cope, 24);
         if (a[0] > 1040 || a[1] < -320 || a[1] > 330) continue; const K = kit.buf('plain', ...a), o = -.12, p = P(a, ya + T, o), q = P(b, yb + T, o); cyl(K, p, [p[0], p[1] + .86, p[2]], .034, .034, 6, rl, false); for (const u of [.22, .42, .62, .84]) cyl(K, [p[0], p[1] + u, p[2]], [q[0], q[1] + u, q[2]], u > .8 ? .03 : .012, u > .8 ? .03 : .012, u > .8 ? 5 : 3, rl, false);
       }
-      addSeg(x1, z1, x2, z2); s += l;
+      addSeg(x1, z1, x2, z2, 4); s += l;
     } }
     const [V, I] = d.docks; for (let i = 0; i < I.length; i += 3) { const P = [0, 1, 2].map(q => [C(V[I[i + q] * 2]), C(V[I[i + q] * 2 + 1])]), B = buf('grass', ...P[0]), id = P.map(p => B.v(p[0], wl + .55, p[1], [0, 1, 0], [p[0], p[1], 0, 0], [158, 146, 126], 16)); B.i.push(...id); count('docks', 1); }
     for (const L of d.pool || []) { // tiled basin seen through clear water, with a pale coping
