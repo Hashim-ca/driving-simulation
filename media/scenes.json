@@ -87,5 +87,22 @@
    0.33
   ],
   "tiny": "data:image/webp;base64,UklGRvAAAABXRUJQVlA4IOQAAADQBQCdASoSACAAPrVIoUunI6MhsBgIAOAWiWUAv1ip+CrOT2f5b4lwrO/O8PLXYD6TbpP5Fy+AAPksLDmLvy/vnyXJ0NACYZxqoAhhGNG7UCpzMhodHSTEGg1qkPUtl4x6+uC/msRGcAx/4q2dy8Taup18lgfK75X17VBdTWqQBiAUcB/PckTfr9dt+bD6xW8fNiWmBGSbiShCh+LmKvCv01C6ni0Z4yznF2iNdOX9Xe1Yk4cWksbwPByoRNQ2plzkDemWVbEjYvEe62GjT5uPdOBOZUmsqptWeLbRJR5oYPWt+AA="
+ },
+ {
+  "id": "golden-goat",
+  "file": "golden-goat.webp",
+  "place": "Golden Goat Coffee",
+  "focus": [
+   0.5,
+   0.6
+  ],
+  "w": 1080,
+  "h": 1920,
+  "kb": 107,
+  "sky": [
+   0.1,
+   0.38
+  ],
+  "tiny": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAACQBACdASoSACAAPrVQoUwnJKMiKAqo4BaJYwC7ITNEx/uF0iNwiUJdm4nGYAAA/ALIGB1qImeCqRQ6YNIdDSuSO2M0ftIe78DK/W5CzhFJS7cjFPeN99CygSVYphIp0W6BUea4w0gTrHwcy5bn366lvSEGMQPpuLCghWLmcTjKVKNeSdnSrdjBKRNnt4zyC9tpauGMxHABFtAqPJ4mSoYCSkXOd3E4mib2IAAA"
  }
 ]
