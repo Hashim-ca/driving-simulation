@@ -80,7 +80,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   const arm = (s, f, o, e, w, inn = 0, palm = 0) => { const B = ARM + s * 4, g = s ? -1 : 1; eul(T0, 0, g * o, -f); mix(B, B, T0, w); eul(T0, -g * inn, 0, -e); if (palm) { eul(T1, g * palm * .7, 0, 0); mul(T0, T0, T1); eul(T1, g * palm * .3, 0, 0); mix(B + 2, B + 2, T1, w); } mix(B + 1, B + 1, T0, w); };
   const more = (b, y, z, x) => { eul(T0, y, z, x); mul(b, T0, b); };
 
-  const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
+  const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
   // Bends the figure for this picture. yaw as the game has it, y the height the figure stands at; returns that height, which changes in a jump from a kerb
   Folk.pose = function (r, q, dt, y, ground) {
     const n = r.n; for (let i = 0; i < N; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18, own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
@@ -110,10 +110,10 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
       if (r.gaze > .004) { const g = r.gaze, a = r.look / R; eul(T3, 0, 0, 3); mix(NECK, NECK, T3, g * .55); eul(T3, 0, 1.5 * own, 2); mix(HEAD, HEAD, T3, g * .85); more(CHEST, a * .16, 0, 0); more(NECK, a * .32, 0, 0); more(HEAD, a * .52, 0, (near < 14 ? 8 * (1 - near / 14) : 0) * g); } }
     // what the hands and the head say about it. q.sign: 1 an arm thrown up, 2 both, 3 a shake of the head, 4 a hand on the chest, 5 the phone held up, 6 a tired wave
     if (q.sign > 0) { const t = q.since, k = q.sign, full = q.lasts, e = ss(t / (k === 5 ? .55 : .26)) * (1 - ss((t - full + .5) / .5)), s0 = held === undefined ? (q.i >> 1) & 1 : held, beat = sin(t * 9.5) * Math.exp(-t * 1.1);
-      if (k === 1) { arm(s0, 68 + 9 * beat, 24 + own * 12, 46 - 26 * ss(t / .3) + 12 * beat, e, -8, 80); more(HAND + s0 * 4, 0, 0, -28 * e); more(CHEST, (s0 ? 5 : -5) * e, 0, -2 * e); more(HEAD, 0, (s0 ? -1 : 1) * 4 * e, -4 * e); more(SHO + s0 * 4, 0, (s0 ? -1 : 1) * 8 * e, 0); }
-      else if (k === 2) { for (let s = 0; s < 2; s++) { const f = held === undefined || held === s ? 1 : .5; arm(s, 26 + 6 * beat, 34, 62 - 8 * beat, e * f, -34, 85); more(SHO + s * 4, 0, (s ? -1 : 1) * 11 * e, 0); } more(HEAD, 0, 6 * own * e, -3 * e); }
+      if (k === 1) { arm(s0, 66 + 9 * beat, 34 + own * 12, 50 - 24 * ss(t / .3) + 12 * beat, e, -12, 80); more(HAND + s0 * 4, 0, 0, -28 * e); more(CHEST, (s0 ? 5 : -5) * e, 0, -2 * e); more(HEAD, 0, (s0 ? -1 : 1) * 4 * e, -4 * e); more(SHO + s0 * 4, 0, (s0 ? -1 : 1) * 8 * e, 0); }
+      else if (k === 2) { for (let s = 0; s < 2; s++) { const f = held === undefined || held === s ? 1 : .5; arm(s, 20 + 6 * beat, 24, 70 - 8 * beat, e * f, -46, 85); more(SHO + s * 4, 0, (s ? -1 : 1) * 11 * e, 0); } more(HEAD, 0, 6 * own * e, -3 * e); }
       else if (k === 3) { const m = sin(t * 7.4) * ss(t / .2) * (1 - ss((t - full + .7) / .7)); more(NECK, m * 5, 0, 0); more(HEAD, m * 13, 0, 5 * e); more(CHEST, m * 1.5, 0, 0); }
-      else if (k === 4) { arm(s0, 30, 6, 112, e, 58); more(HAND + s0 * 4, 0, 0, 12 * e); const br = sin(t * 3.4) * e; more(CHEST, 0, 0, -2.5 * br); more(HEAD, 0, 0, 7 * e * ss(t / 1.2)); }
+      else if (k === 4) { arm(s0, 24, 5, 116, e, 66); more(HAND + s0 * 4, 0, 0, 12 * e); const br = sin(t * 3.4) * e; more(CHEST, 0, 0, -2.5 * br); more(HEAD, 0, 0, 7 * e * ss(t / 1.2)); }
       else if (k === 5) { more(ARM + 4, 0, -7 * e, -34 * e); mul(T1, FORE + 4, T0); eul(T0, 0, 0, -8 * e); mul(FORE + 4, FORE + 4, T0); eul(T3, 0, 0, 4); mix(NECK, NECK, T3, e * .8); eul(T3, 0, 2, 3); mix(HEAD, HEAD, T3, e * .8); }
       else { arm(s0, 44, 20, 74 + 16 * sin(t * 8) * (1 - ss((t - .9) / .3)), e, 0); more(HAND + s0 * 4, 0, 0, 22 * sin(t * 8 - .7) * e); } }
 
