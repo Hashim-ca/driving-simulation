@@ -27,11 +27,11 @@ const Sim = {};
   }
   Sim.Path = Path; // Sim.blocks(x, z, yaw): would a car parked here stand in a traffic lane?
   Sim.blocks = (x, z, yaw, type) => { const fx = -sin(yaw), fz = -cos(yaw), w = halfW(type), l = (TYPES[type] || 4.6) / 2 - .1, R = l + w + 1.4; for (const Q of [Sim.lanes, Sim.bikes || []]) for (const L of Q) { const b = L.around || (L.around = L.p.reduce((a, q) => [min(a[0], q[0]), max(a[1], q[0]), min(a[2], q[1]), max(a[3], q[1])], [1e9, -1e9, 1e9, -1e9])); if (x < b[0] - R || x > b[1] + R || z < b[2] - R || z > b[3] + R) continue; for (const o of [-l, -l / 2, 0, l / 2, l]) if (L.near(x + fx * o, z + fz * o)[0] < w + (L.rail ? 1.38 : L.bike ? .42 : 1.07)) return true; } return false; };
-  const TYPES = { sedan: 4.74, hatch: 4.22, suv: 4.67, cross: 4.76, boxy: 4.54, pickup: 5.8, van: 5.75, robotaxi: 4.68, robovan: 4.72, shuttle: 3.97, bus: 12.2, lrv: 22.9, stepvan: 7.05, boxtruck: 7.85, garbage: 9.4, coach: 12.6, foodtruck: 7.05, cart: 2.98, moped: 1.96, moped_r: 1.96, cyclist: 1.72, ebike_r: 1.84, scooter_r: 1.34, scooter_h: 1.34, cargobike: 2.56 };
+  const TYPES = { sedan: 4.74, hatch: 4.22, suv: 4.67, cross: 4.76, boxy: 4.54, pickup: 5.8, van: 5.75, robotaxi: 4.68, robovan: 4.64, shuttle: 3.63, bus: 12.2, lrv: 22.9, stepvan: 7.05, boxtruck: 7.85, garbage: 9.4, coach: 12.6, foodtruck: 7.05, cart: 2.98, moped: 1.96, moped_r: 1.96, cyclist: 1.72, ebike_r: 1.84, scooter_r: 1.34, scooter_h: 1.34, cargobike: 2.56 };
   const WIDE = { bus: 1.3, lrv: 1.35, stepvan: 1.06, boxtruck: 1.15, garbage: 1.23, coach: 1.28, foodtruck: 1.08, cart: .66, moped: .40, moped_r: .40, cyclist: .33, ebike_r: .36, scooter_r: .30, scooter_h: .30, cargobike: .40 }; // half widths; everything else .97
   Sim.TYPES = TYPES; const halfW = Sim.halfW = t => WIDE[t] || .97, LONG = { bus: 1, boxtruck: 1, garbage: 1, coach: 1 }, LEAN = { moped_r: 1, cyclist: 1, ebike_r: 1, scooter_r: 1, scooter_h: 1, cargobike: .6 }; // LONG: too long for the corners here, they go straight on
   // Traffic of a weekday afternoon in SoMa, per cent (../data/out_traffic.md says where each figure comes from and which are judgement)
-  const table = o => { const a = []; for (const k in o) for (let i = 0; i < o[k]; i++) a.push(k); return a; }, MOVING = table({ robotaxi: 22, robovan: 9, shuttle: 9, cross: 22, sedan: 16, suv: 5, hatch: 3, van: 3, boxy: 2, pickup: 2, stepvan: 2, boxtruck: 1, garbage: 1, coach: 1, moped_r: 2 }), KERB = table({ cross: 36, sedan: 28, suv: 12, hatch: 8, boxy: 4, pickup: 4, van: 4, robovan: 2, robotaxi: 2 }), RIDERS = table({ cyclist: 38, ebike_r: 28, scooter_r: 16, scooter_h: 12, cargobike: 6 });
+  const table = o => { const a = []; for (const k in o) for (let i = 0; i < o[k]; i++) a.push(k); return a; }, MOVING = table({ robotaxi: 22, robovan: 13, shuttle: 5, cross: 22, sedan: 16, suv: 5, hatch: 3, van: 3, boxy: 2, pickup: 2, stepvan: 2, boxtruck: 1, garbage: 1, coach: 1, moped_r: 2 }), KERB = [...table({ cross: 36, sedan: 28, suv: 12, hatch: 8, boxy: 4, pickup: 4, van: 4 }), 'cross', 'sedan', 'suv', 'hatch'] /* a driverless car is never parked here: it drives, waits for its rider with the hazard lights on, or is at the depot */, RIDERS = table({ cyclist: 38, ebike_r: 28, scooter_r: 16, scooter_h: 12, cargobike: 6 });
   Sim.pickParked = n => KERB[n % KERB.length]; const pickRider = () => RIDERS[floor(rnd() * RIDERS.length)];
   Sim.pick = n => MOVING[n % MOVING.length];
   // Paint: one place in the list of each type (PAINT in main.js) by its share, per cent. White, black and greys are four in five here; red is rare
@@ -119,10 +119,9 @@ const Sim = {};
     const swap = (s, type, col) => { // put a long vehicle in this slot, kerb on its right, wheels a hand's breadth off it
       const o = { ...s, type, col, fix: 1 }; for (const flip of [0, PI]) { const y = s.yaw + flip, cx = cos(y), cz = -sin(y); let k = 0; for (let u = .5; u < 3.4; u += .1) if (kerbed(s.x + cx * u, s.z + cz * u)) { k = u; break; } if (!k) continue; const m = k - halfW(type) - .22; o.x = s.x + cx * m; o.z = s.z + cz * m; o.yaw = wrap(y); const l = TYPES[type] / 2; if ([-l, -l / 2, l / 2, l].some(a => kerbed(o.x - sin(y) * a, o.z - cos(y) * a))) return null; if (!clear(Object.assign(s, { hold: 1 })) || !S.includes(s)) return null; const i = S.indexOf(s); S[i] = o; if (!clear(o)) { S[i] = s; return null; } return o; } return null; };
     for (const [x, z] of [[-120, 139]]) { const s = near(x, z, 45); /* one, by the station: the city lists no street permit for a food truck in these blocks */ if (s) swap(s, 'foodtruck', S.length % 3 + (x < 0 ? 0 : x > 150 ? 1 : 2)); }
-    let n = 0; for (const [x, z, c] of M) { if (c !== 1 && c !== 3) continue; n++; if (n % 5 === 4) continue; const s = near(x, z, 4.6); if (s) { if (c === 3) swap(s, n % 2 ? 'boxtruck' : 'stepvan', n); else { const t = ['stepvan', 'van', 'boxtruck', 'pickup', 'stepvan', 'van', 'stepvan'][n % 7]; if (TYPES[t] < 6) { s.type = t; clear(s); } else swap(s, t, n); } } }
+    let n = 0; for (const [x, z, c] of M) { if (c !== 1 && c !== 3) continue; n++; if (n % 5 === 4) continue; const s = near(x, z, 4.6); if (s) { if (c === 3) swap(s, n % 2 ? 'boxtruck' : 'stepvan', n); else { const t = ['stepvan', 'van', 'boxtruck', 'pickup', 'stepvan', 'van', 'stepvan'][n % 7]; if (TYPES[t] < 6) { s.type = t; s.load = 1; clear(s); } else swap(s, t, n); } } }
     n = 0; for (const [x, z, c] of M) { if (c !== 5) continue; n++; if (n * 7 % 10 > 6) continue; let g = null; for (let a = 0; a < 6.28; a += .2618) for (let u = .2; u < 2; u += .1) if (!kerbed(x + cos(a) * u, z + sin(a) * u)) { if (!g || u < g[1]) g = [a, u]; break; } if (!g) continue; const t = 'moped', q = g[1] + TYPES[t] / 2 + .25, m = { x: x + cos(g[0]) * q, z: z + sin(g[0]) * q, yaw: wrap(atan2(-cos(g[0]), -sin(g[0])) + (n % 3 - 1) * .04 + .2 + (n % 7 === 3 ? .24 : 0)), type: t, col: floor((x + z) / 21) & 1 }; S.push(m); m.fix = 1; const F = S.filter(o => o !== m && !gone.has(o) && abs(o.x - m.x) + abs(o.z - m.z) < 12 && hits(m, o)); if (F.some(o => o.fix) || kerbed(m.x, m.z)) S.pop(); else F.forEach(o => gone.add(o)); }
     for (const [x, z] of [[60, -72], [-150, 122]]) { const s = near(x, z, 30); if (s) s.type = 'cart'; }
-    for (const [x, z] of [[-190, 122], [120, -72], [262, 60]]) { const a = near(x, z, 40); if (a) S.filter(s => !gone.has(s) && !s.fix && s.type !== 'cart' && abs(sin(s.yaw - a.yaw)) < .1 && hypot(s.x - a.x, s.z - a.z) < 13.5 && abs((s.x - a.x) * cos(a.yaw) - (s.z - a.z) * sin(a.yaw)) < 1).forEach((s, i) => { s.type = i % 3 === 1 ? 'robovan' : 'robotaxi'; }); } // driverless cars waiting for work, one behind the other
     return lawful(d, S.filter(s => !gone.has(s)));
   }
   // Vans and trucks that stop where they should not, hazard lights on: beside the row, or in the middle turn lane. Places where nothing that drives is in their way: [x, z, heading, type, colour]
@@ -138,7 +137,7 @@ const Sim = {};
       if (s.kerb) for (const [x, z, r, c] of ZONE) if (hypot(x - s.x, z - s.z) < r + 1.5) { if (c[0] < 100) continue; if (c[0] < 200) out.add(s); else if (!s.fix) s.sig = 3; }
       if (s.fix || s.type === 'cart') { if (TYPES[s.type] > 6.5 && s.type !== 'foodtruck' && s.col % 3 === 1) s.sig = 3; continue; }
       if (s.kerb && s.col % 10 === 7) { out.add(s); continue; }
-      if (HUES[s.type] && s.type !== 'pickup') s.type = ROW[s.col * 37 % 100];
+      if (!s.load) s.type = ROW[s.col * 37 % 100];
     }
     const R = S.filter(s => !out.has(s)), last = []; for (const s of R) if (HUES[s.type] && !s.fix) { let u = (s.col * 61 + abs(floor(s.x * 3 + s.z * 7))) % 100 / 100, k = hue(s.type, u); for (let g = 0; g < 3 && last.some(o => o.type === s.type && o.col === k && hypot(o.x - s.x, o.z - s.z) < 14); g++) k = hue(s.type, u = (u + .37) % 1); s.col = k; last.push(s); if (last.length > 6) last.shift(); } // never the same car twice in a row
     for (const [x, z, yaw, type, col] of DOUBLE) R.push({ x, z, yaw, type, col, fix: 1, sig: 3 });
@@ -234,7 +233,7 @@ const Sim = {};
   Sim.init = (d, traffic, crowd) => { for (const _ of Sim.steps(d, traffic, crowd)); };
   Sim.steps = function* (d, traffic, crowd) { // the same in small steps, so the page can breathe while loading
     Sim.t = 0; Sim.d = d; Sim.cars = []; yield* network(d); yield; Sim.J = J; const R = Sim.links.filter(k => !k.rail && !k.bike && k.len > 30), tot = R.reduce((a, k) => a + k.len, 0);
-    for (let i = 0; i < traffic; i++) { let u = ((i * .6180339) % 1) * tot, k = R[0]; for (const r of R) { k = r; if ((u -= r.len) < 0) break; } const c = make((n => i % 13 === 4 ? 'bus' : i % 11 === 2 ? 'robotaxi' : i % 23 === 6 ? 'robovan' : i % 17 === 9 ? 'shuttle' : Sim.pick(n))(floor(rnd() * 100))); let ok = false; for (let t = 0; t < 40 && !ok; t++) { const l = c.type === 'bus' ? busLink() || k : t < 4 ? k : R[floor(rnd() * R.length)]; ok = put(c, l, 8 + rnd() * max(0, l.len - 20)); } if (!ok) hide(c); }
+    for (let i = 0; i < traffic; i++) { let u = ((i * .6180339) % 1) * tot, k = R[0]; for (const r of R) { k = r; if ((u -= r.len) < 0) break; } const c = make((n => i % 13 === 4 ? 'bus' : i % 11 === 2 ? 'robotaxi' : i % 12 === 6 ? 'robovan' : i % 23 === 9 ? 'shuttle' : Sim.pick(n))(floor(rnd() * 100))); let ok = false; for (let t = 0; t < 40 && !ok; t++) { const l = c.type === 'bus' ? busLink() || k : t < 4 ? k : R[floor(rnd() * R.length)]; ok = put(c, l, 8 + rnd() * max(0, l.len - 20)); } if (!ok) hide(c); }
     wanted = Math.round(traffic * .15); { const B = Sim.links.filter(k => k.bike && k.len > 24); if (B.length) for (let i = 0; i < Math.round(traffic * .34); i++) { const c = make(pickRider()); c.bike = 1; c.top = top(c); let ok = false; for (let t = 0; t < 30 && !ok; t++) { const k = B[floor(rnd() * B.length)]; ok = put(c, k, 4 + rnd() * max(0, k.len - 14)); } if (!ok) hide(c); } }
     for (const L of Sim.rails) { const K = Sim.links.filter(k => k.L === L), n = L.len > 900 ? 2 : 1; for (let i = 0; i < n; i++) { const c = make('lrv'), k = K.reduce((a, b) => { const v = q => abs(q.a + q.len / 2 - L.len * (i + (L.dir > 0 ? .32 : .55)) / n) - (q.len > 60 ? 200 : 0); return v(b) < v(a) ? b : a; }); c.home = L; put(c, k, min(k.len - 12, k.len / 2)); } }
     for (const s of Sim.standing) [s.y, s.pitch, s.roll] = City.rest(s.x, s.z, s.yaw, TYPES[s.type], halfW(s.type), kerbed(s.x, s.z) ? City.ground : road); // how what is parked stands: on its own four wheels
@@ -246,7 +245,7 @@ const Sim = {};
   const hide = c => { leave(c); c.link = null; c.x = c.z = 1e5; c.v = 0; };
   const leave = c => { if (c.link) { const a = c.link.cars, i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } if (c.mv) drop(c); };
   const drop = (c, m = c.mv) => { const a = m && m.j.act, i = a ? a.findIndex(q => q.c === c && q.m === m) : -1; if (i >= 0) a.splice(i, 1); };
-  function route(c) { const k = c.link, M = k.mv; c.mv = null; c.go = c.red = false; c.held = 0; c.shy = 7; if (AUTO[c.type] && !c.pick && c.rest < 0 && k.bays && rnd() < .85 && !k.cars.some(o => o.pick)) { const L = k.bays.filter(b => b.s > c.s + 48); if (L.length) { const b = L[floor(rnd() * L.length)]; c.pick = { k, s: b.s, off: b.off, t: -1, end: 9 + rnd() * 5, did: 0 }; } } if (!M.length) return; const S = M.find(m => m.turn === 'S'); if (S && (LONG[c.type] || c.type === 'lrv' || M.length === 1 || rnd() < .66)) { c.mv = S; return; } const T = M.filter(m => m !== S); c.mv = T[floor(rnd() * T.length)] || S; }
+  function route(c) { const k = c.link, M = k.mv; c.mv = null; c.go = c.red = false; c.held = 0; c.shy = 7; if (AUTO[c.type] && !c.pick && c.rest < 0 && k.bays && rnd() < .85 && !k.cars.some(o => o.pick)) { const L = k.bays.filter(b => b.s > c.s + 48); if (L.length) { const b = L[floor(rnd() * L.length)]; c.pick = { k, s: b.s, off: b.off, t: -1, end: 9 + rnd() * 5, step: 0, w: 0, plan: 0, q: null, out: 0, in: 0, sx: 0, sz: 0, dx: 0, dz: 0, yaw: 0 }; } } if (!M.length) return; const S = M.find(m => m.turn === 'S'); if (S && (LONG[c.type] || c.type === 'lrv' || M.length === 1 || rnd() < .66)) { c.mv = S; return; } const T = M.filter(m => m !== S); c.mv = T[floor(rnd() * T.length)] || S; }
   function put(c, k, s) { // place a vehicle on a road link if there is a proper gap
     if (!k.bike !== !c.bike || (LONG[c.type] && !k.thru)) return false; if (s < c.len / 2 && !k.entry) return false; for (const o of k.cars) if (abs(o.s - s) < (o.len + c.len) / 2 + (o.s < s ? 9 + o.v * 1.6 : 14)) return false; for (const m of J.flatMap(j => j.act)) if (m.m.to === k && s < 30 + c.len) return false; if (k.len - s < c.len / 2 + 6) return false;
     leave(c); c.link = k; c.L = k.L; c.s = s; c.v = k.cap[floor(s / k.len * (k.cap.length - 1))] * .7; if (k.len - s < 40) c.v = min(c.v, 4); c.a = 0; c.trail = [null, null]; c.n = (c.n || 0) + 1; c.stn = null; c.dwell = 0; c.wait = 0; c.pick = null; c.sig = c.door = c.steer = c.hold = 0; c.rest = rnd() * 16; c.shy = 7; c.pax = AUTO[c.type] ? [0, 1, 1, 2, 3, 0][floor(rnd() * 6)] : 0; k.cars.push(c); k.cars.sort((a, b) => b.s - a.s); route(c); pose(c); return true;
@@ -297,7 +296,7 @@ const Sim = {};
     Sim.t += dt; me.x = P.x; me.z = P.z; me.v = abs(P.speed || 0); const pfx = -sin(P.yaw), pfz = -cos(P.yaw), pvx = pfx * (P.speed || 0), pvz = pfz * (P.speed || 0);
     if ((recycle -= dt) < 0) { recycle = .3; company(P); const c = Sim.cars[floor(rnd() * Sim.cars.length)]; if (!c.link) reenter(c, P); else if (c.type !== 'lrv' && hypot(c.x - P.x, c.z - P.z) > 340 && !c.link.j?.act.some(q => q.c === c) && c.link.L) { hide(c); reenter(c, P); } for (const c of Sim.cars) if (!c.link) { reenter(c, P); break; } }
     for (const j of J) for (let i = j.act.length - 1; i >= 0; i--) { const { c, m } = j.act[i]; if (c.link === m.to ? c.s > c.len / 2 : c.link !== m && c.link !== m.from) j.act.splice(i, 1); } // out of the junction
-    for (const c of Sim.cars) if (c.link) vehicle(c, c.link, dt, P, pfx, pfz, pvx, pvz);
+    for (const c of Sim.cars) if (c.link) vehicle(c, c.link, dt, P, pfx, pfz, pvx, pvz); if (CABS.length) cabs();
     if (lampSet !== City.lamps) { lampSet = City.lamps; lampList = Object.keys(lampSet).map(k => ({ k, e: lampSet[k], s: { ph: +k[0] }, a: k[1], car: 'ryg'.includes(k[2]) })); }
     for (const { k, e, s, a, car } of lampList) { const l = Sim.light(s, a), left = (a === 'x' ? GX : GZ) - clock(s, a); e.enabled = car ? l === k[2] : (window.Street && Street.pedLamp ? Street.pedLamp(k, left > 0 ? 'g' : l, left, Sim.t) : false); }
   };
@@ -311,7 +310,7 @@ const Sim = {};
     // people in a crosswalk on the way
     if (k.xw) for (const w of k.xw) { const g = w.s - c.s - half - 1.9; if (g > -1.2 && g < 40 && (au ? polite(c, w, g, dt) : w.X.busy(w, g / max(c.v, 1))) && (g > .3 || c.v < 1)) take(au ? max(.3, g + .7) : g + 1.6, 0); }
     if (onRoad && m && m.xw && c.go) for (const w of m.xw) { const g = base + w.s - half - 1.9; if (g < 40 && (au ? polite(c, w, g, dt) : w.X.busy(w, g / max(c.v, 1)))) take(au ? max(.3, g + .7) : g + 1.6, 0); }
-    if (!c.bike && !k.rail) c.sig = m && m.turn && m.turn !== 'S' && base < 38 ? m.turn === 'R' ? 1 : 2 : 0; if (au) { c.rest -= dt; if (c.pick) { pullIn(c, k, dt); if (c.pick && c.pick.t < 0) vmax = min(vmax, .5 + Math.sqrt(2.6 * max(0, c.pick.s - c.s))); } } // indicators: 1 right, 2 left, 3 both
+    if (!c.bike && !k.rail) c.sig = m && m.turn && m.turn !== 'S' && base < 38 ? m.turn === 'R' ? 1 : 2 : 0; if (au) { c.rest -= dt; if (c.pick) { pullIn(c, k, dt, P); if (c.pick && c.pick.t < 0) vmax = min(vmax, .5 + Math.sqrt(2.6 * max(0, c.pick.s - c.s))); } } // indicators: 1 right, 2 left, 3 both
     const dx = P.x - c.x, dz = P.z - c.z, reach = 50 + half; if (abs(dx) < reach && abs(dz) < reach && hypot(dx, dz) < reach) player(c, half, P, pfx, pfz, pvx, pvz);
     if (c.type === 'bus' && k.halt) for (const s of k.halt) { const g = s - c.s; if (g > -1 && g < 60 && c.stn !== s) { if (g < .7 && c.v < .5) { c.stn = s; c.dwell = 7 + rnd() * 7; } else take(g + 1.9, 0); } } // a bus serves its stop
     // stations
@@ -328,12 +327,42 @@ const Sim = {};
     const t = g / max(c.v, 1), soft = g > c.v * c.v / 3.4 + .2; if (w.X.busy(w, t) || soft && w.X.busy(w, t + 2.2)) { c.hold = .9; return true; } if (!soft) return false;
     if (!w.X.sig && c.shy > 0 && w.X.wait[0].length + w.X.wait[1].length) { if (c.v < .6) c.shy -= dt; return true; } if (c.hold > 0 && c.v < .5 && g < 6) { c.hold -= dt; return true; } return false;
   }
-  function pullIn(c, k, dt) { // to the kerb with the hazard lights on, a rider in or out, and back into the lane
+  function pullIn(c, k, dt, P) { // to the kerb with the hazard lights on, a rider out or in, and back into the lane
     const p = c.pick, g = p.s - c.s; if (k !== p.k) { c.pick = null; c.door = 0; return; }
     if (p.t < 0 && g > IN + 3 && c.v * c.v > 3.6 * g) { c.pick = null; c.rest = 9; return; } // too late to stop gently: round the block
-    if (p.t < 0) { c.sig = g < 40 ? 3 : g < 62 ? 1 : 0; if (g < 70) take(max(.3, g + 2.6), 0); if (g < 1.2 && c.v < .15) p.t = 0; return; }
-    if (p.t < p.end) { p.t += dt; c.sig = 3; A.gap = min(A.gap, .4); A.lead = 0; const open = p.t > 1.2 && p.t < p.end - 2.6; if (c.type === 'shuttle') c.door = clamp(c.door + (open ? dt : -dt) / 1.5, 0, 1); if (p.t > p.end * .55 && !p.did) { p.did = 1; c.pax = c.pax && rnd() < .5 ? 0 : 1 + floor(rnd() * 3); } return; }
-    c.door = 0; c.sig = 2; if (c.s > p.s + OUT + 4) { c.pick = null; c.sig = 0; c.rest = c.type === 'shuttle' ? 8 : 18 + rnd() * 30; }
+    if (p.t < 0 && !p.plan && g < 62) { plan(c, k, p, P); if (!c.pick) return; }
+    if (p.t < 0) { c.sig = g < 40 ? 3 : g < 62 ? 1 : 0; if (g < 70) take(max(.3, g + 2.6), 0); if (g < 1.2 && c.v < .15) { p.t = 0; p.step = 1; p.w = .9 + rnd() * .7; } return; }
+    if (p.step < 9) { p.t += dt; c.sig = 3; A.gap = min(A.gap, .4); A.lead = 0; serve(c, p, dt); return; }
+    c.sig = 2; if (c.s > p.s + OUT + 4) { c.pick = null; c.sig = 0; c.rest = 6 + rnd() * 18; }
+  }
+  // ---------- riders. Near the player one sees somebody wait at the kerb, the doors slide open, the rider get in or out, and the doors close before the car signals and leaves.
+  // DOOR: how far behind the car's middle one gets in; OPENS: seconds the doors take
+  const DOOR = { robovan: .17, shuttle: 0, robotaxi: 1.08 }, OPENS = { robovan: 2.2, shuttle: 1.7, robotaxi: 1.1 }, CABS = []; Sim.cabs = CABS;
+  const by = (c, yaw, x, z, side, back, o) => { o[0] = x + cos(yaw) * side + sin(yaw) * back; o[1] = z - sin(yaw) * side + cos(yaw) * back; return o; };
+  function hail(q, c, x, z, face, st) { quit(q); part(q); leaveScene(q); q.on = true; q.held = true; q.leave = false; q.mode = 'home'; q.home = [x, z, face]; q.cab = c; q.clip = null; q.talk = 0; q.idle = 0; q.fear = 0; q.jam = 0; q.stuck = 0; q.lost = 0; q.seg = null; if (st) { q.st = 'idle'; q.v = 0; } CABS.push(q); }
+  const spare = q => !q.on && !q.held && !q.scene && !q.line && !q.pram && q.who % 18 !== 7 && !hound(q);
+  function plan(c, k, p, P) {
+    p.plan = 1; k.at(p.s, ta); const y = ta[2], x = ta[0] + cos(y) * p.off, z = ta[1] - sin(y) * p.off, d = DOOR[c.type]; p.yaw = y; by(c, y, x, z, 1.24, d, tb); p.dx = tb[0]; p.dz = tb[1];
+    let ok = false; for (const [a, b] of SPOTS) { by(c, y, x, z, a, d + b, tb); if (open(tb[0], tb[1])) { ok = true; break; } } p.sx = tb[0]; p.sz = tb[1]; const r = hypot(p.sx - P.x, p.sz - P.z);
+    p.out = c.pax ? 1 : 0; p.in = !p.out || rnd() < .3 ? 1 : 0; if (r > 88) return; if (!ok) { c.pick = null; c.rest = 7; return; } p.near = 1; if (!p.in) return;
+    let q = null; if (r > 62 || r > NEAR && !shown(p.sx, p.sz, P)) { q = Sim.peds.find(spare); if (q) { q.x = p.sx; q.z = p.sz; q.yaw = atan2(cos(y), -sin(y)); } } // comes to stand there where nobody looks
+    if (!q) { let b = 20; for (const o of Sim.peds) { if (!o.on || o.held || o.mode !== 'loop' || o.mate || o.lead || o.pram || o.fear > 0 || o.who % 18 === 7 || hound(o)) continue; const e = hypot(o.x - p.sx, o.z - p.sz); if (e < b) { b = e; q = o; } } } // or somebody walking by has called it
+    if (q) { hail(q, c, p.sx, p.sz, atan2(cos(y), -sin(y)), !q.on); q.phone = true; p.q = q; } else if (p.out) p.in = 0; else { c.pick = null; c.rest = 7; }
+  }
+  const SPOTS = [[2.05, 0], [2.4, 0], [2.05, .6], [2.05, -.6], [2.4, .9], [2.4, -.9], [1.8, 0], [2.9, 0]];
+  function serve(c, p, dt) { // 1 stands, 2 doors open, 3 out, 4 in, 5 a moment, 6 doors close, 7 signal
+    const O = OPENS[c.type]; p.w -= dt;
+    if (p.step === 1) { if (p.w < 0) { p.step = 2; if (Sim.onDoor) Sim.onDoor(c, 1); } return; }
+    if (p.step === 2) { c.door = min(1, c.door + dt / O); if (c.door === 1) { p.step = p.out ? 3 : 4; p.w = .5; p.o = null; } return; }
+    if (p.step === 3) { if (!p.o) { if (p.w > 0) return; const q = p.near && Sim.peds.find(spare); c.pax = 0; if (q) { q.x = p.dx; q.z = p.dz; q.yaw = p.yaw - PI / 2; hail(q, c, p.sx + sin(p.yaw) * .7, p.sz + cos(p.yaw) * .7, p.yaw - PI / 2, true); q.phone = rnd() < .5; q.off_ = 1; p.o = q; p.w = 6; } else { p.o = 1; p.w = 2; } return; } if (p.w > 0 && p.o !== 1 && hypot(p.o.x - p.dx, p.o.z - p.dz) < .75) return; if (p.o === 1 && p.w > 0) return; p.step = p.in ? 4 : 5; p.w = p.in ? 7 : 1 + rnd(); return; }
+    if (p.step === 4) { const q = p.q; if (!p.go) { p.go = 1; p.w = q ? 7 : p.near ? .1 : 3; if (q && q.cab === c) { q.home = [p.dx, p.dz, p.yaw + PI / 2]; q.phone = false; } } if (q && q.cab === c && q.on && p.w > 0 && hypot(q.x - p.dx, q.z - p.dz) > .34) return; if (!q && p.w > 0) return; if (q && q.cab === c && q.on) { if (hypot(q.x - p.dx, q.z - p.dz) < .9) { q.on = false; q.leave = true; q.rode = Sim.t; c.pax = 1 + floor(rnd() * 2); } } else if (!q) c.pax = 1 + floor(rnd() * 3); p.q = null; p.step = 5; p.w = 1.1 + rnd(); return; }
+    if (p.step === 5) { if (p.w < 0) { p.step = 6; if (Sim.onDoor) Sim.onDoor(c, 0); } return; }
+    if (p.step === 6) { c.door = max(0, c.door - dt / O); if (c.door === 0) { p.step = 7; p.w = 1 + rnd() * .8; } return; }
+    c.sig = 2; if (p.w < 0) p.step = 9;
+  }
+  function cabs() { // whoever has got out walks off; whoever's car did not come goes on; whoever has got in is free again
+    for (let i = CABS.length - 1; i >= 0; i--) { const q = CABS[i], c = q.cab, p = c && c.pick; if (!q.on) { if (!q.leave || Sim.t - (q.rode || 0) > 1.2) { q.held = q.leave = false; q.cab = null; q.off_ = 0; CABS.splice(i, 1); } continue; }
+      if (q.off_ ? hypot(q.x - q.home[0], q.z - q.home[1]) < .5 || !p : !p || p.q !== q) { q.held = false; q.home = null; q.cab = null; q.off_ = 0; join(q); CABS.splice(i, 1); } }
   }
   function ahead(c, k, m, onRoad, base, i) { // who is ahead: on this link, then along the way through the junction and beyond
     if (i > 0) { const a = k.cars[i - 1]; take(a.s - c.s - (a.len + c.len) / 2, a.v); } if (!m || !(base < 80)) return;
@@ -396,7 +425,7 @@ const Sim = {};
       if (s.status || !OPEN.test(s.kind) || Sim.lines.some(L => hypot(L.x - s.x, L.z - s.z) < 9)) continue; const x = s.x + s.nx * .5, z = s.z + s.nz * .5; let b = [7]; for (const L of Sim.loops) { if (x < L.box[0] - 7 || x > L.box[1] + 7 || z < L.box[2] - 7 || z > L.box[3] + 7) continue; const [q, d] = L.near(x, z); if (q < b[0]) b = [q, d, L]; } if (!b[2] || !kerbed(x, z)) continue; b[2].at(b[1], tmp); let ok = true; for (let t = .15; t <= 1 && ok; t += .17) ok = clearOf(x + (tmp[0] - x) * t, z + (tmp[1] - z) * t, .22); if (ok) { const o = { x, z, d: b[1], L: b[2], yaw: atan2(-s.nx, -s.nz) }; b[2].shops.push(o); DOORS.push(o); } }
     Sim.doors = DOORS; if (window.Life && Life.late) Life.late(Sim.standing); for (const S of Sim.scenes = (window.Life && Life.scenes) || []) { S.on = false; S.cast = []; }
     for (const L of Sim.lines) { L.q = []; L.at = []; L.on = false; L.t = 6; L.more = 0; } roll = 0;
-    Sim.peds = []; for (let i = 0; i < n; i++) Sim.peds.push({ i, who: i, talk: 0, pram: false, on: false, held: false, st: 'idle', x: 0, z: 0, yaw: 0, k: 1, dodge: 0, phone: false, L: null, d: 0, dir: 1, off: 0, v: 0, pace: 1, mode: 'loop', idle: 0, fear: 0, stuck: 0, home: null, w: null, e: 0, slot: 0, lat: 0, t: 0, u: 0, way: 0, hurry: 0, last: 0, side: 0, lost: 0, jam: 0, fs: 0, leap: 0, clip: null, scene: null, role: null, lead: null, mate: null, flank: 0, door: null, line: null, act: null, spot: null, near: 0, turn: 0, seg: null, post: null, veh: null, nx: 0, nz: 0, stepT: undefined });
+    Sim.peds = []; for (let i = 0; i < n; i++) Sim.peds.push({ i, who: i, talk: 0, pram: false, on: false, held: false, st: 'idle', x: 0, z: 0, yaw: 0, k: 1, dodge: 0, phone: false, cab: null, off_: 0, rode: 0, leave: false, L: null, d: 0, dir: 1, off: 0, v: 0, pace: 1, mode: 'loop', idle: 0, fear: 0, stuck: 0, home: null, w: null, e: 0, slot: 0, lat: 0, t: 0, u: 0, way: 0, hurry: 0, last: 0, side: 0, lost: 0, jam: 0, fs: 0, leap: 0, clip: null, scene: null, role: null, lead: null, mate: null, flank: 0, door: null, line: null, act: null, spot: null, near: 0, turn: 0, seg: null, post: null, veh: null, nx: 0, nz: 0, stepT: undefined });
   }
   // is anyone on this crosswalk in the way of a vehicle that arrives at spot e after t seconds?
   function busy(e, t) { for (const q of this.on) { const r = (e.u - q.u) * q.way; if (r > -2.1 && r < 2.6 + 1.5 * min(t, 60)) return true; } return false; }

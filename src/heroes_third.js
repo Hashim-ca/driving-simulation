@@ -47,7 +47,7 @@
   // folding gate or roll shutter in an opening
   const shut = (F, u, w, g, h, r, c, d = .25) => { reveal(F, u, w, g - .4, h + .4, d, c); F.rect(P, u - w / 2, u + w / 2, g - .4, g + h, -d - .01, sh(c, .5)); iron(F, r, u - w / 2, u + w / 2, g, g + h, -d + .02, c); };
   // every outline wall that is not a front, up to T, and the flat roof
-  function shell(q, T, skip, c, m = P, roof = [158, 156, 150], y0 = q.b[2] / 100 - .5) { q.b[8].forEach((e, i) => { if (skip.includes(i)) return; const F = Fc([e[0] / 100, e[1] / 100], [e[2] / 100, e[3] / 100]); W(F, F.L < .8 && m === 'clad' ? P : m, 0, F.L, y0, T, e[4] ? c : sh(c, .92)); }); if (roof) X.lidOf('roof', q.b, T - .12, roof); }
+  function shell(q, T, skip, c, m = P, roof = [158, 156, 150], y0 = q.b[2] / 100 - .5) { q.b[8].forEach((e, i) => { if (skip.includes(i)) return; const F = Fc([e[0] / 100, e[1] / 100], [e[2] / 100, e[3] / 100]); W(F, F.L < .8 && m === 'clad' ? P : m, 0, F.L, y0, T, e[4] ? c : sh(c, .92)); const g = F.ground(F.L / 2), n = Math.round((F.L - .8) / 3), k = Math.round((T - g - 5.6) / 3.9); if (m === P && e[4] && n > 1 && k > 1) F.rect('f_panel_punched', .4, F.L - .4, g + 4.8, T - .8, .03, Tex.tint('panel', c), [0, 0, n / 4, k / 4]); /* an open back of an office is not blind: GUESS, one flat picture */ }); if (roof) X.lidOf('roof', q.b, T - .12, roof); }
   const E = (q, i) => { const e = q.b[8][i]; return Fc([e[0] / 100, e[1] / 100], [e[2] / 100, e[3] / 100]); };
   const cap = (pts, T, c, o = .06, h = .22, ends = [1, 1]) => run(pts, [[0, 0], [o, .0], [o, h], [-.22, h], [-.22, -.35]], T, c, ends);
   const ptsOf = (F, us, o = 0) => us.map(u => { const p = F.at(u, 0, Array.isArray(o) ? o[us.indexOf(u)] : o); return [p[0], p[2]]; });
