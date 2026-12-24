@@ -11,7 +11,7 @@
 const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder = Builder;
 {
   const LIMIT = 16e6, SILENT = 20000; // bytes under way at most before the worker waits; milliseconds without a sign of life before it is given up
-  let W = null, started = 0, asked = false, box = [], ring = null, last = 0, out = false; let tell = null; const late = new Promise(r => { tell = r; }), end = v => { if (W) W.terminate(); W = null; tell(v); }, fail = why => { if (out) return; out = true; Builder.why = why; end(null); if (ring) ring(); };
+  let W = null, started = 0, asked = false, box = [], ring = null, last = 0, out = false; let tell = null, streets = null; const end = v => { if (W) W.terminate(); W = null; streets = v; if (tell) tell(v); }, fail = why => { if (out) return; out = true; Builder.why = why; end(null); if (ring) ring(); };
   Builder.start = () => started || (started = (async () => {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof FontFace !== 'function' || /[?&]page\b/.test(location.search)) return fail('no worker here'); // ?page: for the tests
     try {
@@ -34,7 +34,7 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
   };
 
   // what the worker does after the city: the first half of Sim (Sim.give). Null if it did not get there; then the page does it itself
-  Builder.late = () => { const t0 = performance.now(); if (!W) tell(null); const t = setTimeout(() => end(null), 6000); return late.then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); };
+  Builder.late = () => { if (!W) return streets; const t0 = performance.now(), t = setTimeout(() => end(null), 6000); return new Promise(r => { tell = r; }).then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); }; // a promise only while the worker is still at it
 
   // ---------- strokes: what was done to a canvas in the worker, as numbers. The words of a line decide how much room a sign takes, so signs are planned and painted in one go;
   // the worker only measures. Painting stays with the page, on the same kind of canvas as ever
