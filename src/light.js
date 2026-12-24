@@ -8,26 +8,15 @@
 //   Light.surfaces(mats)  weather for the city's materials
 //
 // lt_g: the ground, 0.64 m a point. lt_w: walls and open air, 2 m, in eight layers that lie closer together near the street. Both hold two numbers as
-// square roots: the share of the sky that is seen, and the light thrown back. light.json: {sizes, d: planes in base64}, each plane guessed from its
-// neighbours with the errors in an adaptive binary code (scripts/light/bake.py packs it).
+// square roots: the share of the sky that is seen, and the light thrown back. src/light.json: {sizes, d: planes in base64}, written by
+// scripts/light/bake.py; the build packs it once more, tighter and quicker to unpack (scripts/pack.mjs).
 const Light = {}; window.Light = Light;
 {
-  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', get = async n => { for (let i = 0; ; i++) try { const r = await fetch(n); if (!r.ok) throw new Error(n + ' ' + r.status); return await r.json(); } catch (e) { if (i > 1) { console.warn(n + ' did not load'); return null; } await new Promise(r => setTimeout(r, 600 << i)); } };
-  const file = (window.EARLY ? Load.json('light.json').catch(e => { console.warn('light.json did not load', e.message); return null; }) : get('light.json')).then(d => { if (d) { Light.data = d; Light.here = true; } }); // without it the world is lit the plain way
-  function bytes(s) { const T = new Uint8Array(128); for (let i = 0; i < 64; i++) T[B64.charCodeAt(i)] = i; let n = s.length; while (s.charCodeAt(n - 1) === 61) n--; const o = new Uint8Array(n * 3 >> 2); for (let i = 0, k = 0; i < n; i += 4) { const v = T[s.charCodeAt(i)] << 18 | T[s.charCodeAt(i + 1)] << 12 | (i + 2 < n ? T[s.charCodeAt(i + 2)] << 6 : 0) | (i + 3 < n ? T[s.charCodeAt(i + 3)] : 0); o[k++] = v >> 16; if (k < o.length) o[k++] = v >> 8; if (k < o.length) o[k++] = v; } return o; }
-  // one plane of W x H small numbers, written to out[k * gap + at]
-  function* plane(b, W, H, out, gap, at, mul) {
-    const P = new Uint16Array(9 * 64).fill(1024); let r = 0xffffffff, c = 0, i = 1; for (; i < 5; i++) c = (c << 8 | b[i]) >>> 0; let up = new Uint8Array(W), row = new Uint8Array(W), e1 = 0;
-    const bit = k => { const p = P[k], q = (r >>> 11) * p; let v; if (c < q) { r = q; P[k] = p + (2048 - p >> 5); v = 0; } else { r -= q; c -= q; P[k] = p - (p >> 5); v = 1; } while (r < 16777216) { r = r * 256; c = c * 256 + (b[i++] | 0); } return v; };
-    for (let y = 0; y < H; y++) { if (!(y & 31)) yield; for (let x = 0; x < W; x++) {
-      const L = x ? row[x - 1] : y ? up[0] : 0, U = y ? up[x] : L, Q = x && y ? up[x - 1] : U, mx = L > U ? L : U, mn = L < U ? L : U, p = Q >= mx ? mn : Q <= mn ? mx : L + U - Q, v = mx - mn + (Q > mx ? Q - mx : Q < mn ? mn - Q : 0) + e1, q = (v === 0 ? 0 : v < 2 ? 1 : v < 3 ? 2 : v < 5 ? 3 : v < 8 ? 4 : v < 13 ? 5 : v < 22 ? 6 : v < 40 ? 7 : 8) * 64; let m = bit(q);
-      if (m) { const neg = bit(q + 1); while (m < 40 && bit(q + 1 + m)) m++; if (m === 40) { m = 0; for (let k = 7; k >= 0; k--) m |= bit(q + 50 + k) << k; } row[x] = neg ? p - m : p + m; } else row[x] = p; e1 = m; out[(y * W + x) * gap + at] = row[x] * mul; }
-      const t = up; up = row; row = t; }
-  }
+  const file = Load.light.then(o => { if (!o) { console.warn('the baked light did not load'); return; } const n = new Uint32Array(o, 0, 1)[0], d = Light.data = JSON.parse(new TextDecoder().decode(new Uint8Array(o, 4, n))); let at = 4 + (n + 3 & ~3); for (const [k, l] of [['G', d.gw * d.gh * 2], ['W', d.ww * d.wh * d.wl * 2], ['T', d.tw * d.th]]) { d[k] = new Uint8Array(o.slice(at, at + l)); at += l; } Light.here = true; }); // without it the world is lit the plain way
   let built = false; Light.build = function* (app) {
     if (built) return; built = true; if (!Light.here) yield file; // main.js begins this beside the city; sky.js, which needs it, finds it done
     const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), D = Light.data, t0 = performance.now(), E = pc.ADDRESS_CLAMP_TO_EDGE; let d = D, G, W; Light.data = null; if (!d) { console.warn('no baked light'); d = { x0: 0, z0: 0, gs: 4, gw: 4, gh: 4, ws: 4, ww: 4, wh: 4, wl: 8 }; }
-    G = new Uint8Array(d.gw * d.gh * 2); W = new Uint8Array(d.ww * d.wh * d.wl * 2); const T = new Uint8Array((d.tw || 1) * (d.th || 1)); if (!D) { for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; } } else for (const [k, w, h, o, gap, at, mul] of [[0, d.gw, d.gh, G, 2, 0, d.step], [1, d.gw, d.gh, G, 2, 1, d.step], [2, d.ww, d.wh * d.wl, W, 2, 0, d.step + 1], [3, d.ww, d.wh * d.wl, W, 2, 1, d.step + 1], [4, d.tw, d.th, T, 1, 0, 1]]) { const b = bytes(d.d[k]); d.d[k] = null; yield; yield* plane(b, w, h, o, gap, at, mul); }
+    G = d.G || new Uint8Array(d.gw * d.gh * 2); W = d.W || new Uint8Array(d.ww * d.wh * d.wl * 2); const T = d.T; if (!D) for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; } yield;
     { const q = 8, w = Math.ceil(d.gw / q), h = Math.ceil(d.gh / q), A = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (Math.min(d.gh - 1, j * q + 4) * d.gw + Math.min(d.gw - 1, i * q + 4)) * 2; A[j * w + i] = Math.min(255, (1.3 * (G[k] / 255) ** 2 + 2.6 * .45 * (G[k + 1] / 255) ** 2) * 160); }
       Light.open = (x, z) => { const i = Math.floor((x - d.x0) / d.gs / q), j = Math.floor((z - d.z0) / d.gs / q); return i < 0 || j < 0 || i >= w || j >= h ? 1 : A[j * w + i] / 160; }; } // light from sky and walls on the ground there, 1 = the whole sky: for the exposure
     const o = { format: pc.PIXELFORMAT_RG8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E }; yield;

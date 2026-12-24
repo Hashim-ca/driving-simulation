@@ -11,7 +11,7 @@ const META = SPEEDS;
   const run = async b => { const r = await fetch(b.f); if (!r.ok) throw new Error(b.f + ' ' + r.status); if (b.json) { b.value = await r.json(); b.count(b.size); } else if (r.body && r.body.getReader) for (const rd = r.body.getReader(); ;) { const v = await rd.read(); if (v.done) break; b.add(v.value); } else b.add(new Uint8Array(await r.arrayBuffer())); };
   const next = () => { while (busy < LINE && wait.length) { const b = wait.shift(); busy++; run(b).catch(e => { b.bad = e; }).then(() => { b.done = true; b.wake(); b.end(); busy--; next(); }); } };
   E.open = (f, json, size = 0) => { const b = { f, json, size, parts: [], wake() { }, count(n) { E.got += n; E.tell(); }, add(v) { b.parts.push(v); b.wake(); b.count(v.length); } }; b.over = new Promise(r => b.end = r); wait.push(b); next(); return b; };
-  for (const [f, n] of [['city.json', CITY], ['light.json', LIGHT]]) E.files[f] = E.open(f, true, n); for (const p of PACKS) E.files[p.f] = E.open(p.f);
+  E.files[MAP[0]] = E.open(MAP[0], true, MAP[1]); for (const p of PACKS) E.files[p.f] = E.open(p.f);
 }
 </script>
 <link rel="preload" as="font" type="font/woff2" href="media/fonts/barlow-500.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="media/fonts/barlow-600.woff2" crossorigin>

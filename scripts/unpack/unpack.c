@@ -7,7 +7,7 @@ extern u8 __heap_base;
 static u32 top;
 static void *grab(u32 n) { if (!top) top = (u32)&__heap_base; top = (top + 15) & ~15u; u32 p = top; top += n; u32 have = __builtin_wasm_memory_size(0) << 16; if (top > have) __builtin_wasm_memory_grow(0, ((top - have) + 0xffff) >> 16); return (void *)p; }
 // shelves: working arrays that serve one model after the other
-enum { IN, OUT, DESC, GS, G0, G1, GO, NX, PV_, LIVE, INL, STACK, NODE, WNEXT, HEAD, AT, VAL, NA, NB, NO, RA, RB, RO, RK, RT, TV, MP, MW, PB, PV, NRM, VV, WW, SLOT, TT, SHELVES };
+enum { IN, OUT, DESC, GS, G0, G1, GO, NX, PV_, LIVE, INL, STACK, NODE, WNEXT, HEAD, AT, VAL, NA, NB, NO, RA, RB, RO, RK, RT, TV, MP, MW, PB, PV, NRM, VV, WW, SLOT, TT, E0, E1, SHELVES };
 static struct { u8 *p; u32 n; } shelf[SHELVES];
 EXPORT void *room(int k, u32 n) { if (shelf[k].n < n) { u32 m = n + n / 4; shelf[k].p = grab(m); shelf[k].n = m; } return shelf[k].p; }
 EXPORT void *keep(u32 n) { return grab(n); }
@@ -186,4 +186,13 @@ EXPORT void turns(int *V, int n, int isF, const int *old, int m, const int *firs
 }
 EXPORT void rows(int *V, int count, int n, int isF, const int *first, int kind) {
   FOR(i, count) FOR(c, n) { int at = i * n + c; f64 p = i ? kind && i > 1 ? 2 * NUMBER(V[at - n]) - NUMBER(V[at - 2 * n]) : NUMBER(V[at - n]) : first ? NUMBER(first[c]) : 0; int some = (!kind && i) || (first && !i); if (some && sym(X_AEQ + (i ? 1 : 0))) { V[at] = i ? V[at - n] : first[c]; continue; } V[at] = isF ? real(X_ROW + kind, X_BIG + 6, p) : (int)rnd(p) + num(X_ROW + 2); }
+}
+static inline int calm(int v) { return v < 4 ? v : v < 6 ? 4 : v < 8 ? 5 : v < 11 ? 6 : v < 16 ? 7 : v < 24 ? 8 : v < 40 ? 9 : 10; }
+static inline int side(int v) { return v == 0 ? 1 : v > 0 ? v > 2 ? 3 : 2 : v < -2 ? 5 : 4; }
+static inline int abs_(int v) { return v < 0 ? -v : v; }
+EXPORT void plane_(int W, int H, const signed char *twin, int layer, signed char *err, u8 *a) {
+  int i = 0; FOR(y, H) FOR(x, W) {
+    int L = x ? a[i - 1] : y ? a[i - W] : 0, U = y ? a[i - W] : L, Q = x && y ? a[i - W - 1] : U, R = y && x < W - 1 ? a[i - W + 1] : U, mx = L > U ? L : U, mn = L < U ? L : U, p = Q >= mx ? mn : Q <= mn ? mx : L + U - Q;
+    int k = calm(mx - mn + (Q > mx ? Q - mx : Q < mn ? mn - Q : 0) + abs_(R - U) + (x ? abs_(err[i - 1]) : 0) + (y ? abs_(err[i - W]) : 0)), d = num(X_LIGHT + (k * 6 + (twin ? side(twin[i]) : 0)) * 6 + (layer && y >= layer ? side(err[i - layer * W]) : 0)); err[i] = d; a[i] = p + d; i++;
+  }
 }
