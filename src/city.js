@@ -16,7 +16,7 @@ const City = {};
   const MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
   class Col {
     constructor(T = Float32Array, n = 96) { this.a = new T(n); this.length = 0; }
-    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 1.6 : 1.25)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
+    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 2 : 1.4)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
     fit(n) { if (n <= this.a.length) return; if (MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
     free() { City.free(this.a); this.a = null; this.length = 0; }
     push(p, q, r, s, t, u) { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; if (n === 3) { a[o] = p; a[o + 1] = q; a[o + 2] = r; } else if (n === 6) { a[o] = p; a[o + 1] = q; a[o + 2] = r; a[o + 3] = s; a[o + 4] = t; a[o + 5] = u; } else for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
@@ -44,9 +44,9 @@ const City = {};
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
   const BARE = /^(plain|two|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
-  const buf = (mat, x, z) => {
-    const k = mat + '|' + Math.floor(x / TILE) + '|' + Math.floor(z / TILE);
-    let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); return b;
+  let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
+    const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
+    const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
   };
   // box with yaw; (x,y,z) is the centre of the base
   const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
@@ -101,8 +101,9 @@ const City = {};
       const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = V[a] / 100, z1 = V[a + 1] / 100, x2 = V[b] / 100, z2 = V[b + 1] / 100, x3 = V[c] / 100, z3 = V[c + 1] / 100, d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-6) continue;
       const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - GX) / GS)), i1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - GX) / GS)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - GZ) / GS)), j1 = Math.min(GH - 1, Math.ceil((Math.max(z1, z2, z3) - GZ) / GS));
       const e1 = z2 - z3, e2 = z3 - z1; for (let j = j0; j <= j1; j++) { // only the part of the row that can lie inside, plus a cell each side; the test itself is unchanged
-        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; const lim = (m, c) => { if (Math.abs(m) < 1e-9) return; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); };
-        lim(e1 / d, -.001 - U / d); lim(e2 / d, -.001 - W / d); lim(-(e1 + e2) / d, (U + W) / d - 1.001);
+        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; let m = e1 / d, c = -.001 - U / d; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        m = e2 / d; c = -.001 - W / d; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        m = -(e1 + e2) / d; c = (U + W) / d - 1.001; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
         for (let i = lo; i <= hi; i++) { const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
       }
     }
@@ -196,7 +197,7 @@ const City = {};
   // A big mesh keeps its triangles sorted by squares of CELL metres, so that main.js (Seen) can have only the squares drawn that are in sight: same picture, same
   // number of draw calls, far fewer triangles. m.cells: box (centre, half sizes), first index and count of each square
   const CELL = 24; const sorted = (m, P, I, c) => {
-    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, u = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL), w = Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL), k = ((u >> 2) * 4096 + (w >> 2)) * 16 + (u & 3) * 4 + (w & 3); let n = at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } id[i] = n; const o = L[n]; o.n++; for (const v of [p, q, r]) for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < o.lo[j]) o.lo[j] = w; if (w > o.hi[j]) o.hi[j] = w; } }
+    const t = c / 3, a = I.a, id = new Int32Array(t), at = new Map(), L = []; let was = NaN, wasN = 0; for (let i = 0; i < t; i++) { const p = a[i * 3] * 3, q = a[i * 3 + 1] * 3, r = a[i * 3 + 2] * 3, u = Math.floor((P[p] + P[q] + P[r]) / 3 / CELL), w = Math.floor((P[p + 2] + P[q + 2] + P[r + 2]) / 3 / CELL), k = ((u >> 2) * 4096 + (w >> 2)) * 16 + (u & 3) * 4 + (w & 3); let n = k === was ? wasN : at.get(k); if (n === undefined) { at.set(k, n = L.length); L.push({ n: 0, k, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); } was = k; wasN = n; id[i] = n; const o = L[n], lo = o.lo, hi = o.hi; o.n++; for (let e = 0; e < 3; e++) { const v = e === 0 ? p : e === 1 ? q : r; for (let j = 0; j < 3; j++) { const w = P[v + j]; if (w < lo[j]) lo[j] = w; if (w > hi[j]) hi[j] = w; } } }
     if (L.length < 2) return; const O = L.slice().sort((x, y) => x.k - y.k), b = new Uint32Array(c); let f = 0; for (const o of O) { o.first = o.to = f; f += o.n * 3; } for (let i = 0; i < t; i++) { const o = L[id[i]]; b[o.to++] = a[i * 3]; b[o.to++] = a[i * 3 + 1]; b[o.to++] = a[i * 3 + 2]; } a.set(b);
     const box = ({ lo, hi }) => ({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2 }); m.cells = O.map(o => Object.assign(box(o), { first: o.first, n: o.n * 3 }));
     m.blocks = []; let B = null; O.forEach((o, i) => { const id = Math.floor(o.k / 16); if (!B || B.id !== id) m.blocks.push(B = { id, from: i, to: i, lo: o.lo.slice(), hi: o.hi.slice() }); B.to = i + 1; for (let j = 0; j < 3; j++) { B.lo[j] = Math.min(B.lo[j], o.lo[j]); B.hi[j] = Math.max(B.hi[j], o.hi[j]); } }); m.blocks = m.blocks.map(q => Object.assign(box(q), { from: q.from, to: q.to })); // 4 x 4 squares: a whole block out of sight is one look
@@ -228,6 +229,7 @@ const City = {};
 
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
   City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
+    now = null;
     const L = new Map(); for (const [k, B] of bufs) { if (!B.i.length) { bufs.delete(k); continue; } const [n, i, j] = k.split('|'), at = (+i + 8) * 2 + (+j + 8 & 1) + (+j + 8 >> 1) * 64; if (!L.has(n)) L.set(n, []); L.get(n).push([at, k]); }
     for (const [n, T] of L) { T.sort((a, b) => a[0] - b[0]); let A = null; const N = T.map(q => bufs.get(q[1]).p.length / 3), J_ = T.map(q => bufs.get(q[1]).i.length); for (let g = 0; g < T.length; g++) { const k = T[g][1], B = bufs.get(k), m = N[g]; bufs.delete(k); if (A && A.p.length / 3 + m > 65000) { yield [n, A]; A = null; } if (!A) { A = B; let v = 0, w = 0; for (let h = g; h < T.length && v + N[h] <= 65000; h++) { v += N[h]; w += J_[h]; } if (v > m) for (const [q, c] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) if (q !== 't' || !A.bare) A[q].fit(v * c); if (v > m) A.i.fit(w); /* room for all that will join, no more */ continue; }
       const o = A.p.length / 3; if (!A.bare) { A.t.room((o + m) * W); A.t.length = o * W; } for (const [q, w] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) { if (q === 't' && A.bare) continue; const a = A[q], b = B[q]; a.room((o + m) * w); a.a.set(b.a.subarray(0, Math.min(b.length, m * w)), o * w); a.length = (o + m) * w; } const I = A.i, J = B.i, e = I.length; I.room(e + J.length); for (let q = 0; q < J.length; q++) I.a[e + q] = J.a[q] + o; I.length = e + J.length; City.freeBuf(B); }

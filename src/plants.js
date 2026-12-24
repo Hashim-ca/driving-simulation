@@ -418,7 +418,7 @@ const Plants = {}; window.Plants = Plants;
     const PK = new Map(); for (const [X, Z, y] of d.parked) { const k = floor(C(X) / 6) + ',' + floor(C(Z) / 6); PK.has(k) ? PK.get(k).push([C(X), C(Z), y]) : PK.set(k, [[C(X), C(Z), y]]); }
     const onCar = (x, z, r) => { const a = floor(x / 6), b = floor(z / 6); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [px, pz, y] of PK.get((a + i) + ',' + (b + j)) || []) { const dx = x - px, dz = z - pz; if (abs(dx * sin(y) + dz * cos(y)) < 2.5 + r && abs(dx * cos(y) - dz * sin(y)) < 1 + r) return true; } return false; };
     const lanes = d.lanes.map(l => l.slice(2).map(C)), onLane = (x, z, r) => { for (const L of lanes) for (let i = 0; i + 3 < L.length; i += 2) { const ex = L[i + 2] - L[i], ez = L[i + 3] - L[i + 1], t = clamp(((x - L[i]) * ex + (z - L[i + 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (hypot(L[i] + ex * t - x, L[i + 1] + ez * t - z) < r) return true; } return false; };
-    const lamps = (d.pr.street_lamp || []).map(p => [C(p[0]), C(p[1])]);
+    const lampAt = Float64Array.from((d.pr.street_lamp || []).flatMap(p => [C(p[0]), C(p[1])]));
     // ----- species by exact position
     const KEY = new Map(); for (let i = 0; i < TREE_KEYS.length; i += 6) KEY.set(TREE_KEYS.substr(i, 3), TREE_KEYS.substr(i + 3, 3)); const A64 = Array.from({ length: 91 }, (_, i) => String.fromCharCode(35 + i)).filter(c => !"\\'`\"".includes(c)).slice(0, 86).join(''), nameOf = (X, Z) => { const q = ((X * 7919 + Z * 104729) % 636056 + 636056) % 636056; return KEY.get(A64[floor(q / 7396)] + A64[floor(q / 86) % 86] + A64[q % 86]); };
     const trees = [], marks = [], wells = [], shrubs = [], out = { moved: 0, dropped: 0, empty: 0 };
@@ -441,7 +441,7 @@ const Plants = {}; window.Plants = Plants;
       }
       if (onCar(x, z, .1) && surf(x, z) === 0) { out.dropped++; return; } const w = wall(x, z, 4), hs = w && inHouse(x, z); if (hs) { /* the mapped point lies in a house: out through the nearest wall, and on to where street trees stand, a metre from the kerb */ x += w[0] * (w[2] + .6); z += w[1] * (w[2] + .6); const q = kerb(x, z, 7); if (q && q[2] > 1.7) { x += q[0] * (q[2] - 1.05); z += q[1] * (q[2] - 1.05); } if (inHouse(x, z)) { out.dropped++; return; } out.moved++; } else if (w && w[2] < .5) { x -= w[0] * (.55 - w[2]); z -= w[1] * (.55 - w[2]); }
       for (const q of City.shops || []) { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz, u = dx * q.nz - dz * q.nx; if (o > -.2 && o < 2.2 && abs(u) < .95) { const m = (u < 0 ? -1 : 1) * 1.05 - u; x += q.nz * m; z -= q.nx * m; } } // nobody plants a tree before a shop door
-      for (const [a, b] of lamps) { const q = hypot(a - x, b - z); if (q < .75) { const n = q || 1; x += (x - a) / n * (.85 - q); z += (z - b) / n * (.85 - q); } }
+      for (let i = 0; i < lampAt.length; i += 2) { const a = lampAt[i], b = lampAt[i + 1]; if (a - x > .75 || x - a > .75 || b - z > .75 || z - b > .75) continue; const q = hypot(a - x, b - z); if (q < .75) { const n = q || 1; x += (x - a) / n * (.85 - q); z += (z - b) / n * (.85 - q); } }
       if (code === 'S') { wells.push([x, z, well, kerb(x, z, 6), 'S', r]); out.empty++; return; } plant(x, z, code, well, H0, r, well === 'y' && known && crown > 0, crown);
     }; for (let i = 0; i < d.trees.length; i++) { setTree(d.trees[i]); if (!(i & 31)) yield; }
     // ----- lawns: triangles in 4 m tiles, their open edges, and shrubs along the buildings
