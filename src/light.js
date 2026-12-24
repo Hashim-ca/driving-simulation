@@ -13,7 +13,7 @@
 const Light = {}; window.Light = Light;
 {
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', get = async n => { for (let i = 0; ; i++) try { const r = await fetch(n); if (!r.ok) throw new Error(n + ' ' + r.status); return await r.json(); } catch (e) { if (i > 1) { console.warn(n + ' did not load'); return null; } await new Promise(r => setTimeout(r, 600 << i)); } };
-  get('light.json').then(d => { if (d) { Light.data = d; Light.here = true; } }); // without it the world is lit the plain way
+  (window.EARLY ? Load.json('light.json').catch(e => { console.warn('light.json did not load', e.message); return null; }) : get('light.json')).then(d => { if (d) { Light.data = d; Light.here = true; } }); // without it the world is lit the plain way
   function bytes(s) { const T = new Uint8Array(128); for (let i = 0; i < 64; i++) T[B64.charCodeAt(i)] = i; let n = s.length; while (s.charCodeAt(n - 1) === 61) n--; const o = new Uint8Array(n * 3 >> 2); for (let i = 0, k = 0; i < n; i += 4) { const v = T[s.charCodeAt(i)] << 18 | T[s.charCodeAt(i + 1)] << 12 | (i + 2 < n ? T[s.charCodeAt(i + 2)] << 6 : 0) | (i + 3 < n ? T[s.charCodeAt(i + 3)] : 0); o[k++] = v >> 16; if (k < o.length) o[k++] = v >> 8; if (k < o.length) o[k++] = v; } return o; }
   // one plane of W x H small numbers, written to out[k * gap + at]
   function* plane(b, W, H, out, gap, at, mul) {
