@@ -30,7 +30,7 @@ Before = live version 2b3e7e0. dB(A) through a small speaker that plays little b
 
 - Full gas against coasting at 7,200 rpm: 8 dB before, 15 now. From 1,500 to 7,200 rpm at full gas: 11.5 dB before, 18 now.
 - Upshift at full gas: the level drops by 10 dB for about 70 ms (4 dB before).
-- Horn: centroid 0.57 kHz before, 1.5 kHz now; 13 dB above the old one's place between 2 and 4.5 kHz; about 30 ms to full level; the street answers for a third of a second.
+- Horn: centroid 0.57 kHz before, 1.5 kHz now; share of 2 to 4.5 kHz -19 dB before, -6 now; about 30 ms to full level; the street answers for a third of a second.
 - Cruising at 29 mph and 2,300 rpm: as loud as before, within 1 dB. Compressor takes at most 5 dB, limiter 3.6 dB, only at full gas above 4,500 rpm (3 and 0 before).
 - No pattern of the level that repeats within 20 s of idling is stronger than .36 (.56 before).
 - Preparation: 2.0 s of processor time (2.5 before); memory of all sounds 18.4 MB (18.3 before); 150 nodes (161 before).
