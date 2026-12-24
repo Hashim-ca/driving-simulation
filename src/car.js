@@ -199,12 +199,12 @@ class Car {
   //   run 1 the engine runs, 0 it is out     cranks, fires, stops: counters     cold 1 just started the first time .. 0 warm, half a minute later     out seconds since it went out
   wake(as, go, dt) {
     const f = this.head(HF); if (this.run) {
-      this.cold = Math.max(0, this.cold - dt / 32); this.went += as * dt; this.rest = go > 0 || as > .12 || this.held > 0 || this.gear < 0 ? 0 : this.rest + dt; this.lit += dt; if (this.lit > .10) this.flare *= 1 - Math.min(1, dt * 3.6);
+      this.cold = Math.max(0, this.cold - dt / 32); this.went += as * dt; this.rest = go > 0 || as > .12 || this.held > 0 || this.gear < 0 ? 0 : this.rest + dt; this.lit += dt; if (this.lit < .12) { const j = this.I[2] * (1.6 + 1.6 * this.quick) * Math.cos(this.lit * 26.18) * dt; this.spinBy(f[0] * j, f[1] * j, f[2] * j); /* the body nods to one side as it fires, and back */ } if (this.lit > .10) this.flare *= 1 - Math.min(1, dt * 3.6);
       if (this.rest > (this.went < 9 ? 6 : 2.4)) { this.run = 0; this.stops++; this.out = 0; this.crank = 0; }
       return;
     }
     this.out += dt; if (this.crank > 0 || go > 0 || as > 1.5) { if (!this.crank) { this.cranks++; this.quick = 0; } this.crank += dt; this.quick = Math.max(this.quick, go);
-      if (this.crank > (this.cold > .5 ? .30 : .16) || as > 4) { this.run = 1; this.crank = 0; this.fires++; this.rest = this.went = 0; this.lit = 0; this.flare = 1050 + 1150 * Math.min(1, this.quick * 1.15) + 350 * this.cold; const j = this.I[2] * (.085 + .06 * this.quick); this.spinBy(f[0] * j, f[1] * j, f[2] * j); } } // it fires, and the body gives a nod to one side
+      if (this.crank > (this.cold > .5 ? .30 : .16) || as > 4) { this.run = 1; this.crank = 0; this.fires++; this.rest = this.went = 0; this.lit = 0; this.flare = 1050 + 1150 * Math.min(1, this.quick * 1.15) + 350 * this.cold; } } // it fires
     else if (this.out < .5) { const j = this.I[2] * 4.5 * (1 - this.out * 2) * Math.sin(this.out * (62 - 42 * this.out)) * dt; this.spinBy(f[0] * j, f[1] * j, f[2] * j); } // the last turns shake it a little
   }
 
@@ -238,7 +238,7 @@ class Car {
     }
     if (this.cut <= 0) this.kick *= 1 - Math.min(1, dt * 11); this.limit = want > 7450 && t > .5; this.clutch = this.cut > 0 ? 0 : (this.cog === 1 ? Math.max(0, Math.min(1, wheel / slip)) : 1) * (1 - jar); this.launch = this.held || 0;
     { const o = t < .05 && this.br < .9 ? Math.max(0, Math.min(1, (this.rpm - 2600) / 2600)) : 0; this.overrun += (o - this.overrun) * Math.min(1, dt * 10); this.pops = o > .15 ? this.pops + dt * (2 + 9 * o) * (.35 + .65 * Math.abs(Math.sin(this.rpm * .031 + this.pop * 2.4))) : 0; if (this.pops > 1) { this.pops = 0; this.pop++; }
-      const h = this.load * Math.min(1, this.rpm / 4000), was = this.off; this.heat += (h - this.heat) * Math.min(1, dt * (h > this.heat ? 1.2 : .5)); this.off = t < .05 ? was + dt : 0; if (was < .24 && this.off >= .24 && this.heat > .42 && this.rpm > 2200 && o <= .15) this.pop++; } // in town: after a real pull one soft bubble, no more
+      const h = this.load * Math.min(1, this.rpm / 4000), was = this.off; this.heat += (h - this.heat) * Math.min(1, dt * (h > this.heat ? 1.2 : .5)); this.off = t < .05 ? was + dt : 0; if (was < .24 && this.off >= .24 && this.heat > .30 && this.rpm > 2200 && o <= .15) this.pop++; } // in town: after a real pull one soft bubble, no more
   }
 
   // underside, bumpers and roof against the ground
