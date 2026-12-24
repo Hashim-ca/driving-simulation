@@ -102,11 +102,11 @@ class Car {
     this.help += ((inp.grip || 0) - this.help) * Math.min(1, dt * 8); const help = 1 + AID * this.help * Math.max(0, Math.min(1, (20 - as) / 6)); // a helping hand in town: a little more grip while the car eases itself round a corner (touch.js), none at speed or on full gas
     // A slide to play with. Full gas with the thumb well over, or a tap on the brake in a turn, loosens the rear tyres until the tail is out by an angle that the thumb sets; then they hold again.
     // Gas and thumb keep it there, steering back or lifting ends it. The front wheels follow the way the car really moves (above), so it catches itself.
-    { const hold = Math.abs(this.sn), over = Math.max(0, Math.min(1, (hold - .42) / .28)), gas = inp.gas || 0, drift = inp.drift || 0, stamp = (inp.brake || 0) > .2, out = slide * Math.sign(this.sn); if (stamp && !this.stamp && hold > .4 && sp > 6) this.tap = .5; this.stamp = stamp; this.tap -= dt;
+    { const hold = Math.abs(this.sn), over = Math.max(0, Math.min(1, (hold - .42) / .28)), gas = inp.gas || 0, drift = inp.drift || 0, stamp = (inp.brake || 0) > .3, out = slide * Math.sign(this.sn); if (stamp && !this.stamp && hold > .4 && sp > 6) this.tap = .5; this.stamp = stamp; this.tap -= dt;
       // a flick: the thumb thrown right over from one side to the other within half a second. The car swings back like a pendulum and the tail steps out, on the gas or off it
       this.sideT -= dt; this.flick -= dt; if (hold > .7) { const e = Math.sign(this.sn); if (e !== this.sideS) { if (this.sideT > 0 && sp > 11) { this.flick = .55; this.mild = gas < .9; } this.sideS = e; } this.sideT = .45; } if (gas > .9 || this.play < .1 && this.flick < 0) this.mild = false; // off the gas it is a wag of the tail that ends by itself
       // braking into a bend: the nose is pressed down and bites, the tail goes light and comes round a little, just enough to point the car at the way out
-      { const e = (inp.brake || 0) > .2 ? Math.max(0, Math.min(1, (hold - .3) / .4)) * Math.max(0, Math.min(1, (sp - 6) / 5)) * Math.max(.3, Math.min(1, 1.55 - sp / 36)) : 0; this.trail += (e - this.trail) * Math.min(1, dt * (e > this.trail ? 6 : 3)); }
+      { const e = (inp.brake || 0) > .05 ? Math.min(1, inp.brake * 2.4) * Math.max(0, Math.min(1, (hold - .3) / .4)) * Math.max(0, Math.min(1, (sp - 6) / 5)) * Math.max(.3, Math.min(1, 1.55 - sp / 36)) : 0; this.trail += (e - this.trail) * Math.min(1, dt * (e > this.trail ? 6 : 3)); }
       // out of a slide on the gas: grip comes back all at once, and what the battery had left goes into the push. The deeper the slide was, the longer it lasts
       if (this.play > .4) this.most = Math.max(this.most, Math.min(1, Math.abs(slide) / .4)); else if (this.play < .3 && this.most > .3 && Math.abs(slide) < .2) { if (gas > .5) this.surge = this.most; this.most = 0; } this.surge *= 1 - Math.min(1, dt * (gas > .5 ? 1.1 : 6));
       if (this.play > .3 && Math.abs(slide) > .14 && gas > .5) this.link = 1.1; else this.link -= dt; // for a moment after a slide the thumb can throw the car straight into the next one, to the other side
@@ -173,9 +173,9 @@ class Car {
 
   // Pedals to motor force and brake force. Lifting off slows the car on the motor (about 0.17 g) down to a held stop.
   pedals(inp, sp, as, dt) {
-    const gas = inp.gas || 0, brake = inp.brake || 0; if (!brake) this.released = true;
+    const gas = inp.gas || 0, brake = inp.brake || 0; if (!brake) this.released = as < 1.5; /* a brake that brought the car to a stop holds it there, as at a light; reverse is the brake pressed anew at a stand */
     this.still = as < .25 ? this.still + dt : 0;
-    if (gas > 0) this.gear = 1; else if (brake > 0 && this.released && (this.gear < 0 || this.still > .30)) this.gear = -1; // brake held at a stop selects reverse
+    if (gas > 0) this.gear = 1; else if (brake > 0 && this.released && (this.gear < 0 || this.still > .12)) this.gear = -1;
     const back = this.gear < 0, go = back ? brake : gas, over = Math.max(0, Math.min(1, (Math.abs(this.sn) - .25) / .5)) * Math.max(0, Math.min(1, (sp - 5) / 4)), stop = back ? 0 : Math.max(brake * (1 - .40 * over), inp.drag || 0); // drag: the car easing itself for a corner
     // The pedal itself is quick; what follows it is a car: the push builds within a tenth of a second or two, a little softer through the point where the drive takes up its slack
     if (!back && go > .97 && as < 1.5) this.scrab = 1; else this.scrab *= 1 - Math.min(1, dt * (go < .9 ? 8 : 1.9));
@@ -185,7 +185,9 @@ class Car {
     else if (sp < -.5 && go > 0) B = 9000; else F = Math.min(m * 13, this.torque * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? 1 - (this.way > 0 ? .58 : .30) * this.hard : 1 + .34 * this.kick) * (1 + .16 * this.surge) * (1 - .5 * Math.max(0, Math.min(1, this.stall * 2 - 1.4))); /* pushing against something: the control takes the drive back */
     const lift = Math.max(0, 1 - t / .12); let regen = 0; this.dragF = 0;
     if (lift > 0) { regen = lift * m * (.55 + .16 * GEARS[this.cog - 1] * Math.min(1, this.rpm / 3000)) * Math.max(.45, Math.min(1, as / 2.2)); this.dragF = regen; /* the engine brakes the rear wheels only: that is what brings the tail round */ if (as < .22) B += lift * 13000; } // engine braking, then a hold at standstill
-    B += this.br * m * 14.0 + (this.deep > .1 && !back ? DAB * m * this.deep * Math.abs(this.sn) * Math.max(0, Math.min(1, (this.aim - Math.abs(this.slid)) / .25)) * Math.max(0, Math.min(1, (sp - 9) / 5)) : 0); /* at speed the Drift button starts with a dab of the brake, so that the slide fits into a crossing */ this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
+    // The last metre: a good driver eases the pedal as the car comes to rest, so that it settles instead of being nailed to the road. Pressed right down it stops as hard as it can, and the nose bobs
+    { const e = Math.min(1, as / 2.2), hard = Math.max(0, Math.min(1, this.br * 1.5 - .5)), least = .16 + .56 * hard; B += this.br * m * 14.0 * (sp > 0 && !back ? least + (1 - least) * e * (2 - e) : 1); if (as < .05 && this.br > .05 && !back) B += 13000; }
+    B += (this.deep > .1 && !back ? DAB * m * this.deep * Math.abs(this.sn) * Math.max(0, Math.min(1, (this.aim - Math.abs(this.slid)) / .25)) * Math.max(0, Math.min(1, (sp - 9) / 5)) : 0); /* at speed the Drift button starts with a dab of the brake, so that the slide fits into a crossing */ this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
     this.braking = this.br > .05 || (back && B > 4000) || (sp < -.5 && go > 0) || (as < .22 && lift > .5);
   }
 
