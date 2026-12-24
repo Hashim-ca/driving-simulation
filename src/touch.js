@@ -73,12 +73,12 @@ const Touch = {};
   // ---------- the pedals. One rule for both: up is more. The thumb comes down anywhere on Gas and that spot means "go on as you are": from a stand it pulls away gently to PACE, at speed it holds
   // what the car does. From there it slides up for more and down for less; WAY of the short side of the screen is the whole range. Held still, the speed settles by itself.
   // 0 to CITY of the range are speeds (0 to TOP), beyond that it turns into plain power, and the last twentieth is the floor: everything there is, with kickdown.
-  const F = Touch.P = { WAY: .34, PACE: 11.6, CITY: .80, TOP: 22, BEND: 1.25, FLOOR: .95, PLAY: 1.3, SLACK: 10, STAB: 900, FIRST: 24, REST: 3, TOUCH: .20, PRESS: .44, SQUEEZE: .55, DEEP: 62, GRIP: 14 };
+  const F = Touch.P = { WAY: .34, PACE: 11.6, CITY: .88, TOP: 29, BEND: 1.3, FLOOR: .95, PLAY: 1.3, SLACK: 10, STAB: 900, FIRST: 24, REST: 3, TOUCH: .20, PRESS: .44, SQUEEZE: .55, DEEP: 62, GRIP: 14 };
   Touch.reach = (w, h) => clamp(min(w, h) * F.WAY, 112, 150); // in CSS pixels, from nothing to everything
   Touch.pace = p => p < .04 ? 0 : p <= F.CITY ? F.TOP * (p / F.CITY) ** F.BEND : F.TOP + (p - F.CITY) / (F.FLOOR - F.CITY) * 55; // the speed a place of the pedal stands for, m/s
   const place = Touch.place = v => v <= F.TOP ? F.CITY * max(0, v / F.TOP) ** (1 / F.BEND) : F.CITY + min(1, (v - F.TOP) / 55) * (F.FLOOR - F.CITY - .01); // and back
   // place of the pedal and speed of the car to throttle: enough to hold the pace, more the further the car is behind it, and never more than the place allows, so that a little pedal is a little push
-  Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.10 + (Touch.pace(p) - v) * .14, 0, p < F.CITY ? .22 + .50 * p / F.CITY : .72 + .24 * (p - F.CITY) / (F.FLOOR - F.CITY));
+  Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.10 + (Touch.pace(p) - v) * .14, 0, p < F.CITY ? .27 + .47 * p / F.CITY : .74 + .22 * (p - F.CITY) / (F.FLOOR - F.CITY));
   Touch.back = (p, v) => clamp((1.2 + 6 * p - abs(v)) * .8, 0, .35 + .65 * p); // reversing: a touch creeps, a slide up is quicker
   // A key is only up or down, a pedal is not: held, it goes down by itself, the first bit at once and all of it within a third of a second; let go, it comes back, fast at first. So a tap is a little gas.
   // other: the key of the other pedal is down, and one foot cannot be on both for long
@@ -99,10 +99,10 @@ const Touch = {};
       const left = x < this.edge; if (this.on === 'gas' && left) return this.enter(y < this.G.top && !(this.vy > 120 && this.vy > -this.vx * .35) ? 'drift' : 'brake', v, true); // over to the left: high up it is Drift, but a thumb on its way down is looking for the brake
       if (this.on !== 'gas' && !left) return this.enter('gas', v, true); if (this.on === 'drift' && y > this.G.top + 7) return this.enter('brake', v, true);
       if (this.on === 'gas') {
-        const up = this.up_, at = () => { const d = this.y0 - y; return d <= 0 ? this.p0 + d * this.dn : this.first ? d < F.FIRST ? d / F.FIRST * this.first : this.first + (d - F.FIRST) * up : this.p0 + d * up; }, spare = F.SLACK * up; let r = at();
-        if (this.vy < -F.STAB && this.y0 - y > 30 && r < 1) { this.p0 = r = 1; this.y0 = y; this.dn = up; this.first = 0; } // a flick upwards is the floor at once
-        if (r > 1 + spare) this.y0 -= (r - 1 - spare) / up; // past either end the pedal comes along with the thumb, so the way back begins soon after it turns round
-        else if (r <= 0) { this.y0 = this.p0 ? y : max(this.y0, y - F.REST); this.p0 = 0; this.dn = up; this.first = max(F.FIRST * up, place(v)); } // foot off, wherever that is, down to the edge of the glass: the first bit of the way up again takes the pedal to where it holds the speed the car has by then, as a new touch does
+        const up = this.first ? (1 - this.first) / (this.G.way - F.FIRST) : this.up_, at = () => { const d = this.y0 - y; return d <= 0 ? this.p0 + d * this.dn : this.first ? d < F.FIRST ? d / F.FIRST * this.first : this.first + (d - F.FIRST) * up : this.p0 + d * up; }; let r = at();
+        if (this.vy < -F.STAB && this.y0 - y > 30 && r < 1) { this.p0 = r = 1; this.y0 = y; this.dn = this.up_; this.first = 0; } // a flick upwards is the floor at once
+        if (r > 1 + F.SLACK * up) this.y0 -= (r - 1) / up - F.SLACK; // past either end the pedal comes along with the thumb, so the way back begins soon after it turns round
+        else if (r <= 0) { this.y0 = this.p0 ? y : max(this.y0, y - F.REST); this.p0 = 0; this.dn = this.up_; this.first = max(F.FIRST * this.up_, min(.9, place(v) + F.PLAY * this.up_)); } // foot off, wherever that is, down to the edge of the glass: the first bit of the way up again takes the pedal to where it holds the speed the car has by then, as a new touch does; the rest of the way is as long as ever, so all of it is never a surprise
         r = at();
         const e = F.PLAY / this.G.way; this.p = clamp(clamp(this.p, r - e, r + e), 0, 1); // a hair of play, as a cable has: trembling moves nothing, and a real movement is there at once
       } else if (this.on === 'brake') { if (this.slid && this.held < .13) return this.rush(); const d = this.y0 - y + (this.slid ? (this.x0 - x) * .8 : 0); if (!this.own && abs(d) > 5) { this.own = true; this.b0 = this.b - d / F.DEEP; } if (this.own) { const r = this.b0 + d / F.DEEP, e = F.PLAY / F.DEEP; this.b = clamp(clamp(this.b, r - e, r + e), 0, 1); if (r > 1 + F.SLACK / F.DEEP) this.b0 -= r - 1 - F.SLACK / F.DEEP; if (r < .06 - F.SLACK / F.DEEP) this.b0 += .06 - F.SLACK / F.DEEP - r; this.b = max(this.b, .06); } }
