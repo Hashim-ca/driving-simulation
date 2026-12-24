@@ -13,7 +13,7 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
 {
   const wait = ms => new Promise(r => setTimeout(r, ms)), AHEAD = 2, E = () => window.EARLY;
   // the file as it was begun at the top of the page; the second time, or if that went wrong, from the start
-  const box = (f, again) => { const b = E().files[f]; if (b && !again && !b.taken) { b.taken = true; return b; } const n = E().open(f, /\.json$/.test(f)); n.taken = true; return n; };
+  const box = (f, again) => { const b = E().files[f]; if (b && !again && !b.taken) { b.taken = true; return b; } const n = E().open(f, /\.json$/.test(f), b ? b.size : 0); n.taken = true; return n; };
   const tries = async go => { for (let n = 0; ; n++) try { return await go(n); } catch (e) { if (n > 2) throw e; await wait(500 << n); } };
   Load.json = f => tries(async n => { const b = box(f, n); await b.over; if (b.bad) throw b.bad; const v = b.value; b.value = null; return v; });
   Load.over = Promise.resolve(); if (typeof window !== 'undefined' && window.EARLY) { E().tell = () => Load.tell(Math.min(1, E().got / E().all)); Load.over = Promise.all(Object.values(E().files).map(b => b.over)); }
