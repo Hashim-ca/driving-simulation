@@ -73,7 +73,7 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
   function work(LIMIT) {
     let away = 0, open = null, ships = 0; const goods = (v, L, deep) => { // canvases into strokes, and which blocks of memory are moved instead of copied
       if (!v || typeof v !== 'object' || deep > 5) return v; if (v instanceof NoteCanvas) v = v.strokes(); if (ArrayBuffer.isView(v)) { if (v.byteLength > 2048 && v.byteLength === v.buffer.byteLength) L.add(v.buffer); return v; } if (v instanceof ArrayBuffer) { L.add(v); return v; }
-      if (Array.isArray(v)) { if (v.length < 300) for (let i = 0; i < v.length; i++) v[i] = goods(v[i], L, deep + 1); } else if (Object.getPrototypeOf(v) === Object.prototype) for (const k in v) v[k] = goods(v[k], L, deep + 1); return v;
+      if (Array.isArray(v)) { if (v.length < 300) for (let i = 0; i < v.length; i++) if (i in v) v[i] = goods(v[i], L, deep + 1); } else if (Object.getPrototypeOf(v) === Object.prototype) for (const k in v) v[k] = goods(v[k], L, deep + 1); return v;
     };
     // the builders correct the map here and there. What is not as it came goes back: [path, value]
     const prints = (d, old) => { const o = new Map(), look = (p, v, deep) => { if (deep) { for (const k in v) look([...p, k], v[k], deep[k]); return; } const t = JSON.stringify(v), k = p.join('/'); if (!old) o.set(k, t); else if (old.get(k) !== t) o.set(p, v); }; for (const k in d) if (k !== 'h') look([k], d[k], { b: {}, pr: {}, sf: {}, site: { ground: {} } }[k]); return o; };
