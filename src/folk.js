@@ -76,15 +76,14 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     lay(GT, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5], kx, ky, kz, co, 0, -so); lay(GS, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8], ex - kx, ey - ky, ez - kz, co, 0, -so); eul(GF, out / R * (F.up > 0 ? 1 : .8), 0, F.up);
     inv(T0, GH); mul(T0, T0, GT); mix(B, B, T0, w); inv(T0, GT); mul(T0, T0, GS); mix(B + 1, B + 1, T0, w); inv(T0, GS); mul(T0, T0, GF); mix(B + 2, B + 2, T0, w); eul(T0, 0, 0, F.bend ? -max(0, F.up) : -max(0, F.up) * .25); mix(B + 3, B + 3, T0, w);
   }
-  let wide = 1; // whose rucksack has straps that go with the arms holds them closer
   // one arm. s: 0 left, 1 right; forward, out, elbow, turned in, and the palm turned up
-  const arm = (s, f, o, e, w, inn = 0, palm = 0) => { const B = ARM + s * 4, g = s ? -1 : 1; eul(T0, 0, g * o * wide, -f); mix(B, B, T0, w); eul(T0, -g * inn, 0, -e); if (palm) { eul(T1, g * palm * .7, 0, 0); mul(T0, T0, T1); eul(T1, g * palm * .3, 0, 0); mix(B + 2, B + 2, T1, w); } mix(B + 1, B + 1, T0, w); };
+  const arm = (s, f, o, e, w, inn = 0, palm = 0) => { const B = ARM + s * 4, g = s ? -1 : 1; eul(T0, 0, g * o, -f); mix(B, B, T0, w); eul(T0, -g * inn, 0, -e); if (palm) { eul(T1, g * palm * .7, 0, 0); mul(T0, T0, T1); eul(T1, g * palm * .3, 0, 0); mix(B + 2, B + 2, T1, w); } mix(B + 1, B + 1, T0, w); };
   const more = (b, y, z, x) => { eul(T0, y, z, x); mul(b, T0, b); };
 
   const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
   // Bends the figure for this picture. yaw as the game has it, y the height the figure stands at; returns that height, which changes in a jump from a kerb
   Folk.pose = function (r, q, dt, y, ground) {
-    const n = r.n; for (let i = 0; i < N; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18; wide = who === 0 ? .5 : 1; const own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
+    const n = r.n; for (let i = 0; i < N; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18, own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
     // where the clip has the feet
     if (q.act) { const o = r.o; for (let s = 0; s < 2; s++) { const B = LEG + s * 4, b = s * 4; let x = hx, u = hy, z = hz; turn(HIPS, o[B * 3], o[B * 3 + 1], o[B * 3 + 2]); x += V.x; u += V.y; z += V.z; mul(T1, HIPS, B); turn(T1, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5]); x += V.x; u += V.y; z += V.z; mul(T2, T1, B + 1); turn(T2, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8]); x += V.x; u += V.y; z += V.z; mul(T1, T2, B + 2); turn(T1, 0, 0, 1); r.b[b] = x; r.b[b + 1] = u; r.b[b + 2] = z; r.b[b + 3] = atan2(V.x, V.z); }
       if (r.seen !== q.nth) { // it begins: the feet stay where they are now, and one that was in the air comes down there
