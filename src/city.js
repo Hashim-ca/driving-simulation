@@ -26,7 +26,7 @@ const City = {};
     [Symbol.iterator]() { return this.view[Symbol.iterator](); }
   }
   City.Col = Col;
-  City.freeBuf = B => { for (const k of 'pntci') B[k].free(); };
+  City.freeBuf = B => { if (B.cooked) { B.q = null; return; } for (const k of 'pntci') B[k].free(); };
   class Buf {
     constructor(fine, bare) { this.bare = !!bare; /* a material without a picture: its places in one are not kept */ this.p = new Col(); this.k = fine ? 1 : 127; /* normals are kept in bytes, as the graphics chip gets them; fine: as they are, for shops.js, which looks up walls by them */ this.n = new Col(fine ? Float32Array : Int8Array); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
     v(x, y, z, nx, ny, nz, u, w, c) {
@@ -141,21 +141,41 @@ const City = {};
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
 
   // ---------- main build
-  // City.steps builds in small steps so the page can breathe in between (a number is the share done so far); City.build does it all at once.
+  // City.steps builds in small steps so the page can breathe in between (a number is the share done so far, a promise is something to wait for); City.build does it all at once.
+  // Two halves: plan() works out every triangle, wall and place, finish() makes pictures, materials and meshes of them on the graphics chip. Where the browser can,
+  // builder.js runs the first half on a second processor and hands the results over, see City.save; else both run here.
   City.build = (app, d) => { const s = City.steps(app, d); let r; do r = s.next(); while (!r.done); return r.value; };
+  const ready = (d, painted) => { // what both halves stand on
+    City.d = d; if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
+    return City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
+  };
   City.steps = function* (app, d) {
-    City.app = app; City.d = d; d.h.d = Int16Array.from(d.h.d); terrace(d); Tex.device = app.graphicsDevice; Tex.full = true; grid = new Uint8Array(GW * GH);
-    tc = canvas(2048, TH); tg = tc.getContext('2d');
-    const h = City.h, C = v => v / 100;
+    City.app = app; Tex.device = app.graphicsDevice; Tex.full = true; const far = window.Builder && Builder.go(d), kit = ready(d);
+    if (far) { const got = yield* Builder.wait(); if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
+    yield* City.plan(d, kit); yield .75; return yield* finish(app, d);
+  };
+  City.plan = function* (d, kit = ready(d)) {
+    grid = new Uint8Array(GW * GH);
     raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);
     yield; for (let q = 0; q < 4; q++) { for (const t of [d.side, d.isl, d.sf.grass, d.sf.bed]) raster(t[0], t[1], 16 << q, GX + (q & 1 ? .125 : -.125), GZ + (q & 2 ? .125 : -.125), 1); yield; } // and the same four times finer, for whoever stands or drives right at a kerb: City.kerbed
 
-    const kit = City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
-    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit);
+    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook();
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); yield .73; yield* Buildings.landmarks(d, kit); trim();
-    yield .75; return yield* finish(app, d);
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); trim();
+  };
+
+  // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
+  const PARTS = () => ['Road', 'Ground', 'Buildings', 'Shops', 'Tech', 'Lots', 'Street', 'Posters', 'Life', 'Art', 'Ads', 'Plants'].filter(n => window[n] && window[n].save).map(n => [n, window[n]]);
+  City.save = function* () { // on the other processor: [name, value] one by one, a mesh as soon as it is worked out and before the next, so that little is held twice
+    for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
+    const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
+    yield ['City', 0, { grid, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
+    for (const [n, M] of PARTS()) yield [n, 0, M.save()];
+  };
+  let sent = null; City.load = function* (got, kit) {
+    const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
+    for (const [n, M] of PARTS()) { yield; const r = M.load(got[n], kit); if (r && r.next) yield* r; got[n] = null; if (n === 'Ground') yield* Ground.finish(City.app); if (n === 'Plants') yield* Plants.finish(City.app); }
   };
 
   // One mesh from a Buf: interleaved, sent to the graphics chip at once. The copy in script memory is dropped
@@ -186,17 +206,27 @@ const City = {};
   };
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const dev = City.app.graphicsDevice, m = new pc.Mesh(dev), c = I.length; m.aabb.compute(P, n); if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } const big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
-    m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, big ? I.a.slice(0, c) : new Uint16Array(I.view));
+    const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(P, n); return serve(m, key, desc, boil(m, data, n, P, I, keep), keep);
+  };
+  const boil = (m, data, n, P, I, keep) => { const c = I.length; if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } return { data, n, c, i: n > 65535 ? I.a.slice(0, c) : new Uint16Array(I.view) }; };
+  const serve = (m, key, desc, { data, n, c, i }, keep) => {
+    const dev = City.app.graphicsDevice, big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
+    m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, i);
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
+  // a mesh that was worked out elsewhere: { cooked, key, box, keep, m: the squares of it, q: its numbers, i.length }. City.cook makes it, City.meshFrom takes it like a Buf
+  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; for (let i = 3; i < n * 3; i += 3) for (let j = 0; j < 3; j++) { const v = P[i + j]; if (v < box[j]) box[j] = v; if (v > box[j + 3]) box[j + 3] = v; } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); return { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; };
+  City.serve = (o, desc) => { const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(o.box, 2); Object.assign(m, o.m); return serve(m, o.key, desc, o.q, o.keep); };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
-  City.meshFrom = (B, mat, keep, bare) => {
+  const woven = (B, bare) => {
     if (B.plain) B.plain(); const one = B.n.a instanceof Int8Array ? 1 : 127;
     const n = B.p.length / 3, W = bare ? 5 : 7, data = new ArrayBuffer(n * W * 4), f = new Float32Array(data), s = new Int8Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, n);
     for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * one); s[h + 1] = Math.round(N[a + 1] * one); s[h + 2] = Math.round(N[a + 2] * one); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
-    return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]], data, n, P, B.i, keep), mat);
+    return [data, n, P];
   };
+  const DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
+  City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B, DESC(B.key === 'bare')), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
+  const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
 
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
   City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
@@ -208,7 +238,7 @@ const City = {};
   function* finish(app, d) {
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
-    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of City.packs(bufs)) {
+    let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of sent || City.packs(bufs)) {
       const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
@@ -233,7 +263,7 @@ const City = {};
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }
-    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); City.lampBuf = null; app.root.addChild(root); return root;
+    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); sent = null; City.lampBuf = null; app.root.addChild(root); return root;
   }
   City.Buf = Buf; City.hex = H;
 }
