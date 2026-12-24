@@ -214,7 +214,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     n.ui = gain(.5, n.sum); n.car = gain(1, n.sum);
     n.wlp = filt('lowpass', 18000, .4, null); n.wg = gain(1, n.sum); n.wlp.connect(n.wg); n.world = gain(1.7, n.wlp); n.wf = par(n.wlp.frequency, 18000); n.wl = par(n.wg.gain, 1);
     // street reverb: a few slaps between facades about 25 m apart, then a short diffuse tail
-    const sr = A.sampleRate, L = Math.round(sr * .85), ir = A.createBuffer(2, L, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / sr; lp += (rn() - lp) * lerp(.55, .12, Math.min(1, t / .5)); d[i] = lp * Math.exp(-t / .17) * Math.min(1, t / .03) * .5; } [[.031, .5], [.047, .4], [.074, .55], [.098, .3], [.149, .34], [.222, .2]].forEach(([t, g], k) => { const i0 = Math.round((t + c * .0061 * (k % 2 ? 1 : -1)) * sr); for (let i = 0; i < sr * .004; i++) d[i0 + i] += g * rn() * Math.exp(-i / sr / .0012); }); }
+    const sr = A.sampleRate, L = Math.round(sr * .6), ir = A.createBuffer(2, L, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / sr; lp += (rn() - lp) * lerp(.55, .12, Math.min(1, t / .5)); d[i] = lp * Math.exp(-t / .17) * Math.min(1, t / .03) * .5; } [[.031, .5], [.047, .4], [.074, .55], [.098, .3], [.149, .34], [.222, .2]].forEach(([t, g], k) => { const i0 = Math.round((t + c * .0061 * (k % 2 ? 1 : -1)) * sr); for (let i = 0; i < sr * .004; i++) d[i0 + i] += g * rn() * Math.exp(-i / sr / .0012); }); }
     const cvl = A.createConvolver(); cvl.normalize = true; cvl.buffer = ir; n.rev = gain(1, cvl); const rg = gain(.5, n.wlp); cvl.connect(rg); n.rg = par(rg.gain, .5);
 
     // shared noise
