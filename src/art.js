@@ -6,7 +6,7 @@
 // WHERE the walls are is real (street photos of 17 July 2026 on Panoramax, OpenStreetMap, the city's list of StreetSmArts murals, Mission Local). WHAT is painted on them is ours: a different
 // subject on each, only the size, the colours and the mood of the real wall. The sources and what is only assumed: data/out_art.md.
 const Art = {}; window.Art = Art;
-{
+const ART = () => { // a function, so that paint.js can take its text into a worker
   const { sin, cos, hypot, min, max, abs, floor, sqrt, PI } = Math, TAU = PI * 2, SZ = 2048;
   let seed = 9; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a), pick = L => L[floor(rnd() * L.length)];
   // cells of the picture in pixels: x, y, w, h
@@ -244,7 +244,8 @@ const Art = {}; window.Art = Art;
   // handing over from the other processor, see City.save
   Art.save = () => ({ buf: City.cookBuf(Art.buf), stats: Art.stats }); Art.load = o => { Object.assign(Art, o); };
   Art.finish = function* (std, root) { // called with the other materials
-    const B = Art.buf; if (!B || !B.i.length) return; const cv = yield* Art.paint(); yield; const map = Tex.tex(cv, null, { clamp: 1, name: 'art' }); yield; const m = std(m => { m.diffuseMap = map; m.gloss = .22; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; m.depthBias = -1; m.slopeDepthBias = -1; }); Tex.slim(m.diffuseMap, [m], 'cut');
+    const B = Art.buf; if (!B || !B.i.length) return; let map = window.Paint && (yield* Paint.ready('art')); if (!map) { const cv = yield* Art.paint(); yield; map = Tex.tex(cv, null, { clamp: 1, name: 'art' }); } yield; const m = std(m => { m.diffuseMap = map; m.gloss = .22; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; m.depthBias = -1; m.slopeDepthBias = -1; }); Tex.slim(m.diffuseMap, [m], 'cut');
     const e = new pc.Entity('art'); e.addComponent('render', { meshInstances: [City.meshFrom(B, m)], castShadows: false, receiveShadows: true }); root.addChild(e); City.freeBuf(B); Art.buf = null;
   };
-}
+};
+ART();

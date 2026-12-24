@@ -9,7 +9,7 @@
 // some tan leaves and seed balls; ginkgos dropped, with yellow litter; sweetgums and callery pears still holding red leaves; Chinese elm half
 // green; ficus, magnolia, Brisbane box, tristania, olive, Victorian box and New Zealand Christmas tree full.
 const Plants = {}; window.Plants = Plants;
-{
+const PLANTS = () => { // a function, so that paint.js can take its text into a worker
   // ---------- small helpers
   let rs = 1; const R = () => (rs = (rs * 16807) % 2147483647) / 2147483647, seed = s => { rs = 1 + (Math.abs(Math.floor(s)) * 7919 + 13) % 2147483645; R(); R(); R(); };
   const { min, max, abs, sin, cos, hypot, floor, sqrt, PI, pow } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -282,7 +282,7 @@ const Plants = {}; window.Plants = Plants;
   function* paintFar(atlas, models) {
     const W = 1280, HH = 1280, T = document.createElement('canvas'), c = document.createElement('canvas'); c.width = W; c.height = HH; const g = c.getContext('2d', { willReadFrequently: true }), bc = { plane: [146, 138, 114], palm: [124, 108, 88], furrow: [104, 94, 82], smooth: [132, 126, 114], peel: [134, 108, 86] };
     for (const [q, m] of models.entries()) {
-      yield; const X = (q % 5) * 256, Y = (q / 5 | 0) * 256, s = 250 / max(m.h, m.r * 2), ox = X + 128, oy = Y + 254; T.width = T.height = 256; const t = T.getContext('2d'), S = p => [128 + p[0] * s, 254 - p[1] * s]; m.far = 256 / s;
+      yield; const X = (q % 5) * 256, Y = (q / 5 | 0) * 256, s = 250 / max(m.h, m.r * 2), ox = X + 128, oy = Y + 254; T.width = T.height = 256; const t = T.getContext('2d'), S = p => [128 + p[0] * s, 254 - p[1] * s];
       const S3 = m.art.sprites.map(k => [k[0][2] + k[1][2] * k[3] * .5, k]).sort((a, b) => a[0] - b[0]), cut = [0, floor(S3.length * .34), floor(S3.length * .7), S3.length];
       for (let L = 0; L < 3; L++) {
         if (L === 1) { t.lineCap = 'round'; for (const [P, r] of m.hi.lines) { t.strokeStyle = rgb(bc[m.bark], .82); t.lineWidth = max(.8, r * 2 * s * (P.length > 4 ? .85 : 1)); t.beginPath(); P.forEach((p, i) => i ? t.lineTo(...S(p)) : t.moveTo(...S(p))); t.stroke(); } }
@@ -401,10 +401,12 @@ const Plants = {}; window.Plants = Plants;
     return { inPoly, onTop, onPlank, lawnY, edgeD };
   };
 
+  const grow = function* (models) { for (let i = 0; i < CODES.length; i++) { const k = CODES[i]; models.push(/[DNU]/.test(k) ? palm(k) : growTree(SPEC[k], 100 + i * 17)); yield; } };
+  const pictures = function* (models) { const c = yield* paintAtlas(); yield; const far = yield* paintFar(c, models); yield; return [cutout(c, BX, 256, 'plants'), far]; }; Plants.pictures = function* () { const models = []; yield* grow(models); return yield* pictures(models); }; // for paint.js, which grows its own trees
   Plants.build = function* (d, kit) {
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf;
     // ----- models
-    const models = []; yield; for (let i = 0; i < CODES.length; i++) { const k = CODES[i]; models.push(/[DNU]/.test(k) ? palm(k) : growTree(SPEC[k], 100 + i * 17)); yield; } const tB = performance.now(); yield;
+    const models = []; yield; yield* grow(models); const tB = performance.now(); yield;
     // ----- walls near a tree, from the building outlines
     const WG = new Map(), key = (x, z) => floor(x / 8) + ',' + floor(z / 8); for (const b of d.b) for (const [a, e, c, f, kind] of b[8]) { if (!kind) continue; const x1 = C(a), z1 = C(e), x2 = C(c), z2 = C(f), n = max(1, Math.ceil(hypot(x2 - x1, z2 - z1) / 4)); for (let i = 0; i <= n; i++) { const k = key(mix(x1, x2, i / n), mix(z1, z2, i / n)); let l = WG.get(k); if (!l) WG.set(k, l = new Set()); l.add([x1, z1, x2, z2].join()); } }
     const wall = (x, z, R) => { let best = R, r = null; const i0 = floor((x - R) / 8), i1 = floor((x + R) / 8), j0 = floor((z - R) / 8), j1 = floor((z + R) / 8); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of WG.get(i + ',' + j) || []) { const [a, b, c, e] = typeof s === 'string' ? s.split(',').map(Number) : s, ex = c - a, ez = e - b, t = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1), 0, 1), dx = a + ex * t - x, dz = b + ez * t - z, q = hypot(dx, dz); if (q < best) { best = q; r = [dx / (q || 1), dz / (q || 1), q]; } } return r; };
@@ -501,7 +503,7 @@ const Plants = {}; window.Plants = Plants;
     open: ({ keys, T, old, I, E, c, r }) => { const tri = Array.from(old, (o, i) => { const t = Array.from(T.subarray(i * 9, i * 9 + 9)); if (o < 2) t.old = o === 1; return t; }), LG = new Map(); let a = 0, b = 0; keys.forEach((k, i) => { const t = [], e = []; for (let q = 0; q < c[i * 2]; q++) t.push(tri[I[a++]]); for (let q = 0; q < c[i * 2 + 1]; q++, b += 4) e.push([E[b], E[b + 1], E[b + 2], E[b + 3]]); LG.set(k, { t, e }); }); for (const [k, v] of r) LG.get(k).r = v; return LG; }
   };
   Plants.finish = function* (app) {
-    const { models, trees, shrubs, LG, cover, PLANK, up } = plan, dev = app.graphicsDevice, { lawnY, edgeD } = lawns(plan), t0 = performance.now(), atlasC = yield* paintAtlas(), tA = performance.now(); yield; const farTex = yield* paintFar(atlasC, models); yield; const atlas = cutout(atlasC, BX, 256, 'plants'); yield;
+    const { models, trees, shrubs, LG, cover, PLANK, up } = plan, dev = app.graphicsDevice, { lawnY, edgeD } = lawns(plan), t0 = performance.now(), [atlas, farTex] = window.Paint && (yield* Paint.ready('plants')) || (yield* pictures(models)), tA = performance.now(); for (const m of models) m.far = 256 / (250 / max(m.h, m.r * 2)); yield;
     // ----- materials and instanced meshes
     const mat = material('foliage', atlas, { gloss: .34, vc: 1, vec: 3, inst: TREE_INST, pos: TREE_POS, leaf: `step(${(BX / AW).toFixed(4)}, vUv0.x)`, fade: 2 });
     const uv = 'vec2 getUv0() { return plUv; }', nv = n => `mat3 dNormalMatrix; vec3 getNormal() { dNormalMatrix = mat3(1.0); return ${n}; }`;
@@ -582,4 +584,5 @@ const Plants = {}; window.Plants = Plants;
     const t = performance.now(), asp = cam.aspectRatio, tan = Math.tan(cam.fov * PI / 360) * asp * 1.12 + .12; refresh(c, [fx, fz], [-fz, fx], tan, part); S.budget = 0; if (move) S.cam = [c.x, c.z, fx, fz]; let tri = 0, dr = 0; for (const g of S.all) if (g.mi.visible) { dr++; tri += g.tris * g.mi.instancingCount; } let sh = 0, sd = 0; for (const g of S.cast) if (g.n) { sd++; sh += g.tris * g.n; } Object.assign(Plants.stats, { draws: dr, tris: tri, shadowDraws: sd, shadowTris: sh, refreshMs: performance.now() - t, tufts: S.grassG.n, litter: S.litA.n + S.litB.n });
   };
   Plants.recam = () => { S.cam = null; S.budget = 999; }; // for tests: refresh at once wherever the camera is
-}
+};
+PLANTS();

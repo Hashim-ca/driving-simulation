@@ -99,7 +99,8 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
 
   // ---------- textures
   // Tiling wave field: 56 sine waves with whole-number wave vectors, spread around the wind (from the west, so toward +x +z here)
-  function* waveTex(dev) {
+  Water.waveTex = waveTex; function* waveTex(dev) { // needs nothing from outside: paint.js takes its text into a worker
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const N = 256, a = new Uint8Array(N * N * 4), sx = new Float32Array(N * N), sy = new Float32Array(N * N), hh = new Float32Array(N * N); let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const T = new Float32Array(N); for (let i = 0; i < N; i++) T[i] = Math.sin(i / N * 6.283185);
     for (let q = 0; q < 56; q++) {
@@ -243,7 +244,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
   // ---------- build
   Water.build = function* (app, d, { small } = {}) { // a generator, run by main.js in small steps while loading
     const dev = app.graphicsDevice, root = new pc.Entity('bay'), stats = { tris: 0, draws: 0 }; app.root.addChild(root);
-    const st = skyTex(dev), wt = yield* waveTex(dev); yield; const sh = shoreTex(dev, d); yield;
+    const st = skyTex(dev), wt = window.Paint && (yield* Paint.ready('waves')) || (yield* waveTex(dev)); yield; const sh = shoreTex(dev, d); yield;
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });

@@ -13,19 +13,19 @@ const City = {};
   // Col: a list of numbers kept in a typed array that grows. Plain JS arrays took 8 to 16 bytes a number and made phones run out of memory.
   // It has push, length and slice like an array; read or write single numbers through .a (take .a afresh after a push, it may have moved).
   // Typed arrays free their memory only when the browser gets round to it, which is too late on a phone: City.free gives it back at once, where that is possible.
-  const MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
+  const MOVES = City.MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (City.MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
   class Col {
     constructor(T = Float32Array, n = 96) { this.a = new T(n); this.length = 0; }
-    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 2 : 1.4)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
-    fit(n) { if (n <= this.a.length) return; if (MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
+    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 2 : 1.4)) + 12; const T = this.a.constructor; if (City.MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
+    fit(n) { if (n <= this.a.length) return; if (City.MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
     free() { City.free(this.a); this.a = null; this.length = 0; }
     push(p, q, r, s, t, u) { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; if (n === 3) { a[o] = p; a[o + 1] = q; a[o + 2] = r; } else if (n === 6) { a[o] = p; a[o + 1] = q; a[o + 2] = r; a[o + 3] = s; a[o + 4] = t; a[o + 5] = u; } else for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
-    trim() { if (MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
+    trim() { if (City.MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
     get view() { return this.a.subarray(0, this.length); }
     slice(s, e) { return Array.from(this.view.subarray(s, e)); }
     [Symbol.iterator]() { return this.view[Symbol.iterator](); }
   }
-  City.Col = Col;
+  City.Col = Col; // paint.js takes the text of Col and free into a worker: they may use City, but nothing else from here
   City.freeBuf = B => { if (B.cooked) { B.q = null; return; } for (const k of 'pntci') B[k].free(); };
   const UNIT = [0, 0, 1, 1]; class Buf {
     constructor(fine, bare) { this.bare = !!bare; /* a material without a picture: its places in one are not kept */ this.p = new Col(); this.k = fine ? 1 : 127; /* normals are kept in bytes, as the graphics chip gets them; fine: as they are, for shops.js, which looks up walls by them */ this.n = new Col(fine ? Float32Array : Int8Array); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
@@ -259,9 +259,9 @@ const City = {};
         fragmentGLSL: '#include "gammaPS"\nvarying vec4 vC; void main(void) { gl_FragColor = vec4(gammaCorrectOutput(vC.rgb), vC.a); }' }); w.blendType = pc.BLEND_NORMAL; w.depthWrite = false; w.setParameter('w_px', .0014); w.update(); }
     yield; mats.plain = std(m => { m.gloss = .38; }); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; });
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
-    yield; mats.ground = glazed(groundTex()); yield; mats.groundb = glazed(groundTex('brick')); yield; mats.shop = glazed(shopTex()); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
+    const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
-    for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(facade(p, w)), n = Tex.facadeNrm && Tex.facadeNrm(p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
+    for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(yield* pic('facade', p, w)), n = yield* pic('facadeNrm', p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
     yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;
     // two surfaces in one plane: the windowed one wins over the bare wall, lettering over both. Three steps of the depth buffer, nothing anybody could see
     for (const n in mats) { const k = n === 'text2glass' ? 4 : /^text/.test(n) ? 3 : /^f_.*_(curtain|grid)$|^ground$/.test(n) ? 2 : /^hero|^shop$|^groundb$|^f_.*_(punched|ribbon)$/.test(n) ? 1 : 0; if (k && !mats[n].depthBias) mats[n].depthBias = -3 * k; }

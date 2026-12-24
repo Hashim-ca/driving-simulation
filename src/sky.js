@@ -264,14 +264,15 @@ const Sky = {}; window.Sky = Sky;
   }
 
   // ---------- cloud texture: r = ice threads drawn out by the wind, g = where there is cloud, b = finer threads. Tiles, made once
-  function cloudTex(app) {
+  Sky.cloudTex = cloudTex; function cloudTex(app) { // needs nothing from outside but Tex.sent: paint.js takes its text into a worker
+    const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const S = 256, H = new Float32Array(65536); let seed = 3; for (let i = 0; i < 65536; i++) { seed = seed * 16807 % 2147483647; H[i] = seed / 2147483647; }
     const n = (x, y, px, py, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * a * (a * (a * 6 - 15) + 10), w = b * b * b * (b * (b * 6 - 15) + 10), h = (i, j) => H[(((i % px) + px) % px * 73 + ((j % py) + py) % py * 1117 + s * 4099) & 65535]; return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), w); };
     const fbm = (x, y, p, q, s, o, g = .55) => { let v = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { v += a * n(x * p, y * q, p, q, s + k); t += a; a *= g; p *= 2; q *= 2; } return v / t; }, D = new Uint8Array(S * S * 4);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i / S, y = j / S, w1 = fbm(x, y, 2, 2, 11, 2, .3) - .5, w2 = fbm(x, y, 2, 3, 23, 2, .3) - .5, k = (j * S + i) * 4, Y = y + w1 * .34 + w2 * .10, X = x + w2 * .16;
       const f = fbm(X, Y, 2, 13, 37, 5, .66), g = fbm(X, Y, 5, 40, 91, 3, .6); // hair-fine ice threads drawn out by the wind, in bundles
       D[k] = 255 * clamp((f * .72 + g * .28) * 2.3 - .68, 0, 1); D[k + 1] = 255 * clamp(fbm(x + w2 * .25, y + w1 * .25, 3, 4, 51, 5) * 2.4 - .78, 0, 1); D[k + 2] = 255 * clamp(g * 2.2 - .6, 0, 1); D[k + 3] = 255; }
-    return Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'cloud', width: S, height: S, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [D] }));
+    return Tex.sent(new pc.Texture(app && app.graphicsDevice, { name: 'cloud', width: S, height: S, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [D] }));
   }
 
   // ---------- city map: the sun does not move, so the shadow of every roof can be swept once and then read at any distance
@@ -292,7 +293,7 @@ const Sky = {}; window.Sky = Sky;
   }
 
   // ---------- light from the sky, the lit and shaded walls of a street, and the ground
-  function* environment(app) {
+  Sky.faces = function* () {
     const N = 128, half = pc.FloatPacking.float2Half, dirs = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]], wall = [.40, .36, .31], road = [.17, .165, .155], amb = c => skyLight[c] * .62 + SUNLIGHT[c] * .055, faces = [];
     for (const f of dirs) {
       yield; const a = new Uint16Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -301,6 +302,31 @@ const Sky = {}; window.Sky = Sky;
         const k = (j * N + i) * 4, q3 = shadeTint([0, 1, 2].map(c => Math.min(6, mix(mix(F(c), W(c), g), o[c], t))), 1.1, .85); for (let c = 0; c < 3; c++) a[k + c] = half(q3[c]); a[k + 3] = half(1);
       } faces.push(a);
     }
+    return faces;
+  };
+  // Working it out takes the graphics chip some 60 million looks at the picture and half a dozen shaders of its own, so the finished mirror picture comes with the game:
+  // mirror.json, read back from the chip by scripts/light/mirror.py; run that again after a change here or in the sky (npm test compares). Without the file it is worked out as before.
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', get = async n => { for (let i = 0; ; i++) try { const r = await fetch(n); if (!r.ok) throw new Error(n + ' ' + r.status); return await r.json(); } catch (e) { if (i > 1) { console.warn(n + ' did not load'); return null; } await new Promise(r => setTimeout(r, 600 << i)); } };
+  function bytes(s) { const T = new Uint8Array(128); for (let i = 0; i < 64; i++) T[B64.charCodeAt(i)] = i; let n = s.length; while (s.charCodeAt(n - 1) === 61) n--; const o = new Uint8Array(n * 3 >> 2); for (let i = 0, k = 0; i < n; i += 4) { const v = T[s.charCodeAt(i)] << 18 | T[s.charCodeAt(i + 1)] << 12 | (i + 2 < n ? T[s.charCodeAt(i + 2)] << 6 : 0) | (i + 3 < n ? T[s.charCodeAt(i + 3)] : 0); o[k++] = v >> 16; if (k < o.length) o[k++] = v >> 8; if (k < o.length) o[k++] = v; } return o; }
+  // one plane of W x H small numbers, written to out[k * gap + at]
+  function* plane(b, W, H, out, gap, at, mul) {
+    const P = new Uint16Array(9 * 64).fill(1024); let r = 0xffffffff, c = 0, i = 1; for (; i < 5; i++) c = (c << 8 | b[i]) >>> 0; let up = new Uint8Array(W), row = new Uint8Array(W), e1 = 0;
+    const bit = k => { const p = P[k], q = (r >>> 11) * p; let v; if (c < q) { r = q; P[k] = p + (2048 - p >> 5); v = 0; } else { r -= q; c -= q; P[k] = p - (p >> 5); v = 1; } while (r < 16777216) { r = r * 256; c = c * 256 + (b[i++] | 0); } return v; };
+    for (let y = 0; y < H; y++) { if (!(y & 31)) yield; for (let x = 0; x < W; x++) {
+      const L = x ? row[x - 1] : y ? up[0] : 0, U = y ? up[x] : L, Q = x && y ? up[x - 1] : U, mx = L > U ? L : U, mn = L < U ? L : U, p = Q >= mx ? mn : Q <= mn ? mx : L + U - Q, v = mx - mn + (Q > mx ? Q - mx : Q < mn ? mn - Q : 0) + e1, q = (v === 0 ? 0 : v < 2 ? 1 : v < 3 ? 2 : v < 5 ? 3 : v < 8 ? 4 : v < 13 ? 5 : v < 22 ? 6 : v < 40 ? 7 : 8) * 64; let m = bit(q);
+      if (m) { const neg = bit(q + 1); while (m < 40 && bit(q + 1 + m)) m++; if (m === 40) { m = 0; for (let k = 7; k >= 0; k--) m |= bit(q + 50 + k) << k; } row[x] = neg ? p - m : p + m; } else row[x] = p; e1 = m; out[(y * W + x) * gap + at] = row[x] * mul; }
+      const t = up; up = row; row = t; }
+  }
+  Sky.mirror = undefined; if (typeof fetch === 'function') get('mirror.json').then(d => { Sky.mirror = d || null; }); else Sky.mirror = null;
+  function* baked(app) {
+    while (Sky.mirror === undefined) yield; const M = Sky.mirror, E = pc.ADDRESS_CLAMP_TO_EDGE; Sky.mirror = null; if (!M) return false;
+    const levels = []; for (let L = 0; L < 8; L++) { const n = 128 >> L, a = new Uint8Array(n * n * 24); if (M.d[L]) for (let c = 0; c < 4; c++) yield* plane(bytes(M.d[L][c]), n, n * 6, a, 4, c, 1); levels.push(Array.from({ length: 6 }, (_, f) => a.subarray(n * n * 4 * f, n * n * 4 * (f + 1)))); }
+    const cube = Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'sky mirror', cubemap: true, width: 128, height: 128, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E, levels })); cube.keep = true; app.graphicsDevice.scope.resolve('sky_env').setValue(cube);
+    // the engine must know that there is an atlas, which decides the text of the shaders; none of them looks at it
+    app.scene.envAtlas = new pc.Texture(app.graphicsDevice, { name: 'envAtlas', width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, type: pc.TEXTURETYPE_RGBP, projection: pc.TEXTUREPROJECTION_EQUIRECT, addressU: E, addressV: E, mipmaps: false, levels: [new Uint8Array(64)] }); app.scene.skyboxIntensity = 1; app.scene.exposure = 1; return true;
+  }
+  function* environment(app) {
+    if (yield* baked(app)) return; const N = 128, faces = yield* Sky.faces();
     const t = new pc.Texture(app.graphicsDevice, { name: 'sky', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] }), src = pc.EnvLighting.generateLightingSource(t); yield; const atlas = pc.EnvLighting.generateAtlas(src); src.destroy(); t.destroy(); mirrors(app.graphicsDevice, atlas); app.scene.envAtlas = atlas; app.scene.skyboxIntensity = 1; app.scene.exposure = 1;
   }
 
@@ -352,7 +378,7 @@ const Sky = {}; window.Sky = Sky;
     Sky.texts(app);
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 2.4)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', window.Paint && (yield* Paint.ready('cloud')) || cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 2.4)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
     const t1 = performance.now(), map = yield* cityMap(app, small), t2 = performance.now(); set('sky_city', map.tex); set('sky_cityR', map.rect); Light.surfaces(City.mats, dev); if (window.Plants && Plants.lit) Plants.lit(chunks); yield; yield* environment(app); yield; Sky.stats = { parts: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round), mapMB: map.mb, SUNLIGHT, skyLight, amb: shadeTint(skyLight), farGround, fit };
 
     Sky.stats.ms = performance.now() - t0; const m = Math.max(...SUNLIGHT), sun = new pc.Entity('sun'); sun.addComponent('light', { type: 'directional', color: new pc.Color(...SUNLIGHT.map(v => enc(v / m) / 255)), intensity: m, castShadows: true, shadowDistance: small ? 58 : 85, shadowResolution: 2048, shadowBias: .02, normalOffsetBias: .02, shadowType: pc.SHADOW_PCF5_16F, numCascades: 1 });
