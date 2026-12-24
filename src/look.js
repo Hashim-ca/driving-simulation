@@ -12,7 +12,7 @@
 const Look = {}; window.Look = Look;
 {
   const RANGE = 8, EYE = 1.0; // brightest value the cube can hold (stored as a square root); its height above the road
-  const AHEAD = [4, 12, 26], SHARE = [.3, .4, .3]; let app, dev, S = null, expo = 1;
+  const AHEAD = [4, 12, 26], SHARE = [.42, .36, .22]; let app, dev, S = null, expo = 1;
 
   // ---------- vehicle materials. vObj: the place on the car, in the car's own frame, ground at 0
   const VARY = 'varying vec3 vObj;', OBJ = '\n  vObj = vertex_position.xyz + vec3(0.0, LKY, 0.0);\n';
