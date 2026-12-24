@@ -319,9 +319,10 @@ const Sky = {}; window.Sky = Sky;
     dev.setBlendState(pc.BlendState.NOBLEND); set('sky_atlas', atlas); for (let L = 0; L < 6; L++) for (let f = 0; f < 6; f++) { const rt = new pc.RenderTarget({ name: 'skyMirror', colorBuffer: cube, face: f, mipLevel: L, depth: false, samples: 1 }); set('sky_side', [f, 128 >> L, L, 0]); pc.drawQuadWithShader(dev, rt, shader); rt.destroy(); } set('sky_env', cube);
   }
 
-  Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
-    const t0 = performance.now();
-    const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), chunks = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), fit = fogFit();
+  // The texts for light, haze and reflections that every shader of the game takes over, and the settings of the scene. They need nothing of the city, and they must stand before the
+  // first material is made: look.js copies some of them at that moment. main.js calls this before anything else
+  let told = null; Sky.texts = app => {
+    if (told === app) return; told = app; const chunks = pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL), fit = fogFit();
     chunks.set('fogPS', FOG); chunks.set('tonemappingAces2PS', TONE); chunks.set('shadowPCF5PS', PCF); chunks.set('ambientPS', MAP + Light.DECL + `
       #define skyOpen(p, n) cityLightAt(p, n) // look.js multiplies this very text by the shade on a car's own body
       void addAmbient(vec3 worldNormal) {
@@ -343,6 +344,12 @@ const Sky = {}; window.Sky = Sky;
       vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return processEnvironment(c * c) * ltOpen + ltBack; }
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`);
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
+  };
+
+  Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
+    const t0 = performance.now();
+    const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), chunks = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), fit = fogFit();
+    Sky.texts(app);
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
     set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 2.4)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
