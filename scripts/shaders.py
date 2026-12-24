@@ -51,7 +51,9 @@ def record(dist, kinds=KINDS):
             ua, w, h, dpr, touch = KINDS[name]
             b = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'])
             c = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, is_mobile=touch, has_touch=touch, **({'user_agent': ua} if ua else {})); g = c.new_page(); g.add_init_script(JS)
-            g.route('**/fonts.g*/**', lambda r: r.abort()); g.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit'); g.wait_for_function('window.READY', timeout=500000, polling=200); g.wait_for_timeout(3000)
+            g.route('**/fonts.g*/**', lambda r: r.abort()); g.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit'); g.wait_for_function('window.READY', timeout=500000, polling=200); ok = g.evaluate('window.READY')
+            if ok != 1: sys.exit(f'{name}: the game did not load: {str(ok)[:900]}')
+            g.wait_for_timeout(3000)
             got[name] = g.evaluate(END); b.close(); print(name, len(got[name]['progs']), 'programs', len(got[name]['pipes']), 'pipelines', flush=True)
     srv.shutdown(); return got
 

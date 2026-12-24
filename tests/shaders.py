@@ -11,7 +11,9 @@ with sync_playwright() as p:
     for name, w, h, touch in (('phone', 390, 844, True), ('big', 1280, 720, False)):
         b = p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'])
         g = b.new_context(viewport={'width': w, 'height': h}, is_mobile=touch, has_touch=touch).new_page(); said = []; g.on('console', lambda m: said.append(m.text) if 'INVALID' in m.text or 'GL_' in m.text and 'ReadPixels' not in m.text or m.type == 'error' and 'Failed to load resource' not in m.text else None)
-        g.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit'); g.wait_for_function('window.READY', timeout=250000, polling=200); g.wait_for_timeout(4000)
+        g.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit'); g.wait_for_function('window.READY', timeout=250000, polling=200); ready = g.evaluate('window.READY')
+        if ready != 1: print('BAD', name, 'the game did not load:', str(ready)[:600]); bad += 1; b.close(); continue
+        g.wait_for_timeout(4000)
         s = g.evaluate('({made: Shaders.made, taken: Shaders.taken, shared: Shaders.shared, drawn: Shaders.drawn, odd: Shaders.odd || 0, left: Shaders.left || 0})'); ok = not s['made'] and not s['odd'] and s['taken'] > 90 and not said
         print('ok ' if ok else 'BAD', name, s, said[:3]); bad += not ok; b.close()
 sys.exit(bad)
