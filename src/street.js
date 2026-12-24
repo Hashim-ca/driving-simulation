@@ -81,7 +81,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     // stand something at the kerb: slide along until the spot is on the sidewalk, clear of walls, doors, trees and other things
     const SL = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1, -3.1, 4, -4, 5.2, -5.2, 6.5, -6.5];
     const spot = (x, z, set, r, isl = 1, gap = .35) => {
-      const g = kerbAt(x, z, isl); if (!g || g.d > 6) return null; const P = g.k.P;
+      const g = kerbAt(x, z, isl); if (!g || g.d > 6) return null; const P = g.k.P; if (set < 2.8 && window.Ground && Ground.cycle && Ground.cycle(g.x + .5, g.z)) set = 2.8; // behind the raised bike lane
       for (const o of SL) { const a = along(P, g.s + o); if (!a) continue; const px = a.x - a.nx * set, pz = a.z - a.nz * set; if (!surf(px - a.nx * .3, pz - a.nz * .3) || !surf(px, pz) && set > .6 || inBld(px, pz) || wall(px, pz) < r + gap || !free(px, pz, r) || railAt(px, pz) < 1.75 + r || inLane(px, pz, r)) continue; const q = kerbAt(px, pz); if (q.d < Math.min(set, r + .15) - .06) continue; return { x: px, z: pz, y: gy(px, pz), yaw: Math.atan2(a.nx, a.nz), nx: a.nx, nz: a.nz, s: g.s + o, P }; }
       return null;
     };

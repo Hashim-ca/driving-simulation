@@ -1,0 +1,82 @@
+# How the car drives: numbers behind src/car.js, src/road.js and the camera
+
+Collected 2026-12-24. Continues `out_sportscar.md` (engine, gearbox) and `out_widebody.md` (chassis, tyres, air). Kinds of number: **P** published by the maker, **M** measured by a road tester or in a study, **R** second hand, **E** assumed by us.
+
+## Which car it stands for
+The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its engine, gears, brakes, weight and road-test times. Track, tyres and wing are of GT class, so it corners a little harder than that car and less than a GT3 on track-day tyres. The four-wheel-driven Turbo S (0-60 in 2.4 s, 1.12 g, 93 ft from 60 mph [1]) is only the yardstick for what is possible.
+
+## New facts
+| | value | kind | source |
+|---|---|---|---|
+| Turbo S 992.2: 0-30, 0-60, quarter mile, 60-0, skidpad, weight | 1.2 s, 2.4 s, 10.1 s at 135.8 mph, 93 ft, 1.12 g, 3,858 lb | M | [1] |
+| GT3 Touring 992.2: skidpad, first and fifth lap; which end lets go first | 1.23 g, 1.17 g; the front | M | [2] |
+| GTS rolling start 5 to 60 mph; 50 to 70 mph | 3.1 s; 2.5 s | M | [3] |
+| Springs of the 992, front / rear: Carrera; S with sport springs; GTS | 30 / 72; 45 / 125; 63 / 150 N/mm (at the spring, not at the wheel) | R (owners) | [4] |
+| Roll the maker aims at with active anti-roll bars | 1.5 degrees per g | R | [5] |
+| Shift time of the GT gearbox | "less than 100 ms" | R | [6] |
+| Full boost after | 0.8 s; the older car took over 3 s | R | [7] |
+| Yaw inertia of cars of 1.5 to 1.66 t | 2,241 and 2,400 kg m2 | M | [8][9] |
+| Side stiffness of the axles of a 1,659 kg sports coupe | 225 and 250 kN/rad | M | [9] |
+| Grip lost per degree of tread heat past the best (drift car) | 0.004 | M | [8] |
+| Step of the wheel, a heavy car with four-wheel steering | turning rate there in 0.14 to 0.17 s, 2 to 5 % past; without 0.11 to 0.12 s, 3 to 13 % | simulated | [10] |
+| Roughness of a road that still counts as acceptable | 1.5 to 2.7 m/km | P (road office) | [11] |
+
+## What testers say it feels like, and where that sits in the game (in our words)
+- The nose of the current car bites and hardly runs wide; it turns in keenly on track [7][12]. In the game the front wheels run 0.03 s ahead of a moving thumb.
+- Out of a bend the rear tyres hook up and throw it forward [13]. In the game grip returns at once after a slide, and the battery adds up to 16 % for about a second.
+- With the instant torque the tail is balanced and caught with the gas more than with the wheel [7]. In the game the thumb sets the angle and the front wheels find the counter-steer themselves.
+- The body settles quickly and leans on its outer tyres [13]; the ride is firm and reports every flaw of the road [7]. In the game: softer springs than before, one swing past and done, and a road with flaws.
+- Off the line at full power the rear tyres scrabble before they bite [7][14].
+
+## Real, before, now
+`node tests/dynamics.js` prints the last two columns (before: version 30db742).
+
+| | road | before | now |
+|---|---|---|---|
+| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s |
+| 0-200 km/h | 9.7 s | 9.46 s | 9.32 s |
+| Quarter mile | 10.6 to 10.7 s | 10.77 s | 10.65 s |
+| 60-0 mph | 28.3 to 31.4 m | 30.1 m | 30.1 m |
+| Skidpad | 1.07 to 1.23 g | 1.14 g | 1.13 g |
+| Pedal down at a stand: 0.9 g after | not published | 0.47 s | 0.23 s |
+| Most wheelspin off the line | seen by every tester | 2.1 m/s | 4.2 m/s |
+| Shift 2 to 3 under power: push before, least, most, after | short gap, then a shove | .79 .46 .62 .62 g | .79 .24 .82 .61 g |
+| Step of the wheel at 45 mph: turning rate there after; past it by | 0.11 to 0.17 s; 3 to 13 % | 0.16 s; 0 % | 0.12 s; 4 % |
+| Brake and thumb together at 45 mph: tail comes round | clearly felt | 0.5 deg | 6 deg |
+| Flick of the thumb at 40 mph without gas: tail swings out | the classic of this layout | 3 deg | 11 deg |
+| Lift off at 45 / 70 mph near the limit | felt | 2.8 / 5.9 deg | 2.4 / 5.6 deg |
+| Drift held at 30 mph; counter-steer | 28 and 15 deg (test car) | 32 and 10 deg | 30 and 17 deg |
+| Right angle at 35 mph with the Drift button: room needed ahead | | 25 m | 22 m |
+| Thumb let go in a drift: straight after; faster after 1 s by | | 0.76 s; 2 mph | 0.57 s; 9 mph |
+| Roll | 1.5 deg/g with active bars, more without | 1.7 deg/g | 2.0 deg/g |
+| Dive, squat | not published | 1.9, 1.6 deg | 2.2, 2.0 deg |
+| Load of a front wheel on worn asphalt at 30 mph varies by | | 0 % | 10 % |
+
+## The road under each wheel (src/road.js)
+Asphalt: noise with waves from 8 m to half a metre, each half as long one lower by the root of two, as the road standard ISO 8608 describes roads; its strength lies about where a worn city street does (E). On top the patches, covers, seams, concrete slabs, setts and rails that ground.js draws, at the same spots, with heights that are assumed: patches 2 to 13 mm sunk or up to 8 mm proud, covers up to 20 mm sunk, plates 16 mm proud, rail grooves 9 mm. Steel has a fifth less grip.
+
+## The camera
+It hangs on three springs: distance (follows the push, so the car first runs away from it), height (a kerb lifts the car, not the picture) and a small nod (what the front wheels run over: about one pixel at 30 mph, five at a sharp edge). It looks a little further into a bend and sits 13 cm lower at speed. All of it is off for people who asked their phone for less movement.
+
+## Not physical on purpose
+- In a slide that was asked for, the thumb sets the angle; the front wheels steer against it by themselves, at most 5.5 rad/s. The Drift button also gives a tenth more grip and, above 20 mph, starts with a dab of the brake, so that the slide fits into a crossing.
+- Braking and turning together, the rear tyres let go of up to 30 % until the tail is out by some 8 degrees, and the brakes keep 60 % of their force.
+- A flick from one side to the other within 0.45 s above 25 mph starts a slide without any button; off the gas it ends by itself.
+- The push out of a slide.
+
+## Sources
+Read 2026-12-24, some as copies stored earlier.
+1. Edmunds, 2026 911 Turbo S tested: https://www.edmunds.com/car-news/2026-porsche-911-turbo-s-track-tested.html
+2. Edmunds, 2026 GT3 Touring tested: https://www.edmunds.com/car-news/2026-porsche-gt3-touring-track-tested.html
+3. Car and Driver test of the GTS, reprinted: https://www.aol.com/articles/tested-porsche-911-carrera-gts-130000143.html
+4. Rennlist, owners on spring rates: https://rennlist.com/forums/992/1296118-bilstein-evo-se-5.html
+5. Motor1, 2026 911 Turbo S: https://www.motor1.com/reviews/776934/2026-porsche-911-turbo-review/
+6. Rennlist on the GT gearbox: https://rennlist.com/forums/991-gt3-gt3rs-and-911r/861154-pdk-s-vs-pdk.html
+7. Evo, Carrera GTS: https://www.evo.co.uk/porsche/911/206942/porsche-911-carrera-gts-t-hybrid-2024-review-the-best-992-carrera-of-all
+8. Drifting with a model of tyre heat, 2024: https://arxiv.org/pdf/2407.12989
+9. Stanford, speed control at the limit, 2018: https://ddl.stanford.edu/sites/g/files/sbiybj25996/files/media/file/laurense2018_speed_control_for_robust_path-tracking_for_automated_vehicles_at_the_tire-road_friction_limit_0.pdf
+10. Bertoli and Rossi, rear steering, Politecnico di Milano: https://www.politesi.polimi.it/retrieve/93f6b0d3-211e-4dbc-8572-ee7188d904f9/Ealuation%20of%20Active%20Rear%20Steering%20through%20Multi-Body%20Simulation%20-%20G.%20Bertoli%20M.%20Rossi.pdf
+11. Wikipedia, international roughness index: https://en.wikipedia.org/wiki/International_roughness_index
+12. AutoZine on the 992: https://autozine.org/Archive/Porsche/new/992_Carrera.html
+13. Evo, 992 ride and handling: https://www.evo.co.uk/porsche/911/22154/porsche-911-9921-2018-2024-the-911-of-the-digital-age/ride-and-handling
+14. Porsche Club GB, first drive of the GTS: https://www.porscheclubgb.com/News-and-Events/News/2025/June/First-drive-in-the-992-2-GTS
