@@ -21,6 +21,7 @@
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `unpack.js` | Turns the packed model files back into `.glb` |
 | `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |
+| `shaders.js` | Begins all shader programs as soon as the engine stands, from their finished texts in `shaders.json` (`npm run shaders` renews it); programs with the same text are made once |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_drive.md` and `data/out_widebody.md`; `node tests/endure.js` drives it wildly for twenty minutes |
 | `road.js` | What lies in the road under each wheel: worn asphalt, patches, covers, slabs, rails, in millimetres. Felt, not seen |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
