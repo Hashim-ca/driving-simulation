@@ -302,11 +302,11 @@ const Tex = { full: false };
   // Here and there a stone is gone, and drops of oil and trodden gum have left round dark spots
   const roadTex = () => {
     const n = 1024, M = n - 1, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), mid = field(256, 32, 3, .6), w = white();
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = .56 + m * .05 + q * .12; h[i] = q * .25; gl[i] = 66 + m * 16; }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = .60 + m * .05 + q * .14; h[i] = q * .25; gl[i] = 66 + m * 16; }
     const stone = (X, Y, r, v, top) => { const R = Math.ceil(r + .5), x0 = Math.floor(X), y0 = Math.floor(Y), e = 1 / (r * r), g = rr(.7, 1.3); for (let y = y0 - R; y <= y0 + R; y++) for (let x = x0 - R; x <= x0 + R; x++) { const dx = x + .5 - X, dy = y + .5 - Y, q = (dx * dx * g + dy * dy / g) * e; if (q > 1.2) continue; const k = (y & M) * n + (x & M), t = q < .6 ? 1 : (1.2 - q) / .6; if (top - q * .5 < h[k] - .3) continue; l[k] += (v - l[k]) * t; h[k] = top - q * .55; gl[k] = 84 + 22 * v; } };
-    const shade = () => { const t = rand(); return t < .065 ? rr(1.75, 2.5) : t < .17 ? rr(.42, .60) : t < .55 ? rr(.80, 1.05) : rr(1.05, 1.45); };
+    const shade = () => { const t = rand(); return t < .045 ? rr(1.7, 2.4) : t < .16 ? rr(.45, .62) : t < .60 ? rr(.78, 1.02) : rr(1.02, 1.36); };
     for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (rand() < .62) stone(i + rand() * 2, j + rand() * 2, rr(.55, 1.05), shade(), .7);
-    for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) if (rand() < .34) stone(i + rand() * 4, j + rand() * 4, rr(1.15, 2.1), shade(), 1);
+    for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) if (rand() < .26) stone(i + rand() * 4, j + rand() * 4, rr(1, 1.75), shade(), 1);
     for (let s = 0; s < 900; s++) stone(rand() * n, rand() * n, rr(.8, 1.9), .34, -.4); // holes
     for (let s = 0; s < 92; s++) { const X = rand() * n, Y = rand() * n, r = rand() < .75 ? rr(1.6, 3.6) : rr(3.6, 8), a = rr(.35, .75), R = Math.ceil(r * 1.4), f = rr(.7, 1); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j / f) / r + mid[((Y + j) & 255) * 256 + ((X + i) & 255)] * .3; if (q > 1.2) continue; const k = (Y + j & M) * n + (X + i & M), t = a * Math.min(1, (1.2 - q) * 2.5); l[k] *= 1 - t * .72; gl[k] += 30 * t; h[k] += (.5 - h[k]) * t * .6; } }
     return pack(n, l, h, 34, gl, 'road');
