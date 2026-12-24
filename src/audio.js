@@ -178,10 +178,10 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   }
   // What the exhaust makes of a puff, as an echo of 45 ms, one channel for each bank: the resonances of silencer and tailpipe one after the other, and the open end, which sends every puff back
   // upside down. They stand still while the revs run through them, and the two pipes are not alike: that is what keeps the note alive on the way up.
-  const PIPE = [[95, 1.5, .5], [165, 2, -.30], [240, 2, .6], [345, 2.4, -.22], [480, 2.4, 1], [700, 2.6, .4], [930, 2.8, 1.1], [1350, 2.4, -.25], [1900, 2, .8], [2900, 2, .5]]; // Hz, sharpness, how much is added
+  const PIPE = [[95, 1.5, .5], [165, 2, -.30], [240, 2, .6], [345, 2.4, -.22], [480, 2.4, 1], [700, 2.6, .4], [930, 2.8, 1.1], [1350, 2.4, -.25], [1900, 1.8, 1.2], [3000, 1.8, 1.0]]; // Hz, sharpness, how much is added
   function pipes() {
     const sr = A.sampleRate, L = Math.round(sr * .045), ir = A.createBuffer(2, L, sr);
-    for (const c of [0, 1]) { const d = ir.getChannelData(c), F = PIPE.map(([f, q, g], k) => [bq('bp', f * (c ? 1.05 + .03 * (k % 3) : 1), q, sr), g * (c && k % 2 ? .7 : 1)]), hp = bq('hp', 62, .7, sr), lp = bq('lp', 4200, .6, sr), T = Math.round(sr * (c ? .0043 : .0059)), e = new Float32Array(L);
+    for (const c of [0, 1]) { const d = ir.getChannelData(c), F = PIPE.map(([f, q, g], k) => [bq('bp', f * (c ? 1.05 + .03 * (k % 3) : 1), q, sr), g * (c && k % 2 ? .7 : 1)]), hp = bq('hp', 62, .7, sr), lp = bq('lp', 5200, .6, sr), T = Math.round(sr * (c ? .0043 : .0059)), e = new Float32Array(L);
       for (let i = 0; i < L; i++) { let v = lp(hp(i ? 0 : 1)); for (const [f, g] of F) v += g * f(v); e[i] = v; d[i] = (v - (i >= T ? .24 * e[i - T] : 0)) * Math.min(1, (L - i) / (sr * .008)); } }
     const v = A.createConvolver(); v.normalize = false; v.buffer = ir; return v;
   }
@@ -283,7 +283,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
         const share = (list, k0, amt) => { let i = 0; while (i < list.length - 2 && rpm > list[i + 1]) i++; const x = clamp(Math.log(rpm / list[i]) / Math.log(list[i + 1] / list[i]), 0, 1); for (let k = 0; k < list.length; k++) set(n.six.v[k0 + k].w, amt * (k === i ? 1 - x : k === i + 1 ? x : 0), .025); };
         share(ON, 0, pull); share(OFF, 4, (1 - pull) * .9);
         // loudness climbs all the way to the red line, and with the pedal: that is what makes one want to pull through
-        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-13.5 + 8 * Math.pow(re, .8) + lq * (4 + 5 * re)) / 20) * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
+        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-15.5 + 8 * Math.pow(re, .8) + lq * (4 + 4.5 * re)) / 20) * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
         const dr = .16 + lq * (.16 + .44 * hi); set(n.exP, dr, .04); set(n.exQ, .30 / Math.pow(dr, .72), .04); // the harder it works the more it overdrives, at about the same loudness
         set(n.exF, (E.inside ? .40 : E.front ? .6 : 1) * (cut ? .35 : 1) * (1900 + 1500 * hi + lq * (2600 + 5200 * hi)), cut ? .01 : .04);
         const howl = Math.pow(mix(rpm, 1800, 6600), 1.2) * Math.pow(lq, 1.2); set(n.inV, howl * 1.1 * (E.inside ? 1.15 : 1) * (cut ? .15 : 1), cut ? .008 : .05); set(n.inF, 300 + 430 * mix(rpm, 2300, 7200), .05);
