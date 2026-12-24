@@ -217,11 +217,11 @@ class Car {
     const as = Math.abs(sp), tread = as + this.over * this.play, K = FINAL * 9.549 / ROLL, at = n => tread * GEARS[n - 1] * K; /* in a slide the gear is chosen for the wheels, which run faster than the road */ this.cut -= dt; this.hold -= dt; this.keep = this.br > .4 ? 1.2 : Math.max(0, (this.keep || 0) - dt); let n = this.cog;
     this.wish += (go - this.wish) * Math.min(1, dt * (go > this.wish ? 30 : go > .05 ? 1.1 : .8)); const w = Math.max(this.wish, go), floor = go > .97, alert = this.keep > 0 && t < .5, soft = this.br > .05, slides = this.play > .1 || this.deep > .05; // a slide lives in second gear; first is for the way out of it
     if (t > .35) this.pull = Math.min(1, this.pull + dt * 2); else if (t < .12 && this.pull > 0) { if (this.pull > .3) this.hold = Math.max(this.hold, 1.3); this.pull = 0; } if (t > .6) this.hold = Math.min(this.hold, .28);
-    this.soon = false; const up = alert ? 5200 : readoff(UP, w), low = alert ? 2100 : soft ? 1450 : readoff(LOW, Math.min(go, w));
+    this.soon = false; const up = alert ? 5200 : readoff(UP, w), low = this.br > .4 ? 2100 : soft ? 1450 : readoff(LOW, Math.min(go, w));
     if (this.on && this.hold <= 0) {
-      if (n < 8 && (at(n) > up || n === 1 && this.deep > .3 && at(2) > 2000) && at(n + 1) > 1150) n++;
+      if (n < 8 && (at(n) > (Math.abs(this.gLat) > .5 ? Math.max(up, 6700) : up) /* no shift up in the middle of a fast bend */ || n === 1 && this.deep > .3 && at(2) > 2000) && at(n + 1) > 1150) n++;
       else if (n > 1 && floor) { let k = n; while (k > 1 && at(k - 1) < (k === 2 ? this.play < .35 && this.deep < .1 && (this.most > .3 || this.surge > .4) ? 5900 : slides ? 0 : 4400 : 5600)) k--; n = n - k > 3 ? k + 1 : k; }
-      else if (n > 1 && at(n) < (n === 2 && !alert ? Math.max(800, low - 350) : low) * (this.way < 0 && this.hold > -1.5 ? .85 : 1) && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) { n--; if (go > .5) while (n > 1 && at(n) < low && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) n--; }
+      else if (n > 1 && at(n) < (n === 2 && this.br <= .4 ? Math.max(800, low - 350) : low) * (this.way < 0 && this.hold > -1.5 ? .85 : 1) && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) { n--; if (go > .5) while (n > 1 && at(n) < low && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) n--; }
       if (n !== this.cog) { const d = Math.abs(n - this.cog); this.shift++; this.way = n > this.cog ? 1 : -1; this.hard = Math.max(0, Math.min(1, (go - .2) / .6)); this.kick = Math.max(0, Math.min(1, (go - .3) / .6)) * Math.min(1, Math.max(this.rpm, at(n)) / 5500); this.cut = this.way > 0 ? .045 : .08 + .02 * d; this.hold = this.way > 0 ? (go > .9 ? .28 : .8) : floor ? .14 : go > .3 ? .5 : .22; this.cog = n; }
     }
     if (as < .3) this.cog = 1;
