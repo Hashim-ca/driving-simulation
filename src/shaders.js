@@ -73,7 +73,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
   }
 
   Shaders.early = function* () {
-    while (!D) { if (none || lost || free) return; yield 2; } const par = !!dev.extParallelShaderCompile, bit = Math.min(innerWidth, innerHeight) < 620 ? 1 : 4 /* phone or big screen, as in main.js */; lost = false;
+    while (!D) { if (none || lost || free) return; yield 2; } const par = !!dev.extParallelShaderCompile, bit = Math.min(innerWidth, innerHeight) < 620 ? 1 : 2 /* phone or big screen, as in main.js */; lost = false;
     const pipes = new Map(); for (const p of D.pipes) if (p[0] & bit) pipes.has(p[1]) ? pipes.get(p[1]).push(p) : pipes.set(p[1], [p]); const vs = new Map(), fs = new Map(), todo = D.progs.map((q, i) => ({ q, i })).filter(e => e.q[0] & bit), sent = [];
     let room = 6, rest = 0, gap = 24, mark = null; const apple = /Apple/.test(navigator.vendor); /* in Safari even a fence is a question that waits, so there the clock decides */ const now = () => performance.now(), over = () => lost || !D || free;
     for (let at = 0; at < todo.length || sent.length;) {

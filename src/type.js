@@ -1,7 +1,7 @@
 // Lettering: the typefaces, and how signs in the city are lettered. Loaded first, so that the font files come in beside the map.
 // Every name is ordinary lettering chosen by the kind of shop and its name, never a company's own logo, wordmark or typeface.
 // window.FONTS: a promise that main.js waits for before anything is painted. It never fails; without the files the fallbacks are used.
-const Type = { base: "" }; window.Type = Type;
+const Type = { base: window.BASE || "", faces: [] }; window.Type = Type; // BASE: set in a worker (builder.js), whose own address leads nowhere
 {
   // short key: [file, family, weight, fallback]. Letters are sized by the height of their capitals, not by the font's own body size
   const FACE = {
@@ -10,7 +10,7 @@ const Type = { base: "" }; window.Type = Type;
     ca: ['libre-caslon', 'Libre Caslon Text', 700, 'Georgia,serif'], ci: ['cinzel', 'Cinzel', 600, 'Georgia,serif'], ye: ['yellowtail', 'Yellowtail', 400, 'Brush Script MT,cursive'], tn: ['tilt-neon', 'Tilt Neon', 400, 'Avenir Next,sans-serif'],
     fd: ['fredoka', 'Fredoka', 600, 'Arial Rounded MT Bold,sans-serif'], dm: ['dm-mono', 'DM Mono', 500, 'Menlo,Courier New,monospace'], cb: ['caveat-brush', 'Caveat Brush', 400, 'Marker Felt,cursive'], ov: ['overpass-700', 'Overpass', 700, 'Highway Gothic,Arial,sans-serif'], ox: ['overpass-800', 'Overpass', 800, 'Highway Gothic,Arial,sans-serif']
   };
-  { const all = Object.values(FACE).map(([file, family, weight]) => { try { const f = new FontFace(family, `url(${Type.base}media/fonts/${file}.woff2) format("woff2")`, { weight: String(weight) }); document.fonts.add(f); return f.load().catch(e => console.warn('font', file, e.message)); } catch { return 0; } }); window.FONTS = Promise.race([Promise.all(all), new Promise(r => setTimeout(r, 9000))]); }
+  { const all = Object.values(FACE).map(([file, family, weight]) => { try { const f = new FontFace(family, `url(${Type.base}media/fonts/${file}.woff2) format("woff2")`, { weight: String(weight) }); document.fonts.add(f); Type.faces.push(f); return f.load().catch(e => console.warn('font', file, e.message)); } catch { return 0; } }); window.FONTS = Promise.race([Promise.all(all), new Promise(r => setTimeout(r, 9000))]); }
   const css = (f, px) => `${FACE[f][2]} ${px}px "${FACE[f][1]}",${FACE[f][3]}`, tall = {};
   const cap = f => { if (tall[f]) return tall[f]; const g = document.createElement('canvas').getContext('2d'); g.font = css(f, 200); const h = +g.measureText('H').actualBoundingBoxAscent; return tall[f] = (h > 40 ? h : 140) / 200; }; // height of a capital for a body size of 1
   Type.css = css; Type.cap = cap; Type.px = (f, c) => c / cap(f);

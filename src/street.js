@@ -16,9 +16,19 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
   const LC = { g: [2, 150, 62], y: [185, 72, 2], r: [135, 2, 1], w: [150, 165, 185], h: [170, 32, 2], c: [170, 32, 2] }; // linear values for the unlit lamp material
   const TAU = Math.PI * 2;
 
+  const cells = (s, m = new Map()) => { return { m, add(x0, z0, x1, z1, v) { for (let i = Math.floor(x0 / s); i <= Math.floor(x1 / s); i++) for (let j = Math.floor(z0 / s); j <= Math.floor(z1 / s); j++) { const k = i * 4096 + j; m.has(k) ? m.get(k).push(v) : m.set(k, [v]); } }, at(x, z) { return m.get(Math.floor(x / s) * 4096 + Math.floor(z / s)) || []; } }; };
+  const C = v => v / 100; const inTri = (V, a, b, c, x, z) => { const X = i => C(V[i * 2]), Z = i => C(V[i * 2 + 1]), f = (p, q) => (X(q) - X(p)) * (z - Z(p)) - (Z(q) - Z(p)) * (x - X(p)), s = f(a, b), t = f(b, c), u = f(c, a); return (s >= 0 && t >= 0 && u >= 0) || (s <= 0 && t <= 0 && u <= 0); };
+  // what the game goes on asking: is this inside a house, and where is the nearest kerb. Out here, so that they keep nothing but these maps
+  let maps; const ask = () => {
+    const BG = cells(24, maps.houses), KG = maps.kerbs && cells(6, maps.kerbs);
+    Street.inBld = (x, z) => BG.at(x, z).some(([V, I, x0, x1, z0, z1]) => { if (x < x0 || x > x1 || z < z0 || z > z1) return false; for (let i = 0; i < I.length; i += 3) if (inTri(V, I[i], I[i + 1], I[i + 2], x, z)) return true; return false; });
+    if (KG) Street.kerbAt = (x, z, isl = 1) => { let b = null, bd = 1e9; for (const k of KG.at(x, z)) { if (!isl && k.P.isl) continue; const t = Math.max(0, Math.min(1, ((x - k.x1) * (k.x2 - k.x1) + (z - k.z1) * (k.z2 - k.z1)) / (k.l * k.l))), px = k.x1 + (k.x2 - k.x1) * t, pz = k.z1 + (k.z2 - k.z1) * t, D = Math.hypot(x - px, z - pz); if (D < bd) { bd = D; b = { k, t, x: px, z: pz, nx: k.nx, nz: k.nz, d: D, s: k.P.s[k.i] + t * k.l }; } } return b; };
+  };
+  Street.save = () => ({ houses: maps.houses, kerbs: maps.kerbs, track: Street.track, ramps: Street.ramps }); Street.load = o => { maps = o; Street.track = o.track; Street.ramps = o.ramps; ask(); }; // handing over from the other processor, see City.save
+
   Street.build = function* (d, kit) { // a generator, see City.steps
     const { buf, box, cyl, shade, H, rand, addPost, addSeg, addText, Buf } = kit;
-    const h = City.h, surf = City.surf, C = v => v / 100, pr = d.pr;
+    const h = City.h, surf = City.surf, pr = d.pr;
     const gy = (x, z) => { // sidewalk surface as drawn. The map of what is kerbed is half a metre coarse: right at a kerb the pavement counts, a post well out on the carriageway stands on the road
       if (City.kerbed(x, z)) return City.ground(x, z); const k = Street.kerbAt && Street.kerbAt(x, z); return Ground.height(x, z) + (k ? k.d < 1 && (x - k.x) * k.nx + (z - k.z) * k.nz <= .06 : surf(x, z)) * .15; };
     const GALV = H('#8f9598'), DARK = H('#34393c'), BLACK = H('#17191a'), BLUE = H('#4a6a80'), POWDER = H('#486a80'), SLATE = H('#364d5c'), blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
@@ -42,10 +52,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const ccw = pts => { let s = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; s += p[0] * q[1] - q[0] * p[1]; }); return s > 0 ? pts.reverse() : pts; };
 
     // ---------- lookups: buildings, kerbs, things already standing
-    const cells = (s) => { const m = new Map(); return { add(x0, z0, x1, z1, v) { for (let i = Math.floor(x0 / s); i <= Math.floor(x1 / s); i++) for (let j = Math.floor(z0 / s); j <= Math.floor(z1 / s); j++) { const k = i * 4096 + j; m.has(k) ? m.get(k).push(v) : m.set(k, [v]); } }, at(x, z) { return m.get(Math.floor(x / s) * 4096 + Math.floor(z / s)) || []; } }; };
     const BG = cells(24); for (const b of d.b) { const r = b[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, C(r[i])); x1 = Math.max(x1, C(r[i])); z0 = Math.min(z0, C(r[i + 1])); z1 = Math.max(z1, C(r[i + 1])); } BG.add(x0 - 1, z0 - 1, x1 + 1, z1 + 1, [b[0], b[1], x0, x1, z0, z1]); }
-    const inTri = (V, a, b, c, x, z) => { const X = i => C(V[i * 2]), Z = i => C(V[i * 2 + 1]), f = (p, q) => (X(q) - X(p)) * (z - Z(p)) - (Z(q) - Z(p)) * (x - X(p)), s = f(a, b), t = f(b, c), u = f(c, a); return (s >= 0 && t >= 0 && u >= 0) || (s <= 0 && t <= 0 && u <= 0); };
-    const inBld = Street.inBld = (x, z) => BG.at(x, z).some(([V, I, x0, x1, z0, z1]) => { if (x < x0 || x > x1 || z < z0 || z > z1) return false; for (let i = 0; i < I.length; i += 3) if (inTri(V, I[i], I[i + 1], I[i + 2], x, z)) return true; return false; });
+    maps = { houses: BG.m, kerbs: null }; ask(); const inBld = Street.inBld;
     const wall = (x, z) => { let m = 9; City.near(x, z, ([a, b, c, e]) => { const ex = c - a, ez = e - b, u = Math.max(0, Math.min(1, ((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1))); m = Math.min(m, Math.hypot(x - a - ex * u, z - b - ez * u)); }); return m; };
 
     const KG = cells(6), polys = [];
@@ -58,7 +66,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       }
     }
     // nearest kerb: point on it, normal toward the road, signed distance behind it
-    const kerbAt = Street.kerbAt = (x, z, isl = 1) => { let b = null, bd = 1e9; for (const k of KG.at(x, z)) { if (!isl && k.P.isl) continue; const t = Math.max(0, Math.min(1, ((x - k.x1) * (k.x2 - k.x1) + (z - k.z1) * (k.z2 - k.z1)) / (k.l * k.l))), px = k.x1 + (k.x2 - k.x1) * t, pz = k.z1 + (k.z2 - k.z1) * t, D = Math.hypot(x - px, z - pz); if (D < bd) { bd = D; b = { k, t, x: px, z: pz, nx: k.nx, nz: k.nz, d: D, s: k.P.s[k.i] + t * k.l }; } } return b; };
+    maps.kerbs = KG.m; ask(); const kerbAt = Street.kerbAt;
     const kerbFar = (x, z) => { let b = null, bd = 60; for (const P of polys) if (!P.isl && x > P.b[0] - bd && x < P.b[1] + bd && z > P.b[2] - bd && z < P.b[3] + bd) for (const k of P.k) { if (!k) continue; const t = Math.max(0, Math.min(1, ((x - k.x1) * (k.x2 - k.x1) + (z - k.z1) * (k.z2 - k.z1)) / (k.l * k.l))), D = Math.hypot(x - k.x1 - (k.x2 - k.x1) * t, z - k.z1 - (k.z2 - k.z1) * t); if (D < bd) { bd = D; b = [k.x1 + (k.x2 - k.x1) * t, k.z1 + (k.z2 - k.z1) * t]; } } return b; };
     const along = (P, s) => { const L = P.s[P.s.length - 1]; s = ((s % L) + L) % L; let a = 0, b = P.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; P.s[m] <= s ? a = m : b = m; } const l = P.s[b] - P.s[a] || 1, t = (s - P.s[a]) / l, k = P.k[a]; return k && { x: P.x[a] + (P.x[b] - P.x[a]) * t, z: P.z[a] + (P.z[b] - P.z[a]) * t, nx: k.nx, nz: k.nz, end: P.s[b], k }; };
 

@@ -3,14 +3,14 @@
 
     python3 scripts/shaders.py [DIST]     after "npm run build"; DIST: a built game (default dist/)
 
-Run it again after any change to a shader. A stale file does no harm: what the engine asks for is compared letter by letter, and anything that is not in the
+scripts/build.mjs runs it by itself when the shaders have changed (MARK: their fingerprint). A stale file does no harm: what the engine asks for is compared letter by letter, and anything that is not in the
 file is made the old way, only later. tests/shaders.py tells whether the file is up to date.
 """
 import sys, os, re, json, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
-KINDS = {'phone_apple': (IPHONE, 390, 844, 3, True), 'phone': (None, 390, 844, 3, True), 'big_apple': ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 1280, 720, 1, False), 'big': (None, 1280, 720, 1, False)}
+KINDS = {'phone': (IPHONE, 390, 844, 3, True), 'big': (None, 1280, 720, 1, False)}  # their texts are the same but for what the device can do; a big screen draws five things more
 JS = r"""
 window.NOSHADERS = 1; if (/iPhone/.test(navigator.userAgent)) { const e = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return /texture_float_linear|blend_func_extended/.test(n) ? null : e.call(this, n); }; } // the game must not use the old file while the new one is made
 window.REC = { progs: [], pipes: [], seen: new Set() };
@@ -83,7 +83,7 @@ def pack(got):
     return {'lines': lines, 'texts': texts, 'progs': progs, 'pipes': pipes}
 
 if __name__ == '__main__':
-    G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist')); d = pack(G)
+    G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist')); d = {'mark': os.environ.get('MARK', ''), **pack(G)}
     if os.environ.get('RAW'): json.dump(G, open(os.environ['RAW'], 'w'))
     s = json.dumps(d, separators=(',', ':'), ensure_ascii=True); open(os.path.join(ROOT, 'src/shaders.json'), 'w').write(s)
     import gzip; print('src/shaders.json', len(s), 'bytes,', len(gzip.compress(s.encode(), 9)), 'gzip;', len(d['progs']), 'programs,', len(d['pipes']), 'pipelines,', len(d['texts']), 'texts')
