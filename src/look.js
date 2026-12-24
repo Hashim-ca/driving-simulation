@@ -67,7 +67,7 @@ const Look = {}; window.Look = Look;
       // tread: two pairs of grooves along it, sipes across it that lean to the shoulder
       float d = min(abs(abs(vWh.x) - 0.23 * lk_size.y), abs(abs(vWh.x) - 0.60 * lk_size.y)), g = (1.0 - smoothstep(0.0048 - wx, 0.0048 + wx, d)) * min(1.0, 0.006 / wx);
       float t = fract(a * 9.5493 + u * u * 1.2 + 0.25 * sign(vWh.x)), wt = px + 0.0002, s = (1.0 - smoothstep(0.0020 - wt, 0.0020 + wt, (0.5 - abs(t - 0.5)) * 0.036)) * min(1.0, 0.0022 / wt) * mix(0.35, 1.0, step(0.62, u)) * (1.0 - b);
-      vec3 tread = mix(vec3(0.037, 0.035, 0.032), vec3(0.025, 0.0245, 0.024), lk_size.w) * (1.0 - 0.80 * max(g, s * step(u, 0.97)));
+      vec3 tread = mix(vec3(0.0300, 0.0288, 0.0272), vec3(0.0225, 0.0220, 0.0216), lk_size.w) * (1.0 - 0.80 * max(g, s * step(u, 0.97)));
       // wall: a serrated band under the shoulder, raised marks in two arcs, a ridge over the rim
       float fine = min(1.0, 0.004 / px), m = a * 27.0, k = fract(sin(floor(m) * 12.9898) * 43758.5453), arc = smoothstep(0.35, 0.45, abs(sin(a)));
       float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * smoothstep(1.0, 1.0 - 7.0 * px, fract(m)) * smoothstep(0.856, 0.860, q) * smoothstep(0.898, 0.894, q) * arc;

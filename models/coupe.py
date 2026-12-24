@@ -36,7 +36,7 @@ class Shell:
     def __init__(s):
         c = _crv
         # flank of the slim shell: half width at the shoulder line, height of that line, how it leans in above, how it tucks in below
-        s.wm = c((2.3, .800), (1.75, .850), (1.26, .866), (.75, .842), (.25, .828), (-.25, .832), (-.70, .866), (-1.19, .905), (-1.65, .885), (-2.0, .850), (-2.3, .815), g=.13)
+        s.wm = c((2.3, .800), (1.75, .850), (1.26, .866), (.75, .830), (.25, .808), (-.25, .810), (-.70, .854), (-1.19, .905), (-1.65, .885), (-2.0, .850), (-2.3, .815), g=.13)
         s.hs = c((2.3, .560), (1.6, .610), (1.26, .640), (.6, .690), (-.2, .725), (-.8, .752), (-1.4, .745), (-1.9, .690), (-2.3, .665), g=.2)
         s.up = c((2.3, .10), (1.26, .16), (.5, .20), (-.3, .22), (-1.19, .14), (-1.7, .16), (-2.3, .20)); s.up2 = c((2.3, .9), (1.26, 1.3), (.4, 1.4), (-.5, 1.5), (-1.19, 1.5), (-1.8, 2.0), (-2.3, 2.6))
         s.dn = c((2.3, .02), (1.26, .02), (.75, .075), (.2, .100), (-.3, .100), (-.68, .065), (-1.19, .012), (-1.8, .10), (-2.3, .22))
@@ -301,7 +301,7 @@ def coupe(quick=False):
     X, H, _ = k.eye; Af = np.array([.17, 1., .23]); Af /= np.linalg.norm(Af); O = k.front([(X, H)])[0]; RL = .108
     tilt = _frame(O, Af); q = tilt(np.column_stack([np.zeros(56), *(RL * np.stack([np.cos(np.linspace(0, 2 * np.pi, 57)[:-1]), np.sin(np.linspace(0, 2 * np.pi, 57)[:-1])]))])); s.reg('front', q[:, [0, 2]], g, INK, 0, depth=.046, dirn=-Af, wall=INK, on='rt'); eclipse(m, _frame(O - Af * .004, Af), RL * .985, -1, True)
     R_([(-.3, .168), (.505, .168), (.560, .290), (.520, .318), (-.3, .318)], mt, MESH, [0, .02, .03, .02, 0], depth=.120, wall=CARBON)
-    for h in (.218, .268): P, N = s.path('ring', [(0, h), (.522 + (h - .2) * .45, h)], smooth=False); s.bar(g, P, N, .006, .04, -.030, CARBON, ends=False)
+    for h in (.218, .268): P, N = s.path('ring', [(0, h), (.522 + (h - .2) * .45, h)], smooth=False); s.bar(mt, P, N, .006, .04, -.030, CARBON, ends=False)
     R_([(.690, .190), (.985, .205), (.985, .395), (.900, .440), (.735, .420)], mt, MESH, [.02, .03, .03, .03, .03], depth=.095, wall=CARBON)
     for u in (.790, .885): P, N = s.path('ring', [(u, .195), (u + .012, .432)], smooth=False); s.bar(g, P, N, .006, .055, -.020, CARBON)
     R_([(-.3, .05), (-.3, .150), (.62, .150), (1.16, .156), (1.62, .172), (1.62, .05)], g, CARBON, 0)
@@ -472,5 +472,6 @@ def main():
     quick = 'QUICK' in os.environ; m = coupe(quick)
     if not quick:
         W = Mesh(); W.p['wheels'] = [(P + [0, 0, 9.], N, C) for P, N, C in m.p['wheels']]; bake(W, .75, rays=40, reach=.10, even=True); bake(m, .7, rays=40, reach=.55, skip=('glass', 'wheels', 'lamps', 'brake', 'third', 'needle0', 'needle1', 'needle2')); m.p['wheels'] = [(P - [0, 0, 9.], N, C) for P, N, C in W.p['wheels']]
-    dust(m); m.p.setdefault('blade', []).extend((P, N, C * [1, 1, 1, 0] + [0, 0, 0, 26 / 255]) for P, N, C in m.p.pop('third')); os.makedirs(cars.OUT, exist_ok=True); write(m, os.path.join(cars.OUT, 'coupe.glb'), order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'blade', 'neck', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('gloss', 'blade', 'neck'), grain=8192)      # the player's paint is looked at closely: full normals
+    dust(m); m.p['blade'] = [(P, N, C * [1, 1, 1, 0] + [0, 0, 0, 51 / 255]) for P, N, C in m.p['blade']]; m.p['blade'].extend((P, N, C * [1, 1, 1, 0] + [0, 0, 0, 26 / 255]) for P, N, C in m.p.pop('third')); os.makedirs(cars.OUT, exist_ok=True)      # the wing in satin: lacquered it was a white bar of sky across the black car
+    write(m, os.path.join(cars.OUT, 'coupe.glb'), order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'blade', 'neck', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('gloss', 'blade', 'neck'), grain=8192)      # the player's paint is looked at closely: full normals
 if __name__ == '__main__': main()
