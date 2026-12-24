@@ -466,7 +466,7 @@ def hand(s):
     global HANDPIC
     k = 'right' if s == 'R' else 'left'; g, A = GR[k], ARMS[k]; G, T = g['G'], g['T']; lv = GR['lever']
     def seen(P, N, W, X):
-        a = (N * unit(EYE - P)).sum(1); k = ss(-.25, .35, a); d = X @ HD.arm; fg = W[:, 1:16].sum(1) > .5; back = -(N @ (G @ HD.n)); k = np.maximum(k, .55 * ss(-.2, .5, back) * (d < 0)) if s == 'R' else k; k = np.where(W[:, 3] > .5, np.maximum(k, .9), k); return np.clip(.06 + .94 * k * np.where(fg, 1., np.interp(d, (-.03, .03, .16, .22), (.80, .55, .45, .12))), 0, 1)
+        a = (N * unit(EYE - P)).sum(1); k = ss(-.25, .35, a); d = X @ HD.arm; fg = W[:, 1:16].sum(1) > .5; back = -(N @ (G @ HD.n)); k = np.maximum(k, .62 * ss(-.2, .5, back) * (d < 0)); k = np.maximum(k, .85 * np.exp(-(a / .20) ** 2)); th = W[:, 1:4].sum(1) > .5; k = np.where(th, np.maximum(k, .85 * ss(-.5, -.2, a)), k); return np.clip(.06 + .94 * k * np.where(fg & ~th, .72, 1.) * np.where(fg, 1., np.interp(d, (-.03, .03, .16, .22), (.80, .55, .45, .12))), 0, 1)
     M, fine = hd.build(HD, UVH, WIDE, g['a'], A, 6050 if s == 'R' else 5350, seen)
     if HANDPIC is None: HANDPIC = hd.picture(HD, fine, WIDE)
     other = [hd.OPEN, GR['pullr' if s == 'R' else 'pulll']] + ([lv['a']] if s == 'R' else []); qs = [hd.joints(HD, g['a'], o, G, T) for o in other]; P, N, F = M['P'], M['N'], M['F']; piv = qs[0][1]; qs = [q for q, _ in qs]; mid = T + G @ (HD.J['finger3-1'] * .95 + HD.n * .022); top3 = np.argsort(-M['W'][:, 1:16], 1)[:, :3]; w3 = np.take_along_axis(M['W'][:, 1:16], top3, 1); w3 = w3 * (M['W'][:, 1:16].sum(1) / np.maximum(w3.sum(1), 1e-9))[:, None]; m = (lambda P: P * FLIP + MID) if s == 'L' else (lambda P: P); v = FLIP if s == 'L' else 1
