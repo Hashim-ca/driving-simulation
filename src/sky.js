@@ -292,7 +292,7 @@ const Sky = {}; window.Sky = Sky;
   }
 
   // ---------- light from the sky, the lit and shaded walls of a street, and the ground
-  function* environment(app) {
+  Sky.faces = function* () {
     const N = 128, half = pc.FloatPacking.float2Half, dirs = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]], wall = [.40, .36, .31], road = [.17, .165, .155], amb = c => skyLight[c] * .62 + SUNLIGHT[c] * .055, faces = [];
     for (const f of dirs) {
       yield; const a = new Uint16Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -301,6 +301,20 @@ const Sky = {}; window.Sky = Sky;
         const k = (j * N + i) * 4, q3 = shadeTint([0, 1, 2].map(c => Math.min(6, mix(mix(F(c), W(c), g), o[c], t))), 1.1, .85); for (let c = 0; c < 3; c++) a[k + c] = half(q3[c]); a[k + 3] = half(1);
       } faces.push(a);
     }
+    return faces;
+  };
+  // Working it out takes the graphics chip some 60 million looks at the picture and half a dozen shaders of its own, so the finished mirror picture comes with the game:
+  // mirror.json, read back from the chip by scripts/light/mirror.py; run that again after a change here or in the sky (npm test compares). Without the file it is worked out as before.
+  Sky.mirror = undefined; if (typeof fetch === 'function') Light.get('mirror.json').then(d => { Sky.mirror = d || null; }); else Sky.mirror = null;
+  function* baked(app) {
+    while (Sky.mirror === undefined) yield; const M = Sky.mirror, E = pc.ADDRESS_CLAMP_TO_EDGE; Sky.mirror = null; if (!M) return false;
+    const levels = []; for (let L = 0; L < 8; L++) { const n = 128 >> L, a = new Uint8Array(n * n * 24); if (M.d[L]) for (let c = 0; c < 4; c++) yield* Light.plane(Light.bytes(M.d[L][c]), n, n * 6, a, 4, c, 1); levels.push(Array.from({ length: 6 }, (_, f) => a.subarray(n * n * 4 * f, n * n * 4 * (f + 1)))); }
+    const cube = Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'sky mirror', cubemap: true, width: 128, height: 128, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E, levels })); cube.keep = true; app.graphicsDevice.scope.resolve('sky_env').setValue(cube);
+    // the engine must know that there is an atlas, which decides the text of the shaders; none of them looks at it
+    app.scene.envAtlas = new pc.Texture(app.graphicsDevice, { name: 'envAtlas', width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, type: pc.TEXTURETYPE_RGBP, projection: pc.TEXTUREPROJECTION_EQUIRECT, addressU: E, addressV: E, mipmaps: false, levels: [new Uint8Array(64)] }); app.scene.skyboxIntensity = 1; app.scene.exposure = 1; return true;
+  }
+  function* environment(app) {
+    if (yield* baked(app)) return; const N = 128, faces = yield* Sky.faces();
     const t = new pc.Texture(app.graphicsDevice, { name: 'sky', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] }), src = pc.EnvLighting.generateLightingSource(t); yield; const atlas = pc.EnvLighting.generateAtlas(src); src.destroy(); t.destroy(); mirrors(app.graphicsDevice, atlas); app.scene.envAtlas = atlas; app.scene.skyboxIntensity = 1; app.scene.exposure = 1;
   }
 
