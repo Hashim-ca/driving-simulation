@@ -17,4 +17,7 @@ const out=new Map();for(const L of H.values()){if(L.length<2)continue;const G=ne
 const rk=k=>{k=k.replace(/^(buf|bare):/,'');return /^text/.test(k)?3:/^f_.*_(curtain|grid)$|^ground$/.test(k)?2:/^hero|^shop$|^groundb$|^f_.*_(punched|ribbon)$/.test(k)?1:0};
 const bad = [...out].filter(([k, o]) => { const [a, b] = k.split(' @')[0].split(' / '); return o.d < .003 && !/wear|paint/.test(k) && rk(a) === rk(b) && Math.abs(+o.N.split(',')[1]) < .6 && o.a > .1; }).sort((a, b) => b[1].a - a[1].a), area = bad.reduce((s, r) => s + r[1].a, 0), LIMIT = 200; // square metres of wall; what is left are dark roofs and corners nobody can tell apart
 console.log(broken ? 'FAIL' : 'ok  ', 'broken numbers in the city:', broken); console.log(area > LIMIT ? 'FAIL' : 'ok  ', 'walls in one plane with another: ' + area.toFixed(0) + ' square metres in ' + bad.length + ' places, at most ' + LIMIT); if (area > LIMIT) for (const [k, o] of bad.slice(0, 12)) console.log('     ', k, o.a.toFixed(1), 'at', o.m);
-process.exit(broken || area > LIMIT ? 1 : 0);
+// paint.js draws the facades ahead of time, in the order of City.used: they share one row of random numbers
+const want = [...City.used].filter(k => k.startsWith('f_')).map(k => k.slice(2).replace('_', ' ')).join(), P = {}; new Function('window', 'document', 'location', 'console', fs.readFileSync(dir + 'paint.js', 'utf8'))(P, {}, { search: '?page' }, quiet); const list = P.Paint.LIST.filter(a => a[0] === 'facade').map(a => a.slice(1).join(' ')).join(), fits = want === list;
+console.log(fits ? 'ok  ' : 'FAIL', 'the facades paint.js draws ahead are those of the city' + (fits ? '' : ': ' + want + ' / ' + list));
+process.exit(broken || area > LIMIT || !fits ? 1 : 0);
