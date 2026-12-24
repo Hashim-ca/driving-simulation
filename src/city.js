@@ -170,7 +170,7 @@ const City = {};
   };
 
   // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
-  const PARTS = () => ['Road', 'Ground', 'Buildings', 'Shops', 'Tech', 'Lots', 'Street', 'Posters', 'Life', 'Art', 'Ads', 'Plants'].filter(n => window[n] && window[n].save).map(n => [n, window[n]]);
+  const PARTS = () => Object.entries({ Road, Ground, Buildings, Shops, Tech, Lots, Street, Posters, Life, Art, Ads, Plants }).map(q => { if (!q[1].save || !q[1].load) throw new Error(q[0] + ' cannot be handed over'); return q; }); // a file that is missing must stop this, not be left out
   City.save = function* () { // on the other processor: [name, value] one by one, a mesh as soon as it is worked out and before the next, so that little is held twice
     for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
     const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
