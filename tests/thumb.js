@@ -4,12 +4,12 @@ const fs = require('fs'), dir = __dirname + '/../src/', Car = require('../src/ca
 const stub = () => { const f = function () { }, p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () { } : k === 'length' ? 0 : k === 'then' ? undefined : p, apply: () => p, construct: () => p, set: () => true, has: () => true }); return p; }, S = stub();
 const names = [...fs.readFileSync(dir + 'index.html', 'utf8').matchAll(/src="([a-z_]+\.js)"/g)].map(m => m[1]).filter(f => !/^(car|touch|main|sim|textures|sky|water|animals|audio|tech|tech_list|posters|ads|art|edge)\.js$/.test(f)), log = console.warn; console.warn = console.error = () => { };
 const { City, Sim, Road } = new Function('pc', 'document', 'Tex', 'window', 'module', [...names, 'sim.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { City, Sim, Road };')(S, S, S, {}, undefined), d = JSON.parse(fs.readFileSync(dir + 'city.json'));
-{ const l = console.log; console.log = () => { }; City.build(S, d); City.lamps = {}; Sim.init(d, 0, 0); console.log = l; }
+{ const l = console.log; console.log = () => { }; City.build(S, d); City.lamps = {}; Sim.init(d, 0, +process.env.FOLK || 0); console.log = l; }
 const { sin, cos, atan2, atan, abs, min, max, hypot, sign, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), wrap = a => atan2(sin(a), cos(a)), W = 390, H = 844, DT = 1 / 120, CELL = 14;
 const parked = new Map(); for (const s of Sim.standing) if (!Sim.blocks(s.x, s.z, s.yaw, s.type)) { const k = Math.floor(s.x / CELL) * 4096 + Math.floor(s.z / CELL); (parked.get(k) || parked.set(k, []).get(k)).push(s); }
-const others = (x, z, f) => { const a = Math.floor(x / CELL), b = Math.floor(z / CELL); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of parked.get((a + i) * 4096 + b + j) || []) { const w = min(1.3, Sim.halfW(s.type) - .03), l = (Sim.TYPES[s.type] || 4.6) / 2 - w, n = l > 4 ? 7 : l > 2.3 ? 5 : 3; for (let q = 0; q < n; q++) { const o = l * (q / (n - 1) * 2 - 1); f(s.x - sin(s.yaw) * o, s.z - cos(s.yaw) * o, w, 0, 0); } } };
+const others = (x, z, f) => { const a = Math.floor(x / CELL), b = Math.floor(z / CELL); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of parked.get((a + i) * 4096 + b + j) || []) { const w = min(1.3, Sim.halfW(s.type) - .03), l = (Sim.TYPES[s.type] || 4.6) / 2 - w, n = l > 4 ? 7 : l > 2.3 ? 5 : 3; for (let q = 0; q < n; q++) { const o = l * (q / (n - 1) * 2 - 1); f(s.x - sin(s.yaw) * o, s.z - cos(s.yaw) * o, w, 0, 0, s); } } };
 Road.rails(Sim.rails);
-const world = { road: Road, ground: City.ground, surf: City.surf, near: City.near, nearPosts: City.nearPosts, bounds: d.play, others };
+const world = { road: Road, ground: City.ground, surf: City.surf, near: City.near, nearPosts: City.nearPosts, bounds: d.play, others, glass: City.glass };
 const rng = s => { const r = () => (s = s * 48271 % 2147483647) / 2147483647; r.n = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * cos(2 * PI * r()); return r; };
 
 // ---------- routes: lanes and the turns between them as the traffic drives them, turning wherever it can

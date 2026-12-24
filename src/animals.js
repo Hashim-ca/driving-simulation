@@ -151,7 +151,7 @@ const Animals = {}; window.Animals = Animals;
     for (const f of flocks) {
       const r = Math.hypot(f.x - P.x, f.z - P.z); if (r > 105 || (r > 60 && !seen(f.x, f.z, 4))) { const s = flockSpot(f, P, 22, 70, true); if (s) settle(f, s); else if (r > 130) continue; }
       if (!f.up && !f.ledge) { // the car, a walker or a dog too close
-        if (r < 3.2 + vs * .85) flush(f, P, P); else for (const q of Sim.peds) if (q.on && Math.abs(q.x - f.x) < 3 && Math.abs(q.z - f.z) < 3) { for (const b of f.b) { const e = Math.hypot(b.x - q.x, b.z - q.z); if (e < .62 && b.st !== 'wait') { flush(f, P, q); break; } if (e < 1.6 && b.st !== 'fly' && b.st !== 'wait') { b.st = 'walk'; b.t = .8; b.gx = b.x + (b.x - q.x) / e * 1.5; b.gz = b.z + (b.z - q.z) / e * 1.5; b.v = .75; } } if (f.up) break; }
+        if (r < 3.2 + vs * .85) flush(f, P, P); else if (boom.r && Math.hypot(f.x - boom.x, f.z - boom.z) < boom.r) flush(f, P, boom); else for (const q of Sim.peds) if (q.on && Math.abs(q.x - f.x) < 3 && Math.abs(q.z - f.z) < 3) { for (const b of f.b) { const e = Math.hypot(b.x - q.x, b.z - q.z); if (e < .62 && b.st !== 'wait') { flush(f, P, q); break; } if (e < 1.6 && b.st !== 'fly' && b.st !== 'wait') { b.st = 'walk'; b.t = .8; b.gx = b.x + (b.x - q.x) / e * 1.5; b.gz = b.z + (b.z - q.z) / e * 1.5; b.v = .75; } } if (f.up) break; }
         if (!f.up) for (const g of dogs) if (g.vis && Math.hypot(g.x - f.x, g.z - f.z) < 2.6) { flush(f, P, g); break; }
       } else if (f.ledge && !f.up && (f.cool += dt) > f.stay) { f.stay = rng(18, 45); flush(f, P, { x: f.x, z: f.z }); }
       let flying = false;
@@ -272,10 +272,10 @@ const Animals = {}; window.Animals = Animals;
   function dogStep(g, dt, P) {
     const q = g.ped; if (!q || !q.on || q.held) { g.ped = null; g.vis = false; if (g.e.enabled) g.e.enabled = false; adopt(g, P, !g.ever); if (!g.ped) return; g.ever = true; return; }
     if (Math.hypot(q.x - g.px, q.z - g.pz) > 5) { g.px = q.x; g.pz = q.z; g.side = pickSide(q) || g.side; [g.x, g.z] = heel(g, q); g.y = City.ground(g.x, g.z); g.yaw = q.yaw; g.vx = g.vz = 0; g.L = null; } // the walker was moved, out of view
-    const pvx = (q.x - g.px) / Math.max(dt, .001), pvz = (q.z - g.pz) / Math.max(dt, .001), pv = Math.hypot(pvx, pvz); g.px = q.x; g.pz = q.z; const moving = q.st === 'walk' || q.dodge > 0; if ((g.t -= dt) < 0) { g.t = rng(1.2, 2.2); const s = pickSide(q); if (s && moving) g.side = s; }
+    const pvx = (q.x - g.px) / Math.max(dt, .001), pvz = (q.z - g.pz) / Math.max(dt, .001), pv = Math.hypot(pvx, pvz); g.px = q.x; g.pz = q.z; const quick = q.dodge > 0 || q.act === 2 || q.act === 1 && q.alarm > .3, moving = q.st === 'walk' || q.dodge > 0 || q.act > 0 && q.far > .3; if ((g.t -= dt) < 0) { g.t = rng(1.2, 2.2); const s = pickSide(q); if (s && moving) g.side = s; }
     // follow the heel position
-    const h = heel(g, q); let dx = h[0] - g.x, dz = h[1] - g.z, dl = Math.hypot(dx, dz), wx = 0, wz = 0, max = q.dodge > 0 ? 6.5 : 3.2;
-    if (moving) { g.idle = 0; g.st = 'go'; g.pose = null; const k = q.dodge > 0 ? 6 : 1.7; wx = pvx * (q.dodge > 0 ? 1 : .96) + dx * k; wz = pvz * (q.dodge > 0 ? 1 : .96) + dz * k; } else { g.idle = (g.idle || 0) + dt; if (dl > .75 && g.st === 'go') { wx = dx * 1.3; wz = dz * 1.3; } else g.st = 'rest'; }
+    const h = heel(g, q); let dx = h[0] - g.x, dz = h[1] - g.z, dl = Math.hypot(dx, dz), wx = 0, wz = 0, max = quick ? 6.5 : 3.2;
+    if (moving) { g.idle = 0; g.st = 'go'; g.pose = null; const k = quick ? 6 : 1.7; wx = pvx * (quick ? 1 : .96) + dx * k; wz = pvz * (quick ? 1 : .96) + dz * k; } else { g.idle = (g.idle || 0) + dt; if (dl > .75 && g.st === 'go') { wx = dx * 1.3; wz = dz * 1.3; } else g.st = 'rest'; }
     // step away from a car coming at the pair, to the walker's side
     const cfx = -Math.sin(P.yaw), cfz = -Math.cos(P.yaw), vs = Math.abs(P.speed), ax = g.x - P.x, az = g.z - P.z, al = (ax * cfx + az * cfz) * (P.speed < 0 ? -1 : 1), la = ax * cfz - az * cfx; if (vs > .8 && al > -3 && al < 4.5 + vs * 1.2 && Math.abs(la) < 2.5) { const pl = (q.x - P.x) * cfz - (q.z - P.z) * cfx, s = Math.sign(pl || la || 1); wx = cfz * s * 5.5; wz = -cfx * s * 5.5; max = 6.5; g.st = 'go'; g.idle = 0; g.pose = null; }
     const wl = Math.hypot(wx, wz); if (wl > max) { wx *= max / wl; wz *= max / wl; } const ac = Math.min(1, dt * (max > 4 ? 14 : 5)); g.vx += (wx - g.vx) * ac; g.vz += (wz - g.vz) * ac; if (g.st === 'rest') { g.vx *= Math.max(0, 1 - dt * 8); g.vz *= Math.max(0, 1 - dt * 8); } const ox = g.x, oz = g.z; g.x += g.vx * dt; g.z += g.vz * dt;
@@ -318,12 +318,13 @@ const Animals = {}; window.Animals = Animals;
     if (shore.length && kinds.seal) { for (let i = 0; i < 5; i++) pel.b.push({ i, roll: 0, pitch: 0 }); for (let i = 0; i < 4; i++) seals.push({ i, st: 'away', t: i * 1.3, lion: i === 3 }); piles.forEach((p, i) => { if (i % 4 !== 1) { p.by = corm.length + 1; corm.push({ i, p, look: 0, t: rnd() * 3, dry: i % 5 === 2 }); } }); }
     ready = true;
   };
-  let started = false;
+  let started = false; const boom = { n: -1, r: 0, x: .5, z: .5 };
   Animals.step = function (dt, P, camPos, state) {
     if (!ready || !window.Sim && typeof Sim === 'undefined') return; dt = Math.min(dt, .066); time += dt; nv = ni = 0; list = 2166136261; cam = cam || app.root.findByName('cam'); cx = camPos.x; cy = camPos.y; cz = camPos.z; if (cam) { const f = cam.forward, l = Math.hypot(f.x, f.z) || 1; fwd.x = f.x / l; fwd.z = f.z / l; }
     if (!started) { started = true; flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 7, i ? 60 : 17, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else { spawnGull(g, P); g.x = P.x + rng(-50, 50); g.z = P.z + rng(-50, 50); g.y = Math.max(rng(16, 30), roof(g.x, g.z) + 6); } }); }
     if (Math.hypot(P.x - (Animals.lx ?? P.x), P.z - (Animals.lz ?? P.z)) > 30) { flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 8, i ? 60 : 20, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else spawnGull(g, P); }); } Animals.lx = P.x; Animals.lz = P.z; // the car was moved
     if ((wt -= dt) < 0) { wt = .5; nearWater = false; for (const s of shore) if (Math.abs(s.x - P.x) < 190 && Math.abs(s.z - P.z) < 190) { nearWater = true; break; } }
+    boom.r = 0; if (P.knocks) { if (boom.n < 0 || P.knock < boom.n) boom.n = P.knock; for (; boom.n < P.knock; boom.n++) { const k = P.knocks[boom.n % P.knocks.length], g = Math.max(Math.abs(k.dv), Math.abs(k.v) * .7); if (g > 2 && k.what !== 'kerb') { boom.r = Math.min(45, 8 + g * 5); boom.x = k.x; boom.z = k.z; } } } // a loud crash: pigeons go up
     for (const g of dogs) dogStep(g, dt, P); pigeons(dt, P, state); gullStep(dt, P); if (nearWater) { pelicans(dt, P); cormorants(dt, P); sealStep(dt, P); }
     mesh.primitive[0].count = ni; meshI.visible = ni > 0; if (ni) { vb.unlock(0, nv * STRIDE); if (list !== sent) { sent = list; ib.unlock(); } } /* the triangle list goes whole, and only when it is another one: sent in part, Safari waits for the graphics chip in the middle of the picture to read it back */ Animals.stats = { tris: ni / 3, verts: nv };
   };
