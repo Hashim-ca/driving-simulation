@@ -6,7 +6,7 @@ Everything is made of patches: a grid or a plate that knows its surface coordina
 every patch can be laid flat in the light map. What a vertex is made of (leather, metal, a printed sign...) is a number in its colour's alpha.
 The windows, pillars and roof follow cars/coupe.glb: its glass is measured here, so run this again after the body has changed.
 The light map holds how much light each spot gets through the windows from the front (red), the left (green) and the right (blue), with bounces, traced by Cycles.
-The hands are the CC0 MakeHuman mesh; hand.py shapes and poses them."""
+The arms are the CC0 MakeHuman mesh; hand.py shapes and poses them. The driver wears a T-shirt and on the left wrist a fitness band without a screen."""
 import sys, os, json, struct, math
 import numpy as np, bpy, cv2
 from mathutils import Matrix, Vector
@@ -456,54 +456,56 @@ def pane(R, f, inn, flip=1):
 P, D = pane(WS, S.top, 1); p = grid('glass', P, 'lens', (0, 0, 0), out=lambda q: v3(0, .9, .6) - q, uvs=D, cv=True, w=.1)
 for s in (-1, 1): P, D = pane(SW, lambda z, y: S.out(0, y, z, -1), 1); grid('glass', P * [-s, 1, 1], 'lens', (0, 0, 1), out=lambda q: v3(0, 1, 0) - q, uvs=D, cv=True, w=.1)
 
-# ---------------------------------------------------------------- hands: posed and shaped in hand.py, forearms in sleeves
+# ---------------------------------------------------------------- arms: posed and shaped in hand.py; a T-shirt's sleeves; a fitness band on the left wrist
 import hand as hd
-def quad(grp, fr, a, b, mat, col, lift=0): x = np.array([[-a, -b], [a, -b], [a, b], [-a, b]]) / 2; return C.add(grp, fr(x[:, 0], x[:, 1], np.full(4, lift)), [[0, 1, 2], [0, 2, 3]], np.repeat(fr.n[None], 4, 0), x, x, col, mat, .5)
-HD = hd.Hand(); UVH, WIDE = hd.unwrap(HD); WHEEL = hd.Wheel(HUB, WF.r, WF.u, WF.n, RIM); f = ctop(-.205, -.030); LEVER = hd.Lever(f.o, f.r, f.u, f.n); ARM = unit(v3(.10, -.42, .90)); GR = hd.grips(HD, WHEEL, LEVER, ARM); HANDPIC = None; SKIN = lin('#b98d74')
-FLIP = np.array([-1, 1, 1.]); MID = np.array([2 * HUB[0], 0, 0])
+HD = hd.Hand(); WHEEL = hd.Wheel(HUB, WF.r, WF.u, WF.n, RIM); f = ctop(-.205, -.030); LEVER = hd.Lever(f.o, f.r, f.u, f.n); SHOULDER = v3(-.19, .835, .44); ARM = v3(.16, -.44, .88); GR = hd.grips(HD, WHEEL, LEVER, unit(ARM)); ARMS = {k: hd.Arm(HD, GR[k]['G'], GR[k]['T'], SHOULDER) for k in ('right', 'left')}
+UVH, WIDE = hd.unwrap(HD, ARMS['right'].Re.T @ unit(EYE - (GR['right']['T'] * .5 + ARMS['right'].E * .5))); HANDPIC = None; SK_ = hd.Skin(HD)
+FLIP = np.array([-1, 1, 1.]); MID = np.array([2 * HUB[0], 0, 0]); BAND = (.0395, .0125)         # the band's middle above the wrist, half its width
 def hand(s):
-    """s 'L' or 'R'. Points and normals on the rim in the car's frame, who bends with what, and the joints of its other poses"""
+    """s 'L' or 'R'. Points and normals of the arm as it holds the rim, in the car's frame, who moves with what, and the joints of its other poses"""
     global HANDPIC
-    g = GR['right' if s == 'R' else 'left']; G, T = g['G'], g['T']; fore = np.array(Vector(G @ HD.arm).rotation_difference(Vector(ARM)).to_matrix()) @ G; eye = G.T @ (EYE - T); lv = GR['lever']; eye2 = lv['G'].T @ (EYE - lv['T'])
-    def seen(P, N, W, X): a = (N * unit(eye - P)).sum(1); k = ss(-.25, .35, a); k = np.maximum(k, .55 * ss(-.2, .5, -(N @ HD.n))) if s == 'R' else k; far = ((P @ (G.T @ ARM)) > (.020 if s == 'R' else .012)); k = k * np.where(W[:, 1:16].sum(1) > .5, 1., .55); k = np.where(W[:, 3] > .5, np.maximum(k, .9), k); return np.clip(.08 + .92 * k, 0, 1) * np.where(far, .15, 1)
-    M, fine = hd.build(HD, UVH, WIDE, g['a'], G.T @ fore, 4900, seen)
+    k = 'right' if s == 'R' else 'left'; g, A = GR[k], ARMS[k]; G, T = g['G'], g['T']; lv = GR['lever']
+    def seen(P, N, W, X):
+        a = (N * unit(EYE - P)).sum(1); k = ss(-.25, .35, a); d = X @ HD.arm; fg = W[:, 1:16].sum(1) > .5; back = -(N @ (G @ HD.n)); k = np.maximum(k, .55 * ss(-.2, .5, back) * (d < 0)) if s == 'R' else k; k = np.where(W[:, 3] > .5, np.maximum(k, .9), k); return np.clip(.06 + .94 * k * np.where(fg, 1., np.interp(d, (-.03, .03, .16, .22), (.80, .55, .45, .12))), 0, 1)
+    M, fine = hd.build(HD, UVH, WIDE, g['a'], A, 6050 if s == 'R' else 5350, seen)
     if HANDPIC is None: HANDPIC = hd.picture(HD, fine, WIDE)
-    other = [hd.OPEN, GR['pullr' if s == 'R' else 'pulll']] + ([lv['a']] if s == 'R' else []); qs = [hd.joints(HD, g['a'], o, G, T) for o in other]; P, N, F = M['P'] @ G.T + T, M['N'] @ G.T, M['F']; piv = qs[0][1]; qs = [q for q, _ in qs]; wrist, elbow, side = T, T + ARM * .27, G @ HD.k; mid = T + G @ (HD.J['finger3-1'] * .85 + HD.n * .022); dorsal = -(G @ HD.n); top3 = np.argsort(-M['W'], 1)[:, :3]; w3 = np.take_along_axis(M['W'], top3, 1); w3 = w3 * (M['W'].sum(1) / np.maximum(w3.sum(1), 1e-9))[:, None]
-    if s == 'L': m = lambda P: P * FLIP + MID; mid = m(mid); P, N, F, piv, wrist, elbow, side, dorsal = m(P), N * FLIP, F[:, ::-1], m(piv), m(wrist), m(elbow), side * FLIP, dorsal * FLIP; qs = [q * [1, -1, -1, 1] for q in qs]
-    x = dict(P=P, N=N, F=F, U=M['U'], R=M['R'], W=M['W'], vi=M['vi'], bone=np.where(w3 > 1 / 510, top3 + 1, 0), wt=np.where(w3 > 1 / 510, w3, 0), palm=1 - M['fore'], thin=M['thin'], wrist=wrist, elbow=elbow, fa=unit(elbow - wrist), dorsal=dorsal, side=side, sg=-1 if s == 'L' else 1, piv=piv, poses=qs, mid=mid)
-    if s == 'R': M_ = lv['G'] @ G.T; x['lever'] = dict(turn=hd.quat(M_), at=lv['T'])
+    other = [hd.OPEN, GR['pullr' if s == 'R' else 'pulll']] + ([lv['a']] if s == 'R' else []); qs = [hd.joints(HD, g['a'], o, G, T) for o in other]; P, N, F = M['P'], M['N'], M['F']; piv = qs[0][1]; qs = [q for q, _ in qs]; mid = T + G @ (HD.J['finger3-1'] * .95 + HD.n * .022); top3 = np.argsort(-M['W'][:, 1:16], 1)[:, :3]; w3 = np.take_along_axis(M['W'][:, 1:16], top3, 1); w3 = w3 * (M['W'][:, 1:16].sum(1) / np.maximum(w3.sum(1), 1e-9))[:, None]; m = (lambda P: P * FLIP + MID) if s == 'L' else (lambda P: P); v = FLIP if s == 'L' else 1
+    if s == 'L': P, N, F, qs = m(P), N * FLIP, F[:, ::-1], [q * [1, -1, -1, 1] for q in qs]
+    x = dict(P=P, N=N, F=F, U=M['U'], R=M['R'], O=M['O'], W=M['W'], vi=M['vi'], bone=np.where(w3 > 1 / 510, top3 + 1, 0), wt=np.where(w3 > 1 / 510, w3, 0), palm=M['palm'], tw=M['twist'], up=M['up'], thin=M['thin'], wrist=m(T), elbow=m(A.E), shoulder=m(SHOULDER), upper=A.u1 * v, sg=-1 if s == 'L' else 1, piv=m(piv), poses=qs, mid=m(mid), fine=fine, A=A, m=m)
+    if s == 'R': x['lever'] = dict(turn=hd.quat(lv['G'] @ G.T), at=lv['T'])
     return x
-def rnd3(P, sc, seed): return hd.noise3(P, sc, seed)
-def skin_colour(h):
-    """Blood under the skin: redder over the knuckles, at the fingertips and round the thumb's ball, yellower on the back, no two spots the same"""
-    R = h['R']; J = HD.J; tone = rnd3(R, 70, 1) * .05 + rnd3(R, 210, 2) * .05; red = np.zeros(len(R)); near = lambda c, r: np.exp(-(np.linalg.norm(R - c, axis=1) / r) ** 2)
-    for i in range(1, 6): b = hd.CH[i]; red += (.55 if i > 1 else .35) * near(J[b[1]] - HD.pal[b[1]] * .007, .0085) + (.38 if i > 1 else .5) * near(J[b[2]] - HD.pal[b[2]] * .006, .0070) + .55 * ss(.45, 1.05, ((R - J[b[2]]) @ HD.d[b[2]]) / HD.len[b[2]]) * (h['W'][:, hd.FING.index(b[2])] > .5) + (.42 * near(J[b[0]] - HD.n * .010, .0110) if i > 1 else 0)
-    red += rnd3(R, 45, 7) * .16 + .10; pal = ss(-.2, .6, (h['N'] @ -h['dorsal'])); red = np.clip(red + .22 * pal, -.2, 1.); c = SKIN[None] * (1 + tone)[:, None]; c = c * (1 - red[:, None] * np.array([.03, .33, .36])) * mix(np.array([1, 1, 1]), np.array([1.08, 1.02, 1.02]), pal[:, None]); return c
+def worn(grp, h, R, mat, col, out=None, cv=True, w=1., uvs=None):
+    """A sheet R[i, j] told where the body has it (hand.py's rest), laid on the arm as the skin is"""
+    a, b = R.shape[:2]; q = R.reshape(-1, 3); bw, tw, up = hd.Arm.shares(HD, q); P = h['m'](h['A'].place(q, bw)).reshape(a, b, 3); cen = P.mean(1, keepdims=True); d = grid(grp, P, mat, col, out=out or (lambda Q: Q - cen), cv=cv, w=w, uvs=uvs); d['bw'], d['tw'], d['up'] = bw, tw, up; return d
+def band(grp, h):
+    """A flat woven strap, 25 mm wide, round the arm; on its back a low sensor lies under it, beside that a small plain clasp of metal, where the strap's end is laid back over itself"""
+    X, F = h['fine']['X'], h['fine']['F']; tr = BVHTree.FromPolygons(X.tolist(), F.tolist()); d0, hw = BAND; n = 60; ax = HD.arm; cx = lambda d: ax * d + SK_.fe * np.interp(d, SK_.mid[0], SK_.mid[1][:, 0]) + SK_.fu * np.interp(d, SK_.mid[0], SK_.mid[1][:, 1])
+    fi = np.linspace(0, 2 * np.pi, n + 1); D = np.array([-1, -.5, 0, .5, 1]) * hw + d0; ry = lambda t: SK_.fe * math.cos(t) + SK_.fu * math.sin(t); rad = np.array([[.06 - tr.ray_cast(tuple(cx(d) + ry(t) * .06), tuple(-ry(t)), .06)[3] for t in fi[:-1]] for d in D])
+    rad = gaussian_filter1d(rad, 1.2, axis=1, mode='wrap'); rad = np.maximum(rad, gaussian_filter1d(rad, 5, axis=1, mode='wrap') * .985); rad = rad * .35 + rad.mean(0) * .65 + (np.linspace(rad[:2].mean() - rad[3:].mean(), rad[3:].mean() - rad[:2].mean(), 5) * .5)[:, None] * 1.; rad = np.c_[rad, rad[:, :1]]; R0 = float(rad.mean()); deg_ = np.degrees(fi)
+    arc = lambda c: ((deg_ - c + 180) % 360 - 180) * np.pi / 180 * R0; pod = lambda c, l, e: ss(l + e, l - e, np.abs(arc(c)))[None]; PC, CC = 104., 46.; lift = .0044 * pod(PC, .0165, .0050)                    # the sensor is 33 mm long and 4.4 high; the clasp sits on the thumb's side of it, where the driver sees it
+    lap = .0011 * ss(-.002, .0005, arc(CC)) * ss(.0245, .0235, arc(CC)); lap = np.where(np.abs(arc(CC)) < .06, lap, 0)[None]          # the end of the strap, folded back under the clasp and laid on itself
+    at = lambda d, r: np.stack([cx(d) + ry(t) * q for t, q in zip(fi, r)]); on = lambda d: np.array([np.interp(d, D, rad[:, j]) for j in range(n + 1)]); prof = [(-hw + .0012, -.0010, 0), (-hw, .0002, 0), (-hw + .0001, .0011, .6), (-hw + .0008, .0016, 1), (0, .0017, 1), (hw - .0008, .0016, 1), (hw - .0001, .0011, .6), (hw, .0002, 0), (hw - .0012, -.0010, 0)]
+    R = np.stack([at(d0 + x, on(d0 + x) + z + lift[0] + lap[0] * k) for x, z, k in prof]); u = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(R[4], axis=0), axis=1))]); yy = np.array([x + (z if i > 4 else -z) for i, (x, z, _) in enumerate(prof)]); uv = np.stack(np.broadcast_arrays(u[None], yy[:, None]), -1) * 1.7; worn(grp, h, R, 'web', lin('#1b1c1e'), w=1.5, uvs=uv)
+    j = np.flatnonzero(pod(PC, .0165, .0050)[0] > .02); hs = hw - .0016; q = [at(d0 + x, on(d0 + x) + z)[j] for x, z in ((-hs - .0004, -.0006),)] + [at(d0 - hs, on(d0 - hs) + lift[0] + .0004)[j], at(d0 + hs, on(d0 + hs) + lift[0] + .0004)[j], at(d0 + hs + .0004, on(d0 + hs) - .0006)[j]]; worn(grp, h, np.stack(q), 'soft', lin('#101113'), cv=False, w=1.)
+    # the clasp: a bar of brushed metal across the strap
+    tt = np.radians(CC) + np.array([-.0034, -.0033, -.0026, 0, .0026, .0033, .0034]) / R0; hz = np.array([.0006, .0024, .0031, .0033, .0031, .0024, .0006]); dd_ = np.array([-1, -1, -.93, 0, .93, 1, 1]) * (hw + .0012); ez = np.array([-9, -.0010, 0, 0, 0, -.0010, -9]); rr = lambda t, d: float(np.interp(t % (2 * np.pi), fi, on(np.clip(d0 + d, D[0], D[-1])) + lift[0])); Q = np.array([[cx(d0 + d) + ry(t) * (rr(t, d) + (max(z + e, .0002) if e > -1 else .0002)) for t, z in zip(tt, hz)] for d, e in zip(dd_, ez)]); cq = cx(d0); worn(grp, h, Q, 'brushed', ALU * .62, cv=False, w=1.6, out=lambda P: P - h['m'](h['A'].place(cq[None], np.array([0.])))[0])
+def sleeve(grp, h):
+    """The short sleeve of a heavy cotton T-shirt: it lies on the arm above, hangs below, and its folds run up to the armpit"""
+    A = h['A']; E, u, H_ = A.E, A.u1, hd.HEM; n = 27; a = np.linspace(0, 2 * np.pi, n); up = unit(v3(0, 1, 0) - u * u[1]); sd = np.cross(u, up); rows = []; X = h['fine']['X']; J = HD.J['elbow']; k = hd.UPLEN / np.linalg.norm(HD.J['shoulder'] - J); e = A.place(X, hd.Arm.shares(HD, X)[0]); al = (e - E) @ u; q = e[(al > H_ - .02) & (al < H_ + .025)] - E; c = np.array([(q @ up).max() + (q @ up).min(), (q @ sd).max() + (q @ sd).min()]) / 2; r0 = max(np.ptp(q @ up), np.ptp(q @ sd)) / 2
+    for i, (t, o, s_) in enumerate(((.012, -.0016, 0), (0, -.0016, 0), (-.0010, 0, 0), (.004, .0008, 0), (.022, .0010, .2), (.045, .002, .7), (.075, .005, 1), (.110, .009, 1), (.150, .014, 1), (.190, .020, 1))):
+        r = r0 + .0045 + o + .0085 * (1 - np.cos(a)) * (1 - .25 * t / .19); w_ = np.sin(a * 2 + 1.1 - t * 22) * .55 + np.sin(a * 5 + t * 41 + .6) * .30 + np.sin(a * 3 - t * 60 + 2.2) * .35; r = r + .0042 * s_ * w_ * (.45 + .55 * (1 - np.cos(a)) / 2) + .0012 * np.sin(a * 4 + .7); rows.append(E + u * (H_ + t + .004 * np.sin(a * 2 + 2)) [:, None] + up * (c[0] + r * np.cos(a) - .0075 * (1 - np.cos(a)) / 2 * 0)[:, None] + sd * (c[1] + r * np.sin(a))[:, None])
+    Q = h['m'](np.stack(rows)); Q[:, -1] = Q[:, 0]; cen = Q.mean(1, keepdims=True); d = grid(grp, Q, 'knit', TEE, out=lambda q: q - cen, cv=True, w=.5); d['UV'] *= 2.; L_ = [d]; cn = cen[4]; ribbon(grp, Q[4][:-1], (Q[4] - cn)[:-1], .005, 'hem', TEE, .0006, True, w=.5); L_.append(C.g[grp][-1])
+    for d in L_: m = len(d['P']); d['bw'], d['tw'], d['up'] = np.zeros(m), np.zeros(m), np.ones(m)
+TEE = lin('#2c2d30')
 for s, grp in (('L', 'arm0'), ('R', 'arm1')):
-    h = hand(s); P = h['P']; c = skin_colour(h)
+    h = hand(s); P = h['P']; c = SK_.tone(h['R'], h['O'], h['W'])
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
-    isle = connected_components(coo_matrix((np.ones(len(h['F']) * 2), (h['F'][:, [0, 1]].T.ravel(), h['F'][:, [1, 2]].T.ravel())), (len(P), len(P))), False)[1]         # back and inside are two sheets
+    isle = connected_components(coo_matrix((np.ones(len(h['F']) * 2), (h['F'][:, [0, 1]].T.ravel(), h['F'][:, [1, 2]].T.ravel())), (len(P), len(P))), False)[1]         # each sheet of the picture is a piece
     for il in np.unique(isle[h['F'][:, 0]]):
-        Fi = h['F'][isle[h['F'][:, 0]] == il]; ids = np.unique(Fi); r = np.zeros(len(P), int); r[ids] = np.arange(len(ids)); sq = np.ptp(h['U'][ids], 0).max() < .75 * np.ptp(h['U'], 0).max(); L_ = h['U'][ids] * WIDE / (HD.inside if sq else 1); d = C.add(grp, P[ids], r[Fi], h['N'][ids], h['U'][ids] * hd.TILES * MATS['skin'][1], L_, c[ids], 'skin', 1.0); d['bone'], d['wt'], d['bw'] = h['bone'][ids], h['wt'][ids], h['palm'][ids]; d['thin'] = h['thin'][ids]; d['id'] = h['vi'][ids]; d['chart'] = 'h%s%d' % (s, il); d['Lraw'] = L_
-    # sleeve
-    w0, fa, sg = h['wrist'], h['fa'], h['sg']; up = unit(h['side'] - fa * (h['side'] @ fa)); sd = np.cross(fa, up); n, k = 35, 25; a = np.linspace(0, 2 * np.pi, k); L_ = .30; t0 = .031 if s == 'L' else .013; rows = []
-    along = (P - w0) @ fa; edge_ = np.concatenate([h['F'][:, [0, 1]], h['F'][:, [1, 2]], h['F'][:, [2, 0]]]); edge_ = edge_[(along[edge_] > -.01).any(1)]; cloud = np.concatenate([mix(P[edge_[:, 0]], P[edge_[:, 1]], t) for t in np.linspace(0, 1, 9)]); far_ = (cloud - w0) @ fa
-    def ring(d, off, bulge=0.):          # what lies round the wrist follows it: its outline d metres up the arm, off metres away from the skin
-        q = cloud[np.abs(far_ - np.clip(d, .009, .040)) < .005] - w0; q = cv2.convexHull(np.stack([q @ up, q @ sd], 1).astype('f4'))[:, 0]; c = (q.max(0) + q.min(0)) / 2; e = np.stack([np.cos(a), np.sin(a)], 1); r = np.array([max((lambda A, B: (A[0] * (B[1] - A[1]) - A[1] * (B[0] - A[0])) / (lambda v: v if abs(v) > 1e-9 else 1e-9)(x[0] * (B[1] - A[1]) - x[1] * (B[0] - A[0])) if (A[0] * x[1] - A[1] * x[0]) * (B[0] * x[1] - B[1] * x[0]) <= 0 and (A + B) @ x > 0 else 0)(q[i] - c, q[i - 1] - c) for i in range(len(q))) for x in e]); r[-1] = r[0]; r = gaussian_filter1d(r[:-1], 1.5, mode='wrap'); r = np.append(r, r[0]) + off; r = mix(r, bulge, .85) if bulge else r
-        return w0 + fa * d + up * (c[0] + r * e[:, 0])[:, None] + sd * (c[1] + r * e[:, 1])[:, None]
-    skin_bw = lambda d: float(np.interp(d, np.linspace(-.02, .045, 9), [h['palm'][np.abs(along - x) < .007].mean() for x in np.linspace(-.02, .045, 9)]))
-    prof = [(-.0030, .0006), (-.0012, .0030), (0, .0040), (.004, .0044)] + [(x, .0044) for x in np.linspace(.012, L_, n - 4)]
-    for i, (d, b) in enumerate(prof):
-        u = max(d, 0) / L_; q = ring(t0 + max(d, -.003), b, mix(.0335, .0470, u ** .9) if d > .02 else 0) if d <= .02 else mix(ring(t0 + d, b), ring(t0 + d, b, mix(.0335, .0470, u ** .9)), ss(.0, .16, u)); rdg = lambda f, tw, p0, sh: np.clip(1 - np.abs((u * f + tw * np.sin(a + p0) + sh) % 1 * 2 - 1) * 1.0, 0, 1) ** 2.2      # creases: narrow crests, wide valleys
-        side_ = lambda p0, k_: (.5 + .5 * np.cos(a - p0)) ** k_; am = ((.0052 * rdg(5.2, .16, .6, .2) * side_(2.6, 1.5) + .0040 * rdg(7.7, -.22, 2.1, .55) * side_(.3, 2) + .0030 * rdg(11.3, .30, 4., .1) * side_(4.4, 1.2)) * ss(.05, .22, u) + .0016 * math.exp(-((u - .09) / .05) ** 2) * rdg(16, .12, 1., .3))[:, None] * (i > 4); rad = unit(q - q[:-1].mean(0)); q = q + rad * am; q[-1] = q[0]; rows.append(q)
-    Q = np.stack(rows); cen = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#2c3a4e'), out=lambda q: q - cen, cv=True, w=.6); d['bw'] = np.repeat([skin_bw(t0) * float(1 - ss(0, .22, max(q[0], 0) / L_)) for q in prof], k); ribbon(grp, Q[4][:-1], (Q[4] - cen[4])[:-1], .006, 'hem', lin('#2c3a4e'), .0011, True, w=.8); C.g[grp][-1]['bw'] = np.full(len(C.g[grp][-1]['P']), d['bw'][4 * k])
-    if s == 'R':            # a shirt cuff looks out
-        rows = [ring(d, b) for d, b in ((.016, .0002), (.0045, .0004), (.0032, .0012), (.0036, .0022), (.007, .0026), (.024, .0026))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#cfd6de'), out=lambda q: q - cen2, cv=True, w=1.); d['bw'] = np.repeat([skin_bw(x) for x in (.016, .006, .006, .006, .008, .022)], k)
-    else:                   # and a watch on the left: strap, case, plain dial
-        wd = .0175; rows = [ring(wd + x, b) for x, b in ((-.0085, -.0005), (-.0090, .0014), (-.0075, .0022), (.0075, .0022), (.0090, .0014), (.0085, -.0005))]; Q = np.stack(rows); cen2 = Q.mean(1, keepdims=True); d = grid(grp, Q, 'leather', TAND * .6, out=lambda q: q - cen2, cv=True, w=1.); bw_ = skin_bw(wd); d['bw'] = np.full(len(d['P']), bw_); m0_ = len(C.g[grp])
-        dd = unit(h['dorsal'] - fa * (h['dorsal'] @ fa)); ey = EYE - w0; ey = unit(ey - fa * (ey @ fa)); dd = unit(dd + .75 * ey); rg = ring(wd, 0)[:-1]; rc = rg.mean(0); k_ = float(((rg - rc) @ dd).max()); f = Fr(rc + dd * (k_ + .0062), np.cross(fa, dd), fa); lathe(grp, f, [(.0165, -.0070), (.0182, -.0045), (.0184, -.0005), (.0172, .0016), (.0160, .0020), (.0152, .0008)], 'chrome', ALU * .85, 36, w=1.3); lathe(grp, f, [(.0153, .0010), (.010, .0010), (0, .0010)], 'lens', lin('#dcdad2'), 30); bar(grp, f.at(0, .0045, .0014, turn=90 - 0), (.0080, .0011, .0005), .0002, 'chrome', INKY, 1); bar(grp, f.at(.0048, -.0028, .0016, turn=-30), (.0115, .0008, .0005), .0002, 'chrome', INKY, 1); [quad(grp, f.at(.0128 * math.cos(q), .0128 * math.sin(q), .0012, turn=math.degrees(q)), .0024, .0006 if k_ % 3 else .0011, 'black', INKY) for k_, q in enumerate(np.arange(12) * math.pi / 6)]; bar(grp, f.at(.0192, 0, -.002), (.0040, .0040, .0040), .0012, 'knurl', ALU * .8, 1)
-        for d in C.g[grp][m0_:]: d['bw'] = np.full(len(d['P']), bw_)
-    rd = lambda a, k=5: np.round(np.asarray(a, float), k).tolist(); C.arm = getattr(C, 'arm', []) + [dict(wrist=rd(h['wrist']), elbow=rd(h['elbow']), joints=rd(h['piv']), palm=rd(h['mid']), poses=[rd(q, 4) for q in h['poses']], **(dict(lever=dict(turn=rd(h['lever']['turn']), at=rd(h['lever']['at']))) if 'lever' in h else {}))]
+        Fi = h['F'][isle[h['F'][:, 0]] == il]; ids = np.unique(Fi); r = np.zeros(len(P), int); r[ids] = np.arange(len(ids)); ar = lambda K, d3: np.linalg.norm(np.cross(K[Fi[:, 1]] - K[Fi[:, 0]], K[Fi[:, 2]] - K[Fi[:, 0]]), axis=1).sum() if d3 else np.abs((lambda a, b: a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])(K[Fi[:, 1]] - K[Fi[:, 0]], K[Fi[:, 2]] - K[Fi[:, 0]])).sum(); L_ = h['U'][ids] * math.sqrt(ar(P, 1) / max(ar(h['U'], 0), 1e-12)); d = C.add(grp, P[ids], r[Fi], h['N'][ids], h['U'][ids] * hd.TILES * MATS['skin'][1], L_, c[ids], 'skin', 1.0); d['bone'], d['wt'], d['bw'], d['tw'], d['up'] = (h[k][ids] for k in ('bone', 'wt', 'palm', 'tw', 'up')); d['thin'] = h['thin'][ids]; d['id'] = h['vi'][ids]; d['chart'] = 'h%s%d' % (s, il); d['Lraw'] = L_
+    if s == 'L': band(grp, h)
+    sleeve(grp, h)
+    rd = lambda a, k=5: np.round(np.asarray(a, float), k).tolist(); C.arm = getattr(C, 'arm', []) + [dict(side=h['sg'], wrist=rd(h['wrist']), elbow=rd(h['elbow']), shoulder=rd(h['shoulder']), upper=rd(h['upper']), joints=rd(h['piv']), palm=rd(h['mid']), poses=[rd(q, 4) for q in h['poses']], **(dict(lever=dict(turn=rd(h['lever']['turn']), at=rd(h['lever']['at']))) if 'lever' in h else {}))]
 
 # ---------------------------------------------------------------- what the driver can never see goes (the head moves a few centimetres, the wheel turns)
 def turn(P, a, o=HUB): M = rotm(WF.n, a); return P @ M.T + o
@@ -536,28 +538,28 @@ def cull():
     for g in C.g:
         for p in C.g[g]:
             ids = np.unique(p['F']); r = np.zeros(len(p['P']), int); r[ids] = np.arange(len(ids)); p['F'] = r[p['F']]
-            for key in ('P', 'N', 'UV', 'L', 'C', 'm', 'bone', 'wt', 'thin', 'id', 'bw', 'Lraw'):
+            for key in ('P', 'N', 'UV', 'L', 'C', 'm', 'bone', 'wt', 'thin', 'id', 'bw', 'tw', 'up', 'Lraw'):
                 if key in p: p[key] = p[key][ids]
     return np.concatenate(gone)
 def cull_arms():
     """Of the arms goes what looks away from the driver in every pose: along the rim, letting go, on the way to the selector and there"""
-    qv = lambda q, v: v + 2 * np.cross(q[:3], np.cross(q[:3], v) + q[3] * v); eye = EYE + v3(0, 0, 0)
+    qv = lambda q, v: v + 2 * np.cross(q[:3], np.cross(q[:3], v) + q[3] * v); I4 = np.array([0, 0, 0, 1.])
     for i, g in enumerate(('arm0', 'arm1')):
-        A = C.arm[i]; w0, e0 = np.array(A['wrist']), np.array(A['elbow']); I4 = np.array([0, 0, 0, 1.]); cases = []
-        for a in np.radians((0, 32, -32, 62, -62, 84, -84)): cases.append((None, np.r_[WF.n * math.sin(a / 2), math.cos(a / 2)], turn(w0[None] - HUB, math.degrees(a))[0]))
-        cases.append((0, I4, w0))
-        if i: t = np.array(A['lever']['turn']); cases += [(2, t, np.array(A['lever']['at'])), (0, hd.unit(I4 + t), (w0 + np.array(A['lever']['at'])) / 2 + [0, .03, .04])]
+        A = C.arm[i]; w0 = np.array(A['wrist']); cases = []
+        for a in np.radians((0, 32, -32, 62, -62, 84, -84)): cases.append((None, *hd.on_rim(A, dict(axis=WF.n, hub=HUB, rim=RIM), a)))
+        cases.append((0, I4, w0, 0.))
+        if i: t = np.array(A['lever']['turn']); cases += [(2, t, np.array(A['lever']['at']), 0.), (0, hd.unit(I4 + t), (w0 + np.array(A['lever']['at'])) / 2 + [0, .03, .04], 0.)]
         for p in C.g[g]:
-            keep = np.zeros(len(p['F']), bool); n = len(p['P']); b = np.asarray(p['bw'])[:, None]; b = b * b * (3 - 2 * b)
-            for pose, q, w1 in cases:
-                P = p['P']
-                if pose is not None and 'bone' in p:
+            keep = np.zeros(len(p['F']), bool); n = len(p['P'])
+            for pose, q, w1, out in cases:
+                P = p['P']; bent = None
+                if pose is not None and 'bone' in p and p['wt'].max() > 0:
                     W = np.zeros((n, 16)); [np.add.at(W, (np.arange(n), p['bone'][:, c].astype(int)), p['wt'][:, c]) for c in range(3)]; Q, T, pv = np.zeros((15, 4)), np.zeros((15, 3)), np.array(A['joints'])
                     for j in range(15): r = np.array(A['poses'][pose][j]); q0, t0 = (Q[j - 1], T[j - 1]) if j % 3 else (I4, np.zeros(3)); Q[j] = hd.qmul(q0, r); T[j] = qv(q0, pv[j] - qv(r, pv[j])) + t0
-                    P, _ = hd.bend(P, None, W[:, 1:], Q, T)
-                e1 = e0 + (w1 - w0) * [.42, .30, .5]; d0, d1 = unit(e0 - w0), unit(e1 - w1); qB = unit(np.r_[np.cross(d0, d1), 1 + d0 @ d1]); tw = hd.qmul(q, qB * [-1, -1, -1, 1]); an = 2 * math.atan2(d1 @ tw[:3], tw[3]); an = math.atan2(math.sin(an), math.cos(an)) / 4; qF = hd.qmul(np.r_[d1 * math.sin(an), math.cos(an)], qB)
-                P = (qv(q, P - w0) + w1) * b + (qv(qF, P - w0) + w1) * (1 - b); T3 = P[p['F']]; nn = unit(np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0])); keep |= (nn * unit(eye - T3.mean(1))).sum(1) > -.22
-            p['F'] = p['F'][keep]
+                    bent, _ = hd.bend(P, None, W[:, 1:], Q, T)
+                for off in ((0, 0, 0), (.03, .02, -.02), (-.03, -.02, .02)):
+                    P1, _ = hd.follow(A, P, p['bw'], p['tw'], p['up'], q, w1, bent, out); T3 = P1[p['F']]; nn = unit(np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0])); keep |= (nn * unit(EYE + v3(*off) - T3.mean(1))).sum(1) > -.16
+            p['F'] = p['F'][keep | (p['up'][p['F']].max(1) > .5)]
         C.g[g] = [p for p in C.g[g] if len(p['F'])]
 print('before', {g: sum(len(p['F']) for p in L) for g, L in C.g.items()}, flush=True); cull_arms(); GONE = cull(); print('after', {g: sum(len(p['F']) for p in L) for g, L in C.g.items()}, flush=True)
 
@@ -654,7 +656,7 @@ def write(path):
     def view(b, **k):
         while len(B) % 4: B.append(0)
         J['bufferViews'].append(dict(buffer=0, byteOffset=len(B), byteLength=len(b), **k)); B.extend(b); return len(J['bufferViews']) - 1
-    im = Image.fromarray(np.clip(np.sqrt(np.clip(LM, 0, 1)) * 255 + .5, 0, 255).astype('u1')); b = BytesIO(); im.save(b, 'WEBP', quality=95, method=6); J['images'].append(dict(bufferView=view(b.getvalue()), mimeType='image/webp', name='light')); J['textures'].append(dict(extensions=dict(EXT_texture_webp=dict(source=0)))); g4 = [.5 + HANDPIC[..., 0] / hd.SLOPE / 2, .5 + HANDPIC[..., 1] / hd.SLOPE / 2, HANDPIC[..., 2] / 2, HANDPIC[..., 3]]; hp = np.clip(np.block([g4[:2], g4[2:]]) * 255 + .5, 0, 255).astype('u1')[..., None].repeat(3, 2); b2 = BytesIO(); Image.fromarray(hp).save(b2, 'WEBP', quality=90, method=6); J['images'].append(dict(bufferView=view(b2.getvalue()), mimeType='image/webp', name='hand')); print('picture of the hand', len(b2.getvalue()) // 1024, 'KB'); J['extras'] = dict(hub=HUB.tolist(), **(dict(hang=[float(v) for v in HANG]) if CHARM else {}), axis=WF.n.tolist(), rim=RIM, arms=C.arm); im.resize((SIZE, SIZE)).save('/tmp/cabin_light.png') if '--keep' in sys.argv else 0
+    im = Image.fromarray(np.clip(np.sqrt(np.clip(LM, 0, 1)) * 255 + .5, 0, 255).astype('u1')); b = BytesIO(); im.save(b, 'WEBP', quality=95, method=6); J['images'].append(dict(bufferView=view(b.getvalue()), mimeType='image/webp', name='light')); J['textures'].append(dict(extensions=dict(EXT_texture_webp=dict(source=0)))); g4 = [.5 + HANDPIC[..., 0] / hd.SLOPE / 2, .5 + HANDPIC[..., 1] / hd.SLOPE / 2, HANDPIC[..., 2] / 2, HANDPIC[..., 3]]; hp = np.clip(np.block([g4[:2], g4[2:]]) * 255 + .5, 0, 255).astype('u1')[..., None].repeat(3, 2); b2 = BytesIO(); Image.fromarray(hp).save(b2, 'WEBP', quality=90, method=6); J['images'].append(dict(bufferView=view(b2.getvalue()), mimeType='image/webp', name='hand')); print('picture of the arm', len(b2.getvalue()) // 1024, 'KB'); J['extras'] = dict(hub=HUB.tolist(), **(dict(hang=[float(v) for v in HANG]) if CHARM else {}), axis=WF.n.tolist(), rim=RIM, arms=C.arm); im.resize((SIZE, SIZE)).save('/tmp/cabin_light.png') if '--keep' in sys.argv else 0
     for g, L in C.g.items():
         f = lambda k: np.concatenate([p[k] for p in L]); P = f('P'); o = 0; I = []; n = len(P)
         for p in L: I.append(p['F'] + o); o += len(p['P'])
@@ -663,7 +665,9 @@ def write(path):
             uv = np.concatenate([p['UV'] - (np.round(p['UV'].mean(0)) if int(p['m'][0]) not in (MATS['icon'][0], MATS['skin'][0]) and g[:2] not in ('sc', 'gl') else 0) for p in L]); assert np.abs(uv).max() < 40, [(g, list(MATS)[int(p['m'][0])], np.abs(p['UV'] - p['UV'].mean(0)).max(0)) for p in L if np.abs(p['UV'] - p['UV'].mean(0)).max() > 31]; cols.append(('TEXCOORD_0', np.round(uv / dict(sc=1.01, gl=6).get(g[:2], 40) * 32767).astype('<i2'), 5122, 'VEC2'))
             cols.append(('COLOR_0', np.round(np.c_[np.sqrt(np.clip(f('C'), 0, 1)) * 255, np.concatenate([p['m'] for p in L])]).astype('u1'), 5121, 'VEC4'))
             if g in LITG: cols.append(('TEXCOORD_1', np.round(f('LM') * 65535).astype('<u2'), 5123, 'VEC2'))
-            if g[:3] == 'arm': z3 = lambda k: np.concatenate([p.get(k, np.zeros((len(p['P']), 3))) for p in L]); cols.append(('TEXCOORD_2', np.c_[z3('bone'), np.round(f('bw') * 255)].astype('u1'), 5121, 'VEC4')); cols.append(('TEXCOORD_3', np.c_[np.round(z3('wt') * 255), np.round(np.concatenate([p.get('thin', np.zeros(len(p['P']))) for p in L]) * 255)].astype('u1'), 5121, 'VEC4'))        # three finger bones and their shares; the hand's share against the forearm; how thin the flesh is
+            if g[:3] == 'arm':          # three finger bones and their shares; the hand's share against the forearm; how thin the flesh is. Where no finger has a say: the share of the forearm's twist, of the upper arm
+                z = lambda p, k, d: p.get(k, np.zeros((len(p['P']), d) if d > 1 else len(p['P']))); bn, wt = (np.concatenate([z(p, k, 3) for p in L]).astype(float) for k in ('bone', 'wt')); own = wt[:, 0] <= 0; bn[own] = 0; wt[own, 0] = f('tw')[own]; bn[own, 2] = f('up')[own] * 255
+                cols.append(('TEXCOORD_2', np.round(np.c_[bn, f('bw') * 255]).astype('u1'), 5121, 'VEC4')); cols.append(('TEXCOORD_3', np.round(np.c_[wt, np.concatenate([z(p, 'thin', 1) for p in L])] * 255).astype('u1'), 5121, 'VEC4'))
         raw = np.concatenate([a.view('u1').reshape(n, -1) for _, a, _, _ in cols], 1); v = view(raw.tobytes(), target=34962, byteStride=raw.shape[1]); at = {}; off_ = 0
         for name, a, ct, ty in cols: J['accessors'].append(dict(bufferView=v, byteOffset=off_, componentType=ct, normalized=True, count=n, type=ty, **(dict(min=[float(x) / 32767 for x in q[:, :3].min(0)], max=[float(x) / 32767 for x in q[:, :3].max(0)]) if name == 'POSITION' else {}))); at[name] = len(J['accessors']) - 1; off_ += a.itemsize * a.shape[1]
         big = n > 65535; J['accessors'].append(dict(bufferView=view(I.astype('<u4' if big else '<u2').tobytes(), target=34963), componentType=5125 if big else 5123, count=len(I), type='SCALAR')); i = len(J['nodes']); J['materials'].append(dict(name=g))

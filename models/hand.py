@@ -53,6 +53,7 @@ def base():
     first = [1 + FING.index(f'finger{i}-1') for i in (2, 3, 4, 5)]; far = W[:, [c for i in (2, 3, 4, 5) for c in (1 + FING.index(f'finger{i}-2'), 1 + FING.index(f'finger{i}-3'))]].sum(1); th = W[:, 1:4].sum(1)
     for j, c in enumerate(first): g = np.maximum(W[:, c], own[j] * sh[j] * (1 - th) * (1 - far) * (W[:, FORE] < .01)); W[:, c] = g
     s4 = W[:, first].sum(1) + far; over = np.maximum(s4 + th + W[:, FORE:].sum(1), 1e-9); W[:, 1:] /= np.maximum(over, 1)[:, None]; W[:, PALM] = 1 - W[:, 1:].sum(1)
+    W[:, 1:16] *= ss(-.024, -.038, V @ arm)[:, None]; W[:, PALM] = 1 - W[:, 1:].sum(1)          # no finger's bone moves the wrist
     # breadth
     fg = W[:, 1:16].sum(1); hand = 1 - W[:, FORE:].sum(1); V = V + N * (fg * .0011 + W[:, [3, 6, 9, 12, 15]].sum(1) * -.0004 + W[:, 1:4].sum(1) * .0004)[:, None]; V = V + k * ((V @ k) * .085 * hand * ss(-.01, .04, V @ m))[:, None]
     for b in FING: J[b] = J[b] + k * (J[b] @ k) * .085; TL[b] = TL[b] + k * (TL[b] @ k) * .085
@@ -90,7 +91,7 @@ class Hand:
         for i, b in enumerate(FING): w = W[:, i + 1]; k = w > 0; P[k] += w[k, None] * ((V[k] - s.J[b]) @ R[b].T + H[b])
         return P
 #           thumb: bend spread roll bend bend | index ... little: bend spread bend bend
-LO = np.array([-25, -34, -30, 4, 15] + [-15, -14, 0, 0] * 4, float); HI = np.array([45, 35, 30, 50, 60] + [88, 14, 105, 65] * 4, float)
+LO = np.array([-25, -34, -30, 4, 15] + [-15, -14, 0, 0] * 4, float); HI = np.array([45, 35, 30, 40, 36] + [88, 14, 105, 65] * 4, float)
 REST = np.array([0, 0, 0, 8, 10] + [16, 0, 20, 10] + [18, 0, 24, 12] + [20, 0, 26, 13] + [22, 0, 26, 13], float)
 # ---------------------------------------------------------------- what is held: signed distances, metres
 def box(P, o, r, u, n, half, rad=.002): q = np.stack([(P - o) @ r, (P - o) @ u, (P - o) @ n], 1); q = np.abs(q) - np.asarray(half) + rad; return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - rad
@@ -145,9 +146,9 @@ def bones(H, a): R, P = H.fk(a); Q = np.array([quat(R[b]) for b in FING]); Q *= 
 
 # ---------------------------------------------------------------- the arm behind the hand: shoulder, elbow, wrist. cabin.js has the same reckoning (reach)
 UPLEN, FOLEN = .295, .255
-def reach(w, S, sg=1):
-    """The elbow for a wrist at w and a shoulder at S: it hangs down and a little outwards (sg 1: to the right). Too far away, the shoulder comes along"""
-    v = S - w; d = float(np.linalg.norm(v)); m = .985 * (UPLEN + FOLEN); S = w + v * min(1, m / d); d = min(d, m); u = (S - w) / d; t = (d * d + FOLEN ** 2 - UPLEN ** 2) / (2 * d); h = math.sqrt(max(FOLEN ** 2 - t * t, 0)); p = np.array([.85 * sg, -1, .10]); p = unit(p - u * (p @ u)); return w + u * t + p * h, S
+def reach(w, S, sg=1, out=0.):
+    """The elbow for a wrist at w and a shoulder at S: it hangs down and a little outwards (sg 1: to the right), out: radians further out. Too far away, the shoulder comes along"""
+    v = S - w; d = float(np.linalg.norm(v)); m = .985 * (UPLEN + FOLEN); S = w + v * min(1, m / d); d = min(d, m); u = (S - w) / d; t = (d * d + FOLEN ** 2 - UPLEN ** 2) / (2 * d); h = math.sqrt(max(FOLEN ** 2 - t * t, 0)); p = np.array([.25 * sg, -1, .10]); p = rot(u, -out * sg) @ unit(p - u * (p @ u)); return w + u * t + p * h, S
 
 def frame(a, b): h = unit(np.cross(a, b)); return np.stack([a, h, np.cross(a, h)], 1)
 def twist(q, ax): a = 2 * math.atan2(float(np.dot(q[:3], ax)), float(q[3])); return math.atan2(math.sin(a), math.cos(a))
@@ -161,6 +162,18 @@ class Arm:
         d = P @ H.arm; u0 = unit(H.J['shoulder'] - H.J['elbow']); e = P - H.J['elbow']; b = unit(H.arm + u0) ; return 1 - np.clip((d + .030) / .064, 0, 1), 1 - np.clip((d - .004) / .215, 0, 1), np.clip(.5 + (e @ b) / .07, 0, 1)
     def place(s, P, palm=None):
         H = s.H; w, t, u = s.shares(H, P); w = w if palm is None else palm; w, u = w * w * (3 - 2 * w), u * u * (3 - 2 * u); r = P @ s.a0; ax = np.outer(r, s.a0); q = P - ax; c, n = np.cos(s.th * t)[:, None], np.sin(s.th * t)[:, None]; F = (ax + q * c + np.cross(s.a0, q) * n) @ s.Re.T + s.T; e = P - H.J['elbow']; k = UPLEN / np.linalg.norm(H.J['shoulder'] - H.J['elbow']); e = e + np.outer(np.maximum(e @ s.u0, 0) * (k - 1), s.u0); U = e @ s.Ru.T + s.E; B = P @ s.G.T + s.T; w, u = w[:, None], u[:, None]; return B * w + (F * (1 - u) + U * u) * (1 - w)
+
+def ease(a):
+    """How a driver spares the wrist when the hand has gone up the rim by a (radians, down: negative): the grip turns a little on the rim, and the elbow comes out as the hand goes down, in as it goes up. Fitted by least effort: no more than 55 degrees back and 27 sideways anywhere"""
+    return -.08 * a, -.63 * a + .165 * (math.hypot(a, .21) - .21)
+def on_rim(A, X, a):
+    """Turn of the hand, place of its wrist and the elbow's way out when the wheel's hold has gone round by a about the axis. X: the file's hub, axis, rim"""
+    n, H0, w0, sg = np.array(X['axis']), np.array(X['hub']), np.array(A['wrist']), A['side']; r = np.array([1., 0, 0]); u = np.cross(n, r); t = math.radians(5); e = r * math.cos(t) * sg + u * math.sin(t); ta = -r * math.sin(t) * sg + u * math.cos(t); c = H0 + e * X['rim']; psi, out = ease(a * sg); R = rot(n, a) @ rot(ta, psi * sg); return quat(R), rot(n, a) @ (c - H0) + H0 + R @ (w0 - c), out
+def follow(A, P, bw, tw, up, q, w1, bent=None, out=0.):
+    """Where points of the file go when the hand is turned by q and its wrist lies at w1: the same reckoning as in cabin.js. A: one entry of the file's arms. bent: the points with their fingers in another pose"""
+    qv = lambda q, v: v + 2 * np.cross(q[:3], np.cross(q[:3], v) + q[3] * v); w0, e0, s0 = (np.array(A[k], float) for k in ('wrist', 'elbow', 'shoulder')); e1, s1 = reach(w1, s0, 1 if A['side'] > 0 else -1, out); d0, u0, d1, u1 = unit(e0 - w0), unit(np.array(A['upper'])), unit(e1 - w1), unit(s1 - e1)
+    Rf = frame(d1, u1) @ frame(d0, u0).T; Ru = frame(u1, np.cross(d1, u1)) @ frame(u0, np.cross(d0, u0)).T; th = twist(qmul(quat(Rf.T), q), d0); x = P - w0; a = np.outer(x @ d0, d0); t = th * np.asarray(tw); T = a + (x - a) * np.cos(t)[:, None] + np.cross(d0, x - a) * np.sin(t)[:, None]
+    F = T @ Rf.T + w1; U = (P - e0) @ Ru.T + e1; B = qv(q, (P if bent is None else bent) - w0) + w1; b, u = np.asarray(bw), np.asarray(up); b, u = (b * b * (3 - 2 * b))[:, None], (u * u * (3 - 2 * u))[:, None]; return B * b + (F * (1 - u) + U * u) * (1 - b), dict(twist=th, elbow=e1, shoulder=s1, d=d1)
 
 def noise3(P, sc, seed):
     q = P * sc + seed * 7.13; i = np.floor(q).astype(int); f = q - i; f = f * f * (3 - 2 * f); r = 0; h = lambda a, b, c: np.abs(np.sin(a * 127.1 + b * 311.7 + c * 74.7 + seed) * 43758.5453) % 1
@@ -230,7 +243,7 @@ class Skin:
         return h
     def relief(s, P, N, W):
         """What the picture carries: height in metres, lightness, blood (1) or vein (-1) under the skin, how much of it is nail"""
-        H = s.H; s.N, s.W = N, W; n = len(P); h, li, re, na = np.zeros(n), np.ones(n), np.zeros(n), np.zeros(n); wob = noise3(P, 420, 3) * .0006 + noise3(P, 150, 4) * .0007; j2 = noise3(P, 900, 5); back = -(N @ H.n)
+        H = s.H; s.N, s.W = N, W; n = len(P); h, li, re, na = np.zeros(n), np.ones(n), np.zeros(n), np.zeros(n); wob = noise3(P, 420, 3) * .0005 + noise3(P, 150, 4) * .0004; j2 = noise3(P, 900, 5); back = -(N @ H.n)
         def lines(b, at, half, depth, dark, pal=False, bow=0., sig=.00042):         # creases across a joint, each a little crooked, fading to the sides
             nonlocal h, li, re; x, y, z = s.loc(P, b); on = W[:, [0, *(1 + FING.index(c) for c in CH[int(b[6])])]].sum(1) * (W[:, 1 + FING.index(b)] + (W[:, FING.index(b)] if b[-1] != '1' else W[:, 0]) > .5); side = ss(-.001, .003, -z if pal else z)
             for q, (a, k) in enumerate(at): d = x + wob * (1 + (q % 3) * .5) - a - bow * (np.sign(a) if a else 0) * -(y / half) ** 2 * .0016; g = np.exp(-(d / (sig * (1 if q % 2 else 1.25))) ** 2) * ss(half * (1.05 - .1 * (q % 3)), half * .45, np.abs(y + .0008 * ((q * 37) % 5 - 2))) * side * on * k * (.75 + .35 * j2); h -= depth * 1.35 * g; li *= 1 - dark * 1.1 * g; re += .35 * g
@@ -269,7 +282,7 @@ class Skin:
 rnd = noise3; SKIN = np.array([.440, .262, .178])
 
 # ---------------------------------------------------------------- the mesh: subdivided, shaped, flattened out, thinned to what the game can afford
-ATLAS = 256; TILES = 8; SLOPE = .35          # the picture of the hand is one layer of the game's detail tiles; the grain of the skin repeats TILES times across it
+ATLAS = 512; TILES = 11; SLOPE = .35; HEM = .115          # the picture of the arm; the grain of the skin repeats TILES times across it; the T-shirt's sleeve ends HEM metres above the elbow
 def _obj(name, V, F, at={}):
     import bpy
     me = bpy.data.meshes.new(name); me.from_pydata(np.asarray(V).tolist(), [], [list(map(int, f)) for f in F]); [me.attributes.new(k, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.asarray(a, 'f4').ravel()) for k, a in at.items()]; ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
@@ -281,77 +294,84 @@ def _read(ob, names, tri=True):
     if tri: ev.calc_loop_triangles(); T = np.zeros(len(ev.loop_triangles) * 3, 'i4'); ev.loop_triangles.foreach_get('loops', T); T = T.reshape(-1, 3)
     else: T = [list(p.loop_indices) for p in ev.polygons]
     return X.reshape(-1, 3).astype(float), A, L, U.reshape(-1, 2).astype(float), T
-def unwrap(H):
-    """Two sheets: the back of the hand with the outsides of the fingers, large, and the inside, small. uv of every corner, in shares of the picture"""
-    import bpy
-    V, F = H.V, H.F; Nf = np.array([unit(np.cross(V[f[2]] - V[f[0]], V[f[3 % len(f)]] - V[f[1]])) for f in F]); 
-    if np.mean([Nf[i] @ (V[f].mean(0) - V.mean(0)) for i, f in enumerate(F)]) < 0: Nf = -Nf
-    Wf = np.array([H.W[f].mean(0) for f in F]); pl = np.array([H.n if q.argmax() in (0, 16) else H.pal[FING[q.argmax() - 1]] for q in Wf]); s = (Nf * pl).sum(1); s -= .32 * (Wf.argmax(1) > 0) + .22 * np.isin(Wf.argmax(1), (1, 2, 3)); cf = np.array([V[f].mean(0) for f in F]); s -= .55 * ss(-.005, .025, cf @ H.k) * np.isin(Wf.argmax(1), (0, 1, 16)); ed = {}          # the seam stays where the driver does not look
-    for i, f in enumerate(F):
-        for a, b in zip(f, f[1:] + f[:1]): ed.setdefault((min(a, b), max(a, b)), []).append(i)
-    nb = [[] for _ in F]; [(nb[q[0]].append(q[1]), nb[q[1]].append(q[0])) for q in ed.values() if len(q) == 2]
-    for _ in range(3): s = np.array([.5 * s[i] + .5 * np.mean(s[nb[i]]) if nb[i] else s[i] for i in range(len(F))])
+def unwrap(H, eye):
+    """Four sheets: the back of the hand with the outsides of the fingers, the side of the forearm that the driver sees (eye: where from, in the forearm's own frame), and the other side of both, small. uv of every corner, in shares of the picture"""
+    import bpy, cv2
+    V, F = H.V, H.F; Nf = np.array([unit(np.cross(V[f[2]] - V[f[0]], V[f[3]] - V[f[1]])) for f in F]); Nf *= np.sign((Nf * (np.array([V[f].mean(0) for f in F]) - V.mean(0))).sum()); Wf = np.array([H.W[f].mean(0) for f in F]); cf = np.array([V[f].mean(0) for f in F]); d = cf @ H.arm; S = Skin(H); fa = d > -.004; fa &= Wf[:, 1:16].sum(1) < .05
+    pl = np.array([H.n if q[1:16].max() < .5 else H.pal[FING[q[1:16].argmax()]] for q in Wf]); fing = Wf[:, 1:16].sum(1) > .5; s = (Nf * pl).sum(1); s -= .32 * fing + .22 * (Wf[:, 1:4].sum(1) > .5); s -= .55 * ss(-.005, .025, cf @ H.k) * (Wf[:, 4:16].sum(1) < .5); ed = {}          # the seam stays where the driver does not look
+    _, f, _ = S.arm(cf); fe = np.degrees(math.atan2(eye @ S.fu, eye @ S.fe)); s = np.where(fa, ss(80, 110, np.abs((f - fe + 180) % 360 - 180)) - .5, s)
+    for i, g in enumerate(F):
+        for a, b in zip(g, g[1:] + g[:1]): ed.setdefault((min(a, b), max(a, b)), []).append(i)
+    nb = [[] for _ in F]; [(nb[q[0]].append(q[1]), nb[q[1]].append(q[0])) for q in ed.values() if len(q) == 2]; nb = [[k for k in n if fa[k] == fa[i]] for i, n in enumerate(nb)]
+    for _ in range(6): s = np.array([.5 * s[i] + .5 * np.mean(s[nb[i]]) if nb[i] else s[i] for i in range(len(F))])
     side = s > 0
     for _ in range(12): side = np.array([(np.mean(side[nb[i]]) > .5) if nb[i] and np.mean(side[nb[i]]) != .5 else side[i] for i in range(len(F))])
-    for want in (True, False):          # one piece each
+    lab = side * 1 + fa * 2             # 0 back of the hand, 1 inside of the hand, 2 forearm as seen, 3 the rest of it
+    for want in (1, 0, 3, 2, 1, 0):          # one piece each
         seen = np.zeros(len(F), bool); best = []
-        for i in np.flatnonzero(side == want):
+        for i in np.flatnonzero(lab == want):
             if seen[i]: continue
             st, comp = [i], []; seen[i] = True
             while st:
-                j = st.pop(); comp.append(j); [(seen.__setitem__(k, True), st.append(k)) for k in nb[j] if side[k] == want and not seen[k]]
-            if len(comp) > len(best): side[best] = not want; best = comp
-            else: side[comp] = not want
-    UV = [None] * len(F)
-    for want in (False, True):
-        ids = np.flatnonzero(side == want); ob = _obj('u', V, [F[i] for i in ids]); bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); ob.data.uv_layers.new(name='u'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='MINIMUM_STRETCH' if want is None else 'ANGLE_BASED', margin=0); bpy.ops.object.mode_set(mode='OBJECT')
-        U = np.zeros(len(ob.data.loops) * 2, 'f4'); ob.data.uv_layers['u'].data.foreach_get('uv', U); U = U.reshape(-1, 2).astype(float); k = 0; a3 = a2 = 0
-        for i in ids: m = len(F[i]); u = U[k:k + m]; UV[i] = u; k += m; q = V[F[i]]; a3 += np.linalg.norm(np.cross(q[2] - q[0], q[-1] - q[1])) / 2; e1, e2 = u[2] - u[0], u[-1] - u[1]; a2 += abs(e1[0] * e2[1] - e1[1] * e2[0]) / 2
-        k = math.sqrt(a3 / a2); mid = U.mean(0)
-        for i in ids: UV[i] = (UV[i] - mid) * k            # metres now
+                j = st.pop(); comp.append(j); [(seen.__setitem__(k, True), st.append(k)) for k in nb[j] if lab[k] == want and not seen[k]]
+            if len(comp) > len(best): lab[best] = want ^ 1; best = comp
+            else: lab[comp] = want ^ 1
+    UV = [None] * len(F); BIG = {0: 1., 1: .5, 2: .62, 3: .24}
+    for want in range(4):
+        ids = np.flatnonzero(lab == want); ob = _obj('u', V, [F[i] for i in ids]); bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); ob.data.uv_layers.new(name='u'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0); bpy.ops.object.mode_set(mode='OBJECT')
+        U = np.zeros(len(ob.data.loops) * 2, 'f4'); ob.data.uv_layers['u'].data.foreach_get('uv', U); U = U.reshape(-1, 4, 2).astype(float); q = V[np.array([F[i] for i in ids])]; a3 = np.linalg.norm(np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1]), axis=1).sum(); e1, e2 = U[:, 2] - U[:, 0], U[:, 3] - U[:, 1]; k = math.sqrt(a3 / np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum()); mid = U.mean((0, 1))
+        for i, u in zip(ids, U): UV[i] = (u - mid) * k * BIG[want]            # metres now, the unseen sides smaller
         bpy.data.objects.remove(ob)
-    # laid out: the back as large as it goes, the inside smaller in a corner that is left
-    import cv2
-    def turned(ids, a, sc=1.): c, q = math.cos(a), math.sin(a); return {i: UV[i] @ np.array([[c, -q], [q, c]]) * sc for i in ids}
-    def mask(T, n, k, o): im = np.zeros((n, n), 'u1'); [cv2.fillPoly(im, [np.round((q - o) * k).astype(int)], 1) for q in T.values()]; return im
-    A, Bk = np.flatnonzero(~side), np.flatnonzero(side); w, a = min((max(np.ptp(np.concatenate(list(turned(A, a).values())), 0)), a) for a in np.linspace(0, math.pi, 91)); T = turned(A, a); k = (ATLAS - 6) / w; o = np.concatenate(list(T.values())).min(0) - 3 / k; full = cv2.dilate(mask(T, ATLAS, k, o), np.ones((5, 5), 'u1')); out = {i: (q - o) * k / ATLAS for i, q in T.items()}; full[:2] = full[-2:] = full[:, :2] = full[:, -2:] = 1
-    for sc in np.arange(.60, .15, -.02):
-        fit = None
-        for a in np.linspace(0, 2 * math.pi, 48, endpoint=False):
-            T = turned(Bk, a, sc); q = np.concatenate(list(T.values())); o = q.min(0); m = np.ptp(q, 0) * k + 2
-            if m.max() > ATLAS - 6: continue
-            im = mask(T, int(m.max()) + 1, k, o)[:int(m[1]) + 1, :int(m[0]) + 1]; r = cv2.matchTemplate(full.astype('f4'), im.astype('f4'), cv2.TM_CCORR); y, x = np.unravel_index(r.argmin(), r.shape)
-            if r[y, x] < .5: fit = (T, o, x, y); break
-        if fit: break
-    T, o, x, y = fit; out.update({i: ((q - o) * k + [x, y]) / ATLAS for i, q in T.items()}); print('hand picture: %.2f mm a point on the back, %.2f inside' % (1000 / k, 1000 / k / sc)); H.inside = sc; return [out[i] for i in range(len(F))], 1 / k * ATLAS
-def build(H, uv, wide, pose, fore, tris, seen):
-    """The finished mesh in the hand's own frame, bent as pose says, the forearm turned by the matrix fore. seen(P, N) tells what the driver may see, that part gets more of the triangles"""
+    def laid(k):            # points a metre: does it all fit?
+        full = np.zeros((ATLAS, ATLAS), 'u1'); full[:2] = full[-2:] = full[:, :2] = full[:, -2:] = 1; out = {}
+        for want in (0, 2, 1, 3):
+            ids = np.flatnonzero(lab == want); Q = np.array([UV[i] for i in ids]); fit = None
+            for a in np.linspace(0, 2 * math.pi, 24 if want else 48, endpoint=False):
+                c, z = math.cos(a), math.sin(a); T = Q @ np.array([[c, -z], [z, c]]); o = T.min((0, 1)); m = np.ptp(T.reshape(-1, 2), 0) * k + 3
+                if m.max() > ATLAS - 5: continue
+                im = np.zeros((int(m[1]) + 2, int(m[0]) + 2), 'u1'); [cv2.fillPoly(im, [np.round((q - o) * k + 1).astype(int)], 1) for q in T]; im = cv2.dilate(im, np.ones((3, 3), 'u1')); r = cv2.matchTemplate(full.astype('f4'), im.astype('f4'), cv2.TM_CCORR); ys, xs = np.nonzero(r < .5)
+                if len(ys):         # the place that leaves the most room: furthest into a corner
+                    j = int(np.argmin(ys + xs * 1.)); sc = (ys[j] + im.shape[0]) * (xs[j] + im.shape[1])
+                    if fit is None or sc < fit[0]: fit = (sc, T, o, xs[j], ys[j], im)
+            if fit is None: return None
+            _, T, o, x, y, im = fit; full[y:y + im.shape[0], x:x + im.shape[1]] |= im; full = full; out.update({i: ((q - o) * k + 1 + [x, y]) / ATLAS for i, q in zip(ids, T)})
+        return out
+    lo, hi = 1000., 3600.
+    for _ in range(7):
+        m = math.sqrt(lo * hi); o = laid(m)
+        if o: lo, best = m, o
+        else: hi = m
+    print('picture of the arm: %.2f mm a point on the hand, %.2f on the forearm' % (1000 / lo, 1000 / lo / BIG[2]), flush=True); H.lab = lab; H.big = BIG; return [best[i] for i in range(len(F))], ATLAS / lo
+def build(H, uv, wide, pose, A, tris, seen):
+    """The finished mesh, where the file has it: bent as pose says, on the arm A. seen(P, N, W, X) tells what the driver may see, that part gets more of the triangles"""
     import bpy
-    nw = 6; W = np.c_[H.W[:, 1:16], H.W[:, 16], H.W[:, 0], np.zeros(len(H.V))]; at = {'r': H.V}; at.update({f'w{i}': W[:, 3 * i:3 * i + 3] for i in range(nw)}); ob = _obj('h', H.V, H.F, at); ob.data.uv_layers.new(name='u').data.foreach_set('uv', np.concatenate(uv).astype('f4').ravel()); md = ob.modifiers.new('s', 'SUBSURF'); md.levels = 2; X, A, L, U, T = _read(ob, at, False); bpy.data.objects.remove(ob)
-    Fq = [L[t] for t in T]; Wt = np.concatenate([A[f'w{i}'] for i in range(nw)], 1); fg, fo = Wt[:, :15], Wt[:, 15]; W17 = np.c_[1 - fg.sum(1) - fo, fg, fo]; tri = np.array([[t[0], t[i], t[i + 1]] for t in T for i in (1, 2)]); Ft = L[tri]; N = normals(X, Ft)
-    if (N * (X - X.mean(0))).sum(1).mean() < 0: N = -N; Ft = Ft[:, ::-1]; tri = tri[:, ::-1]; Fq = [f[::-1] for f in Fq]; T = [t[::-1] for t in T]
-    S = Skin(H); X = X + N * S.shape(X, N, W17)[:, None]; N = normals(X, Ft); W16 = np.c_[fg, fo]; qf, zero = quat(fore), np.zeros((1, 3)); Q, D = bones(H, pose); B, _ = bend(X, None, W16, np.r_[Q, qf[None]], np.r_[D, zero]); NB = normals(B, Ft); Qh, Dh = bones(H, pose * .55); half, _ = bend(X, None, W16, np.r_[Qh, qf[None]], np.r_[Dh, zero])
-    at = {'b': B, 'n': NB, 'r': X}; at.update({f'w{i}': Wt[:, 3 * i:3 * i + 3] for i in range(nw)}); ob = _obj('d', half, Fq, at); ob.data.uv_layers.new(name='u').data.foreach_set('uv', U[np.concatenate(T)].astype('f4').ravel()); g = ob.vertex_groups.new(name='s'); v = seen(B, NB, W17, X); [g.add([i], float(1 - .8 * x), 'REPLACE') for i, x in enumerate(v)]
-    md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = tris / (2 * len(Fq)); md.vertex_group = 's'; md.vertex_group_factor = 1.
-    for _ in range(4): _, A, L2, U2, T2 = _read(ob, at); md.ratio *= min(1, (tris / len(T2)) ** 1.0)
-    bpy.data.objects.remove(ob); F = L2[T2]; key = np.round(np.c_[L2, U2 * 1e5]).astype(np.int64); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = L2[fi]; Wt = np.concatenate([A[f'w{i}'] for i in range(nw)], 1)[vi]
     from mathutils.bvhtree import BVHTree
+    X, Fq, Wt = finer(H.V, H.F, H.W); Wt = np.clip(Wt, 0, 1); Wt /= Wt.sum(1, keepdims=True); n0, U = len(H.V), []
+    for q in uv: c = q.mean(0); U += [np.stack([q[j], (q[j] + q[(j + 1) % 4]) / 2, c, (q[j] + q[j - 1]) / 2]) for j in range(4)]
+    U = np.concatenate(U); tri = np.arange(len(U)).reshape(-1, 4)[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3); L = np.concatenate([np.array(f) for f in Fq]); Ft = L[tri]; N = normals(X, Ft)
+    if (N * (X - X.mean(0))).sum() < 0: N = -N; Ft = Ft[:, ::-1]; tri = tri[:, ::-1]
+    S = Skin(H); X = X + N * S.shape(X, N, Wt)[:, None]; N = normals(X, Ft); w, tw, up = Arm.shares(H, X); palm = np.maximum(w, Wt[:, 1:16].sum(1)); B = A.place(H.lbs(pose, X, Wt), palm); NB = normals(B, Ft)
+    u0 = unit(H.J['shoulder'] - H.J['elbow']); keep = ((X - H.J['elbow']) @ u0 * UPLEN / np.linalg.norm(H.J['shoulder'] - H.J['elbow']) < HEM + .03); ok = keep[Ft].all(1); lone = np.repeat(np.array(H.lab), 8)
+    x3 = np.stack([palm, tw, up], 1); at = {'b': B, 'n': NB, 'r': X, 'x': x3, 'o': N}; nw = 6; at.update({f'w{i}': Wt[:, 3 * i:3 * i + 3] for i in range(nw)}); cc = B * 0.4 + X * .6; ob = _obj('d', B, Ft[ok], at); ob.data.uv_layers.new(name='u').data.foreach_set('uv', U[tri[ok]].astype('f4').ravel()); g = ob.vertex_groups.new(name='s'); v = seen(B, NB, Wt, X); [g.add([i], float(1 - .85 * x), 'REPLACE') for i, x in enumerate(v)]
+    md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = tris / ok.sum(); md.vertex_group = 's'; md.vertex_group_factor = 1.
+    for _ in range(4): _, Q, L2, U2, T2 = _read(ob, at); md.ratio *= min(1, (tris / len(T2)) ** 1.0)
+    bpy.data.objects.remove(ob); F = L2[T2]; key = np.round(np.c_[L2, U2 * 1e5]).astype(np.int64); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = L2[fi]; W = np.clip(np.concatenate([Q[f'w{i}'] for i in range(nw)], 1), 0, 1); x3 = np.clip(Q['x'], 0, 1)
     tr = BVHTree.FromPolygons(X.tolist(), Ft.tolist()); th = []
-    for q, m in zip(A['r'], unit(normals(A['r'], F))): r = [tr.ray_cast(tuple(q - m * .0008), tuple(-unit(m + d)), .06)[3] or .06 for d in ((0, 0, 0), (.35, 0, 0), (-.35, 0, 0), (0, .35, 0), (0, -.35, 0))]; th.append(np.median(r))
-    thin = np.exp(-np.maximum(np.array(th) - .004, 0) / .013)[vi]
-    return dict(thin=thin, P=A['b'][vi], N=unit(A['n'][vi]), R=A['r'][vi], F=inv.ravel()[T2], U=U2[fi], W=np.clip(Wt[:, :15], 0, 1), fore=np.clip(Wt[:, 15], 0, 1), welded=F, vi=vi), dict(X=X, N=N, W=W17, U=U, T=tri, F=Ft)
+    for q, m in zip(Q['r'], unit(Q['o'])): r = [tr.ray_cast(tuple(q - m * .0008), tuple(-unit(m + d)), .06)[3] or .06 for d in ((0, 0, 0), (.35, 0, 0), (-.35, 0, 0), (0, .35, 0), (0, -.35, 0))]; th.append(np.median(r))
+    thin = np.exp(-np.maximum(np.array(th) - .004, 0) / .013)
+    return dict(thin=thin[vi], P=Q['b'][vi], N=unit(Q['n'][vi]), R=Q['r'][vi], O=unit(Q['o'][vi]), F=inv.ravel()[T2], U=U2[fi], W=W[vi], palm=x3[vi, 0], twist=x3[vi, 1], up=x3[vi, 2], vi=vi), dict(X=X, N=N, W=Wt, U=U, T=tri, F=Ft)
 def normals(P, F): n = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P); [np.add.at(N, F[:, k], n) for k in range(3)]; return unit(N)
 def picture(H, fine, wide, up=3):
-    """Slope of the skin in x and y, lightness, nail: bytes, ATLAS x ATLAS x 4. wide: metres across"""
+    """Slope of the skin in x and y, lightness, and what is under it: .075 vein, .375 skin, .675 blood, above .85 nail: ATLAS x ATLAS x 4. wide: metres across"""
     import cv2
     n = ATLAS * up; X, N, W, U, T, F = (fine[k] for k in 'XNWUTF'); idx = np.full(n * n, -1); bc = np.zeros((n * n, 3)); Up = U[T] * n - .5
     for t, q in enumerate(Up):
         lo, hi = np.maximum(np.floor(q.min(0) - 1.2), 0).astype(int), np.minimum(np.ceil(q.max(0) + 1.2), n - 1).astype(int); e0, e1 = q[1] - q[0], q[2] - q[0]; d = e0[0] * e1[1] - e0[1] * e1[0]
         if abs(d) < 1e-9 or (hi < lo).any(): continue
         x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)); p = np.stack([x.ravel(), y.ravel()], 1) - q[0]; b1 = (p[:, 0] * e1[1] - p[:, 1] * e1[0]) / d; b2 = (e0[0] * p[:, 1] - e0[1] * p[:, 0]) / d; b = np.stack([1 - b1 - b2, b1, b2], 1); mg = b.min(1); k = (y * n + x).ravel(); ok = (mg > -.35) & ((mg >= 0) | (idx[k] < 0)); idx[k[ok]] = t; bc[k[ok]] = b[ok]
-    m = idx >= 0; q = F[idx[m]]; f = lambda A: (A[q] * bc[m][..., None]).sum(1); h, li, na = Skin(H).relief(f(X), unit(f(N)), f(W)); im = np.zeros((n * n, 3)); im[:, 1] = 1; im[m] = np.stack([h, li, na], 1); im = im.reshape(n, n, 3); M = m.reshape(n, n)
-    dist, lab = cv2.distanceTransformWithLabels((~M).astype('u1'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.nonzero(M); src = np.zeros(lab.max() + 1, int); src[lab[ys, xs]] = ys * n + xs; im = im.reshape(-1, 3)[src[lab.ravel()]].reshape(n, n, 3)       # the edge runs on, so that small mip levels stay clean
-    px = wide / n; h = cv2.GaussianBlur(im[..., 0], (0, 0), .8); sx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px); sy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * px); o = np.stack([-sx, -sy, im[..., 1], im[..., 2]], -1); o = o.reshape(ATLAS, up, ATLAS, up, 4).mean((1, 3)); return o
+    m = idx >= 0; q = F[idx[m]]; f = lambda A: (A[q] * bc[m][..., None]).sum(1); h, li, re, na = Skin(H).relief(f(X), unit(f(N)), f(W)); im = np.zeros((n * n, 4)); im[:, 1] = 1; im[m] = np.stack([h, li, re, na], 1); im = im.reshape(n, n, 4); M = m.reshape(n, n)
+    dist, lab = cv2.distanceTransformWithLabels((~M).astype('u1'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.nonzero(M); src = np.zeros(lab.max() + 1, int); src[lab[ys, xs]] = ys * n + xs; im = im.reshape(-1, 4)[src[lab.ravel()]].reshape(n, n, 4)       # the edge runs on, so that small mip levels stay clean
+    sc = np.zeros(n * n); sc[m] = np.array([H.big[i] for i in np.repeat(H.lab, 8)])[idx[m]]; sc = sc[src[lab.ravel()]].reshape(n, n); px = wide / n / sc; h = cv2.GaussianBlur(im[..., 0], (0, 0), .8); sx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px); sy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * px); o = np.stack([-sx, -sy, im[..., 1], im[..., 2] * (1 - im[..., 3]) * .30 + .375 + (im[..., 3] ** 2) * (.625 + .10 * im[..., 2] - .06)], -1); o = o.reshape(ATLAS, up, ATLAS, up, 4).mean((1, 3)); return o
 
 # ---------------------------------------------------------------- the poses of the driver
 OPEN = np.array([6, -2, -4, 12, 16] + [22, 3, 30, 16] + [29, 0, 37, 20] + [34, -2, 41, 22] + [38, -5, 40, 20], float)          # nothing in it: each finger a little more bent than the one before
@@ -364,7 +384,7 @@ def grips(H, W, L, elbow):
         want = [('finger1-3', .55, W.at(deg(tip[0]), deg(tip[1]), .0170), 1.)] + [(f'finger{i}-3', .5, W.at(deg(th + q), deg(a), .0165), .5) for i, (q, a) in zip((2, 3, 4, 5), ends)]
         return solve(H, G, T, W, [('finger1-3', .5, 1.), ('finger1-2', .8, .5)] + [(f'finger{i}-{j}', .5, w) for i in (2, 3, 4, 5) for j, w in ((1, .5), (2, 1.), (3, .8))], comfy, want, wrist=wrist)
     f = [40, 4, 48, 28] + [44, 0, 48, 28] + [47, -3, 46, 26] + [50, -6, 42, 24]; ends = ((15, 215), (7, 212), (-1, 215), (-10, 225))
-    right = rim(4, 34, 19, (27, 128), [8, 0, 0, 14, 28] + f, ends); left = rim(6, 28, 19, (31, 112), [4, 0, 0, 10, 20] + f, ends)
+    right = rim(4, 46, 19, (26, 128), [8, 0, 0, 14, 28] + f, ends); left = rim(6, 41, 19, (32, 104), [2, -8, -10, 8, 18] + f, ends)
     c, u, r, n = L.c, L.u, L.r, L.n; m = unit(u * math.cos(deg(8)) + n * math.sin(deg(8))); m = unit(m * math.cos(deg(12)) - r * math.sin(deg(12))); up = unit(n - m * (n @ m)); G = np.stack([np.cross(m, -up), m, -up], 1) @ np.linalg.inv(B); at = lambda x, y, z: c + r * x + u * y + n * z
     lever = solve(H, G, c + n * .026 + u * .004 - G @ (H.J['finger3-1'] * .8), L, [('palm', .75, 1.), ('finger1-3', .5, 1.), ('finger2-1', .6, .4), ('finger3-1', .6, .4)] + [(f'finger{i}-3', .6, .6) for i in (2, 3, 4)], [8, -2, 0, 15, 15] + [42, 2, 35, 18] + [42, 0, 40, 20] + [42, -2, 42, 20] + [42, -4, 40, 20], [('finger1-3', .5, at(-.0165, .012, -.002), .8), ('finger2-3', .5, at(-.012, .040, -.002), .6), ('finger3-3', .5, at(.006, .044, -.002), .6), ('finger4-3', .5, at(.024, .034, -.006), .5), ('finger5-3', .5, at(.040, .014, -.006), .3)], free=2.)
     def pull(g):
