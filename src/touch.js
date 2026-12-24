@@ -40,7 +40,7 @@ const Touch = {};
     feet(dt, car, gas, brake, full, turn = abs(this.raw), far = 0) { // far 0..1: how far the pedal is into the range of plain power
       const v = car.speed, W = this.way, over = (W ? 1 : clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1)) * (1 - far), goal = W ? W.cap[min(W.cap.length - 1, Math.round(this.at + v * .15))] : K.CRUISE + 3 + (K.CORNER - 2.4 * clamp((this.full - .7) * 2, 0, 1) - K.CRUISE - 3) * over * (2 - over), fast = v - goal; this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
       const want = over > 0 && !full && !brake && !(car.play > .1) ? clamp(fast * .3, 0, K.BRUSH) : 0, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0 }); F.ease += clamp(want - F.ease, -4 * dt, 5 * dt);
-      F.gas = full || brake || car.play > .1 ? gas : over > 0 ? min(gas, clamp(.14 + (goal - v) * .3, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = brake; F.drag = v > 3 && !full && !brake ? F.ease : 0; F.round = full || W ? 0 : clamp((this.full - .6) * 2, 0, 1); F.grip = full ? 0 : min(1, F.ease * 2 + (W && abs(this.wish) > .3 ? 1 : over)); return F;
+      F.gas = full || brake || car.play > .1 ? gas : over > 0 ? min(gas, clamp(.10 + (goal - v) * .14, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = brake; F.drag = v > 3 && !full && !brake ? F.ease : 0; F.round = full || W ? 0 : clamp((this.full - .6) * 2, 0, 1); F.grip = full ? 0 : min(1, F.ease * 2 + (W && abs(this.wish) > .3 ? 1 : over)); return F;
     }
     // The help in a corner: a thumb that goes well over at a junction means one of the streets there. While the thumb roughly agrees with the line into that street, the car takes that line;
     // it can shift the wheel by TURN at most, and a thumb that wants something else gets it. Nothing happens before the thumb has asked for the turn.
@@ -78,7 +78,7 @@ const Touch = {};
   Touch.pace = p => p < .04 ? 0 : p <= F.CITY ? F.TOP * (p / F.CITY) ** F.BEND : F.TOP + (p - F.CITY) / (F.FLOOR - F.CITY) * 55; // the speed a place of the pedal stands for, m/s
   const place = Touch.place = v => v <= F.TOP ? F.CITY * max(0, v / F.TOP) ** (1 / F.BEND) : F.CITY + min(1, (v - F.TOP) / 55) * (F.FLOOR - F.CITY - .01); // and back
   // place of the pedal and speed of the car to throttle: enough to hold the pace, more the further the car is behind it, and never more than the place allows, so that a little pedal is a little push
-  Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.14 + (Touch.pace(p) - v) * .3, 0, p < F.CITY ? .22 + .50 * p / F.CITY : .72 + .24 * (p - F.CITY) / (F.FLOOR - F.CITY));
+  Touch.gas = (p, v) => p >= F.FLOOR ? 1 : p < .04 ? 0 : clamp(.10 + (Touch.pace(p) - v) * .14, 0, p < F.CITY ? .22 + .50 * p / F.CITY : .72 + .24 * (p - F.CITY) / (F.FLOOR - F.CITY));
   Touch.back = (p, v) => clamp((1.2 + 6 * p - abs(v)) * .8, 0, .35 + .65 * p); // reversing: a touch creeps, a slide up is quicker
   Touch.Foot = class {
     constructor() { this.on = ''; this.p = this.b = 0; this.y = this.x = this.t = this.vy = this.vx = 0; this.G = null; this.up_ = this.dn = 1; this.held = 0; this.own = this.flat = false; this.out = { gas: 0, brake: 0, drift: 0 }; }
