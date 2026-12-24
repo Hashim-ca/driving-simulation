@@ -32,5 +32,5 @@ The city's 2021 street tree list (sfpublicworks.org) says evergreen: Brisbane bo
 
 ## Misplaced, found by going along every street side once in a straight elevation (166 pictures) and by a count in node
 - Eleven street trees stood 55 cm inside house walls (six at 601 4th, x -264; 84,-243; -290,-81; two at -205,-183): the map point lay in the house and was pushed the wrong way. Now a metre from the kerb.
-- Five trees stood right before shop doors: moved a metre along.
-- Not found: doors in the air, windows cut by floors, roofs without edge.
+- Four trees stood right before shop doors (113,-135; -289,-118; -290,-104; 170,-181): moved a metre along.
+- Looked for and not seen: doors in the air, windows cut by floors, roofs without edge.

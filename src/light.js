@@ -69,8 +69,8 @@ const Light = {}; window.Light = Light;
       return c * 0.26; // by day a room has a twentieth of the street's light, or less
     }
     vec3 ltMirror(vec3 p, float h, float u, vec3 r, vec3 n, float px) {
-      vec2 t = vec2(n.z, -n.x); float s = min(21.0 / max(dot(r, n), 0.04), 130.0), a = u + dot(r.xz, t) * s, y = h + r.y * s, id = floor(a / 13.0) + floor(dot(p.xz, n.xz) / 40.0) * 7.0, k = ltHash(vec2(id, 3.0)), top = 7.0 + 11.0 * k, soft = 0.12 + px * 3.0 + s * 0.004;
-      vec3 sky = mix(lt_hor, lt_zen, sqrt(clamp(r.y, 0.0, 1.0))); vec2 g = abs(fract(vec2(a / 3.1, y / 3.6 + 0.1)) - 0.5); vec2 e = vec2(0.03 + px * 0.8 + s * 0.0012); vec2 l = smoothstep(e, -e, g - vec2(0.29, 0.31)); float glass = mix(l.x * l.y, 0.35, smoothstep(0.10, 0.5, px * 2.0 + s * 0.004)) * 0.8;
+      vec2 t = vec2(n.z, -n.x); float s = min(21.0 / max(dot(r, n), 0.04), 130.0), a = u + dot(r.xz, t) * s, y = h + r.y * s, id = floor(a / 13.0) + floor(dot(p.xz, n.xz) / 40.0) * 7.0, k = ltHash(vec2(id, 3.0)), top = 7.0 + 11.0 * k, fp = px * (1.0 + s / max(length(p - view_position), 0.5)), soft = 0.05 + fp * 1.3; // fp: what one pixel covers on the houses over there
+      vec3 sky = mix(lt_hor, lt_zen, sqrt(clamp(r.y, 0.0, 1.0))); vec2 g = abs(fract(vec2(a / 3.1, y / 3.6 + 0.1)) - 0.5); vec2 e = vec2(0.012 + fp * 0.33); vec2 l = smoothstep(e, -e, g - vec2(0.29, 0.31)); float glass = mix(l.x * l.y, 0.35, smoothstep(0.35, 1.2, fp)) * 0.8;
       float sun = max(0.0, -dot(n, sky_L)) * smoothstep(top * 0.15, top * 0.5, y); vec3 w = mix(vec3(0.46, 0.42, 0.36), k < 0.35 ? vec3(0.30, 0.15, 0.10) : vec3(0.55, 0.54, 0.51), step(0.3, fract(k * 9.7))) * (lt_sky * 0.42 + lt_sun * sun); w = mix(w, lt_hor * 0.16, glass); w = mix(vec3(0.10) * lt_sky, w, smoothstep(0.0, 1.5, y));
       return mix(w, sky, smoothstep(-soft, soft, y - top));
     }
