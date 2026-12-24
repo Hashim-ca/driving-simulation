@@ -299,7 +299,7 @@ const Sim = {};
   }
   // ---------- riders. Near the player one sees somebody wait at the kerb, the doors slide open, the rider get in or out, and the doors close before the car signals and leaves.
   // DOOR: how far behind the car's middle one gets in; OPENS: seconds the doors take
-  const DOOR = { robovan: .17, shuttle: 0, robotaxi: .72 }, OPENS = { robovan: 2.2, shuttle: 1.7, robotaxi: 1.1 }, CABS = []; Sim.cabs = CABS;
+  const DOOR = { robovan: .17, shuttle: 0, robotaxi: 1.08 }, OPENS = { robovan: 2.2, shuttle: 1.7, robotaxi: 1.1 }, CABS = []; Sim.cabs = CABS;
   const by = (c, yaw, x, z, side, back, o) => { o[0] = x + cos(yaw) * side + sin(yaw) * back; o[1] = z - sin(yaw) * side + cos(yaw) * back; return o; };
   function hail(q, c, x, z, face, st) { quit(q); part(q); leaveScene(q); q.on = true; q.held = true; q.leave = false; q.mode = 'home'; q.home = [x, z, face]; q.cab = c; q.clip = null; q.talk = 0; q.idle = 0; q.fear = 0; q.jam = 0; q.stuck = 0; q.lost = 0; q.seg = null; if (st) { q.st = 'idle'; q.v = 0; } CABS.push(q); }
   const spare = q => !q.on && !q.held && !q.scene && !q.line && !q.pram && q.who % 18 !== 7 && !hound(q);

@@ -919,15 +919,13 @@ def av_pane(b, a, z, d, L, k=.92, wf=0.):
     e = [(u, 1 - float(b.rho(u)) * k - d - wf * i) for i, u in enumerate(np.linspace(a, z, {0: 2, 1: 3, 2: 7}[L]))]; return e + [(u, -v) for u, v in e[::-1]]
 
 # ---------------------------------------------------------------- LIRRO crossover
-def av_robotaxi(L=2):
+def av_robotaxi(L=2, leaf=0):
     g, mt = 'gloss', 'matte'; hi = L == 2; F_, R_, r, rk = 1.50, -1.47, .372, .215
     prof = [('fb', (2.15, .225), (1.95, .225), 0, .30, .5, 0), ('fl', (2.285, .29), (2.00, .29), .05, .30, .5, 0), ('fm', (2.34, .56), (2.03, .56), .10, .30, .5, .010), ('fn', (2.285, .895), (1.985, .880), .075, .24, .5, .012), ('hm', (1.84, 1.035), (1.79, .988), .28, .12, .55, .006), ('cw', (1.29, 1.095), (1.20, 1.035), .10, .07, .6, .010),
-            ('wt', (.38, 1.535), (.30, 1.468), .34, .10, .6, .006), ('rm', (-.30, 1.615), (-.34, 1.543), .50, .10, .6, .006), ('rr', (-1.50, 1.550), (-1.47, 1.475), .30, .10, .6, .008), ('sp', (-2.05, 1.430), (-1.87, 1.360), .015, .10, .6, 0), ('su', (-1.985, 1.385), (-1.88, 1.330), .02, .10, .6, 0), ('rg', (-2.215, 1.060), (-2.03, 1.045), .04, .20, .5, .006),
+            ('wt', (.38, 1.492), (.30, 1.428), .34, .10, .6, .006), ('rm', (-.30, 1.565), (-.34, 1.496), .50, .10, .6, .006), ('rr', (-1.50, 1.508), (-1.47, 1.436), .30, .10, .6, .008), ('sp', (-2.05, 1.400), (-1.87, 1.332), .015, .10, .6, 0), ('su', (-1.985, 1.358), (-1.88, 1.304), .02, .10, .6, 0), ('rg', (-2.215, 1.060), (-2.03, 1.045), .04, .20, .5, .006),
             ('tb', (-2.275, .915), (-2.06, .915), .06, .30, .45, 0), ('rb', (-2.34, .655), (-2.07, .655), .08, .30, .45, .006), ('rd', (-2.285, .37), (-2.03, .37), .04, .30, .45, 0), ('re', (-2.12, .235), (-1.92, .235), 0, .30, .45, 0)]
     b, K = av_body(L, prof, [(2.3, .815), (1.95, .885), (1.50, .922), (.6, .918), (-.5, .920), (-1.47, .936), (-1.95, .898), (-2.3, .83)], rk, [(2.3, .915), (1.9, .965), (1.5, 1.010), (1.0, 1.040), (0, 1.058), (-1.0, 1.078), (-1.8, 1.095), (-2.2, 1.075)], (F_, R_), r, tum=.33, shoulder=.095, low=[(1.0, .42), (0, .45), (-.98, .54)])
     U, E, D = b.u, b.E, b.D
-    # --- livery, as fleets wear it: plain white, one thin line along the sill, small words
-    b.S([(F_ - b.R - .03, .392), (F_ - b.R - .03, .410), (R_ + b.R + .03, .425), (R_ + b.R + .03, .407)], g, LINE, lo=L > 0)
     # --- lower body
     av_corners(b, .285, .475, F_, R_); sill = [(F_ - b.R, rk + .120), (F_ - b.R, .05), (R_ + b.R, .05), (R_ + b.R, rk + .120)]; b.S(sill, mt, TRIM, lo=True)
     for a in (F_, R_): b.S(circle((a, r + .012), b.R + .020, {0: 9, 1: 20, 2: 48}[L]), mt, TRIM) if hi else None
@@ -938,7 +936,10 @@ def av_robotaxi(L=2):
     if hi: b.Pgap([(U('rm', .30), -.80), (U('rm', .30), .80)], .012)
     q0, q1 = U('su', .02), U('rg', -.035); L and b.P(av_pane(b, q0 - .018, q1 + .03, .02, L), g, PIANO, .05); b.P(av_pane(b, q0, q1, .06, L), GL, gc, .05, lo=True)
     # --- side glass and door joints
-    dlo = [(.95, 1.062), (.38, 1.385), (.10, 1.465), (-.30, 1.494), (-1.0, 1.468), (-1.52, 1.388), (-1.84, 1.212), (-1.78, 1.134), (-.5, 1.100), (.4, 1.080)]; av_glass(b, dlo, L, [.02, .1, .1, .1, .1, .1, .05, .04, .1, .1], cuts=[(-.17, .055), (-1.20, .045)])
+    dlo = [(.95, 1.062), (.38, 1.350), (.10, 1.424), (-.30, 1.450), (-1.0, 1.428), (-1.52, 1.356), (-1.84, 1.200), (-1.78, 1.134), (-.5, 1.100), (.4, 1.080)]; av_glass(b, dlo, L, [.02, .1, .1, .1, .1, .1, .05, .04, .1, .1], cuts=[(-.17, .055), (-1.20, .045)])
+    # --- the rear door on the kerb side opens: hinged in front
+    H = Polygon([(-.200, .385), (-.206, .78), (-.190, 1.08), (-.186, 1.462), (-.50, 1.462), (-1.0, 1.446), (-1.235, 1.416), (-1.232, 1.06), (-1.226, .98), (-1.16, .85), (-1.050, .68), (-.990, .52), (-.975, .400)]); band = Polygon(rnd(dlo, [.02, .1, .1, .1, .1, .1, .05, .04, .1, .1], 5))
+    if leaf: x = -1.03; dk = lin('#0e1013'); return av_door(b, H.buffer(-.0042), band, gc, [(rnd([(x + .10, .950), (x + .10, .980), (x - .10, .980), (x - .10, .950)], .013, 3), dk, dict(depth=.010)), (rnd([(x + .095, .955), (x + .095, .975), (x - .095, .975), (x - .095, .955)], .010, 3), PAINT, dict(depth=.002))], None, inner=lin('#3a3c40'), thick=.06)
     if L:
         w = .0055; sl = lambda a, z, k=8: [(x, rk + .165 * (float(b.belt(x)) - rk)) for x in np.linspace(a, z, k)]; b.Sgap(spl([(.96, 1.06), (1.02, .95), (1.045, .78), (1.02, .55), (.98, .36)], 12 if hi else 4), w); b.Sgap([(-.195, 1.08), (-.21, .78), (-.205, .36)], w); b.Sgap(spl([(-1.215, 1.10), (-1.235, 1.00), (-1.16, .85), (-1.045, .68), (-.985, .50), (-.97, .36)], 14 if hi else 4), w); b.Sgap(sl(.99, -.97), w)
         K.handle(-.06, .945); K.handle(-1.03, .965)
@@ -953,7 +954,6 @@ def av_robotaxi(L=2):
     if L:
         for h in (.325, .365) if hi else (): b.P(K.fq(h, h + .009, -.56, .56), g, lin('#34383d'), 0, depth=.014)
         b.P(K.fq(.30, .405, -.17, .17), g, PIANO, .012, depth=.004); b.P(K.fq(.29, .44, .73, .90, .79, .92), mt, BLACK, .016, mir=True, depth=.03, wall=TRIM); b.P([(U('fb'), -1), (U('fb'), 1), (U('fl', .012), 1), (U('fl', .012), -1)], mt, TRIM, 0)
-        if hi: av_strip_text(b, 'LIRRO', K.F(.640), 0, .050, INKB, rear=False, t=.19)
     # --- tail: a thin red line between two stepped ends, dark under-panel
     b.P(K.tq(.925, .990, -1, 1), g, PIANO, 0, lo=True); K.wrap(.925, .990, .30, 'T', rise=.012, taper=.5); br = 'lamps' if L else g
     b.P(K.tq(.963, .975, -.60, .60), br, LEDR, 0, lo=not L); b.P(K.tq(.934, .981, .66, 1), br, LEDR if L else RED, .004, mir=True, lo=True); K.wrap(.950, .976, .22, 'T', br, LEDR, rise=.010, taper=.7, lo_=False)
@@ -966,19 +966,24 @@ def av_robotaxi(L=2):
     if hi:
         av_side_text(b, 'LIRRO', .56, .800, .082, INKB, t=.19); av_side_text(b, 'DRIVERLESS', .60, .735, .030, lin('#4a4f57'), t=.17); av_side_text(b, '0417', -1.98, .800, .048, lin('#4a4f57'), t=.18); av_strip_text(b, '0417', U('rr', .43), .58, .10, INKB, t=.18)
     elif L: av_side_text(b, 'LIRRO', .56, .800, .082, INKB, t=.19, n=1)
-    m = b.build(vcols=(.28, .52, .66) if hi else (.55,)); av_liner(m, b, U('cw', .02), U('rg', -.02), 1.0) if hi else None
-    # --- sensors: one low roof pod and four corner blisters, slim camera arms instead of mirrors
-    av_pod(m, 1.600, -.26, L, W=1.04, D=.86, H=.135, accent=None); av_corner(m, b, 1.90, .885, L, 1, (.115, .46, .105)); av_corner(m, b, -1.93, 1.050, L, -1, (.105, .40, .10))
+    hi and b.sregs.append((1, Reg(av_poly(H), None, None))); m = b.build(vcols=(.28, .52, .66) if hi else (.55,)); av_liner(m, b, U('cw', .02), U('rg', -.02), 1.0) if hi else None; hi and av_jamb(m, b, (H, 1))
+    # --- sensors of the older set: a tall drum on a flat black roof head, black boxes on the front wings and beside the hatch, one low on the nose and one over the plate
+    DK = lin('#0e1013'); av_pod(m, 1.552, -.24, L, W=1.06, D=.88, H=.120, accent=None, base=DK, drum=(.165, .225)); av_box(m, b, 1.86, .800, L, (.105, .240, .150), .040, 1, ((.0, .05),), drum=False); av_box(m, b, -1.975, .985, L, (.105, .210, .150), .045, -1, ((.0, .05),), drum=False)
+    if L:
+        for sg, y, z, w in ((1, D(K.F(.665))[0], .668, .19), (-1, D(K.T(.875))[0], .880, .16)): k = Mesh(); blob(k, g, (0, y + sg * .012, z), (w, .080, .085), DK, .45, 14 if hi else 6, 6 if hi else 3); hi and av_lens(k, (0, y + sg * .056, z + .01), (0, sg, -.08), .022); m.merge(k)
     if L:
         k = Mesh(); x = b.at(.74, 1.08); av_stack(k, g, rnd([(x - .02, .70), (x + .15, .715), (x + .17, .775), (x + .15, .83), (x - .02, .80)], .02, 2 if hi else 0), [(1.072, .92, .9, 0), (1.082, 1, 1, 0), (1.098, 1, 1, 0), (1.108, .9, .8, 0)], [PIANO] * 3, PIANO, 0); cbox(k, g, (x + .11, .712, 1.09), (.05, .012, .018), lin('#33404a'), 0) if hi else None; both(m, k)
         k = Mesh(); x = b.at(1.17, .83); cbox(k, g, (x + .002, 1.17, .83), (.018, .10, .045), PIANO, .006); both(m, k); av_plates(m, K, .50, .745, '9L0417')
         if hi: wiper(m, b, w0 - .012, .62, w0 + .022, -.10); wiper(m, b, w0 - .012, -.12, w0 + .024, -.78)
         cbox(m, mt, (0, 0, rk + .05), (1.2, 3.3, .10), BLACK, 0)
     if hi:       # cabin: a low shelf with one wide screen; the wheel turns by itself (av_steer, set in by main.js), nobody sits behind it. Passengers are set in too
-        av_cabin(m, 1.02, -1.80, .74, 1.05, rk + .16); extrude(m, mt, rnd([(1.30, .55), (1.30, .985), (1.10, 1.000), (.94, .965), (.90, .88), (1.02, .55)], .04, 2), -.76, .76, SEATD, 40); cbox(m, g, (0, .925, 1.010), (.80, .025, .150), PIANO, .008); m.quads('lamps', [[(-.37, .911, .945), (.37, .911, .945), (.37, .911, 1.075), (-.37, .911, 1.075)], ], lin('#2a4a86'), 0)
+        av_room(m, .80, 1.02, -1.80, rk + .16, 1.05, lin('#54575c'), lin('#303236'), [(1, -.16, -1.26)]); extrude(m, mt, rnd([(1.30, .55), (1.30, .985), (1.10, 1.000), (.94, .965), (.90, .88), (1.02, .55)], .04, 2), -.76, .76, SEATD, 40); cbox(m, g, (0, .925, 1.010), (.80, .025, .150), PIANO, .008); m.quads('lamps', [[(-.37, .911, .945), (.37, .911, .945), (.37, .911, 1.075), (-.37, .911, 1.075)], ], lin('#2a4a86'), 0)
         tube(m, mt, [(-.36, 1.02, .80), (-.36, .74, .925)], .032, BLACK, 7); cbox(m, mt, (-.36, .90, .90), (.13, .16, .09), SEATD, .03)
-        for x in (-.36, .36): av_seat(m, (x, .12, .56)); av_seat(m, (x, -.92, .58)); cbox(m, g, (x, -.155, .98), (.20, .02, .13), PIANO, .006); m.quads('lamps', [[(x + .085, -.1655, .93), (x - .085, -.1655, .93), (x - .085, -.1655, 1.03), (x + .085, -.1655, 1.03)][::-1]], lin('#3b5fae'), 0)
-    av_wheels(m, b, .815, r, .235, L, mt if L else g, k=.755, kind='petal', face=lin('#9ea3a8')); return av_dirt(m, b, r)
+        av_bench(m, (0, -.92, .60), 1.34, 3, 1, lin('#4a4c51'), lin('#393b3f'))
+        for x in (-.36, .36): av_bench(m, (x, .12, .58), .52, 1, 1, lin('#4a4c51'), lin('#393b3f')); cbox(m, g, (x, -.155, .98), (.20, .02, .13), PIANO, .006); m.quads('lamps', [[(x + .085, -.1655, .93), (x - .085, -.1655, .93), (x - .085, -.1655, 1.03), (x + .085, -.1655, 1.03)][::-1]], lin('#3b5fae'), 0)
+    Q = mwheel(r, .235, L, 'split', .745, lin('#7b8085') if L else lin('#4a4d51'), lin('#1b1d20'), g, mt)
+    for f in (F_, R_): m.merge(Q, shift((.815, f, r))); m.merge(Q, lambda p, f=f: p * np.array([-1, 1, 1.]) + np.array([-.815, f, r]), True)
+    return av_dirt(m, b, r)
 def av_steer():
     """Steering wheel of our own: a flattened rim, one wide spoke, a blank pad. Hub at the origin, turning about f."""
     m = Mesh(); R = .178; T = np.linspace(0, 2 * np.pi, 22); tube(m, 'matte', [(R * math.sin(t), 0, R * .93 * (1 if math.cos(t) > -.72 else .72 / -math.cos(t)) * math.cos(t)) for t in T], .0155, BLACK, 6, False); cbox(m, 'matte', (0, .012, -.005), (.135, .045, .105), SEATD, .02)
@@ -1011,7 +1016,7 @@ MATT = lambda c: np.array([*c[:3], .2])          # dull material inside a lacque
 def av_poly(g): g = max(g.geoms, key=lambda q: q.area) if hasattr(g, 'geoms') else g; return np.array(shapely.remove_repeated_points(g, 1e-4).exterior.coords)[:-1]
 def av_door(b, G, band, gc, words=(), pull=None, inner=lin('#4d5056'), thick=.045, frame=.020, col=PAINT, seg=.16):
     """A door leaf that really moves (main.js), right-hand side: outer skin cut from the body, window, inner card and edge all round. G: outline, band: the dark window band it takes part in."""
-    m = Mesh(); P = av_poly(G); W = G.intersection(band).buffer(-.012).buffer(0); I = W.buffer(-frame); f = np.linspace(*G.bounds[::2], 14); L = []
+    m = Mesh(); P = av_poly(G); W = G.intersection(band).buffer(-.0015).buffer(0); I = W.buffer(-frame); f = np.linspace(*G.bounds[::2], 14); L = []
     if col is PAINT:
         for fn in b.feature():
             c = LineString(np.stack([f, fn(f)], 1)).intersection(G.buffer(-.012))
@@ -1203,7 +1208,7 @@ def av_write(n, levels='2 1 0'):
     if '0' in lv: m = AVS[n](0); write(one_part(m), f'{OUT}/{n}_lo.glb')
 def av_parts():
     """What moves in or on a driverless car, drawn beside its near model: door leaves of the pod, steering wheel, passenger."""
-    for n, m in (('leaf_a', av_shuttle(2, 1)), ('leaf_b', av_shuttle(2, 2)), ('leaf_c', av_robovan(2, 1)), ('leaf_d', av_robovan(2, 2)), ('steer', av_steer()), ('pax', av_pax())): bake(m, .35 if n[:4] == 'leaf' else .5, reach=.25, rays=24); write(m, f'{OUT}/{n}.glb')
+    for n, m in (('leaf_a', av_shuttle(2, 1)), ('leaf_b', av_shuttle(2, 2)), ('leaf_c', av_robovan(2, 1)), ('leaf_d', av_robovan(2, 2)), ('leaf_e', av_robotaxi(2, 1)), ('steer', av_steer()), ('pax', av_pax())): bake(m, .35 if n[:4] == 'leaf' else .5, reach=.25, rays=24); write(m, f'{OUT}/{n}.glb')
 # ==== END OF AV BLOCK ================================================================================================
 
 # ---------------------------------------------------------------- bus and train
