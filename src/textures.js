@@ -5,7 +5,7 @@
 // multiply back in. With Tex.full = true they stay in true colours, and the caller passes Tex.tint(pattern, rgb) as vertex
 // colour instead of the wall colour. That keeps white frames, blinds and glass neutral on dark brick.
 const Tex = { full: false };
-{
+const TEX = () => { // a function, so that paint.js can take its text into a worker
   let seed = 5;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const rr = (a, b) => a + (b - a) * rand();
@@ -35,7 +35,7 @@ const Tex = { full: false };
 
   // ---------- upload
   const upload = (d, W, Hh, opt = {}) => {
-    if (Tex.log) Tex.log(opt.name || 'tex', d, W, Hh); // rows are flipped in place (d is always the caller's own scratch copy), so no second copy is made
+    if (Tex.dry) return null; if (Tex.log) Tex.log(opt.name || 'tex', d, W, Hh); // rows are flipped in place (d is always the caller's own scratch copy), so no second copy is made
     const s = new Uint32Array(d.buffer, d.byteOffset, W * Hh), row = new Uint32Array(W); for (let y = 0, z = Hh - 1; y < z; y++, z--) { row.set(s.subarray(y * W, y * W + W)); s.copyWithin(y * W, z * W, z * W + W); s.set(row, z * W); }
     const ad = opt.clamp ? pc.ADDRESS_CLAMP_TO_EDGE : pc.ADDRESS_REPEAT, o = { name: opt.name || 'tex', levels: [new Uint8Array(d.buffer, d.byteOffset, W * Hh * 4)], width: W, height: Hh, format: opt.linear ? pc.PIXELFORMAT_RGBA8 : pc.PIXELFORMAT_SRGBA8, mipmaps: true, anisotropy: opt.aniso || 8, addressU: ad, addressV: ad, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR };
     return Tex.sent(new pc.Texture(Tex.device, o));
@@ -64,11 +64,13 @@ const Tex = { full: false };
   };
   // mats: the StandardMaterials that show picture t as diffuse or emissive map; mask: what its alpha is for, 'glass' (metalness and gloss) or 'cut' (opacity)
   Tex.slim = (t, mats, mask) => {
-    const r = split(t, mask), src = pc.ShaderChunks.get(Tex.device || r.hue.device, pc.SHADERLANGUAGE_GLSL);
+    const r = t.parts || split(t, mask), src = pc.ShaderChunks.get(Tex.device || r.hue.device, pc.SHADERLANGUAGE_GLSL);
     for (const m of mats) { for (const [map, chunk, N] of [['diffuseMap', 'diffusePS', 'STD_DIFFUSE_TEXTURE'], ['emissiveMap', 'emissivePS', 'STD_EMISSIVE_TEXTURE']]) if (m[map] === t) {
       m[map] = r.light; const S = n => `texture2DBias(${n}, {${N}_UV}, {STD_TEXTURE_BIAS})`, a = `{${N}_DECODE}(${S(`{${N}_NAME}`)}).{${N}_CHANNEL}`, s = m.shaderChunks.glsl.get(chunk) || src.get(chunk), g = mask === 'glass' && map === 'diffuseMap', o = s.replace(a, g ? `ycJoin(ycTap(${S(`{${N}_NAME}`)}.rg), ${S('yc_hue')}.rg)` : `ycJoin(${S(`{${N}_NAME}`)}.r, ${S('yc_hue')}.rg)`); if (o === s) console.error('slim: engine chunk has changed', chunk); m.shaderChunks.glsl.set(chunk, JOIN + (g ? TAP : '') + o); if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24'; }
       if (mask === 'cut') { m.opacityMap = r.light; m.opacityMapChannel = 'g'; } else if (mask) { m.metalnessMap = m.glossMap = null; m.shaderChunks.glsl.set('metalnessPS', `void getMetalness() { dMetalness = ycMask * ${m.metalness.toFixed(3)}; }`); m.shaderChunks.glsl.set('glossPS', `void getGlossiness() { dGlossiness = ycMask * ${m.gloss.toFixed(3)} + 0.0000001;\n}`); } /* the glass mask came with the picture: no second and third look at it */ m.setParameter('yc_hue', r.hue); m.update(); }
   };
+  Tex.part = (t, mask) => { t.parts = split(t, mask); }; // ahead of Tex.slim, as soon as the picture is there (paint.js)
+  Tex.state = s => { if (!s) return { seed, fields: { ...fields }, whiteN }; seed = s.seed; Object.assign(fields, s.fields); whiteN = s.whiteN; }; // where the row of random numbers stands
   Tex.free = () => { for (const k in fields) delete fields[k]; whiteN = null; }; // noise tables, only needed while painting
   // phones cap total canvas memory, so finished canvases are emptied at once
   const drop = c => { c.width = c.height = 0; };
@@ -526,4 +528,5 @@ const Tex = { full: false };
     const d = g.getImageData(0, 0, n, n).data; for (let y = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, p += 4) { const b = .94 + big[(y >> 1) * 256 + (x >> 1)] * .07 + (y % 128 < 1 ? -.1 : 0); d[p] *= b; d[p + 1] *= b; d[p + 2] *= b; } return upload(d, n, n, { name: 'mural' });
   };
   Object.assign(Tex, { canvas, tex, facade, facadeNrm, choose, roadTex: once(roadTex), walkTex: once(walkTex), greyTex, grassTex: once(grassTex), groundTex, shopTex, leafTex, signTex, muralTex, KIND });
-}
+};
+TEX();

@@ -9,7 +9,7 @@
 // some tan leaves and seed balls; ginkgos dropped, with yellow litter; sweetgums and callery pears still holding red leaves; Chinese elm half
 // green; ficus, magnolia, Brisbane box, tristania, olive, Victorian box and New Zealand Christmas tree full.
 const Plants = {}; window.Plants = Plants;
-{
+const PLANTS = () => { // a function, so that paint.js can take its text into a worker
   // ---------- small helpers
   let rs = 1; const R = () => (rs = (rs * 16807) % 2147483647) / 2147483647, seed = s => { rs = 1 + (Math.abs(Math.floor(s)) * 7919 + 13) % 2147483645; R(); R(); R(); };
   const { min, max, abs, sin, cos, hypot, floor, sqrt, PI, pow } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -278,7 +278,7 @@ const Plants = {}; window.Plants = Plants;
   function* paintFar(atlas, models) {
     const W = 1280, HH = 1280, T = document.createElement('canvas'), c = document.createElement('canvas'); c.width = W; c.height = HH; const g = c.getContext('2d', { willReadFrequently: true }), bc = { plane: [146, 138, 114], palm: [124, 108, 88], furrow: [104, 94, 82], smooth: [132, 126, 114], peel: [134, 108, 86] };
     for (const [q, m] of models.entries()) {
-      yield; const X = (q % 5) * 256, Y = (q / 5 | 0) * 256, s = 250 / max(m.h, m.r * 2), ox = X + 128, oy = Y + 254; T.width = T.height = 256; const t = T.getContext('2d'), S = p => [128 + p[0] * s, 254 - p[1] * s]; m.far = 256 / s;
+      yield; const X = (q % 5) * 256, Y = (q / 5 | 0) * 256, s = 250 / max(m.h, m.r * 2), ox = X + 128, oy = Y + 254; T.width = T.height = 256; const t = T.getContext('2d'), S = p => [128 + p[0] * s, 254 - p[1] * s];
       const S3 = m.art.sprites.map(k => [k[0][2] + k[1][2] * k[3] * .5, k]).sort((a, b) => a[0] - b[0]), cut = [0, floor(S3.length * .34), floor(S3.length * .7), S3.length];
       for (let L = 0; L < 3; L++) {
         if (L === 1) { t.lineCap = 'round'; for (const [P, r] of m.hi.lines) { t.strokeStyle = rgb(bc[m.bark], .82); t.lineWidth = max(.8, r * 2 * s * (P.length > 4 ? .85 : 1)); t.beginPath(); P.forEach((p, i) => i ? t.lineTo(...S(p)) : t.moveTo(...S(p))); t.stroke(); } }
@@ -385,10 +385,12 @@ const Plants = {}; window.Plants = Plants;
   // whole rows measured the same way: [x0, x1, z0, z1, species codes, crown width, least height]
   const ROWS = [[-262, -228, -54, -48, 'F', 8.6, 11], [5, 14, -196, -172, 'F', 9.4, 10], [-64, -46, -76, -68, 'F', 9.6, 13], [560, 765, -262, -235, 'BT', 7.4, 10.5], [560, 740, -82, -46, 'PBT', 5.8, 8], [-420, 1230, -470, 430, 'D', 7.1, 11.5]];
   const LITTER = { P: [70, 0, 1, 'A'], E: [24, 3, 3, 'B'], Q: [80, 0, 1, 'A'], C: [26, 2, 3, 'B'], G: [170, 2, 2, 'A'], R: [60, 3, 3, 'A'], L: [20, 3, 1, 'B'], K: [44, 0, 0, 'B'], M: [15, 1, 1, 'B'], B: [8, 2, 1, 'B'], F: [9, 2, 3, 'B'], H: [10, 0, 3, 'B'], W: [16, 3, 3, 'B'] }; // count, first and last picture, sheet
+  const grow = function* (models) { for (let i = 0; i < CODES.length; i++) { const k = CODES[i], m = /[DNU]/.test(k) ? palm(k) : growTree(SPEC[k], 100 + i * 17); m.far = 256 / (250 / max(m.h, m.r * 2)); models.push(m); yield; } };
+  Plants.pictures = function* () { const c = yield* paintAtlas(), models = []; yield* grow(models); const f = yield* paintFar(c, models); return [cutout(c, BX, 256, 'plants'), f]; }; // both pictures, for paint.js
   Plants.build = function* (d, kit) {
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf, dev = City.app.graphicsDevice;
     // ----- models
-    const atlasC = yield* paintAtlas(), tA = performance.now(), models = []; yield; for (let i = 0; i < CODES.length; i++) { const k = CODES[i]; models.push(/[DNU]/.test(k) ? palm(k) : growTree(SPEC[k], 100 + i * 17)); yield; } const tB = performance.now(), farTex = yield* paintFar(atlasC, models); yield; const atlas = cutout(atlasC, BX, 256, 'plants'); yield;
+    let pics = window.Paint && (yield* Paint.ready('plants')); const atlasC = pics ? null : yield* paintAtlas(), tA = performance.now(), models = []; yield; yield* grow(models); const tB = performance.now(); if (!pics) { const f = yield* paintFar(atlasC, models); yield; pics = [cutout(atlasC, BX, 256, 'plants'), f]; } const [atlas, farTex] = pics; yield;
     // ----- walls near a tree, from the building outlines
     const WG = new Map(), key = (x, z) => floor(x / 8) + ',' + floor(z / 8); for (const b of d.b) for (const [a, e, c, f, kind] of b[8]) { if (!kind) continue; const x1 = C(a), z1 = C(e), x2 = C(c), z2 = C(f), n = max(1, Math.ceil(hypot(x2 - x1, z2 - z1) / 4)); for (let i = 0; i <= n; i++) { const k = key(mix(x1, x2, i / n), mix(z1, z2, i / n)); let l = WG.get(k); if (!l) WG.set(k, l = new Set()); l.add([x1, z1, x2, z2].join()); } }
     const wall = (x, z, R) => { let best = R, r = null; const i0 = floor((x - R) / 8), i1 = floor((x + R) / 8), j0 = floor((z - R) / 8), j1 = floor((z + R) / 8); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of WG.get(i + ',' + j) || []) { const [a, b, c, e] = typeof s === 'string' ? s.split(',').map(Number) : s, ex = c - a, ez = e - b, t = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1), 0, 1), dx = a + ex * t - x, dz = b + ez * t - z, q = hypot(dx, dz); if (q < best) { best = q; r = [dx / (q || 1), dz / (q || 1), q]; } } return r; };
@@ -553,4 +555,5 @@ const Plants = {}; window.Plants = Plants;
     const t = performance.now(), asp = cam.aspectRatio, tan = Math.tan(cam.fov * PI / 360) * asp * 1.12 + .12; refresh(c, [fx, fz], [-fz, fx], tan, part); S.budget = 0; if (move) S.cam = [c.x, c.z, fx, fz]; let tri = 0, dr = 0; for (const g of S.all) if (g.mi.visible) { dr++; tri += g.tris * g.mi.instancingCount; } let sh = 0, sd = 0; for (const g of S.cast) if (g.n) { sd++; sh += g.tris * g.n; } Object.assign(Plants.stats, { draws: dr, tris: tri, shadowDraws: sd, shadowTris: sh, refreshMs: performance.now() - t, tufts: S.grassG.n, litter: S.litA.n + S.litB.n });
   };
   Plants.recam = () => { S.cam = null; S.budget = 999; }; // for tests: refresh at once wherever the camera is
-}
+};
+PLANTS();
