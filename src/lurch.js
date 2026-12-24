@@ -2,7 +2,7 @@
 // Fed by car.shove (only blows, not leaning on something) and car.scrape. Two of them: the camera behind the car hangs on a long soft spring, the driver's head on neck and belt.
 //   const L = new Lurch(o); L.step(dt, car)   once per picture
 //   L.ahead, L.right   metres in the car's frame     L.nod   radians, + looks up     L.tilt   radians, + leans to the right     L.fine   radians, the tremble of a scrape
-// o: top    most speed it gets, m/s, reached softly: near = how many m/s of blow fill two thirds of it. Small taps count nearly in full, so they can be felt
+// o: top    most speed it gets, m/s, reached softly: near = how many m/s of blow fill two thirds of it: 15, 30 and 50 mph must still feel different
 //    w, z   spring (rad/s) and damping     nod, nw, nz   the same for the nod: radians per second at most, spring, damping     tilt   radians of lean per metre sideways     fine   radians
 class Lurch {
   constructor(o) { this.o = o; this.was = [0, 0, 0]; this.clear(); }
@@ -16,6 +16,6 @@ class Lurch {
     this.fine = car.scrape > .01 ? o.fine * car.scrape * Math.min(1, .25 + v / 12) * (.65 * Math.sin(this.t) + .35 * Math.sin(this.t * .618 + 1)) : 0;
   }
 }
-Lurch.CHASE = { top: 5.2, near: 8, w: 6.2, z: .72, nod: .42, nw: 11, nz: .5, tilt: .05, fine: .0011 };
-Lurch.HEAD = { top: 1.75, near: 6.5, w: 9.5, z: .55, nod: 1.35, nw: 9.5, nz: .55, tilt: .75, fine: .0013 };
+Lurch.CHASE = { top: 10.5, near: 18, w: 6.4, z: .70, nod: .80, nw: 11, nz: .5, tilt: .05, fine: .0011 };
+Lurch.HEAD = { top: 5.6, near: 21, w: 12, z: .50, nod: 4.4, nw: 12, nz: .50, tilt: .75, fine: .0013 };
 if (typeof module !== 'undefined') module.exports = Lurch;

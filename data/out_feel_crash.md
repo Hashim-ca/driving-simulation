@@ -8,7 +8,7 @@ Collected 2026-12-24. **M** measured in a study, **E** assumed or chosen by us.
 | Part of the closing speed that comes back, bumper to bumper, 0.8 to 5.8 m/s | from .73 at 0.8 m/s down to .20 at 2.9 m/s, falling with speed | M [1] | .29 at 0.8, .12 at 7, .09 at 13 m/s; nothing below .15 m/s. Less than measured at a crawl on purpose: a car that hops off a wall looks like rubber on a screen |
 | Time of the touch, same tests | 98 to 215 ms, not tied to speed | M [1] | 80 to 110 ms at walking pace, 25 ms at 15 mph, one or two steps at 30. Real cars get their long stop by crushing half a metre; ours stay whole, so bumper and wall together give 3 to 7.5 cm |
 | Peak in such a tap | .6 to 8.8 g | M [1] | 1 to 3 g at walking pace |
-| Belted people sideways, 4 g sled at 6 km/h: head | 27 to 36 cm, furthest after .20 s | M [2] | 1 cm at a tap, 6 at 15 mph, 9 at most, after .10 to .15 s. Far smaller, because on a phone the whole picture moves with the head |
+| Belted people sideways, 4 g sled at 6 km/h: head | 27 to 36 cm, furthest after .20 s | M [2] | 1 cm at a tap, 7 at 15 mph, 11 at 30, 16 at 50, after about .10 s. Far smaller, because on a phone the whole picture moves with the head |
 | Friction of paint and plastic on a wall, on another car; a pole bites in | not found openly | E | .34, .26, .55 to .60; less at a crawl with the foot down, so nobody stays stuck |
 | Mass of what is struck | | E | 1,850 kg car, 2,400 van, 9,000 truck, or Sim.mass; train and wall do not move |
 
@@ -40,7 +40,7 @@ Before, every stop took one step of 8 ms, whatever the speed, and the nose rose 
 - A blow turns the body by its lever arm: a corner hit swings the car, at 30 degrees along a wall the nose is thrown round until the tail touches. The blow comes low, so the nose dips and the roof leans towards what was struck; the springs of the car do the rest.
 - After a knock the drive is cut (car.jar, back within .4 s), the wheels do not spin against a wall (car.against), and reverse is taken at once when the brake is pressed.
 - Getting away: at a crawl with the foot down nothing rubs hard, and backing off after a knock pushes 1.4 times as hard. Whoever is wedged in, foot down and wheels over for .7 s, gets a car 7 cm slimmer that shuffles round (car.slim). In 250 random crashes on the real map 2 m of distance took 3.0 s before (median) and now 1.5 s.
-- The front wheels are tugged towards the corner that was struck or the kerb that was climbed (car.tug, up to 2.5 degrees at the wheels, some 20 at the rim, over in .15 s).
+- The front wheels are tugged towards the corner that was struck or the kerb that was climbed (car.tug, up to 12 degrees at the rim, over in .15 s).
 - The camera behind and the driver's head get the speed the car lost and are caught by a spring: one way on, back, done. No random shaking. In a scrape a tremble of about a pixel, faster with speed. All off with reduced motion.
 
 ## Sources

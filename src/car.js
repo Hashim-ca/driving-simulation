@@ -291,7 +291,7 @@ class Car {
     this.note(WHAT[9], null, x, y, z, nx, nz, v, dv, Math.abs(vz * nx - vx * nz), w.x < 0 ? 'left' : 'right').on = false;
   }
 
-  pull_(side, k) { this.tugV += Math.max(-1, Math.min(1, side)) * Math.min(1, k) * 2.4; } // the rim is tugged round: + to the left
+  pull_(side, k) { this.tugV += Math.max(-1, Math.min(1, side)) * Math.min(1, k) * 1.2; this.tugV = Math.max(-1.2, Math.min(1.2, this.tugV)); } // the rim is tugged round, 12 degrees at most: + to the left
 
   // One line in the book of knocks. v: closing speed, dv: what it does to the car
   note(what, who, x, y, z, nx, nz, v, dv, slide, side) {
