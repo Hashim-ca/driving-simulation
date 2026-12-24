@@ -13,7 +13,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   const { sin, cos, sqrt, abs, min, max, atan2, acos, PI, floor, round } = Math, R = PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a)), ss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), s5 = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (10 - 15 * u + 6 * u * u);
 
   // ---------- the way of the body over the ground, used by sim.js too. D: how far; n: steps, or f: time in the air
-  const PUSH = .28, FROM = .05, REST = .34, CAD = .235, SWING = .26, SET = .72;
+  const PUSH = .28, FROM = .05, REST = .34, CAD = .235, SWING = .26, SET = .64;
   Folk.steps = (D, turn) => clamp(round(max(D / .46, abs(turn) / .75)) + 1, 2, 6);
   Folk.air = D => clamp(.27 + D * .065, .32, .46);
   Folk.span = (kind, n) => kind === 2 ? PUSH + n + SET : .06 + (n - 1) * CAD + SWING; // when the last foot stands
@@ -56,17 +56,17 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   // is there anything to do for this person?
   Folk.busy = (q, r) => q.act > 0 || q.gaze > 0 || q.jolt > 0 || q.sign > 0 || r && (r.w > .002 || r.gaze > .004);
 
-  const O = { x: .5, z: .5 }, E = { x: .5, z: .5 }, F = { x: .5, y: .5, z: .5, up: .5, yaw: .5, bend: .5 };
+  const O = { x: .5, z: .5 }, E = { x: .5, z: .5 }, F = { x: .5, y: .5, z: .5, up: .5, yaw: .5, bend: .5, on: .5 };
   // where foot s (0 left, 1 right) is at time t, in the street: on the ground, or on its way through the air from one spot to the next
   function step(r, q, s, t, first, ground) {
     const jump = q.act === 2, lead = s === first, nth = jump ? 2 : (q.an + (lead ? 1 : 0)) >> 1, air = PUSH + q.an, b = s * 4; let k = 0, x = r.F[b], z = r.F[b + 1], y = r.F[b + 2] + r.up[s] * (1 - ss(t / .11)), a = r.F[b + 3], up = 0;
     for (; k < nth; k++) {
-      let t0, t1, h, on; if (!jump) { const i = k * 2 + (lead ? 0 : 1); t0 = .06 + i * CAD; t1 = t0 + SWING; h = .075; on = 0; } else if (k === 0) { t0 = lead ? PUSH - .085 : PUSH; t1 = lead ? air : air + .085; h = lead ? .13 : .25; on = lead ? .10 : -.07; } else { t0 = air + (lead ? .30 : .47); t1 = t0 + .20; h = .05; on = 0; }
+      let t0, t1, h, on; if (!jump) { const i = k * 2 + (lead ? 0 : 1); t0 = .06 + i * CAD; t1 = t0 + SWING; h = .075; on = 0; } else if (k === 0) { t0 = lead ? PUSH - .085 : PUSH; t1 = lead ? air : air + .085; h = lead ? .13 : .25; on = lead ? .38 : .13; } else { t0 = air + (lead ? .17 : .31); t1 = t0 + .20; h = .055; on = 0; }
       if (jump && k === 0) up = 52 * ss((t - t0 + .15) / .15) * (lead ? .6 : 1); else up = 34 * ss((t - t0 + .10) / .10); if (t <= t0) break; const last = k === nth - 1, u = min(1, (t - t0) / (t1 - t0));
-      Folk.at(q, last || jump ? 99 : t1 + CAD * .55, E); const g = last || jump ? q.to : q.from + wrap(q.to - q.from) * s5((t1 + CAD * .55) / Folk.span(1, q.an)), c = cos(g), d = sin(g), lx = r.b[b], lz = r.b[b + 2], X = E.x - c * lx - d * lz + q.ux * on, Z = E.z + d * lx - c * lz + q.uz * on, Y = ground(X, Z), e = jump && k === 0 ? (lead ? u : u ** 1.25) : ss(u), p = jump && k === 0 ? e * .45 + ss(e) * .55 : e;
-      x += (X - x) * p; z += (Z - z) * p; y += (Y - y) * ss(u * 1.15) + h * (jump && k === 0 ? sin(PI * u ** .85) : sin(PI * u) ** 1.5); a += wrap(g + r.b[b + 3] - a) * ss(u); up = up * (1 - ss(u / .55)) + (jump && k === 0 ? 20 * ss((u - .5) / .5) : -7 * ss((u - .45) / .4) * (1 - ss((u - .85) / .15))); if (u < 1) { F.x = x; F.y = y; F.z = z; F.yaw = a; F.up = up; F.bend = 0; return; }
+      Folk.at(q, last ? 99 : jump ? air : t1 + CAD * .55, E); if (jump && !last) on = min(on, Folk.way(2, 99, q.far, q.an) - Folk.way(2, air, q.far, q.an) + (lead ? .06 : -.06)); const g = last || jump ? q.to : q.from + wrap(q.to - q.from) * s5((t1 + CAD * .55) / Folk.span(1, q.an)), c = cos(g), d = sin(g), lx = r.b[b], lz = r.b[b + 2], X = E.x - c * lx - d * lz + q.ux * on, Z = E.z + d * lx - c * lz + q.uz * on, Y = ground(X, Z), e = jump && k === 0 ? (lead ? u : u ** 1.25) : ss(u), p = jump && k === 0 ? e * .45 + ss(e) * .55 : e;
+      x += (X - x) * p; z += (Z - z) * p; y += (Y - y) * ss(u * 1.15) + h * (jump && k === 0 ? sin(PI * u ** .85) : sin(PI * u) ** 1.5); a += wrap(g + r.b[b + 3] - a) * ss(u); up = up * (1 - ss(u / .55)) + (jump && k === 0 ? 20 * ss((u - .5) / .5) : -7 * ss((u - .45) / .4) * (1 - ss((u - .85) / .15))); if (u < 1) { F.x = x; F.y = y; F.z = z; F.yaw = a; F.up = up; F.bend = 0; F.on = jump && k === 0 ? ss((u - .62) / .38) : max(1 - ss(u / .3), ss((u - .55) / .45)); return; }
       x = X; z = Z; y = Y; a = g + r.b[b + 3]; up = jump && k === 0 ? 20 * (1 - ss((t - t1) / .07)) : 0; }
-    F.x = x; F.y = y; F.z = z; F.yaw = a; F.up = up; F.bend = 1;
+    F.x = x; F.y = y; F.z = z; F.yaw = a; F.up = up; F.bend = F.on = 1;
   }
   // one leg from hip to toe. The foot stands on its ball when the heel is up
   function limb(r, s, w, hx, hy, hz, yaw, px, py, pz) {
@@ -76,22 +76,23 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     lay(GT, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5], kx, ky, kz, co, 0, -so); lay(GS, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8], ex - kx, ey - ky, ez - kz, co, 0, -so); eul(GF, out / R * (F.up > 0 ? 1 : .8), 0, F.up);
     inv(T0, GH); mul(T0, T0, GT); mix(B, B, T0, w); inv(T0, GT); mul(T0, T0, GS); mix(B + 1, B + 1, T0, w); inv(T0, GS); mul(T0, T0, GF); mix(B + 2, B + 2, T0, w); eul(T0, 0, 0, F.bend ? -max(0, F.up) : -max(0, F.up) * .25); mix(B + 3, B + 3, T0, w);
   }
+  let wide = 1; // whose rucksack has straps that go with the arms holds them closer
   // one arm. s: 0 left, 1 right; forward, out, elbow, turned in, and the palm turned up
-  const arm = (s, f, o, e, w, inn = 0, palm = 0) => { const B = ARM + s * 4, g = s ? -1 : 1; eul(T0, 0, g * o, -f); mix(B, B, T0, w); eul(T0, -g * inn, 0, -e); if (palm) { eul(T1, g * palm * .7, 0, 0); mul(T0, T0, T1); eul(T1, g * palm * .3, 0, 0); mix(B + 2, B + 2, T1, w); } mix(B + 1, B + 1, T0, w); };
+  const arm = (s, f, o, e, w, inn = 0, palm = 0) => { const B = ARM + s * 4, g = s ? -1 : 1; eul(T0, 0, g * o * wide, -f); mix(B, B, T0, w); eul(T0, -g * inn, 0, -e); if (palm) { eul(T1, g * palm * .7, 0, 0); mul(T0, T0, T1); eul(T1, g * palm * .3, 0, 0); mix(B + 2, B + 2, T1, w); } mix(B + 1, B + 1, T0, w); };
   const more = (b, y, z, x) => { eul(T0, y, z, x); mul(b, T0, b); };
 
   const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
   // Bends the figure for this picture. yaw as the game has it, y the height the figure stands at; returns that height, which changes in a jump from a kerb
   Folk.pose = function (r, q, dt, y, ground) {
-    const n = r.n; for (let i = 0; i < N; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18, own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
+    const n = r.n; for (let i = 0; i < N; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18; wide = who === 0 ? .5 : 1; const own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
     // where the clip has the feet
     if (q.act) { const o = r.o; for (let s = 0; s < 2; s++) { const B = LEG + s * 4, b = s * 4; let x = hx, u = hy, z = hz; turn(HIPS, o[B * 3], o[B * 3 + 1], o[B * 3 + 2]); x += V.x; u += V.y; z += V.z; mul(T1, HIPS, B); turn(T1, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5]); x += V.x; u += V.y; z += V.z; mul(T2, T1, B + 1); turn(T2, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8]); x += V.x; u += V.y; z += V.z; mul(T1, T2, B + 2); turn(T1, 0, 0, 1); r.b[b] = x; r.b[b + 1] = u; r.b[b + 2] = z; r.b[b + 3] = atan2(V.x, V.z); }
       if (r.seen !== q.nth) { // it begins: the feet stay where they are now, and one that was in the air comes down there
-        r.seen = q.nth; const c = cos(q.yaw), d = sin(q.yaw); for (let s = 0; s < 2; s++) { const b = s * 4, x = r.b[b], z = r.b[b + 2]; r.F[b] = q.x - c * x - d * z; r.F[b + 1] = q.z + d * x - c * z; r.F[b + 2] = ground(r.F[b], r.F[b + 1]); r.F[b + 3] = q.yaw + r.b[b + 3]; r.up[s] = max(0, r.b[b + 1] - r.A); } r.y0 = r.w > .3 ? r.yy : y; Folk.at(q, 99, E); r.y1 = ground(E.x, E.z); } }
+        r.seen = q.nth; const c = cos(q.yaw), d = sin(q.yaw); for (let s = 0; s < 2; s++) { const b = s * 4, x = r.b[b], z = r.b[b + 2]; r.F[b] = q.x - c * x - d * z; r.F[b + 1] = q.z + d * x - c * z; r.F[b + 2] = ground(r.F[b], r.F[b + 1]); r.F[b + 3] = q.yaw + r.b[b + 3]; r.up[s] = max(0, r.b[b + 1] - r.A); } r.y0 = r.w > .3 ? r.yy : y; Folk.at(q, 99, E); r.y1 = ground(E.x, E.z); const left = -q.ux * c + q.uz * d; r.first = abs(left) > .25 ? (left > 0 ? 0 : 1) : q.i & 1; } }
     if (q.act) {
-      const t = q.at, T = Folk.span(q.act, q.an), c = cos(q.yaw), d = sin(q.yaw), left = -q.ux * c + q.uz * d, ahead = -q.ux * d - q.uz * c, first = abs(left) > .25 ? (left > 0 ? 0 : 1) : q.i & 1, jump = q.act === 2; r.w = legs = ss(t / .09); y = r.y0 + (r.y1 - r.y0) * ss(q.far > .05 ? Folk.way(q.act, t, q.far, q.an) / q.far : t / T); r.yy = y;
+      const t = q.at, T = Folk.span(q.act, q.an), c = cos(q.yaw), d = sin(q.yaw), left = -q.ux * c + q.uz * d, ahead = -q.ux * d - q.uz * c, first = r.first, jump = q.act === 2; r.w = legs = ss(t / .09); y = r.y0 + (r.y1 - r.y0) * ss(q.far > .05 ? Folk.way(q.act, t, q.far, q.an) / q.far : t / T); r.yy = y;
       if (jump) {
-        const f = q.an, a = PUSH + f, p = t < PUSH ? t / PUSH : t < a ? 1 + (t - PUSH) / f : t < a + .36 ? 2 + (t - a) / .36 : 3 + (t - a - .36) / (SET - .36), w = ss(t / .07) * (1 - ss((p - 3.1) / .85)), big = .9 + own * .3, up = (4.905 * f * f - .05) / f, dip = -.13; let v;
+        const f = q.an, a = PUSH + f, p = t < PUSH ? t / PUSH : t < a ? 1 + (t - PUSH) / f : t < a + .36 ? 2 + (t - a) / .36 : 3 + (t - a - .36) / (SET - .36), w = ss(t / .10) * (1 - ss((p - 3.1) / .85)), big = .9 + own * .3, up = (4.905 * f * f - .05) / f, dip = -.13; let v;
         if (t < .10) v = dip * ss(t / .10); else if (t < PUSH) { const m = PUSH - .10, u = (t - .10) / m; v = dip * (1 + u * u * (2 * u - 3)) + .055 * u * u * (3 - 2 * u) + up * m * u * u * (u - 1); } else if (t < a) { const u = t - PUSH; v = .055 + up * u - 4.905 * u * u; } else { const u = t - a, fall = up - 9.81 * f, m = .15; v = u < m ? .005 * (1 - ss(u / m)) - (.17 + .02 * own) * ss(u / m) + fall * m * (u / m) * (1 - u / m) ** 2 : -(.17 + .02 * own) * (1 - ss((u - m) / .42)); }
         hy += v; const bow = key(KEYS.bow, p) * big, lean = key(KEYS.lean, p) * big, back = max(0, -ahead); const B = bow + ahead * lean * 1.1 + back * 5 * w, Z = -left * lean; hz -= w * .06 * back * sin(PI * clamp(p / 2.6, 0, 1)); // backwards the hips go first
         more(HIPS, left * 7 * w, Z * .35, B * .42); eul(T0, 0, Z * .35, B * .30); mul(T1, T0, SPINE); mix(SPINE, SPINE, T1, 1); eul(T0, -left * 5 * w, Z * .45, B * .34); mul(CHEST, T0, CHEST); eul(T0, 0, -Z * .4, -B * .30); mul(NECK, T0, NECK); eul(T0, 0, -Z * .5, -B * .42); mul(HEAD, T0, HEAD); const sh = key(KEYS.shrug, p); more(SHO, 0, sh, 0); more(SHO + 4, 0, -sh, 0);
@@ -118,8 +119,8 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
       else { arm(s0, 44, 20, 74 + 16 * sin(t * 8) * (1 - ss((t - .9) / .3)), e, 0); more(HAND + s0 * 4, 0, 0, 22 * sin(t * 8 - .7) * e); } }
 
     }
-    if (legs) { for (let i = 0; i < 4; i++) Q[GH * 4 + i] = Q[i]; const c = cos(q.yaw), d = sin(q.yaw), left = -q.ux * c + q.uz * d, first = abs(left) > .25 ? (left > 0 ? 0 : 1) : q.i & 1; // a leg that is too short pulls the hip down rather than leave the ground
-      if (q.act === 1 || q.at < PUSH || q.at > PUSH + q.an) for (let s = 0; s < 2; s++) { step(r, q, s, q.at, first, ground); if (F.bend) { const B = LEG + s * 4, dx = F.x - q.x, dz = F.z - q.z, x = -dx * c + dz * d, z = -dx * d - dz * c, u = max(0, F.up) * R, A = r.A, bz = r.o[(B + 3) * 3 + 2]; turn(GH, r.o[B * 3], r.o[B * 3 + 1], r.o[B * 3 + 2]); const ax = x - hx - V.x, az = z + (bz - bz * cos(u) + A * sin(u)) - hz - V.z, m = (r.l1 + r.l2) * .9965, h2 = m * m - ax * ax - az * az, top = F.y - y + A * cos(u) + bz * sin(u) + sqrt(max(.04, h2)) - V.y; if (hy > top) hy += (top - hy) * legs; } }
+    if (legs) { for (let i = 0; i < 4; i++) Q[GH * 4 + i] = Q[i]; const c = cos(q.yaw), d = sin(q.yaw), first = r.first, jump = q.act === 2; // a leg that is too short pulls the hip down rather than leave the ground
+      for (let s = 0; s < 2; s++) { step(r, q, s, q.at, first, ground); if (F.on > 0) { const B = LEG + s * 4, dx = F.x - q.x, dz = F.z - q.z, x = -dx * c + dz * d, z = -dx * d - dz * c, u = max(0, F.up) * R, A = r.A, bz = r.o[(B + 3) * 3 + 2]; turn(GH, r.o[B * 3], r.o[B * 3 + 1], r.o[B * 3 + 2]); const ax = x - hx - V.x, az = z + (bz - bz * cos(u) + A * sin(u)) - hz - V.z, m = (r.l1 + r.l2) * .9965, h2 = m * m - ax * ax - az * az, top = F.y - y + A * cos(u) + bz * sin(u) + sqrt(max(m * m * .5, h2)) - V.y; if (hy > top) hy += (top - hy) * legs * F.on * (jump && q.at < PUSH ? 1 - ss((q.at - .15) / .12) : 1); } }
       for (let s = 0; s < 2; s++) { step(r, q, s, q.at, first, ground); limb(r, s, legs, hx, hy, hz, q.yaw, q.x, y, q.z); } }
     for (let i = 0; i < N; i++) { const k = i * 4; n[i].setLocalRotation(Q[k], Q[k + 1], Q[k + 2], Q[k + 3]); } if (legs) n[0].setLocalPosition(hx, hy, hz); return y;
   };
