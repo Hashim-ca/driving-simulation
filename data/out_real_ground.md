@@ -3,13 +3,13 @@
 ## What is really where (sources)
 - **Paving years and condition**: DataSF "Pavement Condition Index" (5aye-4rtt) and "Utility Excavation Moratorium Streets" (5wbp-dwzt), read 24 December 2026. Townsend from 2nd to 3rd is new since October 2026 (score 100), Ritch north of Brannan since May, Rincon and Main since July 2026; Jack London Alley, South Park and Colin P Kelly 2025; 2nd Street 2020; Brannan 2019; 3rd Street 2005 to 2009 (scores 71 to 82); Bryant 2003 (61 to 70), the worst. For 4th, Townsend west of 3rd and east of 2nd, King and the Embarcadero the city gives a score only; the year in `BLOCKS` (ground.js) is estimated from it.
 - **Storm drains**: DataSF "Stormwater inlets, drains and catch basins" (jtgq-b7c5), 250 places in our map, moved to the nearest kerb line; those that fall on a ramp or a bank are left out.
-- **Surfaces**: 33 panoramas on Panoramax, 17 July 2026, evening: Brannan from 5th to 3rd, 3rd from Bryant to Brannan. No open photo of this year for 2nd, 4th, Bryant, Townsend, King: the same surfaces are assumed there.
+- **Surfaces**: 33 panoramas on Panoramax, 17 July 2026, evening: Brannan from 5th to 3rd, 3rd from Bryant to Brannan; a dozen of them studied closely, turned down at the road. No open photo of this year for 2nd, 4th, Bryant, Townsend, King: the same surfaces are assumed there.
 - **Markings and tones from above**: USGS aerial photo (public domain, 0.4 m a pixel, year of the picture unknown, older than Townsend's new paving). Every main street compared once, by strips of 100 m.
 
 ## Seen in the photos
 - Asphalt is salt and pepper: stones of 5 to 20 mm side by side, one in twenty pale, one in ten black, round dark spots of 2 to 8 cm. No black band between the wheels, only a faint broken one.
 - Tone changes in straight hard edges, where one job ends. Cracks are thin, across the lane or along the paver's seam; no loops.
-- Parking lanes on Brannan and 3rd are old concrete, grey, not beige. Pavement flags differ from one to the next by a third in brightness. A line of leaves and grit lies at the foot of the kerb.
+- Parking lanes on Brannan and 3rd are old concrete, grey, not beige. Pavement flags differ clearly in brightness from one to the next. A line of leaves and grit lies at the foot of the kerb.
 - Red lane in the shade 106/40/47 beside asphalt 60/69/77: a dark crimson. Red kerb: short, half worn tips before crossings.
 
 ## Share of light given back (linear)
