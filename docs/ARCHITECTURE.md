@@ -16,7 +16,7 @@
 
 | File | Job |
 |---|---|
-| `media/scenes.json`, `media/posters.json` | Loading screen: pictures, their cut-outs and focus; names of the places and their colour. To add a poster, add it to both |
+| `media/scenes.json`, `media/posters.json` | Loading screen: pictures, their cut-outs, focus and a tiny preview (`tiny`) that becomes part of the page; names of the places and their colour. To add a poster, add it to both. The screen itself is `#menu` in `index.html`: the game tells it how far it is with `PROGRESS(share of the time, end of this step)`, and `NETFREE()` once its own files are in, after which further posters may load |
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `unpack.js` | Turns the packed model files back into `.glb` |
