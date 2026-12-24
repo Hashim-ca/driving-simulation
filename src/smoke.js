@@ -85,7 +85,7 @@ const Smoke = {}; window.Smoke = Smoke;
   const RVS = `
     attribute vec3 aPosition; attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float rb_head; varying vec4 vR; varying vec2 vG;
     void main(void) { bool b = aPosition.x > 0.5; vec4 e = b ? aB : aA; vec2 n = b ? aC.zw : aC.xy; float w = b ? aD.y : aD.x, age = mod(rb_head - float(gl_InstanceID) - 1.0 + ${Q}.0, ${Q}.0) / ${Q}.0; vec3 P = vec3(e.x + n.x * aPosition.y * w * 1.12, e.y + 0.012, e.z + n.y * aPosition.y * w * 1.12), v = P - view_position; float d = length(v);
-      vR = vec4(aPosition.y * 1.12, e.w, (b ? aD.w : aD.z) * smoothstep(1.0, 0.85, age) * smoothstep(110.0, 70.0, d), w); vG = P.xz; gl_Position = matrix_viewProjection * vec4(view_position + v * 0.996, 1.0); }`; // a little nearer to the eye than the road, so the two never fight
+      vR = vec4(aPosition.y * 1.12, e.w, (b ? aD.w : aD.z) * (1.0 - smoothstep(0.85, 1.0, age)) * (1.0 - smoothstep(70.0, 110.0, d)), w); vG = P.xz; gl_Position = matrix_viewProjection * vec4(view_position + v * 0.996, 1.0); }`; // a little nearer to the eye than the road, so the two never fight
   const RFS = `
     varying vec4 vR; varying vec2 vG; uniform sampler2D gd_noise;
     void main(void) {

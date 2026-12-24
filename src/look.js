@@ -56,7 +56,7 @@ const Look = {}; window.Look = Look;
     PRESS = `
       float r_ = length(localPos.yz) / lk_size.x;
       vec3 at = vec3(localPos.x, lk_spin.y * localPos.y - lk_spin.x * localPos.z, lk_spin.x * localPos.y + lk_spin.y * localPos.z);
-      if (r_ > 0.79) { float low = dot(at, lk_up.xyz) + lk_up.w; at.x += sign(at.x) * lk_spin.z * smoothstep(0.075, 0.0, low) * smoothstep(1.0, 0.94, r_); at += lk_up.xyz * max(0.0, -low); }
+      if (r_ > 0.79) { float low = dot(at, lk_up.xyz) + lk_up.w; at.x += sign(at.x) * lk_spin.z * (1.0 - smoothstep(0.0, 0.075, low)) * (1.0 - smoothstep(0.94, 1.0, r_)); at += lk_up.xyz * max(0.0, -low); }
       lkAt = at; localPos = vec3(at.x, lk_spin.y * at.y + lk_spin.x * at.z, lk_spin.y * at.z - lk_spin.x * at.y);
       return localPos;`,
     WHEEL = `
@@ -70,9 +70,9 @@ const Look = {}; window.Look = Look;
       vec3 tread = mix(vec3(0.0300, 0.0288, 0.0272), vec3(0.0225, 0.0220, 0.0216), lk_size.w) * (1.0 - 0.80 * max(g, s * step(u, 0.97)));
       // wall: a serrated band under the shoulder, raised marks in two arcs, a ridge over the rim
       float fine = min(1.0, 0.004 / px), m = a * 27.0, k = fract(sin(floor(m) * 12.9898) * 43758.5453), arc = smoothstep(0.35, 0.45, abs(sin(a)));
-      float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * smoothstep(1.0, 1.0 - 7.0 * px, fract(m)) * smoothstep(0.856, 0.860, q) * smoothstep(0.898, 0.894, q) * arc;
-      float ribs = sin(a * 240.0) * smoothstep(0.915, 0.920, q) * smoothstep(0.950, 0.945, q) * smoothstep(0.010, 0.003, px);
-      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * smoothstep(0.828, 0.820, q)) * mix(vec3(1.0), vec3(1.30, 1.24, 1.14), smoothstep(0.90, 0.97, q));
+      float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * (1.0 - smoothstep(1.0 - 7.0 * px, 1.0, fract(m))) * smoothstep(0.856, 0.860, q) * (1.0 - smoothstep(0.894, 0.898, q)) * arc;
+      float ribs = sin(a * 240.0) * smoothstep(0.915, 0.920, q) * (1.0 - smoothstep(0.945, 0.950, q)) * (1.0 - smoothstep(0.003, 0.010, px));
+      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.30, 1.24, 1.14), smoothstep(0.90, 0.97, q));
       dAlbedo = mix(dAlbedo, mix(wall, tread, smoothstep(0.955, 0.970, q)) * ao, lkRub);
       float turn = b * 0.88 * step(q, 0.768); dAlbedo = mix(dAlbedo, material_diffuse * mix(0.70, 0.46, q) + 0.004, turn); lkPaint = mix(lkPaint, 0.55, turn); lkMetal = mix(lkMetal, 0.55, turn); lkMatte = mix(lkMatte, 0.30, turn); lkRim *= 1.0 - turn;
     }`;
@@ -167,7 +167,7 @@ const Look = {}; window.Look = Look;
     varying vec3 vP; varying vec3 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
     void main(void) {
       vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
-      if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)) * 1.15; float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
+      if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
         vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skyFarSun(vP, n);
         if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); }

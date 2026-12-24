@@ -216,7 +216,7 @@ def rim(r, w, deep, disc, n=42, part='wheels'):
     m = Mesh(); hw = w / 2; k = .772; R = r * k; ty = TYRE; lipc = NIGHT
     half = [(.0, 0.), (.52, .0004), (.74, .0016), (.845, .0046), (.905, .0100), (.950, .0195), (.982, .0340), (1.0, .0520)]      # share of the half width, how far below the crown: tread, shoulder, upper wall
     low = [(1.0, .845), (.985, .812), (.955, .795), (.952, .786)]                                                        # the wall down to the ridge that guards the rim: share of the radius
-    out = [(u * hw, r - d) for u, d in half] + [(u * hw, r * q) for u, q in low]; prof = [(-x, q) for x, q in out[:0:-1]] + out; prof = prof[2:]
+    out = [(u * hw, r - d) for u, d in half] + [(u * hw, r * q) for u, q in low]; back = [out[i] for i in (9, 7, 6, 4, 2)]; prof = [(-x, q) for x, q in back] + out      # the side that nobody sees is plainer
     lathe(m, part, prof, 64, ty, smooth=60)
     f0 = hw - .014; lathe(m, part, [(hw - .010, R + .007), (hw + .001, R + .004), (hw + .002, R - .004), (hw - .006, R - .013), (f0 - .004, R - .016)], n, [lipc, lipc, lipc, lipc], smooth=30); lathe(m, part, [(f0 - .004, R - .016), (f0 - .020, R - .022), (-hw + .03, R - .026)], n, [CANDY, dim(NIGHT, .8)], smooth=30)
     lathe(m, part, [(-hw + .03, R - .026), (-hw + .03, 0)], 20, dim(BLACK, .5), smooth=0); lathe(m, part, [(-hw + .02, 0), (-hw + .010, r * .812)], 20, BLACK, smooth=0)
