@@ -497,7 +497,7 @@ const Plants = {}; window.Plants = Plants;
     Plants.stats = { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, tB - tA, performance.now() - tB].map(Math.round) };
   };
   // sky.js calls this once its ambient light is in place: the sky shines through a leaf from the other side too
-  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 0.8 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
+  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 1.1 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
