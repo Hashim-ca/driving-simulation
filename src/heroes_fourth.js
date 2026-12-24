@@ -20,7 +20,7 @@
     }
   }
   // wall round a row of openings that may differ in height: hs = [[a, b, sill, head], ...] from left to right
-  const band = (F, u0, u1, y0, y1, hs, paint) => { let u = u0; for (const [a, b, s, h] of hs) { if (a > u) paint(F, u, a, y0, y1); if (s > y0) paint(F, a, b, y0, s); if (h < y1) paint(F, a, b, h, y1); u = b; } if (u1 > u) paint(F, u, u1, y0, y1); };
+  const band = (F, u0, u1, y0, y1, hs, paint) => { let u = u0; for (const [a, b, s, h] of hs) { if (a > u) paint(F, u, a, y0, y1); if (s > y0) { Buildings.sill = s; paint(F, a, b, y0, s); Buildings.sill = 0; } if (h < y1) paint(F, a, b, h, y1); u = b; } if (u1 > u) paint(F, u, u1, y0, y1); };
   // 'course' = fine brick courses for buff and dark brick; the brick picture itself is always red
   const skin = (pat, c, th = 1.6) => pat === 'course' ? (F, a, b, p, q, o = 0) => Heroes.clad(F, a, b, p, q, c, o, th) : (F, a, b, p, q, o = 0) => X.plainWall(F, pat, a, b, p, q, o, c), paintP = c => (F, a, b, p, q, o = 0) => F.rect(P, a, b, p, q, o, c);
   // wall between a curve over a..b (spring line ys, height rise) and the line yt, with its soffit
@@ -118,7 +118,7 @@
   // SOURCED (panoramas b4f16172, 1c6ebfec, aa2b09db, 860b92ec): buff stucco, rounded west corner, two ribbons of red-brown steel windows, scored lines, thin slab hood over a dark recessed door, white upright fin; the ribbons
   // run on down the lane in groups. GUESS: number of lights down the lane, colours of the back walls. The flagpoles stand in the street furniture already
   Heroes.list.B148 = (q, x) => {
-    begin(q, x, 148); const wall = hexc('#c9ae7d'), rust = hexc('#7b3b2e'), G = q.b[2] / 100, T = q.b[3] / 100, C = skin('flat', wall), r = 2.4, cx = -129.45 + r, cz = -49.9 + r, arc = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + Math.PI / 2 * i / 8; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; }), pts = [[-129.34, 23.43], ...arc, [-96.77, -50]], Fs = faces(pts), W = Fs[0], N = Fs[Fs.length - 1];
+    begin(q, x, 148); const wall = hexc('#bfa17f'), rust = hexc('#7b3b2e'), G = q.b[2] / 100, T = q.b[3] / 100, C = skin('flat', wall), r = 2.4, cx = -129.45 + r, cz = -49.9 + r, arc = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + Math.PI / 2 * i / 8; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; }), pts = [[-129.34, 23.43], ...arc, [-96.77, -50]], Fs = faces(pts), W = Fs[0], N = Fs[Fs.length - 1];
     const rows = g => [[g + .8, g + 2.35], [g + 4.35, g + 5.85]], groove = [[-.012, 0], [-.012, .05]], light = (F, a, b, s, h) => win(F, a, b, s, h, { w: [.2, .6, .2], ny: 3, mw: .035, mo: .03, col: rust, D: .16, jamb: wall, g: 'dbwb' });
     // front: six lights east of the door, four west of it, one long row above
     const g = N.ground(16), L = N.L, dr = [16.2, 18.9], lights = (a, n, w) => Array.from({ length: n }, (_, i) => [a + i * (w + .2), a + i * (w + .2) + w]), lo = [...lights(1.2, 6, 1.62), ...lights(20.5, 4, 1.62)], up = lights(1, 14, 1.72).filter(h => h[1] < L - .8), [A, Bq] = rows(g);

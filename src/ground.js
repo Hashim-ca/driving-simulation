@@ -389,7 +389,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       const c = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]; if (r.src || r.l < 24 || !inPlay(...c)) continue; const at = (s, v) => [r.a[0] + r.t[0] * s + r.n[0] * v, r.a[1] + r.t[1] * s + r.n[1] * v]; let p;
       for (let q = 7 + 6 * hash(c[0], c[1]); q < r.l - 7; q += 13 + 16 * hash(q * 3, c[0])) { p = at(q, .85); if (surf(...p) !== 1 || surf(...at(q, 1.8)) !== 1 || ramps.some(m => Math.hypot(m.x - p[0], m.z - p[1]) < 3)) continue; const big = hash(q, c[1]) > .72, w = big ? .5 : .22, h = big ? .75 : .3; const k = at(q - h, .62), e = at(q + h, .62); strip('walk', k, e, 0, 2 * w, UP + .004, big ? [128, 127, 122] : [150, 147, 139], 23, 'iron'); }
     }
-    for (const [x, z, w, l] of [[279.5, 36, 1.9, 3.1], [-5.5, -118, 1.6, 2.6], [82, -58.5, 2.6, 1.7]]) strip('walk', [x, z - l / 2], [x, z + l / 2], 0, w, .016, [120, 118, 114], 36, 'iron');
+    for (const [x, z, w, l] of [[279.5, 36, 1.9, 3.1], [-5.5, -118, 1.6, 2.6], [82, -58.5, 2.6, 1.7]]) strip('walk', [x, z - l / 2], [x, z + l / 2], 0, w, .016, [120, 118, 114], 36, 'steel plates');
     // granite setts round the trees on 2nd St between Harrison and Brannan (SF Public Works)
     yield; for (const [X, Z] of d.trees) { const x = C(X), z = C(Z); if (Math.abs(x - 276) > 15 || z > -66 || z < -300 || surf(x, z) !== 1) continue; const e = .95; lay('walk', [[x - e, z - e], [x - e, z + e], [x + e, z + e], [x + e, z - e]], UP + .004, (a, b) => [a - x, b - z, 0, 0], [122, 120, 117], 26, 'tree wells'); }
     // the Embarcadero Ribbon: white concrete 1.52 m wide with a 0.2 m strip of glass block, from Townsend St north
