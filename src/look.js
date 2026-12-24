@@ -265,6 +265,6 @@ const Look = {}; window.Look = Look;
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
     let L = 0; for (let i = 0; i < 3; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .68 + Light.open(x, z) * .40) * SHARE[i]; } // light on the street ahead, sun and sky together: 1 in the open sun
-    const want = Math.min(3, Math.max(1, Math.pow(Math.max(.05, L), -.65))); expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .75)); app.scene.exposure = expo; // a phone opens up in the shade, by 1.6 stops at most, and takes its time
+    const want = Math.min(3, Math.max(.94, .94 * Math.pow(Math.max(.05, L), -.75))); expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .75)); app.scene.exposure = expo; // a phone opens up in the shade, by 1.6 stops at most, and takes its time
   };
 }
