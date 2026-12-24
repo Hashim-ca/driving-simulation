@@ -226,7 +226,7 @@
   function nextRide(drop) {
     const here = drop ? ride.target : { tx: P.x, tz: P.z }, L = spots.filter(s => { const d = Math.hypot(s.tx - here.tx, s.tz - here.tz); return drop ? d > 170 && d < 520 : d > 45 && d < 210; }); const s = (L.length ? L : spots)[Math.floor(Math.random() * (L.length || spots.length))];
     if (drop) { ride.from = ride.target; ride.phase = 1; ride.par = (Math.abs(s.tx - here.tx) + Math.abs(s.tz - here.tz)) / 7.2 + 16; ride.t = ride.par; ride.bumps = 0; } else ride.phase = 0; ride.target = s; ride.hold = 0;
-    if (!drop) { const U = Sim.peds.filter(q => !q.seen), q = (U.length ? U : Sim.peds)[Math.floor(Math.random() * (U.length || Sim.peds.length))]; waiter = q; q.held = true; q.on = true; q.st = 'idle'; q.phone = true; q.dodge = 0; q.x = s.wx; q.z = s.wz; q.yaw = Math.atan2(-s.nx, -s.nz); }
+    if (!drop) { const U = Sim.peds.filter(q => !q.seen && !q.held), q = (U.length ? U : Sim.peds)[Math.floor(Math.random() * (U.length || Sim.peds.length))]; waiter = q; q.held = true; q.on = true; q.st = 'idle'; q.phone = true; q.dodge = 0; q.x = s.wx; q.z = s.wz; q.yaw = Math.atan2(-s.nx, -s.nz); }
     $('job').textContent = drop ? 'Drop off at' : 'Pick up at'; $('dest').textContent = s.name; $('addr').textContent = (s.num ? s.num + ' ' : '') + streetOf(s.tx, s.tz).split(' & ')[0]; marker.setPosition(s.tx, City.h(s.tx, s.tz) + .05, s.tz);
   }
   const was = {}, text = (id, v) => { if (was[id] !== v) { was[id] = v; $(id).textContent = v; } }, spin = (id, el, deg) => { deg = Math.round(deg * 2) / 2; if (was[id] !== deg) { was[id] = deg; el.style.transform = `rotate(${deg}deg)`; } }; // the page is only touched when something changed
