@@ -158,7 +158,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     ...many('creak', 3, function* (v) { const a = L2(.75); let t = .03, f = 34 + v * 13; const end = .45 + v * .08; while (t < end) { const u = t / end, g = Math.sin(Math.PI * u) * (.5 + r01() * .5); ring(a, t, 410 + v * 90, 4, g * .5, .0008); ring(a, t, 930 + v * 130, 6, g, .0005); ring(a, t, 1880 - v * 120, 7, g * .7, .0003); burst(a, t, 1300, 1, .002, g * .3, .0005); t += (1 + rn() * .22) / (f * (.75 + .7 * Math.sin(Math.PI * u))); } yield; return done(a); }),
     *cool() { const a = L2(.07); ring(a, 0, 3150, 14, 1, .0002); ring(a, 0, 4720, 12, .6, .0002); ring(a, 0, 1390, 7, .5, .0003); yield; return done(a); },
     // Three ways to slide along something, as loops. rasp: the grain of a wall, as it passes at 10 m/s, with a joint every 20 cm; its rate goes with the speed, the body it shakes stays the same
-    *rasp() { const a = L2(2.3), H = bq('hp', 260, .6, S2); let f = 0, c = 0; for (let i = 0; i < a.length; i++) { const n = rn(); f += (n - f) * .22; if (r01() < .055) c += (r01() < .5 ? -1 : 1) * Math.min(3.2, .42 * Math.pow(r01() + 1e-3, -.45)); c *= .72; const j = (i / S2 * 50) % 1, e = 1 + 1.1 * Math.exp(-j * 9) ; a[i] = H((f * 1.1 + c) * e); if (!(i & 4095)) yield; } return [rms(seam(a, 4800), .2)].map(rate2); },
+    *rasp() { const a = L2(2.3), H = bq('hp', 260, .6, S2); let f = 0, c = 0; for (let i = 0; i < a.length; i++) { const n = rn(); f += (n - f) * .22; if (r01() < .055) c += (r01() < .5 ? -1 : 1) * Math.min(3.2, .42 * Math.pow(r01() + 1e-3, -.45)); c *= .72; const j = (i / S2 * 50) % 1, e = 1 + 1.1 * Math.exp(-j * 9) ; a[i] = 2.4 * Math.tanh(H((f * 1.1 + c) * e) / 2.4); if (!(i & 4095)) yield; } return [rms(seam(a, 4800), .2)].map(rate2); },
     // shriek: steel on steel takes hold and lets go. The notes belong to the metal, not to the speed; they come and go, and rub against each other
     *shriek() { const a = L2(2.7), T = [[742, .8], [1165, 1], [1730, .75], [2390, .55], [3340, .34], [4480, .2]].map(([f, g]) => ({ f, g, p: 0, e: 0, on: 0, n: 0, w: 0, q: 0 })), N = bq('bp', 1500, .5, S2); for (let i = 0; i < a.length; i++) { const x = rn(); let v = N(x) * .8; for (const s of T) { if (s.n-- <= 0) { s.n = S2 * (.03 + r01() * r01() * .32); s.on = r01() < .55 ? .35 + r01() * .65 : .03; } s.e += (s.on - s.e) * .004; s.w += (rn() - s.w) * .003; s.q += (x - s.q) * .05; s.p += TAU * s.f * (1 + s.w * .35 + s.q * .22 + s.e * .012) / S2; v += (Math.sin(s.p) + .4 * Math.sin(2 * s.p + 1) + .2 * Math.sin(3 * s.p)) * s.e * s.g * (.75 + x * .5); } a[i] = v; if (!(i & 4095)) yield; } return [rms(seam(a, 4800), .2)].map(rate2); },
     // groan: a plastic corner dragged along paint: it catches and slips a hundred times a second, never evenly
@@ -323,7 +323,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   // Nothing is made at the moment of a hit: a dozen strips stand ready, each with its source already plugged in (they are replaced afterwards, one a frame).
   const HITS = { knock: 4, body: 2, sheet: 4, crush: 4, wreck: 2, glass: 3, pane: 2, post: 2, trunk: 2, rails: 2, grit: 2, rim: 3, cabin: 4, creak: 3 }, NAMES = Object.fromEntries(Object.entries(HITS).map(([k, n]) => [k, Array.from({ length: n }, (_, i) => k + i)])), lastOf = Object.fromEntries(Object.keys(HITS).map(k => [k, 0])), READY = [...Object.values(NAMES).flat(), 'cool', 'rasp', 'shriek', 'groan'];
   const pick = k => { const n = HITS[k]; return NAMES[k][lastOf[k] = (lastOf[k] + 1 + Math.floor(Math.random() * (n - 1))) % n]; }; // never the same one twice in a row
-  const H = { n: 0, car: null, e: 0, t: -9, kerb: -9, stun: 0, hold: 0, ready: 0, c1: 0, c2: 0, hiss: 0, tick: 0, ticks: 0, pan: 0, sp: 0, sl: 0, city: 1 };
+  const H = { n: 0, car: null, e: 0, t: -9, kerb: -9, stun: 0, hold: 0, ready: 0, c1: 0, c2: 0, hiss: 0, tick: 0, ticks: 0, pan: 0, sp: 0, sl: 0, city: 1, even: 1, lean: 1, leanT: 0 };
   function hitGraph(n) {
     n.hit = gain(1, n.lim); /* past the compressor, which would press the engine down a second time */ n.hx = gain(1); // hx: what goes to the walls and into the echo
     n.strips = Array.from({ length: 12 }, () => { const p = panner(n.hit), f = filt('lowpass', 9000, .5), g = gain(0, p.n), q = { s: null, f, g, p, end: 0, used: false }; f.connect(g); g.connect(n.hx); q.done = () => { q.used = true; }; plug(q); return q; });
@@ -352,7 +352,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     if (e > .7) m('glass', (bum ? .22 : .42) * mix(e, .6, 4), In ? 7000 : lp, 1, .012);
     if (In) lay(pick('cabin'), .05 + .30 * mix(e, .1, 4), 9000, .95 + Math.random() * .1, pan * .4, .004); // these are in the car with you: nothing in between
     // for a moment the ear, and everybody's attention, are taken. The engine steps back, the city further, and it comes back slower
-    const st = mix(e, 1.6, 8.5) * (kerb ? .4 : 1); if (st > H.stun) { H.stun = st; H.hold = .06 + .42 * st; }
+    const st = mix(e, 1.6, 8.5) * (kerb ? .4 : 1); if (st > H.stun) { H.stun = st; H.hold = .06 + .75 * st * st; }
     if (kerb) return; if (e > 2.6) { H.c1 = .50 + Math.random() * .2; H.c2 = e > 4 ? H.c1 + .55 + Math.random() * .4 : 0; H.pan = pan; } if (e > 6.5) { H.tick = 1.6 + Math.random(); H.ticks = 9; if (r.side === 'front') H.hiss = 6.5; }
   }
   // how much of the sound of sliding is grain, steel, plastic
@@ -367,8 +367,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
         // friction noise grows with the .6th to 1.1th power of the speed, and with the root of the pressure
         const press = (.30 + .70 * Math.sqrt(mix(r.press, .05, 4))) * mix(r.press, 0, .08) * mix(v, .15, .9), g = Math.pow(v / 8, .62) * press, bum = r.side === 'front' || r.side === 'rear';
         rough += g * q[0]; metal += g * q[bum ? 1 : 2]; plast += press * Math.pow(v / 8, .5) * (r.what === 'glass' ? .9 : bum ? .75 : .35) * (1 - .5 * mix(v, 6, 16)); if (g > w) { w = g; sl = v; pan = side(r.x, r.z, .8); } } }
-    const on = w > 0, tc = on ? .025 : .035, In = E.inside; if (on) { H.sl = sl; if (n.scP.pan) set(n.scP.pan, pan, .04); set(n.scF, (In ? 900 : 1800) + (In ? 1700 : 7000) * Math.pow(mix(sl, 0, 16), .7), .04); } const v = H.sl; H.sp = on ? Math.min(1, w) : 0;
-    n.rasp.set(Math.min(1.2, rough) * .92, clamp(Math.pow(clamp(v, .1, 22) / 10, .72), .10, 1.7), tc); n.shriek.set(Math.min(1.3, metal) * .66 * mix(v, .5, 4), .90 + .16 * mix(v, 1, 14), tc); n.groan.set(Math.min(1.2, plast) * 1.05, .72 + .55 * mix(v, .2, 9), tc);
+    const on = w > 0, tc = on ? .025 : .035, In = E.inside; if (on) { H.sl = sl; if (n.scP.pan) set(n.scP.pan, pan, .04); set(n.scF, (In ? 900 : 1800) + (In ? 1700 : 7000) * Math.pow(mix(sl, 0, 16), .7), .04); } if (on) { if ((H.leanT -= dt) < 0) { H.leanT = .03 + Math.random() * .16; H.lean = .55 + Math.random() * .75; } H.even += (H.lean - H.even) * Math.min(1, dt * 22); } /* no wall is even: the car leans on it now more, now less */ const v = H.sl; H.sp = on ? Math.min(1, w) : 0;
+    n.rasp.set(Math.min(1.05, rough) * .74 * H.even, clamp(Math.pow(clamp(v, .1, 22) / 10, .72), .10, 1.7), tc); n.shriek.set(Math.min(1.3, metal) * .66 * H.even * mix(v, .5, 4), .90 + .16 * mix(v, 1, 14), tc); n.groan.set(Math.min(1.2, plast) * 1.05, .72 + .55 * mix(v, .2, 9), tc);
     // the moment after
     if (H.hold > 0) H.hold -= dt; else H.stun *= Math.exp(-dt / (.22 + .55 * H.stun)); if (H.stun < .003) H.stun = 0; const s = H.stun; set(n.cd, Math.pow(10, -(11 * s + 3 * H.sp * (1 - s)) / 20), H.hold > 0 ? .012 : .06); H.city = 1 - .68 * s;
     const still = car && Math.abs(car.speed) < 4; if (H.c1 > 0 && (H.c1 -= dt) <= 0 && still) lay(pick('creak'), .055 * (In ? 1.2 : 1), 4200, .92 + Math.random() * .2, H.pan * .5, 0); if (H.c2 > 0 && (H.c2 -= dt) <= 0 && still) lay(pick('creak'), .035 * (In ? 1.2 : 1), 3400, .80 + Math.random() * .15, H.pan * .3, 0);
@@ -588,6 +588,6 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   };
   Sound.stats = () => ({ voices: live, max: liveMax, bank: Object.keys(BANK).length - todo.length + '/' + Object.keys(BANK).length, ms: +cost.toFixed(3), worst: +seen.toFixed(2), state: A ? A.state : 'none', sea: Math.round(sea.d) });
   if (typeof document === 'undefined') for (const name of todo) { const g = BANK[name](); let r; do r = g.next(); while (!r.done); const a = r.value; postMessage({ name, a, sr: a[0].sr }, a.map(c => c.buffer)); } // as a worker
-  Sound._nodes = () => N; // tests
+  Sound._nodes = () => N; Sound._pick = pick; // tests
   Sound._bank = () => { build(1e6); return raw; }; // tests: the rendered buffers
 }
