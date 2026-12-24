@@ -32,7 +32,7 @@ const Plants = {}; window.Plants = Plants;
   };
   const leaf = (g, kind, x, y, a, L, w, c, k, vein = 1) => { // one leaf: base colour, one half lighter, midrib
     g.save(); g.translate(x, y); g.rotate(a); g.scale(L, L); g.beginPath(); LEAF[kind](g, w); g.fillStyle = rgb(c, k); g.fill(); g.beginPath(); LEAF[kind](g, w, true); g.fillStyle = rgb(c, k * 1.2); g.fill();
-    if (vein && L > 9) { g.strokeStyle = rgb([c[0] + 40, c[1] + 40, c[2] + 24], k * 1.1); g.lineWidth = .035; g.beginPath(); g.moveTo(0, .1); g.lineTo(0, -.9); g.stroke(); } g.restore();
+    if (vein && L > 9) { g.strokeStyle = rgb([c[0] + 22, c[1] + 24, c[2] + 12], k); g.lineWidth = .03; g.beginPath(); g.moveTo(0, .1); g.lineTo(0, -.9); g.stroke(); } g.restore();
   };
   // a branchlet growing up from the bottom middle of a cell
   const spray = (g, i, o) => {
@@ -47,6 +47,15 @@ const Plants = {}; window.Plants = Plants;
     if (o.behind) L.slice().forEach(q => { if (R() < o.behind) leaf(g, o.kind, clamp(q[0] + (R() - .5) * 40, 20, 236), clamp(q[1] + (R() - .5) * 36, 26, 250), R() * 6.28, q[3], o.w, q[4], .52, 0); });
     drawTwigs(); L.sort((a, b) => a[5] - b[5]).forEach(q => leaf(g, o.kind, q[0], q[1], q[2], q[3], o.w, q[4], q[5]));
     if (o.balls) for (let k = 0; k < o.balls; k++) { const s = segs[1 + floor(R() * (segs.length - 1))], x = clamp(s[4], 14, 242), y = clamp(s[5] + 14 + R() * 14, 14, 246); g.strokeStyle = rgb(o.twig); g.lineWidth = 1.4; g.beginPath(); g.moveTo(s[4], s[5]); g.lineTo(x, y); g.stroke(); g.fillStyle = '#6b5638'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = '#8c7450'; g.beginPath(); g.arc(x - 1.5, y - 1.5, 2.8, 0, 7); g.fill(); }
+    g.restore();
+  };
+  // an evergreen branchlet: leaves stand in clumps round the twig ends, with air between the clumps; behind and below it is dark, a few leaves in front catch the sky
+  const clumps = (g, i, o) => {
+    const [X, Y] = cellXY(i); seed(i * 53 + 11); g.save(); g.beginPath(); g.rect(X + 1, Y + 1, 254, 254); g.clip(); g.translate(X, Y); g.lineCap = 'round'; const n = o.n || 11, C = [], L = [];
+    for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = 214 - 176 * t + (R() - .5) * 22, half = 88 * pow(sin(PI * clamp(.16 + t * .74, 0, 1)), .7), x = 128 + ((k % 2 ? 1 : -1) * (.35 + R() * .65)) * half * (t > .88 ? .3 : 1); C.push([x, y, (o.r || 34) * (.78 + R() * .5)]); }
+    g.strokeStyle = rgb(o.twig, .7); g.lineWidth = o.tw || 4; g.beginPath(); g.moveTo(128, 256); g.quadraticCurveTo(122, 150, 130, 46); g.stroke(); g.lineWidth = 2; for (const [x, y] of C) { g.beginPath(); g.moveTo(127, min(250, y + 46)); g.quadraticCurveTo(mix(127, x, .5), y + 26, x, y); g.stroke(); }
+    for (const [q, [x, y, r]] of C.entries()) for (const [layer, m] of [[0, o.back || 15], [1, o.mid || 16], [2, o.front || 11]]) for (let k = 0; k < m; k++) { const a = R() * 6.2832, d = sqrt(R()) * r * (layer === 0 ? .95 : layer === 1 ? .9 : .72), px = x + sin(a) * d, py = y - cos(a) * d * .86, l = o.L * (.7 + R() * .5), up = clamp(.5 - (py - y) / r * .5, 0, 1); L.push([layer + R() * .3 + q * .001, clamp(px, l, 256 - l), clamp(py, l, 254 - l * .4), a + (R() - .5) * 1.5 + (o.droop || 0) * (R() < .5 ? 1 : -1), l, o.cols[floor(R() * o.cols.length)], layer === 0 ? .34 + R() * .22 : layer === 1 ? mix(.52, .92, up) * (.85 + R() * .3) : mix(.78, 1.22, up) * (.88 + R() * .26), layer === 2 && R() < (o.shine || .14)]); }
+    L.sort((a, b) => a[0] - b[0]); for (const [layer, x, y, a, l, c, k, shine] of L) { if (layer >= 1) { g.save(); g.globalAlpha = .55; g.globalCompositeOperation = 'source-atop'; leaf(g, 'oval', x + 1.3, y + 2.2, a, l * 1.04, o.w * 1.08, [10, 14, 8], 1, 0); g.restore(); } leaf(g, 'oval', x, y, a, l, o.w, shine ? [c[0] + 34, c[1] + 38, c[2] + 40] : c, k, layer >= 2 ? .5 : 0); }
     g.restore();
   };
   const blades = (g, X, Y, W, HH, o) => { // a tuft of blades rising from the bottom edge
@@ -75,18 +84,18 @@ const Plants = {}; window.Plants = Plants;
     }
     g.putImageData(im, 0, 0); City.free(D);
     const S = (n, o) => spray(g, CELL[n], o), tan = [[122, 94, 64], [106, 80, 55], [136, 112, 80], [92, 70, 50]];
-    S('twPlane', { twig: [108, 98, 86], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
-    S('twPlaneLf', { twig: [108, 98, 86], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
-    S('twElm', { twig: [92, 80, 68], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
-    yield; S('twFine', { twig: [104, 90, 78], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
-    yield; S('twUp', { twig: [112, 98, 80], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
+    S('twPlane', { twig: [84, 75, 65], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
+    S('twPlaneLf', { twig: [84, 75, 65], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
+    S('twElm', { twig: [70, 61, 53], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
+    yield; S('twFine', { twig: [80, 69, 60], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
+    yield; S('twUp', { twig: [86, 74, 60], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     yield; S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
-    yield; S('lfFicus', { twig: [120, 112, 98], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .56, L: 17, per: 16, behind: .9, cols: [[48, 62, 36], [57, 71, 41], [40, 53, 32], [68, 81, 47]] });
-    yield; S('lfMagnolia', { twig: [96, 82, 66], tw: 6, dep: 1, kids: 6, kind: 'oval', w: .44, L: 44, per: 8, behind: .75, cols: [[42, 58, 32], [52, 70, 38], [36, 50, 28], [60, 76, 44], [46, 62, 34], [54, 70, 38], [40, 56, 30], [96, 72, 46]] });
-    yield; S('lfBox', { twig: [122, 92, 72], tw: 5, dep: 1, kids: 7, kind: 'oval', w: .56, L: 23, per: 13, t0: .2, behind: .8, cols: [[66, 84, 48], [76, 94, 54], [56, 72, 42], [90, 104, 62]] });
-    yield; S('lfPitto', { twig: [96, 86, 70], tw: 4, dep: 1, kids: 8, kind: 'oval', w: .44, L: 27, per: 10, behind: .75, cols: [[62, 80, 42], [74, 92, 48], [50, 66, 36], [90, 102, 54]] });
-    yield; S('lfOlive', { twig: [122, 116, 100], tw: 3.5, dep: 2, kids: 6, kind: 'oval', w: .2, L: 24, per: 7, cols: [[96, 108, 76], [120, 130, 100], [78, 92, 62], [138, 146, 118]] });
-    yield; S('lfMetro', { twig: [104, 92, 78], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .5, L: 22, per: 10, behind: .8, cols: [[66, 84, 52], [82, 98, 64], [54, 70, 44], [112, 122, 96]] });
+    yield; clumps(g, CELL.lfFicus, { twig: [120, 112, 98], tw: 4, n: 13, r: 31, w: .56, L: 17, cols: [[46, 60, 35], [54, 68, 39], [39, 52, 31], [63, 76, 44]] });
+    yield; clumps(g, CELL.lfMagnolia, { twig: [96, 82, 66], tw: 5, n: 7, r: 40, back: 7, mid: 8, front: 5, w: .46, L: 41, shine: .3, cols: [[42, 57, 32], [50, 67, 37], [36, 50, 28], [57, 73, 42], [45, 60, 33], [96, 74, 50]] });
+    yield; clumps(g, CELL.lfBox, { twig: [122, 92, 72], tw: 5, n: 9, r: 35, back: 10, mid: 11, front: 8, w: .5, L: 26, cols: [[58, 74, 42], [66, 83, 47], [50, 65, 38], [78, 92, 54]] });
+    yield; clumps(g, CELL.lfPitto, { twig: [96, 86, 70], tw: 4, n: 10, r: 34, back: 10, mid: 11, front: 8, w: .42, L: 27, cols: [[56, 73, 39], [66, 83, 44], [47, 61, 34], [80, 92, 50]] });
+    yield; clumps(g, CELL.lfOlive, { twig: [96, 88, 74], tw: 3.5, n: 14, r: 32, back: 12, mid: 15, front: 12, w: .2, L: 25, droop: .5, cols: [[70, 82, 54], [84, 94, 66], [58, 70, 45], [102, 110, 84]] });
+    yield; clumps(g, CELL.lfMetro, { twig: [104, 92, 78], tw: 4, n: 13, r: 30, w: .5, L: 18, cols: [[58, 74, 47], [70, 85, 56], [49, 63, 41], [92, 102, 80]] });
     yield; S('lfGinkgo', { twig: [128, 116, 96], tw: 5, dep: 1, kids: 8, len: 215, min: 2.2, kind: 'fan', L: 24, w: 1, per: 5, keep: .1, cols: [[206, 170, 50], [190, 150, 44]] });
     yield; S('lfGum', { twig: [98, 84, 70], tw: 4, dep: 2, kids: 5, kind: 'star', w: 1, L: 32, per: 3, keep: .6, droop: .8, cols: [[128, 40, 32], [158, 66, 34], [104, 30, 34], [170, 110, 44], [118, 56, 34]] });
     yield; S('lfPear', { twig: [92, 78, 66], tw: 4, dep: 1, kids: 9, kind: 'oval', w: .56, L: 28, per: 5, keep: .62, behind: .12, droop: .5, cols: [[104, 42, 36], [122, 60, 40], [84, 34, 34], [128, 92, 50], [84, 84, 46], [70, 76, 42]] });
@@ -223,7 +232,7 @@ const Plants = {}; window.Plants = Plants;
     const leafy = s.cells[0].startsWith('lf'), nl = leafy ? 300 : 170, ns = leafy ? 84 : 64, grow = pow(s.n / nl, .42), more = pow(nl / ns, .36); // the first nl cards make the simple model: with distance they grow while the others shrink away one after the other
     for (let i = 0; i < s.n; i++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]);
       const a = R() * 6.28, [u, w] = frame(e), side = [0, 1, 2].map(k => u[k] * cos(a) + w[k] * sin(a)), L = s.size * (.78 + R() * .44), b = add(p, e, -L * .16), tipP = add(b, e, L), mid = add(b, e, L / 2), q0 = add(b, e, L * .6), lb = N.lobes && N.lobes.reduce((a, c) => { const d = hypot(q0[0] - c.x, q0[1] - c.y, q0[2] - c.z) / c.r; return d < a[0] ? [d, c] : a; }, [9, null]), lo1 = lb ? [q0[0] - lb[1].x, q0[1] - lb[1].y, q0[2] - lb[1].z].map(v => v / lb[1].r) : null,
-      n0 = lb ? norm(add(add(add(out, [0, 1, 0], .35), lo1, .95), e, .2)) : norm(add(add(out, [0, 1, 0], .3), e, .25)), f = flex(p), f1 = min(1, flex(tipP) + .12), wide = leafy ? .98 : .92, k1 = shade(q0) * (.8 + R() * .28) * (lb ? mix(.50, 1.12, smooth(.25, 1.15, lb[0])) * mix(.74, 1.1, smooth(-.9, .7, lo1[1])) : 1), yg = lb ? (R() - .45) * .5 + smooth(.6, 1.2, lb[0]) * .22 : 0, k = lb ? [k1 * (1 + yg * .20), k1 * (1 + yg * .07), k1 * (1 - yg * .16)] : k1, cell = s.cells[i % s.cells.length];
+      n0 = lb ? norm(add(add(add(out, [0, 1, 0], .35), lo1, .95), e, .2)) : norm(add(add(out, [0, 1, 0], .3), e, .25)), f = flex(p), f1 = min(1, flex(tipP) + .12), wide = leafy ? .98 : .92, k1 = shade(q0) * (.88 + R() * .20) * (lb ? mix(.50, 1.12, smooth(.25, 1.15, lb[0])) * mix(.74, 1.1, smooth(-.9, .7, lo1[1])) : 1), yg = lb ? (R() - .45) * .5 + smooth(.6, 1.2, lb[0]) * .22 : 0, k = lb ? [k1 * (1 + yg * .20), k1 * (1 + yg * .07), k1 * (1 - yg * .16)] : k1, cell = s.cells[i % s.cells.length];
       hi.k = [...mid, i < nl ? 1 - grow : .02 + .88 * (i - nl) / (s.n - nl)]; hi.card(b, e, side, L, L * wide, cell, k, n0, f, f1); if (i >= nl) continue; const L1 = L * grow, L2 = L1 * more; lo.k = [...mid, i < ns ? 1 - more : .02 + .88 * (i - ns) / (nl - ns)]; lo.card(add(mid, e, -L1 / 2), e, side, L1, L1 * wide, cell, k, n0, f, f1); if (i < ns) low.card(add(mid, e, -L2 / 2), e, side, L2, L2 * wide, cell, k, n0, f, f1); } hi.k = lo.k = null;
     return { art: low, hi, lo, low, h: s.h, r: s.r + s.size * .4, y0: s.y0, bark: s.bark };
   }
@@ -350,7 +359,7 @@ const Plants = {}; window.Plants = Plants;
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale;
     void getOpacity() {
-      dAlpha = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.8).{STD_OPACITY_TEXTURE_CHANNEL};
+      dAlpha = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.35).{STD_OPACITY_TEXTURE_CHANNEL};
       #ifndef SHADOW_PASS
         dAlpha = clamp((dAlpha - 0.5) / max(1.6 * fwidth(dAlpha), 0.0001) + 0.5, 0.0, 1.0); // sharp edge one pixel wide, softened by coverage
         ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(dFdx(vPositionW), dFdy(vPositionW)), vw = vPositionW - view_position; dAlpha *= smoothstep(0.10, 0.34, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
@@ -358,7 +367,7 @@ const Plants = {}; window.Plants = Plants;
       #endif
     }`;
   function material(name, tex, o) {
-    const m = new pc.StandardMaterial(); m.name = name; m.useMetalness = true; m.metalness = 0; m.gloss = o.gloss; m.specularityFactor = .3; m.useMetalnessSpecularColor = true; m.diffuseMap = tex; m.opacityMap = tex; m.opacityMapChannel = 'a'; m.alphaTest = o.test || .25; m.alphaToCoverage = true; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.diffuseVertexColor = !!o.vc; m.vertexColorGamma = true;
+    const m = new pc.StandardMaterial(); m.name = name; m.useMetalness = true; m.metalness = 0; m.gloss = o.gloss; m.specularityFactor = .12; m.useMetalnessSpecularColor = true; m.diffuseMap = tex; m.opacityMap = tex; m.opacityMapChannel = 'a'; m.alphaTest = o.test || .25; m.alphaToCoverage = true; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.diffuseVertexColor = !!o.vc; m.vertexColorGamma = true;
     m.shaderChunksVersion = '2.23'; if (o.pos === TREE_POS) m.setAttribute('pl_card', pc.SEMANTIC_ATTR13); ['instance_line1', 'instance_line2', 'instance_line3'].slice(0, o.vec).forEach((n, i) => m.setAttribute(n, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14][i]));
     const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('litUserDeclarationVS', WIND); c.set('transformInstancingVS', o.inst); c.set('transformVS', o.pos); c.set('litUserDeclarationPS', FRAG_DECL); c.set('diffusePS', DIFFUSE(o.leaf)); c.set('lightDiffuseLambertPS', LAMBERT); c.set('opacityPS', OPACITY(o.fade)); c.set('twoSidedLightingPS', 'uniform float material_twoSidedLighting; void handleTwoSidedLighting() {}');
     if (o.uv) c.set('uv0VS', o.uv); if (o.normal) c.set('normalVS', o.normal); m.update(); return m;
@@ -388,6 +397,7 @@ const Plants = {}; window.Plants = Plants;
     // building footprints on a half-metre-ish grid, so paved forecourts are not taken for the road
     const BG = new Uint8Array(1700 * 900), inB = (x, z) => { const i = x + 420 | 0, j = z + 440 | 0; return i < 0 || j < 0 || i >= 1700 || j >= 900 ? 0 : BG[j * 1700 + i]; };
     yield; for (const b of d.b) { const V = b[0], I = b[1]; for (let k = 0; k < I.length; k += 3) { const [x1, z1, x2, z2, x3, z3] = [V[I[k] * 2], V[I[k] * 2 + 1], V[I[k + 1] * 2], V[I[k + 1] * 2 + 1], V[I[k + 2] * 2], V[I[k + 2] * 2 + 1]].map(C), D = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (abs(D) < 1e-6) continue; for (let j = floor(min(z1, z2, z3)); j <= max(z1, z2, z3); j++) for (let i = floor(min(x1, x2, x3)); i <= max(x1, x2, x3); i++) { const px = i + .5, pz = j + .5, u = ((z2 - z3) * (px - x3) + (x3 - x2) * (pz - z3)) / D, v = ((z3 - z1) * (px - x3) + (x1 - x3) * (pz - z3)) / D; if (u >= 0 && v >= 0 && u + v <= 1 && i > -420 && j > -440) BG[(j + 440) * 1700 + i + 420] = 1; } } }
+    const frame4 = d.b.map(b => { let a = 1e9, c = 1e9, e = -1e9, f = -1e9; const V = b[0]; for (let i = 0; i < V.length; i += 2) { a = min(a, V[i]); e = max(e, V[i]); c = min(c, V[i + 1]); f = max(f, V[i + 1]); } return [a, c, e, f]; }), inHouse = (x, z) => { const X = x * 100, Z = z * 100; for (const [n, b] of d.b.entries()) { const F = frame4[n]; if (X < F[0] || X > F[2] || Z < F[1] || Z > F[3]) continue; const V = b[0], I = b[1]; for (let k = 0; k < I.length; k += 3) { const a = I[k] * 2, q = I[k + 1] * 2, c = I[k + 2] * 2, s1 = (V[q] - V[a]) * (Z - V[a + 1]) - (V[q + 1] - V[a + 1]) * (X - V[a]), s2 = (V[c] - V[q]) * (Z - V[q + 1]) - (V[c + 1] - V[q + 1]) * (X - V[q]), s3 = (V[a] - V[c]) * (Z - V[c + 1]) - (V[a + 1] - V[c + 1]) * (X - V[c]); if ((s1 > 0 && s2 > 0 && s3 > 0) || (s1 < 0 && s2 < 0 && s3 < 0)) return true; } } return false; };
     // cars that stand still, and traffic lanes, for trees whose mapped point falls in the road
     const PK = new Map(); for (const [X, Z, y] of d.parked) { const k = floor(C(X) / 6) + ',' + floor(C(Z) / 6); PK.has(k) ? PK.get(k).push([C(X), C(Z), y]) : PK.set(k, [[C(X), C(Z), y]]); }
     const onCar = (x, z, r) => { const a = floor(x / 6), b = floor(z / 6); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [px, pz, y] of PK.get((a + i) + ',' + (b + j)) || []) { const dx = x - px, dz = z - pz; if (abs(dx * sin(y) + dz * cos(y)) < 2.5 + r && abs(dx * cos(y) - dz * sin(y)) < 1 + r) return true; } return false; };
@@ -413,7 +423,8 @@ const Plants = {}; window.Plants = Plants;
       if (surf(x, z) === 0) { // the mapped point is in the roadway: take the nearest kerbed ground, or keep it if it stands clear of traffic
         let b = null; for (let q = .5; q <= 3.6 && !b; q += .25) for (let i = 0; i < 24; i++) { const a = i * .2618, u = x + cos(a) * (q + .55), v = z + sin(a) * (q + .55); if (surf(u, v) && surf(x + cos(a) * q, z + sin(a) * q) && !inB(u, v)) { b = [u, v]; break; } } if (b) { [x, z] = b; out.moved++; } else if (onLane(x, z, 2.1) || onCar(x, z, .4)) { out.dropped++; return; }
       }
-      if (onCar(x, z, .1) && surf(x, z) === 0) { out.dropped++; return; } const w = wall(x, z, 1); if (w && w[2] < .5) { x -= w[0] * (.55 - w[2]); z -= w[1] * (.55 - w[2]); }
+      if (onCar(x, z, .1) && surf(x, z) === 0) { out.dropped++; return; } const w = wall(x, z, 4), hs = w && inHouse(x, z); if (hs) { /* the mapped point lies in a house: out through the nearest wall, and on to where street trees stand, a metre from the kerb */ x += w[0] * (w[2] + .6); z += w[1] * (w[2] + .6); const q = kerb(x, z, 7); if (q && q[2] > 1.7) { x += q[0] * (q[2] - 1.05); z += q[1] * (q[2] - 1.05); } if (inHouse(x, z)) { out.dropped++; return; } out.moved++; } else if (w && w[2] < .5) { x -= w[0] * (.55 - w[2]); z -= w[1] * (.55 - w[2]); }
+      for (const q of City.shops || []) { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz, u = dx * q.nz - dz * q.nx; if (o > -.2 && o < 2.2 && abs(u) < .95) { const m = (u < 0 ? -1 : 1) * 1.05 - u; x += q.nz * m; z -= q.nx * m; } } // nobody plants a tree before a shop door
       for (const [a, b] of lamps) { const q = hypot(a - x, b - z); if (q < .75) { const n = q || 1; x += (x - a) / n * (.85 - q); z += (z - b) / n * (.85 - q); } }
       if (code === 'S') { wells.push([x, z, well, kerb(x, z, 6), 'S', r]); out.empty++; return; } plant(x, z, code, well, H0, r, well === 'y' && known && crown > 0, crown);
     }; for (let i = 0; i < d.trees.length; i++) { setTree(d.trees[i]); if (!(i & 31)) yield; }
@@ -486,7 +497,7 @@ const Plants = {}; window.Plants = Plants;
     Plants.stats = { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, tB - tA, performance.now() - tB].map(Math.round) };
   };
   // sky.js calls this once its ambient light is in place: the sky shines through a leaf from the other side too
-  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 1.2 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
+  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 0.6 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
