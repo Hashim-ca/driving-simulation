@@ -61,13 +61,14 @@ const Cabin = {}; window.Cabin = Cabin;
   const GLOB = `
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
   const BEND = `
-    attribute vec4 aBone; attribute vec4 aWt; uniform vec4 cb_b[32];
+    attribute vec4 aBone; attribute vec4 aWt; uniform vec4 cb_b[42];
     // fifteen finger bones as dual quaternions (turn, shift): joints keep their volume when they bend. What the three shares leave open stays with the palm.
     // Skin that no finger moves has bone 0, the twist of the forearm: all of it at the wrist, none at the elbow. aBone.z is its share of the upper arm then
     void bend(inout vec3 p, inout vec3 n) { ivec3 i = ivec3(aBone.xyz * 255.0 + 0.5) * 2; vec4 r = vec4(0.0, 0.0, 0.0, 1.0 - aWt.x - aWt.y - aWt.z) + cb_b[i.x] * aWt.x + cb_b[i.y] * aWt.y + cb_b[i.z] * aWt.z, d = cb_b[i.x + 1] * aWt.x + cb_b[i.y + 1] * aWt.y + cb_b[i.z + 1] * aWt.z; float l = 1.0 / length(r); r *= l; d *= l;
       p += 2.0 * (cross(r.xyz, cross(r.xyz, p) + r.w * p) + r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz)); n += 2.0 * cross(r.xyz, cross(r.xyz, n) + r.w * n); }
     uniform mat4 cb_fore; uniform mat4 cb_up;
-    void limb(inout vec3 p, inout vec3 n, mat4 hand) { vec3 p0 = p, n0 = n; bend(p, n); float w = aBone.w, u = aWt.z > 0.0 ? 0.0 : aBone.z; w = w * w * (3.0 - 2.0 * w); u = u * u * (3.0 - 2.0 * u); if (aBone.x > 0.0) { p0 = p; n0 = n; }
+    void limb(inout vec3 p, inout vec3 n, mat4 hand) { vec3 p0 = p, n0 = n; bend(p, n); if (aBone.x * 255.0 > 15.5) return; // legs, feet and pedals have bones of their own, in the car's frame
+      float w = aBone.w, u = aWt.z > 0.0 ? 0.0 : aBone.z; w = w * w * (3.0 - 2.0 * w); u = u * u * (3.0 - 2.0 * u); if (aBone.x > 0.0) { p0 = p; n0 = n; }
       p = mix(mix((cb_fore * vec4(p, 1.0)).xyz, (cb_up * vec4(p, 1.0)).xyz, u), (hand * vec4(p0, 1.0)).xyz, w); n = mix(mix(mat3(cb_fore) * n, mat3(cb_up) * n, u), mat3(hand) * n0, w); }`;
   const VERT = arm => `
     attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? BEND + ' varying float vThin;' : ''}
@@ -115,6 +116,7 @@ const Cabin = {}; window.Cabin = Cabin;
       }
       vec3 lm = texture(cb_light, vL).rgb; lm *= lm; float open = lm.r + lm.g + lm.b;
       vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * (open * 0.4 + 1e-4)); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
+      { vec3 l = vec3(-0.40, 0.56, -0.60) - vP; float d = dot(l, l); amb += vec3(0.150, 0.138, 0.120) * max(0.0, dot(n, l) + 0.10) / (0.02 + d * (0.35 + 3.0 * d)) * smoothstep(0.62, 0.48, vP.y) * smoothstep(-0.05, -0.34, vP.z) * smoothstep(0.38, 0.26, abs(vP.x + 0.40)); } // a soft lamp under the dashboard lights the feet
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
@@ -192,7 +194,7 @@ const Cabin = {}; window.Cabin = Cabin;
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), '#define SKIN\n varying float vThin;\n' + FRAG, { ...base, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.setParameter('cb_hand[0]', m === solid ? NEAR : new Float32Array(8)); m.alphaToCoverage = true; } arm.setParameter('cb_skin', skin);
     scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1); return { n, c, g, t, m, w, h, key: '' }; });
     const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
-    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(128).fill(0), ...p }; if (k[0] === 'a') { node[k].bones[3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
+    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
     // one frame with everything behind a closed shutter, so that the first look does not stutter
     state = 2; place(0, null); if (seen) lights(0, seen); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', node[Object.keys(of)[i]].q); }); ent.enabled = false; state = 3;
@@ -286,9 +288,37 @@ const Cabin = {}; window.Cabin = Cabin;
       turnTo(qB, u0, h0, u1, h1); about(n.up, qB, e0, e1.x - e0.x, e1.y - e0.y, e1.z - e0.z); n.mi.setParameter('cb_up', n.up.data);
       n.mi.setParameter('cb_part', n.m.data); n.mi.setParameter('cb_fore', n.fore.data); });
   }
+  // ---------- the feet (leg.py has the same reckoning). Heels stand on the floor; the ball of the foot, 195 mm in front of the heel, lies on the pedal, so the foot stands as steep as the pedal asks.
+  // The right foot rocks on its heel for the gas and swings over to the brake in about .15 s, a little off the floor. The left one lies on its rest and braces in hard bends and slides
+  const PEDAL = [{ y: .300, z: -.735, t: 34 / R2D, x: -.318, py: .520, go: .14 }, { y: .338, z: -.735, t: 38 / R2D, x: -.430, py: .558, go: .08 }, { y: .305, z: -.780, t: 42 / R2D, go: 0 }], HEEL = [[-.342, .184, -.600], [-.421, .186, -.592], [-.560, .184, -.640]], YAW = [.11, -.04, -.08], HIP = [[-.440, .488, .200], [-.300, .488, .235]], KNEE = [-.42, .34], THIGH = .44, SHANK = .425;
+  const FOOT = { gas: 0, brake: 0, over: 0, brace: 0, dab: 0, t: 0, still: 0 }, LEG = [0, 1].map(() => ({ h: V(), a: V(), k: V(), q: new pc.Quat(), s: new pc.Quat(), th: new pc.Quat() })), BIND = [0, 1].map(() => ({ h: V(), a: V(), k: V(), q: new pc.Quat(), s: new pc.Quat(), th: new pc.Quat() })), hp = V(), kw = V(), qE = new pc.Quat(), XA = new pc.Vec3(1, 0, 0), UPV = new pc.Vec3(0, 1, 0); let bound = false;
+  function steep(i, a, hy, hz) { const P = PEDAL[i]; let y = P.y, z = P.z, ny = Math.sin(P.t), nz = Math.cos(P.t); if (P.go) { const q = P.go * a, c = Math.cos(q), s = Math.sin(q), dy = y - P.py, dz = z + .835, n = ny; y = P.py + dy * c - dz * s; z = -.835 + dy * s + dz * c; ny = n * c - nz * s; nz = n * s + nz * c; } return Math.asin(clamp(((y + ny * .004 - hy) * ny + (z + nz * .004 - hz) * nz) / .195, -1, 1)) + Math.atan2(nz, ny); }
+  function leg(L, i, gas, brake, over, lift, brace) { // i: 0 left, 1 right
+    const A = HEEL[i ? 0 : 2], B = HEEL[i ? 1 : 2]; L.h.set(mix(A[0], B[0], over), mix(A[1], B[1], over), mix(A[2], B[2], over) + .004 * brace); const y = mix(YAW[i ? 0 : 2], YAW[i ? 1 : 2], over); let f = i ? steep(0, gas, L.h.y, L.h.z) * (1 - over) + steep(1, brake, L.h.y, L.h.z) * over : steep(2, 0, L.h.y, L.h.z - .004 * brace) - .05 * brace;
+    f += lift * .16; L.h.y += lift * .014; L.h.z += lift * .016; qE.setFromAxisAngle(UPV, -y * R2D); L.q.setFromAxisAngle(XA, f * R2D); L.q.mul2(qE, L.q); hp.set(0, .092, -.058); L.q.transformVector(hp, L.a); L.a.add(L.h);
+    const H = HIP[i]; hp.set(H[0], H[1], H[2]); u1.sub2(hp, L.a); let d = u1.length(); u1.mulScalar(1 / d); d = Math.min(d, .995 * (THIGH + SHANK)); const t = (d * d + SHANK * SHANK - THIGH * THIGH) / (2 * d), h = Math.sqrt(Math.max(SHANK * SHANK - t * t, 0)); kw.set(KNEE[i] + (i ? .10 : -.10) * brace, 1, 0); const k = kw.dot(u1); kw.x -= u1.x * k; kw.y -= u1.y * k; kw.z -= u1.z * k; kw.normalize(); L.k.set(L.a.x + u1.x * t + kw.x * h, L.a.y + u1.y * t + kw.y * h, L.a.z + u1.z * t + kw.z * h);
+    // shin and thigh as turns away from the file's pose, about the ankle and the hip
+    const Z = BIND[i]; if (bound) { d0.sub2(Z.k, Z.a).normalize(); d1.sub2(L.k, L.a).normalize(); L.s.setFromDirections(d0, d1); d0.set(Z.k.x - H[0], Z.k.y - H[1], Z.k.z - H[2]).normalize(); d1.set(L.k.x - H[0], L.k.y - H[1], L.k.z - H[2]).normalize(); L.th.setFromDirections(d0, d1); }
+  }
+  const pt = new Float32Array(3); function bone(B, o, q, cx, cy, cz, x, y, z) { // a turn that takes the point c to x, as a dual quaternion
+    B[o] = q.x; B[o + 1] = q.y; B[o + 2] = q.z; B[o + 3] = q.w; pt[0] = cx; pt[1] = cy; pt[2] = cz; const r = turnAt(B, o, pt), a = (x - r[0]) * .5, b = (y - r[1]) * .5, c = (z - r[2]) * .5; B[o + 4] = a * q.w + b * q.z - c * q.y; B[o + 5] = b * q.w + c * q.x - a * q.z; B[o + 6] = c * q.w + a * q.y - b * q.x; B[o + 7] = -a * q.x - b * q.y - c * q.z; }
+  function footwork(dt, car, input) {
+    const F = FOOT; if (!bound) { leg(BIND[0], 0, 0, 0, 0, 0, 0); leg(BIND[1], 1, 0, 0, 0, 0, 0); bound = true; }
+    if (dt > 0 && car) {
+      const g = clamp(input ? input.gas || 0 : 0, 0, 1), b = clamp(input ? input.brake || 0 : 0, 0, 1), sp = Math.abs(car.speed || 0), slide = car.play > .15, to = b > .02 ? 1 : 0; F.t += dt;
+      F.over = clamp(F.over + (to ? 1 : -1) * dt / .15, 0, 1); // held on the brake until the gas is wanted or the pedal is let go
+      F.dab = g > .6 && (slide || sp > .8 && sp < 9) ? .30 * Math.max(0, Math.sin(F.t * (slide ? 17 : 13)) + .45 * Math.sin(F.t * 7.3 + 1)) : 0; // quick dabs in a slide and just after the start
+      const want = F.over > .5 ? 0 : clamp(g - F.dab + (g > .05 ? .018 * Math.sin(F.t * 2.3) + .012 * Math.sin(F.t * 5.1) : .05), 0, 1), e = want > F.gas ? 22 : 16; F.gas += (want - F.gas) * (1 - Math.exp(-dt * e)); F.brake += ((F.over > .6 ? b : 0) - F.brake) * (1 - Math.exp(-dt * 24));
+      const lat = clamp(Math.abs((car.o ? car.o[1] : 0) * sp) / 9, 0, 1), hard = Math.max(slide ? .9 : 0, ss(.35, .9, lat), b * ss(3, 12, sp) * .7); F.brace += (hard - F.brace) * (1 - Math.exp(-dt * 7));
+    }
+    const k = ss(0, 1, F.over), lift = Math.sin(Math.PI * F.over); leg(LEG[0], 0, 0, 0, 0, 0, F.brace); leg(LEG[1], 1, F.gas, F.brake, k, lift, 0); let s = 0;
+    for (let i = 0; i < 2; i++) { const L = LEG[i], Z = BIND[i], B = node['arm' + i].bones, H = HIP[i]; qE.copy(Z.q).invert(); qE.mul2(L.q, qE); bone(B, 128, qE, Z.h.x, Z.h.y, Z.h.z, L.h.x, L.h.y, L.h.z); bone(B, 136, L.s, Z.a.x, Z.a.y, Z.a.z, L.a.x, L.a.y, L.a.z); bone(B, 144, L.th, H[0], H[1], H[2], H[0], H[1], H[2]); s += L.a.y + L.a.z * 1.7 + L.k.x; }
+    const B = node.arm1.bones; for (let i = 0; i < 2; i++) { const P = PEDAL[i], a = P.go * (i ? F.brake : F.gas); qE.setFromAxisAngle(XA, a * R2D); bone(B, 152 + i * 8, qE, P.x, P.py, -.835, P.x, P.py, -.835); }
+    if (Math.abs(s - F.still) > .002) { moved += .05; F.still = s; } // the sun's picture of the cabin is drawn again
+  }
   Cabin.grip = [0, 0, 0]; // moves the wrist over the selector, metres, for trying things out
   const deg = a => a / R2D;
-  function place(dt, C) { AX.set(...meta.axis); HUB.set(...meta.hub); qA.setFromAxisAngle(AX, swing * R2D); const w = node.wheel; w.m.setTRS(HUB, qA, pc.Vec3.ONE); w.mi.setParameter('cb_part', w.m.data); if (dt > 0) { stick(dt, C.car); if (node.hang) sway(dt, C.car); } const h = node.hang; if (h) { HK.set(meta.hang[0], meta.hang[1], meta.hang[2]); about(h.m, qA.setFromDirections(DOWN, HD.set(bob.x, bob.y, bob.z)), HK); h.mi.setParameter('cb_part', h.m.data); } hands(dt); }
+  function place(dt, C) { AX.set(...meta.axis); HUB.set(...meta.hub); qA.setFromAxisAngle(AX, swing * R2D); const w = node.wheel; w.m.setTRS(HUB, qA, pc.Vec3.ONE); w.mi.setParameter('cb_part', w.m.data); if (dt > 0) { stick(dt, C.car); if (node.hang) sway(dt, C.car); } const h = node.hang; if (h) { HK.set(meta.hang[0], meta.hang[1], meta.hang[2]); about(h.m, qA.setFromDirections(DOWN, HD.set(bob.x, bob.y, bob.z)), HK); h.mi.setParameter('cb_part', h.m.data); } hands(dt); footwork(dt, C && C.car, C && C.input); }
 
   // ---------- light: what comes in by the front, the left and the right window, in the car's frame
   const car_ = new pc.Mat4(), inv = new pc.Mat4(), s3 = [0, 0, 0], AMB = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], TO = [[0, -1], [-1, 0], [1, 0]]; let bright = 1;
@@ -304,7 +334,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, h: 0, vh: 0, on: false };
   Cabin.view = (dt, car, wide, still) => {
     const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } hd.yaw += ((clamp(car.steer * .42, -.13, .13)) - hd.yaw) * (1 - Math.exp(-dt * 3.5)); }
-    eye[0] = EYE[0] + hd.x; eye[1] = EYE[1] + hd.y; eye[2] = EYE[2] + hd.z; Cabin.V = { p: eye, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: port ? -.075 : -.07, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    eye[0] = EYE[0] + hd.x; eye[1] = EYE[1] + hd.y; eye[2] = EYE[2] + hd.z; Cabin.V = { p: eye, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: port ? -.125 : -.07, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens

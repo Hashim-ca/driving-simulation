@@ -292,11 +292,11 @@ for t0 in (-32, 50, 130, 212):
     P = rim_pt(deg(np.array([t0 - .3, t0, t0 + .3])), 28)[1][:-1]; cen = WF(*rim_c(deg(t0))); ribbon('wheel', P, P - cen, .0016, 'black', INKY, .0002, True, w=.7)
 # the seam on the inner side: a dark joint with crossed threads
 def inner(t, d=0.): t = np.asarray(t, float); c = rim_c(t) - np.stack([np.cos(t), np.sin(t)], -1) * .0148; er = np.stack([np.cos(t), np.sin(t)], -1); return WF(c[..., 0], c[..., 1], .0036 + d), -(er[..., :1] * WF.r + er[..., 1:] * WF.u) * .96 + WF.n * .28
-for t0, t1 in ((23, 157), (203, 286 - 24), (278, 337)):
+for t0, t1 in ((23, 157), (203, 337)):
     t = deg(np.linspace(t0, t1, int((t1 - t0) / 4) + 2)); P, N = inner(t); ribbon('wheel', P, N, .0044, 'black', CHAR * .35, .0003, w=.8); m = int((t1 - t0) / 2.05); t = deg(np.linspace(t0 + 1, t1 - 1, m)); h = deg(.62)
     a, na = inner(t - h, -.0030); b, _ = inner(t + h, .0030); c, _ = inner(t - h, .0030); d, _ = inner(t + h, -.0030); threads('wheel', a, b, unit(na), .00062, THREAD); threads('wheel', c, d, unit(na), .00062, THREAD)
 # hub: the bag's cover, domed, with its parting line and a small mark
-HB = fil([(.050, -.044), (.066, .010), (.058, .046), (-.058, .046), (-.066, .010), (-.050, -.044)], [.020, .03, .018, .018, .03, .020], 6, True); HB = resamp(HB, 60, True); f = WF.at(0, 0, .0135)
+HB = fil([(.046, -.031), (.066, .012), (.058, .046), (-.058, .046), (-.066, .012), (-.046, -.031)], [.020, .03, .018, .018, .03, .020], 6, True); HB = resamp(HB, 60, True); f = WF.at(0, 0, .0135)
 plate('wheel', f, HB, .034, .0095, 'leather', CHAR, 4, crown=.0052, mids=3, w=1.5); plate('wheel', f.at(0, 0, -.018), inset(HB, -.0055), .016, .004, 'soft', SOFT * .8, 2, w=.8)
 pc_ = inset(HB, .0128); ribbon('wheel', f(pc_[:, 0], pc_[:, 1], np.full(60, .0016)), np.tile(f.n, (60, 1)), .0015, 'black', INKY * .7, .0002, True); th_ = resamp(inset(HB, .0165), 84, True); tb_ = np.roll(th_, -1, 0); threads('wheel', f(*mix(th_, tb_, .14).T, .0024), f(*mix(th_, tb_, .86).T, .0024), np.tile(f.n, (84, 1)), .00055, THREAD)
 plate('wheel', f.at(0, .002, .0062), fil([(.0165, 0), (0, .0105), (-.0165, 0), (0, -.0105)], .003, 3, True), .003, .0009, 'chrome', ALU * .8, 2, w=1.2); plate('wheel', f.at(0, .002, .0064), fil([(.0112, 0), (0, .0066), (-.0112, 0), (0, -.0066)], .0015, 2, True), .0004, .0002, 'piano', INKY, 1); bar('wheel', f.at(0, .002, .0068, turn=32), (.0150, .0016, .0012), .0004, 'chrome', ALU, 1)
@@ -308,9 +308,9 @@ for s in (-1, 1):
     keys = [(-.0215, .0092, .017, .0125, 'phone' if s < 0 else 'lane'), (.0215, .0092, .017, .0125, 'voice' if s < 0 else 'cam'), (-.0215, -.0088, .017, .0125, 'left' if s < 0 else 'minus'), (.0215, -.0088, .017, .0125, 'right' if s < 0 else 'plus')]
     for x, y, a, b, ic in keys: p = g.at(.1020 * s + x, y, .0004, tilt=0); plate('wheel', p, rrect(a, b, .0032, 3), .004, .0011, 'soft', SOFT * 1.15, 2, crown=.0006, w=1.3); icon('wheel', p, ic, .0088, lift=.0009)
     c = WF.at(.1020 * s, 0, .0052); a = np.linspace(-1.2, 1.2, 9); lathe('wheel', Fr(c.o - WF.r * .0062, WF.u, np.cross(WF.r, WF.u)), [(.0001, .0002), (.0080, .0002), (.0090, .0012), (.0090, .0112), (.0080, .0122), (.0001, .0122)], 'knurl', ALU * .62, 20, w=1.2); plate('wheel', g.at(.1020 * s, 0, -.0018), rrect(.0160, .0240, .003, 3), .0015, .0004, 'black', INKY, 1)
-    L = bar('wheel', WF.at(.0340 * s, -.0960, -.0010, turn=-90 + 8 * s), (.108, .0165, .0125), .0042, 'brushed', ALU * .66, 2, w=1.2); bar('wheel', WF.at(.0338 * s, -.0950, .0054, turn=-90 + 8 * s), (.070, .0075, .002), .0009, 'black', INKY, 1)
+    bar('wheel', WF.at(.0745 * s, -.0815, -.0010, turn=-90 + 27 * s), (.124, .0150, .0125), .0042, 'brushed', ALU * .66, 2, w=1.2); bar('wheel', WF.at(.0745 * s, -.0815, .0054, turn=-90 + 27 * s), (.070, .0066, .002), .0009, 'black', INKY, 1)          # they part, so that the pedals and the feet show between them
     O = [(.060, .000), (.128, .010), (.1385, .040), (.130, .078), (.112, .083), (.088, .052), (.060, .034)]; O = [(x * s, y) for x, y in O][::s]; O = resamp(fil(O, [.004, .012, .02, .010, .008, .03, .004], 4, True), 40, True); p = WF.at(0, 0, -.0330, yaw=7 * s); plate('wheel', p, O, .0036, .0012, 'brushed', GUN, 2, crown=.0012, w=1.1); icon('wheel', p.at(.1165 * s, .0600, .0010), 'plus' if s > 0 else 'minus', .012, (.75, .75, .75))
-bar('wheel', WF.at(0, -.1480, -.0010), (.074, .012, .012), .004, 'brushed', ALU * .66, 2); bar('wheel', WF.at(0, 0, -.030), (.110, .090, .030), .014, 'soft', SOFT * .6, 2, w=.6)
+bar('wheel', WF.at(0, .006, -.030), (.104, .064, .030), .014, 'soft', SOFT * .6, 2, w=.6)
 
 # column shroud and its two stalks
 AX = WF.n; CB = HUB - AX * .062; f = Fr(CB - AX * .085, AX, (1, 0, 0)); bar('static', f, (.200, .118, .092), .024, 'soft', SOFT, 3, w=1.0); bar('static', Fr(CB - AX * .001 , AX, (1, 0, 0)), (.012, .100, .078), .003, 'soft', SOFT * .6, 1); P = CB - AX * .088 + v3(.0605, 0, 0); 
@@ -432,9 +432,24 @@ if CHARM: charm()
 # ---------------------------------------------------------------- floor, pedals, seats
 Zf = np.array([.62, .30, .0, -.30, -.58, -.70, -.80, -.92, -1.02]); Yf = np.array([.185, .180, .172, .170, .176, .200, .262, .380, .470]); Xf = np.linspace(-.70, .70, 15); grid('static', np.stack([[(x, y, z) for x in Xf] for z, y in zip(Zf, Yf)]), 'carpet', CARPET, out=lambda P: v3(0, 1, .2) + 0 * P, w=.25)
 for s in (-1, 1): f = Fr((s * .405, .181, -.36), (1, 0, 0), (0, 0, -1)); O = resamp(rrect(.440, .52, .05, 6), 60, True); plate('static', f, O, .010, .004, 'carpet', CARPET * 1.3, 2, w=.6); q = inset(O, .006); ribbon('static', f(q[:, 0], q[:, 1], np.full(60, .0008)), np.tile(f.n, (60, 1)), .012, 'hem', TAND, .0008, True, w=.4)
-for x, y, z, a, b, t, k in ((-.405, .330, -.735, .078, .060, 38, 1), (-.262, .285, -.735, .050, .135, 34, 1), (-.590, .300, -.780, .075, .190, 42, 0)):
-    f = Fr((x, y, z), (1, 0, 0), (0, math.cos(deg(t)), -math.sin(deg(t)))); plate('static', f, rrect(a, b, .008, 4), .006, .0016, 'brushed', ALU * .8, 2, w=.8); [plate('static', f.at(u, v, .0016), circ(.0052, 6), .002, .0008, 'rubber', RUBBER, 1, mids=0, w=.5) for u in np.arange(-(a / 2 - .012), a / 2 - .009, .0165) for v in np.arange(-(b / 2 - .013), b / 2 - .009, .0185)]
-    if k: tube('static', [(x, y + .01, z - .012), (x, y + .12, z - .09), (x, y + .22, z - .10)], .007, 'soft', SOFT, 8, w=.4)
+import leg as lg
+def rigged(grp, m0, bone, wt=None):
+    """Pieces that hang on bones of their own: 16 foot, 17 shin, 18 thigh, 19 gas, 20 brake"""
+    for d in C.g[grp][m0:]: n = len(d['P']); d['bone'] = np.tile(np.asarray(bone, float), (n, 1)) if np.ndim(bone) == 1 else np.asarray(bone, float); d['wt'] = np.tile([1., 0, 0], (n, 1)) if wt is None else wt; d['bw'], d['tw'], d['up'], d['leg'] = np.zeros(n), np.zeros(n), np.zeros(n), True
+C.g['arm1'] = []; C.g['arm0'] = []
+for name, Q_ in lg.PEDAL.items():
+    (x, y, z), (a, b), t = Q_['at'], Q_['size'], Q_['tilt']; g_ = 'static' if name == 'rest' else 'arm1'; m0_ = len(C.g[g_]); f = Fr((x, y, z), (1, 0, 0), (0, math.cos(deg(t)), -math.sin(deg(t)))); plate(g_, f, rrect(a, b, .008, 4), .006, .0016, 'brushed', ALU * .8, 2, w=.8); [plate(g_, f.at(u, v, .0016), circ(.0052, 6), .002, .0008, 'rubber', RUBBER, 1, mids=0, w=.3) for u in np.arange(-(a / 2 - .012), a / 2 - .009, .0165) for v in np.arange(-(b / 2 - .013), b / 2 - .009, .0185)]
+    if Q_['pin']: tube(g_, [(x, y + .01, z - .012), (x, y + .12, z - .07), (x, y + .22, z - .10)], .007, 'soft', SOFT, 8, w=.4); rigged(g_, m0_, [19 if name == 'gas' else 20, 0, 0])
+def driver_leg(s, grp):
+    F0 = lg.foot(s); sg = 1 if s == 'R' else -1; put = lambda P: F0['heel'] + (P * [sg, 1, 1]) @ F0['M'].T
+    for P, mat, col, w in lg.shoe():
+        m0 = len(C.g[grp]); Q = put(P); cen = put(P.reshape(-1, 3).mean(0)[None])[0]; up = F0['M'] @ v3(0, 1, 0); cl = P.shape[0] == 5 and mat == 'knit' or P.shape[1] > 40
+        if mat == 'web': d = grid(grp, Q, mat, col, out=lambda q: up + 0 * q, w=w)
+        elif mat == 'leather': d = grid(grp, Q, mat, col, out=lambda q: q - (q[:, :1] + q[:, -1:]) / 2 + up * .002, w=w); d['UV'] *= 1.6
+        else: c = Q.mean(1, keepdims=True); d = grid(grp, Q, mat, col, out=lambda q: q - c, cv=True, w=w)
+        n = len(d['P']); h = P.reshape(-1, 3)[:, 1]; k = ss(.105, .17, h) if mat == 'knit' else np.zeros(n); rigged(grp, m0, np.tile([16., 17, 0], (n, 1)), np.stack([1 - k, k, 0 * k], 1))
+    Q, W = lg.trousers(s, F0); m0 = len(C.g[grp]); c = Q.mean(1, keepdims=True); d = grid(grp, Q, 'cloth', lin('#2a3140'), out=lambda q: q - c, cv=True, w=.7); W = np.repeat(W, Q.shape[1]); n = len(W); rigged(grp, m0, np.tile([18., 17, 0], (n, 1)), np.stack([np.maximum(1 - W, 1 / 255), np.minimum(W, 254 / 255), 0 * W], 1))
+driver_leg('L', 'arm0'); driver_leg('R', 'arm1')
 def seat(x):
     y0, z0 = .335, .10; zz = np.linspace(-.30, .30, 12); xx = np.linspace(-1, 1, 23); P = np.stack([[(x + .262 * u, y0 + .125 - .016 * math.cos(u * 2.2 * math.pi) * (abs(u) < .62) + .060 * ss(.58, .82, abs(u)) - .16 * ss(.90, 1.0, abs(u)) - .055 * ss(.75, 1, -t) ** 2 - .035 * (t + 1) / 2, z0 + .27 * t) for u in xx] for t in np.concatenate([np.linspace(-1, 1, 12)])]); 
     grid('static', P, 'leather', np.where((np.abs(np.broadcast_to(xx, P.shape[:2])) < .56)[..., None], TAN, CHAR), out=lambda q: q - v3(x, .1, z0), w=.6)
@@ -550,6 +565,7 @@ def cull_arms():
         cases.append((0, I4, w0, 0.))
         if i: t = np.array(A['lever']['turn']); cases += [(2, t, np.array(A['lever']['at']), 0.), (0, hd.unit(I4 + t), (w0 + np.array(A['lever']['at'])) / 2 + [0, .03, .04], 0.)]
         for p in C.g[g]:
+            if p.get('leg'): T3 = p['P'][p['F']]; nn = unit(np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0])); p['F'] = p['F'][(nn * unit(EYE - T3.mean(1))).sum(1) > -.45]; continue
             keep = np.zeros(len(p['F']), bool); n = len(p['P'])
             for pose, q, w1, out in cases:
                 P = p['P']; bent = None
@@ -612,13 +628,13 @@ def bake(seed=0):
         me.materials.append(m); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); return o
     sign = lambda p: int(p['m'][0]) == MATS['icon'][0]        # signs are printed on: they get light, but take none
     def make(g, L):  T = np.concatenate([(turn(p['P'], 0) if g == 'wheel' else p['P'])[p['F']].reshape(-1, 3) for p in L]); f = lambda k: np.concatenate([p[k][p['F']].reshape(-1, p[k].shape[-1]) for p in L]); grey = f('C') @ np.array([.3, .6, .1]); return ob(g, T, f('LM'), np.clip(np.repeat(grey[:, None], 3, 1), .02, .8), N=f('N'))
-    O = {g: make(g, [p for p in C.g[g] if not sign(p)]) for g in LITG}; O['icons'] = make('icons', [dict(p, P=turn(p['P'], 0)) if g == 'wheel' else p for g in ('static', 'wheel') for p in C.g[g] if sign(p)]); ob('gone', GONE, m=D_); V, F = S.gloss; ob('shell', V[F], m=D_); scr = np.concatenate([p['P'][p['F']] for g in ('screen0', 'screen1') for p in C.g[g]]); ob('scr', scr, m=D_)
+    O = {g: make(g, [p for p in C.g[g] if not sign(p) and not p.get('leg')]) for g in LITG}; O['legs'] = make('legs', [p for g in ('arm0', 'arm1') for p in C.g[g] if p.get('leg')]); O['icons'] = make('icons', [dict(p, P=turn(p['P'], 0)) if g == 'wheel' else p for g in ('static', 'wheel') for p in C.g[g] if sign(p)]); ob('gone', GONE, m=D_); V, F = S.gloss; ob('shell', V[F], m=D_); scr = np.concatenate([p['P'][p['F']] for g in ('screen0', 'screen1') for p in C.g[g]]); ob('scr', scr, m=D_)
     def run(sel): bpy.ops.object.select_all(action='DESELECT'); [O[g].select_set(True) for g in sel]; bpy.context.view_layer.objects.active = O[sel[0]]; sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False; bpy.ops.object.bake(type='DIFFUSE', margin=3, use_clear=False)
     free = [a for a in LITG if a not in ('static', 'wheel')]
     for a in free + ['icons']: O[a].hide_render = True          # the hands move, so they leave no shade on the car
     run(['static', 'wheel']); O['icons'].hide_render = False; run(['icons']); O['icons'].hide_render = True; 
     for a in free: O[a].hide_render = False
-    run(free)
+    run(free + ['legs'])          # the legs hardly move: they do shade the floor
     a = np.zeros(SIZE * SIZE * 4, 'f4'); img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
     return a
 def heal(a):

@@ -305,7 +305,7 @@
   // ---------- the wheel in the simple cabin, which only other views see, through the glass. Its hands and needles (arm0, arm1, needle0..2) are left out
   const HUB = new pc.Vec3(-.37, .705, -.07), COL = new pc.Vec3(0, .407, .914), v0 = new pc.Vec3(), qc = new pc.Quat(); let swing = 0;
   const about = (e, q, c) => { q.transformVector(c, v0); e.setLocalRotation(q); e.setLocalPosition(c.x - v0.x, c.y - v0.y, c.z - v0.z); };
-  const rig = { car: null, P, ride, street: '' };
+  const rig = { car: null, P, ride, input, street: '' };
   function cockpit(dt) {
     rig.car = car; rig.street = was.street || ''; if (Cabin.step(dt, camMode === 2, rig) && camMode === 2 || Math.abs(car.steer * 9 - swing) < .002) return; // from outside, through the glass: only the wheel turns
     swing += (car.steer * 9 - swing) * Math.min(1, dt * 18); qc.setFromAxisAngle(COL, swing * R2D); about(cabin.steer, qc, HUB);
