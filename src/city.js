@@ -123,16 +123,20 @@ const City = {};
   City.near = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = segs.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } }; // cells are keyed by one number, so a look-up makes no garbage
   // Which spots can be reached on foot from the streets without going through a wall: everything else is inside a building or a closed yard, and nobody belongs there.
   // Walls are drawn into the half-metre map as closed edges between neighbouring cells, then the open ground is filled from the roadway. City.open(x, z) reads it.
+  // where a wall crosses each line of cell middles. (p, q) to (r, t) in cells, p along the line's number; H lines of W cells; one line on is row cells further, one cell on is one
+  const shutLine = (E, p, q, r, t, W, H, row, one, bit) => { if (Math.abs(r - p) < 1e-9) return; const lo = Math.max(0, Math.ceil(Math.min(p, r) - .02)), hi = Math.min(H - 1, Math.floor(Math.max(p, r) + .02)); for (let i = lo; i <= hi; i++) { const v = q + (t - q) * Math.min(1, Math.max(0, (i - p) / (r - p))), j = Math.floor(v); if (j >= 0 && j < W - 1) E[i * row + j * one] |= bit; } };
+  // looks round from one cell: neighbours that no wall shuts off are open too (8), those inside a building are kept in next
+  const lookRound = (g, inside, E, k, Q, next) => { const i = k % GW; for (let s = 0; s < 4; s++) { let m = k; if (s === 0) { if (i === GW - 1 || E[k] & 1) continue; m = k + 1; } else if (s === 1) { if (!i || E[k - 1] & 1) continue; m = k - 1; } else if (s === 2) { if (k >= GW * (GH - 1) || E[k] & 2) continue; m = k + GW; } else { if (k < GW || E[k - GW] & 2) continue; m = k - GW; } if (g[m] & 8) continue; if (inside[m]) next.push(m); else { g[m] |= 8; Q.push(m); } } };
+  const roadway = (g, inside, a, b) => { for (let k = a; k < b; k++) if (!(g[k] & 3) && !inside[k]) g[k] |= 8; };
+  const edges = (g, inside, E, a, b, Q, next) => { for (let k = a; k < b; k++) if (g[k] & 8 && !(g[k + 1] & g[k - 1] & g[k + GW] & g[k - GW] & 8)) lookRound(g, inside, E, k, Q, next); };
   City.flood = function* () {
-    const E = new Uint8Array(GW * GH), done = new Set(); // 1: shut towards +x, 2: shut towards +z
-    let turn = 0; for (const l of segs.values()) for (const s of l) { if (done.has(s)) continue; if (!(++turn & 1023)) yield; done.add(s); const ax = (s[0] - GX) / GS, az = (s[1] - GZ) / GS, bx = (s[2] - GX) / GS, bz = (s[3] - GZ) / GS;
-      for (const [p, q, r, t, W, H, f, k] of [[ax, az, bx, bz, GH, GW, (i, j) => j * GW + i, 2], [az, ax, bz, bx, GW, GH, (i, j) => i * GW + j, 1]]) { /* where the wall crosses each line of cell middles */ const lo = Math.max(0, Math.ceil(Math.min(p, r) - .02)), hi = Math.min(H - 1, Math.floor(Math.max(p, r) + .02)); if (Math.abs(r - p) < 1e-9) continue; for (let i = lo; i <= hi; i++) { const v = q + (t - q) * Math.min(1, Math.max(0, (i - p) / (r - p))), j = Math.floor(v); if (j >= 0 && j < W - 1) E[f(i, j)] |= k; } } }
+    const E = new Uint8Array(GW * GH), done = new Set(), n = GW * GH, PART = GW * 124; // 1: shut towards +x, 2: shut towards +z
+    let turn = 0; for (const l of segs.values()) for (const s of l) { if (done.has(s)) continue; if (!(++turn & 1023)) yield; done.add(s); const ax = (s[0] - GX) / GS, az = (s[1] - GZ) / GS, bx = (s[2] - GX) / GS, bz = (s[3] - GZ) / GS; shutLine(E, ax, az, bx, bz, GH, GW, 1, GW, 2); shutLine(E, az, ax, bz, bx, GW, GH, GW, 1, 1); }
     // outlines of buildings count as inside from 3 m behind the front: that is how deep entrances and arcades are set back
     const inside = new Uint8Array(GW * GH), keep = grid; for (const b of City.d.b) { grid = inside; raster(b[0], b[1], 1); grid = keep; if (!(++turn & 63)) yield; } let next = []; yield;
-    // cells still to look round from; each is marked as it goes in, so it goes in once and the list never outgrows the map
-    const Q = new Int32Array(GW * GH); let n = 0; const go = (k, shut) => { if (shut || grid[k] & 8) return; if (inside[k]) { next.push(k); return; } grid[k] |= 8; Q[n++] = k; };
-    for (let k = 0; k < grid.length; k++) if (!(grid[k] & 3) && !inside[k]) { grid[k] |= 8; Q[n++] = k; } yield;
-    for (let deep = 0; deep < 7; deep++) { while (n) { if (!(++turn & 65535)) yield; const k = Q[--n], i = k % GW; if (i < GW - 1) go(k + 1, E[k] & 1); if (i) go(k - 1, E[k - 1] & 1); if (k < GW * (GH - 1)) go(k + GW, E[k] & 2); if (k >= GW) go(k - GW, E[k - GW] & 2); } if (deep < 6) for (const k of next) if (!(grid[k] & 8)) { grid[k] |= 8; Q[n++] = k; } next = []; } City.free(Q); City.free(E); City.free(inside);
+    // The roadway is marked as a whole; only where it ends is there anything to look for. Q: cells still to look round from, each goes in once
+    const Q = []; for (let k = 0; k < n; k += PART) { roadway(grid, inside, k, k + PART); yield; } for (let k = 0; k < n; k += PART) { edges(grid, inside, E, k, k + PART, Q, next); yield; }
+    for (let deep = 0; deep < 7; deep++) { while (Q.length) { if (!(++turn & 65535)) yield; lookRound(grid, inside, E, Q.pop(), Q, next); } if (deep < 6) for (const k of next) if (!(grid[k] & 8)) { grid[k] |= 8; Q.push(k); } next = []; } City.free(E); City.free(inside);
   };
   City.open = (x, z) => (City.layer(x, z) & 2) > 0;
   City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
