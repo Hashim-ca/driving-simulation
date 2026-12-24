@@ -32,7 +32,7 @@ const Fade = {};
   };
 
   // a coarser copy of a model for far away: points that share a cell of the grid, face the same way and are both paint or both not become one
-  Fade.thin = (parts, cell, inset = 0) => { // inset: drawn in by this much along its normals, metres
+  Fade.thin = (parts, cell) => {
     const P = [], N = [], C = [], I = [], M = new Map(), cnt = [], tri = new Set();
     for (const p of parts) {
       const r = Fade.read(p.mesh), { vp, vn, vc, ix, n, cs, big } = r, map = [];
@@ -43,7 +43,7 @@ const Fade = {};
       }
       for (let i = 0; i < ix.length; i += 3) { const a = map[ix[i]], b = map[ix[i + 1]], c = map[ix[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((p, q) => p - q).join(); if (tri.has(k)) continue; tri.add(k); I.push(a, b, c); } Fade.free(r);
     }
-    cnt.forEach((n, k) => { for (let q = 0; q < 3; q++) P[k * 3 + q] /= n; const l = Math.hypot(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]) || 1; for (let q = 0; q < 3; q++) { N[k * 3 + q] /= l; P[k * 3 + q] -= N[k * 3 + q] * inset; } for (let q = 0; q < 4; q++) C[k * 4 + q] = Math.round(C[k * 4 + q] / n * 255); });
+    cnt.forEach((n, k) => { for (let q = 0; q < 3; q++) P[k * 3 + q] /= n; const l = Math.hypot(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]) || 1; for (let q = 0; q < 3; q++) N[k * 3 + q] /= l; for (let q = 0; q < 4; q++) C[k * 4 + q] = Math.round(C[k * 4 + q] / n * 255); });
     const at = k => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], J = []; for (let i = 0; i < I.length; i += 3) { const a = at(I[i]), b = at(I[i + 1]), c = at(I[i + 2]), u = b.map((v, q) => v - a[q]), v = c.map((w, q) => w - a[q]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > cell * cell * .02) J.push(I[i], I[i + 1], I[i + 2]); }
     const m = new pc.Mesh(parts[0].mesh.device); m.setPositions(P); m.setNormals(N); m.setColors32(new Uint8Array(C)); m.setIndices(J); m.update(); return m;
   };
