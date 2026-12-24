@@ -16,6 +16,7 @@ const Sim = {};
   Sim.walkLeft = (s, ax) => { const t = clock(s, ax), g = ax === 'x' ? GX : GZ; return t < g ? g + YE - t : 0; }; // seconds a person starting now has to get across
 
   class Path {
+    #of; #bx; // the points for which the boxes were made, and the boxes: see area()
     constructor(p) { p = p.filter((q, i) => !i || hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > .05); this.p = p; this.s = [0]; for (let i = 1; i < p.length; i++) this.s.push(this.s[i - 1] + hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); this.len = this.s[this.s.length - 1]; }
     at(d, o = [0, 0, 0]) { const s = this.s; let a = 0, b = s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; s[m] <= d ? a = m : b = m; } const l = s[b] - s[a] || 1, t = (d - s[a]) / l, p = this.p[a], q = this.p[b]; o[0] = p[0] + (q[0] - p[0]) * t; o[1] = p[1] + (q[1] - p[1]) * t; o[2] = atan2(-(q[0] - p[0]), -(q[1] - p[1])); return o; }
     near(x, z, d0 = 0, d1 = this.len, lim = 1e9) { // closest approach: [distance, where]. lim: whoever only cares about what is nearer than this gets the answer sooner; beyond it the distance is only 'more'
@@ -25,17 +26,17 @@ const Sim = {};
       return [b, w];
     }
     within(x, z, r, d0 = 0, d1 = this.len) { // near(...)[0] < r
-      const B = this.of === this.p ? this.bx : this.area(); if (x < B[0] - r || x > B[1] + r || z < B[2] - r || z > B[3] + r) return false; const p = this.p, s = this.s, n = p.length - 1, R = (r + 1e-6) * (r + 1e-6);
+      const B = this.#of === this.p ? this.#bx : this.area(); if (x < B[0] - r || x > B[1] + r || z < B[2] - r || z > B[3] + r) return false; const p = this.p, s = this.s, n = p.length - 1, R = (r + 1e-6) * (r + 1e-6);
       for (let c = 4, i = 0; i < n; i += 8, c += 4) { if (x < B[c] - r || x > B[c + 1] + r || z < B[c + 2] - r || z > B[c + 3] + r) continue;
         for (let k = i, e = min(n, i + 8); k < e; k++) { if (s[k + 1] < d0 || s[k] > d1) continue; const q = p[k], v = p[k + 1], dx = x - q[0], dz = z - q[1], l = s[k + 1] - s[k], ex = v[0] - q[0], ez = v[1] - q[1]; let t = (dx * ex + dz * ez) / (l * l); t = max(max(0, (d0 - s[k]) / l), min(min(1, (d1 - s[k]) / l), t)); const a = dx - ex * t, b = dz - ez * t, g = a * a + b * b; if (g < R && Math.sqrt(g) < r) return true; } }
       return false;
     }
     area() { // left, right, top, bottom of the whole path, then of every eight pieces of it
-      if (this.of === this.p) return this.bx; const p = this.of = this.p, n = p.length - 1, B = this.bx = new Float64Array(4 + 4 * Math.ceil(n / 8)); B[0] = B[2] = 1e9; B[1] = B[3] = -1e9;
+      if (this.#of === this.p) return this.#bx; const p = this.#of = this.p, n = p.length - 1, B = this.#bx = new Float64Array(4 + 4 * Math.ceil(n / 8)); B[0] = B[2] = 1e9; B[1] = B[3] = -1e9;
       for (let i = 0, c = 4; i < n; i += 8, c += 4) { let a = 1e9, b = -1e9, u = 1e9, v = -1e9; for (let k = i, e = min(n, i + 8); k <= e; k++) { const x = p[k][0], z = p[k][1]; if (x < a) a = x; if (x > b) b = x; if (z < u) u = z; if (z > v) v = z; } B[c] = a; B[c + 1] = b; B[c + 2] = u; B[c + 3] = v; B[0] = min(B[0], a); B[1] = max(B[1], b); B[2] = min(B[2], u); B[3] = max(B[3], v); }
       return B;
     }
-    far(x, z, r) { const B = this.of === this.p ? this.bx : this.area(); return x < B[0] - r || x > B[1] + r || z < B[2] - r || z > B[3] + r; } // certainly further away than r. A cheap question before near()
+    far(x, z, r) { const B = this.#of === this.p ? this.#bx : this.area(); return x < B[0] - r || x > B[1] + r || z < B[2] - r || z > B[3] + r; } // certainly further away than r. A cheap question before near()
     cut(a, b) { const o = [this.at(a).slice(0, 2)]; for (let i = 0; i < this.p.length; i++) if (this.s[i] > a + .05 && this.s[i] < b - .05) o.push(this.p[i]); o.push(this.at(b).slice(0, 2)); return new Path(o); }
   }
   Sim.Path = Path; // Sim.blocks(x, z, yaw): would a car parked here stand in a traffic lane?
@@ -217,7 +218,7 @@ const Sim = {};
   }
   // The first half of the road network: who stands where at the kerb, bicycle lanes, lanes and rails. It needs nothing of the page, so builder.js has it worked out on the
   // other processor, together with the ground that can be reached on foot (City.flood), while the page is busy with the city. Sim.give: [what is sent], Sim.take: puts it in place
-  Sim.give = function* (d) { yield* City.flood(); yield* first(d); const bare = L => L.map(({ of, bx, ...o }) => o); return { open: City.openMap(), lanes: bare(Sim.lanes), rails: Sim.rails.map(L => Sim.lanes.indexOf(L)), bikes: bare(Sim.bikes), standing: Sim.standing, stood, HYD: lawful.HYD, DOOR: lawful.DOOR }; };
+  Sim.give = function* (d) { yield* City.flood(); yield* first(d); return { open: City.openMap(), lanes: Sim.lanes, rails: Sim.rails.map(L => Sim.lanes.indexOf(L)), bikes: Sim.bikes, standing: Sim.standing, stood, HYD: lawful.HYD, DOOR: lawful.DOOR }; };
   let given = null; Sim.take = o => { given = o; if (o) City.openMap(o.open); };
   const placed = d => { const path = o => Object.assign(new Path(o.p), o); Sim.lanes = given.lanes.map(path); Sim.rails = given.rails.map(i => Sim.lanes[i]); Sim.bikes = given.bikes.map(path); Sim.standing = given.standing; stood = given.stood; block = new Map(); lawful.HYD = given.HYD; lawful.DOOR = given.DOOR; lawful.off = beyond; };
   function* first(d) {
