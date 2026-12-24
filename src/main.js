@@ -309,6 +309,18 @@
     rig.car = car; rig.street = was.street || ''; if (Cabin.step(dt, camMode === 2, rig) && camMode === 2 || Math.abs(car.steer * 9 - swing) < .002) return; // from outside, through the glass: only the wheel turns
     swing += (car.steer * 9 - swing) * Math.min(1, dt * 18); qc.setFromAxisAngle(COL, swing * R2D); about(cabin.steer, qc, HUB);
   }
+  // The wheels as they stand. They lean in at the top (camber: 1.2 and 1.9 degrees, more as the spring goes in), the front ones turn about an axis that leans back by 8 degrees, and
+  // the tread is pressed flat on the road (look.js: LKTYRE). A picture sixty times a second cannot show a rim that turns fast: past 9 mph it turns no faster for the eye and smears into a disc
+  const CASTER = new pc.Vec3(0, Math.cos(.14), Math.sin(.14)), turned = [0, 1, 2, 3].map(() => ({ a: 0, was: 0, w: 0, size: new Float32Array(4), spin: new Float32Array(4), up: new Float32Array(4) })), qw = new pc.Quat(), vu = new pc.Vec3(), road = new pc.Vec3();
+  function stand(dt, a) {
+    const q = car.wheels, hy = k => q[k].cy0 + (q[k].cy - q[k].cy0) * a - q[k].r, h0 = hy(0), h1 = hy(1), h2 = hy(2), h3 = hy(3); road.set(-(h1 + h3 - h0 - h2) / (q[1].x - q[0].x + q[3].x - q[2].x), 1, -(h2 + h3 - h0 - h1) / (q[2].z - q[0].z) / 2).normalize(); // which way is up on the road, seen from the leaning body: from where its four wheels stand
+    for (let i = 0; i < 4; i++) {
+      const w = wheels[i], s = car.wheels[i], o = turned[i], side = s.x < 0 ? -1 : 1, now = s.spin0 + (s.spin - s.spin0) * a, d = now - o.was, v = dt > 0 && Math.abs(d) < 9 ? Math.abs(d) / dt : 0; o.was = now; o.w += (v - o.w) * Math.min(1, dt * 20); o.a = (o.a + (Math.abs(d) < 9 ? d : 0) * (o.w > 12 ? (12 + (o.w - 12) * .03) / o.w : 1)) % 6.2831853;
+      const lean = side * ((s.front ? .021 : .033) + Math.max(-.02, Math.min(.03, (s.comp || 0) * .5))); qw.setFromAxisAngle(CASTER, (s.front ? s.st : car.rear) * R2D); EU.setFromEulerAngles(0, 0, lean * R2D); qw.mul(EU); EU.copy(qw).invert().transformVector(road, vu); qa.setFromEulerAngles(-o.a * R2D, 0, 0); w.setLocalRotation(EU.copy(qw).mul(qa));
+      w.setLocalPosition(s.x, s.cy0 + (s.cy - s.cy0) * a - .005, s.z); const load = Math.min(1, s.load / 9000), b = Math.max(0, Math.min(1, (o.w - 10) / 24)); // car.js draws it 2 to 6 mm in the road
+      o.up[0] = vu.x; o.up[1] = vu.y; o.up[2] = vu.z; o.up[3] = s.on ? s.r - .005 - .004 * load : 1; o.spin[0] = -Math.sin(o.a); o.spin[1] = Math.cos(o.a); o.spin[2] = .003 + .008 * load; o.size[2] = b * b * (3 - 2 * b); o.size[3] = Math.max(0, Math.min(1, (s.T - 70) / 60));
+    }
+  }
   function camera(dt) {
     const wide = app.graphicsDevice.width / app.graphicsDevice.height, port = wide < 1; const p = car.p, a = alpha, x = car.pp[0] + (p[0] - car.pp[0]) * a, y = car.pp[1] + (p[1] - car.pp[1]) * a, z = car.pp[2] + (p[2] - car.pp[2]) * a;
     player.setPosition(x, y, z); const u = car.pq, w = car.q; qa.set(u[0], u[1], u[2], u[3]); qb.set(w[0], w[1], w[2], w[3]); player.setRotation(EU.slerp(qa, qb, a));
