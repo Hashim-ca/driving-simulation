@@ -33,7 +33,8 @@ No stored clips. Every picture the body is worked out: feet that stand stay on t
 
 ## Tests
 - `node tests/folk.js`: 1968 moves on all figures: no sliding, no sinking, knees within limits, nothing jerks.
-- `node tests/clear.js 2000`: the real car driven at the real crowd on purpose.
+- `node tests/clear.js 2000`: the real car driven at the real crowd on purpose, 5 to 60 mph: straight, chasing with the wheel, swerving off the road, sideways in a slide, in reverse, into the coffee line and the tables. Last run (2027 as the seed): 2000 approaches, 2 hours, nobody touched. In 12 of them (0.6 %) somebody had to be moved by more than 9 cm in one picture, mostly between the car and a wall.
+- In 23 minutes of ordinary driving through the crowd without a stop at any light: 5 people stepped aside, 10 started, the car never braked by itself.
 
 ## Sources
 1. Li et al. 2021, Kinetic and kinematic features of pedestrian avoidance behavior in motor vehicle conflicts: https://www.frontiersin.org/articles/10.3389/fbioe.2021.783003 (read in part, through a summary tool; the tables in the supplement were not seen)
