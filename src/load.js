@@ -1,8 +1,10 @@
 // Load: the big files on their way from the line into the game.
 //
-//   await Load.json(name)          city.json, light.json: read and parsed
+//   await Load.json(name)          map.json: city.json read, parsed and put back together
+//   await Load.light               the baked light as unpack.js gives it, or null (light.js)
 //   Load.hire()                    starts the worker that unpacks models, so that it stands ready when the first bytes are there
-//   await Load.models(give)        all models, give(name, glb) for each as soon as it is unpacked, one after the other; what give returns is waited for
+//   Load.models(give)              give(name, glb) for each model as soon as it is unpacked, one after the other; what give returns is waited for. Gives back a promise for each bundle
+//                                  (cars, cabin, people, rest): all of it has been given and taken
 //   await Load.model(name)         one of them on its own, for whoever comes late
 //   Load.tell = share => {}        how much has come in, 0 to 1. Load.over: a promise, the line is free
 //
@@ -15,7 +17,13 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
   // the file as it was begun at the top of the page; the second time, or if that went wrong, from the start
   const box = (f, again) => { const b = E().files[f]; if (b && !again && !b.taken) { b.taken = true; return b; } const n = E().open(f, /\.json$/.test(f), b ? b.size : 0); n.taken = true; return n; };
   const tries = async go => { for (let n = 0; ; n++) try { return await go(n); } catch (e) { if (n > 2) throw e; await wait(500 << n); } };
-  Load.json = f => tries(async n => { const b = box(f, n); await b.over; if (b.bad) throw b.bad; const v = b.value; b.value = null; return v; });
+  // the reverse of apart() in scripts/pack.mjs: ['~', ten, lag, ...differences] and ['#', column, column...]
+  Load.whole = v => { const W = Load.whole; if (Array.isArray(v)) {
+    if (v[0] === '~') { const t = v[1], g = v[2], n = v.length - 3, o = new Array(n); for (let i = 0; i < n; i++) o[i] = g && i >= g ? v[i + 3] + o[i - g] : v[i + 3]; if (t > 1) for (let i = 0; i < n; i++) o[i] /= t; return o; }
+    if (v[0] === '#') { const c = []; for (let j = 1; j < v.length; j++) c.push(W(v[j])); const o = new Array(c[0].length); for (let i = 0; i < o.length; i++) { const r = o[i] = new Array(c.length); for (let j = 0; j < c.length; j++) r[j] = c[j][i]; } return o; }
+    for (let i = 0; i < v.length; i++) if (v[i] && typeof v[i] === 'object') v[i] = W(v[i]); } else if (v) for (const k in v) if (v[k] && typeof v[k] === 'object') v[k] = W(v[k]); return v; };
+  let lit; Load.light = new Promise(r => lit = r);
+  Load.json = f => tries(async n => { const b = box(f, n); await b.over; if (b.bad) throw b.bad; const v = Load.whole(b.value); b.value = null; return v; });
   Load.over = Promise.resolve(); if (typeof window !== 'undefined' && window.EARLY) { E().tell = () => Load.tell(Math.min(1, E().got / E().all)); Load.over = Promise.all(Object.values(E().files).map(b => b.over)); }
   // the pieces of a file, one after the other, as they come in: what a stream's reader does
   const pieces = b => ({ read: async () => { while (!b.parts.length && !b.done) await new Promise(r => b.wake = r); if (b.bad) throw b.bad; return b.parts.length ? { done: false, value: b.parts.shift() } : { done: true }; } });
@@ -34,16 +42,16 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
   Load.hire = () => { if (man !== null) return; try {
     const url = URL.createObjectURL(new Blob([`const Unpack = (${unpacker})(); (${work})(${AHEAD});`], { type: 'text/javascript' })), w = new Worker(url), jobs = new Map(); let up; man = { w, jobs, ready: Promise.race([new Promise(r => up = r), wait(4000)]) };
     w.onerror = e => { if (e.preventDefault) e.preventDefault(); man = false; up(false); w.terminate(); for (const j of jobs.values()) j.no(new Error('the unpacking worker stopped')); };
-    w.onmessage = ({ data: d }) => { if (d.ready) { URL.revokeObjectURL(url); return up(true); } const j = jobs.get(d.k); if (!j) return; if (d.name) return j.give(d.name, d.glb).then(() => w.postMessage({ next: true }), j.no); jobs.delete(d.k); d.ok ? j.ok() : j.no(new Error(d.bad)); };
+    w.onmessage = ({ data: d }) => { if (d.ready) { URL.revokeObjectURL(url); return up(true); } const j = jobs.get(d.k); if (!j) return; if (d.name) return j.give(d.name, d.glb).catch(j.no).then(() => w.postMessage({ next: true })); jobs.delete(d.k); d.ok ? j.ok() : j.no(new Error(d.bad)); };
   } catch { man = false; } };
   let count = 0; const unpack = async (b, give) => {
     const rd = pieces(b), m = man; if (!m || !await m.ready || !man) return Unpack.pack({ getReader: () => rd }, give);
     const k = ++count; await new Promise((ok, no) => { m.jobs.set(k, { ok, no, give }); (async () => { for (; ;) { const r = await rd.read(); if (r.done) break; m.w.postMessage({ k, piece: r.value }, [r.value.buffer]); } m.w.postMessage({ k, end: true }); })().catch(e => { m.jobs.delete(k); no(e); }); });
   };
-  Load.models = async give => {
+  Load.models = give => {
     Load.hire(); const got = new Set(); let turn = Promise.resolve(); // one model at a time, whichever file it is from
-    const mine = (name, glb) => turn = turn.then(() => { if (got.has(name)) return; got.add(name); return give(name, glb); });
-    await Promise.all(PACKS.map(p => tries(n => unpack(box(p.f, n), mine)).catch(e => { if (p.m[0] !== 'cabin') throw e; return give('cabin', null); }))); if (man) { man.w.terminate(); man = false; } // without the cabin the game still runs
+    const mine = (name, glb) => { const p = turn.then(async () => { if (got.has(name)) return; await (name === 'light' ? lit(glb) : give(name, glb)); got.add(name); }); turn = p.catch(() => { }); return p; };
+    const all = Object.fromEntries(PACKS.map(p => [p.f.match(/(\w+)\.\w+\.\w+$/)[1], tries(async n => { await unpack(box(p.f, n), mine); await turn; /* the worker is done up to two models before the page is */ const miss = p.m.find(n => !got.has(n)); if (miss) throw new Error('no model ' + miss); }).catch(e => { if (p.m[0] === 'light') return lit(null); if (p.m[0] !== 'cabin') throw e; return give('cabin', null); })])); for (const k in all) all[k].catch(() => { }); Promise.allSettled(Object.values(all)).then(() => { if (man) { man.w.terminate(); man = false; } }); return all; // without the cabin the game still runs
   };
   Load.model = name => tries(async () => { let v = null; const p = PACKS.find(p => p.m.includes(name)); await Unpack.pack({ getReader: () => pieces(box(p.f, true)) }, async (n, glb) => { if (n === name) v = glb; }); if (!v) throw new Error('no model ' + name); return v; });
 }

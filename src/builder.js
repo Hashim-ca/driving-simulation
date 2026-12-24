@@ -11,13 +11,13 @@
 const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder = Builder;
 {
   const LIMIT = 16e6, SILENT = 20000; // bytes under way at most before the worker waits; milliseconds without a sign of life before it is given up
-  let W = null, started = 0, asked = false, box = [], ring = null, last = 0, out = false; const fail = why => { if (out) return; out = true; Builder.why = why; if (W) W.terminate(); W = null; if (ring) ring(); };
+  let W = null, started = 0, asked = false, box = [], ring = null, last = 0, out = false; let tell = null, streets = null; const end = v => { if (W) W.terminate(); W = null; streets = v; if (tell) tell(v); }, fail = why => { if (out) return; out = true; Builder.why = why; end(null); if (ring) ring(); };
   Builder.start = () => started || (started = (async () => {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof FontFace !== 'function' || /[?&]page\b/.test(location.search)) return fail('no worker here'); // ?page: for the tests
     try {
-      const S = [...document.querySelectorAll('script[src]')].map(s => s.src), of = n => S.find(s => s.split('?')[0].endsWith('/' + n + '.js')), text = await Promise.all('type road textures ground buildings heroes heroes_second heroes_third heroes_blocks heroes_fourth heroes_bay plants shops tech_list tech lots_data lots street posters art ads life city'.split(' ').map(async n => { const r = await fetch(of(n), { cache: 'force-cache' }); if (!r.ok) throw new Error(n + ' ' + r.status); return r.text(); }));
+      const S = [...document.querySelectorAll('script[src]')].map(s => s.src), of = n => S.find(s => s.split('?')[0].endsWith('/' + n + '.js')), text = await Promise.all('type road textures ground buildings heroes heroes_second heroes_third heroes_blocks heroes_fourth heroes_bay plants shops tech_list tech lots_data lots street posters art ads life city sim'.split(' ').map(async n => { const r = await fetch(of(n), { cache: 'force-cache' }); if (!r.ok) throw new Error(n + ' ' + r.status); return r.text(); }));
       const base = new URL('.', document.baseURI).href, u = URL.createObjectURL(new Blob([`(${stage})(${JSON.stringify(base)});\nMath.hypot = (slow => ${Math.hypot})(Math.hypot);\n`, text.join('\n;\n'), `\n;(${work})(${LIMIT});`], { type: 'text/javascript' }));
-      W = new Worker(u); W.onerror = e => { if (e.preventDefault) e.preventDefault(); fail('stopped: ' + (e.message || 'not started')); }; W.onmessageerror = () => fail('message lost'); W.onmessage = e => { last = performance.now(); if (e.data.fail) return fail(e.data.fail); if (!e.data.alive) box.push(e.data); if (ring) ring(); };
+      W = new Worker(u); W.onerror = e => { if (e.preventDefault) e.preventDefault(); if (out) end(null); fail('stopped: ' + (e.message || 'not started')); }; W.onmessageerror = () => { if (out) end(null); fail('message lost'); }; W.onmessage = e => { last = performance.now(); if (e.data.late !== undefined) { if (e.data.why) Builder.why = e.data.why; return end(e.data.late); } if (e.data.fail) return fail(e.data.fail); if (!e.data.alive) box.push(e.data); if (ring) ring(); };
     } catch (e) { fail(String(e && e.message || e)); }
   })());
   Builder.go = d => {
@@ -30,8 +30,11 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
       const m = box.shift(); if (!m) { if (performance.now() - last > SILENT) { fail('silent'); continue; } yield new Promise(r => { const t = setTimeout(r, 1000); ring = () => { clearTimeout(t); ring = null; r(); }; }); continue; }
       if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') got.mesh.push([m.n, m.v]); else if (m.name) got[m.name] = m.v; else if (m.share) yield m.share * .7; else if (m.done) { done = true; Builder.ms = m.done; }
     }
-    if (W) W.terminate(); W = null; out = true; Builder.waited = Math.round(performance.now() - t0); City.made = made; return got;
+    out = true; /* the worker goes on with the streets, see Builder.late */ Builder.waited = Math.round(performance.now() - t0); City.made = made; return got;
   };
+
+  // what the worker does after the city: the first half of Sim (Sim.give). Null if it did not get there; then the page does it itself
+  Builder.late = () => { if (!W) return streets; const t0 = performance.now(), t = setTimeout(() => end(null), 6000); return new Promise(r => { tell = r; }).then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); }; // a promise only while the worker is still at it
 
   // ---------- strokes: what was done to a canvas in the worker, as numbers. The words of a line decide how much room a sign takes, so signs are planned and painted in one go;
   // the worker only measures. Painting stays with the page, on the same kind of canvas as ever
@@ -80,12 +83,13 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
     const send = m => { const L = new Set(); m = goods(m, L, 0); postMessage(m, [...L]); };
     City.ship = o => { const id = ++ships, q = o.q, size = q.data.byteLength + q.i.byteLength, l = o.i.length; away += size; send({ ship: id, size, o }); return { cooked: 1, ship: id, key: o.key, i: { length: l } }; }; // the mesh goes at once, a ticket stays
     self.onmessage = async e => {
-      const m = e.data; if (m.took) { away -= m.took; if (open && away < LIMIT) { open(); open = null; } return; }
+      const m = e.data; let done = false; if (m.took) { away -= m.took; if (open && away < LIMIT) { open(); open = null; } return; }
       try {
         await window.FONTS; if (Type.faces.map(f => f.status).join() !== m.faces) throw new Error('other typefaces'); if (m.seed) Ads.seed = m.seed; City.search = m.search; if (m.sun) self.Sky = { sunDir: m.sun }; let alive = performance.now(), cost = 0;
         const run = async g => { for (; ;) { const t = performance.now(), s = g.next(), u = performance.now(); cost += u - t; if (s.done) return; if (typeof s.value === 'number') postMessage({ share: s.value }); else if (Array.isArray(s.value)) { const [name, n, v] = s.value; send({ name, n, v }); } if (u - alive > 1000) { alive = u; postMessage({ alive: 1 }); } if (away > LIMIT) await new Promise(r => { open = r; }); } };
-        const old = prints(m.d); await run(City.plan(m.d)); send({ name: 'map', v: [...prints(m.d, old)] }); old.clear(); await run(City.save()); postMessage({ done: Math.round(cost) });
-      } catch (err) { postMessage({ fail: String(err && err.stack || err) }); }
+        const old = prints(m.d); await run(City.plan(m.d)); send({ name: 'map', v: [...prints(m.d, old)] }); old.clear(); await run(City.save()); postMessage({ done: Math.round(cost) }); done = true;
+        let streets = null; await run((function* () { streets = yield* Sim.give(m.d); })()); postMessage({ late: streets }, [streets.open.buffer]);
+      } catch (err) { if (done) postMessage({ late: null, why: String(err && err.stack || err) }); else postMessage({ fail: String(err && err.stack || err) }); }
     };
   }
 }
