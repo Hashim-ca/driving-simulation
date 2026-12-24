@@ -81,7 +81,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
       if (at < todo.length && sent.length < room) {
         const { q, i } = todo[at++], [, v, f, a, u, all, l] = q, V = text(v), F = text(f), k = key(id(vid, V), id(fid, F), a); if (L.has(k)) { yield; continue; }
         if (!vs.has(v)) vs.set(v, make(gl.VERTEX_SHADER, V)); if (!fs.has(f)) fs.set(f, make(gl.FRAGMENT_SHADER, F)); const p = gl.createProgram(); gl.attachShader(p, vs.get(v)); gl.attachShader(p, fs.get(f)); for (const n in a) gl.bindAttribLocation(p, a[n], n); gl.linkProgram(p);
-        const r = { program: p, n: 0, k, early: 1, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
+        const r = { program: p, parts: [vs.get(v), fs.get(f)], n: 0, k, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
       }
       if (now() < rest) { yield 1; continue; } if (mark) { if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && now() < rest + 3000) { yield 1; continue; } gl.deleteSync(mark); mark = null; }
       const r = sent[0], t = now(); if (par && !gl.getProgramParameter(r.program, COMPLETE)) { rest = now() + 8; if (now() - t > 12) room = Math.max(3, room - 1); else room = Math.min(16, room + 1); yield 1; continue; }
@@ -91,7 +91,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
     Shaders.all = 1;
   };
   Shaders.done = () => {
-    free = true; if (!lost && gl) { for (const r of own) { if (!r.n) { gl.deleteProgram(r.program); L.delete(r.k); Shaders.left = (Shaders.left || 0) + 1; } else for (const s of gl.getAttachedShaders(r.program) || []) { gl.detachShader(r.program, s); gl.deleteShader(s); } }
+    free = true; if (!lost && gl) { for (const r of own) { if (!r.n) { gl.deleteProgram(r.program); L.delete(r.k); Shaders.left = (Shaders.left || 0) + 1; } else for (const s of r.parts) { gl.detachShader(r.program, s); gl.deleteShader(s); } }
       for (const f of targets.values()) if (f) { for (const b of f.rb) gl.deleteRenderbuffer(b); gl.deleteFramebuffer(f); } if (zero) for (const b of [...zero, blocks]) gl.deleteBuffer(b); } own.clear(); zero = null; targets.clear(); vid.clear(); fid.clear(); D = null; if (dev) for (const s of dev.shaders) if (s.impl && s.ready) s.impl._vsource = s.impl._fsource = null;
   };
 }
