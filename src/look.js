@@ -122,7 +122,7 @@ const Look = {}; window.Look = Look;
     varying vec3 vP; varying vec3 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
     void main(void) {
       vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
-      if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)) * 1.15; float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
+      if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
         vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skyFarSun(vP, n);
         if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); }
