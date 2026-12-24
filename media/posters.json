@@ -3,5 +3,7 @@
  "second-street": {"lines": ["2nd", "Street"], "ink": "#f6e9dc"},
  "south-park": {"lines": ["South", "Park"], "ink": "#fbf3e2"},
  "south-beach": {"lines": ["South", "Beach"], "ink": "#fbf0da", "align": "right"},
- "king-street": {"lines": ["King", "Street"], "ink": "#f7ece2"}
+ "king-street": {"lines": ["King", "Street"], "ink": "#f7ece2"},
+ "golden-goat": {"lines": ["Golden", "Goat"], "ink": "#3a332a"},
+ "oracle-park": {"lines": ["Oracle", "Park"], "ink": "#fdf4e0"}
 }

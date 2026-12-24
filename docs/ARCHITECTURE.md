@@ -31,6 +31,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |
 | `shaders.js` | Begins all shader programs as soon as the engine stands, from their finished texts in `shaders.json` (`npm run shaders` renews it); programs with the same text are made once |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_drive.md` and `data/out_widebody.md`; `node tests/endure.js` drives it wildly for twenty minutes |
+| `touch.js` | Steering slider and pedals under two thumbs, and what a key does to a pedal. `node tests/pedal.js` holds speeds with a trembling thumb, `node tests/thumb.js` drives routes; numbers in `data/out_feel_feel.md` |
 | `road.js` | What lies in the road under each wheel: worn asphalt, patches, covers, slabs, rails, in millimetres. Felt, not seen |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
 | `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
