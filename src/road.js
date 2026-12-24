@@ -48,4 +48,5 @@ const Road = {};
     }
   };
 }
+if (typeof window !== 'undefined') window.Road = Road; // City.save looks for it there
 if (typeof module !== 'undefined' && module.exports) module.exports = Road;
