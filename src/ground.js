@@ -732,7 +732,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     } bufs = null;
   }
   let cooked = null; Ground.cook = function* () { cooked = []; for (const [n, B, data, c] of woven()) { cooked.push([n, City.cook(n === 'wear' ? 'wear' : 'ground', data, c, B.p.a, B.i)]); yield; } }; // on the other processor
-  Ground.save = () => ({ seed, sub, gx, gz, fine: F2, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, repairs: Ground.repairs, ms: Ground.stats.ms });
+  Ground.save = () => ({ seed, sub: sub.slice(), gx: gx.slice(), gz: gz.slice() /* copies: the worker goes on asking for heights */, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, repairs: Ground.repairs, ms: Ground.stats.ms });
   Ground.load = o => { seed = o.seed; G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
   Ground.form = w1 => { const F = pc.TYPE_FLOAT32; return [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]]; }; // what the numbers of a corner are
   Ground.finish = function* (app) {
