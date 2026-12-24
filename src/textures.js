@@ -70,7 +70,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       if (mask === 'cut') { m.opacityMap = r.light; m.opacityMapChannel = 'g'; } else if (mask) { m.metalnessMap = m.glossMap = null; m.shaderChunks.glsl.set('metalnessPS', `void getMetalness() { dMetalness = ycMask * ${m.metalness.toFixed(3)}; }`); m.shaderChunks.glsl.set('glossPS', `void getGlossiness() { dGlossiness = ycMask * ${m.gloss.toFixed(3)} + 0.0000001;\n}`); } /* the glass mask came with the picture: no second and third look at it */ m.setParameter('yc_hue', r.hue); m.update(); }
   };
   Tex.part = (t, mask) => { t.parts = split(t, mask); }; // ahead of Tex.slim, as soon as the picture is there (paint.js)
-  Tex.state = s => { if (!s) return { seed, fields: { ...fields }, whiteN }; seed = s.seed; Object.assign(fields, s.fields); whiteN = s.whiteN; }; // where the row of random numbers stands
+  Tex.state = s => { if (!s) return { seed, fields: { ...fields }, whiteN }; seed = s.seed; Object.assign(fields, s.fields); if (s.whiteN) whiteN = s.whiteN; }; // where the row of random numbers stands
   Tex.free = () => { for (const k in fields) delete fields[k]; whiteN = null; }; // noise tables, only needed while painting
   // phones cap total canvas memory, so finished canvases are emptied at once
   const drop = c => { c.width = c.height = 0; };

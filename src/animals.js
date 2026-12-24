@@ -15,7 +15,8 @@ const Animals = {}; window.Animals = Animals;
     for (let k = 0; k < I.length; k += 3) {
       const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = C(V[a]), z1 = C(V[a + 1]), x2 = C(V[b]), z2 = C(V[b + 1]), x3 = C(V[c]), z3 = C(V[c + 1]), D = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(D) < 1e-6) continue;
       const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - g.x0) / G)), i1 = Math.min(g.n - 1, Math.ceil((Math.max(x1, x2, x3) - g.x0) / G)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - g.z0) / G)), j1 = Math.min(g.m - 1, Math.ceil((Math.max(z1, z2, z3) - g.z0) / G));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = g.x0 + i * G, z = g.z0 + j * G, u = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / D, v = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / D; if (u >= -pad && v >= -pad && u + v <= 1 + pad) { const q = j * g.n + i; if (g.a[q] < val) g.a[q] = val; } }
+      const e1 = (z2 - z3) / D, e2 = (z3 - z1) / D, e3 = -(e1 + e2); let lo = 0, hi = 0; const lim = (m, c) => { if (Math.abs(m) < 1e-9) return; const i = (c / m + x3 - g.x0) / G; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }; // of each row only the part that can lie inside, and a cell each side; the test itself decides
+      for (let j = j0; j <= j1; j++) { lo = i0; hi = i1; if (i1 - i0 > 6) { const q = g.z0 + j * G - z3, U = (x3 - x2) * q / D, W = (x1 - x3) * q / D; lim(e1, -pad - U); lim(e2, -pad - W); lim(e3, U + W - 1 - pad); } for (let i = lo; i <= hi; i++) { const x = g.x0 + i * G, z = g.z0 + j * G, u = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / D, v = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / D; if (u >= -pad && v >= -pad && u + v <= 1 + pad) { const q = j * g.n + i; if (g.a[q] < val) g.a[q] = val; } } }
     }
   };
   let roofs, wet = null, shore = [], ledges = [], lamps = [], piles = [];
@@ -23,7 +24,7 @@ const Animals = {}; window.Animals = Animals;
   const wallDist = (x, z) => { let m = 9; City.near(x, z, ([a, b, c, e]) => { const ex = c - a, ez = e - b, u = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1), 0, 1), q = Math.hypot(x - a - ex * u, z - b - ez * u); if (q < m) m = q; }); return m; };
   const standable = (x, z, r) => City.surf(x, z) > 0 && roof(x, z) < 1 && !inWater(x, z) && wallDist(x, z) > r;
   function places() {
-    let x0 = -460, x1 = 460, z0 = -460, z1 = 460; for (const b of d.b) for (let i = 0; i < b[0].length; i += 2) { x0 = Math.min(x0, C(b[0][i])); x1 = Math.max(x1, C(b[0][i])); z0 = Math.min(z0, C(b[0][i + 1])); z1 = Math.max(z1, C(b[0][i + 1])); }
+    let x0 = -460, x1 = 460, z0 = -460, z1 = 460; for (const b of d.b) { const V = b[0]; for (let i = 0; i < V.length; i += 2) { const x = C(V[i]), z = C(V[i + 1]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
     roofs = grid(x0 - 8, x1 + 8, z0 - 8, z1 + 8);
     for (const b of d.b) {
       const T = C(b[3]); fill(roofs, b[0], b[1], T, .15);
@@ -35,9 +36,9 @@ const Animals = {}; window.Animals = Animals;
     // the top bar of the waterfront railing (ground.js puts it 1.10 m above the walk along d.shore)
     for (const L of d.shore || []) for (let i = 0; i + 3 < L.length; i += 2) { const ax = C(L[i]), az = C(L[i + 1]), bx = C(L[i + 2]), bz = C(L[i + 3]), len = Math.hypot(bx - ax, bz - az); for (let q = 3; q < len - 1; q += 11) { const x = ax + (bx - ax) * q / len, z = az + (bz - az) * q / len; if (x > 1035 || z < -315 || z > 325) continue; lamps.push({ x, z, y: City.h(x, z) + 1.25, yaw: Math.atan2(bz - az, -(bx - ax)) + (rnd() < .5 ? Math.PI : 0) + rng(-.4, .4), rail: true, low: true }); } }
     if (d.water && d.water[1] && d.water[1].length) {
-      const V = d.water[0], I = d.water[1]; let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < V.length; i += 2) { a = Math.min(a, C(V[i])); b = Math.max(b, C(V[i])); c = Math.min(c, C(V[i + 1])); e = Math.max(e, C(V[i + 1])); }
+      const V = d.water[0], I = d.water[1]; let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < V.length; i += 2) { const x = C(V[i]), z = C(V[i + 1]); if (x < a) a = x; if (x > b) b = x; if (z < c) c = z; if (z > e) e = z; }
       wet = grid(a, Math.min(b, a + 1800), c, e); fill(wet, V, I, 1, 0); if (d.docks) { const n = wet.a.length, keep = grid(a, Math.min(b, a + 1800), c, e); fill(keep, d.docks[0], d.docks[1], 1, .4); for (let i = 0; i < n; i++) if (keep.a[i]) { const x = i % wet.n, z = (i / wet.n) | 0; for (let p = -3; p < 4; p++) for (let q = -3; q < 4; q++) if (x + p >= 0 && x + p < wet.n && z + q >= 0 && z + q < wet.m) wet.a[(z + q) * wet.n + x + p] = 0; } } // no swimming among the marina fingers
-      const E = new Map(); for (let k = 0; k < I.length; k += 3) for (let q = 0; q < 3; q++) { const u = I[k + q], v = I[k + (q + 1) % 3], key = u < v ? u + '_' + v : v + '_' + u; E.has(key) ? E.set(key, null) : E.set(key, [u, v, I[k + (q + 2) % 3]]); }
+      const E = new Map(); for (let k = 0; k < I.length; k += 3) for (let q = 0; q < 3; q++) { const u = I[k + q], v = I[k + (q + 1) % 3], key = u < v ? u * 4194304 + v : v * 4194304 + u; E.has(key) ? E.set(key, null) : E.set(key, [u, v, I[k + (q + 2) % 3]]); }
       for (const s of E.values()) { // edges used once are the shoreline, apart from the straight outer limits of the map
         if (!s) continue; const ax = C(V[s[0] * 2]), az = C(V[s[0] * 2 + 1]), bx = C(V[s[1] * 2]), bz = C(V[s[1] * 2 + 1]), len = Math.hypot(bx - ax, bz - az); if (len < .3) continue; if ((ax > b - 1 && bx > b - 1) || (az < c + 1 && bz < c + 1) || (az > e - 1 && bz > e - 1)) continue;
         let nx = -(bz - az) / len, nz = (bx - ax) / len; const ox = C(V[s[2] * 2]) - ax, oz = C(V[s[2] * 2 + 1]) - az; if (nx * ox + nz * oz < 0) { nx = -nx; nz = -nz; } // n points into the water

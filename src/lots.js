@@ -96,6 +96,8 @@ const Lots = {}; window.Lots = Lots;
     }
     Lots.sg = SG; Lots.dc = D; Lots.stats = { lots: window.LOTS.length, garages: window.GARAGES.length, cars: Lots.cars, tris: (SG.i.length + D.i.length) / 3 };
   };
+  // handing over from the other processor, see City.save
+  Lots.save = () => ({ sg: City.cookBuf(Lots.sg), dc: City.cookBuf(Lots.dc), stats: Lots.stats, cars: Lots.cars }); Lots.load = o => { Object.assign(Lots, o); };
   Lots.finish = (tex, std, root) => {
     if (!Lots.sg) return; const t = tex(paint(), null, { clamp: 1, name: 'lots' }), sg = std(m => { m.diffuseMap = t; m.gloss = .35; }), dc = std(m => { m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.gloss = .3; m.depthBias = -3; m.slopeDepthBias = -3; });
     const e = new pc.Entity('lots'); e.addComponent('render', { meshInstances: [City.meshFrom(Lots.sg, sg), City.meshFrom(Lots.dc, dc)], castShadows: false }); root.addChild(e); City.freeBuf(Lots.sg); City.freeBuf(Lots.dc); Lots.sg = Lots.dc = null; window.LOTS = window.GARAGES = null;

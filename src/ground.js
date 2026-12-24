@@ -12,9 +12,11 @@ const Ground = {}; window.Ground = Ground;
   let seed = 11; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rand();
 
   // ---------- buffers: position, normal, two uv sets, colour with the surface kind in alpha
-  class GB { constructor() { const C = City.Col; this.p = new C(); this.n = new C(Int16Array); /* normals as the graphics chip gets them, a third less memory while loading */ this.t = new C(Float32Array, 128); this.c = new C(Uint8Array, 128); this.i = new C(Uint32Array, 48); } v(x, y, z, n, m, c, k) { this.p.push(x, y, z); this.n.push(Math.round(n[0] * 32767), Math.round(n[1] * 32767), Math.round(n[2] * 32767)); this.t.push(m[0], m[1], m[2], m[3]); this.c.push(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), Math.round(k)); return this.p.length / 3 - 1; } }
+  class GB { constructor() { const C = City.Col; this.p = new C(); this.n = new C(Int16Array); /* normals as the graphics chip gets them, a third less memory while loading */ this.t = new C(Float32Array, 128); this.c = new C(Uint8Array, 128); this.i = new C(Uint32Array, 48); } v(x, y, z, n, m, c, k) {
+    const P = this.p, N = this.n, T = this.t, K = this.c, o = P.length, q = o / 3, w = q * 4; if (o + 3 > P.a.length) P.room(o + 3); if (o + 3 > N.a.length) N.room(o + 3); if (w + 4 > T.a.length) T.room(w + 4); if (w + 4 > K.a.length) K.room(w + 4);
+    let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; a[o] = Math.round(n[0] * 32767); a[o + 1] = Math.round(n[1] * 32767); a[o + 2] = Math.round(n[2] * 32767); a = T.a; a[w] = m[0]; a[w + 1] = m[1]; a[w + 2] = m[2]; a[w + 3] = m[3]; a = K.a; a[w] = Math.round(c[0]); a[w + 1] = Math.round(c[1]); a[w + 2] = Math.round(c[2]); a[w + 3] = Math.round(k); P.length = N.length = o + 3; T.length = K.length = w + 4; return q; } }
   const rare = k => k > 12.5 && k < 17.5 || k > 26.5 && k < 31.5 || k > 33.5; // drawn by the shader of the grass, see there
-  let bufs; const buf = (mat, x, z) => { const k = mat + '|' + Math.floor(x / TILE) + '|' + Math.floor(z / TILE); let b = bufs.get(k); if (!b) bufs.set(k, b = new GB()); return b; };
+  let bufs, now, nowM, nowI, nowJ; const buf = (mat, x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new GB()); nowM = mat; nowI = i; nowJ = j; return now = b; };
   let parts; const count = (part, n) => parts[part] = (parts[part] || 0) + n;
 
   // ---------- the terrain as it is drawn: 8 m cells, finer where the ground twists
@@ -30,7 +32,8 @@ const Ground = {}; window.Ground = Ground;
   // efficiency: no small functions made on the way. This runs hundreds of times a frame (every wheel, foot and paw), and they were a sixth of all garbage
   const corner = (k, i, j, fine, p, r, q) => { const D = G.d; if (fine) return F2.d[(((G.z0 + j * G.s - F2.z0) / 2 | 0) + r) * F2.n + ((G.x0 + i * G.s - F2.x0) / 2 | 0) + p] * 100; p /= q; r /= q; return (D[k] * (1 - p) + D[k + 1] * p) * (1 - r) + (D[k + G.n] * (1 - p) + D[k + G.n + 1] * p) * r; };
   const ht = (x, z) => { // height of the drawn triangles
-    const k = cellAt(x, z), i = k % G.n, j = k / G.n | 0, q = sub[k], s = G.s / q, u = (x - G.x0 - i * G.s) / s, w = (z - G.z0 - j * G.s) / s, a = clamp(u | 0, 0, q - 1), b = clamp(w | 0, 0, q - 1), fine = inFine(i, j), fu = u - a, fw = w - b;
+    const k = cellAt(x, z), i = k % G.n, j = k / G.n | 0, q = sub[k], s = G.s / q, u = (x - G.x0 - i * G.s) / s, w = (z - G.z0 - j * G.s) / s, a = clamp(u | 0, 0, q - 1), b = clamp(w | 0, 0, q - 1), fine = q === 4 && inFine(i, j), fu = u - a, fw = w - b;
+    if (q === 1 && !fine) { const D = G.d, n = G.n, y0 = D[k + n], y1 = D[k + 1]; if (fu + fw <= 1) { const o = D[k]; return (o + (y1 - o) * fu + (y0 - o) * fw) / 100; } const o = D[k + n + 1]; return (o + (y0 - o) * (1 - fu) + (y1 - o) * (1 - fw)) / 100; }
     const y0 = corner(k, i, j, fine, a, b + 1, q), y1 = corner(k, i, j, fine, a + 1, b, q), up = fu + fw <= 1, o = up ? corner(k, i, j, fine, a, b, q) : corner(k, i, j, fine, a + 1, b + 1, q); // the diagonal runs from (0, 1) to (1, 0)
     return (up ? o + (y1 - o) * fu + (y0 - o) * fw : o + (y0 - o) * (1 - fu) + (y1 - o) * (1 - fw)) / 100;
   };
@@ -40,8 +43,8 @@ const Ground = {}; window.Ground = Ground;
   // ---------- convex polygons [[x, z], ...]
   const area = P => { let s = 0; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; s += a[1] * b[0] - a[0] * b[1]; } return s / 2; }; // positive when it faces up
   const mid = P => { let x = 0, z = 0; for (const p of P) { x += p[0]; z += p[1]; } return [x / P.length, z / P.length]; };
-  const cut = (P, a, b, c) => { // by the line a x + b z + c = 0: [negative side, positive side]
-    const n = [], p = []; let hasN = false, hasP = false; const f = P.map(q => { const v = a * q[0] + b * q[1] + c; if (v < -1e-4) hasN = true; if (v > 1e-4) hasP = true; return v; }); if (!hasP) return [P, null]; if (!hasN) return [null, P];
+  const SIDE = new Float64Array(64), cut = (P, a, b, c) => { // by the line a x + b z + c = 0: [negative side, positive side]
+    const L = P.length, f = L <= 64 ? SIDE : new Float64Array(L); let hasN = false, hasP = false; for (let i = 0; i < L; i++) { const q = P[i], v = f[i] = a * q[0] + b * q[1] + c; if (v < -1e-4) hasN = true; if (v > 1e-4) hasP = true; } if (!hasP) return [P, null]; if (!hasN) return [null, P]; const n = [], p = [];
     for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length, A = P[i], B = P[j], u = f[i], w = f[j]; if (u <= 1e-4) n.push(A); if (u >= -1e-4) p.push(A); if (u < -1e-4 && w > 1e-4 || u > 1e-4 && w < -1e-4) { const t = u / (u - w), q = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]; n.push(q); p.push(q); } }
     return [n.length > 2 ? n : null, p.length > 2 ? p : null];
   };
@@ -149,6 +152,12 @@ const Ground = {}; window.Ground = Ground;
   // the raised bike lane of 2nd Street lies on the pavement, right behind the kerb: whatever stands at the kerb stands behind it (street.js)
   Ground.cycle = (x, z) => { const o = x - 276 - SHIFT[0], s = z - SHIFT[1]; return o > 5 && o < 9 && [...SURVEY['2nd'].G, ...SURVEY['2nd'].T.map(t => [t[1], t[2], t[5], t[6]])].some(g => g[2] > 0 && s > g[0] - .5 && s < g[1] + .5); };
   Ground.berms = [[106.9, -160.3, 2.3, .53], [97.7, -155.5, 2.4, .53], [97.7, -165.1, 2.2, .53], [98.9, -161.4, 1.8, .5]]; // x, z, radius, height; the hoops in buildings.js come down on them
+  const inPoly = (L, x, z) => { let c = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if (L[i][1] > z !== L[j][1] > z && x < (L[j][0] - L[i][0]) * (z - L[i][1]) / (L[j][1] - L[i][1]) + L[i][0]) c = !c; return c; };
+  let above, dips; const underfoot = () => { // City.ground from here on: what is drawn, with the podium courtyards and the park's mounds
+    const surf = City.surf, { decks, M } = above, all = decks.reduce((a, q) => [Math.min(a[0], q.x0), Math.max(a[1], q.x1), Math.min(a[2], q.z0), Math.max(a[3], q.z1)], [1e9, -1e9, 1e9, -1e9]);
+    const onDeck = (x, z) => { let y = -1e9; if (x > all[0] && x < all[1] && z > all[2] && z < all[3]) for (const q of decks) if (q.y > y && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inPoly(q.L, x, z)) y = q.y; return y; }; Ground.deck = onDeck;
+    City.ground = (x, z) => { const y = ht(x, z); if (!City.kerbed(x, z)) return y; let u = UP - Ground.dip(x, z) + (City.layer(x, z) & 1 ? .015 : surf(x, z) === 2 ? .018 : 0); if (x > 56 && x < 217 && z > -171 && z < -147) for (const q of M) { const e = Math.hypot(x - q[0], z - q[1]) / q[2]; if (e < 1) u = Math.max(u, UP + .012 + q[3] * Math.pow(Math.cos(e * Math.PI / 2), 1.5)); } return Math.max(y + u, onDeck(x, z)); };
+  };
   // triangle V[a], V[b], V[c] (whole centimetres) into a mask of W x H points, k points a metre from (x0, z0)
   const raster = (M, W, H, k, x0, z0, V, a, b, c) => {
     const x1 = (V[a * 2] / 100 - x0) * k, z1 = (V[a * 2 + 1] / 100 - z0) * k, x2 = (V[b * 2] / 100 - x0) * k, z2 = (V[b * 2 + 1] / 100 - z0) * k, x3 = (V[c * 2] / 100 - x0) * k, z3 = (V[c * 2 + 1] / 100 - z0) * k, D = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(D) < 1e-6) return;
@@ -157,7 +166,7 @@ const Ground = {}; window.Ground = Ground;
   };
   const shrink = (A, B, W, H, R, step, j0, j1) => { for (let j = Math.max(R, j0); j < Math.min(H - R, j1); j++) for (let i = R; i < W - R; i++) { let v = 1; for (let q = -R; q <= R && v; q++) v = A[j * W + i + q * step]; B[j * W + i] = v; } }; // only what has R points of its own kind on both sides
   Ground.build = function* (d, kit) { // a generator: each yield lets the page breathe while loading
-    const T0 = performance.now(), { shade, H } = kit, surf = City.surf, PL = d.play; bufs = new Map(); parts = {}; yield; terrain(d); yield;
+    const T0 = performance.now(), { shade, H } = kit, surf = City.surf, PL = d.play; bufs = new Map(); now = null; parts = {}; yield; terrain(d); yield;
     { // bare soil on the Embarcadero that is lawn by now: in front of 100 Brannan (street picture of 2025), the strip by Pier 30 and the marina green
       const S = (d.site || {}).ground || {}, LAWN = [[763, 781, -108, -81], [750, 764, -7, 9], [394, 412, 272, 286], [418, 482, 255, 291]]; if (S.dirt && S.lawn) { const [V, I] = S.dirt, [W, J] = S.lawn, keep = []; for (let k = 0; k < I.length; k += 3) { const t = [I[k], I[k + 1], I[k + 2]], x = (V[t[0] * 2] + V[t[1] * 2] + V[t[2] * 2]) / 300, z = (V[t[0] * 2 + 1] + V[t[1] * 2 + 1] + V[t[2] * 2 + 1]) / 300; if (LAWN.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])) for (const i of t) { J.push(W.length / 2); W.push(V[i * 2], V[i * 2 + 1]); } else keep.push(...t); } S.dirt[1] = keep; }
       for (const [x, z, l, yaw] of [[765.4, -85.3, 3.4, .74], [769.0, -88.6, 2.8, .74], [772.9, -92.1, 3.6, .74], [776.8, -95.6, 2.8, .72], [768.2, -99.2, 3.2, .1], [773.6, -101.6, 2.6, .1]]) { const y = City.h(x, z) + UP, c = Math.cos(yaw), s = Math.sin(yaw), g = .92 + .16 * hash(x * 10, z); kit.box(kit.buf('plain', x, z), x, y - .06, z, l, .50, .56, yaw, tint([164, 160, 152], g), tint([182, 178, 170], g)); for (const o of [-.28, .28]) kit.addSeg(x - c * l / 2 + s * o, z + s * l / 2 + c * o, x + c * l / 2 + s * o, z - s * l / 2 + c * o); } // long blocks of granite to sit on
@@ -176,7 +185,7 @@ const Ground = {}; window.Ground = Ground;
       P = [...simplify(P.slice(0, far + 1), .045), ...simplify(P.slice(far), .045).slice(1)]; let vote = 0;
       for (let i = 0; i + 1 < P.length; i++) { const [a, b] = [P[i], P[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1) continue; const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; vote += l * ((surf(x + nx * .8, z + nz * .8) ? 1 : 0) - (surf(x - nx * .8, z - nz * .8) ? 1 : 0)); }
       if (vote < 0) P.reverse(); const R = { P, src, s: [0] }; for (let i = 1; i < P.length; i++) R.s.push(R.s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); rings.push(R);
-      for (let i = 0; i + 1 < P.length; i++) segG.add(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], { R, i, a: P[i], b: P[i + 1] });
+      for (let i = 0; i + 1 < P.length; i++) segG.add(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], { R, i, a: P[i], b: P[i + 1], s: [...P[i], ...P[i + 1]] });
       // long straight runs carry the scoring of the sidewalk
       const own = []; let s = 0; for (let i = 1; i < P.length; i++) { const a = P[s], q = i + 1 < P.length ? Math.abs(Math.atan2(Math.sin(Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]) - Math.atan2(P[i][1] - a[1], P[i][0] - a[0])), Math.cos(Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]) - Math.atan2(P[i][1] - a[1], P[i][0] - a[0])))) : 9; if (q > .03) { const l = Math.hypot(P[i][0] - a[0], P[i][1] - a[1]); if (l > (src ? 3 : 7)) own.push({ a, b: P[i], l, t: [(P[i][0] - a[0]) / l, (P[i][1] - a[1]) / l], src }); s = i; } }
       own.forEach((r, i) => {
@@ -188,12 +197,12 @@ const Ground = {}; window.Ground = Ground;
       });
     }
     const nearRun = (x, z, max = 14, lo = -.4) => { let b = null, m = max; for (const r of runG.at(x, z)) { const v = r.v(x, z); if (v < lo || v > max) continue; const u = r.u(x, z), e = Math.hypot(v, u < 0 ? -u : u > r.l ? u - r.l : 0); if (e < m) { m = e; b = r; } } return b; };
-    const nearSeg = (x, z, max) => { let b = null, m = max; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of segG.at(x + i * 8, z + j * 8)) { const e = segD(x, z, [...s.a, ...s.b]); if (e < m) { m = e; b = s; } } return b; };
+    const nearSeg = (x, z, max) => { let b = null, m = max; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of segG.at(x + i * 8, z + j * 8)) { const e = segD(x, z, s.s); if (e < m) { m = e; b = s; } } return b; };
 
     // ---------- curb ramps where marked crossings meet a kerb, and driveways at garages
     const ramps = [], dipG = new Grid(4);
     const addRamp = (x, z, n, w, f, D, H0, dome) => { if (Math.hypot(x - 502.6, z - 153.6) < 1.6 /* this kerb is drawn whole, a dip would only sink the feet */ || ramps.some(r => Math.hypot(r.x - x, r.z - z) < (r.w + w) / 2 + .5)) return; const r = { x, z, n, w: w / 2, a: w / 2 + f, f, D, H0, dome }; ramps.push(r); dipG.add(x - 3.4, z - 3.4, x + 3.4, z + 3.4, r); };
-    Ground.dip = dipper(dipG.m);
+    Ground.dip = dipper(dips = dipG.m);
     if (mine) for (const [X1, Z1, X2, Z2] of d.x || []) for (const s of [1, -1]) {
       const a = s > 0 ? [C(X1), C(Z1)] : [C(X2), C(Z2)], b = s > 0 ? [C(X2), C(Z2)] : [C(X1), C(Z1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; let best = null;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of segG.at(b[0] + i * 8, b[1] + j * 8)) { if (q.R.src) continue; const ex = q.b[0] - q.a[0], ez = q.b[1] - q.a[1], c = o[0] * ez - o[1] * ex; if (Math.abs(c) < 1e-6) continue; const t = ((q.a[0] - b[0]) * ez - (q.a[1] - b[1]) * ex) / c, u = ((q.a[0] - b[0]) * o[1] - (q.a[1] - b[1]) * o[0]) / c; if (u < 0 || u > 1 || t < -Math.min(5, l / 2) || t > 5) continue; const x = b[0] + o[0] * t, z = b[1] + o[1] * t, el = Math.hypot(ex, ez), n = [-ez / el, ex / el]; if (n[0] * o[0] + n[1] * o[1] < .35 || surf(x + n[0] * 1.4, z + n[1] * 1.4) !== 1) continue; if (!best || Math.abs(t) < Math.abs(best[4])) best = [x, z, n, 0, t]; }
@@ -227,9 +236,11 @@ const Ground = {}; window.Ground = Ground;
       if (two && depth) { const L = cut(P, one.n[0] - two.n[0], one.n[1] - two.n[1], -(one.a[0] * one.n[0] + one.a[1] * one.n[1]) + two.a[0] * two.n[0] + two.a[1] * two.n[1]); if (L[0] && L[1]) { for (const q of L) if (Math.abs(area(q)) > .01) top(q, kind, col, part, depth - 1, lift); return; } }
       const c = mid(P), r = nearRun(c[0], c[1]) || one || world; lay('walk', P, UP + lift, flagMap(r), col, kind, part, lift ? .006 : depth || c[0] > 300 || cov(c[0], c[1]) ? .007 : .014); // pieces cut to different depths must not gape
     };
+    const RC = new Uint8Array(128 * 128), rc = v => clamp(Math.floor(v / 16) + 40, 0, 127); for (const r of ramps) for (let i = rc(r.x - 3.2); i <= rc(r.x + 3.2); i++) for (let j = rc(r.z - 3.2); j <= rc(r.z + 3.2); j++) RC[j * 128 + i] = 1; // squares of 16 m with a ramp
+    const rampNear = (x0, x1, z0, z1) => { for (let j = rc(z0), J = rc(z1), I = rc(x1); j <= J; j++) for (let i = rc(x0); i <= I; i++) if (RC[j * 128 + i]) return true; return false; };
     const slab = (P, kind, col, part) => { // take the ramps out, then lay the rest
       let L = [P]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      for (const r of ramps) { if (r.x + 3.2 < x0 || r.x - 3.2 > x1 || r.z + 3.2 < z0 || r.z - 3.2 > z1) continue; const t = [-r.n[1], r.n[0]], sL = v => [t[0], t[1], -(r.x * t[0] + r.z * t[1]) - v], dL = v => [r.n[0], r.n[1], -(r.x * r.n[0] + r.z * r.n[1]) - v], out = [];
+      if (rampNear(x0, x1, z0, z1)) for (const r of ramps) { if (r.x + 3.2 < x0 || r.x - 3.2 > x1 || r.z + 3.2 < z0 || r.z - 3.2 > z1) continue; const t = [-r.n[1], r.n[0]], sL = v => [t[0], t[1], -(r.x * t[0] + r.z * t[1]) - v], dL = v => [r.n[0], r.n[1], -(r.x * r.n[0] + r.z * r.n[1]) - v], out = [];
         for (let q of L) { for (const [l, side] of [[sL(-r.a), 0], [sL(r.a), 1], [dL(-1), 0], [dL(r.D), 1]]) { if (!q) break; const h = cut(q, ...l); if (h[side]) out.push(h[side]); q = h[1 - side]; } if (q) ramp(q, r, sL, dL); } L = out; }
       for (const q of L) if (Math.abs(area(q)) > .002) top(q, kind, col, part);
     };
@@ -535,11 +546,10 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     yield; { // from here on City.ground is the height of what is drawn, for feet, wheels and bases: the same triangles, what the survey laid on the pavement, the park's planks and mounds, and the podium courtyards
       { const lays = (j0, j1) => { for (let j = j0; j < j1; j++) for (let i = 0; i < 3000; i++) if (cg[j * 3000 + i]) City.setLayer(cbx + i / 2, cbz + j / 2); }; for (let j = 0; j < 1520; j += 128) { yield; lays(j, Math.min(1520, j + 128)); } } // surveyed paving: 1.5 cm proud
       for (const q of [d.sf.path, d.sf.play]) eachTri(q, P => { const X = P.map(p => p[0]), Z = P.map(p => p[1]); for (let x = Math.ceil(Math.min(...X) * 2) / 2; x <= Math.max(...X); x += .5) for (let z = Math.ceil(Math.min(...Z) * 2) / 2; z <= Math.max(...Z); z += .5) { let n = 0, m = 0; for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3], c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]); c > 0 ? n++ : m++; } if (!n || !m) City.setLayer(x, z); } });
-      const decks = podiums.map(({ L, y }) => { const X = L.map(p => p[0]), Z = L.map(p => p[1]); return { L, y, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; }), all = decks.reduce((a, q) => [Math.min(a[0], q.x0), Math.max(a[1], q.x1), Math.min(a[2], q.z0), Math.max(a[3], q.z1)], [1e9, -1e9, 1e9, -1e9]), PK = d.planks || [], M = PK.length ? Ground.berms : [];
-      const onDeck = (x, z) => { let y = -1e9; if (x > all[0] && x < all[1] && z > all[2] && z < all[3]) for (const q of decks) if (q.y > y && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inPoly(q.L, x, z)) y = q.y; return y; }; Ground.deck = onDeck;
-      City.ground = (x, z) => { const y = ht(x, z); if (!City.kerbed(x, z)) return y; let u = UP - Ground.dip(x, z) + (City.layer(x, z) & 1 ? .015 : surf(x, z) === 2 ? .018 : 0); if (x > 56 && x < 217 && z > -171 && z < -147) for (const q of M) { const e = Math.hypot(x - q[0], z - q[1]) / q[2]; if (e < 1) u = Math.max(u, UP + .012 + q[3] * Math.pow(Math.cos(e * Math.PI / 2), 1.5)); } return Math.max(y + u, onDeck(x, z)); };
+      above = { decks: podiums.map(({ L, y }) => { const X = L.map(p => p[0]), Z = L.map(p => p[1]); return { L, y, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; }), M: (d.planks || []).length ? Ground.berms : [] }; underfoot();
     }
-    yield; shoreline(d, kit, wet); yield; for (const k in SURVEY) SURVEY[k].at = SURVEY[k].inv = SURVEY[k].dir = null; for (const a of [cg, bg, deep]) City.free(a); for (const g of [ink, laneG, segG, runG]) g.m.clear(); /* the plans the streets were drawn from, 13 MB: the functions that stay would hold on to them for good */ yield* finish(City.app, T0);
+    yield; shoreline(d, kit, wet); yield; for (const k in SURVEY) SURVEY[k].at = SURVEY[k].inv = SURVEY[k].dir = null; for (const a of [cg, bg, deep]) City.free(a); for (const g of [ink, laneG, segG, runG]) g.m.clear(); /* the plans the streets were drawn from, 13 MB: the functions that stay would hold on to them for good */
+    Ground.stats = { ms: Math.round(performance.now() - T0) };
   };
 
   // ---------- seawall and railing, docks, pools. The wall also keeps cars out of the bay
@@ -713,8 +723,20 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     }`;
 
   // ---------- materials and meshes
-  function* finish(app, T0) {
-    const dev = app.graphicsDevice, noise = noiseTex(dev); yield;
+  // one mesh at a time, freed before the next: [material, its Buf]
+  function* woven() {
+    for (const [n, B] of City.packs(bufs, 4)) {
+      const w1 = n === 'wear', c = B.p.length / 3, S = w1 ? 8 : 10, data = new ArrayBuffer(c * S * 4), f = new Float32Array(data), s = new Int16Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, c);
+      for (let i = 0, o = 0; i < c; i++, o += S) { f[o] = P[i * 3]; f[o + 1] = P[i * 3 + 1]; f[o + 2] = P[i * 3 + 2]; u[o + 3] = K[i]; f[o + 4] = T[i * 4]; f[o + 5] = T[i * 4 + 1]; f[o + 6] = T[i * 4 + 2]; f[o + 7] = T[i * 4 + 3]; if (!w1) for (let q = 0; q < 3; q++) s[o * 2 + 16 + q] = N[i * 3 + q]; }
+      yield [n, B, data, c]; City.freeBuf(B);
+    } bufs = null;
+  }
+  let cooked = null; Ground.cook = function* () { cooked = []; for (const [n, B, data, c] of woven()) { cooked.push([n, City.cook(n === 'wear' ? 'wear' : 'ground', data, c, B.p.a, B.i)]); yield; } }; // on the other processor
+  Ground.save = () => ({ seed, sub, gx, gz, fine: F2, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, repairs: Ground.repairs, ms: Ground.stats.ms });
+  Ground.load = o => { seed = o.seed; G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
+  Ground.form = w1 => { const F = pc.TYPE_FLOAT32; return [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]]; }; // what the numbers of a corner are
+  Ground.finish = function* (app) {
+    const T0 = performance.now(), dev = app.graphicsDevice, noise = noiseTex(dev); yield;
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }, road = yield* pic('roadTex'), walk = yield* pic('walkTex'), grass = yield* pic('grassTex'), grey = yield* pic('greyTex', 'road grey', 206); Ground.tex = { road: grey, walk: yield* pic('greyTex', 'walk grey', 236, 1), grass, noise }; yield;
     const water = (window.Water && Water.level !== undefined ? Water.level : -.4).toFixed(2);
     const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road);
@@ -722,12 +744,11 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
     const w = mats.wear = new pc.ShaderMaterial({ uniqueName: 'groundWear', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec4 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec4 vU; varying vec4 vC; varying vec3 vP; void main(void) { vU = aUv; vC = aCol; vP = aPosition; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: WEARF });
     w.blendType = pc.BLEND_MULTIPLICATIVE2X; w.depthWrite = false; w.depthBias = -3; w.slopeDepthBias = -3; w.setParameter('gd_noise', noise); w.update();
-    const list = []; let tris = 0; for (const [n, B] of City.packs(bufs, 4)) { // one mesh at a time, freed before the next
-      yield; const w1 = n === 'wear', c = B.p.length / 3, S = w1 ? 8 : 10, data = new ArrayBuffer(c * S * 4), f = new Float32Array(data), s = new Int16Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, c);
-      for (let i = 0, o = 0; i < c; i++, o += S) { f[o] = P[i * 3]; f[o + 1] = P[i * 3 + 1]; f[o + 2] = P[i * 3 + 2]; u[o + 3] = K[i]; f[o + 4] = T[i * 4]; f[o + 5] = T[i * 4 + 1]; f[o + 6] = T[i * 4 + 2]; f[o + 7] = T[i * 4 + 3]; if (!w1) for (let q = 0; q < 3; q++) s[o * 2 + 16 + q] = N[i * 3 + q]; }
-      const F = pc.TYPE_FLOAT32, m = City.raw(w1 ? 'wear' : 'ground', () => [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]], data, c, P, B.i);
-      const mi = new pc.MeshInstance(m, mats[n]); mi.castShadows = false; if (w1) mi.drawOrder = -1; list.push(mi); tris += B.i.length / 3; City.freeBuf(B);
-    }
-    const e = new pc.Entity('ground'); e.addComponent('render', { meshInstances: list, castShadows: false, receiveShadows: true }); app.root.addChild(e); bufs = null; Ground.stats = { tris, meshes: list.length, ms: Math.round(performance.now() - T0), parts };
+    const list = [];
+    let tris = 0; for (const [n, B, data, c] of cooked || woven()) {
+      yield; const w1 = n === 'wear', m = B.cooked ? City.serve(B) : City.raw(w1 ? 'wear' : 'ground', () => Ground.form(w1), data, c, B.p.a, B.i);
+      const mi = new pc.MeshInstance(m, mats[n]); mi.castShadows = false; if (w1) mi.drawOrder = -1; list.push(mi); tris += B.i.length / 3; if (B.cooked) City.freeBuf(B);
+    } cooked = null;
+    const e = new pc.Entity('ground'); e.addComponent('render', { meshInstances: list, castShadows: false, receiveShadows: true }); app.root.addChild(e); Ground.stats = { tris, meshes: list.length, ms: Ground.stats.ms + Math.round(performance.now() - T0), parts };
   }
 }
