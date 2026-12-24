@@ -19,7 +19,7 @@ Player, iPhone: "Why is there a laggy reflection on the car's body? Sometimes."
 Change of the mirrored picture from frame to frame, spread / mean (0 = perfectly even; "ideal" = all six sides in every frame):
 | | slow state before | before | now | ideal |
 |---|---|---|---|---|
-| 2nd St, 12 m/s, side | 2.23 | not run | 0.24 | 0.21 |
+| 2nd St, 12 m/s, side | 2.18 | 0.91 | 0.24 | 0.21 |
 | 3rd St, 25 m/s, side | 0.84 | 0.51 | 0.43 | 0.44 |
 | 3rd St, 12 m/s, four moving cars | 1.57 | 0.89 | 0.50 | 0.44 |
 
