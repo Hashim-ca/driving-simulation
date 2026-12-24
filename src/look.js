@@ -230,7 +230,7 @@ const Look = {}; window.Look = Look;
   Look.init = (a, small) => {
     app = a; dev = app.graphicsDevice; Look.size = 256; const N = Look.size;
     cubes = [0, 1].map(() => { const cube = new pc.Texture(dev, { name: 'street mirror', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); cube.keep = true; return cube; });
-    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); set.mir_now.setValue(now3); set.mir_off.setValue(off);glows();
+    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); set.mir_now.setValue(now3); set.mir_off.setValue(off);
   };
 
   Look.build = function* (cars, colour) {
@@ -304,12 +304,13 @@ const Look = {}; window.Look = Look;
 
   // ---------- glow round lit lamps, one draw for all
   let glow; const MAXG = 180;
-  function glows() {
+  // the see-through things of one place are drawn in the order they were made: this comes after the shade under the cars (Sky.build), or that would dim the lamps
+  Look.glows = function () {
     const D = new Float32Array(MAXG * 4 * 9), idx = new Uint16Array(MAXG * 6); for (let i = 0; i < MAXG; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     const mesh = new pc.Mesh(dev), vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_FLOAT32 }]), MAXG * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXG * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
     const m = new pc.ShaderMaterial({ uniqueName: 'lampGlow', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec2 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec2 vU; varying vec4 vC; void main(void) { vU = aUv; vC = aCol; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: 'varying vec2 vU; varying vec4 vC; void main(void) { float r = dot(vU, vU), k = max(0.0, 1.0 - r); k *= k; gl_FragColor = vec4(vC.rgb * (0.4 * k * k + 0.6 * k * k * k * k), 1.0); }' });
     m.blendType = pc.BLEND_ADDITIVE; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.update(); const mi = new pc.MeshInstance(mesh, m); mi.cull = false; mi.drawOrder = 5; const e = new pc.Entity('glow'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); glow = { D, vb, mesh, e, n: 0 };
-  }
+  };
   // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
   Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez) => { if (glow.n >= MAXG) return; const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
   // light of lamps on the road, in the same draw: a soft patch w metres to each side and l metres to each end, lying on the ground; (fx, fz) is the way it points
