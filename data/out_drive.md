@@ -45,8 +45,9 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 | Brake and thumb together at 45 mph: tail comes round | clearly felt | 0.5 deg | 6 deg |
 | Flick of the thumb at 40 mph without gas: tail swings out | the classic of this layout | 3 deg | 11 deg |
 | Lift off at 45 / 70 mph near the limit | felt | 2.8 / 5.9 deg | 2.4 / 5.6 deg |
-| Drift held; counter-steer | 28 and 15 deg (test car) | 32 and 10 deg | 31 and 20 deg |
-| Thumb let go in a drift: straight after; faster after 1 s by | | 0.76 s; 2 mph | 0.59 s; 7 mph |
+| Drift held at 30 mph; counter-steer | 28 and 15 deg (test car) | 32 and 10 deg | 30 and 17 deg |
+| Right angle at 35 mph with the Drift button: room needed ahead | | 25 m | 22 m |
+| Thumb let go in a drift: straight after; faster after 1 s by | | 0.76 s; 2 mph | 0.57 s; 9 mph |
 | Roll | 1.5 deg/g with active bars, more without | 1.7 deg/g | 2.0 deg/g |
 | Dive, squat | not published | 1.9, 1.6 deg | 2.2, 2.0 deg |
 | Load of a front wheel on worn asphalt at 30 mph varies by | | 0 % | 10 % |
@@ -58,7 +59,7 @@ Asphalt: noise with waves from 8 m to half a metre, each half as long one lower 
 It hangs on three springs: distance (follows the push, so the car first runs away from it), height (a kerb lifts the car, not the picture) and a small nod (what the front wheels run over: about one pixel at 30 mph, five at a sharp edge). It looks a little further into a bend and sits 13 cm lower at speed. All of it is off for people who asked their phone for less movement.
 
 ## Not physical on purpose
-- In a slide that was asked for, the thumb sets the angle; the front wheels steer against it by themselves, at most 5.5 rad/s.
+- In a slide that was asked for, the thumb sets the angle; the front wheels steer against it by themselves, at most 5.5 rad/s. The Drift button also gives a tenth more grip and, above 20 mph, starts with a dab of the brake, so that the slide fits into a crossing.
 - Braking and turning together, the rear tyres let go of up to 30 % until the tail is out by some 8 degrees, and the brakes keep 60 % of their force.
 - A flick from one side to the other within 0.45 s above 25 mph starts a slide without any button; off the gas it ends by itself.
 - The push out of a slide.

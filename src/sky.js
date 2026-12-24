@@ -38,13 +38,13 @@ const Sky = {}; window.Sky = Sky;
   }
   // What a phone makes of the sky next to a sunlit street: half as bright again as it is higher up, and bluer (measured in photos, data/out_real_light.md). For what is
   // seen and mirrored, never for the light on things. It goes into the tables, so it costs nothing in the picture.
-  const seenAs = y => { const t = step(0, .24, y), g = 1 + .55 * step(.02, .45, y); return [g * mix(1, .74, t), g, g * mix(1, 1.4, t)]; }, tinted = T => { const o = new Float32Array(T.length); for (let j = 0; j < NE; j++) { const q = seenAs(Math.sin((j / (NE - 1)) ** 2 * Math.PI / 2)); for (let i = 0; i < NA * 3; i++) o[j * NA * 3 + i] = T[j * NA * 3 + i] * q[i % 3]; } return o; };
+  const seenAs = y => { const t = step(0, .35, y), g = 1 + .5 * step(.02, .45, y); return [g * mix(1, .82, t), g, g * mix(1, 1.26, t)]; }, tinted = T => { const o = new Float32Array(T.length); for (let j = 0; j < NE; j++) { const q = seenAs(Math.sin((j / (NE - 1)) ** 2 * Math.PI / 2)); for (let i = 0; i < NA * 3; i++) o[j * NA * 3 + i] = T[j * NA * 3 + i] * q[i % 3]; } return o; };
   const clear = (x, y, z, o) => { // clear sky radiance, y >= 0, unit direction
     const h = Math.hypot(x, z) || 1e-6, u = Math.acos(clamp((x * SUN[0] + z * SUN[2]) / (h * SUNH), -1, 1)) / Math.PI * (NA - 1), v = Math.sqrt(Math.asin(clamp(y, 0, 1)) / (Math.PI / 2)) * (NE - 1), i = Math.min(NA - 2, u | 0), j = Math.min(NE - 2, v | 0), a = u - i, b = v - j, q = (j * NA + i) * 3, C = x * SUN[0] + y * SUN[1] + z * SUN[2], pr = phaseR(C), pm = Math.min(3.2, phaseM(C)), f = T => c => mix(mix(T[q + c], T[q + 3 + c], a), mix(T[q + NA * 3 + c], T[q + NA * 3 + 3 + c], a), b), r = f(LR), m = f(LM); for (let c = 0; c < 3; c++) o[c] = r(c) * pr + m(c) * pm; return o;
   };
   const FAR = [.20, .195, .18]; // distant rooftops and streets, average colour
   const skyLight = [0, 0, 0]; { const o = [0, 0, 0]; for (let i = 0; i < 10; i++) for (let j = 0; j < 20; j++) { const el = (i + .5) / 10 * Math.PI / 2, az = j / 20 * 2 * Math.PI, w = Math.sin(el) * Math.cos(el) * Math.PI / 20 * Math.PI / 10; clear(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), o); for (let c = 0; c < 3; c++) skyLight[c] += o[c] * w / Math.PI; } }
-    const shadeTint = (o, k = 1.2, hue = .65) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue its white balance leaves there
+    const shadeTint = (o, k = 1.5, hue = .42) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue its white balance leaves there
   const farGround = FAR.map((a, c) => a * (skyLight[c] + SUNLIGHT[c] * SUN[1] * .5));
   Sky.radiance = (x, y, z) => { const l = Math.hypot(x, y, z) || 1, o = [0, 0, 0]; x /= l; y /= l; z /= l; if (y >= 0) return clear(x, y, z, o); const h = Math.hypot(x, z) || 1e-6; clear(x / h, .012, z / h, o); const t = Math.exp(HAZE * 14 / y); return o.map((v, c) => mix(v, farGround[c], t)); };
   Sky.seen = (x, y, z) => { const o = Sky.radiance(x, y, z), l = Math.hypot(x, y, z) || 1; return y > 0 ? seenAs(y / l).map((v, c) => v * o[c]) : o; }; // the same as the dome shows it
@@ -55,7 +55,7 @@ const Sky = {}; window.Sky = Sky;
   const fogFit = () => {
     const m = [0, 0, 0].map(() => [0, 0, 0]), Y = [0, 0, 0].map(() => [0, 0, 0]), o = [0, 0, 0], h = SUN[0] / SUNH, g = SUN[2] / SUNH, det = q => q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]);
     for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI, x = Math.cos(a), y = Math.sin(a), b = [1, x, ((1 + x) / 2) ** 6]; clear((h * x - g * y) * .9998, .02, (g * x + h * y) * .9998, o); const w = 1 / (.1 + o[1]); for (let r = 0; r < 3; r++) { for (let q = 0; q < 3; q++) m[r][q] += b[r] * b[q] * w; for (let c = 0; c < 3; c++) Y[r][c] += b[r] * o[c] * w; } }
-    const D = det(m); return [0, 1, 2].map(k => { const f = [0, 1, 2].map(c => det(m.map((r, i) => r.map((v, j) => j === k ? Y[i][c] : v))) / D), l = .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; return f.map((v, c) => mix(l, v, .65) * [.98, 1.14, 1.38][c]); }); // droplets scatter all colours alike; the pale blue is the one phones show over a clear bay
+    const D = det(m); return [0, 1, 2].map(k => { const f = [0, 1, 2].map(c => det(m.map((r, i) => r.map((v, j) => j === k ? Y[i][c] : v))) / D), l = .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; return f.map((v, c) => mix(l, v, .65) * [1.27, 1.45, 1.68][c]); }); // droplets scatter all colours alike; the pale blue is the one phones show over a clear bay
   };
 
   // ---------- shaders
@@ -97,7 +97,7 @@ const Sky = {}; window.Sky = Sky;
     float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
-      vec2 e = abs(sc.xy - 0.5); float w = smoothstep(0.495, 0.30, max(e.x, e.y)) * (1.0 - step(0.9995, sc.z));
+      vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.30, 0.495, max(e.x, e.y))) * (1.0 - step(0.9995, sc.z));
       float far = w < 1.0 ? skySunAt(ltC, vPositionW.y) : 1.0; if (w <= 0.0) return far;
       float px = 1.0 / shadowParams.x, det = dx.x * dy.y - dx.y * dy.x;
       vec2 g = abs(det) > 1e-14 ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : vec2(0.0); g = clamp(g * px, -0.0016, 0.0016);
@@ -117,8 +117,8 @@ const Sky = {}; window.Sky = Sky;
   // white, then a long shoulder. Per channel, so sun, sky and lamps bleach as they do in a picture. It stands in for the engine's ACES2 option, which main.js selects.
   const TONE = `
     vec3 toneMap(vec3 color) {
-      vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (1.0375 * x + 0.3488) / (x * (0.9192 * x + 1.4332) + 1.0), vec3(1.0));
-      return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.08), 0.0, 1.0);
+      vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (2.3489 * x + 0.2968) / (x * (2.1244 * x + 2.4714) + 1.0), vec3(1.0));
+      return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.16), 0.0, 1.0);
     }`;
   const VS = `
     attribute vec3 aPosition; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec3 vDir; varying float vEye;
@@ -134,15 +134,15 @@ const Sky = {}; window.Sky = Sky;
       vec3 ray = texture2DLod(sky_lut, q, 0.0).rgb, mie = texture2DLod(sky_lut, q + vec2(0.0, 0.5), 0.0).rgb;
       float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
-      col = mix(col, max(vec3(0.0), sky_f0) * 1.06, (0.10 + 0.22 * bay * bay) * exp(-up * (14.0 - 5.0 * bay)));
+      col = mix(col, max(vec3(0.0), sky_f0) * 1.08, (0.46 + 0.22 * bay * bay) * exp(-up * (7.5 - 2.0 * bay)));
       // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere
       cl = 0.0;
       if (d.y > 0.01) {
         vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
         vec4 a = texture2D(sky_cloud, p * 0.075 + vec2(0.31, 0.12) + sky_wind), b = texture2D(sky_cloud, p * vec2(0.23, 0.29) + vec2(0.1, 0.6) + sky_wind * 1.7);
-        float cover = smoothstep(0.24, 0.85, a.g + 0.16 * (1.0 - smoothstep(0.05, 0.30, d.y)) + 0.12 * dot(d.xz, vec2(0.42, 0.29))); // more of it seen edge on near the horizon
-        cl = cover * (0.18 + 0.82 * smoothstep(0.15, 0.95, a.r * 0.75 + b.b * 0.35)) * (0.55 + 0.45 * b.r) * smoothstep(0.01, 0.12, d.y);
-        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.05, 1.25, 1.525); col = mix(col, max(lit, col * 1.03), cl * 0.85);
+        float cover = smoothstep(0.06, 0.72, a.g + 0.18 * (1.0 - smoothstep(0.05, 0.30, d.y)) + 0.14 * dot(d.xz, vec2(0.42, 0.29))); // more of it seen edge on near the horizon
+        cl = cover * (0.30 + 0.70 * smoothstep(0.10, 0.85, a.r * 0.75 + b.b * 0.35)) * (0.60 + 0.40 * b.r) * smoothstep(0.01, 0.12, d.y);
+        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.06, 1.27, 1.45); col = mix(col, max(lit, col * 1.03), cl * 0.9);
       }
       return col;
     }`;
@@ -207,32 +207,48 @@ const Sky = {}; window.Sky = Sky;
   // ---------- contact shade: the sky a car body or a pair of feet hides from the ground right beneath. It is what makes
   // things sit on the road where no sun reaches them. One draw, rebuilt each frame from what is on screen.
   function contacts(app) {
-    const MAXQ = 370, dev = app.graphicsDevice, mesh = new pc.Mesh(dev), D = new Float32Array(MAXQ * 28), idx = new Uint16Array(MAXQ * 6); for (let i = 0; i < MAXQ; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    const vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 4, type: pc.TYPE_FLOAT32 }]), MAXQ * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXQ * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
-    const m = new pc.ShaderMaterial({ uniqueName: 'skyContact', attributes: { aPosition: pc.SEMANTIC_POSITION, aBox: pc.SEMANTIC_TEXCOORD0 }, vertexGLSL: `attribute vec3 aPosition; attribute vec4 aBox; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec4 vB; varying float vD; void main(void) { vB = aBox; vD = distance(aPosition, view_position); gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }`,
-      fragmentGLSL: `varying vec4 vB; varying float vD; void main(void) { vec2 h = abs(vB.zw), q = abs(vB.xy) - h; float s = min(0.34, min(h.x, h.y) * 0.8), feet = step(vB.z, 0.0); vec2 e = 1.0 - smoothstep(vec2(-s), vec2(s * 0.7), q); float a = e.x * e.y; if (vB.w < 0.0) { float r = h.x, d = length(vB.xy) - r; a = (1.0 - smoothstep(-0.2 * r, 0.12 + r * 1.0, d)); a *= a * 0.55 * (1.0 - smoothstep(26.0, 44.0, vD)); } else if (vB.w > 100.0) { h.y -= 200.0; vec2 k = max(abs(vB.xy) - h, 0.0) / vec2(0.08, 0.10); a = 1.0 - smoothstep(0.0, 1.0, length(k)); a *= a * 0.35; } else a *= mix(0.42 * (1.0 - smoothstep(70.0, 110.0, vD)), 0.42 * (1.0 - smoothstep(38.0, 58.0, vD)), feet); gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` // the shade thins out long before it is left away
+    const MAXQ = 420, dev = app.graphicsDevice, mesh = new pc.Mesh(dev), D = new Float32Array(MAXQ * 40), idx = new Uint16Array(MAXQ * 6); for (let i = 0; i < MAXQ; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    const vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 4, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD1, components: 3, type: pc.TYPE_FLOAT32 }]), MAXQ * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXQ * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
+    // Under a car: how much of the sky a spot on the road still sees (measured on photographs of dark cars on asphalt: a third of it a hand's breadth off the bumper, a twentieth under the sill, all of it a
+    // metre away). In the sun the sky is only a quarter of the light, so beside the lit flank the shade is thin; under the body and in the car's own shadow it is all there is.
+    const m = new pc.ShaderMaterial({ uniqueName: 'skyContact', attributes: { aPosition: pc.SEMANTIC_POSITION, aBox: pc.SEMANTIC_TEXCOORD0, aSun: pc.SEMANTIC_TEXCOORD1 }, vertexGLSL: `attribute vec3 aPosition; attribute vec4 aBox; attribute vec3 aSun; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec4 vB; varying vec3 vS; varying float vD; void main(void) { vB = aBox; vS = aSun; vD = distance(aPosition, view_position); gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }`,
+      fragmentGLSL: `varying vec4 vB; varying vec3 vS; varying float vD;
+        float off(vec2 p, vec2 h) { vec2 q = abs(p) - h + 0.42; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.42; }
+        void main(void) {
+          vec2 h = abs(vB.zw), q = abs(vB.xy) - h; float a;
+          if (vB.w < 0.0) { float r = h.x, d = length(vB.xy) - r; a = 1.0 - smoothstep(-0.2 * r, 0.12 + r, d); a *= a * 0.55 * (1.0 - smoothstep(26.0, 44.0, vD)); }
+          else if (vB.w > 100.0) { h.y -= 200.0; vec2 k = max(abs(vB.xy) - h, 0.0) / vec2(0.09, 0.12); a = 1.0 - smoothstep(0.0, 1.0, length(k)); a *= a * 0.72; }
+          else if (vB.z < 0.0) { float s = min(0.34, min(h.x, h.y) * 0.8); vec2 e = 1.0 - smoothstep(vec2(-s), vec2(s * 0.7), q); a = e.x * e.y * 0.42 * (1.0 - smoothstep(38.0, 58.0, vD)); }
+          else {
+            float d = off(vB.xy, h), o = d > 0.0 ? 0.5 + 0.5 * d / sqrt(d * d + 0.42) : 0.5 + 0.5 * d / sqrt(d * d + 0.018);
+            float in_ = min(min(off(vB.xy + vS.xy * 0.15, h), off(vB.xy + vS.xy * 0.42, h)), min(off(vB.xy + vS.xy * 0.70, h), off(vB.xy + vS.xy * 0.98, h - 0.12)));
+            a = 0.85 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * mix(1.0, 0.26, vS.z * smoothstep(-0.10, 0.16, in_)) * (1.0 - smoothstep(70.0, 110.0, vD));
+          }
+          gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+        }` // the shade thins out long before it is left away
       });
     m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.depthBias = -3; m.slopeDepthBias = -3; m.update();
     const mi = new pc.MeshInstance(mesh, m); mi.cull = false; const e = new pc.Entity('contact'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); let n = 0;
     const SA = [-1, 1, 1, -1], SB = [-1, -1, 1, 1];
     const quad = (M, m, x0, x1, z0, z1, y, foot) => { // M from m on: a placed box; its floor plan is x0..x1, z0..z1
-      if (n >= MAXQ) return; const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, g = foot === 3 ? .13 : foot === 2 ? .12 + hx * 1.1 : Math.min(.6, Math.min(hx, hz)); let o = n * 28; n++;
-      for (let i = 0; i < 4; i++, o += 7) { const p = SA[i] * (hx + g), q = SB[i] * (hz + g), X = cx + p, Z = cz + q; D[o] = M[m] * X + M[m + 4] * y + M[m + 8] * Z + M[m + 12]; D[o + 1] = M[m + 1] * X + M[m + 5] * y + M[m + 9] * Z + M[m + 13]; D[o + 2] = M[m + 2] * X + M[m + 6] * y + M[m + 10] * Z + M[m + 14]; D[o + 3] = p; D[o + 4] = q; D[o + 5] = foot && foot !== 3 ? -hx : hx; D[o + 6] = foot === 3 ? 200 + hz : foot === 2 ? -hz : hz; }
+      if (n >= MAXQ) return; const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, g = foot === 3 ? .13 : foot === 2 ? .12 + hx * 1.1 : Math.min(.8, Math.min(hx, hz)); let o = n * 40; n++; let sx = 0, sz = 0, lit = 0; if (!foot) { sx = (M[m] * SUN[0] + M[m + 2] * SUN[2]) / SUN[1]; sz = (M[m + 8] * SUN[0] + M[m + 10] * SUN[2]) / SUN[1]; lit = Sky.sunny ? Sky.sunny(M[m + 12], M[m + 14]) : 1; }
+      for (let i = 0; i < 4; i++, o += 10) { const p = SA[i] * (hx + g), q = SB[i] * (hz + g), X = cx + p, Z = cz + q; D[o] = M[m] * X + M[m + 4] * y + M[m + 8] * Z + M[m + 12]; D[o + 1] = M[m + 1] * X + M[m + 5] * y + M[m + 9] * Z + M[m + 13]; D[o + 2] = M[m + 2] * X + M[m + 6] * y + M[m + 10] * Z + M[m + 14]; D[o + 3] = p; D[o + 4] = q; D[o + 5] = foot && foot !== 3 ? -hx : hx; D[o + 6] = foot === 3 ? 200 + hz : foot === 2 ? -hz : hz; D[o + 7] = sx; D[o + 8] = sz; D[o + 9] = lit; }
     };
-    const TYRES = [[-.8225, -1.27, .15], [.8225, -1.27, .15], [-.8225, 1.18, .18], [.8225, 1.18, .18]], posts = [], at = { x: 1e9, z: 0 }; let fleet, player, body = null, plan = null; const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]], posts = [], at = { x: 1e9, z: 0 }; let fleet, player, body = null, plan = null; const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     const planOf = L => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of L) { const b = q.mesh.aabb; x0 = Math.min(x0, b.center.x - b.halfExtents.x); x1 = Math.max(x1, b.center.x + b.halfExtents.x); z0 = Math.min(z0, b.center.z - b.halfExtents.z); z1 = Math.max(z1, b.center.z + b.halfExtents.z); } return [x0, x1, z0, z1]; };
     return c => {
       n = 0; fleet = fleet || app.root.findByName('fleet'); player = player || app.root.findByName('player');
       if (player && !body) { const b = player.findByName('body'); if (b && b.render && b.render.meshInstances[0]) { body = b; plan = planOf(b.render.meshInstances.slice(0, 1)); } }
-      if (body) { // laid on the ground under the four wheels, not on the body: a squatting or diving body would push one end of it into the road
-        const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], G = (u, w) => City.ground(x + rx * u - rz * w, z + rz * u + rx * w), a = G(-.8, -1.27), b = G(.8, -1.27), e = G(-.8, 1.18), f = G(.8, 1.18), y = (a + b + e + f) / 4 + .03, su = (b + f - a - e) / 3.2, sw = (e + f - a - b) / 4.90; const n0 = n; quad(M, 0, Math.max(plan[0], -.93), Math.min(plan[1], .93), plan[2] + .12, plan[3] - .34, .03); for (const [u, w, t] of TYRES) quad(M, 0, u - t, u + t, w - .13, w + .13, .03, 3); /* the shade of the body stays inside its outline; a touch darker where rubber meets road, never black: black tyres on a black patch look sunk into the ground */
-        for (let o = n0 * 28, i = 0; i < (n - n0) * 4; i++, o += 7) { const dx = D[o] - x, dz = D[o + 2] - z; D[o + 1] = y + su * (dx * rx + dz * rz) + sw * (dz * rx - dx * rz + .045); }
+      if (body) { // laid on the road point by point, not on the body: a squatting car would push one end of it into the road, and at a kerb one flat sheet would hang in the air
+        const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * SUN[0] + rz * SUN[2]) / SUN[1], sz = (-rz * SUN[0] + rx * SUN[2]) / SUN[1], lit = Sky.sunny ? Sky.sunny(x, z) : 1;
+        const lay = (cx, cz, hx, hz, g, nx, nz, foot) => { const X = hx + g, Z = hz + g; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let o = n * 40; n++; for (let c = 0; c < 4; c++, o += 10) { const p = -X + 2 * X * (i + (c === 1 || c === 2 ? 1 : 0)) / nx, q = -Z + 2 * Z * (j + (c > 1 ? 1 : 0)) / nz, wx = x + rx * (cx + p) - rz * (cz + q), wz = z + rz * (cx + p) + rx * (cz + q); D[o] = wx; D[o + 1] = City.ground(wx, wz) + .012; D[o + 2] = wz; D[o + 3] = p; D[o + 4] = q; D[o + 5] = hx; D[o + 6] = foot ? 200 + hz : hz; D[o + 7] = sx; D[o + 8] = sz; D[o + 9] = lit; } } };
+        lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (const [u, w, a, b] of TYRES) lay(u, w, a, b, .13, 1, 1, 1);
       }
       if (fleet) for (const g of fleet.children) { const a = g.enabled && g.render && g.render.meshInstances[0]; if (!a || !a.instancingData) continue; const B = g.plan || (g.plan = planOf(g.render.meshInstances)); if (B[0] === B[1]) continue; const M = a.instancingData.vertexBuffer.storage, k = a.instancingCount * 16; for (let m = 0; m < k; m += 16) if (M[m + 3] >= 0 && (M[m + 12] - c.x) ** 2 + (M[m + 14] - c.z) ** 2 < 12100) quad(M, m, B[0], B[1], B[2], B[3], .03); }
       if (typeof Sim !== 'undefined' && Sim.peds) for (const q of Sim.peds) if (q.on && (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 3400) { I[12] = q.x; I[13] = City.ground(q.x, q.z); I[14] = q.z; quad(I, 0, -.2, .2, -.2, .2, .015, 1); }
       if (City.nearPosts) { if (Math.hypot(c.x - at.x, c.z - at.z) > 1.5) { at.x = c.x; at.z = c.z; posts.length = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) City.nearPosts(c.x + i * 36, c.z + j * 36, q => { const d = (q[0] - c.x) ** 2 + (q[1] - c.z) ** 2; if (d < 2000) posts.push([d, q[0], q[1], q[2]]); }); posts.sort((a, b) => a[0] - b[0]); if (posts.length > 150) posts.length = 150; }
         for (const q of posts) { I[12] = q[1]; I[13] = City.ground(q[1], q[2]); I[14] = q[2]; const r = Math.min(.6, q[3] + .03); quad(I, 0, -r, r, -r, r, .012, 2); } }
-      mesh.primitive[0].count = n * 6; if (n) vb.unlock(0, n * 112); e.enabled = n > 0;
+      mesh.primitive[0].count = n * 6; if (n) vb.unlock(0, n * 160); e.enabled = n > 0;
     };
   }
 
@@ -241,7 +257,7 @@ const Sky = {}; window.Sky = Sky;
     const S = 256, H = new Float32Array(65536); let seed = 3; for (let i = 0; i < 65536; i++) { seed = seed * 16807 % 2147483647; H[i] = seed / 2147483647; }
     const n = (x, y, px, py, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * a * (a * (a * 6 - 15) + 10), w = b * b * b * (b * (b * 6 - 15) + 10), h = (i, j) => H[(((i % px) + px) % px * 73 + ((j % py) + py) % py * 1117 + s * 4099) & 65535]; return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), w); };
     const fbm = (x, y, p, q, s, o, g = .55) => { let v = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { v += a * n(x * p, y * q, p, q, s + k); t += a; a *= g; p *= 2; q *= 2; } return v / t; }, D = new Uint8Array(S * S * 4);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i / S, y = j / S, w1 = fbm(x, y, 2, 2, 11, 3) - .5, w2 = fbm(x, y, 3, 3, 23, 3) - .5, k = (j * S + i) * 4, Y = y + w1 * .34 + w2 * .10, X = x + w2 * .16;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i / S, y = j / S, w1 = fbm(x, y, 2, 2, 11, 2, .3) - .5, w2 = fbm(x, y, 2, 3, 23, 2, .3) - .5, k = (j * S + i) * 4, Y = y + w1 * .34 + w2 * .10, X = x + w2 * .16;
       const f = fbm(X, Y, 2, 13, 37, 5, .66), g = fbm(X, Y, 5, 40, 91, 3, .6); // hair-fine ice threads drawn out by the wind, in bundles
       D[k] = 255 * clamp((f * .72 + g * .28) * 2.3 - .68, 0, 1); D[k + 1] = 255 * clamp(fbm(x + w2 * .25, y + w1 * .25, 3, 4, 51, 5) * 2.4 - .78, 0, 1); D[k + 2] = 255 * clamp(g * 2.2 - .6, 0, 1); D[k + 3] = 255; }
     return Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'cloud', width: S, height: S, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [D] }));
@@ -318,7 +334,7 @@ const Sky = {}; window.Sky = Sky;
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 1.15)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', cloudTex(app)); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); set('lt_sun', SUNLIGHT.map(v => v * 1.45)); { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
     const t1 = performance.now(), map = yield* cityMap(app, small), t2 = performance.now(); set('sky_city', map.tex); set('sky_cityR', map.rect); Light.surfaces(City.mats, dev); if (window.Plants && Plants.lit) Plants.lit(chunks); yield; yield* environment(app); yield; Sky.stats = { parts: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round), mapMB: map.mb, SUNLIGHT, skyLight, amb: shadeTint(skyLight), farGround, fit };
 
     Sky.stats.ms = performance.now() - t0; const m = Math.max(...SUNLIGHT), sun = new pc.Entity('sun'); sun.addComponent('light', { type: 'directional', color: new pc.Color(...SUNLIGHT.map(v => enc(v / m) / 255)), intensity: m, castShadows: true, shadowDistance: small ? 58 : 85, shadowResolution: 2048, shadowBias: .02, normalOffsetBias: .02, shadowType: pc.SHADOW_PCF5_16F, numCascades: 1 });
