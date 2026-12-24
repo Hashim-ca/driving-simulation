@@ -3,6 +3,7 @@
 //
 //   Light.build(app)      generator, run by sky.js: unpacks light.json into two pictures on the graphics chip
 //   Light.tint(x, z)      0..1, how red the returned light is: 1/2 = as sunlight, less = bluer (sky.js keeps it in its city map)
+//   Light.open(x, z)      light from sky and walls on the ground at a place, 1 = the whole sky
 //   Light.DECL            shader code: vec3 cityLight(place, normal), float skyOpen(place, normal); needs skyCity() from sky.js
 //   Light.surfaces(mats)  weather for the city's materials
 //
@@ -27,6 +28,8 @@ const Light = {}; window.Light = Light;
     while (!Light.here) yield; // the file comes down while the city is built
     const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), D = Light.data, t0 = performance.now(), E = pc.ADDRESS_CLAMP_TO_EDGE; let d = D, G, W; Light.data = null; if (!d) { console.warn('no baked light'); d = { x0: 0, z0: 0, gs: 4, gw: 4, gh: 4, ws: 4, ww: 4, wh: 4, wl: 8 }; }
     G = new Uint8Array(d.gw * d.gh * 2); W = new Uint8Array(d.ww * d.wh * d.wl * 2); const T = new Uint8Array((d.tw || 1) * (d.th || 1)); if (!D) { for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; } } else for (const [k, w, h, o, gap, at, mul] of [[0, d.gw, d.gh, G, 2, 0, d.step], [1, d.gw, d.gh, G, 2, 1, d.step], [2, d.ww, d.wh * d.wl, W, 2, 0, d.step + 1], [3, d.ww, d.wh * d.wl, W, 2, 1, d.step + 1], [4, d.tw, d.th, T, 1, 0, 1]]) { const b = bytes(d.d[k]); d.d[k] = null; yield; yield* plane(b, w, h, o, gap, at, mul); }
+    { const q = 8, w = Math.ceil(d.gw / q), h = Math.ceil(d.gh / q), A = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (Math.min(d.gh - 1, j * q + 4) * d.gw + Math.min(d.gw - 1, i * q + 4)) * 2; A[j * w + i] = Math.min(255, (1.3 * (G[k] / 255) ** 2 + 2.6 * .45 * (G[k + 1] / 255) ** 2) * 160); }
+      Light.open = (x, z) => { const i = Math.floor((x - d.x0) / d.gs / q), j = Math.floor((z - d.z0) / d.gs / q); return i < 0 || j < 0 || i >= w || j >= h ? 1 : A[j * w + i] / 160; }; } // light from sky and walls on the ground there, 1 = the whole sky: for the exposure
     const o = { format: pc.PIXELFORMAT_RG8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E }; yield;
     set('lt_g', Tex.sent(new pc.Texture(dev, { ...o, name: 'light ground', width: d.gw, height: d.gh, levels: [G] }))); yield; set('lt_w', Tex.sent(new pc.Texture(dev, { ...o, name: 'light walls', width: d.ww, height: d.wh, depth: d.wl, volume: true, addressW: E, levels: [W] }))); set('lt_gr', [d.x0, d.z0, 1 / (d.gw * d.gs), 1 / (d.gh * d.gs)]); set('lt_wr', [d.x0, d.z0, 1 / (d.ww * d.ws), 1 / (d.wh * d.ws)]);
     { const w = d.ww * d.ws / (d.tw || 1), h = d.wh * d.ws / (d.th || 1); Light.tint = D ? (x, z) => { const u = Math.max(0, Math.min(d.tw - 1.001, (x - d.x0) / w - .5)), v = Math.max(0, Math.min(d.th - 1.001, (z - d.z0) / h - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.tw + i; return ((T[q] * (1 - a) + T[q + 1] * a) * (1 - b) + (T[q + d.tw] * (1 - a) + T[q + d.tw + 1] * a) * b) / 63; } : () => .5; }

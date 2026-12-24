@@ -12,7 +12,7 @@
 const Look = {}; window.Look = Look;
 {
   const RANGE = 8, EYE = 1.0; // brightest value the cube can hold (stored as a square root); its height above the road
-  let app, dev, S = null, expo = 1;
+  const AHEAD = [4, 12, 26], SHARE = [.3, .4, .3]; let app, dev, S = null, expo = 1;
 
   // ---------- vehicle materials. vObj: the place on the car, in the car's own frame, ground at 0
   const VARY = 'varying vec3 vObj;', OBJ = '\n  vObj = vertex_position.xyz + vec3(0.0, LKY, 0.0);\n';
@@ -206,6 +206,7 @@ const Look = {}; window.Look = Look;
 
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
-    let s = 0; for (const [d, w] of [[4, .3], [12, .4], [26, .3]]) s += Sky.sunny(eye.x + f.x * d, eye.z + f.z * d) * w; const want = 2.0 - 1.0 * s; expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .9)); app.scene.exposure = expo;
+    let L = 0; for (let i = 0; i < 3; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .68 + Light.open(x, z) * .40) * SHARE[i]; } // light on the street ahead, sun and sky together: 1 in the open sun
+    const want = Math.min(3, Math.max(1, Math.pow(Math.max(.05, L), -.65))); expo += (want - expo) * (cut ? 1 : 1 - Math.exp(-dt * .75)); app.scene.exposure = expo; // a phone opens up in the shade, by 1.6 stops at most, and takes its time
   };
 }
