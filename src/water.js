@@ -70,7 +70,7 @@ void main() {
   vec3 col = mix(body, sky, F);
   vec3 H = normalize(V + sky_sun.xyz); vec2 hs = -H.xz / max(H.y, .05) - vec2(s.x, s.y); float gv = v + .0016; // sun glitter: chance that a facet has the mirror slope
   float g = exp(-dot(hs, hs) / (2.0 * gv)) / (6.283 * gv) / max(4.0 * c * pow(H.y, 4.0), .04); col += sky_sunRGB * min(g * .0628, 12.0) * (1.0 - sh.g);
-  float lap = smoothstep(.085, .0, sh.r + .05 * patchy) * smoothstep(.56, .74, texture2D(uWave, p * .31 + uT * vec2(.03, -.02)).a * .6 + texture2D(uWave, p.yx * .083 - uT * .012).a * .5); col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45); // thin lace of foam where it slaps at walls and piles
+  float lap = (1.0 - smoothstep(.0, .085, sh.r + .05 * patchy)) * smoothstep(.56, .74, texture2D(uWave, p * .31 + uT * vec2(.03, -.02)).a * .6 + texture2D(uWave, p.yx * .083 - uT * .012).a * .5); col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45); // thin lace of foam where it slaps at walls and piles
   col *= mix(1.0, .22, sh.g);
   gl_FragColor = vec4(finish(col, d, dist, 1.0), 1.0);
 }`;
