@@ -125,19 +125,19 @@ const Sim = {};
     return lawful(d, S.filter(s => !gone.has(s)));
   }
   // Vans and trucks that stop where they should not, hazard lights on: beside the row, or in the middle turn lane. Places where nothing that drives is in their way: [x, z, heading, type, colour]
-  const DOUBLE = [[113, -248.6, -PI / 2, 'van', 0], [-186, -61.9, -PI / 2, 'boxtruck', 2], [204, -61.9, PI / 2, 'van', 2], [-6.2, 80, 0, 'stepvan', 1], [236, 131.1, -PI / 2, 'van', 1], [56, -260.6, -PI / 2, 'stepvan', 0]];
+  const DOUBLE = [[113, -248.6, -PI / 2, 'van', 0], [-186, -61.9, -PI / 2, 'boxtruck', 2], [204, -61.9, PI / 2, 'van', 2], [-6.2, 80, 0, 'stepvan', 1], [196, 131.1, -PI / 2, 'van', 1], [56, -260.6, -PI / 2, 'stepvan', 0]];
   // Nobody stands at a hydrant, before a garage door, in a bus stop or on the stripes; in a white zone only with the hazard lights on; one place in ten is free
   function lawful(d, S) {
     const HYD = d.pr && d.pr.fire_hydrant || [], ZONE = window.Street && Street.zones ? Street.zones(d) : [], X = (d.x || []).map(x => x.map(C)), DOOR = [], out = new Set();
     for (const s of [...d.shops || [], ...d.cuts || []]) if (s[5] === 'garage') { let x = C(s[0]), z = C(s[1]); const a = sin(s[2]), b = cos(s[2]); for (let q = 0; q < 24 && kerbed(x, z); q++) { x += a * .4; z += b * .4; } DOOR.push([x + a, z + b, (s[12] || 3.7) / 2]); }
     const off = (s, x, z) => { const dx = x - s.x, dz = z - s.z, fx = -sin(s.yaw), fz = -cos(s.yaw); ta[0] = abs(dx * fx + dz * fz) - TYPES[s.type] / 2; ta[1] = abs(dx * fz - dz * fx) - halfW(s.type); return ta; }; // metres past the ends and past the sides
     for (const s of S) {
+      if (!s.fix && !s.load && s.type !== 'cart') s.type = ROW[s.col * 37 % 100];
       const l = TYPES[s.type] / 2, fx = -sin(s.yaw), fz = -cos(s.yaw), tiny = l < 1.5, K = window.Street && Street.kerbAt && Street.kerbAt(s.x, s.z); s.kerb = !!K && K.d < 4;
       if (HYD.some(h => { const q = off(s, C(h[0]), C(h[1])); return q[0] < (tiny ? 1 : 3.4) && q[1] < 3.2; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || [-l, 0, l].some(o => X.some(x => near2(s.x + fx * o, s.z + fz * o, x[0], x[1], x[2], x[3]) < 1.8))) { out.add(s); continue; }
       if (s.kerb) for (const [x, z, r, c] of ZONE) if (hypot(x - s.x, z - s.z) < r + 1.5) { if (c[0] < 100) continue; if (c[0] < 200) out.add(s); else if (!s.fix) s.sig = 3; }
       if (s.fix || s.type === 'cart') { if (TYPES[s.type] > 6.5 && s.type !== 'foodtruck' && s.col % 3 === 1) s.sig = 3; continue; }
       if (s.kerb && s.col % 10 === 7) { out.add(s); continue; }
-      if (!s.load) s.type = ROW[s.col * 37 % 100];
     }
     const R = S.filter(s => !out.has(s)), last = []; for (const s of R) if (HUES[s.type] && !s.fix) { let u = (s.col * 61 + abs(floor(s.x * 3 + s.z * 7))) % 100 / 100, k = hue(s.type, u); for (let g = 0; g < 3 && last.some(o => o.type === s.type && o.col === k && hypot(o.x - s.x, o.z - s.z) < 14); g++) k = hue(s.type, u = (u + .37) % 1); s.col = k; last.push(s); if (last.length > 6) last.shift(); } // never the same car twice in a row
     for (const [x, z, yaw, type, col] of DOUBLE) R.push({ x, z, yaw, type, col, fix: 1, sig: 3 });
