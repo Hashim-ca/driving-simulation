@@ -101,10 +101,11 @@ const City = {};
       const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = V[a] / 100, z1 = V[a + 1] / 100, x2 = V[b] / 100, z2 = V[b + 1] / 100, x3 = V[c] / 100, z3 = V[c + 1] / 100, d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-6) continue;
       const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - GX) / GS)), i1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - GX) / GS)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - GZ) / GS)), j1 = Math.min(GH - 1, Math.ceil((Math.max(z1, z2, z3) - GZ) / GS));
       const e1 = z2 - z3, e2 = z3 - z1; for (let j = j0; j <= j1; j++) { // only the part of the row that can lie inside, plus a cell each side; the test itself is unchanged
-        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; let m = e1 / d, c = -.001 - U / d; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
-        m = e2 / d; c = -.001 - W / d; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
-        m = -(e1 + e2) / d; c = (U + W) / d - 1.001; if (Math.abs(m) >= 1e-9) { const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
-        for (let i = lo; i <= hi; i++) { const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
+        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; let sure = 0, m = e1 / d, c = -.001 - U / d; if (Math.abs(m) >= 1e-9) { sure++; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        m = e2 / d; c = -.001 - W / d; if (Math.abs(m) >= 1e-9) { sure++; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        m = -(e1 + e2) / d; c = (U + W) / d - 1.001; if (Math.abs(m) >= 1e-9) { sure++; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+        const a = lo + 4, b = hi - 4; if (sure === 3 && b > a) { const r = j * GW; if (or) for (let i = r + a, e = r + b; i <= e; i++) grid[i] |= val; else grid.fill(val, r + a, r + b + 1); } // more than a cell from every edge: inside, whatever the last bit says
+        for (let i = lo; i <= hi; i++) { if (i === a && sure === 3 && b > a) i = b + 1; const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
       }
     }
   };
@@ -213,7 +214,7 @@ const City = {};
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
   // a mesh that was worked out elsewhere: { cooked, key, box, keep, m: the squares of it, q: its numbers, i.length }. City.cook makes it, City.meshFrom takes it like a Buf
-  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; for (let i = 3; i < n * 3; i += 3) for (let j = 0; j < 3; j++) { const v = P[i + j]; if (v < box[j]) box[j] = v; if (v > box[j + 3]) box[j + 3] = v; } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); const o = { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; return City.ship ? City.ship(o) : o; }; // City.ship: builder.js sends it off
+  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; { let [a, b, c, d, e, f] = box; for (let i = 3; i < n * 3; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < a) a = x; if (y < b) b = y; if (z < c) c = z; if (x > d) d = x; if (y > e) e = y; if (z > f) f = z; } box.splice(0, 6, a, b, c, d, e, f); } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); const o = { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; return City.ship ? City.ship(o) : o; }; // City.ship: builder.js sends it off
   City.early = o => { const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(o.box, 2); Object.assign(m, o.m); return serve(m, o.key, FORM[o.key], o.q, o.keep); }; // on the graphics chip as soon as it comes
   City.serve = o => { if (!o.ship) return City.early(o); const m = City.made[o.ship]; delete City.made[o.ship]; return m; };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
