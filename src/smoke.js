@@ -239,7 +239,7 @@ const Smoke = {}; window.Smoke = Smoke;
       const f = SPARKS[k.what]; if (f && k.slide > 2.6 && bite) { dueS[i] = Math.min(6, dueS[i] + dt * f * 2.2 * clamp((k.slide - 2) / 8, 0, 1) * press); while (dueS[i] > 1) { dueS[i]--; spark(k, car, B, vx, vz, fast, g); } }
     }
     // after a blow that would split a hose: some seconds of thin steam from the coolers in the corners of the front bumper
-    if (steam > 0) { steam -= dt; const a = Smoke.steam = (1 - step(6.2, 7.2, steam)) * step(0, 4.5, steam), th = a * Math.max(0, 1 - Math.hypot(vx, vz) / 9); if ((ahead += dt * 15 * Smoke.level) > 1) { ahead--; if (th > .02) { place(B, (rand() < .7 ? 1 : -1) * (.50 + rand() * .22), .34 + rand() * .10, -2.20, W); const f = .2 + rand() * .3; puff(W[0], W[1], W[2], vx * .8 - B[8] * f + (rand() - .5) * .2, .35 + rand() * .5, vz * .8 - B[10] * f + (rand() - .5) * .2, 1 + rand() * 1.1, .05 + rand() * .03, .020 * th * (.6 + rand() * .8) / Smoke.level, 1, .09 + rand() * .10, 0); } } } else Smoke.steam = 0;
+    if (steam > 0) { steam -= dt; const a = Smoke.steam = (1 - step(6.2, 7.2, steam)) * step(0, 4.5, steam), th = a * Math.max(0, 1 - Math.hypot(vx, vz) / 9); if ((ahead += dt * 15 * Smoke.level) > 1) { ahead--; if (th > .02) { place(B, (rand() < .7 ? 1 : -1) * (.50 + rand() * .22), .34 + rand() * .10, -2.20, W); const f = .2 + rand() * .3; puff(W[0], W[1], W[2], vx * .8 - B[8] * f + (rand() - .5) * .2, .35 + rand() * .5, vz * .8 - B[10] * f + (rand() - .5) * .2, 1 + rand() * 1.1, .09 + rand() * .05, .016 * th * (.6 + rand() * .8) / Smoke.level, 1, .10 + rand() * .12, 0); } } } else Smoke.steam = 0;
   }
 
   // ---------- one step
