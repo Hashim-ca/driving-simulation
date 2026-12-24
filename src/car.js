@@ -40,7 +40,7 @@
 //     dur   how long it has lasted, s (0 = just now)     press  how hard the car leans on it now, m/s² (a scrape)       on  true while it lasts
 //     what  'wall' 'glass' 'pole' 'tree' 'rail' 'car' 'van' 'truck' 'train' 'kerb' 'edge' (end of the map)      who  the car that was struck, or null     side  'front' 'rear' 'left' 'right'      id  one number per contact
 //     A new knock against the same thing (the tail swings in after the nose) is a record of its own. A kerb is one for each wheel that climbs it; v is the speed at right angles to the edge
-//   car.shove: [right, ahead, turn]: all changes of speed by contacts so far, m/s and rad/s, in the car's frame. Only ever adds up: compare with what you saw last (camera, driver's head)
+//   car.shove: [right, ahead, turn]: all changes of speed by blows so far (not by leaning on something), m/s and rad/s, in the car's frame. Only ever adds up: compare with what you saw last (lurch.js: camera, driver's head)
 //   car.scrape 0..1: the body slides along something at this moment     car.jar 0..1: the drive is cut after a knock, back within half a second     car.tug: turn of the front wheels by a knock, rad
 //   car.care 0..1, written by others: an emergency brake to save a person. It brakes and takes the gas away above 1 m/s, never drives, never steers
 //   world.struck(who, dv, nx, nz, x, z): once for each new knock against a vehicle: it is pushed by dv m/s towards -nx, -nz (its own mass is reckoned in)
@@ -311,9 +311,10 @@ class Car {
         const jx = c.nx * j + tx * k, jz = c.nz * j + tz * k; v[0] += jx / m; v[2] += jz / m; o[1] += (c.rz * jx - c.rx * jz) / I;
         if (n < 4) { const g = c.g, free = g.phase === 0 ? g.deep : g.phase === 1 ? Math.max(.004, g.deep - g.age * .5) : .004, s = c.dep - free - px * c.nx - pz * c.nz; if (s > 0) { const w = Math.min(s * .8, g.phase ? Math.max(.002, s - .03) : s); px += c.nx * w; pz += c.nz * w; } } // in the first moment the bumper gives; what is left of it afterwards goes quickly but not at once
       }
+      let blow = false; for (let q = 0; q < NC; q++) if (C[q].g.phase < 2 && C[q].g.vin > .12) blow = true;
       const pl = Math.hypot(px, pz), pk = pl > .35 ? .35 / pl : 1; this.p[0] += px * pk; this.p[2] += pz * pk;
       for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; g.sum += c.j / m / dt; if (c.nw * this.gear < -.93 && c.j > 0 && Math.abs(this.sn) < .5) ram = true; if (g.phase === 0) { const u = (v[0] + o[1] * c.rz - c.vx) * c.nx + (v[2] - o[1] * c.rx - c.vz) * c.nz; if (u > -.03 || c.dep >= g.deep) g.phase = 1; } else if (g.phase === 1 && g.age > .03) g.phase = 2; }
-      const dx = v[0] - v0, dz = v[2] - v1, ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx; this.shove[0] += right; this.shove[1] += ahead; this.shove[2] += o[1] - o1;
+      const dx = v[0] - v0, dz = v[2] - v1, ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx; if (blow) { this.shove[0] += right; this.shove[1] += ahead; this.shove[2] += o[1] - o1; }
       // The blow comes low, the weight wants to go on: the nose dips when it is stopped, the roof leans towards what the side runs into. After that it swings out on its own springs.
       // The first metre per second counts most: a parking tap nods by half a degree, 30 mph by four
       const big = Math.hypot(dx, dz), soft = Math.exp(-this.blow / 4.5) * (big > .01 ? 4.5 * (1 - Math.exp(-big / 4.5)) / big : 1), P = ahead * .22 * soft, Q = right * .48 * soft; o[0] += -fz * P - fx * Q; o[2] += fx * P - fz * Q; this.blow += big;
