@@ -8,7 +8,7 @@ import { pack } from './pack.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => join(root, ...p), CDN = 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.min.js';
 
-export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
+export async function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   const engine = at('node_modules/playcanvas/build'); if (!existsSync(engine)) throw new Error('The PlayCanvas engine is missing. Run "npm install" first.');
   rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
   const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
@@ -18,7 +18,7 @@ export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   const group = { cars: [], cabin: [], people: [], rest: [] }; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb'))) {
     let b = readFileSync(at('models', dir, f)); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'); (group[n] || group[dir] || group.rest).push([n, b]);
   }
-  const key = n => n.replace(/\d+/, d => d.padStart(3, '0')).replace(/_mid$/, '~1').replace(/_lo$/, '~2'), sizes = {}, packs = Object.entries(group).map(([g, L]) => { const { file, size } = pack(L.sort((a, b) => key(a[0]) < key(b[0]) ? -1 : 1)), f = `models/${g}.${createHash('sha1').update(file).digest('hex').slice(0, 10)}.png`; writeFileSync(join(out, f), file); Object.assign(sizes, size); return { f, n: file.length, m: L.map(l => l[0]) }; });
+  const key = n => n.replace(/\d+/, d => d.padStart(3, '0')).replace(/_mid$/, '~1').replace(/_lo$/, '~2'), sizes = {}, packs = []; for (const [g, L] of Object.entries(group)) { const { file, size } = await pack(L.sort((a, b) => key(a[0]) < key(b[0]) ? -1 : 1)), f = `models/${g}.${createHash('sha1').update(file).digest('hex').slice(0, 10)}.png`; writeFileSync(join(out, f), file); Object.assign(sizes, size); packs.push({ f, n: file.length, m: L.map(l => l[0]) }); }
   const meta = JSON.parse(readFileSync(at('models/people/meta.json'))), speeds = []; for (let n = 0; `p${n}` in meta && `p${n}` in sizes; n++) speeds.push(meta['p' + n]); // walking speed of each person
   const city = readFileSync(at('src/city.json')).length, total = packs.reduce((a, p) => a + p.n, city);
   const read = f => existsSync(at('media', f)) ? JSON.parse(readFileSync(at('media', f))) : null, words = read('posters.json') || {}; // the posters of the loading screen: picture, cut-out in front of the name, focus x y, top of the name (share of the height), lines, ink, side
@@ -29,4 +29,4 @@ export function build({ cdn = false, out = at('dist'), quiet = false } = {}) {
   copyFileSync(join(engine, 'playcanvas.dbg.js'), join(out, 'pc.js')); writeFileSync(join(out, 'test.html'), page.replace('PCURL', 'pc.js')); // for the tests: the engine with its checks switched on
   if (!quiet) console.log(`Built dist/: ${js.length} scripts, ${Object.keys(sizes).length} models, ${speeds.length} people, ${(total / 1e6).toFixed(1)} MB of data`); return { js, sizes, total };
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) build({ cdn: process.argv.includes('--cdn') });
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await build({ cdn: process.argv.includes('--cdn') });

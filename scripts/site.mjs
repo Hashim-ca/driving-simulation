@@ -7,7 +7,7 @@ import { build } from './build.mjs';
 
 const [out, address] = process.argv.slice(2); if (!out || !address) { console.error('Usage: node scripts/site.mjs <folder> <address>'); process.exit(1); }
 const url = address.replace(/\/$/, ''), path = new URL(url).pathname + '/', about = 'Drive through San Francisco’s SoMa in your browser: South Park, the Embarcadero, 2nd to 4th Street.';
-rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); build({ out });
+rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); await build({ out });
 for (const f of ['pc.js', 'test.html', 'media/scenes.json', 'media/posters.json']) rmSync(join(out, f), { force: true }); // only for the tests and the build
 for (const f of ['card.jpg', 'icon.png', 'icon-180.png']) copyFileSync(join(dirname(fileURLToPath(import.meta.url)), f), join(out, f));
 // opened from the Home Screen it runs without the browser's bars
