@@ -309,8 +309,10 @@ const Animals = {}; window.Animals = Animals;
 
   // ---------- setup and frame
   let ready = false, nearWater = false, wt = 0;
+  // What needs only the models: the mesh of all birds and the shapes that go into it. It may be called long before Animals.init, which calls it if nobody did. The dogs wait: they share their random numbers with places()
+  let made = false; Animals.early = (a, res, o) => { if (made) return; made = true; app = a; small = !!(o && o.small); dynamicMesh(); if (res.birds) shapes(res.birds); };
   Animals.init = function (a, data, res, o) {
-    app = a; d = data; small = !!(o && o.small); waterY = window.Water && typeof Water.level === 'number' ? Water.level : 0; places(); dynamicMesh(); if (res.birds) shapes(res.birds); makeDogs(res);
+    app = a; d = data; small = !!(o && o.small); waterY = window.Water && typeof Water.level === 'number' ? Water.level : 0; places(); Animals.early(a, res, o); makeDogs(res);
     if (kinds.pigeon_stand) for (let f = 0; f < 3; f++) { const n = small ? 7 + f : 9 + f; flocks.push({ x: 1e4, z: 0, b: Array.from({ length: n }, (_, i) => ({ i, x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0, st: 'idle', t: 0, phase: rnd() * 2, s: rng(.94, 1.06), tint: Math.floor(rnd() * 8) })), stay: rng(18, 40), cool: 0, up: false, ledge: null }); }
     if (kinds.gull_fly) for (let i = 0; i < (small ? 9 : 13); i++) gulls.push({ i, x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0, climb: 0, v: 9, w: 0, st: 'new', s: rng(.95, 1.05), t: 0 });
     if (shore.length && kinds.seal) { for (let i = 0; i < 5; i++) pel.b.push({ i, roll: 0, pitch: 0 }); for (let i = 0; i < 4; i++) seals.push({ i, st: 'away', t: i * 1.3, lion: i === 3 }); piles.forEach((p, i) => { if (i % 4 !== 1) { p.by = corm.length + 1; corm.push({ i, p, look: 0, t: rnd() * 3, dry: i % 5 === 2 }); } }); }
