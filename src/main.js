@@ -117,6 +117,7 @@
     return { init, eye, look, inView, hidden, casts, V, still, get solid() { return solid; }, set all(v) { all = v; } }; // all = true draws everything, for tests
   })();
 
+  Sim.onDoor = (c, open) => Sound.play('chime', open, { x: c.x, z: c.z }); // a driverless car's doors begin to open or to close
   let zoom = 1; // distance times zoom = the distance at which a thing is as large on a phone held upright (860 px high, 66 degrees)
   const put = (g, m, code, c) => { if (g.n >= g.cap) return; const o = g.n++ * 16, D = g.data; for (let i = 0; i < 16; i++) D[o + i] = m[i]; D[o + 3] = code; D[o + 7] = c[0]; D[o + 11] = c[1]; D[o + 15] = c[2]; };
   const pose4 = (x, y, z, yaw, pitch, roll) => { EU.setFromEulerAngles(pitch * R2D, yaw * R2D, 0); V3.set(x, y, z); M.setTRS(V3, EU, ONE); const m = M.data; if (roll) { const c = Math.cos(roll), s = Math.sin(roll); for (let q = 0; q < 3; q++) { const a = m[q], b = m[4 + q]; m[q] = a * c + b * s; m[4 + q] = b * c - a * s; } } return m; }; // roll: two wheels lean into a bend
