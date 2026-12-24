@@ -1,12 +1,15 @@
 // Unpack: turns a model file (models/*.json, written by scripts/pack.mjs) back into the .glb it was made from, bit for bit.
 //
 //   await Unpack.glb(buffer)   buffer: the file as it came, one JSON string. '!' at its start means packed; without it the string is the plain .glb in base64
+//   await Unpack.pack(source, give, tick)   a bundle of models (written by scripts/pack.mjs). source: Response, ReadableStream or ArrayBuffer. give(name, glb) is called for each model
+//                              as soon as its bytes are there, and waited for; the glb is an ArrayBuffer of its own. tick(n): n more bytes came in. Fails on a cut or damaged file
 //   Unpack.rows(glb, back)     the reversible half of the packing: true undoes it, false does it (used by scripts/pack.mjs)
 //
 // Neighbouring points of a model are nearly alike. So each number is stored as its difference from the one before, all low bytes first, then all high ones: long
 // runs that pack well. A phone downloads a quarter less, and undoing it costs a few thousandths of a second per model.
-const Unpack = {};
-{
+// All of it is one function that uses nothing from outside, so that a worker can be made of its text: `(${unpacker})()`.
+const unpacker = () => {
+  const Unpack = {};
   const B64 = new Uint8Array(256), SIZE = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, WIDE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }; 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('').forEach((c, i) => B64[c.charCodeAt(0)] = i);
   function bytes(s, a, b) { // base64 between a and b
     while (s[b - 1] === 61) b--; const n = (b - a) * 3 >> 2, o = new Uint8Array(n); let k = 0;
@@ -38,8 +41,19 @@ const Unpack = {};
   };
   Unpack.glb = async buf => {
     const s = new Uint8Array(buf), a = s.indexOf(34) + 1, b = s.lastIndexOf(34); if (s[a] !== 33) return bytes(s, a, b).buffer;
-    const z = bytes(s, a + 1, b), size = z[0] | z[1] << 8 | z[2] << 16 | z[3] << 24, d = z.subarray(4); let g = null;
-    if (typeof DecompressionStream === 'function') try { g = new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch { } if (!g || g.length !== size) g = Unpack.inflate(d, size); return Unpack.rows(g, true).buffer;
+    const z = bytes(s, a + 1, b), size = z[0] | z[1] << 8 | z[2] << 16 | z[3] << 24, d = z.subarray(4); return Unpack.rows(await flat(d, size), true).buffer;
   };
-}
+  const flat = async (d, size) => { let g = null; if (typeof DecompressionStream === 'function') try { g = new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch { } return g && g.length === size ? g : Unpack.inflate(d, size); };
+  // A bundle is a picture of one point (PNG: every host serves those as they are, byte for byte) with a private chunk 'soMa' that holds the models. The picture is never drawn, only the bytes are read
+  Unpack.pack = async (src, give, tick) => {
+    const own = src instanceof ArrayBuffer, body = own ? null : src.getReader ? src : src.body, rd = body ? body.getReader() : null, L = [], cut = () => { throw new Error('a model file was cut off'); }; let have = 0, off = 0, last = false;
+    const more = async () => { let v; if (rd) { const r = await rd.read(); if (r.done) cut(); v = r.value; } else { if (last) cut(); last = true; v = new Uint8Array(own ? src : await src.arrayBuffer()); } have += v.length; L.push(v); if (tick) tick(v.length); };
+    const take = async n => { while (have < n) await more(); have -= n; const f = L[0]; if (f && f.length - off >= n) { const r = f.subarray(off, off + n); off += n; if (off === f.length) { L.shift(); off = 0; } return r; } const o = new Uint8Array(n); let k = 0; while (k < n) { const f = L[0], m = Math.min(n - k, f.length - off); o.set(f.subarray(off, off + m), k); k += m; off += m; if (off === f.length) { L.shift(); off = 0; } } return o; };
+    const u32 = async () => { const b = await take(4); return (b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24) >>> 0; };
+    const h = await take(41); if (h[0] !== 137 || h[37] !== 115 || h[39] !== 77) throw new Error('not a model file');
+    for (let n = await u32(); n > 0; n--) { const name = String.fromCharCode(...await take((await take(1))[0])), z = await u32(), size = await u32(), d = await take(z); await give(name, Unpack.rows(await flat(d, size), true).buffer); }
+    while (rd) { const r = await rd.read(); if (r.done) break; if (tick) tick(r.value.length); }
+  };
+  return Unpack;
+}, Unpack = unpacker();
 if (typeof window !== 'undefined') window.Unpack = Unpack;
