@@ -30,7 +30,7 @@ const Road = {};
   const wave = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); return (pick(i, j) * (1 - u) + pick(i + 1, j) * u) * (1 - v) + (pick(i, j + 1) * (1 - u) + pick(i + 1, j + 1) * u) * v; };
   const ramp = (d, e) => { const t = d / e + .5; return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); };
   Road.sort = sort; Road.h = (x, z, reach = .1) => {
-    if (!F) sort(); Road.on = 0; let y = .0050 * wave(x * .25, z * .25) + .0035 * wave(x * .5 + 9, z * .5) + .0025 * wave(x + 31, z + 7) + .0017 * wave(x * 2 + 5, z * 2 + 3) + (reach < .3 ? .0011 * wave(x * 4, z * 4) : 0); // a wave is two cells long
+    if (!F) sort(); Road.on = 0; let y = .0080 * wave(x * .25, z * .25) + .0058 * wave(x * .5 + 9, z * .5) + .0041 * wave(x + 31, z + 7) + .0028 * wave(x * 2 + 5, z * 2 + 3) + (reach < .3 ? .0018 * wave(x * 4, z * 4) : 0); // a wave is two cells long
     const i = Math.floor((x - X0) / CS), j = Math.floor((z - Z0) / CS); if (i < 0 || j < 0 || i >= NX || j >= NZ) return y; const c = j * NX + i, e = Math.max(.10, reach);
     { const a = Math.floor(x - X0) & 3, b = Math.floor(z - Z0) & 3; if (paved[c * 2 + (b >> 1)] >> (b & 1) * 4 + a & 1) { Road.on = 4; y += .0022 * wave(x * 6.5, z * 6.5); } }
     for (let q = from[c]; q < from[c + 1]; q++) {
