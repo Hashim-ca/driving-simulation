@@ -242,9 +242,11 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
   }
 
   // ---------- build
+  // the two pictures that need nothing of the city: the sky it mirrors and the waves. main.js has them made while the city is worked out
+  let pics = null; Water.early = function* (app) { if (pics) return; pics = [skyTex(app.graphicsDevice)]; yield; pics.push(window.Paint && (yield* Paint.ready('waves')) || (yield* waveTex(app.graphicsDevice))); };
   Water.build = function* (app, d, { small } = {}) { // a generator, run by main.js in small steps while loading
     const dev = app.graphicsDevice, root = new pc.Entity('bay'), stats = { tris: 0, draws: 0 }; app.root.addChild(root);
-    const st = skyTex(dev), wt = window.Paint && (yield* Paint.ready('waves')) || (yield* waveTex(dev)); yield; const sh = shoreTex(dev, d); yield;
+    yield* Water.early(app); const [st, wt] = pics; pics = null; yield; const sh = shoreTex(dev, d); yield;
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });

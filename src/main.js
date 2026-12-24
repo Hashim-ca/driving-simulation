@@ -476,7 +476,7 @@
   }
 
   // What waits for what. Downloads: from the first bytes of the page (index.html, load.js). Workers: one unpacks the models, one works out the city (builder.js). On the page
-  // four tracks take turns, 24 ms each: the city on its way to the graphics chip, the garage, the baked light, the first shaders. Then sky, water, people and traffic, which need the city; then the shaders.
+  // four tracks take turns, 24 ms each: the city on its way to the graphics chip, the garage, sky, waves and baked light, the first shaders. Then what needs the finished city: the shade of its roofs, the shore, people and traffic; then the shaders.
   async function boot() {
     try {
       stage('starting graphics'); Load.hire(); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Resolve.attach(app.graphicsDevice); Shaders.attach(app.graphicsDevice, window.SHADERS && !window.NOSHADERS ? Load.json('shaders.json') : null); early = Shaders.early(); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
@@ -486,7 +486,7 @@
       stage('downloading');
       programs().catch(() => { }); if (window.Builder) Builder.start(); const garage_ = garage(); garage_.catch(() => { }); Load.over.then(() => window.NETFREE && NETFREE()); const d = await Load.json(MAP[0]); await fonts(); $('msg').textContent = 'Building the block'; await pause();
       for (const [n, L] of d.names) for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) names.push([n, l[i] / 100, l[i + 1] / 100, l[i + 2] / 100, l[i + 3] / 100]);
-      stage('building the city'); Trains.prep(d); if (window.Builder) Builder.go(d); await pause(); const light_ = steps(Light.build(app)); light_.catch(() => { }); await steps(City.steps(app, d), 'city'); stage('sky and water'); await light_; await pause(); sky = await steps(Sky.build(app, { small }), 'sky', 0, .6); sun = sky.sun; await pause(); if (window.Water && Water.build && d.water) water = await steps(Water.build(app, d, { small }), 'sky', .6, 1); await pause();
+      stage('building the city'); Trains.prep(d); if (window.Builder) Builder.go(d); await pause(); const air_ = Promise.all([steps(Sky.early(app)), window.Water && Water.early ? steps(Water.early(app)) : 0]); air_.catch(() => { }); await steps(City.steps(app, d), 'city'); stage('sky and water'); await air_; await pause(); sky = await steps(Sky.build(app, { small }), 'sky', 0, .6); sun = sky.sun; await pause(); if (window.Water && Water.build && d.water) water = await steps(Water.build(app, d, { small }), 'sky', .6, 1); await pause();
       stage('people and cars'); const res = await garage_; if (window.Animals && Animals.init) Animals.init(app, d, res, { small }); await pause();
       parked = [];
       const PG = new Map(), K = (x, z) => Math.floor(x / 14) * 4096 + Math.floor(z / 14);
