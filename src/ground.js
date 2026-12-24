@@ -727,8 +727,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     } bufs = null;
   }
   let cooked = null; Ground.cook = function* () { cooked = []; for (const [n, B, data, c] of woven()) { cooked.push([n, City.cook(n === 'wear' ? 'wear' : 'ground', data, c, B.p.a, B.i)]); yield; } }; // on the other processor
-  Ground.save = () => ({ sub, gx, gz, fine: F2, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, repairs: Ground.repairs, ms: Ground.stats.ms });
-  Ground.load = o => { G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
+  Ground.save = () => ({ seed, sub, gx, gz, fine: F2, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, repairs: Ground.repairs, ms: Ground.stats.ms });
+  Ground.load = o => { seed = o.seed; G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
+  Ground.form = w1 => { const F = pc.TYPE_FLOAT32; return [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]]; }; // what the numbers of a corner are
   Ground.finish = function* (app) {
     const T0 = performance.now(), dev = app.graphicsDevice, noise = noiseTex(dev); yield;
     const road = Tex.roadTex(); yield; const walk = Tex.walkTex(); yield; const grass = Tex.grassTex(); yield; const grey = Tex.greyTex('road grey', 206); yield; Ground.tex = { road: grey, walk: Tex.greyTex('walk grey', 236, 1), grass, noise }; yield;
@@ -738,9 +739,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
     const w = mats.wear = new pc.ShaderMaterial({ uniqueName: 'groundWear', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec4 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec4 vU; varying vec4 vC; varying vec3 vP; void main(void) { vU = aUv; vC = aCol; vP = aPosition; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: WEARF });
     w.blendType = pc.BLEND_MULTIPLICATIVE2X; w.depthWrite = false; w.depthBias = -3; w.slopeDepthBias = -3; w.setParameter('gd_noise', noise); w.update();
-    const list = [], F = pc.TYPE_FLOAT32, desc = w1 => () => [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]];
+    const list = [];
     let tris = 0; for (const [n, B, data, c] of cooked || woven()) {
-      yield; const w1 = n === 'wear', m = B.cooked ? City.serve(B, desc(w1)) : City.raw(w1 ? 'wear' : 'ground', desc(w1), data, c, B.p.a, B.i);
+      yield; const w1 = n === 'wear', m = B.cooked ? City.serve(B) : City.raw(w1 ? 'wear' : 'ground', () => Ground.form(w1), data, c, B.p.a, B.i);
       const mi = new pc.MeshInstance(m, mats[n]); mi.castShadows = false; if (w1) mi.drawOrder = -1; list.push(mi); tris += B.i.length / 3; if (B.cooked) City.freeBuf(B);
     } cooked = null;
     const e = new pc.Entity('ground'); e.addComponent('render', { meshInstances: list, castShadows: false, receiveShadows: true }); app.root.addChild(e); Ground.stats = { tris, meshes: list.length, ms: Ground.stats.ms + Math.round(performance.now() - T0), parts };

@@ -174,6 +174,7 @@ const City = {};
     for (const [n, M] of PARTS()) yield [n, 0, M.save()];
   };
   let sent = null; City.load = function* (got, kit) {
+    for (const [p, v] of got.map) { let q = City.d; for (const k of p.slice(0, -1)) q = q[k]; q[p[p.length - 1]] = v; }
     const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
     for (const [n, M] of PARTS()) { yield; const r = M.load(got[n], kit); if (r && r.next) yield* r; got[n] = null; if (n === 'Ground') yield* Ground.finish(City.app); if (n === 'Plants') yield* Plants.finish(City.app); }
   };
@@ -215,8 +216,9 @@ const City = {};
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
   // a mesh that was worked out elsewhere: { cooked, key, box, keep, m: the squares of it, q: its numbers, i.length }. City.cook makes it, City.meshFrom takes it like a Buf
-  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; for (let i = 3; i < n * 3; i += 3) for (let j = 0; j < 3; j++) { const v = P[i + j]; if (v < box[j]) box[j] = v; if (v > box[j + 3]) box[j + 3] = v; } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); return { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; };
-  City.serve = (o, desc) => { const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(o.box, 2); Object.assign(m, o.m); return serve(m, o.key, desc, o.q, o.keep); };
+  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; for (let i = 3; i < n * 3; i += 3) for (let j = 0; j < 3; j++) { const v = P[i + j]; if (v < box[j]) box[j] = v; if (v > box[j + 3]) box[j + 3] = v; } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); const o = { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; return City.ship ? City.ship(o) : o; }; // City.ship: builder.js sends it off
+  City.early = o => { const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(o.box, 2); Object.assign(m, o.m); return serve(m, o.key, FORM[o.key], o.q, o.keep); }; // on the graphics chip as soon as it comes
+  City.serve = o => { if (!o.ship) return City.early(o); const m = City.made[o.ship]; delete City.made[o.ship]; return m; };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
   const woven = (B, bare) => {
     if (B.plain) B.plain(); const one = B.n.a instanceof Int8Array ? 1 : 127;
@@ -224,8 +226,8 @@ const City = {};
     for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * one); s[h + 1] = Math.round(N[a + 1] * one); s[h + 2] = Math.round(N[a + 2] * one); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
     return [data, n, P];
   };
-  const DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
-  City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B, DESC(B.key === 'bare')), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
+  const FORM = { bare: () => DESC(true)(), buf: () => DESC(false)(), ground: () => Ground.form(false), wear: () => Ground.form(true) }, DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
+  City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
   const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
 
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
