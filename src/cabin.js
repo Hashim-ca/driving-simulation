@@ -1,7 +1,10 @@
 // Cabin: the inside of the player's car, drawn only in the driver's-seat view. The model is models/cars/cabin.glb (models/cabin.py makes it).
 //
 //   Cabin.init(app, {body, parts, load, map, names})   once the car stands. load(): the model as an ArrayBuffer; map(): the drawn map {c, x0, z0, s}
-//   Cabin.load()                                 fetches, unpacks and warms it, in small steps. Called when the game idles, or by the first look
+//   Cabin.start(load)                            before the engine stands: fetches the model and has a worker draw the detail tiles
+//   Cabin.make(gap)                              builds it in small steps beside other work; gap() hands the screen back. Not to be seen or used yet
+//   Cabin.warm(on)                               true: main.js draws it now with everything else, to have its programs made; false: that is over, it is ready
+//   Cabin.load()                                 all of that at once, if nobody has done it. Called by the first look into the seat
 //   Cabin.step(dt, show, {car, P, ride, input, street, still})   everything that moves: wheel, hands, screens, light
 //   Cabin.view(dt, car, wide)                    where the driver's head is: {p: [x, y, z] in the car model's frame, yaw, pitch, fov}
 //
@@ -12,7 +15,7 @@
 const Cabin = {}; window.Cabin = Cabin;
 {
   const R2D = 180 / Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  let app, dev, o, state = 0, ent, node = {}, meta, mats = [], shade, scr = [], U = {}, wait; const EYE = [-.37, 1.07, .38];
+  let app, dev, o, state = 0, ent, node = {}, meta, mats = [], shade, scr = [], U = {}, wait, made, early = {}, first = false; const EYE = [-.37, 1.07, .38];
   const pause = () => new Promise(r => setTimeout(r, 0)), idle = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 30));
 
   // ---------- detail tiles: heights from -1 to 1, turned into normals. b holds the height, or what is thread and what is leather
@@ -183,12 +186,13 @@ const Cabin = {}; window.Cabin = Cabin;
     const pic = i => { const L = J.bufferViews[J.images[i].bufferView]; return new Blob([new Uint8Array(buf, at + L.byteOffset, L.byteLength)], { type: 'image/webp' }); }; return { parts: Object.fromEntries(J.nodes.map(n => [n.name, part(n)])), extras: J.extras, light: pic(0), hand: pic(1) };
   }
   const texture = (name, w, h, format, x = {}) => new pc.Texture(dev, { name, width: w, height: h, format, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, ...x }), sent = t => { t.upload(); return Tex.sent(t); };
-  Cabin.init = (a, opt) => { app = a; dev = a.graphicsDevice; o = opt; app.on('look', () => { if (state === 3 && ent.enabled) sunPass(); }); };
-  Cabin.load = () => wait || (wait = (async () => {
-    state = 1; const buf = await o.load(); await idle(); const G = parse(buf); meta = G.extras; await idle();
+  Cabin.init = (a, opt) => { app = a; dev = a.graphicsDevice; o = opt; app.on('look', () => { if (state === 3 && ent.enabled) sunPass(); else if (state === 2 && first) { first = false; sunMatrix(); pass.render(); } }); };
+  Cabin.start = load => { early.buf = load(); early.buf.catch(() => { }); early.tiles = detailTiles(); };
+  Cabin.make = (gap = idle) => made || (made = (async () => {
+    state = 1; const idle = gap, buf = await (early.buf || o.load()).catch(o.load); early.buf = null; await idle(); const G = parse(buf); meta = G.extras; await idle();
     const open = async b => { const i = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(b); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; }); if (i.decode) await i.decode().catch(() => { }); return i; }, img = await open(G.light);
     const light = texture('cabin light', img.width, img.height, pc.PIXELFORMAT_RGBA8, { mipmaps: false, minFilter: pc.FILTER_LINEAR }); light.setSource(img); light.upload(); await idle();
-    const L = await detailTiles(), H = await open(G.hand), skin = texture('cabin skin', H.width / 2, H.width / 2, pc.PIXELFORMAT_RGBA8, { levels: [skinPic(H)], anisotropy: 4 }); sent(skin); await idle(); const detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
+    const L = await (early.tiles || detailTiles()), H = await open(G.hand), skin = texture('cabin skin', H.width / 2, H.width / 2, pc.PIXELFORMAT_RGBA8, { levels: [skinPic(H)], anisotropy: 4 }); sent(skin); await idle(); const detail = texture('cabin detail', N, N, pc.PIXELFORMAT_RGBA8, { arrayLength: L.length, levels: [L], addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4 }); detail.upload(); detail._levels = [null]; await idle();
     const sg = texture('cabin signs', 512, 512, pc.PIXELFORMAT_R8, { levels: [signs()], anisotropy: 4 }); sent(sg); await idle();
     const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), '#define SKIN\n varying float vThin;\n' + FRAG, { ...base, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.setParameter('cb_hand[0]', m === solid ? NEAR : new Float32Array(8)); m.alphaToCoverage = true; } arm.setParameter('cb_skin', skin);
@@ -196,8 +200,12 @@ const Cabin = {}; window.Cabin = Cabin;
     const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
     ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
+  })());
+  Cabin.warm = on => { if (on) { state = 2; first = true; place(0, null); if (seen) lights(0, seen); } else { first = false; ent.enabled = false; state = 3; } };
+  Cabin.load = () => wait || (wait = (async () => {
+    await Cabin.make(); if (state === 3) return; const mis = ent.render.meshInstances, q = mis.map(mi => mi.getParameter('cb_q').data);
     // one frame with everything behind a closed shutter, so that the first look does not stutter
-    state = 2; place(0, null); if (seen) lights(0, seen); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', node[Object.keys(of)[i]].q); }); ent.enabled = false; state = 3;
+    Cabin.warm(true); ent.enabled = true; for (const mi of mis) mi.setParameter('cb_q', [0, -999, 0, 0]); for (const mi of mis) { mis.forEach(q => q.visible = q === mi); app.renderNextFrame = true; await new Promise(r => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); } mis.forEach((mi, i) => { mi.visible = true; mi.setParameter('cb_q', q[i]); }); Cabin.warm(false);
   })().catch(e => { console.error('cabin', e); state = -1; }));
 
   // ---------- the sun's own picture of the cabin
