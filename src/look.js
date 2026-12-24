@@ -229,7 +229,7 @@ const Look = {}; window.Look = Look;
   Look.init = (a, small) => {
     app = a; dev = app.graphicsDevice; Look.size = 256; const N = Look.size;
     cubes = [0, 1].map(() => { const cube = new pc.Texture(dev, { name: 'street mirror', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); cube.keep = true; return cube; });
-    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); set.mir_now.setValue(now3); set.mir_off.setValue(off); glows();
+    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]);glows();
   };
 
   Look.build = function* (cars, colour) {
@@ -297,7 +297,7 @@ const Look = {}; window.Look = Look;
       const ahead = all ? 0 : 1.5 * (6 / Look.sides - 1); eye[0] = x + vx * ahead; eye[1] = y; eye[2] = z + vz * ahead; if (Math.hypot(x - S.x, z - S.z) > STEP) lists(x, y, z); traffic(eye[0], eye[2], ahead * span);
     }
     set.mir_eye.setValue(eye); for (let k = all ? 6 : Look.sides; k > 0 && side < 6; k--) S.pass[back][side++].render();
-    if (side > 5) { side = 0; set.mir_map.setValue(Look.cube = cubes[back]); back = 1 - back; seen.set(eye); } for (let q = 0; q < 3; q++) off[q] = now3[q] - seen[q];
+    if (side > 5) { side = 0; set.mir_map.setValue(Look.cube = cubes[back]); back = 1 - back; seen.set(eye); } for (let q = 0; q < 3; q++) off[q] = now3[q] - seen[q]; set.mir_now.setValue(now3); set.mir_off.setValue(off); // set anew each time: the engine hands on what it is told, not what changes inside an array. Until December 2026 it was not told, and paint looked from where the car had stood at the start
   };
 
   // ---------- glow round lit lamps, one draw for all
