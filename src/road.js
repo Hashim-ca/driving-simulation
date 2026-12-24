@@ -2,7 +2,7 @@
 //
 //   Road.add(part, P)     ground.js hands over the outline of what it lays into the road: patches, iron covers, seams, slabs, setts
 //   Road.rails(lines)     the streetcar tracks (sim.js): two grooves of steel each
-//   Road.h(x, z, reach)   height above the smooth street in metres. reach: how far the wheel rolls in one step, so that a narrow groove is never stepped over
+//   Road.h(x, z, reach)   height above the smooth street in metres. car.js puts the three numbers into Road.p, calls Road.feel() and reads Road.y[0]: that leaves no garbage. reach: how far the wheel rolls in one step, so that a narrow groove is never stepped over
 //   Road.on               what lies there, set by Road.h: 0 asphalt, 3 concrete slab, 4 stone setts, 5 steel
 //
 // The asphalt itself: noise whose waves of 8 m down to half a metre have the strength that ISO 8608 gives between its classes B and C (a worn city street). Each
@@ -25,23 +25,26 @@ const Road = {};
     F = new Float32Array(R); n = F.length / 8; R.length = 0; from = new Uint32Array(NX * NZ + 1); const each = f => { for (let k = 0; k < n; k++) { const o = k * 8, ex = Math.abs(F[o + 2]) * F[o + 4] + Math.abs(F[o + 3]) * F[o + 5] + .35, ez = Math.abs(F[o + 3]) * F[o + 4] + Math.abs(F[o + 2]) * F[o + 5] + .35; for (let j = Math.max(0, Math.floor((F[o + 1] - ez - Z0) / CS)); j <= Math.min(NZ - 1, (F[o + 1] + ez - Z0) / CS); j++) for (let i = Math.max(0, Math.floor((F[o] - ex - X0) / CS)); i <= Math.min(NX - 1, (F[o] + ex - X0) / CS); i++) { const x = Math.abs((X0 + (i + .5) * CS - F[o]) * -F[o + 3] + (Z0 + (j + .5) * CS - F[o + 1]) * F[o + 2]); if (x < F[o + 5] + 3.2) f(j * NX + i, k); } } };
     each(c => from[c + 1]++); for (let i = 0; i < NX * NZ; i++) from[i + 1] += from[i]; list = new Uint16Array(from[NX * NZ]); const at = from.slice(); each((c, k) => { list[at[c]++] = k; });
   }
-  // one octave of smooth noise, -1 to 1. Whole numbers in, no sine: it runs for every wheel at every step
-  const pick = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) & 65535) / 32767.5 - 1; };
-  const wave = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); return (pick(i, j) * (1 - u) + pick(i + 1, j) * u) * (1 - v) + (pick(i, j + 1) * (1 - u) + pick(i + 1, j + 1) * u) * v; };
-  const ramp = (d, e) => { const t = d / e + .5; return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); };
-  Road.sort = sort; Road.h = (x, z, reach = .1) => {
-    if (!F) sort(); Road.on = 0; let y = .0050 * wave(x * .25, z * .25) + .0035 * wave(x * .5 + 9, z * .5) + .0025 * wave(x + 31, z + 7) + .0017 * wave(x * 2 + 5, z * 2 + 3) + (reach < .3 ? .0011 * wave(x * 4, z * 4) : 0); // a wave is two cells long
-    const i = Math.floor((x - X0) / CS), j = Math.floor((z - Z0) / CS); if (i < 0 || j < 0 || i >= NX || j >= NZ) return y; const c = j * NX + i, e = Math.max(.10, reach);
-    { const a = Math.floor(x - X0) & 3, b = Math.floor(z - Z0) & 3; if (paved[c * 2 + (b >> 1)] >> (b & 1) * 4 + a & 1) { Road.on = 4; y += .0022 * wave(x * 6.5, z * 6.5); } }
+  // smooth noise in octaves: size, height, offset. Whole numbers in, no sine, and the result goes into an array: it runs for every wheel at every step and may leave nothing behind
+  const SIZE = new Float64Array([.25, .5, 1, 2, 4, 6.5]), HIGH = new Float64Array([.0080, .0058, .0041, .0028, .0018, .0022]), Y = new Float64Array(1), S4 = new Float64Array(4); // a wave is two cells long
+  function wave(q) {
+    const x = P3[0] * SIZE[q] + q * 9, z = P3[1] * SIZE[q] + q * 3, i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
+    for (let k = 0; k < 4; k++) { let h = Math.imul(i + (k & 1), 374761393) + Math.imul(j + (k >> 1), 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); S4[k] = ((h ^ h >>> 16) & 65535) / 32767.5 - 1; } Y[0] += HIGH[q] * ((S4[0] * (1 - u) + S4[1] * u) * (1 - v) + (S4[2] * (1 - u) + S4[3] * u) * v);
+  }
+  Road.y = Y; const P3 = Road.p = new Float64Array(3), ramp = (d, e) => { const t = d / e + .5; return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); };
+  Road.sort = sort; Road.h = (x, z, reach = .1) => { P3[0] = x; P3[1] = z; P3[2] = reach; Road.feel(); return Y[0]; };
+  Road.feel = () => {
+    const x = P3[0], z = P3[1], reach = P3[2]; if (!F) sort(); Road.on = 0; Y[0] = 0; for (let q = reach < .3 ? 4 : 3; q >= 0; q--) wave(q);
+    const i = Math.floor((x - X0) / CS), j = Math.floor((z - Z0) / CS); if (i < 0 || j < 0 || i >= NX || j >= NZ) return; const c = j * NX + i, e = Math.max(.10, reach);
+    { const a = Math.floor(x - X0) & 3, b = Math.floor(z - Z0) & 3; if (paved[c * 2 + (b >> 1)] >> (b & 1) * 4 + a & 1) { Road.on = 4; wave(5); } }
     for (let q = from[c]; q < from[c + 1]; q++) {
       const o = list[q] * 8, dx = x - F[o], dz = z - F[o + 1], s = Math.abs(dx * F[o + 2] + dz * F[o + 3]), t = Math.abs(dz * F[o + 2] - dx * F[o + 3]), k = F[o + 7], h = F[o + 6];
-      if (k === 2 && F[o + 4] === F[o + 5]) { const d = F[o + 4] - Math.sqrt(s * s + t * t); if (d > -e) { y += h * ramp(d, e); if (d > 0) Road.on = 5; } continue; }
+      if (k === 2 && F[o + 4] === F[o + 5]) { const d = F[o + 4] - Math.sqrt(s * s + t * t); if (d > -e) { Y[0] += h * ramp(d, e); if (d > 0) Road.on = 5; } continue; }
       const a = F[o + 4] - s, b = F[o + 5] - t; if (a < -e || b < -e) continue;
-      if (k === 6 || k === 3) { const g = t / Math.max(k === 6 ? .06 : .08, reach * .55); if (g < 2.5 && a > 0) { y += h * Math.exp(-g * g); if (k === 6 && t < .05) Road.on = 5; } }
-      else if (k === 4) { if (a > 0 && b > 0) Road.on = 3; const m = (dx * F[o + 2] + dz * F[o + 3] + 914) % 4.57, g = Math.min(m, 4.57 - m, Math.abs(a)) / Math.max(.05, reach * .55); if (b > 0 && g < 2.5) y -= .006 * Math.exp(-g * g); }
-      else { y += h * ramp(a, e) * ramp(b, e); if (k === 7 && a > 0 && b > 0) Road.on = 5; }
+      if (k === 6 || k === 3) { const g = t / Math.max(k === 6 ? .06 : .08, reach * .55); if (g < 2.5 && a > 0) { Y[0] += h * Math.exp(-g * g); if (k === 6 && t < .05) Road.on = 5; } }
+      else if (k === 4) { if (a > 0 && b > 0) Road.on = 3; const m = (dx * F[o + 2] + dz * F[o + 3] + 914) % 4.57, g = Math.min(m, 4.57 - m, Math.abs(a)) / Math.max(.05, reach * .55); if (b > 0 && g < 2.5) Y[0] -= .006 * Math.exp(-g * g); }
+      else { Y[0] += h * ramp(a, e) * ramp(b, e); if (k === 7 && a > 0 && b > 0) Road.on = 5; }
     }
-    return y;
   };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = Road;
