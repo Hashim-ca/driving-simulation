@@ -27,11 +27,24 @@ car that rides along, never thinner than a dot of the screen, only weaker. It bo
 No measured amount of dust against speed was found; how much there is was set by eye (E): nothing below 1.1 m/s of change of speed, a breath at 2, a clear puff at 6, a cloud of 5 m at 12.
 - Road and brake dust comes out of the wheel arches and from under the bumper. The car stops, the dust keeps a tenth to four tenths of the speed, so it appears ahead of the wheels, runs against the wall and rolls out along
   it. After a hard blow some comes from the other axle too.
-- The powder of the wall has the wall's own colour, mixed half with raw brick or half with grey (from the map: 517 houses, looked up once per contact). Glass and iron fronts give none.
+- The powder of the wall is the wall's own colour, mixed with raw brick (three quarters) or grey (three fifths), from the map: 517 houses, looked up once per contact. The road dust takes on two fifths of it, so that the
+  cloud has one tone: two clearly different colours side by side looked like coloured powder. Glass and iron fronts give none.
+- A puff thrown into still air takes in a fifth of its way as width, so nothing flies about as a small hard ball. Dust has a softer edge than smoke.
+- A body that lies flat against a wall gives off dust and sparks along the whole flank, not only at the corner in front.
 - A tree gives bark and leaves of its kind in December: green ones from ficus, magnolia, box; red ones from sweetgum and pear; tan ones from planes; bare trees and palms none.
 - Crumbs and splinters are 6 to 20 mm long, fall within a metre or two, bounce once or twice and are gone 0.7 s after they lie still. Leaves lie for 3 s.
 - Nothing small ever goes through the car: what comes down on roof, glass or lids slides off them.
 - Steam: from the coolers in the corners of the front bumper, only after 23 mph and more head on, 7 s, blown away above walking pace. `Smoke.steam` (0..1) says how much, for the hiss.
+
+## What it costs
+| | value |
+|---|---|
+| Draws, programs | none new: everything is one more kind in the smoke's own draw, which is not made when nothing flies |
+| Puffs for a hit at 30 mph, 15 mph, a scrape | 32, 25, up to 25 at once, of the 288 there are; small things 80 at most |
+| Reads per pixel | a puff 4, as before; sparks, crumbs, leaves none |
+| Fill, share of the screen, from behind and from the seat | up to 1.2 and 2.3 for some tenths of a second (a drift: 1.5 to 2.0) |
+| Processor, node on this machine, per picture | 0.02 ms in the cloud, 0.001 when nothing happens |
+| At loading | one list of 6,600 wall edges: 117 KB of memory, about 1 ms; 4.7 KB more on the line |
 
 ## Sources
 1. University of Washington, vehicle fire ignition, mechanical sparks: https://depts.washington.edu/vehfire/ignition/mechanical/mechanical.html
