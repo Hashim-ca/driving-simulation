@@ -33,6 +33,8 @@
 //   control systems: car.abs, car.tc 0..1, how hard they work at this moment
 //   body: car.gLat (left), car.gLong (forward), in g, from the tyres; car.roll, car.pitch: how it stands on its springs, degrees (right side down is minus, nose up is plus)
 //     car.surge 0..1: the push out of a slide; car.trail 0..1: braking into a bend
+// Only the name Car leaves this file: the scripts of the page share one room for their names, and MAP, for one, is taken.
+var Car = (() => {
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
 const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .359, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.16, HIGH = .46, LEAN = .72, TRACK = 1.606, DRAG = .528, DOWN = .95, AHEAD = .43, LOCK = .30, GRASS = .62, HOLD = [1, 5, .8], TURN = 5.5, THRIFT = 1, DAB = 8, KEEN = .03, TAIL = [.30, .17], SUS = [41000, 66000, 2000, 3100, 3300, 5200, 16500, 6200], GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], readoff = (T, n) => { let i = 1; while (i < T.length - 1 && T[i][0] < n) i++; const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (n - a[0]) / (b[0] - a[0]))); }, torque = n => readoff(TQ, n),
@@ -280,4 +282,5 @@ class Car {
   }
 }
 Car.HOLD = HOLD;  Car.SUS = SUS; Car.TAIL = TAIL; Car.lock = v => Math.min(.51, Math.atan(WB * 13.6 / Math.max(v * v, 1)) + .045 * Math.min(1, Math.abs(v) / 12)); // angle of the front wheels with the thumb right over: the tightest line the tyres can hold at this speed
+return Car; })();
 if (typeof module !== 'undefined') module.exports = Car;
