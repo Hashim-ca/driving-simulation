@@ -219,7 +219,7 @@ const Sky = {}; window.Sky = Sky;
           else {
             float d = off(vB.xy, h), o = d > 0.0 ? 0.5 + 0.5 * d / sqrt(d * d + 0.42) : 0.5 + 0.5 * d / sqrt(d * d + 0.018);
             float in_ = min(min(off(vB.xy + vS.xy * 0.15, h), off(vB.xy + vS.xy * 0.42, h)), min(off(vB.xy + vS.xy * 0.70, h), off(vB.xy + vS.xy * 0.98, h - 0.12)));
-            a = 0.90 * (1.0 - o) * smoothstep(0.80, 0.25, d) * mix(1.0, 0.26, vS.z * smoothstep(-0.10, 0.16, in_)) * smoothstep(110.0, 70.0, vD);
+            a = 0.85 * (1.0 - o) * smoothstep(0.80, 0.25, d) * mix(1.0, 0.26, vS.z * smoothstep(-0.10, 0.16, in_)) * smoothstep(110.0, 70.0, vD);
           }
           gl_FragColor = vec4(0.0, 0.0, 0.0, a);
         }` // the shade thins out long before it is left away
