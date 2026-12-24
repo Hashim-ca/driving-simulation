@@ -140,7 +140,7 @@ const Sky = {}; window.Sky = Sky;
       if (d.y > 0.01) {
         vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
         vec4 a = texture2D(sky_cloud, p * 0.075 + vec2(0.31, 0.12) + sky_wind), b = texture2D(sky_cloud, p * vec2(0.23, 0.29) + vec2(0.1, 0.6) + sky_wind * 1.7);
-        float cover = smoothstep(0.24, 0.85, a.g + 0.16 * smoothstep(0.30, 0.05, d.y) + 0.12 * dot(d.xz, vec2(0.42, 0.29))); // more of it seen edge on near the horizon
+        float cover = smoothstep(0.24, 0.85, a.g + 0.16 * (1.0 - smoothstep(0.05, 0.30, d.y)) + 0.12 * dot(d.xz, vec2(0.42, 0.29))); // more of it seen edge on near the horizon
         cl = cover * (0.18 + 0.82 * smoothstep(0.15, 0.95, a.r * 0.75 + b.b * 0.35)) * (0.55 + 0.45 * b.r) * smoothstep(0.01, 0.12, d.y);
         float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.05, 1.25, 1.525); col = mix(col, max(lit, col * 1.03), cl * 0.85);
       }
