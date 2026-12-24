@@ -60,9 +60,10 @@ def base():
     d = V @ arm; e = unit(k - arm * (k @ arm)); u = np.cross(arm, e); ax = lambda D: np.stack([np.interp(D, X_, M_[:, 0]), np.interp(D, X_, M_[:, 1])], 1); X_ = np.arange(0, .185, .01); fa = fg < .3; P = np.stack([V @ e, V @ u], 1)
     ed = np.array([(f[i - 1], f[i]) for f in F for i in range(4)]); ed = ed[(fg[ed].max(1) < .3) & (d[ed].max(1) > -.02)]; t = np.linspace(0, 1, 9)[:, None]; Dq = (d[ed[:, 0]] * (1 - t) + d[ed[:, 1]] * t).ravel(); Pq = (P[ed[:, 0]] * (1 - t[..., None]) + P[ed[:, 1]] * t[..., None]).reshape(-1, 2); box_ = [(lambda q: (q.min(0), q.max(0)))(Pq[np.abs(Dq - x) < .005]) for x in X_]
     M_ = gaussian_filter1d(np.array([(a + b) / 2 for a, b in box_]), 1., axis=0); half = gaussian_filter1d(np.array([(b - a) / 2 for a, b in box_]), 1., axis=0)          # the forearm ring by ring: half breadth towards the thumb and half depth, as they are and as they shall be
-    want = np.stack([np.interp(X_, (0, .02, .05, .10, .15, .20, .24), (30., 29.5, 29.5, 34, 40, 44, 46)), np.interp(X_, (0, .02, .05, .10, .15, .20, .24), (21.5, 21., 22.5, 30, 38, 43, 45))], 1) * 1e-3; g = np.clip(want / half, .8, 1.35); DBG.append((half, g)); on = ss(-.055, -.006, d) * ss(.300, .215, d) * (1 - fg); c = ax(d); g = 1 + (np.stack([np.interp(d, X_, g[:, 0]), np.interp(d, X_, g[:, 1])], 1) - 1) * on[:, None]; Q = c + (P - c) * g; V = V + e * (Q - P)[:, :1] + u * (Q - P)[:, 1:]
-    return dict(V=V, W=W, F=F, J=J, TL=TL, arm=arm)
-HANDK = .955; DBG = []
+    want = np.stack([np.interp(X_, (0, .02, .05, .10, .15, .20, .24), (30., 29.5, 29.5, 34, 40, 44, 46)), np.interp(X_, (0, .02, .05, .10, .15, .20, .24), (21.5, 21., 22.5, 30, 38, 43, 45))], 1) * 1e-3; g = np.clip(want / half, .8, 1.35); on = ss(-.055, -.006, d) * ss(.300, .215, d) * (1 - fg); c = ax(d); g = 1 + (np.stack([np.interp(d, X_, g[:, 0]), np.interp(d, X_, g[:, 1])], 1) - 1) * on[:, None]; Q = c + (P - c) * g; V = V + e * (Q - P)[:, :1] + u * (Q - P)[:, 1:]
+    u0 = unit(J['shoulder'] - J['elbow']); hi = (V - J['elbow']) @ u0 * UPLEN / np.linalg.norm(J['shoulder'] - J['elbow']) > HEM + .045; F = [f for f in F if not hi[f].all()]; ids = np.unique(F); back = np.full(len(V), -1); back[ids] = np.arange(len(ids))          # what the sleeve hides is left out
+    return dict(V=V[ids], W=W[ids], F=[[int(back[v]) for v in f] for f in F], J=J, TL=TL, arm=arm)
+HANDK, UPLEN, FOLEN, HEM = .955, .295, .255, .115
 
 # ---------------------------------------------------------------- the skeleton: every joint bends about its own axis, no further than a person's does
 CH = {i: [f'finger{i}-{j}' for j in (1, 2, 3)] for i in range(1, 6)}
@@ -145,7 +146,6 @@ def bend(V, N, W, Q, T):
 def bones(H, a): R, P = H.fk(a); Q = np.array([quat(R[b]) for b in FING]); Q *= np.where(Q[:, 3:] < 0, -1, 1); return Q, np.array([P[b] - R[b] @ H.J[b] for b in FING])
 
 # ---------------------------------------------------------------- the arm behind the hand: shoulder, elbow, wrist. cabin.js has the same reckoning (reach)
-UPLEN, FOLEN = .295, .255
 def reach(w, S, sg=1, out=0.):
     """The elbow for a wrist at w and a shoulder at S: it hangs down and a little outwards (sg 1: to the right), out: radians further out. Too far away, the shoulder comes along"""
     v = S - w; d = float(np.linalg.norm(v)); m = .985 * (UPLEN + FOLEN); S = w + v * min(1, m / d); d = min(d, m); u = (S - w) / d; t = (d * d + FOLEN ** 2 - UPLEN ** 2) / (2 * d); h = math.sqrt(max(FOLEN ** 2 - t * t, 0)); p = np.array([.25 * sg, -1, .10]); p = rot(u, -out * sg) @ unit(p - u * (p @ u)); return w + u * t + p * h, S
@@ -237,7 +237,7 @@ class Skin:
         h += on * (.0034 * np.exp(-((d - .010) / .0095) ** 2) * fw(128, 21) + .0012 * np.exp(-((d - .002) / .010) ** 2) * fw(2, 24)                                                          # ends of the two forearm bones
             + .0032 * l(.075, .150, .215, .262) * fw(34 - 60 * (d - .15), 24) - .0016 * l(.080, .150, .200, .250) * fw(70, 11) + .0016 * l(.05, .12, .20, .25) * fw(102, 17) - .0013 * l(.045, .10, .20, .245) * fw(136, 9) - .0015 * l(.03, .09, .20, .25) * fw(172, 10)          # muscles of the forearm and the furrows between them
             + .0010 * l(-.012, .004, .035, .095) * (fw(-78, 7) + .8 * fw(-55, 7)) + .0006 * l(-.01, .01, .03, .08) * (fw(72, 8) + fw(100, 8)))          # sinews at the wrist
-        h += .00055 * s.veins(P)
+        h += .00065 * s.veins(P)
         for i in CH:
             on = W[:, 1 + FING.index(CH[i][2])] > .5; u, v, k = s.nail(P, i); x, y, z = s.loc(P, CH[i][2]); m = ss(-.05, .35, k) * on * (z > 0); h -= m * (.0004 + .0006 * (1 - np.minimum(v * v, 1)))
         return h
@@ -256,7 +256,7 @@ class Skin:
         d, f, r = s.arm(P); noF = W[:, 1:16].sum(1) < .25; bk = ss(20, 62, f) * ss(160, 120, f)
         for q, (a, k) in enumerate(((-.0165, .45), (-.0128, .8), (-.0092, 1.), (-.0060, .7), (-.0030, .9), (.0004, .55), (.0040, .3))): x = d + wob * 2.2 - a - .004 * ((f - 90) / 60) ** 2 * (1 if q % 2 else .5) - .0012 * np.sin(f / 23 + q * 2.1); g = np.exp(-(x / (.00055 + .0002 * (q % 2))) ** 2) * bk * noF * k * (.55 + .5 * noise3(P, 130, 30 + q)); h -= .00036 * np.maximum(g, 0); li *= 1 - .10 * np.maximum(g, 0); re += .25 * np.maximum(g, 0)
         for a, k in ((-.002, 1.), (.006, .7)): g = np.exp(-((d + wob * 2 - a) / .0007) ** 2) * ss(-8, -35, f) * ss(-172, -150, f) * noF * k; h -= .00036 * g; li *= 1 - .16 * g; re += .3 * g
-        v = s.veins(P); h += .00030 * v; li *= 1 - .035 * v; re -= .55 * v
+        v = s.veins(P); h += .00034 * v; li *= 1 - .040 * v; re -= .70 * v
         # fields between fine lines, longer across the arm than along; larger where the skin is loose
         dor = ss(-.3, .3, back) * (W[:, 1:16].sum(1) < .5) + ss(-150, -120, f) * ss(-10, 20, f) * (d > .01); c = cells3(P @ np.stack([H.k * .8, H.n * .8, H.m * 1.25]).T, 620, 2); h += .000040 * c * (.35 + .65 * np.clip(dor, 0, 1)); li *= .975 + .035 * c
         # colour: no two spots alike, a few freckles, one mole
@@ -282,7 +282,7 @@ class Skin:
 rnd = noise3; SKIN = np.array([.440, .262, .178])
 
 # ---------------------------------------------------------------- the mesh: subdivided, shaped, flattened out, thinned to what the game can afford
-ATLAS = 512; TILES = 11; SLOPE = .35; HEM = .115          # the picture of the arm; the grain of the skin repeats TILES times across it; the T-shirt's sleeve ends HEM metres above the elbow
+ATLAS = 512; TILES = 11; SLOPE = .35          # the picture of the arm; the grain of the skin repeats TILES times across it; the T-shirt's sleeve ends HEM metres above the elbow (at the top of this file)
 def _obj(name, V, F, at={}):
     import bpy
     me = bpy.data.meshes.new(name); me.from_pydata(np.asarray(V).tolist(), [], [list(map(int, f)) for f in F]); [me.attributes.new(k, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.asarray(a, 'f4').ravel()) for k, a in at.items()]; ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
@@ -298,7 +298,7 @@ def unwrap(H, eye):
     """Four sheets: the back of the hand with the outsides of the fingers, the side of the forearm that the driver sees (eye: where from, in the forearm's own frame), and the other side of both, small. uv of every corner, in shares of the picture"""
     import bpy, cv2
     V, F = H.V, H.F; Nf = np.array([unit(np.cross(V[f[2]] - V[f[0]], V[f[3]] - V[f[1]])) for f in F]); Nf *= np.sign((Nf * (np.array([V[f].mean(0) for f in F]) - V.mean(0))).sum()); Wf = np.array([H.W[f].mean(0) for f in F]); cf = np.array([V[f].mean(0) for f in F]); d = cf @ H.arm; S = Skin(H); fa = d > -.004; fa &= Wf[:, 1:16].sum(1) < .05
-    pl = np.array([H.n if q[1:16].max() < .5 else H.pal[FING[q[1:16].argmax()]] for q in Wf]); fing = Wf[:, 1:16].sum(1) > .5; s = (Nf * pl).sum(1); s -= .32 * fing + .22 * (Wf[:, 1:4].sum(1) > .5); s -= .55 * ss(-.005, .025, cf @ H.k) * (Wf[:, 4:16].sum(1) < .5); ed = {}          # the seam stays where the driver does not look
+    pl = np.array([H.n if q[1:16].max() < .5 else H.pal[FING[q[1:16].argmax()]] for q in Wf]); fing = Wf[:, 1:16].sum(1) > .5; s = (Nf * pl).sum(1); th = Wf[:, 2:4].sum(1) > .5; s -= .32 * fing + .22 * (Wf[:, 1:4].sum(1) > .5) - .32 * th; s -= .55 * ss(-.005, .025, cf @ H.k) * (Wf[:, 4:16].sum(1) < .5); ed = {}          # the seam stays where the driver does not look
     _, f, _ = S.arm(cf); fe = np.degrees(math.atan2(eye @ S.fu, eye @ S.fe)); s = np.where(fa, ss(80, 110, np.abs((f - fe + 180) % 360 - 180)) - .5, s)
     for i, g in enumerate(F):
         for a, b in zip(g, g[1:] + g[:1]): ed.setdefault((min(a, b), max(a, b)), []).append(i)
@@ -306,7 +306,7 @@ def unwrap(H, eye):
     for _ in range(6): s = np.array([.5 * s[i] + .5 * np.mean(s[nb[i]]) if nb[i] else s[i] for i in range(len(F))])
     side = s > 0
     for _ in range(12): side = np.array([(np.mean(side[nb[i]]) > .5) if nb[i] and np.mean(side[nb[i]]) != .5 else side[i] for i in range(len(F))])
-    lab = side * 1 + fa * 2             # 0 back of the hand, 1 inside of the hand, 2 forearm as seen, 3 the rest of it
+    lab = side * 1 + fa * 2; far = fa & ~side & (d > .185)            # 0 back of the hand, 1 inside of the hand, 2 forearm as seen, 3 its other side, 4 elbow and upper arm, 5 the thumb
     for want in (1, 0, 3, 2, 1, 0):          # one piece each
         seen = np.zeros(len(F), bool); best = []
         for i in np.flatnonzero(lab == want):
@@ -316,25 +316,27 @@ def unwrap(H, eye):
                 j = st.pop(); comp.append(j); [(seen.__setitem__(k, True), st.append(k)) for k in nb[j] if lab[k] == want and not seen[k]]
             if len(comp) > len(best): lab[best] = want ^ 1; best = comp
             else: lab[comp] = want ^ 1
-    UV = [None] * len(F); BIG = {0: 1., 1: .5, 2: .62, 3: .24}
-    for want in range(4):
+    lab[(lab == 2) & far] = 4; lab[(lab == 0) & th] = 5; UV = [None] * len(F); BIG = {0: 1., 1: .45, 2: .70, 3: .22, 4: .24, 5: 1.12}
+    for want in range(6):
         ids = np.flatnonzero(lab == want); ob = _obj('u', V, [F[i] for i in ids]); bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); ob.data.uv_layers.new(name='u'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0); bpy.ops.object.mode_set(mode='OBJECT')
         U = np.zeros(len(ob.data.loops) * 2, 'f4'); ob.data.uv_layers['u'].data.foreach_get('uv', U); U = U.reshape(-1, 4, 2).astype(float); q = V[np.array([F[i] for i in ids])]; a3 = np.linalg.norm(np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1]), axis=1).sum(); e1, e2 = U[:, 2] - U[:, 0], U[:, 3] - U[:, 1]; k = math.sqrt(a3 / np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum()); mid = U.mean((0, 1))
         for i, u in zip(ids, U): UV[i] = (u - mid) * k * BIG[want]            # metres now, the unseen sides smaller
         bpy.data.objects.remove(ob)
-    def laid(k):            # points a metre: does it all fit?
-        full = np.zeros((ATLAS, ATLAS), 'u1'); full[:2] = full[-2:] = full[:, :2] = full[:, -2:] = 1; out = {}
-        for want in (0, 2, 1, 3):
+    n2 = ATLAS // 2
+    def laid(k):            # points a metre: does it all fit? Tried at half the size
+        k = k / 2
+        full = np.zeros((n2, n2), 'u1'); full[:2] = full[-2:] = full[:, :2] = full[:, -2:] = 1; out = {}
+        for want in (0, 2, 5, 1, 4, 3):
             ids = np.flatnonzero(lab == want); Q = np.array([UV[i] for i in ids]); fit = None
             for a in np.linspace(0, 2 * math.pi, 24 if want else 48, endpoint=False):
                 c, z = math.cos(a), math.sin(a); T = Q @ np.array([[c, -z], [z, c]]); o = T.min((0, 1)); m = np.ptp(T.reshape(-1, 2), 0) * k + 3
-                if m.max() > ATLAS - 5: continue
+                if m.max() > n2 - 5: continue
                 im = np.zeros((int(m[1]) + 2, int(m[0]) + 2), 'u1'); [cv2.fillPoly(im, [np.round((q - o) * k + 1).astype(int)], 1) for q in T]; im = cv2.dilate(im, np.ones((3, 3), 'u1')); r = cv2.matchTemplate(full.astype('f4'), im.astype('f4'), cv2.TM_CCORR); ys, xs = np.nonzero(r < .5)
                 if len(ys):         # the place that leaves the most room: furthest into a corner
-                    j = int(np.argmin(ys + xs * 1.)); sc = (ys[j] + im.shape[0]) * (xs[j] + im.shape[1])
+                    e_ = np.maximum(ys + im.shape[0], xs + im.shape[1]) + .15 * (ys + xs + sum(im.shape)); j = int(np.argmin(e_)); sc = e_[j]
                     if fit is None or sc < fit[0]: fit = (sc, T, o, xs[j], ys[j], im)
             if fit is None: return None
-            _, T, o, x, y, im = fit; full[y:y + im.shape[0], x:x + im.shape[1]] |= im; full = full; out.update({i: ((q - o) * k + 1 + [x, y]) / ATLAS for i, q in zip(ids, T)})
+            _, T, o, x, y, im = fit; full[y:y + im.shape[0], x:x + im.shape[1]] |= im; full = full; out.update({i: ((q - o) * k + 1 + [x, y]) / n2 for i, q in zip(ids, T)})
         return out
     lo, hi = 1000., 3600.
     for _ in range(7):
@@ -351,8 +353,8 @@ def build(H, uv, wide, pose, A, tris, seen):
     U = np.concatenate(U); tri = np.arange(len(U)).reshape(-1, 4)[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3); L = np.concatenate([np.array(f) for f in Fq]); Ft = L[tri]; N = normals(X, Ft)
     if (N * (X - X.mean(0))).sum() < 0: N = -N; Ft = Ft[:, ::-1]; tri = tri[:, ::-1]
     S = Skin(H); X = X + N * S.shape(X, N, Wt)[:, None]; N = normals(X, Ft); w, tw, up = Arm.shares(H, X); palm = np.maximum(w, Wt[:, 1:16].sum(1)); B = A.place(H.lbs(pose, X, Wt), palm); NB = normals(B, Ft)
-    u0 = unit(H.J['shoulder'] - H.J['elbow']); keep = ((X - H.J['elbow']) @ u0 * UPLEN / np.linalg.norm(H.J['shoulder'] - H.J['elbow']) < HEM + .03); ok = keep[Ft].all(1); lone = np.repeat(np.array(H.lab), 8)
-    x3 = np.stack([palm, tw, up], 1); at = {'b': B, 'n': NB, 'r': X, 'x': x3, 'o': N}; nw = 6; at.update({f'w{i}': Wt[:, 3 * i:3 * i + 3] for i in range(nw)}); cc = B * 0.4 + X * .6; ob = _obj('d', B, Ft[ok], at); ob.data.uv_layers.new(name='u').data.foreach_set('uv', U[tri[ok]].astype('f4').ravel()); g = ob.vertex_groups.new(name='s'); v = seen(B, NB, Wt, X); [g.add([i], float(1 - .85 * x), 'REPLACE') for i, x in enumerate(v)]
+    ok = np.ones(len(Ft), bool)
+    x3 = np.stack([palm, tw, up], 1); at = {'b': B, 'n': NB, 'r': X, 'x': x3, 'o': N}; nw = 6; at.update({f'w{i}': Wt[:, 3 * i:3 * i + 3] for i in range(nw)}); ob = _obj('d', B, Ft[ok], at); ob.data.uv_layers.new(name='u').data.foreach_set('uv', U[tri[ok]].astype('f4').ravel()); g = ob.vertex_groups.new(name='s'); v = seen(B, NB, Wt, X); [g.add([i], float(1 - .85 * x), 'REPLACE') for i, x in enumerate(v)]
     md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = tris / ok.sum(); md.vertex_group = 's'; md.vertex_group_factor = 1.
     for _ in range(4): _, Q, L2, U2, T2 = _read(ob, at); md.ratio *= min(1, (tris / len(T2)) ** 1.0)
     bpy.data.objects.remove(ob); F = L2[T2]; key = np.round(np.c_[L2, U2 * 1e5]).astype(np.int64); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = L2[fi]; W = np.clip(np.concatenate([Q[f'w{i}'] for i in range(nw)], 1), 0, 1); x3 = np.clip(Q['x'], 0, 1)
