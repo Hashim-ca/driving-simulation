@@ -35,13 +35,12 @@ class Shell:
     L, FA, RA, FR, RR = 2.20, 1.2605, -1.1895, .341, .362      # half length, axles, tyre radii (src/car.js)
     def __init__(s):
         c = _crv
-        # flank of the slim shell: half width at the shoulder line, height of that line, how it leans in above, how it tucks in below
+        # flank of the slim shell: half width at the shoulder line (at the doors it must stay outside .765: the panels inside reach to .757), height of that line, how it leans in above, how it tucks in below
         s.wm = c((2.3, .800), (1.75, .850), (1.26, .866), (.75, .830), (.25, .808), (-.25, .810), (-.70, .854), (-1.19, .905), (-1.65, .885), (-2.0, .850), (-2.3, .815), g=.13)
         s.hs = c((2.3, .560), (1.6, .610), (1.26, .640), (.6, .690), (-.2, .725), (-.8, .752), (-1.4, .745), (-1.9, .690), (-2.3, .665), g=.2)
         s.up = c((2.3, .10), (1.26, .16), (.5, .20), (-.3, .22), (-1.19, .14), (-1.7, .16), (-2.3, .20)); s.up2 = c((2.3, .9), (1.26, 1.3), (.4, 1.4), (-.5, 1.5), (-1.19, 1.5), (-1.8, 2.0), (-2.3, 2.6))
-        s.dn = c((2.3, .02), (1.26, .02), (.75, .075), (.2, .100), (-.3, .100), (-.68, .065), (-1.19, .012), (-1.8, .10), (-2.3, .22))
-        s.ks = c((2.3, .10), (1.26, .08), (.7, .024), (0, .012), (-.6, .014), (-1.19, .035), (-1.8, .05), (-2.3, .08))
-        s.sc = c((1.0, 0), (.75, .008), (.3, .018), (-.2, .028), (-.55, .030), (-.80, .010), (-1.0, 0), g=.09)      # hollow in the door
+        s.dn = c((2.3, .02), (1.26, .02), (.75, .070), (.2, .090), (-.3, .090), (-.68, .060), (-1.19, .012), (-1.8, .10), (-2.3, .22))
+        s.ks = c((2.3, .10), (1.26, .08), (.7, .050), (0, .040), (-.6, .040), (-1.19, .035), (-1.8, .05), (-2.3, .08))
         # top skin of bonnet, wings, haunches and deck: centre height, crest height, crest position, width of the valley
         s.tc = c((2.35, .430), (2.05, .512), (1.7, .604), (1.4, .684), (1.15, .755), (.95, .805), (.6, .845), (-.5, .855), (-1.2, .845), (-1.7, .800), (-1.90, .798), (-2.04, .820), (-2.16, .856), (-2.25, .880), (-2.35, .900), g=.05)
         s.hc = c((2.35, .500), (2.10, .585), (1.85, .695), (1.60, .806), (1.35, .860), (1.12, .858), (.8, .824), (.3, .826), (-.3, .850), (-.8, .908), (-1.19, .950), (-1.5, .934), (-1.80, .884), (-2.00, .852), (-2.14, .852), (-2.25, .874), (-2.35, .895), g=.07)
@@ -57,7 +56,7 @@ class Shell:
         s.arch = ((s.FA, s.FR, .402), (s.RA, s.RR, .419))                                  # centre and radius of the holes in the shell; the arches cover their edges
         s.eye = (.632, .606, .121)                                                          # headlamp tube: x, height at its mouth, radius
     def W(s, f, h):
-        t = h - s.hs(f); k = s.ks(f); u, d = _pos(t, k), _pos(-t, k); x = s.wm(f) - s.up(f) * u - s.up2(f) * u * u - s.dn(f) * d - s.sc(f) * np.exp(-((h - .470 - .10 * (-.2 - f)) / .125) ** 2)
+        t = h - s.hs(f); k = s.ks(f); u, d = _pos(t, k), _pos(-t, k); x = s.wm(f) - s.up(f) * u - s.up2(f) * u * u - s.dn(f) * d
         return x - .235 * _ss((-1.42 - f) / .13) * _ss((.520 - h) / .075)                   # behind the rear wheels the tail is slim, so that the tyres stand free
     def T(s, x, f):
         c, H, X = s.tc(f), s.hc(f), s.xc(f); t = x / X; v = np.clip(t, 0, 1); S = v ** 3 * (10 - 15 * v + 6 * v * v); o = np.maximum(t - 1, 0); return c + (H - c) * S - s.dr(f) * 9 * o * o
@@ -208,7 +207,7 @@ def _sheet(m, part, P, col, out=None, two=False, closed=False):
 
 # ---------------------------------------------------------------- wheels
 WX = (.815, .791)      # middle of the tyres: track 1,630 and 1,582 mm. main.js cuts the wheels out at these places (HUBX)
-CANDY, NIGHT, IRON = np.array([1, 1, 1, 1.]), lin('#0b0b0c'), lin('#a4a7aa')      # candy: lacquer over metal in the colour the game gives the rims; night: gloss black
+CANDY, NIGHT, IRON = np.array([1, 1, 1, 1.]), lin('#0b0b0c'), lin('#b7babd')      # candy: lacquer over metal in the colour the game gives the rims; night: gloss black
 def rim(r, w, deep, disc, n=42, part='wheels'):
     """A concave aero rim: the face starts at a slim black lip and falls to the hub like a bowl. Five broad leaves in candy, each with a fold down its middle and black edges, and leaning
     windows between them through which the clamp shows. The tyre: w wide at its bulge, a flat tread with round shoulders, a low wall. Grooves, sipes and marks are drawn by the shader (look.js: LKTYRE),
@@ -224,7 +223,7 @@ def rim(r, w, deep, disc, n=42, part='wheels'):
     m.tris(part, [[(xd + .0008, D * q * math.sin(t) + .0056 * math.sin(b), D * q * math.cos(t) + .0056 * math.cos(b)) for b in (0, 2.09, 4.19)] for j, q in enumerate((.66, .77, .88)) for t in (i * 2 * math.pi / 16 + j * .13 for i in range(16))], dim(IRON, .10), 0)
     Rb = R - .017; bowl = lambda q: f0 - .006 - (deep - .030) * np.clip((1 - q) / .84, 0, 1) ** 1.15; P3 = lambda q, a, dx=0.: np.stack([bowl(q) - dx, q * Rb * np.sin(a), q * Rb * np.cos(a)], -1)
     for i in range(5):
-        q = np.linspace(.15, 1.0, 9); a = i * 2 * math.pi / 5 + .42 * q ** 1.4; half = np.interp(q, [.15, .38, .62, .90, 1.0], [.628, .490, .415, .450, .628]); u = np.array([0, .4, .78, .7801, 1.]); fold = np.interp(q, [.15, .4, .9, 1.0], [.0, .016, .018, .0])
+        q = np.linspace(.15, 1.0, 9); a = i * 2 * math.pi / 5 + .42 * q ** 1.4; half = np.interp(q, [.15, .38, .62, .90, 1.0], [.628, .462, .385, .425, .628]); u = np.array([0, .4, .78, .7801, 1.]); fold = np.interp(q, [.15, .4, .9, 1.0], [.0, .016, .018, .0])
         for e in (-1, 1):
             S_ = np.stack([P3(q, a + e * half * t, fold * t ** .8) for t in u], 1); _sheet(m, part, S_[:, :3], CANDY, out=(1., 0, 0)); _sheet(m, part, S_[:, 3:], NIGHT, out=(1., 0, 0)); ed = S_[:, -1]; bk = ed - np.stack([np.interp(q, [.15, .4, .9, 1.], [.004, .020, .016, .004]), 0 * q, 0 * q], 1); o_ = np.stack([0 * q, e * np.cos(a + e * half), -e * np.sin(a + e * half)], -1); _sheet(m, part, np.stack([ed, bk], 1), NIGHT, out=np.stack([o_, o_], 1))
     x0 = float(bowl(np.array(.17))); c1 = CANDY; lathe(m, part, [(x0 - .030, Rb * .20), (x0 - .002, Rb * .195), (x0 + .003, Rb * .180), (x0 + .003, Rb * .125), (x0 + .010, Rb * .115), (x0 + .010, Rb * .020), (x0 + .009, 0)], 32, [dim(c1, .6), c1, c1, NIGHT, NIGHT, NIGHT], smooth=35)
@@ -232,8 +231,8 @@ def rim(r, w, deep, disc, n=42, part='wheels'):
     return m, xd
 def coupe_caliper(r, disc, a0, xd):
     """Clamp over the disc edge; it does not turn with the wheel (part 'caliper')."""
-    m = Mesh(); D = r * disc; A = np.linspace(a0 - .46, a0 + .46, 10); ring_ = lambda q: [(q * math.sin(t), q * math.cos(t)) for t in A]
-    P = rnd(ring_(D * 1.08) + ring_(D * .70)[::-1], .012, 2); extrude(m, 'caliper', P, xd - .057, xd + .010, CALIPER, 25); P = rnd(ring_(D * 1.0) + ring_(D * .78)[::-1], .014, 2); extrude(m, 'caliper', P, xd + .008, xd + .018, CALIPER, 25); return m
+    m = Mesh(); D = r * disc; A = np.linspace(a0 - .54, a0 + .54, 11); ring_ = lambda q: [(q * math.sin(t), q * math.cos(t)) for t in A]
+    P = rnd(ring_(D * 1.10) + ring_(D * .66)[::-1], .012, 2); extrude(m, 'caliper', P, xd - .057, xd + .010, CALIPER, 25); P = rnd(ring_(D * 1.0) + ring_(D * .78)[::-1], .014, 2); extrude(m, 'caliper', P, xd + .008, xd + .018, CALIPER, 25); return m
 
 # ---------------------------------------------------------------- lamps: an eclipse
 def eclipse(m, xf, R, side, front):
@@ -385,7 +384,7 @@ def coupe(quick=False):
     k2 = Mesh(); both(k2, m); s.m = m = k2; loose(m, k); plate(m, float(k.ring(np.array([[SE, .450]]))[0, 1]) + .022, .450, -1, '0SFA000', -8, 2)
     if not quick: coupe_cabin(s, m)
     for a, x, r, w, ds, ca in ((k.FA, WX[0], k.FR, .255, .60, -1.25), (k.RA, WX[1], k.RR, .315, .55, 1.25)):
-        W, xd = rim(r, w, (.078, .098)[r == k.RR], ds)
+        W, xd = rim(r, w, (.070, .086)[r == k.RR], ds)
         W.p = {q: [(P, N, np.concatenate([C[..., :3], np.where(C[..., 3:] > .5, 1, np.where(np.abs(C[..., :3] / np.maximum(NIGHT[:3], 1e-9) - 1).max(-1, keepdims=True) < .3, 0, 51 / 255))], -1)) for P, N, C in L] for q, L in W.p.items()}      # alpha tells the shader: 1 the rim's colour, 0 black lacquer, .2 rubber, iron and bare metal
         W2 = Mesh(); W2.merge(W); W2.merge(coupe_caliper(r, ds, ca, xd)); both(m, (lambda o: (o.merge(W2, shift((x, a, r))), o)[1])(Mesh()))
     return m
@@ -397,11 +396,11 @@ def loose(m, k):
     """What there is only one of: the wiper"""
     T = np.linspace(0, 1, 9); P = k.top(np.stack([-.50 + .74 * T, 1.020 - .055 * np.sin(np.pi * T) + .035 * T], 1)); N = k.N(P); tube(m, 'matte', P + N * .012, .0055, BLACK, 4, False); tube(m, 'matte', [P[0] + N[0] * .004 + [.02, .045, 0], P[2] + N[2] * .028, P[5] + N[5] * .020], [.010, .008, .005], BLACK, 5, False)
 def dust(m):
-    """A dry film of road dust low on the paint, thicker behind the wheels, in clouds: the paint gives way to the colour of the road (alpha below 1), never by much."""
+    """A dry film of road dust low on the paint, thicker behind the wheels, in clouds: the paint gives way to the colour of the road (alpha below 1), never by much. The shader starts to see it at .9 (look.js: lkPaint), so more than a sixth would stand out as a brown patch with an edge."""
     rg = np.random.default_rng(5); K = rg.normal(size=(9, 3)) * [5, 5, 9]; ph = rg.uniform(0, 6.28, 9)
     for i, (P, N, C) in enumerate(m.p['gloss']):
         paint = C[..., 3] > .99; x, f, h = np.abs(P[..., 0]), P[..., 1], P[..., 2]; n = np.mean(np.sin(P @ K.T + ph), -1) * 1.4 + .5; near = np.maximum.reduce([np.exp(-((f - a + .55) / .30) ** 2) for a in (Shell.FA, Shell.RA)])
-        k = paint * _ss((.30 + .22 * near + .12 * np.clip(n, 0, 1) - h) / .26) * (.55 + .45 * np.clip(n, 0, 1)) * (np.abs(f) < 2.05); C = C.copy(); C[..., 3] = np.where(paint, 1 - .27 * k, C[..., 3]); C[..., :3] *= 1 - k[..., None] * (1 - np.array([.80, .72, .62])); m.p['gloss'][i] = (P, N, C)
+        k = paint * _ss((.33 + .16 * near + .04 * np.clip(n, 0, 1) - h) / .30) * (.75 + .25 * np.clip(n, 0, 1)) * (np.abs(f) < 2.05); C = C.copy(); C[..., 3] = np.where(paint, 1 - .155 * k, C[..., 3]); C[..., :3] *= 1 - k[..., None] * (1 - np.array([.80, .72, .62])); m.p['gloss'][i] = (P, N, C)
 def wing(m, k):
     """A big wing, one slim blade with a gentle bow, hung from above on two necks that slide in and out of the deck; small plain side plates. It moves in the game (main.js: spoiler):
     'neck' goes up and down, 'blade' with it and about the pins at the ends of the necks. Drawn here as it stands at speed; the lamp in its rear edge is marked by its alpha (look.js)."""
@@ -463,7 +462,7 @@ def coupe_cabin(s, m):
     # console, doors, seats, driver
     extrude(m, mt, rnd([(.44, .24), (.44, .690), (.30, .640), (.05, .520), (-.42, .515), (-.66, .56), (-.70, .24)], .05, 4), -.105, .105, md, 40); cbox(m, g, (0, .16, .592), (.150, .22, .008), INK, .003, rot('x', 26, (0, .16, .592))); cbox(m, mt, (0, -.02, .545), (.030, .055, .050), al, .012)
     for s_ in (-1, 1):
-        cbox(m, mt, (s_ * .765, .02, .545), (.030, 1.40, .60), dk, .008); cbox(m, mt, (s_ * .765, .78, .480), (.030, .14, .47), dk, 0); cbox(m, mt, (s_ * .725, -.16, .600), (.075, .70, .050), md, .015); cbox(m, mt, (s_ * .748, .10, .745), (.010, .62, .012), al, .003); two('lamps', [[(s_ * .7485, .42, .726), (s_ * .7485, -.30, .726), (s_ * .7485, -.30, .7235), (s_ * .7485, .42, .7235)]], lin('#ff9a62'))
+        cbox(m, mt, (s_ * .743, .02, .545), (.028, 1.40, .60), dk, .008); cbox(m, mt, (s_ * .743, .78, .480), (.028, .14, .47), dk, 0); cbox(m, mt, (s_ * .725, -.16, .600), (.075, .70, .050), md, .015); cbox(m, mt, (s_ * .748, .10, .745), (.010, .62, .012), al, .003); two('lamps', [[(s_ * .7485, .42, .726), (s_ * .7485, -.30, .726), (s_ * .7485, -.30, .7235), (s_ * .7485, .42, .7235)]], lin('#ff9a62'))
         coupe_seat(m, (s_ * .36, -.42, .400), lambda P: P)
         blob(m, mt, (s_ * .30, -1.02, .50), (.44, .42, .14), dk, .4, 12, 6); blob(m, mt, (s_ * .28, -1.24, .72), (.40, .12, .44), md, .4, 12, 6, rot('x', 20, (0, -1.24, .72)))
     cbox(m, mt, (0, -1.45, .905), (1.02, .34, .02), dk, .01); cbox(m, g, (0, -.02, 1.150), (.215, .022, .046), INK, .010)
@@ -471,7 +470,7 @@ def coupe_cabin(s, m):
 def main():
     quick = 'QUICK' in os.environ; m = coupe(quick)
     if not quick:
-        W = Mesh(); W.p['wheels'] = [(P + [0, 0, 9.], N, C) for P, N, C in m.p['wheels']]; bake(W, .75, rays=40, reach=.10, even=True); bake(m, .7, rays=40, reach=.55, skip=('glass', 'wheels', 'lamps', 'brake', 'third', 'needle0', 'needle1', 'needle2')); m.p['wheels'] = [(P - [0, 0, 9.], N, C) for P, N, C in W.p['wheels']]
+        W = Mesh(); W.p['wheels'] = [(P + [0, 0, 9.], N, C) for P, N, C in m.p['wheels']]; bake(W, .75, rays=40, reach=.10, even=True); bake(m, .7, rays=40, reach=.55, skip=('glass', 'wheels', 'caliper', 'lamps', 'brake', 'third', 'needle0', 'needle1', 'needle2')); m.p['wheels'] = [(P - [0, 0, 9.], N, C) for P, N, C in W.p['wheels']]
     dust(m); m.p['blade'] = [(P, N, C * [1, 1, 1, 0] + [0, 0, 0, 51 / 255]) for P, N, C in m.p['blade']]; m.p['blade'].extend((P, N, C * [1, 1, 1, 0] + [0, 0, 0, 26 / 255]) for P, N, C in m.p.pop('third')); os.makedirs(cars.OUT, exist_ok=True)      # the wing in satin: lacquered it was a white bar of sky across the black car
     write(m, os.path.join(cars.OUT, 'coupe.glb'), order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'blade', 'neck', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('gloss', 'blade', 'neck'), grain=8192)      # the player's paint is looked at closely: full normals
 if __name__ == '__main__': main()

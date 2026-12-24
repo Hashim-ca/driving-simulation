@@ -214,7 +214,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     n.ui = gain(.5, n.sum); n.car = gain(1, n.sum);
     n.wlp = filt('lowpass', 18000, .4, null); n.wg = gain(1, n.sum); n.wlp.connect(n.wg); n.world = gain(1.7, n.wlp); n.wf = par(n.wlp.frequency, 18000); n.wl = par(n.wg.gain, 1);
     // street reverb: a few slaps between facades about 25 m apart, then a short diffuse tail
-    const sr = A.sampleRate, L = Math.round(sr * .85), ir = A.createBuffer(2, L, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / sr; lp += (rn() - lp) * lerp(.55, .12, Math.min(1, t / .5)); d[i] = lp * Math.exp(-t / .17) * Math.min(1, t / .03) * .5; } [[.031, .5], [.047, .4], [.074, .55], [.098, .3], [.149, .34], [.222, .2]].forEach(([t, g], k) => { const i0 = Math.round((t + c * .0061 * (k % 2 ? 1 : -1)) * sr); for (let i = 0; i < sr * .004; i++) d[i0 + i] += g * rn() * Math.exp(-i / sr / .0012); }); }
+    const sr = A.sampleRate, L = Math.round(sr * .6), ir = A.createBuffer(2, L, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / sr; lp += (rn() - lp) * lerp(.55, .12, Math.min(1, t / .5)); d[i] = lp * Math.exp(-t / .17) * Math.min(1, t / .03) * .5; } [[.031, .5], [.047, .4], [.074, .55], [.098, .3], [.149, .34], [.222, .2]].forEach(([t, g], k) => { const i0 = Math.round((t + c * .0061 * (k % 2 ? 1 : -1)) * sr); for (let i = 0; i < sr * .004; i++) d[i0 + i] += g * rn() * Math.exp(-i / sr / .0012); }); }
     const cvl = A.createConvolver(); cvl.normalize = true; cvl.buffer = ir; n.rev = gain(1, cvl); const rg = gain(.5, n.wlp); cvl.connect(rg); n.rg = par(rg.gain, .5);
 
     // shared noise
@@ -289,9 +289,9 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       me.lq = (me.lq || 0) + (ld - (me.lq || 0)) * Math.min(1, dt * 16); const lq = me.lq, idle = 1 - mix(rpm, 950, 1500), pull = Math.max(Math.pow(lq, .6), idle * .8); // idling is a light load, not a closed throttle on the move
       if (drv && n.six.run(rpm)) {
         const share = (list, k0, amt) => { let i = 0; while (i < list.length - 2 && rpm > list[i + 1]) i++; const x = clamp(Math.log(rpm / list[i]) / Math.log(list[i + 1] / list[i]), 0, 1); for (let k = 0; k < list.length; k++) set(n.six.v[k0 + k].w, amt * (k === i ? 1 - x : k === i + 1 ? x : 0), .025); };
-        share(ON, 0, pull); share(OFF, 4, (1 - pull) * .7);
+        share(ON, 0, pull); share(OFF, 4, (1 - pull) * (.34 + .36 * mix(rpm, 1500, 4500)));
         // loudness climbs all the way to the red line, and with the pedal: that is what makes one want to pull through
-        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-19 + 2.5 * idle + 6 * re + lq * (3 + 8 * re)) / 20) * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
+        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-19 + 2.5 * idle + 6 * re + lq * (5 + 6 * re)) / 20) * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
         const dr = .16 + lq * (.16 + .44 * hi); set(n.exP, dr, .04); set(n.exQ, .30 / Math.pow(dr, .72), .04); // the harder it works the more it overdrives, at about the same loudness
         set(n.exF, (E.inside ? .40 : E.front ? .6 : 1) * (cut ? .35 : 1) * (1900 + 1500 * hi + lq * (2600 + 5200 * hi)), cut ? .01 : .04);
         const howl = Math.pow(mix(rpm, 1800, 6600), 1.2) * Math.pow(lq, 1.2); set(n.inV, howl * .85 * (E.inside ? 1.15 : 1) * (cut ? .15 : 1), cut ? .008 : .05); set(n.inF, 300 + 430 * mix(rpm, 2300, 7200), .05);
@@ -299,8 +299,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       // the street answers: how far the walls are on each side, one look every few frames
       if (car && W && W.near) { const i = me.look = ((me.look || 0) + 1) % 12; if (i === 0 || i === 6) n.wall[i ? 1 : 0].d = facade(px, pz, i ? Math.cos(yaw) : -Math.cos(yaw), i ? -Math.sin(yaw) : Math.sin(yaw)); for (const q of n.wall) { const near = 1 - mix(q.d, 7, 34); set(q.g, near * (.50 + .20 * near) * (E.inside ? .22 : 1), .25); if (q.d < 40) set(q.t, clamp(q.d * 2 / 343, .012, .24), .35); } me.narrow = 2 - mix(n.wall[0].d, 7, 34) - mix(n.wall[1].d, 7, 34); }
       // turbo: a motor on the shaft spins it up in well under a second, and it coasts down slower than the boost goes
-      const bo = drv && car ? car.boost || 0 : 0, was = me.tb || 0, goal = Math.max(bo, drv ? .30 * hi : 0); me.tb = was + (goal - was) * Math.min(1, dt * (goal > was ? 9 : 1.6)); const up = Math.max(clamp((me.tb - was) / Math.max(dt, .004) * .5, 0, 1), drv && car && ld > .5 ? .8 * (car.lag || 0) : 0);
-      n.turbo.set(me.tb > .12 ? (.0070 * me.tb * me.tb + .0110 * up) * (E.inside ? 1.6 : 1) : 0, 480 + me.tb * 1600, .06); set(n.spool.g, (.020 * bo * bo + .014 * up) * tin, .06); set(n.spool.f, 1300 + me.tb * 2600, .06);
+      const bo = drv && car ? car.boost || 0 : 0, was = me.tb || 0, goal = Math.max(bo * (.62 + .38 * hi), drv ? .30 * hi : 0); me.tb = was + (goal - was) * Math.min(1, dt * (goal > was ? 9 : 1.6)); const up = Math.max(clamp((me.tb - was) / Math.max(dt, .004) * .5, 0, 1), drv && car && ld > .5 ? .8 * (car.lag || 0) : 0);
+      n.turbo.set(me.tb > .12 ? (.0030 * me.tb * me.tb + .0110 * up) * (1 + .3 * hunt) * (E.inside ? 1.6 : 1) : 0, (480 + me.tb * 1600) * (1 + .004 * hunt), .06); set(n.spool.g, (.020 * bo * bo + .014 * up) * tin, .06); set(n.spool.f, 1300 + me.tb * 2600, .06);
       // gearbox: the motor in it sings with the revs, the gears with the road, clearest when the engine is quiet
       const hy = drv && car && car.hyb && v > .4 ? car.hyb : 0; n.motor.set(Math.abs(hy) > .04 ? (hy > 0 ? .020 : .040) * Math.abs(hy) * (E.inside ? 1.5 : 1) : 0, Math.max(60, rpm / 60 * 16), .05);
       n.gear.set(drv ? mix(v, 1, 9) * (1 - .5 * mix(v, 18, 40)) * (.0022 + .0058 * mix(-(car ? car.accel || 0 : 0), .4, 3)) * (E.inside ? 1.6 : 1) * (1 + .25 * hunt) : 0, Math.max(40, v * 47), .07);
