@@ -104,5 +104,23 @@
    0.38
   ],
   "tiny": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAACQBACdASoSACAAPrVQoUwnJKMiKAqo4BaJYwC7ITNEx/uF0iNwiUJdm4nGYAAA/ALIGB1qImeCqRQ6YNIdDSuSO2M0ftIe78DK/W5CzhFJS7cjFPeN99CygSVYphIp0W6BUea4w0gTrHwcy5bn366lvSEGMQPpuLCghWLmcTjKVKNeSdnSrdjBKRNnt4zyC9tpauGMxHABFtAqPJ4mSoYCSkXOd3E4mib2IAAA"
+ },
+ {
+  "id": "oracle-park",
+  "file": "oracle-park.webp",
+  "place": "Oracle Park",
+  "focus": [
+   0.9,
+   0.55
+  ],
+  "w": 1080,
+  "h": 1920,
+  "kb": 125,
+  "front": "oracle-park_front.webp",
+  "sky": [
+   0.08,
+   0.31
+  ],
+  "tiny": "data:image/webp;base64,UklGRtIAAABXRUJQVlA4IMYAAABwBgCdASoSACAAPrVOo0unJCMhqAqo4BaJZACdMoR+HvgE6B7yWbhVj6n23aIF8kV94nV9dR9qCuoHl2AA/t6qXH7dEZP1FZ0sR7sP65bMLbrsfiEMV8l51ox/KeZg/Fx1mt+Uif0x0qvyJgshBKS1HCsd8wZ5c2tg9gX9cXJWJ+EVgQRK1Pu0di4iDceQBQBrwpGwb6NdMzxiQ3OtP6oLP4RZIrBTIS8wGMdgli4qlxGUXB9meWAyinSCrchrxYGJT/IAAAA="
  }
 ]
