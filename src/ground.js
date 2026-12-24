@@ -595,8 +595,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       vec2 e = vec2((fract(st.x + 0.5) - 0.5) * 3.7 + b.b * 0.10 + c.r * 0.05 - 0.075, (fract(st.y) - 0.3 - 0.4 * h.x) * 8.5 + b.r * 1.1 + c.g * 0.07 - 0.585), tar = step(vec2(0.62, 0.66), vec2(fract(on * 5.3), h.y)), w = 0.004 + 0.026 * tar + c.b * 0.008;
       vec2 k = vec2(step(on, 0.15 + bad * 0.95) * smoothstep(0.36, 0.44, b.a), step(h.x, bad * 0.92));
       if (cut) { vec2 f = (1.0 - abs(uv.zw)) / max(fwidth(uv.zw), vec2(1e-5)); e = vec2(min(f.x, f.y) * px * 0.7 + (c.r - 0.5) * 0.03, 1.0); w = vec2(0.022); tar = vec2(0.8, 0.0); k = vec2(1.0, 0.0); } // the tarred edge of a patch
-      float pw = 0.55 * px; k *= clamp((w + pw + 0.002 - abs(e)) / (pw + 0.002), 0.0, 1.0) * min(vec2(1.0), w / pw); vec2 sl2 = k * tar; float ck = max(k.x, k.y), sl = max(sl2.x, sl2.y);
-      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.43, sl); k *= sign(e) * 0.12 * clamp(1.25 - 25.0 * px, 0.0, 1.0); vec2 g = (s.gb - 0.5) * n * (1.0 - 0.75 * sl) + (sq ? k : k.yx); gN = vec3(g.x, 0.0, g.y);
+      float pw = 0.9 * px; k *= clamp((w + pw + 0.002 - abs(e)) / (pw + 0.002), 0.0, 1.0) * min(vec2(1.0), w / pw); vec2 sl2 = k * tar; float ck = max(k.x, k.y), sl = max(sl2.x, sl2.y);
+      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.24, sl); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = (s.gb - 0.5) * n * (1.0 - 0.75 * sl) + (sq ? k : k.yx); gN = vec3(g.x, 0.0, g.y);
       return tone * (l * m) * vec3(1.0225 - 0.045 * b.g, 1.0, 0.97 + 0.055 * b.g);
     }`;
   const ROAD = HEAD + ASPHALT + `
