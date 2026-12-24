@@ -63,7 +63,7 @@ class Car {
     this.S = { mw: 42, kt: 240000, ct: 700, stop: 170000, travel: .080, droop: -.09 };
     for (const w of this.wheels) { const f = w.front, load = this.m * this.g / 2 * (f ? RZ : -FZ) / WB; w.k = SUS[f ? 0 : 1]; w.bump = SUS[f ? 2 : 3]; w.reb = SUS[f ? 4 : 5]; w.arb = SUS[f ? 6 : 7]; w.mu = f ? 1.235 : 1.207; w.n0 = f ? 4300 : 6000; w.best = f ? .112 : .104; w.len = f ? .32 : .36; w.rest = w.r - this.ride; w.pre = load / w.k; w.flat = load / this.S.kt; }
     this.time = 0; this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.shove = [0, 0, 0];
-    this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, sum: .1, rec: null })); // things the car is in touch with
+    this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, sum: .1, rec: null })); // things the car is in touch with
     this.released = false; this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {
@@ -274,13 +274,13 @@ class Car {
     const { fx, fz } = G, C = G.C, m = this.m, I = this.I[1], M = this.meet; for (const g of M) if (g.on) { g.age += dt; g.max = 0; g.sum = 0; }
     for (let q = 0; q < NC; q++) {
       const c = C[q]; let g = null, free = null; for (const h of M) { if (h.on) { if (h.who === c.who && h.nx * c.nx + h.nz * c.nz > .7) { g = h; break; } } else if (!free) free = h; }
-      if (!g) { g = free; if (!g) { g = M[0]; for (const h of M) if (h.seen > g.seen) g = h; } g.on = true; g.who = c.who; g.what = c.what; g.age = 0; g.phase = 0; g.vin = 0; g.back = 0; g.max = 0; g.sum = 0; g.rec = null; g.deep = .03; g.nx = c.nx; g.nz = c.nz; }
+      if (!g) { g = free; if (!g) { g = M[0]; for (const h of M) if (h.seen > g.seen) g = h; } g.on = true; g.who = c.who; g.what = c.what; g.age = 0; g.phase = g.turn = 0; g.vin = 0; g.back = 0; g.max = 0; g.sum = 0; g.rec = null; g.deep = .03; g.nx = c.nx; g.nz = c.nz; }
       g.seen = 0; c.g = g; if (-c.vn >= g.max) { g.max = -c.vn; g.rx = c.rx; g.rz = c.rz; g.nx = c.nx; g.nz = c.nz; g.nu = c.nu; g.nw = c.nw; g.what = c.what; }
     }
     for (const g of M) {
       if (!g.on) continue; if (g.seen > .15) { g.on = false; if (g.rec) g.rec.on = false; g.rec = g.who = null; continue; } if (g.seen > 0) { g.seen += dt; continue; } g.seen = 1e-9;
       const fresh = g.age === 0, again = !fresh && g.max > .35 && (g.phase ? g.max > g.back + .3 : g.max > g.vin * 1.15 + .2);
-      if (!fresh && !again) continue; const v = g.max; g.vin = Math.max(v, .05); g.phase = 0; g.deep = Math.min(.075, .028 + .012 * v); g.back = v < .15 ? 0 : v * (.08 + .26 * Math.exp(-v / 3.5));
+      if (!fresh && !again) continue; const v = g.max; g.vin = Math.max(v, .05); g.phase = g.turn = 0; g.deep = Math.min(.075, .028 + .012 * v); g.back = v < .15 ? 0 : v * (.08 + .26 * Math.exp(-v / 3.5));
       if (v < .12 || again && g.rec && g.age < .05) continue; // too light to tell of, or the second corner of the same blow
       const rn = g.rz * g.nx - g.rx * g.nz, own = 1 / (1 / m + rn * rn / I), small = g.who && SMALL.test(g.who.type), W = small || !g.who ? 0 : this.w.mass && this.w.mass(g.who.type) || MASS[g.what], e = g.back / v, me = W ? own * W / (own + W) : own, dv = (1 + e) * v * me / m, wx = this.p[0] + g.rx, wz = this.p[2] + g.rz, sx = this.v[0] + this.o[1] * g.rz, sz = this.v[2] - this.o[1] * g.rx;
       if (g.rec) g.rec.on = false; g.age = 0; if (g.what === 0 && this.w.glass && this.w.glass(wx, wz)) g.what = 1;
@@ -309,11 +309,12 @@ class Car {
         const c = C[q], tx = -c.nz, tz = c.nx, ux = v[0] + o[1] * c.rz - c.vx, uz = v[2] - o[1] * c.rx - c.vz, rn = c.rz * c.nx - c.rx * c.nz, rt = c.rz * tx - c.rx * tz, kn = 1 / (1 / m + rn * rn / I), kt = 1 / (1 / m + rt * rt / I);
         let j = (c.go - ux * c.nx - uz * c.nz) * kn; j = Math.max(c.j + j, 0) - c.j; c.j += j; let k = -(ux * tx + uz * tz) * kt; const lim = RUB[c.what] * ease * c.j; k = Math.max(-lim, Math.min(lim, c.k + k)) - c.k; c.k += k;
         const jx = c.nx * j + tx * k, jz = c.nz * j + tz * k; v[0] += jx / m; v[2] += jz / m; o[1] += (c.rz * jx - c.rx * jz) / I;
-        if (n < 4) { const g = c.g, free = g.phase === 0 ? g.deep : g.phase === 1 ? Math.max(.004, g.deep - g.age * .5) : .004, s = c.dep - free - px * c.nx - pz * c.nz; if (s > 0) { const w = Math.min(s * .8, g.phase ? Math.max(.002, s - .03) : s); px += c.nx * w; pz += c.nz * w; } } // in the first moment the bumper gives; what is left of it afterwards goes quickly but not at once
+        if (n < 4) { const g = c.g, s = c.dep - (g.phase ? Math.max(.004, Math.min(g.deep + .01, c.dep - .004)) : g.deep) - px * c.nx - pz * c.nz; if (s > 0) { px += c.nx * s * .8; pz += c.nz * s * .8; } } // in the first moment the bumper gives; what is left of it afterwards goes at half a metre per second
       }
       let blow = false; for (let q = 0; q < NC; q++) if (C[q].g.phase < 2 && C[q].g.vin > .12) blow = true;
       const pl = Math.hypot(px, pz), pk = pl > .35 ? .35 / pl : 1; this.p[0] += px * pk; this.p[2] += pz * pk;
-      for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; g.sum += c.j / m / dt; if (c.nw * this.gear < -.93 && c.j > 0 && Math.abs(this.sn) < .5) ram = true; if (g.phase === 0) { const u = (v[0] + o[1] * c.rz - c.vx) * c.nx + (v[2] - o[1] * c.rx - c.vz) * c.nz; if (u > -.03 || c.dep >= g.deep) g.phase = 1; } else if (g.phase === 1 && g.age > .03) g.phase = 2; }
+      for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; g.sum += c.j / m / dt; if (c.nw * this.gear < -.93 && c.j > 0 && Math.abs(this.sn) < .5) ram = true; if (g.phase === 0) { const u = (v[0] + o[1] * c.rz - c.vx) * c.nx + (v[2] - o[1] * c.rx - c.vz) * c.nz; if (u > -.03 || c.dep >= g.deep) g.turn = 1; } else if (g.phase === 1 && g.age > .03) g.turn = 2; }
+      for (const g of this.meet) if (g.on && g.turn > g.phase) g.phase = g.turn; // after all its contacts have been asked
       const dx = v[0] - v0, dz = v[2] - v1, ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx; if (blow) { this.shove[0] += right; this.shove[1] += ahead; this.shove[2] += o[1] - o1; }
       // The blow comes low, the weight wants to go on: the nose dips when it is stopped, the roof leans towards what the side runs into. After that it swings out on its own springs.
       // The first metre per second counts most: a parking tap nods by half a degree, 30 mph by four
