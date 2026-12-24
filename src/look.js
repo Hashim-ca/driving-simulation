@@ -203,13 +203,13 @@ const Look = {}; window.Look = Look;
   const REACH = 125, REACH2 = 420, STEP = 12; // metres: the simple city reaches this far, high houses farther; its lists are made anew after so many
   const SKY = 0, GROUND = 1, WALL = 2, CROWN = 3, SHELL = 4;
   const VS = `
-    attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; varying vec3 vP; varying vec3 vN; varying vec4 vC;
-    void main(void) { vN = aNor.xyz; vC = aCol; vec3 v = aCol.a < 0.02 ? aPos : aPos - mir_eye; float far = length(v.xz); v.y -= aNor.w > 0.5 ? 260.0 * smoothstep(${REACH2 - 40}.0, ${REACH2}.0, far) : 60.0 * smoothstep(${REACH - 20}.0, ${REACH}.0, far); /* what comes into reach rises out of the ground far off, it does not pop up */ vP = v + mir_eye; float w = dot(v, mir_r); gl_Position = vec4(dot(v, mir_s), dot(v, mir_t), aCol.a < 0.02 ? w * 0.99999 : w * 1.0004 - 0.5, w); }`;
+    attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; varying vec3 vP; varying vec4 vN; varying vec4 vC;
+    void main(void) { vN = vec4(aNor.xyz, 1.0 + min(aNor.w, 0.0)); vC = aCol; vec3 v = aCol.a < 0.02 ? aPos : aPos - mir_eye; float far = length(v.xz); v.y -= aNor.w > 0.5 ? 260.0 * smoothstep(${REACH2 - 40}.0, ${REACH2}.0, far) : 60.0 * smoothstep(${REACH - 20}.0, ${REACH}.0, far); /* what comes into reach rises out of the ground far off, it does not pop up */ vP = v + mir_eye; float w = dot(v, mir_r); gl_Position = vec4(dot(v, mir_s), dot(v, mir_t), aCol.a < 0.02 ? w * 0.99999 : w * 1.0004 - 0.5, w); }`;
   const FS = () => `
     ${Sky.glsl.HAZEFN} ${Sky.glsl.SKYCOL} ${Sky.glsl.MAP}
-    varying vec3 vP; varying vec3 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
+    varying vec3 vP; varying vec4 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
     void main(void) {
-      vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
+      vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN.xyz), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
       if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
         vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skySunAt(city, vP.y), h = vP.y - city.a;
@@ -224,13 +224,13 @@ const Look = {}; window.Look = Look;
         vec2 e = ltAt(vP, n, h - 0.15); float open = min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); // skyOpen() of light.js, without reading the city map once more
         c = al * (sky_sunRGB * sun * lit + sky_amb * open * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
-      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.66); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))));
+      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.66); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
     }`;
 
   Look.init = (a, small) => {
     app = a; dev = app.graphicsDevice; Look.size = 256; const N = Look.size;
     cubes = [0, 1].map(() => { const cube = new pc.Texture(dev, { name: 'street mirror', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); cube.keep = true; return cube; });
-    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); set.mir_now.setValue(now3); set.mir_off.setValue(off); glows();
+    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); set.mir_now.setValue(now3); set.mir_off.setValue(off);glows();
   };
 
   Look.build = function* (cars, colour) {
@@ -270,11 +270,12 @@ const Look = {}; window.Look = Look;
     const l = (Sim.TYPES[s.type] || 4.6) / 2, w = Math.min(1.25, Sim.halfW ? Sim.halfW(s.type) : .9), big = l > 3 || /van|shuttle/.test(s.type), y1 = (big ? 1.3 : .86) * k, y2 = (big ? 2.4 : 1.44) * k; C0 = Math.cos(s.yaw); S0 = Math.sin(s.yaw); for (let i = 0; i < 3; i++) CABIN[i] = DARK[i] + col[i] * .5;
     ring(X, Y, Z, w, .22 * k, -l, l, col, -.2, v); ring(X, Y, Z, w * .96, y1, -l * .97, l * .97, col, .5, v); ring(X, Y, Z, w * .9, y1, big ? -l * .9 : -l * .45, l * .8, DARK, .1, v); ring(X, Y, Z, w * .74, y2, big ? -l * .86 : -l * .12, l * .5, big ? col : CABIN, .8, v);
   }
-  const DYN = 20, near = []; let at = 0; const lay = (x, y, z, a, b, c, col) => { const f = at * 5, k = at * 20; S.f[f] = x; S.f[f + 1] = y; S.f[f + 2] = z; S.b[k + 12] = a * 127; S.b[k + 13] = b * 127; S.b[k + 14] = c * 127; for (let q = 0; q < 3; q++) S.u[k + 16 + q] = Math.sqrt(col[q]) * 255; S.u[k + 19] = SHELL * 40; at++; };
-  // the cars that drive nearby, where they will be `ahead` seconds from now
-  function traffic(x, z, ahead) {
+  const DYN = 20, near = []; let at = 0, still = 0; const lay = (x, y, z, a, b, c, col) => { const f = at * 5, k = at * 20; S.f[f] = x; S.f[f + 1] = y; S.f[f + 2] = z; S.b[k + 12] = a * 127; S.b[k + 13] = b * 127; S.b[k + 14] = c * 127; S.b[k + 15] = still; for (let q = 0; q < 3; q++) S.u[k + 16 + q] = Math.sqrt(col[q]) * 255; S.u[k + 19] = SHELL * 40; at++; };
+  // the cars that drive nearby, where they will be `ahead` seconds from now; (vx, vz): how fast the player drives, metres a second. The paint moves what it sees in the cube against the
+  // player's own motion, which is wrong for a car that keeps pace: it would shiver. So such a car is marked as if it stood far away, and one that stands still as what it is
+  function traffic(x, z, vx, vz, ahead) {
     near.length = 0; for (const s of Sim.cars) if (s.type !== 'lrv' && near.length < DYN && Math.abs(s.x - x) + Math.abs(s.z - z) < 44) near.push(s);
-    at = 0; for (const s of near) { if (!s.lkC || s.lkT !== s.type || s.lkN !== s.col) { s.lkC = S.colour(s); s.lkT = s.type; s.lkN = s.col; } const go = (s.v || 0) * ahead; shell(s.x - Math.sin(s.yaw) * go, s.y, s.z - Math.cos(s.yaw) * go, s, s.lkC, Math.min(1, (44 - Math.abs(s.x - x) - Math.abs(s.z - z)) / 6), lay); }
+    at = 0; for (const s of near) { if (!s.lkC || s.lkT !== s.type || s.lkN !== s.col) { s.lkC = S.colour(s); s.lkT = s.type; s.lkN = s.col; } const v = s.v || 0, sx = -Math.sin(s.yaw), sz = -Math.cos(s.yaw), go = v * ahead; still = -127 * Math.max(0, Math.min(1, v * (sx * vx + sz * vz) / Math.max(4, vx * vx + vz * vz))); shell(s.x + sx * go, s.y, s.z + sz * go, s, s.lkC, Math.min(1, (44 - Math.abs(s.x - x) - Math.abs(s.z - z)) / 6), lay); }
     S.prim2.count = near.length * SHELLI.length; if (near.length) S.dvb.unlock();
   }
   // what each side can see from anywhere within STEP metres of here, six lists one after the other
@@ -291,14 +292,14 @@ const Look = {}; window.Look = Look;
   }
   // now3: the mirror's eye in this picture; eye: where the cube in the making is taken from; seen: where the one on show was taken; off: how far that is away
   const now3 = new Float32Array(3), eye = new Float32Array(3), seen = new Float32Array(3), off = new Float32Array(3); let side = 0, back = 0, span = 1 / 60;
-  Look.sides = 3; // sides a frame: 1, 2, 3 or 6
+  Look.sides = 2; // sides a frame: 1, 2, 3 or 6
   Look.mirror = (x, y, z, all) => {
     if (!S) return; y += EYE; const vx = x - now3[0], vz = z - now3[2]; if (Math.hypot(vx, vz) > 7) all = true; now3[0] = x; now3[1] = y; now3[2] = z; if (all) side = 0;
     if (!side) { // a new round. It is on show from its last frame until the next one is done: take it from the middle of that time
-      const ahead = all ? 0 : 1.5 * (6 / Look.sides - 1); eye[0] = x + vx * ahead; eye[1] = y; eye[2] = z + vz * ahead; if (Math.hypot(x - S.x, z - S.z) > STEP) lists(x, y, z); traffic(eye[0], eye[2], ahead * span);
+      const ahead = all ? 0 : 1.5 * (6 / Look.sides - 1); eye[0] = x + vx * ahead; eye[1] = y; eye[2] = z + vz * ahead; if (Math.hypot(x - S.x, z - S.z) > STEP) lists(x, y, z); traffic(eye[0], eye[2], all ? 0 : vx / span, all ? 0 : vz / span, ahead * span);
     }
     set.mir_eye.setValue(eye); for (let k = all ? 6 : Look.sides; k > 0 && side < 6; k--) S.pass[back][side++].render();
-    if (side > 5) { side = 0; set.mir_map.setValue(Look.cube = cubes[back]); back = 1 - back; seen.set(eye); } for (let q = 0; q < 3; q++) off[q] = now3[q] - seen[q];
+    if (side > 5) { side = 0; set.mir_map.setValue(Look.cube = cubes[back]); back = 1 - back; seen.set(eye); } for (let q = 0; q < 3; q++) off[q] = now3[q] - seen[q]; set.mir_now.setValue(now3); set.mir_off.setValue(off); // set anew each time: the engine hands on what it is told, not what changes inside an array. Until December 2026 it was not told, and paint looked from where the car had stood at the start
   };
 
   // ---------- glow round lit lamps, one draw for all
