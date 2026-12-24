@@ -165,23 +165,24 @@ def coach():
     cb(m, (0, -.6, 3.58), (1.7, 2.6, .20), WHITE, .07); cb(m, (0, 3.4, 3.55), (.8, .8, .10), WHITE, .03); hi() and [K.plate(m, 6.31, .74, 1), K.plate(m, -6.31, .70, -1)]
     return m
 def bus():
-    """Low-floor city bus of our own design: one deep windscreen, tall windows to the waist, battery fairing along the roof."""
+    """Low-floor city bus of our own design: one deep windscreen, tall windows to the waist, battery fairing along the roof.
+    Colours as every city bus here wears them: silver grey, red along the roof and red at the foot (data/out_real_truth.md). No sign of the operator."""
     k = [('fb', 5.98, .28, .28, 0, 0, .34, 0), ('fl', 6.08, .38, .28, 0, .06, .34, 0), ('fn', 6.10, .98, .28, 0, .12, .34, .01), ('cw', 6.06, 1.10, .28, 0, .10, .34, .01), ('wt', 5.86, 2.62, .24, .04, .16, .30, .03), ('rf', 5.70, 2.92, .22, .10, .16, .22, 0), ('rm', 5.35, 3.02, .1, .13, .2, .16, 0),
          ('rr', -5.80, 3.02, 0, .13, .16, .16, 0), ('tb', -6.04, 2.84, .08, .06, .12, .12, 0), ('rb', -6.10, .60, .08, 0, .06, .12, 0), ('re', -6.04, .30, .08, 0, 0, .12, 0)]
-    S = Shell(k, [(6.1, 1.20), (5.3, 1.27), (0, 1.275), (-6.1, 1.265)], .29, 1.10, (3.55, -2.95), .48, tum=.015, curv=.006, coarse=3.6); dk, ac, lt_ = lin('#17496b'), lin('#f2b632'), lin('#eef1f0'); amb = lin('#ffb02e')
+    S = Shell(k, [(6.1, 1.20), (5.3, 1.27), (0, 1.275), (-6.1, 1.265)], .29, 1.10, (3.55, -2.95), .48, tum=.015, curv=.006, coarse=3.6); dk, ac, lt_ = lin('#b8282a'), lin('#f2b632'), lin('#adada8'); amb = lin('#ffb02e')
     S.end(.28, .50, -1, 1, TRIM, 0, lo=True, part=mt); S.end(1.02, 2.94, -1, 1, INK, 0, lo=True); S.end(1.12, 2.50, -.94, .94, PANE, .10, lo=True); lampset(S, .78, .76, .16, .12)
     S.poly([(6.2, 1.06), (6.2, 2.78), (-5.2, 2.78), (-5.2, 1.06)], INK, .08, lo=True)
     S.side(5.74, 4.86, 1.12, 2.50, PANE, .08, where=-1, lo=True); [S.side(a, a - 1.52, 1.14, 2.68, PANE, .05, where=-1, lo=Q > 0) for a in (4.78, 3.20, 1.62, .04, -1.54, -3.12)]; hi() and [S.gap([(a - .04, 2.26), (a - 1.46, 2.26)], -1, .02, GASKET) for a in (4.78, 3.20, 1.62, .04, -1.54)]
     [S.side(a, a - 1.40, 1.14, 2.68, PANE, .05, where=1, lo=Q > 0) for a in (4.28, 2.82)]; [S.side(a, a - 1.40, 1.14, 2.68, PANE, .05, where=1, lo=Q > 0) for a in (-.32, -1.78, -3.24)]
     for a, z in ((5.72, 4.48), (1.28, -.16)):
         S.side(a, z, .34, 2.72, INK, .04, where=1, lo=True); f = (a + z) / 2; [S.side(p, q, .42, 2.64, PANE, .05, where=1, lo=Q > 0) for p, q in ((a - .06, f + .03), (f - .03, z + .06))]; hi() and [S.side(p + .012, p - .012, .9, 2.0, ac, 0, where=1) for p in (f + .10, f - .10)]
-    S.poly([(6.2, .56), (6.2, .98), (1.6, .98), (.6, .56)], dk, 0, lo=True); S.poly([(-3.3, .28), (-4.7, 2.95), (-6.3, 2.95), (-6.3, .28)], dk, 0, lo=True); S.poly([(-3.05, .28), (-4.45, 2.95), (-4.62, 2.95), (-3.22, .28)], ac, 0, lo=True)
+    S.poly([(6.2, .28), (6.2, .76), (-6.3, .76), (-6.3, .28)], dk, 0, lo=True); S.poly([(6.2, 2.80), (6.2, 3.06), (-6.3, 3.06), (-6.3, 2.80)], dk, 0, lo=True)
     S.side(4.16, 3.02, 2.80, 2.93, lin('#0b0c0e'), .02, where=1)
     if hi(): [S.gap([(f, .34), (f, 1.02)]) for f in (2.2, .4, -1.7, -4.3)]; [S.side(f + .06, f - .06, .62, .66, AMBER) for f in (5.0, 1.9, -1.5, -5.8)]; [S.side(-4.75, -5.75, h, h + .04, TRIM, 0, part=mt) for h in (.62, .74, .86, .98)]; [S.side(-4.95, -5.75, h, h + .05, TRIM, 0, part=mt, where=-1) for h in np.arange(1.5, 2.3, .13)]
-    S.end(2.58, 2.86, -.74, .74, lin('#0b0c0e'), .04); S.end(1.96, 2.66, -.72, .72, INK, .06, rear=True, lo=True); S.end(.58, 1.80, -.62, .62, dim(dk, .8), .04, rear=True, lo=True); hi() and [S.end(h, h + .035, -.52, .52, TRIM, 0, rear=True, part=mt) for h in np.arange(.75, 1.7, .11)]
-    S.end(1.0, 1.95, .76, .90, INK, .04, rear=True, mir=True); [S.dot(h, .83, .062, c, True) for h, c in ((1.80, RED), (1.62, AMBER), (1.44, RED), (1.20, LAMP))]; Q < 2 and S.end(1.2, 1.9, .76, .9, RED, 0, rear=True, lo=True, mir=True); S.end(.30, .50, -1, 1, TRIM, 0, rear=True, lo=True, part=mt); S.end(2.70, 2.86, -.34, .34, lin('#0b0c0e'), .02, rear=True)
+    S.end(2.58, 2.86, -.74, .74, lin('#0b0c0e'), .04); S.end(1.96, 2.66, -.72, .72, INK, .06, rear=True, lo=True); S.end(.58, 1.80, -.62, .62, dim(lt_, .72), .04, rear=True, lo=True); hi() and [S.end(h, h + .035, -.52, .52, TRIM, 0, rear=True, part=mt) for h in np.arange(.75, 1.7, .11)]
+    S.end(1.0, 1.95, .76, .90, INK, .04, rear=True, mir=True); [S.dot(h, .83, .062, c, True) for h, c in ((1.80, RED), (1.62, AMBER), (1.44, RED), (1.20, LAMP))]; Q < 2 and S.end(1.2, 1.9, .76, .9, RED, 0, rear=True, lo=True, mir=True); S.end(.50, .60, -1, 1, dk, 0, rear=True, lo=True); S.end(.30, .50, -1, 1, TRIM, 0, rear=True, lo=True, part=mt); S.end(2.70, 2.86, -.34, .34, lin('#0b0c0e'), .02, rear=True)
     m = S.done(.86, lt_); axle(m, 3.55, 1.09, .48, .29); axle(m, -2.95, 1.09, .48, .29, True); wipers(m, S, 1.10, 1.24); cb(m, (0, .2, .40), (1.6, 11, .2), BLACK, 0, mt)
-    cb(m, (0, .55, 3.13), (1.86, 7.6, .26), lt_, .09); cb(m, (0, -4.55, 3.10), (1.7, 1.7, .22), dk, .07); hi() and [cb(m, (0, f, 3.265), (1.3, .9, .012), GREY, 0, mt) for f in (3.2, 1.4, -.4, -2.2)]
+    cb(m, (0, .55, 3.13), (1.86, 7.6, .26), dk, .09); cb(m, (0, -4.55, 3.10), (1.7, 1.7, .22), dk, .07); hi() and [cb(m, (0, f, 3.265), (1.3, .9, .012), GREY, 0, mt) for f in (3.2, 1.4, -.4, -2.2)]
     if hi():
         q = S.b.D(S.H(2.72))[0]; k2 = Mesh(); K.sign(k2, '30', .52, 0, -.085, .17, 1, amb); K.sign(k2, '3rd', .18, 0, -.085, .17, 1, amb); m.merge(k2, lambda P: rot('x', 20)(P) + np.array([0, q + .012, 2.72])); fa, fb = (S.b.D(S.T(h))[0] for h in (2.71, 2.85)); k3 = Mesh(); K.sign(k3, '30', -.052, 0, 2.7155, .09, -1, amb); m.merge(k3, lambda P: np.stack([P[:, 0], fa + (P[:, 2] - 2.71) / .14 * (fb - fa) - .012, P[:, 2]], 1));      # leans with the back, or its lower half would lie inside the panel
         K.plate(m, 6.115, .60, 1); K.plate(m, -6.11, .56, -1)
