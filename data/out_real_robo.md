@@ -19,7 +19,7 @@
 - Free rides by invitation, nearly the whole city, 7 to 2 at night; fleet size not published [S] https://thebayareabrief.com/articles/zoox-robotaxi-expands-most-of-san-francisco-sunset-richmond-2am-waitlist-dec-2026 . Game: 5 of 100 moving vehicles, less than before (9).
 
 ## What they do in the game
-- None is ever parked: gone from the kerb mix (4 of 100 parked cars, 46 or so in the city) and from the three rows "waiting for work". tests/stand.js would show them; `Sim.standing` holds none.
-- A stop: signal, hazard lights from 40 m on, softly to a free stretch of kerb, .9 to 1.6 s, doors open, whoever is inside gets out and walks off, whoever waited gets in (standing there before one comes near, or a passer-by who called it), a moment, doors close, 1 to 1.8 s signalling, off. 10 to 25 s in all [A]. Without a rider in reach the stop is dropped, so no doors open for nobody.
+- None is ever parked: gone from the kerb mix (4 of 100) and from the three rows "waiting for work": 57 stood in the city before, 0 now. counted in `Sim.standing`.
+- A stop: signal, hazard lights from 40 m on, softly to a free stretch of kerb, .9 to 1.6 s, doors open, whoever is inside gets out and walks off, whoever waited gets in (standing there before one comes near, or a passer-by who called it), a moment, doors close, 1 to 1.8 s signalling, off. The longest stop in a 12 minute run without a browser took 11 s; real ones are often longer [A]. Without a rider in reach the stop is dropped, so no doors open for nobody.
 - They hold 25 mph exactly, brake softly and early, wait for people at the kerb of a crossing: unchanged.
 - Not done: stopping in the lane beside parked cars, which happens daily in reality: traffic here cannot change lanes and would pile up. Depots are not on the map.
