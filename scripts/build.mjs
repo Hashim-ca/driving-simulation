@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { pack, packMap } from './pack.mjs';
-const { transformSync } = await import('esbuild').catch(() => ({})); // makes the scripts smaller: a quarter less to download. Without it they go out as they are
+import { engine as trim } from './engine.mjs';
+const esbuild = await import('esbuild').catch(() => null); // makes the scripts smaller: a quarter less to download. Without it they go out as they are
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => join(root, ...p), CDN = 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.min.js';
 
@@ -14,7 +15,7 @@ export async function build({ cdn = false, out = at('dist'), quiet = false } = {
   const engine = at('node_modules/playcanvas/build'); if (!existsSync(engine)) throw new Error('The PlayCanvas engine is missing. Run "npm install" first.');
   rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
   const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
-  for (const f of [...js, 'city.json']) if (transformSync && f.endsWith('.js')) writeFileSync(join(out, f), transformSync(readFileSync(at('src', f), 'utf8'), { minify: true, legalComments: 'none' }).code); else copyFileSync(at('src', f), join(out, f)); // names that other files use stay
+  for (const f of [...js, 'city.json']) if (esbuild && f.endsWith('.js')) writeFileSync(join(out, f), esbuild.transformSync(readFileSync(at('src', f), 'utf8'), { minify: true, legalComments: 'none' }).code); else copyFileSync(at('src', f), join(out, f)); // names that other files use stay
   if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen
   // everything big travels in five bundles: the baked light, the cars, each followed by its simpler versions, the driver's cabin (early: the first drive waits for it), the people, the rest
   const group = { ...(existsSync(at('src/light.json')) ? { light: [['light', readFileSync(at('src/light.json'))]] } : {}), cars: [], cabin: [], people: [], rest: [] }; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb'))) {
@@ -26,8 +27,8 @@ export async function build({ cdn = false, out = at('dist'), quiet = false } = {
   const read = f => existsSync(at('media', f)) ? JSON.parse(readFileSync(at('media', f))) : null, words = read('posters.json') || {}; // the posters of the loading screen: picture, cut-out in front of the name, focus x y, top of the name (share of the height), lines, ink, side
   const scenes = (read('scenes.json') || []).map(s => { const w = words[s.id] || { lines: [s.place], ink: '#fff' }; return [s.file, s.front || '', ...s.focus, s.sky ? s.sky[0] : .07, w.lines, w.ink, (w.align === 'right' ? 1 : 0) + (w.wide === 'right' ? 2 : 0)]; });
   const page = html.replace('S = SCENES', () => 'S = ' + JSON.stringify(scenes)).replace('const META = SPEEDS;', () => `window.BYTES = ${total}; window.MAP = ${JSON.stringify(MAP)}; window.MODELS = ${JSON.stringify(sizes)}; window.PACKS = ${JSON.stringify(packs)}; const META = ${JSON.stringify(speeds)};`); if (page === html) throw new Error('src/index.html: the line "const META = SPEEDS;" is gone');
-  // 54 Japanese marks in one search pattern of the engine are written as codes: with them a browser keeps its whole text at two bytes a letter, 5.8 MB instead of 2.9
-  if (!cdn) writeFileSync(join(out, 'playcanvas.min.js'), readFileSync(join(engine, 'playcanvas.min.js'), 'utf8').replace(/[^\x00-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))); writeFileSync(join(out, 'index.html'), page.replace('PCURL', cdn ? CDN : 'playcanvas.min.js'));
+  // the engine: only what the game uses (scripts/engine.mjs). Whole, when esbuild is missing: 54 Japanese marks in one search pattern are then written as codes, or a browser keeps the text at two bytes a letter
+  if (!cdn) writeFileSync(join(out, 'playcanvas.min.js'), esbuild ? await trim(esbuild, engine, at('src')) : readFileSync(join(engine, 'playcanvas.min.js'), 'utf8').replace(/[^\x00-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))); writeFileSync(join(out, 'index.html'), page.replace('PCURL', cdn ? CDN : 'playcanvas.min.js'));
   copyFileSync(join(engine, 'playcanvas.dbg.js'), join(out, 'pc.js')); writeFileSync(join(out, 'test.html'), page.replace('PCURL', 'pc.js')); // for the tests: the engine with its checks switched on
   if (!quiet) console.log(`Built dist/: ${js.length} scripts, ${Object.keys(sizes).length} models, ${speeds.length} people, ${(total / 1e6).toFixed(1)} MB of data`); return { js, sizes, total };
 }
