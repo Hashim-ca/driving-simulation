@@ -267,14 +267,19 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   }
 
   // ---------- set up
-  Trains.init = function* (a, data, res, opt = {}) { // run by main.js in small steps
-    app = a; d = data; small = !!opt.small; if (!res.train_lrv || !Sim.rails) return; root = new pc.Entity('trains'); app.root.addChild(root); walkSpeed = typeof META !== 'undefined' ? META : [];
+  // What needs only the models and the typefaces: pictures, materials, the parts of the cars, driver and riders. It may be called long before Trains.init, which calls it if nobody did
+  let made = false; Trains.early = function* (a, res, opt = {}) {
+    if (made || !res.train_lrv) return; made = true; app = a; small = !!opt.small; root = new pc.Entity('trains'); app.root.addChild(root); walkSpeed = typeof META !== 'undefined' ? META : [];
     for (const f of ['train_lrv', 'train_emu']) if (res[f]) { const e = res[f].instantiateRenderEntity(); for (const r of e.findComponents('render')) for (const mi of r.meshInstances) glb[r.entity.name] = mi.mesh; }
-    yield; ATL = atlas(); yield; materials(); tracks = chain(Sim.rails); yield; stations(); yield; if (tracks && tracks.cross) { const o = tracks.out; slow(o, 0, o.near(...tracks.cross)[1] + 46, 5.4); const e = tracks.inn.stn.find(q => q.term); if (e) slow(tracks.inn, e.s - 60, 1e9, 6.5); }
+    yield; ATL = atlas(); yield; materials(); yield;
     HI = small ? 62 : 85; group('shell', glb.shell, mats.shell, 8, 1); group('inside', glb.inside, mats.inside, 8); group('truck', glb.truck, mats.truck, 12, 1); group('fold', glb.fold, mats.truck, 28); group('leaf', glb.leaf, mats.leaf, 64); group('bar', glb.bar, mats.truck, 160); group('lo', glb.lo, mats.shell, 16, 1); group('head', glb.head, mats.lamp, 8); group('tail', glb.tail, mats.lamp, 16);
     const A = [[2, READ, .97, 8.98, FL, 90, 1], [5, SIT, -.95, 4.80, FL, -90, 1], [7, READ, -.95, 5.76, FL, -90, 1], [4, HANG, -.22, 2.55, FL, -90, 0], [8, SIT, .53, 1.30, FL, 0, 1]], B = [[6, SIT, .965, 4.62, FL, 0, 1], [1, READ, -.95, 5.28, FL, -90, 1], [3, HANG, .18, 6.95, FL, 90, 0]];
     const op = [0, SIT, 0, 9.90, FL + .02, 0, 1]; for (const [k, l] of [['oper', [op]], ['ridersA', A], ['ridersB', B]]) { yield; try { const m = gather(l, res); if (m) group(k, m, mats.rider, 2); } catch (e) { console.warn('trains: riders', e.message); } }
-    group('leafglass', glb.leafglass, mats.glass, 64); group('glass', glb.glass, mats.glass, 8); if (glb.cab) { group('cab', glb.cab, mats.shell, 6, 1); group('mid', glb.mid, mats.shell, 15, 1); terminal(); }
+    group('leafglass', glb.leafglass, mats.glass, 64); group('glass', glb.glass, mats.glass, 8); if (glb.cab) { group('cab', glb.cab, mats.shell, 6, 1); group('mid', glb.mid, mats.shell, 15, 1); }
+  };
+  Trains.init = function* (a, data, res, opt = {}) { // run by main.js in small steps
+    if (!res.train_lrv || !Sim.rails) return; yield* Trains.early(a, res, opt); d = data; tracks = chain(Sim.rails); yield; stations(); yield; if (tracks && tracks.cross) { const o = tracks.out; slow(o, 0, o.near(...tracks.cross)[1] + 46, 5.4); const e = tracks.inn.stn.find(q => q.term); if (e) slow(tracks.inn, e.s - 60, 1e9, 6.5); }
+    if (glb.cab) terminal();
     try { const F = (d.plat || []).filter(q => q[2] < 50).map(([V]) => { let a = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < V.length; i += 2) { a = max(a, C(V[i])); c = min(c, C(V[i + 1])); e = max(e, C(V[i + 1])); } return [a, (c + e) / 2]; }).sort((a, b) => a[1] - b[1]), at = (w, i, dx, dz, yaw) => [w, STAND, F[i][0] - dx, -(F[i][1] + dz), City.h(F[i][0] - 20, F[i][1]) + .44, yaw, 0]; if (F.length > 4) { const m = gather([at(1, 1, 18, -.9, 40), at(6, 2, 29, .8, -120), at(3, 2, 30, 1.5, 60), at(8, 3, 15, 1.0, 170), at(5, 2, 43, 1.1, 0), at(2, 4, 24, -1.1, 90)], res); if (m) group('waitees', m, mats.rider, 1, 1); } } catch (e) { }
     print = new Cards(mats.print, 420); led = new Cards(mats.led, 90); yield; furnish(); yield; crew(res, small ? 5 : 8); yield; for (const q of pool) q.ent = q.e, q.e = null;
     for (const c of Sim.cars) if (c.type === 'lrv') { st(c); c.len = st(c).cars * 2 * HALF - .1; } Trains.ready = true; Trains.stops = stops; Trains.pool = pool; Trains.where = where; Trains.G = G;
