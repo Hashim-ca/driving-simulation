@@ -251,13 +251,15 @@ const Animals = {}; window.Animals = Animals;
   }
   const play = (g, k, t = .28) => { if (g.clip === k) return; const L = g.e.anim.baseLayer; if (!L) return; if (!g.clip) L.play(k); else { if (time - g.since < .6 || L.transitioning) return; L.transition(k, t); } g.clip = k; g.since = time; }; // one blend at a time
   // the side of the walker with more sidewalk, away from the road
-  // walkers 1 (cup), 2 and 3 (phone) have one free hand: +1 right, -1 left
-  const FREE = { 1: 1, 2: -1, 3: -1 };
-  function pickSide(q) { const rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw), f = s => { let v = 0; for (const o of [.6, 1.4, 2.4]) v += City.surf(q.x + rx * s * o, q.z + rz * s * o) ? 1 : 0; const w = wallDist(q.x + rx * s * .55, q.z + rz * s * .55); return v + (w < .45 ? -3 : 0); }; const a = f(1), b = f(-1), h = FREE[q.i % 10]; if (h && (h > 0 ? a : b) >= 1) return h; return a === b ? 0 : a > b ? 1 : -1; }
+  // who holds a cup, a phone or a laptop has one free hand: +1 right, -1 left (numbers of models/cast.py)
+  const FREE = { 1: 1, 2: -1, 3: -1, 8: 1, 10: 1, 11: -1, 14: 1, 16: -1 };
+  const NODOG = { 6: 1, 11: 1, 12: 1, 13: 1, 14: 1, 17: 1 }; // at work, or with both hands full
+  function pickSide(q) { const rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw), f = s => { let v = 0; for (const o of [.6, 1.4, 2.4]) v += City.surf(q.x + rx * s * o, q.z + rz * s * o) ? 1 : 0; const w = wallDist(q.x + rx * s * .55, q.z + rz * s * .55); return v + (w < .45 ? -3 : 0); }; const a = f(1), b = f(-1), h = FREE[q.i % 18]; if (h && (h > 0 ? a : b) >= 1) return h; return a === b ? 0 : a > b ? 1 : -1; }
   function heel(g, q) { const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), o = .44 + g.B.rad * .4, at = a => [q.x + fx * a - fz * g.side * o, q.z + fz * a + fx * g.side * o], p = at(.18 + g.B.len * .7);
     if (City.surf(q.x, q.z)) { const n = g.B.len + .12; if (!City.surf(p[0] + fx * n, p[1] + fz * n)) return at(-.12 - g.B.len * .5); } return p; } // at a kerb the dog waits behind the edge
   function adopt(g, P, first) { // join a walker who is out of sight, so a dog never pops into view
-    let best = null, bd = 1e9; for (const q of Sim.peds) { if (!q.on || q.held || q.st !== 'walk' || dogs.some(o => o.ped === q)) continue; const r = Math.hypot(q.x - P.x, q.z - P.z); if (r > 85 || (!first && r < 60 && seen(q.x, q.z, 1.5))) continue; const s = r + (q.i * 7 % 5) * 6; if (s < bd) { bd = s; best = q; } }
+    if (g.i > 1 && P.x < 300 && P.z < 205 && !(P.x > 10 && P.x < 232 && P.z > -196 && P.z < -124)) return; // between offices one or two dogs, all of them where people live, in South Park and by the water
+    let best = null, bd = 1e9; for (const q of Sim.peds) { if (!q.on || q.held || q.st !== 'walk' || q.back || NODOG[q.i % 18] || dogs.some(o => o.ped === q)) continue; const r = Math.hypot(q.x - P.x, q.z - P.z); if (r > 85 || (!first && r < 60 && seen(q.x, q.z, 1.5))) continue; const s = r + (q.i * 7 % 5) * 6; if (s < bd) { bd = s; best = q; } }
     if (!best) return; g.ped = best; g.side = pickSide(best) || 1; [g.x, g.z] = heel(g, best); g.y = City.ground(g.x, g.z); g.yaw = best.yaw; g.vx = g.vz = 0; g.st = 'go'; g.px = best.x; g.pz = best.z; g.L = null;
   }
   // keep a dog out of a car's footprint; the push goes to the walker's side
@@ -296,7 +298,7 @@ const Animals = {}; window.Animals = Animals;
   }
   // a hand that is free: not the one with a phone or a cup
   function leash(g, q, r) {
-    if (r > 60) return; let hand = g.side > 0 ? 'R' : 'L'; const fr = FREE[q.i % 10]; if (fr) hand = fr > 0 ? 'R' : 'L'; const s = hand === 'R' ? 1 : -1, rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw); let hx = q.x + rx * .27 * s, hy = City.ground(q.x, q.z) + .82, hz = q.z + rz * .27 * s;
+    if (r > 60) return; let hand = g.side > 0 ? 'R' : 'L'; const fr = FREE[q.i % 18]; if (fr) hand = fr > 0 ? 'R' : 'L'; const s = hand === 'R' ? 1 : -1, rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw); let hx = q.x + rx * .27 * s, hy = City.ground(q.x, q.z) + .82, hz = q.z + rz * .27 * s;
     if (!crowd) { crowd = app.root.children.filter(e => e.anim && e.findByName('hand.L')); if (!crowd.length) crowd = null; } const e = crowd && crowd[q.i]; if (e && e.enabled) { const b = g.hand && g.hand.of === e && g.hand.s === hand ? g.hand : g.hand = { of: e, s: hand, h: e.findByName('hand.' + hand), f: e.findByName('forearm.' + hand) }; if (b.h && b.f) { const a = b.h.getPosition(), x = a.x, y = a.y, z = a.z, c = b.f.getPosition(), l = Math.hypot(x - c.x, y - c.y, z - c.z) || 1; if (Math.hypot(x - q.x, z - q.z) < 1.2) { hx = x + (x - c.x) / l * .085; hy = y + (y - c.y) / l * .085; hz = z + (z - c.z) / l * .085; } } }
     g.ring ? RP.copy(g.ring.getPosition()) : RP.set(g.x, g.y + .4, g.z); const dx = RP.x - hx, dy = RP.y - hy, dz = RP.z - hz, D = Math.hypot(dx, dy, dz); if (D > 3) return; const want = Math.min(1.75, D * 1.10 + .10); g.L = g.L ? mix(g.L, want, .06) : want; const slack = Math.max(0, g.L - D), sag = Math.min(.42, Math.sqrt(slack * D * .375)), n = r < 14 ? 12 : 6, w = Math.max(.0055, r * .0007), W = 3, k0 = nv; if (nv + (n + 1) * W > VMAX || ni + n * W * 6 > IMAX) return;
     const hd = Math.hypot(dx, dz) || 1, sx = dz / hd, sz = -dx / hd, c = g.leash, bow = sag * clamp(1 - hd / D * 1.3, 0, 1) * .7, bx = Math.sin(g.yaw) * bow, bz = Math.cos(g.yaw) * bow; // a short, steep leash bows back over the shoulders instead of down
