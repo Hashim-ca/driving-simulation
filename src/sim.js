@@ -108,7 +108,7 @@ const Sim = {};
       for (let i = 0; i <= n; i++) { if (R[i] === null) { end(); continue; } const [x, z, h] = H[i]; run.push([x + cos(h) * R[i], z - sin(h) * R[i]]); } end(); }
     return out;
   }
-  // ---------- what stands at the kerb: the mapped slots, trucks at the yellow and red meters, electric mopeds at the black ones, three food trucks (spots assumed)
+  // ---------- what stands at the kerb: the mapped slots, trucks at the yellow and red meters, electric mopeds at the black ones, one food truck (spot assumed)
   function parking(d) {
     const S = (d.parked || []).map(([x, z, yaw, k]) => ({ x: C(x), z: C(z), yaw, type: Sim.pickParked(k * 37), col: k })), gone = new Set(), M = (d.pr && d.pr.meter || []).map(m => [C(m[0]), C(m[1]), m[2]]);
     // cars 2.2 to 3.4 m from one another stand side by side: where the list has them nose to tail at that distance, along and across are exchanged
@@ -118,7 +118,7 @@ const Sim = {};
     const clear = s => { const L = S.filter(o => o !== s && !gone.has(o) && abs(o.x - s.x) + abs(o.z - s.z) < 22 && hits(s, o)); if (L.some(o => o.fix)) return false; L.forEach(o => gone.add(o)); return true; };
     const swap = (s, type, col) => { // put a long vehicle in this slot, kerb on its right, wheels a hand's breadth off it
       const o = { ...s, type, col, fix: 1 }; for (const flip of [0, PI]) { const y = s.yaw + flip, cx = cos(y), cz = -sin(y); let k = 0; for (let u = .5; u < 3.4; u += .1) if (kerbed(s.x + cx * u, s.z + cz * u)) { k = u; break; } if (!k) continue; const m = k - halfW(type) - .22; o.x = s.x + cx * m; o.z = s.z + cz * m; o.yaw = wrap(y); const l = TYPES[type] / 2; if ([-l, -l / 2, l / 2, l].some(a => kerbed(o.x - sin(y) * a, o.z - cos(y) * a))) return null; if (!clear(Object.assign(s, { hold: 1 })) || !S.includes(s)) return null; const i = S.indexOf(s); S[i] = o; if (!clear(o)) { S[i] = s; return null; } return o; } return null; };
-    for (const [x, z] of [[-120, 139], [165, -53], [9, 40]]) { const s = near(x, z, 45); if (s) swap(s, 'foodtruck', S.length % 3 + (x < 0 ? 0 : x > 150 ? 1 : 2)); }
+    for (const [x, z] of [[-120, 139]]) { const s = near(x, z, 45); /* one, by the station: the city lists no street permit for a food truck in these blocks */ if (s) swap(s, 'foodtruck', S.length % 3 + (x < 0 ? 0 : x > 150 ? 1 : 2)); }
     let n = 0; for (const [x, z, c] of M) { if (c !== 1 && c !== 3) continue; n++; if (n % 5 === 4) continue; const s = near(x, z, 4.6); if (s) { if (c === 3) swap(s, n % 2 ? 'boxtruck' : 'stepvan', n); else { const t = ['stepvan', 'van', 'boxtruck', 'pickup', 'stepvan', 'van', 'stepvan'][n % 7]; if (TYPES[t] < 6) { s.type = t; clear(s); } else swap(s, t, n); } } }
     n = 0; for (const [x, z, c] of M) { if (c !== 5) continue; n++; if (n * 7 % 10 > 6) continue; let g = null; for (let a = 0; a < 6.28; a += .2618) for (let u = .2; u < 2; u += .1) if (!kerbed(x + cos(a) * u, z + sin(a) * u)) { if (!g || u < g[1]) g = [a, u]; break; } if (!g) continue; const t = 'moped', q = g[1] + TYPES[t] / 2 + .25, m = { x: x + cos(g[0]) * q, z: z + sin(g[0]) * q, yaw: wrap(atan2(-cos(g[0]), -sin(g[0])) + (n % 3 - 1) * .04 + .2 + (n % 7 === 3 ? .24 : 0)), type: t, col: floor((x + z) / 21) & 1 }; S.push(m); m.fix = 1; const F = S.filter(o => o !== m && !gone.has(o) && abs(o.x - m.x) + abs(o.z - m.z) < 12 && hits(m, o)); if (F.some(o => o.fix) || kerbed(m.x, m.z)) S.pop(); else F.forEach(o => gone.add(o)); }
     for (const [x, z] of [[60, -72], [-150, 122]]) { const s = near(x, z, 30); if (s) s.type = 'cart'; }
