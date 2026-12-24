@@ -376,12 +376,12 @@ const Cabin = {}; window.Cabin = Cabin;
     return true;
   }
   const draw = (s, C) => { if ((s.n === 'screen0' ? dial : nav)(s, C)) s.t.upload(); };
-  let tick = 0, turn = 0, rev = 0, seen = null;
+  let tick = 0, turn = 0, rev = 0, seen = null, told = 0;
 
   Cabin.step = (dt, show, C) => {
     seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; tugged = (C.car.tug || 0) * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
     const was = swing; { const t = (C.car.tug || 0) * 9; swing += (C.car.steer * 9 - t - (swing - tugged)) * Math.min(1, dt * 18) + t - tugged; tugged = t; } /* a knock tugs the rim round at once, hands and all */ moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
-    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
+    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if (C.car.knock !== told) { told = C.car.knock; draw(scr[0], C); } /* after a knock the speed is right in the same picture */ if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
   };
 
   // ---------- the simple cabin that the model of the car carries gives way: its triangles go to the end of the list and are left out while this one is drawn

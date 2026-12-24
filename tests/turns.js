@@ -1,5 +1,5 @@
 // Every turn of the map, driven the way a hurried thumb does it: node tests/turns.js [list]
-// The lower half of Gas is held all the time, the car arrives at 30 mph, and the thumb follows the road .2 s late. Two drivers:
+// Gas is held at a place for 30 mph all the time, the car arrives at 30 mph, and the thumb follows the road .2 s late. Two drivers:
 //   eye    looks a little ahead along the turn and moves the thumb after it
 //   flick  throws the thumb right over at one moment, .2 s after the best one, and lets go when the car nearly points along the new street
 const { Sim, Touch, world, City } = require('./thumb.js'), Car = require('../src/car.js'), { sin, cos, atan2, atan, abs, min, max, hypot, sign } = Math, wrap = a => atan2(sin(a), cos(a)), clamp = (v, a, b) => max(a, min(b, v)), DT = 1 / 120, R = Touch.travel(390, 844);
@@ -16,7 +16,7 @@ function turn(T, o = {}) {
       if (steer) { if (!r.phase && s > T.back - o.at + v0 * late) r.phase = 1; if (r.phase === 1 && left * T.sg < (o.let || .45)) r.phase = 2; goal = r.phase === 1 ? -T.sg : 0; }
       else { const L = max(5, v * .75), a = P.at(min(P.len, sp + L), p), al = wrap(atan2(-(a[0] - x), -(a[1] - z)) - yaw), kap = 2 * sin(al) / L, w = clamp(-(atan(2.45 * kap) + .0035 * v * v * kap) / Car.lock(v), -1, 1), g = min(1, abs(w) / Touch.most(v)); let a0 = 0, b0 = 1; for (let n = 0; n < 9; n++) { const m = (a0 + b0) / 2; Touch.curve(m, v) < g ? a0 = m : b0 = m; } goal = abs(w) < .015 ? 0 : sign(w) * b0; }
       thumb += clamp(goal - thumb, -.2, .2); if (goal || abs(thumb) > .01) { if (!S.on) S.down(110, R); S.move(110 + thumb * (thumb < 0 ? S.L : S.R)); } else if (S.on) S.up();
-      r.steer = S.read(1 / 60, car); r.foot = S.feet ? S.feet(1 / 60, car, low ? Touch.gas(false, car.speed) : 0, 0, !low) : { gas: low ? Touch.gas(false, car.speed) : 0, brake: 0 };
+      r.steer = S.read(1 / 60, car); r.foot = S.feet ? S.feet(1 / 60, car, low ? Touch.gas(Touch.place(13.4), car.speed) : 0, 0, !low) : { gas: low ? Touch.gas(Touch.place(13.4), car.speed) : 0, brake: 0 };
     }
     car.save(); car.step({ steer: -r.steer, gas: r.foot.gas, brake: r.foot.brake, drag: r.foot.drag, round: r.foot.round, grip: r.foot.grip, hand: 0 }, DT); r.t += DT; const [d, at] = P.near(car.p[0], car.p[2], max(0, s - 6), s + 10); s = max(s, at); r.kerb = max(r.kerb, off(car) ? r.kerb + DT : 0); if (d > r.wide) { r.wide = d; r.ws = s - T.end; } r.skid = max(r.skid, car.skid); r.slow = min(r.slow, car.speed); r.g = max(r.g, abs(car.o[1] * car.speed) / 9.81); r.hit = max(r.hit, car.hit > .8 ? car.hit : 0); if (o.trace && i % 12 === 0) o.trace([s - T.back, d, car.speed * 2.237, S.raw, car.steer, car.skid, off(car), car.o[1] * car.speed / 9.81, r.foot.drag, S.way ? S.at - S.way.a : -99, S.guide]);
     r.d = d; r.h = abs(wrap(P.at(s)[2] - car.yaw)); if (d > 9) break;
