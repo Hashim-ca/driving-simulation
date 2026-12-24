@@ -1,7 +1,7 @@
 // Look: how vehicles are shaded and what they mirror, and the camera's exposure.
 //
 //   Look.init(app)            before the first vehicle material is made
-//   Look.material(kind, o)    'gloss' | 'matte' | 'glass' | 'lamps'; o: {inst, metal, y, inside}
+//   Look.material(kind, o)    'gloss' | 'matte' | 'glass' | 'lamps'; o: {inst, metal, wheel, inside}
 //   Look.build(cars, colour)  generator: the simple city that paint and glass mirror; cars = parked ones
 //   Look.step(dt, P, eye, f)  exposure: the eye opens in the shade of buildings and closes in the sun
 //   Look.mirror(x, y, z, all) called before a picture is drawn: renders one or two sides of the mirror cube
@@ -18,6 +18,11 @@ const Look = {}; window.Look = Look;
   const VARY = 'varying vec3 vObj;', OBJ = '\n  vObj = vertex_position.xyz + vec3(0.0, LKY, 0.0);\n';
   const DECL = `
     varying vec3 vObj; uniform samplerCube mir_map; uniform vec4 mir_c[6];
+    #ifdef LKTYRE
+      varying vec3 vWh;
+      uniform vec4 lk_size;
+      float lkRub;
+    #endif
     float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim; `;
   // what a spot is: the paint, a fixed colour under lacquer, or something dull. Meshes that hold several parts say so in the vertex alpha: 1 paint, .2 matte, .1 lamp, 0 the rest
   const ALBEDO = `
@@ -37,6 +42,39 @@ const Look = {}; window.Look = Look;
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
+      #ifdef LKTYRE
+        lkRim *= step(length(vWh.yz), 0.77 * lk_size.x); wheel(hi);
+      #endif
+    }`;
+  // ---------- the player's wheels. The shape is a smooth tyre; what is finer is drawn here, and thinned out before it could shimmer. vWh: the place on the wheel itself, which
+  // turns; vObj: the same place as it stands under the car, so that light and shade do not turn with it. The foot is pressed flat where it meets the road, and the wall bulges above it
+  const WHEELVS = `
+    varying vec3 vWh; vec3 lkAt;
+    uniform vec4 lk_size;
+    uniform vec4 lk_spin;
+    uniform vec4 lk_up;`,
+    PRESS = `
+      float r_ = length(localPos.yz) / lk_size.x;
+      vec3 at = vec3(localPos.x, lk_spin.y * localPos.y - lk_spin.x * localPos.z, lk_spin.x * localPos.y + lk_spin.y * localPos.z);
+      if (r_ > 0.79) { float low = dot(at, lk_up.xyz) + lk_up.w; at.x += sign(at.x) * lk_spin.z * (1.0 - smoothstep(0.0, 0.075, low)) * (1.0 - smoothstep(0.94, 1.0, r_)); at += lk_up.xyz * max(0.0, -low); }
+      lkAt = at; localPos = vec3(at.x, lk_spin.y * at.y + lk_spin.x * at.z, lk_spin.y * at.z - lk_spin.x * at.y);
+      return localPos;`,
+    WHEEL = `
+    // lk_size: radius, half width, blur of the turning rim, how warm the tread is
+    void wheel(float hi) {
+      float r = length(vWh.yz), q = r / lk_size.x, u = abs(vWh.x) / lk_size.y, b = lk_size.z, px = fwidth(vWh.y) + fwidth(vWh.z), wx = 0.75 * fwidth(vWh.x) + 0.0002;
+      lkRub = lkMatte * step(0.79, q); float ao = min(1.0, hi / 0.0137), a = atan(vWh.z, vWh.y);
+      // tread: two pairs of grooves along it, sipes across it that lean to the shoulder
+      float d = min(abs(abs(vWh.x) - 0.23 * lk_size.y), abs(abs(vWh.x) - 0.60 * lk_size.y)), g = (1.0 - smoothstep(0.0048 - wx, 0.0048 + wx, d)) * min(1.0, 0.006 / wx);
+      float t = fract(a * 9.5493 + u * u * 1.2 + 0.25 * sign(vWh.x)), wt = px + 0.0002, s = (1.0 - smoothstep(0.0020 - wt, 0.0020 + wt, (0.5 - abs(t - 0.5)) * 0.036)) * min(1.0, 0.0022 / wt) * mix(0.35, 1.0, step(0.62, u)) * (1.0 - b);
+      vec3 tread = mix(vec3(0.0300, 0.0288, 0.0272), vec3(0.0225, 0.0220, 0.0216), lk_size.w) * (1.0 - 0.80 * max(g, s * step(u, 0.97)));
+      // wall: a serrated band under the shoulder, raised marks in two arcs, a ridge over the rim
+      float fine = min(1.0, 0.004 / px), m = a * 27.0, k = fract(sin(floor(m) * 12.9898) * 43758.5453), arc = smoothstep(0.35, 0.45, abs(sin(a)));
+      float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * (1.0 - smoothstep(1.0 - 7.0 * px, 1.0, fract(m))) * smoothstep(0.856, 0.860, q) * (1.0 - smoothstep(0.894, 0.898, q)) * arc;
+      float ribs = sin(a * 240.0) * smoothstep(0.915, 0.920, q) * (1.0 - smoothstep(0.945, 0.950, q)) * (1.0 - smoothstep(0.003, 0.010, px));
+      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.30, 1.24, 1.14), smoothstep(0.90, 0.97, q));
+      dAlbedo = mix(dAlbedo, mix(wall, tread, smoothstep(0.955, 0.970, q)) * ao, lkRub);
+      float turn = b * 0.88 * step(q, 0.768); dAlbedo = mix(dAlbedo, material_diffuse * mix(0.70, 0.46, q) + 0.004, turn); lkPaint = mix(lkPaint, 0.55, turn); lkMetal = mix(lkMetal, 0.55, turn); lkMatte = mix(lkMatte, 0.30, turn); lkRim *= 1.0 - turn;
     }`;
   const NORMAL = `
     void getNormal() {
@@ -44,6 +82,9 @@ const Look = {}; window.Look = Look;
       lkAO = mix(0.34, 1.0, smoothstep(-0.28, 0.55, vObj.y + 0.42 * dNormalW.y));
       #if LK == 1
         lkAO *= mix(1.0, 0.60, LKIN * step(abs(vObj.x), 0.66) * smoothstep(0.30, 0.36, vObj.y) * (1.0 - smoothstep(0.78, 1.25, vObj.y) * 0.55)); // the cabin gets its light through the windows only
+      #endif
+      #ifdef LKTYRE
+        lkAO *= mix(1.0, 0.30, smoothstep(1.35 * lk_size.x, 1.95 * lk_size.x, vObj.y)) * mix(0.45, 1.0, smoothstep(0.0, 0.07, vObj.y)); // up in the arch, and in the fold where it meets the road
       #endif
     }`;
   const GLOSS = `
@@ -53,6 +94,9 @@ const Look = {}; window.Look = Look;
         float g = 0.93;
       #else
         float g = mix(0.60, mix(0.45, 0.64, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp);
+        #ifdef LKTYRE
+          g = mix(g, 0.27, lkRub);
+        #endif
       #endif
       dGlossiness = lkSoft(g);
     }`;
@@ -97,13 +141,14 @@ const Look = {}; window.Look = Look;
 
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.y ? 1 : 0)}\n` + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);
     m.useMetalness = true; m.diffuseVertexColor = true; m.metalness = .5; m.gloss = kind === 'matte' ? .3 : .9; m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = 1; m.shaderChunksVersion = '2.24';
-    c.set('litUserDeclarationPS', def + DECL + sweep); c.set('litUserDeclarationVS', VARY); c.set('litUserMainEndVS', o.y ? `\n  vObj = vec3(vertex_position.x, ${F(o.y)}, vertex_position.z);\n` : OBJ.replace('LKY', F(0))); /* a wheel turns under the light: its shade must not turn with it */
-    for (const [k, v] of [['diffusePS', ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', src.get('ambientPS').replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO')]]) c.set(k, v);
+    c.set('litUserDeclarationPS', def + DECL + sweep); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : OBJ.replace('LKY', F(0)));
+    if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
+    for (const [k, v] of [['diffusePS', o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', src.get('ambientPS').replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO')]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
     if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) Fade.inst(m); m.update(); return m;
@@ -200,6 +245,8 @@ const Look = {}; window.Look = Look;
   }
   // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
   Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez) => { if (glow.n >= MAXG) return; const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
+  // light of lamps on the road, in the same draw: a soft patch w metres to each side and l metres to each end, lying on the ground; (fx, fz) is the way it points
+  Look.pool = (x, z, fx, fz, w, l, r, g, b) => { if (glow.n >= MAXG) return; const D = glow.D; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1, X = x + fx * c * l - fz * a * w, Z = z + fz * c * l + fx * a * w; D[o] = X; D[o + 1] = City.ground(X, Z) + .035; D[o + 2] = Z; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
   Look.lamps = () => { const n = glow.n; glow.mesh.primitive[0].count = n * 6; if (n) glow.vb.unlock(0, n * 144); glow.e.enabled = n > 0; glow.n = 0; };
   // where the lamps of a model are: the middle and the width of the lit points, by colour and side
   Look.lampsOf = meshes => { const B = {}; for (const mesh of meshes) { const V = [], C = []; mesh.getPositions(V); mesh.getColors(C); const n = V.length / 3, s = C.length / n, k = C.reduce((a, b) => Math.max(a, b), 0) > 1.01 ? 255 : 1; for (let i = 0; i < n; i++) { const r = C[i * s] / k, g = C[i * s + 1] / k, b = C[i * s + 2] / k, x = V[i * 3], z = V[i * 3 + 2], t = Math.min(r, g, b) > .93 && z < 0 ? 'w' : r > .6 && g < .15 && z > 0 ? 'r' : ''; if (!t || Math.abs(x) < .3 || s > 3 && C[i * s + 3] / k > .5) continue; const q = B[t + (x < 0 ? 0 : 1)] || (B[t + (x < 0 ? 0 : 1)] = { t, a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9] }); for (let j = 0; j < 3; j++) { q.a[j] = Math.min(q.a[j], V[i * 3 + j]); q.b[j] = Math.max(q.b[j], V[i * 3 + j]); } } } return Object.values(B).map(q => ({ red: q.t === 'r', p: [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, q.t === 'r' ? q.b[2] : q.a[2]], w: (q.b[0] - q.a[0]) / 2, h: (q.b[1] - q.a[1]) / 2 })); };
