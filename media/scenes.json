@@ -14,7 +14,8 @@
   "sky": [
    0.05,
    0.23
-  ]
+  ],
+  "tiny": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAADwBACdASoSACAAPrVOnksnJCKhsBgIAOAWiUAXYAI+3RFcs7i70kzXrckhfsnOo4AA/sVeLSX2o76NZV3cGKlV7VtISvuYO2anZ3ElR5MUybihm7dztB051cb6BB9wIYKC1oAIBYSLTCT1dhMd++lgb+inZyDU31Kvx80uwIc1MjyFxZyMSGzexLLaS8nmYRwQs9fqGSvmDtOq2/t1ABnKGGhJsGmwfWFB2AAA"
  },
  {
   "id": "goat",
@@ -31,7 +32,8 @@
   "sky": [
    0.1,
    0.38
-  ]
+  ],
+  "tiny": "data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAACwBACdASoSACAAPrFEnUmnI6KhN/VYAOAWCUAVgDuAL5vbjQ1RYN57N66XY9UAAP7Q/9pHfrnddpKuRwgmMyIJJXhcJmfshmx5JsOHtZm6B79s29eDJvev+vUbUfFxLD08c9iO5/9+LDWEDzklyP1F4izqncmwNoW1Qq9o4YlO40fs34JVxUE0FMkxqwJfPxOci+aLizIP1KQ/XRWF6AAA"
  },
  {
   "id": "second",
@@ -48,7 +50,8 @@
   "sky": [
    0.09,
    0.32
-  ]
+  ],
+  "tiny": "data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAABwBQCdASoSACAAPq1Gm0mmJCKhMAwAwBWJYwC3udwA9EHpAMNZDdlAkagLuTNZxHVAa8LAAP7UiivrvJxhDhl0n7SvLPx5Ov28szX18sMkLrVQk0LbcExbXLKjkrQ9dVZ4FHRYDbpJGd7tfHZDcqKf19/cRkmyFYCzYoi9Q6j+wj7v0GeJpvVLBIGKb/dJz6Hr8wfUUZbXUMkLogAAAA=="
  },
  {
   "id": "park",
@@ -65,7 +68,8 @@
   "sky": [
    0.07,
    0.27
-  ]
+  ],
+  "tiny": "data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAAAQBQCdASoSACAAPrVOoEsnJCMhsBgIAOAWiWMAuwAyvrAPjW8X/EChUetkmE6G+djAAP71WyUKWqxpkYK0PYdzOlY1U42HZE8KTUbMQXndhF5P4Wx8xWbOVTmdyCnaxNGPjB3K63luPKUXVFLSR2uGc8tG1RVUY4+JPGV5d2TuD5NBli3CPkT9RgDQPbi100mczLh1KbtrPWTtlEjF9iKPXsOUxx3jUAA="
  },
  {
   "id": "ballpark",
@@ -82,7 +86,8 @@
   "sky": [
    0.06,
    0.28
-  ]
+  ],
+  "tiny": "data:image/webp;base64,UklGRtgAAABXRUJQVlA4IMwAAABQBQCdASoSACAAPrVIoUunI6MhsBgIAOAWiWYAnRtHQImx8mAGQlFg8AZbb0gV14mdmAAA/d3/CF8/5DanYpQOKBbZ2vmX72YWywbBIpWoC6qdOa6XUZ6+6tp7AjiN9FSwW+esIreRzerKN9dU5p+qqAGMR9WUms8YJJALyHN8dbsN5TfGJnZ8RtC5vkiVS4ywgHJgHfTVnY4fNuhG7zt5Kr2qjiQ1ecf3cI016oU9JwlZW0NAODMSN0i7COPmAnyFPSkFuFqW9rsgAAA="
  },
  {
   "id": "sajj",
@@ -99,6 +104,7 @@
   "sky": [
    0.05,
    0.25
-  ]
+  ],
+  "tiny": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4IKoAAAAwBQCdASoSACAAPrVKoEunJCMhsBgIAOAWiWMAqPQ0c0Qm+m/bB1+vE+WTQRXtdPDS4AD+3sw7eb+0Oq0yM6MBhpnkLJKAZz5vkDVsyWryPOKTISG8nBrkeu56ijFjgNHCyqUqTx+lnXNKhb4jgsOnTbEy2H3Tv0mZ1ZX3EEj9xlhIq7wJMuxgKozBLfQferbGeKiTC6RXB4N3Rlk/EmaiHq5AIrxZ1AAAAA=="
  }
 ]

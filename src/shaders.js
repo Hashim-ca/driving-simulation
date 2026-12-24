@@ -19,7 +19,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
   Shaders.attach = (device, data) => {
     dev = device; gl = dev.gl; const o = dev.createShaderImpl; dev.canvas.addEventListener('webglcontextlost', () => { lost = true; forget(); });
     try { proto = Object.getPrototypeOf(o.call(dev, { device: { gl: { isContextLost: () => true } }, definition: { vshader: '', fshader: '' } })); if (!['link', 'finalize', 'destroy', 'loseContext', '_compileShaderSource'].every(k => typeof proto[k] === 'function')) proto = null; } catch { proto = null; }
-    if (proto) sharing(); none = !proto || !data; if (!none) data.then(d => { D = d; }).catch(() => { none = true; });
+    if (proto) sharing(); none = !proto || !data; if (!none) data.then(d => { if (d.mark === window.SHADERMARK) D = d; else none = true; }).catch(() => { none = true; });
   };
   const forget = () => { L.clear(); vid.clear(); fid.clear(); targets.clear(); D = null; };
 

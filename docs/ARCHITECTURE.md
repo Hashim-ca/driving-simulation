@@ -6,9 +6,16 @@
 
 ## Startup
 
-1. `main.js` fetches `city.json` and the car models, builds the world with `City.build`, then lets you drive.
-2. People, animals and trains load after that, in steps, to keep the memory peak low on phones.
-3. Data that is only needed for building is released with `City.release`.
+What waits for what (`boot()` in `main.js` is the place to read):
+
+1. **Downloads** begin with a small script at the top of `index.html` (`EARLY`), before the engine is read: the map, the shader texts, then the bundles, three at a time. `load.js` takes the pieces over.
+2. **Workers.** One unpacks the bundles (`load.js`, `unpack.js`), one works out the city (`builder.js`). If a worker is not to be had, the page does the same work itself, with the same result.
+3. **On the page four tracks take turns**, about 24 ms each (`steps`, `pause`): the city on its way to the graphics chip, the garage (cars, player, cabin, people, trains), the baked light, the first shaders.
+4. Then sky, water, traffic, which need the finished city. Then `City.release` gives back what only building needs, and `warm()` makes the rest of the shaders.
+
+Two rules that were learnt the hard way. A worker is done before the page is: wait for the last thing taken, not for the last thing sent. And a worker knows only the scripts it is given: a missing one must stop it, never let it go on with a default.
+
+`tests/order.py` starts the game in forced orders and compares the result.
 
 `scripts/build.mjs` packs every `.glb` into a `.json` file (`scripts/pack.mjs`, undone by `src/unpack.js`): about a quarter less to download, bit for bit the same model. JSON, because some static hosts only serve known web file types. It also writes the file sizes into `index.html` for the loading bar. And it makes `dist/test.html`, the same game on the debug engine, used by the tests.
 
@@ -16,11 +23,13 @@
 
 | File | Job |
 |---|---|
-| `media/scenes.json`, `media/posters.json` | Loading screen: pictures, their cut-outs and focus; names of the places and their colour. To add a poster, add it to both |
+| `media/scenes.json`, `media/posters.json` | Loading screen: pictures, their cut-outs, focus and a tiny preview (`tiny`) that becomes part of the page; names of the places and their colour. To add a poster, add it to both. The screen itself is `#menu` in `index.html`: the game tells it how far it is with `PROGRESS(share of the time, end of this step)`, and `NETFREE()` once its own files are in, after which further posters may load |
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
+| `load.js` | Downloads, the unpacking worker, second tries |
 | `unpack.js` | Turns the packed model files back into `.glb` |
 | `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |
+| `shaders.js` | Begins all shader programs as soon as the engine stands, from their finished texts in `shaders.json` (`npm run shaders` renews it); programs with the same text are made once |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_drive.md` and `data/out_widebody.md`; `node tests/endure.js` drives it wildly for twenty minutes |
 | `road.js` | What lies in the road under each wheel: worn asphalt, patches, covers, slabs, rails, in millimetres. Felt, not seen |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
