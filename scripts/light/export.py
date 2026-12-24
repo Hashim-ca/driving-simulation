@@ -39,5 +39,5 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox']); pg = b.new_page(viewport={'width': 200, 'height': 200})
         pg.on('pageerror', lambda e: print('PE', str(e)[:600])); pg.route('**/fonts.g*/**', lambda r: r.abort()); src = open(os.path.join(dist, 'city.js')).read(); pg.route('**/city.js', lambda r: r.fulfill(body=src + HOOK, content_type='text/javascript'))
-        t = time.time(); pg.goto(f'http://127.0.0.1:{srv.server_port}/test.html?test', wait_until='commit'); pg.wait_for_function('window.READY', timeout=300000); r = pg.evaluate(RUN); b.close()
+        t = time.time(); pg.goto(f'http://127.0.0.1:{srv.server_port}/test.html?test', wait_until='commit'); pg.wait_for_function('window.READY', timeout=900000); r = pg.evaluate(RUN); b.close()
     log = r.pop('log'); json.dump(r, open(os.path.join(OUT, 'scene.json'), 'w')); print(json.dumps(log, indent=0)[:6000]); print(os.path.getsize(p) // 52, 'triangles', len(r['trees']), 'trees', round(time.time() - t), 's')

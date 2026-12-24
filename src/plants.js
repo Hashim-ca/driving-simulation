@@ -84,11 +84,11 @@ const Plants = {}; window.Plants = Plants;
     }
     g.putImageData(im, 0, 0); City.free(D);
     const S = (n, o) => spray(g, CELL[n], o), tan = [[122, 94, 64], [106, 80, 55], [136, 112, 80], [92, 70, 50]];
-    S('twPlane', { twig: [84, 75, 65], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
-    S('twPlaneLf', { twig: [84, 75, 65], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
-    S('twElm', { twig: [70, 61, 53], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
-    yield; S('twFine', { twig: [80, 69, 60], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
-    yield; S('twUp', { twig: [86, 74, 60], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
+    S('twPlane', { twig: [70, 63, 55], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
+    S('twPlaneLf', { twig: [70, 63, 55], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
+    S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
+    yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
+    yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     yield; S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
     yield; clumps(g, CELL.lfFicus, { twig: [120, 112, 98], tw: 4, n: 13, r: 31, w: .56, L: 17, cols: [[46, 60, 35], [54, 68, 39], [39, 52, 31], [63, 76, 44]] });
     yield; clumps(g, CELL.lfMagnolia, { twig: [96, 82, 66], tw: 5, n: 7, r: 40, back: 7, mid: 8, front: 5, w: .46, L: 41, shine: .3, cols: [[42, 57, 32], [50, 67, 37], [36, 50, 28], [57, 73, 42], [45, 60, 33], [96, 74, 50]] });
@@ -112,10 +112,10 @@ const Plants = {}; window.Plants = Plants;
     yield; B('rush', { n: 130, w: 4, fan: .42, base: .2, arch: .2, cols: [[74, 96, 52], [92, 112, 60], [62, 80, 46], [138, 124, 78]], head: .08, headCol: [110, 82, 50] });
     yield; B('sedge', { n: 170, w: 3.6, fan: 1.15, base: .12, arch: .8, cols: [[134, 134, 78], [112, 122, 64], [158, 146, 96], [96, 112, 58]] });
     yield; B('strap', { n: 34, w: 15, fan: .85, base: .14, arch: .7, cols: [[70, 98, 48], [84, 114, 54], [58, 82, 42]] });
-    yield; spray(g, CELL.shrub, { twig: [92, 78, 62], tw: 3.5, dep: 1, kids: 10, len: 190, kind: 'oval', w: .55, L: 19, per: 9, behind: .8, cols: [[58, 82, 42], [70, 96, 48], [46, 68, 38], [84, 106, 56]] });
+    yield; spray(g, CELL.shrub, { twig: [92, 78, 62], tw: 3.5, dep: 1, kids: 10, len: 190, kind: 'oval', w: .55, L: 19, per: 9, behind: .8, cols: [[50, 67, 37], [60, 79, 43], [42, 57, 33], [73, 88, 50]] });
     yield; spray(g, CELL.rosemary, { twig: [110, 98, 82], tw: 3, dep: 1, kids: 10, len: 215, ang: .4, kind: 'oval', w: .16, L: 17, per: 18, cols: [[92, 106, 80], [112, 124, 98], [76, 90, 66]] });
-    yield; spray(g, CELL.ivy, { twig: [92, 82, 60], tw: 3, dep: 1, kids: 8, kind: 'plane', w: 1, L: 34, per: 6, behind: 1, cols: [[46, 76, 36], [60, 92, 42], [38, 62, 32], [84, 108, 56]] });
-    yield; { const [X, Y] = cellXY(CELL.hedge); seed(41); g.save(); g.beginPath(); g.rect(X, Y, 256, 256); g.clip(); g.fillStyle = '#1b2814'; g.fillRect(X, Y, 256, 256); for (let i = 0; i < 1500; i++) leaf(g, 'oval', X + R() * 256, Y + R() * 256, R() * 6.28, 13 + R() * 9, .58, [[58, 88, 40], [72, 104, 48], [46, 72, 34]][i % 3], .5 + i / 1500 * .65, 0); g.restore(); }
+    yield; spray(g, CELL.ivy, { twig: [92, 82, 60], tw: 3, dep: 1, kids: 8, kind: 'plane', w: 1, L: 34, per: 6, behind: 1, cols: [[42, 62, 34], [53, 75, 39], [36, 53, 30], [72, 89, 50]] });
+    yield; { const [X, Y] = cellXY(CELL.hedge); seed(41); g.save(); g.beginPath(); g.rect(X, Y, 256, 256); g.clip(); g.fillStyle = '#131b0f'; g.fillRect(X, Y, 256, 256); for (let i = 0; i < 1500; i++) leaf(g, 'oval', X + R() * 256, Y + R() * 256, R() * 6.28, 13 + R() * 9, .58, [[46, 64, 34], [57, 77, 41], [38, 54, 30]][i % 3], .5 + i / 1500 * .65, 0); g.restore(); }
     yield; { const [X, Y] = cellXY(CELL.agave), q = g.createLinearGradient(X, 0, X + 256, 0); q.addColorStop(0, '#c2b58a'); q.addColorStop(.06, '#7f957f'); q.addColorStop(.5, '#a9baa4'); q.addColorStop(.94, '#7f957f'); q.addColorStop(1, '#c2b58a'); g.fillStyle = q; g.fillRect(X, Y, 256, 256); const v = g.createLinearGradient(0, Y, 0, Y + 256); v.addColorStop(0, 'rgba(70,50,40,.75)'); v.addColorStop(.06, 'rgba(255,255,230,0)'); v.addColorStop(.7, 'rgba(20,30,20,0)'); v.addColorStop(1, 'rgba(10,20,10,.55)'); g.fillStyle = v; g.fillRect(X, Y, 256, 256); }
     yield; { const [X, Y] = cellXY(CELL.flower); B('flower', { n: 60, w: 4, fan: .6, base: .3, cols: [[84, 108, 56], [70, 92, 48]] }); seed(8); for (let i = 0; i < 26; i++) { const x = X + 20 + R() * 216, y = Y + 16 + R() * 110; for (let a = 0; a < 7; a++) { g.fillStyle = rgb([[222, 208, 120], [230, 226, 214], [196, 120, 60]][i % 3], .85 + R() * .2); g.beginPath(); g.ellipse(x + cos(a * .9) * 4.5, y + sin(a * .9) * 3.5, 3.6, 2.2, a * .9, 0, 7); g.fill(); } } }
     // lawn blades: four tufts in one cell (128 px each), and longer ones
@@ -312,9 +312,9 @@ const Plants = {}; window.Plants = Plants;
     attribute vec4 pl_card; uniform vec2 pl_near; // to the middle of the card (2 m = 1) and what becomes of it far away: see Geo.v
     vec4 getPosition() {
       dModelMatrix = getModelMatrix(); vec3 o = instance_line1.xyz; float near = smoothstep(pl_near.x, pl_near.y, distance(pl_cam.xz, o.xz)), cw = pl_card.w, go = cw < 0.0 || cw > 0.95 ? cw * near : cw > 0.0 ? smoothstep(cw * 0.7, cw * 0.7 + 0.35, near) : 0.0;
-      vec3 q = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0 * go, 1.0)).xyz - o; vec4 e = instance_line3; float m = dot(e.xy, e.xy);
-      if (m > 0.0) { float u = max(dot(q.xz, e.xy) - 0.45, 0.0); q.xz += e.xy / m * (0.5 * (1.0 - exp(-u / 0.5)) - u); }
-      float k = smoothstep(0.7, 1.3, dot(q.xz, e.zw)); q.y += k * max(0.0, 4.5 - q.y) * 0.9;
+      vec3 q = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0 * go, 1.0)).xyz - o; vec3 mq = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0, 1.0)).xyz - o; vec4 e = instance_line3; float m = dot(e.xy, e.xy); // mq: the middle of the spray. It is moved as a whole, or its leaves are drawn out into streaks
+      if (m > 0.0) { float u = max(dot(mq.xz, e.xy) - 0.45, 0.0); q.xz += e.xy / m * (0.5 * (1.0 - exp(-u / 0.5)) - u); }
+      float k = smoothstep(0.7, 1.3, dot(mq.xz, e.zw)); q.y += k * max(0.0, 4.5 - mq.y) * 0.9;
       q += plSway(q, o.xz, vertex_position.w); float d = distance(pl_cam.xz, o.xz); vPl = vec4(instance_line2.zw, 0.0, min(smoothstep(pl_lod.x, pl_lod.y, d), 1.0 - smoothstep(pl_lod.z, pl_lod.w, d)));
       dPositionW = o + q; return matrix_viewProjection * vec4(dPositionW, 1.0);
     }`;
@@ -351,7 +351,7 @@ const Plants = {}; window.Plants = Plants;
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
       #endif
       plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
-      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + vec3(0.30, 0.38, 0.06) * plLeaf * b * b; // lit from behind: warmer and brighter
+      float b = max(dot(normalize(vPositionW - view_position), pl_sun), 0.0); dAlbedo *= 1.0 + 0.08 * plLeaf + vec3(0.30, 0.38, 0.06) * plLeaf * b * b; // lit from behind: warmer and brighter
     }`;
   // leaves scatter light round their edges and let some through
   const LAMBERT = `
@@ -497,7 +497,7 @@ const Plants = {}; window.Plants = Plants;
     Plants.stats = { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, tB - tA, performance.now() - tB].map(Math.round) };
   };
   // sky.js calls this once its ambient light is in place: the sky shines through a leaf from the other side too
-  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 1.6 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
+  Plants.lit = chunks => { const a = chunks.get('ambientPS'), b = a.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * (1.0 + 0.8 * plLeaf)'); if (a === b) console.error('plants: the ambient chunk has changed'); for (const m of new Set(S.all.map(g => g.mi.material))) { m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('ambientPS', b); m.update(); } };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
