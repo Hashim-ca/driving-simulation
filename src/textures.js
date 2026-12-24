@@ -298,13 +298,18 @@ const Tex = { full: false };
 
   // ---------- road and sidewalk, four things in one picture so that one look gives them all: r = brightness (1/2 on average), g, b = slope of the surface, a = shine
   const pack = (n, l, h, k, gl, name) => { let m = 0; for (let i = 0; i < l.length; i += 7) m += l[i]; m = 127 / (m / Math.ceil(l.length / 7)); const d = new Uint8Array(n * n * 4), c = v => v < 0 ? 0 : v > 255 ? 255 : v, M = n - 1; for (let y = 0, p = 0; y < n; y++) { const u = (y + M & M) * n, v = (y + 1 & M) * n, r = y * n; for (let x = 0; x < n; x++, p += 4) { d[p] = c(l[r + x] * m); d[p + 1] = c(127.5 + (h[r + (x + M & M)] - h[r + (x + 1 & M)]) * k); d[p + 2] = c(127.5 + (h[v + x] - h[u + x]) * k); d[p + 3] = gl[r + x]; } } City.free(l); City.free(h); City.free(gl); return upload(d, n, n, { name, linear: 1, aniso: 12 }); };
-  // asphalt, 6 m a tile: stones of all sizes in black binder. The largest stones are worn flat and pale, the binder between them holds the dirt
+  // asphalt, 6 m a tile, 6 mm a point: crushed stone packed shoulder to shoulder, 5 to 25 mm, in black binder with sand. Traffic has bared the stones: most are grey, one in fifteen pale, one in ten nearly black.
+  // Here and there a stone is gone, and drops of oil and trodden gum have left round dark spots
   const roadTex = () => {
-    const n = 1024, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), mid = field(256, 32, 3, .6), w = white();
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = 1 + m * .035 + q * .07; h[i] = q * .35; gl[i] = 78 + m * 14; }
-    for (let s = 0; s < 52000; s++) { const r = rand() < .10 ? rr(1.7, 2.7) : rr(.7, 1.5), X = rand() * n, Y = rand() * n, a = rand() * 3.14, c = Math.cos(a), e = Math.sin(a), f = rr(.6, 1), t = rand(), v = t < .06 ? rr(1.35, 1.75) : t < .55 ? rr(1.02, 1.22) : rr(.70, .96), R = Math.ceil(r + 1); // one stone
-      for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const u = (i * c + j * e) / r, o = (j * c - i * e) / (r * f), q = u * u + o * o; if (q > 1.25) continue; const k = (Y + j & n - 1) * n + (X + i & n - 1); if (q > .8) { l[k] *= .93; continue; } l[k] = l[k] * .25 + v * .75; h[k] = 1.1 - q * .4; gl[k] = 92 + 26 * v; } }
-    return pack(n, l, h, 40, gl, 'road');
+    const n = 1024, M = n - 1, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), mid = field(256, 32, 3, .6), w = white();
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = .56 + m * .05 + q * .12; h[i] = q * .25; gl[i] = 66 + m * 16; }
+    const stone = (X, Y, r, v, top) => { const R = Math.ceil(r + .5), x0 = Math.floor(X), y0 = Math.floor(Y), e = 1 / (r * r), g = rr(.7, 1.3); for (let y = y0 - R; y <= y0 + R; y++) for (let x = x0 - R; x <= x0 + R; x++) { const dx = x + .5 - X, dy = y + .5 - Y, q = (dx * dx * g + dy * dy / g) * e; if (q > 1.2) continue; const k = (y & M) * n + (x & M), t = q < .6 ? 1 : (1.2 - q) / .6; if (top - q * .5 < h[k] - .3) continue; l[k] += (v - l[k]) * t; h[k] = top - q * .55; gl[k] = 84 + 22 * v; } };
+    const shade = () => { const t = rand(); return t < .065 ? rr(1.75, 2.5) : t < .17 ? rr(.42, .60) : t < .55 ? rr(.80, 1.05) : rr(1.05, 1.45); };
+    for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (rand() < .62) stone(i + rand() * 2, j + rand() * 2, rr(.55, 1.05), shade(), .7);
+    for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) if (rand() < .34) stone(i + rand() * 4, j + rand() * 4, rr(1.15, 2.1), shade(), 1);
+    for (let s = 0; s < 900; s++) stone(rand() * n, rand() * n, rr(.8, 1.9), .34, -.4); // holes
+    for (let s = 0; s < 92; s++) { const X = rand() * n, Y = rand() * n, r = rand() < .75 ? rr(1.6, 3.6) : rr(3.6, 8), a = rr(.35, .75), R = Math.ceil(r * 1.4), f = rr(.7, 1); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j / f) / r + mid[((Y + j) & 255) * 256 + ((X + i) & 255)] * .3; if (q > 1.2) continue; const k = (Y + j & M) * n + (X + i & M), t = a * Math.min(1, (1.2 - q) * 2.5); l[k] *= 1 - t * .72; gl[k] += 30 * t; h[k] += (.5 - h[k]) * t * .6; } }
+    return pack(n, l, h, 34, gl, 'road');
   };
   // sidewalk: 4 x 4 flags of 3 feet. 0-9 plain, each with its own broom strokes and stains; 10 cracked across, 11 a corner gone and filled, 12 stones laid bare, 13 the paver's stamp, 14 stained by rust, 15 patched
   const walkTex = () => {
