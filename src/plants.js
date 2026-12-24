@@ -491,8 +491,17 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     plan = { models, trees, shrubs, LG, cover, PLANK, up, stats: { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out }, ms: [tB - t0, performance.now() - tB] };
   };
   let plan = null; // what was planted, until the meshes stand
-  Plants.save = () => { for (const m of plan.models) { const { sprites } = m.art, { lines } = m.hi; for (const k of ['hi', 'lo', 'low']) if (m[k]) m[k] = m[k].plain(); m.art = { sprites }; m.hi.lines = lines; } return plan; };
-  Plants.load = o => { plan = o; };
+  Plants.save = () => { for (const m of plan.models) { const { sprites } = m.art, { lines } = m.hi; for (const k of ['hi', 'lo', 'low']) if (m[k]) m[k] = m[k].plain(); m.art = { sprites }; m.hi.lines = lines; } return { ...plan, shrubs: bushes.pack(plan.shrubs), LG: turf.pack(plan.LG) }; };
+  Plants.load = function* (o) { const shrubs = bushes.open(o.shrubs); yield; plan = { ...o, shrubs, LG: turf.open(o.LG) }; };
+  // 38,000 bushes and the triangles of the lawns go over as rows of numbers: taking them apart one by one would hold the page up for a fifth of a second
+  const bushes = {
+    pack: L => { const kinds = [...new Set(L.map(b => b.kind))], k = new Uint8Array(L.length), n = new Float64Array(L.length * 8); L.forEach((b, i) => { k[i] = kinds.indexOf(b.kind); n[i * 8] = b.x; n[i * 8 + 1] = b.y; n[i * 8 + 2] = b.z; n[i * 8 + 3] = b.yaw; n[i * 8 + 4] = b.sx; n[i * 8 + 5] = b.sy; n[i * 8 + 6] = b.tint; n[i * 8 + 7] = b.warm; }); return { kinds, k, n }; },
+    open: ({ kinds, k, n }) => { const L = new Array(k.length); for (let i = 0, o = 0; i < k.length; i++, o += 8) L[i] = { kind: kinds[k[i]], x: n[o], y: n[o + 1], z: n[o + 2], yaw: n[o + 3], sx: n[o + 4], sy: n[o + 5], tint: n[o + 6], warm: n[o + 7] }; return L; }
+  };
+  const turf = { // the squares of the lawn: triangles (one can lie in several), edges, and the raised lawns as they are
+    pack: LG => { const at = new Map(), T = [], old = [], I = [], E = [], c = [], r = []; for (const [k, l] of LG) { for (const t of l.t) { let i = at.get(t); if (i === undefined) { at.set(t, i = old.length); T.push(...t); old.push(t.old === undefined ? 2 : +t.old); } I.push(i); } for (const e of l.e) E.push(...e); if (l.r) r.push([k, l.r]); c.push(l.t.length, l.e.length); } return { keys: [...LG.keys()], T: Float64Array.from(T), old: Uint8Array.from(old), I: Int32Array.from(I), E: Float64Array.from(E), c: Int32Array.from(c), r }; },
+    open: ({ keys, T, old, I, E, c, r }) => { const tri = Array.from(old, (o, i) => { const t = Array.from(T.subarray(i * 9, i * 9 + 9)); if (o < 2) t.old = o === 1; return t; }), LG = new Map(); let a = 0, b = 0; keys.forEach((k, i) => { const t = [], e = []; for (let q = 0; q < c[i * 2]; q++) t.push(tri[I[a++]]); for (let q = 0; q < c[i * 2 + 1]; q++, b += 4) e.push([E[b], E[b + 1], E[b + 2], E[b + 3]]); LG.set(k, { t, e }); }); for (const [k, v] of r) LG.get(k).r = v; return LG; }
+  };
   Plants.finish = function* (app) {
     const { models, trees, shrubs, LG, cover, PLANK, up } = plan, dev = app.graphicsDevice, { lawnY, edgeD } = lawns(plan), t0 = performance.now(), [atlas, farTex] = window.Paint && (yield* Paint.ready('plants')) || (yield* pictures(models)), tA = performance.now(); for (const m of models) m.far = 256 / (250 / max(m.h, m.r * 2)); yield;
     // ----- materials and instanced meshes

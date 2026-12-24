@@ -31,7 +31,7 @@ const Paint = { ms: {} }; window.Paint = Paint;
     close();
   };
   const text = Paint.text = () => {
-    const stage = `self.window = self; Math.hypot = ${Math.hypot}; const pc = new Proxy({ Texture: class { constructor(d, o) { this.o = o; } } }, { get: (t, k) => k in t ? t[k] : 'pc.' + String(k) }), document = { createElement: () => new OffscreenCanvas(1, 1) }, MOVES = typeof ArrayBuffer.prototype.transfer === 'function', City = { free: ${City.free}, Col: ${City.Col}, app: { graphicsDevice: {} } }, Tex = { full: true }, Plants = {}, Art = {}, mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;`;
+    const stage = `self.window = self; Math.hypot = ${Math.hypot}; const pc = new Proxy({ Texture: class { constructor(d, o) { this.o = o; } } }, { get: (t, k) => k in t ? t[k] : 'pc.' + String(k) }), document = { createElement: () => new OffscreenCanvas(1, 1) }, City = { MOVES: typeof ArrayBuffer.prototype.transfer === 'function', free: ${City.free}, Col: ${City.Col}, app: { graphicsDevice: {} } }, Tex = { full: true }, Plants = {}, Art = {};`;
     return `${stage}\n(${TEX})();\n(${PLANTS})();\n(${ART})();\nconst cloudTex = ${Sky.cloudTex}, waveTex = ${Water.waveTex};\n(${inside})(${JSON.stringify(LIST)}, ${JSON.stringify(FONTS)}, ${JSON.stringify(new URL(Type.base || '.', document.baseURI).href)}, ${JSON.stringify(CLIPS)}, (${mark})(new OffscreenCanvas(1, 1)) === ${mark(document.createElement('canvas'))}).catch(e => setTimeout(() => { throw e; }));`;
   };
 

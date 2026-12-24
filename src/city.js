@@ -13,19 +13,19 @@ const City = {};
   // Col: a list of numbers kept in a typed array that grows. Plain JS arrays took 8 to 16 bytes a number and made phones run out of memory.
   // It has push, length and slice like an array; read or write single numbers through .a (take .a afresh after a push, it may have moved).
   // Typed arrays free their memory only when the browser gets round to it, which is too late on a phone: City.free gives it back at once, where that is possible.
-  const MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
+  const MOVES = City.MOVES = typeof ArrayBuffer.prototype.transfer === 'function'; City.free = b => { if (City.MOVES && b) { b = b.buffer || b; if (b.byteLength) try { b.transfer(0); } catch { } } };
   class Col {
     constructor(T = Float32Array, n = 96) { this.a = new T(n); this.length = 0; }
-    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 2 : 1.4)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
-    fit(n) { if (n <= this.a.length) return; if (MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
+    room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 2 : 1.4)) + 12; const T = this.a.constructor; if (City.MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
+    fit(n) { if (n <= this.a.length) return; if (City.MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
     free() { City.free(this.a); this.a = null; this.length = 0; }
     push(p, q, r, s, t, u) { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; if (n === 3) { a[o] = p; a[o + 1] = q; a[o + 2] = r; } else if (n === 6) { a[o] = p; a[o + 1] = q; a[o + 2] = r; a[o + 3] = s; a[o + 4] = t; a[o + 5] = u; } else for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
-    trim() { if (MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
+    trim() { if (City.MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
     get view() { return this.a.subarray(0, this.length); }
     slice(s, e) { return Array.from(this.view.subarray(s, e)); }
     [Symbol.iterator]() { return this.view[Symbol.iterator](); }
   }
-  City.Col = Col;
+  City.Col = Col; // paint.js takes the text of Col and free into a worker: they may use City, but nothing else from here
   City.freeBuf = B => { if (B.cooked) { B.q = null; return; } for (const k of 'pntci') B[k].free(); };
   const UNIT = [0, 0, 1, 1]; class Buf {
     constructor(fine, bare) { this.bare = !!bare; /* a material without a picture: its places in one are not kept */ this.p = new Col(); this.k = fine ? 1 : 127; /* normals are kept in bytes, as the graphics chip gets them; fine: as they are, for shops.js, which looks up walls by them */ this.n = new Col(fine ? Float32Array : Int8Array); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
@@ -138,6 +138,8 @@ const City = {};
     const Q = []; for (let k = 0; k < n; k += PART) { roadway(grid, inside, k, k + PART); yield; } for (let k = 0; k < n; k += PART) { edges(grid, inside, E, k, k + PART, Q, next); yield; }
     for (let deep = 0; deep < 7; deep++) { while (Q.length) { if (!(++turn & 65535)) yield; lookRound(grid, inside, E, Q.pop(), Q, next); } if (deep < 6) for (const k of next) if (!(grid[k] & 8)) { grid[k] |= 8; Q.push(k); } next = []; } City.free(E); City.free(inside);
   };
+  // the result of the fill as one bit a place, to send it from one processor to the other: without o it is read, with o it is put in
+  City.openMap = o => { const n = GW * GH; if (!o) { o = new Uint8Array(n + 7 >> 3); for (let k = 0; k < n; k++) if (grid[k] & 8) o[k >> 3] |= 1 << (k & 7); return o; } for (let k = 0; k < n; k++) if (o[k >> 3] >> (k & 7) & 1) grid[k] |= 8; };
   City.open = (x, z) => (City.layer(x, z) & 2) > 0;
   City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
@@ -172,7 +174,8 @@ const City = {};
   City.save = function* () { // on the other processor: [name, value] one by one, a mesh as soon as it is worked out and before the next, so that little is held twice
     for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
     const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
-    yield ['City', 0, { grid, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
+    const G = grid; grid = G.slice(); // a copy stays here for Sim.give, what is sent is gone
+    yield ['City', 0, { grid: G, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
     for (const [n, M] of PARTS()) yield [n, 0, M.save()];
   };
   let sent = null; City.load = function* (got, kit) {

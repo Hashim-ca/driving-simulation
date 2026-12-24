@@ -8,7 +8,7 @@ import { networkInterfaces } from 'node:os';
 import { build } from './build.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dist = join(root, 'dist'), port = +(process.argv[2] || process.env.PORT || 8080);
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 await build();
 createServer((q, r) => {
   let p; try { p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); } catch { p = ''; } const f = join(dist, p.endsWith(sep) || p === '.' || !p ? 'index.html' : p); let s; try { s = f.startsWith(dist) && statSync(f); } catch { }

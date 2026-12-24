@@ -264,7 +264,8 @@ const Sky = {}; window.Sky = Sky;
   }
 
   // ---------- cloud texture: r = ice threads drawn out by the wind, g = where there is cloud, b = finer threads. Tiles, made once
-  Sky.cloudTex = cloudTex; function cloudTex(app) { // needs nothing but mix, clamp and Tex.sent: paint.js draws it in a worker
+  Sky.cloudTex = cloudTex; function cloudTex(app) { // needs nothing from outside but Tex.sent: paint.js takes its text into a worker
+    const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const S = 256, H = new Float32Array(65536); let seed = 3; for (let i = 0; i < 65536; i++) { seed = seed * 16807 % 2147483647; H[i] = seed / 2147483647; }
     const n = (x, y, px, py, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * a * (a * (a * 6 - 15) + 10), w = b * b * b * (b * (b * 6 - 15) + 10), h = (i, j) => H[(((i % px) + px) % px * 73 + ((j % py) + py) % py * 1117 + s * 4099) & 65535]; return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), w); };
     const fbm = (x, y, p, q, s, o, g = .55) => { let v = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { v += a * n(x * p, y * q, p, q, s + k); t += a; a *= g; p *= 2; q *= 2; } return v / t; }, D = new Uint8Array(S * S * 4);
@@ -305,10 +306,21 @@ const Sky = {}; window.Sky = Sky;
   };
   // Working it out takes the graphics chip some 60 million looks at the picture and half a dozen shaders of its own, so the finished mirror picture comes with the game:
   // mirror.json, read back from the chip by scripts/light/mirror.py; run that again after a change here or in the sky (npm test compares). Without the file it is worked out as before.
-  Sky.mirror = undefined; if (typeof fetch === 'function') Light.get('mirror.json').then(d => { Sky.mirror = d || null; }); else Sky.mirror = null;
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', get = async n => { for (let i = 0; ; i++) try { const r = await fetch(n); if (!r.ok) throw new Error(n + ' ' + r.status); return await r.json(); } catch (e) { if (i > 1) { console.warn(n + ' did not load'); return null; } await new Promise(r => setTimeout(r, 600 << i)); } };
+  function bytes(s) { const T = new Uint8Array(128); for (let i = 0; i < 64; i++) T[B64.charCodeAt(i)] = i; let n = s.length; while (s.charCodeAt(n - 1) === 61) n--; const o = new Uint8Array(n * 3 >> 2); for (let i = 0, k = 0; i < n; i += 4) { const v = T[s.charCodeAt(i)] << 18 | T[s.charCodeAt(i + 1)] << 12 | (i + 2 < n ? T[s.charCodeAt(i + 2)] << 6 : 0) | (i + 3 < n ? T[s.charCodeAt(i + 3)] : 0); o[k++] = v >> 16; if (k < o.length) o[k++] = v >> 8; if (k < o.length) o[k++] = v; } return o; }
+  // one plane of W x H small numbers, written to out[k * gap + at]
+  function* plane(b, W, H, out, gap, at, mul) {
+    const P = new Uint16Array(9 * 64).fill(1024); let r = 0xffffffff, c = 0, i = 1; for (; i < 5; i++) c = (c << 8 | b[i]) >>> 0; let up = new Uint8Array(W), row = new Uint8Array(W), e1 = 0;
+    const bit = k => { const p = P[k], q = (r >>> 11) * p; let v; if (c < q) { r = q; P[k] = p + (2048 - p >> 5); v = 0; } else { r -= q; c -= q; P[k] = p - (p >> 5); v = 1; } while (r < 16777216) { r = r * 256; c = c * 256 + (b[i++] | 0); } return v; };
+    for (let y = 0; y < H; y++) { if (!(y & 31)) yield; for (let x = 0; x < W; x++) {
+      const L = x ? row[x - 1] : y ? up[0] : 0, U = y ? up[x] : L, Q = x && y ? up[x - 1] : U, mx = L > U ? L : U, mn = L < U ? L : U, p = Q >= mx ? mn : Q <= mn ? mx : L + U - Q, v = mx - mn + (Q > mx ? Q - mx : Q < mn ? mn - Q : 0) + e1, q = (v === 0 ? 0 : v < 2 ? 1 : v < 3 ? 2 : v < 5 ? 3 : v < 8 ? 4 : v < 13 ? 5 : v < 22 ? 6 : v < 40 ? 7 : 8) * 64; let m = bit(q);
+      if (m) { const neg = bit(q + 1); while (m < 40 && bit(q + 1 + m)) m++; if (m === 40) { m = 0; for (let k = 7; k >= 0; k--) m |= bit(q + 50 + k) << k; } row[x] = neg ? p - m : p + m; } else row[x] = p; e1 = m; out[(y * W + x) * gap + at] = row[x] * mul; }
+      const t = up; up = row; row = t; }
+  }
+  Sky.mirror = undefined; if (typeof fetch === 'function') get('mirror.json').then(d => { Sky.mirror = d || null; }); else Sky.mirror = null;
   function* baked(app) {
     while (Sky.mirror === undefined) yield; const M = Sky.mirror, E = pc.ADDRESS_CLAMP_TO_EDGE; Sky.mirror = null; if (!M) return false;
-    const levels = []; for (let L = 0; L < 8; L++) { const n = 128 >> L, a = new Uint8Array(n * n * 24); if (M.d[L]) for (let c = 0; c < 4; c++) yield* Light.plane(Light.bytes(M.d[L][c]), n, n * 6, a, 4, c, 1); levels.push(Array.from({ length: 6 }, (_, f) => a.subarray(n * n * 4 * f, n * n * 4 * (f + 1)))); }
+    const levels = []; for (let L = 0; L < 8; L++) { const n = 128 >> L, a = new Uint8Array(n * n * 24); if (M.d[L]) for (let c = 0; c < 4; c++) yield* plane(bytes(M.d[L][c]), n, n * 6, a, 4, c, 1); levels.push(Array.from({ length: 6 }, (_, f) => a.subarray(n * n * 4 * f, n * n * 4 * (f + 1)))); }
     const cube = Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'sky mirror', cubemap: true, width: 128, height: 128, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E, levels })); cube.keep = true; app.graphicsDevice.scope.resolve('sky_env').setValue(cube);
     // the engine must know that there is an atlas, which decides the text of the shaders; none of them looks at it
     app.scene.envAtlas = new pc.Texture(app.graphicsDevice, { name: 'envAtlas', width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, type: pc.TEXTURETYPE_RGBP, projection: pc.TEXTUREPROJECTION_EQUIRECT, addressU: E, addressV: E, mipmaps: false, levels: [new Uint8Array(64)] }); app.scene.skyboxIntensity = 1; app.scene.exposure = 1; return true;
