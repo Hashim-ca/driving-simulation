@@ -93,7 +93,7 @@ class Car {
     // In grip the front tyres are never turned past the angle where they hold best, against the way they really move: more would only push the nose wide.
     // In a slide the wheels follow the road by themselves, as the castor of a real front axle makes them do once the hands let the rim run; the thumb only says how hard they then pull.
     // In a slide that was asked for they pull just as much as keeps the tail where the thumb wants it (aim, below), quicker than a hand but no quicker than a good one (TURN).
-    let st = (this.sn + KEEN * this.keen * Math.max(0, Math.min(1, (as - 6) / 8))) * lock; const ds_ = (slide - this.slid) / dt; this.slid = slide; this.swing += (ds_ - this.swing) * Math.min(1, dt * 30);
+    let st = (this.sn + KEEN * this.keen * (this.keen * this.sn < 0 ? .3 : 1) *  Math.max(0, Math.min(1, (as - 6) / 8))) * lock; const ds_ = (slide - this.slid) / dt; this.slid = slide; this.swing += (ds_ - this.swing) * Math.min(1, dt * 30);
     if (sp > 2.5) { const go = Math.atan2(v[0] * f[2] - v[2] * f[0] - o[1] * FZ, as), most = PEAK * 1.08 + Math.max(0, 5 - sp) * .2; st = Math.max(Math.min(go, 0) - most, Math.min(Math.max(go, 0) + most, st));
       const k0 = Math.max(0, Math.min(1, (Math.abs(slide) - .075) / .13)) * Math.min(1, (sp - 2.5) / 3), k = k0 * k0 * (3 - 2 * k0), side_ = Math.sign(this.sn || slide), mine = Math.max(-1.05, Math.min(1.05, HOLD[0] + HOLD[2] * (Math.max(-1.4, Math.min(1.8, HOLD[1] * (this.aim - slide * side_))) - this.swing * side_))) * side_, pull = this.sn + (mine - this.sn) * Math.min(1, this.play * 1.4); st += (go + PEAK * pull - st) * k; }
     st = Math.max(-.60, Math.min(.60, st)); { const m = TURN * dt; st = this.steer + Math.max(-m, Math.min(m, st - this.steer)); }
