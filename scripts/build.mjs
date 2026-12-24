@@ -1,10 +1,11 @@
-// Puts the game together in dist/: the code as it is, the models packed in four bundles (scripts/pack.mjs), and an index.html that
+// Puts the game together in dist/: the code without its remarks and blanks, the models packed in four bundles (scripts/pack.mjs), and an index.html that
 // knows their sizes for the loading bar. Usage: node scripts/build.mjs [--cdn]   --cdn loads the PlayCanvas engine from jsDelivr instead of a local copy
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, copyFileSync, cpSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { pack } from './pack.mjs';
+const { transformSync } = await import('esbuild').catch(() => ({})); // makes the scripts smaller: a quarter less to download. Without it they go out as they are
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => join(root, ...p), CDN = 'https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.min.js';
 
@@ -12,7 +13,7 @@ export async function build({ cdn = false, out = at('dist'), quiet = false } = {
   const engine = at('node_modules/playcanvas/build'); if (!existsSync(engine)) throw new Error('The PlayCanvas engine is missing. Run "npm install" first.');
   rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
   const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
-  for (const f of [...js, 'city.json', 'light.json'].filter(f => f !== 'light.json' || existsSync(at('src', f)))) copyFileSync(at('src', f), join(out, f));
+  for (const f of [...js, 'city.json', 'light.json'].filter(f => f !== 'light.json' || existsSync(at('src', f)))) if (transformSync && f.endsWith('.js')) writeFileSync(join(out, f), transformSync(readFileSync(at('src', f), 'utf8'), { minify: true, legalComments: 'none' }).code); else copyFileSync(at('src', f), join(out, f)); // names that other files use stay
   if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen
   // models travel in four bundles: the cars, each followed by its simpler versions, the driver's cabin (early: the first drive waits for it), the people, the rest
   const group = { cars: [], cabin: [], people: [], rest: [] }; for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb'))) {
