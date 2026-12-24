@@ -6,7 +6,7 @@ import numpy as np
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(sys.argv[1]); END = time.time() + float(sys.argv[2] if len(sys.argv) > 2 else 500); OUT = os.environ.get('OUT', os.path.join(HERE, '..', '..', 'src', 'light.json'))
 X0, Z0, GS, GW, GH = -370., -328., .64, 2200, 1024; WS, WW, WH, WL = 2., 705, 330, 8; LA, LK = 1.5, 1.7   # ground map; map of walls: height of layer l = LA * (2 ^ (l / LK) - 1)
-R0 = (24, 16); R1 = (int(os.environ.get('GRAYS', 160)), int(os.environ.get('WRAYS', 128)))
+R0 = (24, 16); R1 = (int(os.environ.get('GRAYS', 100)), int(os.environ.get('WRAYS', 80)))
 ALEV = np.array([LA * (2 ** (l / LK) - 1) for l in range(WL)], 'f4')
 # crowns by tree code: where they start and how wide they are as a share of the height, and how much they stop per metre
 CROWN = dict(P=(.31, .33, .12), E=(.26, .41, .1), Q=(.3, .37, .1), C=(.31, .39, .45), F=(.31, .37, 1.1), M=(.3, .29, 1.1), B=(.3, .27, .9), V=(.33, .37, 1.1), X=(.28, .4, 1.1), O=(.33, .38, .6), G=(.31, .27, .15), R=(.29, .23, .5), L=(.33, .31, .12), K=(.32, .28, .45), H=(.34, .45, .12), W=(.14, .1, .25))
@@ -77,9 +77,9 @@ def pack(a):
 def finish(g, w):
     sun = np.array(json.load(open(D + '/scene.json'))['sunRGB'], 'f4'); lum = np.array([.2126, .7152, .0722], 'f4'); STEP = int(os.environ.get('STEP', 4))
     air = w[..., 1] < 0; w[..., 1] = np.abs(w[..., 1]); og, ow = [(v[..., 0] >= 0) & (v[..., 0] + v[..., 1:].mean(-1) > .02) for v in (g, w)]  # pitch dark: inside a building after all
-    g = np.where(og[..., None], g, 0); w = np.where(ow[..., None], w, 0); g = fill(quiet(quiet(g, og, 1.4, .09), og, 1., .06), og)
+    g = np.where(og[..., None], g, 0); w = np.where(ow[..., None], w, 0); g = fill(quiet(quiet(quiet(g, og, 1.4, .09), og, 1.4, .06), og, 1.4, .04), og)
     L = []
-    for l in range(WL): k = ow[:, :, l] & ~air[:, :, l]; q = quiet(quiet(w[:, :, l], k, 1.4, .10), k, 1.2, .06); z = smooth(w[:, :, l], ow[:, :, l], 1.2 if l < 4 else 2.4); L.append(fill(np.where(k[..., None], q, z), ow[:, :, l]))   # walls keep their edges, the air between them is soft
+    for l in range(WL): k = ow[:, :, l] & ~air[:, :, l]; q = quiet(quiet(w[:, :, l], k, 1.4, .11), k, 1.4, .07); z = smooth(w[:, :, l], ow[:, :, l], 1.2 if l < 4 else 2.4); L.append(fill(np.where(k[..., None], q, z), ow[:, :, l]))   # walls keep their edges, the air between them is soft
     w = np.stack(L, 2)
     enc = lambda v, top, st=STEP: np.clip(np.sqrt(np.clip(v, 0, None) / top) * 255 / st + .5, 0, 255 // st).astype('u1')   # roots: finer steps in the dark
     Gs, Gb = enc(g[..., 0], 1.3), enc(g[..., 1:] @ lum / (sun @ lum), .45); Wv, Wb = enc(w[..., 0], 1.3, STEP + 1), enc(w[..., 1:] @ lum / (sun @ lum), .45, STEP + 1)
