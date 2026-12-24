@@ -5,6 +5,7 @@ import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
+import { spawnSync } from 'node:child_process';
 import { pack, packMap } from './pack.mjs';
 const { transformSync } = await import('esbuild').catch(() => ({})); // makes the scripts smaller: a quarter less to download. Without it they go out as they are
 
@@ -31,4 +32,14 @@ export async function build({ cdn = false, out = at('dist'), quiet = false } = {
   copyFileSync(join(engine, 'playcanvas.dbg.js'), join(out, 'pc.js')); writeFileSync(join(out, 'test.html'), page.replace('PCURL', 'pc.js')); // for the tests: the engine with its checks switched on
   if (!quiet) console.log(`Built dist/: ${js.length} scripts, ${Object.keys(sizes).length} models, ${speeds.length} people, ${(total / 1e6).toFixed(1)} MB of data`); return { js, sizes, total };
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await build({ cdn: process.argv.includes('--cdn') });
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  await build({ cdn: process.argv.includes('--cdn') });
+  // src/shaders.json holds the finished shader texts (scripts/shaders.py reads them off the running game). When the shaders have changed since, it is made anew; --old-shaders leaves it.
+  // Where there is no Python with Playwright the old one stays: the game notices and makes what differs in the old way
+  const file = at('src/shaders.json'), words = readdirSync(at('src')).filter(f => /\.js$/.test(f)).sort().flatMap(f => readFileSync(at('src', f), 'utf8').split('\n').filter(l => /\b(vec[234]|float|uniform|varying|sampler\w+|gl_\w+|\w*Material|material|shaderChunks)\b|#(define|if|endif|else)/.test(l))).join('\n');
+  const mark = createHash('sha1').update(words + JSON.parse(readFileSync(at('node_modules/playcanvas/package.json'))).version).digest('hex').slice(0, 12), old = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  if (!old.startsWith(`{"mark":"${mark}"`) && !process.argv.includes('--old-shaders')) {
+    console.log('The shaders have changed: reading their finished texts off the running game, two loads ...'); const r = spawnSync('python3', [at('scripts/shaders.py'), at('dist')], { stdio: 'inherit', timeout: 9e5, env: { ...process.env, MARK: mark } });
+    if (r.status !== 0) console.warn('That did not work; src/shaders.json stays as it was. The game runs all the same, only its start is slower.'); else { copyFileSync(file, at('dist/shaders.json')); const n = readFileSync(file).length; for (const f of ['index.html', 'test.html']) { const p = at('dist', f); writeFileSync(p, readFileSync(p, 'utf8').replace(/window\.SHADERS = \d+;/, `window.SHADERS = ${n};`).replace(/window\.BYTES = (\d+);/, (_, b) => `window.BYTES = ${+b + n - old.length};`)); } }
+  }
+}

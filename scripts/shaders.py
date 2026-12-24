@@ -3,14 +3,14 @@
 
     python3 scripts/shaders.py [DIST]     after "npm run build"; DIST: a built game (default dist/)
 
-Run it again after any change to a shader. A stale file does no harm: what the engine asks for is compared letter by letter, and anything that is not in the
+scripts/build.mjs runs it by itself when the shaders have changed (MARK: their fingerprint). A stale file does no harm: what the engine asks for is compared letter by letter, and anything that is not in the
 file is made the old way, only later. tests/shaders.py tells whether the file is up to date.
 """
 import sys, os, re, json, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
-KINDS = {'phone_apple': (IPHONE, 390, 844, 3, True), 'phone': (None, 390, 844, 3, True), 'big_apple': ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 1280, 720, 1, False), 'big': (None, 1280, 720, 1, False)}
+KINDS = {'phone': (IPHONE, 390, 844, 3, True), 'big': (None, 1280, 720, 1, False)}  # their texts are the same but for what the device can do; a big screen draws five things more
 JS = r"""
 window.NOSHADERS = 1; if (/iPhone/.test(navigator.userAgent)) { const e = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { return /texture_float_linear|blend_func_extended/.test(n) ? null : e.call(this, n); }; } // the game must not use the old file while the new one is made
 window.REC = { progs: [], pipes: [], seen: new Set() };
@@ -77,13 +77,19 @@ def pack(got):
             progs[prog[k]][0] |= 1 << bit; at[i] = prog[k]
         for q in G['pipes']:
             if q[0] not in at: continue
-            e = [at[q[0]], *q[1:6], [x for a in q[6] for x in a]]; k = json.dumps(e)
+            # The chip's code depends on the kind of each attribute that is really read and on its step, not on where in the buffer it begins (as long as that is a multiple of four)
+            g = progs[at[q[0]]]; read = {g[3][n] for n in g[6] if n in g[3]}; A = [[*a[:5], a[5] % 4 + 8, *a[6:]] for a in q[6] if a[0] in read]
+            e = [at[q[0]], *q[1:6], [x for a in A for x in a]]; k = json.dumps(e)
             if k not in pipe: pipe[k] = len(pipes); pipes.append([0, *e])
             pipes[pipe[k]][0] |= 1 << bit
-    return {'lines': lines, 'texts': texts, 'progs': progs, 'pipes': pipes}
+    # Order: first what paints pictures while the city is built, then the short ones, the long ones last. Safari 17 and later keep the chip's code for 64 to 96 programs and forget the
+    # ones not used for longest: with this order that hits pictures already painted and programs that are quickly made again
+    size = [sum(n for _, n in zip(texts[g[1]][::2], texts[g[1]][1::2])) + sum(n for _, n in zip(texts[g[2]][::2], texts[g[2]][1::2])) for g in progs]
+    paint = {q[1] for q in pipes if q[4] and not q[4]['d']}; order = sorted(range(len(progs)), key=lambda i: (0, i) if i in paint else (1, size[i])); new = {i: k for k, i in enumerate(order)}
+    return {'lines': lines, 'texts': texts, 'progs': [progs[i] for i in order], 'pipes': [[q[0], new[q[1]], *q[2:]] for q in pipes]}
 
 if __name__ == '__main__':
-    G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist')); d = pack(G)
+    G = record(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist')); d = {'mark': os.environ.get('MARK', ''), **pack(G)}
     if os.environ.get('RAW'): json.dump(G, open(os.environ['RAW'], 'w'))
     s = json.dumps(d, separators=(',', ':'), ensure_ascii=True); open(os.path.join(ROOT, 'src/shaders.json'), 'w').write(s)
     import gzip; print('src/shaders.json', len(s), 'bytes,', len(gzip.compress(s.encode(), 9)), 'gzip;', len(d['progs']), 'programs,', len(d['pipes']), 'pipelines,', len(d['texts']), 'texts')
