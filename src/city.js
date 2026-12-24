@@ -117,9 +117,9 @@ const City = {};
   // how something on four wheels stands: [height of its middle, nose up, right side up], from the ground under each wheel
   City.rest = (x, z, yaw, len, half, g = City.ground, o = [0, 0, 0]) => { const l = len * .3, w = Math.max(.1, half - .16), s = Math.sin(yaw), c = Math.cos(yaw), a = g(x - s * l + c * w, z - c * l - s * w), b = g(x - s * l - c * w, z - c * l + s * w), e = g(x + s * l + c * w, z + c * l - s * w), f = g(x + s * l - c * w, z + c * l + s * w); o[0] = (a + b + e + f) / 4; o[1] = Math.atan2(a + b - e - f, l * 4); o[2] = Math.atan2(a + e - b - f, w * 4); return o; };
 
-  // ---------- collision segments
+  // ---------- collision segments. The last number of a wall or post says what it is, for the sound and the dust of a knock (car.js, WHAT): 0 wall or block, 1 glass, 2 pole, 3 tree, 4 rail or fence
   const segs = new Map(), CS = 12;
-  const addSeg = (x1, z1, x2, z2) => { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 5)), s = [x1, z1, x2, z2], seen = new Set(); for (let i = 0; i <= n; i++) { const k = Math.floor((x1 + (x2 - x1) * i / n) / CS) * 4096 + Math.floor((z1 + (z2 - z1) * i / n) / CS); if (seen.has(k)) continue; seen.add(k); segs.has(k) ? segs.get(k).push(s) : segs.set(k, [s]); } };
+  const addSeg = (x1, z1, x2, z2, what = 0) => { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 5)), s = [x1, z1, x2, z2, what], seen = new Set(); for (let i = 0; i <= n; i++) { const k = Math.floor((x1 + (x2 - x1) * i / n) / CS) * 4096 + Math.floor((z1 + (z2 - z1) * i / n) / CS); if (seen.has(k)) continue; seen.add(k); segs.has(k) ? segs.get(k).push(s) : segs.set(k, [s]); } };
   City.near = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = segs.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } }; // cells are keyed by one number, so a look-up makes no garbage
   // Which spots can be reached on foot from the streets without going through a wall: everything else is inside a building or a closed yard, and nobody belongs there.
   // Walls are drawn into the half-metre map as closed edges between neighbouring cells, then the open ground is filled from the roadway. City.open(x, z) reads it.
@@ -141,7 +141,9 @@ const City = {};
   // the result of the fill as one bit a place, to send it from one processor to the other: without o it is read, with o it is put in
   City.openMap = o => { const n = GW * GH; if (!o) { o = new Uint8Array(n + 7 >> 3); for (let k = 0; k < n; k++) if (grid[k] & 8) o[k >> 3] |= 1 << (k & 7); return o; } for (let k = 0; k < n; k++) if (o[k >> 3] >> (k & 7) & 1) grid[k] |= 8; };
   City.open = (x, z) => (City.layer(x, z) & 2) > 0;
-  City.posts = []; const postG = new Map(); const addPost = (x, z, r) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
+  // is there a shop window at this spot of a wall? Asked once, when the car runs into it. x, z: on the wall
+  City.glass = (x, z) => { for (const s of City.shops || []) { const dx = x - s.x, dz = z - s.z; if (Math.abs(dx * s.nx + dz * s.nz) < 1 && Math.abs(dx * s.nz - dz * s.nx) < s.w / 2 - .25) return true; } return false; };
+  City.posts = []; const postG = new Map(); const addPost = (x, z, r, what = r < .35 ? 2 : 0) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r, what]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
 
   // ---------- main build
