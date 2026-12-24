@@ -19,7 +19,7 @@ const City = {};
     room(n) { let c = this.a.length; if (n <= c) return; while (c < n) c = Math.ceil(c * (c < 60000 ? 1.6 : 1.25)) + 12; const T = this.a.constructor; if (MOVES) { this.a = new T(this.a.buffer.transfer(c * T.BYTES_PER_ELEMENT)); return; } const b = new T(c); b.set(this.a); this.a = b; }
     fit(n) { if (n <= this.a.length) return; if (MOVES) { this.a = new this.a.constructor(this.a.buffer.transfer(n * this.a.BYTES_PER_ELEMENT)); return; } const b = new this.a.constructor(n); b.set(this.a); this.a = b; }
     free() { City.free(this.a); this.a = null; this.length = 0; }
-    push() { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
+    push(p, q, r, s, t, u) { const n = arguments.length, o = this.length; if (o + n > this.a.length) this.room(o + n); const a = this.a; if (n === 3) { a[o] = p; a[o + 1] = q; a[o + 2] = r; } else if (n === 6) { a[o] = p; a[o + 1] = q; a[o + 2] = r; a[o + 3] = s; a[o + 4] = t; a[o + 5] = u; } else for (let k = 0; k < n; k++) a[o + k] = arguments[k]; return this.length = o + n; }
     trim() { if (MOVES && this.a.length > this.length * 1.05) this.a = new this.a.constructor(this.a.buffer.transfer(this.length * this.a.BYTES_PER_ELEMENT)); }
     get view() { return this.a.subarray(0, this.length); }
     slice(s, e) { return Array.from(this.view.subarray(s, e)); }
@@ -27,21 +27,18 @@ const City = {};
   }
   City.Col = Col;
   City.freeBuf = B => { if (B.cooked) { B.q = null; return; } for (const k of 'pntci') B[k].free(); };
-  class Buf {
+  const UNIT = [0, 0, 1, 1]; class Buf {
     constructor(fine, bare) { this.bare = !!bare; /* a material without a picture: its places in one are not kept */ this.p = new Col(); this.k = fine ? 1 : 127; /* normals are kept in bytes, as the graphics chip gets them; fine: as they are, for shops.js, which looks up walls by them */ this.n = new Col(fine ? Float32Array : Int8Array); this.t = new Col(Float32Array, 64); this.c = new Col(Uint8Array, 128); this.i = new Col(Uint32Array, 48); }
     v(x, y, z, nx, ny, nz, u, w, c) {
       const P = this.p, N = this.n, T = this.t, K = this.c, o = P.length, q = o / 3, k = q * 4; if (o + 3 > P.a.length) P.room(o + 3); if (o + 3 > N.a.length) N.room(o + 3); if (!this.bare && q * 2 + 2 > T.a.length) T.room(q * 2 + 2); if (k + 4 > K.a.length) K.room(k + 4);
       let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; if (this.k === 1) { a[o] = nx; a[o + 1] = ny; a[o + 2] = nz; } else { a[o] = Math.round(nx * 127); a[o + 1] = Math.round(ny * 127); a[o + 2] = Math.round(nz * 127); } if (!this.bare) { a = T.a; a[q * 2] = u; a[q * 2 + 1] = w; T.length = q * 2 + 2; } a = K.a; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = c[3] ?? 255; P.length = N.length = o + 3; K.length = k + 4; return q;
     }
     // corners a b c d counter-clockwise seen from outside
-    quad(a, b, c, d, col, uv = [0, 0, 1, 1], col2 = col, nrm) {
-      let n = nrm;
-      if (!n) {
-        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-        n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-        const l = Math.hypot(...n) || 1; n = [n[0] / l, n[1] / l, n[2] / l];
+    quad(a, b, c, d, col, uv = UNIT, col2 = col, nrm) {
+      let X, Y, Z; if (nrm) { X = nrm[0]; Y = nrm[1]; Z = nrm[2]; } else {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1; X = x / l; Y = y / l; Z = z / l;
       }
-      const X = n[0], Y = n[1], Z = n[2], k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
+      const k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
       this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
@@ -53,22 +50,21 @@ const City = {};
   };
   // box with yaw; (x,y,z) is the centre of the base
   const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
-    const c = Math.cos(yaw), s = Math.sin(yaw), P = (a, h, b) => [x + a * c + b * s, y + h, z - a * s + b * c], X = sx / 2, Z = sz / 2;
-    B.quad(P(-X, 0, Z), P(X, 0, Z), P(X, sy, Z), P(-X, sy, Z), col); B.quad(P(X, 0, -Z), P(-X, 0, -Z), P(-X, sy, -Z), P(X, sy, -Z), col);
-    B.quad(P(X, 0, Z), P(X, 0, -Z), P(X, sy, -Z), P(X, sy, Z), col); B.quad(P(-X, 0, -Z), P(-X, 0, Z), P(-X, sy, Z), P(-X, sy, -Z), col);
-    B.quad(P(-X, sy, Z), P(X, sy, Z), P(X, sy, -Z), P(-X, sy, -Z), top);
+    const c = Math.cos(yaw), s = Math.sin(yaw), X = sx / 2, Z = sz / 2, y1 = y + sy; y += 0;
+    const A = [x + -X * c + Z * s, y, z - -X * s + Z * c], C = [x + X * c + Z * s, y, z - X * s + Z * c], D = [x + X * c + -Z * s, y, z - X * s + -Z * c], E = [x + -X * c + -Z * s, y, z - -X * s + -Z * c], a = [A[0], y1, A[2]], b = [C[0], y1, C[2]], d = [D[0], y1, D[2]], e = [E[0], y1, E[2]];
+    B.quad(A, C, b, a, col); B.quad(D, E, e, d, col); B.quad(C, D, d, b, col); B.quad(E, A, a, e, col); B.quad(a, b, d, e, top);
   };
   const cyl = (B, a, b, r0, r1, n, col, cap = true) => {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), w = l > 1e-6 ? d.map(v => v / l) : [0, 1, 0]; // a flat ring has no length
-    const t = Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
-    let u = [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
-    const q = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], s = B.p.length / 3;
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz), no = !(l > 1e-6), wx = no ? 0 : dx / l, wy = no ? 1 : dy / l, wz = no ? 0 : dz / l; // a flat ring has no length
+    const up = Math.abs(wy) < .9, tx = up ? 0 : 1, ty = up ? 1 : 0;
+    let ux = ty * wz - 0 * wy, uy = 0 * wx - tx * wz, uz = tx * wy - ty * wx; const lu = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= lu; uy /= lu; uz /= lu;
+    const qx = wy * uz - wz * uy, qy = wz * ux - wx * uz, qz = wx * uy - wy * ux, s = B.p.length / 3, I = B.i;
     for (let i = 0; i <= n; i++) {
-      const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g), N = [0, 1, 2].map(k => u[k] * c + q[k] * z);
-      B.v(a[0] + N[0] * r0, a[1] + N[1] * r0, a[2] + N[2] * r0, ...N, i / n, 0, col); B.v(b[0] + N[0] * r1, b[1] + N[1] * r1, b[2] + N[2] * r1, ...N, i / n, 1, col);
+      const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g), X = ux * c + qx * z, Y = uy * c + qy * z, Z = uz * c + qz * z;
+      B.v(a[0] + X * r0, a[1] + Y * r0, a[2] + Z * r0, X, Y, Z, i / n, 0, col); B.v(b[0] + X * r1, b[1] + Y * r1, b[2] + Z * r1, X, Y, Z, i / n, 1, col);
     }
-    for (let i = 0; i < n; i++) { const k = s + i * 2; B.i.push(k, k + 2, k + 3, k, k + 3, k + 1); }
-    if (cap) { const m = B.v(...b, ...w, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832; B.v(b[0] + (u[0] * Math.cos(g) + q[0] * Math.sin(g)) * r1, b[1] + (u[1] * Math.cos(g) + q[1] * Math.sin(g)) * r1, b[2] + (u[2] * Math.cos(g) + q[2] * Math.sin(g)) * r1, ...w, .5, .5, col); } for (let i = 0; i < n; i++) B.i.push(m, m + 1 + i, m + 2 + i); }
+    for (let i = 0; i < n; i++) { const k = s + i * 2; I.push(k, k + 2, k + 3, k, k + 3, k + 1); }
+    if (cap) { const m = B.v(b[0], b[1], b[2], wx, wy, wz, .5, .5, col); for (let i = 0; i <= n; i++) { const g = i / n * 6.2832, c = Math.cos(g), z = Math.sin(g); B.v(b[0] + (ux * c + qx * z) * r1, b[1] + (uy * c + qy * z) * r1, b[2] + (uz * c + qz * z) * r1, wx, wy, wz, .5, .5, col); } for (let i = 0; i < n; i++) I.push(m, m + 1 + i, m + 2 + i); }
   };
 
   const { canvas, tex, facade, roadTex, walkTex, grassTex, groundTex, shopTex, leafTex, signTex, KIND } = Tex;
