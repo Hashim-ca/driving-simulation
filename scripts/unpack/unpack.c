@@ -4,15 +4,14 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; 
 #define EXPORT __attribute__((visibility("default")))
 #define FOR(i, n) for (int i = 0; i < (n); i++)
 extern u8 __heap_base;
-static u32 top;
-static void *grab(u32 n) { if (!top) top = (u32)&__heap_base; top = (top + 15) & ~15u; u32 p = top; top += n; u32 have = __builtin_wasm_memory_size(0) << 16; if (top > have) __builtin_wasm_memory_grow(0, ((top - have) + 0xffff) >> 16); return (void *)p; }
-// shelves: working arrays that serve one model after the other
-enum { IN, OUT, DESC, GS, G0, G1, GO, NX, PV_, LIVE, INL, STACK, NODE, WNEXT, HEAD, AT, VAL, NA, NB, NO, RA, RB, RO, RK, RT, TV, MP, MW, PB, PV, NRM, VV, WW, SLOT, TT, E0, E1, SHELVES };
-static struct { u8 *p; u32 n; } shelf[SHELVES];
-EXPORT void *room(int k, u32 n) { if (shelf[k].n < n) { u32 m = n + n / 4; shelf[k].p = grab(m); shelf[k].n = m; } return shelf[k].p; }
-EXPORT void *keep(u32 n) { return grab(n); }
-static int *ints(int k, int n) { return room(k, n * 4); }
-static int *filled(int k, int n, int v) { int *a = room(k, n * 4); FOR(i, n) a[i] = v; return a; }
+// Memory: what a bundle keeps lies below; above it, from start() on, what one model needs, and it is given up again at once. So it never holds more than the largest model wants
+static u32 base, top;
+EXPORT void *room(u32 n) { u32 p = (top + 15) & ~15u; top = p + n; u32 have = __builtin_wasm_memory_size(0) << 16; if (top > have) __builtin_wasm_memory_grow(0, ((top - have) + 0xffff) >> 16); return (void *)p; }
+EXPORT u32 start(void) { if (!base) base = (u32)&__heap_base; return top = base; }
+EXPORT void back(u32 t) { top = t; }
+static void *grab(u32 n) { start(); void *p = room(n); base = top; return p; }
+static int *ints(int n) { return room(n * 4); }
+static int *filled(int n, int v) { int *a = ints(n); FOR(i, n) a[i] = v; return a; }
 
 static inline int bitsOf(f64 v) { union { float f; int i; } u; u.f = (float)v; return u.i; }
 static inline f64 valOf(int b) { union { float f; int i; } u; u.i = b; return u.f; }
@@ -23,7 +22,8 @@ static inline f64 mag(f64 v) { return __builtin_fabs(v); }
 
 typedef struct { u8 *map, *T; u16 *fr, *cu; } Tables;
 static Tables t_; static const u8 *at_; static u32 x_;
-EXPORT Tables *tables(const u8 *b) {
+EXPORT Tables *tables(const u8 *from, int size) {
+  u8 *b = __builtin_alloca(size); FOR(i, size) b[i] = from[i]; // room() below may lie where it came in
   int n = b[0], p = 1; Tables *t = grab(sizeof(Tables)); t->map = grab(CTX); t->T = grab(n << 12); t->fr = grab(n << 9); t->cu = grab(n << 9);
   for (int i = 0; i < CTX;) { int v = b[p++]; for (int l = 1 + b[p++]; l > 0; l--) t->map[i++] = v; }
   FOR(c, n) for (int s = 0, u = 0; u < 4096; s++) { int f = b[p++]; if (f > 127) f = (f & 127) << 7 | b[p++]; if (!f) { s += b[p++]; continue; } t->fr[c << 8 | s] = f; t->cu[c << 8 | s] = u; FOR(i, f) t->T[(c << 12 | u) + i] = s; u += f; }
@@ -37,11 +37,11 @@ EXPORT int raw(int n) { if (n > 15) { int h = raw15(n - 15); return h << 15 | ra
 EXPORT int num(int i) { int t = sym(i); if (t < 16) return t >> 1 ^ -(t & 1); int n = ((t - 16) >> 2) + 2; return ((2 | (t >> 1 & 1)) << n | raw(n)) ^ -(t & 1); }
 static int wide(void) { int h = raw(16); return h << 16 | raw(16); }
 
-typedef struct { u8 *text; int n, cap; int *HK, *HV; } Bundle;
+typedef struct { u8 *text; int n; int *HK, *HV; } Bundle;
 static int *HK, *HV;
-EXPORT Bundle *fresh_(void) { Bundle *b = grab(sizeof(Bundle)); b->cap = 1 << 17; b->text = grab(b->cap); b->n = 0; b->HK = grab(8 << 17); b->HV = b->HK + (1 << 17); FOR(i, 1 << 17) b->HK[i] = 0; return b; }
+EXPORT Bundle *fresh_(int text, int exact) { Bundle *b = grab(sizeof(Bundle)); b->text = grab(text); b->n = 0; b->HK = b->HV = 0; if (exact) { b->HK = grab(8 << 17); b->HV = b->HK + (1 << 17); FOR(i, 1 << 17) b->HK[i] = 0; } return b; }
 EXPORT int words(Bundle *S) { // -> length; the text ends at S->n
-  HK = S->HK; HV = S->HV; int n = num(X_HEAD), from = S->n, end = from + n, tn = from, last = 1, m = 0; if (end > S->cap) { S->cap = end * 2; u8 *t = grab(S->cap); FOR(i, from) t[i] = S->text[i]; S->text = t; } u8 *text = S->text;
+  HK = S->HK; HV = S->HV; int n = num(X_HEAD), tn = S->n, end = tn + n, last = 1, m = 0; u8 *text = S->text;
   while (tn < end) if (sym(X_MATCH + m)) { int rep = sym(X_REP + m), d = rep ? last : num(X_DIST), l = num(X_LEN + rep); last = d; FOR(i, l) { text[tn] = text[tn - d]; tn++; } m = 1; } else { text[tn] = sym(X_LIT + (tn ? text[tn - 1] : 0)); tn++; m = 0; }
   S->n = tn; return n;
 }
@@ -54,8 +54,8 @@ static void kill(int g) { live[g] = inl[g] = 0; }
 static void zip(int g) { for (;;) { int h = nx[g]; if (h == g || !live[g] || !live[h] || gs[nx[h]] != gs[g]) return; int p = pv_[g], r = nx[h]; kill(g); kill(h); if (r == g) return; nx[p] = r; pv_[r] = p; g = p; } }
 static inline int c05(int v) { return v < 0 ? 0 : v > 5 ? 5 : v; }
 static void connect(int nT) {
-  int cap = 3 * nT + 8, *g0 = ints(G0, cap), *g1 = ints(G1, cap), *go = ints(GO, cap), *stack = ints(STACK, cap * 2), *at = filled(AT, np, -1), *val = filled(VAL, np, 0), ng = 0, sp = 0, prev = 0, sa = 1;
-  gs = ints(GS, cap); nx = ints(NX, cap); pv_ = ints(PV_, cap); live = filled(LIVE, cap, 0); inl = filled(INL, cap, 0); np = 0;
+  int cap = 3 * nT + 8, *g0 = ints(cap), *g1 = ints(cap), *go = ints(cap), *stack = ints(cap * 2), *at = filled(np, -1), *val = filled(np, 0), ng = 0, sp = 0, prev = 0, sa = 1;
+  gs = ints(cap); nx = ints(cap); pv_ = ints(cap); live = filled(cap, 0); inl = filled(cap, 0); np = 0;
   FOR(t, nT) {
     int g = -1;
     while (sp) {
@@ -100,7 +100,7 @@ static void place(int isF, int K) {
   } }
 }
 static void mirror(int nT1, int nT, int isF) {
-  int nP1 = np, *mp = filled(MP, np, -1), *mw = filled(MW, nw, -1), t2 = nT1, last = 1, sm = 1;
+  int nP1 = np, *mp = filled(np, -1), *mw = filled(nw, -1), t2 = nT1, last = 1, sm = 1;
   for (int t = 0; t2 < nT; t++) {
     int f = sym(X_MF + last); last = (last * 2 + f) & 15; if (!f) continue;
     FOR(j, 3) {
@@ -113,7 +113,7 @@ static void mirror(int nT1, int nT, int isF) {
 }
 static void loose(int nW, int isF) { while (nw < nW) { int q = np++, w = fresh(q); ra[w] = w - 1; rk[w] = 2; FOR(c, 3) { int v = wide(); pb[q * 3 + c] = v; pv[q * 3 + c] = isF ? valOf(v) : v; } } }
 static void normals(int nT, int *N, int M, int isF, int K) {
-  f64 *S = room(NRM, nw * 32); FOR(i, nw * 4) S[i] = 0;
+  f64 *S = room(nw * 32); FOR(i, nw * 4) S[i] = 0;
   FOR(t, nT) { int w[3] = { tv[t * 3], tv[t * 3 + 1], tv[t * 3 + 2] }, a = node[w[0]] * 3, b = node[w[1]] * 3, c = node[w[2]] * 3; f64 ux = pv[b] - pv[a], uy = pv[b + 1] - pv[a + 1], uz = pv[b + 2] - pv[a + 2], vx = pv[c] - pv[a], vy = pv[c + 1] - pv[a + 1], vz = pv[c + 2] - pv[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = __builtin_sqrt(x * x + y * y + z * z); FOR(k, 3) { f64 *s = S + w[k] * 4; s[0] += x; s[1] += y; s[2] += z; s[3] += l; } }
   int eq = 1; f64 f[3], MM = (f64)M * M;
   FOR(i, nw) {
@@ -166,15 +166,16 @@ EXPORT void put(const int *V, u8 *o, int type, int stride, int count, int n) { /
 }
 // one surface. d: for the points, the corners and every other property seven numbers: what (0 points, 1 corners, 2 normals, 3 joints, 4 colours, 5 place on a picture, 6 other), how many numbers, address, type, stride, and for joints address and stride of the weights
 EXPORT void surface(int all, int nW, const int *d, int kinds) {
-  int isF = d[3] == 5126, keep_ = raw(1), K = isF ? raw(16) : 0, nT = keep_ ? all : num(X_HEAD + 2), nP = keep_ ? nW : num(X_HEAD + 3); pb = ints(PB, nP * 3); pv = room(PV, nP * 24);
-  node = ints(NODE, nW); wnext = ints(WNEXT, nW); head = filled(HEAD, nP, -1); na = filled(NA, nP, -1); nb = filled(NB, nP, -1); no = filled(NO, nP, -1); ra = filled(RA, nW, -1); rb = filled(RB, nW, -1); ro = filled(RO, nW, -1); rk = filled(RK, nW, 0); rt = filled(RT, nW, -1); tv = ints(TV, all * 3); nw = 0; np = nP;
+  u32 mark = top; int isF = d[3] == 5126, keep_ = raw(1), K = isF ? raw(16) : 0, nT = keep_ ? all : num(X_HEAD + 2), nP = keep_ ? nW : num(X_HEAD + 3); pb = ints(nP * 3); pv = room(nP * 24);
+  node = ints(nW); wnext = ints(nW); head = filled(nP, -1); na = filled(nP, -1); nb = filled(nP, -1); no = filled(nP, -1); ra = filled(nW, -1); rb = filled(nW, -1); ro = filled(nW, -1); rk = filled(nW, 0); rt = filled(nW, -1); tv = ints(all * 3); nw = 0; np = nP;
   if (keep_) { FOR(i, nW) { node[i] = i; na[i] = ra[i] = i - 1; } nw = nW; int l = 0; FOR(i, all * 3) l = tv[i] = l + num(X_KEEP + i % 3); place(isF, K); } else { connect(nT); place(isF, K); mirror(nT, all, isF); loose(nW, isF); }
-  { int n = num(X_SWAP), *slot = ints(SLOT, n + 1), *T = ints(TT, n * 3 + 3), l = 0; FOR(i, n) { l += num(X_SWAP + 1); slot[i] = l; T[i * 3] = tv[l * 3]; T[i * 3 + 1] = tv[l * 3 + 1]; T[i * 3 + 2] = tv[l * 3 + 2]; } FOR(i, n) { int k = num(X_SWAP + 2); FOR(c, 3) tv[slot[i] * 3 + c] = T[k * 3 + c]; for (int q = k * 3; q < (n - i - 1) * 3; q++) T[q] = T[q + 3]; } }
-  int *V = ints(VV, nW * 4); FOR(i, nW) FOR(c, 3) V[i * 3 + c] = pb[node[i] * 3 + c]; put(V, (u8 *)d[2], d[3], d[4], nW, 3); d += 7; put(tv, (u8 *)d[2], d[3], d[4], all * 3, 1); d += 7;
+  { int n = num(X_SWAP), *slot = ints(n + 1), *T = ints(n * 3 + 3), l = 0; FOR(i, n) { l += num(X_SWAP + 1); slot[i] = l; T[i * 3] = tv[l * 3]; T[i * 3 + 1] = tv[l * 3 + 1]; T[i * 3 + 2] = tv[l * 3 + 2]; } FOR(i, n) { int k = num(X_SWAP + 2); FOR(c, 3) tv[slot[i] * 3 + c] = T[k * 3 + c]; for (int q = k * 3; q < (n - i - 1) * 3; q++) T[q] = T[q + 3]; } }
+  int *V = ints(nW * 4); FOR(i, nW) FOR(c, 3) V[i * 3 + c] = pb[node[i] * 3 + c]; put(V, (u8 *)d[2], d[3], d[4], nW, 3); d += 7; put(tv, (u8 *)d[2], d[3], d[4], all * 3, 1); d += 7;
   for (; kinds > 2; kinds--, d += 7) {
-    int n = d[1], f = d[3] == 5126; if (d[0] == 2) { int KN = f ? raw(16) : 0; normals(all, V, f ? 1 : 127, f, KN); } else if (d[0] == 3) { int *W = ints(WW, nW * 4); limbs(V, W); put(W, (u8 *)d[5], 5121, d[6], nW, 4); } else if (d[0] == 4) colours(V, n); else if (d[0] == 5) onto(V, raw(12) / 1024.); else plain(V, n, f, n == 2);
+    int n = d[1], f = d[3] == 5126; if (d[0] == 2) { int KN = f ? raw(16) : 0; normals(all, V, f ? 1 : 127, f, KN); } else if (d[0] == 3) { int *W = ints(nW * 4); limbs(V, W); put(W, (u8 *)d[5], 5121, d[6], nW, 4); } else if (d[0] == 4) colours(V, n); else if (d[0] == 5) onto(V, raw(12) / 1024.); else plain(V, n, f, n == 2);
     put(V, (u8 *)d[2], d[3], d[4], nW, n);
   }
+  top = mark;
 }
 EXPORT void turns(int *V, int n, int isF, const int *old, int m, const int *first) {
   int L[4] = {0}; f64 p[4], one = isF ? 1 : 32767; if (m > n) m = n;
