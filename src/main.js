@@ -197,7 +197,7 @@
     if (!scoot || scoot.of !== City.scoot) { scoot = City.scoot.map(([x, y, z, yaw, t, col = 0, roll = 0]) => ({ x, y, z, type: t, col, m: pose4(x, y, z, yaw, 0, roll).slice() })); scoot.of = City.scoot; for (const s of parked) s.m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll).slice(); around.x = 1e9; }
     { const V = Seen.V, A = around; if (Math.abs(V.x - A.x) + Math.abs(V.z - A.z) > 8 || Math.abs(zoom - A.zoom) > .03) { A.x = V.x; A.z = V.z; A.zoom = zoom; A.length = 0; for (const L of [parked, scoot]) for (const s of L) { const r = Math.max(120, KIT[s.type].end / zoom * 1.05) + 9, dx = s.x - V.x, dz = s.z - V.z; if (dx * dx + dz * dz < r * r) A.push(s); } } for (let i = 0; i < A.length; i++) vehicle(A[i], A[i].m); } // of what stands still, only what is near is looked at
     for (const k in groups) { const g = groups[k], S = g.S; for (const mi of g.mis) mi.instancingCount = g.n; if (g.e.enabled !== g.n > 0) g.e.enabled = g.n > 0; if (g.n) g.vb.unlock(0, g.n * 64); if (!S) continue; for (const mi of S.mis) { mi.instancingCount = S.n; mi.visible = S.n > 0; } if (S.n) S.vb.unlock(0, S.n * 64); }
-    if (player && player.glow) { const V = Seen.V; if (camMode !== 2) glow(player.children[0].getWorldTransform().data, player.glow, lit ? .95 : .03, .14 + .26 * (1 - day), V.x, V.y, V.z, line); if (camMode !== 2) extras(player.children[0].getWorldTransform().data, V); Look.lamps(); const far = Math.hypot(P.x - V.x, P.z - V.z) > 60; far ? Look.mirror(V.x, City.ground(V.x, V.z), V.z) : Look.mirror(car.p[0], City.ground(car.p[0], car.p[2]), car.p[2]); }
+    if (player && player.glow) { const V = Seen.V; if (camMode !== 2) glow(player.children[0].getWorldTransform().data, player.glow, lit ? .95 : .03, .14 + .26 * (1 - day), V.x, V.y, V.z, line); if (camMode !== 2) extras(player.children[0].getWorldTransform().data, V); Look.lamps(); const at = player.getPosition(), far = Math.hypot(at.x - V.x, at.z - V.z) > 60; /* from where the car is drawn, not from its last step */ far ? Look.mirror(V.x, City.ground(V.x, V.z), V.z) : Look.mirror(at.x, at.y - car.ride, at.z); }
   }
 
   // ---------- people
@@ -365,15 +365,15 @@
   // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
   // A phone that has shown 60 and then stays between 27 and 52 for four seconds has grown warm: an eighth fewer pixels each way, twice at most and never below
   // 1.5 per point, which the eye hardly finds. If that does not help (the battery saver holds it at 30), they come back and the next try waits four times as long.
-  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, left: [['px', .75], ['mirror'], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
-  function recall() { // what this phone needed the last three days it is given from the start
-    try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (!left.some(s => s[0] === 'mirror')) Look.sides = .5; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } calm(); } catch { }
+  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, left: [['px', .75], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
+  function recall() { // what this phone needed the last three days it is given from the start (2: the mirror image is no longer among it, it costs less than any step here and stuttered)
+    try { const [t, left, px, sh, far] = JSON.parse(store.get('soma-pace2')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } calm(); } catch { }
   }
-  const calm = () => { Smoke.level = pace.left.length > 5 ? 1 : pace.left.length > 3 ? .7 : .45; }; // smoke in fewer puffs on a phone that has trouble
+  const calm = () => { Smoke.level = pace.left.length > 4 ? 1 : pace.left.length > 3 ? .7 : .45; }; // smoke in fewer puffs on a phone that has trouble
   function tune() {
     const p = pace, now = performance.now(), ms = now - p.last; p.last = now; if (document.hidden || ms > 1000) { p.sum = p.n = 0; p.top.fill(0); p.rest = 1; return; } if (p.rest > 0) { p.rest -= ms / 1000; return; }
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
-    const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far])), px = s => s[0] === 'px';
+    const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace2', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far])), px = s => s[0] === 'px';
     if (p.back) { const b = p.back; p.back = 0; if (mean > 37 && mean > p.was * .88) { g.maxPixelRatio = b; p.cpu = 1; p.left = [...p.left.filter(s => !px(s)), ['px', .75], ...p.left.filter(px)]; p.bad = 1; p.rest = .3; keep(); return; } }
     if (mean < 18.2) p.quick = 1; if (p.wait > 0) p.wait--; p.good = mean < 17.8 ? p.good + 1 : 0;
     if (p.from) { const b = p.from; p.from = 0; if (mean > 18.5 && mean > p.was * .9) { g.maxPixelRatio = b; p.soft--; p.wait = p.span; p.span *= 4; p.rest = .7; return; } }
@@ -382,7 +382,7 @@
     if (!p.soft && p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
     p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
     const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
-    if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else if (kind === 'mirror') Look.sides = .5; else p.far = 1; calm(); keep();
+    if (kind === 'px') { if (!p.cpu) p.back = r; g.maxPixelRatio = Math.max(k === .75 ? 1 : .7, r * k); } else if (kind === 'light') p.sd = 40; else p.far = 1; calm(); keep();
   }
   // The browser's clock tells the time of a picture to the millisecond only, but the screen shows them at even steps. Moving by 16, 17, 17 where the eye sees 16.7 each time is a fine
   // tremble at speed. So a step that is a whole number of screen steps, give or take a little, counts as exactly that; the length of a screen step is learnt from the average.
