@@ -315,7 +315,7 @@
   }
 
   // ---------- camera
-  const cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }; let cy = 0;
+  const cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }; let cy = 0, bend = 0;
   const wallHit = s => { if (wallP.hit) return; const a = s[0], b = s[1], ex = s[2] - a, ez = s[3] - b, u = Math.max(0, Math.min(1, ((wallP.x - a) * ex + (wallP.z - b) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(wallP.x - a - ex * u, wallP.z - b - ez * u) < .55) wallP.hit = true; };
   // ---------- the wheel in the simple cabin, which only other views see, through the glass. Its hands and needles (arm0, arm1, needle0..2) are left out
   const HUB = new pc.Vec3(-.37, .705, -.07), COL = new pc.Vec3(0, .407, .914), v0 = new pc.Vec3(), qc = new pc.Quat(); let swing = 0;
@@ -348,7 +348,7 @@
     { const near = camMode === 2 ? .12 : .45; if (cam.camera.nearClip !== near) cam.camera.nearClip = near; } // depth is spent close to the lens: starting at 12 cm outside the car as well, windows and signs far down the street flickered against their walls
     if (camMode === 2) { const v = Cabin.view(dt, car, wide, reduce); cp.set(v.p[0], v.p[1], v.p[2]); player.children[0].getWorldTransform().transformPoint(cp, cp); cam.setPosition(cp); qa.setFromEulerAngles((v.pitch + orb.p) * R2D, (v.yaw + orb.y) * R2D, (v.roll || 0) * R2D); cam.setRotation(EU.copy(player.getRotation()).mul(qa)); cam.camera.fov = v.fov; return; }
     if (snap || reduce) late.clear(car); else late.step(dt, car); // a knock: the car stops or is thrown aside, the camera comes up behind with its weight, nods once and falls back
-    const vx = car.v[0], vz = car.v[2], sp = Math.hypot(vx, vz), back = P.speed < -1.5 && input.brake; let want = car.yaw; if (sp > 5 && P.speed > 0) { let d = Math.atan2(-vx, -vz) - want; d = Math.atan2(Math.sin(d), Math.cos(d)); want += d * (.35 + .33 * car.play); } let d = want - cy; d = Math.atan2(Math.sin(d), Math.cos(d)); cy += snap ? d : d * (1 - Math.exp(-dt * 3.7));
+    const vx = car.v[0], vz = car.v[2], sp = Math.hypot(vx, vz), back = P.speed < -1.5 && input.brake; let want = car.yaw; if (sp > 5 && P.speed > 0) { let d = Math.atan2(-vx, -vz) - want; d = Math.atan2(Math.sin(d), Math.cos(d)); want += d * (.35 + .33 * car.play); } if (!reduce) { const lead = Math.max(-1.6, Math.min(1.6, P.speed * Math.tan(car.steer) / 2.45)), w = car.o[1] + (lead - car.o[1]) * .6; bend += (w - bend) * (1 - Math.exp(-dt * 9)); want += Math.max(-.35, Math.min(.35, bend * .38)) * (1 - Math.min(1, car.play * 2)) * Math.min(1, sp / 6) * (P.speed > 0 ? 1 : 0); } /* the lens swings to the outside of a bend and looks into it, so the street one turns into is in the picture before the car is */ let d = want - cy; d = Math.atan2(Math.sin(d), Math.cos(d)); cy += snap ? d : d * (1 - Math.exp(-dt * 4.2));
     // the lens hangs at roof height: low enough to see the rear tyres stand on the road. From higher up the bumper hides them and the car seems to float
     // The camera hangs on springs of its own. Off the line and at each shift the car first runs away from it, then it catches up; over a kerb the car hops and the picture floats; what the front wheels run over
     // is felt as a fine tremble and an edge as one short nod. Nothing shakes unless the road does
