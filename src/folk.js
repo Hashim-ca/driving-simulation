@@ -83,7 +83,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
   // Bends the figure for this picture. yaw as the game has it, y the height the figure stands at; returns that height, which changes in a jump from a kerb
   Folk.pose = function (r, q, dt, y, ground) {
-    const n = r.n; for (let i = 0; i < N; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18, own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
+    const n = r.n, M = q.act || q.jolt > 0 || q.sign > 0 || q.tug > 0 ? N : 6; /* a mere look moves only the trunk and the head */ for (let i = 0; i < M; i++) { const a = n[i].localRotation, k = i * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; } const h = n[0].localPosition; let hx = h.x, hy = h.y, hz = h.z; const who = q.who % 18, own = (q.i * 37 % 11) / 10 - .5, held = FREE[who]; let legs = 0;
     // where the clip has the feet
     if (q.act) { const o = r.o; for (let s = 0; s < 2; s++) { const B = LEG + s * 4, b = s * 4; let x = hx, u = hy, z = hz; turn(HIPS, o[B * 3], o[B * 3 + 1], o[B * 3 + 2]); x += V.x; u += V.y; z += V.z; mul(T1, HIPS, B); turn(T1, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5]); x += V.x; u += V.y; z += V.z; mul(T2, T1, B + 1); turn(T2, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8]); x += V.x; u += V.y; z += V.z; mul(T1, T2, B + 2); turn(T1, 0, 0, 1); r.b[b] = x; r.b[b + 1] = u; r.b[b + 2] = z; r.b[b + 3] = atan2(V.x, V.z); }
       if (r.seen !== q.nth) { // it begins: the feet stay where they are now, and one that was in the air comes down there
@@ -122,7 +122,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     if (legs) { for (let i = 0; i < 4; i++) Q[GH * 4 + i] = Q[i]; const c = cos(q.yaw), d = sin(q.yaw), first = r.first, jump = q.act === 2; // a leg that is too short pulls the hip down rather than leave the ground
       for (let s = 0; s < 2; s++) { step(r, q, s, q.at, first, ground); if (F.on > 0) { const B = LEG + s * 4, dx = F.x - q.x, dz = F.z - q.z, x = -dx * c + dz * d, z = -dx * d - dz * c, u = max(0, F.up) * R, A = r.A, bz = r.o[(B + 3) * 3 + 2]; turn(GH, r.o[B * 3], r.o[B * 3 + 1], r.o[B * 3 + 2]); const ax = x - hx - V.x, az = z + (bz - bz * cos(u) + A * sin(u)) - hz - V.z, m = (r.l1 + r.l2) * .9965, h2 = m * m - ax * ax - az * az, top = F.y - y + A * cos(u) + bz * sin(u) + sqrt(max(m * m * .5, h2)) - V.y; if (hy > top) hy += (top - hy) * legs * F.on * (jump && q.at < PUSH ? 1 - ss((q.at - .15) / .12) : 1); } }
       for (let s = 0; s < 2; s++) { step(r, q, s, q.at, first, ground); limb(r, s, legs, hx, hy, hz, q.yaw, q.x, y, q.z); } }
-    for (let i = 0; i < N; i++) { const k = i * 4; n[i].setLocalRotation(Q[k], Q[k + 1], Q[k + 2], Q[k + 3]); } if (legs) n[0].setLocalPosition(hx, hy, hz); return y;
+    for (let i = 0; i < M; i++) { const k = i * 4; n[i].setLocalRotation(Q[k], Q[k + 1], Q[k + 2], Q[k + 3]); } if (legs) n[0].setLocalPosition(hx, hy, hz); return y;
   };
 }
 if (typeof module !== 'undefined') module.exports = Folk;
