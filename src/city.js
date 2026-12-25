@@ -53,11 +53,11 @@ const City = {};
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
     const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
   };
-  // box with yaw; (x,y,z) is the centre of the base
+  // box with yaw; (x,y,z) is the centre of the base. What hangs over the heads of the people on the street has an underside too
   const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
     const c = Math.cos(yaw), s = Math.sin(yaw), X = sx / 2, Z = sz / 2, y1 = y + sy; y += 0;
     const A = [x + -X * c + Z * s, y, z - -X * s + Z * c], C = [x + X * c + Z * s, y, z - X * s + Z * c], D = [x + X * c + -Z * s, y, z - X * s + -Z * c], E = [x + -X * c + -Z * s, y, z - -X * s + -Z * c], a = [A[0], y1, A[2]], b = [C[0], y1, C[2]], d = [D[0], y1, D[2]], e = [E[0], y1, E[2]];
-    B.quad(A, C, b, a, col); B.quad(D, E, e, d, col); B.quad(C, D, d, b, col); B.quad(E, A, a, e, col); B.quad(a, b, d, e, top);
+    B.quad(A, C, b, a, col); B.quad(D, E, e, d, col); B.quad(C, D, d, b, col); B.quad(E, A, a, e, col); B.quad(a, b, d, e, top); if (sx * sz > .02 && y - City.h(x, z) > 1.3) B.quad(E, D, C, A, col);
   };
   const cyl = (B, a, b, r0, r1, n, col, cap = true) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz), no = !(l > 1e-6), wx = no ? 0 : dx / l, wy = no ? 1 : dy / l, wz = no ? 0 : dz / l; // a flat ring has no length

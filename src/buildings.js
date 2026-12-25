@@ -160,9 +160,10 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     up(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o1), this.at(u1, y, o1), this.at(u1, y, o0), this.at(u0, y, o0), c, uv, c, [0, 1, 0]); this.joint(mat, o1 - o0 > .5 ? .82 : .78, [2, 3], o1 - o0); }
     down(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o0), this.at(u1, y, o0), this.at(u1, y, o1), this.at(u0, y, o1), c, uv, c, [0, -1, 0]); this.joint(mat, o1 - o0 > .5 ? .8 : .7, [0, 1], o1 - o0); }
     side(mat, u, y0, y1, o0, o1, dir, c, uv) { const a = dir > 0 ? o1 : o0, b = dir > 0 ? o0 : o1; if (o1 > o0 && y1 > y0) u += dir * settle(0, this.tx * dir, this.tz * dir, (this.x * this.tx + this.z * this.tz + u) * dir, dir > 0 ? -(this.x * this.nx + this.z * this.nz + o1) : this.x * this.nx + this.z * this.nz + o0, o1 - o0, y0, y1); this.b(mat).quad(this.at(u, y0, a), this.at(u, y0, b), this.at(u, y1, b), this.at(u, y1, a), c, uv, c, [this.tx * dir, 0, this.tz * dir]); this.joint(mat, o1 - o0 > .5 ? .78 : .62, dir > 0 ? [1, 2] : [0, 3], o1 - o0); }
-    // block standing off the wall. skip: letters of faces not needed (t top, b bottom, l left, r right, f front)
+    // block standing off the wall. skip: letters of faces not needed (t top, b bottom, l left, r right, f front). What juts out over the pavement gets its underside all the same:
+    // left out, one looked up into it, and through the house
     block(mat, u0, u1, y0, y1, o0, o1, c, skip = '') {
-      if (!skip.includes('f')) this.rect(mat, u0, u1, y0, y1, o1, c); if (!skip.includes('t')) this.up(mat, u0, u1, y1, o0, o1, shade(c, 1.06)); if (!skip.includes('b')) this.down(mat, u0, u1, y0, o0, o1, shade(c, .62));
+      if (!skip.includes('f')) this.rect(mat, u0, u1, y0, y1, o1, c); if (!skip.includes('t')) this.up(mat, u0, u1, y1, o0, o1, shade(c, 1.06)); if (!skip.includes('b') || o1 > .2 && o1 - o0 > .15 && y0 - this.ground((u0 + u1) / 2) > 2) this.down(mat, u0, u1, y0, o0, o1, shade(c, .62));
       if (!skip.includes('l')) this.side(mat, u0, y0, y1, o0, o1, -1, shade(c, .9)); if (!skip.includes('r')) this.side(mat, u1, y0, y1, o0, o1, 1, shade(c, .9));
     }
     // moulding: prof is a list of [o, y] from the bottom outside, over the top, to the inside; e0 and e1 are mitre factors at u = 0 and u = L, null = square end with a cap
@@ -787,7 +788,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     function F_in(F) { const rows = 14, fh = (T - y - 4.5) / rows; F.rect('f_flat_punched', 0, F.L, y + 4.5, T, 0, c, [0, 0, 5, rows / 4]); F.mould(PROFILE.cap(1.0), T, [150, 152, 152], 1, 1); }
     for (const F of [new Face(-190, -224.5, -190, -212), new Face(-212, -212, -212, -224.5)]) F.rect('f_flat_punched', 0, F.L, y + 4.5, T, 0, c, [0, 0, 1, 3.5]); lid('roof', [[-212, -224.5], [-190, -224.5], [-190, -212], [-212, -212]], T, [163, 159, 148]);
     for (const [a, b] of [[X0, -212], [-190, X1]]) { lid('roof', [[a, -224.5], [b, -224.5], [b, -212], [a, -212]], y + 4.5, [141, 138, 114]); const F = a < -200 ? new Face(a, -212, a, -224.5) : new Face(b, -224.5, b, -212); solid(F); plainWall(F, 'flat', 0, F.L, y - .5, y + 5.6, 0, pale); }
-    for (const F of ring([[-222, -222], [-184, -222], [-184, -214], [-222, -214]])) { F.rect('f_glass_curtain', 0, F.L, T, T + 3.4, 0, WHITE, [0, 0, F.L / 13.6, .25]); F.mould([[0, 3.3], [.6, 3.35], [.6, 3.7], [-.2, 3.75]], T, [214, 216, 216], 1, 1); } lid('roof', [[-222, -222], [-184, -222], [-184, -214], [-222, -214]], T + 3.7, [201, 203, 203]);
+    for (const F of ring([[-210.8, -222], [-191.2, -222], [-191.2, -214], [-210.8, -214]])) { F.rect('f_glass_curtain', 0, F.L, T, T + 3.4, 0, WHITE, [0, 0, F.L / 13.6, .25]); F.mould([[0, 3.3], [.6, 3.35], [.6, 3.7], [-.2, 3.75]], T, [214, 216, 216], 1, 1); } lid('roof', [[-210.8, -222], [-191.2, -222], [-191.2, -214], [-210.8, -214]], T + 3.7, [201, 203, 203]);
   };
   const SPECIAL = { W010: 'pier', W000: 'pier', W007: 'pier', B161: 'cal', B260: 'cal', B291: 'cal', B320: 'cal', B030: 'fuel', B263: 'fuel', B007: 'quincy' };
   const SITES = [[1126, -202, 'pier', 9e3], [1203, -299, 'pier', 2e4], [291, -331.5, 'clock', 90], [32, 332, 'park', 3e3], [991, -192, 'pier', 400], [1018, -233, 'pier', 400], [1051, -262, 'pier', 2500]]; // x, z, kind, largest outline in m2
