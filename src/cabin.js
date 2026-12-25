@@ -97,7 +97,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const FRAG = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform vec4 cb_smoke; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain; uniform vec4 cb_hand[2];
+    ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform vec4 cb_smoke; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform sampler2D cb_back; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain; uniform vec4 cb_hand[2];
     #ifdef SKIN
     uniform sampler2D cb_skin;
     #endif
@@ -140,7 +140,7 @@ const Cabin = {}; window.Cabin = Cabin;
       float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
       vec3 env = cbStreet(r, 0.12 + rough) * see * mix(occ, 1.0, 0.0) + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
       if (sh > 0.0 && nl > 0.0) { vec3 h = normalize(V + cb_sun); float nh = max(dot(n, h), 0.0), A = max(rough * rough, 0.012), d = nh * nh * (A * A - 1.0) + 1.0, D = A * A / (d * d), G = 0.25 / mix(nv * nl, 1.0, A * 0.6 + 0.05); c += min(D * G, 60.0) * nl * F * sun * sh * 0.32 * cave; }
-      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.05); w.z = 1.0; vec3 far = cbWay(normalize(w)), m = abs(far); m.x = 2.5 / (max(textureLod(mir_map, far, 2.0).a, 0.002) * max(m.x, max(m.y, m.z))); /* its real distance, so that it glides */ c = textureLod(mir_map, (far - mir_off) * m.x + mir_off, 0.0).rgb; c = c * c * 8.0 * vec3(0.66, 0.70, 0.72); w /= length(w); vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk) / cb_gain; } // the picture of the street that the paint mirrors, a little wider than a flat mirror would show it
+      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.135); w.z = 1.0; c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0 * vec3(0.66, 0.70, 0.72); w /= length(w); vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk) / cb_gain; } // Look.behind: a little wider than a flat mirror would show it
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_gain + em)) + (cbHash(gl_FragCoord.xy * 0.37) - 0.5) / 255.0, a);
     }`;
   const SCREEN = `

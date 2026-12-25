@@ -4,6 +4,7 @@
 //   Look.material(kind, o)    'gloss' | 'matte' | 'glass' | 'lamps'; o: {inst, metal, wheel, inside}
 //   Look.build(cars, colour)  generator: the simple city that paint and glass mirror; cars = parked ones
 //   Look.step(dt, P, eye, f)  exposure: the eye opens in the shade of buildings and closes in the sun
+//   Look.behind(m)            the picture for the inside mirror, straight back from the car with the matrix m; only while one sits inside
 //   Look.mirror(x, y, z, all) called before a picture is drawn, with the place on the road under the car: renders some sides of the mirror cube
 //   Look.lamp(...)            a soft glow round a lit lamp, for this frame
 //
@@ -230,6 +231,7 @@ const Look = {}; window.Look = Look;
   Look.init = (a, small) => {
     app = a; dev = app.graphicsDevice; Look.size = 256; const N = Look.size;
     cubes = [0, 1].map(() => { const cube = new pc.Texture(dev, { name: 'street mirror', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); cube.keep = true; return cube; });
+    Look.rear = new pc.Texture(dev, { name: 'inside mirror', width: 512, height: 192, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); Look.rear.keep = true; dev.scope.resolve('cb_back').setValue(Look.rear);
     set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); set.mir_now.setValue(now3); set.mir_off.setValue(off);
   };
 
@@ -240,7 +242,7 @@ const Look = {}; window.Look = Look;
     // sky box, always drawn last
     { const s = 10; for (let i = 0; i < 8; i++) v(i & 1 ? s : -s, i & 2 ? s : -s, i & 4 ? s : -s, 0, 1, 0, [0, 0, 0], SKY); } const box = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3, 2, 3, 7, 2, 7, 6, 0, 4, 5, 0, 5, 1];
     // ground, following the hills
-    const g = City.d.h, G = 24, gx0 = -460, gz0 = -420, gw = 68, gh = 36; for (let j = 0; j <= gh; j++) for (let i = 0; i <= gw; i++) { const x = gx0 + i * G, z = gz0 + j * G; v(x, City.h(x, z), z, 0, 1, 0, [.09, .09, .09], GROUND); }
+    const G = 8, gx0 = -460, gz0 = -420, gw = 204, gh = 108; /* fine enough for a street that is cut into a slope: at 24 m its banks closed over it */ for (let j = 0; j <= gh; j++) for (let i = 0; i <= gw; i++) { const x = gx0 + i * G, z = gz0 + j * G; v(x, City.h(x, z), z, 0, 1, 0, [.09, .09, .09], GROUND); }
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { at(gx0 + (i + .5) * G, gz0 + (j + .5) * G); const k = 8 + j * (gw + 1) + i; tri(k, k + 1, k + gw + 2, k, k + gw + 2, k + gw + 1); } yield;
     // walls: the outline of every building
     for (const q of Buildings.list || []) { if (q.drop || q.gone || !q.b[8] || /^(open|park|fuel)$/.test(q.special || '')) continue; const y0 = q.b[2] / 100 - 1, y1 = q.b[3] / 100, col = lin(q.b[7] || 0x9a9488).map(w => Math.max(.05, Math.min(.6, w))); for (const e of q.b[8]) { const x0 = e[0] / 100, z0 = e[1] / 100, x1 = e[2] / 100, z1 = e[3] / 100, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1.2) continue; const nx = (z1 - z0) / L, nz = -(x1 - x0) / L; // the same side as class Face in buildings.js
@@ -260,6 +262,7 @@ const Look = {}; window.Look = Look;
     const pass = cubes.map(cube => FACES.map((F, i) => { const rt = new pc.RenderTarget({ name: 'mirror' + i, colorBuffer: cube, face: i, depthBuffer: depth, samples: 1 }), p = new pc.RenderPass(dev); p.init(rt); p.setClearColor(new pc.Color(0, 0, 0, 0)); p.setClearDepth(1); p.name = 'mirror' + i; p.execute = () => draw(i); p.colorOps.genMipmaps = i === 5; return p; })); // the blurred copies are made once all sides are there
     const prim = (n = 0) => ({ type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: n, indexed: true });
     S = { vb, ib: new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT32, CAP, pc.BUFFER_DYNAMIC, I.buffer), I, list, box, shader, pass, x: 1e9, z: 1e9, dvb, f: new Float32Array(dynD), b: new Int8Array(dynD), u: new Uint8Array(dynD), dib: new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, dyI.length, pc.BUFFER_STATIC, dyI), colour, prim: FACES.map(() => prim()), prim2: prim() };
+    mirrorBehind();
     Look.stats = { verts: n, tris: list.reduce((a, c) => a + c.i.length / 3, 0) };
   };
   // a car in the mirror: a low body and a dark, narrower cabin. 16 points
@@ -302,6 +305,28 @@ const Look = {}; window.Look = Look;
     }
     set.mir_eye.setValue(eye); for (let k = all ? 6 : Look.sides; k > 0 && side < 6; k--) S.pass[back][side++].render();
     if (side > 5) { side = 0; set.mir_map.setValue(Look.cube = cubes[back]); back = 1 - back; seen.set(eye); } for (let q = 0; q < 3; q++) off[q] = now3[q] - seen[q]; set.mir_now.setValue(now3); set.mir_off.setValue(off); // set anew each time: the engine hands on what it is told, not what changes inside an array. Until December 2026 it was not told, and paint looked from where the car had stood at the start
+  };
+
+  // ---------- the inside mirror: the same simple city, but a picture of its own, narrow and four times as sharp as the side of the cube that lies there. It sees cars where they are now
+  const BACK = Look.BACK = { x: .70, y: .30 }; // half its width and height, one metre behind the glass
+  let rear = null;
+  function mirrorBehind() { // made while loading
+    const map = Look.rear, pass = new pc.RenderPass(dev), data = new ArrayBuffer(DYN * SHELLN * 20);
+    const cars = { f: new Float32Array(data), b: new Int8Array(data), u: new Uint8Array(data), dvb: new pc.VertexBuffer(dev, S.dvb.format, DYN * SHELLN, { usage: pc.BUFFER_DYNAMIC, data }), prim2: { ...S.prim2, count: 0 } };
+    rear = { pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
+    pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
+    pass.execute = () => {
+      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
+      if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, S.dib); }
+      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib);
+    };
+  }
+  Look.behind = m => {
+    if (!rear) return;
+    const { eye: e, s, t, r, cars, sides } = rear; for (let k = 0; k < 3; k++) { s[k] = m[k] / BACK.x; t[k] = m[4 + k] / BACK.y; r[k] = m[8 + k]; e[k] = m[12 + k] + m[4 + k] * 1.05 + r[k] * .9; }
+    sides.length = 0; for (let i = 0; i < 6; i++) { const F = FACES[i][2]; if (!F[1] && F[0] * r[0] + F[2] * r[2] > .16) sides.push(i); } // the lists of what each side of the cube sees: one or two of them hold all that lies behind
+    const kept = { f: S.f, b: S.b, u: S.u, dvb: S.dvb, prim2: S.prim2 }; Object.assign(S, cars); traffic(e[0], e[2], 0, 0, 0); Object.assign(S, kept);
+    rear.pass.render();
   };
 
   // ---------- glow round lit lamps, one draw for all
