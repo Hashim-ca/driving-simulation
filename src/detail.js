@@ -13,7 +13,7 @@ const Detail = {}; window.Detail = Detail;
 {
   const FAR = [32, 44], CELL = 24, TURN = Math.cos(.22), STEP = 2.5, TAU = Math.PI * 2;
   const { sin, cos, hypot, min, max, floor, round, abs, PI } = Math;
-  const CODE = { paint: 0, tint: 1, galv: 2, pole: 3, plank: 4, plastic: 5, screen: 6, print: 7, iron: 8, steel: 9, stick: 10, bag: 11 };
+  const CODE = { paint: 0, tint: 1, galv: 2, pole: 3, plank: 4, plastic: 5, screen: 6, print: 7, iron: 8, steel: 9, stick: 10, bag: 11, card: 12, cloth: 13 };
   const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => min(255, round(v * k)));
   const WHITE = [255, 255, 255], GALV = hex('#a3a8aa'), DARK = hex('#2f3437'), BLACK = hex('#17191a'), STEEL = hex('#b9bdbf'), IRON = hex('#4a4441'), CONC = hex('#a9a59b');
 
@@ -66,6 +66,22 @@ const Detail = {}; window.Detail = Detail;
     print(a, u, o, w, h, id, code = 'print') { const n = [0, 0, 1]; [[-1, 0, 0, 0], [1, 0, 255, 0], [1, 1, 255, 255], [-1, 1, 0, 255]].forEach(([s, t, x, y]) => this.v([a + s * w / 2, u + t * h, o], n, [x, y, id], code)); const k = this.p.length / 3 - 4; this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); return this; }
     // the same, wrapped round a pole of radius r (r1 at the top) in direction g, turned by lean
     wrap(g, u, r, w, h, id, code = 'stick', lean = 0, r1 = r) { const n = 5, k = this.p.length / 3; for (let i = 0; i <= n; i++) for (const t of [0, 1]) { const x = (i / n - .5) * w, y = (t - .5) * h, X = x * cos(lean) - y * sin(lean), Y = x * sin(lean) + y * cos(lean), R = r + (r1 - r) * t + .0022, e = g + X / R; this.v([sin(e) * R, u + h / 2 + Y, cos(e) * R], [sin(e), 0, cos(e)], [round(i / n * 255), t * 255, id], code); } for (let i = 0; i < n; i++) { const q = k + i * 2; this.i.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } return this; }
+    // everything made inside f is turned round one of the axes ('a': tips over forwards, 'o': leans sideways), then its foot is moved to (a, u, o)
+    tip(axis, angle, a, u, o, f) {
+      const s = sin(angle), c = cos(angle), i = axis === 'a' ? 1 : 0, j = axis === 'a' ? 2 : 1, from = this.p.length;
+      f(this);
+      for (let k = from; k < this.p.length; k += 3) {
+        for (const A of [this.p, this.n]) { const x = A[k + i], y = A[k + j]; A[k + i] = c * x - s * y; A[k + j] = s * x + c * y; }
+        this.p[k] += a; this.p[k + 1] += u; this.p[k + 2] += o;
+      }
+      return this;
+    }
+    // a box that widens upwards: w, d at the foot, W, D at the top
+    taper(a, u, o, w, d, W, D, h, c, code = 'plastic') {
+      const q = (i, k, t) => [a + i * (t ? W : w) / 2, u + (t ? h : 0), o + k * (t ? D : d) / 2];
+      for (const [i, k, m, n] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) this.face([q(i, k, 0), q(m, n, 0), q(m, n, 1), q(i, k, 1)], c, code);
+      return this;
+    }
     // done: every triangle is turned the way its normals look, so no builder has to mind the order
     mesh(dev) {
       const { p, n, i } = this; for (let k = 0; k < i.length; k += 3) { const [A, B, C] = [i[k] * 3, i[k + 1] * 3, i[k + 2] * 3], ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], wx = p[C] - p[A], wy = p[C + 1] - p[A + 1], wz = p[C + 2] - p[A + 2], N = q => n[A + q] + n[B + q] + n[C + q]; if ((uy * wz - uz * wy) * N(0) + (uz * wx - ux * wz) * N(1) + (ux * wy - uy * wx) * N(2) < 0) { const t = i[k + 1]; i[k + 1] = i[k + 2]; i[k + 2] = t; } }
@@ -207,9 +223,11 @@ const Detail = {}; window.Detail = Detail;
     for (const side of [1, -1]) { const L = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const A = at(i + .5, j), B = at(i - .5, j), C = at(i, j + .5), D = at(i, j - .5), u = A.map((v, k) => v - B[k]), w = C.map((v, k) => v - D[k]), N = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]]; L.push(M.v(at(i, j), N.map(v => v * side), side > 0 ? c : mul(c, .7), 'plastic')); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i; M.i.push(L[k], L[k + 1], L[k + n + 2], L[k], L[k + n + 2], L[k + n + 1]); } }
   }
 
+  Detail.tools = { ball, flat, stick };
+
   // ---------- the sheet of prints: notices, faces of machines, plates, stickers. All invented here. [x, y, width, height] on 2048 x 1024
   const SHEET = [2048, 1024], RECT = [], small = i => [1064 + (i % 4) * 176, 300 + (i >> 2) * 176, 168, 168];
-  for (let i = 0; i < 8; i++) RECT[i] = [i * 224 + 2, 2, 218, 284]; RECT[8] = [2, 300, 284, 512]; RECT[9] = [1802, 2, 224, 724]; RECT[10] = [300, 300, 420, 490]; RECT[11] = [732, 300, 320, 174]; for (let i = 12; i < 16; i++) RECT[i] = RECT[0]; for (let i = 0; i < 16; i++) RECT[16 + i] = small(i);
+  for (let i = 0; i < 8; i++) RECT[i] = [i * 224 + 2, 2, 218, 284]; RECT[8] = [2, 300, 284, 512]; RECT[9] = [1802, 2, 224, 724]; RECT[10] = [300, 300, 420, 490]; RECT[11] = [732, 300, 320, 174]; RECT[12] = [300, 800, 200, 216]; RECT[13] = [510, 800, 210, 216]; RECT[14] = [732, 490, 320, 220]; RECT[15] = [732, 720, 320, 296]; for (let i = 0; i < 16; i++) RECT[16 + i] = small(i);
   const sheet = () => {
     const c = document.createElement('canvas'); [c.width, c.height] = SHEET; const g = c.getContext('2d'), F = (w, s, f = 'Overpass') => { g.font = `${w} ${s}px ${f},Arial,sans-serif`; }, on = (id, f) => { const [x, y, w, h] = RECT[id]; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; f(w, h); g.restore(); };
     const fit = (t, x, y, w, s, wt = 800, f) => { F(wt, s, f); const m = g.measureText(t).width; if (m > w) F(wt, s * w / m, f); g.fillText(t, x, y); }, lines = (x, y, w, n, d = 11, col = '#444') => { g.fillStyle = col; for (let i = 0; i < n; i++) { let a = x; const e = x + w * (i === n - 1 ? .6 : .92 + .08 * ((i * 37) % 10) / 10); while (a < e - 6) { const l = min(e - a, 7 + (a * 13 + i * 71) % 23); g.fillRect(a, y + i * d, l, 3.4); a += l + 4; } } }, paper = (w, h, col) => { g.fillStyle = col; g.fillRect(0, 0, w, h); }, disc = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }, round_ = (x, y, w, h, r, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -233,6 +251,11 @@ const Detail = {}; window.Detail = Detail;
     on(10, (w, h) => { // panel of a compactor
       paper(w, h, '#5b7767'); g.fillStyle = '#4e6759'; g.beginPath(); g.moveTo(0, h); g.lineTo(0, 300); g.bezierCurveTo(120, 220, 260, 420, w, 270); g.lineTo(w, h); g.fill(); g.fillStyle = '#6f8d7b'; g.beginPath(); g.moveTo(0, h); g.lineTo(0, 390); g.bezierCurveTo(150, 330, 280, 480, w, 370); g.lineTo(w, h); g.fill(); g.fillStyle = '#f1efe6'; fit('LANDFILL', w / 2, 92, w - 70, 76, 900); fit('pull the handle, not the lid', w / 2, 126, w - 90, 24, 600); g.lineWidth = 9; g.strokeStyle = '#f1efe6'; g.strokeRect(w / 2 - 34, 172, 68, 84); g.fillStyle = '#f1efe6'; g.fillRect(w / 2 - 46, 156, 92, 11); g.fillRect(w / 2 - 14, 146, 28, 10); for (const x of [-16, 0, 16]) g.fillRect(w / 2 + x - 3, 186, 6, 56); round_(w - 128, h - 64, 110, 44, 5, '#f1efe6'); g.fillStyle = '#22332a'; fit('UNIT 0385', w - 73, h - 36, 94, 20, 700); });
     on(11, (w, h) => { paper(w, h, '#f0efe9'); g.fillStyle = '#1c3f7a'; g.fillRect(0, 0, w, 46); g.fillStyle = '#fff'; fit('LETTERS', w / 2, 36, w - 60, 34, 900); g.fillStyle = '#222'; fit('Pickup Mon to Fri 5 PM', w / 2, 76, w - 40, 22, 700); fit('Saturday 1 PM', w / 2, 102, w - 90, 22, 700); lines(30, 118, w - 60, 4, 12); });
+    // for clutter.js: a sign on a sofa, a notice on a dumpster, the side of a carton, a plate at a works
+    on(12, (w, h) => { paper(w, h, '#c9a26e'); for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(90,60,30,.10)'; g.fillRect(0, i * 25, w, 9); } g.fillStyle = '#1b1712'; g.save(); g.translate(w / 2, 86); g.rotate(-.05); fit('FREE', 0, 26, 176, 84, 900); g.restore(); fit('works fine', w / 2, 158, 150, 30, 700); fit('(mostly)', w / 2, 190, 110, 26, 700); });
+    on(13, (w, h) => { paper(w, h, '#ece9df'); g.fillStyle = '#a5231d'; g.fillRect(0, 0, w, 62); g.fillStyle = '#fff'; fit('NO DUMPING', w / 2, 44, w - 24, 36, 900); g.fillStyle = '#222'; fit('This bin belongs to', w / 2, 96, w - 30, 22, 600); fit('the restaurant.', w / 2, 122, w - 40, 22, 600); fit('Yes, you too, Gary.', w / 2, 164, w - 26, 25, 800); lines(24, 184, w - 48, 2, 12); });
+    on(14, (w, h) => { paper(w, h, '#b08a5c'); g.strokeStyle = g.fillStyle = '#3a2a1a'; g.lineWidth = 7; for (const x of [44, 92]) { g.beginPath(); g.moveTo(x, 104); g.lineTo(x, 34); g.stroke(); g.beginPath(); g.moveTo(x - 19, 54); g.lineTo(x, 24); g.lineTo(x + 19, 54); g.fill(); } g.fillRect(24, 112, 90, 7); fit('THIS SIDE UP', 216, 62, 180, 34, 900); fit('or don\'t, we are boxes', 216, 94, 184, 20, 600); g.strokeRect(134, 122, 164, 66); fit('QTY 12   LOT 0417', 216, 162, 146, 20, 700); g.fillStyle = '#d9c79a'; g.fillRect(0, 200, w, 20); });
+    on(15, (w, h) => { paper(w, h, '#e8762a'); g.strokeStyle = '#17181a'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#17181a'; fit('ROAD WORK', w / 2, 92, w - 50, 54, 900); fit('AHEAD', w / 2, 152, w - 110, 58, 900); fit('and behind, and to the left', w / 2, 206, w - 50, 21, 700); fit('thank you for your patience', w / 2, 244, w - 60, 19, 600); });
     const S = [
       (w) => { disc(84, 84, 80, '#f2c12e'); disc(56, 66, 10, '#1a1a1a'); disc(112, 66, 10, '#1a1a1a'); g.strokeStyle = '#1a1a1a'; g.lineWidth = 9; g.beginPath(); g.arc(84, 84, 46, .25, PI - .25); g.stroke(); },
       (w) => { round_(4, 40, 160, 88, 10, '#d5322d'); round_(12, 74, 144, 46, 4, '#fff'); g.fillStyle = '#fff'; fit('HELLO', 84, 64, 100, 24, 900); g.fillStyle = '#222'; F('italic 700', 28); g.fillText('v0.0.1', 84, 108); },
@@ -292,13 +315,19 @@ const Detail = {}; window.Detail = Detail;
         if (h > 0.8 && h < 2.25 && near > 0.0) { vec2 g = vec2(arc / 0.036, h / 0.047); vec2 k = floor(g); float r = dtHash(k + floor(s * 5.0)), dens = 0.42 * smoothstep(0.8, 1.2, h) * (1.0 - smoothstep(1.9, 2.25, h)); if (r < dens) { float t = (dtHash(k + 9.0) - 0.5) * 2.2; vec2 f = (fract(g) - 0.5 - (vec2(dtHash(k + 3.0), dtHash(k + 4.0)) - 0.5) * 0.5) * vec2(0.036, 0.047); f = vec2(f.x * cos(t) + f.y * sin(t), -f.x * sin(t) + f.y * cos(t)); float st = (1.0 - smoothstep(0.0052, 0.0052 + px, abs(f.x))) * (1.0 - smoothstep(0.0006, 0.0006 + px, abs(f.y))) * min(1.0, 0.0012 / px); vec3 iron = r < dens * 0.5 ? vec3(0.16, 0.07, 0.03) : vec3(0.52); c = mix(c, iron, st); dtGloss = mix(dtGloss, 0.6, st); float scrap = step(r, dens * 0.07) * step(max(abs(f.x) - 0.008 - 0.006 * b.r, abs(f.y) - 0.006 - 0.010 * b.g), 0.0); c = mix(c, vec3(0.50, 0.47, 0.40), scrap * (1.0 - st) * near); } }
       } else if (code == 4) { // a slat: grain along it, darker where hands and rain have been, its own shade
         float id = floor(p.z * 9.1 + 20.0) + floor(p.y * 7.0) * 3.0; vec4 g1 = texture2D(gd_noise, vec2(p.x * 0.31, (p.y + p.z) * 3.1) + id * 0.37 + s), g2 = texture2D(gd_noise, vec2(p.x * 0.9, (p.y + p.z) * 13.0) + id * 0.71); float g = g1.r * 0.55 + g2.r * 0.45; c *= mix(0.55, 1.35, smoothstep(0.25, 0.75, g)) * (0.86 + 0.28 * dtHash(vec2(id, floor(s * 3.0)))); c = mix(c, vec3(dot(c, vec3(0.4, 0.45, 0.15))) * vec3(1.05, 1.0, 0.94), 0.40 * a.b + 0.2 * worn); dtGloss = 0.26 + 0.12 * g2.g; bump = (g2.r - 0.5) * 0.0007 * near + (g1.r - 0.5) * 0.0007 * near;
-      } else if (code == 5) { c *= 0.88 + 0.24 * a.r; dtGloss = 0.36; bump = (b.r - 0.5) * 0.0002 * fine; }
+      } else if (code == 5) { if (raw.r > 0.996 && raw.b > 0.996 && vInst.r < 1.5) { c = pow(vInst.rgb, vec3(2.2)); float dust = foot * worn, use = smoothstep(0.55, 0.80, d.r * 0.6 + b.g * 0.4); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * 1.15 + 0.02, 0.10 + 0.22 * worn * a.b); c = mix(c, vec3(0.115, 0.100, 0.082), 0.55 * dust + 0.30 * use * worn); } /* white takes the paint of the thing: carts and crates, bleached and scraped */
+        c *= 0.88 + 0.24 * a.r; dtGloss = 0.36; bump = (b.r - 0.5) * 0.0002 * fine; }
       else if (code == 6) { vec2 g = abs(fract(q * vec2(16.0, 12.0)) - 0.5); float wire = smoothstep(0.47 - px * 9.0, 0.49, max(g.x, g.y)); c = mix(c, vec3(0.22), wire * 0.35 * near * step(c.r, 0.2)) + 0.03 * smoothstep(0.55, 0.8, a.g); dtGloss = 0.90 - 0.25 * a.b; }
       else if (code == 7 || code == 10) { // prints. A sticker's number only says which of the places it is: whether anything sticks there, and what, is drawn by lot for every pole
         int id = int(raw.b * 255.0 + 0.5); vec2 uv = raw.rg; float al, tone = 1.0; if (code == 10) { float r = dtHash(vec2(float(id), floor(s * 100.0))), r2 = fract(r * 91.7), r3 = fract(r * 517.3); bool big = id == 213 || id == 249 || (id >= 230 && id <= 234); if (r > (big ? 0.62 : 0.55)) discard; id = big ? int(r2 * 7.99) : 16 + int(r2 * 10.99); if (id > 23 && !big) id += 5; tone = 0.72 + 0.28 * r3; if (b.r * 0.5 + a.g * 0.5 > 0.60 + 0.35 * r3) discard; /* torn */ }
         c = dtSheet(uv, id, al); if (al < 0.5) discard; float lum = dot(c, vec3(0.3, 0.55, 0.15)); if (code == 10) c = mix(vec3(lum) * vec3(1.02, 1.0, 0.93), c, tone) * 0.86; c = mix(c, vec3(0.10, 0.09, 0.075), 0.30 * worn * smoothstep(0.48, 0.80, d.r)); c *= 0.90 + 0.18 * a.r; dtGloss = 0.42 - 0.2 * a.b; bump = (a.b - 0.5) * 0.0025 * float(code == 10) * near;
       } else if (code == 8) { c = mix(c, vec3(0.12, 0.05, 0.024), smoothstep(0.40, 0.70, b.r * 0.5 + a.g * 0.5)); dtGloss = 0.22; bump = (b.r - 0.5) * 0.0007 * near; }
       else if (code == 9) { float r = smoothstep(0.56, 0.78, b.g * 0.55 + a.r * 0.45); c = mix(c * (0.72 + 0.4 * b.r), vec3(0.15, 0.065, 0.028), r * 0.75); dtMetal = 0.85 * (1.0 - r); dtGloss = 0.62 - 0.35 * r; }
+      else if (code == 12) { // cardboard: the flutes show through, corners soften, wet at the foot
+        float fl = sin(q.x * 900.0) * fine, damp = foot * smoothstep(0.35, 0.65, a.g); c *= (0.86 + 0.26 * a.r + 0.10 * (b.r - 0.5)) * (1.0 + 0.05 * fl); c = mix(c, c * vec3(0.52, 0.45, 0.40), max(damp * 0.9, 0.5 * worn * smoothstep(0.58, 0.72, d.g * 0.5 + a.b * 0.5))); dtGloss = 0.16; bump = ((a.r - 0.5) * 0.006 + (b.g - 0.5) * 0.0010) * near + fl * 0.00006;
+      } else if (code == 13) { // cloth: weave, folds, old stains with their rims
+        if (raw.r > 0.996 && raw.b > 0.996 && vInst.r < 1.5) c = pow(vInst.rgb, vec3(2.2)); float st = a.g * 0.7 + b.b * 0.3, rim = smoothstep(0.035, 0.0, abs(st - 0.60)) * 0.5 + smoothstep(0.60, 0.64, st); c *= 0.86 + 0.22 * a.r + 0.12 * (b.a - 0.5) * near; c = mix(c, c * vec3(0.72, 0.60, 0.44), rim * 0.65 * worn); c = mix(c, c * 0.55, foot * 0.6); dtGloss = 0.10; bump = ((a.b - 0.5) * 0.010 + (b.r - 0.5) * 0.0018) * near + (sin(q.x * 1500.0) + sin(q.y * 1500.0)) * 0.00004 * fine;
+      }
       else { vec4 w = texture2D(gd_noise, q * 2.3 + b.rg * 0.10 + s); c *= 0.7 + 0.6 * w.r; dtGloss = 0.74; bump = (w.r - 0.5) * 0.020 * near + (b.r - 0.5) * 0.0026 * near; }
       if (bump != 0.0) dtBump(bump); dAlbedo = c;
     }`;
