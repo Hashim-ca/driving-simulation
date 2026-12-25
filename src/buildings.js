@@ -66,6 +66,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   const facts = {};
   for (const l of META.split(';')) { const f = l.trim().split(','); if (f.length > 2) facts[f[0]] = { id: f[0], x: +f[1], z: +f[2], year: +f[3] || 0, use: f[4] || '-', feat: f[5] || '', trim: f[6] ? parseInt(f[6], 16) : -1 }; }
 
+  Buildings.facts = facts;
   // ---------- measurements shared with textures.js, in metres
   const STOREY = 3.6, BAYS = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, arched: 3.4, blank: 5 };
   // openings per bay: [x, width, y from the top of the storey, height]; four entries where the four bays of the picture differ
@@ -150,9 +151,12 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     ground(u, o = .6) { return City.h(this.x + this.tx * u + this.nx * o, this.z + this.tz * u + this.nz * o) + .15; }
     b(mat) { return buf(mat, this.mx, this.mz); }
     rect(mat, u0, u1, y0, y1, o, c, uv, c2) { if (u1 - u0 < .004 || y1 - y0 < .004) return; if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) { c = [c[0], c[1], c[2], 120]; c2 = [c2[0], c2[1], c2[2], 120]; } /* dark below, sky-coloured above: how the hand-made buildings paint a pane. light.js makes a real one of it */ if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
-    up(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o1), this.at(u1, y, o1), this.at(u1, y, o0), this.at(u0, y, o0), c, uv, c, [0, 1, 0]); }
-    down(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o0), this.at(u1, y, o0), this.at(u1, y, o1), this.at(u0, y, o1), c, uv, c, [0, -1, 0]); }
-    side(mat, u, y0, y1, o0, o1, dir, c, uv) { const a = dir > 0 ? o1 : o0, b = dir > 0 ? o0 : o1; if (o1 > o0 && y1 > y0) u += dir * settle(0, this.tx * dir, this.tz * dir, (this.x * this.tx + this.z * this.tz + u) * dir, dir > 0 ? -(this.x * this.nx + this.z * this.nz + o1) : this.x * this.nx + this.z * this.nz + o0, o1 - o0, y0, y1); this.b(mat).quad(this.at(u, y0, a), this.at(u, y0, b), this.at(u, y1, b), this.at(u, y1, a), c, uv, c, [this.tx * dir, 0, this.tz * dir]); }
+    // The dark in a joint: where one surface meets another, less of the sky gets in. The baked light knows nothing finer than 2 m, so the corner that lies deeper gets it here, in the colour
+    // of its two points: k0 at the wall, nothing k1 metres out. Not on what shines by itself (rooms behind shop glass) and not on glass
+    joint(mat, k, inner, d) { if (/^text/.test(mat) || mat === 'shop' || d < .015) return; const B = this.b(mat), a = B.c.a, n = B.p.length / 3 - 4; for (const i of inner) for (let q = (n + i) * 4, e = q + 3; q < e; q++) a[q] *= k; }
+    up(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o1), this.at(u1, y, o1), this.at(u1, y, o0), this.at(u0, y, o0), c, uv, c, [0, 1, 0]); this.joint(mat, o1 - o0 > .5 ? .82 : .78, [2, 3], o1 - o0); }
+    down(mat, u0, u1, y, o0, o1, c, uv) { this.b(mat).quad(this.at(u0, y, o0), this.at(u1, y, o0), this.at(u1, y, o1), this.at(u0, y, o1), c, uv, c, [0, -1, 0]); this.joint(mat, o1 - o0 > .5 ? .8 : .7, [0, 1], o1 - o0); }
+    side(mat, u, y0, y1, o0, o1, dir, c, uv) { const a = dir > 0 ? o1 : o0, b = dir > 0 ? o0 : o1; if (o1 > o0 && y1 > y0) u += dir * settle(0, this.tx * dir, this.tz * dir, (this.x * this.tx + this.z * this.tz + u) * dir, dir > 0 ? -(this.x * this.nx + this.z * this.nz + o1) : this.x * this.nx + this.z * this.nz + o0, o1 - o0, y0, y1); this.b(mat).quad(this.at(u, y0, a), this.at(u, y0, b), this.at(u, y1, b), this.at(u, y1, a), c, uv, c, [this.tx * dir, 0, this.tz * dir]); this.joint(mat, o1 - o0 > .5 ? .78 : .62, dir > 0 ? [1, 2] : [0, 3], o1 - o0); }
     // block standing off the wall. skip: letters of faces not needed (t top, b bottom, l left, r right, f front)
     block(mat, u0, u1, y0, y1, o0, o1, c, skip = '') {
       if (!skip.includes('f')) this.rect(mat, u0, u1, y0, y1, o1, c); if (!skip.includes('t')) this.up(mat, u0, u1, y1, o0, o1, shade(c, 1.06)); if (!skip.includes('b')) this.down(mat, u0, u1, y0, o0, o1, shade(c, .62));
@@ -165,6 +169,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       if (L > 1.2) for (const [e, u, dir] of [[e0, 0, -1], [e1, L, 1]]) if (e === null) { const N = [this.tx * dir, 0, this.tz * dir], s = prof.map(([o, h]) => B.v(...this.at(u, y + h, o), ...N, 0, 0, shade(c, .92))); for (let i = 1; i < n - 1; i++) dir > 0 ? B.i.push(s[0], s[i + 1], s[i]) : B.i.push(s[0], s[i], s[i + 1]); }
     }
   }
+  Buildings.Face = Face;
   const between = (A, B) => new Face(B[0], B[2], A[0], A[2]); // the wall from A (left) to B (right)
 
   // ---------- a run of windows with real reveals. key = pattern_window; rows storeys of height fh from y0; returns the bay layout

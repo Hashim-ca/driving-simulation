@@ -76,13 +76,24 @@ const Light = {}; window.Light = Light;
       float ut = dot(p.xz, vec2(n.z, -n.x)), px = max(length(dFdx(p)), length(dFdy(p))), fh = h < 4.3 ? 4.3 : 3.5, y = h < 4.3 ? h : mod(h - 4.3, 3.5); vec2 id = vec2(floor(ut / 4.6), floor((h - 0.8) / 3.5)) + floor(n.xz * 7.0) * 17.0, k = vec2(floor(ut / 1.15), floor(p.y / 1.3));
       ltTilt = (vec2(ltHash(k), ltHash(k + 5.0)) - 0.5) * 0.009 * (1.0 - smoothstep(0.1, 0.4, px)); ltGlow = glass * ltWindow(p, n, ut, h, vec2(fract(ut / 4.6) * 4.6, max(y, 0.02)), vec2(4.6, fh), id, ltTilt, ${f0}, clear, px); ltPane = glass;
     }`;
-  const WEATHER = (kind, glazed, pane, bay, blank) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them' : ''}
+  // What a wall is like from close by, and only from there: worked out from the place, so nothing repeats, and gone before a pixel is as large as what it would show.
+  // brick: every brick its own colour and its own lean, rounded edges, mortar set back. Counts the bricks of the picture underneath (textures.js, wallPixels), so both agree.
+  // plaster and concrete: uneven from the trowel or the boards. One look at the noise picture, within some 35 m
+  const RELIEF = rough => `if (side > 0.5) { float px = length(fwidth(q)), near = 1.0 - smoothstep(0.008, 0.028, px); vec2 tilt = vec2(0.0);
+          ${rough === 'brick' ? `float tone = 1.0 - smoothstep(0.016, 0.055, px); if (tone > 0.0) {
+            float row = (1.0 - vUv0.y) * lt_B.y, c = floor(row), hd = step(abs(mod(c, 6.0) - 2.0), 0.5), bx = vUv0.x * lt_B.x * (1.0 + hd) + mod(c, 2.0) * 0.5; vec2 id = vec2(floor(bx) + hd * 900.0, c + age * 61.0), f = vec2(bx - floor(bx), row - c); float k = ltHash(id), k2 = ltHash(id + 7.0);
+            float len = 0.208 / (1.0 + hd), jx = (f.x < 0.5 ? f.x * len - 0.010 : (1.0 - f.x) * len), jy = f.y < 0.37 ? f.y * 0.075 : 0.0555 - f.y * 0.075, soft = 0.0035 + px * 0.6, face = smoothstep(-soft, soft, min(jx, jy)); // how far inside the brick, in metres
+            vec3 burnt = LT_KIND == 1 ? mix(vec3(1.0), k < 0.07 ? vec3(0.62, 0.60, 0.66) : k > 0.95 ? vec3(1.16, 1.20, 1.18) : vec3(0.86 + 0.28 * k2, 0.90 + 0.20 * k, 0.92 + 0.16 * k2), tone) : vec3(1.0 + (k2 - 0.5) * 0.07 * tone); wall *= mix(vec3(1.0), burnt, max(face, 1.0 - near)); m *= 1.0 - near * (1.0 - face) * (f.y > 0.70 ? 0.10 : 0.34); /* under every brick a line of shade */
+            float e = 0.011; tilt = vec2(jx < e ? (f.x < 0.5 ? -1.0 : 1.0) * (1.0 - max(jx, 0.0) / e) : 0.0, jy < e ? (f.y < 0.37 ? 1.0 : -1.0) * (1.0 - max(jy, 0.0) / e) : 0.0) * 0.55 * smoothstep(-0.004, 0.0, min(jx, jy)) + (vec2(k, k2) - 0.5) * 0.13; tilt *= near; }`
+      : `if (px < 0.05) { vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 300.0))), g = textureLod(gd_noise, q * vec2(2.3, 2.7), max(0.0, log2(px * 1300.0))); tilt = ((e.rg - 0.5) * 0.20 + (g.rg - 0.5) * 0.13 * near) * (1.0 - smoothstep(0.03, 0.05, px)); m *= 1.0 + (g.b - 0.5) * 0.10 * near;${rough === 'conc' ? ' float bh = q.y / 0.147, bd = abs(fract(bh) - 0.5), bk = ltHash(vec2(floor(bh), floor(u / 3.7 + ltHash(vec2(floor(bh), 2.0)) * 5.0))); m *= 1.0 + (bk - 0.5) * 0.09 * near; tilt.y += ((bk - 0.5) * 0.10 + (fract(bh) < 0.5 ? -1.0 : 1.0) * 0.30 * smoothstep(0.44, 0.49, bd)) * near;' : ''} }`}
+          vec2 along = vec2(n.z, -n.x); ltBump = vec3(along.x * tilt.x, tilt.y, along.y * tilt.x); }`;
+  const WEATHER = (kind, glazed, pane, bay, blank, rough) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them' : ''}${rough === 'brick' ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
     #define LT_KIND ${kind}
     #ifndef LT_NOISE
     #define LT_NOISE
       uniform sampler2D gd_noise;
     #endif
-    float ltRough = 1.0; vec3 ltGlow = vec3(0.0); vec2 ltTilt = vec2(0.0);
+    float ltRough = 1.0; vec3 ltBump = vec3(0.0); vec3 ltGlow = vec3(0.0); vec2 ltTilt = vec2(0.0);
     float ltHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     ${glazed ? WINDOW + FREE('0.12') : ''}
     void weather() {
@@ -106,12 +117,13 @@ const Light = {}; window.Light = Light;
         #elif LT_KIND == 4
           wall = mix(wall, wall * vec3(1.05, 0.62, 0.40), 0.8 * smoothstep(0.62, 0.95, age) * smoothstep(0.55, 0.80, s.b * 0.6 + a.b * 0.5)); // rust
         #endif
+        ${rough ? RELIEF(rough) : ''}
         ${blank ? `if (side > 0.5) { // a big bare wall is never one piece: joints, the marks of the formwork, and what was repainted last
           float px = length(fwidth(q)), st = ltHash(vec2(floor(dot(p.xz, n.xz) * 0.2), floor(n.z * 3.0) + 9.0)), jw = 0.008 + 0.7 * px;
           #if LT_KIND == 3
-            vec2 f = vec2(u / 2.44 + st, h / 1.22), d = abs(fract(f) - 0.5); d = (0.5 - d) * vec2(2.44, 1.22); vec2 b = abs(abs(fract(f) - 0.5) - vec2(0.28, 0.22)) * vec2(2.44, 1.22); m *= 1.0 + (ltHash(floor(f)) - 0.5) * 0.10; m *= 1.0 - 0.34 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, min(d.x, d.y))) * min(1.0, 0.012 / jw); m *= 1.0 - 0.55 * (1.0 - smoothstep(0.014, 0.022 + px, length(b))) * (1.0 - smoothstep(0.01, 0.03, px));
+            vec2 f = vec2(u / 2.44 + st, h / 1.22), d = abs(fract(f) - 0.5); d = (0.5 - d) * vec2(2.44, 1.22); vec2 b = abs(abs(fract(f) - 0.5) - vec2(0.28, 0.22)) * vec2(2.44, 1.22); m *= 1.0 + (ltHash(floor(f)) - 0.5) * 0.10; m *= 1.0 - 0.34 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, min(d.x, d.y))) * min(1.0, 0.012 / jw); m *= 1.0 - 0.55 * (1.0 - smoothstep(0.014, 0.022 + px, length(b))) * (1.0 - smoothstep(0.01, 0.03, px)); { float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.5; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.004, 0.020, d)) * step(0.004, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
           #elif LT_KIND == 2
-            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.014 / jw);
+            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) { m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.014 / jw); float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.6; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.006, 0.024, d)) * step(0.006, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
           #endif
           vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.85, 0.86, 0.88) : vec3(1.09, 1.075, 1.05), in_ * step(0.45, fract(k * 37.0)));
         }` : ''}
@@ -127,15 +139,16 @@ const Light = {}; window.Light = Light;
         #else
           ${kind === 6 ? 'glass *= step(0.596, vUv0.y);' : ''} float clear = smoothstep(0.60, 0.80, ycMask); if (glass > 0.01 && side > 0.5) ltFree(p, n, h, glass, clear);
           dAlbedo = mix(wall * m, dAlbedo * (1.0 - clear * ltPane), glass);
-        #endif` : 'dAlbedo = wall * m;'} ltRough = mix(0.72 + 0.56 * a.b, 1.0, glass);
+        #endif` : 'dAlbedo = wall * m;'} ltRough = mix(0.72 + 0.56 * a.b, 1.0, glass);${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
       #endif
     }`;
   Light.surfaces = (mats, dev) => {
     const src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + '\n' + s.slice(k); }, KIND = { brick: 1, pbrick: 2, conc: 3, flat: 2, panel: 3, glass: 3, siding: 3, corr: 4 };
     dev.scope.resolve('gd_noise').setValue(Ground.tex.noise);
     for (const k in mats) {
-      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, two: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 };
-      const was = c.get('diffusePS') || src.get('diffusePS'); c.set('diffusePS', '\n#define LT_WEATHER\n' + Light.MAP + Light.DECL + '\nvoid weather();\n' + end(was, '\n  weather();') + WEATHER(K, glazed, pane, pane && BAY[k.split('_')[2]], /^f_(flat|conc)_blank$/.test(k))); if (k === 'text2glass') c.set('opacityPS', 'uniform float material_opacity;\nfloat ltShare;\nvoid getOpacity() { float c = abs(dot(normalize(vNormalW), normalize(vPositionW - view_position))), f = 1.0 - c; ltShare = 0.08 + 0.92 * f * f * f * f * f; dAlpha = min(1.0, 0.10 + ltShare); }'); if (glazed) { c.set('metalnessPS', end(c.get('metalnessPS') || src.get('metalnessPS'), ' dMetalness *= 1.0 - ltPane; ')); c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness = mix(dGlossiness, 0.95, ltPane);')); c.set('emissivePS', 'void getEmission() { dEmission = ltGlow; }'); } c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness *= ltRough;'));
+      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, fine: 0, two: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_flat|^ground$/.test(k) ? 'flat' : '';
+      const was = c.get('diffusePS') || src.get('diffusePS'); c.set('diffusePS', '\n#define LT_WEATHER\n' + Light.MAP + Light.DECL + '\nvoid weather();\n' + end(was, '\n  weather();') + WEATHER(K, glazed, pane, pane && BAY[k.split('_')[2]], /^f_(flat|conc)_blank$/.test(k), rough)); if (k === 'text2glass') c.set('opacityPS', 'uniform float material_opacity;\nfloat ltShare;\nvoid getOpacity() { float c = abs(dot(normalize(vNormalW), normalize(vPositionW - view_position))), f = 1.0 - c; ltShare = 0.08 + 0.92 * f * f * f * f * f; dAlpha = min(1.0, 0.10 + ltShare); }'); if (glazed) { c.set('metalnessPS', end(c.get('metalnessPS') || src.get('metalnessPS'), ' dMetalness *= 1.0 - ltPane; ')); c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness = mix(dGlossiness, 0.95, ltPane);')); c.set('emissivePS', 'void getEmission() { dEmission = ltGlow; }'); } c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness *= ltRough;'));
+      if (rough === 'brick') m.setParameter('lt_B', k === 'groundb' ? [75, 56] : [Math.round((BAY[k.split('_')[2]] || 5) / .212) * 4, 192]);
       if (pane) { m.setParameter('lt_S', [BAY[k.split('_')[2]] || 4, 3.6]); c.set('normalMapPS', end(c.get('normalMapPS') || src.get('normalMapPS'), '\n  dNormalW = normalize(dNormalW + vec3(ltTilt.x * dVertexNormalW.z, ltTilt.y, -ltTilt.x * dVertexNormalW.x));')); }
       m.shaderChunksVersion = '2.24'; m.update();
     }
