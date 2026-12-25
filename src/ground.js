@@ -380,7 +380,8 @@ const Ground = {}; window.Ground = Ground;
 
     // arrows, bicycles, words
     const poly = (F, k, L, wear, up) => { for (const q of L) shape(k, q.map(p => F(p[0], p[1])), wear, up); };
-    const ARROW = s => [[[-.075, 1.25], [.075, 1.25], [.075, .1], [-.075, .1]], [[-.075, .1], [.075, .1], [s * .32, -.42], [s * .32, -.62], [s * -.02, -.36]], [[s * .30, -.10], [s * .92, -.60], [s * .30, -1.02]]], AHEAD = [[[-.06, 1.1], [.06, 1.1], [.06, -.1], [-.06, -.1]], [[-.26, -.1], [.26, -.1], [0, -.95]]];
+    // the shaft bends round into the head in one sweep, as in the city's own stencil
+    const BEND = [[0, 1.25, 0], [0, .16, 0], [.03, -.10, .3], [.11, -.33, .7], [.23, -.49, 1.1], [.40, -.56, 1.5708]].map(([x, y, a]) => [[x - Math.cos(a) * .08, y - Math.sin(a) * .09], [x + Math.cos(a) * .08, y + Math.sin(a) * .09]]), ARROW = s => [...BEND.slice(1).map((q, i) => [BEND[i][0], BEND[i][1], q[1], q[0]]), [[.38, -.06], [.96, -.56], [.38, -1.06]]].map(q => q.map(p => [s * p[0], p[1]])), AHEAD = [[[-.06, 1.1], [.06, 1.1], [.06, -.1], [-.06, -.1]], [[-.26, -.1], [.26, -.1], [0, -.95]]];
     const near2 = (x, z) => .32 + .16 * track(x, z);
     const covered = (x, z) => Object.values(SURVEY).some(V => { const [s, o] = V.inv(x, z); return V.cover.some(c => s > c[0] && s < c[1] && o > c[2] && o < c[3]); });
     yield; for (const [k, X, Z, yaw] of d.arr) { const x = C(X), z = C(Z); if (isRoad(x, z) && !covered(x, z)) poly(place(x, z, yaw), 1, ARROW(k ? 1 : -1), near2(x, z)); }
