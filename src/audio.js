@@ -1,7 +1,7 @@
 // Sound, all synthesised with Web Audio: no samples, nothing downloaded.
 //   Sound.start(muted)      call from a tap; the only place an AudioContext is made
 //   Sound.update(dt, {car, input, P, state, cam})   every frame, also in the menu (it builds the sound bank there, silently)
-//   Sound.play(name, strength)   'kerb', 'thump' (0..1), 'horn', 'confirm', 'tap', 'warn', 'tick' (1 on, 0 off), 'chime' (1 doors open, 0 closed, {x, z})
+//   Sound.play(name, strength)   'kerb', 'thump' (0..1), 'horn', 'confirm', 'tap', 'warn', 'tick' (1 on, 0 off), 'soon' and 'there' (guidance), 'chime' (1 doors open, 0 closed, {x, z})
 //                                'land' (0..1, {x, z}: two feet come down), 'hey' (0..1, {x, z, i}: a startled voice; only if Sound.voices is on)
 //   Knocks and scrapes need no call: update() reads car.knocks and Sim.cries, and gives the traffic Sim.onHorn, Sim.onAlarm, Sim.onSkid
 //   Sound.mute(bool), Sound.pause(bool)
@@ -602,6 +602,12 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   Sound.voices = false; // startled voices of passers-by: built, but silent until somebody has listened to them and found them real
   Sound.running = () => !!A && A.state === 'running';
   Sound.pause = p => { held = !!p; if (!A || force) return; if (held) A.suspend().catch(() => { }); else wake(); };
+  // a soft round note: a sine with a little of its octave, that swells within 12 ms and dies away over t seconds
+  const tone = (bus, f, at, g, t) => {
+    const e = A.createGain(), from = now + .01 + at;
+    e.gain.setValueAtTime(0, from); e.gain.linearRampToValueAtTime(g, from + .012); e.gain.exponentialRampToValueAtTime(g * .001, from + t); e.connect(bus);
+    for (const [k, v] of [[1, 1], [2, .16]]) { const o = A.createOscillator(), q = A.createGain(); o.frequency.value = f * k; q.gain.value = v; o.connect(q); q.connect(e); o.start(from); o.stop(from + t + .02); }
+  };
   Sound.play = (name, s, at) => {
     if (!N || muted || (A.state !== 'running' && !force)) return; now = A.currentTime; const r = () => .93 + Math.random() * .14, C = N.car, U = N.ui;
     try { switch (name) {
@@ -615,6 +621,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'tick': shot('tick', { g: s ? .085 : .06, rate: s ? 1.06 : .84, bus: C }); break; // the relay of the indicators
       case 'warn': for (const k of [0, 1]) shot('c_tap', { g: .34, bus: U, keep: 1, at: k * .13, rate: 1.12 }); break; // the car brakes for somebody
       case 'tap': shot('c_tap', { g: .3, bus: U, keep: 1 }); break;
+      case 'soon': tone(U, 587, 0, .05, .5); break; // a turn comes up: one soft note, as cars have it
+      case 'there': tone(U, 523, 0, .045, .5); tone(U, 784, .17, .045, .9); break;
       default: shot('c_ok', { g: .28, bus: U, keep: 1 });
     } } catch (e) { console.warn('Sound: ' + e); }
   };
