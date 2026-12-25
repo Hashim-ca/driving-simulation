@@ -19,7 +19,7 @@ const smithing = Dented => {
     return (alpha, x, y, z) => {
       const X = abs(x), R = x < 0 ? 0 : 1; if (X > W[3] - .02 && hypot(y - W[2], z - (z < 0 ? W[0] : W[1])) < W[2] * 1.02) return WHEEL; if (alpha === 45 || alpha === 54 || alpha === 56 || alpha === 58 || alpha === 53) return ON_ROAD;
       if (alpha > 229 && CODE[255 - alpha] !== undefined) return CODE[255 - alpha];
-      for (const b of box) if (abs(x - b[0]) < b[3] && abs(y - b[1]) < b[4] && (b[5] === P.lampFL ? z < b[2] + .32 : z > b[2] - .32)) return b[5] + R;
+      if (alpha < 229 && alpha !== 51) for (const b of box) if (x * b[0] > 0 && X > abs(b[0]) - b[3] && abs(y - b[1]) < b[4] && (b[5] === P.lampFL ? z < b[2] + .42 : z > b[2] - .42)) return b[5] + R;
       if (X > S.w - .03 && y > S.hood - .02 && y < S.roof * .85 && z < -.2 && z > S.fa) return P.mirrorL + R; if (X < .17 && z < -S.l + .16 && abs(y - h[0]) < .09) return P.plateF; if (X < .17 && z > S.l - .22 && abs(y - h[1]) < .09) return P.plateR;
       if (alpha === 1 || alpha === 50) return P.bumperF; if (z < S.fa - S.r - .02 && y < S.hood - .06) return P.bumperF; if (z > S.ra + S.r + .02 && y < S.high + .12) return P.bumperR; if (alpha > 229 && X > S.w - .16 && z > S.ra - S.r - .25 && y < S.deck) return P.wingRL + R; return SHELL;
     };
@@ -28,12 +28,14 @@ const smithing = Dented => {
   // what one sees behind a bumper that has gone and under a bonnet that gapes: beam, cooler, rails, engine or a closed tray, splash walls
   function insides(S, under, fore, aft) { // under: height of the bonnet there; fore, aft: where the skin of nose and tail is, by |x|
     const vp = [], vn = [], vc = [], ix = [], w = S.w, box = (x0, x1, y0, y1, z0, z1, c) => { if (y1 - y0 < .01 || z1 - z0 < .005) return; for (const [n, q] of [[[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]], [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]], [[1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]], [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]], [[0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]], [[0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]]]) { const k = vp.length / 3; for (const p of q) { vp.push(...p); vn.push(...n); vc.push(...c, 51); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); } };
+    const quad = (a, b, c, d, col) => { const k = vp.length / 3, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = hypot(...n) || 1; for (const p of [a, b, c, d]) { vp.push(...p); vn.push(n[0] / l, n[1] / l, n[2] / l); vc.push(...col, 51); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const beam = (at, y0, y1, way, col) => { const X = [-.68, -.51, -.34, 0, .34, .51, .68].map(v => v * w), Z = X.map(x => at(min(.89, abs(x) + .04)) + way * .06); for (let i = 0; i < 6; i++) { const a = X[i], b = X[i + 1], u = Z[i], v = Z[i + 1], t = way * .07, q = way > 0 ? (...p) => quad(...p, col) : (p, q_, s, t_) => quad(q_, p, t_, s, col); q([b, y0, v], [a, y0, u], [a, y1, u], [b, y1, v]); q([a, y1, u], [a, y1, u + t], [b, y1, v + t], [b, y1, v]); q([a, y0, u + t], [a, y0, u], [b, y0, v], [b, y0, v + t]); } };
     const steel = [30, 30, 31], dark = [7, 7, 8], alu = [36, 37, 38], black = [4, 4, 4], f = fore(.3) + .06, r = aft(.3) - .06, H = z => max(S.low + .02, under(z) - .10), mid = (S.low + S.high) / 2;
-    for (let i = -4; i < 4; i++) { const a = i * w * .17, b = a + w * .17, q = max(fore(abs(a)), fore(abs(b))) + .055; box(a, b, mid - .055, mid + .055, q, q + .07, steel); } for (const s of [-1, 1]) box(s * .50 - .05, s * .50 + .05, mid - .05, mid + .05, f + .07, S.fa - .1, dark); // beam and rails
+    beam(fore, mid - .055, mid + .055, 1, steel); for (const s of [-1, 1]) box(s * .50 - .05, s * .50 + .05, mid - .05, mid + .05, f + .07, S.fa - .1, dark); // beam and rails
     const top = H(f + .20); box(-.56, .56, .24, top, f + .13, f + .165, dark); for (let i = 0; i < 9; i++) box(-.54, .54, .27 + i * (top - .30) / 9, .275 + i * (top - .30) / 9, f + .125, f + .132, alu); box(-.56, .56, top - .02, top + .015, f + .10, f + .17, black); // cooler with its bars, and what holds it
     const e0 = f + .30, e1 = S.fa + .34, top2 = min(H(e0 + .1), H(e1)) - .02; if (S.engine < 0) { box(-.30, .34, .30, top2, e0, e1, dark); box(-.22, .18, top2, top2 + .012, e0 + .08, e1 - .12, steel); box(-.62, -.40, .42, top2 - .03, e0 + .05, e0 + .30, black); box(.42, .62, .45, top2 - .05, e1 - .3, e1, [52, 52, 50]); } else box(-.62, .62, .32, top2, e0, e1, black);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const g = S.fa + S.r - f - .30, a = f + .28 + g * i / 4, b = f + .28 + g * (i + 1) / 4; box(s * (w - .33) - .015, s * (w - .33) + .015, .30, min(H(a), H(b)) - .02, a, b, black); } box(-w * .60, w * .60, .24, H(S.fa + S.r + .05), S.fa + S.r + .05, S.fa + S.r + .08, black); // inner wings, wall before the feet
-    for (let i = -4; i < 4; i++) { const a = i * w * .17, b = a + w * .17, q = min(aft(abs(a)), aft(abs(b))) - .055; box(a, b, mid - .05, mid + .055, q - .07, q, steel); } box(-w * .70, w * .70, .30, S.high + .10, min(r, aft(w * .7)) - .16, min(r, aft(w * .7)) - .14, dark); box(-w * .78, w * .78, .27, .30, S.ra + S.r, r - .12, black); return { kind: MATTE, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
+    beam(aft, mid - .05, mid + .055, -1, steel); box(-w * .70, w * .70, .30, S.high + .10, min(r, aft(w * .7)) - .16, min(r, aft(w * .7)) - .14, dark); box(-w * .78, w * .78, .27, .30, S.ra + S.r, r - .12, black); return { kind: MATTE, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
   }
 
   // the unhurt body of a type, made once and then copied
@@ -54,7 +56,7 @@ const smithing = Dented => {
     for (let i = 1; i < 10; i++) { if (skin[0][i] > 8) skin[0][i] = skin[0][i - 1]; if (skin[1][i] < -8) skin[1][i] = skin[1][i - 1]; } const at = k => x => skin[k][min(9, floor(x * 10))];
     if (!K.box) { const g = insides(S, under, at(0), at(1)); sources.push(g); for (let i = 0; i < g.ix.length; i += 3) { owner.push(INNER); kinds.push(MATTE); } }
     let k = 0; const plan = {
-      seats: { x: S.w * .60, z0: S.fa + S.r + .16, z1: S.ra - .12 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
+      seats: { x: S.w * .60, z0: S.fa + S.r + .16, z1: S.ra - .12 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
       hinge(w, lean) {
         const s = lean > 0 ? -1 : 1, L = w & 1 ? 1 : -1; switch (w) { // s: the side that holds
           case P.bonnet: return { at: [0, under(h1), h1], axis: [1, 0, 0] }; case P.lid: return { at: [0, lid[1], lid[0]], axis: [-1, 0, 0] };
@@ -67,7 +69,7 @@ const smithing = Dented => {
       },
     };
     const B = now(Dented.body(sources, plan)); for (let t = 0; t < kinds.length; t++) B.kind[t] = kinds[t]; // the rims of the panels come after these
-    if (K.steel) for (let i = 0; i < B.n; i++) B.hurt[i * 4 + 3] = 0; return B; // older bumpers are steel
+    for (let i = 0; i < B.n; i++) { if (K.steel) B.hurt[i * 4 + 3] = 0; /* older bumpers are steel */ if (B.of[i] === P.plateF || B.of[i] === P.plateR) B.tint[i * 4 + 3] = 255; /* the letters are only on the plate itself (wear.js) */ } return B;
   }
   const EACH = { p: 3, q: 3, m: 3, c: 4, hurt: 4, way: 4, tint: 4, of: 1, hem: 1, squeeze: 1, twin: 1 };
   function copy(B) { const C = Object.assign(new Dented.Body(B.plan), B); for (const k of [...Object.keys(EACH), 'i', 'kind', 'part']) { const n = EACH[k] ? B.n * EACH[k] : k === 'i' ? B.t * 3 : B.t, a = new B[k].constructor(Math.ceil(n * 1.35)); a.set(B[k].subarray(0, n)); C[k] = a; } C.gone = B.gone.slice(); return C; }
@@ -86,9 +88,10 @@ const smithing = Dented => {
     return d => {
       if (d.parts) { const B = template(d.K, d.parts); types.set(d.type, { B, K: d.K }); say({ type: d.type }); return; } if (d.forget) { types.delete(d.forget); return; }
       const T = types.get(d.type), t0 = Date.now(); let B = d.fresh ? null : bodies.get(d.slot); if (!B) bodies.set(d.slot, B = copy(T.B)); const G = B.gone; G[WHEEL] = G[ON_ROAD] = 1;
-      for (const j of d.jobs) if (j.dent) now(Dented.dent(B, j.dent, 90000)); else now(Dented.scrape(B, j.scrape, j.tint, j.stick, 90000)); G[WHEEL] = G[ON_ROAD] = 0;
+      for (const j of d.jobs) if (j.dent) now(Dented.dent(B, j.dent, 42000)); else now(Dented.scrape(B, j.scrape, j.tint, j.stick, 42000)); G[WHEEL] = G[ON_ROAD] = 0; for (let k = P.lampFL; k <= P.lampRR; k++) if (d.state.part[k] === 3) G[k] = 1; // a lamp that is broken out leaves a hole
       const r = Dented.pack(B, d.state), hung = r.pieces.filter(q => q.state !== 3), loose = r.pieces.filter(q => q.state === 3); for (const q of loose) G[q.part] = 1;
       const all = new Uint8Array((r.count + hung.reduce((a, q) => a + q.count, 0)) * STRIDE), index = []; all.set(new Uint8Array(r.points)); for (const k of [0, 1, 2, 3]) for (const i of r.lists[k].index) index.push(i); let n = r.count; for (const q of hung) n = hang(q, T.K.S, d.state, all, n, index);
+      { const F = new Float32Array(all.buffer); for (let i = 0; i < n; i++) { if (F[i * 12 + 1] < .012 && F[i * 12 + 7] > .012) F[i * 12 + 1] = .012; const u = i * STRIDE + 20; if (all[u] === 150 && all[u + 1] === 176 && all[u + 2] === 166) { all[u] = 58; all[u + 1] = 70; all[u + 2] = 66; } /* crumbs in a seal, seen from the street */ } } // nothing goes into the road
       const o = { slot: d.slot, turn: d.turn, points: all.buffer, count: n, index: Uint32Array.from(index), glass: r.lists[GLASS].index, loose: loose.map(q => ({ part: q.part, points: q.points, count: q.count, index: q.index })), ms: Date.now() - t0, t: B.t };
       say(o, [o.points, o.index.buffer, o.glass.buffer, ...o.loose.flatMap(q => [q.points, q.index.buffer])]);
     };
@@ -96,7 +99,7 @@ const smithing = Dented => {
 };
 
 const Bodies = (() => {
-  const { max, min, sqrt, hypot, abs } = Math, N = 6, REACH = 95, KEEP = 8, SRC = {}, slots = [], bits = [], known = new Map(), ZERO = new Float32Array(16), NONE = new ArrayBuffer(0); let dev = null, fmt = null, bench = null, turn = 0;
+  const { max, min, sqrt, hypot, abs } = Math, N = 5, REACH = 95, KEEP = 8, SRC = {}, slots = [], bits = [], known = new Map(), ZERO = new Float32Array(16), NONE = new ArrayBuffer(0); let dev = null, fmt = null, bench = null, turn = 0;
   const lose = (D, why) => { D.lost = true; console.error('body of a broken ' + D.type + ': ' + why); for (const q of slots) if (q.D === D) q.drop(); }; // a mistake in one wreck never stops the picture: that car goes on being drawn as one of the many
   const guard = (D, f) => { try { f(); } catch (e) { lose(D, e && e.stack || e); } };
 
@@ -127,6 +130,12 @@ const Bodies = (() => {
   }
 
   const colour = (L, k) => { const r = [L[k * 3], L[k * 3 + 1], L[k * 3 + 2]]; return r[0] + r[1] + r[2] > 0 ? r.map(v => Math.round(sqrt(min(1, v)) * 255)) : null; }; // the shader squares it again
+  // How far things gape on these cars. Their panels are simpler than the player's: a wing stays where it is held, a bonnet that has folded rises some centimetres, or a hand's breadth when its lock has gone
+  function held(D) {
+    const part = Array.from(D.part), open = Array.from(D.open), P = Damage.P, most = (i, state, k, top) => { if (part[i]) { part[i] = min(part[i], state); open[i] = min(top, open[i] * k); } };
+    most(P.bonnet, 1, part[P.bonnet] > 1 ? .5 : .30, .30); most(P.lid, 1, part[P.lid] > 1 ? .9 : .35, .50); most(P.doorL, 1, part[P.doorL] > 1 ? 1.5 : .8, .9); most(P.doorR, 1, part[P.doorR] > 1 ? 1.5 : .8, .9); most(P.wingFL, 1, .4, .2); most(P.wingFR, 1, .4, .2); part[P.wingRL] = part[P.wingRR] = 0;
+    if (part[P.bumperF] === 3 && part[P.plateF] < 3) part[P.plateF] = 3; if (part[P.bumperR] === 3 && part[P.plateR] < 3 && Wear.PLATES[D.type] && Wear.PLATES[D.type][1] < D.shape.high + .1) part[P.plateR] = 3; return { part, open };
+  }
   class Slot {
     constructor(g, i) { this.g = g; this.i = i; this.D = null; this.ready = this.busy = false; this.wheel = new Float32Array(16); this.dents = new Float32Array(32); this.ends = new Float32Array(256); this.part = new Uint8Array(20); this.open = new Float32Array(20); this.glass = new Float32Array(4); }
     take(D) { this.D = D; this.turn = ++turn; this.ready = this.busy = false; this.n = -1; this.fresh = true; for (const a of [this.dents, this.ends, this.part, this.open, this.glass]) a.fill(0); this.g.e.plan = SRC[D.type].plan; if (!known.has(D.type)) teach(D.type); }
@@ -140,7 +149,7 @@ const Bodies = (() => {
     }
     ask() {
       const D = this.D; if (this.busy || D.n === this.n) return; this.n = D.n; const jobs = this.news(); if (!jobs) return; this.busy = true;
-      bench({ slot: this.i, turn: this.turn, type: D.type, fresh: this.fresh, jobs, state: { part: Array.from(D.part), open: Array.from(D.open), lean: Array.from(D.lean), glass: Array.from(D.glass), place: Array.from({ length: 20 }, (_, i) => D.place(i)) } }); this.fresh = false;
+      bench({ slot: this.i, turn: this.turn, type: D.type, fresh: this.fresh, jobs, state: { ...held(D), lean: Array.from(D.lean), glass: Array.from(D.glass), place: Array.from({ length: 20 }, (_, i) => D.place(i)) } }); this.fresh = false;
     }
     lay(r) { // new points for the graphics chip
       const D = this.D; if (this.vb) { this.vb.destroy(); this.ib.destroy(); } const ix = new Uint32Array(r.index.length + r.glass.length); ix.set(r.index); ix.set(r.glass, r.index.length);
