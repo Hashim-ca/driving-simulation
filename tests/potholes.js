@@ -42,7 +42,7 @@ const drive = (mph, yaw, road) => {
 for (const mph of [8, 15, 25, 40, 60]) for (const yaw of HEADINGS) {
   const a = drive(mph, yaw, Road), n = `${mph} mph, heading ${yaw ? 'west' : 'north'}`;
   console.log(`     ${n}: body ${a.up.toFixed(2)} g, jolt ${a.jolt.toFixed(2)}, lean ${a.lean.toFixed(2)} deg, ${a.seen} steps in the hole`);
-  ok(`${n}: a wheel meets it`, a.seen, 1, 60);
+  ok(`${n}: a wheel meets it`, a.seen, 1, 130); // steps of 1/120 s, front and rear wheel together
   ok('  the body moves', a.up, .05, 1.1, ' g');
   ok('  the car keeps its way', a.off, 0, .15, ' m');
   ok('  and its heading', a.turn, 0, 1, ' deg');

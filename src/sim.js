@@ -81,8 +81,9 @@ const Sim = {};
 
   const zAt = (p, x) => { for (let i = 0; i + 1 < p.length; i++) if ((p[i][0] - x) * (p[i + 1][0] - x) <= 0) return p[i][1] + (p[i + 1][1] - p[i][1]) * (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1); return 0; };
   const atZ = (p, z) => zAt(p.map(q => [q[1], q[0]]), z), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  function* lanes(d) {
-    let R = d.lanes.map(l => { const p = []; for (let i = 2; i < l.length; i += 2) p.push([C(l[i]), C(l[i + 1])]); return { st: l[0], sg: l[1], p }; });
+  // the lanes as they are painted, before they are fitted between kerbs and parked cars. The wear in the road follows them too (ground.js)
+  Sim.drawn = d => {
+    play = d.play; let R = d.lanes.map(l => { const p = []; for (let i = 2; i < l.length; i += 2) p.push([C(l[i]), C(l[i + 1])]); return { st: l[0], sg: l[1], p }; });
     // a lane that ends mid-map right beside another of the same street takes over the other's way ahead
     for (const a of R) { const e = a.p[a.p.length - 1]; if (!inMap(...e, -30)) continue; for (const b of R) { if (b === a || b.st !== a.st || b.sg !== a.sg) continue; const B = new Path(b.p); if (B.far(e[0], e[1], 2.2)) continue; const [q, s] = B.near(...e); if (q > 2.2 || B.len - s < 40) continue; const A = new Path(a.p); let k = s; while (k > 5 && A.near(...B.at(k))[0] < 2.8) k -= 2; a.p = a.p.concat(B.cut(min(B.len, s + 6), B.len).p); b.p = B.cut(0, k).p; break; } }
     // the on-ramp to the bridge at Sterling St takes the lanes that end there
@@ -99,7 +100,10 @@ const Sim = {};
     R.forEach((a, i) => R.forEach((b, j) => { if (j <= i || a.st !== b.st || a.sg !== b.sg) return; const A = new Path(a.p), B = new Path(b.p), side = s => { A.at(s, tmp); if (B.far(tmp[0], tmp[1], 8)) return 0; const [q, t] = B.near(tmp[0], tmp[1]); B.at(t, ta); return q > 8 ? 0 : ((ta[0] - tmp[0]) * cos(tmp[2]) - (ta[1] - tmp[1]) * sin(tmp[2])); }; let was = 0, s0 = 0; for (let s = 0; s < A.len; s += 3) { const v = side(s); if (abs(v) < 2.9) continue; if (was && v && v * was < 0) { const m = A.at(s0).slice(), n = A.at(s).slice(), [, u] = B.near(m[0], m[1]), [, w] = B.near(n[0], n[1]); a.p = [...A.cut(0, s0).p, ...B.cut(w, B.len).p]; b.p = [...B.cut(0, u).p, ...A.cut(s, A.len).p]; return; } if (v) { was = v; s0 = s; } } }));
     // King St westbound between 2nd and 4th, threaded between the kerb bulbs and the median islands
     { const K = R.filter(r => r.st === 'King' && r.sg === '-x').sort((a, b) => zAt(a.p, 60) - zAt(b.p, 60)), T = [[[200, 235.8], [172, 235.4], [141, 231.2], [64, 231.2], [26, 233.6], [10, 234], [-9, 235.6], [-125, 236.2], [-160, 236.3], [-175, 235.2]], [[200, 239.2], [172, 238.8], [141, 234.4], [64, 234.4], [26, 236.8], [10, 237.3], [-9, 238.9], [-125, 239.4], [-155, 239.4], [-175, 238.2]]]; if (K.length === 2) K.forEach((r, i) => { r.p = [...r.p.filter(q => q[0] > 206), ...T[i], ...r.p.filter(q => q[0] < -190)]; }); }
-    const Q = []; for (const r of R) { const P = new Path(r.p); P.bus = r.bus; P.st = r.st; P.sg = r.sg; P.dir = r.sg[0] === '+' ? 1 : -1; P.ax = r.sg[1]; Q.push(P); } yield; yield* relax(Q); yield;
+    return R;
+  };
+  function* lanes(d) {
+    const R = Sim.drawn(d), Q = []; for (const r of R) { const P = new Path(r.p); P.bus = r.bus; P.st = r.st; P.sg = r.sg; P.dir = r.sg[0] === '+' ? 1 : -1; P.ax = r.sg[1]; Q.push(P); } yield; yield* relax(Q); yield;
     const out = []; for (const P of Q) { // keep the stretches that are really roadway, and not much beyond the map
       const n = Math.ceil(P.len / 2), ok = i => { P.at(i / n * P.len, tmp); const c = cos(tmp[2]) * .75, s = sin(tmp[2]) * .75; return inMap(tmp[0], tmp[1], 62) && !kerbed(tmp[0], tmp[1]) && !kerbed(tmp[0] + c, tmp[1] - s) && !kerbed(tmp[0] - c, tmp[1] + s); }; let a = -1, bad = 0;
       for (let i = 0; i <= n + 3; i++) { if (i <= n && ok(i)) { if (a < 0) a = i; bad = 0; } else if (a >= 0 && (++bad > 4 || i >= n)) { const e = i - bad; if ((e - a) * P.len / n > 25) { const L = P.cut(a / n * P.len, e / n * P.len); L.bus = P.bus; L.st = P.st; L.sg = P.sg; L.dir = P.dir; L.ax = P.ax; out.push(L); } a = -1; bad = 0; } }
@@ -209,6 +213,9 @@ const Sim = {};
     return R;
   }
 
+  // Trees and posts as they stand in the town, not as the map has them: does one stand inside this car?
+  const staked = s => { if (!City.nearPosts) return false; const c = cos(s.yaw), n = sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type); let in_ = false; City.nearPosts(s.x, s.z, ([x, z, r]) => { const dx = x - s.x, dz = z - s.z; if (abs(n * dx + c * dz) < l + r && abs(c * dx - n * dz) < w + r) in_ = true; }); return in_; }; Sim.staked = staked;
+
   // Paid places the list of parked cars leaves out (whole streets had none): a car at two in three of them, where it touches no lane, crossing, door or hydrant
   const EXTRA = 110;
   function* metered(d) {
@@ -291,7 +298,7 @@ const Sim = {};
       for (const m of j.mv) { m.clr = j.mv.map(n => { if (m === n) return -1; const w = m.bike && n.bike ? 1.15 : m.bike || n.bike ? 1.66 : 1.05 + (m.rail || n.rail ? 1.65 : 1.55); let c = -1; const sib = m.from === n.from; for (let i = 0; i < m.pts.length; i++) { let hit = false; for (let u = 0; u < n.pts.length;) { const q = hypot(n.pts[u][0] - m.pts[i][0], n.pts[u][1] - m.pts[i][1]) - w; if (q < 0) { hit = true; break; } u += max(1, floor(q / .75)); } if (hit) c = i * .75 + .75; else if (sib && !m.meet && c >= 0) break; } if (m.to === n.to) c = 1e3; return c; }); }
     }
     for (const j of J) for (const m of j.mv) if (m.turn === 'R') m.nor = d.signs.some(q => d.sgn[q[0]] === 'nor_red' && hypot(C(q[1]) - j.x, C(q[2]) - j.z) < 27 && abs(wrap(q[3] - m.from.L.at(m.from.b, ta)[2])) < .7); // NO TURN ON RED
-    yield* metered(d);
+    yield* metered(d); yield; Sim.standing = Sim.standing.filter(s => { if (!staked(s)) return true; if (s.box) s.box.l = s.box.w = -9; return false; }); block.clear();
     yield; for (const L of roads) L.right = !roads.some(o => o !== L && o.st === L.st && o.sg === L.sg && (o.at(o.len / 2, ta), L.at(L.near(ta[0], ta[1])[1], tmp), (ta[0] - tmp[0]) * cos(tmp[2]) - (ta[1] - tmp[1]) * sin(tmp[2]) > 1));
     for (let again = true; again;) { again = false; for (const k of Sim.links) if (k.bike && k.j && !k.mv.length) { again = true; Sim.links.splice(Sim.links.indexOf(k), 1); for (const j of J) for (const m of j.mv) if (m.to === k) m.from.mv = m.from.mv.filter(q => q !== m); break; } } // a bike lane that leads nowhere is not ridden
     for (const k of Sim.links) k.wide = !k.bike && !k.rail && !Sim.standing.some(q => k.L.within(q.x, q.z, halfW(q.type) + 1.33, k.a, k.b)); // a bus fits through
@@ -364,6 +371,14 @@ const Sim = {};
       c.lc = { on: 0, t: 1.1 + rnd() * .6, to: n, right: q.right, d, s: 0, off: 0, from: null, back: 0, k: null }; return; }
   }
   function pose(c) { const w = c.len * (c.type === 'lrv' ? .33 : .30); along(c, c.s + w, ta); along(c, c.s - w, tb); if (c.pick) { aside(c, c.s + w, ta); aside(c, c.s - w, tb); } if (c.lc && c.lc.on) { slide(c, c.s + w, ta); slide(c, c.s - w, tb); } const dx = ta[0] - tb[0], dz = ta[1] - tb[1]; c.x = (ta[0] + tb[0]) / 2; c.z = (ta[1] + tb[1]) / 2; c.yaw = atan2(-dx, -dz); if (c.live && (c.off || c.yo)) { c.x += cos(c.yaw) * c.off; c.z -= sin(c.yaw) * c.off; c.yaw -= c.yo; ta[0] = c.x - sin(c.yaw) * w; ta[1] = c.z - cos(c.yaw) * w; tb[0] = c.x + sin(c.yaw) * w; tb[1] = c.z + cos(c.yaw) * w; } if (LEAN[c.type] || c.type === 'lrv') { const a = road(ta[0], ta[1]), b = road(tb[0], tb[1]); c.y = (a + b) / 2; c.pitch = atan2(a - b, hypot(dx, dz) || 1); } else { City.rest(c.x, c.z, c.yaw, c.len, halfW(c.type), road, stand); c.y = stand[0]; c.pitch = stand[1]; c.roll = stand[2]; if (c.live) { c.roll += c.sr; c.pitch += c.sp; } } }
+  // A wheel that meets a pothole drops and the body rocks on its springs: a push from each axle that passes over one, then a damped swing. Only for vehicles near the player; PITS keeps the holes by squares of 8 m
+  let PITS = null; const pits = (x, z) => { if (!PITS) { PITS = new Map(); for (const h of window.Ground && Ground.holes || []) { const k = floor(h[0] / 8) * 4096 + floor(h[1] / 8); PITS.has(k) ? PITS.get(k).push(h) : PITS.set(k, [h]); } } return PITS.get(floor(x / 8) * 4096 + floor(z / 8)); };
+  function bounce(c, dt) {
+    const fx = -sin(c.yaw), fz = -cos(c.yaw), w = c.len * .30, half = halfW(c.type) - .14, heavy = c.len > 7 ? .5 : 1;
+    for (const e of [w, -w]) { const x = c.x + fx * e, z = c.z + fz * e, near = pits(x, z); if (near) for (const [hx, hz, r] of near) { const a = (hx - x) * fx + (hz - z) * fz, o = (hx - x) * -fz + (hz - z) * fx; if (abs(a) < r && abs(abs(o) - half) < r + .10) { const push = r * heavy * min(1, c.v / 4) * dt; c.rkR -= (o > 0 ? 1 : -1) * push * 5; c.rkP -= (e > 0 ? 1 : -1) * push * 2.4; } } }
+    if (!c.rkR && !c.rkP && !c.rkr && !c.rkp) return; const k = 95 * heavy, d = 5.5; c.rkR -= (k * c.rkr + d * c.rkR) * dt; c.rkP -= (k * c.rkp + d * c.rkP) * dt; c.rkr += c.rkR * dt; c.rkp += c.rkP * dt;
+    if (abs(c.rkr) + abs(c.rkp) < 2e-4 && abs(c.rkR) + abs(c.rkP) < 2e-3) c.rkr = c.rkp = c.rkR = c.rkP = 0; c.roll += c.rkr; c.pitch += c.rkp;
+  }
   const stand = [0, 0, 0], road = (x, z) => window.Ground && Ground.height ? Ground.height(x, z) : City.h(x, z); // the road as it is drawn
 
   const AUTO = Sim.AUTO = { robotaxi: 1, robovan: 1, shuttle: 1 }; // driverless: they hold the limit, never beat a yellow they could stop for
@@ -432,7 +447,7 @@ const Sim = {};
     // on to the next link
     const n = onRoad ? m : k.to; if (c.s > k.len && (onRoad ? c.go : true) && n) { k.cars.splice(k.cars.indexOf(c), 1); c.trail = [k, c.trail[0]]; c.s -= k.len; c.link = n; n.cars.push(c); if (!onRoad) { c.L = n.L; route(c); } }
     else if (!n && c.s > k.len && (unseen(c.x, c.z, P) || c.s > k.len + 45)) { hide(c); return; } if (c.born < 1) c.born = min(1, c.born + dt * .7); c.thin = min(c.born, n ? 1 : clamp((k.len + 44 - c.s) / 22, .001, 1)); // a road that leaves the map: the vehicle dissolves there (main.js)
-    const y0 = c.yaw; pose(c); if (near) { const y = c.yaw + (c.live ? c.yo : 0); c.vx = -sin(c.yaw) * c.v - sin(y) * c.ps + cos(y) * c.lv; c.vz = -cos(c.yaw) * c.v - cos(y) * c.ps - sin(y) * c.lv; } if (!c.bike && dt > 0 && c.v > .4) c.steer += (clamp(wrap(c.yaw - y0) / dt / c.v * 40, -7.5, 7.5) - c.steer) * min(1, dt * 4); /* the wheel turns by itself: 14 to 1 over a 2.9 m wheelbase */ if (LEAN[c.type] && dt > 0) { const t = clamp(atan2(c.v * wrap(c.yaw - y0) / dt, 9.81) * LEAN[c.type], -.55, .55); c.roll += (t - c.roll) * min(1, dt * 4); } // two wheels lean into a bend
+    const y0 = c.yaw; pose(c); if (near && !LEAN[c.type] && c.type !== 'lrv') { if (c.rkr === undefined) c.rkr = c.rkp = c.rkR = c.rkP = 0; bounce(c, dt); } if (near) { const y = c.yaw + (c.live ? c.yo : 0); c.vx = -sin(c.yaw) * c.v - sin(y) * c.ps + cos(y) * c.lv; c.vz = -cos(c.yaw) * c.v - cos(y) * c.ps - sin(y) * c.lv; } if (!c.bike && dt > 0 && c.v > .4) c.steer += (clamp(wrap(c.yaw - y0) / dt / c.v * 40, -7.5, 7.5) - c.steer) * min(1, dt * 4); /* the wheel turns by itself: 14 to 1 over a 2.9 m wheelbase */ if (LEAN[c.type] && dt > 0) { const t = clamp(atan2(c.v * wrap(c.yaw - y0) / dt, 9.81) * LEAN[c.type], -.55, .55); c.roll += (t - c.roll) * min(1, dt * 4); } // two wheels lean into a bend
   }
   // A driverless car waits until everybody is well across, for people who only stand at the kerb of a crossing without a signal too (seven seconds at most), and a moment longer
   function polite(c, w, g, dt) {
