@@ -110,7 +110,7 @@ const Ground = {}; window.Ground = Ground;
   const job = (x, z) => { // paving jobs inside a block: half a block was often laid a season later
     const a = SX.find(s => x > s[1] && x < s[2]), b = x < 292 && SZ.find(s => z > s[1] && z < s[2]); if (a && b) return 1; if (a) return .95 + .10 * hash(a[0] * 7, CUTX[a[0]].filter(c => c < z).length); if (b) return .95 + .10 * hash(b[0] * 5, CUTZ[b[0]].filter(c => c < x).length); return 1; };
   const tone = (x, z) => { const b = blockAt(x, z); return b ? bleach(b[4]) * job(x, z) : .121 + .006 * Math.sin(x * .021 + z * .013 + 1.3) + .004 * Math.sin(z * .037 - x * .017); }, asphalt = (x, z) => GREY(tone(x, z));
-  const worn = (x, z) => { const b = blockAt(x, z); return clamp((100 - (b ? b[5] : 74)) / 45, 0, 1); }, region = (x, z) => blockAt(x, z) ? 1 : 0; // 0 like new, 1 broken up
+  const worn = (x, z) => { const b = blockAt(x, z), alley = b && b[4] < 2016 && Math.min(b[1] - b[0], b[3] - b[2]) < 17; return clamp((100 - (b ? b[5] : 74)) / 45 + (alley ? .18 : 0), 0, 1); }, region = (x, z) => blockAt(x, z) ? 1 : 0; // 0 like new, 1 broken up. Rubbish trucks and vans turn in the alleys, which are thinner than a street
 
   // ---------- what is painted on the real streets, read off the USGS aerial photo (public domain, 0.4 m a pixel, so good to about 0.3 m)
   // Each street has its own frame: s runs along it, o across it. ns: x = c + o, z = s. ew: x = s, z = c + o. path: from the inbound track, o toward the bay.
@@ -529,7 +529,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     const pothole = (x, z, r, o = {}) => { const own = rand(), p = !crossed(x, z, 2.6) && !Ground.holes.some(h => (h[0] - x) ** 2 + (h[1] - z) ** 2 < (o.near ? 5 : 200)) && mend('hole', x, z, 2 * r + 1.1, 2.6 * r + 1.4, { size: r, own, way: o.way }); if (p) { Road.hole(x, z, p.t, r * 1.18, r * .92, .052 + .080 * r); Ground.holes.push([x, z, r]); } return p; }; Ground.holes = [];
     for (const o of [-5.2, 0, 5.2]) mend('patch', -152.7, -254 + o, 5.2, 8.2, { size: .37, own: .1, over: 1 }); // the whole roadway dug up and filled here: aerial photo
     const LANES = []; { // the middle of every driven lane, and of the alleys, which have none
-      for (const L of lanes) LANES.push(L.P); for (const [, W] of d.names) for (const l of W) { const P = []; for (let i = 0; i < l.length; i += 2) P.push([C(l[i]), C(l[i + 1])]); const m = P[P.length >> 1]; if (P.length > 1 && !SX.some(s => m[0] > s[1] && m[0] < s[2]) && !(m[0] < 292 && SZ.some(s => m[1] > s[1] && m[1] < s[2])) && !laneG.at(...m).length) LANES.push(P); }
+      for (const L of lanes) LANES.push(L.P); for (const [, W] of d.names) for (const l of W) { const P = []; for (let i = 0; i < l.length; i += 2) P.push([C(l[i]), C(l[i + 1])]); const m = P[P.length >> 1]; if (P.length > 1 && !SX.some(s => m[0] > s[1] && m[0] < s[2]) && !(m[0] < 292 && SZ.some(s => m[1] > s[1] && m[1] < s[2])) && !laneG.at(...m).length) LANES.push(P, P); } // twice: they are three cars wide
     }
     // covers sit in a square or a ring of their own asphalt, laid when the cover was set to the height of the new street
     yield; for (const [x, z, r] of holes) if (r > .2 && rand() < .35 + .5 * worn(x, z)) rand() < .5 ? mend('round', x, z, 2 * r + .5, 2 * r + .5, { size: rr(.30, .46), over: 1 }) : mend('patch', x, z, 2 * r + rr(.4, .9), 2 * r + rr(.4, .9), { size: rr(.30, .62), over: 1 }); else if (r <= .2 && rand() < .5) mend('patch', x, z, .6, .6, { size: rr(.30, .60), over: 1 });
@@ -546,8 +546,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       }
     }
     // along every lane: holes and cracked skin where the wheels run, patches of all ages, open cracks and tarred ones. The worse the block, the more
-    yield; for (const P of LANES) { let done = 0; const tick = []; walkLine(P, 3, (x, z, t) => tick.push([x, z, t])); for (const [x, z, t] of tick) {
-      if (!(done++ & 31)) yield; if (!inPlay(x, z) || joint(x, z) && rand() < .6) continue; const bad = worn(x, z), pit = bad > .65 ? .22 * bad * bad : bad > .4 && z < 225 ? .025 : 0, r = rand() * 3.1, side = rand() < .5 ? -.84 : .84, on = (o, s) => [x - t[1] * o + t[0] * s, z + t[0] * o + t[1] * s], j = rr(-1, 1); if (bad < .06) continue;
+    yield; for (const [i, P] of LANES.entries()) { let done = 0; const tick = []; walkLine(P, 3, (x, z, t) => tick.push([x, z, t])); for (const [x, z, t] of tick) {
+      if (!(done++ & 31)) yield; if (!inPlay(x, z) || joint(x, z) && rand() < .6) continue; const bad = worn(x, z), pit = bad > .65 ? .22 * bad * bad : bad > .4 && z < 225 ? .025 : 0, r = rand() * 3.1, side = rand() < .5 ? -.84 : .84, alley = i >= lanes.length ? rr(-2.2, 2.2) : 0, on = (o, s) => [x - t[1] * (o + alley) + t[0] * s, z + t[0] * (o + alley) + t[1] * s], j = rr(-1, 1); if (bad < .06) continue;
       if (r < pit) { const h = rand() < .5 ? rr(.16, .25) : rr(.25, .40); if (pothole(...on(side + rr(-.18, .18), j), h) && rand() < .45) pothole(...on(side + rr(-.1, .1), j + rr(2.4, 3.2)), rr(.12, .20), { near: 1 }); }
       else if (r < pit + .75 * bad) mend('gator', ...on(side + rr(-.1, .1), j), rr(1.0, 1.7), rr(2.4, 9) * (.5 + bad), { own: rand() });
       else if (r < 1.75 * bad + .22) mend(rand() < .25 + .3 * bad ? 'blob' : 'patch', ...on(rr(-1.1, 1.1), j), rr(.6, 1.9), rr(.7, 3.4), { size: rand() < .72 ? rr(.25, .43) : rr(.55, .70) });
@@ -665,14 +665,18 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     // a pothole: how far inside its rim, metres
     float gRim(vec2 l, float r, float own) { vec3 n = textureLod(gd_noise, l * 0.55 + own * 7.3, 0.0).rgb, f = textureLod(gd_noise, l * 1.7 + own * 3.1, 1.6).rgb; return r * (1.0 + (n.r - 0.5) * 1.1) - length(l * vec2(1.0, 0.76)) + (n.b - 0.5) * 0.14 * r / 0.3 + (f.b - 0.5) * 0.045; }
     // how deep it is there, metres: the top layer breaks away first and leaves a step, below lies what the street was built on
-    float gPit(vec2 l, float r, float own, float soft) { float e = gRim(l, r, own), step2 = r * (0.10 + 0.50 * fract(own * 5.7)); return (0.022 + 0.030 * r) * smoothstep(-soft, 0.024 + soft, e) + (0.030 + 0.050 * r) * smoothstep(step2 - soft, step2 + 0.045 + 0.35 * r + soft, e); }
+    float gPit(vec2 l, float r, float own, float soft) {
+      vec3 n = textureLod(gd_noise, l * 0.62 + own * 11.9, 0.0).rgb; float e = gRim(l, r, own), a = own * 40.0; vec2 k = l - r * (0.15 + 0.35 * fract(own * 5.7)) * vec2(cos(a), sin(a)); // the deeper part lies to one side
+      float e2 = min(e - 0.01, r * (0.72 + (n.g - 0.5) * 1.0) - length(k * vec2(1.0, 0.8)) + (n.b - 0.5) * 0.09);
+      return (0.020 + 0.026 * r) * smoothstep(-soft, 0.022 + soft, e) + (0.032 + 0.054 * r) * smoothstep(-soft, 0.05 + 0.30 * r + soft, e2) + (n.b - 0.5) * 0.008 * smoothstep(0.0, 0.03, e);
+    }
     void broken(float what, float way, vec2 l, vec2 hs, float own, float size, float px, vec2 q, vec2 qx, vec2 qy, vec4 b, vec4 c, vec3 grit, float fine, float bad, inout vec3 tone, inout float lum, inout float m, inout vec2 g, inout float shine) {
       vec2 room = hs - abs(l); float pw = px * 0.6 + 0.0015;
       if (what < 6.5) { // the skin of the road: fine net in the wheel tracks, open cracks far apart, or the same run full of tar
         float edge = min(room.x * 1.6, room.y * 0.7) + (b.b - 0.5) * 0.30 + (b.a - 0.5) * 0.12, mk = smoothstep(0.02, 0.42, edge), net = what < 5.5 ? 0.34 + 0.10 * own : 0.118;
         vec4 n = textureGrad(gd_crack, q * net + own * 3.7, qx * net, qy * net); float far = smoothstep(0.010, 0.045, px);
         if (what < 5.5) {
-          float d = n.r * 0.012 / net + (c.a - 0.5) * 0.005, w = mk * (0.0022 + 0.0050 * smoothstep(0.35, 0.8, b.g + mk * 0.2)) + 0.0001, line = clamp((w - d) / pw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / pw + 0.25) * step(0.001, mk);
+          float d = n.r * 0.012 / net + (c.a - 0.5) * 0.005, w = mk * (0.0015 + 0.0042 * smoothstep(0.30, 0.75, b.a)) + 0.0001, line = clamp((w - d) / pw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / pw + 0.25) * step(0.001, mk);
           float gone = mk * smoothstep(0.52, 0.30, n.a * 0.6 + b.r * 0.5 + c.b * 0.25), ck = max(mix(line, 0.17 * mk, far), gone * 0.55 * (1.0 - 0.6 * far)); // where three cracks meet the corners come off
           m *= (1.0 + (n.b - 0.5) * 0.34 * mk * (1.0 - 0.5 * far)) * (1.0 + 0.16 * mk * (b.r - 0.35)) * (1.0 - 0.74 * ck); g += (vec2(n.b, fract(n.b * 7.0)) - 0.5) * 0.16 * mk * (1.0 - far); shine *= 1.0 - 0.7 * ck;
           tone = mix(tone, tone * vec3(1.10, 1.0, 0.86), 0.5 * mk * b.g); // fines washed up from below
@@ -682,7 +686,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         }
       } else if (what < 7.5) { // a hole, with the cracked skin round it that let the water in
         float e = gRim(l, size, own); vec4 n = textureGrad(gd_crack, q * 0.40 + own * 3.7, qx * 0.40, qy * 0.40); float far = smoothstep(0.010, 0.045, px), mk = smoothstep(-0.55 - 0.5 * size, -0.05, e + (b.b - 0.5) * 0.35) * smoothstep(0.0, 0.25, min(room.x, room.y));
-        float w = 0.0025 + 0.0065 * mk, line = clamp((w - n.r * 0.030 - (c.a - 0.5) * 0.005) / pw + 0.5, 0.0, 1.0) * mk; m *= (1.0 + (n.b - 0.5) * 0.36 * mk * (1.0 - 0.5 * far)) * (1.0 - 0.74 * mix(line, 0.18 * mk, far)); g += (vec2(n.b, fract(n.b * 7.0)) - 0.5) * 0.20 * mk * (1.0 - far);
+        float w = 0.0018 + 0.0050 * mk, line = clamp((w - n.r * 0.030 - (c.a - 0.5) * 0.005) / pw + 0.5, 0.0, 1.0) * mk; m *= (1.0 + (n.b - 0.5) * 0.36 * mk * (1.0 - 0.5 * far)) * (1.0 - 0.74 * mix(line, 0.18 * mk, far)); g += (vec2(n.b, fract(n.b * 7.0)) - 0.5) * 0.20 * mk * (1.0 - far);
         // chips and dust that the wheels have thrown out
         float crumb = smoothstep(-0.42, 0.0, e) * smoothstep(0.66, 0.74, c.a * 0.7 + c.b * 0.45) * (1.0 - far); tone = mix(tone, vec3(0.21, 0.19, 0.165), 0.55 * crumb); m *= 1.0 + 0.22 * smoothstep(-0.30, 0.0, e) * b.r;
         float in_ = clamp(e / pw + 0.5, 0.0, 1.0); if (in_ > 0.0) {
@@ -690,7 +694,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
           for (int i = 1; i <= 12; i++) { float t = deep * float(i) / 12.0, over = t - gPit(l + ray * t, size, own, soft); if (over > 0.0) { for (int k = 0; k < 4; k++) { float h = 0.5 * (s0 + t); if (h > gPit(l + ray * h, size, own, soft)) t = h; else s0 = h; } s = t; break; } s0 = t; }
           vec2 at = l + ray * s; float h0 = gPit(at, size, own, soft), sx = gPit(at + vec2(0.012, 0.0), size, own, soft) - h0, sy = gPit(at + vec2(0.0, 0.012), size, own, soft) - h0, lit = 1.0;
           for (int i = 1; i <= 8; i++) { float up = h0 * (float(i) - 0.3) / 8.0; lit = min(lit, 1.0 - smoothstep(-0.001, 0.006 + 0.10 * up, h0 - up - gPit(at + sun * up, size, own, soft))); }
-          vec3 rough = textureLod(gd_road, at * 0.075 + own, max(0.0, log2(px * 77.0))).rgb, chips = textureLod(gd_road, at.yx * 0.21 + own, max(0.0, log2(px * 215.0))).rgb, sand = textureLod(gd_noise, at * 1.9 + own, max(0.0, log2(px * 480.0))).rga; float low = smoothstep(0.35, 0.85, h0 / deep + (sand.r - 0.5) * 0.35), pool = step(0.62, fract(own * 9.1));
+          vec3 rough = textureLod(gd_road, at * 0.13 + own, max(0.0, log2(px * 133.0))).rgb, chips = textureLod(gd_road, at.yx * 0.30 + own, max(0.0, log2(px * 307.0))).rgb, sand = textureLod(gd_noise, at * 1.9 + own, max(0.0, log2(px * 480.0))).rga; float low = smoothstep(0.35, 0.85, h0 / deep + (sand.r - 0.5) * 0.35), pool = step(0.62, fract(own * 9.1));
           vec3 base = mix(tone * mix(0.50, 0.95, sand.b), mix(vec3(0.074, 0.067, 0.058), vec3(0.128, 0.115, 0.098), sand.r), low); // the cut edge is dark with binder, the bed is gravel, sand and dust
           if (fract(own * 13.3) > 0.74) { vec2 k = at * vec2(4.9, 9.4) + vec2(own * 4.0, 0.0); k.x += 0.5 * mod(floor(k.y), 2.0); vec2 j = abs(fract(k) - 0.5); base = mix(base, vec3(0.120, 0.066, 0.050) * (0.7 + 0.6 * fract(floor(k.x) * 0.618 + floor(k.y) * 0.377)), low * smoothstep(0.47, 0.42, max(j.x, j.y)) * smoothstep(0.75, 0.45, sand.g)); } // the bricks of the first paving
           vec2 lean = vec2(sx, sy) / 0.012 * (1.0 - smoothstep(0.03, 0.12, px)) + ((rough.gb - 0.5) * 2.2 + (chips.gb - 0.5) * 1.6) * (1.0 - far); float stones = (0.30 + 0.9 * rough.r + 0.5 * chips.r) * (0.72 + 0.56 * sand.b), dim = 1.0 - 0.45 * smoothstep(0.0, deep, h0), glow = 0.10; vec3 bed = base * stones;
