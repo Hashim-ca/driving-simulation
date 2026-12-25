@@ -55,7 +55,7 @@ What falls, flies, runs out, smokes and is heard when a car breaks. Built in `sr
 | Windscreen | cracks, stays in | a pinch of glass dust |
 | Tyre | cut, then run flat | dust and 5 bits of rubber; later strip after strip until the rim is bare |
 
-All pieces keep the speed the car had, less a little, so half of them lie within 1.5 m after 15 mph, 4 m after 30 and 12 m after 45; the farthest lie 5, 18 and 31 m away. They fall, bounce, slide with the friction of their material and come to lie flat; walls hold them back, wheels scatter them. A thousand at most: then the oldest far away make room.
+All pieces keep the speed the car had, less a little, so half of them lie within 1.5 m after 15 mph, 3.5 m after 30 and 6 m after 45; one in ten flies farther than 4, 13 and 24 m. They fall, bounce, slide with the friction of their material and come to lie flat; walls hold them back, wheels scatter them. A thousand at most: then the oldest far away make room.
 
 **What rubs on the road** is read off the wreck in every picture, not told by events: a bare rim and a hanging exhaust throw sparks and leave a pale line; the end of a plastic bumper leaves a wider dull one and never sparks. The line gets the light of its place, so it does not glow in the shade.
 
