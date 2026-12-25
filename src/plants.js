@@ -406,7 +406,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const LAMBERT = `
     float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
-      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.42 + 0.58 * d, 0.0, 1.0) * (1.0 - 0.62 * b), T = (0.12 + 0.60 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0); plThin = T / (R + T); return R + T;
+      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.11 + 0.19 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0); plThin = T / (R + T); return R + T;
     }`;
   // Leaves need no fine filter: four reads of the shadow picture in place of five to nine. Where a leaf lies in its own crown's shade, a little of the sun still seeps through, as much as was
   // worked out for this spot of the crown (vPl.z); beyond the shadow picture that alone tells the lit side from the dark one. A house in the way stops all of it
@@ -425,7 +425,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const one = m => { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL), a = c.get('diffusePS'), b = a.replace('texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS}).r,', 'plTap.r,'); if (a === b) console.error('plants: Tex.slim has changed'); c.set('diffusePS', b); m.update(); };
   const COMBINE = `
     vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
-      vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.38, 1.36, 0.86); /* the leaf's own colour, deeper and warmer */ return albedo * (plShade + sun * mix(vec3(1.0), own, plThin)) + dSpecularLight + dReflection.rgb * dReflection.a;
+      vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.02, 1.12, 0.88); /* the leaf's own colour, deeper and a little warmer; more than this and a crown against the sun glows like neon */ return albedo * (plShade + sun * mix(vec3(1.0), own, plThin)) + dSpecularLight + dReflection.rgb * dReflection.a;
     }`;
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale; vec4 plTap; vec3 plDx; vec3 plDy;
