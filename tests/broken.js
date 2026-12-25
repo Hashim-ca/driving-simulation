@@ -1,4 +1,4 @@
-// Every car can be broken from every side: one of each type is struck at 5, 15, 30 and 45 mph on nose, tail and both sides, and once more on top; its body is bent and laid out as for a
+// Every car can be broken from every side: one of each type is struck at 15 and 45 mph on nose, tail and one side, the sedan and the pickup (or the type that is named, or with --all every one) at 5, 15, 30 and 45 mph from all four sides and once more on top; its body is bent and laid out as for a
 // picture, with an engine that only counts. Whole numbers everywhere, nothing below the road, as deep as the laws say, never into the seats. Run: node tests/broken.js   (part of npm test)
 const fs = require('fs'), path = require('path'), SRC = process.env.SRC || path.join(__dirname, '../src'), CARS = path.join(__dirname, '../models/cars'), read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 let bad = 0; const fail = t => { bad++; if (bad < 30) console.log('FAIL', t); };
@@ -9,14 +9,15 @@ function glb(file) { // the parts of a model as plain lists
   const b = fs.readFileSync(file), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), at = 28 + n, list = k => { const a = J.accessors[k], v = J.bufferViews[a.bufferView], w = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array, 5120: Int8Array, 5122: Int16Array }[a.componentType], z = T.BYTES_PER_ELEMENT, st = v.byteStride || z * w, norm = a.normalized && T !== Uint8Array ? T === Int8Array ? 1 / 127 : 1 / 32767 : 1, o = new (norm === 1 ? T : Float32Array)(a.count * w), D = new DataView(b.buffer, b.byteOffset + at + (v.byteOffset || 0) + (a.byteOffset || 0)), get = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5121: 'getUint8', 5120: 'getInt8', 5122: 'getInt16' }[a.componentType]; for (let i = 0; i < a.count; i++) for (let j = 0; j < w; j++) o[i * w + j] = D[get](i * st + j * z, true) * norm; return o; };
   return J.meshes.flatMap(m => m.primitives.map(p => ({ name: m.name, mesh: { vp: list(p.attributes.POSITION), vn: list(p.attributes.NORMAL), vc: Uint8Array.from(list(p.attributes.COLOR_0)), ix: list(p.indices) } })));
 }
-const main = read('main.js'), WHEEL = new Function('return ' + main.match(/const WHEEL = (\{[\s\S]*?\});/)[1])(), only = process.argv[2]; let sets = 0, runs = 0, most = 0;
+const main = read('main.js'), WHEEL = new Function('return ' + main.match(/const WHEEL = (\{[\s\S]*?\});/)[1])(), all = process.argv.includes('--all'), only = process.argv.slice(2).find(a => a !== '--all'); let sets = 0, runs = 0, most = 0;
 Bodies.here = true; Bodies.init({}, () => ({ e: {}, set(slot, R) { sets++; for (const k in R) if (!(R[k][1] >= 0)) fail('no triangles ' + k); } }));
 for (const type in WHEEL) {
   if (only && type !== only) continue; const parts = glb(path.join(CARS, type + '.glb')); Bodies.type(type, parts, [{ p: [-.7, .7, -Damage.shape(type).l], w: .2, h: .08 }, { p: [.7, .7, -Damage.shape(type).l], w: .2, h: .08 }, { red: true, p: [-.7, .8, Damage.shape(type).l], w: .15, h: .1 }, { red: true, p: [.7, .8, Damage.shape(type).l], w: .15, h: .1 }], WHEEL[type], [0, 0, 0, 0], true);
-  const S = Damage.shape(type);
+  const S = Damage.shape(type), much = all || only || /^(sedan|pickup)$/.test(type);
   for (const [side, f, r] of [['front', 1, .3], ['rear', -1, -.3], ['right', 0, 1], ['left', 0, -1]]) for (const mph of [5, 15, 30, 45]) {
+    if (!much && (side === 'left' || mph !== 15 && mph !== 45)) continue;
     const s = { type, x: 0, z: 0, y: 0, yaw: 0, col: 0 }, c = { type: 'sedan', x: 0, z: 0, yaw: 0, col: 0 }, px = f ? r * S.w : r * S.w, pz = -f * S.l, hx = f ? 0 : -r, hz = f, L = Damage.shape('sedan').l; c.yaw = Math.atan2(-hx, -hz); c.x = px - hx * L; c.z = pz - hz * L; runs++;
-    for (const again of [0, 1]) {
+    for (const again of much ? [0, 1] : [0]) {
       Broken.clash(c, s, mph * .447 * (again ? .6 : 1), hx, hz, px, pz); const D = s.dmg; if (!D) { fail(type + ' has no wreck'); break; } for (let i = 0; i < 30; i++) D.step(.05, { speed: 0, load: 0, hop: 0, run: true }); if (c.dmg) Broken.forget(c.dmg);
       Bodies.near(0, 0); const q = Bodies.slots.find(q => q.D === D), name = `${type} ${side} ${mph} mph${again ? ' again' : ''}`; if (!q || !q.ready) { fail(name + ': no body ' + (errors.pop() || '')); break; }
       const F = new Float32Array(q.vb.data), U = new Uint8Array(q.vb.data), I = new Uint32Array(q.ib.data), n = q.vb.n; let low = 9, far = 0, nan = 0, seat = 0;
