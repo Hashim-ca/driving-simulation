@@ -214,8 +214,9 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     if (steel && v > 2.5 && (o.sparks += dt * min(260, v * 20) * steel) > 1) { const n = floor(o.sparks); o.sparks -= n; sparks(D, sx, sz, min(n, 8)); }
   }
   function splash(D, e) { // the first gush, before it runs quietly
-    if (!D.at.set || !window.Smoke || !Smoke.blot || !(D.leak.water > 0)) return; const s = D.shape, L = D.leak, back = L.z > 0 ? 1 : -1, much = min(1, L.water * 33);
-    for (let i = Math.round(8 + 16 * much); i > 0; i--) { const f = rand() * rand(), p = where(D, L.x + (rand() - .5) * 1.2, 0, back * s.l * (.85 + .5 * f)); Smoke.blot(p[0], p[2], between(.03, .15) * (1.1 - f), 5, between(.7, .97)); }
+    if (!D.at.set || !window.Smoke || !Smoke.splash || !(D.leak.water > 0)) return;
+    const s = D.shape, L = D.leak, back = L.z > 0 ? 1 : -1, much = min(1, L.water * 33), p = where(D, L.x * .8, 0, back * s.l * .90), d = aim(D, (rand() - .5) * .8, back), l = hypot(d[0], d[1]);
+    Smoke.splash(p[0], p[2], d[0] / l, d[1] / l, .35 + .35 * much, .9);
   }
   function debt(D) { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), sparks: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], paint: undefined }); return o; }
   const DO = { crunch, glass, drop, burst, steam: splash };
@@ -231,11 +232,11 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
       const rate = k ? L.oil : L.water, left = k ? E.oil : E.water; if (!(rate > 0) || left <= .02) { o.pool[k] = null; continue; }
       const p = where(D, k ? .15 : L.x * .9, 0, k ? (rear ? s.l * .72 : -s.l * .72) : L.z * .94), flow = min(1, rate * 33);
       if (v > .8) { // drops along the way, closer together the slower it goes
-        o.pool[k] = null; o.trail[k] += dt * (5 + 12 * flow); if (o.trail[k] < 1) continue; o.trail[k] = 0;
+        o.pool[k] = null; o.trail[k] += min(dt * (5 + 12 * flow), v * dt * 6); if (o.trail[k] < 1) continue; o.trail[k] = 0; // never one drop on another
         Smoke.blot(p[0] + (rand() - .5) * .12, p[2] + (rand() - .5) * .12, between(.013, .036) * (k ? .8 : 1.2) * (1 + flow), k ? 6 : 5, between(.55, .95));
       } else { // it stands: a pool that spreads, slower and slower
         let q = o.pool[k];
-        if (!q) { q = o.pool[k] = { x: p[0], z: p[2], area: .004, slot: null, wait: 0 }; for (let i = 0; i < 5; i++) Smoke.blot(q.x + (rand() - .5) * .9, q.z + (rand() - .5) * .9, between(.012, .035), k ? 6 : 5, between(.7, .95)); }
+        if (!q) { q = o.pool[k] = { x: p[0], z: p[2], area: .004, slot: null, wait: 0 }; }
         q.area += dt * flow * (k ? .010 : .045); if ((q.wait -= dt) > 0) continue; q.wait = .12; const r = sqrt(q.area / 3.14) * 1.35; q.slot = Smoke.blot(q.x, q.z, r, k ? 6 : 5, .95, q.slot);
       }
     }
