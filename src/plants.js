@@ -81,7 +81,13 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   function* paintAtlas() {
     const c = document.createElement('canvas'); c.width = AW; c.height = AH; const g = c.getContext('2d', { willReadFrequently: true });
     // bark, one 1024 px tile per strip
-    const im = g.createImageData(BX, 1024), D = im.data, tn = (x, y, sx, sy, s) => { const u = x / sx, v = y / sy, py = 1024 / sy, i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), j0 = j % py + s * 97, j1 = (j + 1) % py + s * 97; return mix(mix(hash2(i, j0), hash2(i + 1, j0), p), mix(hash2(i, j1), hash2(i + 1, j1), p), q); };
+    const im = g.createImageData(BX, 1024), D = im.data, NET = [], tn = (x, y, sx, sy, s) => { // value noise that repeats after 1024 rows; its net of random numbers is worked out once, not four numbers for every point
+      const u = x / sx, v = y / sy, py = 1024 / sy, key = s * 64 + sx, wide = Math.ceil((BX + 90) / sx) + 2;
+      let N = NET[key];
+      if (!N) { N = NET[key] = new Float64Array(wide * py); for (let j = 0; j < py; j++) for (let i = 0; i < wide; i++) N[j * wide + i] = hash2(i, j + s * 97); }
+      const i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), k0 = j % py * wide + i, k1 = (j + 1) % py * wide + i;
+      return mix(mix(N[k0], N[k0 + 1], p), mix(N[k1], N[k1 + 1], p), q);
+    };
     for (let y = 0; y < 1024; y++) for (let x = 0; x < BX; x++) { if (!x && !(y & 63)) yield;
       let r, gg, b, k; const f = tn(x, y, 4, 4, 9), f2 = tn(x, y, 2, 2, 3);
       if (x < 256) { // London plane: cream, olive and grey-brown flakes
@@ -330,7 +336,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         const a = I[t], b = I[t + 1], c = I[t + 2], ax = N / 2 + P[a * 4] * s, ay = N - 2 - P[a * 4 + 1] * s, bx = N / 2 + P[b * 4] * s, by = N - 2 - P[b * 4 + 1] * s, cx = N / 2 + P[c * 4] * s, cy = N - 2 - P[c * 4 + 1] * s, ar = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (abs(ar) < 1e-3) continue; const wood = U[a * 2] * AW < BX, x0 = max(0, floor(min(ax, bx, cx))), x1 = min(N - 1, Math.ceil(max(ax, bx, cx))), y0 = max(0, floor(min(ay, by, cy))), y1 = min(N - 1, Math.ceil(max(ay, by, cy)));
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
           const u = x + .5, v = y + .5, w1 = ((u - ax) * (cy - ay) - (cx - ax) * (v - ay)) / ar, w2 = ((bx - ax) * (v - ay) - (u - ax) * (by - ay)) / ar, w0 = 1 - w1 - w2; if (w0 < 0 || w1 < 0 || w2 < 0) continue; const k = y * N + x, z = P[a * 4 + 2] * w0 + P[b * 4 + 2] * w1 + P[c * 4 + 2] * w2; if (z <= zb[k]) continue;
-          const tv = U[a * 2 + 1] * w0 + U[b * 2 + 1] * w1 + U[c * 2 + 1] * w2, o = (min(H - 1, floor((tv - floor(tv)) * H)) * W + min(W - 1, floor((U[a * 2] * w0 + U[b * 2] * w1 + U[c * 2] * w2) * W))) * 4; if (!wood && T[o + 3] < 12 + 236 * hash2(k, t)) continue; // a leaf covers part of a point: so often it is hit
+          const tv = U[a * 2 + 1] * w0 + U[b * 2 + 1] * w1 + U[c * 2 + 1] * w2, o = (min(H - 1, floor((tv - floor(tv)) * H)) * W + min(W - 1, floor((U[a * 2] * w0 + U[b * 2] * w1 + U[c * 2] * w2) * W))) * 4; if (!wood && T[o + 3] < 248 && (T[o + 3] < 12 || T[o + 3] < 12 + 236 * hash2(k, t))) continue; // a leaf covers part of a point: so often it is hit
           zb[k] = z; const l = .30 + .70 * (C[a * 4 + 3] * w0 + C[b * 4 + 3] * w1 + C[c * 4 + 3] * w2) / 255; for (let j = 0; j < 3; j++) cb[k * 4 + j] = T[o + j] * (C[a * 4 + j] * w0 + C[b * 4 + j] * w1 + C[c * 4 + j] * w2) / 255 * l; cb[k * 4 + 3] = 255;
         }
       }

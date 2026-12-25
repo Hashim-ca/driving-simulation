@@ -31,7 +31,18 @@ const Walls = {}; window.Walls = Walls;
     for (let k = 0; k < L.length; k += 2) { const S = L[k], t = L[k + 1], I = S.I, p = S.P; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let e = 0; e < 3; e++) { const i = I[t + e] * 3, x = p[i] - x0, z = p[i + 2] - z0, u = x * tx + z * tz, y = p[i + 1]; q[e * 3] = u; q[e * 3 + 1] = y; q[e * 3 + 2] = x * nx + z * nz; if (u < u0) u0 = u; if (u > u1) u1 = u; if (y < v0) v0 = y; if (y > v1) v1 = y; }
       const det = (q[3] - q[0]) * (q[7] - q[1]) - (q[6] - q[0]) * (q[4] - q[1]); if (Math.abs(det) < 1e-5) continue; const i0 = Math.max(0, Math.ceil(u0 / CE - .5)), i1 = Math.min(nu - 1, Math.floor(u1 / CE - .5)), j0 = Math.max(0, Math.ceil((v0 - yb) / CE - .5)), j1 = Math.min(ny - 1, Math.floor((v1 - yb) / CE - .5)); if (i1 < i0 || j1 < j0) continue;
       const col = S.C[I[t]], kind = S.kind(I[t], col, S); if (kind === 1 && VN < 5990) for (let e = 0; e < 3; e++) { const u = q[e * 3], y = q[e * 3 + 1], i = Math.floor(u / CE) + 2, j = Math.floor((y - yb) / CE) + 2; if (i < 0 || j < 0 || i > 3999 || j > 399) continue; VU[VN] = u; VY[VN] = y; NU[VN] = LU[i]; LU[i] = VN; NY_[VN] = LY[j]; LY[j] = VN++; }
-      for (let j = j0; j <= j1; j++) { const y = yb + (j + .5) * CE; for (let i = i0; i <= i1; i++) { const u = (i + .5) * CE, a = ((u - q[0]) * (q[7] - q[1]) - (q[6] - q[0]) * (y - q[1])) / det, b = ((q[3] - q[0]) * (y - q[1]) - (u - q[0]) * (q[4] - q[1])) / det; if (a < -1e-4 || b < -1e-4 || a + b > 1.0001) continue; const o = q[2] + (q[5] - q[2]) * a + (q[8] - q[2]) * b, c = j * nu + i; if (o > .6) cov[c] = 1; else if (o > D[c]) { D[c] = o; M[c] = kind; C[c] = col; } } } }
+      // across a row the shares of the corners change by fixed steps
+      const [ua, ya, oa, ub, yb_, ob, uc, yc, oc] = q, da = (yc - ya) / det, ea = (uc - ua) / det, db = (yb_ - ya) / det, eb = (ub - ua) / det, sb = ob - oa, sc = oc - oa;
+      for (let j = j0; j <= j1; j++) {
+        const dy = yb + (j + .5) * CE - ya, a0 = -ea * dy, b0 = eb * dy;
+        for (let i = i0, c = j * nu + i0; i <= i1; i++, c++) {
+          const du = (i + .5) * CE - ua, a = du * da + a0, b = b0 - du * db;
+          if (a < -1e-4 || b < -1e-4 || a + b > 1.0001) continue;
+          const o = oa + sb * a + sc * b;
+          if (o > .6) cov[c] = 1; else if (o > D[c]) { D[c] = o; M[c] = kind; C[c] = col; }
+        }
+      }
+    }
   }
   const snap = (up, v, lo, hi) => { let b = v, d = CE * 1.02; const A = up ? VY : VU, W = up ? VU : VY, L = up ? LY : LU, N = up ? NY_ : NU, k = Math.floor((up ? v - yb : v) / CE + .01) + 2; for (let q = k - 1; q <= k + 1; q++) for (let i = q >= 0 && q < L.length ? L[q] : -1; i >= 0; i = N[i]) { const e = Math.abs(A[i] - v); if (e < d && W[i] > lo && W[i] < hi) { d = e; b = A[i]; } } return b; };
   // is this piece of wall bare and in one plane? Gives how far out it stands, or null

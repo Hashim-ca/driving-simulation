@@ -109,7 +109,7 @@ const City = {};
       }
     }
   };
-  const cellOf = (x, z) => { const i = Math.round((x - GX) / GS), j = Math.round((z - GZ) / GS); return i < 0 || j < 0 || i >= GW || j >= GH ? -1 : j * GW + i; };
+  const cellOf = (x, z) => { const i = (x - GX) / GS + .5, j = (z - GZ) / GS + .5; return i >= 0 && j >= 0 && i < GW && j < GH ? (j | 0) * GW + (i | 0) : -1; };
   City.surf = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] & 3; }; // 0 road, 1 kerbed, 2 grass
   City.kerbed = (x, z) => { const u = (x - GX) / GS, v = (z - GZ) / GS, i = Math.round(u), j = Math.round(v); return i >= 0 && j >= 0 && i < GW && j < GH && (grid[j * GW + i] >> (u > i ? 1 : 0) + (v > j ? 2 : 0) + 4 & 1) === 1; };
   City.layer = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] >> 2 & 3; }; City.setLayer = (x, z) => { const k = cellOf(x, z); if (k >= 0) grid[k] |= 4; }; // what lies on top of the kerbed ground there, see the end of Ground.build
