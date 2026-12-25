@@ -223,7 +223,15 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
 
   // ---------- street level: bays of doors, sash, roll-ups between the shopfronts that shops.js draws
+  // where people and cars come out: for lived.js and clutter.js. The middle of each door of the street level, on the line of the wall
+  const DOOR = { roll: [8.42, 3.16], entry: [.55, 2.5], door: [14.3, 1.0], util: [14.3, 1.0] };
+  function door(F, name, a, b, g, top) {
+    if (!DOOR[name]) return;
+    const M = MODULES[name], [x, w] = DOOR[name], k = (b - a) / M.w, p = F.put(a + (x + w / 2 - M.x) * k, g, 0);
+    Buildings.doors.push({ kind: name, x: p[0], z: p[2], nx: F.nx, nz: F.nz, w: w * k, y: g, h: Math.min(3.1, top - g) });
+  }
   function module(F, name, a, b, top, g, wall, mat, flat) {
+    door(F, name, a, b, g, top);
     const M = MODULES[name], k = (b - a) / M.w, s = Math.min(1.08, (top - g) / GROUND_F), U = x => a + (x - M.x) * k, Y = y => g + (GROUND_F - y) * s, y0 = g - (GROUND_H - GROUND_F) * s, y1 = Y(0), c = tint(mat === 'groundb' ? 'brick' : 'flat', wall), lo = shade(c, .9);
     const uv = (x0, x1, t0, t1) => [x0 / GROUND_W, 1 - t0 / GROUND_H, x1 / GROUND_W, 1 - t1 / GROUND_H], R = (x0, x1, t0, t1, o, q, q2) => F.rect(mat, U(x0), U(x1), Y(t0), Y(t1), o, q, uv(x0, x1, t0, t1), q2);
     if ((flat || name === 'util') && name !== 'entry') { R(M.x, M.x + M.w, GROUND_H, 0, 0, lo, c); return top - y1 > .02 ? y1 : top; }
@@ -594,6 +602,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
+    Buildings.doors = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
     hook();

@@ -181,11 +181,11 @@ const City = {};
   };
 
   // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
-  City.more = function* () { bufs.clear(); if (window.Walls) yield* Walls.dress(); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };
+  City.more = function* () { bufs.clear(); if (window.Lived) Lived.begin(City.kit); if (window.Walls) yield* Walls.dress(); if (window.Lived) yield* Lived.ground(City.d); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };
   let apart = false; City.last = function* () { // on the page, before the pictures of the drive are made ready: takes them, from there or from here
-    const list = [], take = ([, n, v]) => { const mi = City.meshFrom(v, City.mats[n], false, BARE.test(n)); list.push(mi); City.stats.tris += v.i.length / 3; City.stats.meshes++; };
+    const list = [], flat = [], take = ([, n, v]) => { const mi = City.meshFrom(v, City.mats[n], false, BARE.test(n)); (n === 'marks' ? flat : list).push(mi); City.stats.tris += v.i.length / 3; City.stats.meshes++; };
     if (apart) for (const m of yield* Builder.rest()) { take(m); yield; } else for (const m of City.more()) { if (m) take(m); yield; }
-    if (!list.length) return; const e = new pc.Entity('fine'); e.addComponent('render', { meshInstances: list, castShadows: true, receiveShadows: true }); City.root.addChild(e);
+    for (const [name, L] of [['fine', list], ['marks', flat]]) if (L.length) { const e = new pc.Entity(name); e.addComponent('render', { meshInstances: L, castShadows: name === 'fine', receiveShadows: name === 'fine' }); City.root.addChild(e); }
   };
 
   // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
@@ -271,6 +271,7 @@ const City = {};
       const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
+    if (window.Lived) Lived.start(dev);
     const std = (f) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; f && f(m); m.update(); return m; };
     const masked = t => std(m => { m.diffuseMap = t; m.diffuseMapChannel = 'rgb'; m.metalnessMap = t; m.metalnessMapChannel = 'a'; m.metalness = 1; m.glossMap = t; m.glossMapChannel = 'a'; m.gloss = 1.12; }), glazed = t => { const m = masked(t); Tex.slim(t, [m], 'glass'); return m; };
     mats.road = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.road) || roadTex(); m.gloss = .28; }); mats.walk = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.walk) || walkTex(); m.gloss = .18; }); mats.grass = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.grass) || grassTex(); m.gloss = .1; }); mats.roof = std(m => { m.diffuseMap = mats.road.diffuseMap; m.gloss = .1; });
@@ -288,7 +289,7 @@ const City = {};
     for (const n in mats) { const k = n === 'text2glass' ? 4 : /^text/.test(n) ? 3 : /^f_.*_(curtain|grid)$|^ground$/.test(n) ? 2 : /^hero|^shop$|^groundb$|^f_.*_(punched|ribbon)$/.test(n) ? 1 : 0; if (k && !mats[n].depthBias) mats[n].depthBias = -3 * k; }
     for (const [mi, n] of made) mi.material = mats[n];
     for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
-    yield; if (window.Tech) Tech.finish(tex, std, root); yield; if (window.Lots) Lots.finish(tex, std, root); yield; if (window.Posters) Posters.finish(std, root); yield; if (window.Art) yield* Art.finish(std, root); yield; if (window.Ads) yield* Ads.finish(std, root); yield; if (window.Detail) yield* Detail.start(root); yield;
+    yield; if (window.Tech) Tech.finish(tex, std, root); yield; if (window.Lots) Lots.finish(tex, std, root); yield; if (window.Posters) Posters.finish(std, root); yield; if (window.Art) yield* Art.finish(std, root); yield; if (window.Lived) { const map = window.Paint && (yield* Paint.ready('marks')) || (yield* Lived.paint()); mats.marks = Lived.material(map); } yield; if (window.Ads) yield* Ads.finish(std, root); yield; if (window.Detail) yield* Detail.start(root); yield;
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }
