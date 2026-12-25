@@ -6,7 +6,7 @@ The city was not the main thing that covered the engine at a steady speed: the c
 The game was close to a real car seen by a microphone. A driver who listens to his engine is another matter, and that is what was asked for.
 
 ## What the sources say
-"Summary" means that a program read the page and answered questions about it; the text itself was not checked. Only the first five were opened, then the search was stopped.
+"Summary" means that a program read the page and answered questions about it; the text itself was not checked. Eight pages were asked, five gave something; then the reading was stopped.
 | Subject | Published | Read as |
 |---|---|---|
 | 911 GTS of 2022 with sport exhaust, tested by a magazine | 50 dB idling quietly, 57 dB idling with the exhaust open, 98 dB at full gas | summary [1] |
@@ -63,7 +63,7 @@ From the seat:
 ## Checks
 - Depth of the pedal at 30 mph, from behind, all the car makes, foot off / steady / light / half / full: -33.9, -33.3, -31.0, -26.3, -18.2 dB > -41.0, -38.1, -32.7, -27.6, -18.4. The way from foot off to full gas grows from 16 to 23 dB. The engine by itself has 4.5 dB less way than before; what covered its quiet end is gone.
 - Whines against everything else in their own band, worst case: electric motor from the seat +11 > +2 dB, from behind 0 > -4; gear -1 > -3 and -12 > -12; tread hum +2 > 0 and +1 > -2. Turbo at half pedal and 55 mph comes forward, -9 > -7 from the seat, -19 > -13 from behind. All below the 8 dB where a tone sticks out.
-- Harshness at full gas, 2 to 5 kHz against 400 to 2,000 Hz: -13.0 to -15.6 > -12.7 to -16.0 dB from behind; the level of 2 to 5 kHz is the same or up to 3 dB lower. Compressor 3.7 > 3.6 dB at most, limiter 1.8 > 1.7.
+- Harshness at full gas, 2 to 5 kHz against 400 to 2,000 Hz: -12.6 to -15.6 > -12.7 to -16.0 dB from behind; the level of 2 to 5 kHz is the same or up to 3 dB lower. Compressor 3.7 > 3.6 dB at most, limiter 1.8 > 1.7.
 - Repeats over 20 s of steady driving at 20, 30, 40 mph (1 = the same again): .36, .63, .70 > .45, .33, .20. The old one came back every 4 s: the tyre noise is a loop of about that length. No slow beat above .16 dB.
 - Two test drives of 40 and 50 s, both views: the largest step from one sample to the next is the same within 4 % (it lies in the start and full gas). Four short bright moments more pass the threshold than before, all at hard shifts under full gas (4.8, 6.0, 16.6, 17.8 s), where the spark is cut and comes back over a quieter carpet. The shift itself was not changed.
 - Grass, concrete and setts at 30 mph keep their order; tyres and wind 9 dB lower, the whole 3 to 5.
