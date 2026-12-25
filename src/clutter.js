@@ -193,7 +193,7 @@ if (window.Detail) {
   Clutter.build = function* (d, kit) {
     const { box, cyl, buf, addPost, shade } = kit, spots = Clutter.spots = [], vents = Clutter.vents = [], stat = Clutter.stats = {}, [X0, X1, Z0, Z1] = d.play, inPlay = (x, z) => x > X0 + 4 && x < X1 - 4 && z > Z0 + 4 && z < Z1 - 4;
     let seed = 271, cart = 0; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647, rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], add = (k, n = 1) => { stat[k] = (stat[k] || 0) + n; };
-    const trees = d.trees.map(t => [t[0] / 100, t[1] / 100]), cross = (d.x || []).map(q => q.map(v => v / 100)), shops = City.shops || [], doors = Buildings.doors || [], ramps = Street.ramps || [], beds = Plants.beds || [], food = shops.filter(s => /^(cafe|restaurant|bar|market)$/.test(s.kind) && !s.status); Plants.beds = null;
+    const trees = d.trees.map(t => [t[0] / 100, t[1] / 100]), cross = (d.x || []).map(q => q.map(v => v / 100)), shops = City.shops || [], doors = Buildings.doors || [], ramps = Street.ramps || [], planted = new Set((Plants.beds || []).map(b => floor(b[0]) + ',' + floor(b[1]))), food = shops.filter(s => /^(cafe|restaurant|bar|market)$/.test(s.kind) && !s.status); Plants.beds = null;
     // a place at a wall: u along it, o out from it
     const frame = (F, u, out = 0) => { const [x, , z] = F.put(u, 0, out), P = (a, o) => [x + F.tx * a + F.nx * o, z + F.tz * a + F.nz * o]; return Object.assign(P, { x, z, nx: F.nx, nz: F.nz, tx: F.tx, tz: F.tz, yaw: atan2(F.nx, F.nz) }); };
     const local = (P, x, z) => [(x - P.x) * P.tx + (z - P.z) * P.tz, (x - P.x) * P.nx + (z - P.z) * P.nz];
@@ -201,8 +201,8 @@ if (window.Detail) {
     const WAY = 1.3, free = (P, w, deep) => {
       for (const a of [-w / 2, 0, w / 2]) for (const o of [.12, deep / 2, deep]) { const [x, z] = P(a, o); if (City.surf(x, z) !== 1 || !City.kerbed(x, z) || Street.inBld(x, z)) return false; }
       const y = City.ground(...P(0, deep / 2)); for (const a of [-w / 2, w / 2]) if (abs(City.ground(...P(a, deep / 2)) - y) > .10 * w / 2 + .02) return false;
-      for (let a = -w / 2 - .4; a <= w / 2 + .4; a += .4) for (let o = .3; o <= deep + WAY; o += .25) { const [x, z] = P(a, o); if (City.surf(x, z) === 0 || Street.inBld(x, z)) return false; }
-      const close = (x, z, m, front) => { const [a, o] = local(P, x, z); return abs(a) < w / 2 + m && o > -.6 && o < deep + front; }; let ok = !beds.some(b => abs(b[0] - P.x) < 5 && close(b[0], b[1], .35, .1));
+      for (let a = -w / 2 - .4; a <= w / 2 + .4; a += .4) for (let o = .3; o <= deep + WAY; o += .25) { const [x, z] = P(a, o); if (City.surf(x, z) === 0 || Street.inBld(x, z) || planted.has(floor(x) + ',' + floor(z))) return false; }
+      const close = (x, z, m, front) => { const [a, o] = local(P, x, z); return abs(a) < w / 2 + m && o > -.6 && o < deep + front; }; let ok = true;
       City.nearPosts(P.x, P.z, p => { if (close(p[0], p[1], p[2] + .15, p[2] + 1.05)) ok = false; });
       City.near(P.x + P.nx * 1.2, P.z + P.nz * 1.2, ([a, b, c, e]) => { for (const t of [0, .25, .5, .75, 1]) { const [u, o] = local(P, a + (c - a) * t, b + (e - b) * t); if (o > .15 && o < deep + 1 && abs(u) < w / 2 + .05) ok = false; } });
       return ok && !trees.some(t => close(t[0], t[1], .55, 1.2)) && !ramps.some(q => close(q.x, q.z, 1.6, 1.9)) && !cross.some(q => close(q[0], q[1], 2, 2.6) || close(q[2], q[3], 2, 2.6)) && !shops.some(s => close(s.x, s.z, max(.9, min(1.4, s.w / 2)), .4) && s.nx * P.nx + s.nz * P.nz > .8)
