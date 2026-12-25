@@ -2,7 +2,7 @@
 //
 //   Paint.ready(name, ...)   generator: waits for a picture (Paint.LIST: the call that draws it) and gives the finished texture; nothing if the page has to draw it itself
 //
-// It is the very code of textures.js, plants.js, art.js, sky.js and water.js that draws there, on canvases without a page, so the pictures are the same to the last bit.
+// It is the very code of textures.js, plants.js, art.js, lived.js, sky.js and water.js that draws there, on canvases without a page, so the pictures are the same to the last bit.
 // Finished pixels are handed over, not copied, and go to the graphics chip as they come. Where a browser has no such canvas (before iOS 16.4) or the worker fails, everything
 // is drawn on the page as before: the pictures of textures.js share one row of random numbers, so then the row is walked through from its start.
 const Paint = { ms: {} }; window.Paint = Paint;
@@ -11,7 +11,7 @@ const Paint = { ms: {} }; window.Paint = Paint;
   // in the order in which they are needed. The facades are those of City.used, in its order (tests/flat.js compares)
   const FIRST = [['roadTex'], ['walkTex'], ['grassTex'], ['greyTex', 'road grey', 206], ['greyTex', 'walk grey', 236, 1]], CITY = [['groundTex'], ['groundTex', 'brick'], ['shopTex'], ['skipLeaf'],
     ...F('corr', 'blank'), ...F('conc', 'blank'), ...F('conc', 'grid'), ...F('conc', 'punched'), ...F('flat', 'blank'), ...F('flat', 'ribbon'), ...F('flat', 'punched'), ...F('brick', 'blank'), ...F('brick', 'grid'), ...F('siding', 'punched'), ...F('brick', 'punched'), ...F('panel', 'punched'), ...F('brick', 'arched'), ...F('pbrick', 'grid'), ...F('glass', 'curtain'), ...F('pbrick', 'blank')];
-  const ROW = [...FIRST, ...CITY], LIST = Paint.LIST = [...FIRST, ['plants'], ...CITY, ['art'], ['cloud'], ['waves']], id = a => a.join(' '), known = new Set(LIST.map(id)), CLIPS = LIST.filter(a => /^(groundTex|shopTex|art)$/.test(a[0]) || a[0] === 'facade' && !/blank|curtain/.test(a[2])).map(id), MASK = { groundTex: 'glass', shopTex: 'glass', facade: 'glass', plants: 'cut', art: 'cut' }, FONTS = [['overpass-700', 'Overpass', 700], ['overpass-800', 'Overpass', 800]];
+  const ROW = [...FIRST, ...CITY], LIST = Paint.LIST = [...FIRST, ['plants'], ...CITY, ['art'], ['cloud'], ['waves'], ['marks']], id = a => a.join(' '), known = new Set(LIST.map(id)), CLIPS = LIST.filter(a => /^(groundTex|shopTex|art)$/.test(a[0]) || a[0] === 'facade' && !/blank|curtain/.test(a[2])).map(id), MASK = { groundTex: 'glass', shopTex: 'glass', facade: 'glass', plants: 'cut', art: 'cut' }, FONTS = [['overpass-700', 'Overpass', 700], ['overpass-800', 'Overpass', 800]];
   const got = {}, wait = new Map(), early = []; let W = null, dead = false, quiet = 0, at = 0;
 
   // A shape with corners that point inwards, cut off by a clip: Chrome draws its edges a little differently on a canvas without a page, Safari does not. Where this mark is not the
@@ -32,14 +32,14 @@ const Paint = { ms: {} }; window.Paint = Paint;
     let text = false; try { if (self.fonts) { await Promise.race([Promise.all(FONTS.map(([f, n, w]) => { const a = new FontFace(n, `url(${base}media/fonts/${f}.woff2) format("woff2")`, { weight: String(w) }); self.fonts.add(a); return a.load(); })), new Promise((_, no) => setTimeout(no, 9000, 'slow'))]); const g = new OffscreenCanvas(8, 8).getContext('2d'), wide = f => { g.font = f; return /40px/.test(g.font) ? g.measureText('T. ROSSI 1926 FOR LEASE').width : 0; }; text = wide('700 40px Overpass,monospace') !== wide('700 40px monospace') && wide('800 40px Overpass,monospace') !== wide('700 40px Overpass,monospace'); } } catch { }
     for (const [n, ...a] of JOBS) {
       const t0 = performance.now(), m = { k: [n, ...a].join(' ') }, move = []; if (!same && CLIPS.includes(m.k) || !text && /^(walkTex|shopTex|art)$/.test(n)) m.state = state(); Tex.dry = !!m.state; if (m.state && n === 'art') { box.put(m); postMessage(m); continue; }
-      let r = n === 'plants' ? Plants.pictures() : n === 'art' ? Art.paint() : n === 'cloud' ? cloudTex() : n === 'waves' ? waveTex({}) : Tex[n](...a); if (r && r.next) { let s, t = performance.now(); do { s = r.next(); if (performance.now() - t > 1000) { t = performance.now(); postMessage({ alive: 1 }); } } while (!s.done); r = s.value; } if (n === 'art') r = Tex.tex(r, null, { clamp: 1, name: 'art' });
+      let r = n === 'plants' ? Plants.pictures() : n === 'art' ? Art.paint() : n === 'marks' ? Lived.paint() : n === 'cloud' ? cloudTex() : n === 'waves' ? waveTex({}) : Tex[n](...a); if (r && r.next) { let s, t = performance.now(); do { s = r.next(); if (performance.now() - t > 1000) { t = performance.now(); postMessage({ alive: 1 }); } } while (!s.done); r = s.value; } if (n === 'art') r = Tex.tex(r, null, { clamp: 1, name: 'art' });
       if (!m.state) { m.o = (Array.isArray(r) ? r : [r]).map(t => t && t.o ? t.o : null); for (const o of m.o) if (o) for (const l of o.levels) move.push(l.buffer); } m.ms = performance.now() - t0; box.put(m); postMessage(m, [...new Set(move)]); await box.room();
     }
     if (text) await box.close(); close();
   };
   const text = Paint.text = () => {
-    const stage = `self.window = self; Math.hypot = ${Math.hypot}; const pc = new Proxy({ Texture: class { constructor(d, o) { this.o = o; } } }, { get: (t, k) => k in t ? t[k] : 'pc.' + String(k) }), document = { createElement: () => new OffscreenCanvas(1, 1) }, City = { MOVES: typeof ArrayBuffer.prototype.transfer === 'function', free: ${City.free}, Col: ${City.Col}, app: { graphicsDevice: {} } }, Tex = { full: true }, Plants = {}, Art = {};`;
-    return `${Keep.text}\n${stage}\n(${TEX})();\n(${PLANTS})();\n(${ART})();\nconst cloudTex = ${Sky.cloudTex}, waveTex = ${Water.waveTex};\n(${inside})(${JSON.stringify(LIST)}, ${JSON.stringify(FONTS)}, ${JSON.stringify(new URL(Type.base || '.', document.baseURI).href)}, ${JSON.stringify(CLIPS)}, (${mark})(new OffscreenCanvas(1, 1)) === ${mark(document.createElement('canvas'))}, ${JSON.stringify(Keep.ticket('pictures'))}).catch(e => setTimeout(() => { throw e; }));`;
+    const stage = `self.window = self; Math.hypot = ${Math.hypot}; const pc = new Proxy({ Texture: class { constructor(d, o) { this.o = o; } } }, { get: (t, k) => k in t ? t[k] : 'pc.' + String(k) }), document = { createElement: () => new OffscreenCanvas(1, 1) }, City = { MOVES: typeof ArrayBuffer.prototype.transfer === 'function', free: ${City.free}, Col: ${City.Col}, app: { graphicsDevice: {} } }, Tex = { full: true }, Plants = {}, Art = {}, Lived = {};`;
+    return `${Keep.text}\n${stage}\n(${TEX})();\n(${PLANTS})();\n(${ART})();\n(${MARKS})();\nconst cloudTex = ${Sky.cloudTex}, waveTex = ${Water.waveTex};\n(${inside})(${JSON.stringify(LIST)}, ${JSON.stringify(FONTS)}, ${JSON.stringify(new URL(Type.base || '.', document.baseURI).href)}, ${JSON.stringify(CLIPS)}, (${mark})(new OffscreenCanvas(1, 1)) === ${mark(document.createElement('canvas'))}, ${JSON.stringify(Keep.ticket('pictures'))}).catch(e => setTimeout(() => { throw e; }));`;
   };
 
   // ---------- this side
