@@ -171,7 +171,9 @@ const Cabin = {}; window.Cabin = Cabin;
       float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004);
       float frit = max(solid, 0.9 * (1.0 - smoothstep(0.010, 0.022, d)) * step(side, 0.5)); a = 0.035; // a soft printed edge: the dots of a real one flicker on a phone
       if (side < 0.5) {
-        float band = smoothstep(1.150, 1.232, vP.y + 0.010 * vP.x * vP.x); c += vec3(0.010, 0.030, 0.045) * band * 0.5; a = mix(a, 0.52, band);
+        // the shade band: a hand's breadth along the top edge and nearly grey. A wider one turned the trees and half the sky teal
+        float band = smoothstep(1.165, 1.200, vP.y) * (1.0 - smoothstep(0.022, 0.085, d));
+        c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
         c += in_ * F * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * cb_sun.y * 0.12); // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
       }
