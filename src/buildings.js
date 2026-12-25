@@ -66,6 +66,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   const facts = {};
   for (const l of META.split(';')) { const f = l.trim().split(','); if (f.length > 2) facts[f[0]] = { id: f[0], x: +f[1], z: +f[2], year: +f[3] || 0, use: f[4] || '-', feat: f[5] || '', trim: f[6] ? parseInt(f[6], 16) : -1 }; }
 
+  Buildings.facts = facts; // for scripts/roofs
+
   // ---------- measurements shared with textures.js, in metres
   const STOREY = 3.6, BAYS = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, arched: 3.4, blank: 5 };
   // openings per bay: [x, width, y from the top of the storey, height]; four entries where the four bays of the picture differ
@@ -87,6 +89,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   const AT = 1024, ROW = { rail: [4, 100, 4], grate: [108, 172, 2], lattice: [180, 276, 4], tile: [284, 412, 4], solar: [420, 516, 4], slat: [524, 588, 4], louvre: [596, 660, 4], mesh: [668, 732, 4] };
   const CELL = { clock: [8, 744, 168, 168], clock2: [184, 744, 168, 168], fan: [360, 744, 168, 84], p38: [540, 744, 236, 60], p26: [540, 812, 236, 60], p28: [784, 744, 236, 60], reds: [784, 812, 236, 60], haslett: [540, 880, 480, 60], gran: [360, 836, 168, 34], bldg: [8, 920, 520, 44], station: [8, 972, 520, 44], park: [540, 948, 480, 68] };
   const rowUv = (r, m0, m1) => { const [a, b, m] = ROW[r]; return [m0 / m, 1 - b / AT, m1 / m, 1 - a / AT]; };
+  Buildings.rowUv = rowUv; // for roofs.js
   const cellUv = k => { const [x, y, w, h] = CELL[k]; return [x / AT, 1 - (y + h) / AT, (x + w) / AT, 1 - y / AT]; };
   function ironTex() {
     const c = Tex.canvas(AT), k = Tex.canvas(AT), g = c.getContext('2d'), m = k.getContext('2d'); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
