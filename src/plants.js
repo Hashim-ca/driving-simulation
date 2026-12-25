@@ -18,7 +18,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const noise2 = (x, y) => { const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return mix(mix(hash2(i, j), hash2(i + 1, j), u), mix(hash2(i, j + 1), hash2(i + 1, j + 1), u), v); };
 
   // ---------- the atlas: bark strips on the left (they repeat along v, so the height is one bark tile), 11 x 4 cells of foliage on the right
-  const AW = 3584, AH = 1024, BX = 768, BARK = { plane: [0, 256], palm: [256, 128], furrow: [384, 128], smooth: [512, 128], peel: [640, 128] };
+  const AW = 3584, AH = 1024, BX = 768, BARK = { plane: [0, 256], palm: [256, 128], furrow: [384, 128], smooth: [512, 128], peel: [640, 128] }, PAD = 5;
   const CELL = {}; ['twPlane', 'twPlaneLf', 'twElm', 'twFine', 'twUp', 'lfElm', 'lfFicus', 'lfMagnolia', 'lfBox', 'lfPitto', 'lfOlive', 'lfMetro', 'lfGinkgo', 'lfGum', 'lfPear', 'frond', 'frond2', 'fan', 'fanDead', 'fruit', 'salvia', 'rush', 'sedge', 'strap', 'shrub', 'rosemary', 'ivy', 'hedge', 'agave', 'flower', 'tuft', 'tuftLong', 'clover', 'litterA', 'litterB', 'stub', 'sfFicus', 'sfBox', 'sfPitto', 'sfMagnolia', 'sfMetro', 'lfFicus2', 'lfBox2', 'lfPitto2'].forEach((n, i) => CELL[n] = i);
   const cellXY = i => i < 36 ? [BX + (i % 9) * 256, (i / 9 | 0) * 256] : [BX + (9 + (i & 1)) * 256, (i - 36 >> 1) * 256];
   const rgb = (c, k = 1) => `rgb(${min(255, c[0] * k) | 0},${min(255, c[1] * k) | 0},${min(255, c[2] * k) | 0})`;
@@ -81,25 +81,26 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   function* paintAtlas() {
     const c = document.createElement('canvas'); c.width = AW; c.height = AH; const g = c.getContext('2d', { willReadFrequently: true });
     // bark, one 1024 px tile per strip
-    const im = g.createImageData(BX, 1024), D = im.data, NET = [], tn = (x, y, sx, sy, s) => { // value noise that repeats after 1024 rows; its net of random numbers is worked out once, not four numbers for every point
-      const u = x / sx, v = y / sy, py = 1024 / sy, key = s * 64 + sx, wide = Math.ceil((BX + 90) / sx) + 2;
+    // Every strip meets itself after PAD pixels less than its width, so it runs round a trunk without a seam or a mirror; the edges carry on a little for the coarser levels
+    const im = g.createImageData(BX, 1024), D = im.data, NET = [], tn = (x, nx, y, sy, s) => { // value noise that repeats after 1024 rows and nx cells across the strip (x: 0..1 across it); its net of random numbers is worked out once, not four numbers for every point
+      const u = x * nx, v = y / sy, py = 1024 / sy, key = s * 256 + nx;
       let N = NET[key];
-      if (!N) { N = NET[key] = new Float64Array(wide * py); for (let j = 0; j < py; j++) for (let i = 0; i < wide; i++) N[j * wide + i] = hash2(i, j + s * 97); }
-      const i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), k0 = j % py * wide + i, k1 = (j + 1) % py * wide + i;
-      return mix(mix(N[k0], N[k0 + 1], p), mix(N[k1], N[k1 + 1], p), q);
+      if (!N) { N = NET[key] = new Float64Array(nx * py); for (let j = 0; j < py; j++) for (let i = 0; i < nx; i++) N[j * nx + i] = hash2(i, j + s * 97); }
+      const i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), k0 = j % py * nx, k1 = (j + 1) % py * nx, i0 = i % nx, i1 = (i + 1) % nx;
+      return mix(mix(N[k0 + i0], N[k0 + i1], p), mix(N[k1 + i0], N[k1 + i1], p), q);
     };
     for (let y = 0; y < 1024; y++) for (let x = 0; x < BX; x++) { if (!x && !(y & 63)) yield;
-      let r, gg, b, k; const f = tn(x, y, 4, 4, 9), f2 = tn(x, y, 2, 2, 3);
+      const x0 = x < 256 ? 0 : x & ~127, W = (x < 256 ? 256 : 128) - 2 * PAD, X = ((x - x0 - PAD + W) % W) / W; let r, gg, b, k; const f = tn(X, W >> 2, y, 4, 9), f2 = tn(X, W >> 1, y, 2, 3);
       if (x < 256) { // London plane: cream, olive and grey-brown flakes
-        const m = tn(x, y, 32, 64, 1) * .55 + tn(x, y, 14, 32, 2) * .3 + tn(x, y, 6, 16, 6) * .15, e = tn(x + 90, y, 40, 128, 4) * .6 + tn(x, y, 12, 32, 5) * .4, q = smooth(.47, .53, m), v = smooth(.42, .62, e); [r, gg, b] = [mix(mix(121, 134, v), mix(158, 170, v), q), mix(mix(114, 126, v), mix(150, 161, v), q), mix(mix(97, 104, v), mix(124, 138, v), q)]; k = .88 + f2 * .10 + (f - .5) * .14 - (1 - smooth(0, .018, abs(m - .5))) * .10; // olive and grey-brown plates that fall and leave paler ones
+        const m = tn(X, 8, y, 64, 1) * .55 + tn(X, 18, y, 32, 2) * .3 + tn(X, 42, y, 16, 6) * .15, e = tn(X, 6, y, 128, 4) * .6 + tn(X, 21, y, 32, 5) * .4, q = smooth(.47, .53, m), v = smooth(.42, .62, e); [r, gg, b] = [mix(mix(121, 134, v), mix(158, 170, v), q), mix(mix(114, 126, v), mix(150, 161, v), q), mix(mix(97, 104, v), mix(124, 138, v), q)]; k = .88 + f2 * .10 + (f - .5) * .14 - (1 - smooth(0, .018, abs(m - .5))) * .10; // olive and grey-brown plates that fall and leave paler ones
       } else if (x < 384) { // Canary palm: diamond leaf scars
-        const u = (x - 256) / 32, v = y / 32, s = (u + v) / 2, t = (u - v) / 2, a = abs(s - floor(s) - .5), q = abs(t - floor(t) - .5), e = max(a, q) * 2, up = (s - floor(s)) - (t - floor(t)); k = e > .8 ? .5 : .86 + up * .22 + (f - .5) * .3 + (f2 - .5) * .2; [r, gg, b] = [138, 121, 99];
+        const u = X * 4, v = y / 32, s = (u + v) / 2, t = (u - v) / 2, a = abs(s - floor(s) - .5), q = abs(t - floor(t) - .5), e = max(a, q) * 2, up = (s - floor(s)) - (t - floor(t)); k = e > .8 ? .5 : .86 + up * .22 + (f - .5) * .3 + (f2 - .5) * .2; [r, gg, b] = [138, 121, 99];
       } else if (x < 512) { // furrowed grey-brown
-        const m = tn(x, y, 11, 64, 6) * .6 + tn(x, y, 5, 32, 7) * .4; k = m < .44 ? .55 : .85 + (m - .5) * .7; k += (f2 - .5) * .2; [r, gg, b] = [122, 111, 97];
+        const m = tn(X, 11, y, 64, 6) * .6 + tn(X, 25, y, 32, 7) * .4; k = m < .44 ? .55 : .85 + (m - .5) * .7; k += (f2 - .5) * .2; [r, gg, b] = [122, 111, 97];
       } else if (x < 640) { // smooth grey with lenticels
-        const m = tn(x, y, 40, 64, 8), l = tn(x, y, 16, 4, 10); k = .84 + (m - .5) * .3 + (f2 - .5) * .1 - (l > .8 ? .16 : 0); [r, gg, b] = [146, 140, 128];
+        const m = tn(X, 3, y, 64, 8), l = tn(X, 8, y, 4, 10); k = .84 + (m - .5) * .3 + (f2 - .5) * .1 - (l > .8 ? .16 : 0); [r, gg, b] = [146, 140, 128];
       } else { // Brisbane box, tristania: pinkish brown, peeling to grey-green
-        const m = tn(x, y, 14, 128, 11) * .55 + tn(x, y, 30, 64, 12) * .45; [r, gg, b] = m > .56 ? [142, 130, 112] : m > .5 ? [148, 126, 107] : [126, 106, 91]; k = .88 + (f - .5) * .2 + (f2 - .5) * .14; if (abs(m - .56) < .014) k *= .72;
+        const m = tn(X, 9, y, 128, 11) * .55 + tn(X, 4, y, 64, 12) * .45; [r, gg, b] = m > .56 ? [142, 130, 112] : m > .5 ? [148, 126, 107] : [126, 106, 91]; k = .88 + (f - .5) * .2 + (f2 - .5) * .14; if (abs(m - .56) < .014) k *= .72;
       }
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
@@ -191,13 +192,13 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const frame = d => { const t = abs(d[1]) < .92 ? [0, 1, 0] : [1, 0, 0], u = norm(cross(t, d)); return [u, cross(d, u)]; };
   // tapered tube through points; rad(i) radius, tint(p) brightness, flex(p) wind
   function tube(B, P, rad, sides, bark, tint, flex, flare = 0, gone = 0, light = null) { // gone: thins to nothing with distance
-    const [bx, bw] = BARK[bark], M = sides >= 8 ? (bw > 200 ? 2 : 4) : sides % 2 ? 1 : 2, n = P.length, rows = []; let [u, w] = frame(norm(add(P[1], P[0], -1))), V = 0;
+    const [bx, bw] = BARK[bark], n = P.length, M = sides < 8 ? 1 : (bw > 200 ? [2] : [4, 3, 2]).find(m => sides % m === 0) || 1 /* how often the strip goes round */, per = sides / M, rows = []; let [u, w] = frame(norm(add(P[1], P[0], -1))), V = 0;
     for (let i = 0; i < n; i++) {
       const d = norm(add(P[min(n - 1, i + 1)], P[max(0, i - 1)], -1)); u = norm(add(u, d, -dot3(u, d))); w = cross(d, u); if (i) V += hypot(...add(P[i], P[i - 1], -1)); const r = rad(i), k = tint(P[i]), f = flex(P[i]), row = []; if (gone) B.k = [...P[i], gone]; if (light) B.lit = light(P[i]);
-      for (let q = 0; q <= sides; q++) { const a = q / sides * 6.2832, N = [u[0] * cos(a) + w[0] * sin(a), u[1] * cos(a) + w[1] * sin(a), u[2] * cos(a) + w[2] * sin(a)], fl = flare ? 1 + flare * Math.exp(-max(0, P[i][1]) * 5.5) * (.55 + .45 * cos(a * 5 + 1.3) * cos(a * 2)) : 1, m = (q / sides * M) % 2, uu = (bx + 5 + (m > 1 ? 2 - m : m) * (bw - 10)) / AW; row.push(B.v(add(P[i], N, r * fl), N, uu, V / 1.95, k, f)); }
+      for (let q = 0; q <= sides; q++) { const a = q / sides * 6.2832, N = [u[0] * cos(a) + w[0] * sin(a), u[1] * cos(a) + w[1] * sin(a), u[2] * cos(a) + w[2] * sin(a)], fl = flare ? 1 + flare * Math.exp(-max(0, P[i][1]) * 5.5) * (.55 + .45 * cos(a * 5 + 1.3) * cos(a * 2)) : 1, at = add(P[i], N, r * fl), uu = m => (bx + PAD + m * (bw - 2 * PAD)) / AW; if (q) row.push(B.v(at, N, uu((q % per || per) / per), V / 1.95, k, f)); if (q < sides) row.push(q % per ? row[row.length - 1] : B.v(at, N, uu(0), V / 1.95, k, f)); }
       rows.push(row);
     } B.k = B.lit = null;
-    for (let i = 0; i < n - 1; i++) for (let q = 0; q < sides; q++) B.i.push(rows[i][q], rows[i + 1][q], rows[i + 1][q + 1], rows[i][q], rows[i + 1][q + 1], rows[i][q + 1]);
+    for (let i = 0; i < n - 1; i++) for (let q = 0; q < sides; q++) { const a = q * 2, b = a + 1; B.i.push(rows[i][a], rows[i + 1][a], rows[i + 1][b], rows[i][a], rows[i + 1][b], rows[i][b]); }
   }
 
   // ---------- trees: a trunk, then branches that grow toward random points inside the species' crown (space colonisation)
