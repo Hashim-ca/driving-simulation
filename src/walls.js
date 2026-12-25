@@ -10,7 +10,7 @@
 const Walls = {}; window.Walls = Walls;
 {
   Walls.FAR = [40, 54];
-  const CE = .125, HIGH = 15, NONE = -9, G8 = 8; let K, B, F, r, g0, out; // kit, buffer, the wall at hand, its random numbers
+  const CE = .125, HIGH = 13, NONE = -9, G8 = 8; let K, B, F, r, g0, out; // kit, buffer, the wall at hand, its random numbers
   const stream = s => { s = (Math.abs(s * 7919 | 0) % 2147483646) + 1; const f = () => (s = (s * 16807) % 2147483647) / 2147483647; f(); f(); return f; }, sh = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)], pick = a => a[Math.min(a.length - 1, a.length * r() | 0)], mix = (a, b, t) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t);
   const P = (u, y, o) => [F.x + F.tx * u + F.nx * o, y, F.z + F.tz * u + F.nz * o], quad = (a, b, c, d, col, col2) => { B.quad(a, b, c, d, col, undefined, col2 || col); out += 2; };
   // ---------- pieces. u along the wall, y height, o out from its line, all in metres
@@ -43,12 +43,13 @@ const Walls = {}; window.Walls = Walls;
   const paint = c => { const v = C[c]; return [v & 255, v >> 8 & 255, v >> 16 & 255]; }, wallAt = (u, y) => { const c = at(u, y); return c < 0 ? [150, 146, 138] : paint(c); };
 
   // openings: patches that lie deeper than the wall round them. [left, right, foot, head, plane of the wall round it, round top, reaches the ground]
-  let mark = new Uint8Array(0); let Q = new Int32Array(0);
+  const BIN = new Int32Array(200); let mark = new Uint8Array(0), Q = new Int32Array(0);
   function openings() {
-    const n = nu * ny, O = []; if (mark.length < n) mark = new Uint8Array(D.length); mark.fill(0, 0, n); const hist = new Map(); for (let c = 0; c < n; c++) if (M[c] === 1) { const k = Math.round(D[c] * 50); hist.set(k, (hist.get(k) || 0) + 1); } let base = 0, m = 0; for (const [k, v] of hist) if (v > m) { m = v; base = k / 50; }
-    const lim = base - .05, deep = c => !mark[c] && D[c] < lim, push = c => { mark[c] = 1; Q[qn++] = c; }; let qn = 0; if (Q.length < n) Q = new Int32Array(D.length);
-    for (let s = 0; s < n; s++) { if (mark[s] || D[s] >= lim) continue; let i0 = 1e9, i1 = -1, j0 = 1e9, j1 = -1, edge = false; qn = 0; push(s);
-      for (let k = 0; k < qn; k++) { const c = Q[k], i = c % nu, j = (c - i) / nu; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; if (i === 0 || i === nu - 1 || j === ny - 1) edge = true; if (i && deep(c - 1)) push(c - 1); if (i < nu - 1 && deep(c + 1)) push(c + 1); if (j && deep(c - nu)) push(c - nu); if (j < ny - 1 && deep(c + nu)) push(c + nu); } const a = qn;
+    const n = nu * ny, O = [], w1 = nu - 1, w2 = n - nu; if (mark.length < n) { mark = new Uint8Array(D.length); Q = new Int32Array(D.length); } BIN.fill(0); let m = 0, base = 0; for (let c = 0; c < n; c++) if (M[c] === 1) BIN[(D[c] + 2) * 50 + .5 | 0]++; for (let k = 0; k < 200; k++) if (BIN[k] > m) { m = BIN[k]; base = k / 50 - 2; }
+    const lim = base - .05; for (let c = 0; c < n; c++) mark[c] = D[c] < lim ? 1 : 0; // 1: deeper than the wall and not looked at yet
+    for (let s = 0; s < n; s++) { if (!mark[s]) continue; let i0 = 1e9, i1 = -1, lo = s, hi = s, edge = false, qn = 1; Q[0] = s; mark[s] = 0;
+      for (let k = 0; k < qn; k++) { const c = Q[k], i = c % nu; if (i < i0) i0 = i; if (i > i1) i1 = i; if (c < lo) lo = c; if (c > hi) hi = c; if (i === 0 || i === w1 || c >= w2) edge = true; if (i && mark[c - 1]) { mark[c - 1] = 0; Q[qn++] = c - 1; } if (i < w1 && mark[c + 1]) { mark[c + 1] = 0; Q[qn++] = c + 1; } if (c >= nu && mark[c - nu]) { mark[c - nu] = 0; Q[qn++] = c - nu; } if (c < w2 && mark[c + nu]) { mark[c + nu] = 0; Q[qn++] = c + nu; } } const j0 = lo / nu | 0, j1 = hi / nu | 0;
+      const a = qn;
       const w = (i1 - i0 + 1) * CE, h = (j1 - j0 + 1) * CE; if (edge || a * CE * CE / w / h < .78 || w < .45 || h < .4 || w > 8 || h > 7) continue; const g = F.ground((i0 + i1 + 1) / 2 * CE), foot = yb + j0 * CE < g + .3; let top = 0; for (let i = i0; i <= i1; i++) if (D[j1 * nu + i] < lim) top++;
       let u0 = i0 * CE, u1 = (i1 + 1) * CE, y0 = yb + j0 * CE, y1 = yb + (j1 + 1) * CE; const e0 = u0, f0 = u1; u0 = snap(0, u0, y0 - .3, y1 + .3); u1 = snap(0, u1, y0 - .3, y1 + .3); y0 = foot ? g : snap(1, y0, e0 - .3, f0 + .3); y1 = snap(1, y1, e0 - .3, f0 + .3); O.push({ u0, u1, y0, y1, w: u1 - u0, h: y1 - y0, foot, round: top * CE < w * .72 }); }
     return O;
