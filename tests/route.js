@@ -89,9 +89,9 @@ const start = () => { for (; ;) { const w = any(net.ways); if (w.bus || w.len < 
       if (astray) { astray.s += v; if (astray.s > astray.w.len - 1) { const e = astray.w.exits.find(q => q.turn === 'S') || astray.w.exits[0]; if (!e) return 'left the map'; astray = { w: e.to, s: e.in }; } next = astray.w.path.at(astray.s, [0, 0, 0]); }
       else { const s = min(r.len, r.at + v + .3); let i = r.i; while (i + 2 < r.pts.length && r.s[i + 1] < s) i++; const l = r.s[i + 1] - r.s[i] || 1, k = (s - r.s[i]) / l, a = r.pts[i], b = r.pts[i + 1]; next = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, atan2(-(b[0] - a[0]), -(b[1] - a[1]))]; }
       car.x = next[0]; car.z = next[1]; car.yaw = next[2]; Route.follow(r, car, .1);
-      if (miss && !ways && !astray && r.step && /[LR]/.test(r.step.turn) && r.step.way && r.step.at - r.at < 1.5) { const e = r.step.way.exits.find(q => q.turn === 'S' && q.at > r.step.way.len - 1); if (e) { astray = { w: e.to, s: e.in }; away = 0; } }
+      if (miss && !ways && !astray && r.step && /[LR]/.test(r.step.turn) && r.step.way && abs(r.step.at - r.at) < 1.5) { const e = r.step.way.exits.find(q => q.turn === 'S' && q.at > r.step.way.len - 1); if (e) { astray = { w: e.to, s: e.in }; away = 0; } }
       if (astray) away += .1; if (r.off > .7) { const n = Route.find(net, car, Route.goal(net, place)); if (!n) return 'no new way'; ways++; lateMost = max(lateMost, away); r = n; Route.follow(r, car, 0); astray = null; back = t; }
-      if (r.left < 14) return { ways, lateMost, t };
+      if (r.left < 5 || (r.step.turn === 'end' && r.left < 14)) return { ways, lateMost, t };
     }
     return 'never there';
   };

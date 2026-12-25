@@ -18,7 +18,7 @@ const Nav = { guide: null }; window.Nav = Nav;
   const { abs, atan2, cos, exp, hypot, max, min, sin, round, PI } = Math;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const INK = '#101416', PAPER = '#f7f7f3', HOT = '#ff5a2a';
-  const C = { road: '#59656c', block: '#283034', house: '#343f45', edge: '#46535a', park: '#2f5a41', tree: '#3d7354', water: '#143f55', deck: '#4a5257', rail: '#2b3338', free: '#77838a', name: '#eef2f3', halo: '#1a2125', beyond: '#1b1629', wall: '#9b78f0' };
+  const C = { road: '#59656c', block: '#283034', house: '#343f45', edge: '#46535a', park: '#2f5a41', tree: '#3d7354', water: '#143f55', deck: '#4a5257', rail: '#2b3338', free: '#77838a', name: '#eef2f3', halo: '#1a2125', beyond: '#12171a' };
   const TONE = { Sights: '#f7f7f3', Coffee: '#dcb68a', Food: '#f2b59a', Shops: '#bcc8ea', Offices: '#a9b9c2', Parks: '#97d3ab', Trains: '#95cdea', Services: '#c4bfb2' };
   // our own small signs, drawn on a field of 24
   const SIGN = {
@@ -69,15 +69,21 @@ const Nav = { guide: null }; window.Nav = Nav;
     document.getElementById('left').prepend(plate); document.getElementById('ui').append(badge);
     badge.querySelector('button').onclick = () => Nav.end();
   }
+  // The buttons under the street sign glide to their new place when the taller sign of the guidance takes its turn, and back
+  function change(on) {
+    const tools = document.getElementById('tools'), y = tools.getBoundingClientRect().top; document.body.classList.toggle('guide', on); if (still()) return;
+    const d = y - tools.getBoundingClientRect().top, ease = { duration: 280, easing: 'ease-out' }; if (abs(d) > 1) tools.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], ease);
+    for (const e of on ? [plate, badge] : [document.getElementById('street')]) e.animate([{ opacity: 0 }, { opacity: 1 }], ease);
+  }
   Nav.go = (place, r = way(place)) => {
     if (!r) return false;
-    going = { place, r, told: null, since: 0, done: 0 }; was = {}; signs(); document.body.classList.add('guide');
+    going = { place, r, told: null, since: 0, done: 0 }; was = {}; signs();
     const { name, kind, addr, x, z, nx, nz, street, group, spot } = place;
     shelf.set([{ name, kind, addr, x, z, nx, nz, street, group, spot }, ...shelf.get().filter(p => p.name !== name || p.addr !== addr)].slice(0, 6));
-    Nav.tick(0);
+    Nav.tick(0); change(true);
     return true;
   };
-  Nav.end = () => { going = null; Nav.guide = null; document.body.classList.remove('guide'); if (draw) draw.card(); };
+  Nav.end = () => { going = null; Nav.guide = null; if (document.body.classList.contains('guide')) change(false); if (draw) draw.card(); };
   const set = (k, v, f) => { if (was[k] !== v) { was[k] = v; f(v); } };
 
   Nav.tick = dt => {
@@ -89,12 +95,12 @@ const Nav = { guide: null }; window.Nav = Nav;
       const n = way(G.place);
       if (n) { G.r = r = Route.follow(n, P, 0); G.told = null; } else r.off = 0;
     }
-    if (r.left < 14 || (r.left < 30 && abs(P.speed) < .6)) { // there
+    if ((r.step.turn === 'end' && r.left < (abs(P.speed) < .6 ? 30 : 14)) || r.left < 5) { // there
       const s = Route.say(r.steps[r.steps.length - 1], G.place.name), at = s.indexOf(G.place.name) === 0 ? s.slice(G.place.name.length).replace(/^ is /, '').trim() : '';
       O.toast(G.place.name, at ? at[0].toUpperCase() + at.slice(1) : 'You are there'); O.play('there'); G.done = 5; Nav.guide = null;
-      document.body.classList.remove('guide'); return;
+      change(false); return;
     }
-    const q = r.step, m = max(0, q.at - r.at), end = q.turn === 'end', far = q.first ? 'Now' : Route.far(m), v = max(4, abs(P.speed));
+    const q = r.step, m = max(0, q.at - r.at), end = q.turn === 'end', far = q.first || (!end && m < 9) ? 'Now' : Route.far(m), v = max(4, abs(P.speed));
     if (G.told !== q && !q.first && m < max(38, v * 6.5) && r.off === 0) { G.told = q; if (!end) O.play('soon'); } // one soft tone, some six seconds before
     const name = end ? G.place.name : q.turn === 'U' ? 'Turn round' : short(q.name), after = r.steps[r.steps.indexOf(q) + 1], then = after && after.turn !== 'end' && after.at - q.at < 70 && m < 160 ? after.turn : '';
     Nav.guide = { turn: q.turn, far, name, right: q.right };
@@ -107,7 +113,7 @@ const Nav = { guide: null }; window.Nav = Nav;
     set('time', clock(r.secs), t => badge.querySelector('b').textContent = t);
     set('left', Route.far(r.left), t => badge.querySelector('i').textContent = t);
   };
-  const short = s => s.replace(/ Junior St$/, ' St').replace(/^The Embarcadero$/, 'Embarcadero');
+  const short = s => s.replace(/ Junior St$/, ' St');
   // the lanes side by side, those that are right for the turn in full ink
   function row(v) {
     const e = plate.querySelector('.row'); e.hidden = !v; if (!v) return;
@@ -119,9 +125,10 @@ const Nav = { guide: null }; window.Nav = Nav;
   Nav.mini = (g, { x0, z0, s, w }) => {
     if (!going || going.done) return;
     const r = going.r, P = r.pts, X = p => (p[0] - x0) * s, Z = p => (p[1] - z0) * s;
+    { const [a, b] = at(r); g.beginPath(); g.moveTo((a - x0) * s, (b - z0) * s); for (let i = r.i; i >= 0 && r.at - r.s[i] < 90; i--) g.lineTo(X(P[i]), Z(P[i])); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = HOT + '40'; g.lineWidth = w * s; g.stroke(); } // what lies behind fades
     g.beginPath(); let len = 0; const [a, b] = at(r); g.moveTo((a - x0) * s, (b - z0) * s);
     for (let i = r.i + 1; i < P.length && len < 420; i++) { g.lineTo(X(P[i]), Z(P[i])); len = r.s[i] - r.at; }
-    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = w * 1.6 * s; g.stroke(); g.strokeStyle = HOT; g.lineWidth = w * s; g.stroke();
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = (w + 1.6) * s; g.stroke(); g.strokeStyle = HOT; g.lineWidth = w * s; g.stroke();
     const e = P[P.length - 1]; g.beginPath(); g.arc(X(e), Z(e), w * 1.15 * s, 0, 7); g.fillStyle = PAPER; g.fill(); g.lineWidth = w * .75 * s; g.stroke();
   };
   // On the rim of the small map: where the goal lies while it is outside the picture. And the mark that says the map can be opened. n: size, my: height of the car, k: picture points a metre
@@ -208,13 +215,18 @@ const Nav = { guide: null }; window.Nav = Nav;
       const r = box.getBoundingClientRect(); W = round(r.width); H = round(r.height); dpr = min(3, devicePixelRatio || 1); const tall = H > W, long = play[1] - play[0] + 60, wide_ = play[3] - play[2] + 60;
       B = tall ? -PI / 2 : 0; K0 = min((tall ? H : W) / long, (tall ? W : H) / wide_); // the whole map
       top.width = W * dpr; top.height = H * dpr; land.width = round(W * (1 + 2 * MARGIN) * dpr); land.height = round(H * (1 + 2 * MARGIN) * dpr); land.style.width = W * (1 + 2 * MARGIN) + 'px'; land.style.height = H * (1 + 2 * MARGIN) + 'px';
-      V.ax = W / 2; V.ay = H / 2; drawn = null; labels = null; room = null;
+      V.ax = W / 2; V.ay = H / 2; drawn = null; labels = null; room = lids = null;
     }
     // Room that bars and cards leave free, so that a place is never shown underneath them
     const free = () => { const a = [0, 0, W, H], b = box.getBoundingClientRect(); for (const e of [$('.side'), card]) { if (e.hidden || !e.offsetHeight) continue; const r = e.getBoundingClientRect(); if (r.width > W * .7) { if (r.top - b.top < H / 2) a[1] = max(a[1], min(r.bottom - b.top, H * .4)); else a[3] = min(a[3], r.top - b.top); } else a[0] = max(a[0], r.right - b.left); } return a; };
 
     // The edge of the map may come as far as SLACK pixels into the free part of the screen, no further
-    const SLACK = 110; let room = null;
+    const SLACK = 110; let room = null, lids = null;
+    const shut = () => { // the bars and cards that lie on the map
+      if (lids && room) return lids; const o = box.getBoundingClientRect(); lids = [];
+      for (const e of [$('.find'), $('.shut'), ...kinds.children, hits, card, here]) { if (e.hidden || !e.offsetHeight) continue; const q = e.getBoundingClientRect(); lids.push([q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]); }
+      room = room || free(); return lids;
+    };
     function clampView() {
       V.k = clamp(V.k, K0 * .5, K1); if (V.r !== B || fly || grow) return;
       const [a, b, c, d] = room = room || free(), [x, z] = under(W / 2, H / 2), u = tx(x, z), v = tz(x, z), P = [[play[0], play[2]], [play[1], play[3]]], U = P.map(p => tx(...p)), Z = P.map(p => tz(...p));
@@ -232,8 +244,10 @@ const Nav = { guide: null }; window.Nav = Nav;
       g.lineJoin = 'round'; g.strokeStyle = C.rail; if (v.k > 1.4) { g.lineWidth = max(.16, px * .8); g.stroke(S.rail); }
       fill(S.house, C.house, 'evenodd'); if (v.k > 1.1) { g.lineWidth = px * .8; g.strokeStyle = C.edge; g.stroke(S.house); } fill(S.pool, C.water);
       g.lineCap = 'butt'; for (const [m, p] of S.free) { g.globalAlpha = .34; g.strokeStyle = C.free; g.lineWidth = m; g.stroke(p); g.globalAlpha = 1; }
-      // past the edge the game's world ends: dim, behind a thin line of the colour the wall has there
-      const F = 4000, P = new Path2D(); P.rect(-F, -F, 2 * F, 2 * F); P.rect(play[0], play[2], play[1] - play[0], play[3] - play[2]); g.globalAlpha = .8; fill(P, C.beyond, 'evenodd'); g.globalAlpha = 1; g.strokeStyle = C.wall; g.lineWidth = 1.5 * px; g.strokeRect(play[0], play[2], play[1] - play[0], play[3] - play[2]);
+      // past the edge the game's world ends: the city sinks into the dark within a hundred metres
+      const F = 6000, [x0, x1, z0, z1] = play; g.fillStyle = C.beyond;
+      for (let i = 0; i < 12; i++) { const e = i * 8, P = new Path2D(); P.rect(-F, -F, 2 * F, 2 * F); P.rect(x0 - e, z0 - e, x1 - x0 + 2 * e, z1 - z0 + 2 * e); g.globalAlpha = i === 11 ? 1 : .24; g.fill(P, 'evenodd'); }
+      g.globalAlpha = 1;
       drawn = { ...v }; land.style.transformOrigin = '0 0';
     }
     function placeLand() { // the picture as it was drawn, moved to where it belongs now. Says whether it still covers the screen and is sharp enough
@@ -246,31 +260,46 @@ const Nav = { guide: null }; window.Nav = Nav;
     const FONT = (w, s) => `${w} ${s}px Barlow,system-ui,sans-serif`, wide = new Map(), width = (t, w, s) => { const key = w + '|' + s + '|' + t; let v = wide.get(key); if (v === undefined) { T.font = FONT(w, s); wide.set(key, v = T.measureText(t).width); } return v; };
     const tx = (x, z) => x * cos(B) - z * sin(B), tz = (x, z) => x * sin(B) + z * cos(B); // the map as it lies on the screen
     function layout() {
-      const k = V.k, taken = [], boxes = new Map(), cell = 80, o = { k, streets: [], pins: [], arrows: [], group, chosen, n: list ? list.length : 0 };
+      const k = V.k, taken = [], boxes = new Map(), cell = 80, o = { k, streets: [], pins: [], arrows: [], group, chosen, n: list ? list.length : 0, way: shownWay };
+      const line = new Map(); // the way itself: names keep off it
       const hit = b => { for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) for (const q of boxes.get(i + ',' + j) || []) if (q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]) return true; return false; };
       const take = b => { taken.push(b); for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) { const c = i + ',' + j; boxes.has(c) ? boxes.get(c).push(b) : boxes.set(c, [b]); } };
       const pin = (p, size, text) => { // a place with its name to the right, left, below or above of it; the name is left out where there is no room
-        const x = tx(p.x, p.z) * k, z = tz(p.x, p.z) * k, r = size / 2, b = [x - r, z - r, x + r, z + r]; if (hit(b) && p !== chosen) return false; let at = '';
-        if (text) { const w = width(text, 600, 13) + 4; for (const [s, q] of [['r', [x + r + 3, z - 8, x + r + 3 + w, z + 8]], ['l', [x - r - 3 - w, z - 8, x - r - 3, z + 8]], ['d', [x - w / 2, z + r + 1, x + w / 2, z + r + 17]], ['u', [x - w / 2, z - r - 17, x + w / 2, z - r - 1]]]) if (!hit(q)) { at = s; take(q); break; } }
+        const x = tx(p.x, p.z) * k, z = tz(p.x, p.z) * k, r = size / 2, b = [x - r, z - r, x + r, z + r]; if (hit(b) || onWay(b)) return false; let at = '';
+        if (text) { const w = width(text, 600, 13) + 4; for (const [s, q] of [['r', [x + r + 3, z - 8, x + r + 3 + w, z + 8]], ['l', [x - r - 3 - w, z - 8, x - r - 3, z + 8]], ['d', [x - w / 2, z + r + 1, x + w / 2, z + r + 17]], ['u', [x - w / 2, z - r - 17, x + w / 2, z - r - 1]]]) if (!hit(q) && !onWay(q)) { at = s; take(q); break; } }
         take(b); o.pins.push({ p, size, text: at ? text : '', at }); return true;
       };
-      if (chosen) pin(chosen, 24, '');
-      const shown = list ? list.filter(p => p !== chosen && (!p.house || p.house[0] === p.name)) : [], label = p => p.house && p.house.length > 1 ? `${p.name} +${p.house.length - 1}` : p.name;
+      const onWay = b => { for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) for (const [x, y] of line.get(i + ',' + j) || []) if (x > b[0] - 5 && x < b[2] + 5 && y > b[1] - 5 && y < b[3] + 5) return true; return false; };
+      const way_ = shownWay || (going && !going.done && going.r), aim = chosen || (going && !going.done && going.place), car = O.car();
+      if (way_) for (let s = 0, i = 0; s < way_.len; s += 7 / k) { while (i + 2 < way_.pts.length && way_.s[i + 1] < s) i++; const p = way_.pts[i], q = way_.pts[i + 1], t = min(1, (s - way_.s[i]) / (way_.s[i + 1] - way_.s[i] || 1)), x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, X = tx(x, z) * k, Y = tz(x, z) * k, c = Math.floor(X / cell) + ',' + Math.floor(Y / cell); line.has(c) ? line.get(c).push([X, Y]) : line.set(c, [[X, Y]]); }
+      { const X = tx(car.x, car.z) * k, Y = tz(car.x, car.z) * k; take([X - 17, Y - 17, X + 17, Y + 17]); }
+      if (aim) { const X = tx(aim.x, aim.z) * k, Y = tz(aim.x, aim.z) * k, w = width(aim.name, 600, 15) / 2 + 5; take([X - 13, Y - 13, X + 13, Y + 13]); take([X - w, Y - 34, X + w, Y - 13]); }
+      const shown = list ? list.filter(p => p !== chosen && (!p.house || p.house[0] === p.name) && !(aim && p.key === aim.key)) : [], label = p => p.house && p.house.length > 1 ? `${p.name} +${p.house.length - 1}` : p.name;
       for (const p of shown) if (p.big === 3 && (!group || p.group === group)) pin(p, 22, p.name);
       // names of streets, in the middle of blocks: halves, quarters, eighths of each street as long as there is room between them
       for (const s of S.streets) {
         const size = s.main ? 14 : 12.5, w = width(s.name, 600, size), L_ = s.len * k; if (L_ < w * 1.15 || (!s.main && k < 1.15)) continue; const gap = max(w + 150, 280), spots = [];
         for (let n = 1; n <= 16 && L_ / n > gap * .72; n *= 2) for (let i = 0; i < n; i++) spots.push((i + .5) / n);
-        const put = []; for (const f of spots) { const d = f * s.len; if (put.some(e => abs(e - d) * k < gap)) continue; const m = along(s.p, d), c = abs(cos(m[2] + B)), hx = (w / 2 + 4) * c + 9 * (1 - c), hz = (w / 2 + 4) * (1 - c) + 9 * c, mx = tx(m[0], m[1]) * k, mz = tz(m[0], m[1]) * k, b = [mx - hx, mz - hz, mx + hx, mz + hz]; if (hit(b) || m[0] < play[0] || m[0] > play[1] || m[1] < play[2] || m[1] > play[3]) continue; put.push(d); take(b); o.streets.push(curved(s, d, w, size)); }
+        const put = [];
+        for (const f of spots) {
+          const d = f * s.len; if (put.some(e => abs(e - d) * k < gap)) continue;
+          const m = along(s.p, d), a = m[2] + B, c = abs(cos(a)), hx = (w / 2 + 4) * c + 9 * (1 - c), hz = (w / 2 + 4) * (1 - c) + 9 * c, mx = tx(m[0], m[1]) * k, mz = tz(m[0], m[1]) * k;
+          if (m[0] < play[0] || m[0] > play[1] || m[1] < play[2] || m[1] > play[3]) continue;
+          for (const off of [0, size + 3, -size - 3]) { // on the street, or beside the way that runs along it
+            const name = curved(s, d, w, size, off), n = name.a, X = mx - sin(n + B) * off, Y = mz + cos(n + B) * off, b = [X - hx, Y - hz, X + hx, Y + hz];
+            if (hit(b) || onWay(b)) continue;
+            put.push(d); take(b); o.streets.push(name); break;
+          }
+        }
       }
       if (net && k > 1.5) for (const [x, z, yaw] of oneway(k)) { const u = tx(x, z) * k, v = tz(x, z) * k, b = [u - 8, v - 8, u + 8, v + 8]; if (!hit(b)) { take(b); o.arrows.push([x, z, yaw]); } }
       const least = group ? 0 : k > 4.2 ? 0 : k > 2.1 ? 1 : k > 1.05 ? 2 : 3, rest = shown.filter(p => (p.big !== 3 || (group && p.group !== group)) && (group ? p.group === group : p.big >= least)).sort((a, b) => b.big - a.big || (a.group === 'Offices') - (b.group === 'Offices'));
       for (const p of rest) pin(p, p.big > 1 || group || k > 6 ? 20 : 11, label(p));
       return o;
     }
-    function curved(s, d, w, size) { // a name along its street, to be read from the left or upwards: in one piece where that is straight, letter by letter where it bends
+    function curved(s, d, w, size, off = 0) { // a name along its street, to be read from the left or upwards: in one piece where that is straight, letter by letter where it bends
       const half = w / 2 / V.k, m = along(s.p, d), t = m[2] + B, back = cos(t) < -.05 || (cos(t) < .05 && sin(t) > 0) ? -1 : 1, spot_ = u => along(s.p, clamp(d + u * back, 0, s.len));
-      const a = spot_(-half), b = spot_(half), o = { name: s.name, size, x: m[0], z: m[1], a: atan2(b[1] - a[1], b[0] - a[0]) };
+      const a = spot_(-half), b = spot_(half), o = { name: s.name, size, w, off, x: m[0], z: m[1], a: atan2(b[1] - a[1], b[0] - a[0]) };
       if (abs(sin(a[2] - b[2])) < .06) return o;
       o.letters = []; let u = -half; for (const c of s.name) { const l = width(c, 600, size) / V.k, q = spot_(u + l / 2); o.letters.push([c, q[0], q[1], q[2] + (back < 0 ? PI : 0)]); u += l; }
       return o;
@@ -283,18 +312,21 @@ const Nav = { guide: null }; window.Nav = Nav;
     // ---------- the upper picture
     function drawTop(fade = 1) {
       const g = T; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = g.lineCap = 'round'; const seen = (x, y, m = 90) => x > -m && x < W + m && y > -m && y < H + m, car = O.car();
-      if (!labels || abs(Math.log(V.k / labels.k)) > .16 || (!moving && !fly && labels.k !== V.k) || labels.group !== group || labels.chosen !== chosen || labels.n !== (list ? list.length : 0)) if (!grow) labels = layout();
-      const r = shownWay || (going && !going.done && going.r); if (r) { const from = r === shownWay ? 0 : r.i + 1; g.beginPath(); const [a, b] = r === shownWay ? r.pts[0] : at(r); g.moveTo(sx(a, b), sy(a, b)); for (let i = from; i < r.pts.length; i++) g.lineTo(sx(...r.pts[i]), sy(...r.pts[i])); const w = clamp(3.4 * V.k, 5, 9); g.strokeStyle = INK; g.lineWidth = w + 4; g.stroke(); g.strokeStyle = HOT; g.lineWidth = w; g.stroke(); const e = r.pts[r.pts.length - 1], p = chosen || (going && going.place); if (p) { g.setLineDash([1, 7]); g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(sx(...e), sy(...e)); g.lineTo(sx(p.x, p.z), sy(p.x, p.z)); if (hypot(e[0] - p.x, e[1] - p.z) * V.k > 14) g.stroke(); g.setLineDash([]); } }
+      if (!labels || abs(Math.log(V.k / labels.k)) > .16 || (!moving && !fly && labels.k !== V.k) || labels.group !== group || labels.chosen !== chosen || labels.way !== shownWay || labels.n !== (list ? list.length : 0)) if (!grow) labels = layout();
+      const r = shownWay || (going && !going.done && going.r); if (r) { const w = clamp(3.2 * V.k, 4.5, 8), stroke = (from, a) => { g.beginPath(); from.forEach((p, i) => i ? g.lineTo(sx(...p), sy(...p)) : g.moveTo(sx(...p), sy(...p))); g.globalAlpha = a; g.strokeStyle = INK; g.lineWidth = w + 2; g.stroke(); g.strokeStyle = HOT; g.lineWidth = w; g.stroke(); g.globalAlpha = 1; };
+        if (r === shownWay) stroke(r.pts, 1); else { const h = at(r); if (r.i > 0) stroke([...r.pts.slice(0, r.i + 1), h], .28); stroke([h, ...r.pts.slice(r.i + 1)], 1); } const e = r.pts[r.pts.length - 1], p = chosen || (going && going.place); if (p) { g.setLineDash([1, 7]); g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(sx(...e), sy(...e)); g.lineTo(sx(p.x, p.z), sy(p.x, p.z)); if (hypot(e[0] - p.x, e[1] - p.z) * V.k > 14) g.stroke(); g.setLineDash([]); } }
+      const F = shut(), clear = (x, y, hw, hh) => { let m = 1; for (const q of F) { const dx = max(q[0] - x - hw, x - hw - q[2]), dy = max(q[1] - y - hh, y - hh - q[3]); m = min(m, max(dx, dy) / 14); } return clamp(m, 0, 1) * fade; }; // names fade before they get under a bar or a card
       g.globalAlpha = fade; if (labels && fade > 0) {
-        for (const [x, z, yaw] of labels.arrows) { const X = sx(x, z), Y = sy(x, z); if (!seen(X, Y, 10)) continue; g.save(); g.translate(X, Y); g.rotate(V.r - yaw); g.strokeStyle = '#d5dde1'; g.globalAlpha = fade * .8; g.lineWidth = 1.7; g.beginPath(); g.moveTo(0, 6); g.lineTo(0, -6); g.moveTo(-3.5, -2.5); g.lineTo(0, -6); g.lineTo(3.5, -2.5); g.stroke(); g.restore(); }
-        g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (const s of labels.streets) { const X = sx(s.x, s.z), Y = sy(s.x, s.z); if (!seen(X, Y, 120)) continue; g.font = FONT(600, s.size); g.strokeStyle = C.halo; g.fillStyle = C.name; g.lineWidth = 3.4; const dy = s.size * .34; if (!s.letters) { g.save(); g.translate(X, Y); g.rotate(s.a + V.r); g.strokeText(s.name, 0, dy); g.fillText(s.name, 0, dy); g.restore(); continue; } for (const pass of [0, 1]) for (const [c, x, z, a] of s.letters) { g.save(); g.translate(sx(x, z), sy(x, z)); g.rotate(a + V.r); pass ? g.fillText(c, 0, dy) : g.strokeText(c, 0, dy); g.restore(); } }
-        for (const q of labels.pins) { if (q.p === chosen) continue; const X = sx(q.p.x, q.p.z), Y = sy(q.p.x, q.p.z); if (!seen(X, Y, 200)) continue; const c = TONE[q.p.group] || PAPER, R = q.size / 2; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fillStyle = q.size > 12 ? '#1d2529' : c; g.fill(); g.strokeStyle = q.size > 12 ? c : INK; g.lineWidth = q.size > 12 ? 1.3 : 2; g.stroke(); if (q.size > 12 && sign[q.p.group]) { const f = q.size / 24 * .74; g.save(); g.translate(X - 12 * f, Y - 12 * f); g.scale(f, f); g.strokeStyle = c; g.lineWidth = 1.9 / f * .8; g.stroke(sign[q.p.group]); g.restore(); }
+        for (const [x, z, yaw] of labels.arrows) { const X = sx(x, z), Y = sy(x, z); if (!seen(X, Y, 10)) continue; const f = clear(X, Y, 7, 7); if (!f) continue; g.save(); g.translate(X, Y); g.rotate(V.r - yaw); g.strokeStyle = '#d5dde1'; g.globalAlpha = f * .8; g.lineWidth = 1.7; g.beginPath(); g.moveTo(0, 6); g.lineTo(0, -6); g.moveTo(-3.5, -2.5); g.lineTo(0, -6); g.lineTo(3.5, -2.5); g.stroke(); g.restore(); }
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (const s of labels.streets) { const X = sx(s.x, s.z), Y = sy(s.x, s.z); if (!seen(X, Y, 120)) continue; { const c = abs(cos(s.a + V.r)), l = s.w / 2; g.globalAlpha = clear(X, Y, l * c + 8 * (1 - c), l * (1 - c) + 8 * c); } if (!g.globalAlpha) continue; g.font = FONT(600, s.size); g.strokeStyle = C.halo; g.fillStyle = C.name; g.lineWidth = 3.4; const dy = s.size * .34 + s.off; if (!s.letters) { g.save(); g.translate(X, Y); g.rotate(s.a + V.r); g.strokeText(s.name, 0, dy); g.fillText(s.name, 0, dy); g.restore(); continue; } for (const pass of [0, 1]) for (const [c, x, z, a] of s.letters) { g.save(); g.translate(sx(x, z), sy(x, z)); g.rotate(a + V.r); pass ? g.fillText(c, 0, dy) : g.strokeText(c, 0, dy); g.restore(); } }
+        for (const q of labels.pins) { if (q.p === chosen) continue; const X = sx(q.p.x, q.p.z), Y = sy(q.p.x, q.p.z); if (!seen(X, Y, 200)) continue; const c = TONE[q.p.group] || PAPER, R = q.size / 2, w_ = q.text ? width(q.text, 600, 13) + 5 : 0; g.globalAlpha = clear(X + (q.at === 'r' ? w_ / 2 : q.at === 'l' ? -w_ / 2 : 0), Y + (q.at === 'd' ? 8 : q.at === 'u' ? -8 : 0), q.at === 'd' || q.at === 'u' ? w_ / 2 : R + w_ / 2, q.at === 'd' || q.at === 'u' ? R + 8 : R); if (!g.globalAlpha) continue; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fillStyle = q.size > 12 ? '#1d2529' : c; g.fill(); g.strokeStyle = q.size > 12 ? c : INK; g.lineWidth = q.size > 12 ? 1.3 : 2; g.stroke(); if (q.size > 12 && sign[q.p.group]) { const f = q.size / 24 * .74; g.save(); g.translate(X - 12 * f, Y - 12 * f); g.scale(f, f); g.strokeStyle = c; g.lineWidth = 1.9 / f * .8; g.stroke(sign[q.p.group]); g.restore(); }
           if (q.text) { g.font = FONT(600, 13); const w = q.at === 'r' ? [X + R + 5, Y + 4.5, 'left'] : q.at === 'l' ? [X - R - 5, Y + 4.5, 'right'] : q.at === 'd' ? [X, Y + R + 13, 'center'] : [X, Y - R - 5, 'center']; g.textAlign = w[2]; g.strokeStyle = C.halo; g.lineWidth = 3.4; g.strokeText(q.text, w[0], w[1]); g.fillStyle = c; g.fillText(q.text, w[0], w[1]); g.textAlign = 'center'; } }
       } g.globalAlpha = 1;
       const goal = chosen || (going && !going.done && going.place); if (goal) { const X = sx(goal.x, goal.z), Y = sy(goal.x, goal.z); g.beginPath(); g.arc(X, Y, 11, 0, 7); g.fillStyle = HOT; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); g.beginPath(); g.arc(X, Y, 4.2, 0, 7); g.fillStyle = PAPER; g.fill(); const t = goal.name, w = width(t, 600, 15) / 2 + 10, tx_ = X > -w && X < W + w ? clamp(X, w + (room ? room[0] : 0), max(w, W - w)) : X; g.font = FONT(600, 15); g.textAlign = 'center'; g.strokeStyle = C.halo; g.lineWidth = 4.5; g.strokeText(t, tx_, Y - 18); g.fillStyle = PAPER; g.fillText(t, tx_, Y - 18); }
       { const X = sx(car.x, car.z), Y = sy(car.x, car.z), u = 1.15; g.save(); g.translate(X, Y); g.beginPath(); g.arc(0, 0, 19, 0, 7); g.fillStyle = '#f7f7f32e'; g.fill(); g.rotate(-car.yaw + V.r); g.beginPath(); g.moveTo(0, -10 * u); g.lineTo(7.2 * u, 8 * u); g.lineTo(0, 4 * u); g.lineTo(-7.2 * u, 8 * u); g.closePath(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore(); }
     }
 
+    const BIG = Places.known;
     // ---------- one picture
     let glide = null;
     function paint(t) {
@@ -317,7 +349,7 @@ const Nav = { guide: null }; window.Nav = Nav;
     });
     top.addEventListener('pointermove', e => {
       const was_ = fingers.get(e.pointerId); if (!was_ || grow) return; const p = spot(e);
-      if (fingers.size === 1) { const dx = p[0] - was_[0], dy = p[1] - was_[1]; start.far = max(start.far, hypot(p[0] - start.p[0], p[1] - start.p[1])); fingers.set(e.pointerId, p); if (start.far < 7) return; shift(dx, dy); const d = max(1, e.timeStamp - vel.t) / 1000, f = min(1, d / .04); vel.x += (dx / d - vel.x) * f; vel.y += (dy / d - vel.y) * f; vel.t = e.timeStamp; }
+      if (fingers.size === 1) { const dx = p[0] - was_[0], dy = p[1] - was_[1]; start.far = max(start.far, hypot(p[0] - start.p[0], p[1] - start.p[1])); fingers.set(e.pointerId, p); if (start.far < 7) return; if (fresh) { fresh = false; if (!chosen) drawCard(); } shift(dx, dy); const d = max(1, e.timeStamp - vel.t) / 1000, f = min(1, d / .04); vel.x += (dx / d - vel.x) * f; vel.y += (dy / d - vel.y) * f; vel.t = e.timeStamp; }
       else if (fingers.size === 2) { const o = [...fingers].find(q => q[0] !== e.pointerId)[1], d0 = hypot(was_[0] - o[0], was_[1] - o[1]), d1 = hypot(p[0] - o[0], p[1] - o[1]); if (abs(d1 - d0) > .5 || start.far) start.far = 99; const m0 = [(was_[0] + o[0]) / 2, (was_[1] + o[1]) / 2], m1 = [(p[0] + o[0]) / 2, (p[1] + o[1]) / 2]; shift(m1[0] - m0[0], m1[1] - m0[1]); if (d0 > 20) zoomAt(m1[0], m1[1], V.k * d1 / d0); fingers.set(e.pointerId, p); }
       touch();
     });
@@ -348,7 +380,7 @@ const Nav = { guide: null }; window.Nav = Nav;
     const see = (pts, most) => { const [x, z, k] = frameOf(pts, most); to(x, z, k, 460); };
     const line2 = p => [p.kind, p.addr].filter(Boolean).join(' · ');
     function drawCard() {
-      const G = going && !going.done, p = chosen || (G && going.place); card.hidden = !p; room = null; if (!p) return; const guided = G && (!chosen || (chosen.key && chosen.key === going.place.key) || chosen === going.place), r = guided ? going.r : shownWay; card.replaceChildren(); room = null; setTimeout(() => box.style.setProperty('--card', card.offsetHeight + 'px'));
+      const G = going && !going.done, p = chosen || (G && going.place), L_ = !p && list && fresh && hits.hidden ? quick() : []; card.hidden = !p && !L_.length; card.classList.toggle('few', !p); room = lids = null; if (!p) { card.replaceChildren(); rows('', L_, card); if (L_.length) distances(card); return; } const guided = G && (!chosen || (chosen.key && chosen.key === going.place.key) || chosen === going.place), r = guided ? going.r : shownWay; card.replaceChildren(); room = lids = null; setTimeout(() => box.style.setProperty('--card', card.offsetHeight + 'px'));
       const text = el('div', 'what', '<h2></h2><p></p>'); text.querySelector('h2').textContent = p.name; text.querySelector('p').textContent = line2(p); card.append(text);
       if (p.house && p.house.length > 1) { const h = el('p', 'house'); h.textContent = 'Also here: ' + p.house.filter(n => n !== p.name).join(', '); card.append(h); }
       if (!net) return; if (!r) { card.append(el('p', 'none', 'No way there by car from here.')); return; }
@@ -358,18 +390,20 @@ const Nav = { guide: null }; window.Nav = Nav;
     }
 
     // ---------- search and groups
-    let ask = 0; const rows = (title, L_) => { if (!L_.length) return; if (title) { const h = el('h3'); h.textContent = title; hits.append(h); } for (const p of L_) { const b = el('button', 'hit', `<span class="dot" style="color:${TONE[p.group] || PAPER}">${icon(SIGN[p.group] || 'M12 4v16M4 12h16')}</span><span class="t"><b></b><i></i></span><span class="d"></span>`); b.setAttribute('role', 'option'); b.querySelector('b').textContent = p.name; b.querySelector('i').textContent = line2(p); b.onclick = () => { find.value = ''; wipe.hidden = true; find.blur(); choose(p); }; b.far = [p, b.querySelector('.d')]; hits.append(b); } };
-    async function distances() { // the way to each one in the list, a few at a time, so that the list is there at once
-      const mine = ++ask; for (const b of [...hits.querySelectorAll('.hit')]) { if (mine !== ask || !Nav.up) return; const [p, d] = b.far, r = way(p); d.innerHTML = r ? `${Route.mins(r.time)}<i>${Route.far(r.len)}</i>` : ''; await new Promise(q => setTimeout(q)); }
+    // what most would look for, before anything is typed: the last goals, then the best known places. It goes away as soon as the map is moved
+    let fresh = true; const quick = () => { const c = O.car(), away = p => hypot(p.x - c.x, p.z - c.z) > 90, L_ = shelf.get().map(p => list.find(o => o.name === p.name && o.addr === p.addr) || p).slice(0, 2); for (const n of ['Oracle Park', 'Caltrain, 4th & King', 'South Park', "Red's Java House"]) { const p = list.find(o => o.name === n); if (p && !L_.some(q => q.name === n)) L_.push(p); } return L_.filter(away).slice(0, 3); };
+    let ask = 0; const rows = (title, L_, into = hits) => { if (!L_.length) return; if (title) { const h = el('h3'); h.textContent = title; into.append(h); } for (const p of L_) { const b = el('button', 'hit', `<span class="dot" style="color:${TONE[p.group] || PAPER}">${icon(SIGN[p.group] || 'M12 4v16M4 12h16')}</span><span class="t"><b></b><i></i></span><span class="d"></span>`); if (into === hits) b.setAttribute('role', 'option'); b.querySelector('b').textContent = p.name; b.querySelector('i').textContent = line2(p); b.onclick = () => { find.value = ''; wipe.hidden = true; find.blur(); choose(p); }; b.far = [p, b.querySelector('.d')]; into.append(b); } };
+    async function distances(from = hits) { // the way to each one in the list, a few at a time, so that the list is there at once
+      const mine = ++ask; for (const b of [...from.querySelectorAll('.hit')]) { if (mine !== ask || !Nav.up) return; const [p, d] = b.far, r = way(p); d.innerHTML = r ? `${Route.mins(r.time)}<i>${Route.far(r.len)}</i>` : ''; await new Promise(q => setTimeout(q)); }
     }
     function showList() {
       if (!list) return; const q = find.value.trim(), c = O.car(), by = L_ => L_.slice().sort((a, b) => hypot(a.x - c.x, a.z - c.z) - hypot(b.x - c.x, b.z - c.z)); wipe.hidden = !q; hits.replaceChildren(); hits.scrollTop = 0;
       if (q) { const F = Places.search(list, q, c).slice(0, 24); if (F.length) rows('', F); else hits.append(el('p', 'none', 'Nothing by that name in these blocks.')); } else if (group) rows('', by(list.filter(p => p.group === group && (!p.house || p.house[0] === p.name))).slice(0, 40)); else { rows('Recent', shelf.get().map(p => list.find(o => o.name === p.name && o.addr === p.addr) || p)); rows('Well known', by(list.filter(p => p.big > 1))); }
-      hits.hidden = false; box.classList.add('list'); card.hidden = true; room = null; distances();
+      hits.hidden = false; box.classList.add('list'); card.hidden = true; room = lids = null; distances();
     }
     for (const g of Places.GROUPS) { const b = el('button', '', `<span style="color:${TONE[g]}">${icon(SIGN[g])}</span>${g}`); b.setAttribute('aria-pressed', 'false'); b.onclick = () => { group = group === g ? '' : g; for (const o of kinds.children) o.setAttribute('aria-pressed', String(o === b && !!group)); find.value = ''; chosen = null; shownWay = null; if (group) { showList(); const L_ = list ? list.filter(p => p.group === g) : []; if (L_.length) see([...L_].map(p => [p.x, p.z]), 1.6); } else { hits.hidden = true; box.classList.remove('list'); drawCard(); } wake(); }; kinds.append(b); }
     find.addEventListener('focus', () => { chosen = null; shownWay = null; showList(); }); find.addEventListener('input', showList); find.addEventListener('blur', () => scrollTo(0, 0)); wipe.onclick = () => { find.value = ''; find.focus(); showList(); };
-    here.onclick = () => { const c = O.car(); to(c.x, c.z, max(V.k, 1.8)); }; $('.shut').onclick = () => Nav.close(); veil.onclick = () => Nav.close();
+    here.onclick = () => { fresh = true; if (!chosen) drawCard(); const c = O.car(); to(c.x, c.z, max(V.k, 1.8)); }; $('.shut').onclick = () => Nav.close(); veil.onclick = () => Nav.close();
     // a swipe down from the search bar puts the map away
     { let y0 = null; const s = $('.side'); s.addEventListener('pointerdown', e => { y0 = e.target.closest('.hits') ? null : [e.clientX, e.clientY]; }); addEventListener('pointerup', e => { if (y0 && Nav.up && e.clientY - y0[1] > 70 && e.clientY - y0[1] > 1.6 * abs(e.clientX - y0[0])) Nav.close(); y0 = null; }); }
     box.addEventListener('keydown', e => {
@@ -385,7 +419,11 @@ const Nav = { guide: null }; window.Nav = Nav;
     const between = (out, then) => { const c = O.car(), s = small(), X = sx(c.x, c.z), Y = sy(c.x, c.z); return { ...s, t0: performance.now(), ms: out ? 260 : 380, out, then, x: c.x, z: c.z, a0: s.cx, r0: Route.wrap(c.yaw - B), k1: V.k, a1: X, b1: Y, R1: hypot(max(s.cx, W - s.cx), max(s.cy, H - s.cy)) + 4 }; };
     return {
       show() {
+        const around = () => { // the car with what is well known round it
+          const c = O.car(), L_ = BIG.map(p => [p[3], p[4]]).sort((a, b) => hypot(a[0] - c.x, a[1] - c.z) - hypot(b[0] - c.x, b[1] - c.z)).slice(0, 3); [V.x, V.z, V.k] = frameOf([[c.x, c.z], ...L_], 2.2); V.k = max(V.k, .7);
+        };
         box.hidden = false; veil.hidden = false; O.hold(true); document.getElementById('ui').inert = true; document.body.classList.add('atlas'); fit(); const c = O.car(); chosen = null; shownWay = null; hits.hidden = true; box.classList.remove('list'); find.value = ''; group = ''; for (const o of kinds.children) o.setAttribute('aria-pressed', 'false'); drawCard(); V.r = B; V.x = c.x; V.z = c.z; V.k = clamp(min(W, H) / 330, 1.15, 2.4);
+        fresh = true; around();
         if (going && !going.done) [V.x, V.z, V.k] = frameOf([[c.x, c.z], ...going.r.pts.slice(going.r.i)], 2.4);
         clampView(); const v = under(W / 2, H / 2); V.x = v[0]; V.z = v[1];
         labels = null; drawLand(); labels = layout(); const end = { x: V.x, z: V.z }; if (still()) { box.style.clipPath = ''; box.style.setProperty('--in', 1); } else grow = between(false, () => { V.x = end.x; V.z = end.z; V.ax = W / 2; V.ay = H / 2; V.r = B; box.style.clipPath = ''; box.style.setProperty('--in', 1); touch(); }); top.focus({ preventScroll: true }); wake();
@@ -394,7 +432,7 @@ const Nav = { guide: null }; window.Nav = Nav;
         if (grow && grow.out) return; find.blur(); fly = glide = null; const end = () => { Nav.up = false; box.hidden = true; veil.hidden = true; box.style.clipPath = ''; land.width = land.height = top.width = top.height = 1; drawn = null; document.getElementById('ui').inert = false; document.body.classList.remove('atlas'); document.getElementById('map').focus({ preventScroll: true }); O.hold(false); if (then) then(); }; document.body.classList.add('leaving'); setTimeout(() => document.body.classList.remove('leaving'), 300); if (still()) return end();
         const X = sx(O.car().x, O.car().z), Y = sy(O.car().x, O.car().z), g = between(true, end); if (X < -W || X > 2 * W || Y < -H || Y > 2 * H) { g.a0 = X; g.b0 = Y; g.k0 = V.k; g.r0 = 0; } grow = g; wake();
       },
-      lists() { labels = null; if (document.activeElement === find || group) showList(); drawCard(); wake(); },
+      lists() { labels = null; room = lids = null; if (document.activeElement === find || group) showList(); drawCard(); wake(); },
       card() { if (Nav.up) { drawCard(); wake(); } },
       view: V, choose, drop, paint: () => paint(performance.now()), get labels() { return labels; }, see, // for the tests
     };
@@ -404,7 +442,7 @@ const Nav = { guide: null }; window.Nav = Nav;
   // ================================================================ looks
   const DRIVE = `
 #turn,#eta{display:none}.guide #turn{display:block}.guide #eta{display:flex}.guide #street{display:none}
-#turn{position:relative;max-width:calc(100vw - var(--l) - var(--r) - var(--map) - 14px);background:${PAPER};color:${INK};border-radius:14px;padding:9px 15px 9px 9px;pointer-events:none}
+#turn{position:relative;max-width:calc(100vw - var(--l) - var(--r) - var(--map) - 14px);background:${PAPER};color:${INK};border-radius:14px;box-shadow:0 1px 9px #0c10122e;padding:9px 15px 9px 9px;pointer-events:none}
 #turn svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;display:block}#turn .now{display:flex;align-items:center;gap:9px}#turn .now>div{min-width:0}#turn .arrow svg{width:46px;height:46px}#turn b{font-weight:600;font-size:27px;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #turn i{display:block;font-style:normal;font-weight:600;font-size:17px;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#turn .then{display:inline-flex;align-items:center;gap:2px;margin-left:9px;font-weight:600;font-size:15px;line-height:1;opacity:.6;white-space:nowrap}#turn .then[hidden]{display:none}#turn .then svg{width:19px;height:19px}
 /* the lanes have a sign of their own, so that the buttons below the first one never move */
@@ -412,6 +450,7 @@ const Nav = { guide: null }; window.Nav = Nav;
 #eta{position:absolute;right:var(--r);top:calc(var(--t) + var(--map) + 11px);width:var(--map);height:46px;border-radius:23px;background:var(--glass);align-items:center;padding-left:15px;justify-content:space-between}
 #eta b{display:block;font-weight:600;font-size:18px;line-height:1.05;font-variant-numeric:tabular-nums}#eta i{display:block;font-style:normal;font-size:14px;line-height:1.15;color:#dfe5e8;white-space:nowrap;font-variant-numeric:tabular-nums}#eta button{width:46px;height:46px;display:grid;place-items:center;border-radius:23px;flex:none}#eta button:active{background:#fff;color:${INK}}#eta svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round}
 .guide #toast{top:calc(var(--t) + var(--map) + 72px)}
+@media (orientation:portrait){.hurt #turn .row{top:calc(100% + 122px)}}/* the Repair key has its place there */
 @media (orientation:portrait) and (max-width:374px){#turn .arrow svg{width:38px;height:38px}#turn b{font-size:23px}#turn i{font-size:15.500px}#turn{padding:8px 11px 9px 7px}#eta{padding-left:12px}}
 @media (orientation:landscape){#turn .row{left:calc(100% + 9px);top:0}#eta{top:var(--t);right:calc(var(--r) + var(--map) + 14px);width:122px}.guide #toast{top:calc(var(--t) + 92px)}#left{max-width:calc(50vw - 120px)}}
 @media (orientation:landscape) and (min-height:700px){#turn .arrow svg{width:58px;height:58px}#turn b{font-size:34px}#turn i{font-size:21px}#eta{width:138px}}`;
@@ -436,6 +475,8 @@ const Nav = { guide: null }; window.Nav = Nav;
 #atlas .hit .dot{width:34px;height:34px;border-radius:17px;background:#ffffff12;display:grid;place-items:center;flex:none}#atlas .hit .t{flex:1;min-width:0}#atlas .hit b{display:block;font-weight:600;font-size:17px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#atlas .hit i{display:block;font-style:normal;font-size:14.500px;line-height:1.25;color:#b4bec4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#atlas .hit .d{text-align:right;font-weight:600;font-size:15px;line-height:1.2;min-width:50px;font-variant-numeric:tabular-nums;white-space:nowrap}#atlas .hit .d i{font-weight:500}
 #atlas .none{margin:12px 17px;font-size:16px;color:#c3ccd2}
 #atlas .card{position:absolute;left:var(--l);right:var(--r);bottom:calc(var(--b) + 6px);border-radius:22px;background:#12171a;box-shadow:0 6px 30px #0007;padding:16px 16px 16px 19px;max-width:520px;margin:0 auto}#atlas .card[hidden]{display:none}
+#atlas .card.few{padding:7px 0}#atlas .card .hit{min-height:54px}
+#atlas::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:calc(var(--t) + 120px);background:linear-gradient(#12171ad9,#12171a99 55%,#12171a00);opacity:var(--in);pointer-events:none}#atlas .side,#atlas .card,#atlas .here,#atlas .thanks{z-index:2}
 #atlas h2{margin:0;font-size:22px;font-weight:600;line-height:1.15;text-wrap:balance}#atlas .what p{margin:3px 0 0;font-size:16px;color:#c3ccd2;line-height:1.3}#atlas .house{margin:6px 0 0;font-size:14.500px;line-height:1.35;color:#a9b3b9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #atlas .do{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:13px}#atlas .do p{margin:0;font-size:15px;line-height:1.3;color:#c3ccd2;text-wrap:balance}#atlas .facts b{color:#fff;font-size:19px;font-weight:600;margin-right:8px}#atlas .facts b,#atlas .facts span{white-space:nowrap}
 #atlas .go{height:50px;padding:0 21px;border-radius:25px;background:${HOT};color:${INK};font-weight:600;font-size:17px;white-space:nowrap;flex:none}#atlas .go:active{background:#fff}#atlas .go.end{background:#ffffff24;color:#fff}

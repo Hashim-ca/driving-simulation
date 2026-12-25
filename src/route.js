@@ -320,8 +320,9 @@ const Route = {}; if (typeof window !== 'undefined') window.Route = Route;
       if (v.exit) {
         const e = v.exit; along(w, c.s, max(c.s, e.at));
         const quiet = e.turn === 'S' || (w.name === e.to.name && w.alley);
-        if (!quiet) steps.push({ turn: e.turn, at: len, name: e.to.name, lanes: lanes(w, e), way: w });
-        for (const p of e.pts) put(p[0], p[1], 5); time += e.time; T[T.length - 1] = time;
+        if (!quiet) steps.push({ turn: e.turn, at: len, till: len, name: e.to.name, lanes: lanes(w, e), way: w });
+        for (const p of e.pts) put(p[0], p[1], 5); if (!quiet) { const q = steps[steps.length - 1]; q.till += (len - q.at) * .6; } // said until the car is well round the corner
+        time += e.time; T[T.length - 1] = time;
       } else if (v.change) { // over to the next lane, in a long easy curve
         const o = next.w; for (let k = 0; k <= 10; k++) { const t = k / 10, q = t * t * (3 - 2 * t); w.path.at(c.s + CHANGE * t, tmp); const s = next.s - CHANGE * (1 - t), b = o.path.at(max(0, s), [0, 0, 0]); put(tmp[0] + (b[0] - tmp[0]) * q, tmp[1] + (b[1] - tmp[1]) * q, w.speed); }
       } else { along(w, c.s, v.round); if (steps.length || len > 25) steps.push({ turn: 'U', at: len, name: w.name }); else steps.unshift({ turn: 'U', at: len, name: w.name, first: true }); time += 6; }
@@ -363,7 +364,7 @@ const Route = {}; if (typeof window !== 'undefined') window.Route = Route;
     r.off = far || wrong ? r.off + dt * (b > 14 ? 2 : 1) : 0;
     const i = r.i, l = S[i + 1] - S[i] || 1;
     r.left = r.len - w; r.secs = r.time - (r.T[i] + (r.T[i + 1] - r.T[i]) * (w - S[i]) / l);
-    r.step = r.steps.find(q => q.at > w + 1 || q.turn === 'end' || (q.first && abs(wrap(yaw - car.yaw)) > .8));
+    r.step = r.steps.find(q => (q.till || q.at) > w + 1 || q.turn === 'end' || (q.first && abs(wrap(yaw - car.yaw)) > .8));
     return r;
   };
 

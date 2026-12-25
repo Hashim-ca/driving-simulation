@@ -52,6 +52,7 @@ const Places = {}; if (typeof window !== 'undefined') window.Places = Places;
     ['4th & Brannan', 'Muni stop', 'Trains', -277, -115, 0, 0, '4th St', 'T Third', 1, 'muni metro light rail tram'],
     ['Brannan', 'Muni stop', 'Trains', 695, 14, 0, 0, 'The Embarcadero', 'N Judah', 1, 'muni metro light rail tram embarcadero'],
   ];
+  Places.known = BY_HAND.filter(p => p[9] > 1); // before the list is made
   // houses at a corner whose address is not in the street their front looks at (data/out_shops.json)
   const ADDRESS = {
     'Blue Bottle Coffee': 'South Park', Farmacy: 'South Park', 'South Park Animal Hospital': 'South Park', 'Kleiner Perkins': 'South Park', 'State Farm': 'South Park', 'Golden Goat Coffee': '3rd St',
