@@ -164,7 +164,7 @@ const Look = {}; window.Look = Look;
         ccSpecularity *= wrCoat;
       #endif
       #ifdef LKHURT
-        ccSpecularity *= (1.0 - 0.72 * huHaze) * (1.0 - max(huOff, huStick));
+        ccSpecularity *= (1.0 - 0.72 * huHaze) * (1.0 - 0.30 * clamp(vWay.w, 0.0, 1.0)) * (1.0 - max(huOff, huStick));
       #endif
       #ifdef LKTYRE
         ccSpecularity *= 0.55;
@@ -174,7 +174,7 @@ const Look = {}; window.Look = Look;
         ccGlossiness = lkSoft(0.70); // the rims are satin
       #else
         #ifdef LKHURT
-          ccGlossiness = lkSoft(0.92 - 0.34 * clamp(vWay.w, 0.0, 1.0)); // crumpled lacquer mirrors the street less sharply
+          ccGlossiness = lkSoft(0.92 - 0.52 * clamp(vWay.w, 0.0, 1.0)); // crumpled lacquer mirrors the street less sharply
         #else
           ccGlossiness = lkSoft(0.92);
         #endif
@@ -252,12 +252,13 @@ const Look = {}; window.Look = Look;
       float bite = vHurt.r * (0.30 + 1.35 * s * s + 0.25 * s) * (0.65 + 0.75 * k2.b), aa = 0.035 + 0.30 * far + 0.10 * (1.0 - slid);
       huHaze = smoothstep(0.10 - aa, 0.17 + aa, bite) * step(0.004, vHurt.r); huOff = smoothstep(0.50 - aa, 0.50 + aa, bite); huMetal = smoothstep(0.82 - aa, 0.82 + aa, bite);
       huStick = smoothstep(1.0 - 0.8 * vHurt.g, 1.45 - 0.7 * vHurt.g, mix(k.b, b.r, slid) * 0.55 + k2.b * 0.55) * step(0.004, vHurt.g) * (1.0 - 0.75 * huMetal);
-      float c = vHurt.b, e = 1.0 - 0.80 * smoothstep(0.12, 0.95, c), chip = smoothstep(e, e + 0.03 + 0.2 * far, k.g) * step(0.12, c); huOff = max(huOff, chip); huMetal = max(huMetal, smoothstep(e + 0.10, e + 0.14 + 0.2 * far, k.g) * step(0.12, c)); // paint springs off along a sharp fold in flakes, a pale rim of primer round the metal
+      vec4 q = texture2D(hu_tile, f * 17.0); float fine = clamp(fwidth(f.x + f.y) * 17.0 * 17.0 * 0.5, 0.0, 1.0), g_ = mix(q.g, 0.5, fine * 0.6) * 0.7 + k.b * 0.3, c = vHurt.b, e = 1.0 - 0.62 * smoothstep(0.30, 1.0, c), chip = smoothstep(e, e + 0.03 + 0.25 * fine, g_) * step(0.30, c) * (1.0 - 0.45 * fine); // flakes of three or four millimetres; where they are smaller than a pixel only their mean is left, or they would be a row of teeth
+      huOff = max(huOff, chip); huMetal = max(huMetal, smoothstep(e + 0.12, e + 0.16 + 0.25 * fine, g_) * step(0.30, c) * (1.0 - 0.6 * fine)); // paint springs off along a sharp fold in flakes, a pale rim of primer round the metal
       huPale = smoothstep(0.10, 0.75, c) * vHurt.a * (0.5 + 0.5 * k.b); huMetal *= 1.0 - vHurt.a;
       float w = (a.a - 0.5) * 0.6 + (b.a - 0.5) * 0.6; vec3 px = dFdx(vPositionW), py = dFdy(vPositionW), T = px * dFdx(side) + py * dFdy(side); huTurn = (T * inversesqrt(max(dot(T, T), 1e-12)) * w * min(1.0, vHurt.r * 1.5) * (1.0 - far) * 0.9);
     }
     void huPaint(inout vec3 al) { // over whatever colour the spot had
-      huLook(); al = mix(al, al * 0.75 + vec3(0.075, 0.076, 0.078), huHaze * 0.75); al = mix(al, mix(vec3(0.27, 0.275, 0.27), vec3(0.020, 0.0205, 0.021), vHurt.a), huOff);
+      huLook(); al = mix(al, al * 0.75 + vec3(0.075, 0.076, 0.078), huHaze * 0.75); al = mix(al, mix(vec3(0.19, 0.195, 0.19), vec3(0.020, 0.0205, 0.021), vHurt.a), huOff);
       al = mix(al, vec3(0.46, 0.465, 0.47), huMetal); al = mix(al, vTint * vTint, huStick * 0.85); al += vec3(0.10, 0.10, 0.105) * huPale * (0.4 + 0.6 * huOff);
       float bare = max(max(huOff, huStick), huHaze * 0.35); lkPaint *= 1.0 - bare; lkMetal *= 1.0 - bare;
     }`;

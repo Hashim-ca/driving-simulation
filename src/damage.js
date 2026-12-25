@@ -119,13 +119,13 @@ const Damage = (() => {
       this.part = new Uint8Array(COUNT); this.open = new Float32Array(COUNT); this.strain = new Float32Array(COUNT); this.lean = new Float32Array(COUNT);
       this.glass = new Float32Array(4); this.crack = new Float32Array(12); this.wheel = [0, 1, 2, 3].map(() => ({}));
       this.engine = fresh(); this.leak = { water: 0, oil: 0, air: new Float32Array(4), x: 0, z: 0 };
-      this.ux = new Float32Array(STATIONS); this.uz = new Float32Array(STATIONS); this.seen = new Float32Array(4); // seen: how deep at each wheel has been reckoned in already
+      this.ux = new Float32Array(STATIONS); this.uz = new Float32Array(STATIONS); this.ex = new Float32Array(STATIONS); this.ez = new Float32Array(STATIONS); this.seen = new Float32Array(4); // seen: how deep at each wheel has been reckoned in already
       this.at = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, set: false, wall: false, wx: 0, wz: 0, nx: 0, nz: 0, ux: 0, uz: 0 }; this.n = -1; this.mend();
     }
 
     mend() {
-      this.n++; this.nd = this.ns = 0; this.eaten = this.sprung = this.spare = 0; this.whole = true; this.time = 0; this.rubbed = this.told = -9; this.used = this.cx = this.cz = this.span = this.hurt = this.torn = 0;
-      for (const a of [this.dents, this.kind, this.scrapes, this.tint, this.dentTint, this.part, this.open, this.strain, this.lean, this.glass, this.crack, this.ux, this.uz, this.seen, this.leak.air]) a.fill(0);
+      this.n++; this.nd = this.ns = 0; this.eaten = this.sprung = this.spare = 0; this.whole = true; this.time = 0; this.rubbed = this.told = this.struck = -9; this.used = this.cx = this.cz = this.span = this.hurt = this.torn = 0; this.soft = this.bent = false;
+      for (const a of [this.dents, this.kind, this.scrapes, this.tint, this.dentTint, this.part, this.open, this.strain, this.lean, this.glass, this.crack, this.ux, this.uz, this.ex, this.ez, this.seen, this.leak.air]) a.fill(0);
       for (const w of this.wheel) { w.air = 1; w.rim = w.toe = w.camber = w.back = w.shred = w.cut = 0; }
       Object.assign(this.engine, NEW); this.leak.water = this.leak.oil = this.leak.x = this.leak.z = 0;
     }
@@ -139,6 +139,16 @@ const Damage = (() => {
       }
       return d;
     }
+
+    // The outline as others touch it. A blow bends ux, uz at once, but the car needs its way and its time to fold: ex, ez follow while it moves in (give), so that a crushed nose ends up against the wall
+    // and a pole stands in its own groove. recess: how far the outline is pushed in at the place nearest to x, z     left: how much of that is still to come, along n
+    recess(x, z, O) { return this.along(x, z, this.ex, this.ez, O); }
+    left(x, z, nx, nz) { const a = this.along(x, z, this.ux, this.uz, V1), b = this.along(x, z, this.ex, this.ez, V2); return max(0, (a[0] - b[0]) * nx + (a[1] - b[1]) * nz); }
+    along(x, z, X, Z, O) { // between two stations, so that nothing jerks
+      const { at } = this.shape, j = nearest(at, x, z), a = j * 7, tx = -at[a + 3], tz = at[a + 2], t = ((x - at[a]) * tx + (z - at[a + 1]) * tz) / at[a + 4], k = t > 0 ? (j + 1) % STATIONS : (j + STATIONS - 1) % STATIONS, f = min(.5, abs(t));
+      O[0] = X[j] * (1 - f) + X[k] * f; O[1] = Z[j] * (1 - f) + Z[k] * f; return O;
+    }
+    give(f) { if (!this.soft) return; const { ux, uz, ex, ez } = this; for (let i = 0; i < STATIONS; i++) { ex[i] += (ux[i] - ex[i]) * f; ez[i] += (uz[i] - ez[i]) * f; } if (f >= 1) this.soft = false; }
 
     get drives() {
       const E = this.engine; let k = E.dead ? 0 : E.power;
@@ -174,13 +184,18 @@ const Damage = (() => {
       }
       this.press(deep, q0, e, true); this.eaten += this.used; this.sprung += e.energy - work; this.spare += max(0, work - this.used);
       this.whole = false; this.n++; this.hurt = max(this.hurt, e.v);
+      this.soft = this.bent = true; this.struck = this.time;
       if (deep > .004) this.dent(this.cx, y, this.cz, T.nx, T.nz, kind, max(.08, this.span), deep, e.tint);
-      // the mark: as wide as what touched, as long as the thing ran along the body in the tenth of a second of a blow
-      const sx = e.sx || 0, sz = e.sz || 0, u = hypot(sx, sz), k = u > .3 ? min(.9, u * .09) / u : 0, hard = (SCRATCH[e.what] ?? .6) * (.25 + .75 * min(1, e.energy / (spring + 1)));
-      this.scratch(e.x, y, e.z, e.x + sx * k, y, e.z + sz * k, clamp(k ? .10 + .1 * deep : wide, .05, 1.2), hard, e.tint);
+      // the mark: as wide as what touched, as long as the thing ran along the body in the tenth of a second of a blow; a glancing one lasts longer. It stays on the skin
+      const sx = e.sx || 0, sz = e.sz || 0, u = hypot(sx, sz), k = u > .3 ? min(2.4, u * (.07 + .13 * ramp(u / e.v, 1, 3))) / u : 0, end = this.onto(e.x + sx * k, e.z + sz * k), x1 = end[0], z1 = end[1], from = this.onto(e.x, e.z), hard = (SCRATCH[e.what] ?? .6) * (.25 + .75 * min(1, e.energy / (spring + 1)));
+      this.scratch(from[0], y, from[1], k ? x1 : from[0], y, k ? z1 : from[1], clamp(k ? .10 + .1 * deep : wide, .05, 1.2), hard, e.tint);
       this.breaks(e, y, deep);
       speak('crunch', this, e.x, y, e.z, deep, { what: e.what, nx: T.nx, nz: T.nz, v: e.v, energy: e.energy, slide: e.slide || 0 });
       return deep;
+    }
+
+    onto(x, z) { // the nearest place on the skin
+      const { at } = this.shape, a = nearest(at, x, z) * 7, tx = -at[a + 3], tz = at[a + 2], t = clamp((x - at[a]) * tx + (z - at[a + 1]) * tz, -at[a + 4] / 2, at[a + 4] / 2); V1[0] = at[a] + tx * t; V1[1] = at[a + 1] + tz * t; return V1;
     }
 
     // Push the thing in by so many metres: what that takes, in joules. With keep the outline stays that way
@@ -209,7 +224,7 @@ const Damage = (() => {
     // Scraping along something: the last scrape grows as long as it goes on in one line. press: how hard the car leans on it, m/s2
     rub(e, metres, press) {
       if (!(metres > 0) || !(press > 0) || !isFinite(metres + press + e.x + e.z + e.nx + e.nz)) return;
-      const { x, z } = e, y = e.y > 0 && e.y < 4 ? e.y : .5, s = this.shape, S = this.scrapes, o = max(0, this.ns - 1) % RING * 8, hard = SCRATCH[e.what] ?? .6, deep = hard * clamp(press / 3, .15, 1);
+      const [x, z] = this.onto(e.x, e.z), y = e.y > 0 && e.y < 4 ? e.y : .5, s = this.shape, S = this.scrapes, o = max(0, this.ns - 1) % RING * 8, hard = SCRATCH[e.what] ?? .6, deep = hard * clamp(press / 3, .15, 1);
       const slide = e.slide || 0, L = hypot(e.nx, e.nz) || 1; this.whole = false;
       if (this.ns && this.time - this.rubbed < .25 && hypot(S[o + 3] - x, S[o + 5] - z) < .6) {
         if (hypot(S[o] - x, S[o + 2] - z) > hypot(S[o] - S[o + 3], S[o + 2] - S[o + 5])) { S[o + 3] = x; S[o + 4] = y; S[o + 5] = z; }
@@ -228,6 +243,11 @@ const Damage = (() => {
       if (this.time - this.told <= .1) return;
       this.told = this.time; this.n++; speak('scrape', this, x, y, z, press, { what: e.what, nx: e.nx, nz: e.nz, slide });
       if (slide > 5 && deep > .85) speak('spark', this, x, y, z, slide * press, { what: e.what, slide });
+    }
+    // a mirror stands out ten centimetres and is struck where the body goes free. k: 0 left, 1 right; v: how fast it is passed
+    mirror(k, v, what = 'car') {
+      if (!(v > .3) || this.part[P.mirrorL + k] === 3) return; this.whole = false;
+      this.strained(P.mirrorL + k, .22 + .85 * ramp(v, 2, 12)); const s = this.shape; speak('crunch', this, k ? s.w : -s.w, 1, -s.l * .3, .02, { what, part: P.mirrorL + k, v });
     }
     // leaning hard on a door while sliding pushes a long shallow dent into it: the force over a hand's width against what the sheet bears
     shallow(x, z, nx, nz, y, press, tint) {
@@ -327,6 +347,7 @@ const Damage = (() => {
     step(dt, car) {
       this.time += dt; if (this.whole || !(dt > 0)) return;
       const E = this.engine, L = this.leak, load = car && car.load || 0, sp = abs(car && car.speed || 0), hop = car && car.hop || 0, s = this.shape;
+      if (this.soft && this.time - this.struck > .2) this.give(.3); // nobody has moved in: the outline follows by itself
       this.tyres(dt, sp);
       if (L.water > 0) E.water = max(0, E.water - L.water * dt);
       if (L.oil > 0) E.oil = max(0, E.oil - L.oil * dt);
@@ -365,7 +386,7 @@ const Damage = (() => {
       }
     }
   }
-  const dye = (A, k, t) => { A[k * 3] = t ? t[0] : 0; A[k * 3 + 1] = t ? t[1] : 0; A[k * 3 + 2] = t ? t[2] : 0; };
+  const V1 = [0, 0], V2 = [0, 0], dye = (A, k, t) => { A[k * 3] = t ? t[0] : 0; A[k * 3 + 1] = t ? t[1] : 0; A[k * 3 + 2] = t ? t[2] : 0; };
   const nearest = (at, x, z) => { let j = 0, b = 1e9; for (let i = 0; i < STATIONS; i++) { const q = (at[i * 7] - x) ** 2 + (at[i * 7 + 1] - z) ** 2; if (q < b) { b = q; j = i; } } return j; };
 
   // ---------- two bodies meet

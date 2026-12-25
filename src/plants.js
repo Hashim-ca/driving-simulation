@@ -568,6 +568,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     yield; for (let i = 0; i < marks.length; i += 3) { const B = buf('leaf', marks[i], marks[i + 2]), k = B.v(marks[i], marks[i + 1], marks[i + 2], 0, 1, 0, 0, 0, [0, 0, 0]); B.i.push(k, k, k); }
 
     for (const q of [WG, PK, KEY, edgeN, hedgeAt]) q.clear(); City.free(BG);
+    Plants.beds = shrubs.map(q => [q.x, q.z]); // where something grows by the ground: clutter.js puts nothing there, and forgets the list
     plan = { models, trees, shrubs, LG, cover, PLANK, up, stats: { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out }, ms: [tB - t0, performance.now() - tB] };
   };
   let plan = null; // what was planted, until the meshes stand

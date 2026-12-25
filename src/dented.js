@@ -24,7 +24,7 @@ const denting = () => {
   const KINDS = ['gloss', 'matte', 'lamps', 'brake', 'glass'], [GLOSS, MATTE, LAMPS, BRAKE, GLASS] = [0, 1, 2, 3, 4];
   const PARTS = ['bumperF', 'bumperR', 'bonnet', 'lid', 'doorL', 'doorR', 'wingFL', 'wingFR', 'wingRL', 'wingRR', 'mirrorL', 'mirrorR',
     'lampFL', 'lampFR', 'lampRL', 'lampRR', 'plateF', 'plateR', 'spoiler', 'exhaust']; // the same order as Damage.PARTS (tests/dented.js)
-  const P = Object.fromEntries(PARTS.map((n, i) => [n, i])), SHELL = 30, INNER = 31, SKINS = 12; // panels below SKINS are sheets with an edge
+  const P = Object.fromEntries(PARTS.map((n, i) => [n, i])), SHELL = 30, INNER = 31, SEAM = 29, SKINS = 12; // panels below SKINS are sheets with an edge
   const PLASTIC = new Set([P.bumperF, P.bumperR, P.mirrorL, P.mirrorR]);
   const STIFF = new Set([P.lampFL, P.lampFR, P.mirrorL, P.mirrorR, P.plateF, P.plateR, P.exhaust]); // pushed as a whole, they do not fold
 
@@ -33,6 +33,7 @@ const denting = () => {
   const HOOD = [0, 2.040, .054, 2.044, .110, 2.042, .167, 2.032, .217, 2.017, .263, 1.997, .306, 1.970, .343, 1.938, .371, 1.904, .404, 1.844, .4295, 1.766, .444, 1.692, .463, 1.550, .486, 1.434, .526, 1.310, .583, 1.185, .620, 1.120]; // half its width: how far ahead
   const FORE = [.197, .575, .296, .593, .395, .608, .495, .620, .591, .628, .682, .633, .762, .634, .815, .630, .858, .622]; // front line of the door: height, how far ahead
   const AFT = [.229, -.545, .375, -.571, .507, -.5875, .648, -.592, .759, -.604, .831, -.629, .8675, -.652, .912, -.700]; // and its rear line
+  const from = (L, u, v) => { let d = 9; for (let i = 0; i < L.length - 3; i += 2) { const a = L[i + 2] - L[i], b = L[i + 3] - L[i + 1], t = clamp(((u - L[i]) * a + (v - L[i + 1]) * b) / (a * a + b * b), 0, 1); d = min(d, hypot(u - L[i] - a * t, v - L[i + 1] - b * t)); } return d; }; // how far a place is from such a line
   const windowFoot = f => f < -.9 ? .936 + (-.9 - f) * .098 : f < -.3 ? .890 + (-.3 - f) * .0767 : .866 + (.7 - f) * .024;
   const screenFoot = x => x < .30 ? 1.115 - x * .083 : x < .54 ? 1.09 - (x - .30) * .271 : 1.025 - (x - .54) * .64;
   const EYE = [.632, .606, -2.1031], AXIS = [.1634, .2211, -.9614], CHIN = .47, INNERNOSE = .43, TAIL = .632, LIDFRONT = 1.545, FA = -1.2605, RA = 1.1895;
@@ -81,6 +82,7 @@ const denting = () => {
     // Which part a triangle belongs to, by its middle. c: the piece of surface it hangs together with, { t: triangles, x, y, z: its middle }: arches, lamps, pipes and mirrors are pieces of their own
     panel(kind, x, y, z, c) {
       const X = abs(x), f = -z, side = x < 0 ? 0 : 1, small = c.t < 4000;
+      if (kind === MATTE && small && (y > .5 && f > 1.12 && f < 2.06 && from(HOOD, X, f) < .009 || X > .74 && y > .2 && y < .92 && (from(FORE, y, f) < .009 || from(AFT, y, f) < .009))) return SEAM; // the dark line in a joint: not there once the joint gapes
       if (kind === LAMPS || kind === BRAKE) return z > 1.5 ? P.lampRL + side : X > .80 && y > .85 ? P.mirrorL + side : z < -1.5 ? P.lampFL + side : SHELL;
       if (z < -1.85) { // the headlamp: a tube in the front wing
         const a = X - EYE[0], b = y - EYE[1], d = z - EYE[2], t = a * AXIS[0] + b * AXIS[1] + d * AXIS[2];
@@ -273,11 +275,11 @@ const denting = () => {
   const U = new Float64Array(4);
   function phases(x, y, z, dx, dz) {
     const n = x * dx + z * dz, s = x * dz - z * dx + y, bend = noise(x * 1.7 + 5, y * 1.7, z * 1.7) * .9;
-    U[0] = 2 * (n / .27 + s * .9 + bend); U[1] = 2 * (n / .31 - s * 1.5 + bend * 1.3 + .37); U[2] = 2 * (n / .115 + s * 3.1 + bend * 2); U[3] = 2 * (n / .13 - s * 4.4 + bend * 2.4 + .2);
+    U[0] = 2 * (n / .36 + s * .7 + bend); U[1] = 2 * (n / .43 - s * 1.15 + bend * 1.3 + .37); U[2] = 2 * (n / .115 + s * 3.1 + bend * 2); U[3] = 2 * (n / .13 - s * 4.4 + bend * 2.4 + .2);
   }
   const fold = u => { const f = u - floor(u); return floor(u) & 1 ? f * 2 - 1 : 1 - f * 2; }; // +1 at even numbers, -1 at odd ones, straight between
   let hard = 1; const stand = (e, plane) => { // how far a sheet that is shortened by the share e stands up
-    if (e < .002) return 0; const w = fold(U[0]) * .62 + fold(U[1]) * .38, n = fold(U[2]) * .55 + fold(U[3]) * .45; return hard * sqrt(e * plane) * (.080 * (w + .25) + .034 * n * ease(.08, .32, e)); };
+    if (e < .002) return 0; const w = fold(U[0]) * .62 + fold(U[1]) * .38, n = fold(U[2]) * .55 + fold(U[3]) * .45; const v = hard * sqrt(e * plane) * (.092 * (w + .22) + .020 * n * ease(.08, .32, e)); return clamp(v, -.05, .065); }; // stiff: few folds and large ones
 
   // ---------- one blow
   const COL = .05, S0 = -3, H0 = -1.2, NS = 120, NH = 56, SLOPE = [1.5, 2.2, 1.15]; // strips across the blow; how steeply the sheet beside each kind of thing is dragged along
@@ -436,7 +438,7 @@ const denting = () => {
       own[j * 3] = x; own[j * 3 + 1] = y; own[j * 3 + 2] = z; if (l > 0) for (let e = 0; e < 3; e++) { const g = twin[I[o + e]], k = g * 3; F[k] += x; F[k + 1] += y; F[k + 2] += z; A[g] += l; } } };
     sum(was, before, F0); move(); sum(now, area, F1);
     const done = new Uint8Array(B.n), old = new Float32Array(B.m), sharp = new Uint8Array(G);
-    for (let g = 0; g < G; g++) if (area[g] > 0) { const s = (1 - hypot(now[g * 3], now[g * 3 + 1], now[g * 3 + 2]) / area[g]) - (1 - hypot(was[g * 3], was[g * 3 + 1], was[g * 3 + 2]) / (before[g] || 1)); sharp[g] = clamp(s * 1600, 0, 255); }
+    for (let g = 0; g < G; g++) if (area[g] > 0) { const s = (1 - hypot(now[g * 3], now[g * 3 + 1], now[g * 3 + 2]) / area[g]) - (1 - hypot(was[g * 3], was[g * 3 + 1], was[g * 3 + 2]) / (before[g] || 1)); sharp[g] = clamp(s * 900, 0, 255); }
     // the shortest turn that takes a to b, applied to the normal that point i had
     const spin = (i, k, ax, ay, az, bx, by, bz) => {
       const la = hypot(ax, ay, az), lb = hypot(bx, by, bz), m = B.m, o = i * 3, r = k * 3; if (la < 1e-12 || lb < 1e-12) return; ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb; const d = ax * bx + ay * by + az * bz; if (d < -.98) { m[r] = bx; m[r + 1] = by; m[r + 2] = bz; return; }
@@ -525,6 +527,7 @@ const denting = () => {
       if (B.rim[t] && !s && still(a) && still(b) && still(c)) continue;
      
       const q = B.q, x = (q[a * 3] + q[b * 3] + q[c * 3]) / 3, y = (q[a * 3 + 1] + q[b * 3 + 1] + q[c * 3 + 1]) / 3, z = (q[a * 3 + 2] + q[b * 3 + 2] + q[c * 3 + 2]) / 3, lamp = w >= P.lampFL && w <= P.lampRR;
+      if (w === SEAM && !(still(a) && still(b) && still(c) && !(z < -1.1 && abs(x) < .64 ? state(P.bonnet) : state(x < 0 ? P.doorL : P.doorR) || state(x < 0 ? P.wingFL : P.wingFR)))) continue;
       if (kind === GLASS && w === SHELL || kind === GLASS && (w === P.doorL || w === P.doorR)) { const g = plan.pane(x, z, w); if (g && S.glass[g] >= 1) { panes[g].push(a, b, c); continue; } }
       if (lamp && s) { // splinters stay in the rim, the middle is out
         const e = w <= P.lampFR ? hypot(abs(x) - EYE[0], y - EYE[1]) / .108 : 0, luck = hash(round(x * 90), round(y * 90), w);
