@@ -14,6 +14,7 @@ const Bodies = (() => {
 
   // what is on the graphics chip is read back: nobody keeps the points of thirty cars in memory for the one that is hit
   function fetch(mesh) {
+    if (mesh.vp) return { vp: mesh.vp, vn: mesh.vn, vc: mesh.vc, ix: mesh.ix }; // tests/broken.js
     const gl = dev.gl, vb = mesh.vertexBuffer, ib = mesh.indexBuffer[0], raw = new ArrayBuffer(vb.numBytes), idx = ib.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(ib.numIndices) : ib.format === pc.INDEXFORMAT_UINT16 ? new Uint16Array(ib.numIndices) : new Uint8Array(ib.numIndices);
     for (const [b, a] of [[vb, new Uint8Array(raw)], [ib, idx]]) if (b.storage && b.storage.byteLength) a.set ? a.set(new a.constructor(b.storage.buffer || b.storage, 0, a.length)) : 0; else { if (!b.impl.initialized) b.unlock(); gl.bindBuffer(gl.COPY_READ_BUFFER, b.impl.bufferId); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, a); gl.bindBuffer(gl.COPY_READ_BUFFER, null); }
     const n = vb.numVertices, out = {}, T = { [pc.TYPE_FLOAT32]: Float32Array, [pc.TYPE_UINT8]: Uint8Array, [pc.TYPE_INT8]: Int8Array, [pc.TYPE_INT16]: Int16Array, [pc.TYPE_UINT16]: Uint16Array };
@@ -37,30 +38,30 @@ const Bodies = (() => {
   }
 
   // what one sees behind a bumper that has gone and under a bonnet that gapes: beam, cooler, rails, engine or a closed tray, splash walls
-  function insides(type, under, nose, tail) {
+  function insides(type, under, fore, aft) { // under: height of the bonnet there; fore, aft: where the skin of nose and tail is, by |x|
     const S = Damage.shape(type), vp = [], vn = [], vc = [], ix = [], w = S.w, box = (x0, x1, y0, y1, z0, z1, c) => { if (y1 - y0 < .01 || z1 - z0 < .005) return; for (const [n, q] of [[[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]], [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]], [[1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]], [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]], [[0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]]], [[0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]]]) { const k = vp.length / 3; for (const p of q) { vp.push(...p); vn.push(...n); vc.push(...c, 51); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); } };
-    const steel = [30, 30, 31], dark = [7, 7, 8], alu = [36, 37, 38], black = [4, 4, 4], f = nose + .06, r = tail - .06, H = z => max(S.low + .02, under(z) - .05), mid = (S.low + S.high) / 2;
-    box(-w * .74, w * .74, mid - .055, mid + .055, f, f + .07, steel); for (const s of [-1, 1]) box(s * .50 - .05, s * .50 + .05, mid - .05, mid + .05, f + .07, S.fa - .1, dark); // beam and rails
-    const top = H(f + .20); box(-.56, .56, .24, top, f + .13, f + .165, dark); for (let i = 0; i < 9; i++) box(-.54, .54, .27 + i * (top - .30) / 9, .275 + i * (top - .30) / 9, f + .125, f + .132, alu); box(-.68, .68, top - .02, top + .015, f + .10, f + .17, black); // cooler with its bars, and what holds it
+    const steel = [30, 30, 31], dark = [7, 7, 8], alu = [36, 37, 38], black = [4, 4, 4], f = fore(.3) + .06, r = aft(.3) - .06, H = z => max(S.low + .02, under(z) - .10), mid = (S.low + S.high) / 2;
+    for (let i = -4; i < 4; i++) { const a = i * w * .17, b = a + w * .17, q = max(fore(abs(a)), fore(abs(b))) + .055; box(a, b, mid - .055, mid + .055, q, q + .07, steel); } for (const s of [-1, 1]) box(s * .50 - .05, s * .50 + .05, mid - .05, mid + .05, f + .07, S.fa - .1, dark); // beam and rails
+    const top = H(f + .20); box(-.56, .56, .24, top, f + .13, f + .165, dark); for (let i = 0; i < 9; i++) box(-.54, .54, .27 + i * (top - .30) / 9, .275 + i * (top - .30) / 9, f + .125, f + .132, alu); box(-.56, .56, top - .02, top + .015, f + .10, f + .17, black); // cooler with its bars, and what holds it
     const e0 = f + .30, e1 = S.fa + .34, top2 = min(H(e0 + .1), H(e1)) - .02; if (S.engine < 0) { box(-.30, .34, .30, top2, e0, e1, dark); box(-.22, .18, top2, top2 + .012, e0 + .08, e1 - .12, steel); box(-.62, -.40, .42, top2 - .03, e0 + .05, e0 + .30, black); box(.42, .62, .45, top2 - .05, e1 - .3, e1, [52, 52, 50]); } else box(-.62, .62, .32, top2, e0, e1, black);
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const a = f + .28 + (S.fa + S.r - f - .08) * i / 4, b = f + .28 + (S.fa + S.r - f - .08) * (i + 1) / 4; box(s * (w - .24) - .015, s * (w - .24) + .015, .30, min(H(a), H(b)) - .02, a, b, black); } box(-w + .20, w - .20, .24, H(S.fa + S.r + .22), S.fa + S.r + .22, S.fa + S.r + .25, black); // inner wings, wall before the feet
-    box(-w * .72, w * .72, mid - .05, mid + .055, r - .07, r, steel); box(-w * .80, w * .80, .30, S.high + .10, r - .14, r - .12, dark); box(-w * .78, w * .78, .27, .30, S.ra + S.r, r - .12, black); return { kind: 1, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const g = S.fa + S.r - f - .30, a = f + .28 + g * i / 4, b = f + .28 + g * (i + 1) / 4; box(s * (w - .33) - .015, s * (w - .33) + .015, .30, min(H(a), H(b)) - .02, a, b, black); } box(-w * .60, w * .60, .24, H(S.fa + S.r + .05), S.fa + S.r + .05, S.fa + S.r + .08, black); // inner wings, wall before the feet
+    for (let i = -4; i < 4; i++) { const a = i * w * .17, b = a + w * .17, q = min(aft(abs(a)), aft(abs(b))) - .055; box(a, b, mid - .05, mid + .055, q - .07, q, steel); } box(-w * .70, w * .70, .30, S.high + .10, min(r, aft(w * .7)) - .16, min(r, aft(w * .7)) - .14, dark); box(-w * .78, w * .78, .27, .30, S.ra + S.r, r - .12, black); return { kind: 1, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
   }
 
   // the unhurt body of a type, made once and then copied: a generator
   function* template(type) {
-    const src = SRC[type], S = Damage.shape(type), part = parter(type, src.lamps), nose = -S.l, tail = S.l, roofs = [], owner = [], kinds = [], sources = [], lid = [9, 0], door = [9, 0];
+    const src = SRC[type], S = Damage.shape(type), part = parter(type, src.lamps), skin = [new Float32Array(10).fill(9), new Float32Array(10).fill(-9)], roofs = [], owner = [], kinds = [], sources = [], lid = [9, 0], door = [9, 0];
     for (const { mesh, name } of src.parts) {
       const g = fetch(mesh); yield; const { vp: q, vn: m, vc: c, ix } = g; g.kind = 0; sources.push(g);
       for (let t = 0; t < ix.length; t += 3) {
         const a = ix[t], b = ix[t + 1], d = ix[t + 2], al = c[a * 4 + 3], k = name === 'glass' ? 4 : name === 'lamps' ? 2 : name === 'matte' ? 1 : al === 26 ? 2 : al >= 44 && al <= 58 ? 1 : 0;
-        const w = part(name === 'gloss' ? al : 51, k, (q[a * 3] + q[b * 3] + q[d * 3]) / 3, (q[a * 3 + 1] + q[b * 3 + 1] + q[d * 3 + 1]) / 3, (q[a * 3 + 2] + q[b * 3 + 2] + q[d * 3 + 2]) / 3, m[a * 3], m[a * 3 + 2]); owner.push(w); kinds.push(w === WHEEL || w === FIXED ? name === 'matte' ? 6 : name === 'lamps' ? 7 : name === 'glass' ? 4 : 5 : k);
+        const w = part(name === 'gloss' ? al : 51, k, (q[a * 3] + q[b * 3] + q[d * 3]) / 3, (q[a * 3 + 1] + q[b * 3 + 1] + q[d * 3 + 1]) / 3, (q[a * 3 + 2] + q[b * 3 + 2] + q[d * 3 + 2]) / 3, m[a * 3], m[a * 3 + 2]); if (w !== WHEEL && w !== FIXED) for (const i of [a, b, d]) { const x = min(9, floor(abs(q[i * 3]) * 10)), y = q[i * 3 + 1], z = q[i * 3 + 2]; if (y > S.low - .14 && y < S.high + .06) { skin[0][x] = min(skin[0][x], z); skin[1][x] = max(skin[1][x], z); } } owner.push(w); kinds.push(w === WHEEL || w === FIXED ? name === 'matte' ? 6 : name === 'lamps' ? 7 : name === 'glass' ? 4 : 5 : k);
         if (w === P.bonnet || w === P.lid || w === P.doorR) for (const i of [a, b, d]) { const x = abs(q[i * 3]), y = q[i * 3 + 1], z = q[i * 3 + 2]; if (w === P.bonnet) { if (x < .62) roofs.push(z, y); } else { const L = w === P.lid ? lid : door; if (z < L[0]) { L[0] = z; L[1] = w === P.lid ? y : x; } } }
       } yield;
     }
     let h0 = 9, h1 = -9; for (let i = 0; i < roofs.length; i += 2) { h0 = min(h0, roofs[i]); h1 = max(h1, roofs[i]); } const has = h1 > h0; if (!has) { h0 = -S.l; h1 = -S.l * .5; } const bins = new Float32Array(16).fill(9); for (let i = 0; i < roofs.length; i += 2) { const k = min(15, floor((roofs[i] - h0) / (h1 - h0 + .001) * 16)); bins[k] = min(bins[k], roofs[i + 1]); } for (let k = 14; k >= 0; k--) if (bins[k] > 8) bins[k] = bins[k + 1]; for (let k = 1; k < 16; k++) if (bins[k] > 8) bins[k] = bins[k - 1];
     const under = z => { const v = bins[max(0, min(15, floor((z - h0) / (h1 - h0 + .001) * 16)))]; return v > 8 ? S.hood - .1 : v; }, box = /bus|coach|truck|garbage|cart|moped/.test(type);
-    if (!box) { const g = insides(type, under, nose, tail); sources.push(g); for (let i = 0; i < g.ix.length; i += 3) { owner.push(INNER); kinds.push(1); } }
+    if (!box) { for (let i = 1; i < 10; i++) { if (skin[0][i] > 8) skin[0][i] = skin[0][i - 1]; if (skin[1][i] < -8) skin[1][i] = skin[1][i - 1]; } const at = k => x => skin[k][min(9, floor(x * 10))], g = insides(type, under, at(0), at(1)); sources.push(g); for (let i = 0; i < g.ix.length; i += 3) { owner.push(INNER); kinds.push(1); } }
     let k = 0; const plan = { seats: { x: S.w * .60, z0: S.fa + S.r + .16, z1: S.ra - .12 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++] };
     const B = yield* Dented.body(sources, plan); for (let t = 0; t < kinds.length; t++) if (kinds[t]) B.kind[t] = kinds[t]; // the rims of the panels come after these
     B.lines = { bonnet: [h1, under(h1)], lid, door }; B.gone[WHEEL] = B.gone[FIXED] = 1; if (/^old/.test(type)) for (let i = 0; i < B.n; i++) B.hurt[i * 4 + 3] = 0; return B; // older bumpers are steel
@@ -80,7 +81,7 @@ const Bodies = (() => {
     *bend() {
       const D = this.D, type = D.type; let T = TEMPLATE.get(type); if (!T) { T = yield* template(type); T.type = type; TEMPLATE.set(type, T); if (TEMPLATE.size > 7) TEMPLATE.delete(TEMPLATE.keys().next().value); } if (!this.B) { this.B = copy(T); this.B.type = type; yield; } const B = this.B;
       const first = max(0, D.nd - 32); for (let i = first; i < D.nd; i++) { const k = i % 32, o = k * 8, d = D.dents[o + 7], was = i < this.done && this.done - i <= 32 ? this.deep[k] : 0; if (d - was < .003) continue; for (const w of [0, 1]) B.gone[w] = D.part[w] === 3 && was ? 1 : 0; yield* Dented.dent(B, { x: D.dents[o], y: D.dents[o + 1], z: D.dents[o + 2], nx: D.dents[o + 3], nz: D.dents[o + 5], radius: D.dents[o + 6], depth: d - was, kind: D.kind[k] }, 70000); this.deep[k] = d; yield; } this.done = D.nd;
-      const hue = D.hue && Bodies.paint ? Bodies.paint(D.hue).map(v => min(255, v * 255)) : null; for (let i = max(0, D.ns - 32); i < D.ns; i++) { const k = i % 32, o = k * 8, v = D.scrapes[o + 7] + hypot(D.scrapes[o] - D.scrapes[o + 3], D.scrapes[o + 2] - D.scrapes[o + 5]) * 3 + i * 1e-4; if (abs(v - this.rubs[k]) < .02) continue; this.rubs[k] = v; yield* Dented.scrape(B, { x0: D.scrapes[o], y0: D.scrapes[o + 1], z0: D.scrapes[o + 2], x1: D.scrapes[o + 3], y1: D.scrapes[o + 4], z1: D.scrapes[o + 5], width: D.scrapes[o + 6], deep: D.scrapes[o + 7] }, hue || [0, 0, 0], hue ? .55 : 0); yield; }
+      for (let i = max(0, D.ns - 32); i < D.ns; i++) { const k = i % 32, o = k * 8, v = D.scrapes[o + 7] + hypot(D.scrapes[o] - D.scrapes[o + 3], D.scrapes[o + 2] - D.scrapes[o + 5]) * 3 + i * 1e-4; if (abs(v - this.rubs[k]) < .02) continue; this.rubs[k] = v; yield* Dented.scrape(B, { x0: D.scrapes[o], y0: D.scrapes[o + 1], z0: D.scrapes[o + 2], x1: D.scrapes[o + 3], y1: D.scrapes[o + 4], z1: D.scrapes[o + 5], width: D.scrapes[o + 6], deep: D.scrapes[o + 7] }, [0, 1, 2].map(j => min(255, D.tint[k * 3 + j] * 255)), D.tint[k * 3] + D.tint[k * 3 + 1] + D.tint[k * 3 + 2] > 0 ? .55 : 0); yield; }
       yield* this.lay();
     }
     // the points as they are drawn: each part turned about its hinge, broken lamps dark, what is gone left out
@@ -100,6 +101,19 @@ const Bodies = (() => {
     }
   }
 
+  // What has fallen off one of these cars (Damage.loose) is cut out of its body as it was bent and lies there as a small thing of its own
+  const ZERO = new Float32Array(16), bits = [];
+  class Bit {
+    constructor(g) { this.g = g; this.id = 0; this.o = null; }
+    take(o) {
+      this.o = o; this.id = o.id; this.empty = true; const q = slots.find(q => q.D === o.of && q.B), B = q && q.B; if (!B) { this.id = 0; return; } const at = o.of.place(o.part), map = new Map(), ix = [];
+      for (let t = 0; t < B.t; t++) if (B.part[t] === o.part && B.kind[t] !== 4) for (let e = 0; e < 3; e++) { const i = B.i[t * 3 + e]; let k = map.get(i); if (k === undefined) map.set(i, k = map.size); ix.push(k); } if (!ix.length) return;
+      const n = map.size; if (this.vb) { this.vb.destroy(); this.ib.destroy(); } const raw = new ArrayBuffer(n * SIZE), F = new Float32Array(raw), I = new Int16Array(raw), U = new Uint8Array(raw);
+      for (const [i, k] of map) { const f = k * 12; for (let j = 0; j < 3; j++) { F[f + j] = B.p[i * 3 + j] - at[j]; I[k * 24 + 6 + j] = B.m[i * 3 + j] * 32767; F[f + 6 + j] = B.q[i * 3 + j]; } for (let j = 0; j < 4; j++) { U[k * SIZE + 20 + j] = B.c[i * 4 + j]; U[k * SIZE + 36 + j] = B.hurt[i * 4 + j]; U[k * SIZE + 40 + j] = B.way[i * 4 + j]; U[k * SIZE + 44 + j] = B.tint[i * 4 + j]; } }
+      this.vb = new pc.VertexBuffer(dev, fmt, n, { data: raw }); this.ib = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT32, ix.length, pc.BUFFER_STATIC, Uint32Array.from(ix).buffer); this.empty = false; this.g.set({ D: o.of, vb: this.vb, ib: this.ib, wheel: ZERO }, { gloss: [0, ix.length] });
+    }
+  }
+
   // how each part hangs: 3 by 4 numbers, or nothing
   function poses(D, B) {
     const S = D.shape, out = [], turn = (axis, a, x, y, z, mx = 0, my = 0, mz = 0) => { const c = cos(a), s = sin(a), R = axis === 0 ? [1, 0, 0, 0, c, -s, 0, s, c] : axis === 1 ? [c, 0, s, 0, 1, 0, -s, 0, c] : [c, -s, 0, s, c, 0, 0, 0, 1]; return [R[0], R[1], R[2], x + mx - R[0] * x - R[1] * y - R[2] * z, R[3], R[4], R[5], y + my - R[3] * x - R[4] * y - R[5] * z, R[6], R[7], R[8], z + mz - R[6] * x - R[7] * y - R[8] * z]; };
@@ -112,17 +126,26 @@ const Bodies = (() => {
     for (let k = 0; k < 4; k++) if (D.part[P.lampFL + k] > 1) out[P.lampFL + k] = [1, 0, 0, 0, 0, 1, 0, -.012, 0, 0, 1, (k < 2 ? 1 : -1) * .045]; return out;
   }
 
+  // a mistake in one wreck must never stop the picture: that car goes on being drawn as one of the many
+  const guard = (f, D) => { try { return f(); } catch (e) { D.lost = true; console.error('body of a broken ' + D.type + ': ' + (e && e.stack || e)); return true; } };
   const api = {
-    N, SRC, slots, paint: null,
-    init(d, make) { dev = d; fmt = api.format = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT16, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR7, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_ATTR8, components: 4, type: pc.TYPE_UINT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR9, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_UINT8, normalize: true }]); for (let i = 0; i < N; i++) slots.push(new Slot(make(i))); },
-    type(t, parts, lamps, wheel, plan) { SRC[t] = { parts, lamps, wheel, plan }; },
-    of(s) { if (!s.broke) return null; for (const q of slots) if (q.D === s.broke) return q.ready ? q : null; return null; },
-    near(x, z, ms = MS) {
-      const L = Broken.list; if (!L.length) { for (const q of slots) if (q.D) q.drop(); return; } const want = L.filter(D => SRC[D.type] && D.car && hypot(D.car.x - x, D.car.z - z) < REACH).sort((a, b) => hypot(a.car.x - x, a.car.z - z) - hypot(b.car.x - x, b.car.z - z)).slice(0, N);
-      for (const q of slots) if (q.D && !want.includes(q.D)) q.drop(); for (const D of want) if (!slots.some(q => q.D === D)) { const q = slots.find(q => !q.D); if (q) q.take(D); }
-      const end = performance.now() + ms; for (const D of want) { const q = slots.find(q => q.D === D); if (!q) continue; if (!q.work && q.want()) q.work = q.bend(); while (q.work) { if (q.work.next().done) { q.work = q.want() ? q.bend() : null; if (!q.work) break; } if (performance.now() > end) break; } q.each(); if (performance.now() > end) break; }
+    N, SRC, slots, bits,
+    init(d, make) { dev = d; fmt = api.format = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT16, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR7, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_ATTR8, components: 4, type: pc.TYPE_UINT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR9, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_UINT8, normalize: true }]); for (let i = 0; i < N; i++) slots.push(new Slot(make(i, false))); for (let i = 0; i < 8; i++) bits.push(new Bit(make(i, true))); },
+    // what lies on the road and comes from these cars: calls put(bit, o) for each that can be drawn
+    fallen(x, z, put) {
+      const far = o => hypot(o.p[0] - x, o.p[2] - z); for (const o of Damage.loose) {
+        if (!o.on || !o.of.car || far(o) > 90) continue; let b = bits.find(b => b.o === o && b.id === o.id);
+        if (!b) { b = bits.find(b => !b.o || !b.o.on || b.o.id !== b.id); if (!b) { b = bits.reduce((a, c) => far(c.o) > far(a.o) ? c : a); if (far(b.o) < far(o)) continue; } guard(() => b.take(o), o.of); } if (b.id && !b.empty) put(b, o);
+      }
     },
-    OWN,
+    type(t, parts, lamps, wheel, plan) { SRC[t] = { parts, lamps, wheel, plan }; },
+    of(s) { if (!s.dmg) return null; for (const q of slots) if (q.D === s.dmg) return q.ready ? q : null; return null; },
+    near(x, z, ms = MS) {
+      const L = Broken.list; if (!L.length) { for (const q of slots) if (q.D) q.drop(); return; } const want = L.filter(D => !D.lost && SRC[D.type] && D.car && hypot(D.car.x - x, D.car.z - z) < REACH).sort((a, b) => hypot(a.car.x - x, a.car.z - z) - hypot(b.car.x - x, b.car.z - z)).slice(0, N);
+      for (const q of slots) if (q.D && !want.includes(q.D)) q.drop(); for (const D of want) if (!slots.some(q => q.D === D)) { const q = slots.find(q => !q.D); if (q) q.take(D); }
+      const end = performance.now() + ms; for (const D of want) { const q = slots.find(q => q.D === D); if (!q) continue; if (!q.work && q.want()) q.work = q.bend(); while (q.work) { const done = guard(() => q.work.next().done, D); if (D.lost) { q.drop(); break; } if (done) { q.work = q.want() ? q.bend() : null; if (!q.work) break; } if (performance.now() > end) break; } if (q.D) q.each(); if (performance.now() > end) break; }
+    },
+    OWN, forgetAll() { TEMPLATE.clear(); for (const q of slots) q.drop(); }, // for tests
   };
   return api;
 })();

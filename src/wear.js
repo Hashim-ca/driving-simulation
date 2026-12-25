@@ -139,9 +139,9 @@ const Wear = { NUM: 4, ROW: 20 };
         bool gone = false, off = flat_ > 4.5 && flat_ < 6.5;
         if (off) { // that corner stands on a jack
           float e = flat_ < 5.5 ? -1.0 : 1.0; if (inWheel && p.x < 0.0 && p.z * e > 0.0) gone = true; else if (!inWheel) move.y += 0.055 * (clamp(0.5 - p.x * 0.5, 0.0, 1.0) + clamp(0.5 + p.z * e * 0.36, 0.0, 1.0)) * 0.5;
-        } else if (flat_ > 6.5) { // the front, more on the left, pushed in and up
+        } else if (flat_ > 6.5) { if (!own) { // the front, more on the left, pushed in and up
           float k = inWheel ? 0.0 : smoothstep(wr_type.x + 0.30, wr_type.x - 0.80, p.z) * mix(0.35, 1.0, smoothstep(0.65, -0.65, p.x));
-          move += k * vec3(0.07 * sin(p.y * 11.0 + p.z * 6.0), 0.11 * sin(p.z * 8.0 + p.x * 4.0) * smoothstep(0.45, 0.80, p.y) - 0.04, 0.46 * (0.85 + 0.25 * sin(p.x * 7.0 + p.y * 9.0)));
+          move += k * vec3(0.07 * sin(p.y * 11.0 + p.z * 6.0), 0.11 * sin(p.z * 8.0 + p.x * 4.0) * smoothstep(0.45, 0.80, p.y) - 0.04, 0.46 * (0.85 + 0.25 * sin(p.x * 7.0 + p.y * 9.0))); }
         } else if (flat_ > 0.5) {
           vec2 at = vec2(mod(flat_, 2.0) < 0.5 ? 1.0 : -1.0, flat_ < 2.5 ? -1.0 : 1.0), q = clamp(vec2(p.x, p.z / 1.4) * at * 0.5 + 0.5, -0.2, 1.3);
           if (!inWheel) move.y -= 0.065 * (q.x + q.y) * 0.5;
@@ -167,7 +167,7 @@ const Wear = { NUM: 4, ROW: 20 };
             if (code > 13.5 || code > 9.5 && code < 10.5 || code > 11.5 && code < 12.5) move = vec3(0.0); // what lies on the road stays there
           }
           if (a > 0.5 && a < 1.5) panel = 4.0; // a lamp or a slot in the front bumper goes with it
-          if (flat_ > 6.5 && panel > 0.5 && panel < 1.5) move.y += 0.17 * sin(3.1416 * clamp((p.z - wr_type.x + 0.75) / 1.1, 0.0, 1.0)) * (1.0 - 0.45 * abs(p.x)); // a bonnet folds in the middle
+          if (flat_ > 6.5 && !own && panel > 0.5 && panel < 1.5) move.y += 0.17 * sin(3.1416 * clamp((p.z - wr_type.x + 0.75) / 1.1, 0.0, 1.0)) * (1.0 - 0.45 * abs(p.x)); // a bonnet folds in the middle
           if (panel > 3.5 && panel < 4.5) {
             if (wrBits(w.w, 512.0, 2.0) > 0.5) { float e = vWear.w < 0.5 ? 1.0 : -1.0, k = clamp(p.x * e * 0.55 + 0.5, 0.0, 1.0); move.y -= 0.17 * k; move.z -= 0.05 * k; }
             if (wrBits(w.w, 8192.0, 2.0) > 0.5) gone = true;
@@ -215,7 +215,7 @@ const Wear = { NUM: 4, ROW: 20 };
       dAlbedo = c * shade * (0.93 + 0.10 * wrFine.g); lkRim = 0.0; lkLamp = 0.0;
     }`;
   Wear.DECL = `
-    #define WRECK (mod(vWorn.z + 0.5, 8.0) > 4.0)
+    #define WRECK (vWorn.z > 3.5 && vWorn.z < 7.5)
     #define OWN (vWorn.z > 7.5)
     varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp; varying vec4 vHurt; varying vec4 vWay; varying vec4 vTint; uniform sampler2D lk_grime; uniform vec4 wr_type;
     float wrCoat = 1.0, wrBare = 0.0, wrLost = 0.0;
