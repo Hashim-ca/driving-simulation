@@ -11,7 +11,8 @@ const plates = new Map(); let same = 0; for (const s of cars) { const t = Wear.n
 
 const rough = cars.filter(s => s.rough > .7), smart = cars.filter(s => s.rough < .2), broken = s => packed(s, 8192, 8) || packed(s, 256, 4) > 2 || ['boot', 'bag', 'hang', 'cover'].some(k => has(s, k));
 ok('older shapes, all streets', per(share(cars, old)), share(cars, old) > 30 && share(cars, old) < 50); ok('... in the alleys and on Bryant', per(share(rough, old)), share(rough, old) > share(smart, old) + 12); ok('... by the ballpark and the water', per(share(smart, old)), share(smart, old) < 40);
-ok('broken ones', per(share(cars, broken)), share(cars, broken) > 1.5 && share(cars, broken) < 6); ok('... by the ballpark and the water', share(smart, broken).toFixed(1), share(smart, broken) < 1.5); ok('windows with plastic', cars.filter(s => has(s, 'bag')).length, cars.filter(s => has(s, 'bag')).length <= 8);
+ok('broken ones', per(share(cars, broken)), share(cars, broken) > 1.5 && share(cars, broken) < 8); ok('... by the ballpark and the water', share(smart, broken).toFixed(1), share(smart, broken) < 1.5); ok('windows with plastic', cars.filter(s => has(s, 'bag')).length, cars.filter(s => has(s, 'bag')).length <= 12);
+const wheel = (a, b) => cars.filter(s => { const v = packed(s, 8192, 8); return v >= a && v <= b; }).length; ok('smashed fronts', wheel(7, 7), wheel(7, 7) > 0 && wheel(7, 7) < 5); ok('wheels off, on a jack', wheel(5, 6), wheel(5, 6) > 0 && wheel(5, 6) < 6);
 const dirty = s => (s.wear[0] % 64) / 63 > .5 || Math.floor(s.wear[0] / 4096) / 63 > .45; ok('clearly dirty', per(share(cars, dirty)), share(cars, dirty) > 22 && share(cars, dirty) < 50);
 
 // every shape has its colours, wheels, seat, length and board for the plate, and as many colours as shares

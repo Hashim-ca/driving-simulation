@@ -8,7 +8,7 @@
 //
 // The four numbers of a car are packed whole numbers, so that one row is enough:
 //   0  dirt + 64 fade + 4096 dust, each 0..63      1  a number between 0 and 1 that shifts all patterns
-//   2  odd panel + 32 its paint + 256 dents + 1024 rims + 8192 flat tyre + 65536 rust + 262144 kind of number plate + 2097152 what is written on it      3  PARTS: which optional parts of the model are there + 16384 times three digits of the plate
+//   2  odd panel + 32 its paint + 256 dents + 1024 rims + 8192 tyres (1 to 4 flat, 5 and 6 a wheel off and a jack, 7 the front smashed) + 65536 rust + 262144 kind of number plate + 2097152 what is written on it      3  PARTS: which optional parts of the model are there + 16384 times three digits of the plate
 // A model says in the alpha of its points what they are (models/cars.py): 255 less the number of the panel for paint, 44 to 58 for dull parts, 51 being the plain ones.
 const Wear = { NUM: 4, ROW: 20 };
 // ROW: numbers a car takes in the fleet's buffers. main.js writes them, sky.js reads them for the shade under the cars
@@ -49,10 +49,11 @@ const Wear = { NUM: 4, ROW: 20 };
       if (stands) {
         if (seldom(.05)) parts |= PARTS.ticket; if (type === 'oldsedan' && rough > .3 && seldom(.03)) parts |= PARTS.cover;
         // forgotten for months: leaves at the wheels, dust thick enough to write in, sometimes a flat tyre, a boot, a bag for a window, a bumper that hangs. None where the street is smart
-        if (seldom((old ? .20 : .02) * Math.max(0, rough - .25) * 1.6)) {
-          dust = .75 + .25 * dice(); dirt = Math.max(dirt, .6); parts |= PARTS.leaves; const w = dice();
-          if (w < .34) flat = 1 + Math.floor(dice() * 4); else if (w < .54) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
+        if (seldom((old ? .27 : .02) * Math.max(0, rough - .25) * 1.6)) {
+          dust = .75 + .25 * dice(); dirt = Math.max(dirt, .6); const w = dice(); if (old) parts |= PARTS.leaves;
+          if (w < .28 || !old) flat = 1 + Math.floor(dice() * 4); else if (w < .31) flat = 5 + Math.floor(dice() * 2); else if (w < .54) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
         }
+        if (/^old(sedan|hatch|suv)$/.test(type) && rough > .7 && seldom(.016)) { flat = 7; dent = 3; dust = Math.max(dust, .6); parts = parts & ~(PARTS.boot | PARTS.bag | PARTS.hang | PARTS.lost | PARTS.cover) | PARTS.leaves | PARTS.ticket; } // hit something, was left here, and has its notice
       }
     }
     // what is painted on it: 1 to 4 a firm's lettering, 5 a van one can live in, 6 and 7 somebody's tag
@@ -81,12 +82,12 @@ const Wear = { NUM: 4, ROW: 20 };
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
   Wear.ABC = '0123456789ABCDEFGHJKLMNPRSTUVWXYZ';
   Wear.number = w => { // for tests: the same as wrStamp below. Three signs that are digits come from the row PARTS, the other four are thrown from the car's number
-    const kind = Math.floor(w[2] / 262144) % 8, n = Math.floor(w[3] / 16384), u = [61, 74, 87, 100].map(k => { const v = Math.fround(w[1]) * k + .137 * k; return v - Math.floor(v); }), A = Wear.ABC, letter = v => A[10 + Math.floor(v * 22.99)], digit = v => A[Math.floor(v * 9.99)], three = String(n).padStart(3, '0');
+    const kind = Math.floor(w[2] / 262144) % 8, n = Math.floor(w[3] / 16384), u = [427, 518, 609, 700].map(k => { const v = Math.fround(w[1]) * k + .137 * k; return v - Math.floor(v); }), A = Wear.ABC, letter = v => A[10 + Math.floor(v * 22.99)], digit = v => A[Math.floor(v * 9.99)], three = String(n).padStart(3, '0');
     return !kind ? '' : kind === 3 ? three + letter(u[0]) + letter(u[1]) + letter(u[2]) + digit(u[3]) : kind === 4 ? digit(u[0]) + letter(u[1]) + digit(u[2]) + digit(u[3]) + three : A[(kind === 1 ? 4 : 8) + Math.floor(u[0] * (kind === 1 ? 3.99 : 1.99))] + letter(u[1]) + letter(u[2]) + letter(u[3]) + three;
   };
   const STAMP = `
     vec3 wrStamp(vec4 w) { // the seven signs, two or three to a number, each 0 to 32
-      float kind = wrBits(w.z, 262144.0, 8.0), n = floor(w.w / 16384.0); vec4 u = fract(vec4(61.0, 74.0, 87.0, 100.0) * w.y + 0.137 * vec4(61.0, 74.0, 87.0, 100.0)), l = 10.0 + floor(u * 22.99), d = floor(u * 9.99); vec3 t = vec3(floor(n / 100.0), wrBits(n, 10.0, 10.0), mod(n, 10.0));
+      float kind = wrBits(w.z, 262144.0, 8.0), n = floor(w.w / 16384.0); vec4 u = fract(vec4(427.0, 518.0, 609.0, 700.0) * w.y + 0.137 * vec4(427.0, 518.0, 609.0, 700.0)), l = 10.0 + floor(u * 22.99), d = floor(u * 9.99); vec3 t = vec3(floor(n / 100.0), wrBits(n, 10.0, 10.0), mod(n, 10.0));
       if (kind > 2.5 && kind < 3.5) return vec3(t.x + 33.0 * t.y + 1089.0 * t.z, l.x + 33.0 * l.y, l.z + 33.0 * d.w);
       vec4 a = kind > 3.5 ? vec4(d.x, l.y, d.zw) : vec4(kind < 1.5 ? 4.0 + floor(u.x * 3.99) : 8.0 + floor(u.x * 1.99), l.yzw); return vec3(a.x + 33.0 * a.y + 1089.0 * a.z, a.w + 33.0 * t.x, t.y + 33.0 * t.z);
     }`;
@@ -95,19 +96,19 @@ const Wear = { NUM: 4, ROW: 20 };
   // wr_type: front and rear axle along the car, tyre radius, inner face; the same as fd_wheel, but for all levels of detail
   Wear.VS = `
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
-    varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec3 vAlong; varying vec3 vStamp;
+    varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
     uniform vec4 fd_wheel; uniform vec4 wr_type;
     float wrBits(float v, float from, float n) { return mod(floor(v / from), n); }
     ${STAMP}
     mat4 getModelMatrix() {
       vec2 fk = vec2(instance_line3.w, instance_line4.w), fw = floor((abs(fk) + 1.0) / 4.0);
       vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w);
-      vAlong = instance_line3.xyz;
+      vAlong = vec4(instance_line3.xyz, 0.0);
       mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0));
       vec4 w = instance_line5; vec3 p = vertex_position.xyz;
       vWear = vec4(wrBits(w.x, 1.0, 64.0) / 63.0, wrBits(w.x, 64.0, 64.0) / 63.0, wrBits(w.x, 4096.0, 64.0) / 63.0, w.y);
-      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * wrBits(w.z, 262144.0, 8.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
-      vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0);
+      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0) + (wrBits(w.z, 8192.0, 8.0) > 6.5 ? 4.0 : 0.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * wrBits(w.z, 262144.0, 8.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
+      vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0); mat4 wheel = mat4(1.0); float low = p.y;
       #ifdef VERTEX_COLOR
         float a = floor(vertex_color.a * 255.0 + 0.5); bool loose = a > 52.5 && a < 58.5; // a cover and leaves do not turn with the wheels
       #else
@@ -118,20 +119,27 @@ const Wear = { NUM: 4, ROW: 20 };
         inWheel = dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02;
         if (inWheel && fw.x + fw.y > 0.0) {
           float a = -fw.y * 0.02454369, b = fr ? (fw.x - 16.0) * 0.035 : 0.0, c = cos(a), s = sin(a), d = cos(b), e = sin(b);
-          mat3 fr3 = mat3(d, 0.0, -e, e * s, c, d * s, e * c, -s, d * c); fm = fm * mat4(vec4(fr3[0], 0.0), vec4(fr3[1], 0.0), vec4(fr3[2], 0.0), vec4(fc - fr3 * fc, 1.0));
+          mat3 fr3 = mat3(d, 0.0, -e, e * s, c, d * s, e * c, -s, d * c); wheel = mat4(vec4(fr3[0], 0.0), vec4(fr3[1], 0.0), vec4(fr3[2], 0.0), vec4(fc - fr3 * fc, 1.0)); low = (fr3 * (p - fc)).y + fc.y;
         }
       }
       vec3 move = vec3(0.0);
+      if (inWheel && low < 0.030) { move.y = 0.008 - low; move.x = sign(p.x) * 0.007 * (1.0 - low / 0.030); } // the weight of the car: a tyre stands on a flat foot, not on a point
       {
         // a flat tyre: that corner comes down, the tyre spreads at the foot
         float flat_ = wrBits(w.z, 8192.0, 8.0);
-        if (flat_ > 0.5) {
+        bool gone = false, off = flat_ > 4.5 && flat_ < 6.5;
+        if (off) { // that corner stands on a jack
+          float e = flat_ < 5.5 ? -1.0 : 1.0; if (inWheel && p.x < 0.0 && p.z * e > 0.0) gone = true; else if (!inWheel) move.y += 0.055 * (clamp(0.5 - p.x * 0.5, 0.0, 1.0) + clamp(0.5 + p.z * e * 0.36, 0.0, 1.0)) * 0.5;
+        } else if (flat_ > 6.5) { // the front, more on the left, pushed in and up
+          float k = inWheel ? 0.0 : smoothstep(wr_type.x + 0.30, wr_type.x - 0.80, p.z) * mix(0.35, 1.0, smoothstep(0.65, -0.65, p.x));
+          move += k * vec3(0.07 * sin(p.y * 11.0 + p.z * 6.0), 0.11 * sin(p.z * 8.0 + p.x * 4.0) * smoothstep(0.45, 0.80, p.y) - 0.04, 0.46 * (0.85 + 0.25 * sin(p.x * 7.0 + p.y * 9.0)));
+        } else if (flat_ > 0.5) {
           vec2 at = vec2(mod(flat_, 2.0) < 0.5 ? 1.0 : -1.0, flat_ < 2.5 ? -1.0 : 1.0), q = clamp(vec2(p.x, p.z / 1.4) * at * 0.5 + 0.5, -0.2, 1.3);
           if (!inWheel) move.y -= 0.065 * (q.x + q.y) * 0.5;
-          else if (p.x * at.x > 0.0 && p.z * at.y > 0.0) { move.y = -0.062; float low = p.y + move.y; if (low < 0.0) move.y = -p.y; move.x = sign(p.x) * 0.030 * (1.0 - smoothstep(0.0, 0.10, low)) * step(0.70 * fd_wheel.z, length(p.yz - fc.yz)); }
+          else if (p.x * at.x > 0.0 && p.z * at.y > 0.0) { move.y = -0.062; float down = low + move.y; if (down < 0.0) move.y = -low; move.x = sign(p.x) * 0.030 * (1.0 - smoothstep(0.0, 0.10, down)) * step(0.70 * fd_wheel.z, length(p.yz - fc.yz)); }
         }
         #ifdef VERTEX_COLOR
-          float code = a > 43.5 && a < 58.5 ? a - 44.0 : -1.0, panel = a > 229.5 ? 255.0 - a : 0.0; bool gone = false;
+          float code = a > 43.5 && a < 58.5 ? a - 44.0 : -1.0, panel = a > 229.5 ? 255.0 - a : 0.0;
           if (code > -0.5 && code < 6.5 || code > 7.5) {
             if (code < 0.5) gone = wrBits(w.w, (p.z < 0.0 ? 1.0 : 4.0) * (p.x < 0.0 ? 1.0 : 2.0), 2.0) > 0.5;
             else if (code < 1.5) gone = wrBits(w.w, 16.0, 2.0) < 0.5;
@@ -144,17 +152,22 @@ const Wear = { NUM: 4, ROW: 20 };
             else if (code < 9.5) gone = wrBits(w.w, 2048.0, 2.0) < 0.5;
             else if (code < 10.5) gone = wrBits(w.w, 4096.0, 2.0) < 0.5;
             else if (code < 11.5) gone = abs(wrBits(w.z, 2097152.0, 8.0) - 5.0) > 0.5;
+            else if (code < 12.5) gone = !off || p.z * (flat_ - 5.5) < 0.0;
+            else if (code < 13.5) gone = flat_ < 6.5 && wrBits(w.w, 16.0, 2.0) < 0.5;
+            else gone = wrBits(w.w, 32.0, 2.0) < 0.5;
+            if (code > 13.5 || code > 9.5 && code < 10.5 || code > 11.5 && code < 12.5) move = vec3(0.0); // what lies on the road stays there
           }
           if (a > 0.5 && a < 1.5) panel = 4.0; // a lamp or a slot in the front bumper goes with it
+          if (flat_ > 6.5 && panel > 0.5 && panel < 1.5) move.y += 0.17 * sin(3.1416 * clamp((p.z - wr_type.x + 0.75) / 1.1, 0.0, 1.0)) * (1.0 - 0.45 * abs(p.x)); // a bonnet folds in the middle
           if (panel > 3.5 && panel < 4.5) {
             if (wrBits(w.w, 512.0, 2.0) > 0.5) { float e = vWear.w < 0.5 ? 1.0 : -1.0, k = clamp(p.x * e * 0.55 + 0.5, 0.0, 1.0); move.y -= 0.17 * k; move.z -= 0.05 * k; }
             if (wrBits(w.w, 8192.0, 2.0) > 0.5) gone = true;
           }
           if (wrBits(w.w, 2048.0, 2.0) > 0.5 && !(code > 6.5 && code < 7.5) && !(code > 8.5 && code < 10.5) && !inWheel) gone = true;
-          if (gone) return mat4(0.0);
         #endif
+        if (gone) return mat4(0.0);
       }
-      fm = fm * mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(move, 1.0));
+      vAlong.w = low + move.y; fm = fm * mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(move, 1.0)) * wheel;
       return matrix_model * fm;
     }`;
 
@@ -183,7 +196,7 @@ const Wear = { NUM: 4, ROW: 20 };
       dAlbedo = c * shade * (0.93 + 0.10 * wrFine.g); lkRim = 0.0; lkLamp = 0.0;
     }`;
   Wear.DECL = `
-    varying vec4 vWear; varying vec4 vWorn; varying vec3 vAlong; varying vec3 vStamp; uniform sampler2D lk_grime; uniform vec4 wr_type;
+    varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp; uniform sampler2D lk_grime; uniform vec4 wr_type;
     float wrCoat = 1.0, wrBare = 0.0;
     float wrDice(float k) { return fract(vWear.w * k + 0.137 * k); }
     vec4 wrBig, wrFine; float wrUp;`;
@@ -200,6 +213,16 @@ const Wear = { NUM: 4, ROW: 20 };
       }
       return c;
     }
+    // rubber: a ridge that guards the rim, raised letters in two arcs, fine ribs under the shoulder; round the outside grooves and sipes. All of it fades before it could shimmer
+    void wrTyre(float q, vec2 at, float dirt) {
+      float a = atan(at.y, at.x), px = fwidth(vObj.y) + fwidth(vObj.z) + 0.0004, near = 1.0 - smoothstep(0.004, 0.011, px), t = abs(vObj.x) - wr_type.w, wx = fwidth(vObj.x) + 0.0006, tread = smoothstep(0.955, 0.972, q);
+      float cut = min(min(abs(t - 0.055), abs(t - 0.105)), abs(t - 0.155)), groove = (1.0 - smoothstep(0.0045 - wx, 0.0045 + wx, cut)) * min(1.0, 0.007 / wx), s = abs(fract(a * 10.5 + t * 3.0) - 0.5), sipe = (1.0 - smoothstep(0.03, 0.06, s)) * near;
+      float n = a * 21.0, word = step(0.25, fract(sin(floor(n) * 12.9898) * 43758.5453)) * step(0.18, fract(n)) * smoothstep(0.35, 0.45, abs(sin(a))) * smoothstep(0.838, 0.844, q) * (1.0 - smoothstep(0.878, 0.884, q));
+      float ridge = smoothstep(0.765, 0.775, q) * (1.0 - smoothstep(0.790, 0.802, q)), ribs = sin(a * 190.0) * smoothstep(0.905, 0.915, q) * (1.0 - smoothstep(0.940, 0.950, q));
+      vec3 wall = vec3(0.0235, 0.0230, 0.0225) * (1.0 + near * (0.55 * word + 0.28 * ribs) + 0.40 * ridge) * (0.92 + 0.16 * wrFine.g), face = vec3(0.0265, 0.0255, 0.0245) * (1.0 - 0.80 * max(groove, 0.75 * sipe));
+      float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 72.0, 0.25, 1.0) * mix(0.40, 1.0, smoothstep(0.0, 0.075, vAlong.w));
+      dAlbedo = mix(mix(wall, face, tread), vec3(0.066, 0.061, 0.053), clamp((0.05 + 0.34 * dirt * (0.2 + 0.9 * wrBig.g)) * mix(0.8, 1.25, tread), 0.0, 0.45)) * shade; // brown of the road, and dark where the foot meets it
+    }
     void wrAge() {
       float dirt = vWear.x, fade = vWear.y, dust = vWear.z; vec3 p = vObj;
       float open = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * mix(1.0, 75.0, lkMatte), 0.0, 1.0); open = mix(0.12, 1.0, open * open); // the baked shade of arches and gaps falls on dirt as well
@@ -214,36 +237,42 @@ const Wear = { NUM: 4, ROW: 20 };
       // rust: from the lip of the arches, the sills, and out of chips
       float ru = mod(floor((vWorn.w + 0.5) / 8.0), 4.0); if (ru > 0.5 && lkPaint > 0.5) { float ring = 1.0 - smoothstep(0.0, 0.02 + 0.03 * ru, abs(min(rf, rb) - wr_type.z * 1.15)), sill = 1.0 - smoothstep(0.0, 0.06 * ru, p.y - wr_type.z * 0.95), k = smoothstep(0.70, 0.86, 0.50 * wrBig.g + 0.40 * wrFine.r + 0.20 * max(ring, sill) + 0.03 * ru); dAlbedo = mix(dAlbedo, mix(vec3(0.135, 0.050, 0.018), vec3(0.050, 0.022, 0.012), wrFine.g), k * 0.92); wrCoat *= 1.0 - k; }
       // knocks at the height of other people's bumpers
-      float end = max(smoothstep(wr_type.x - 0.30, wr_type.x - 0.62, p.z), smoothstep(wr_type.y + 0.30, wr_type.y + 0.62, p.z)) * smoothstep(0.25, 0.36, p.y) * (1.0 - smoothstep(0.62, 0.78, p.y)), hurt = clamp(0.25 * vWorn.z + 0.55 * fade + 0.25 * dirt, 0.0, 1.0);
+      float end = max(smoothstep(wr_type.x - 0.30, wr_type.x - 0.62, p.z), smoothstep(wr_type.y + 0.30, wr_type.y + 0.62, p.z)) * smoothstep(0.25, 0.36, p.y) * (1.0 - smoothstep(0.62, 0.78, p.y)), hurt = clamp(0.25 * min(vWorn.z, 3.0) + 0.55 * fade + 0.25 * dirt, 0.0, 1.0);
       float scrape = lkPaint * end * smoothstep(0.80 - 0.22 * hurt, 0.92 - 0.18 * hurt, 0.62 * wrFine.b + 0.45 * wrBig.r) * smoothstep(0.50, 0.62, wrBig.g) * step(0.12, hurt); dAlbedo = mix(dAlbedo, mix(vec3(0.045), vec3(0.24), step(0.5, wrDice(19.0)) * step(lum, 0.3)), 0.60 * scrape); wrCoat *= 1.0 - scrape;
+      if (vWorn.z > 3.5 && p.z < wr_type.x - 0.25) { float k = smoothstep(0.52, 0.62, wrFine.r + 0.25 * (wrBig.g - 0.5)); dAlbedo = mix(dAlbedo, vec3(0.10, 0.10, 0.105), 0.8 * k * lkPaint); wrCoat *= 1.0 - k; if (lkPaint < 0.5 && p.x < 0.25) dAlbedo *= 0.22; } // bare metal, and lamps that are holes
       // black plastic goes grey
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.060, 0.061, 0.063) * (0.8 + 0.4 * wrBig.r)), lkMatte * outer * (1.0 - rim) * min(1.0, fade * 1.1));
       // what the road throws up: from below, more behind the wheels; and long runs down the doors
       float side = 1.0 - wrUp, h = p.y + 0.34 * (wrBig.r - 0.5) + 0.10 * (wrFine.g - 0.5), plume = 0.0; if (wr_type.z > 0.1) { float a = p.z - wr_type.x - wr_type.z, b = p.z - wr_type.y - wr_type.z; plume = exp(-max(0.0, a) * 2.6) * step(0.0, a) + exp(-max(0.0, b) * 2.6) * step(0.0, b); }
-      float mud = outer * side * dirt * clamp(1.15 * (1.0 - smoothstep(0.16, 0.62 + 0.30 * dirt, h)) + 0.50 * plume * (1.0 - smoothstep(0.35, 0.95, h)) + 0.05, 0.0, 1.0) * (0.70 + 0.55 * wrFine.g);
+      float mud = outer * side * dirt * clamp(1.10 * (1.0 - smoothstep(0.14, 0.42 + 0.34 * dirt, h)) + 0.50 * plume * (1.0 - smoothstep(0.35, 0.95, h)) + 0.03, 0.0, 1.0) * (0.70 + 0.55 * wrFine.g);
       dAlbedo *= 1.0 - 0.30 * lkPaint * side * dirt * smoothstep(0.50, 0.85, wrBig.b) * smoothstep(0.42, 0.62, p.y);
-      dAlbedo = mix(dAlbedo, vec3(0.108, 0.095, 0.079) * open, clamp(0.80 * mud, 0.0, 0.82) * mix(1.0, 0.50, lkMatte)); wrCoat *= 1.0 - 0.85 * clamp(mud * 1.3, 0.0, 1.0);
+      dAlbedo = mix(dAlbedo, vec3(0.092, 0.084, 0.073) * open, clamp(0.80 * mud, 0.0, 0.82) * mix(1.0, 0.50, lkMatte)); wrCoat *= 1.0 - 0.80 * clamp(mud * 1.1, 0.0, 1.0);
       // dust that settles, and what birds and trees let fall
       float film = outer * (1.0 - rim) * dust * (0.045 + 0.955 * wrUp) * (0.45 + 1.0 * wrBig.g * wrBig.g + 0.35 * wrFine.g); dAlbedo = mix(dAlbedo, vec3(0.235, 0.215, 0.185) * open, clamp(0.50 * film, 0.0, 0.60)); wrCoat *= 1.0 - clamp(0.95 * film, 0.0, 0.92);
-      float drop = lkPaint * smoothstep(0.92, 0.99, wrUp) * step(wrDice(59.0), 0.2) * smoothstep(0.62, 0.78, wrBig.a + 0.45 * (wrFine.g - 0.5)) * step(0.50, wrBig.r); dAlbedo = mix(dAlbedo, vec3(0.40, 0.40, 0.37) * (0.45 + 0.8 * wrFine.g), 0.75 * drop); wrCoat *= 1.0 - drop;
+      float drop = lkPaint * smoothstep(0.90, 0.98, wrUp) * step(wrDice(59.0), 0.2) * smoothstep(0.30, 0.75, wrFine.a) * smoothstep(0.62, 0.72, wrBig.r); dAlbedo = mix(dAlbedo, vec3(0.40, 0.40, 0.37) * (0.45 + 0.8 * wrFine.g), 0.75 * drop); wrCoat *= 1.0 - drop;
       // wheels: brake dust on the metal, more in front; the road on the tyre
       if (rim > 0.5) { float bright = smoothstep(0.02, 0.10, lum), kind = mod(vWorn.w + 0.5, 8.0) - 0.5; dAlbedo *= mix(1.0, kind < 0.5 ? 1.0 : kind < 1.5 ? 0.62 : kind < 2.5 ? 0.80 : 0.45, bright * step(rr, 0.78));
-        float brake = dirt * (rf < rb ? 1.0 : 0.6); dAlbedo = mix(dAlbedo, vec3(0.060, 0.047, 0.038), bright * step(rr, 0.78) * clamp(brake * (0.35 + 0.65 * wrFine.g + 0.25 * (1.0 - rr)), 0.0, 0.85)); dAlbedo = mix(dAlbedo, vec3(0.062, 0.057, 0.050), step(0.74, rr) * (1.0 - bright) * clamp(0.06 + 0.42 * dirt * (0.1 + 0.9 * wrBig.g), 0.0, 0.5)); wrCoat *= 1.0 - 0.8 * dirt; lkRim *= 1.0 - 0.75 * dirt; }
+        float brake = dirt * (rf < rb ? 1.0 : 0.6); dAlbedo = mix(dAlbedo, vec3(0.060, 0.047, 0.038), bright * step(rr, 0.78) * clamp(brake * (0.35 + 0.65 * wrFine.g + 0.25 * (1.0 - rr)), 0.0, 0.85)); if (lkMatte > 0.5 && rr > 0.60) wrTyre(rr, rf < rb ? wf : wb, dirt); wrCoat *= 1.0 - 0.8 * dirt; lkRim *= 1.0 - 0.75 * dirt; }
     }
     // dents: what a mirror-smooth door does to the picture in it when it is no longer smooth. One or two small ones from parking, a larger one, or a door that was hit
     vec3 wrDent(vec3 n) {
-      if (vWorn.z < 0.5 || lkPaint < 0.5) return n; vec2 g = vec2(0.0); float size = vWorn.z > 2.5 ? 0.24 : vWorn.z > 1.5 ? 0.13 : 0.060, deep = vWorn.z > 2.5 ? 0.075 : vWorn.z > 1.5 ? 0.018 : 0.0062;
+      if (vWorn.z > 3.5 && vObj.z < wr_type.x + 0.25 && lkMatte < 0.5) { vec3 f = normalize(cross(dFdx(vPositionW), dFdy(vPositionW))); return normalize(mix(n, dot(f, n) < 0.0 ? -f : f, 0.85)); } // crumpled sheet: flat bits with creases between them
+      float kind = mod(vWorn.z + 0.5, 4.0) - 0.5; if (kind < 0.5 || lkPaint < 0.5) return n; vec2 g = vec2(0.0); float size = kind > 2.5 ? 0.24 : kind > 1.5 ? 0.13 : 0.060, deep = kind > 2.5 ? 0.075 : kind > 1.5 ? 0.018 : 0.0062;
       for (int i = 0; i < 2; i++) { float k = float(i) * 7.0; if (vObj.x * (wrDice(11.0 + k) - 0.5) < 0.0) continue; vec2 d = vObj.zy - vec2(mix(-1.35, 1.65, wrDice(23.0 + k)), mix(0.50, 0.82, wrDice(41.0 + k))); if (i == 1) d.x *= 0.6; d /= size; g += d * (deep / size) * exp(-0.5 * dot(d, d)); }
-      if (vWorn.z > 2.5) { float e = exp(-6.0 * dot(g, g) - 0.0) ; g *= 1.0 + 0.9 * (wrBig.r - 0.5) + 0.5 * (wrFine.b - 0.5); }
-      return normalize(n - vAlong * g.x - vec3(0.0, g.y, 0.0));
+      if (kind > 2.5) g *= 1.0 + 0.9 * (wrBig.r - 0.5) + 0.5 * (wrFine.b - 0.5);
+      return normalize(n - vAlong.xyz * g.x - vec3(0.0, g.y, 0.0));
     }`;
   // glass: an even film of dust, thicker towards the lower edge, and clean where the wipers have been. wr_plate.w: height of the foot of the windscreen
   Wear.GLASS = LOOK + `
     uniform vec4 wr_plate;
     float wrFilm() {
-      wrLook(); vec3 n = normalize(vNormalW); float d = 0.70 * vWear.z + 0.40 * vWear.x, along = dot(n, vAlong), back = smoothstep(0.1, 0.4, along), front = smoothstep(0.1, 0.4, -along), h = vObj.y - wr_plate.w;
+      wrLook(); vec3 n = normalize(vNormalW); float d = 0.70 * vWear.z + 0.40 * vWear.x, along = dot(n, vAlong.xyz), back = smoothstep(0.1, 0.4, along), front = smoothstep(0.1, 0.4, -along), h = vObj.y - wr_plate.w;
       d *= 0.12 + 0.50 * wrUp + 0.30 * (1.0 - wrUp) * back; d *= 0.80 + 0.75 * (1.0 - smoothstep(0.0, 0.30, h)); vec2 a = vec2(vObj.x + 0.58, h * 1.75), b = vec2(vObj.x - 0.06, h * 1.75), r = vec2(length(a), length(b));
       float px = fwidth(vObj.x) + fwidth(h) * 1.75 + 0.006; vec2 swept = smoothstep(vec2(0.13), vec2(0.13 + px), r) * (1.0 - smoothstep(vec2(0.60 - px, 0.52 - px), vec2(0.60, 0.52), r)); d *= 1.0 - 0.72 * front * max(swept.x, swept.y) * step(0.0, h);
+      if (vWorn.z > 3.5 && front > 0.5) { // struck once from inside
+        vec2 c = vec2(vObj.x + 0.34, h * 1.75 - 0.42); float l = length(c), a = atan(c.y, c.x), t = a * 2.55 + 0.35 * sin(l * 13.0), ray = abs(fract(t) - 0.5) * l * 2.4, ring_ = abs(fract(l * 7.0 + 0.5 * fract(sin(floor(t) * 78.2) * 43.7)) - 0.5) * 0.28, w = px * 0.7 + 0.0015;
+        d += 0.55 * (1.0 - smoothstep(0.5 * w, 1.6 * w, min(ray, l < 0.42 ? ring_ : 9.0))) * (1.0 - smoothstep(0.45, 0.80, l)) + 0.35 * (1.0 - smoothstep(0.02, 0.07, l));
+      }
       return clamp(d * (0.86 + 0.16 * wrBig.g + 0.16 * wrFine.g + 0.10 * wrBig.b * (1.0 - wrUp)), 0.0, 0.50);
     }`;
 
@@ -292,10 +321,11 @@ const Wear = { NUM: 4, ROW: 20 };
   let tex = null; const N = 256;
   function* noise(seed) { let s = seed; for (;;) yield (s = s * 48271 % 2147483647) / 2147483647; }
   function layer(out, seed, px, py, k) { // smooth noise with px by py cells
-    const R = noise(seed), T = Float32Array.from({ length: px * py }, () => R.next().value), ease = t => t * t * (3 - 2 * t);
-    for (let y = 0; y < N; y++) {
-      const v = y / N * py, j = v | 0, fv = ease(v - j), a = j * px, b = (j + 1) % py * px;
-      for (let x = 0; x < N; x++) { const u = x / N * px, i = u | 0, fu = ease(u - i), i1 = (i + 1) % px, p = T[a + i] + (T[a + i1] - T[a + i]) * fu, q = T[b + i] + (T[b + i1] - T[b + i]) * fu; out[y * N + x] += (p + (q - p) * fv) * k; }
+    const T = new Float32Array(px * py), ease = t => t * t * (3 - 2 * t); for (let i = 0, s = seed; i < T.length; i++) T[i] = (s = s * 48271 % 2147483647) / 2147483647;
+    const I = new Uint8Array(N), W = new Float32Array(N), row = new Float32Array(px + 1); for (let x = 0; x < N; x++) { const u = x / N * px; I[x] = u; W[x] = ease(u - I[x]); }
+    for (let y = 0, o = 0; y < N; y++) { // first one row of cells between the two above and below, then along it
+      const v = y / N * py, j = v | 0, f = ease(v - j), a = j * px, b = (j + 1) % py * px; for (let i = 0; i < px; i++) row[i] = (T[a + i] + (T[b + i] - T[a + i]) * f) * k; row[px] = row[0];
+      for (let x = 0; x < N; x++) { const i = I[x], p = row[i]; out[o++] += p + (row[i + 1] - p) * W[x]; }
     }
   }
   const spread = f => { let a = 1e9, b = -1e9; for (const v of f) { if (v < a) a = v; if (v > b) b = v; } for (let i = 0; i < f.length; i++) f[i] = (f[i] - a) / (b - a); return f; };

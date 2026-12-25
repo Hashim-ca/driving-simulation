@@ -99,7 +99,7 @@ const Light = {}; window.Light = Light;
   // What a wall is like from close by, and only from there: worked out from the place, so nothing repeats, and gone before a pixel is as large as what it would show.
   // brick: every brick its own colour and its own lean, rounded edges, mortar set back. Counts the bricks of the picture underneath (textures.js, wallPixels), so both agree.
   // plaster and concrete: uneven from the trowel or the boards. One look at the noise picture, within some 35 m
-  const RELIEF = rough => `if (side > 0.5) { float px = length(fwidth(q)), near = 1.0 - smoothstep(0.008, 0.028, px); vec2 tilt = vec2(0.0);
+  const RELIEF = rough => `if (side > 0.5${rough === 'brick' ? ' && !own' : ''}) { float px = length(fwidth(q)), near = 1.0 - smoothstep(0.008, 0.028, px); vec2 tilt = vec2(0.0);
           ${rough === 'brick' ? `float tone = 1.0 - smoothstep(0.016, 0.055, px); if (tone > 0.0) {
             float row = (1.0 - vUv0.y) * lt_B.y, c = floor(row), hd = step(abs(mod(c, 6.0) - 2.0), 0.5), bx = vUv0.x * lt_B.x * (1.0 + hd) + mod(c, 2.0) * 0.5; vec2 id = vec2(floor(bx) + hd * 900.0, c + age * 61.0), f = vec2(bx - floor(bx), row - c); float k = ltHash(id), k2 = ltHash(id + 7.0);
             float len = 0.208 / (1.0 + hd), jx = (f.x < 0.5 ? f.x * len - 0.010 : (1.0 - f.x) * len), jy = f.y < 0.37 ? f.y * 0.075 : 0.0555 - f.y * 0.075, soft = 0.0035 + px * 0.6, face = smoothstep(-soft, soft, min(jx, jy)); // how far inside the brick, in metres
@@ -132,8 +132,9 @@ const Light = {}; window.Light = Light;
         m *= 1.0 - side * 0.24 * old * smoothstep(0.52, 0.80, s.b) * smoothstep(0.35, 0.65, a.g);                       // rain has drawn dirt down from ledges
         m *= 1.0 - side * (0.30 + 0.24 * lived) * (0.35 + a.b) * (1.0 - smoothstep(0.05, 0.35 + 1.5 * a.g, h));                     // splash and soot at the foot
         { float led = vVertexColor.a * 25.5; m *= 1.0 - side * (0.10 + 0.30 * old) * (1.0 - smoothstep(0.02, 0.30 + 2.8 * s.b * s.b, led)) * (0.35 + 0.65 * smoothstep(0.35, 0.70, s.r)); } // and it hangs under the parapet and the sills: Face.rect in buildings.js
+        ${rough === 'brick' ? 'bool own = lt_B.y < 100.0 && min(vVertexColor.r, min(vVertexColor.g, vVertexColor.b)) > 0.9; // the doors and shutters of the ground floor picture stand untinted behind the wall: they are not made of brick' : ''}
         #if LT_KIND == 1
-          wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.80); wall *= mix(vec3(1.10, 0.95, 0.88), vec3(0.90, 1.0, 1.06), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.10, 0.20 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); // salts bloom white on old brick
+          if (!own) { wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.80); wall *= mix(vec3(1.10, 0.95, 0.88), vec3(0.90, 1.0, 1.06), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.10, 0.20 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); } // salts bloom white on old brick
         #elif LT_KIND == 2
           float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = abs((fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.10), cw = 0.004 + 0.8 * length(fwidth(q)); m *= 1.0 - 0.45 * (1.0 - smoothstep(cw * 0.6, cw * 1.4, cr)) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * min(1.0, 0.009 / cw) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
         #elif LT_KIND == 4

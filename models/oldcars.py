@@ -16,7 +16,7 @@ from cars import (Mesh, MBody, Draw, PAINT, BLACK, TYRE, CLAD, SEAM, INK, HOUSE,
                   mplate, mcabin, av_liner, wiper, soup, bake, write, shut, _ss)
 
 PANEL = dict(bonnet=1, boot=2, front=4, rear=5, wingL=6, wingR=7, doorFL=8, doorFR=9, doorRL=10, doorRR=11)
-PART = dict(hub=44, boot=45, bag=46, rack=47, load=48, ticket=49, front=50, stickers=52, cover=53, leaves=54, camper=55)
+PART = dict(hub=44, boot=45, bag=46, rack=47, load=48, ticket=49, front=50, stickers=52, cover=53, leaves=54, camper=55, jack=56, notice=57, crumbs=58)
 G, M = 'gloss', 'matte'
 LENS, DULL, AMBER, REDL, REDD, CLEAR = lin('#c3cacd'), lin('#8b9195'), lin('#c9720f'), lin('#8e1512'), lin('#5c0c0d'), lin('#cfd2cf')
 CHROME, PLASTIC, GREY, STEEL, HUBCAP, PANE = lin('#b4b8bb'), lin('#26282a'), lin('#55585a'), lin('#4c4f52'), lin('#a4a8ab'), lin('#20272b')
@@ -284,6 +284,22 @@ def options(m, d, c, q, panes):
     j = 1 if len(panes) > 1 else 0; poly = Polygon(panes[j]).buffer(.020, join_style='mitre'); k = Mesh(); kb = part('bag'); pts = [(f, h) for f in np.linspace(poly.bounds[0], poly.bounds[2], 7) for h in np.linspace(poly.bounds[1], poly.bounds[3], 5) if poly.buffer(-.04).contains(shapely.Point(f, h))]
     wob = lambda p: b.side(p) + np.stack([.010 + .007 * np.sin(p[:, 0] * 31 + p[:, 1] * 13) * np.sin(p[:, 1] * 27 - p[:, 0] * 9), 0 * p[:, 0], 0 * p[:, 0]], 1); ring = np.array(poly.exterior.coords)[:-1]; inner = np.array(poly.buffer(-.030, join_style='mitre').exterior.coords)[:-1]
     patch(k, wob, [Reg(ring, kb, lin('#5f7f9c')), Reg(inner, kb, lin('#aeb4b4'))], [], pts if hi else [], seg=.10 if hi else .4, bseg=.03); m.merge(k, MIRX, True)
+    # crumbs of the window that went, on the road below it: green in the mass, white where they catch the light
+    f_, x_ = (poly.bounds[0] + poly.bounds[2]) / 2, b.at(0, .6); GL_ = [lin(h) for h in ('#a9c4bd', '#c6d6d0', '#7f9f97', '#dfe8e4')]; T4, CG = [], []
+    for i in range(70 if hi else 0):
+        o = np.array([-(x_ + .10 + abs(rng.normal(0, .20))), f_ + rng.normal(0, .30), .008 + rng.uniform(0, .006)]); l = rng.uniform(.006, .015); an = rng.uniform(0, 6.28); T4.append([o + [l * math.cos(an + k_), l * math.sin(an + k_), rng.uniform(0, .008)] for k_ in (0, 2.1, 4.2)]); CG.append(GL_[i % 4])
+    if T4: m.tris(part('crumbs'), np.array(T4), np.array(CG), 0)
+    # the city's notice that it will be towed: a bright sheet inside the windscreen, one more on the window behind the driver's
+    for u0, v0, v1, l in ((.24, .30, .56, .30),):
+        Q = np.array([b.on(U('cw', a), v, .034) for a, v in ((u0, v0), (u0, v1), (u0 + l, v1 - .02), (u0 + l, v0 - .02))]); m.quads(part('notice'), [Q[::-1]], lin('#e8641e'), 0)
+        for i in range(4): a = u0 + .05 + i * .058; Q = np.array([b.on(U('cw', a + e), v, .037) for e, v in ((0, v0 + .02), (0, v1 - .03), (.030 if i == 3 else .018, v1 - .03), (.030 if i == 3 else .018, v0 + .02))]); m.quads(part('notice'), [Q[::-1]], lin('#1b1714'), 0)
+    # a wheel off: the bare brake disc on its hub, and a jack under the sill
+    r_, xw = c['r'], c['xw']; jk = part('jack')
+    for f in c['ax']:
+        s = 1 if f > 0 else -1; hub = lambda p, f=f: p * np.array([-1, 1, 1.]) + np.array([-(xw - .03), f, r_ + .05]); k = Mesh(); lathe(k, jk, [(-.02, r_ * .50), (.0, r_ * .50), (.004, r_ * .24), (.050, r_ * .22), (.055, 0)], 18 if hi else 8, [dim(GUN, .8), lin('#8b8178'), lin('#6e4b36'), lin('#6e4b36')], None, 30); m.merge(k, hub, True)
+        y, X_ = f - s * (b.R + .16), -(b.at(0, .5) - .16); h_ = d.rk + .035
+        for e in (-1, 1): tube(m, jk, [(X_, y, .03), (X_, y + e * .13, h_ * .52), (X_, y, h_)], .012, lin('#3f4245'), 4, False)
+        cbox(m, jk, (X_, y, .015), (.10, .16, .03), lin('#3f4245'), 0); cbox(m, jk, (X_, y, h_), (.07, .10, .03), lin('#3f4245'), 0); tube(m, jk, [(X_, y - .14, h_ * .52), (X_, y + .14, h_ * .52), (X_ - .30, y + .14 + .05, h_ * .45)], .007, lin('#74777a'), 4, False)
     # stickers on the tail: a permit, a round one, two lines of something once believed in
     hs = (c['bump'][1] or .60) + .055; T = d.tail
     for x0, x1, h0, h1, col in ((.50, .60, -.02, .05, '#c8a92b'), (-.62, -.50, .02, .10, '#2e6a4f'), (-.46, -.20, .0, .055, '#d5d2c6'), (.24, .44, .015, .065, '#8d2f2a')):
