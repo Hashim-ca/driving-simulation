@@ -205,7 +205,7 @@ const Sim = {};
   // Paid places the list of parked cars leaves out (whole streets had none): a car at two in three of them, where it touches no lane, crossing, door or hydrant
   const EXTRA = 110;
   function* metered(d) {
-    if (!(window.Street && Street.kerbAt)) return; const M = (d.pr && d.pr.meter || []).filter(m => (m[2] === 0 || m[2] === 2) && inMap(C(m[0]), C(m[1]), -4)), ZONE = Street.zones ? Street.zones(d) : [], roads = Sim.lanes; let n = 0;
+    if (!(window.Street && Street.kerbAt)) return; Sim.rough(0, 0, d); /* this half runs on the page, the first perhaps in the worker */ const M = (d.pr && d.pr.meter || []).filter(m => (m[2] === 0 || m[2] === 2) && inMap(C(m[0]), C(m[1]), -4)), ZONE = Street.zones ? Street.zones(d) : [], roads = Sim.lanes; let n = 0;
     const free = s => { const fx = -sin(s.yaw), fz = -cos(s.yaw), cx = cos(s.yaw), cz = -sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type);
       for (const a of [-l, 0, l]) { const x = s.x + fx * a, z = s.z + fz * a; for (const b of [-w - .08, 0, w]) if (kerbed(x + cx * b, z + cz * b) || byCar(x + cx * b, z + cz * b, .25)) return false; for (const L of roads) if (L.within(x, z, w + (L.rail ? 1.6 : 1.4))) return false; for (const L of Sim.bikes) if (L.within(x, z, w + .5)) return false; if (onZebra(x, z, a === l ? 8 : 2.2)) return false; }
       if (J.some(j => hypot(j.x - s.x, j.z - s.z) < 17) || ZONE.some(q => hypot(q[0] - s.x, q[1] - s.z) < q[2] + 2.5)) return false;

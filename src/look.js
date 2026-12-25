@@ -223,7 +223,7 @@ const Look = {}; window.Look = Look;
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
-  Look.join = parts => Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
+  Look.join = parts => parts.length === 1 ? parts[0].mesh : Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
 
   // ---------- the mirror cube
   const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]]; // what goes right, up and into each side of a cube map
@@ -301,7 +301,7 @@ const Look = {}; window.Look = Look;
   }
   // The nearest ones as the inside mirror shows them, when one stands right behind: a bonnet, sloping glass, lamps, a grille, a plate, wheels. The same points and the same program, only more of them.
   // height of the whole, of the nose, of the foot of the windscreen; length of the bonnet and of the windscreen; how far before the end the roof stops
-  const FORM = { car: [1.43, .70, .95, 1.22, .82, .95], tall: [1.67, .90, 1.10, 1.02, .72, .25], short: [1.48, .74, 1.01, 1.02, .80, .40], truck: [1.78, .96, 1.18, 1.25, .66, 2.3], van: [2.35, .98, 1.20, .62, .85, .08], big: [3.05, 1.00, 1.42, .12, .22, .05] };
+  const FORM = { car: [1.43, .70, .95, 1.22, .82, .95], tall: [1.67, .90, 1.10, 1.02, .72, .25], short: [1.48, .74, 1.01, 1.02, .80, .40], truck: [1.78, .96, 1.18, 1.25, .66, 2.3], van: [2.35, .98, 1.20, .62, .85, .08], big: [3.05, 1.00, 1.24, .10, .30, .05] };
   const FORMS = { sedan: 'car', oldsedan: 'car', cross: 'tall', suv: 'tall', boxy: 'tall', oldsuv: 'tall', robotaxi: 'tall', robovan: 'tall', shuttle: 'tall', hatch: 'short', oldhatch: 'short', oldestate: 'short', pickup: 'truck', oldpickup: 'truck', van: 'van', oldvan: 'van' };
   const SKYLIT = [.085, .105, .130], COATS = [[.035, .045, .060], [.075, .072, .068], [.070, .030, .026]], FACE = [.150, .098, .072], SEAT = [.050, .050, .052], GLASS = [.030, .036, .042], RUBBER = [.012, .012, .013], GRILLE = [.018, .019, .020], CHROME = [.42, .43, .44], LAMP = [[1, .98, .94], [.40, .42, .44]], BOARD = [.62, .63, .62], SHADE = [.016, .016, .017], FINE = 4;
   const formOf = s => FORMS[s.type] || (Sim.TYPES[s.type] > 6 ? 'big' : ''); // no form: a bicycle or a moped stays as it was
@@ -313,8 +313,10 @@ const Look = {}; window.Look = Look;
     quad([-w * .98, .03, -l + .1], [w * .98, .03, -l + .1], [w * .98, .03, l - .1], [-w * .98, .03, l - .1], UP, SHADE);
     front(-w * .93, w * .93, .26, nose, 0, col); quad([-w * .93, nose, -l + .03], [w * .93, nose, -l + .03], [w * .97, foot, z1], [-w * .97, foot, z1], tip, col); quad([-w * .93, foot, z1], [w * .93, foot, z1], [r, H - .05, z2], [-r, H - .05, z2], slope, col);
     // the windscreen, a breath of sky in its upper half, and whoever sits behind it
-    const lean = screen / (H - .05 - foot), pane = (x, y, out, c) => p(x, y, z1 + (y - foot) * lean - out, slope, c), wide = y => w * .86 + (r * .90 - w * .86) * (y - foot) / (H - foot), y0 = foot + .03, y1 = H - .11, on = (x, a, y, b, c) => { pane(x - a, y - b, .035, c); pane(x + a, y - b, .035, c); pane(x + a, y + b, .035, c); pane(x - a, y + b, .035, c); };
-    pane(-wide(y0), y0, .02, GLASS); pane(wide(y0), y0, .02, GLASS); pane(wide(y1), y1, .02, SKYLIT); pane(-wide(y1), y1, .02, SKYLIT); { const m = foot + (H - foot) * .42; on(-.36, .19, m - .12, .10, COATS[s.col % 3]); on(-.36, .075, m + .09, .10, FACE); on(.36, .13, m - .02, .13, SEAT); }
+    const lean = screen / (H - .05 - foot), pane = (x, y, out, c) => p(x, y, z1 + (y - foot) * lean - out, slope, c), wide = y => w * .86 + (r * .90 - w * .86) * (y - foot) / (H - foot), big = H > 2.9, y0 = foot + .03, y1 = big ? H - .55 : H - .11, on = (x, a, y, b, c) => { pane(x - a, y - b, .035, c); pane(x + a, y - b, .035, c); pane(x + a, y + b, .035, c); pane(x - a, y + b, .035, c); };
+    pane(-wide(y0), y0, .02, GLASS); pane(wide(y0), y0, .02, GLASS); pane(wide(y1), y1, .02, SKYLIT); pane(-wide(y1), y1, .02, SKYLIT); { const m = foot + (H - foot) * .42; const at = big ? -.72 : -.36, one = (y, a) => pane(at + Math.cos(a) * .082, y + Math.sin(a) * .115, .040, FACE), sit = (x, y, w0, w1, h, c) => { pane(x - w0, y, .035, c); pane(x + w0, y, .035, c); pane(x + w1, y + h, .035, c); pane(x - w1, y + h, .035, c); };
+      sit(at, m - .24, .23, .13, .21, COATS[s.col % 3]); for (const [a, b, c, d] of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]]) for (const k of [a, b, c, d]) one(m + .08, (k + .5) * Math.PI / 4); sit(-at, m - .14, .14, .10, .27, SEAT); // shoulders, a head, an empty seat
+      sit(0, big ? y0 : foot - .5, .03, .03, big ? y1 - y0 : .01, RUBBER); sit(0, big ? H - .47 : foot - .5, w * .62, w * .60, big ? .30 : .01, GRILLE); sit(-.05, big ? H - .40 : foot - .5, w * .42, w * .42, big ? .15 : .01, [.55, .27, .03]); } // a bus: the post in the middle of its windscreen, and the route above it (on a car these lie hidden in the bonnet)
     quad([-r, H - .05, z2], [r, H - .05, z2], [r, H, (z2 + z3) / 2], [-r, H, (z2 + z3) / 2], [0, .99, -.1], col); quad([-r, H, (z2 + z3) / 2], [r, H, (z2 + z3) / 2], [r, H - .05, z3], [-r, H - .05, z3], [0, .99, .1], col);
     quad([-r, H - .05, z3], [r, H - .05, z3], [w * .93, foot + .04, l - .04], [-w * .93, foot + .04, l - .04], [0, .7, .7], GLASS); quad([-w * .93, foot + .04, l - .04], [w * .93, foot + .04, l - .04], [w * .93, .30, l], [-w * .93, .30, l], [0, 0, 1], col);
     for (const e of [-1, 1]) {
