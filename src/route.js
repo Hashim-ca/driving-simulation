@@ -232,10 +232,10 @@ const Route = {}; if (typeof window !== 'undefined') window.Route = Route;
       if (q > reach) continue;
       w.path.at(s, tmp);
       const dx = x - tmp[0], dz = z - tmp[1], right = dx * cos(tmp[2]) - dz * sin(tmp[2]) > 0;
-      let cost = q * 2 + (right ? 0 : 12) + (w.rim && !w.exits.length ? 25 : 0); // nobody wants to walk, or to cross the street
+      let cost = q * (place.spot ? 8 : 2) + (right || place.spot ? 0 : 12) + (w.rim && !w.exits.length ? 25 : 0); // nobody wants to walk, or to cross the street
       if ((nx || nz) && -(dx * nx + dz * nz) < q * .5) cost += 40; // it would stop behind the house
       if (street && w.name !== street) cost += 25;
-      if (!right && /^(King|The Emb)/.test(w.name)) cost += 45; // eight lanes and the trains lie between
+      if (!right && !place.spot && /^(King|The Emb)/.test(w.name)) cost += 45; // eight lanes and the trains lie between
       L.push({ w, s, q, right, cost });
     }
     return L.sort((a, b) => a.cost - b.cost); // all of them: here and there the best one can only be reached through streets outside the map
