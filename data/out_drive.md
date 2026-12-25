@@ -89,3 +89,12 @@ A player reported that turns are hard and that at speed the car does not turn. T
 - **Easing into corners** (`feet` in `src/touch.js`): up to .6 of the brake instead of .3, building up with the excess speed.
 - **Arrow keys** go through the same helps as the thumb; with W down the car goes round a corner on the gas. Full power slides on the keyboard: Space.
 - `tests/players.js` drives every turn of the map with ordinary, late and timid players. Whoever arrives at 50 mph still runs wide in most street corners: that is physics.
+
+## Five things from the real car's manual, and no more missions (24 Dec, late evening)
+Research: a list with sources lay outside the repository (MANUAL911). Kinds of facts: owner's manuals of 2019 and 2022, the maker's short guide for 2026, its press kits; the full manual of the current car was not to be had.
+- **Down the gears on the brakes.** The harder it brakes, the earlier it goes down, one gear after the other, never up. Hard from 65 mph the mean revs rise from 1,586 to 2,814 rpm, same distance (36.0 m). In a fast bend it waits.
+- **The sign that the car helps.** Blinks while stability control works and .8 s after; red and still, with two soft notes, when the car brakes for a person. In 57 corners at 30 mph it never lights, at 40 mph in 44.
+- **Anti-lock in the pedal.** The filling of the Brake button and, in the seat, pedal and foot tremble with the brakes' own rhythm (11 a second). Off with "reduce motion".
+- **The dial wakes up.** Six signs light for a second and go out, the bar of revs runs up and back.
+- **Lively for twenty seconds** (`car.enliven()`): two quick taps on Gas, key E; again ends it. As the maker describes its own button: one gear down or more until the engine turns between 3,000 and 6,000 rpm, later shifts up, the turbo kept awake, a count in the dial. No more power. At a steady 30 mph 3,440 rpm instead of 1,680, 8 dB louder.
+- **Missions are gone** (pick-ups, drop-offs, clock, money, arrow, ring on the road): the owner's wish. The street's name stands at the top left. The dial shows oil temperature and the way driven instead.

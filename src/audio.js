@@ -1,7 +1,7 @@
 // Sound, all synthesised with Web Audio: no samples, nothing downloaded.
 //   Sound.start(muted)      call from a tap; the only place an AudioContext is made
 //   Sound.update(dt, {car, input, P, state, cam})   every frame, also in the menu (it builds the sound bank there, silently)
-//   Sound.play(name, strength)   'kerb', 'thump' (0..1), 'horn', 'pickup', 'dropoff', 'confirm', 'tap', 'late', 'tick' (1 on, 0 off), 'chime' (1 doors open, 0 closed, {x, z})
+//   Sound.play(name, strength)   'kerb', 'thump' (0..1), 'horn', 'confirm', 'tap', 'warn', 'tick' (1 on, 0 off), 'chime' (1 doors open, 0 closed, {x, z})
 //                                'land' (0..1, {x, z}: two feet come down), 'hey' (0..1, {x, z, i}: a startled voice; only if Sound.voices is on)
 //   Knocks and scrapes need no call: update() reads car.knocks and Sim.cries, and gives the traffic Sim.onHorn, Sim.onAlarm, Sim.onSkid
 //   Sound.mute(bool), Sound.pause(bool)
@@ -192,9 +192,6 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     *finch() { const a = len(2.5); let t = 0, p = 0; while (t < 2.2) { const d = .05 + r01() * .09, f1 = 2300 + r01() * 2300, f2 = f1 * (.72 + r01() * .7), N = d * SR, i0 = Math.round(t * SR), g = .5 + r01() * .5; for (let i = 0; i < N; i++) { const u = i / N; p += TAU * lerp(f1, f2, u) * (1 + .03 * Math.sin(TAU * 38 * i / SR)) / SR; a[i0 + i] = (Math.sin(p) + .15 * Math.sin(2 * p)) * Math.sin(Math.PI * u) * g; } t += d + .012 + r01() * .03; } yield; return [peak(a, .7)]; },
     // an emergency siren many blocks off: a slow wail, softened by distance
     *siren() { const sr = 16000, a = len(17, sr), F = bq('lp', 1500, .7, sr); let p = 0; for (let i = 0; i < a.length; i++) { const t = i / sr, c = t % 4.6 / 4.6, u = c < .42 ? Math.pow(c / .42, .7) : Math.pow(1 - (c - .42) / .58, 1.5); p += TAU * lerp(560, 1380, u) / sr; const e = Math.pow(Math.sin(Math.PI * t / 17), 1.4) * (.8 + .2 * Math.sin(TAU * .37 * t)); a[i] = F(Math.sin(p) + .33 * Math.sin(3 * p) + .12 * Math.sin(5 * p)) * e; if (!(i & 4095)) yield; } a.sr = sr; return [peak(a, .7)]; },
-    // car door: latch, swing, thud
-    *door() { const a = len(1.15); puff(a, 0, 'bp', 2300, 1.5, .006, .5); ding(a, .004, 620, .010, .3); puff(a, .05, 'bp', 1500, 1.5, .006, .25); const t = .74; ding(a, t, 92, .055, 1, 70); ding(a, t, 178, .03, .7, 160); ding(a, t, 390, .013, .3); puff(a, t, 'bp', 600, .7, .018, .8); puff(a, t + .012, 'bp', 2100, 1.4, .006, .35); yield; return [peak(fade(a))]; },
-    ...Object.fromEntries([['c_pickup', [[0, 659.3], [.13, 880]]], ['c_drop', [[0, 880], [.11, 1108.7], [.22, 1318.5]]], ['c_ok', [[0, 987.8]]], ['c_late', [[0, 587.3], [.16, 493.9]]]].map(([n, N]) => [n, function* () { const a = len(N[N.length - 1][0] + 1); for (const [t, f] of N) { ding(a, t, f, .16, 1); ding(a, t, f * 2, .09, .3); ding(a, t, f * 3.99, .03, .16); } yield; return [peak(fade(a, 1500), .7)]; }])),
     // the robotaxi's doors: two soft notes, up when they open, down when they close
     ...Object.fromEntries([['chime0', [[0, 784], [.19, 587.3]]], ['chime1', [[0, 587.3], [.19, 784]]]].map(([n, N]) => [n, function* () { const a = len(1); for (const [t, f] of N) { ding(a, t, f, .13, 1); ding(a, t, f * 2, .06, .16); ding(a, t, f * 3, .03, .05); } yield; return [peak(fade(a, 1500), .6)]; }])),
     *tick() { const a = len(.05); puff(a, 0, 'bp', 2600, 1.2, .0022, 1, .0003); ding(a, 0, 1900, .003, .35); ding(a, .002, 760, .006, .4); yield; return [peak(fade(a), .6)]; },
@@ -440,7 +437,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
         const sharp = rpm * (.72 + .56 * Math.pow(lq, .7)); /* the same revs pushed harder: steeper pulses, so the loop of a faster engine joins in */ const share = (list, k0, amt, at) => { let i = 0; while (i < list.length - 2 && at > list[i + 1]) i++; const x = clamp(Math.log(at / list[i]) / Math.log(list[i + 1] / list[i]), 0, 1); for (let k = 0; k < list.length; k++) set(n.six.v[k0 + k].w, amt * (k === i ? 1 - x : k === i + 1 ? x : 0), .025); };
         share(ON, 0, pull, sharp); share(OFF, 4, (1 - pull) * (.34 + .36 * mix(rpm, 1500, 4500)), rpm);
         // loudness climbs all the way to the red line, and with the pedal: that is what makes one want to pull through
-        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-21 + (4.5 + 3 * (car && car.cold || 0)) * idle + 2.5 * (1 - mix(rpm, 1500, 3200)) * mix(lq, 0, .08) * (1 - .8 * lq) * (1 - idle) + 6.5 * re + Math.pow(lq, .65) * (10 + 2.5 * re) + 4.5 * (1 - idle) * (1 - mix(lq, 0, .7)) /* the flaps of the sport exhaust stand open at a light foot too */) / 20) * (runs ? 1 : .8 * mix(n0, 120, 560)) * me.in * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
+        const re = mix(rpm, 750, 7300), after = cut || me.snap <= 0 ? 0 : me.snap / .09, vol = Math.pow(10, (-21 + (4.5 + 3 * (car && car.cold || 0)) * idle + 2.5 * (1 - mix(rpm, 1500, 3200)) * mix(lq, 0, .08) * (1 - .8 * lq) * (1 - idle) + 6.5 * re + Math.pow(lq, .65) * (10 + 2.5 * re) + 4.5 * (1 - idle) * (1 - mix(lq, 0, .7)) /* the flaps of the sport exhaust stand open at a light foot too */ + 2 * (car && car.vividly || 0) * (1 - idle) * (1 - .7 * lq)) / 20) * (runs ? 1 : .8 * mix(n0, 120, 560)) * me.in * (cut ? .14 : 1 + .30 * after * lq) * (E.inside ? .70 : 1); set(n.exV, vol, cut ? .007 : after ? .012 : .04);
         const dr = .13 + lq * (.33 + .30 * hi); set(n.exP, dr, .04); set(n.exQ, .30 / Math.pow(dr, .72), .04); // the harder it works the more it overdrives, at about the same loudness
         set(n.exF, (E.inside ? .40 : E.front ? .6 : 1) * (cut ? .35 : 1) * (1000 + 1700 * hi + Math.pow(lq, .7) * (900 + 7600 * hi)), cut ? .01 : .04); set(n.exR, .6 + 8 * Math.pow(lq, .8) * (1 - .8 * hi), .06); // the filter leans on its edge at low revs under load: that is the dry growl of the first half of the pedal
         const howl = (Math.pow(mix(rpm, 1800, 6600), 1.2) + .07 * mix(rpm, 1200, 2000)) * Math.pow(lq, 1.2); set(n.inV, me.in * howl * .85 * (E.inside ? 1.15 : 1) * (cut ? .15 : 1), cut ? .008 : .05); set(n.inF, 300 + 430 * mix(rpm, 2300, 7200), .05);
@@ -479,7 +476,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
         (k ? n.squeal2 : n.squeal).set(Math.pow(a.s, 1.25) * (k ? .36 : .30) * (lay ? .5 : 1) * tin, ((k ? .86 : 1.03) + .10 * a.s + v * .002 + (k ? .004 * (car && car.over || 0) : 0) - .05 * (a.l - 1)) * (lay ? 1.2 : 1), .05); if (n.sqP[k]) set(n.sqP[k], a.p, .1); }
       const gee = car ? Math.min(1.3, Math.abs(car.gLat || 0)) : 0, wh = me.wh = (me.wh || 0) + (Math.pow(mix(gee, .62, 1.02), 1.5) * mix(v, 4, 8) * (grass ? 0 : 1) - (me.wh || 0)) * Math.min(1, dt * 8);
       // under hard braking the control lets the wheels go and catches them again some ten times a second: a chirping scrub
-      const abs = car ? Math.max(car.abs || 0, brk > .7 && skid > .3 ? .6 : 0) * mix(v, 2, 7) : 0, beat = abs ? .55 + .45 * Math.sin((me.beat = (me.beat || 0) + dt * 68)) : 0;
+      const abs = car ? Math.max(car.abs || 0, .45 * (car.plow || 0) /* stability control works the brakes in strokes too */, brk > .7 && skid > .3 ? .6 : 0) * mix(v, 2, 7) : 0, beat = abs ? .55 + .45 * Math.sin((me.beat = (me.beat || 0) + dt * 68)) : 0;
       set(n.whis.g, tin * (.055 * wh + .12 * most + .10 * abs * beat + (grass ? skid * .18 : 0)), .02); set(n.whis.f, grass ? 900 : abs > .3 ? 1500 : 1050 + v * 12, .1);
       const st = car ? car.steer || 0 : 0, sr = Math.abs(st - (me.st || 0)) / Math.max(dt, .004); me.st = st; me.tw = (me.tw || 0) + (Math.min(1, sr / 1.6) - (me.tw || 0)) * Math.min(1, dt * 10); // at walking pace the wheels are turned against the road
       n.rub.set(grass || v > 5 ? 0 : tin * (1 - mix(v, 2.6, 5)) * (.055 * me.tw * (1 - .6 * mix(v, .5, 3)) + .040 * mix(Math.abs(st), .20, .5) * mix(v, .15, .9)), .75 + .25 * mix(v, 0, 3) + .15 * me.tw, .06); }
@@ -607,11 +604,9 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'kerb': { const k = s === undefined ? .5 : clamp(s, 0, 1); shot('kerb', { g: .16 + .6 * k, rate: r(), pan: rn() * .2, bus: C, keep: 1 }); break; }
       case 'thump': { const k = s === undefined ? .4 : clamp(s, 0, 1); shot('thump', { g: .06 + .5 * k, rate: r(), pan: rn() * .2, bus: C }); break; }
       case 'horn': for (const k of [1, 2]) shot('horn' + k, { g: HORN, dur: s > 0 ? Math.min(3, s) : .38, rev: .5, pan: k * .4 - .6, bus: C, keep: 1 }); break;
-      case 'pickup': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_pickup', { g: .42, at: .95, bus: U, keep: 1 }); break;
-      case 'dropoff': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_drop', { g: .42, at: .12, bus: U, keep: 1 }); break;
-      case 'late': shot('c_late', { g: .3, bus: U, keep: 1 }); break;
       case 'chime': { if (!at) break; const o = place(at.x, at.z); if (o.d < 45) shot('chime' + (s ? 1 : 0), { bus: N.traf, g: .11 * 5 / Math.max(5, o.d) * (1 - mix(o.d, 25, 45)), pan: o.pan, lp: airF(o.d, o.back, blocked(at.x, at.z)), rev: .15 }); break; }
       case 'tick': shot('tick', { g: s ? .085 : .06, rate: s ? 1.06 : .84, bus: C }); break; // the relay of the indicators
+      case 'warn': for (const k of [0, 1]) shot('c_tap', { g: .34, bus: U, keep: 1, at: k * .13, rate: 1.12 }); break; // the car brakes for somebody
       case 'tap': shot('c_tap', { g: .3, bus: U, keep: 1 }); break;
       default: shot('c_ok', { g: .28, bus: U, keep: 1 });
     } } catch (e) { console.warn('Sound: ' + e); }

@@ -31,6 +31,7 @@ While `npm start` is running, every change in `src/` or `models/` is picked up. 
 | Gas | Gas | ↑ or W |
 | Brake, then reverse | Brake | ↓ or S |
 | Drift | Drift, above Brake: hold it and steer | Space |
+| Lively for 20 seconds | tap Gas twice | E |
 | Horn | horn button | H |
 | Camera: chase, high, driver's seat | camera button | C |
 | Put the car back on the road | arrow button | R |

@@ -85,9 +85,10 @@ const Touch = {};
   // other: the key of the other pedal is down, and one foot cannot be on both for long
   Touch.key = (v, on, dt, other) => on ? min(1, max(.3, v + dt * 2.4)) : max(0, v - dt * (other ? 10 : 1 + 3 * v));
   Touch.Foot = class {
-    constructor() { this.on = ''; this.p = this.b = 0; this.y = this.x = this.t = this.vy = this.vx = 0; this.G = null; this.up_ = this.dn = 1; this.first = 0; this.held = 0; this.own = this.flat = false; this.out = { gas: 0, brake: 0, drift: 0 }; }
+    constructor() { this.tapT = this.tapY = this.tapX = -1e9; this.two = -1e9; this.on = ''; this.p = this.b = 0; this.y = this.x = this.t = this.vy = this.vx = 0; this.G = null; this.up_ = this.dn = 1; this.first = 0; this.held = 0; this.own = this.flat = false; this.out = { gas: 0, brake: 0, drift: 0 }; }
     // G: { mid: line between Gas and the two others, top: line between Drift and Brake, way: the whole range, foot: the lower edge of the screen }. v: speed of the car
-    down(x, y, t, G, v) { this.G = G; this.x = this.x0 = x; this.y = this.y0 = y; this.t = t; this.vx = this.vy = 0; this.edge = G.mid; this.enter(x < G.mid ? y < G.top ? 'drift' : 'brake' : 'gas', v, false); }
+    // Two quick taps on Gas ask for the lively twenty seconds (car.enliven): both short, at the same spot, close together. For a good second after that further taps are only taps
+    down(x, y, t, G, v) { this.t0 = t; if (x >= G.mid && t - this.tapT < 280 && hypot(x - this.tapX, y - this.tapY) < 44 && t - this.two > 1400) { this.two = t; this.twice = true; } this.tapT = -1e9; this.G = G; this.x = this.x0 = x; this.y = this.y0 = y; this.t = t; this.vx = this.vy = 0; this.edge = G.mid; this.enter(x < G.mid ? y < G.top ? 'drift' : 'brake' : 'gas', v, false); }
     enter(k, v, slid) { // slid: came over from the other pedal without leaving the glass
       const was = this.on; this.on = k; this.held = 0; this.own = this.flat = false; this.y0 = this.y; this.x0 = this.x; this.slid = slid;
       if (k === 'gas') { this.p = was === 'drift' ? 1 : place(max(v, F.PACE)); const room = max(24, min(this.p * this.G.way, this.G.foot - this.y - 16)); this.dn = this.p / room; this.up_ = 1 / this.G.way; this.p0 = this.p; this.first = 0; }
@@ -108,7 +109,7 @@ const Touch = {};
         const e = F.PLAY / this.G.way; this.p = clamp(clamp(this.p, r - e, r + e), 0, 1); // a hair of play, as a cable has: trembling moves nothing, and a real movement is there at once
       } else if (this.on === 'brake') { if (this.slid && this.held < .13) return this.rush(); const d = this.y0 - y + (this.slid ? (this.x0 - x) * .8 : 0); if (!this.own && abs(d) > 5) { this.own = true; this.b0 = this.b - d / F.DEEP; } if (this.own) { const r = this.b0 + d / F.DEEP, e = F.PLAY / F.DEEP; this.b = clamp(clamp(this.b, r - e, r + e), 0, 1); if (r > 1 + F.SLACK / F.DEEP) this.b0 -= r - 1 - F.SLACK / F.DEEP; if (r < .06 - F.SLACK / F.DEEP) this.b0 += .06 - F.SLACK / F.DEEP - r; this.b = max(this.b, .06); } }
     }
-    up() { this.on = ''; this.p = this.b = 0; }
+    up(t = 0) { if (this.on === 'gas' && !this.slid && t - this.t0 < 200 && abs(this.p - this.p0) < .06) { this.tapT = t; this.tapX = this.x; this.tapY = this.y; } this.on = ''; this.p = this.b = 0; }
     read(dt, car) { // what the pedals ask for now
       const o = this.out, v = car.speed; o.gas = o.brake = o.drift = 0; this.held += dt; if (this.on === 'gas') { this.flat = this.p >= (this.flat ? .90 : F.FLOOR); o.gas = this.flat ? 1 : Touch.gas(min(this.p, F.FLOOR - .001), v); } else if (this.on === 'drift') o.drift = 1;
       else if (this.on === 'brake') { if (!this.own) this.b = max(this.b, F.TOUCH + (F.PRESS - F.TOUCH) * clamp(this.held / F.SQUEEZE, 0, 1)); /* a thumb that only presses squeezes the brake in: a dab is light, holding it stops the car well */ o.brake = car.gear < 0 && v < .5 ? Touch.back(this.b, v) : this.b; }

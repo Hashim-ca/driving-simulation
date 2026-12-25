@@ -65,7 +65,7 @@ class Car {
     // suspension and tyre numbers for one corner: stiffer at the back, where the engine is; more anti-roll at the front, so the nose runs wide first
     this.S = { mw: 42, kt: 240000, ct: 700, stop: 170000, travel: .080, droop: -.09 };
     for (const w of this.wheels) { const f = w.front, load = this.m * this.g / 2 * (f ? RZ : -FZ) / WB; w.k = SUS[f ? 0 : 1]; w.bump = SUS[f ? 2 : 3]; w.reb = SUS[f ? 4 : 5]; w.arb = SUS[f ? 6 : 7]; w.mu = f ? 1.235 : 1.207; w.n0 = f ? 4300 : 6000; w.best = f ? .112 : .104; w.len = f ? .32 : .36; w.rest = w.r - this.ride; w.pre = load / w.k; w.flat = load / this.S.kt; }
-    this.time = 0; this.psm = 1; /* 0: stability control does not brake a nose that runs wide, for tests on the skidpad */ this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.shove = [0, 0, 0];
+    this.time = 0; this.vivid = this.vividly = 0; this.psm = 1; /* 0: stability control does not brake a nose that runs wide, for tests on the skidpad */ this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.shove = [0, 0, 0];
     this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, sum: .1, rec: null })); // things the car is in touch with
     this.released = false; this.reset(0, 0, 0);
   }
@@ -97,7 +97,7 @@ class Car {
   }
 
   step(inp, dt) {
-    const { v, o, m, S } = this, up = this.turn(0, 1, 0, RU), f = this.head(HF), sp = this.speed, as = Math.abs(sp), v0 = sp; this.time += dt;
+    const { v, o, m, S } = this, up = this.turn(0, 1, 0, RU), f = this.head(HF), sp = this.speed, as = Math.abs(sp), v0 = sp; this.time += dt; if (this.vivid > 0) this.vivid = Math.max(0, this.vivid - dt); this.vividly += ((this.vivid > 0 ? 1 : 0) - this.vividly) * Math.min(1, dt * 5); if (this.vividly < .002) this.vividly = 0;
     // Stability control, the other half: the wheel is turned well past what the front tyres can follow and the car runs wide. As in the real one the engine is throttled and the brakes come on by themselves, most on the
     // inner rear wheel, which pulls the nose in; no grip is added, so whoever comes far too fast still runs wide. It only helps a nose that runs wide: once the tail comes round it lets go. The Drift button, a slide that was asked for and the handbrake switch it off. PLOW: from which share of the lock, over how much of it, from which speed (m/s), over how much, how hard
     { const d = !this.psm || inp.drift || inp.hand || this.gear < 0 ? 0 : 1, a = d * Math.max(0, Math.min(1, (Math.abs(this.sn) - PLOW[0]) / PLOW[1])) * Math.max(0, Math.min(1, (sp - PLOW[2]) / PLOW[3])) * Math.max(0, 1 - 1.6 * this.play) * Math.max(0, Math.min(1, (.24 - this.slid * Math.sign(this.sn)) / .16)); this.plow += (a - this.plow) * Math.min(1, dt * (a > this.plow ? 6 : 3)); if (this.plow < .002) this.plow = 0; }
@@ -191,6 +191,10 @@ class Car {
     const acc = (this.speed - v0) / dt; this.accel += (Math.max(-30, Math.min(30, acc)) - this.accel) * Math.min(1, dt * 14);
   }
 
+  // Twenty seconds of everything, as the real car has it on a button: down to the gear in which the engine turns between 3,000 and 6,000, no early shift up, the turbo kept awake, a sharper pedal, no stopping at a
+  // light. No more power than before. Asked for again it ends (data/out_drive.md)
+  enliven() { this.vivid = this.vivid > 0 ? 0 : 20; if (this.vivid) this.hold = Math.min(this.hold, 0); }
+
   // Pedals to motor force and brake force. Lifting off slows the car on the motor (about 0.17 g) down to a held stop.
   pedals(inp, sp, as, dt) {
     const gas = (inp.gas || 0) * (1 - this.plow), brake = inp.brake || 0; if (!brake) this.released = as < 1.5; /* a brake that brought the car to a stop holds it there, as at a light; reverse is the brake pressed anew at a stand */
@@ -217,7 +221,7 @@ class Car {
   //   run 1 the engine runs, 0 it is out     cranks, fires, stops: counters     cold 1 just started the first time .. 0 warm, half a minute later     out seconds since it went out
   wake(as, go, dt) {
     const f = this.head(HF); if (this.run) {
-      this.cold = Math.max(0, this.cold - dt / 32); this.went += as * dt; this.rest = go > 0 || as > .12 || this.held > 0 || this.gear < 0 ? 0 : this.rest + dt; this.lit += dt; if (this.lit < .12) { const j = this.I[2] * (1.6 + 1.6 * this.quick) * Math.cos(this.lit * 26.18) * dt; this.spinBy(f[0] * j, f[1] * j, f[2] * j); /* the body nods to one side as it fires, and back */ } if (this.lit > .10) this.flare *= 1 - Math.min(1, dt * 3.6);
+      this.cold = Math.max(0, this.cold - dt / 32); this.went += as * dt; this.rest = go > 0 || as > .12 || this.held > 0 || this.gear < 0 || this.vivid > 0 ? 0 : this.rest + dt; this.lit += dt; if (this.lit < .12) { const j = this.I[2] * (1.6 + 1.6 * this.quick) * Math.cos(this.lit * 26.18) * dt; this.spinBy(f[0] * j, f[1] * j, f[2] * j); /* the body nods to one side as it fires, and back */ } if (this.lit > .10) this.flare *= 1 - Math.min(1, dt * 3.6);
       if (this.rest > (this.went < 9 ? 6 : 2.4)) { this.run = 0; this.stops++; this.out = 0; this.crank = 0; }
       return;
     }
@@ -236,26 +240,27 @@ class Car {
     const as = Math.abs(sp), tread = as + this.over * this.play, K = FINAL * 9.549 / ROLL, at = n => tread * GEARS[n - 1] * K; /* in a slide the gear is chosen for the wheels, which run faster than the road */ this.cut -= dt; this.hold -= dt; this.keep = this.br > .4 ? 1.2 : Math.max(0, (this.keep || 0) - dt); let n = this.cog;
     this.wish += (go - this.wish) * Math.min(1, dt * (go > this.wish ? 30 : go > .05 ? 1.1 : .8)); const w = Math.max(this.wish, go), floor = go > .97, alert = this.keep > 0 && t < .5, soft = this.br > .05, slides = this.play > .1 || this.deep > .05; // a slide lives in second gear; first is for the way out of it
     if (t > .35) this.pull = Math.min(1, this.pull + dt * 2); else if (t < .12 && this.pull > 0) { if (this.pull > .3) this.hold = Math.max(this.hold, 1.3); this.pull = 0; } if (t > .6) this.hold = Math.min(this.hold, .28);
-    this.soon = false; const up = alert ? 5200 : readoff(UP, w), low = this.br > .4 ? 2100 : soft ? 1450 : readoff(LOW, Math.min(go, w));
+    this.soon = false; const R = this.vivid > 0, up = Math.max(alert ? 5200 : readoff(UP, w), R ? 4900 + 1600 * Math.max(0, Math.min(1, (w - .3) / .35)) : 0) /* lively: at a light foot the tallest gear that keeps 3,000, at a deeper one every gear is pulled out */, low = Math.max(soft ? 1450 + 1850 * Math.max(0, Math.min(1, (this.br - .08) / .42)) * (Math.abs(this.gLat) > .85 ? .4 : 1) /* the harder it brakes, the earlier it goes down, one gear after the other, each with its burst of gas; not in the middle of a fast bend, where it would loosen the tail */ : readoff(LOW, Math.min(go, w)), R ? 3000 : 0);
+    if (this.br > .25) this.hold = Math.min(this.hold, .16); /* on the brakes it does not wait */
     if (this.on && this.hold <= 0) {
-      if (n < 8 && (at(n) > (Math.abs(this.gLat) > .5 ? Math.max(up, 6700) : up) /* no shift up in the middle of a fast bend */ || n === 1 && this.deep > .3 && at(2) > 2000) && at(n + 1) > 1150) n++;
+      if (n < 8 && !(soft && go < .05 && at(n) < 6800) /* and never goes up */ && (at(n) > (Math.abs(this.gLat) > .5 ? Math.max(up, 6700) : up) /* no shift up in the middle of a fast bend */ || n === 1 && this.deep > .3 && at(2) > 2000) && at(n + 1) > 1150) n++;
       else if (n > 1 && floor) { let k = n; while (k > 1 && at(k - 1) < (k === 2 ? this.play < .35 && this.deep < .1 && (this.most > .3 || this.surge > .4) ? 5900 : slides ? 0 : 4400 : 5600)) k--; n = n - k > 3 ? k + 1 : k; }
-      else if (n > 1 && at(n) < (n === 2 && this.br <= .4 ? Math.max(800, low - 350) : low) * (this.way < 0 && this.hold > -1.5 ? .85 : 1) && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) { n--; if (go > .5) while (n > 1 && at(n) < low && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) n--; }
-      if (n !== this.cog) { const d = Math.abs(n - this.cog); this.shift++; this.way = n > this.cog ? 1 : -1; this.hard = Math.max(0, Math.min(1, (go - .2) / .6)); this.kick = Math.max(0, Math.min(1, (go - .3) / .6)) * Math.min(1, Math.max(this.rpm, at(n)) / 5500); this.cut = this.way > 0 ? .045 : .08 + .02 * d; this.hold = this.way > 0 ? (go > .9 ? .28 : .8) : floor ? .14 : go > .3 ? .5 : .22; this.cog = n; }
+      else if (n > 1 && at(n) < (n === 2 && !R ? this.br > .4 ? 2100 : Math.max(800, Math.min(low, 1450) - 350) : low) * (this.way < 0 && this.hold > -1.5 ? .85 : 1) && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) { n--; if (go > .5) while (n > 1 && at(n) < low && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) n--; }
+      if (n !== this.cog) { const d = Math.abs(n - this.cog); this.shift++; this.way = n > this.cog ? 1 : -1; this.hard = Math.max(.5 * this.vividly, Math.min(1, (go - .2) / .6)); this.kick = Math.max(0, Math.min(1, (go - .3) / .6)) * Math.min(1, Math.max(this.rpm, at(n)) / 5500); this.cut = this.way > 0 ? .045 : .08 + .02 * d; this.hold = this.way > 0 ? (go > .9 ? .28 : .8) : floor ? .14 : go > .3 ? .5 : .22; this.cog = n; }
     }
     if (as < .3) this.cog = 1;
     this.soon = t > .1 && this.cog < 8 && this.accel > .4 && at(this.cog) > up - 420; // the next gear is near: the driver's hand is on its way
-    const g = GEARS[this.cog - 1], jar = this.jar || 0, wheel = at(this.cog) + this.over * (1 - this.play) * g * K, idle = 780 + 430 * this.cold * this.cold + this.flare, slip = Math.max(idle, this.cog === 1 ? 780 + 2500 * Math.pow(t, 1.2) + 1000 * this.scrab * t : 0), want = Math.max(slip, wheel); // the clutch slips on the way off the line
+    const g = GEARS[this.cog - 1], jar = this.jar || 0, wheel = at(this.cog) + this.over * (1 - this.play) * g * K, idle = 780 + 150 * this.vividly + 430 * this.cold * this.cold + this.flare, slip = Math.max(idle, this.cog === 1 ? 780 + 2500 * Math.pow(t, 1.2) + 1000 * this.scrab * t : 0), want = Math.max(slip, wheel); // the clutch slips on the way off the line
     if (!this.run) this.rpm = this.crank ? this.rpm + (1000 - this.rpm) * Math.min(1, dt * (this.cold > .5 ? 9 : 17)) : Math.max(0, this.rpm - dt * (1500 + 700 * Math.sin(this.out * 40))); else this.rpm += (Math.min(7500, want) - this.rpm) * Math.min(1, dt * (this.way > 0 ? 14 + 12 * this.hard : 15)); // a light shift slides from one clutch to the other, a hard one snaps
     { // what is asked for at the crank, and who gives it
-      const lead = FINAL * g * .91 / ROLL, ask = floor && t > .9 ? 1e4 : Math.min(this.m * 13, 340000 / Math.max(as, 1)) * Math.pow(t, MAP) / lead, rev = this.run ? this.rpm : Math.max(this.rpm, Math.min(3000, slip)) /* until it fires the motor does it alone */, all = torque(rev), own = all * BREATH, el = emotor(rev);
-      const goal = Math.max(0, Math.min(1, (Math.min(ask, all) - own * .9) / (all - own * .9))) * Math.max(0, Math.min(1, (rev - 700) / 900)); this.boost += (goal - this.boost) * Math.min(1, dt * (goal > this.boost ? 3.4 : 7)); this.lag = Math.max(0, goal - this.boost); // a motor on the turbo's shaft: full boost in about 0.8 s from any revs
+      const lead = FINAL * g * .91 / ROLL, ask = floor && t > .9 ? 1e4 : Math.min(this.m * 13, 340000 / Math.max(as, 1)) * Math.pow(t, MAP - .3 * this.vividly) / lead, rev = this.run ? this.rpm : Math.max(this.rpm, Math.min(3000, slip)) /* until it fires the motor does it alone */, all = torque(rev), own = all * BREATH, el = emotor(rev);
+      const goal = Math.max(.34 * this.vividly * Math.max(0, Math.min(1, (rev - 1600) / 1400)), Math.max(0, Math.min(1, (Math.min(ask, all) - own * .9) / (all - own * .9))) * Math.max(0, Math.min(1, (rev - 700) / 900))); this.boost += (goal - this.boost) * Math.min(1, dt * (goal > this.boost ? 3.4 + 3.6 * this.vividly : 7)); this.lag = Math.max(0, goal - this.boost); // a motor on the turbo's shaft: full boost in about 0.8 s from any revs
       const can = Math.min(ask, own + (all - own) * this.boost); this.ice += (can - this.ice) * Math.min(1, dt * (floor ? 40 : 14)); const e = Math.max(0, Math.min(el, Math.min(ask, 610) - this.ice)); this.torque = t > 0 ? Math.min(610, this.ice + e) : 0;
       this.load += ((this.run ? Math.min(1, this.ice / 570 * (1 - jar)) : 0) - this.load) * Math.min(1, dt * 20);
       const v = Math.min(1, as / 9), s = this.crank ? 1 : t > .08 ? e / 150 : -v * (.25 + .75 * this.br); this.hyb += (s - this.hyb) * Math.min(1, dt * 14); // pushes, or charges the battery
     }
     if (this.cut <= 0) this.kick *= 1 - Math.min(1, dt * 11); this.limit = want > 7450 && t > .5; this.clutch = this.cut > 0 ? 0 : (this.cog === 1 ? Math.max(0, Math.min(1, wheel / slip)) : 1) * (1 - jar); this.launch = this.held || 0;
-    { const o = t < .05 && this.br < .9 ? Math.max(0, Math.min(1, (this.rpm - 2600) / 2600)) : 0; this.overrun += (o - this.overrun) * Math.min(1, dt * 10); this.pops = o > .15 ? this.pops + dt * (2 + 9 * o) * (.35 + .65 * Math.abs(Math.sin(this.rpm * .031 + this.pop * 2.4))) : 0; if (this.pops > 1) { this.pops = 0; this.pop++; }
+    { const o = t < .05 && this.br < .9 ? Math.max(0, Math.min(1, (this.rpm - 2600) / 2600)) : 0; this.overrun += (o - this.overrun) * Math.min(1, dt * 10); this.pops = o > .15 ? this.pops + dt * (2 + 9 * o) * (1 + .5 * this.vividly) * (.35 + .65 * Math.abs(Math.sin(this.rpm * .031 + this.pop * 2.4))) : 0; if (this.pops > 1) { this.pops = 0; this.pop++; }
       const h = this.load * Math.min(1, this.rpm / 4000), was = this.off; this.heat += (h - this.heat) * Math.min(1, dt * (h > this.heat ? 1.2 : .5)); this.off = t < .05 ? was + dt : 0; if (was < .24 && this.off >= .24 && this.heat > .30 && this.rpm > 2200 && o <= .15) this.pop++; } // in town: after a real pull one soft bubble, no more
   }
 
