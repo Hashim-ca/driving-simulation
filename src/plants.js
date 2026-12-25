@@ -59,7 +59,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const [x0, y0] = at(t), a = sd * ((o.ang || .95) + (R() - .5) * .6) * (1.08 - t * .5), len = (o.arm || 74) * (.35 + R() * .72) * pow(sin(PI * clamp(.24 + t * .66, 0, 1)), .7), c = sqrt(1 / (1 + z * z * .5)), m = o.L * .62; S.push([clamp(x0 + sin(a) * len * c, m, 256 - m), clamp(y0 - cos(a) * len * c, m, 250), x0, y0, norm([sin(a), -cos(a) - (o.up || 0), z]), z]);
     }
     for (const [x, y, x0, y0, d, z] of S) { const [u, w] = frame(d), m = Math.round(o.m * (.8 + R() * .4)); for (let k = 0; k < m; k++) {
-      const q = k / m, f = k * 2.39996 + R() * .7, th = mix(o.open[0], o.open[1], q) + (R() - .5) * .35, back = q * (o.reach || 30) * (.8 + R() * .4), p = [0, 1, 2].map(j => u[j] * cos(f) + w[j] * sin(f)); let e = norm([0, 1, 2].map(j => d[j] * cos(th) + p[j] * sin(th))); e = norm([e[0], e[1] + (o.droop || 0) * (.6 + R() * .8), e[2]]); let v = norm(cross(d, e)), nn = cross(e, v); if (dot3(nn, d) < 0) { nn = nn.map(q => -q); } const under = nn[2] < 0, N = under ? nn.map(q => -q) : nn, lx = x + (x0 - x) * back / (hypot(x - x0, y - y0) + 12), ly = y + (y0 - y) * back / (hypot(x - x0, y - y0) + 12), l = o.L * (.72 + R() * .42) * (q < .12 ? .7 : 1), c = R() < (o.odd || .03) ? o.old || o.cols[0] : o.cols[floor(R() * o.cols.length)];
+      const q = k / m, f = k * 2.39996 + R() * .7, th = mix(o.open[0], o.open[1], q) + (R() - .5) * .35, back = q * (o.reach || 30) * (.8 + R() * .4), p = [0, 1, 2].map(j => u[j] * cos(f) + w[j] * sin(f)); let e = norm([0, 1, 2].map(j => d[j] * cos(th) + p[j] * sin(th))); e = norm([e[0], e[1] + (o.droop || 0) * (.6 + R() * .8), e[2]]); let v = norm(cross(d, e)), nn = cross(e, v); if (dot3(nn, d) < 0) { nn = nn.map(q => -q); } const under = nn[2] < 0, N = under ? nn.map(q => -q) : nn, lx = x + (x0 - x) * back / (hypot(x - x0, y - y0) + 12), ly = y + (y0 - y) * back / (hypot(x - x0, y - y0) + 12), l = o.L * (.72 + R() * .42) * (q < .12 ? .7 : 1), c = R() < (o.odd ?? .01) ? o.old || o.cols[0] : o.cols[floor(R() * o.cols.length)];
       L.push([z * 40 + e[2] * l * .6 + (R() - .5) * 6, clamp(lx, 6, 250), clamp(ly, 6, 254), e, v, l, c, N, under]); } }
     L.sort((a, b) => a[0] - b[0]); const z0 = L[0][0], zz = L[L.length - 1][0] - z0 || 1, edge = (g, w, c) => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(w * .75 + c, -.24, w * .70 + c, -.70, c * .5, -1); g.bezierCurveTo(-w * .70 + c, -.70, -w * .75 + c, -.24, 0, 0); g.closePath(); };
     const twigs = k => { for (const [x, y, x0, y0, , z] of S) if (k === (z > .25)) { g.strokeStyle = rgb(o.twig, k ? 1 : .7); g.lineWidth = o.tw * .55; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mix(x0, x, .5), mix(y0, y, .5) + 5, x, y); g.stroke(); } };
@@ -99,17 +99,17 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     }
     g.putImageData(im, 0, 0); City.free(D);
     const S = (n, o) => spray(g, CELL[n], o), tan = [[122, 94, 64], [106, 80, 55], [136, 112, 80], [92, 70, 50]];
-    S('twPlane', { twig: [70, 63, 55], tw: 6, dep: 2, kids: 5, len: 210, min: 1.7, balls: 5 });
-    S('twPlaneLf', { twig: [70, 63, 55], tw: 6, dep: 2, kids: 5, len: 205, min: 1.7, balls: 3, kind: 'plane', cols: [...tan, [126, 112, 68]], L: 27, w: 1, per: 3, keep: .17, droop: 1 });
+    S('twPlane', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 7, len: 212, min: 1.7, balls: 7 });
+    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [118, 100, 66]], L: 29, w: 1, per: 3, keep: .19, droop: 1 });
     S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
     yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
     yield; S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[92, 100, 50], [108, 106, 52], [78, 90, 46], [128, 112, 56]] });
     // Leaf sizes are those of the trees: ficus 6 to 9 cm, Brisbane box 9 to 14 in whorls at the twig ends, Victorian box 8 to 13 with a wavy edge, magnolia 14 to 22, New Zealand Christmas tree 4 to 6. A branch is a metre long, a sprig (sf) six tenths
-    const T = (n, o) => shoots(g, CELL[n], o), FIC = { twig: [112, 102, 88], w: .56, open: [.45, 1.6], shine: .2, cols: [[62, 84, 40], [74, 96, 46], [52, 72, 36], [88, 110, 54], [68, 88, 48]], old: [150, 142, 60] }, BOX = { twig: [122, 92, 72], w: .42, open: [.5, 1.45], up: .3, shine: .18, cols: [[74, 98, 48], [86, 110, 55], [63, 84, 43], [98, 120, 64], [80, 100, 58]], old: [158, 92, 52] }, PIT = { twig: [96, 86, 70], w: .38, open: [.45, 1.6], shine: .2, fold: .22, cols: [[70, 94, 42], [84, 108, 49], [60, 80, 38], [102, 122, 60], [76, 98, 52]], old: [150, 140, 66] }, MAG = { twig: [96, 82, 66], w: .46, open: [.4, 1.45], shine: .4, rib: .05, cols: [[54, 75, 37], [64, 88, 43], [46, 65, 33], [74, 98, 50]], old: [128, 92, 54], odd: .06 }, MET = { twig: [104, 92, 78], w: .52, open: [.4, 1.5], cols: [[70, 90, 54], [84, 104, 62], [60, 78, 47], [110, 122, 94]] };
+    const T = (n, o) => shoots(g, CELL[n], o), FIC = { twig: [112, 102, 88], w: .56, open: [.45, 1.6], shine: .2, cols: [[62, 84, 40], [74, 96, 46], [52, 72, 36], [88, 110, 54], [68, 88, 48]], old: [150, 142, 60] }, BOX = { twig: [122, 92, 72], w: .42, open: [.5, 1.45], up: .3, shine: .18, cols: [[74, 98, 48], [86, 110, 55], [63, 84, 43], [98, 120, 64], [80, 100, 58]], old: [128, 96, 56] }, PIT = { twig: [96, 86, 70], w: .38, open: [.45, 1.6], shine: .2, fold: .22, cols: [[70, 94, 42], [84, 108, 49], [60, 80, 38], [102, 122, 60], [76, 98, 52]], old: [150, 140, 66] }, MAG = { twig: [96, 82, 66], w: .46, open: [.4, 1.45], shine: .4, rib: .05, cols: [[54, 75, 37], [64, 88, 43], [46, 65, 33], [74, 98, 50]], old: [112, 88, 56], odd: .025 }, MET = { twig: [104, 92, 78], w: .52, open: [.4, 1.5], cols: [[70, 90, 54], [84, 104, 62], [60, 78, 47], [110, 122, 94]] };
     yield; T('lfFicus', { ...FIC, tw: 4, n: 26, m: 11, L: 20, arm: 118, reach: 46, droop: .25 }); yield; T('lfFicus2', { ...FIC, tw: 3.5, n: 20, m: 11, L: 21, arm: 122, len: .9, ang: .8, reach: 60, droop: .35 }); yield; T('sfFicus', { ...FIC, tw: 4.5, n: 10, m: 11, L: 33, arm: 104, reach: 66, droop: .3 });
-    yield; T('lfMagnolia', { ...MAG, tw: 5.5, n: 12, m: 9, L: 42, arm: 100, reach: 44 }); yield; T('sfMagnolia', { ...MAG, tw: 7, n: 5, m: 9, L: 68, arm: 84, reach: 66 });
-    yield; T('lfBox', { ...BOX, tw: 4.5, n: 19, m: 11, L: 30, arm: 112, reach: 34 }); yield; T('lfBox2', { ...BOX, tw: 4, n: 15, m: 11, L: 31, arm: 116, len: .88, ang: .72, reach: 46 }); yield; T('sfBox', { ...BOX, tw: 5.5, n: 7, m: 11, L: 49, arm: 96, reach: 52 });
+    yield; T('lfMagnolia', { ...MAG, tw: 5.5, n: 12, m: 9, L: 42, arm: 100, reach: 44 }); yield; T('sfMagnolia', { ...MAG, odd: 0, tw: 7, n: 5, m: 9, L: 68, arm: 84, reach: 66 });
+    yield; T('lfBox', { ...BOX, tw: 4.5, n: 19, m: 11, L: 30, arm: 112, reach: 34 }); yield; T('lfBox2', { ...BOX, tw: 4, n: 15, m: 11, L: 31, arm: 116, len: .88, ang: .72, reach: 46 }); yield; T('sfBox', { ...BOX, odd: 0, tw: 5.5, n: 7, m: 11, L: 49, arm: 96, reach: 52 });
     yield; T('lfPitto', { ...PIT, tw: 4, n: 20, m: 12, L: 28, arm: 114, reach: 32, droop: .15 }); yield; T('lfPitto2', { ...PIT, tw: 3.5, n: 16, m: 12, L: 30, arm: 118, len: .88, ang: .82, reach: 42, droop: .2 }); yield; T('sfPitto', { ...PIT, tw: 5, n: 8, m: 12, L: 45, arm: 98, reach: 48, droop: .2 });
     yield; T('lfOlive', { twig: [96, 88, 74], tw: 3.5, n: 20, m: 15, L: 26, w: .22, open: [.35, 1.2], arm: 116, reach: 80, cols: [[84, 100, 64], [102, 116, 80], [70, 86, 53], [130, 140, 112]] });
     yield; T('lfMetro', { ...MET, tw: 4, n: 26, m: 13, L: 19, arm: 116, reach: 40 }); yield; T('sfMetro', { ...MET, tw: 5, n: 11, m: 13, L: 30, arm: 104, reach: 58 });
@@ -261,7 +261,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     for (let i = 0, g = 0; cards.length < s.n && g < 4000; i++, g++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; if (leafy && near(p)[0] < .5 && R() < .6) continue; /* hardly a leaf grows in the dark middle */ let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]); place(p, e, s.size * (.78 + R() * .44), s.cells[i % s.cells.length], leafy ? .98 : .92, m); }
     const nl = leafy ? s.n : 170, ns = leafy ? 84 : 64;
     if (leafy) for (let i = 0, g = 0; i < s.ns && g < 9000; g++) { // sprigs on the skin of the boughs, reaching out of it by a hand or two; none where another bough covers the place
-      const c = N.lobes[g % N.lobes.length], y = R() * 2 - 1, a = R() * 6.2832, w = sqrt(1 - y * y), v = [cos(a) * w, y, sin(a) * w], m = dot3(v, c.ax) * (c.l / c.r - 1), p = [0, 1, 2].map(k => [c.x, c.y, c.z][k] + (v[k] + c.ax[k] * m) * c.r * (.80 + R() * .26)); if (p[1] < s.y0 * .92 || near(p)[1] !== c || v[1] < -.6 && R() < .5) continue; const L = s.size * (.46 + R() * .26); place(p, add(add(add(facing(p, c), [0, 1, 0], .35 + (s.up || 0) * .8 - (s.droop || 0) * 1.3), c.ax, .4), [R() - .5, R() - .5, R() - .5], 1.1), L, s.sprig, .98, 0, true); i++; }
+      const c = N.lobes[g % N.lobes.length], y = R() * 2 - 1, a = R() * 6.2832, w = sqrt(1 - y * y), v = [cos(a) * w, y, sin(a) * w], m = dot3(v, c.ax) * (c.l / c.r - 1), p = [0, 1, 2].map(k => [c.x, c.y, c.z][k] + (v[k] + c.ax[k] * m) * c.r * (.80 + R() * .26)); if (p[1] < s.y0 * .92 || near(p)[1] !== c || v[1] < -.6 && R() < .5 || !N.some(n => n.y > s.y0 * .8 && abs(n.x - p[0]) + abs(n.y - p[1]) + abs(n.z - p[2]) < .95)) continue; /* a twig must be there to carry it */ const L = s.size * (.46 + R() * .26); place(p, add(add(add(facing(p, c), [0, 1, 0], .35 + (s.up || 0) * .8 - (s.droop || 0) * 1.3), c.ax, .4), [R() - .5, R() - .5, R() - .5], 1.1), L, s.sprig, .98, 0, true); i++; }
     const light = crownLight(cards, s.r + 1.6, s.h + 1.5, leafy ? .30 * (s.thin || 1) : .07);
     for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); }
     // chains of nodes along the thickest child
@@ -417,17 +417,23 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         if (plLeaf > 0.5) s = max(s, 0.26 * sqrt(vPl.z) * free); }
       return mix(far, s, w);
     }`;
+  // bark has relief: its plates and furrows are as high as they are bright. Only on wood, and only as far as a point of the picture is smaller than a plate
+  const BARKED = `
+    void getNormal() {
+      dNormalW = dVertexNormalW; float h = sqrt(dAlbedo.g), hx = dFdx(h), hy = dFdy(h); if (plLeaf < 0.5) { vec3 a = cross(plDy, dNormalW), b = cross(dNormalW, plDx); float d = dot(plDx, a); dNormalW = normalize(abs(d) * dNormalW - sign(d) * 0.05 * (hx * a + hy * b) * (1.0 - smoothstep(0.01, 0.05, length(plDx)))); }
+    }`;
+  const one = m => { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL), a = c.get('diffusePS'), b = a.replace('texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS}).r,', 'plTap.r,'); if (a === b) console.error('plants: Tex.slim has changed'); c.set('diffusePS', b); m.update(); };
   const COMBINE = `
     vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
-      vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.55, 1.38, 0.82); /* the leaf's own colour, deeper and warmer */ return albedo * (plShade + sun * mix(vec3(1.0), own, plThin)) + dSpecularLight + dReflection.rgb * dReflection.a;
+      vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.38, 1.36, 0.86); /* the leaf's own colour, deeper and warmer */ return albedo * (plShade + sun * mix(vec3(1.0), own, plThin)) + dSpecularLight + dReflection.rgb * dReflection.a;
     }`;
   const OPACITY = (fade) => `
-    uniform float material_opacity; uniform float material_alphaDitherScale;
+    uniform float material_opacity; uniform float material_alphaDitherScale; vec4 plTap; vec3 plDx; vec3 plDy;
     void getOpacity() {
-      dAlpha = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.35).{STD_OPACITY_TEXTURE_CHANNEL};
+      plTap = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.35); dAlpha = plTap.{STD_OPACITY_TEXTURE_CHANNEL}; // the same reading gives the brightness, see one()
       #ifndef SHADOW_PASS
-        dAlpha = clamp((dAlpha - 0.5) / max(1.6 * fwidth(dAlpha), 0.0001) + 0.5, 0.0, 1.0); // sharp edge one pixel wide, softened by coverage
-        ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(dFdx(vPositionW), dFdy(vPositionW)), vw = vPositionW - view_position; dAlpha *= smoothstep(0.10, 0.34, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
+        plDx = dFdx(vPositionW); plDy = dFdy(vPositionW); dAlpha = clamp((dAlpha - 0.5) / max(1.6 * fwidth(dAlpha), 0.0001) + 0.5, 0.0, 1.0); // sharp edge one pixel wide, softened by coverage
+        ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.10, 0.34, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= clamp(vPl.w + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.25, 0.0, 1.0); // coverage has four steps: a little noise fills in between them, so a tree turns glassy instead of dotted' : ''}
       #endif
     }`;
@@ -435,7 +441,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const m = new pc.StandardMaterial(); m.name = name; m.useMetalness = true; m.metalness = 0; m.gloss = o.gloss; m.specularityFactor = .12; m.useMetalnessSpecularColor = true; m.diffuseMap = tex; m.opacityMap = tex; m.opacityMapChannel = 'a'; m.alphaTest = o.test || .25; m.alphaToCoverage = true; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.diffuseVertexColor = !!o.vc; m.vertexColorGamma = true;
     m.shaderChunksVersion = '2.23'; if (o.pos === TREE_POS) { m.setAttribute('pl_card', pc.SEMANTIC_ATTR13); m.setAttribute('pl_lit', pc.SEMANTIC_ATTR15); } ['instance_line1', 'instance_line2', 'instance_line3'].slice(0, o.vec).forEach((n, i) => m.setAttribute(n, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14][i]));
     const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('litUserDeclarationVS', WIND); c.set('transformInstancingVS', o.inst); c.set('transformVS', o.pos); c.set('litUserDeclarationPS', FRAG_DECL); c.set('diffusePS', DIFFUSE(o.leaf)); c.set('lightDiffuseLambertPS', LAMBERT); c.set('combinePS', COMBINE); c.set('opacityPS', OPACITY(o.fade)); c.set('twoSidedLightingPS', 'uniform float material_twoSidedLighting; void handleTwoSidedLighting() {}');
-    if (o.uv) c.set('uv0VS', o.uv); if (o.normal) c.set('normalVS', o.normal); m.update(); return m;
+    if (o.pos === TREE_POS) c.set('normalMapPS', BARKED); if (o.uv) c.set('uv0VS', o.uv); if (o.normal) c.set('normalVS', o.normal); m.update(); return m;
   }
 
   // ---------- planting plan
@@ -570,7 +576,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const uv = 'vec2 getUv0() { return plUv; }', nv = n => `mat3 dNormalMatrix; vec3 getNormal() { dNormalMatrix = mat3(1.0); return ${n}; }`;
     const far = material('trees-far', farTex, { gloss: .2, vec: 2, inst: FAR_INST, pos: FAR_POS, leaf: '1.0', fade: 1, uv, normal: nv('plN') });
     const lawn = material('lawn', atlas, { gloss: .22, vec: 1, inst: GRASS_INST, pos: GRASS_POS, leaf: '1.0', vc: 1, uv: 'vec2 getUv0() { return plUv + vertex_texCoord0 * pl_cell.z * vec2(1.0, 3.0); }', normal: nv('normalize(vec3(vertex_normal.x * 0.3, 1.0, vertex_normal.z * 0.3))') });
-    lawn.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('diffusePS', DIFFUSE('0.15').replace('dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);', 'dAlbedo *= mix(vec3(1.02, 1.14, 0.98), vec3(1.68, 1.48, 1.28), vPl.x);')); lawn.update(); Tex.slim(atlas, [mat, lawn], 'cut'); Tex.slim(farTex, [far], 'cut');
+    lawn.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('diffusePS', DIFFUSE('0.15').replace('dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);', 'dAlbedo *= mix(vec3(1.02, 1.14, 0.98), vec3(1.68, 1.48, 1.28), vPl.x);')); lawn.update(); Tex.slim(atlas, [mat, lawn], 'cut'); Tex.slim(farTex, [far], 'cut'); for (const m of [mat, far, lawn]) one(m);
     const root = new pc.Entity('plants'), layer = City.app.scene.layers.getLayerById(pc.LAYERID_WORLD), fmt = n => new pc.VertexFormat(dev, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14].slice(0, n).map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
     const inst = (mesh, m, n, vec, lod, o = {}) => { const data = o.data || new Float32Array(n * vec * 4), vb = new pc.VertexBuffer(dev, fmt(vec), n, { usage: o.data ? pc.BUFFER_STATIC : pc.BUFFER_DYNAMIC, data }), mi = new pc.MeshInstance(mesh, m, root); mi.setInstancing(vb); mi.instancingCount = o.data ? n : 0; mi.castShadows = false; mi.receiveShadows = !o.far; mi.setParameter('pl_lod', lod); mi.setParameter('pl_near', o.near || OFF); if (o.cell) mi.setParameter('pl_cell', o.cell); mi.visible = !!o.data; const G = { mi, vb, data, n: 0, cap: n, vec, tris: mesh.primitive[0].count / 3 }; if (o.shadow) { mi.castShadows = true; G.shadow = true; } return G; };
     const near = models.map(m => inst(stand(m.hi), mat, 40, 3, [-2, -1, ...OFF], { near: NEAR.slice(0, 2) })), lom = models.map(m => stand(m.lo)), midG = lom.map((m, i) => inst(m, mat, 180, 3, [-2, -1, ...OFF], { near: MID.slice(0, 2) })), lowG = models.map((m, i) => inst(m.low ? stand(m.low) : lom[i], mat, 240, 3, [-2, -1, ...LOW])), cast = lom.map(m => inst(m, mat, 90, 3, [-2, -1, ...OFF], { shadow: 1 }));
@@ -591,10 +597,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // All light on plants that is not the sun itself, in one place; sky.js calls this once its own is ready. The crown lets plOpen of it through (baked, see growTree), and what has passed other
   // leaves is green: so the inside of a crown is dark green and never black. From below comes what the pavement throws back
   Plants.lit = chunks => {
-    const AMB = Light.MAP + Light.DECL + `
+    const probe = Light.DECL.includes('cityCrown('), AMB = Light.MAP + Light.DECL + `
       void addAmbient(vec3 worldNormal) {
-        ltC = skyCity(vPositionW, dVertexNormalW); vec3 a = cityLightAt(vPositionW, worldNormal);
-        if (plLeaf > 0.5) { a = max(a * 1.6, (lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)); a *= vec3(plOpen, pow(plOpen, 0.78), plOpen); } else a *= mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
+        ltC = skyCity(vPositionW, dVertexNormalW); vec3 a; if (plLeaf > 0.5) { a = ${probe ? 'cityCrown(vPositionW, worldNormal) * 1.25' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.78), plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
         dDiffuseLight += processEnvironment(a); plShade = dDiffuseLight;
       }`, seep = SEEP(Light.MAP);
     for (const m of new Set(S.all.map(g => g.mi.material))) { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('ambientPS', AMB); c.set('shadowPCF5PS', seep); m.update(); }
