@@ -231,7 +231,8 @@
     const BOX = new pc.BoundingBox(new pc.Vec3(0, 1, 0), new pc.Vec3(1.4, 1.25, 1.4));
     speeds = Array.from({ length: PEOPLE }, (_, i) => META[i]); const dressed = res.slice(0, PEOPLE).map(dress); for (const r of res) for (const q of r.materials) if (q.resource) Fade.one(q.resource);
     for (let i = 0; i < n; i++) {
-      yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }), o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e) };
+      yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }); Swag.hang(e, i % PEOPLE, app.graphicsDevice);
+      const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e) };
       for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); } }
       e.addComponent('anim', { activate: true, speed: 1 }); o.anims = {}; r.animations.forEach(a => { const t = a.resource; o.anims[(t.name || a.name).split('.')[0]] = t; }); app.root.addChild(e); crowd.push(o); e.enabled = false;
     }
@@ -493,7 +494,7 @@
     Cabin.strip(['matte', 'gloss', 'lamps'].map(n => pm.parts.find(p => p.name === n).mesh), [...Object.values(cabin), ...wheels, player.blade, player.neck]); /* the driver never sees the wheels */ Cabin.init(app, { body, load: cabinFile, map: () => mapImg && { c: mapImg.c, x0: mapImg.x0, z0: mapImg.z0, s: MS } });
     app.root.addChild(player); inner.stands = INNER && !test ? Cabin.make(pause).then(() => true, e => { console.warn('cabin', e); return false; }) : false;
     // every bundle is taken in hand as soon as it is there: on a slow line the last ones come long after the cars
-    await come.people; await steps(people(Array.from({ length: PEOPLE }, (_, i) => res['p' + i]))); await come.rest; await fonts();
+    await come.people; await steps(people(Array.from({ length: PEOPLE }, (_, i) => res['p' + i]))); await come.rest; await fonts(); Swag.paint();
     if (window.Animals) Animals.early(app, res, { small }); await pause(); await steps(Trains.early(app, res, { small })); return res;
   }
 
