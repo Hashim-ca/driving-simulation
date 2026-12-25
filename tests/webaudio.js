@@ -51,4 +51,4 @@ class Offline {
   createGain() { return new Gain(this); } createBiquadFilter() { return new Biquad(this); } createWaveShaper() { return new Shaper(this); } createStereoPanner() { return new Pan(this); } createChannelSplitter(n = 6) { return new Split(this, n); } createChannelMerger(n = 6) { return new Merge(this, n); } createDelay(m = 1) { return new Delay(this, m); } createBufferSource() { return new Source(this); } createOscillator() { return new Osc(this); } createDynamicsCompressor() { return new Comp(this); } createConvolver() { return new Conv(this); } createPeriodicWave(re, im) { return Array.from(im); }
   createBuffer(c, n, sr) { const ch = Array.from({ length: c }, () => new Float32Array(n)); return { ch, length: n, numberOfChannels: c, sampleRate: sr, duration: n / sr, getChannelData: i => ch[i] }; }
 }
-module.exports = { Offline };
+module.exports = { Offline, fft };

@@ -24,6 +24,15 @@ async function contacts() {
   const step = (a, b) => { let m = 0; for (let i = Math.round(a * SR); i < b * SR; i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; }, mid = step(14.3, 15.3), ends = Math.max(step(13.95, 14.08), step(15.45, 15.7)); ok(`scraping begins and ends without a click (${ends.toFixed(3)} against ${mid.toFixed(3)})`, ends <= mid * 1.05 && level(14.4, 15.4) > idle + 10 && Math.abs(level(16.2, 16.9) - idle) < 2, true);
   const seen = []; for (let i = 0; i < 60; i++) seen.push(S._pick('knock')); ok('never the same knock twice in a row, all four used', seen.every((v, i) => !i || v !== seen[i - 1]) && new Set(seen).size, 4);
 }
+// ---- the city makes room for the engine (audio.js: LEVEL, room): softly, without a jump, and it does not pump when the pedal is tapped. Read from the settings of the three groups as the sound engine follows them
+async function room() {
+  const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, END = 38, sb = { performance, console, setTimeout, addEventListener() {}, document: {} }; sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
+  const S = sb.Sound, ctx = new Offline(2, END * SR, SR), car = { p: [0, 0, 0], yaw: 0, speed: 0, rpm: 0, cog: 1, load: 0, shift: 0, on: 4, o: [0, 0, 0], run: 0, out: 9, cranks: 0, fires: 0, stops: 0, crank: 0, lit: 0 }, eye = { x: 0, y: 1.6, z: 6 }, cam = { getPosition: () => eye, forward: { x: 0, y: 0, z: -1 } }; S.start(false, ctx); const n = S._nodes(), at = g => 20 * Math.log10(n[g].gain.v), L = [], D = [[0, 0, 0, 0], [4, 1, 780, .02], [8, 1, 6500, 1], [14, 1, 2000, .07], [22, 1, 2500, 'tap'], [32, 0, 0, 0]]; // from, engine on, revs, load: out, idling, full gas, city pace, tapping the pedal once a second, out
+  for (let f = 0; f < END * 60; f++) { const t = f / 60, d = D.filter(d => d[0] <= t).pop(), load = d[3] === 'tap' ? (t % 1 < .5 ? .8 : 0) : d[3]; if (car.run !== d[1]) { car.run = d[1]; car[d[1] ? 'fires' : 'stops']++; car.out = d[1] ? 0 : 0; } if (!car.run) car.out += 1 / 60; car.rpm += (d[2] - car.rpm) * .1; car.load += (load - car.load) * .3; ctx.until(t); S.update(1 / 60, { car, input: {}, P: { x: 0, z: 0, yaw: 0, speed: 0 }, state: 'drive', cam }); L.push([at('bed'), at('traf'), at('world')]); }
+  const v = (t, i = 0) => L[Math.round(t * 60)][i], out = v(3.9), idle = v(7.9), full = v(13.9), city = v(21.9), span = i => { const q = L.slice(24 * 60, 32 * 60).map(l => l[i]); return Math.max(...q) - Math.min(...q); }; let step = 0; for (let i = 1; i < L.length; i++) for (const k of [0, 1, 2]) step = Math.max(step, Math.abs(L[i][k] - L[i - 1][k]));
+  ok(`the city steps back as the engine works (idling ${(idle - out).toFixed(1)}, full gas ${(full - out).toFixed(1)}, city pace ${(city - out).toFixed(1)} dB)`, idle < out - 1 && full < idle - 3 && city > full + 2, true); ok(`down within a second (${(v(9) - full).toFixed(1)} dB left), back slowly (${(v(15) - v(14)).toFixed(1)} dB in the first second)`, v(9) - full < .7 && v(15) - v(14) < 3 && v(37.9) - out > -.5, true);
+  ok(`never a jump (${step.toFixed(2)} dB between two pictures at most)`, step < .4, true); ok(`tapping the pedal does not make it pump (${span(0).toFixed(1)} and ${span(1).toFixed(1)} dB)`, span(0) < 1.6 && span(1) < 1.6, true); ok('horns and bells stay as they are', Math.abs(Math.max(...L.map(l => l[2])) - Math.min(...L.map(l => l[2]))) < .01, true);
+}
 (async () => {
   const start = () => Sound.start(false); addEventListener('touchend', start); touch(); await wait(60); L.touchend.splice(L.touchend.indexOf(start), 1); ok('first finger-up', CTX.state, 'running');
   Sound.pause(true); await wait(150); ok('game left', CTX.state, 'suspended'); Sound.pause(false); await wait(100); ok('game back', CTX.state, 'running');
@@ -31,6 +40,6 @@ async function contacts() {
   CTX.state = 'interrupted'; CTX.onstatechange(); touch(); await wait(100); ok('touched after a phone call', CTX.state, 'running');
   Sound.mute(true); await wait(450); ok('switched off', CTX.state, 'suspended'); Sound.pause(true); Sound.pause(false); touch(); await wait(200); ok('switched off, left and back', CTX.state, 'suspended');
   Sound.mute(false); await wait(100); ok('switched on', CTX.state, 'running'); Sound.mute(true); await wait(270); Sound.mute(false); await wait(200); ok('off and on again at once', CTX.state, 'running');
-  await contacts();
+  await contacts(); await room();
   console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
 })();

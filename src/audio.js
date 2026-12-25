@@ -12,7 +12,9 @@
 //   bank    short buffers worked out in JS a few milliseconds per frame (loops and one-shots)
 //   voices  Loop = one looping buffer or oscillator that starts when audible and stops when silent; shot() = one-off
 //   contacts   a dozen strips with a source plugged in, waiting; see knock(), contacts(). Bus of their own, past the compressor; the rest steps back for a moment
-//   buses   car / world / ui -> compressor -> limiter -> soft clip. The world bus is muffled in the driver's-eye camera.
+//   buses   car / world / ui -> compressor -> limiter -> soft clip. The world is muffled in the driver's-eye camera.
+//   world   three groups, because the player's engine comes first: 'bed' (city, freeway, water, people, walk signals, birds, sirens), 'traf' (other vehicles, the train) and 'world' (what carries a message: horns, bells,
+//           alarms, somebody's skid). Each has its level in LEVEL and its own way into the echo, so that the echo goes down with it. Bed and traffic step back further while the engine works: see room(). Measured with tests/mix.js
 // Sources: walk signal timing (10 ticks a second during Walk, 0.15 s tone each second otherwise) is from the 2007 SF accessible
 // signals agreement. Engine, horn and tyres: data/out_real_sound.md.
 //
@@ -254,12 +256,14 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   // a one-off. o: g gain, rate, pan, lp (Hz), rev (0..1), at (s from now), bus, dur, keep (never dropped for voice count)
   function shot(name, o = {}) {
     const b = buf(name); if (!b || !N || (live >= MAXV - (o.keep ? 0 : 4)) || !(o.g > 1e-4)) return null;
-    const s = A.createBufferSource(), t = now + (o.at || 0), g = gain(o.g), P = panner(o.bus || N.world); s.buffer = b; s.playbackRate.value = o.rate || 1; if (P.pan) P.n.pan.value = clamp(o.pan || 0, -1, 1);
-    let tail = s; if (o.lp) { const f = filt('lowpass', o.lp, .5); s.connect(f); tail = f; } tail.connect(g); g.connect(P.n); let r = null; if (o.rev) { r = gain(o.rev, N.rev); g.connect(r); }
+    const s = A.createBufferSource(), t = now + (o.at || 0), g = gain(o.g), to = o.bus || N.world, P = panner(to); s.buffer = b; s.playbackRate.value = o.rate || 1; if (P.pan) P.n.pan.value = clamp(o.pan || 0, -1, 1);
+    let tail = s; if (o.lp) { const f = filt('lowpass', o.lp, .5); s.connect(f); tail = f; } tail.connect(g); g.connect(P.n); let r = null; if (o.rev) { r = gain(o.rev, to.rv || N.rev); g.connect(r); }
     if (o.dur) { s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.g, t + .012); g.gain.setValueAtTime(o.g, t + o.dur); g.gain.setTargetAtTime(0, t + o.dur, .018); }
     s.start(t); if (o.dur) s.stop(t + o.dur + .15); live++; s.onended = () => { live--; s.disconnect(); g.disconnect(); P.n.disconnect(); if (tail !== s) tail.disconnect(); if (r) r.disconnect(); }; return s;
   }
 
+  // How loud the groups of the world are, against how they stand beside each other in a real street, and by how many dB they step back at full gas
+  const LEVEL = { bed: [.25, 7], traf: [.35, 6], world: [.80, 0] };
   function graph() {
     const n = N = {}, D = A.destination;
     n.master = gain(muted ? 0 : 1, D); n.mg = par(n.master.gain, muted ? 0 : 1);
@@ -270,10 +274,11 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     n.comp = dyn(-19, 12, 2, .015, .22, gain(.80, n.lim));
     n.sum = filt('highpass', 36, .6, n.comp);
     n.ui = gain(.5, n.sum); n.carD = gain(1, n.sum); n.cd = par(n.carD.gain, 1); n.car = gain(1, n.carD); /* carD: dips for a moment after a hit */ hitGraph(n);
-    n.wlp = filt('lowpass', 18000, .4, null); n.wg = gain(1, n.sum); n.wlp.connect(n.wg); n.world = gain(1.7, n.wlp); n.wf = par(n.wlp.frequency, 18000); n.wl = par(n.wg.gain, 1);
+    n.wlp = filt('lowpass', 18000, .4, null); n.wg = gain(1, n.sum); n.wlp.connect(n.wg); n.wf = par(n.wlp.frequency, 18000); n.wl = par(n.wg.gain, 1);
     // street reverb: a few slaps between facades about 25 m apart, then a short diffuse tail
     const sr = A.sampleRate, L = Math.round(sr * .6), ir = A.createBuffer(2, L, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / sr; lp += (rn() - lp) * lerp(.55, .12, Math.min(1, t / .5)); d[i] = lp * Math.exp(-t / .17) * Math.min(1, t / .03) * .5; } [[.031, .5], [.047, .4], [.074, .55], [.098, .3], [.149, .34], [.222, .2]].forEach(([t, g], k) => { const i0 = Math.round((t + c * .0061 * (k % 2 ? 1 : -1)) * sr); for (let i = 0; i < sr * .004; i++) d[i0 + i] += g * rn() * Math.exp(-i / sr / .0012); }); }
     const cvl = A.createConvolver(); cvl.normalize = true; cvl.buffer = ir; n.rev = gain(1, cvl); const rg = gain(.5, n.wlp); cvl.connect(rg); n.rg = par(rg.gain, .5);
+    n.lev = {}; for (const k in LEVEL) { const v = LEVEL[k][0], b = n[k] = gain(1.7 * v, n.wlp), e = b.rv = gain(v, n.rev); n.lev[k] = [par(b.gain, 1.7 * v), par(e.gain, v)]; } // the engine's own echo comes back through n.wlp too, so the groups are turned down here and not there
 
     // shared noise
     const sp = n.split = A.createChannelSplitter(6), mg = n.st = A.createChannelMerger(2), mg2 = n.st2 = A.createChannelMerger(2); sp.connect(mg, 0, 0); sp.connect(mg, 1, 1); sp.connect(mg2, 2, 0); sp.connect(mg2, 4, 1); n.noise = new Loop('noise', sp); n.noise.out.channelCount = 6; n.noise.out.channelCountMode = 'explicit'; n.noise.out.channelInterpretation = 'discrete';
@@ -292,15 +297,15 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     const sq = [0, 1].map(() => panner(n.car)); n.sqP = sq.map(q => q.pan); n.squeal = new Loop('squeal', sq[0].n); n.squeal2 = new Loop('squeal', sq[1].n); n.horn = [1, 2].map(k => { const p = panner(n.car); if (p.pan) p.n.pan.value = k * .4 - .6; return new Loop('horn' + k, p.n); }); const hs = gain(4.5, n.rev); for (const h of n.horn) { h.out.connect(hs); for (const d of n.walls) h.out.connect(d); } const ss = gain(.2, n.rev); n.squeal.out.connect(ss); n.squeal2.out.connect(ss);
     { const e = gain(.35, n.rev), w = gain(.30); n.hx.connect(e); n.hx.connect(w); for (const d of n.walls) w.connect(d); } // a bang comes back from the houses, from each side after its own time
     // the horn of somebody's alarm, and somebody else's locked wheels
-    { const v = (what, g) => { const p = panner(n.world), air = filt('lowpass', 9000, .5, p.n), send = gain(g, n.rev); air.connect(send); return { p, air: par(air.frequency, 9000), l: new Loop(what, air), who: null, k: 0 }; }; n.alarm = v('horn', .4); n.skid = v('squeal', .25); }
+    { const v = (what, g) => { const p = panner(n.world), air = filt('lowpass', 9000, .5, p.n), send = gain(g, n.world.rv); air.connect(send); return { p, air: par(air.frequency, 9000), l: new Loop(what, air), who: null, k: 0 }; }; n.alarm = v('horn', .4); n.skid = v('squeal', .25); }
     // passing vehicles
-    n.slots = [2, 3, 4, 5, 2].map(ch => { const p = panner(n.world), air = filt('lowpass', 9000, .5, p.n), m = gain(1, air), send = gain(.16, n.rev); air.connect(send); const f = filt('bandpass', 900, .5), g = gain(0, m); sp.connect(f, ch); f.connect(g); return { car: null, next: null, p, air: par(air.frequency, 9000), eng: new Loop('ice', m), tf: par(f.frequency, 900), tg: par(g.gain, 0), t: 0, d: 0, dop: 1, occ: 0, rpm: 750, v: 0 }; });
+    n.slots = [2, 3, 4, 5, 2].map(ch => { const p = panner(n.traf), air = filt('lowpass', 9000, .5, p.n), m = gain(1, air), send = gain(.16, n.traf.rv); air.connect(send); const f = filt('bandpass', 900, .5), g = gain(0, m); sp.connect(f, ch); f.connect(g); return { car: null, next: null, p, air: par(air.frequency, 9000), eng: new Loop('ice', m), tf: par(f.frequency, 900), tg: par(g.gain, 0), t: 0, d: 0, dop: 1, occ: 0, rpm: 750, v: 0 }; });
     // train
-    { const p = panner(n.world), air = filt('lowpass', 9000, .5, p.n), m = gain(1, air), send = gain(.2, n.rev); air.connect(send); n.train = { p, air: par(air.frequency, 9000), roll: new Loop('rail', m), hum: new Loop('ev', m), fl: new Loop('flange', m), car: null, dop: 1, d: 0, occ: 0, yaw: 0 }; }
+    { const p = panner(n.traf), air = filt('lowpass', 9000, .5, p.n), m = gain(1, air), send = gain(.2, n.traf.rv); air.connect(send); n.train = { p, air: par(air.frequency, 9000), roll: new Loop('rail', m), hum: new Loop('ev', m), fl: new Loop('flange', m), car: null, dop: 1, d: 0, occ: 0, yaw: 0 }; }
     // ambience
-    n.city = new Loop('city', n.world); n.fwP = panner(n.world); n.fwy = band('lowpass', 520, .4, n.st, n.fwP.n); { const h = filt('highpass', 95, .5, n.fwP.n); n.fwy.b.disconnect(); const g = gain(0, h); n.fwy.b.connect(g); n.fwy.g = par(g.gain, 0); }
-    n.sea = band('bandpass', 380, .35, n.st2, n.world); n.lapP = panner(n.world); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.world); n.mur = new Loop('murmur', n.murP.n);
-    n.sigP = panner(n.world); n.walk = new Loop('walk', n.sigP.n); n.loc = new Loop('locate', n.sigP.n); n.walk.sync = n.loc.sync = true; const sg = gain(.12, n.rev); n.sigP.n.connect(sg);
+    n.city = new Loop('city', n.bed); n.fwP = panner(n.bed); n.fwy = band('lowpass', 520, .4, n.st, n.fwP.n); { const h = filt('highpass', 95, .5, n.fwP.n); n.fwy.b.disconnect(); const g = gain(0, h); n.fwy.b.connect(g); n.fwy.g = par(g.gain, 0); }
+    n.sea = band('bandpass', 380, .35, n.st2, n.bed); n.lapP = panner(n.bed); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.bed); n.mur = new Loop('murmur', n.murP.n);
+    n.sigP = panner(n.bed); n.walk = new Loop('walk', n.sigP.n); n.loc = new Loop('locate', n.sigP.n); n.walk.sync = n.loc.sync = true; const sg = gain(.12, n.bed.rv); n.sigP.n.connect(sg);
     n.t = { lion: 6, gull: 4, bird: 1.5, siren: 45 + Math.random() * 60, pick: 0 };
   }
 
@@ -494,7 +499,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       if (c.type === 'lrv') { if (d < bd) { bd = d; best = c; } if (d < 140) bell(c, m, dt, P); continue; }
       if (c.bike) continue; // riders make no engine sound and do not honk
       if (d > 70) { m.moved = Math.max(m.moved || 0, c.v); continue; }
-      if (HEAVY[c.type] && c.type !== 'stepvan') { if (c.v > 3) m.roll = 1; if (m.roll && c.v < .25) { m.roll = 0; const o = place(...along(c, 5)); shot('air', { g: .24 * 7 / Math.max(7, o.d), pan: o.pan, lp: airF(o.d, o.back, blocked(c.x, c.z)), rev: .3, keep: 1 }); } }
+      if (HEAVY[c.type] && c.type !== 'stepvan') { if (c.v > 3) m.roll = 1; if (m.roll && c.v < .25) { m.roll = 0; const o = place(...along(c, 5)); shot('air', { bus: N.traf, g: .24 * 7 / Math.max(7, o.d), pan: o.pan, lp: airF(o.d, o.back, blocked(c.x, c.z)), rev: .3, keep: 1 }); } }
       honk(c, m, dt, P);
     }
     // give the five channels to the five loudest vehicles
@@ -521,7 +526,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     let dy = c.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw = c.yaw; const curve = dt > 0 && Math.abs(dy) < .3 ? Math.abs(dy) / dt / Math.max(v, 1) : 0; s.sq = (s.sq || 0) + (mix(curve, .004, .02) * mix(v, 1.5, 4) - (s.sq || 0)) * Math.min(1, dt * 3);
     // wheels past a crossing or switch: 4th and King, one clack per axle
     s.roll.set(near * .36 * Math.pow(u, 1.2), (.62 + .38 * u) * dop, .06); s.hum.set(near * (.02 * mix(v, .1, 1) + .12 * mix(Math.abs(m.a), .15, 1.6)) + near * .008, Math.max(.35, v * .42) * dop, .06); s.fl.set(near * .36 * s.sq, (.96 + v * .004) * dop, .08);
-    if (dd < 95 && v > .5 && Math.abs(c.x + 278.5) < 24 && Math.abs(c.z - 248.5) < 24) { const hx = -Math.sin(c.yaw), hz = -Math.cos(c.yaw), ew = Math.abs(hx) > .7, X = ew ? [-282, -275] : [245, 252], p = ew ? c.x : c.z, h = ew ? hx : hz, w = m.x1 !== undefined && m.ew === ew ? m.x1 : p; for (const a of [-9.4, -7.5, -.9, .9, 7.5, 9.4]) for (const r of X) { const was = w + a * h - r, is = p + a * h - r; if (was * is < 0 && Math.abs(is - was) < 2) shot('clack', { g: near * .22 * (.5 + u * .5), rate: .92 + Math.random() * .1, pan: o.pan, lp: airF(dd, o.back, s.occ), rev: .15 }); } m.x1 = p; m.ew = ew; } else m.x1 = undefined;
+    if (dd < 95 && v > .5 && Math.abs(c.x + 278.5) < 24 && Math.abs(c.z - 248.5) < 24) { const hx = -Math.sin(c.yaw), hz = -Math.cos(c.yaw), ew = Math.abs(hx) > .7, X = ew ? [-282, -275] : [245, 252], p = ew ? c.x : c.z, h = ew ? hx : hz, w = m.x1 !== undefined && m.ew === ew ? m.x1 : p; for (const a of [-9.4, -7.5, -.9, .9, 7.5, 9.4]) for (const r of X) { const was = w + a * h - r, is = p + a * h - r; if (was * is < 0 && Math.abs(is - was) < 2) shot('clack', { bus: N.traf, g: near * .22 * (.5 + u * .5), rate: .92 + Math.random() * .1, pan: o.pan, lp: airF(dd, o.back, s.occ), rev: .15 }); } m.x1 = p; m.ew = ew; } else m.x1 = undefined;
   }
   function bell(c, m, dt, P) { // two strokes on leaving a stop, more if the player is in the way
     if (m.last > 0) m.last = Math.max(0, m.last - dt); if (c.v < .05) m.still = 1; let go = 0; if (m.still && c.v > .35) { m.still = 0; go = 2; }
@@ -543,20 +548,27 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // people: footsteps of the nearest three, and a murmur where several are together
     let sum = 0, mx = 0, mz = 0, cnt = 0; const nearP = []; if (S && S.peds) for (const q of S.peds) { if (!q.on) continue; const d = Math.hypot(q.x - E.x, q.z - E.z); if (d > 45) continue; const w = 1 / (1 + d * d / 60); sum += w; mx += q.x * w; mz += q.z * w; if (d < 32) cnt++; if (d < 17 && (q.st === 'walk' || q.dodge > 0)) nearP.push([d, q]); }
     const mur = cnt > 1 ? Math.min(1, sum) * mix(cnt, 1, 5) * .036 : 0; if (sum && n.murP.pan) set(n.murP.pan, place(mx / sum, mz / sum).pan * .7, .4); n.mur.set(mur, 1, .5);
-    nearP.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(3, nearP.length); i++) { const [d, q] = nearP[i], run = q.dodge > 0; q.stepT = (q.stepT === undefined ? Math.random() : q.stepT) + dt * (run ? 3.1 : 1.85 * (q.k || 1)); if (q.stepT > 1) { q.stepT %= 1; const o = place(q.x, q.z); shot('step' + Math.floor(Math.random() * 4), { g: (run ? .16 : .085) * 3 / Math.max(3, d), rate: .88 + (q.i % 5) * .06 + Math.random() * .05, pan: o.pan, rev: .12 }); } }
+    nearP.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(3, nearP.length); i++) { const [d, q] = nearP[i], run = q.dodge > 0; q.stepT = (q.stepT === undefined ? Math.random() : q.stepT) + dt * (run ? 3.1 : 1.85 * (q.k || 1)); if (q.stepT > 1) { q.stepT %= 1; const o = place(q.x, q.z); shot('step' + Math.floor(Math.random() * 4), { bus: n.bed, g: (run ? .16 : .085) * 3 / Math.max(3, d), rate: .88 + (q.i % 5) * .06 + Math.random() * .05, pan: o.pan, rev: .12 }); } }
     // water's edge
     nearestSea(); const sd = sea.d, so = place(sea.x, sea.z); if (n.lapP.pan) set(n.lapP.pan, so.pan * .7, .3); n.lap.set(sd < 85 ? .085 * Math.pow(10 / Math.max(10, sd), 1.1) * (1 - mix(sd, 55, 85)) : 0, 1, .4);
     const open = 1 - mix(sd, 25, 260); set(n.sea.g, open * (.036 + .055 * me.gust), .9); set(n.sea.f, 260 + 330 * me.gust, .9); set(n.rg, lerp(.5, .16, open), 1);
-    const Z = typeof Animals !== 'undefined' && Animals.debug, call = (name, x, z, y, g, ref) => { const d = Math.hypot(x - E.x, z - E.z, (y || 0) - E.y), o = place(x, z); shot(name, { g: g * ref / Math.max(ref, d), rate: .92 + Math.random() * .16, pan: o.pan, lp: airF(d * .7, 0, 0), rev: .3 }); };
+    const Z = typeof Animals !== 'undefined' && Animals.debug, call = (name, x, z, y, g, ref) => { const d = Math.hypot(x - E.x, z - E.z, (y || 0) - E.y), o = place(x, z); shot(name, { bus: n.bed, g: g * ref / Math.max(ref, d), rate: .92 + Math.random() * .16, pan: o.pan, lp: airF(d * .7, 0, 0), rev: .3 }); };
     n.t.gull -= dt; if (n.t.gull < 0) { const near = 1 - mix(sd, 40, 520), real = Z && Z.gulls ? Z.gulls.filter(q => q.st !== 'new' && Math.hypot(q.x - E.x, q.z - E.z) < 90) : []; n.t.gull = near > 0 ? lerp(34, 6, near) * (.5 + Math.random()) : 8; const name = 'gull' + Math.floor(Math.random() * 3); if (real.length) { const q = real[Math.floor(Math.random() * real.length)]; call(name, q.x, q.z, q.y, .10, 22); } else if (near > .02) { const d = 18 + Math.random() * 70 + sd * .5, to = Math.atan2(sea.z - E.z, sea.x - E.x) + rn() * (sd < 60 ? 3 : .9); call(name, E.x + Math.cos(to) * d, E.z + Math.sin(to) * d, E.y, .09, 25); } }
     if (Z && Z.flocks) for (const f of Z.flocks) { if (f.up && !f.was && Math.hypot(f.x - E.x, f.z - E.z) < 60) call('flap', f.x, f.z, E.y, .22, 7); f.was = f.up; }
     n.t.lion -= dt; if (n.t.lion < 0) { n.t.lion = 9 + Math.random() * 20; const q = Z && Z.seals && Z.seals.find(q => q.lion && q.st === 'up'); if (q) call('bark', q.x, q.z, E.y, .16, 14); }
     // birds: busy in South Park, sparse elsewhere
-    n.t.bird -= dt; if (n.t.bird < 0) { const dx = Math.max(5 - E.x, 0, E.x - 270), dz = Math.max(-182 - E.z, 0, E.z + 138), pk = Math.hypot(dx, dz), inP = 1 - mix(pk, 0, 45); n.t.bird = lerp(16, 2, inP) * (.4 + Math.random() * 1.2); const a = Math.random() * TAU, d = 7 + Math.random() * 22 + Math.min(pk, 45) * .6, o = place(E.x + Math.cos(a) * d, E.z + Math.sin(a) * d); shot(inP > .3 && Math.random() < .22 ? 'finch' : 'chirp' + Math.floor(Math.random() * 3), { g: .052 * 9 / Math.max(9, d), rate: .9 + Math.random() * .25, pan: o.pan, lp: airF(d, 0, 0), rev: .15 }); }
+    n.t.bird -= dt; if (n.t.bird < 0) { const dx = Math.max(5 - E.x, 0, E.x - 270), dz = Math.max(-182 - E.z, 0, E.z + 138), pk = Math.hypot(dx, dz), inP = 1 - mix(pk, 0, 45); n.t.bird = lerp(16, 2, inP) * (.4 + Math.random() * 1.2); const a = Math.random() * TAU, d = 7 + Math.random() * 22 + Math.min(pk, 45) * .6, o = place(E.x + Math.cos(a) * d, E.z + Math.sin(a) * d); shot(inP > .3 && Math.random() < .22 ? 'finch' : 'chirp' + Math.floor(Math.random() * 3), { bus: n.bed, g: .052 * 9 / Math.max(9, d), rate: .9 + Math.random() * .25, pan: o.pan, lp: airF(d, 0, 0), rev: .15 }); }
     // the city further off, and the elevated freeway north of Bryant
     n.city.set(.036, 1, .8); const fd = Math.max(0, E.z + 345), fw = place(E.x, -365), near = 55 / (55 + fd); set(n.fwy.g, .30 * near * near + .012, .5); set(n.fwy.f, lerp(380, 1100, near), .5); if (n.fwP.pan) set(n.fwP.pan, fw.pan * .55, .3);
     if (state !== 'drive') return;
-    n.t.siren -= dt; if (n.t.siren < 0) { n.t.siren = 130 + Math.random() * 190; const q = Math.random() < .5 ? [-320, 35] : [1140, -469], o = place(q[0], q[1]); /* from Fire Station 8 on Bluxome or Station 35 on the Embarcadero */ shot('siren', { g: .035 + Math.random() * .03, pan: o.pan * .8, rate: .96 + Math.random() * .08, lp: 1300, rev: .5 }); }
+    n.t.siren -= dt; if (n.t.siren < 0) { n.t.siren = 130 + Math.random() * 190; const q = Math.random() < .5 ? [-320, 35] : [1140, -469], o = place(q[0], q[1]); /* from Fire Station 8 on Bluxome or Station 35 on the Embarcadero */ shot('siren', { bus: n.bed, g: .035 + Math.random() * .03, pan: o.pan * .8, rate: .96 + Math.random() * .08, lp: 1300, rev: .5 }); }
+  }
+
+  // The world makes room for the engine: not at all while it is out, a little when it idles, most at full gas or high revs. Down within half a second, under the rising engine, and back over some four seconds,
+  // so that lifting and pressing again does not pump
+  let work = 0; function room(dt, car, state) {
+    const on = car && state !== 'menu' && !(car.run === 0), want = on ? .3 + .7 * Math.max(Math.pow(clamp(car.load || 0, 0, 1), .6), .8 * mix(car.rpm || 0, 1500, 5000)) : 0; work += (want - work) * (1 - Math.exp(-dt / (want > work ? .35 : 1.8)));
+    for (const k in LEVEL) { const [v, dB] = LEVEL[k], g = v * Math.pow(10, -dB * work / 20), q = N.lev[k]; set(q[0], 1.7 * g, .06); set(q[1], g, .06); }
   }
 
   let turn = 0, cost = 0, seen = 0, lastT = 0, stall = 0;
@@ -568,7 +580,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     try {
       if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) { const k = o.car, dx = c.x - k.p[0], dz = c.z - k.p[2]; E.inside = Math.hypot(dx, c.y - k.p[1], dz) < 1.5 ? 1 : 0; E.front = !E.inside && -dx * Math.sin(k.yaw || 0) - dz * Math.cos(k.yaw || 0) > 1.5 ? 1 : 0; } }
       set(N.wf, E.inside ? 1500 : 18000, .08); N.noise.set(1, 1, .3); turn++; contacts(dt, o.car, o.state); set(N.wl, (E.inside ? .5 : 1) * H.city, H.stun ? .03 : .08);
-      player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); others(dt); street(dt, o.P, o.state); bad = 0;
+      player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); bad = 0;
     } catch (e) { if (++bad === 1) console.warn('Sound: ' + (e.stack || e)); if (bad > 30) { muted = true; N.master.gain.value = 0; } }
     liveMax = Math.max(liveMax, live); const ms = performance.now() - t0; cost += (ms - cost) * .03; seen = Math.max(seen, ms);
   };
@@ -595,7 +607,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'pickup': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_pickup', { g: .42, at: .95, bus: U, keep: 1 }); break;
       case 'dropoff': shot('door', { g: .5, bus: C, keep: 1 }); shot('c_drop', { g: .42, at: .12, bus: U, keep: 1 }); break;
       case 'late': shot('c_late', { g: .3, bus: U, keep: 1 }); break;
-      case 'chime': { if (!at) break; const o = place(at.x, at.z); if (o.d < 45) shot('chime' + (s ? 1 : 0), { g: .11 * 5 / Math.max(5, o.d) * (1 - mix(o.d, 25, 45)), pan: o.pan, lp: airF(o.d, o.back, blocked(at.x, at.z)), rev: .15 }); break; }
+      case 'chime': { if (!at) break; const o = place(at.x, at.z); if (o.d < 45) shot('chime' + (s ? 1 : 0), { bus: N.traf, g: .11 * 5 / Math.max(5, o.d) * (1 - mix(o.d, 25, 45)), pan: o.pan, lp: airF(o.d, o.back, blocked(at.x, at.z)), rev: .15 }); break; }
       case 'tick': shot('tick', { g: s ? .085 : .06, rate: s ? 1.06 : .84, bus: C }); break; // the relay of the indicators
       case 'tap': shot('c_tap', { g: .3, bus: U, keep: 1 }); break;
       default: shot('c_ok', { g: .28, bus: U, keep: 1 });
