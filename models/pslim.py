@@ -24,7 +24,7 @@ def slim(path):
     if os.path.basename(path)[:-4]!=KEEP:
         for im in g['images']:
             if im.get('name','').startswith('strands') and Image.open(io.BytesIO(V[im['bufferView']])).size[0]>4:
-                f=io.BytesIO();Image.new('RGBA',(4,4),(128,128,128,255)).save(f,'PNG');V[im['bufferView']]=f.getvalue()
+                f=io.BytesIO();Image.new('RGBA',(4,4),(128,128,128,255)).save(f,'PNG');V[im['bufferView']]=f.getvalue();im['mimeType']='image/png'
     for a in g['animations']:
         for s_ in a['samplers']:
             if s_.get('interpolation')=='LINEAR':del s_['interpolation']          # what a reader assumes anyway

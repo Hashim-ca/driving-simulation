@@ -55,6 +55,14 @@ def rgb(h):
     h=h.lstrip('#');c=[int(h[i:i+2],16)/255 for i in(0,2,4)]
     return np.array([x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c])
 def srgb(c):c=np.clip(c,0,1);return np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)
+def lab(c):
+    q=np.asarray(c,float)@np.array([[.4124,.2126,.0193],[.3576,.7152,.1192],[.1805,.0722,.9505]])/np.array([.9505,1.,1.089]);f=np.where(q>.008856,np.cbrt(q),7.787*q+16/116);return np.array([116*f[1]-16,500*(f[0]-f[1]),200*(f[1]-f[2])])
+def unlab(L):
+    y=(L[0]+16)/116;f=np.array([y+L[1]/500,y,y-L[2]/200]);q=np.where(f>.2069,f**3,(f-16/116)/7.787)*np.array([.9505,1.,1.089]);return np.clip(q@np.array([[3.2406,-.9689,.0557],[-1.5372,1.8758,-.2040],[-.4986,.0415,1.0570]]),.004,1)
+def skintone(h):
+    """the colour of real skin (linear) at the lightness of h. Measured faces lie at Lab hue 45 to 57 degrees with chroma 14 (very dark) to 22; painted ones are always too yellow and
+    too strong, and the camera's curve adds a fifth in the shade"""
+    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[13.,16.5,19.5,20.,17.5]));return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))
 def smooth(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def gauss(x,m,s):return np.exp(-((x-m)/s)**2)
 def shape(c):
@@ -275,7 +283,7 @@ def lowpoly(p,unwrap=True):
     p.lN=normals(p.lP,[list(f) for f in p.lF]);bpy.data.objects.remove(o);return p
 
 # ---------- uv islands packed by pixel mask into a W x H atlas
-TW,TH=512,448
+TW,TH=640,560
 def islands(F,uv):
     par=list(range(len(F)))
     def fd(a):
