@@ -9,6 +9,7 @@ const Lots = {}; window.Lots = Lots;
   const stall = (r, i) => { const t = (i + .5) / r[4]; return [r[0] + (r[2] - r[0]) * t, r[1] + (r[3] - r[1]) * t]; };
 
   Lots.prep = d => {
+    if (d.site && d.site.lines) for (const p of [[[263.45, 209], [263.45, 225.2]], [[262.6, 225.65], [239.5, 225.65]]]) d.site.lines.push({ t: 'hedge', p, h: 1.45, c: '#4d6336' }); // clipped hedge behind the patio wall of MoMo's, 760 2nd St
     if (!window.LOTS) return; const S = d.site || (d.site = {}), rows = window.LOTS.flatMap(l => l.rows || []), drops = window.LOTS.flatMap(l => l.drop || []), clear = window.LOTS.flatMap(l => l.clear || []), opens = window.LOTS.flatMap(l => l.open || []);
     // the rows listed here replace the older ones in the same place, and the cars that stood in them
     const old = (S.parking || []).filter(q => (q.rows || []).some(r => { const x = (r[0] + r[2]) / 2, z = (r[1] + r[3]) / 2; return drops.some(p => Math.hypot(p[0] - x, p[1] - z) < 4) || rows.some(k => segD(x, z, k[0], k[1], k[2], k[3]) < 4); }));

@@ -244,7 +244,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   function canopy(F, a, b, y, kind, col, r) {
     if (kind === 1) { F.block('plain', a, b, y, y + .14, 0, 1.35, col); for (const u of [a + .25, b - .25]) K.cyl(F.b('plain'), F.at(u, y + 1.3, .02), F.at(u, y + .14, 1.2), .018, .018, 4, shade(col, .8), false); } // steel plate hung on rods
-    else { const m = (a + b) / 2, w = (b - a) / 2, B = F.b('two'), n = 6, P = (i, o) => { const t = Math.PI * i / n; return F.at(m - Math.cos(t) * w, y + Math.sin(t) * .55 * (o ? .5 : 1), o); }; for (let i = 0; i < n; i++) B.quad(P(i, 1.1), P(i + 1, 1.1), P(i + 1, .02), P(i, .02), col); } // fabric hood
+    else { const m = (a + b) / 2, w = (b - a) / 2, B = F.b('two'), n = 16, P = (i, o) => { const t = Math.PI * i / n; return F.at(m - Math.cos(t) * w, y + Math.sin(t) * .55 * (o ? .5 : 1), o); }; for (let i = 0; i < n; i++) B.quad(P(i, 1.1), P(i + 1, 1.1), P(i + 1, .02), P(i, .02), col); } // fabric hood
   }
   // ================= surveyed buildings: d.site.buildings =================
   // record: { id, wall, trim, material, floors, floor_h, roof: [{ p, top, kind, c, parapet }], front: [{ edge, windows, bays, balconies, entrance, ground, awning }], features }, metres, top above ground

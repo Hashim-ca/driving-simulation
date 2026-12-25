@@ -182,6 +182,8 @@ const City = {};
     yield ['City', 0, { grid: G, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, stands: City.stands, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
     for (const [n, M] of PARTS()) yield [n, 0, M.save()];
   };
+    // for detail.js: something that is shown in full from close by. [kind, x, y, z, yaw, tint or null, lean, width, height]; size: [as wide, as high] as the model
+  City.stand = (kind, x, y, z, yaw = 0, tint = null, size) => { (City.stands = City.stands || []).push(size ? [kind, x, y, z, yaw, tint, 0, ...size] : [kind, x, y, z, yaw, tint || null]); };
   let sent = null; City.load = function* (got, kit) {
     for (const [p, v] of got.map) { let q = City.d; for (const k of p.slice(0, -1)) q = q[k]; q[p[p.length - 1]] = v; }
     const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.stands = o.stands; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
