@@ -346,7 +346,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function knock(r) {
     const e = Math.min(16, Math.max(r.dv || 0, .55 * (r.v || 0))), w = r.what, kerb = w === 'kerb'; if (kerb) H.kerb = now; if (e < .06) return; const since = now - H.t; if (since < .10 && e < H.e * .8) return; // what comes on the heels of a harder one is part of it
     H.e = since < .5 ? Math.max(e, H.e * .5) : e; H.t = now;
-    const In = E.inside, bum = r.side === 'front' || r.side === 'rear', pan = side(r.x, r.z, In ? .75 : .8), A_ = .75 * Math.pow(e, .38) * (.94 + Math.random() * .12) * (In ? .92 : 1), hard = mix(e, .2, 6);
+    const In = E.inside, bum = r.side === 'front' || r.side === 'rear', pan = side(r.x, r.z, In ? .75 : .8), A_ = .66 * Math.pow(e, .47) * /* a tap is quiet, a crash is not: sixfold from walking pace to 25 mph */ (.94 + Math.random() * .12) * (In ? .92 : 1), hard = mix(e, .2, 6);
     const lp = (In ? 1500 + 2600 * hard : 3200 + 9000 * Math.sqrt(hard)) * (w === 'edge' ? .5 : 1), m = (k, a, f, rate, at) => lay(pick(k), A_ * a, Math.min(11500, f), rate * (.95 + Math.random() * .10), pan, at);
     if (kerb) m('rim', .95, lp * 1.3, 1, 0); else m('knock', (bum ? 1 : .55) * (1 - .45 * mix(e, 4, 9)), lp, bum ? 1 : 1.12, 0); // first of all the first touch
     if (w === 'pole') m('post', .75 * mix(e, .15, 1.2), lp * 1.4, 1, 0); else if (w === 'rail') m('rails', .60, lp * 1.3, 1, 0); else if (w === 'tree') m('trunk', .75, lp, 1, 0); else if (w === 'glass') m('pane', .75, lp, 1, 0); else if (w === 'wall') m('grit', .42 * mix(e, .5, 4), lp * 1.5, 1, .002);
@@ -390,10 +390,15 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     if (!awake() || Math.hypot(c.x - E.x, c.z - E.z) > 110) return; now = A.currentTime; if (kind === 'two') { toot(c, .15, 0); toot(c, .20, .27); return; } if (kind !== 'chirp') { toot(c, (TOOT[kind] || .3) * (.92 + Math.random() * .16), 0); return; }
     const o = place(c.x, c.z), g = .16 * 6 / Math.max(6, o.d), lp = airF(o.d, o.back, blocked(c.x, c.z)); shot('horn2', { g, rate: 1.32, dur: .09, pan: o.pan, lp, rev: .3, keep: 1 }); shot('horn2', { g, rate: 1.58, dur: .11, at: .13, pan: o.pan, lp, rev: .3, keep: 1 });
   }
+  // A pushed car runs into the next one, a kerb or a post: the same layers as the player's own knocks, at its place, later and duller with the distance. One at a time
+  let bumped = 0; function onBump(x, z, e, what) {
+    if (!awake()) return; now = A.currentTime; const o = place(x, z); if (o.d > 90 || now - bumped < .09) return; bumped = now; const at = o.d / 340, g = .62 * Math.pow(Math.min(e, 9), .5) * 5 / Math.max(5, o.d) * (E.inside ? .7 : 1), lp = Math.min(airF(o.d, o.back, blocked(x, z)), 2600 + 1500 * e), p = o.pan;
+    if (what === 'kerb') { lay(pick('rim'), g * .8, lp, .95, p, at); return; } lay(pick('knock'), g * .8, lp, .9, p, at); if (e > .8) lay(pick(what === 'pole' ? 'post' : 'sheet'), g * .7 * mix(e, .8, 4), lp, .92, p, at + .002); if (e > 2.2) lay(pick('crush'), g * .6 * mix(e, 2, 6), lp, 1.04, p, at + .004); if (e > 2.8) lay(pick('glass'), g * .3, lp, 1, p, at + .02);
+  }
   function onAlarm(s, on) { if (N) { const a = N.alarm; if (on) a.who = s; else if (a.who === s) a.who = null; } }
   function onSkid(c, k) { if (N) { const q = N.skid; if (q.who === c || (k > 0 && (!q.who || k > q.k * 1.3))) { q.who = k > 0 ? c : null; q.k = k; } } }
   function others(dt) {
-    const S = sim(); if (!S) return; if (S.onHorn !== onHorn) { S.onHorn = onHorn; S.onAlarm = onAlarm; S.onSkid = onSkid; }
+    const S = sim(); if (!S) return; if (S.onHorn !== onHorn) { S.onHorn = onHorn; S.onAlarm = onAlarm; S.onSkid = onSkid; S.onBump = onBump; }
     for (let i = 0; i < 2; i++) { const v = i ? N.skid : N.alarm, c = v.who; if (!c) { v.l.set(0, 1, .02); continue; } const o = place(c.x, c.z), near = 6 / Math.max(6, o.d) * (1 - mix(o.d, 80, 120)); if (v.p.pan) set(v.p.pan, o.pan, .05); set(v.air, airF(o.d, o.back, 0), .1);
       if (i) v.l.set(near * .26 * Math.min(1, v.k), .93 + .10 * v.k, .03); else v.l.set(((S.t || 0) - (c.since || 0)) % .9 < .45 ? near * .20 : 0, 1.09, .012); }
     if (S.cries && S.cry !== undefined) { if (H.cry === undefined || S.cry < H.cry || S.cry - H.cry > 4) H.cry = S.cry; for (; H.cry < S.cry; H.cry++) { const q = S.cries[H.cry % 4]; if (q) Sound.play(q.kind === 'land' ? 'land' : 'hey', q.g === undefined ? 1 : q.g, q); } }

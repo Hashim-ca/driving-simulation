@@ -43,6 +43,15 @@ Before, every stop took one step of 8 ms, whatever the speed, and the nose rose 
 - The front wheels are tugged towards the corner that was struck or the kerb that was climbed (car.tug, up to 12 degrees at the rim, over in .15 s).
 - The camera behind and the driver's head get the speed the car lost and are caught by a spring: one way on, back, done. No random shaking. In a scrape a tremble of about a pixel, faster with speed. All off with reduced motion.
 
+## What the struck one does (25 Dec)
+- Both cars share the speed from the first instant, by their masses (momentum is kept; before, the other one stood like a wall for a moment and the player lost everything). Struck off its middle it turns away, and so weighs less: `T` in `meetings()`.
+- It slides on its tyres (`glide()` in src/sim.js): 7.2 m/s2 across and with the brakes on, 4.2 along a parked car, where only the driven wheels hold. Grip is shared between sliding and turning. No push is halved any more.
+- A kerb stops it sideways and tips it, it slides on along the kerb. Another car takes the push over. A parked car in a row at 25 mph: 1.7 to 2.6 m, the next one .6 to 1 m.
+- Measured in the town (parked, square from behind): 10 mph .3 m, 20 mph 2.3 m, 40 mph 6.3 m; in traffic at a corner, 30 mph: 2.3 m and 20 degrees.
+- Leaning on it with the engine moves it once the push is more than its tyres hold (`Sim.leant`).
+- Hit harder than 4.5 m/s or standing across, a car does not drive on; it is gone when nobody looks. Parked ones go back to their place when nobody looks (`Sim.gone`); traffic goes round them until then. The mirror on the paint moves them too (`Look.gone`).
+- Sound: loudness goes with the .47th power of the blow (was .38): 17 dB from a tap to 30 mph. The pushed car's tyres and what it runs into are heard at their place (`onSkid`, `onBump`).
+
 ## Sources
 Read 2026-12-24.
 1. SAE 2002-01-0540, low speed collinear impacts, appendix C: https://assets.noviams.com/novi-file-uploads/tbtla/Documents/Biomechanics_Defense_Experts_Referenced_Materials/12_sae_2002-01-0540_low_speed_collinear_impact_severity-d0dd0663.pdf

@@ -9,7 +9,7 @@
 //   Cabin.view(dt, car, wide)                    where the driver's head is: {p: [x, y, z] in the car model's frame, yaw, pitch, fov}
 //
 // Light: a baked map says how much of the light outside gets to each spot through the front, the left and the right windows. The sun comes on top with a
-// shadow picture of its own (512 x 512 for the cabin alone, 4 mm a point), so patches of sun wander over the dashboard as the car turns. Grain,
+// shadow picture of its own (1024 x 1024 for the cabin alone, 2 mm a point), so patches of sun wander over the dashboard as the car turns. Grain,
 // weave, stitches and knurling are drawn here in code: one stack of small tiles, normals and height. All solid parts share one shader; what a spot is made of
 // is a number in its vertex colour (MATS in cabin.py, MAT below).
 const Cabin = {}; window.Cabin = Cabin;
@@ -90,7 +90,7 @@ const Cabin = {}; window.Cabin = Cabin;
       return w;
     }`;
   const LIGHT = `
-    float cbShadow(vec3 p, float b) { vec3 q = (cb_sunM * vec4(p, 1.0)).xyz; q.z -= b; vec2 d = vec2(0.0011); float s = 0.0; s += texture(cb_shadow, q); s += texture(cb_shadow, q + vec3(d.x, d.y * 0.4, 0.0)); s += texture(cb_shadow, q + vec3(-d.x, -d.y * 0.4, 0.0)); s += texture(cb_shadow, q + vec3(-d.x * 0.4, d.y, 0.0)); s += texture(cb_shadow, q + vec3(d.x * 0.4, -d.y, 0.0)); return s * 0.2; }
+    float cbShadow(vec3 p, float b) { vec3 q = (cb_sunM * vec4(p, 1.0)).xyz; q.z -= b; float s = 0.0; for (int i = 0; i < 9; i++) s += texture(cb_shadow, q + vec3(float(i / 3) - 1.0, float(i - i / 3 * 3) - 1.0, 0.0) * 0.0015); return s / 9.0; } /* nine looks, a good point of the map apart: with five close together its squares showed as teeth along slanting edges */
     vec3 cbWay(vec3 d) { d = mat3(cb_car) * d; return d * min(min(1.0 / max(-d.y, 0.001), 13.0 / max(length(d.xz), 0.05)), 40.0) + mir_off; } // to the road or the fronts, seen from where the picture was taken (look.js: REFLECT)
     vec3 cbStreet(vec3 r, float rough) { vec3 c = textureLod(mir_map, cbWay(r), rough * 6.5).rgb; return c * c * 8.0; }`;
   const NOISE = `float cbHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float cbNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cbHash(i), cbHash(i + vec2(1, 0)), f.x), mix(cbHash(i + vec2(0, 1)), cbHash(i + vec2(1, 1)), f.x), f.y); }`;
@@ -126,7 +126,7 @@ const Cabin = {}; window.Cabin = Cabin;
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
       vec3 h0 = vP - cb_hand[0].xyz, h1 = vP - cb_hand[1].xyz; amb *= (1.0 - cb_hand[0].w * exp(-dot(h0, h0) * 420.0)) * (1.0 - cb_hand[1].w * exp(-dot(h1, h1) * 420.0)); // a hand darkens what it lies on
       float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
-      if (dot(g, cb_sun) > 0.0 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.004 + cb_sun * 0.004, 0.0015) : cbShadow(vP + g * 0.0035, 0.0012); // light creeps round skin, so its edge is soft
+      float ng = dot(g, cb_sun); if (ng > 0.02 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.004 + cb_sun * 0.004, 0.0015) : cbShadow(vP + g * 0.0035, 0.0012) * smoothstep(0.02, 0.36, ng); /* where the sun only brushes along a panel the edge of a shadow came out as teeth: there it fades */ // light creeps round skin, so its edge is soft
       vec3 dif = al * (1.0 - metal) * cave, c;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
@@ -212,7 +212,7 @@ const Cabin = {}; window.Cabin = Cabin;
   // ---------- the sun's own picture of the cabin
   let shadow, sunProg, sunSkin, pass; const sm = new Float32Array(16), prim = {};
   function sunInit() {
-    shadow = new pc.Texture(dev, { name: 'cabin shadow', width: 512, height: 512, format: pc.PIXELFORMAT_DEPTH16, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, compareOnRead: true, compareFunc: pc.FUNC_LESSEQUAL }); dev.scope.resolve('cb_shadow').setValue(shadow);
+    shadow = new pc.Texture(dev, { name: 'cabin shadow', width: 1024, height: 1024, format: pc.PIXELFORMAT_DEPTH16, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, compareOnRead: true, compareFunc: pc.FUNC_LESSEQUAL }); dev.scope.resolve('cb_shadow').setValue(shadow);
     const src = arm => `attribute vec4 aPosition; ${arm ? BEND : ''} uniform mat4 cs_part; uniform vec4 cs_q; uniform mat4 cs_sun; void main(void) { vec4 p = vec4(aPosition.xyz * cs_q.w + cs_q.xyz, 1.0); ${arm ? 'vec3 n = p.xyz; limb(p.xyz, n, cs_part);' : 'p = cs_part * p;'} gl_Position = cs_sun * p; }`, fs = 'void main(void) { gl_FragColor = vec4(1.0); }';
     sunProg = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSun', attributes: { aPosition: pc.SEMANTIC_POSITION }, vertexGLSL: src(false), fragmentGLSL: fs }); sunSkin = pc.ShaderUtils.createShader(dev, { uniqueName: 'cabinSunArm', attributes: { aPosition: pc.SEMANTIC_POSITION, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }, vertexGLSL: src(true), fragmentGLSL: fs });
     const rt = new pc.RenderTarget({ name: 'cabin shadow', depthBuffer: shadow }); pass = new pc.RenderPass(dev); pass.init(rt); pass.setClearDepth(1); pass.name = 'cabin shadow'; const S = Object.fromEntries(['cs_part', 'cb_fore', 'cb_up', 'cs_q', 'cs_sun', 'cb_b[0]'].map(k => [k, dev.scope.resolve(k)]));

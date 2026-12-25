@@ -26,7 +26,7 @@ Code: the block "trouble" in `src/sim.js`. Test: `node tests/traffic.js [crashes
 - A slide is at most what the free ground allows: every step is checked against kerb, posts, parked and moving vehicles.
 
 ## Not physical on purpose
-- Speeds of a push above 3.5 m/s count half, so that a struck car moves one or two metres and not five.
+- A push counts in full (since 25 Dec): see out_feel_crash.md.
 - The wheels tilt with the body (they are one model): hence the limit of 2.6 degrees, 3 cm at the wheel.
 - Trains do not answer, buses hardly.
 
@@ -42,3 +42,10 @@ Read 24 December 2026, partly as stored copies; [2] only its first third.
 8. Cruise on honking, 2023: https://getcruise.com/news/blog/2023/to-honk-or-not-to-honk-that-is-the-question
 9. Doob and Gross 1968, told by PsyBlog: https://www.spring.org.uk/?p=17426
 10. Mazda owner's manual: https://owners-manual.mazda.com/gen/en/mx-5/mx-5_8ja8ee19k/contents/04080301.html
+
+## The player's horn (25 Dec, `beeps`, `giveWay` in src/sim.js; people: `called`, `answer`)
+- Drivers ahead in the same direction, up to 34 m and more with speed, within 2.7 m of the car's line: after .5 to 1.3 s they go to the side as far as there is room (2.3 m to the right down to .65, or .6 to the left), signal, and slow until the player is past. Without room they go on a little quicker. Nobody drives through a red light for it.
+- People: in the car's path they hurry on (1.7 times) or step out of it, about to walk into it they wait up to 2.4 s, at the kerb they stay there. On the pavement heads turn, somebody close starts. Whoever is honked at again and again shakes the head.
+- Pigeons within 13 m go up.
+- Test: `node tests/horn.js`: 53 of 54 cars made way (1.9 m, first after 1.1 s); people were out of the way after 1.7 s instead of 2.5.
+- Assumed: all distances, shares and times; no study of drivers who are honked at from behind was used.
