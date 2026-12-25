@@ -313,9 +313,8 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
     for (let s = 0; s < 92; s++) { const X = rand() * n, Y = rand() * n, r = rand() < .75 ? rr(1.6, 3.6) : rr(3.6, 8), a = rr(.35, .75), R = Math.ceil(r * 1.4), f = rr(.7, 1); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j / f) / r + mid[((Y + j) & 255) * 256 + ((X + i) & 255)] * .3; if (q > 1.2) continue; const k = (Y + j & M) * n + (X + i & M), t = a * Math.min(1, (1.2 - q) * 2.5); l[k] *= 1 - t * .72; gl[k] += 30 * t; h[k] += (.5 - h[k]) * t * .6; } }
     return pack(n, l, h, 34, gl, 'road');
   };
-  // How old asphalt breaks, two nets of cracks in one picture (ground.js, BROKEN). Its own random numbers: the row that all other pictures share must not be moved.
-  //   r  distance to the nearest crack of the fine net ("alligator" skin, 24 pieces to a tile), 1 = .012 of a tile     b  one number for each piece     a  how far from a corner where cracks meet
-  //   g  distance to the nearest crack of the wide net (7 pieces to a tile, a third of its lines left out), 1 = .045 of a tile
+  // How old asphalt breaks: the net of cracks called alligator skin, 24 pieces to a tile (ground.js, BROKEN). Its own random numbers: the row that all other pictures share must not be moved.
+  //   r  distance to the nearest crack, 1 = .012 of a tile     g, b  two numbers for each piece     a  distance to the second nearest: small in the corners where cracks meet
   const crackTex = () => {
     const N = 512, d = new Uint8Array(N * N * 4);
     const chance = (i, j, s) => { let h = Math.imul(i + 71, 374761393) ^ Math.imul(j + 13, 668265263) ^ Math.imul(s + 5, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -323,23 +322,22 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       const L = new Float32Array(m * m), ease = t => t * t * (3 - 2 * t); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) L[j * m + i] = (chance(i, j, s) * 2 - 1) * amp;
       for (let y = 0; y < N; y++) { const v = (y + .5) / N * m, j = v | 0, q = ease(v - j), a = j * m, b = (j + 1) % m * m; for (let x = 0; x < N; x++) { const u = (x + .5) / N * m, i = u | 0, p = ease(u - i), k = (i + 1) % m, top = L[a + i] + (L[a + k] - L[a + i]) * p; V[y * N + x] += top + (L[b + i] + (L[b + k] - L[b + i]) * p - top) * q; } }
     };
-    const net = (m, bend, loose, s, out) => { // m x m pieces; bend: how crooked the lines are; loose: share of the lines that are not there
+    const net = (m, bend, s, out) => { // m x m pieces; bend: how crooked the lines are
       const px = new Float32Array(m * m), py = new Float32Array(m * m), U = new Float32Array(N * N), V = new Float32Array(N * N); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { px[j * m + i] = .5 + .84 * (chance(i, j, s) - .5); py[j * m + i] = .5 + .84 * (chance(i, j, s + 1) - .5); }
       [1, 3, 7].forEach((k, q) => { const amp = bend * [1, .5, .3][q]; wave(U, m * k, s + 2 + q, amp); wave(V, m * k, s + 5 + q, amp); });
-      const gone = new Uint8Array(m * m * m * m); if (loose) for (let a = 0; a < m * m; a++) for (let b = 0; b < m * m; b++) gone[a * m * m + b] = chance(Math.min(a, b), Math.max(a, b), s + 8) < loose ? 1 : 0;
       const DX = new Float32Array(25), DY = new Float32Array(25), K = new Int32Array(25);
       for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o++) {
         const u = (x + .5) / N * m + U[o], v = (y + .5) / N * m + V[o], I = Math.floor(u), J = Math.floor(v); let best = 9, at = 0;
         for (let j = -2, n = 0; j < 3; j++) { const row = (J + j + m) % m * m; for (let i = -2; i < 3; i++, n++) { const k = K[n] = row + (I + i + m) % m, dx = DX[n] = I + i + px[k] - u, dy = DY[n] = J + j + py[k] - v, e = dx * dx + dy * dy; if (e < best) { best = e; at = n; } } }
         const k0 = K[at], x0 = DX[at], y0 = DY[at]; let one = 9, two = 9; for (let n = 0; n < 25; n++) {
           if (n === at) continue; const dx = DX[n], dy = DY[n], f = dx * dx + dy * dy - best; if (f > 4 * two * two + 4 * two * 1.6) continue; const ax = dx - x0, ay = dy - y0, e = f / (2 * Math.sqrt(ax * ax + ay * ay));
-          if (e > two || loose && gone[k0 * m * m + K[n]]) continue; if (e < one) { two = one; one = e; } else two = e;
+          if (e > two) continue; if (e < one) { two = one; one = e; } else two = e;
         }
         out(o * 4, one / m, two / m, k0);
       }
     };
     const byte = v => v > 1 ? 255 : v * 255 + .5 | 0;
-    net(24, .20, 0, 1, (o, a, b, k) => { d[o] = byte(a / .012); d[o + 2] = byte(chance(k, 3, 9)); d[o + 3] = byte(b / .012); }); net(7, .22, .50, 21, (o, a) => { d[o + 1] = byte(a / .045); });
+    net(24, .20, 1, (o, a, b, k) => { d[o] = byte(a / .012); d[o + 1] = byte(chance(k, 5, 9)); d[o + 2] = byte(chance(k, 3, 9)); d[o + 3] = byte(b / .012); });
     return upload(d, N, N, { name: 'cracks', linear: 1, aniso: 8 });
   };
   // sidewalk: 4 x 4 flags of 3 feet. 0-9 plain, each with its own broom strokes and stains; 10 cracked across, 11 a corner gone and filled, 12 stones laid bare, 13 the paver's stamp, 14 stained by rust, 15 patched

@@ -526,7 +526,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       const near = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of mendG.at(x + i * ex, z + j * ez)) near.add(q); for (const q of near) if (overlap(p, q)) return false;
       mended.push(p); mendG.add(x - ex, z - ez, x + ex, z + ez, p); count(what, 1); if (p.what < 5) Road.add('patches', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)]); else if (what === 'gator') Road.rough(x, z, t, l / 2, w / 2); return p;
     };
-    const pothole = (x, z, r, o = {}) => { const own = rand(), p = !crossed(x, z, 2.6) && !Ground.holes.some(h => (h[0] - x) ** 2 + (h[1] - z) ** 2 < (o.near ? 5 : 200)) && mend('hole', x, z, 2 * r + 1.1, 2.6 * r + 1.4, { size: r, own, way: o.way }); if (p) { Road.hole(x, z, p.t, r * 1.18, r * .92, .052 + .080 * r); Ground.holes.push([x, z, r]); } return p; }; Ground.holes = [];
+    const way2 = (x, z) => frame(x, z) === 2, parkedG = new Grid(8); for (const [X, Z, yaw] of d.parked || []) parkedG.add(C(X) - 4, C(Z) - 4, C(X) + 4, C(Z) + 4, [C(X), C(Z), Math.sin(yaw), Math.cos(yaw)]);
+    const underCar = (x, z, r) => parkedG.at(x, z).some(([a, b, s, c]) => Math.abs((x - a) * c - (z - b) * s) < 1.3 + r && Math.abs((x - a) * s + (z - b) * c) < 3.1 + r);
+    const pothole = (x, z, r, o = {}) => { const own = rand(), p = !crossed(x, z, 2.6) && !underCar(x, z, r) && !Ground.holes.some(h => (h[0] - x) ** 2 + (h[1] - z) ** 2 < (o.near ? 5 : 200)) && mend('hole', x, z, 2 * r + 1.1, 2.6 * r + 1.4, { size: r, own, way: o.way }); if (p) { Road.hole(x, z, p.t, r * 1.18, r * .92, .052 + .080 * r); Ground.holes.push([x, z, r]); } return p; }; Ground.holes = [];
     for (const o of [-5.2, 0, 5.2]) mend('patch', -152.7, -254 + o, 5.2, 8.2, { size: .37, own: .1, over: 1 }); // the whole roadway dug up and filled here: aerial photo
     const LANES = []; { // the middle of every driven lane, and of the alleys, which have none
       for (const L of lanes) LANES.push(L.P); for (const [, W] of d.names) for (const l of W) { const P = []; for (let i = 0; i < l.length; i += 2) P.push([C(l[i]), C(l[i + 1])]); const m = P[P.length >> 1]; if (P.length > 1 && !SX.some(s => m[0] > s[1] && m[0] < s[2]) && !(m[0] < 292 && SZ.some(s => m[1] > s[1] && m[1] < s[2])) && !laneG.at(...m).length) LANES.push(P, P); } // twice: they are three cars wide
@@ -547,19 +549,19 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     }
     // along every lane: holes and cracked skin where the wheels run, patches of all ages, open cracks and tarred ones. The worse the block, the more
     yield; for (const [i, P] of LANES.entries()) { let done = 0; const tick = []; walkLine(P, 3, (x, z, t) => tick.push([x, z, t])); for (const [x, z, t] of tick) {
-      if (!(done++ & 31)) yield; if (!inPlay(x, z) || joint(x, z) && rand() < .6) continue; const bad = worn(x, z), pit = bad > .65 ? .22 * bad * bad : bad > .4 && z < 225 ? .025 : 0, r = rand() * 3.1, side = rand() < .5 ? -.84 : .84, alley = i >= lanes.length ? rr(-2.2, 2.2) : 0, on = (o, s) => [x - t[1] * (o + alley) + t[0] * s, z + t[0] * (o + alley) + t[1] * s], j = rr(-1, 1); if (bad < .06) continue;
+      if (!(done++ & 31)) yield; if (!inPlay(x, z) || joint(x, z) && rand() < .6) continue; const bad = worn(x, z), wet = z > 225 || way2(x, z), pit = wet ? (x > 292 ? .05 : x < -20 ? .03 : 0) : bad > .65 ? .30 * bad * bad : bad > .4 ? .025 : 0, r = rand() * 3.1, side = rand() < .5 ? -.84 : .84, alley = i >= lanes.length ? rr(-2.2, 2.2) : 0, on = (o, s) => [x - t[1] * (o + alley) + t[0] * s, z + t[0] * (o + alley) + t[1] * s], j = rr(-1, 1); if (bad < .06) continue;
       if (r < pit) { const h = rand() < .5 ? rr(.16, .25) : rr(.25, .40); if (pothole(...on(side + rr(-.18, .18), j), h) && rand() < .45) pothole(...on(side + rr(-.1, .1), j + rr(2.4, 3.2)), rr(.12, .20), { near: 1 }); }
       else if (r < pit + .75 * bad) mend('gator', ...on(side + rr(-.1, .1), j), rr(1.0, 1.7), rr(2.4, 9) * (.5 + bad), { own: rand() });
       else if (r < 1.75 * bad + .22) mend(rand() < .25 + .3 * bad ? 'blob' : 'patch', ...on(rr(-1.1, 1.1), j), rr(.6, 1.9), rr(.7, 3.4), { size: rand() < .72 ? rr(.25, .43) : rr(.55, .70) });
       else if (r < 2.0 * bad + .27) mend('patch', ...on(0, j), rr(2.3, 2.9), rr(4, 12), { size: rand() < .7 ? rr(.27, .42) : rr(.55, .64) }); // a whole lane planed off and laid again
-      else if (r < 2.0 * bad + .27 + .35 * Math.min(1, bad * 2.5)) mend('cracks', ...on(rr(-.6, .6), j), rr(2.2, 2.9), rr(5, 12), { size: hash(P[0][0], P[0][1]) < .55 ? 1 : 0 });
+      else if (r < 2.0 * bad + .27 + .35 * Math.min(1, bad * 2.5)) !joint(x, z) && mend('cracks', ...on(rr(-.6, .6), j), rr(2.2, 2.9), rr(7, 12), { size: hash(P[0][0], P[0][1]) < .55 ? 1 : 0 });
     } }
     // most holes have a cause: water gets in where a patch or a trench ends, and beside covers
-    for (const p of mended.slice()) { if (p.what > 4 || p.bad < .4 || p.x < 292 && p.z > 225 || rand() > .30 * p.bad * p.bad) continue; const h = rr(.17, .24 + .14 * p.bad), g = rand() < .5 ? -1 : 1, m = p.l / 2 + 1.3 * h + .72, u = p.w > 1.6 ? (rand() < .5 ? -.5 : .5) : 0; pothole(p.x + p.t[0] * g * m + p.n[0] * u, p.z + p.t[1] * g * m + p.n[1] * u, h, { way: p.way }); }
+    for (const p of mended.slice()) { if (p.what > 4 || p.bad < .4 || p.z > 225 && p.x < 292 || rand() > (p.way === 2 ? .12 : .34) * p.bad * p.bad) continue; const h = rr(.17, .24 + .14 * p.bad), g = rand() < .5 ? -1 : 1, m = p.l / 2 + 1.3 * h + .72, u = p.w > 1.6 ? (rand() < .5 ? -.5 : .5) : 0; pothole(p.x + p.t[0] * g * m + p.n[0] * u, p.z + p.t[1] * g * m + p.n[1] * u, h, { way: p.way }); }
     yield; for (const [x, z, r] of Ground.drains) { if (rand() > .30) continue; const l = rr(1.6, 4.5), w = rr(.7, 1.2), way = frame(x, z); mend('puddle', x - r.n[0] * (.45 + w / 2) + r.t[0] * rr(-1.5, 1.5), z - r.n[1] * (.45 + w / 2) + r.t[1] * rr(-1.5, 1.5), w, l, { way, over: 1 }); }
     // ---------- road, in 8 m cells cut along streets, paving jobs, the middle between two lanes and the edges of patches; left out where the sidewalk hides it.
     // uv: metres from the middle of the lane, how much traffic (over 1 where cars stand at a light); across and along a patch, -1 to 1. Alpha: 0 to 199 how worn, from 200 a patch
-    const segs = new Grid(8); for (const L of lanes) { const P = simplify(L.P, .06); let s = 0; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .3) continue; const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; if (!inPlay(x, z, 90)) continue; const g = { a, t, l, n: [-t[1], t[0]], q: Math.abs(t[1]) > .72 ? 1 : 0 }; for (let k = 0, m = Math.ceil(l / 8); k <= m; k++) { const X = a[0] + t[0] * l * k / m, Z = a[1] + t[1] * l * k / m; segs.add(X - 5, Z - 5, X + 5, Z + 5, g); } } }
+    const segs = new Grid(8); for (const L of lanes) { const P = simplify(L.P, .06), long = P.reduce((v, p, i) => i ? v + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0); let s = 0; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), from = s; s += l; if (l < .3) continue; const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; if (!inPlay(x, z, 90)) continue; const g = { a, t, l, from, long, n: [-t[1], t[0]], q: Math.abs(t[1]) > .72 ? 1 : 0 }; for (let k = 0, m = Math.ceil(l / 8); k <= m; k++) { const X = a[0] + t[0] * l * k / m, Z = a[1] + t[1] * l * k / m; segs.add(X - 5, Z - 5, X + 5, Z + 5, g); } } }
     const across = (g, x, z) => (x - g.a[0]) * g.n[0] + (z - g.a[1]) * g.n[1];
     const laneAt = (x, z, q) => { let b = null, m = 5.5; for (const g of segs.at(x, z)) { if (q >= 0 && g.q !== q) continue; const u = (x - g.a[0]) * g.t[0] + (z - g.a[1]) * g.t[1], e = Math.hypot(across(g, x, z), u < 0 ? u : u > g.l ? u - g.l : 0); if (e < m - 1e-6) { m = e; b = g; } } return b; };
     const stopG = new Grid(12); for (const q of Ground.stops) stopG.add(q[0] - 31, q[1] - 31, q[0] + 31, q[1] + 31, q);
@@ -568,14 +570,23 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     const plainRoad = (x, z) => [9, 0, ...along2(1, x, z)];
     const WIDE = [7, 13]; // the half size (steps of 5 and 10 cm) travels in the same number as the place: so many metres apart that neither can be mistaken for the other
     const emit = (P, g, pt) => {
-      const m = mid(P), ax = frame(m[0], m[1]), grey = blockAt(m[0], m[1]) ? asphalt(m[0], m[1]) : asphalt, traffic = (x, z) => g ? crowd(x, z, g.t) : 0;
+      const m = mid(P), ax = frame(m[0], m[1]), grey = blockAt(m[0], m[1]) ? asphalt(m[0], m[1]) : asphalt, traffic = (x, z) => { if (!g) return 0; const s = g.from + (x - g.a[0]) * g.t[0] + (z - g.a[1]) * g.t[1]; return crowd(x, z, g.t) * clamp(Math.min(s, g.long - s) / 9, 0, 1); }; // the tracks of a lane fade in and out at its ends
       if (!pt) return fill('road', P, 0, (x, z) => [g ? across(g, x, z) : 9, traffic(x, z), ...along2(ax, x, z)], grey, 2 * Math.round(99 * worn(m[0], m[1])) + (ax ? 0 : 1), 'road');
       P = P.map(([x, z]) => { const e = .002 / (Math.hypot(x - m[0], z - m[1]) || 1); return [x + (x - m[0]) * e, z + (z - m[1]) * e]; }); // a hair larger, so that no light comes through where three pieces meet
       const k = [Math.round(pt.w / .1) * WIDE[0], Math.round(pt.l / .2) * WIDE[1]], bad = 4 * Math.round(31 * pt.bad), T = [code(pt.size), GREY(tone(pt.x, pt.z))[1], code(pt.own)];
       fill('road', P, 0, (x, z) => { const dx = x - pt.x, dz = z - pt.z; return [g ? across(g, x, z) : 9, traffic(x, z) + bad, dx * pt.n[0] + dz * pt.n[1] + k[0], dx * pt.t[0] + dz * pt.t[1] + k[1]]; }, T, 200 + 3 * pt.what + pt.way, 'road');
     };
-    const inLanes = (P, pt, q, n = 6) => { // cut where another lane is nearer
-      const c = mid(P), g = laneAt(c[0], c[1], q); if (g && n) for (const p of P) { const h = laneAt(p[0], p[1], g.q); if (!h || h === g) continue; const x = p[0], z = p[1], same = g.t[0] * h.t[0] + g.t[1] * h.t[1] > 0 ? 1 : -1, u = across(g, x, z), w = across(h, x, z) * same, m = u * w < 0 || Math.abs(u - w) > .8 ? 1 : -1; if (Math.abs(u - w) < .02 && m < 0) continue; const A = g.n[0] + m * same * h.n[0], B = g.n[1] + m * same * h.n[1], K = -(g.a[0] * g.n[0] + g.a[1] * g.n[1]) - m * same * (h.a[0] * h.n[0] + h.a[1] * h.n[1]), l = Math.hypot(A, B); if (l < .02) continue; const [e, f] = cut(P, A / l, B / l, K / l); if (e && f && Math.abs(area(e)) > .02 && Math.abs(area(f)) > .02) { inLanes(e, pt, q, n - 1); inLanes(f, pt, q, n - 1); return; } }
+    const inLanes = (P, pt, q, n = 7) => { // cut where another lane is nearer, or the band of oil in the middle of one lane would end at a false edge
+      const c = mid(P), g = laneAt(c[0], c[1], q);
+      if (g && n) for (const p of [...P, ...P.map((p, i) => mid([p, P[(i + 1) % P.length]]))]) {
+        const h = laneAt(p[0], p[1], g.q); if (!h || h === g) continue;
+        const same = g.t[0] * h.t[0] + g.t[1] * h.t[1] > 0 ? 1 : -1, u = across(g, ...p), w = across(h, ...p) * same; if (Math.abs(Math.abs(u) - Math.abs(w)) < .02) continue;
+        const between = u * w < 0 || Math.abs(u - w) > .8; // two lines are as far from both lanes: one halfway between them, one through the place where they cross
+        for (const m of between ? [1, -1] : [-1, 1]) {
+          const A = g.n[0] + m * same * h.n[0], B = g.n[1] + m * same * h.n[1], K = -(g.a[0] * g.n[0] + g.a[1] * g.n[1]) - m * same * (h.a[0] * h.n[0] + h.a[1] * h.n[1]), l = Math.hypot(A, B); if (l < .004) continue;
+          const [e, f] = cut(P, A / l, B / l, K / l); if (e && f && Math.abs(area(e)) > .02 && Math.abs(area(f)) > .02) { inLanes(e, pt, q, n - 1); inLanes(f, pt, q, n - 1); return; }
+        }
+      }
       emit(P, g, pt);
     };
     const roadPoly = P => { // split where a street or a paving job ends, then round the patches
@@ -673,20 +684,22 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     void broken(float what, float way, vec2 l, vec2 hs, float own, float size, float px, vec2 q, vec2 qx, vec2 qy, vec4 b, vec4 c, vec3 grit, float fine, float bad, inout vec3 tone, inout float lum, inout float m, inout vec2 g, inout float shine) {
       vec2 room = hs - abs(l); float pw = px * 0.6 + 0.0015;
       if (what < 6.5) { // the skin of the road: fine net in the wheel tracks, open cracks far apart, or the same run full of tar
-        float edge = min(room.x * 1.6, room.y * 0.7) + (b.b - 0.5) * 0.30 + (b.a - 0.5) * 0.12, mk = smoothstep(0.02, 0.42, edge), net = what < 5.5 ? 0.34 + 0.10 * own : 0.118;
-        vec4 n = textureGrad(gd_crack, q * net + own * 3.7, qx * net, qy * net); float far = smoothstep(0.010, 0.045, px);
         if (what < 5.5) {
+          float edge = min(room.x * 1.6, room.y * 0.7) + (b.b - 0.5) * 0.30 + (b.a - 0.5) * 0.12, mk = smoothstep(0.02, 0.42, edge), net = 0.34 + 0.10 * own, far = smoothstep(0.010, 0.045, px); vec4 n = textureGrad(gd_crack, q * net + own * 3.7, qx * net, qy * net);
           float d = n.r * 0.012 / net + (c.a - 0.5) * 0.005, w = mk * (0.0015 + 0.0042 * smoothstep(0.30, 0.75, b.a)) + 0.0001, line = clamp((w - d) / pw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / pw + 0.25) * step(0.001, mk);
           float gone = mk * smoothstep(0.52, 0.30, n.a * 0.6 + b.r * 0.5 + c.b * 0.25), ck = max(mix(line, 0.17 * mk, far), gone * 0.55 * (1.0 - 0.6 * far)); // where three cracks meet the corners come off
-          m *= (1.0 + (n.b - 0.5) * 0.34 * mk * (1.0 - 0.5 * far)) * (1.0 + 0.16 * mk * (b.r - 0.35)) * (1.0 - 0.74 * ck); g += (vec2(n.b, fract(n.b * 7.0)) - 0.5) * 0.16 * mk * (1.0 - far); shine *= 1.0 - 0.7 * ck;
+          m *= (1.0 + (n.b - 0.5) * 0.34 * mk * (1.0 - 0.5 * far)) * (1.0 + 0.16 * mk * (b.r - 0.35)) * (1.0 - 0.74 * ck); g += (n.gb - 0.5) * 0.16 * mk * (1.0 - far); shine *= 1.0 - 0.7 * ck;
           tone = mix(tone, tone * vec3(1.10, 1.0, 0.86), 0.5 * mk * b.g); // fines washed up from below
-        } else {
-          float d = n.g * 0.045 / net + (c.r - 0.5) * 0.012 + (c.a - 0.5) * 0.006, w = smoothstep(0.0, 0.5, mk) * (size > 0.5 ? 0.020 + 0.018 * c.b : 0.0035 + 0.0045 * b.g) + 0.0001, line = clamp((w - d) / pw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / pw) * step(0.001, mk);
+        } else { // one crack that wanders along the lane, with two that leave it sideways. Each grows thin before it ends
+          vec4 u = textureLod(gd_noise, vec2(l.y * 0.031 + own * 5.3, own), 0.0), v = textureLod(gd_noise, vec2(own, l.y * 0.21 + own), 0.0), o = textureLod(gd_noise, vec2(l.x * 0.16 + own * 3.1, own * 2.7), 0.0);
+          float x0 = (u.r - 0.5) * 1.5 * hs.x + (v.b - 0.5) * 0.30 + (c.r - 0.5) * 0.02, side = l.x - x0, thick = size > 0.5 ? 0.017 + 0.016 * v.r : 0.003 + 0.004 * v.r, w1 = thick * smoothstep(0.0, 1.4, room.y);
+          vec2 at = hs.y * (vec2(0.15, -0.25) + 0.5 * vec2(own, -fract(own * 7.0))), away = l.y - at - (o.b - 0.5) * 0.5 - (o.r - 0.5) * 0.9 - (c.g - 0.5) * 0.02, w2 = thick * 0.8 * smoothstep(0.0, 0.8, room.x) * smoothstep(-0.02, 0.02, vec2(side, -side));
+          vec3 d = abs(vec3(side, away)), w = vec3(w1, w2) + 0.0001, h = clamp((w - d) / pw + 0.5, 0.0, 1.0) * min(vec3(1.0), 2.0 * w / pw) * step(0.0005, w); float line = max(h.x, max(h.y, h.z));
           if (size > 0.5) { tone = mix(tone, vec3(0.020, 0.020, 0.021), line * 0.93); m = mix(m, 1.0, line * 0.8); g *= 1.0 - 0.85 * line; shine = mix(shine, 0.56, line); } else { m *= 1.0 - 0.70 * line; shine *= 1.0 - line; }
         }
       } else if (what < 7.5) { // a hole, with the cracked skin round it that let the water in
-        float e = gRim(l, size, own); vec4 n = textureGrad(gd_crack, q * 0.40 + own * 3.7, qx * 0.40, qy * 0.40); float far = smoothstep(0.010, 0.045, px), mk = smoothstep(-0.55 - 0.5 * size, -0.05, e + (b.b - 0.5) * 0.35) * smoothstep(0.0, 0.25, min(room.x, room.y));
-        float w = 0.0018 + 0.0050 * mk, line = clamp((w - n.r * 0.030 - (c.a - 0.5) * 0.005) / pw + 0.5, 0.0, 1.0) * mk; m *= (1.0 + (n.b - 0.5) * 0.36 * mk * (1.0 - 0.5 * far)) * (1.0 - 0.74 * mix(line, 0.18 * mk, far)); g += (vec2(n.b, fract(n.b * 7.0)) - 0.5) * 0.20 * mk * (1.0 - far);
+        float e = gRim(l, size, own); vec4 n = textureGrad(gd_crack, q * 0.40 + own * 3.7, qx * 0.40, qy * 0.40); float far = smoothstep(0.010, 0.045, px), sort_ = fract(own * 17.3), turn = own * 90.0, one = sort_ < 0.36 ? 0.0 : sort_ < 0.70 ? smoothstep(-0.10, 0.30, dot(l, vec2(cos(turn), sin(turn))) + (b.r - 0.5) * 0.5) : 1.0, mk = one * smoothstep(-0.35 - 0.7 * fract(own * 23.0) - 0.5 * size, -0.05, e + (b.b - 0.5) * 0.45) * smoothstep(0.0, 0.25, min(room.x, room.y));
+        float w = 0.0018 + 0.0050 * mk, line = clamp((w - n.r * 0.030 - (c.a - 0.5) * 0.005) / pw + 0.5, 0.0, 1.0) * mk; m *= (1.0 + (n.b - 0.5) * 0.36 * mk * (1.0 - 0.5 * far)) * (1.0 - 0.74 * mix(line, 0.18 * mk, far)); g += (n.gb - 0.5) * 0.20 * mk * (1.0 - far);
         // chips and dust that the wheels have thrown out
         float crumb = smoothstep(-0.42, 0.0, e) * smoothstep(0.66, 0.74, c.a * 0.7 + c.b * 0.45) * (1.0 - far); tone = mix(tone, vec3(0.21, 0.19, 0.165), 0.55 * crumb); m *= 1.0 + 0.22 * smoothstep(-0.30, 0.0, e) * b.r;
         float in_ = clamp(e / pw + 0.5, 0.0, 1.0); if (in_ > 0.0) {
@@ -697,7 +710,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
           vec3 rough = textureLod(gd_road, at * 0.13 + own, max(0.0, log2(px * 133.0))).rgb, chips = textureLod(gd_road, at.yx * 0.30 + own, max(0.0, log2(px * 307.0))).rgb, sand = textureLod(gd_noise, at * 1.9 + own, max(0.0, log2(px * 480.0))).rga; float low = smoothstep(0.35, 0.85, h0 / deep + (sand.r - 0.5) * 0.35), pool = step(0.62, fract(own * 9.1));
           vec3 base = mix(tone * mix(0.50, 0.95, sand.b), mix(vec3(0.074, 0.067, 0.058), vec3(0.128, 0.115, 0.098), sand.r), low); // the cut edge is dark with binder, the bed is gravel, sand and dust
           if (fract(own * 13.3) > 0.74) { vec2 k = at * vec2(4.9, 9.4) + vec2(own * 4.0, 0.0); k.x += 0.5 * mod(floor(k.y), 2.0); vec2 j = abs(fract(k) - 0.5); base = mix(base, vec3(0.120, 0.066, 0.050) * (0.7 + 0.6 * fract(floor(k.x) * 0.618 + floor(k.y) * 0.377)), low * smoothstep(0.47, 0.42, max(j.x, j.y)) * smoothstep(0.75, 0.45, sand.g)); } // the bricks of the first paving
-          vec2 lean = vec2(sx, sy) / 0.012 * (1.0 - smoothstep(0.03, 0.12, px)) + ((rough.gb - 0.5) * 2.2 + (chips.gb - 0.5) * 1.6) * (1.0 - far); float stones = (0.30 + 0.9 * rough.r + 0.5 * chips.r) * (0.72 + 0.56 * sand.b), dim = 1.0 - 0.45 * smoothstep(0.0, deep, h0), glow = 0.10; vec3 bed = base * stones;
+          vec2 lean = vec2(sx, sy) / 0.012 * (1.0 - smoothstep(0.03, 0.12, px)) + ((rough.gb - 0.5) * 2.2 + (chips.gb - 0.5) * 1.6) * (1.0 - far); float stones = (0.30 + 0.9 * rough.r + 0.5 * chips.r) * (0.72 + 0.56 * sand.b), dim = (1.0 - 0.45 * smoothstep(0.0, deep, h0)) * (1.0 - 0.45 * smoothstep(0.2, 1.4, length(vec2(sx, sy)) / 0.012)), glow = 0.10; vec3 bed = base * stones;
           if (pool > 0.5) { float wet = smoothstep(-0.012, 0.004, h0 - deep * 0.74); bed *= mix(1.0, 0.45, smoothstep(-0.030, 0.0, h0 - deep * 0.74)); lean *= 1.0 - wet; bed = mix(bed, vec3(0.030, 0.027, 0.022), 0.75 * wet); lit = mix(lit, 1.0, wet); glow = mix(0.30, 0.95, wet); dim = mix(dim, 1.0, 0.5 * wet); } // rain that has nowhere to go
           lean = mix(-sun * 2.0, lean, lit); float blur = smoothstep(0.10, 0.40, px); bed = mix(bed, vec3(0.075, 0.068, 0.058), blur); lean *= 1.0 - blur; tone = mix(tone, bed, in_); m = mix(m, 1.0, in_); lum = mix(lum, 1.0, in_); g = mix(g, lean, in_); shine = mix(shine, glow, in_); gA = mix(1.0, mix(dim, 0.72, blur), in_);
         }
@@ -734,9 +747,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       // every pass of the paver left a strip of its own and a seam, which opens first; age and buses do the cracks across. Some were run full of tar
       vec2 st = vec2(q.x * 0.27 + 0.18, q.y * 0.1176), id = floor(st), h = gHash(id); float on = fract(id.x * 0.618 + floor(q.y * 0.0435) * 0.7548);
       vec2 e = vec2((fract(st.x + 0.5) - 0.5) * 3.7 + b.b * 0.10 + c.r * 0.05 - 0.075, (fract(st.y) - 0.3 - 0.4 * h.x) * 8.5 + b.r * 1.1 + c.g * 0.07 - 0.585), tar = step(vec2(0.62, 0.66), vec2(fract(on * 5.3), h.y)), w = 0.004 + 0.026 * tar + c.b * 0.008;
-      vec2 k = vec2(step(on, 0.15 + bad * 0.95) * smoothstep(0.36, 0.44, b.a), step(h.x, bad * 0.92)) * (1.0 - in_);
+      float run_ = smoothstep(0.30, 0.50, b.g + (b.b - 0.5) * 0.16); w.x *= run_; vec2 k = vec2(step(on, 0.15 + bad * 0.95) * step(0.02, run_), step(h.x, bad * 0.92)) * (1.0 - in_);
       float pw = 0.9 * px; k *= clamp((w + pw + 0.002 - abs(e)) / (pw + 0.002), 0.0, 1.0) * min(vec2(1.0), w / pw); vec2 sl2 = k * tar; float ck = max(k.x, k.y), sl = max(sl2.x, sl2.y);
-      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.24, sl); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = ((s.gb - 0.5) * n + (grit.bg - 0.5) * 0.7 * fine) * (1.0 - 0.75 * sl) + (sq ? k : k.yx);
+      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.24, sl); w = max(w, vec2(0.001)); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = ((s.gb - 0.5) * n + (grit.bg - 0.5) * 0.7 * fine) * (1.0 - 0.75 * sl) + (sq ? k : k.yx);
       #ifndef GD_PAINT
       if (cut) {
         vec2 qg = gTurn(g, way);
