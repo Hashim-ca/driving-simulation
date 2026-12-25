@@ -114,7 +114,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
       vec3 n = normalize(vN), v = normalize(vV), h = normalize(v + sky_L); float glass = step(vK.w, 1.5), plastic = step(2.5, vK.w) * step(vK.w, 3.5), nl = max(dot(n, sky_L), 0.0), nv = max(dot(n, v), 0.0), rim = pow(1.0 - nv, 4.0);
       vec3 c = vK.rgb * (vSun * (nl * 0.90 + glass * 0.30 * max(dot(-n, sky_L), 0.0)) + vLight); // light goes through glass and comes out on the other side
       float s = pow(max(dot(n, h), 0.0), glass > 0.5 ? 90.0 : 24.0); c += vSun * s * (glass * 7.0 + plastic * 0.5 + 0.06) * step(0.001, nl) + vLight * rim * (glass * 0.9 + plastic * 0.30);
-      float a = mix(1.0, clamp((vK.w < 0.5 ? 0.80 : 0.34) + 0.55 * rim + s * 2.0, 0.0, 1.0), glass); // glass lets the road through, but not its glints
+      float a = mix(1.0, clamp((vK.w < 0.5 ? 0.80 : 0.56) + 0.55 * rim + s * 2.0, 0.0, 1.0), glass); // glass lets the road through, but not its glints
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)) * a, a);
     }`;
   // a lump with twelve faces: a box whose corners have been knocked about, so that every piece shows another outline from every side
@@ -139,8 +139,9 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     const e = new pc.Entity('debris'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); Debris.mi = mi;
   };
   function draw() {
+    changed = false;
     for (let i = 0; i < count; i++) { const o = i * 12, a = i * 3, q = i * 4; data[o] = P[a]; data[o + 1] = P[a + 1]; data[o + 2] = P[a + 2]; data[o + 3] = KIND[i] * 32768 + HUE[i]; data[o + 4] = Q[q]; data[o + 5] = Q[q + 1]; data[o + 6] = Q[q + 2]; data[o + 7] = Q[q + 3]; data[o + 8] = HALF[a]; data[o + 9] = HALF[a + 1]; data[o + 10] = HALF[a + 2]; data[o + 11] = TAPER[i]; }
-    if (!mi) return; mi.instancingCount = count; mi.visible = count > 0; vb.unlock(0, count * 48); changed = false;
+    if (!mi) return; mi.instancingCount = count; mi.visible = count > 0; vb.unlock(0, count * 48);
   }
 
   // ---------- what happened, and what it throws about
@@ -180,13 +181,16 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   function glass(D, e) {
     if (!D.at.set) return; const s = D.shape;
     if (e.pane === 0) return void shower(D, Math.round(6 + 14 * e.much), GLASS, e.x, e.y, e.z, .5, .1, 0, -1, .9, dust, COLOUR.clear, -1);
-    if (e.pane === 1) return void shower(D, 330, GLASS, 0, (s.deck + s.roof) / 2 + .02, s.l * .62, s.w * 1.3, .22, 0, 1, 1.1, crumb, COLOUR.clear, -1);
-    const k = e.pane === 2 ? -1 : 1; shower(D, 260, GLASS, k * s.w * 1.02, s.roof * .78, .05, 1.0, .30, k, 0, .7, crumb, COLOUR.clear, -1); // straight below the window
+    if (e.pane === 1) return void shower(D, 240, GLASS, 0, s.deck + .04, s.l * 1.03, s.w * 1.4, .10, 0, 1, 1.6, crumb, COLOUR.clear, -1); // what does not fall on the seats slides down the lid and off its end
+    const k = e.pane === 2 ? -1 : 1; shower(D, 260, GLASS, k * s.w * 1.02, s.roof * .78, .05, 1.0, .30, k, 0, 1.2, crumb, COLOUR.clear, -1); // straight below the window
   }
   const LAMP = /^lamp/, PARTS = () => Damage.PARTS;
   function drop(D, e) {
     const n = PARTS()[e.part] || ''; if (!D.at.set) return;
-    if (LAMP.test(n)) { const front = n[4] === 'F', out = front ? -1 : 1; shower(D, 11, SHARD, e.x, e.y, e.z + out * .05, .35, .12, 0, out, 1.6, shard, front ? COLOUR.clear : () => rand() < .7 ? COLOUR.tail : rand() < .5 ? COLOUR.amber : COLOUR.clear, -1); }
+    if (LAMP.test(n)) { const front = n[4] === 'F', out = front ? -1 : 1; 
+      shower(D, 11, SHARD, e.x, e.y, e.z + out * .05, .35, .12, 0, out, 1.6, shard, front ? COLOUR.clear : () => rand() < .7 ? COLOUR.tail : rand() < .5 ? COLOUR.amber : COLOUR.clear, -1);
+      shower(D, 5, PLASTIC, e.x, e.y, e.z + out * .05, .25, .10, 0, out, 1.2, splinter, () => rand() < .5 ? COLOUR.silver : COLOUR.black, -1); // the mirror behind the lens, and the housing
+    }
     if (/^mirror/.test(n)) shower(D, 6, SHARD, e.x, e.y, e.z, .15, .10, e.x < 0 ? -1 : 1, 0, .8, shard, COLOUR.silver, -1);
   }
   function burst(D, e) { // a tyre lets go: a breath of dust from the road, bits of rubber; run flat it loses strip after strip
@@ -204,10 +208,10 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     const s = D.shape, v = hypot(D.at.vx || 0, D.at.vz || 0), P = Damage.P; if (v < .6) return;
     const line = (k, x, z, half, much) => { const L = o.lines.get(k) || o.lines.set(k, Smoke.pen()).get(k), p = where(D, x, 0, z); if (hypot(p[0] - L.x, p[2] - L.z) > .30 || !L.on) Smoke.line(L, p[0], p[2], half, 3, much, 3); };
     let steel = 0, sx = 0, sz = 0;
-    for (let i = 0; i < 4; i++) if (D.wheel[i].shred >= 1) { const x = (i & 1 ? 1 : -1) * s.w * .86, z = i < 2 ? s.fa : s.ra; line(i, x, z, .05, .55); steel++; if (rand() * steel < 1) { sx = x; sz = z; } }
+    for (let i = 0; i < 4; i++) if (D.wheel[i].shred >= 1) { const x = (i & 1 ? 1 : -1) * s.w * .86, z = i < 2 ? s.fa : s.ra; line(i, x, z, .032, .42); steel++; if (rand() * steel < 1) { sx = x; sz = z; } }
     if (D.part[P.exhaust] === 2) { line(10, .3, s.l, .012, .6); steel++; if (rand() * steel < 1) { sx = .3; sz = s.l; } }
     for (const [k, i, z] of [[11, P.bumperF, -s.l], [12, P.bumperR, s.l]]) if (D.part[i] === 2) line(k, s.w * .8 * (D.lean[i] || .5), z, .045, .34);
-    if (steel && v > 2.5 && (o.sparks += dt * min(170, v * 13) * steel) > 1) { const n = floor(o.sparks); o.sparks -= n; sparks(D, sx, sz, min(n, 8)); }
+    if (steel && v > 2.5 && (o.sparks += dt * min(260, v * 20) * steel) > 1) { const n = floor(o.sparks); o.sparks -= n; sparks(D, sx, sz, min(n, 8)); }
   }
   function splash(D, e) { // the first gush, before it runs quietly
     if (!D.at.set || !window.Smoke || !Smoke.blot || !(D.leak.water > 0)) return; const s = D.shape, L = D.leak, back = L.z > 0 ? 1 : -1, much = min(1, L.water * 33);
@@ -227,8 +231,8 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
       const rate = k ? L.oil : L.water, left = k ? E.oil : E.water; if (!(rate > 0) || left <= .02) { o.pool[k] = null; continue; }
       const p = where(D, k ? .15 : L.x * .9, 0, k ? (rear ? s.l * .72 : -s.l * .72) : L.z * .94), flow = min(1, rate * 33);
       if (v > .8) { // drops along the way, closer together the slower it goes
-        o.pool[k] = null; o.trail[k] += dt * (3 + 9 * flow); if (o.trail[k] < 1) continue; o.trail[k] = 0;
-        Smoke.blot(p[0] + (rand() - .5) * .12, p[2] + (rand() - .5) * .12, between(.018, .045) * (k ? .8 : 1.2) * (1 + flow), k ? 6 : 5, between(.55, .95));
+        o.pool[k] = null; o.trail[k] += dt * (5 + 12 * flow); if (o.trail[k] < 1) continue; o.trail[k] = 0;
+        Smoke.blot(p[0] + (rand() - .5) * .12, p[2] + (rand() - .5) * .12, between(.010, .032) * (k ? .8 : 1.2) * (1 + flow), k ? 6 : 5, between(.55, .95));
       } else { // it stands: a pool that spreads, slower and slower
         let q = o.pool[k]; if (!q) q = o.pool[k] = { x: p[0], z: p[2], area: .004, slot: null, wait: 0 };
         q.area += dt * flow * (k ? .010 : .045); if ((q.wait -= dt) > 0) continue; q.wait = .12; const r = sqrt(q.area / 3.14) * 1.35; q.slot = Smoke.blot(q.x, q.z, r, k ? 6 : 5, .95, q.slot);

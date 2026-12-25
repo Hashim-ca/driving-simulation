@@ -96,16 +96,21 @@ const Smoke = {}; window.Smoke = Smoke;
   // metre, how wide from the tyre and the angle it slides at. The dark lies on the road's stones like a thin coat, so it only takes light away: sun, shade and paint stay what they are.
   // When all pieces are used the oldest are taken again, and fade out before their turn comes.
   const Q = 1500, RUB = new Float32Array(Q * 16), last4 = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, nx: 0, nz: 0, a: 0, w: 0, s: 0, q: -1 })); let rubV, rubMi, rubber, head = 0;
-  const RVS = `
+  const RVS = () => `
+    ${Sky.glsl.HAZEFN} ${Sky.glsl.MAP.replace(/texture2DLod/g, 'textureLod')}
+    uniform vec3 sky_sunRGB; flat varying vec3 vPale; // the light on fresh stone, for scratches
     attribute vec3 aPosition; attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float rb_head; varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; // vK: 0 rubber, 1 water, 2 oil, 3 scratch, 5 and 6 pools. It is the whole part of a strength below zero
     void main(void) { bool b = aPosition.x > 0.5; vec4 e = b ? aB : aA; vec2 n = b ? aC.zw : aC.xy; float w = b ? aD.y : aD.x, age = mod(rb_head - float(gl_InstanceID) - 1.0 + ${Q}.0, ${Q}.0) / ${Q}.0; vec3 P = vec3(e.x + n.x * aPosition.y * w * 1.12, e.y + 0.012, e.z + n.y * aPosition.y * w * 1.12), v = P - view_position; float d = length(v), much = b ? aD.w : aD.z; vV = v; vK = much < 0.0 ? floor(-aD.z) : 0.0; if (much < 0.0) much = fract(-much);
+      vPale = vK > 2.5 && vK < 3.5 ? 0.62 * (sky_sunRGB * skyFarSun(e.xyz + vec3(0.0, 0.1, 0.0), vec3(0.0)) * 0.55 + cityLight(e.xyz, vec3(0.0, 1.0, 0.0))) : vec3(0.0);
       vR = vec4(aPosition.y * 1.12, e.w, much * (1.0 - smoothstep(0.85, 1.0, age)) * (1.0 - smoothstep(70.0, 110.0, d)), w); vG = P.xz; gl_Position = matrix_viewProjection * vec4(view_position + v * 0.996, 1.0); }`; // a little nearer to the eye than the road, so the two never fight
   const RFS = `
-    varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; uniform sampler2D gd_noise;
+    #include "gammaPS"
+    #include "tonemappingPS"
+    flat varying vec3 vPale; varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; uniform sampler2D gd_noise;
     void main(void) {
       if (vK > 2.5 && vK < 3.5) { // a scratch: many fine lines side by side, broken where the road is low
-        float u = vR.x, n = texture2D(gd_noise, vec2(u * vR.w * 7.0 + 0.2, vR.y * 0.03)).a, stone = texture2D(gd_noise, vG * 1.9).a, a = vR.z * (1.0 - smoothstep(0.6, 1.05, abs(u))) * smoothstep(0.42, 0.62, n * 0.7 + stone * 0.45);
-        if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.50, 0.49, 0.47) * a, a); return;
+        float u = vR.x, n = texture2D(gd_noise, vec2(u * vR.w * 7.0 + 0.2, vR.y * 0.03)).a, stone = texture2D(gd_noise, vG * 1.9).a, a = vR.z * (1.0 - smoothstep(0.6, 1.05, abs(u))) * smoothstep(0.40, 0.58, n * 0.7 + stone * 0.45);
+        if (a < 0.01) discard; gl_FragColor = vec4(gammaCorrectOutput(toneMap(vPale)) * a, a); return;
       }
       if (vK > 0.5) { // something wet: the road is darker under it, it has a little colour of its own, and it mirrors the sky the more the flatter one looks at it
         float pool = step(4.5, vK), oil = step(0.5, abs(mod(vK, 4.0) - 1.0)); vec4 n = texture2D(gd_noise, vG * 0.55), m = texture2D(gd_noise, vG * 2.3); float size = min(1.0, vR.w * 3.0);
@@ -121,7 +126,7 @@ const Smoke = {}; window.Smoke = Smoke;
       a = clamp(a * 1.12 - (1.0 - stone) * 0.16 * (1.0 - a), 0.0, 0.74); if (a < 0.006) discard; gl_FragColor = vec4(vec3(0.010, 0.010, 0.011) * a, a);
     }`;
   function marks(tag) {
-    const dev = app.graphicsDevice, m = new pc.ShaderMaterial({ uniqueName: 'rubber' + tag, attributes: { aPosition: pc.SEMANTIC_POSITION, aA: pc.SEMANTIC_ATTR11, aB: pc.SEMANTIC_ATTR12, aC: pc.SEMANTIC_ATTR14, aD: pc.SEMANTIC_ATTR15 }, vertexGLSL: RVS, fragmentGLSL: RFS }); m.blendType = pc.BLEND_PREMULTIPLIED; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('gd_noise', Ground.tex.noise); m.setParameter('rb_head', 0); m.depthBias = m.slopeDepthBias = -4; m.update(); rubber = m; /* the paint on the road has -2 */
+    const dev = app.graphicsDevice, m = new pc.ShaderMaterial({ uniqueName: 'rubber' + tag, attributes: { aPosition: pc.SEMANTIC_POSITION, aA: pc.SEMANTIC_ATTR11, aB: pc.SEMANTIC_ATTR12, aC: pc.SEMANTIC_ATTR14, aD: pc.SEMANTIC_ATTR15 }, vertexGLSL: RVS(), fragmentGLSL: RFS }); m.blendType = pc.BLEND_PREMULTIPLIED; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('gd_noise', Ground.tex.noise); m.setParameter('rb_head', 0); m.depthBias = m.slopeDepthBias = -4; m.update(); rubber = m; /* the paint on the road has -2 */
     const mesh = new pc.Mesh(dev); mesh.setPositions([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]); mesh.setIndices([0, 1, 2, 0, 2, 3]); mesh.update(); rubV = new pc.VertexBuffer(dev, pc.VertexFormat.getDefaultInstancingFormat(dev), Q, { usage: pc.BUFFER_DYNAMIC, data: RUB }); rubMi = new pc.MeshInstance(mesh, m); rubMi.setInstancing(rubV); rubMi.instancingCount = 0; rubMi.visible = false; rubMi.cull = false; rubMi.drawBucket = 126; /* after the painted lines, before the smoke */
     const e = new pc.Entity('tracks'); e.addComponent('render', { meshInstances: [rubMi], castShadows: false, receiveShadows: false }); app.root.addChild(e); Smoke.rub = e;
   }
@@ -154,7 +159,7 @@ const Smoke = {}; window.Smoke = Smoke;
     if (!rubMi) return null; const age = slot ? (head - slot.k + Q) % Q : 0, k = slot && slot.at === slot.k && RUB[slot.k * 16 + 3] === -1.12 && age < Q * .8 ? slot.k : grip(), o = k * 16, y = City.ground(x, z), a = -(kind + clamp(much, .01, .98)), e = r * 1.12, l = City.ground(x - e, z), h = City.ground(x + e, z);
     const step_ = Math.abs(l - y) > .06 || Math.abs(h - y) > .06; RUB.set([x - e, step_ ? y : l, z, -1.12, x + e, step_ ? y : h, z, 1.12, 0, 1, 0, 1, r, r, a, a], o); laid(k); return { k, at: k };
   };
-  Smoke.spark = (x, y, z, vx, vy, vz, g) => bit(x, y, z, vx, vy, vz, .18 + rand() * rand() * .45, 0, .0021 + rand() * .0018, 3, g);
+  Smoke.spark = (x, y, z, vx, vy, vz, g) => bit(x, y, z, vx, vy, vz, .16 + rand() * rand() * .55, 0, .0030 + rand() * .0026, 3, g);
   Smoke.vapour = (x, y, z, vx, vy, vz, much, grey) => { const o = puff(x, y, z, vx + (rand() - .5) * .3, vy, vz + (rand() - .5) * .3, grey ? 2 + rand() * 1.6 : 1.1 + rand() * 1.2, .10 + rand() * .07, (grey ? .026 : .034) * much / Smoke.level, 1, .11 + rand() * .13, 0); if (grey) p[o + LOOK] += 16 * SOOT; };
   Smoke.dirt = (x, y, z, vx, vy, vz) => dust(x, y, z, vx, vy, vz, 0, .7 + rand() * .7, .07, .02, .1, .25, DUST);
   Smoke.boil = 0;
@@ -217,10 +222,10 @@ const Smoke = {}; window.Smoke = Smoke;
       if (kind === 3) { const k = Math.min(1, dt * 5), s = q[o + 10] += q[o + 11] * dt; q[o + 3] += (WIND[0] + Math.sin(s) * .9 - q[o + 3]) * k; q[o + 5] += (WIND[2] + Math.cos(s * .8 + i) * .9 - q[o + 5]) * k; q[o + 4] += (-.95 - .45 * Math.sin(s * 1.6) - q[o + 4]) * k; } // a leaf swings down
       else { const d = Math.exp(-dt / (kind ? .9 : .17)); q[o + 3] *= d; q[o + 4] = (q[o + 4] - 9.81 * dt) * d; q[o + 5] *= d; q[o + 10] += q[o + 11] * dt; }
       q[o] += q[o + 3] * dt; q[o + 1] += q[o + 4] * dt; q[o + 2] += q[o + 5] * dt; const g = q[o + 12] + .008;
-      { // never into the car: what comes down on the roof, the glass or the lids slides off them
+      { // never into the car: what comes down on the roof, the glass or the lids slides off them. Under its floor there is room
         const x = q[o] - B[12], y = q[o + 1] - B[13], z = q[o + 2] - B[14], lx = x * B[0] + y * B[1] + z * B[2], lz = x * B[8] + y * B[9] + z * B[10]; if (lx > -1.04 && lx < 1.04 && lz > -2.32 && lz < 2.32) {
           const ly = x * B[4] + y * B[5] + z * B[6], top = (lz < -1.2 ? .82 + (lz + 1.2) * .2 : lz < 0 ? .82 + (lz + 1.2) * .40 : lz < .7 ? 1.30 : 1.30 - (lz - .7) * .27) - .12 * lx * lx * (lz > -1.2 ? 1 : 0), dz = 2.32 - Math.abs(lz), dx = 1.04 - Math.abs(lx);
-          if (ly < top) { const u = ly > top - .25, a = u ? (lx < 0 ? -.5 : .5) : lx < 0 ? -1 : 1, b = u ? (lz < 0 ? -.35 : .35) : lz < 0 ? -1 : 1; if (u) { q[o + 1] += top - ly; q[o + 4] = Math.max(0, q[o + 4]); q[o + 3] = vx + B[0] * a + B[8] * b; q[o + 5] = vz + B[2] * a + B[10] * b; q[o + 11] *= .8; } else if (dx < dz) { q[o] += B[0] * a * dx; q[o + 2] += B[2] * a * dx; } else { q[o] += B[8] * b * dz; q[o + 2] += B[10] * b * dz; } }
+          if (ly > .13 && ly < top) { const u = ly > top - .25, a = u ? (lx < 0 ? -.5 : .5) : lx < 0 ? -1 : 1, b = u ? (lz < 0 ? -.35 : .35) : lz < 0 ? -1 : 1; if (u) { q[o + 1] += top - ly; q[o + 4] = Math.max(0, q[o + 4]); q[o + 3] = vx + B[0] * a + B[8] * b; q[o + 5] = vz + B[2] * a + B[10] * b; q[o + 11] *= .8; } else if (dx < dz) { q[o] += B[0] * a * dx; q[o + 2] += B[2] * a * dx; } else { q[o] += B[8] * b * dz; q[o + 2] += B[10] * b * dz; } }
         }
       }
       if (q[o + 1] < g) { q[o + 1] = g; const n = ++q[o + 14]; if (kind === 3 || kind && (n > 2 || q[o + 4] > -.6)) { q[o + 14] = 4; q[o + 3] = q[o + 4] = q[o + 5] = 0; q[o + 7] = Math.min(q[o + 7], age + (kind === 3 ? 3 : .7)); } else { q[o + 4] *= kind ? -.28 : -.38; q[o + 3] *= .62; q[o + 5] *= .62; q[o + 11] *= .6; if (!kind && n > 1) q[o + 7] = Math.min(q[o + 7], age + .03); } }
