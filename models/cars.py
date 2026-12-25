@@ -359,8 +359,8 @@ def bake(m, amount=.75, reach=.55, rays=40, skip=('glass', 'lamps', 'brake', 'ne
                 o[i] = hit / rays
             C = C.copy(); C[..., :3] *= (1 - amount * o[inv.ravel()]).reshape(-1, 3, 1)
         m.p[p] = [(P, N, C)]
-def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('wheels',), grain=0):
-    """Weld corners and write a compact binary glTF: float positions, byte normals, byte linear colours. grain: positions and full normals in steps of 1/grain, which pack smaller."""
+def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('wheels',), grain=0, step=1024):
+    """Weld corners and write a compact binary glTF: float positions, byte normals, byte linear colours. grain: positions and full normals in steps of 1/grain, which pack smaller. step: positions only; a millimetre saves a third."""
     J = dict(asset=dict(version='2.0', generator='SoMa Drive cars.py'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[]); B = bytearray(); st = {}
     def acc(a, ct, ty, target, stride=None, **k):
         while len(B) % 4: B.append(0)
@@ -375,9 +375,10 @@ def write(m, path, order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake',
         for q in np.split(order_c, np.flatnonzero(np.diff(inv.ravel()[order_c])) + 1):      # corners at one point whose normals lie within 11 degrees and whose colours match share a vertex
             left = q
             while len(left):
-                k0 = c[left[0]]; s = (n[left] @ n[left[0]] > .982) & (np.abs(c[left] - k0).max(1) <= max(.14 * k0[:3].max(), 2.01)); a = left[s]; v = n[a].sum(0); vid[a] = len(PP); PP.append(p[a[0]]); NN.append(v / max(np.linalg.norm(v), 1e-9)); CC.append(c[a].mean(0)); left = left[~s]
+                k0 = c[left[0]]; s = (n[left] @ n[left[0]] > .982) & (np.abs(c[left, 3] - k0[3]) < 1) & (np.abs(c[left] - k0).max(1) <= max(.14 * k0[:3].max(), 2.01)); a = left[s]; v = n[a].sum(0); vid[a] = len(PP); PP.append(p[a[0]]); NN.append(v / max(np.linalg.norm(v), 1e-9)); CC.append(c[a].mean(0)); left = left[~s]
         I = vid.reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])].reshape(-1); p, nn, c = np.array(PP, '<f4'), np.array(NN, '<f4'), np.round(np.array(CC)).astype('u1')
         if grain: p, nn = np.round(p * grain) / np.float32(grain), np.round(nn * 2048) / np.float32(2048)
+        elif step: p = np.round(p * step) / np.float32(step)
         if part in fine: na = acc(nn, 5126, 'VEC3', 34962)
         else: nb = np.zeros((len(nn), 4), 'i1'); nb[:, :3] = np.round(nn * 127); na = acc(nb, 5120, 'VEC3', 34962, 4, normalized=True)
         pa = acc(p, 5126, 'VEC3', 34962, min=[float(x) for x in p.min(0)], max=[float(x) for x in p.max(0)]); ca = acc(c, 5121, 'VEC4', 34962, normalized=True); big = len(p) > 65535; ia = acc(I.astype('<u4' if big else '<u2'), 5125 if big else 5123, 'SCALAR', 34963)
@@ -1497,7 +1498,7 @@ def mplate(m, f, h, sgn, q, text):
     k = Mesh(); W, H = .305, .152
     if q: cbox(k, 'matte', (0, -.016, 0), (W + .014, .034, H + .014), TRIM, .004 if q == 2 else 0)
     face = lambda x0, x1, z0, z1, y, c: k.quads('gloss' if q < 2 else 'matte', [[(x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0)]], c, 0); face(-W / 2, W / 2, -H / 2, H / 2, .003, dim(PLATE, .92)); ink = lin('#223a78')
-    if q == 2:
+    if q == 2 and text and os.environ.get('PLATES'):      # the game letters them itself, a number for each car (src/wear.js)
         face(-.052, .052, .049, .061, .0045, lin('#b3222c')); G = _strokes(); w, t = .0245, .0040; Q = []
         for i, ch in enumerate(text):       # seen from outside the first character stands at +x, so the drawing is turned round
             x0 = (len(text) - 1) / 2 * .0385 - i * .0385
@@ -1505,7 +1506,6 @@ def mplate(m, f, h, sgn, q, text):
                 L = np.array([(x0 - (x / 4 - .5) * w, -.050 + z / 8 * .078) for x, z in L]); e = np.diff(L, axis=0); e /= np.linalg.norm(e, axis=1)[:, None]; n = np.stack([-e[:, 1], e[:, 0]], 1); a = np.concatenate([n[:1], n[:-1] + n[1:], n[-1:]]); a /= np.linalg.norm(a, axis=1)[:, None]; g = np.concatenate([[1], 1 / np.maximum((a[1:-1] * n[1:]).sum(1), .6), [1]]) if len(L) > 2 else np.ones(2); A, B = L + a * (t * g)[:, None], L - a * (t * g)[:, None]
                 Q += [[(A[j][0], .0045, A[j][1]), (A[j + 1][0], .0045, A[j + 1][1]), (B[j + 1][0], .0045, B[j + 1][1]), (B[j][0], .0045, B[j][1])] for j in range(len(L) - 1)]
         Q = np.array(Q); nn = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0])[:, 1]; Q[nn < 0] = Q[nn < 0][:, ::-1]; k.quads('matte', Q, ink, 0)
-    elif q: face(-W * .42, W * .42, -.046, .024, .006, lin('#8d95ae'))
     m.merge(k, shift((0, f, h)) if sgn > 0 else (lambda P: P * np.array([-1, -1, 1.]) + np.array([0, f, h])))
 def mcabin(m, b, c, q):
     """Seats, dash, screens, wheel, door cards and roof lining: what can be read through dark glass."""
@@ -1783,13 +1783,14 @@ def f_van(d):
 MFACE = dict(cross=f_cross, sedan=f_sedan, suv=f_suv, hatch=f_hatch, boxy=f_boxy, pickup=f_pickup, van=f_van)
 # ==================================================================== MODERN TRAFFIC: END
 def main(sel):
-    os.makedirs(OUT, exist_ok=True); jobs = dict(ev=ev, bus=bus, lrv=lrv, scooter=scooter, ebike=ebike, cyclist=cyclist)
-    for n in sel or ['coupe', *MOD, 'driver', *AVS, 'av_parts', 'lrv']:
+    os.makedirs(OUT, exist_ok=True); import oldcars; jobs = dict(ev=ev, bus=bus, lrv=lrv, scooter=scooter, ebike=ebike, cyclist=cyclist)
+    for n in sel or ['coupe', *MOD, *oldcars.OLD, 'driver', *AVS, 'av_parts', 'lrv']:
         if n == 'coupe': import coupe; coupe.main()                # the player's car: coupe.py
+        elif n in oldcars.OLD: oldcars.make(n)            # what is older: oldcars.py
         elif n in AVS: av_write(n)
         elif n == 'av_parts': av_parts()
         elif n in MOD:
-            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=64, even=True); write(m if q else one_part(m), f'{OUT}/{n}{e}.glb')
+            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=64, even=True); write(oldcars.join(m, q) if q else one_part(m), f'{OUT}/{n}{e}.glb')      # two draws near by: lacquered, dull and lit parts together, then the glass
         elif n == 'driver': write(one_part(mdriver(), 'matte'), f'{OUT}/driver.glb')
         elif n in SPEC: m = auto(n); bake(m, .65, rays=24); write(m, f'{OUT}/{n}.glb'); write(one_part(auto(n, 0)), f'{OUT}/{n}_lo.glb')
         else: m = jobs[n](); bake(m, .7 if n == 'ev' else .55, rays=40 if n == 'ev' else 20, reach=.55 if n in ('ev', 'bus', 'lrv') else .25); write(m, f'{OUT}/{n}.glb')

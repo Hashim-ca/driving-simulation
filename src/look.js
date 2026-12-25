@@ -41,6 +41,12 @@ const Look = {}; window.Look = Look;
         lkLamp = 1.0;
       #endif
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
+      #ifdef LKWEAR
+        #if LK != 2
+          wrLook();
+        #endif
+        p = wrPaint(p);
+      #endif
       lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       #ifdef LKFLAKE
@@ -51,6 +57,13 @@ const Look = {}; window.Look = Look;
       #endif
       dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
+      #ifdef LKWEAR
+        #if LK == 2
+          dAlbedo = mix(dAlbedo, vec3(0.25, 0.225, 0.19), smoothstep(0.0, 0.5, wrGlass));
+        #else
+          wrPlate(); wrAge();
+        #endif
+      #endif
       #ifdef LKTYRE
         lkRim *= step(length(vWh.yz), 0.77 * lk_size.x); wheel(hi);
       #endif
@@ -88,10 +101,14 @@ const Look = {}; window.Look = Look;
     }`;
   const NORMAL = `
     void getNormal() {
-      dNormalW = dVertexNormalW; vec3 a = dFdx(vNormalW), b = dFdy(vNormalW); lkVar = min(0.10, 0.45 * (dot(a, a) + dot(b, b))); // a bend smaller than a pixel spreads the highlight, so that thin glints do not crawl
+      dNormalW = dVertexNormalW;
+      #ifdef LKWEAR
+        dNormalW = wrDent(dNormalW);
+      #endif
+      vec3 a = dFdx(vNormalW), b = dFdy(vNormalW); lkVar = min(0.10, 0.45 * (dot(a, a) + dot(b, b))); // a bend smaller than a pixel spreads the highlight, so that thin glints do not crawl
       lkAO = mix(0.34, 1.0, smoothstep(-0.28, 0.55, vObj.y + 0.42 * dNormalW.y));
-      #if LK == 1
-        lkAO *= mix(1.0, 0.60, LKIN * step(abs(vObj.x), 0.66) * smoothstep(0.30, 0.36, vObj.y) * (1.0 - smoothstep(0.78, 1.25, vObj.y) * 0.55)); // the cabin gets its light through the windows only
+      #if LK < 2
+        lkAO *= mix(1.0, 0.60, LKIN * lkMatte * step(abs(vObj.x), 0.66) * smoothstep(0.30, 0.36, vObj.y) * (1.0 - smoothstep(0.78, 1.25, vObj.y) * 0.55)); // the cabin gets its light through the windows only
       #endif
       #ifdef LKTYRE
         lkAO *= mix(1.0, 0.30, smoothstep(1.35 * lk_size.x, 1.95 * lk_size.x, vObj.y)) * mix(0.45, 1.0, smoothstep(0.0, 0.07, vObj.y)); // up in the arch, and in the fold where it meets the road
@@ -104,6 +121,9 @@ const Look = {}; window.Look = Look;
         float g = 0.93;
       #else
         float g = mix(0.60, mix(0.45, 0.64, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp);
+        #ifdef LKWEAR
+          g = mix(min(g, 0.30), g, wrCoat);
+        #endif
         #ifdef LKTYRE
           g = mix(g, 0.27, lkRub);
         #endif
@@ -111,11 +131,17 @@ const Look = {}; window.Look = Look;
       dGlossiness = lkSoft(g);
     }`;
   const METAL = `void getMetalness() { dMetalness = max(lkMetal * 0.55, lkRim * 0.92);
+      #ifdef LKWEAR
+        dMetalness = max(lkMetal * 0.55 * wrCoat, lkRim * 0.92);
+      #endif
       #if LK == 3
         dMetalness = 0.85 * smoothstep(0.25, 0.5, min(dAlbedo.r, min(dAlbedo.g, dAlbedo.b)));
       #endif
     }`;
   const COAT = `void getClearCoat() { ccSpecularity = 1.0 - lkMatte;
+      #ifdef LKWEAR
+        ccSpecularity *= wrCoat;
+      #endif
       #ifdef LKTYRE
         ccSpecularity *= 0.55;
       #endif
@@ -126,7 +152,7 @@ const Look = {}; window.Look = Look;
         ccGlossiness = lkSoft(0.92);
       #endif
     }`;
-  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(dVertexNormalW + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
+  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
   // light sources burn, reflectors and housings do not
   const EMIT = `
     uniform vec3 material_emissive; uniform float material_emissiveIntensity;
@@ -184,17 +210,17 @@ const Look = {}; window.Look = Look;
   const shade = t => { const s = t.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO'); if (s === t) throw new Error('look.js: a paint was made before Sky.texts'); return s; }; // without the sky's own text the car would stand in the engine's plain light
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n' : '') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);
     m.useMetalness = true; m.diffuseVertexColor = true; m.metalness = .5; m.gloss = kind === 'matte' ? .3 : .9; m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = 1; m.shaderChunksVersion = '2.24';
-    c.set('litUserDeclarationPS', def + DECL + sweep); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : OBJ.replace('LKY', F(0)));
+    c.set('litUserDeclarationPS', def + DECL + sweep + (o.inst ? Wear.DECL + (LK === 2 ? '\n    float wrGlass = 0.0;' : '') : '')); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : OBJ.replace('LKY', F(0)));
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
-    for (const [k, v] of [['diffusePS', o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
+    for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
-    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', 'uniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a)); }'); /* alpha 1: a clear cover over a lamp */ }
-    m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) Fade.inst(m); else m.setDefine('LT_FREE', ''); m.update(); return m;
+    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
+    m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
   Look.join = parts => Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
