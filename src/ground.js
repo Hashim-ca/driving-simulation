@@ -596,7 +596,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
   const HEAD = `
     uniform vec3 material_diffuse; uniform sampler2D gd_noise; uniform sampler2D gd_road; uniform sampler2D gd_map; vec3 gN; float gG;
     vec2 gHash(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
-    float gKind() { return floor(vVertexColor.a * 255.0 + 0.5); }`;
+    float gKind() { return floor(vVertexColor.a * 255.0 + 0.5); }
+    float gNear(float px) { return 1.0 - smoothstep(0.0060, 0.0240, px); } // how much of the finest grain a pixel of px metres can show: some twelve metres round the eye. Only there it is read`;
   // gd_road, gd_map (walk): r brightness, gb slope, a shine (textures.js, pack)
   const ASPHALT = `
     vec3 asphalt(vec2 p, vec3 tone, vec4 uv, float al, float px, out vec4 c) { // c: sand and the holes between stones, for the paint as well
@@ -605,7 +606,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       // one picture of stones, turned and moved from one place to the next so that nothing is seen to repeat
       mat2 M = b.g > 0.5 ? mat2(0.1887, 0.0, 0.0, 0.1887) : mat2(0.1250, 0.0938, -0.0938, 0.1250); vec4 s = textureGrad(gd_road, M * p, M * dFdx(p), M * dFdy(p));
       c = vec4(0.5); if (px < 0.05) c = textureLod(gd_noise, p * 1.31 + 0.17, max(0.0, log2(px * 260.0))); // not seen from 25 m on
-      float bad = cut ? 0.0 : al * 0.005025, old = smoothstep(0.045, 0.13, tone.g), l = (1.0 + (s.r * 2.0 - 1.0) * (0.55 + 0.45 * old)) * (0.77 + c.a * 0.30 + c.b * 0.16);
+      vec3 grit = vec3(0.5); float fine = gNear(px); if (fine > 0.0) grit = textureGrad(gd_road, p.yx * 0.77 + 0.4, dFdx(p.yx) * 0.77, dFdy(p.yx) * 0.77).rgb; // sand and chips between the stones
+      float bad = cut ? 0.0 : al * 0.005025, old = smoothstep(0.045, 0.13, tone.g), l = (1.0 + (s.r * 2.0 - 1.0) * (0.55 + 0.45 * old)) * (0.77 + c.a * 0.30 + c.b * 0.16) * (1.0 + (grit.r - 0.5) * fine * (0.75 + 0.40 * old));
       // wheels rub the binder off the stones and polish them; between them engines drip
       float o = abs(uv.x) - 0.84, tr = exp(-o * o * 9.5) * min(1.0, uv.y), oil = exp(-uv.x * uv.x * 7.0) * uv.y, m = 0.83 + b.r * 0.20 + b.b * 0.14 + tr * (0.05 + 0.09 * b.r) * old - oil * (0.07 + 0.17 * b.b) - max(0.0, uv.y - 1.0) * (oil + tr) * 0.10, n = 1.05 - 0.35 * tr;
       // every pass of the paver left a strip of its own and a seam, which opens first; age and buses do the cracks across. Some were run full of tar
@@ -614,7 +616,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       vec2 k = vec2(step(on, 0.15 + bad * 0.95) * smoothstep(0.36, 0.44, b.a), step(h.x, bad * 0.92));
       if (cut) { vec2 f = (1.0 - abs(uv.zw)) / max(fwidth(uv.zw), vec2(1e-5)); e = vec2(min(f.x, f.y) * px * 0.7 + (c.r - 0.5) * 0.03, 1.0); w = vec2(0.022); tar = vec2(0.8, 0.0); k = vec2(1.0, 0.0); } // the tarred edge of a patch
       float pw = 0.9 * px; k *= clamp((w + pw + 0.002 - abs(e)) / (pw + 0.002), 0.0, 1.0) * min(vec2(1.0), w / pw); vec2 sl2 = k * tar; float ck = max(k.x, k.y), sl = max(sl2.x, sl2.y);
-      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.24, sl); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = (s.gb - 0.5) * n * (1.0 - 0.75 * sl) + (sq ? k : k.yx); gN = vec3(g.x, 0.0, g.y);
+      m *= (1.0 - ck * (0.62 - 0.10 * sl)) * (1.0 + (fract(id.x * 0.618) - 0.5) * 0.14 * bad); gG = mix(s.a * 0.60 + 0.10 * tr + 0.05 * (1.0 - old), 0.24, sl); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = ((s.gb - 0.5) * n + (grit.bg - 0.5) * 0.7 * fine) * (1.0 - 0.75 * sl) + (sq ? k : k.yx); gN = vec3(g.x, 0.0, g.y);
       return tone * (l * m) * vec3(1.0225 - 0.045 * b.g, 1.0, 0.97 + 0.055 * b.g);
     }`;
   const ROAD = HEAD + ASPHALT + `
@@ -676,6 +678,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       } else { // slabs under the rails, driveways
         bool rail = k < 32.5; float z = rail ? 1.22 : 3.05; vec2 g = min(fract(u / z), 1.0 - fract(u / z)) * z; float jn = max(JOINT(g.x, 0.012, fw.x), JOINT(g.y, 0.012, fw.y));
         m *= rail ? (0.90 + 0.14 * fract(floor(u.y / 12.2) * 0.618 + floor(u.x / 3.6) * 0.377)) * (1.0 - mix(0.10, 0.34, smoothstep(0.135, 0.155, vVertexColor.g)) * jn) : (1.0 - 0.4 * jn) * (1.0 - 0.25 * smoothstep(0.55, 0.8, b.r + f.b * 0.3 - 0.15));
+      }
+      { // the skin of the concrete: sand laid bare, pores, a gloss that changes from grain to grain
+        bool kerb = k > 23.5 && k < 25.5; vec2 q = (kerb ? u : p) * 2.6; float fine = gNear(length(fwidth(p)) + (kerb ? 0.4 * fw.y : 0.0)); if (fine > 0.0 && (k < 11.5 || k > 18.5)) { vec4 n = textureGrad(gd_noise, q, dFdx(q), dFdy(q)), o = textureGrad(gd_noise, q.yx * 0.37 + 0.3, dFdx(q.yx) * 0.37, dFdy(q.yx) * 0.37); m *= 1.0 + ((n.a - 0.5) * 0.46 + (o.b - 0.5) * 0.36 + (o.a - 0.5) * 0.26) * fine; m *= 1.0 - 0.5 * fine * smoothstep(0.66, 0.72, n.b) * step(0.45, o.r); gN += vec3(n.r - 0.5, 0.0, n.g - 0.5) * 0.34 * fine; gG *= 1.0 + (n.a - 0.5) * 0.5 * fine; }
       }
       if (turn > 0.0) { float ct = cos(e.y), sn = sin(e.y); vec2 g = (wt.gb - 0.5) * turn; gN += vec3(ct * g.x - sn * g.y, 0.0, sn * g.x + ct * g.y); }
       dAlbedo = material_diffuse * c * m;
