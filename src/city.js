@@ -48,7 +48,7 @@ const City = {};
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
-  const BARE = /^(plain|fine|two|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
+  const BARE = /^(plain|fine|two|cloth|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
   let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
     const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
@@ -177,7 +177,7 @@ const City = {};
     { const L = [545, -238.8, 566, -239.6, 574, -243.6, 582, -246, 594, -248.6, 606, -250.6, 618, -252.6, 632, -254.6, 694, -254.8]; for (let i = 0; i + 3 < L.length; i += 2) addSeg(L[i], L[i + 1], L[i + 2], L[i + 3]); }
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); trim();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); trim();
   };
 
   // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
@@ -189,7 +189,7 @@ const City = {};
   };
 
   // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
-  const PARTS = () => Object.entries({ Road, Ground, Buildings, Shops, Tech, Lots, Street, Posters, Life, Art, Ads, Plants }).map(q => { if (!q[1].save || !q[1].load) throw new Error(q[0] + ' cannot be handed over'); return q; }); // a file that is missing must stop this, not be left out
+  const PARTS = () => Object.entries({ Road, Ground, Buildings, Shops, Tech, Lots, Street, Posters, Life, Art, Ads, Clutter, Plants }).map(q => { if (!q[1].save || !q[1].load) throw new Error(q[0] + ' cannot be handed over'); return q; }); // a file that is missing must stop this, not be left out
   City.save = function* () { // on the other processor: [name, value] one by one, a mesh as soon as it is worked out and before the next, so that little is held twice
     for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
     const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
@@ -279,7 +279,7 @@ const City = {};
       const w = mats.wire = new pc.ShaderMaterial({ uniqueName: 'overheadWire', attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR },
         vertexGLSL: 'attribute vec3 aPosition; attribute vec3 aNormal; attribute vec4 aCol; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float w_px; varying vec4 vC; void main(void) { float d = distance(aPosition, view_position), r = 0.009, k = max(r, 0.55 * w_px * d); vC = vec4(aCol.rgb * aCol.rgb * 0.7, r / k * smoothstep(0.7, 3.5, d)); /* one that passes close by the camera would be a black beam across the picture */ gl_Position = matrix_viewProjection * vec4(aPosition + normalize(aNormal) * (k - r), 1.0); }',
         fragmentGLSL: '#include "gammaPS"\nvarying vec4 vC; void main(void) { gl_FragColor = vec4(gammaCorrectOutput(vC.rgb), vC.a); }' }); w.blendType = pc.BLEND_NORMAL; w.depthWrite = false; w.setParameter('w_px', .0014); w.update(); }
-    yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; });
+    yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture

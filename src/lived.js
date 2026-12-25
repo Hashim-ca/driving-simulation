@@ -16,7 +16,7 @@ const Lived = {}; window.Lived = Lived;
 
 // ====================================================================== the picture. A function, so that paint.js can take its text into a worker
 const MARKS = () => {
-  const { sin, cos, min, max, floor, PI } = Math, TAU = PI * 2, W = 2048, H = 1024;
+  const { sin, cos, abs, min, max, floor, PI } = Math, TAU = PI * 2, W = 2048, H = 1024;
   let seed = 1;
   const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a), pick = L => L[floor(rnd() * L.length)];
 
@@ -88,33 +88,48 @@ const MARKS = () => {
     g.fill();
   };
 
-  // a name written with one of three tools: a can (round, soft edge, drips), a wide marker (a slanted nib), a mop (fat, runs down)
-  const tag = (word, tool, w, h) => {
-    const from = []; let wide = 0; for (const c of word) { from.push(wide); wide += c === 'I' ? .38 : .74; } // where each letter begins
-    const n = word.length, s = min(h * .54, (w - 34) / (wide + .3)), x0 = (w - wide * s) / 2 - 2, y0 = h * .53 - s * .46;
-    const lean = rr(.08, .3), rise = Array.from({ length: n }, () => rr(-.09, .09)), lines = [], ends = [];
-    const at = (i, [u, v]) => { const k = i ? 1 : 1.18; return [x0 + (from[i] + u * .82 * k + (.5 - v) * lean) * s, y0 + (v * k - (k - 1) * .6 + rise[i]) * s]; };
-    for (let i = 0; i < n; i++) for (const L of LET[word[i]]) { const P = curve(L.map(p => at(i, p)), 6); lines.push(P); ends.push(P[P.length - 1]); }
-    // what goes with it: a line under it, a crown, a star, two strokes for a quotation mark
-    const e = rnd(), X = u => x0 + u * s, Y = v => max(7, y0 + v * s), E = wide * .97;
-    if (e < .4) lines.push(curve([[X(E), Y(1.05)], [X(E * .42), Y(1.18)], [X(-.1), Y(1.12)], [X(E * .7), Y(1.3)]]));
-    else if (e < .6) lines.push([[.1, -.16], [.16, -.42], [.32, -.24], [.5, -.46], [.62, -.22], [.84, -.42], [.82, -.16]].map(([u, v]) => [X(u), Y(v)]));
-    else if (e < .75) lines.push([0, 1, 2, 3, 4, 5].map(i => { const t = -PI / 2 + i * TAU * .4; return [X(E) + 12 + cos(t) * 9, Y(.05) + sin(t) * 9]; }));
-    else if (e < .9) for (const q of [-.12, .04]) lines.push([[X(q) - 4, Y(-.2)], [X(q) - 6, Y(-.02)]]);
+  // a name written by one of several hands. tool: a can (round, soft edge, drips), a wide marker (a slanted nib), a mop (fat, runs down). pen: how thick; lean: how far it falls over (either way);
+  // tight: how close the letters stand; climb: the line rises; grow: the letters get larger or smaller on the way
+  const strokes = (lines, tool, k, h) => {
+    const mop = tool === 'mop', ends = lines.map(P => P[P.length - 1]), drip = (p, l, w) => line([p, [p[0] + rr(-.6, .6), min(h - 3, p[1] + l)]], w, ink(0, .9));
     if (tool === 'can') {
-      const k = max(4.2, s * .085);
       for (const P of lines) line(P, k * 2.6, ink(0, .10));
       for (const P of lines) line(P, k, ink(0));
-      for (const p of ends) if (rnd() < .35) line([p, [p[0], min(h - 3, p[1] + rr(8, 34))]], 1.7, ink(0, .9));
+      for (const p of ends) if (rnd() < .3) drip(p, rr(8, 40), max(1.2, k * .3));
       for (let i = 0; i < 40; i++) { const p = pick(pick(lines)); blob(p[0] + rr(-9, 9), p[1] + rr(-9, 9), rr(.4, 1.1), ink(0, .5)); }
       return;
     }
-    const mop = tool === 'mop', k = s * (mop ? .115 : .075), a = -.7, m = 9;
-    for (const P of lines) for (let i = 0; i < m; i++) {
-      const q = (i / (m - 1) - .5) * k * 1.5;
-      line(P.map(p => [p[0] + cos(a) * q, p[1] + sin(a) * q]), mop ? k * .55 : 2.1, ink(0));
+    const a = rr(-1.1, -.3), m = 9;
+    for (const P of lines) for (let i = 0; i < m; i++) { const q = (i / (m - 1) - .5) * k * 1.5; line(P.map(p => [p[0] + cos(a) * q, p[1] + sin(a) * q]), mop ? k * .55 : max(1.3, k * .3), ink(0)); }
+    if (mop) for (const P of lines) for (let i = 0; i < 3; i++) if (rnd() < .6) drip(pick(P), rr(10, 52), rr(1.4, 2.8));
+  };
+  const tag = (word, tool, w, h, { pen = 1, lean = .2, tight = 1, climb = 0, grow = 0 } = {}) => {
+    const from = [], n = word.length; let wide = 0; for (const c of word) { from.push(wide); wide += (c === 'I' ? .38 : .74) * tight; } // where each letter begins
+    const s = min(h * .54, (w - 34) / (wide + .3 + abs(lean) * .5)), x0 = (w - wide * s) / 2 - 2, y0 = h * .53 - s * .46;
+    const rise = Array.from({ length: n }, (_, i) => rr(-.11, .11) - climb * (i / (n - 1) - .5)), tall = Array.from({ length: n }, (_, i) => (i ? 1 : 1.18) * (1 + grow * (i / (n - 1) - .5)) * rr(.92, 1.08)), lines = [];
+    const at = (i, [u, v]) => { const k = tall[i]; return [x0 + (from[i] + u * .82 * k + (.5 - v) * lean) * s, y0 + (.5 + (v - .5) * k + rise[i]) * s]; };
+    for (let i = 0; i < n; i++) for (const L of LET[word[i]]) lines.push(curve(L.map(p => at(i, [p[0] + rr(-.05, .05), p[1] + rr(-.04, .04)])), 6));
+    // what goes with it: a line under it, a crown, a star, two strokes for a quotation mark
+    const e = rnd(), X = u => x0 + u * s, Y = v => min(h - 9, max(7, y0 + v * s)), E = wide * .97;
+    if (e < .3) lines.push(curve([[X(E), Y(1.05)], [X(E * .42), Y(1.18)], [X(-.1), Y(1.12)], [X(E * .7), Y(1.3)]]));
+    else if (e < .45) lines.push([[.1, -.16], [.16, -.42], [.32, -.24], [.5, -.46], [.62, -.22], [.84, -.42], [.82, -.16]].map(([u, v]) => [X(u), Y(v)]));
+    else if (e < .58) lines.push([0, 1, 2, 3, 4, 5].map(i => { const t = -PI / 2 + i * TAU * .4; return [X(E) + 12 + cos(t) * 9, Y(.05) + sin(t) * 9]; }));
+    else if (e < .7) for (const q of [-.12, .04]) lines.push([[X(q) - 4, Y(-.2)], [X(q) - 6, Y(-.02)]]);
+    strokes(lines, tool, s * pen * (tool === 'can' ? .085 : tool === 'mop' ? .115 : .075), h);
+  };
+  // most tags nobody can read: one line in loops and spikes that ends in a sweep
+  const scrawl = (x, y, l, s, tool, pen, h) => {
+    const P = [], n = 7 + floor(rnd() * 5), lean = rr(-.1, .5); let u = 0;
+    for (let i = 0; i < n; i++) {
+      const k = floor(rnd() * 5), t = rr(.55, 1.25), d = l / n / s;
+      if (k === 0) P.push([u, 0], [u + d * .35, -t], [u + d * .7, .05]); else if (k === 1) P.push([u + d, -t * .8], [u + d * .1, -t * .55], [u + d * .2, .1], [u + d * .9, -.1]);
+      else if (k === 2) P.push([u, -t], [u + d * .1, .15], [u + d * .8, -t * .5], [u + d * .6, .05]); else if (k === 3) P.push([u, -.4], [u + d * .8, -t], [u + d * .3, -t * 1.1], [u + d * .4, .45], [u + d * .9, -.1]);
+      else P.push([u, -.1], [u + d * .5, -.75 * t], [u + d * .95, -.15], [u + d * .4, .08]);
+      u += d;
     }
-    if (mop) for (const P of lines) for (let i = 0; i < 3; i++) if (rnd() < .6) { const p = pick(P); line([p, [p[0], min(h - 3, p[1] + rr(10, 46))]], rr(1.4, 2.6), ink(0)); }
+    const at = ([a, b]) => [x + (a - b * lean) * s, y + b * s], L = [curve(P.map(at), 7)];
+    if (rnd() < .6) L.push(curve([at([u, -.2]), at([u * .55, .42]), at([-.2, .34]), at([u * .7, .62])])); else L.push([at([u * .3, -1.35]), at([u * .34, -1.1])], [at([u * .42, -1.37]), at([u * .46, -1.12])]);
+    strokes(L, tool, s * pen * .085, h);
   };
   // fat letters: the outline is the second colour, the filling the first
   const bubble = (word, w, h, full) => {
@@ -181,14 +196,23 @@ const MARKS = () => {
   const heap = (w, h, n, r0, r1, flat) => { for (let i = 0; i < n; i++) leaf(rr(9, w - 9), h - 8 - rnd() ** flat * (h - 20), rr(r0, r1), rr(0, TAU), rnd()); }; // against the bottom edge
 
   const DRAW = {
-    torn() { // what is left of posters that somebody pulled off: glue, corners, paper fibre
-      for (const [x, y, a, b] of [[14, 10, 74, 106], [92, 14, 74, 106], [172, 8, 70, 104], [40, 104, 80, 80], [140, 116, 90, 70]]) {
-        g.fillStyle = ink(.9, .20); g.fillRect(x, y, a, b);
-        for (let i = 0; i < 13; i++) {
-          const side = floor(rnd() * 4), s = rnd(), X = x + (side === 0 ? 3 : side === 1 ? a - 3 : s * a), Y = y + (side === 2 ? 3 : side === 3 ? b - 3 : s * b);
-          patch(X, Y, rr(3, 15), rr(0, .35), .95, .8, rr(.4, 1));
+    torn(w, h) { // sheets of printed paper pasted in a row and pulled off again. Tone 0 is the paper, .5 its yellowed back, 1 what was printed on it
+      for (const [x, y, a, b] of [[10, 12, 74, 104], [90, 9, 74, 104], [170, 14, 74, 104]]) {
+        const n = 7, m = 10, keep = Array.from({ length: n * m }, (_, k) => { const i = k % n, j = floor(k / n), rim = min(i, n - 1 - i, j, m - 1 - j); return rnd() < (rim === 0 ? .74 : rim === 1 ? .38 : .10); }); // glue holds at the rim
+        g.save(); g.translate(x + a / 2, y + b / 2); g.rotate(rr(-.02, .02)); g.translate(-a / 2, -b / 2);
+        g.fillStyle = ink(.5, .30); g.fillRect(0, 0, a, b); // the film of dried paste
+        g.beginPath(); g.rect(0, 0, a, b); g.clip();
+        for (let k = 0; k < n * m; k++) if (keep[k]) {
+          const X = (k % n) * a / n, Y = floor(k / n) * b / m, e = a / n, f = b / m;
+          g.fillStyle = ink(rr(.02, .20), .95); g.beginPath(); // torn along the fibre: long uneven edges, straight where the sheet ends
+          for (const [u, v] of [[-.1, -.1], [.5, -.2], [1.1, -.1], [1.2, .5], [1.1, 1.1], [.5, 1.2], [-.1, 1.1], [-.2, .5]]) g.lineTo(X + (u + rr(-.14, .14)) * e, Y + (v + rr(-.22, .22)) * f);
+          g.fill();
         }
-        if (rnd() < .5) { g.fillStyle = ink(.55); g.fillRect(x + 6, y + b * .3, a * rr(.3, .6), 4); g.fillStyle = ink(.3); g.fillRect(x + 6, y + b * .3 + 8, a * .3, 3); }
+        g.globalCompositeOperation = 'source-atop'; // the print is only where paper is left
+        g.fillStyle = ink(.92, .8); g.fillRect(6, 8, a - 12, 15); g.fillRect(6, 27, (a - 12) * .66, 9); g.fillStyle = ink(.7, .5); g.beginPath(); g.arc(a * .55, b * .58, a * .24, 0, TAU); g.fill();
+        for (let q = 0; q < 4; q++) { g.fillStyle = ink(.85, .7); g.fillRect(7, b - 21 + q * 4.6, (a - 14) * rr(.6, 1), 2); }
+        for (let q = 0; q < 9; q++) { g.fillStyle = ink(.5, .4); g.fillRect(rr(0, a), 0, rr(.6, 1.6), b); } // creases
+        g.globalCompositeOperation = 'source-over'; g.restore();
       }
     },
     stickers(w, h) { // seen from a few steps away: round, square, name badges, some half scratched off
@@ -278,8 +302,14 @@ const MARKS = () => {
       erase(() => { g.fillStyle = q; g.fillRect(0, 0, w, h); });
     },
   };
-  const WORDS = ['KESO can', 'MOTH marker', 'RIVO can', 'NULL mop', 'OKRA marker', 'DUSK can', 'SUDO marker', 'FERN mop', 'LOMA can', 'TOFU marker', '404 can', 'HEXA can', 'PLUM marker', 'ZEP7 can', 'ROOK mop', 'GRIT can'];
-  WORDS.forEach((s, i) => { const [t, tool] = s.split(' '); DRAW['tag' + i] = (w, h) => tag(t, tool, w, h); });
+  // sixteen hands. The last ones are pens of a finger's width, several names on one spot
+  const HANDS = [['KESO', 'can', { lean: .34, climb: .5 }], ['MOTH', 'marker', { pen: 1.5, lean: -.12, tight: .82 }], ['RIVO', 'can', { pen: .6, tight: 1.25, lean: .1 }], ['NULL', 'mop', { pen: 1.25, tight: .9 }],
+    ['OKRA', 'marker', { pen: .8, lean: .5, grow: -.5 }], ['DUSK', 'can', { pen: 1.7, tight: .86, lean: 0 }], ['SUDO', 'marker', { pen: 1.1, climb: -.4, tight: .78 }], ['FERN', 'mop', { pen: .8, lean: -.25, grow: .5 }], ['404', 'can', { pen: 1.2, lean: .22 }], ['HEXA', 'can', { pen: .8, grow: .6, lean: .42 }]];
+  HANDS.forEach(([t, tool, o], i) => { DRAW['tag' + i] = (w, h) => tag(t, tool, w, h, o); });
+  [['can', 1.1], ['marker', 1.5], ['mop', 1], ['can', .6]].forEach(([tool, pen], i) => { DRAW['tag' + (10 + i)] = (w, h) => scrawl(28, h * .62, w - 74, h * .42, tool, pen, h); });
+  for (const i of [14, 15]) DRAW['tag' + i] = (w, h) => {
+    for (let k = 0; k < 9; k++) { g.save(); g.translate(rr(6, w - 96), rr(16, h - 22)); g.rotate(rr(-.25, .2)); k % 3 ? scrawl(0, 0, rr(40, 74), rr(10, 17), 'marker', rr(1, 2), 99) : tag(['PLUM', 'LOMA', 'GRIT', 'TOFU', 'ROOK', 'SUDO'][(k + i) % 6], 'marker', 84, 30, { pen: rr(1, 1.8), lean: rr(-.2, .5) }); g.restore(); }
+  };
   [['MOSS', 1], ['TAKO', 1], ['HUSH', 0], ['ZOOT', 0]].forEach(([t, full], i) => { DRAW['throw' + i] = (w, h) => bubble(t, w, h, full); });
 
   Lived.paint = function* () {
@@ -366,27 +396,29 @@ MARKS();
 
   // colours: 128 leaves what is under it as it is, 0 is black, 255 twice as bright. Two for each mark: [first, second]
   const DIRT = [[70, 67, 62], [46, 43, 40]], OIL = [[62, 58, 54], [48, 45, 42]], COFFEE = [[104, 84, 62], [66, 50, 38]], WET = [[82, 82, 84], [82, 82, 84]], RUST = [[150, 84, 40], [120, 62, 30]], SPLIT = [[66, 62, 58], [40, 38, 36]];
-  const PAPER = [[216, 211, 198], [90, 78, 64]], TORN = [[250, 244, 226], [70, 64, 56]], LEAVES = [[226, 158, 84], [92, 62, 42]], BLOWN = [[236, 190, 130], [70, 56, 44]], WEED = [[96, 124, 52], [44, 62, 26]], BIRD = [[196, 197, 192], [150, 152, 148]], RIM = [[62, 58, 54], [104, 66, 40]];
+  const PAPER = [[216, 211, 198], [90, 78, 64]], TORN = [[176, 168, 146], [74, 66, 60]], LEAVES = [[226, 158, 84], [92, 62, 42]], BLOWN = [[236, 190, 130], [70, 56, 44]], WEED = [[96, 124, 52], [44, 62, 26]], BIRD = [[196, 197, 192], [150, 152, 148]], RIM = [[62, 58, 54], [104, 66, 40]];
   // paints as they come out of a can. On a dark wall only the pale ones can be seen
   const INK = [[16, 16, 18], [16, 16, 18], [18, 18, 22], [150, 22, 20], [22, 44, 150], [16, 92, 58], [96, 26, 110], [200, 60, 20]], LIGHT = [[255, 255, 255], [236, 240, 244], [255, 214, 120], [150, 214, 255]];
   const FILL = [[[240, 243, 246], [14, 14, 16]], [[255, 255, 255], [20, 34, 120]], [[255, 150, 176], [70, 14, 60]], [[120, 200, 240], [14, 24, 60]], [[255, 214, 70], [90, 20, 14]], [[238, 240, 244], [120, 18, 18]]];
 
   // four corners, the lower left one first, against the clock as one looks at them. k: how strong, 0..1. crisp: a mark with edges (paint, paper), not a stain
-  const quad = (B, P, uv, [c, c2], k, crisp) => {
+  // The place in the picture is kept in its pixels. rows: the wall has a relief, 1 = brick, 2 = slats; rows.at(y) counts its courses. The count goes on top of the picture's own number, in steps of 1/64
+  const quad = (B, P, uv, [c, c2], k, crisp, rows) => {
+    const low = rows ? floor(min(...P.map(p => rows.at(p[1])))) : 0, U = u => round(u * 2048) + (rows ? rows.kind * 4096 : 0), V = (v, y) => round(v * 1024) + (rows ? 2048 * round((rows.at(y) - low) * 64) : 0);
     const at = B.p.length / 3, col = [c[0], c[1], c[2], round(max(0, min(1, k)) * 127) + (crisp ? 128 : 0)];
-    P.forEach((p, i) => B.v(p[0], p[1], p[2], c2[0] / 255, c2[1] / 255, c2[2] / 255, i === 0 || i === 3 ? uv[0] : uv[2], i < 2 ? uv[1] : uv[3], col));
+    P.forEach((p, i) => B.v(p[0], p[1], p[2], c2[0] / 255, c2[1] / 255, c2[2] / 255, U(i === 0 || i === 3 ? uv[0] : uv[2]), V(i < 2 ? uv[1] : uv[3], p[1]), col));
     B.i.push(at, at + 1, at + 2, at, at + 2, at + 3);
   };
 
   // ---------- on the pavement. (x, z): the middle; (dx, dz): the way the picture's lower edge points; w, l: size across and along that way.
   // False where any part of it would leave the pavement, climb a ramp or go into a house. touch: its lower edge may touch a wall
   const ramp = (x, z, r) => (Street.ramps || []).some(q => hypot(q.x - x, q.z - z) < r), level = (x, z) => City.surf(x, z) === 1 && City.kerbed(x, z) && !Street.inBld(x, z);
-  const lay = (x, z, dx, dz, w, l, name, c, k, { crisp = false, flip = false, touch = false } = {}) => {
+  const lay = (x, z, dx, dz, w, l, name, c, k, { crisp = false, flip = false, touch = false, yard = false } = {}) => { // yard: on asphalt off the street
     if (ramp(x, z, 1.3 + hypot(w, l) / 2)) return false;
     const nu = max(1, ceil(w / 1.5)), nv = max(1, ceil(l / 1.5)), n = nu + 1, P = [], [u0, v0, u1, v1] = Lived.uv(name, flip), U = t => u0 + (u1 - u0) * t, V = t => v0 + (v1 - v0) * t;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = (i / nu - .5) * w, v = (.5 - j / nv) * l, X = x + dz * u + dx * v, Z = z - dx * u + dz * v;
-      if (!level(X, Z) && !(touch && j === 0)) return false;
+      if (!level(X, Z) && !(touch && j === 0) && !yard) return false;
       P.push([X, City.ground(touch && j === 0 ? X - dx * .3 : X, touch && j === 0 ? Z - dz * .3 : Z) + .027, Z]);
     }
     if (P.some(p => abs(p[1] - P[0][1]) > .1 * hypot(w, l) + .02)) return false; // over a kerb or a step
@@ -401,8 +433,10 @@ MARKS();
   Lived.face = W => {
     const { F, L, r, bare } = W, R = Lived.rough(F.x + F.tx * L / 2 + F.nx, F.z + F.tz * L / 2 + F.nz), lane = W.near > 0, B = K.buf('marks', F.mx, F.mz);
     const rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], ground = u => F.ground(max(0, min(L, u))), some = (name, n) => name + floor(r() * n);
-    const put = (u0, u1, y0, y1, o, name, c, k, crisp, tilt = 0) => { const t = tilt * (u1 - u0) / 2; quad(B, [W.P(u0, y0 - t, o + .006), W.P(u1, y0 + t, o + .006), W.P(u1, y1 + t, o + .006), W.P(u0, y1 - t, o + .006)], Lived.uv(name), c, k, crisp); add(name); };
+    const course = /^f_p?brick_blank/.test(F.skin) ? { kind: 1, at: y => 600 - y / .075 } : null; // buildings.js counts its courses from sea level
+    const put = (u0, u1, y0, y1, o, name, c, k, crisp, tilt = 0, rows = course) => { const t = tilt * (u1 - u0) / 2; quad(B, [W.P(u0, y0 - t, o + .006), W.P(u1, y0 + t, o + .006), W.P(u1, y1 + t, o + .006), W.P(u0, y1 - t, o + .006)], Lived.uv(name), c, k, crisp, crisp ? rows : null); add(name); };
     const lum = (u, y) => { const c = W.colour(u, y); return c[0] * .3 + c[1] * .55 + c[2] * .15; }, paint = (u, y) => { const c = lum(u, y) < 96 || r() < .16 ? pick(LIGHT) : pick(INK); return [c, c]; };
+    const size = () => { const k = r(); return k < .52 ? rr(.24, .55) : k < .90 ? rr(.65, 1.25) : rr(1.6, 2.6); }; // many small ones, a few that take the wall
     const tended = r() < .34 ? .22 : 1.25; // some owners paint over every week
 
     // dirt that hangs from sills, vents and the top of the wall
@@ -413,21 +447,21 @@ MARKS();
 
     // roller shutters are painted first: they are smooth, and nobody looks at night
     for (const q of W.gates) {
-      const g = ground(q.u), o = W.depth(q.u, g + 1.4), h = min(q.h, 2.7), dark = o !== null && lum(q.u, g + 1.2) < 70; if (o === null) continue;
-      if (r() < R * R * .9 * tended) { const w = min(q.w - .3, h * 1.7); put(q.u - w / 2, q.u + w / 2, g + .25, g + .25 + w / 2, o, some('throw', 4), pick(FILL), rr(.8, 1), true, rr(-.03, .03)); }
-      for (let i = 0, n = floor(R * 3.4 * tended + r()); i < n; i++) { const w = min(q.w - .4, rr(.7, 1.6)), u = q.u + rr(-.5, .5) * (q.w - w - .2), y = g + rr(.6, max(.7, h - w / 2 - .3)), c = dark ? pick(LIGHT) : pick(INK); put(u - w / 2, u + w / 2, y, y + w / 2, o, some('tag', 16), [c, c], rr(.7, 1), true, rr(-.08, .08)); }
+      const g = ground(q.u), o = W.depth(q.u, g + 1.4), h = min(q.h, 2.7), dark = o !== null && lum(q.u, g + 1.2) < 70, slats = { kind: 2, at: y => (2.83 - (y - q.y) / q.s) / .075 }; if (o === null) continue; // 7.5 cm each, see groundTex in textures.js
+      if (r() < R * R * .9 * tended) { const w = min(q.w - .3, h * 1.7); put(q.u - w / 2, q.u + w / 2, g + .25, g + .25 + w / 2, o, some('throw', 4), pick(FILL), rr(.8, 1), true, rr(-.03, .03), slats); }
+      for (let i = 0, n = floor(R * 4 * tended + r()); i < n; i++) { const w = min(q.w - .4, size()), u = q.u + rr(-.5, .5) * (q.w - w - .2), y = g + rr(.6, max(.7, h - w / 2 - .3)), c = dark ? pick(LIGHT) : pick(INK); put(u - w / 2, u + w / 2, y, y + w / 2, o, some('tag', 16), [c, c], i < n / 3 ? rr(.25, .5) : rr(.7, 1), true, rr(-.08, .08), slats); }
       put(q.u - q.w / 2, q.u + q.w / 2, g + .02, g + .42, o, 'scuff', DIRT, rr(.4, .9), false);
     }
 
     // big letters, then names round them: one brings the next. Where hands reach
     const spot = (w, h, y0, y1) => { if (w + .3 < L) for (let i = 0; i < 9; i++) { const u = rr(w / 2 + .1, L - w / 2 - .1), y = ground(u) + rr(y0, y1), p = bare(u - w / 2, u + w / 2, y, y + h, .03); if (p !== null) return [u, y, p]; } return null; };
     if (L > 4 && r() < R * R * L / (lane ? 16 : 34) * tended) { const w = rr(2.3, 3.5), q = spot(w, w / 2, .3, .8); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('throw', 4), lum(q[0], q[1] + .5) < 80 ? FILL[0] : pick(FILL), rr(.75, 1), true, rr(-.04, .04)); }
-    for (let left = floor(L * R ** 1.6 * (lane ? .55 : .30) * tended + r() * .9), miss = 0; left > 0; left--) {
-      const w = rr(.55, miss ? 1 : 1.8), q = spot(w, w / 2, .7, 1.5); if (!q) { if (++miss > 3) break; continue; }
-      put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('tag', 16), paint(q[0], q[1] + .2), rr(.7, 1), true, rr(-.10, .10));
-      for (let m = floor(r() * 3); m > 0; m--) { const v = rr(.35, .9), u = q[0] + rr(-1, 1) * (w + v) * .55, y = q[1] + rr(-.35, .6), p = u - v / 2 > .1 && u + v / 2 < L - .1 ? bare(u - v / 2, u + v / 2, y, y + v / 2, .03) : null; if (p !== null) { put(u - v / 2, u + v / 2, y, y + v / 2, p, some('tag', 16), paint(u, y), rr(.6, 1), true, rr(-.12, .12)); left--; } }
+    for (let left = floor(L * R ** 1.6 * (lane ? .72 : .38) * tended + r() * .9), miss = 0; left > 0; left--) {
+      const w = miss ? rr(.3, .9) : size(), q = spot(w, w / 2, w < .6 ? 1.05 : max(.35, 1.1 - w * .4), w < .6 ? 1.6 : 1.5); if (!q) { if (++miss > 3) break; continue; }
+      put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('tag', 16), paint(q[0], q[1] + .2), r() < .4 ? rr(.22, .5) : rr(.7, 1), true, rr(-.10, .10)); // four in ten are old and bleached
+      for (let m = floor(r() * 4); m > 0; m--) { const v = size() * .7, u = q[0] + rr(-1, 1) * (w + v) * .45, y = q[1] + rr(-.3, .5), p = u - v / 2 > .1 && u + v / 2 < L - .1 ? bare(u - v / 2, u + v / 2, y, y + v / 2, .03) : null; if (p !== null) { put(u - v / 2, u + v / 2, y, y + v / 2, p, some('tag', 16), paint(u, y), rr(.6, 1), true, rr(-.12, .12)); left--; } }
     }
-    if (L > 5 && r() < R * .55 * tended) { const w = rr(1.4, 1.9), q = spot(w, w * .75, .7, 1.1); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w * .75, q[2], 'torn', TORN, rr(.6, .9), true); } // paper that was pasted and torn off again
+    if (L > 5 && r() < R * .55 * tended) { const w = rr(1.5, 1.75), q = spot(w, w * .75, .8, 1.15); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w * .75, q[2], 'torn', TORN, rr(.6, .9), true); } // paper that was pasted and torn off again
     // by doors: stickers at the height of the hand, dirt from hands, black heels and wheels at the bottom
     for (const o of W.openings) if (o.foot && o.w < 5.5) for (const s of [-1, 1]) {
       const u = s < 0 ? o.u0 - .3 : o.u1 + .3, y = o.y0; if (r() > .25 + .6 * R) continue;
@@ -499,6 +533,16 @@ MARKS();
       left -= l;
     }
     yield;
+    // under the things that stand about (clutter.js)
+    for (const [x, z, nx, nz, what, w] of window.Clutter && Clutter.spots || []) {
+      const at = (o, a = 0) => [x + nx * o + nz * a, z + nz * o - nx * a], n = [nx, nz];
+      if (what === 'wash') { lay(...at(1.1), ...n, 1.7, 2.0, 'wash', WET, .85); continue; }
+      if (what === 'wait') { turned(x, z, 1.4, r() < .5 ? 'litter2' : 'litter', PAPER, rr(.7, 1), CRISP); lay(x, z, ...n, 1.1, 1.1, 'splash', COFFEE, rr(.5, .9)); continue; }
+      if (what === 'fuel') { for (const a of [-1.5, 1.5]) turned(...at(a, rr(-.6, .6)), rr(1.6, 2.2), 'grease', OIL, rr(.6, .95), { yard: true }); lay(...at(1.5), nz, -nx, 4.6, 2.0, 'tyres', DIRT, .8, { yard: true }); continue; }
+      const wet = /kitchen|bakery|bulk|carts/.test(what); lay(...at(1.0), ...n, min(w, 2.6), 1.8, 'grease', OIL, wet ? rr(.6, .95) : rr(.25, .5)); if (wet) for (let i = 0; i < 2; i++) lay(...at(1.15, rr(-.4, .4) * w), ...n, .7, 2.0, 'foot', OIL, rr(.5, .9));
+      turned(...at(rr(.9, 1.4), rr(-.5, .5) * w), 1.5, 'litter2', PAPER, rr(.7, 1), CRISP);
+    }
+    yield;
     // children on South Park
     for (const [x, z, t] of [[84, -149.6, .4], [122, -151, 0], [170, -150.5, .3], [150, -166.5, 2.9]]) lay(x, z, cos(t), sin(t), 3.4, 1.7, 'chalk', pick([[[250, 226, 236], PAPER[0]], [[226, 240, 252], PAPER[0]], [[250, 244, 200], PAPER[0]]]), .8, CRISP);
     delete Buildings.doors;
@@ -508,18 +552,21 @@ MARKS();
   Lived.material = map => {
     const m = new pc.ShaderMaterial({ uniqueName: 'marks', attributes: { aPosition: pc.SEMANTIC_POSITION, aSecond: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aFirst: pc.SEMANTIC_COLOR },
       vertexGLSL: `attribute vec3 aPosition; attribute vec3 aSecond; attribute vec2 aUv; attribute vec4 aFirst; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec2 mk_far;
-        varying vec2 vU; varying vec3 vA; varying vec3 vB; varying vec2 vK; varying vec2 vP;
+        varying vec2 vU; varying vec3 vA; varying vec3 vB; varying vec2 vK; varying vec2 vP; varying vec2 vR;
         void main(void) {
           float a = floor(aFirst.a * 255.0 + 0.5), crisp = step(127.5, a);
-          vU = aUv; vA = aFirst.rgb * 2.0; vB = aSecond * 2.0; vP = vec2(aPosition.x + aPosition.z * 0.73, aPosition.y * 1.3 + aPosition.z * 0.51);
+          vec2 q = floor(aUv / vec2(4096.0, 2048.0)); vU = (aUv - q * vec2(4096.0, 2048.0)) / vec2(2048.0, 1024.0); vR = vec2(q.x, q.y / 64.0); vA = aFirst.rgb * 2.0; vB = aSecond * 2.0; vP = vec2(aPosition.x + aPosition.z * 0.73, aPosition.y * 1.3 + aPosition.z * 0.51);
           vK = vec2((a - crisp * 128.0) / 127.0 * clamp((mk_far.y - distance(aPosition, view_position)) / (mk_far.y - mk_far.x), 0.0, 1.0), crisp);
           gl_Position = matrix_viewProjection * vec4(aPosition, 1.0);
         }`,
-      fragmentGLSL: `uniform sampler2D mk_map; uniform sampler2D gd_noise; varying vec2 vU; varying vec3 vA; varying vec3 vB; varying vec2 vK; varying vec2 vP;
+      fragmentGLSL: `uniform sampler2D mk_map; uniform sampler2D gd_noise; varying vec2 vU; varying vec3 vA; varying vec3 vB; varying vec2 vK; varying vec2 vP; varying vec2 vR;
         void main(void) {
           vec2 m = texture2D(mk_map, vU).rg, e = fwidth(vU) * vec2(2048.0, 1024.0); float a = m.r, t = clamp(m.g / max(a, 0.02), 0.0, 1.0), n = texture2D(gd_noise, vP * 1.7).b * 0.6 + texture2D(gd_noise, vP * 0.31).r * 0.4;
           float zoom = clamp(1.0 / max(max(e.x, e.y), 0.05), 1.0, 7.0); // points of the picture that one pixel covers: from close by, paint and paper keep their edges
           a = mix(a * (0.72 + 0.56 * n), clamp((a - 0.5) * zoom + 0.5, 0.0, 1.0) * (1.0 - 0.75 * smoothstep(0.60, 0.72, n)), vK.y);
+          if (vR.x > 0.5) { // paint misses the joints of a brick wall and the shaded underside of every slat
+            float f = fract(vR.y), fw = fwidth(vR.y), groove = smoothstep(0.70 - fw, 0.76 + fw, f) * (1.0 - smoothstep(0.97, 1.0, f)); a *= 1.0 - (vR.x > 1.5 ? 0.55 : 0.70) * mix(groove, 0.24, smoothstep(0.25, 0.7, fw));
+          }
           gl_FragColor = vec4(mix(vec3(1.0), mix(vA, vB, t), min(a, 1.0) * vK.x) * 0.5, 1.0);
         }` });
     m.name = 'marks'; m.blendType = pc.BLEND_MULTIPLICATIVE2X; m.depthWrite = false; m.depthBias = -4; m.slopeDepthBias = -4; m.setParameter('mk_far', FAR); m.setParameter('mk_map', map); m.update();
