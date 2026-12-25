@@ -249,7 +249,7 @@ const Smoke = {}; window.Smoke = Smoke;
     let q = null, least = 34; for (const v of window.Clutter && Clutter.vents || []) { const d = Math.hypot(v[0] - eye.x, v[2] - eye.z); if (d < least) { least = d; q = v; } }
     if (!q || (breath += dt * 7 * Smoke.level) < 1) return;
     breath = 0; const thin = Math.min(1, (34 - least) / 8), out = .5 + rand() * .4;
-    puff(q[0] + (rand() - .5) * .16, q[1] + rand() * .1, q[2] + (rand() - .5) * .16, q[3] * out, .25 + rand() * .3, q[4] * out, 1.7 + rand() * 1.3, .10 + rand() * .05, .012 * thin * (.6 + rand() * .8) / Smoke.level, .9, .11 + rand() * .06, 1);
+    puff(q[0] + (rand() - .5) * .16, q[1] + rand() * .1, q[2] + (rand() - .5) * .16, q[3] * out, .25 + rand() * .3, q[4] * out, 1.7 + rand() * 1.3, .10 + rand() * .05, .020 * thin * (.6 + rand() * .8) / Smoke.level, .9, .11 + rand() * .06, 1);
   }
 
   // ---------- one step

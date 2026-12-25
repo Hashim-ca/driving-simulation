@@ -137,7 +137,7 @@ const Walls = {}; window.Walls = Walls;
     const road = new Array(256 * CN).fill(null), ways = d.lanes.map(L => L.slice(2)), main = ways.length; for (const [, L] of d.names) ways.push(...L); // the lanes traffic uses, and every alley
     for (const [w, L] of ways.entries()) for (let i = 0; i + 3 < L.length; i += 2) { const a = [L[i] / 100, L[i + 1] / 100], b = [L[i + 2] / 100, L[i + 3] / 100], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 5)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, c = square(x, z); if (c >= 0) (road[c] || (road[c] = [])).push([x, z, w < main ? 1 : 0]); } }
     const seen = (G, L) => { let best = 99; G.low = true; for (let u = Math.min(3, L / 2); u < L; u += 7) { const x = G.x + G.tx * u, z = G.z + G.tz * u; const mid = square(x, z); if (mid >= 0) for (let i = -5; i < 6; i++) for (let j = -5; j < 6; j++) { const l8 = road[mid + i * CN + j]; if (l8) for (let e = 0; e < l8.length; e++) { const p = l8[e], ax = p[0] - x, az = p[1] - z, o = ax * G.nx + az * G.nz, l = Math.hypot(ax, az); if (o > 1.5 && l < 36 && o > l * .25) { if (l < best) best = l; if (p[2] && l <= 32) G.low = false; } } } } return best; };
-    for (const q of Buildings.list) { if (q.drop || q.gone || /^(tent|open|fuel|cal|park)$/.test(q.special || '')) continue; for (const e of q.b[8]) { const G = new Buildings.Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (G.L < 1.5) continue; const n = seen(G, G.L); if (n > 32) continue; G.q = q; G.near = n < 17 ? 0 : n < 26 ? 1 : 2; if (e[4] !== 2 && G.near === 0) G.near = 1; G.top = q.top; G.k = e[4]; G.T = []; list.push(G); for (let u = 0; ; u += 4) { const v = Math.min(u, G.L), x = G.x + G.tx * v, z = G.z + G.tz * v; for (const [a, b] of [[0, 0], [G.nx, G.nz]]) { const k = square(x + a * 2, z + b * 2); if (k < 0) continue; const l = cells[k] || (cells[k] = []); if (!l.includes(G)) l.push(G); } if (v === G.L) break; } } } yield;
+    for (const q of Buildings.list) { if (q.drop || q.gone || /^(tent|open|fuel|cal|park)$/.test(q.special || '')) continue; for (const e of q.b[8]) { const G = new Buildings.Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (G.L < 1.5) continue; const n = seen(G, G.L); if (n > (G.low ? 13 : 32)) continue; /* of the walls that only an alley sees, those that stand on it */ G.q = q; G.near = n < 17 ? 0 : n < 26 ? 1 : 2; if (e[4] !== 2 && G.near === 0) G.near = 1; G.top = q.top; G.k = e[4]; G.T = []; list.push(G); for (let u = 0; ; u += 4) { const v = Math.min(u, G.L), x = G.x + G.tx * v, z = G.z + G.tz * v; for (const [a, b] of [[0, 0], [G.nx, G.nz]]) { const k = square(x + a * 2, z + b * 2); if (k < 0) continue; const l = cells[k] || (cells[k] = []); if (!l.includes(G)) l.push(G); } if (v === G.L) break; } } } yield;
     // every triangle that stands on, in or before one of these walls
     const all = [...bufs].filter(([k]) => !/^(road|walk|paint|grass|leaf|wire|wear|roof|fine)/.test(k)).map(([k, b]) => [k.split('|')[0], b]); for (const b of [window.Tech && Tech.buf, window.Posters && Posters.buf, window.Art && Art.buf, window.Ads && Ads.buf, window.Ads && Ads.bufR, window.Lots && Lots.sg, window.Lots && Lots.dc]) if (b) all.push(['sign', b]);
     const four = () => 4, KIND = n => /^f_.*_blank$/.test(n) ? () => 1 : /^(f_|groundb?$)/.test(n) ? () => 2 : n === 'plain' ? (i, c) => (c >>> 24) < 200 ? 3 : 1 : n === 'hero' ? (i, c, S) => { const u = S.t[i * 2], v = S.t[i * 2 + 1]; return u < .5 && v > .344 && v < .594 ? 1 : 3; } : four; let since = performance.now();
@@ -150,11 +150,20 @@ const Walls = {}; window.Walls = Walls;
   // picture, 3 glass, 4 something else], or null where nothing is drawn within half a metre of the line, or something else is drawn before it
   Walls.seen = () => todo ? todo.list : [];
   Walls.stands = (G, u, y) => {
-    let best = null; const X = G.x + G.tx * u, Z = G.z + G.tz * u;
-    for (let i = 0; i < G.T.length; i += 2) {
-      const S = G.T[i], t = G.T[i + 1], p = S.P, q = [0, 1, 2].map(e => { const k = (t + e) * 3, x = p[k] - X, z = p[k + 2] - Z; return [x * G.tx + z * G.tz, p[k + 1] - y, x * G.nx + z * G.nz]; }), [a, b, c] = q, D = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
-      if (Math.abs(D) < 1e-6) continue; const v = (-a[0] * (c[1] - a[1]) + (c[0] - a[0]) * a[1]) / D, w = (-(b[0] - a[0]) * a[1] + a[0] * (b[1] - a[1])) / D; if (v < 0 || w < 0 || v + w > 1) continue;
-      const o = a[2] + (b[2] - a[2]) * v + (c[2] - a[2]) * w; if (o >= .5) return null; if (o > -.5 && (!best || o > best[0])) best = [o, S.kind(t, S.C[t], S)];
+    if (!G.near3) { // once a wall: its triangles near the ground, in the wall's own frame, with their extent and what they are
+      const Q = G.near3 = [], top = G.ground(G.L / 2) + 5;
+      for (let i = 0; i < G.T.length; i += 2) {
+        const S = G.T[i], t = G.T[i + 1], p = S.P, k = t * 3; if (Math.min(p[k + 1], p[k + 4], p[k + 7]) > top) continue;
+        const q = new Float64Array(13); for (let e = 0; e < 3; e++) { const x = p[k + e * 3] - G.x, z = p[k + e * 3 + 2] - G.z; q[e * 3] = x * G.tx + z * G.tz; q[e * 3 + 1] = p[k + e * 3 + 1]; q[e * 3 + 2] = x * G.nx + z * G.nz; }
+        q[9] = Math.min(q[0], q[3], q[6]); q[10] = Math.max(q[0], q[3], q[6]); q[11] = Math.max(q[1], q[4], q[7]); q[12] = S.kind(t, S.C[t], S); Q.push(q);
+      }
+    }
+    let best = null;
+    for (const q of G.near3) {
+      if (u < q[9] || u > q[10] || y > q[11]) continue;
+      const du = q[3] - q[0], dy = q[4] - q[1], eu = q[6] - q[0], ey = q[7] - q[1], D = du * ey - eu * dy, a = u - q[0], b = y - q[1]; if (Math.abs(D) < 1e-6) continue;
+      const v = (a * ey - eu * b) / D, w = (du * b - a * dy) / D; if (v < 0 || w < 0 || v + w > 1) continue;
+      const o = q[2] + (q[5] - q[2]) * v + (q[8] - q[2]) * w; if (o >= .5) return null; if (o > -.5 && (!best || o > best[0])) best = [o, q[12]];
     }
     return best;
   };
@@ -162,7 +171,7 @@ const Walls = {}; window.Walls = Walls;
     if (!todo) return; const { kit, list, facts } = todo, S = Walls.stats, t0 = performance.now(); let since = t0; todo = null; K = kit;
     for (const G of list) {
       if (G.T.length < 4) continue; F = G; g0 = Math.max(F.ground(0), F.ground(F.L)); const low = Math.min(F.ground(0), F.ground(F.L), F.ground(F.L / 2)); yb = low - .3; const e = K.H; void e; const f = facts[G.q.id] ? Object.assign({ }, facts[G.q.id], G.q.wf) : G.q.wf || {}; G.q.wf = f; r = stream(G.x * 3.7 + G.z * 9.1 + G.L); { const m = new Map(); for (let i = 0; i < G.T.length; i += 2) { const n = G.T[i].n; if (/^f_|^ground/.test(n)) m.set(n, (m.get(n) || 0) + 1); } let b = 0; F.skin = 'plain'; for (const [n, v] of m) if (v > b) { b = v; F.skin = n; } }
-      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (/^f_|^ground|^plain|^hero/.test(s.n)) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + (G.low ? 6 : HIGH))); /* a wall that only an alley sees is looked at as far as one sees it there */ const O = dress(G.q, f, G.near); if (window.Lived) marks(G, O, Math.min(F.top, yb + ny * CE)); S.faces++; S.tris += out; G.T = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
+      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (/^f_|^ground|^plain|^hero/.test(s.n)) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + (G.low ? 6 : HIGH))); /* a wall that only an alley sees is looked at as far as one sees it there */ const O = dress(G.q, f, G.near); if (window.Lived) marks(G, O, Math.min(F.top, yb + ny * CE)); S.faces++; S.tris += out; G.T = G.near3 = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
     }
     S.ms = Math.round(performance.now() - t0); D = new Float32Array(0); M = cov = mark = new Uint8Array(0); C = new Uint32Array(0); Q = new Int32Array(0); VU = VY = doors = null;
   };

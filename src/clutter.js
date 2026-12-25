@@ -18,7 +18,7 @@ const Clutter = {}; window.Clutter = Clutter;
     const B = kit.buf('cloth', x, z), base = B.p.length / 3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, p = at(u, v), a = at(Math.min(1, u + .01), v), b = at(Math.max(0, u - .01), v), c = at(u, Math.min(1, v + .01)), e = at(u, Math.max(0, v - .01)), s = a.map((q, k) => q - b[k]), t = c.map((q, k) => q - e[k]);
-      const n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], l = hypot(...n) || 1, col = colour(u, v);
+      const n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], m = hypot(...n), l = m > 1e-9 ? m : 1, col = colour(u, v); if (m <= 1e-9) n[1] = 1; // where all corners meet
       B.v(p[0], p[1], p[2], n[0] / l, n[1] / l, n[2] / l, 0, 0, [col[0], col[1], col[2], 255 - round(loose(u, v) * 200)]);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = base + j * (nu + 1) + i; B.i.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1); }
@@ -28,8 +28,11 @@ const Clutter = {}; window.Clutter = Clutter;
     m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; const c = m.shaderChunks.glsl;
     c.set('litUserDeclarationVS', 'uniform vec4 pl_wind;');
     c.set('litUserMainEndVS', `
+      #ifdef VERTEX_COLOR
       { float f = (1.0 - vertex_color.a) * 1.275; if (f > 0.0) { vec3 p = vPositionW; float t = pl_wind.w, k = dot(p, vec3(1.9, 1.1, 1.6)), gust = 0.55 + 0.45 * sin(t * 0.7 + p.x * 0.05);
-        vec2 w = normalize(pl_wind.xy + vec2(0.0001)); float s = (sin(t * 5.1 + k * 1.7) * 0.6 + sin(t * 8.3 - k * 2.9) * 0.3 + 0.35) * gust; vPositionW += vec3(w.x, 0.0, w.y) * s * f * 0.16 + vec3(0.0, sin(t * 6.7 + k * 2.1) * 0.03 * f * gust, 0.0); gl_Position = matrix_viewProjection * vec4(vPositionW, 1.0); } }`);
+        vec2 w = normalize(pl_wind.xy + vec2(0.0001)); float s = (sin(t * 5.1 + k * 1.7) * 0.6 + sin(t * 8.3 - k * 2.9) * 0.3 + 0.35) * gust; vPositionW += vec3(w.x, 0.0, w.y) * s * f * 0.16 + vec3(0.0, sin(t * 6.7 + k * 2.1) * 0.03 * f * gust, 0.0); gl_Position = matrix_viewProjection * vec4(vPositionW, 1.0); } }
+      #endif
+`);
     m.shaderChunksVersion = '2.24';
   });
 }
@@ -181,7 +184,7 @@ if (window.Detail) {
       if (T.box) { const [w, h, b, k] = T.box, q = P(a, o + k), c = T.c === 'tint' ? shade(tint, .85) : T.c; box(buf('plain', x, z), q[0], y, q[1], w, h, b, P.yaw, c, shade(c, 1.1)); }
       const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
     };
-    const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: cast }; };
+    const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: cast.map((_, i) => cast[(i + spots.length) % cast.length]) }; }; // not the same person at every door
     // a tarpaulin over a stack: flat on top, its skirt flaps
     let tarps = 0; const tarp = (P, a) => {
       const c = tarps % 4 < 2 ? [38, 84, 148] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .72, W = 1.36, D = 1.14; add('tarp');
@@ -237,7 +240,7 @@ if (window.Detail) {
     // ---------- somebody washes a shop window: where people care for their street, so on the better ones
     { let n = 0; for (const s of shops) {
       if (n >= 4 || s.w < 4.5 || s.status || !/^(cafe|office|tech|gallery|salon|bank|shop)$/.test(s.kind) || !inPlay(s.x, s.z) || Lived.rough(s.x, s.z) > .5 || spots.some(q => q[4] === 'wash' && hypot(q[0] - s.x, q[1] - s.z) < 170)) continue;
-      const P = Object.assign((a, o) => [s.x + s.nz * a + s.nx * o, s.z - s.nx * a + s.nz * o], { x: s.x, z: s.z, nx: s.nx, nz: s.nz, tx: s.nz, tz: -s.nx, yaw: atan2(s.nx, s.nz) }), e = s.w / 2 - 1; if (e < 1.4) continue;
+      const P = Object.assign((a, o) => [s.x + s.nz * a + s.nx * o, s.z - s.nx * a + s.nz * o], { x: s.x, z: s.z, nx: s.nx, nz: s.nz, tx: s.nz, tz: -s.nx, yaw: atan2(s.nx, s.nz) }), e = s.w / 2 - 1.5; if (e < .7) continue;
       const ok = (a, o, m) => { const [x, z] = P(a, o); let q = City.surf(x, z) === 1 && !Street.inBld(x, z); City.nearPosts(x, z, p => { if (hypot(p[0] - x, p[1] - z) < p[2] + m) q = false; }); return q && !(Life.scenes || []).some(S => S.parts.some(p => hypot(p.x - x, p.z - z) < .7)); };
       const g = Street.kerbAt(...P(e, 1), 0); if (!ok(e, .55, .3) || !ok(e - .7, .7, .3) || !g || g.d < 1.9) continue;
       Life.scenes.push({ x: s.x, z: s.z, need: 1, parts: [who(P, e, .55, 0, -1, 'reach', [6, 8, 9, 11])] }); const [x, z] = P(e - .75, .75); City.stand('pail', x, City.ground(x, z), z, r() * 6); addPost(x, z, .17); Life.shade.push([x, z, 0, .16, .16]); spots.push([s.x + s.nz * e, s.z - s.nx * e, s.nx, s.nz, 'wash', 2]); n++; add('window washers');
@@ -262,7 +265,7 @@ if (window.Detail) {
       if (F.L < 3) continue; yield;
       for (let u = 1.2 + r() * 2; u < F.L - 1; u += rr(1.4, 2.6)) {
         let P = frame(F, u); if (!inPlay(P.x, P.z)) continue; const R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), B = Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2); if (R < .42 || City.surf(P.x + P.nx, P.z + P.nz) !== 1) continue;
-        const lane = B < .4, gap = lane ? 14 + 18 * hash(P.x) : 38 + 44 * (1 - R); if (near(P.x, P.z, gap)) continue; const out = solid(F, u, 2.2); if (out === null) continue; P = frame(F, u, out);
+        const lane = B < .4, gap = lane ? 14 + 18 * hash(P.x) : 38 + 44 * (1 - R); if (near(P.x, P.z, gap) || !free(P, 1.6, .5)) continue; const out = solid(F, u, 2.2); if (out === null) continue; P = frame(F, u, out);
         const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'works', 'carts', 'spilt'] : ['moving', 'carts', 'parcels', 'flat', 'spilt'];
         let w = 0; for (let i = 0; i < 5 && !w; i++) { const name = names[(turn + i) % names.length], most = lane ? 5.4 : 3.6; if (spots.some(s => s[4] === name && hypot(s[0] - P.x, s[1] - P.z) < (name === 'spilt' ? 150 : 52))) continue; /* no two alike in one view */ w = solid(F, u, most) !== null && group(P, name, most) || group(P, name, 2.4); } if (!w) continue; turn++; done.push([P.x, P.z]); u += w; if (/kitchen|bakery/.test(spots[spots.length - 1][4])) { const [x, z] = P(rr(-1, 1), .12); vents.push([x, City.ground(x, z) + 2.7, z, P.nx, P.nz]); }
         // now and then somebody is there: on the phone outside, or at the boxes
