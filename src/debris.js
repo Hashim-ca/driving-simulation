@@ -114,7 +114,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
       vec3 n = normalize(vN), v = normalize(vV), h = normalize(v + sky_L); float glass = step(vK.w, 1.5), plastic = step(2.5, vK.w) * step(vK.w, 3.5), nl = max(dot(n, sky_L), 0.0), nv = max(dot(n, v), 0.0), rim = pow(1.0 - nv, 4.0);
       vec3 c = vK.rgb * (vSun * (nl * 0.90 + glass * 0.30 * max(dot(-n, sky_L), 0.0)) + vLight); // light goes through glass and comes out on the other side
       float s = pow(max(dot(n, h), 0.0), glass > 0.5 ? 90.0 : 24.0); c += vSun * s * (glass * 7.0 + plastic * 0.5 + 0.06) * step(0.001, nl) + vLight * rim * (glass * 0.9 + plastic * 0.30);
-      float a = mix(1.0, clamp(0.34 + 0.55 * rim + s * 2.0, 0.0, 1.0), glass); // glass lets the road through, but not its glints
+      float a = mix(1.0, clamp((vK.w < 0.5 ? 0.80 : 0.34) + 0.55 * rim + s * 2.0, 0.0, 1.0), glass); // glass lets the road through, but not its glints
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)) * a, a);
     }`;
   // a lump with twelve faces: a box whose corners have been knocked about, so that every piece shows another outline from every side
@@ -194,20 +194,27 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     shower(D, strip ? 1 : 5, RUBBER, e.x, .10, e.z, .1, .1, out, .3, strip ? 1.5 : 3, () => { const r = strip ? between(.02, .07) : between(.006, .016); return [r, .004, r * between(.25, .6)]; }, COLOUR.rubber, -1, .5);
     if (!strip && window.Smoke && Smoke.dirt) for (let i = 0; i < 7; i++) Smoke.dirt(p[0], p[1], p[2], (A.vx || 0) * .3 + (rand() - .5) * 2.4, .2 + rand() * .6, (A.vz || 0) * .3 + (rand() - .5) * 2.4);
   }
-  function sparks(D, e) { // steel on asphalt: low, backwards against the car, and out to the sides
-    if (!D.at.set || !window.Smoke || !Smoke.spark) return; const A = D.at, p = where(D, e.x, .025, e.z), v = hypot(A.vx, A.vz); if (v < 2.5) return;
-    for (let i = Math.round(2 + min(9, v * .45)); i > 0; i--) { const k = between(.25, .85); Smoke.spark(p[0], p[1], p[2], A.vx * k + (rand() - .5) * 2.4, .4 + rand() * rand() * 2.4, A.vz * k + (rand() - .5) * 2.4, p[1] - .02); }
+  // steel on asphalt: low, backwards against the car, and out to the sides. n: how many just now
+  function sparks(D, x, z, n) {
+    const A = D.at, p = where(D, x, .025, z);
+    for (; n > 0; n--) { const k = between(.15, .85); Smoke.spark(p[0], p[1], p[2], A.vx * k + (rand() - .5) * 3, .3 + rand() * rand() * 3, A.vz * k + (rand() - .5) * 3, p[1] - .02); }
   }
-  function drag(D, e) { // the end that hangs writes a line on the road; plastic leaves a dull one, the exhaust a bright one
-    if (!D.at.set || !window.Smoke || !Smoke.line) return; const o = debt(D), p = where(D, e.x, 0, e.z), k = e.part, L = o.lines.get(k) || o.lines.set(k, Smoke.pen()).get(k), steel = PARTS()[k] === 'exhaust';
-    Smoke.line(L, p[0], p[2], steel ? .012 : .045, 3, steel ? .62 : .34, 2.5);
+  // what touches the road all the time, read off the state of the wreck: a bare rim, an exhaust that hangs, the end of a bumper. Metal throws sparks and leaves a bright line, plastic a dull one
+  function rubs(dt, D, o) {
+    const s = D.shape, v = hypot(D.at.vx || 0, D.at.vz || 0), P = Damage.P; if (v < .6) return;
+    const line = (k, x, z, half, much) => { const L = o.lines.get(k) || o.lines.set(k, Smoke.pen()).get(k), p = where(D, x, 0, z); if (hypot(p[0] - L.x, p[2] - L.z) > .30 || !L.on) Smoke.line(L, p[0], p[2], half, 3, much, 3); };
+    let steel = 0, sx = 0, sz = 0;
+    for (let i = 0; i < 4; i++) if (D.wheel[i].shred >= 1) { const x = (i & 1 ? 1 : -1) * s.w * .86, z = i < 2 ? s.fa : s.ra; line(i, x, z, .05, .55); steel++; if (rand() * steel < 1) { sx = x; sz = z; } }
+    if (D.part[P.exhaust] === 2) { line(10, .3, s.l, .012, .6); steel++; if (rand() * steel < 1) { sx = .3; sz = s.l; } }
+    for (const [k, i, z] of [[11, P.bumperF, -s.l], [12, P.bumperR, s.l]]) if (D.part[i] === 2) line(k, s.w * .8 * (D.lean[i] || .5), z, .045, .34);
+    if (steel && v > 2.5 && (o.sparks += dt * min(170, v * 13) * steel) > 1) { const n = floor(o.sparks); o.sparks -= n; sparks(D, sx, sz, min(n, 8)); }
   }
   function splash(D, e) { // the first gush, before it runs quietly
     if (!D.at.set || !window.Smoke || !Smoke.blot || !(D.leak.water > 0)) return; const s = D.shape, L = D.leak, back = L.z > 0 ? 1 : -1, much = min(1, L.water * 33);
     for (let i = Math.round(3 + 8 * much); i > 0; i--) { const f = rand() * rand(), p = where(D, L.x + (rand() - .5) * .9, 0, back * s.l * (.9 + .35 * f)); Smoke.blot(p[0], p[2], between(.02, .10) * (1.1 - f), 5, between(.6, .95)); }
   }
-  function debt(D) { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), water: 0, oil: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], paint: undefined }); return o; }
-  const DO = { crunch, glass, drop, burst, spark: sparks, drag, steam: splash };
+  function debt(D) { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), sparks: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], paint: undefined }); return o; }
+  const DO = { crunch, glass, drop, burst, steam: splash };
   Debris.tell = (kind, D, e) => {
     if (D && e.what !== 'part') { debt(D); if (D.at.set && hypot(D.at.x - eye_.x, D.at.z - eye_.z) < 90 && DO[kind]) DO[kind](D, e); }
     if (Debris.hear) { if (e.what === 'part') Debris.hear(kind, D, e, e.x, e.z); else if (D.at.set) { const p = where(D, e.x, e.y, e.z); Debris.hear(kind, D, e, p[0], p[2]); } }
@@ -242,7 +249,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   Debris.step = (dt, car, body, eye) => {
     if (!dt) return; mine_ = car; eye_.x = eye.x; eye_.z = eye.z; if (window.Damage && Damage.on !== Debris.tell) Damage.on = Debris.tell; if (car.D && car.D.whole && broken.has(car.D)) broken.delete(car.D); // mended
     const ground = car.w.ground; if (moving) fly(dt, ground); if (count > moving) swept(car, ground);
-    let mine = 0; for (const [D, o] of broken) { if (D.whole || !D.at.set || hypot(D.at.x - eye.x, D.at.z - eye.z) > 160) { broken.delete(D); continue; } if (window.Smoke && Smoke.blot) leaks(dt, D, o); if (D === car.D) mine = o.steaming; }
+    let mine = 0; for (const [D, o] of broken) { if (D.whole || !D.at.set || hypot(D.at.x - eye.x, D.at.z - eye.z) > 160) { broken.delete(D); continue; } if (window.Smoke && Smoke.blot) { leaks(dt, D, o); rubs(dt, D, o); } if (D === car.D) mine = o.steaming; }
     if (window.Smoke) Smoke.boil = mine; // the hiss, for the sound
     if (changed || count !== whole) { whole = count; draw(); }
   };

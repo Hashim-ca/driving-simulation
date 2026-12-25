@@ -418,11 +418,12 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     else if (kind === 'drop') { const n = Damage.PARTS[e.part] || '', big = /^(bumper|bonnet|lid|door|spoiler|exhaust|wing)/.test(n); if (spaced(big ? 'big' : 'bits', .12)) shot(big ? 'tumble' : pickOf('bits', 2), P(big ? .42 : .24, { at: o.d / 340 + (big ? .14 : .10), rate: (big ? .9 : 1) + Math.random() * .2 })); }
     else if (kind === 'burst') { if (e.much > .2 && spaced('burst', .1)) shot('blowout', P(.80, { keep: 1 })); else if (spaced('strip', .15)) shot(pickOf('slap', 3), P(.30, { rate: .8 })); }
     else if (kind === 'crunch' && e.what === 'part' && spaced('over', .1)) { shot('clack', P(.30)); shot(pickOf('bits', 2), P(.12)); } // a wheel over something that lay there
-    else if (kind === 'drag') { K_.drag = .30; K_.dragV = Math.abs(e.slide); K_.steel = Damage.PARTS[e.part] === 'exhaust' ? 1 : 0; K_.dragX = x; K_.dragZ = z; }
+    else if (kind === 'drag') { K_.drag = .30; K_.dragV = Math.abs(e.slide); K_.steel = Damage.PARTS[e.part] === 'exhaust' ? 1 : 0; K_.dragX = x; K_.dragZ = z; } // other people's; the player's own is read off its state
   }
   function ailing(dt, car, state) {
     const n = N, D = car && car.D, on = !!D && !D.whole && state !== 'menu', In = E.inside ? .75 : 1, v = car ? Math.abs(car.speed) : 0; if (typeof Debris !== 'undefined' && Debris.hear !== hear) Debris.hear = hear;
     // what hangs down and is dragged: plastic hums and scrapes low, steel sings
+    if (on && v > .5) { const Q = Damage.P, tail = D.part[Q.exhaust] === 2; if (tail || D.part[Q.bumperF] === 2 || D.part[Q.bumperR] === 2) { K_.drag = .1; K_.dragV = v; K_.steel = tail ? 1 : 0; const f = D.part[Q.bumperF] === 2 && !tail ? 2 : -2; K_.dragX = car.p[0] - Math.sin(car.yaw) * f; K_.dragZ = car.p[2] - Math.cos(car.yaw) * f; } }
     K_.drag -= dt; const d = K_.drag > 0 ? mix(K_.dragV, .5, 14) : 0; let near = 0; if (d) { const o = place(K_.dragX, K_.dragZ); near = 6 / Math.max(6, o.d); if (n.drP.pan) set(n.drP.pan, o.pan, .05); }
     n.drag.set(d ? near * In * (K_.steel ? .10 : .30) * Math.pow(d, .6) : 0, .55 + .5 * d, .05); n.dragS.set(d && K_.steel ? near * In * .26 * Math.pow(d, .7) : 0, .9 + .3 * d, .05);
     if (!on) { n.rim.set(0, 1, .05); n.rod.set(0, 1, .05); K_.miss = -1; K_.open = 0; return; }
