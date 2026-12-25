@@ -147,14 +147,14 @@ const Walls = {}; window.Walls = Walls;
     S.sort = Math.round(performance.now() - t0); todo = { kit, list, facts };
   };
   // for clutter.js, between the two halves: the walls that can be seen from a street, and where one of them really stands at (u, y): [how far out from its line, what is there: 1 bare wall, 2 wall in a
-  // picture, 3 glass, 4 something else], or null where nothing is drawn within half a metre of the line
+  // picture, 3 glass, 4 something else], or null where nothing is drawn within half a metre of the line, or something else is drawn before it
   Walls.seen = () => todo ? todo.list : [];
   Walls.stands = (G, u, y) => {
     let best = null; const X = G.x + G.tx * u, Z = G.z + G.tz * u;
     for (let i = 0; i < G.T.length; i += 2) {
       const S = G.T[i], t = G.T[i + 1], p = S.P, q = [0, 1, 2].map(e => { const k = (t + e) * 3, x = p[k] - X, z = p[k + 2] - Z; return [x * G.tx + z * G.tz, p[k + 1] - y, x * G.nx + z * G.nz]; }), [a, b, c] = q, D = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
       if (Math.abs(D) < 1e-6) continue; const v = (-a[0] * (c[1] - a[1]) + (c[0] - a[0]) * a[1]) / D, w = (-(b[0] - a[0]) * a[1] + a[0] * (b[1] - a[1])) / D; if (v < 0 || w < 0 || v + w > 1) continue;
-      const o = a[2] + (b[2] - a[2]) * v + (c[2] - a[2]) * w; if (Math.abs(o) < .5 && (!best || o > best[0])) best = [o, S.kind(t, S.C[t], S)];
+      const o = a[2] + (b[2] - a[2]) * v + (c[2] - a[2]) * w; if (o >= .5) return null; if (o > -.5 && (!best || o > best[0])) best = [o, S.kind(t, S.C[t], S)];
     }
     return best;
   };

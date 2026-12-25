@@ -48,7 +48,7 @@ const City = {};
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
-  const BARE = /^(plain|fine|two|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
+  const BARE = /^(plain|fine|two|cloth|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
   let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
     const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
@@ -279,7 +279,7 @@ const City = {};
       const w = mats.wire = new pc.ShaderMaterial({ uniqueName: 'overheadWire', attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR },
         vertexGLSL: 'attribute vec3 aPosition; attribute vec3 aNormal; attribute vec4 aCol; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float w_px; varying vec4 vC; void main(void) { float d = distance(aPosition, view_position), r = 0.009, k = max(r, 0.55 * w_px * d); vC = vec4(aCol.rgb * aCol.rgb * 0.7, r / k * smoothstep(0.7, 3.5, d)); /* one that passes close by the camera would be a black beam across the picture */ gl_Position = matrix_viewProjection * vec4(aPosition + normalize(aNormal) * (k - r), 1.0); }',
         fragmentGLSL: '#include "gammaPS"\nvarying vec4 vC; void main(void) { gl_FragColor = vec4(gammaCorrectOutput(vC.rgb), vC.a); }' }); w.blendType = pc.BLEND_NORMAL; w.depthWrite = false; w.setParameter('w_px', .0014); w.update(); }
-    yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; });
+    yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture

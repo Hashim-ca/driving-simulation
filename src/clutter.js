@@ -10,6 +10,30 @@
 // What is typical where, and what is only assumed: docs/lived_street.md.
 const Clutter = {}; window.Clutter = Clutter;
 
+// ====================================================================== cloth that moves: flags, tarpaulins, the net of a scaffold. All of it is one material of the city, 'cloth'
+{
+  const { hypot, round } = Math;
+  // a sheet of nu by nv pieces. at(i, j): a corner, i and j from 0 to 1; colour(i, j); loose(i, j): how freely it moves there, 0 = held fast
+  Clutter.sheet = (kit, x, z, nu, nv, at, colour, loose) => {
+    const B = kit.buf('cloth', x, z), base = B.p.length / 3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, p = at(u, v), a = at(Math.min(1, u + .01), v), b = at(Math.max(0, u - .01), v), c = at(u, Math.min(1, v + .01)), e = at(u, Math.max(0, v - .01)), s = a.map((q, k) => q - b[k]), t = c.map((q, k) => q - e[k]);
+      const n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], l = hypot(...n) || 1, col = colour(u, v);
+      B.v(p[0], p[1], p[2], n[0] / l, n[1] / l, n[2] / l, 0, 0, [col[0], col[1], col[2], 255 - round(loose(u, v) * 200)]);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = base + j * (nu + 1) + i; B.i.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1); }
+  };
+  // The alpha of a corner says how freely it moves: 255 not at all. The wind is that of the trees (plants.js)
+  Clutter.cloth = std => std(m => {
+    m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; const c = m.shaderChunks.glsl;
+    c.set('litUserDeclarationVS', 'uniform vec4 pl_wind;');
+    c.set('litUserMainEndVS', `
+      { float f = (1.0 - vertex_color.a) * 1.275; if (f > 0.0) { vec3 p = vPositionW; float t = pl_wind.w, k = dot(p, vec3(1.9, 1.1, 1.6)), gust = 0.55 + 0.45 * sin(t * 0.7 + p.x * 0.05);
+        vec2 w = normalize(pl_wind.xy + vec2(0.0001)); float s = (sin(t * 5.1 + k * 1.7) * 0.6 + sin(t * 8.3 - k * 2.9) * 0.3 + 0.35) * gust; vPositionW += vec3(w.x, 0.0, w.y) * s * f * 0.16 + vec3(0.0, sin(t * 6.7 + k * 2.1) * 0.03 * f * gust, 0.0); gl_Position = matrix_viewProjection * vec4(vPositionW, 1.0); } }`);
+    m.shaderChunksVersion = '2.24';
+  });
+}
+
 // ====================================================================== the models: on the page only
 if (window.Detail) {
   const { sin, cos, PI } = Math, TAU = PI * 2, { ball, flat, stick } = Detail.tools, hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => Math.min(255, Math.round(v * k)));
@@ -99,6 +123,10 @@ if (window.Detail) {
       const t = hex('#8f9597'), P = (a, b, r = .021) => M.bar([a, b], r, 8, t, 'galv', true); for (const a of [-1.05]) for (const o of [.18, 1.23]) { M.box(a, 0, o, .15, .035, .15, .004, PINE[1], 'plank'); M.box(a, .035, o, .12, .01, .12, .002, t, 'galv'); P([a, .04, o], [a, 4.55, o]); } for (const u of [2.18, 4.18]) { P([-1.05, u, .18], [-1.05, u, 1.23]); for (const o of [.18, 1.23]) P([-1.05, u, o], [1.05, u, o]); for (let i = 0; i < 4; i++) M.box(0, u + .022, .30 + i * .262, 2.16, .042, .245, .005, PINE[i % 3], 'plank'); }
       P([-1.05, 2.25, 1.23], [1.05, 4.10, 1.23], .014); P([-1.05, .30, .18], [1.05, 2.10, .18], .014); P([-1.05, 3.1, 1.23], [1.05, 3.1, 1.23], .017); P([-1.05, 3.65, 1.23], [1.05, 3.65, 1.23], .017); for (const u of [.1, 2.0]) M.turn([[.030, u + 2], [.030, u + 2.14]], 10, mul(t, .8), 'galv', { a: -1.05, o: 1.23 });
     },
+    pail(M) { // suds, a sponge over the rim, the long pole beside it
+      M.turn([[.0, .006], [.125, .006], [.148, .30], [.154, .302], [.154, .318], [.142, .318], [.132, .24], [0, .24]], 22, hex('#2f64a0'), 'plastic'); M.turn([[.13, .245], [.10, .268], [.05, .262], [0, .274]], 16, hex('#e8eaea'), 'plastic'); M.bar([[-.15, .29, 0], [-.12, .18, .11], [0, .14, .165], [.12, .18, .11], [.15, .29, 0]], .003, 5, STEEL, 'steel');
+      M.box(.14, .30, .02, .10, .05, .07, .015, hex('#d8b13a'), 'cloth'); M.bar([[-.75, .012, .22], [.65, .012, .30]], .012, 8, STEEL, 'steel', true); M.box(.68, .004, .30, .05, .02, .34, .006, BLACK, 'plastic');
+    },
     pump(M) { // the hose, the nozzle and the screens on a plain fuel pump; its body is in buildings.js
       for (const s of [-1, 1]) { M.at(0, 0, 0, s > 0 ? 0 : PI, m => { m.print(-.22, 1.24, .315, .34, .30, 9); m.box(-.22, 1.20, .312, .42, .40, .01, .01, BLACK, 'screen'); m.box(.26, .82, .33, .16, .30, .06, .02, DARK, 'plastic'); m.bar([[.26, 1.02, .37], [.26, .90, .40], [.24, .80, .46]], [.026, .020, .012], 9, hex('#1d5f3a'), 'plastic', true); m.bar([[.27, 1.06, .38], [.36, .70, .46], [.40, .28, .48], [.30, .16, .46], [.14, .34, .42], [.10, .90, .36], [.12, 1.52, .32]], .013, 8, RUBBER, 'plastic'); m.box(-.22, .62, .312, .30, .20, .012, .006, hex('#c9c6bb'), 'plastic'); }); }
     },
@@ -125,10 +153,10 @@ if (window.Detail) {
     kitchen: ['cart', 'cartFull', 'cart', 'oiltank', 'crates', 'mopbucket'], bakery: ['cart', 'cart', 'crates', 'cardboard', 'sacks'], warehouse: ['pallets', 'palletLean', 'cardboard', 'crates'], moving: ['sofa', 'officechair', 'ewaste', 'cartons'],
     flat: ['mattress', 'ewaste', 'sacks'], bulk: ['dumpster', 'sacks', 'cardboard'], works: ['paintjob', 'sacks', 'palletLean'], parcels: ['cartons', 'cardboard'], carts: ['cart', 'cartFull', 'cart'], spilt: ['planter', 'crates', 'cartons'],
   };
-  Clutter.save = () => ({ spots: Clutter.spots, stats: Clutter.stats }); Clutter.load = o => { Object.assign(Clutter, o); }; // handing over from the other processor, see City.save
+  Clutter.save = () => ({ spots: Clutter.spots, stats: Clutter.stats, vents: Clutter.vents }); Clutter.load = o => { Object.assign(Clutter, o); }; // handing over from the other processor, see City.save
 
   Clutter.build = function* (d, kit) {
-    const { box, cyl, buf, addPost, shade } = kit, spots = Clutter.spots = [], stat = Clutter.stats = {}, [X0, X1, Z0, Z1] = d.play, inPlay = (x, z) => x > X0 + 4 && x < X1 - 4 && z > Z0 + 4 && z < Z1 - 4;
+    const { box, cyl, buf, addPost, shade } = kit, spots = Clutter.spots = [], vents = Clutter.vents = [], stat = Clutter.stats = {}, [X0, X1, Z0, Z1] = d.play, inPlay = (x, z) => x > X0 + 4 && x < X1 - 4 && z > Z0 + 4 && z < Z1 - 4;
     let seed = 271, cart = 0; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647, rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], add = (k, n = 1) => { stat[k] = (stat[k] || 0) + n; };
     const trees = d.trees.map(t => [t[0] / 100, t[1] / 100]), cross = (d.x || []).map(q => q.map(v => v / 100)), shops = City.shops || [], doors = Buildings.doors || [], ramps = Street.ramps || [], food = shops.filter(s => /^(cafe|restaurant|bar|market)$/.test(s.kind) && !s.status);
     // a place at a wall: u along it, o out from it
@@ -154,11 +182,19 @@ if (window.Detail) {
       const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
     };
     const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: cast }; };
+    // a tarpaulin over a stack: flat on top, its skirt flaps
+    let tarps = 0; const tarp = (P, a) => {
+      const c = tarps % 4 < 2 ? [38, 84, 148] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .72, W = 1.36, D = 1.14; add('tarp');
+      Clutter.sheet(kit, x, z, 16, 6, (u, v) => { // round the stack: v from the middle of the top (0) over the edge (.5) down to the hem (1)
+        const g = u * 4, side = min(3, floor(g)), t = (g - side) * 2 - 1, k = min(1, v * 2), [i, o] = [[t, -1], [1, t], [-t, 1], [-1, -t]][side], drop = max(0, v - .5) * 2, puff = 1 + .10 * drop * (1 + sin(u * 38) * .8), p = P(a + i * W / 2 * k * puff, .58 + o * D / 2 * k * puff);
+        return [p[0], y + top + .02 - drop * (.42 + .10 * sin(u * 23)) - .03 * sin(v * 6), p[1]];
+      }, (u, v) => shade(c, .82 + .22 * abs(sin(u * 31 + v * 5))), (u, v) => max(0, v - .55) * 1.6);
+    };
     // a group: as many of its things as fit in w metres, side by side
     const group = (P, name, room) => {
       const L = []; let w = 0; for (const k of GROUP[name]) { const q = THING[k].w + .10; if (w + q > room || L.length > 4) continue; L.push(k); w += q; } if (L.length < 2) return 0;
       const deep = max(...L.map(k => THING[k].d)); if (!free(P, w, deep)) return 0; if (r() < .5) L.reverse();
-      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
+      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); if (k === 'pallets' && tarps++ % 2) tarp(P, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
     };
 
     // ---------- fuel stations: hoses and screens on the pumps (their bodies: buildings.js, fuel()), a tub with the squeegee, a full bin at the end of an island
@@ -175,20 +211,37 @@ if (window.Detail) {
     // ---------- scaffolds: a front that is being repaired. The way goes on beside it
     const scaffolds = []; {
       for (const F of Walls.seen()) {
-        const q = F.q; if (q.special || scaffolds.length > 4 || q.b[3] / 100 - City.h(...q.c) < 6) continue; const n = min(8, floor((F.L - .6) / 2.1)); if (n < 4 || scaffolds.length > 4) continue;
+        const q = F.q; if (q.special || scaffolds.length > 4 || q.b[3] / 100 - City.h(...q.c) < 6) continue; const n = min(8, floor((F.L - .6) / 2.1)); if (n < 3 || scaffolds.length > 4) continue;
         const P = frame(F, F.L / 2), R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), g = Street.kerbAt(P.x + P.nx * 2, P.z + P.nz * 2, 0); if (!inPlay(P.x, P.z) || R < .3 || Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2) < .4 || !g || hypot(g.x - P.x, g.z - P.z) < 3.1 || scaffolds.some(s => hypot(s[0] - P.x, s[1] - P.z) < 110)) continue;
-        if (shops.some(s => { const [a, o] = local(P, s.x, s.z); return abs(a) < F.L / 2 + 1 && abs(o) < 1.2; }) || !free(P, n * 2.1 + .3, 1.35) || !Walls.stands(F, F.L / 2, F.ground(F.L / 2) + 3.2)) continue;
+        const w = n * 2.1 + .3, clear = P => { // the legs on the pavement, off posts, trees, corners and out of the doors
+          let ok = true; const inside = (x, z, m) => { const [a, o] = local(P, x, z); return abs(a) < w / 2 + m && o > -.3 && o < 1.35 + m; };
+          for (let i = 0; i <= n && ok; i++) for (const o of [.18, 1.23, 2.6]) { const [x, z] = P((i - n / 2) * 2.1, o); ok = ok && City.surf(x, z) === 1 && City.kerbed(x, z) && !Street.inBld(x, z); }
+          City.nearPosts(P.x, P.z, p => { if (inside(p[0], p[1], p[2] + .1)) ok = false; }); for (const e of [-w / 3, w / 3]) City.nearPosts(...P(e, 1), p => { if (inside(p[0], p[1], p[2] + .1)) ok = false; });
+          const leg = (x, z, half) => { const [a, o] = local(P, x, z); return abs(o) < 1 && abs(a) < w / 2 + half && abs(((a / 2.1 + n / 2) % 1 + 1.5) % 1 - .5) * 2.1 < half + .1; };
+          return ok && !trees.some(t => inside(t[0], t[1], .7)) && !ramps.some(t => inside(t.x, t.z, 1)) && !doors.some(D => leg(D.x, D.z, D.w / 2)) && !shops.some(D => leg(D.x, D.z, .8)) && !(Life.scenes || []).some(S => S.parts.some(p => inside(p.x, p.z, .4)));
+        };
+        if (![.15, .5, .85].every(t => [1, 3.1, 4.3].every(y => { const v = Walls.stands(F, F.L * t, F.ground(F.L * t) + y); return v && v[1] < 4; }))) continue;
+        let shift = null; for (let k = 0; k < 9 && shift === null; k++) { const e = (k & 1 ? 1 : -1) * ceil(k / 2) * .25; if (abs(e) < (F.L - w) / 2 && clear(frame(F, F.L / 2 + e))) shift = e; } if (shift === null) continue; const Q = frame(F, F.L / 2 + shift);
         for (let i = 0; i <= n; i++) {
-          const a = (i - n / 2) * 2.1, [x, z] = P(a, 0), y = City.ground(...P(a, .6)), B = buf('plain', x, z), at = (b, u, o) => { const p = P(a + b, o); return [p[0], y + u, p[1]]; }, T = [136, 142, 144];
+          const a = (i - n / 2) * 2.1, [x, z] = Q(a, 0), y = City.ground(...Q(a, .6)), B = buf('plain', x, z), at = (b, u, o) => { const p = Q(a + b, o); return [p[0], y + u, p[1]]; }, T = [136, 142, 144];
           for (const o of [.18, 1.23]) { cyl(B, at(0, 0, o), at(0, 4.52, o), .017, .017, 4, T, false); addPost(...[at(0, 0, o)].map(p => [p[0], p[2]])[0], .06, 2); }
-          if (i === n) continue; const m = P(a + 1.05, 0); City.stand('scaffold', m[0], y, m[1], P.yaw); add('scaffold bays');
-          for (const u of [2.18, 4.18]) { const p = P(a + 1.05, .69); box(B, p[0], y + u + .026, p[1], 2.1, .03, .98, P.yaw, [150, 122, 88]); }
-          const c = [44, 74, 62], sag = .05 * (i % 2), S = buf('two', x, z); S.quad(at(.02, 2.30, 1.26), at(2.08, 2.30, 1.26), at(2.08, 4.40 - sag, 1.26), at(.02, 4.40 + sag - .05, 1.26), shade(c, .9 + .2 * r())); // debris net
+          if (i === n) continue; const m = Q(a + 1.05, 0); City.stand('scaffold', m[0], y, m[1], P.yaw); add('scaffold bays');
+          for (const u of [2.18, 4.18]) { const p = Q(a + 1.05, .69); box(B, p[0], y + u + .026, p[1], 2.1, .03, .98, P.yaw, [150, 122, 88]); }
+          const c = shade([44, 74, 62], .9 + .2 * r()); // debris net, tied at its corners
+          Clutter.sheet(kit, x, z, 5, 5, (u, v) => at(.02 + 2.06 * u, 2.30 + 2.08 * v - .06 * sin(u * 3.14) * v, 1.265), (u, v) => shade(c, .85 + .3 * v), (u, v) => .55 * sin(u * 3.14) * sin(v * 3.14));
         }
-        scaffolds.push([P.x, P.z]); spots.push([P.x, P.z, P.nx, P.nz, 'works', 3]); for (const s of [-1, 1]) { const [x, z] = P(s * (n * 1.05 + .55), 1.1); if (City.surf(x, z) === 1 && !Street.inBld(x, z)) { City.stand('cone', x, City.ground(x, z), z, r() * 6); addPost(x, z, .17); add('cone'); } }
+        scaffolds.push([P.x, P.z]); spots.push([P.x, P.z, P.nx, P.nz, 'works', 3]); for (const s of [-1, 1]) { const [x, z] = Q(s * (n * 1.05 + .55), 1.1); if (City.surf(x, z) === 1 && !Street.inBld(x, z)) { City.stand('cone', x, City.ground(x, z), z, r() * 6); addPost(x, z, .17); add('cone'); } }
       }
     } yield;
 
+    // ---------- somebody washes a shop window: where people care for their street, so on the better ones
+    { let n = 0; for (const s of shops) {
+      if (n >= 4 || s.w < 4.5 || s.status || !/^(cafe|office|tech|gallery|salon|bank|shop)$/.test(s.kind) || !inPlay(s.x, s.z) || Lived.rough(s.x, s.z) > .5 || spots.some(q => q[4] === 'wash' && hypot(q[0] - s.x, q[1] - s.z) < 170)) continue;
+      const P = Object.assign((a, o) => [s.x + s.nz * a + s.nx * o, s.z - s.nx * a + s.nz * o], { x: s.x, z: s.z, nx: s.nx, nz: s.nz, tx: s.nz, tz: -s.nx, yaw: atan2(s.nx, s.nz) }), e = s.w / 2 - 1; if (e < 1.4) continue;
+      const ok = (a, o, m) => { const [x, z] = P(a, o); let q = City.surf(x, z) === 1 && !Street.inBld(x, z); City.nearPosts(x, z, p => { if (hypot(p[0] - x, p[1] - z) < p[2] + m) q = false; }); return q && !(Life.scenes || []).some(S => S.parts.some(p => hypot(p.x - x, p.z - z) < .7)); };
+      const g = Street.kerbAt(...P(e, 1), 0); if (!ok(e, .55, .3) || !ok(e - .7, .7, .3) || !g || g.d < 1.9) continue;
+      Life.scenes.push({ x: s.x, z: s.z, need: 1, parts: [who(P, e, .55, 0, -1, 'reach', [6, 8, 9, 11])] }); const [x, z] = P(e - .75, .75); City.stand('pail', x, City.ground(x, z), z, r() * 6); addPost(x, z, .17); Life.shade.push([x, z, 0, .16, .16]); spots.push([s.x + s.nz * e, s.z - s.nx * e, s.nx, s.nz, 'wash', 2]); n++; add('window washers');
+    } } yield;
     // ---------- Townsend by the station: people who wait for a train or for somebody, bicycles that were left for the day
     { const line = []; for (let x = -262; x < -140; x += 1) { const g = Street.kerbAt(x, 141, 0); if (g && g.d < 9 && g.nz < -.8) line.push(g); } let last = -999, k = 0;
       for (const g of line) { if (g.x - last < 8.5) continue; const at = (a, o) => [g.x - g.nz * a - g.nx * o, g.z + g.nx * a - g.nz * o], yaw = atan2(g.nx, g.nz), P = Object.assign((a, o) => at(a, 1.35 - o), { x: g.x - g.nx * 1.35, z: g.z - g.nz * 1.35, nx: g.nx, nz: g.nz, tx: -g.nz, tz: g.nx, yaw });
@@ -211,7 +264,7 @@ if (window.Detail) {
         let P = frame(F, u); if (!inPlay(P.x, P.z)) continue; const R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), B = Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2); if (R < .42 || City.surf(P.x + P.nx, P.z + P.nz) !== 1) continue;
         const lane = B < .4, gap = lane ? 14 + 18 * hash(P.x) : 38 + 44 * (1 - R); if (near(P.x, P.z, gap)) continue; const out = solid(F, u, 2.2); if (out === null) continue; P = frame(F, u, out);
         const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'works', 'carts', 'spilt'] : ['moving', 'carts', 'parcels', 'flat', 'spilt'];
-        let w = 0; for (let i = 0; i < 5 && !w; i++) { const name = names[(turn + i) % names.length], most = lane ? 5.4 : 3.6; if (spots.some(s => s[4] === name && hypot(s[0] - P.x, s[1] - P.z) < (name === 'spilt' ? 150 : 52))) continue; /* no two alike in one view */ w = solid(F, u, most) !== null && group(P, name, most) || group(P, name, 2.4); } if (!w) continue; turn++; done.push([P.x, P.z]); u += w;
+        let w = 0; for (let i = 0; i < 5 && !w; i++) { const name = names[(turn + i) % names.length], most = lane ? 5.4 : 3.6; if (spots.some(s => s[4] === name && hypot(s[0] - P.x, s[1] - P.z) < (name === 'spilt' ? 150 : 52))) continue; /* no two alike in one view */ w = solid(F, u, most) !== null && group(P, name, most) || group(P, name, 2.4); } if (!w) continue; turn++; done.push([P.x, P.z]); u += w; if (/kitchen|bakery/.test(spots[spots.length - 1][4])) { const [x, z] = P(rr(-1, 1), .12); vents.push([x, City.ground(x, z) + 2.7, z, P.nx, P.nz]); }
         // now and then somebody is there: on the phone outside, or at the boxes
         const name = spots[spots.length - 1][4], side = P(w / 2 + .55, .6); if (r() < (lane ? .34 : .2) && free(frame(F, min(F.L - .4, max(.4, u - w + w / 2 + .55)), out), .5, .7) && City.surf(...side) === 1) Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, w / 2 + .5, .72, 0, -1, 'reach', [6]) : /parcels|warehouse/.test(name) ? who(P, w / 2 + .5, .8, -1, 0, 'phone', [2, 3, 16, 12]) : who(P, w / 2 + .5, .27, 0, 1, 'lean', [2, 3, 12, 8])] });
       }

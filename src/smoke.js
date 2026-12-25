@@ -243,9 +243,18 @@ const Smoke = {}; window.Smoke = Smoke;
     if (steam > 0) { steam -= dt; const a = Smoke.steam = (1 - step(6.2, 7.2, steam)) * step(0, 4.5, steam), th = a * Math.max(0, 1 - Math.hypot(vx, vz) / 9); if ((ahead += dt * 15 * Smoke.level) > 1) { ahead--; if (th > .02) { place(B, (rand() < .7 ? 1 : -1) * (.50 + rand() * .22), .34 + rand() * .10, -2.20, W); const f = .2 + rand() * .3; puff(W[0], W[1], W[2], vx * .8 - B[8] * f + (rand() - .5) * .2, .35 + rand() * .5, vz * .8 - B[10] * f + (rand() - .5) * .2, 1 + rand() * 1.1, .09 + rand() * .05, .016 * th * (.6 + rand() * .8) / Smoke.level, 1, .10 + rand() * .12, 0); } } } else Smoke.steam = 0;
   }
 
+  // ---------- the vapour that a kitchen or a laundry blows out into a cool afternoon: Clutter.vents, [x, y, z, out x, out z]. Only the nearest one, and only near by
+  let breath = 0;
+  function vents(dt, eye) {
+    let q = null, least = 34; for (const v of window.Clutter && Clutter.vents || []) { const d = Math.hypot(v[0] - eye.x, v[2] - eye.z); if (d < least) { least = d; q = v; } }
+    if (!q || (breath += dt * 7 * Smoke.level) < 1) return;
+    breath = 0; const thin = Math.min(1, (34 - least) / 8), out = .5 + rand() * .4;
+    puff(q[0] + (rand() - .5) * .16, q[1] + rand() * .1, q[2] + (rand() - .5) * .16, q[3] * out, .25 + rand() * .3, q[4] * out, 1.7 + rand() * 1.3, .10 + rand() * .05, .012 * thin * (.6 + rand() * .8) / Smoke.level, .9, .11 + rand() * .06, 1);
+  }
+
   // ---------- one step
   Smoke.step = (dt, car, body, eye, cars) => {
-    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp)); tracks(car); tyres(dt, car, B, vx, vz); knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye);
+    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp)); tracks(car); tyres(dt, car, B, vx, vz); knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye); vents(dt, eye);
     // the car's frame: across, up, behind. The wake lies along the way the car moves, not along its body, and is as wide as the car looks from ahead
     const ax = B[0], ay = B[1], az = B[2], ux = B[4], uy = B[5], uz = B[6], bx = B[8], by = B[9], bz = B[10], cx = B[12], cy = B[13], cz = B[14], dx = sp > .5 ? vx / sp : -bx, dz = sp > .5 ? vz / sp : -bz, cs = Math.abs(dx * bx + dz * bz), sn = Math.abs(dx * ax + dz * az), wide = 1.02 * cs + 2.2 * sn, long = 2.22 * cs + 1.02 * sn, S = Sky.sunDir, red = car.braking ? 1 : .1;
     const f = car.w.ground, gust = 1 + .5 * Math.sin(clock * .7) + .3 * Math.sin(clock * 1.9 + 1), curl = Math.min(3, sp * .18), stir = .32 + Math.min(1.5, sp * .085), T1 = clock * 1.1, T2 = clock * 2.3; let m = n, mass = 0, mid = 0, lit = 0; turn = (turn + 1) % 6;

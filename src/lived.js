@@ -536,6 +536,7 @@ MARKS();
     // under the things that stand about (clutter.js)
     for (const [x, z, nx, nz, what, w] of window.Clutter && Clutter.spots || []) {
       const at = (o, a = 0) => [x + nx * o + nz * a, z + nz * o - nx * a], n = [nx, nz];
+      if (what === 'wash') { lay(...at(1.1), ...n, 1.7, 2.0, 'wash', WET, .85); continue; }
       if (what === 'wait') { turned(x, z, 1.4, r() < .5 ? 'litter2' : 'litter', PAPER, rr(.7, 1), CRISP); lay(x, z, ...n, 1.1, 1.1, 'splash', COFFEE, rr(.5, .9)); continue; }
       if (what === 'fuel') { for (const a of [-1.5, 1.5]) turned(...at(a, rr(-.6, .6)), rr(1.6, 2.2), 'grease', OIL, rr(.6, .95), { yard: true }); lay(...at(1.5), nz, -nx, 4.6, 2.0, 'tyres', DIRT, .8, { yard: true }); continue; }
       const wet = /kitchen|bakery|bulk|carts/.test(what); lay(...at(1.0), ...n, min(w, 2.6), 1.8, 'grease', OIL, wet ? rr(.6, .95) : rr(.25, .5)); if (wet) for (let i = 0; i < 2; i++) lay(...at(1.15, rr(-.4, .4) * w), ...n, .7, 2.0, 'foot', OIL, rr(.5, .9));
