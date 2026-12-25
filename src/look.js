@@ -193,7 +193,7 @@ const Look = {}; window.Look = Look;
     for (const [k, v] of [['diffusePS', o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
     if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', 'uniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a)); }'); /* alpha 1: a clear cover over a lamp */ }
-    m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) Fade.inst(m); m.update(); return m;
+    m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) Fade.inst(m); else m.setDefine('LT_FREE', ''); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
   Look.join = parts => Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
