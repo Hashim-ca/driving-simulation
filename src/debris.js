@@ -146,7 +146,12 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   // ---------- what happened, and what it throws about
   const at = [0, 0, 0], go = [0, 0], where = (D, x, y, z) => { const A = D.at, c = cos(A.yaw), s = sin(A.yaw); at[0] = A.x + x * c + z * s; at[1] = (A.y || 0) + y; at[2] = A.z - x * s + z * c; return at; }; // from the car's frame into the world
   const aim = (D, x, z) => { const c = cos(D.at.yaw), s = sin(D.at.yaw); go[0] = x * c + z * s; go[1] = -x * s + z * c; return go; };
-  const tint = D => { const t = D.tint || D.at && D.at.tint; return t ? pack(t[0], t[1], t[2]) : COLOUR.silver; };
+  // the paint of a wreck: its owner is looked for once
+  let mine_ = null; const tint = D => {
+    const o = debt(D); if (o.paint !== undefined) return o.paint; let t = mine_ && mine_.D === D ? mine_.tint : null;
+    if (!t && typeof Sim !== 'undefined') for (const L of [Sim.cars, Sim.standing]) if (L) for (const s of L) if (s.dmg === D) t = s.tint;
+    return o.paint = t ? pack(t[0], t[1], t[2]) : COLOUR.silver;
+  };
   const broken = new Map(); // wrecks that leak, steam or drag something: D -> what is still owed
 
   // n pieces from round about one place of the car, thrown out along dx dz (car's frame) with up to `out` m/s on top of the car's own speed
@@ -198,10 +203,10 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     Smoke.line(L, p[0], p[2], steel ? .012 : .045, 3, steel ? .62 : .34, 2.5);
   }
   function splash(D, e) { // the first gush, before it runs quietly
-    if (!D.at.set || !window.Smoke || !Smoke.blot || !(D.leak.water > 0)) return; const s = D.shape, side = D.depth(-s.w * .7, -s.l, .45) > D.depth(s.w * .7, -s.l, .45) ? -1 : 1, much = min(1, D.leak.water * 33);
-    for (let i = Math.round(3 + 8 * much); i > 0; i--) { const f = rand() * rand(), p = where(D, side * s.w * .55 + (rand() - .5) * .9, 0, -s.l * (.9 + .35 * f)); Smoke.blot(p[0], p[2], between(.02, .10) * (1.1 - f), 5, between(.6, .95)); }
+    if (!D.at.set || !window.Smoke || !Smoke.blot || !(D.leak.water > 0)) return; const s = D.shape, L = D.leak, back = L.z > 0 ? 1 : -1, much = min(1, L.water * 33);
+    for (let i = Math.round(3 + 8 * much); i > 0; i--) { const f = rand() * rand(), p = where(D, L.x + (rand() - .5) * .9, 0, back * s.l * (.9 + .35 * f)); Smoke.blot(p[0], p[2], between(.02, .10) * (1.1 - f), 5, between(.6, .95)); }
   }
-  const debt = D => { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), water: 0, oil: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], x: D.at.x, z: D.at.z }); return o; };
+  function debt(D) { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), water: 0, oil: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], paint: undefined }); return o; }
   const DO = { crunch, glass, drop, burst, spark: sparks, drag, steam: splash };
   Debris.tell = (kind, D, e) => {
     if (D && e.what !== 'part') { debt(D); if (D.at.set && hypot(D.at.x - eye_.x, D.at.z - eye_.z) < 90 && DO[kind]) DO[kind](D, e); }
@@ -209,11 +214,11 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   };
 
   // ---------- what goes on afterwards: water and oil run out, steam and smoke rise
-  function leaks(dt, D, o, ground) {
+  function leaks(dt, D, o) {
     const s = D.shape, E = D.engine, L = D.leak, A = D.at, v = hypot(A.vx || 0, A.vz || 0), rear = s.engine > 0;
     for (let k = 0; k < 2; k++) {
       const rate = k ? L.oil : L.water, left = k ? E.oil : E.water; if (!(rate > 0) || left <= .02) { o.pool[k] = null; continue; }
-      const side = D.depth(-s.w * .7, -s.l, .45) > D.depth(s.w * .7, -s.l, .45) ? -1 : 1, p = where(D, k ? .15 : side * s.w * .55, 0, k && rear ? s.l * .72 : -s.l * .86), flow = min(1, rate * 33);
+      const p = where(D, k ? .15 : L.x * .9, 0, k ? (rear ? s.l * .72 : -s.l * .72) : L.z * .94), flow = min(1, rate * 33);
       if (v > .8) { // drops along the way, closer together the slower it goes
         o.pool[k] = null; o.trail[k] += dt * (3 + 9 * flow); if (o.trail[k] < 1) continue; o.trail[k] = 0;
         Smoke.blot(p[0] + (rand() - .5) * .12, p[2] + (rand() - .5) * .12, between(.018, .045) * (k ? .8 : 1.2) * (1 + flow), k ? 6 : 5, between(.55, .95));
@@ -223,18 +228,21 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
       }
     }
     // steam where the water comes out on hot metal: white, from the corner that was struck, and gone when the water is gone
-    const steam = L.water > 0 && E.water > .02 ? min(1, L.water * 34) * ramp(E.water, .02, .5) : 0; o.steaming = steam;
-    if (steam > 0 && (o.steam += dt * (7 + 11 * steam) * Smoke.level) > 1) { o.steam %= 1; const f = [D.depth(-s.w * .72, -s.l, .45), D.depth(s.w * .72, -s.l, .45)], k = rand() * (f[0] + f[1] + .02) < f[0] + .01 ? -1 : 1, p = where(D, k * s.w * between(.45, .75), between(.32, .5), -s.l * between(.80, .92)); Smoke.vapour(p[0], p[1], p[2], (A.vx || 0) * .85, between(.35, .9), (A.vz || 0) * .85, steam * between(.6, 1.2)); }
+    const steam = (E.steam || 0) * ramp(E.water, .02, .5); o.steaming = steam;
+    if (steam > 0 && (o.steam += dt * (7 + 11 * steam) * Smoke.level) > 1) {
+      o.steam %= 1; const f = L.x ? L.x : (rand() - .5) * 1.3 * s.w, p = where(D, f + (rand() - .5) * .25, between(.32, .5), L.z * between(.90, 1.0));
+      Smoke.vapour(p[0], p[1], p[2], (A.vx || 0) * .85, between(.35, .9), (A.vz || 0) * .85, steam * between(.6, 1.2));
+    }
     // a boiled engine, or one that runs without oil: thin grey smoke out of the lid over it
-    const hot = max(ramp(E.heat || 0, .35, 1) * .8, (E.knock || 0) * .7); o.smoking = hot;
+    const hot = E.smoke || 0;
     if (hot > .03 && (o.smoke += dt * (3 + 10 * hot) * Smoke.level) > 1) { o.smoke %= 1; const p = where(D, (rand() - .5) * s.w, rear ? s.deck : s.hood + .1, (rear ? 1 : -1) * s.l * between(.62, .85)); Smoke.vapour(p[0], p[1], p[2], (A.vx || 0) * .75, between(.4, .9), (A.vz || 0) * .75, hot * between(.7, 1.3), 1); }
   }
 
   let whole = 0;
   Debris.step = (dt, car, body, eye) => {
-    if (!dt) return; eye_.x = eye.x; eye_.z = eye.z; if (window.Damage && Damage.on !== Debris.tell) Damage.on = Debris.tell;
+    if (!dt) return; mine_ = car; eye_.x = eye.x; eye_.z = eye.z; if (window.Damage && Damage.on !== Debris.tell) Damage.on = Debris.tell; if (car.D && car.D.whole && broken.has(car.D)) broken.delete(car.D); // mended
     const ground = car.w.ground; if (moving) fly(dt, ground); if (count > moving) swept(car, ground);
-    let mine = 0; for (const [D, o] of broken) { if (D.whole || !D.at.set || hypot(D.at.x - eye.x, D.at.z - eye.z) > 160) { broken.delete(D); continue; } if (window.Smoke && Smoke.blot) leaks(dt, D, o, ground); if (D === car.D) mine = o.steaming; }
+    let mine = 0; for (const [D, o] of broken) { if (D.whole || !D.at.set || hypot(D.at.x - eye.x, D.at.z - eye.z) > 160) { broken.delete(D); continue; } if (window.Smoke && Smoke.blot) leaks(dt, D, o); if (D === car.D) mine = o.steaming; }
     if (window.Smoke) Smoke.boil = mine; // the hiss, for the sound
     if (changed || count !== whole) { whole = count; draw(); }
   };
