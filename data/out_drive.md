@@ -80,3 +80,12 @@ Read 2026-12-24, some as copies stored earlier.
 12. AutoZine on the 992: https://autozine.org/Archive/Porsche/new/992_Carrera.html
 13. Evo, 992 ride and handling: https://www.evo.co.uk/porsche/911/22154/porsche-911-9921-2018-2024-the-911-of-the-digital-age/ride-and-handling
 14. Porsche Club GB, first drive of the GTS: https://www.porscheclubgb.com/News-and-Events/News/2025/June/First-drive-in-the-992-2-GTS
+
+## When the car comes too fast and the wheel is right over (24 Dec, evening)
+A player reported that turns are hard and that at speed the car does not turn. True: with full lock at 60 mph the front tyres are at their limit, and nothing slowed the car.
+- **What real ones do.** Stability control answers a nose that runs wide with less engine and with the brakes, most on the inner rear wheel (total911.com on PSM; the 911 owner's manual says the car slows and the engine is throttled; patents US 7949454, US 9610933). `PLOW` in `src/car.js` does the same. No grip is added.
+- **What it brings.** Full lock at 60 mph, foot on full gas: 90 degrees need about half the road they did before, and the car leaves the turn near 30 mph instead of 74.
+- **Not touched:** the Drift button, the handbrake, a quarter of the wheel at any speed, city corners at 20 mph. `car.psm = 0` turns it off for tests.
+- **Easing into corners** (`feet` in `src/touch.js`): up to .6 of the brake instead of .3, building up with the excess speed.
+- **Arrow keys** go through the same helps as the thumb; with W down the car goes round a corner on the gas. Full power slides on the keyboard: Space.
+- `tests/players.js` drives every turn of the map with ordinary, late and timid players. Whoever arrives at 50 mph still runs wide in most street corners: that is physics.
