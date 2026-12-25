@@ -13,9 +13,35 @@ def cyc(t,pts):
     """periodic smooth curve through (phase,value)"""
     from scipy.interpolate import CubicSpline
     p=sorted(pts);x=[q[0] for q in p]+[p[0][0]+1];y=[q[1] for q in p]+[p[0][1]];return float(CubicSpline(x,y,bc_type='periodic')((t-x[0])%1+x[0]))
+# ---------- how people walk, over one stride from heel strike (0) to the next (1), at 1.4 m/s. After the gait laboratories (Winter; Perry), degrees:
+# thigh against the plumb line (+ ahead), knee bend, sole against the ground (+ toes down)
+def per(p):
+    from scipy.interpolate import CubicSpline
+    return CubicSpline([q[0] for q in p]+[1+p[0][0]],[q[1] for q in p]+[p[0][1]],bc_type='periodic')
+THIGH=[(0,24),(.05,23),(.10,20),(.20,12),(.30,3),(.40,-6),(.50,-13),(.55,-13),(.60,-8),(.70,8),(.80,21),(.87,26),(.94,26)]
+KNEE=[(0,5),(.05,11),(.10,17),(.15,19),(.20,17),(.30,10),(.40,6),(.45,7),(.50,12),(.55,22),(.60,37),(.65,53),(.72,63),(.80,51),(.87,29),(.93,10),(.97,4)]
+SOLE=[(0,-21),(.04,-11),(.09,0),(.20,0),(.30,1),(.40,5),(.45,11),(.50,21),(.55,37),(.60,55),(.66,67),(.72,59),(.76,47),(.80,31),(.87,2),(.93,-15),(.97,-20)]
+def gait(L1,L2,ah,bz,hz,v,st,side):
+    """The feet are locked to the street, so the joints cannot simply be told what to do. This finds the footfall and the path of the hip with which the solved legs come closest to the curves
+    above, for these legs and this stride. ah: ankle over the ground, bz, hz: ball and heel ahead of the ankle; side(t): where the pelvis carries the
+    joint of the left hip besides, (out from over the foot, up, ahead). returns the numbers, the curves and how far off it is at most"""
+    from scipy.optimize import least_squares
+    k=v/(L1+L2)/1.565;TH,KN,SO=per([(u,6+(a-6)*k) for u,a in THIGH]),per([(u,8+(a-8)*(.35+.65*k)) for u,a in KNEE]),per([(u,a*(.3+.7*k)) for u,a in SOLE]);tip=lambda p:np.array([[math.cos(p),-math.sin(p)],[math.sin(p),math.cos(p)]])
+    def sole_(P,u):return -P[4]*(1-smooth(0,P[5],u)) if u<P[5] else 0. if u<P[1] else P[3]*((min(u,st)-P[1])/(st-P[1]))**P[2]
+    def ankle(P,u):p=sole_(P,u);pv=np.array([-ah,hz if u<P[5] else bz]);o=pv-tip(math.radians(p))@pv;return np.array([ah+o[0],o[1]+v*(P[0]-u)]),p
+    def hip(P,t):return np.array([P[10]+P[6]*math.cos(4*math.pi*(t-P[7])),P[8]*math.sin(4*math.pi*(t-P[9]))])
+    def joint(P,t):q=side(t);return hip(P,t)+np.array([q[1],q[2]]),q[0]
+    def leg(h,f,out=0):
+        d=h-f;D=math.hypot(*d,out);L=min(D,(L1+L2)*.9995);b=math.degrees(math.atan2(f[1]-h[1],h[0]-f[0]));return b+math.degrees(math.acos(max(-1,min(1,(L1*L1+L*L-L2*L2)/(2*L1*L))))),180-math.degrees(math.acos(max(-1,min(1,(L1*L1+L2*L2-L*L)/(2*L1*L2))))),D
+    def res(P):
+        o=[]
+        for u in np.arange(0,st-.01,.02):f,p=ankle(P,u);h,q=joint(P,u);a,b,D=leg(h,f,q);o+=[(a-TH(u))*.7,b-KN(u),(p-SO(u))*.35,max(0,D-(L1+L2)*.997)*4000]
+        return np.array(o)
+    q=(L1+L2)/.88;x=[.24,.33,1.8,62*k,21*k,.08,.018,.27,.008,-.03,.93*q];lo=[.15,.27,1.1,40*k,12*k,.05,.010,.15,-.018,-.13,.75*q];hi=[.33,.46,3.2,72*k,26*k,.12,.028,.38,.018,.13,1.08*q];S=least_squares(res,x,bounds=(lo,hi)).x
+    off=max(abs(leg(joint(S,u)[0],ankle(S,u)[0],joint(S,u)[1])[1]-KN(u)) for u in np.arange(0,st-.02,.02));return S,ankle,hip,joint,leg,TH,KN,SO,off
 def clips(c,J,sole,hold):
     """J: joint positions in the bind pose, sole: thickness under the bare foot. returns {clip:[(D,root)...]}, speed"""
-    m=dict(stride=.765,sway=.020,lean=3.,arm=19,yaw=5.5,list=3.2,look=0,wide=.045,run=0);m.update(c.get('move',{}));run=m['run'];T=17/24 if run else 1.
+    m=dict(stride=.765,sway=.020,lean=2.,arm=20,yaw=5.5,list=3.2,look=0,wide=.045,run=0);m.update(c.get('move',{}));run=m['run'];T=17/24 if run else 1.
     v=m['stride']*c['h'];st=.37 if run else .615;fem=c['sex']=='female'
     LB={};ah={}
     for s in 'LR':LB[s]=(np.linalg.norm(J[f'shin.{s}']-J[f'thigh.{s}']),np.linalg.norm(J[f'foot.{s}']-J[f'shin.{s}']))
@@ -28,8 +54,26 @@ def clips(c,J,sole,hold):
         elif u<(.13 if run else .30):return np.zeros(3),0.,0.
         else:a=.13 if run else .30;q=(u-a)/(st-a);p=(62 if run else 60)*q**1.4;pv=bp;tb=-p*.72
         return pv-Rx(p)@pv,p,tb
-    mid=.150 if run else .258
+    hipm=(J['thigh.L']+J['thigh.R'])/2;mid=.150
+    if not run:
+        A_=an['L'][1]
+        def carried(t):
+            RP=Ry(-m['yaw']*math.cos(2*math.pi*t))@Rz(m['list']*math.cos(2*math.pi*(t-.17)));q=RP@(J['thigh.L']-hipm);return q[0]+m['sway']*math.cos(2*math.pi*(t-.25))-m['wide'],q[1],q[2]
+        G,ankle_,hip_,joint_,leg_,TH_,KN_,SO_,off=gait(*LB['L'],A_,ball['L'][2]+.01,heel[2],v,st,carried);mid=G[0];print(c['n'],'walk: knee at most %.0f degrees from the curve'%off)
+        # the leg that swings follows the curves, led in and out by the angles the standing leg has when it leaves the ground and when it lands
+        def solved(u):h,q=joint_(G,u);return np.array(leg_(h,ankle_(G,u)[0],q)[:2])
+        aim=lambda u:np.array([float(TH_(u%1)),float(KN_(u%1))]);e_=1e-3;d_=1-st;herm=lambda k:(2*k**3-3*k*k+1,k**3-2*k*k+k,-2*k**3+3*k*k,k**3-k*k)
+        off0=solved(st-1e-6)-aim(st);off1=solved(0.)-aim(1.);rate0=((solved(st-1e-6)-solved(st-e_))-(aim(st)-aim(st-e_)))/e_*d_
+        def swing(u):
+            H=herm((u-st)/d_);h=joint_(G,u%1)[0];q=aim(u)+off0*H[0]+rate0*.8*H[1]+off1*H[2];a=math.radians(q[0]);b=a-math.radians(max(q[1],1.5));l1,l2=LB['L'];return np.array([h[0]-l1*math.cos(a)-l2*math.cos(b),h[1]+l1*math.sin(a)+l2*math.sin(b)])
+        p0_=ankle_(G,st)[1];p1_=ankle_(G,0)[1];gap=(ankle_(G,st)[0]-swing(st),ankle_(G,0)[0]-swing(1.))
+        def walkfoot(s,u):
+            u%=1;x=(1 if s=='L' else -1)*m['wide']
+            if u<st:o,p=ankle_(G,u);return np.array([x,o[0],o[1]]),p,-(p*.72 if p>0 else 0)
+            k=(u-st)/d_;H=herm(k);o=swing(u)+gap[0]*H[0]+gap[1]*H[2];w0=1-smooth(0,.35,k);w1=smooth(.6,1,k);p=(SO_(u)+(p0_-SO_(st))*w0+(p1_-SO_(1-1e-9))*w1);x*=1-.22*math.sin(math.pi*k);tb=-p0_*.72*(1-smooth(0,.30,k))
+            low=o[0]+(Rx(p)@np.array([0,-A_,ball[s][2]+.055]))[1];o[0]+=max(0,.014*math.sin(math.pi*k)-low);return np.array([x,o[0],o[1]]),p,tb
     def foot(s,u):
+        if not run:return walkfoot(s,u)
         u%=1;x=(1 if s=='L' else -1)*(m['wide']*(.4 if run else 1))
         if u<st:o,p,tb=stance(s,u);return np.array([x,an[s][1]+o[1],o[2]+v*(mid-u)]),p,tb
         e=1e-4;q0,p0,t0=foot(s,st-1e-6);qa,_,_=foot(s,st-e);q1,p1,_=foot(s,0);qb,_,_=foot(s,e);d=1-st;k=(u-st)/d;d0=(q0-qa)/e*d;d1=(qb-q1)/e*d
@@ -38,10 +82,9 @@ def clips(c,J,sole,hold):
         o=np.array([x*(1-.25*math.sin(math.pi*k)),y,z])
         # keep the toe clear of the ground
         tp=o+Rx(p)@np.array([0,-an[s][1],ball[s][2]+.06]);o[1]+=max(0,.012*math.sin(math.pi*k)-tp[1]);return o,p,t0*(1-smooth(0,.25,k))
-    hipm=(J['thigh.L']+J['thigh.R'])/2
     def pelvis(t):
-        w=2*math.pi;yaw=m['yaw']*math.cos(w*t);ph=2*math.pi*(t-mid);side=math.cos(ph)
-        return Ry(-yaw)@Rz((-m['list'])*side*(-1)*-1),np.array([m['sway']*side,0,0]),side,yaw
+        w=2*math.pi;yaw=m['yaw']*math.cos(w*t);ph=2*math.pi*(t-(mid if run else .25));side=math.cos(ph)
+        drop=m['list']*math.cos(w*(t-(mid if run else .17)));return Ry(-yaw)@Rz(drop),np.array([m['sway']*side,0,0 if run else hip_(G,t)[1]]),side,yaw # the hip of the leg that swings hangs a little lower
     ts=np.arange(200)/200;env=[]
     for t in ts:
         RP,o,_,_=pelvis(t);b=9
@@ -50,16 +93,16 @@ def clips(c,J,sole,hold):
             if u<st*.985:f,_,_=foot(s,u);hj=RP@(J[f'thigh.{s}']-hipm)+o;l=sum(LB[s])*(.996 if run else .997);b=min(b,f[1]+math.sqrt(max(l*l-(f[0]-hj[0])**2-(f[2]-hj[2])**2,.01))-hj[1])
         env.append(b)
     env=np.array(env);best=None
-    for A in(np.linspace(.014,.025,12) if not run else [.024]):
-        cs=(-1.1 if run else 1)*A*np.cos(4*math.pi*(ts-mid));b=(env-cs)[env<8].min();best=max(best,(b,A)) if best else(b,A)
-    base,A=best
-    def hipy(t):return base+(-1.1 if run else 1)*A*math.cos(4*math.pi*(t-mid))
+    for A in([G[6]] if not run else [.024]):
+        cs=(-1.1 if run else 1)*A*np.cos(4*math.pi*(ts-(mid if run else G[7])));b=(env-cs)[env<8].min();best=max(best,(b,A)) if best else(b,A)
+    base,A=best;base=base if run else min(base,G[10])
+    def hipy(t):return base+(-1.1 if run else 1)*A*math.cos(4*math.pi*(t-(mid if run else G[7])))
     sh=lambda s:J[f'shoulder.{s}'];UA={s:(np.linalg.norm(J[f'forearm.{s}']-J[f'arm.{s}']),np.linalg.norm(J[f'hand.{s}']-J[f'forearm.{s}'])) for s in 'LR'}
     def body(kind,t):
         w=2*math.pi;D={};walk=kind.startswith('walk');call=kind=='walkcall';ph='phone' in kind or call;lf={};I=np.eye(3)
         if walk:
-            RP,o,side,yaw=pelvis(t);root=np.array([o[0],hipy(t),0]);D['hips']=RP@Rx(1 if not run else 6)
-            bob=math.cos(4*math.pi*(t-mid));D['spine']=Ry(-yaw*.25)@Rz(m['list']*.15*side)@Rx(m['lean']*.6+(5 if run else 0));D['chest']=Ry(yaw*(.85 if not run else 1.6))@Rz(-1.2*side)@Rx(m['lean']+(5 if run else 0)+.6*bob)
+            RP,o,side,yaw=pelvis(t);drop_=m['list']*math.cos(w*(t-.17));root=np.array([o[0],hipy(t),o[2]]);D['hips']=RP@Rx(1 if not run else 6)
+            bob=math.cos(4*math.pi*(t-mid));D['spine']=Ry(-yaw*.25)@Rz(m['list']*.15*side if run else drop_*.30)@Rx(m['lean']*.6+(5 if run else 0));D['chest']=Ry(yaw*(.85 if not run else 1.6))@Rz(-1.2*side if run else -.35*drop_)@Rx(m['lean']+(5 if run else 0)+.6*bob)
             D['neck']=Ry(yaw*.3)@Rx(m['lean']*.8+m.get('slouch',0));D['head']=Ry(yaw*.12+m['look'])@Rz(.6*side+m.get('tilt',0))@Rx(1.2+.8*bob)
             for s,q in(('L',0),('R',.5)):lf[s]=foot(s,t+q)
         else:

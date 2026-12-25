@@ -80,6 +80,14 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   const arm = (s, f, o, e, w, inn = 0, palm = 0) => { const B = ARM + s * 4, g = s ? -1 : 1; eul(T0, 0, g * o, -f); mix(B, B, T0, w); eul(T0, -g * inn, 0, -e); if (palm) { eul(T1, g * palm * .7, 0, 0); mul(T0, T0, T1); eul(T1, g * palm * .3, 0, 0); mix(B + 2, B + 2, T1, w); } mix(B + 1, B + 1, T0, w); };
   const more = (b, y, z, x) => { eul(T0, y, z, x); mul(b, T0, b); };
 
+  // Who goes slowly takes shorter steps, not the same ones in slow motion. The clip's legs and arms swing k times as far, and the hip rises until the lower foot is where the clip had it. Call right after the clip has been played
+  const low = (r, hy) => { let m = 9; for (let s = 0; s < 2; s++) { const B = LEG + s * 4, o = r.o; let y = hy; turn(HIPS, o[B * 3], o[B * 3 + 1], o[B * 3 + 2]); y += V.y; mul(T1, HIPS, B); turn(T1, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5]); y += V.y; mul(T2, T1, B + 1); turn(T2, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8]); y += V.y; mul(T1, T2, B + 2); turn(T1, 0, -r.A, -.05); m = min(m, y + V.y); turn(T1, o[B * 3 + 9], -r.A, o[B * 3 + 11]); m = min(m, y + V.y); } return m; }; // heel and ball of both feet
+  Folk.stride = function (r, k, arms) {
+    const n = r.n; for (let i = 0; i < N; i++) if (i === HIPS || i >= LEG || arms && (i === ARM || i === ARM + 4)) { const a = n[i].localRotation, b = i * 4; Q[b] = a.x; Q[b + 1] = a.y; Q[b + 2] = a.z; Q[b + 3] = a.w; } const h = n[0].localPosition, y = low(r, h.y); eul(T3, 0, 0, 0);
+    for (let i = LEG; i < N; i++) mix(i, T3, i, k); if (arms) for (let s = 0; s < 2; s++) { eul(T0, 0, (s ? 1 : -1) * 4, 0); mix(ARM + s * 4, T0, ARM + s * 4, .35 + .65 * k); }
+    n[0].setLocalPosition(h.x * k, h.y + y - low(r, h.y), h.z * k); for (let i = LEG; i < N; i++) n[i].setLocalRotation(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]); if (arms) for (const i of [ARM, ARM + 4]) n[i].setLocalRotation(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]);
+  };
+
   const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
   // Bends the figure for this picture. yaw as the game has it, y the height the figure stands at; returns that height, which changes in a jump from a kerb
   Folk.pose = function (r, q, dt, y, ground) {
