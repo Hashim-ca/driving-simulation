@@ -168,7 +168,7 @@ const Cabin = {}; window.Cabin = Cabin;
     #include "gammaPS"
     #include "tonemappingPS"
     ${GLOB} uniform float cb_gain; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
-    ${NOISE}
+    ${NOISE} ${Look.CRACK}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
       float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004);
@@ -179,6 +179,10 @@ const Cabin = {}; window.Cabin = Cabin;
         c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
         c += in_ * F * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * cb_sun.y * 0.12); // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
+      }
+      if (hu_much > 0.0 && side < 0.5) { // cracks: against the bright street a dark line with a bright edge, where the sun is on them they burn
+        vec2 k = huPane(vP, v * 2.0); float sunny = cb_sun.y > 0.0 ? vOut * pow(max(0.0, dot(v, cb_sun)) * 0.5 + 0.5, 3.0) : 0.0; vec3 sky = cb_a0 * 0.9 + cb_sunC * sunny * 0.30;
+        c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
       }
       vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); gl_FragColor = vec4(col, a);
     }`;
@@ -404,8 +408,11 @@ const Cabin = {}; window.Cabin = Cabin;
   const cut = []; let extra = [];
   Cabin.strip = (meshes, more) => { extra = more; for (const mesh of meshes) { // the dull and the glossy parts of the body
     const P = Fade.stream(mesh, pc.SEMANTIC_POSITION, new Float32Array(mesh.vertexBuffer.numVertices * 3)), I = new Uint32Array(mesh.indexBuffer[0].numIndices); mesh.getIndices(I); const A = [], B = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012) || meshes.length > 1 && mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && y < 1.30 && z > .06 && z < 1.45 || mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && z > -.925 && z <= .06 && y < glass - .010; (in_ ? B : A).push(I[i], I[i + 1], I[i + 2]); }
-    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length }); }
+    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length, was: { mesh, all: I.length, out: A.length } }); }
   };
-  const strip = on => { for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
+  // another mesh in place of one of them (wreck.js), null: the first one again
+  Cabin.swap = (was, now) => { const c = cut.find(q => q.was.mesh === was); if (!c) return; Object.assign(c, now || c.was); c.mesh.primitive[0].count = bare ? c.out : c.all; };
+  Cabin.crack = on => { if (dev) dev.scope.resolve('hu_much').setValue(on ? 1 : 0); };
+  let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ bob, sway, node, scr, mats, HANDS, STICK, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
 }
