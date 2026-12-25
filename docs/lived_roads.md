@@ -18,7 +18,12 @@ What wear lies in the roadway of the game, where, how often, and why there. Buil
 | Square or ring of other asphalt round a cover | big covers and valve boxes | a third to four fifths |
 | Net of cracks | both wheel tracks | grows with the wear; none on new streets |
 | One long crack with two branches, open or run full of tar | along the lane, never in a junction | one lane has tar, the next open cracks |
-| Pothole, 25 to 80 cm, 6 to 11 cm deep | most where water gets in (end of a patch or trench), the rest in the wheel tracks. Not on crossings, not under parked cars, not on King Street by the ballpark | about 60 on the map, a third of them on Bryant, most others in alleys |
+| Pothole, 25 to 80 cm, 6 to 11 cm deep | most where water gets in (end of a patch or trench), the rest in the wheel tracks. Not on crossings, not under parked cars, not on King Street by the ballpark | about 75 on the map, a third of them on Bryant, most others in alleys |
+| The ten worst holes, 1.1 to 1.4 m wide, with loose stones and a smaller one beside each; two have a sprayed ring | Bryant (5), Lusk, Ritch, Stanford, Federal, Bluxome; the list is in `ground.js` [places assumed] | 10 |
+| Ghost of an older line a foot beside the new one | white lines on worn blocks, never where red or green lies | three lines in five |
+| Corners of a box in spray paint: the next hole to be dug | beside older repairs | one repair in twenty |
+| Rubber where somebody braked hard; two sets of circles | before stop lines; 4th and Bryant, Delancey and Bryant | two stops in five |
+| Water in the gutter | uphill of a drain, 6 to 20 m | one drain in four |
 | Slab broken across | concrete lanes and bus pads | two slabs in five |
 | Oil | under the front of parked cars, in the middle of the lane, darkest before the stop line | two parked cars in three |
 | Dark line beside the rails | 3rd, 4th, King, the Embarcadero | everywhere |
@@ -34,4 +39,4 @@ A pothole has real depth to the eye: the shader follows the look down to the bot
 One picture is new, `crackTex` (512 x 512, drawn in the worker): the net of cracks.
 
 ## How it feels
-`Road.hole` gives the wheel the hole's shape as a tyre of 34 cm sees it. At 25 mph the body moves with under half a g for a moment, the car keeps its line; numbers from `node tests/potholes.js`.
+`Road.hole` gives the wheel the hole's shape as a tyre of 34 cm sees it. At 25 mph the body moves with under half a g for a moment, the car keeps its line; numbers from `node tests/potholes.js`. Traffic near the player rocks over the holes too (`bounce` in `sim.js`).
