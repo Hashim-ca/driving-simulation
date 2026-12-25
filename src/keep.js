@@ -21,6 +21,8 @@ const Keep = {}; if (typeof window !== 'undefined') window.Keep = Keep;
   };
   const before = typeof window === 'undefined' ? 0 : visits();
 
+  Keep.visit = before + 1; // 1 the first time this browser opens this very version, 2 the next time, and so on
+
   // called once the car stands on the street: only a visit that came this far counts
   Keep.arrived = () => {
     try { localStorage.setItem(VISITS, JSON.stringify([window.CODEMARK, Math.min(9, before + 1)])); } catch { }
