@@ -159,7 +159,7 @@ const MARKS = () => {
     for (let i = 0; i < n; i++) {
       const [x, y] = spread(), k = rnd();
       g.save(); g.translate(x, y); g.rotate(rr(0, TAU));
-      if (k < .46) { const l = rr(4.5, 6); g.fillStyle = ink(.05); g.fillRect(-l, -1.1, l * 1.3, 2.4); g.fillStyle = ink(.62); g.fillRect(l * .3, -1.1, l * .7, 2.4); } // the end of a cigarette
+      if (k < .46) { const l = rr(3, 4.2); g.fillStyle = ink(.05); g.fillRect(-l, -1.1, l * 1.3, 2.4); g.fillStyle = ink(.62); g.fillRect(l * .3, -1.1, l * .7, 2.4); } // the end of a cigarette
       else if (k < .60) { blob(0, 0, 2.5, ink(.5)); blob(-.4, -.4, 1.5, ink(.1)); } // bottle top
       else if (k < .78) { // paper, folded
         const a = rr(5, 11), b = a * rr(.4, .8); g.fillStyle = ink(rr(0, .3)); g.beginPath();
@@ -225,11 +225,11 @@ const MARKS = () => {
     roots(w, h) { // the slabs round an old tree: lifted, split from the trunk outwards
       for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + rr(-.3, .3); fissure(w / 2 + cos(t) * 26, h / 2 + sin(t) * 26, t, rr(50, 92), rr(2, 4.2), 2); soft(w / 2 + cos(t) * 60, h / 2 + sin(t) * 60, 44, .4, .16); }
     },
-    drops(w, h) { // under wires and lamps
-      for (let i = 0; i < 46; i++) {
-        const x = w / 2 + (rnd() + rnd() - 1) * w * .44, y = h / 2 + (rnd() + rnd() - 1) * h * .44, r = rr(1.6, 6);
-        patch(x, y, r, 0, .95, .5); if (r > 3.4) blob(x + 1, y, r * .34, ink(1));
-        for (let k = 0; k < 4; k++) blob(x + rr(-2.2, 2.2) * r, y + rr(-2.2, 2.2) * r, rr(.5, 1.3), ink(0, .9));
+    drops(w, h) { // under wires and lamps: thin, grey, washed out by rain
+      for (let i = 0; i < 17; i++) {
+        const x = w / 2 + (rnd() + rnd() - 1) * w * .42, y = h / 2 + (rnd() + rnd() - 1) * h * .42, r = rr(1.6, 5);
+        soft(x, y, r * 2.2, .3, .5); patch(x, y, r, 0, rr(.35, .7), .6);
+        for (let k = 0; k < 3; k++) blob(x + rr(-2.2, 2.2) * r, y + rr(-2.2, 2.2) * r, rr(.5, 1.2), ink(.1, .5));
       }
     },
     wash(w, h) { // where somebody rinsed the pavement: wet to the kerb, with dry islands
@@ -366,7 +366,7 @@ MARKS();
 
   // colours: 128 leaves what is under it as it is, 0 is black, 255 twice as bright. Two for each mark: [first, second]
   const DIRT = [[70, 67, 62], [46, 43, 40]], OIL = [[62, 58, 54], [48, 45, 42]], COFFEE = [[104, 84, 62], [66, 50, 38]], WET = [[82, 82, 84], [82, 82, 84]], RUST = [[150, 84, 40], [120, 62, 30]], SPLIT = [[66, 62, 58], [40, 38, 36]];
-  const PAPER = [[255, 252, 244], [90, 78, 64]], TORN = [[250, 244, 226], [70, 64, 56]], LEAVES = [[226, 158, 84], [92, 62, 42]], BLOWN = [[236, 190, 130], [70, 56, 44]], WEED = [[96, 124, 52], [44, 62, 26]], BIRD = [[250, 250, 244], [70, 72, 66]], RIM = [[62, 58, 54], [104, 66, 40]];
+  const PAPER = [[216, 211, 198], [90, 78, 64]], TORN = [[250, 244, 226], [70, 64, 56]], LEAVES = [[226, 158, 84], [92, 62, 42]], BLOWN = [[236, 190, 130], [70, 56, 44]], WEED = [[96, 124, 52], [44, 62, 26]], BIRD = [[196, 197, 192], [150, 152, 148]], RIM = [[62, 58, 54], [104, 66, 40]];
   // paints as they come out of a can. On a dark wall only the pale ones can be seen
   const INK = [[16, 16, 18], [16, 16, 18], [18, 18, 22], [150, 22, 20], [22, 44, 150], [16, 92, 58], [96, 26, 110], [200, 60, 20]], LIGHT = [[255, 255, 255], [236, 240, 244], [255, 214, 120], [150, 214, 255]];
   const FILL = [[[240, 243, 246], [14, 14, 16]], [[255, 255, 255], [20, 34, 120]], [[255, 150, 176], [70, 14, 60]], [[120, 200, 240], [14, 24, 60]], [[255, 214, 70], [90, 20, 14]], [[238, 240, 244], [120, 18, 18]]];
@@ -460,7 +460,7 @@ MARKS();
       lay(...at(1.05), ...n, rr(1.5, 2.1), 1.9, 'grease', OIL, food ? rr(.4, .75) : rr(.12, .35));
       if (food && r() < .2) { const g = Street.kerbAt(...at(2), 0), l = g ? min(3.6, g.d + 1.7) : 0; if (l > 2) lay(...at(l / 2 + .12), ...n, min(l * .9, rr(2.2, 3)), l, 'wash', WET, rr(.6, .9)); }
       if (food && r() < .55) lay(...at(rr(1.2, 2.6), rr(-1.6, 1.6)), ...n, 1.3, 1.3, 'splash', COFFEE, rr(.5, .9));
-      if (r() < .15 + .5 * R) { const w = rr(1.1, 1.6); lay(...at(rr(.8, 2.4), rr(-2.4, 2.4)), ...n, w, w, 'litter2', PAPER, rr(.7, 1), CRISP); }
+      if (r() < .55 * R) { const w = rr(1.1, 1.6); lay(...at(rr(.8, 2.4), rr(-2.4, 2.4)), ...n, w, w, 'litter2', PAPER, rr(.7, 1), CRISP); }
     }
     yield;
     // at the foot of everything that stands by the kerb
@@ -469,7 +469,7 @@ MARKS();
       if (/^(lamp|signal|sign|utility|trolleypole|ocs|meter|namepost|stop|hydrant)$/.test(kind)) {
         const thin = /meter|sign$|namepost/.test(kind), w = thin ? rr(.32, .5) : rr(.55, .9), l = min(w * 2, (g.d - .12) / .82);
         if (r() < (thin ? .3 : .5) + .3 * R) lay(x + n[0] * l * .32, z + n[1] * l * .32, ...n, w, l, 'foot', kind === 'hydrant' ? RIM : OIL, rr(.35, .8));
-        if (kind === 'utility' && r() < .6 || kind === 'lamp' && r() < .15 + .2 * R) turned(x - n[0] * .95 + n[1] * rr(-1, 1), z - n[1] * .95 - n[0] * rr(-1, 1), 1.7, 'drops', BIRD, rr(.6, .95), CRISP);
+        if (R > .25 && r() < (kind === 'utility' ? .35 : kind === 'lamp' ? .12 * R : 0)) turned(x - n[0] * .95 + n[1] * rr(-1, 1), z - n[1] * .95 - n[0] * rr(-1, 1), 1.7, 'drops', BIRD, rr(.6, .95));
       } else if (/^(bin|bigbelly|binPark)$/.test(kind)) {
         lay(x + n[0] * .1, z + n[1] * .1, ...n, 1.7, 1.7, 'grease', OIL, rr(.45, .9)); if (r() < .7) lay(x + n[1] * rr(-.7, .7), z - n[0] * rr(-.7, .7), ...n, 1.2, 1.2, 'splash', COFFEE, rr(.6, 1));
         if (r() < .25 + .7 * R) turned(x + rr(-.3, .3), z + rr(-.3, .3), 1.5, 'litter2', PAPER, rr(.8, 1), CRISP);
@@ -492,7 +492,7 @@ MARKS();
       for (; left < l; left += rr(3.4, 6.4)) {
         const x = ax + ex * left / l, z = az + ez * left / l, g = inPlay(x, z) && Street.kerbAt(x, z, 0); if (!g) continue;
         const R = Lived.rough(x, z), o = rr(.75, 2.6), X = g.x - g.nx * o, Z = g.z - g.nz * o, k = r();
-        if (k < .06 + .34 * R) turned(X, Z, rr(1.2, 1.7), r() < .6 ? 'litter' : 'litter2', PAPER, rr(.7, 1), CRISP);
+        if (k < .40 * R) turned(X, Z, rr(1.2, 1.7), r() < .6 ? 'litter' : 'litter2', PAPER, rr(.7, 1), CRISP);
         else if (k < .14 + .56 * R) { const w = rr(1.3, 2.4); lay(X, Z, g.nx, g.nz, w, w * .62, r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.5, .9), { crisp: true, flip: r() < .5 }); }
         else if (k < .24 + .60 * R) turned(X, Z, rr(1, 1.5), r() < .5 ? 'splash' : 'grease', OIL, rr(.25, .6));
       }

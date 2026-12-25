@@ -665,7 +665,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         if (k < 11.0) { // what a year of feet leaves. More of it where many walk, and where nobody washes
           vec4 g = texture2D(gd_noise, p * 0.19 + 0.13); float dirt = 0.35 * lv.x + 0.65 * lv.x * lv.x, wet = smoothstep(0.52, 0.70, g.r * 0.55 + f.b * 0.45); m *= 1.0 - (0.06 + 0.24 * dirt) * wet - 0.12 * dirt; // old spills that ran into each other
           vec2 jt = min(fract(u), 1.0 - fract(u)); float seam = min(jt.x, jt.y) * 0.914, green = lv.x * smoothstep(0.50, 0.62, g.g * 0.6 + f.r * 0.4) * (1.0 - smoothstep(0.006, 0.024 + fw.x, seam + (f.a - 0.5) * 0.02)); c = mix(c, vec3(0.055, 0.062, 0.028), green * 0.8); // soil and moss in the joints
-          if (h.x > 0.985 - 0.02 * lv.x && lv.x > 0.45) { c = vec3(0.060); m = 0.85 + 0.3 * f.b; } // a slab that was made good with asphalt
+          if (h.x > 0.996 && lv.x > 0.4) { float in_ = smoothstep(0.02, 0.05, seam + (f.b - 0.5) * 0.09); c = mix(c, vec3(0.135), in_); m = mix(m, 0.72 + 0.4 * f.b + 0.3 * g.r, in_); } // a slab made good with asphalt, years ago: one a block
           float fr = 1.0 - smoothstep(0.012, 0.045, px); if (fr > 0.0) { // gum: black spots, each trodden flat, a few still pale
             vec2 q = p * 2.9, i = floor(q), a = gHash(i), e2 = gHash(i + 41.0); vec2 o = (fract(q) - 0.22 - 0.56 * a) / 2.9; o.x *= 0.75 + 0.5 * e2.x; float rad = 0.009 + 0.013 * e2.y, spot = 1.0 - smoothstep(rad - 0.002, rad + 0.002 + px * 0.5, length(o) + (f.a - 0.5) * 0.006);
             float many = clamp(0.03 + 0.42 * lv.y * smoothstep(0.42, 0.62, g.b * 0.7 + b.a * 0.3) + 0.10 * dirt, 0.0, 0.6); m *= 1.0 - spot * fr * step(fract(a.x * 7.0 + e2.x * 3.0), many) * (e2.x > 0.88 ? -0.22 : 0.46); }
