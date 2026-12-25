@@ -3,7 +3,7 @@
 // Run: node tests/clash.js [source folder] [-v]      LIMIT: looks in a thousand that may end so
 'use strict';
 const args = process.argv.slice(2), verbose = args.includes('-v'), src = args.find(a => a !== '-v'), { meshes, Sim, City } = require('./world.js')(src);
-const S = require('./rays.js')(meshes, m => !m.local && !/^(lamps|wire|leaf)$/.test(m.name)), NEAR = .1, STEP = 14, ROUND = 220, UP = 30, o = [0, 0, 0], found = new Map(), seen = new Set(), WINDOWS = /^f_.*_(punched|grid|ribbon|curtain|bay|arched)$/, covered = new Map(); let looks = 0, bad = 0, hid = 0;
+const S = require('./rays.js')(meshes, m => !m.local && !/^(lamps|wire|leaf|marks)$/.test(m.name)), NEAR = .1, STEP = 14, ROUND = 220, UP = 30, o = [0, 0, 0], found = new Map(), seen = new Set(), WINDOWS = /^f_.*_(punched|grid|ribbon|curtain|bay|arched)$/, covered = new Map(); let looks = 0, bad = 0, hid = 0;
 const look = i => { const c = S.col[i]; return [c & 255, c >> 8 & 255, c >> 16 & 255]; }, lift = m => (m.mat && m.mat.depthBias || 0); // materials that are drawn a step nearer on purpose do not clash
 for (const l of Sim.lanes) { if (l.rail || l.len < 10) continue; for (let s = 4; s < l.len; s += STEP) {
   l.at(s, o); if (o[0] < -330 || o[0] > 1100 || Math.abs(o[1]) > 300) continue; const key = Math.round(o[0] / 9) + ',' + Math.round(o[1] / 9); if (seen.has(key)) continue; seen.add(key); const x = o[0], z = o[1], y = City.h(x, z) + 1.35;

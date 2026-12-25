@@ -646,22 +646,30 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
   const JOINT = `
       #define JOINT(d, w, s) (clamp(1.0 - (d) / max(w, s), 0.0, 1.0) * min(1.0, (w) / (s) * 1.4))
       #define EVERY(x, l) (abs(fract((x) / (l) + 0.5) - 0.5) * (l))`;
-  const WALK = HEAD + JOINT + `
+  const WALK = HEAD + JOINT + (window.Lived ? Lived.DECL : '') + `
     void getAlbedo() {
       vec2 p = vPositionW.xz, u = vUv0, e = vUv1; float k = gKind(); vec3 c = vVertexColor.rgb; vec2 gx = dFdx(u), gy = dFdy(u), fw = max(abs(gx) + abs(gy), vec2(1e-4));
       vec4 b = texture2D(gd_noise, p * 0.071 + 0.4), f = texture2D(gd_noise, p * 0.55); bool flags = k < 12.5 && k != 11.0, yard = k < 10.5 && e.x > 7.5 && p.x < 292.0, bare = yard || k > 18.5 && k < 20.5; vec2 id = floor(u), v = u;
       if (yard) { v = p * mat2(0.9994, 0.035, -0.035, 0.9994) / vec2(4.6, 5.3); id = floor(v * vec2(0.5, 0.34)) + 20.0; } if (k > 25.5 && k < 26.5) { v = u * (p.x > 300.0 ? vec2(4.651, 7.407) : vec2(9.524)); v.x += 0.5 * mod(floor(v.y), 2.0) + 0.22 * fract(floor(v.y) * 0.618); id = floor(v); }
-      vec2 h = gHash(id + 3.0), w = u; if (bare) { w = p * 0.93; gx = dFdx(p) * 0.93; gy = dFdy(p) * 0.93; } // h: every flag, slab and stone for itself
-      float cell = bare ? 12.0 : h.x < 0.93 ? floor(h.x * 10.75) : 10.0 + floor((h.x - 0.93) * 85.0); vec4 wt = textureGrad(gd_map, (fract(w) + vec2(mod(cell, 4.0), 3.0 - floor(cell * 0.25))) * 0.25, gx * 0.25, gy * 0.25); // one flag in fifteen has something the matter
+      vec2 h = gHash(id + 3.0), w = u, lv = lvPlace(p); /* rough and busy: lived.js */ if (bare) { w = p * 0.93; gx = dFdx(p) * 0.93; gy = dFdy(p) * 0.93; } // h: every flag, slab and stone for itself
+      float cell = bare ? 12.0 : h.x < 0.96 - 0.15 * lv.x ? floor(h.x * 10.0) : 10.0 + floor(h.y * 5.99); vec4 wt = textureGrad(gd_map, (fract(w) + vec2(mod(cell, 4.0), 3.0 - floor(cell * 0.25))) * 0.25, gx * 0.25, gy * 0.25); // one flag in twenty has something the matter, on a rough street one in six
       float m = 0.82 + b.g * 0.22 + f.b * 0.14, px = max(fw.x, fw.y), l = wt.r * 2.0, turn = 0.0; gG = 0.18; gN = vec3(f.r - f.g, 0.0, f.b - f.a) * 0.05;
       if (yard) { // behind the sidewalk: old slabs and worn asphalt, poured whenever there was money
         vec2 t = min(fract(v), 1.0 - fract(v)) * vec2(4.6, 5.3); float as = step(0.42, h.x), r2 = fract(h.y * 7.0 + floor(v.x) * 0.37 + floor(v.y) * 0.61);
         c = mix(c * (0.62 + 0.25 * r2), vec3(0.100 + 0.04 * r2), as); m *= (1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.02 + fw.x + fw.y, min(t.x, t.y)))) * mix(1.0, l, 0.22 + 0.36 * as) * (1.0 - 0.36 * smoothstep(0.56, 0.74, b.g + f.b * 0.3 - 0.15)); gN = vec3(wt.g - 0.5, 0.0, wt.b - 0.5);
       } else if (flags) { // scored flags. The city mends its walks a few at a time
         float far = smoothstep(0.02, 0.35, px); vec2 job = gHash(floor(id / vec2(k < 11.0 ? 6.0 : 4.0, 5.0)) + 7.0);
-        m *= 0.64 + mix(h.y * 0.20, 0.10, far) + job.x * 0.30 + job.y * 0.22; m *= h.y > 0.945 ? (k < 11.0 ? 0.72 : 0.90) : h.y < 0.045 ? 1.25 : 1.0; m *= l * mix(1.0, l, 0.35 + 0.4 * job.y);
+        m *= 0.64 + mix(h.y * 0.20, 0.10, far) + job.x * 0.30 + job.y * 0.22; m *= h.y > 0.965 - 0.05 * lv.x ? (k < 11.0 ? 0.72 : 0.90) : h.y < 0.045 ? 1.25 : 1.0; m *= l * mix(1.0, l, 0.35 + 0.4 * job.y);
         c *= vec3(1.03 - 0.08 * job.x, 1.0, 0.95 + 0.07 * job.x) * (1.0 - 0.45 * JOINT(EVERY(u.x, 6.0), 0.016, fw.x)); // expansion joint every sixth line
         turn = 1.3; gG = wt.a * 0.8; m *= mix(0.80, 1.0, smoothstep(0.0, 0.9, e.x + f.r * 0.5 - 0.25)) * (1.0 - 0.18 * smoothstep(0.50, 0.85, b.r + f.b * 0.35 - 0.175)); // trodden grime
+        if (k < 11.0) { // what a year of feet leaves. More of it where many walk, and where nobody washes
+          vec4 g = texture2D(gd_noise, p * 0.19 + 0.13); float dirt = 0.35 * lv.x + 0.65 * lv.x * lv.x, wet = smoothstep(0.52, 0.70, g.r * 0.55 + f.b * 0.45); m *= 1.0 - (0.06 + 0.24 * dirt) * wet - 0.12 * dirt; // old spills that ran into each other
+          vec2 jt = min(fract(u), 1.0 - fract(u)); float seam = min(jt.x, jt.y) * 0.914, green = lv.x * smoothstep(0.50, 0.62, g.g * 0.6 + f.r * 0.4) * (1.0 - smoothstep(0.006, 0.024 + fw.x, seam + (f.a - 0.5) * 0.02)); c = mix(c, vec3(0.055, 0.062, 0.028), green * 0.8); // soil and moss in the joints
+          if (h.x > 0.985 - 0.02 * lv.x && lv.x > 0.45) { c = vec3(0.060); m = 0.85 + 0.3 * f.b; } // a slab that was made good with asphalt
+          float fr = 1.0 - smoothstep(0.012, 0.045, px); if (fr > 0.0) { // gum: black spots, each trodden flat, a few still pale
+            vec2 q = p * 2.9, i = floor(q), a = gHash(i), e2 = gHash(i + 41.0); vec2 o = (fract(q) - 0.22 - 0.56 * a) / 2.9; o.x *= 0.75 + 0.5 * e2.x; float rad = 0.009 + 0.013 * e2.y, spot = 1.0 - smoothstep(rad - 0.002, rad + 0.002 + px * 0.5, length(o) + (f.a - 0.5) * 0.006);
+            float many = clamp(0.03 + 0.42 * lv.y * smoothstep(0.42, 0.62, g.b * 0.7 + b.a * 0.3) + 0.10 * dirt, 0.0, 0.6); m *= 1.0 - spot * fr * step(fract(a.x * 7.0 + e2.x * 3.0), many) * (e2.x > 0.88 ? -0.22 : 0.46); }
+        }
       } else if (k < 11.5) m *= mix(0.9, 1.0, smoothstep(0.0, 0.5, e.x)) * (1.0 - 0.10 * step(0.8, u.y) * smoothstep(0.38, 0.5, abs(fract(u.y * 5.0) - 0.5)));
       else if (k < 18.5) { // truncated domes
         vec2 q = fract(u * 16.667) * 2.0 - 1.0; float pad = 1.0 - smoothstep(0.0, 0.01, max(abs(u.x) - 0.70, abs(u.y - 0.48) - 0.32)), r = length(q), fr = 1.0 - smoothstep(0.012, 0.03, px); m *= (1.0 + (0.10 - 0.24 * smoothstep(0.40, 0.78, r)) * fr) * (0.86 + 0.2 * f.b) * (1.0 - 0.3 * smoothstep(0.55, 0.75, b.r));
@@ -676,7 +684,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         m *= lid ? (1.0 - 0.6 * (1.0 - smoothstep(0.006, 0.014 + fw.x, rim))) * (1.0 - 0.18 * smoothstep(0.03, 0.02, abs(rim - 0.045))) * (1.0 - 0.5 * smoothstep(0.03, 0.022, length(u - e * 0.5))) : 1.0 - 0.88 * slot; if (!lid) gG = 0.4 - 0.4 * slot;
       } else if (k < 25.5) { // kerb: paint chips off the nose first, grime at the foot. Then the gutter, and what the wind leaves there: leaves, grit
         m *= 1.0 - 0.5 * JOINT(EVERY(u.x, 3.05), 0.012, fw.x);
-        if (k < 24.5) { float chip = smoothstep(0.42, 0.58, f.b * 0.34 + b.r * 0.30 + b.b * 0.36 + 0.18 * smoothstep(0.9, 1.05, e.x) * (1.0 - smoothstep(1.1, 1.2, e.x))); c = mix(c, vec3(0.25), step(0.5, e.y) * chip); m *= (0.58 + 0.42 * smoothstep(0.0, 0.55, u.y)) * (1.0 - 0.25 * smoothstep(0.55, 0.75, b.g) * smoothstep(0.3, 0.7, u.y)) * (1.0 - 0.35 * smoothstep(1.26, 1.30, u.y)); }
+        if (k < 24.5) { float chip = smoothstep(0.42, 0.58, 0.14 * (lv.x - 0.45) + f.b * 0.34 + b.r * 0.30 + b.b * 0.36 + 0.18 * smoothstep(0.9, 1.05, e.x) * (1.0 - smoothstep(1.1, 1.2, e.x))); c = mix(c, vec3(0.25), step(0.5, e.y) * chip); m *= (0.58 + 0.42 * smoothstep(0.0, 0.55, u.y)) * (1.0 - 0.25 * smoothstep(0.55, 0.75, b.g) * smoothstep(0.3, 0.7, u.y)) * (1.0 - 0.35 * smoothstep(1.26, 1.30, u.y)); }
         else { m *= mix(0.55, 1.0, smoothstep(0.05, 0.36, u.y + f.b * 0.12 - 0.06)) * (1.0 - 0.5 * smoothstep(0.585, 0.608, u.y)); c = mix(c, (vec3(0.045, 0.036, 0.027) + vec3(0.055, 0.028, 0.006) * smoothstep(0.45, 0.62, f.g)) * (0.7 + 0.6 * f.a), smoothstep(0.62, 0.70, f.a * 0.42 + f.b * 0.34 + b.b * 0.42 + 0.12 - u.y * 1.15) * (0.8 - 0.8 * smoothstep(0.05, 0.4, fw.x))); }
       } else if (k < 26.5) { // granite setts: small ones round the trees of 2nd St, rough blocks in uneven courses on the Embarcadero
         vec2 t = abs(fract(v) - 0.5); float sx = max(fw.x * 4.651, fw.y * 7.407), fr = 1.0 - smoothstep(0.18, 0.75, sx); if (p.x > 300.0) c *= mix(vec3(0.80, 0.755, 0.68), vec3(1.0), smoothstep(1.35, 1.75, min(abs(u.x), abs(u.x - 7.3)))); // browner in the track, from iron and brakes

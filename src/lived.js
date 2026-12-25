@@ -1,0 +1,528 @@
+// Lived: what people, weather and years leave on pavements and walls: tags, streaks, stains, leaves blown into a corner. (The things that stand about are in clutter.js.)
+//
+//   Lived.rough(x, z)      0..1, how rough a place is: 1 under the freeway and in the back alleys, near 0 by the ballpark and on South Park
+//   Lived.busy(x, z)       0..1, how many feet pass there
+//   Lived.face(W)          called by walls.js for every wall that can be seen from the street, when everything on it is known
+//   Lived.ground(d, kit)   generator: the marks on the pavements, each where it has a cause: grease by the kitchen, drips by the bin, leaves on the lee side
+//   Lived.paint()          the one picture all marks share, drawn on another processor where that is possible (paint.js)
+//   Lived.material()       the material 'marks'
+//
+// A mark multiplies what lies under it, in one draw for the whole map. So it has the light, the shadow and the grain of its wall or pavement without knowing them, and costs
+// no lighting. It can darken as it likes and make brighter up to twice, enough for paper on concrete or silver paint on brick.
+// The picture holds two numbers a point: how much of the mark is there, and which of its two colours it has. The colours come with the corners of each mark.
+//
+// What is typical where, and what is only assumed: docs/lived_street.md. All words and pictures are invented here.
+const Lived = {}; window.Lived = Lived;
+
+// ====================================================================== the picture. A function, so that paint.js can take its text into a worker
+const MARKS = () => {
+  const { sin, cos, min, max, floor, PI } = Math, TAU = PI * 2, W = 2048, H = 1024;
+  let seed = 1;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a), pick = L => L[floor(rnd() * L.length)];
+
+  // cells of the picture in pixels: x, y, width, height
+  const CELL = Lived.cell = {};
+  for (let i = 0; i < 16; i++) CELL['tag' + i] = [(i % 8) * 256, (i >> 3) * 128, 256, 128];
+  for (let i = 0; i < 4; i++) CELL['throw' + i] = [i * 384, 256, 384, 192];
+  Object.assign(CELL, {
+    torn: [1536, 256, 256, 192], stickers: [1792, 256, 256, 192],
+    grease: [0, 448, 256, 256], splash: [256, 448, 256, 256], leaves: [512, 448, 256, 256], leaves2: [768, 448, 256, 256],
+    litter: [1024, 448, 256, 256], litter2: [1280, 448, 256, 256], roots: [1536, 448, 256, 256], drops: [1792, 448, 256, 256],
+    wash: [0, 704, 320, 320], foot: [320, 704, 128, 256], run0: [448, 704, 128, 320], run1: [576, 704, 128, 320], run2: [704, 704, 128, 320], rust: [832, 704, 64, 320],
+    drift: [896, 704, 512, 96], drift2: [896, 800, 512, 96], weeds: [896, 896, 512, 64], scuff: [896, 960, 512, 64],
+    crack: [1408, 704, 256, 160], crack2: [1408, 864, 256, 160], chalk: [1664, 704, 384, 192], tyres: [1664, 896, 384, 128],
+  });
+  // place in the picture, for the corners of a mark. flip: mirrored
+  Lived.uv = (name, flip) => {
+    const [x, y, w, h] = CELL[name], a = (x + 1) / W, b = (x + w - 1) / W;
+    return [flip ? b : a, (y + h - 1) / H, flip ? a : b, (y + 1) / H];
+  };
+
+  // letters as strokes, x to the right, y down, in a box one high. Written fast, by nobody in particular
+  const LET = {
+    A: [[[0, 1], [.42, 0], [.72, 1]], [[-.05, .62], [.85, .5]]], C: [[[.78, .12], [.32, .02], [.04, .5], [.26, .96], [.84, .8]]],
+    D: [[[.12, .96], [.16, .02], [.8, .3], [.72, .8], [-.02, 1]]], E: [[[.78, .02], [.18, .1], [.5, .44], [.1, .56], [.16, .96], [.84, .86]]],
+    F: [[[.86, 0], [.14, .06], [.06, 1.1]], [[.08, .5], [.6, .42]]], G: [[[.8, .12], [.3, .0], [.04, .52], [.3, .98], [.78, .8], [.76, .5], [.44, .54]]],
+    H: [[[.1, 0], [.04, 1.04]], [[.02, .56], [.7, .42]], [[.78, -.06], [.66, 1]]], I: [[[.2, 0], [.14, 1]]],
+    K: [[[.1, 0], [.02, 1.06]], [[.76, -.04], [.14, .52], [.86, 1.06]]], L: [[[.14, -.04], [.06, .94], [.8, .9]]],
+    M: [[[0, 1], [.14, 0], [.42, .62], [.76, -.04], [.86, 1.02]]], N: [[[.02, 1], [.1, .02], [.62, .98], [.78, -.1]]],
+    O: [[[.46, 0], [.04, .3], [.1, .86], [.52, 1], [.84, .6], [.7, .08], [.36, .02]]], P: [[[.06, 1.08], [.14, 0], [.74, .14], [.62, .5], [.1, .56]]],
+    R: [[[.04, 1.02], [.14, 0], [.7, .14], [.56, .46], [.12, .52], [.84, 1.04]]], S: [[[.78, .06], [.22, .06], [.16, .4], [.7, .58], [.62, .96], [-.02, .94]]],
+    T: [[[-.02, .08], [.88, -.02]], [[.44, .04], [.36, 1.04]]], U: [[[.08, 0], [.1, .8], [.46, 1], [.72, .74], [.8, -.04]]], V: [[[0, 0], [.36, 1], [.82, -.1]]],
+    X: [[[.04, 0], [.8, 1]], [[.84, -.02], [-.02, 1.04]]], Z: [[[.02, .06], [.8, 0], [0, .94], [.88, .92]]],
+    0: [[[.44, 0], [.06, .4], [.36, 1], [.74, .6], [.46, .02]], [[.1, .9], [.74, .1]]], 4: [[[.5, 0], [0, .62], [.8, .58]], [[.56, .3], [.5, 1.06]]], 7: [[[.02, .04], [.8, 0], [.3, 1.04]]],
+  };
+  // a smooth line through points, sampled
+  const curve = (P, n = 8) => {
+    const o = [];
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[max(0, i - 1)], b = P[i], c = P[i + 1], d = P[min(P.length - 1, i + 2)];
+      for (let k = 0; k < n; k++) {
+        const t = k / n, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
+        o.push([f(0), f(1)]);
+      }
+    }
+    o.push(P[P.length - 1]);
+    return o;
+  };
+
+  // tone 0..1 is the second number of the picture (0 = the mark's first colour), a the first (how much of it is there)
+  const ink = (tone, a = 1) => { const v = Math.round(tone * 255); return `rgba(${v},${v},${v},${a})`; };
+  let g; // the canvas at hand
+  const line = (P, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (const p of P) g.lineTo(p[0], p[1]); g.stroke(); };
+  const blob = (x, y, r, c, sq = 1, turn = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r, r * sq, turn, 0, TAU); g.fill(); };
+  const soft = (x, y, r, tone, a) => {
+    const q = g.createRadialGradient(x, y, 0, x, y, r);
+    q.addColorStop(0, ink(tone, a)); q.addColorStop(.5, ink(tone, a * .55)); q.addColorStop(1, ink(tone, 0));
+    g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  const erase = f => { g.globalCompositeOperation = 'destination-out'; f(); g.globalCompositeOperation = 'source-over'; };
+  // an uneven round patch
+  const patch = (x, y, r, tone, a, rag = .25, sq = 1) => {
+    const n = 26, p1 = rr(0, 6), p2 = rr(0, 6), p3 = rr(0, 6);
+    g.fillStyle = ink(tone, a); g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const t = i / n * TAU, q = r * (1 + rag * (.5 * sin(t * 2 + p1) + .3 * sin(t * 5 + p2) + .2 * sin(t * 9 + p3)));
+      g.lineTo(x + cos(t) * q, y + sin(t) * q * sq);
+    }
+    g.fill();
+  };
+
+  // a name written with one of three tools: a can (round, soft edge, drips), a wide marker (a slanted nib), a mop (fat, runs down)
+  const tag = (word, tool, w, h) => {
+    const from = []; let wide = 0; for (const c of word) { from.push(wide); wide += c === 'I' ? .38 : .74; } // where each letter begins
+    const n = word.length, s = min(h * .54, (w - 34) / (wide + .3)), x0 = (w - wide * s) / 2 - 2, y0 = h * .53 - s * .46;
+    const lean = rr(.08, .3), rise = Array.from({ length: n }, () => rr(-.09, .09)), lines = [], ends = [];
+    const at = (i, [u, v]) => { const k = i ? 1 : 1.18; return [x0 + (from[i] + u * .82 * k + (.5 - v) * lean) * s, y0 + (v * k - (k - 1) * .6 + rise[i]) * s]; };
+    for (let i = 0; i < n; i++) for (const L of LET[word[i]]) { const P = curve(L.map(p => at(i, p)), 6); lines.push(P); ends.push(P[P.length - 1]); }
+    // what goes with it: a line under it, a crown, a star, two strokes for a quotation mark
+    const e = rnd(), X = u => x0 + u * s, Y = v => max(7, y0 + v * s), E = wide * .97;
+    if (e < .4) lines.push(curve([[X(E), Y(1.05)], [X(E * .42), Y(1.18)], [X(-.1), Y(1.12)], [X(E * .7), Y(1.3)]]));
+    else if (e < .6) lines.push([[.1, -.16], [.16, -.42], [.32, -.24], [.5, -.46], [.62, -.22], [.84, -.42], [.82, -.16]].map(([u, v]) => [X(u), Y(v)]));
+    else if (e < .75) lines.push([0, 1, 2, 3, 4, 5].map(i => { const t = -PI / 2 + i * TAU * .4; return [X(E) + 12 + cos(t) * 9, Y(.05) + sin(t) * 9]; }));
+    else if (e < .9) for (const q of [-.12, .04]) lines.push([[X(q) - 4, Y(-.2)], [X(q) - 6, Y(-.02)]]);
+    if (tool === 'can') {
+      const k = max(4.2, s * .085);
+      for (const P of lines) line(P, k * 2.6, ink(0, .10));
+      for (const P of lines) line(P, k, ink(0));
+      for (const p of ends) if (rnd() < .35) line([p, [p[0], min(h - 3, p[1] + rr(8, 34))]], 1.7, ink(0, .9));
+      for (let i = 0; i < 40; i++) { const p = pick(pick(lines)); blob(p[0] + rr(-9, 9), p[1] + rr(-9, 9), rr(.4, 1.1), ink(0, .5)); }
+      return;
+    }
+    const mop = tool === 'mop', k = s * (mop ? .115 : .075), a = -.7, m = 9;
+    for (const P of lines) for (let i = 0; i < m; i++) {
+      const q = (i / (m - 1) - .5) * k * 1.5;
+      line(P.map(p => [p[0] + cos(a) * q, p[1] + sin(a) * q]), mop ? k * .55 : 2.1, ink(0));
+    }
+    if (mop) for (const P of lines) for (let i = 0; i < 3; i++) if (rnd() < .6) { const p = pick(P); line([p, [p[0], min(h - 3, p[1] + rr(10, 46))]], rr(1.4, 2.6), ink(0)); }
+  };
+  // fat letters: the outline is the second colour, the filling the first
+  const bubble = (word, w, h, full) => {
+    const n = word.length, s = h * .66, step = (w - s * .62) / n * .98, X = i => (w - step * (n - 1)) / 2 + step * i, P = [], fat = s * .27;
+    for (let i = 0; i < n; i++) {
+      const turn = rr(-.14, .14), k = rr(.94, 1.1), dy = rr(-.05, .05) * h;
+      for (const L of LET[word[i]]) P.push([i, curve(L.map(([u, v]) => { const a = (u - .42) * s * .74 * k, b = (v - .5) * s * .8 * k; return [X(i) + a * cos(turn) - b * sin(turn), h * .49 + dy + a * sin(turn) + b * cos(turn)]; }), 6)]);
+    }
+    for (let i = 5; i > 0; i--) for (const [, L] of P) line(L.map(p => [p[0] + i * 1.3, p[1] + i * 1.5]), fat + 9, ink(1));
+    for (let i = 0; i < n; i++) {
+      const mine = P.filter(q => q[0] === i).map(q => q[1]);
+      for (const L of mine) line(L, fat + 9, ink(1));
+      for (const L of mine) line(L, fat, ink(full ? 0 : .12));
+      for (const L of mine) line(L.slice(0, max(3, L.length * .4 | 0)).map(p => [p[0] - fat * .2, p[1] - fat * .24]), 2.6, ink(.45));
+    }
+    for (let i = 0; i < 5; i++) { const x = rr(.1, .9) * w, y = h * rr(.72, .84); line([[x, y], [x, y + rr(8, 26)]], 2, ink(1)); }
+    if (!full) erase(() => { for (let i = 0; i < 16; i++) { const y = rr(.1, .9) * h; line([[0, y], [w, y + rr(-9, 9)]], rr(1, 3), 'rgba(0,0,0,.55)'); } });
+  };
+  // drips and dirt that rain drew down a wall. The top edge is where the water leaves the ledge
+  const run = (w, h, n, wide) => {
+    const q = g.createLinearGradient(0, 0, 0, h);
+    q.addColorStop(0, ink(.2, .55)); q.addColorStop(.12, ink(.2, .34)); q.addColorStop(1, ink(.2, 0));
+    g.fillStyle = q; g.beginPath(); g.moveTo(4, 0); g.lineTo(w - 4, 0);
+    for (let x = w - 4; x >= 4; x -= 6) g.lineTo(x, h * (.18 + .16 * sin(x * .13 + n) + rnd() * .22));
+    g.fill();
+    for (let i = 0; i < n; i++) {
+      const x = rr(6, w - 6), l = h * rr(.25, .97), k = rr(1, wide), c = g.createLinearGradient(0, 0, 0, l), a = rr(.25, .75), t = rr(0, .7);
+      c.addColorStop(0, ink(t, a)); c.addColorStop(.6, ink(t, a * .6)); c.addColorStop(1, ink(t, 0)); g.fillStyle = c;
+      g.beginPath(); g.moveTo(x - k, 0); g.quadraticCurveTo(x - k * .7, l * .5, x + rr(-1, 1), l); g.quadraticCurveTo(x + k * .7, l * .5, x + k, 0); g.fill();
+    }
+  };
+  const leaf = (x, y, r, t, tone) => {
+    const c = cos(t), s = sin(t), at = (a, b) => [x + (a * c - b * s) * r, y + (a * s + b * c) * r];
+    g.fillStyle = ink(tone); g.beginPath();
+    if (rnd() < .55) { g.moveTo(...at(-1, 0)); g.quadraticCurveTo(...at(-.1, -.72), ...at(1, 0)); g.quadraticCurveTo(...at(-.1, .72), ...at(-1, 0)); }
+    else for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, q = i % 2 ? .46 : i === 5 ? .5 : 1; g.lineTo(...at(cos(a) * q, sin(a) * q)); }
+    g.fill();
+    line([at(-1.35, .08), at(.6, 0)], max(.7, r * .1), ink(min(1, tone + .35)));
+  };
+  // what lies about in the wind. spread(): a place for the next one
+  const scraps = (n, spread) => {
+    for (let i = 0; i < n; i++) {
+      const [x, y] = spread(), k = rnd();
+      g.save(); g.translate(x, y); g.rotate(rr(0, TAU));
+      if (k < .46) { const l = rr(4.5, 6); g.fillStyle = ink(.05); g.fillRect(-l, -1.1, l * 1.3, 2.4); g.fillStyle = ink(.62); g.fillRect(l * .3, -1.1, l * .7, 2.4); } // the end of a cigarette
+      else if (k < .60) { blob(0, 0, 2.5, ink(.5)); blob(-.4, -.4, 1.5, ink(.1)); } // bottle top
+      else if (k < .78) { // paper, folded
+        const a = rr(5, 11), b = a * rr(.4, .8); g.fillStyle = ink(rr(0, .3)); g.beginPath();
+        for (let q = 0; q < 7; q++) { const e = q / 7 * TAU; g.lineTo(cos(e) * a * rr(.7, 1.1), sin(e) * b * rr(.7, 1.1)); }
+        g.fill(); line([[-a * .6, 0], [a * .5, b * .3]], .8, ink(.6));
+      } else if (k < .90) { const a = rr(8, 14); g.fillStyle = ink(.85); g.fillRect(-a, -3, a * 2, 6); g.fillStyle = ink(.2); g.fillRect(-a * .7, -1, a * 1.1, 2); } // a wrapper
+      else blob(0, 0, rr(1.5, 3.4), ink(rr(.6, 1)), rr(.5, 1));
+      g.restore();
+    }
+  };
+  const fissure = (x, y, t, l, w, deep) => { // a crack that wanders and branches
+    const P = [[x, y]];
+    for (let i = 0; i < l; i += 5) {
+      t += rr(-.42, .42); x += cos(t) * 5; y += sin(t) * 5; P.push([x, y]);
+      if (deep && rnd() < .07) fissure(x, y, t + pick([-1, 1]) * rr(.5, 1.1), (l - i) * .55, w * .6, deep - 1);
+    }
+    for (let i = 1; i < P.length; i++) line([P[i - 1], P[i]], max(.8, w * (1 - .7 * i / P.length)), ink(1));
+  };
+  const heap = (w, h, n, r0, r1, flat) => { for (let i = 0; i < n; i++) leaf(rr(9, w - 9), h - 8 - rnd() ** flat * (h - 20), rr(r0, r1), rr(0, TAU), rnd()); }; // against the bottom edge
+
+  const DRAW = {
+    torn() { // what is left of posters that somebody pulled off: glue, corners, paper fibre
+      for (const [x, y, a, b] of [[14, 10, 74, 106], [92, 14, 74, 106], [172, 8, 70, 104], [40, 104, 80, 80], [140, 116, 90, 70]]) {
+        g.fillStyle = ink(.9, .20); g.fillRect(x, y, a, b);
+        for (let i = 0; i < 13; i++) {
+          const side = floor(rnd() * 4), s = rnd(), X = x + (side === 0 ? 3 : side === 1 ? a - 3 : s * a), Y = y + (side === 2 ? 3 : side === 3 ? b - 3 : s * b);
+          patch(X, Y, rr(3, 15), rr(0, .35), .95, .8, rr(.4, 1));
+        }
+        if (rnd() < .5) { g.fillStyle = ink(.55); g.fillRect(x + 6, y + b * .3, a * rr(.3, .6), 4); g.fillStyle = ink(.3); g.fillRect(x + 6, y + b * .3 + 8, a * .3, 3); }
+      }
+    },
+    stickers(w, h) { // seen from a few steps away: round, square, name badges, some half scratched off
+      for (let i = 0; i < 17; i++) {
+        const r = rr(8, 17), k = i % 4, back = pick([0, .06, .9]);
+        g.save(); g.translate(rr(24, w - 24), rr(22, h - 22)); g.rotate(rr(-.35, .35));
+        if (k === 0) { blob(0, 0, r, ink(back)); blob(0, 0, r * .62, ink(1 - back)); } else {
+          g.fillStyle = ink(back); g.fillRect(-r * 1.3, -r * .8, r * 2.6, r * 1.6); g.fillStyle = ink(1 - back);
+          if (k === 1) g.fillRect(-r * 1.1, -r * .25, r * 2.2, r * .8); else for (let q = 0; q < 3; q++) g.fillRect(-r, -r * .5 + q * r * .4, r * rr(.9, 2), r * .2);
+        }
+        if (rnd() < .4) erase(() => { for (let q = 0; q < 6; q++) line([[rr(-r, r), rr(-r, r)], [rr(-r, r), rr(-r, r)]], rr(1, 3.4), '#000'); });
+        g.restore();
+      }
+    },
+    grease(w, h) { // years of buckets and mats before a kitchen door: at the top, where the door is, nearly black
+      for (let i = 0; i < 26; i++) { const v = rnd() ** 1.6; soft(w / 2 + rr(-.32, .32) * w * (1 - v * .3), 58 + v * h * .5, rr(18, 56), rr(0, .4), rr(.12, .34) * (1 - v * .6)); }
+      for (let i = 0; i < 70; i++) { const v = rnd() ** 1.3; patch(w / 2 + rr(-.44, .44) * w, 10 + v * h * .86, rr(1.2, 7) * (1.2 - v), rr(.2, 1), rr(.25, .6), .5); }
+    },
+    splash() { // a coffee that fell, seen a week later: a rim, runs, drops
+      const x = 104, y = 112, L = [], n = 40;
+      patch(x, y, 46, .1, .30, .5);
+      for (let i = 0; i <= n; i++) { const t = i / n * TAU; L.push([x + cos(t) * 45 * (1 + .16 * sin(t * 3 + 1) + .07 * sin(t * 7)), y + sin(t) * 43 * (1 + .14 * sin(t * 2))]); }
+      line(L, 3, ink(.7, .45));
+      for (let i = 0; i < 9; i++) { const t = rr(-.4, 1.5); line(curve([40, rr(60, 80), rr(90, 130)].map((d, k) => [x + cos(t + k * .05) * d, y + sin(t + k * .05) * d])), rr(2, 6), ink(.4, .32)); }
+      for (let i = 0; i < 60; i++) { const t = rr(0, TAU), d = 46 + 54 * rnd() ** 1.7; patch(x + cos(t) * d, y + sin(t) * d, rr(.8, 4.5), .5, .45, .4); }
+    },
+    leaves(w, h) { for (let i = 0; i < 64; i++) leaf(rr(14, w - 14), rr(14, h - 14), rr(5, 9.5), rr(0, TAU), rnd()); },
+    leaves2(w, h) { for (let i = 0; i < 150; i++) { const d = rnd() ** .8 * 112, t = rr(0, TAU); leaf(w / 2 + cos(t) * d, h / 2 + sin(t) * d, rr(4.5, 9), rr(0, TAU), rnd()); } },
+    litter(w, h) { scraps(34, () => [rr(16, w - 16), rr(16, h - 16)]); },
+    litter2(w, h) {
+      scraps(58, () => { const d = 104 * rnd() ** 1.4, t = rr(0, TAU); return [w / 2 + cos(t) * d, h / 2 + sin(t) * d]; });
+      for (let i = 0; i < 90; i++) blob(rr(20, w - 20), rr(20, h - 20), rr(.5, 1.6), ink(rr(.5, 1), .8));
+    },
+    roots(w, h) { // the slabs round an old tree: lifted, split from the trunk outwards
+      for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + rr(-.3, .3); fissure(w / 2 + cos(t) * 26, h / 2 + sin(t) * 26, t, rr(50, 92), rr(2, 4.2), 2); soft(w / 2 + cos(t) * 60, h / 2 + sin(t) * 60, 44, .4, .16); }
+    },
+    drops(w, h) { // under wires and lamps
+      for (let i = 0; i < 46; i++) {
+        const x = w / 2 + (rnd() + rnd() - 1) * w * .44, y = h / 2 + (rnd() + rnd() - 1) * h * .44, r = rr(1.6, 6);
+        patch(x, y, r, 0, .95, .5); if (r > 3.4) blob(x + 1, y, r * .34, ink(1));
+        for (let k = 0; k < 4; k++) blob(x + rr(-2.2, 2.2) * r, y + rr(-2.2, 2.2) * r, rr(.5, 1.3), ink(0, .9));
+      }
+    },
+    wash(w, h) { // where somebody rinsed the pavement: wet to the kerb, with dry islands
+      for (let i = 0; i < 40; i++) { const v = rnd(); patch(w * (.5 + rr(-.26, .26) * (1 - v * .45)), 66 + v * (h - 130), rr(26, 54), .1, .16, .5, rr(.7, 1.2)); }
+      for (let i = 0; i < 16; i++) { const x = w * rr(.3, .7); line(curve([[x, h * .45], [x + rr(-14, 14), h * .7], [x + rr(-20, 20), h - 12]]), rr(6, 34), ink(.15, .15)); }
+      erase(() => { for (let i = 0; i < 16; i++) patch(w * rr(.2, .8), h * rr(.1, .85), rr(4, 15), 0, .4, .6); });
+    },
+    foot(w, h) { // at the foot of a post, and the way it runs to the kerb (down)
+      soft(w / 2, 42, 40, .5, .75); patch(w / 2, 42, 21, .4, .4, .35);
+      for (let i = 0; i < 4; i++) {
+        const x = w / 2 + rr(-13, 13), l = h * rr(.35, .92);
+        line(curve([[x, 42], [x + rr(-8, 8), l * .6], [x + rr(-16, 16), l]]), rr(4, 11), ink(.5, .30)); line(curve([[x, 42], [x + rr(-6, 6), l * .5], [x + rr(-12, 12), l * .8]]), rr(2, 4), ink(.8, .3));
+      }
+    },
+    run0(w, h) { run(w, h, 26, 3.6); }, run1(w, h) { run(w, h, 15, 5.5); }, run2(w, h) { run(w, h, 44, 2.2); },
+    rust(w, h) {
+      for (let i = 0; i < 8; i++) {
+        const x = w / 2 + rr(-9, 9), l = h * rr(.3, .96), k = rr(2, 7), c = g.createLinearGradient(0, 0, 0, l);
+        c.addColorStop(0, ink(1, .85)); c.addColorStop(.3, ink(.6, .5)); c.addColorStop(1, ink(.1, 0)); g.fillStyle = c;
+        g.beginPath(); g.moveTo(x - k, 0); g.quadraticCurveTo(x - k, l * .6, x, l); g.quadraticCurveTo(x + k, l * .6, x + k, 0); g.fill();
+      }
+    },
+    drift(w, h) { heap(w, h, 330, 3.6, 6.6, 2.6); }, drift2(w, h) { heap(w, h, 150, 3.2, 6, 3); scraps(46, () => [rr(14, w - 14), h - 9 - rnd() ** 2.4 * (h - 24)]); },
+    weeds(w, h) {
+      for (let i = 0; i < 40; i++) {
+        const x = rr(26, w - 26), n = 3 + rnd() * 9, k = rr(.4, 1);
+        for (let q = 0; q < n; q++) { const t = -PI / 2 + rr(-1.2, 1.2), l = rr(6, 26) * k; line(curve([[x, h - 4], [x + cos(t) * l * .5, h - 4 + sin(t) * l * .7], [x + cos(t) * l, h - 4 + sin(t) * l * .8]]), rr(1.2, 2.6), ink(rnd())); }
+      }
+      line([[4, h - 2], [w - 4, h - 2]], 3, ink(1, .5));
+    },
+    scuff(w, h) { for (let i = 0; i < 60; i++) { const x = rr(6, w - 62), y = h * (.25 + .6 * rnd()), l = rr(8, 54); line(curve([[x, y], [x + l * .5, y + rr(-4, 4)], [x + l, y + rr(-7, 7)]]), rr(.8, 3.4), ink(rr(.3, 1), rr(.25, .7))); } },
+    crack(w, h) { fissure(8, h * .4, .2, w * 1.1, 2.6, 2); fissure(w * .5, h * .5, 1.4, h * .6, 1.8, 1); }, crack2(w, h) { fissure(w * .3, 4, 1.3, h * 1.1, 2.8, 2); fissure(w * .35, h * .5, .1, w * .55, 1.7, 1); },
+    chalk() { // children were here: squares to hop on, a sun, a house, a dog with too many legs
+      const rough = (L, k = 4.4) => { for (let i = 0; i < 3; i++) line(L.map(p => [p[0] + rr(-1, 1), p[1] + rr(-1, 1)]), k * .6, ink(0, .75)); }, S = [];
+      const box = (x, y, a, b) => rough([[x, y], [x + a, y], [x + a, y + b], [x, y + b], [x, y]]);
+      for (let i = 0; i < 6; i++) { const x = 10 + i * 32, two = i % 3 === 2; box(x, two ? 30 : 48, 30, 32); if (two) box(x, 62, 30, 32); }
+      for (let i = 0; i <= 20; i++) S.push([262 + cos(i / 20 * TAU) * 22, 46 + sin(i / 20 * TAU) * 22]);
+      rough(S); for (let i = 0; i < 9; i++) { const t = i / 9 * TAU; rough([[262 + cos(t) * 28, 46 + sin(t) * 28], [262 + cos(t) * 40, 46 + sin(t) * 40]], 3.4); }
+      rough([[312, 150], [312, 100], [340, 74], [368, 100], [368, 150], [312, 150]]); rough([[332, 150], [332, 122], [348, 122], [348, 150]], 3);
+      rough(curve([[196, 156], [214, 140], [262, 142], [276, 124], [290, 128], [280, 142], [274, 158]])); for (const x of [212, 226, 240, 254, 266]) rough([[x, 146], [x - 3, 172]], 3.4);
+    },
+    tyres(w, h) { // out of a garage and over the pavement
+      for (const y of [34, 94]) for (let i = 0; i < 9; i++) { g.fillStyle = ink(.3, .16); g.fillRect(rr(0, 30), y - 12 + rr(-5, 5), w * rr(.6, .9), 24 + rr(-6, 4)); }
+      for (let i = 0; i < 12; i++) soft(rr(40, w - 40), h / 2 + rr(-22, 22), rr(6, 22), .9, rr(.2, .5));
+      const q = g.createLinearGradient(0, 0, w, 0); q.addColorStop(0, '#000'); q.addColorStop(.2, 'rgba(0,0,0,0)'); q.addColorStop(.75, 'rgba(0,0,0,0)'); q.addColorStop(1, '#000');
+      erase(() => { g.fillStyle = q; g.fillRect(0, 0, w, h); });
+    },
+  };
+  const WORDS = ['KESO can', 'MOTH marker', 'RIVO can', 'NULL mop', 'OKRA marker', 'DUSK can', 'SUDO marker', 'FERN mop', 'LOMA can', 'TOFU marker', '404 can', 'HEXA can', 'PLUM marker', 'ZEP7 can', 'ROOK mop', 'GRIT can'];
+  WORDS.forEach((s, i) => { const [t, tool] = s.split(' '); DRAW['tag' + i] = (w, h) => tag(t, tool, w, h); });
+  [['MOSS', 1], ['TAKO', 1], ['HUSH', 0], ['ZOOT', 0]].forEach(([t, full], i) => { DRAW['throw' + i] = (w, h) => bubble(t, w, h, full); });
+
+  Lived.paint = function* () {
+    const out = new Uint8Array(W * H * 2), c = document.createElement('canvas');
+    let n = 0;
+    for (const k in CELL) {
+      const [X, Y, w, h] = CELL[k];
+      seed = 1000 + n++ * 77; c.width = w; c.height = h; g = c.getContext('2d', { willReadFrequently: true });
+      DRAW[k](w, h);
+      const D = g.getImageData(0, 0, w, h).data;
+      if (D.length < w * h * 4) return null; // the tests have no canvas
+      for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4, o = ((Y + y) * W + X) * 2; x < w; x++, i += 4, o += 2) { out[o] = D[i + 3]; out[o + 1] = D[i] * D[i + 3] / 255; } // the tone is kept times the share, so that the smaller copies mix rightly
+      yield;
+    }
+    c.width = c.height = 0; g = null;
+    const E = pc.ADDRESS_CLAMP_TO_EDGE;
+    return new pc.Texture(City.app.graphicsDevice, { name: 'marks', width: W, height: H, format: pc.PIXELFORMAT_RG8, mipmaps: true, anisotropy: 8, addressU: E, addressV: E,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [out] });
+  };
+};
+MARKS();
+
+// ====================================================================== where a place is rough, where it is cared for
+{
+  const { min, max, hypot, floor, exp } = Math;
+  // [rough, busy] by street. South Park, King Street and the waterfront are swept every day; Bryant and the lanes behind it are not
+  const STREET = {
+    Bryant: [.86, .45], Brannan: [.55, .5], Townsend: [.38, .65], King: [.10, .95], 'The Embarcadero': [.06, .8], '2nd': [.32, .85], '3rd': [.55, .85], '4th': [.6, .9], 'South Park': [.08, .6], Delancey: [.12, .3],
+    Taber: [.88, .15], Welsh: [.86, .12], Freelon: [.85, .12], Ritch: [.76, .2], Zoe: [.78, .15], Clyde: [.6, .2], Lusk: [.52, .35], Varney: [.5, .3], Stanford: [.75, .15], Clarence: [.78, .12], Bluxome: [.7, .3],
+    Federal: [.62, .15], 'De Boom': [.45, .2], 'Jack London': [.42, .3], Rincon: [.6, .1], Sterling: [1, .1], Colin: [.4, .2], Bayside: [.15, .2], Beale: [.3, .2], Main: [.3, .2],
+  };
+  const X0 = -360, Z0 = -316, CS = 8, NX = 176, NZ = 82;
+  let map = null; // two numbers a square of 8 m
+  const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - floor(v); };
+  Lived.map = d => {
+    if (map) return map;
+    const best = new Float64Array(NX * NZ * 3); // nearness, rough, busy: the nearest street counts, out to some 34 m
+    for (const [n, L] of d.names) {
+      const [r, b] = STREET[Object.keys(STREET).find(k => n.startsWith(k))] || [.4, .4];
+      for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) {
+        const ax = l[i] / 100, az = l[i + 1] / 100, ex = l[i + 2] / 100 - ax, ez = l[i + 3] / 100 - az, q = ex * ex + ez * ez || 1, cell = (v, o, n) => max(0, min(n - 1, floor((v - o) / CS)));
+        for (let j = cell(min(az, az + ez) - 34, Z0, NZ); j <= cell(max(az, az + ez) + 34, Z0, NZ); j++) for (let a = cell(min(ax, ax + ex) - 34, X0, NX); a <= cell(max(ax, ax + ex) + 34, X0, NX); a++) {
+          const x = X0 + (a + .5) * CS, z = Z0 + (j + .5) * CS, t = max(0, min(1, ((x - ax) * ex + (z - az) * ez) / q)), w = exp(-(hypot(x - ax - ex * t, z - az - ez * t) ** 2) / 160), o = (j * NX + a) * 3;
+          if (w > best[o]) { best[o] = w; best[o + 1] = r; best[o + 2] = b; }
+        }
+      }
+    }
+    map = new Uint8Array(NX * NZ * 2);
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const o = (j * NX + i) * 3, x = X0 + (i + .5) * CS, z = Z0 + (j + .5) * CS, known = best[o] > .002, b = known ? best[o + 2] : .25;
+      let r = known ? best[o + 1] : .35;
+      if (z < -262 && x < 470) r = max(r, min(1, (-262 - z) / 14)); // the freeway goes over the block north of Bryant
+      if (x > 480) r *= z < -200 ? .8 : .35; // the shore side is new
+      r += (hash(i >> 1, j >> 1) - .5) * .30 * min(1, r * 2.2); // one house is looked after, the next is not
+      map[(j * NX + i) * 2] = max(0, min(1, r)) * 255; map[(j * NX + i) * 2 + 1] = b * 255;
+    }
+    return map;
+  };
+  const read = k => (x, z) => {
+    const m = Lived.map(City.d), u = max(0, min(NX - 1.001, (x - X0) / CS - .5)), v = max(0, min(NZ - 1.001, (z - Z0) / CS - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = (j * NX + i) * 2 + k, n = NX * 2;
+    return ((m[q] * (1 - a) + m[q + 2] * a) * (1 - b) + (m[q + n] * (1 - a) + m[q + n + 2] * a) * b) / 255;
+  };
+  Lived.rough = read(0); Lived.busy = read(1);
+  // the same map for the shaders of pavements and walls: lvPlace(place) = rough, busy
+  Lived.DECL = `
+    #ifndef LV_DECL
+    #define LV_DECL
+      uniform sampler2D lv_map;
+      vec2 lvPlace(vec2 p) { return textureLod(lv_map, (p - vec2(${X0}.0, ${Z0}.0)) * vec2(${(1 / (NX * CS)).toFixed(8)}, ${(1 / (NZ * CS)).toFixed(8)}), 0.0).rg; }
+    #endif`;
+  Lived.start = dev => { // on the page, before the first of these shaders is made
+    const E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
+    dev.scope.resolve('lv_map').setValue(Tex.sent(new pc.Texture(dev, { name: 'rough places', width: NX, height: NZ, format: pc.PIXELFORMAT_RG8, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [Lived.map(City.d).slice()] })));
+  };
+}
+
+// ====================================================================== the marks themselves
+{
+  const { sin, cos, abs, min, max, floor, hypot, round, ceil } = Math, TAU = Math.PI * 2;
+  const FAR = Lived.FAR = [95, 130]; // whole up to there, gone there
+  let K = null;
+  const stat = Lived.stats = {}, add = name => { const k = name.replace(/\d+$/, ''); stat[k] = (stat[k] || 0) + 1; };
+  const stream = s => { s = abs(s * 7919 | 0) % 2147483646 + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f(); f(); return f; };
+
+  // colours: 128 leaves what is under it as it is, 0 is black, 255 twice as bright. Two for each mark: [first, second]
+  const DIRT = [[70, 67, 62], [46, 43, 40]], OIL = [[62, 58, 54], [48, 45, 42]], COFFEE = [[104, 84, 62], [66, 50, 38]], WET = [[82, 82, 84], [82, 82, 84]], RUST = [[150, 84, 40], [120, 62, 30]], SPLIT = [[66, 62, 58], [40, 38, 36]];
+  const PAPER = [[255, 252, 244], [90, 78, 64]], TORN = [[250, 244, 226], [70, 64, 56]], LEAVES = [[226, 158, 84], [92, 62, 42]], BLOWN = [[236, 190, 130], [70, 56, 44]], WEED = [[96, 124, 52], [44, 62, 26]], BIRD = [[250, 250, 244], [70, 72, 66]], RIM = [[62, 58, 54], [104, 66, 40]];
+  // paints as they come out of a can. On a dark wall only the pale ones can be seen
+  const INK = [[16, 16, 18], [16, 16, 18], [18, 18, 22], [150, 22, 20], [22, 44, 150], [16, 92, 58], [96, 26, 110], [200, 60, 20]], LIGHT = [[255, 255, 255], [236, 240, 244], [255, 214, 120], [150, 214, 255]];
+  const FILL = [[[240, 243, 246], [14, 14, 16]], [[255, 255, 255], [20, 34, 120]], [[255, 150, 176], [70, 14, 60]], [[120, 200, 240], [14, 24, 60]], [[255, 214, 70], [90, 20, 14]], [[238, 240, 244], [120, 18, 18]]];
+
+  // four corners, the lower left one first, against the clock as one looks at them. k: how strong, 0..1. crisp: a mark with edges (paint, paper), not a stain
+  const quad = (B, P, uv, [c, c2], k, crisp) => {
+    const at = B.p.length / 3, col = [c[0], c[1], c[2], round(max(0, min(1, k)) * 127) + (crisp ? 128 : 0)];
+    P.forEach((p, i) => B.v(p[0], p[1], p[2], c2[0] / 255, c2[1] / 255, c2[2] / 255, i === 0 || i === 3 ? uv[0] : uv[2], i < 2 ? uv[1] : uv[3], col));
+    B.i.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  };
+
+  // ---------- on the pavement. (x, z): the middle; (dx, dz): the way the picture's lower edge points; w, l: size across and along that way.
+  // False where any part of it would leave the pavement, climb a ramp or go into a house. touch: its lower edge may touch a wall
+  const ramp = (x, z, r) => (Street.ramps || []).some(q => hypot(q.x - x, q.z - z) < r), level = (x, z) => City.surf(x, z) === 1 && City.kerbed(x, z) && !Street.inBld(x, z);
+  const lay = (x, z, dx, dz, w, l, name, c, k, { crisp = false, flip = false, touch = false } = {}) => {
+    if (ramp(x, z, 1.3 + hypot(w, l) / 2)) return false;
+    const nu = max(1, ceil(w / 1.5)), nv = max(1, ceil(l / 1.5)), n = nu + 1, P = [], [u0, v0, u1, v1] = Lived.uv(name, flip), U = t => u0 + (u1 - u0) * t, V = t => v0 + (v1 - v0) * t;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = (i / nu - .5) * w, v = (.5 - j / nv) * l, X = x + dz * u + dx * v, Z = z - dx * u + dz * v;
+      if (!level(X, Z) && !(touch && j === 0)) return false;
+      P.push([X, City.ground(touch && j === 0 ? X - dx * .3 : X, touch && j === 0 ? Z - dz * .3 : Z) + .027, Z]);
+    }
+    if (P.some(p => abs(p[1] - P[0][1]) > .1 * hypot(w, l) + .02)) return false; // over a kerb or a step
+    const B = K.buf('marks', x, z);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = j * n + i; quad(B, [P[q], P[q + 1], P[q + 1 + n], P[q + n]], [U(i / nu), V(j / nv), U((i + 1) / nu), V((j + 1) / nv)], c, k, crisp); }
+    add(name); return true;
+  };
+
+  // ---------- on a wall: called by walls.js when the wall has been scanned and dressed.
+  // W: { F the wall, L its length, near (0 on the street, more behind it), openings, gates, hung (what walls.js hung up: [kind, u, y]), r random numbers, g0 the ground, top, full (top is the roof line),
+  //      bare(u0, u1, y0, y1, slack): how far out the bare wall stands there or null, depth(u, y), colour(u, y), P(u, y, o) }
+  Lived.face = W => {
+    const { F, L, r, bare } = W, R = Lived.rough(F.x + F.tx * L / 2 + F.nx, F.z + F.tz * L / 2 + F.nz), lane = W.near > 0, B = K.buf('marks', F.mx, F.mz);
+    const rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], ground = u => F.ground(max(0, min(L, u))), some = (name, n) => name + floor(r() * n);
+    const put = (u0, u1, y0, y1, o, name, c, k, crisp, tilt = 0) => { const t = tilt * (u1 - u0) / 2; quad(B, [W.P(u0, y0 - t, o + .006), W.P(u1, y0 + t, o + .006), W.P(u1, y1 + t, o + .006), W.P(u0, y1 - t, o + .006)], Lived.uv(name), c, k, crisp); add(name); };
+    const lum = (u, y) => { const c = W.colour(u, y); return c[0] * .3 + c[1] * .55 + c[2] * .15; }, paint = (u, y) => { const c = lum(u, y) < 96 || r() < .16 ? pick(LIGHT) : pick(INK); return [c, c]; };
+    const tended = r() < .34 ? .22 : 1.25; // some owners paint over every week
+
+    // dirt that hangs from sills, vents and the top of the wall
+    const hang = (u0, u1, y, l, gap, name, c, k) => { const p = bare(u0 + .1, u1 - .1, y - gap - l, y - gap, .02); if (p !== null) put(u0, u1, y - l, y, p, name, c, k, false); };
+    for (const o of W.openings) if (!o.foot && o.y0 < W.g0 + 11 && r() < .30 + .5 * R) hang(o.u0 - .05, o.u1 + .05, o.y0 - .08, rr(.45, 1.5), .28, some('run', 3), DIRT, rr(.25, .6) + .25 * R);
+    for (const [kind, u, y] of W.hung) if (kind === 'vent' && r() < .55) hang(u - .17, u + .17, y, rr(.5, 1.2), .12, r() < .6 ? 'rust' : 'run1', RUST, rr(.35, .8));
+    if (W.full) for (let i = 0, n = round(L / 7 * (.4 + R)); i < n; i++) { const w = rr(1.2, 3.4), u = rr(0, L - w); if (u > 0 && w < L) hang(u, u + w, W.top - .1, rr(.9, 2.6), .06, some('run', 3), DIRT, rr(.25, .65)); }
+
+    // roller shutters are painted first: they are smooth, and nobody looks at night
+    for (const q of W.gates) {
+      const g = ground(q.u), o = W.depth(q.u, g + 1.4), h = min(q.h, 2.7), dark = o !== null && lum(q.u, g + 1.2) < 70; if (o === null) continue;
+      if (r() < R * R * .9 * tended) { const w = min(q.w - .3, h * 1.7); put(q.u - w / 2, q.u + w / 2, g + .25, g + .25 + w / 2, o, some('throw', 4), pick(FILL), rr(.8, 1), true, rr(-.03, .03)); }
+      for (let i = 0, n = floor(R * 3.4 * tended + r()); i < n; i++) { const w = min(q.w - .4, rr(.7, 1.6)), u = q.u + rr(-.5, .5) * (q.w - w - .2), y = g + rr(.6, max(.7, h - w / 2 - .3)), c = dark ? pick(LIGHT) : pick(INK); put(u - w / 2, u + w / 2, y, y + w / 2, o, some('tag', 16), [c, c], rr(.7, 1), true, rr(-.08, .08)); }
+      put(q.u - q.w / 2, q.u + q.w / 2, g + .02, g + .42, o, 'scuff', DIRT, rr(.4, .9), false);
+    }
+
+    // big letters, then names round them: one brings the next. Where hands reach
+    const spot = (w, h, y0, y1) => { if (w + .3 < L) for (let i = 0; i < 9; i++) { const u = rr(w / 2 + .1, L - w / 2 - .1), y = ground(u) + rr(y0, y1), p = bare(u - w / 2, u + w / 2, y, y + h, .03); if (p !== null) return [u, y, p]; } return null; };
+    if (L > 4 && r() < R * R * L / (lane ? 16 : 34) * tended) { const w = rr(2.3, 3.5), q = spot(w, w / 2, .3, .8); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('throw', 4), lum(q[0], q[1] + .5) < 80 ? FILL[0] : pick(FILL), rr(.75, 1), true, rr(-.04, .04)); }
+    for (let left = floor(L * R ** 1.6 * (lane ? .55 : .30) * tended + r() * .9), miss = 0; left > 0; left--) {
+      const w = rr(.55, miss ? 1 : 1.8), q = spot(w, w / 2, .7, 1.5); if (!q) { if (++miss > 3) break; continue; }
+      put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('tag', 16), paint(q[0], q[1] + .2), rr(.7, 1), true, rr(-.10, .10));
+      for (let m = floor(r() * 3); m > 0; m--) { const v = rr(.35, .9), u = q[0] + rr(-1, 1) * (w + v) * .55, y = q[1] + rr(-.35, .6), p = u - v / 2 > .1 && u + v / 2 < L - .1 ? bare(u - v / 2, u + v / 2, y, y + v / 2, .03) : null; if (p !== null) { put(u - v / 2, u + v / 2, y, y + v / 2, p, some('tag', 16), paint(u, y), rr(.6, 1), true, rr(-.12, .12)); left--; } }
+    }
+    if (L > 5 && r() < R * .55 * tended) { const w = rr(1.4, 1.9), q = spot(w, w * .75, .7, 1.1); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w * .75, q[2], 'torn', TORN, rr(.6, .9), true); } // paper that was pasted and torn off again
+    // by doors: stickers at the height of the hand, dirt from hands, black heels and wheels at the bottom
+    for (const o of W.openings) if (o.foot && o.w < 5.5) for (const s of [-1, 1]) {
+      const u = s < 0 ? o.u0 - .3 : o.u1 + .3, y = o.y0; if (r() > .25 + .6 * R) continue;
+      const a = bare(u - .15, u + .15, y + 1.15, y + 1.5, .03), b = bare(u - .22, u + .22, y + .14, y + .3, .03);
+      if (a !== null) r() < R ? put(u - .2, u + .2, y + 1.12, y + 1.42, a, 'stickers', [PAPER[0], [22, 22, 24]], rr(.7, 1), true) : put(u - .14, u + .14, y + .85, y + 1.4, a, 'run2', DIRT, rr(.2, .5), false);
+      if (b !== null) put(u - .3, u + .3, y + .06, y + .5, b, 'scuff', DIRT, rr(.3, .8), false);
+    }
+    if (/flat|conc|pbrick|ground$/.test(F.skin)) for (let i = 0, n = floor(L / 9 * (.3 + R) + r()); i < n; i++) { const w = rr(.8, 1.7), h = w * .62, q = spot(w, h, .5, 2.4); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + h, q[2], r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.35, .75), true); } // cracks in plaster and concrete
+
+    // along the foot: leaves and paper where the wind lets them drop, most in corners; weeds where nobody pulls them
+    let calm = r();
+    for (let u = .3; u < L - 1.2;) {
+      const m = min(L - .1, u + rr(1.6, 3.4)), c = (u + m) / 2, end = 1 - min(1, u / 3, (L - m) / 3), g = ground(c), o = bare(u + .1, m - .1, g + .13, g + .4, .4), kind = r(); calm = calm * .5 + r() * .5;
+      if (o !== null) {
+        const heap = (d, name, col) => lay(F.x + F.tx * c + F.nx * (o + d / 2 + .02), F.z + F.tz * c + F.nz * (o + d / 2 + .02), -F.nx, -F.nz, m - u, d, name, col, rr(.75, 1), { crisp: true, flip: r() < .5, touch: true });
+        if (kind < .14 + .4 * end * calm + .12 * R) heap(rr(.32, .6), 'drift', LEAVES); else if (kind < .18 + .5 * end * calm + .42 * R) heap(rr(.35, .6), 'drift2', BLOWN);
+        if (r() < .02 + .6 * R * R + (lane ? .15 : 0)) put(u, m, g + .005, g + .005 + rr(.10, .24), o + .02, 'weeds', WEED, rr(.7, 1), true);
+      }
+      u = m + rr(0, 1.6) * (1.2 - R);
+    }
+  };
+
+  // ---------- on the pavements, each with its cause
+  Lived.ground = function* (d) {
+    const r = stream(17.3), rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], [x0, x1, z0, z1] = d.play, inPlay = (x, z) => x > x0 && x < x1 && z > z0 && z < z1, CRISP = { crisp: true };
+    const kerbBy = (x, z) => { const g = Street.kerbAt(x, z, 0); return g && g.d < 6.5 ? g : null; }, turned = (x, z, w, name, c, k, o) => { const t = r() * TAU; return lay(x, z, cos(t), sin(t), w, w, name, c, k, o); };
+    // before doors: trodden, at kitchens greasy, now and then rinsed down to the kerb
+    for (const s of City.shops || []) {
+      if (!inPlay(s.x, s.z)) continue; const R = Lived.rough(s.x, s.z), food = /^(cafe|restaurant|bar|market)$/.test(s.kind), at = (o, a = 0) => [s.x + s.nx * o + s.nz * a, s.z + s.nz * o - s.nx * a], n = [s.nx, s.nz];
+      lay(...at(1.05), ...n, rr(1.5, 2.1), 1.9, 'grease', OIL, food ? rr(.4, .75) : rr(.12, .35));
+      if (food && r() < .2) { const g = Street.kerbAt(...at(2), 0), l = g ? min(3.6, g.d + 1.7) : 0; if (l > 2) lay(...at(l / 2 + .12), ...n, min(l * .9, rr(2.2, 3)), l, 'wash', WET, rr(.6, .9)); }
+      if (food && r() < .55) lay(...at(rr(1.2, 2.6), rr(-1.6, 1.6)), ...n, 1.3, 1.3, 'splash', COFFEE, rr(.5, .9));
+      if (r() < .15 + .5 * R) { const w = rr(1.1, 1.6); lay(...at(rr(.8, 2.4), rr(-2.4, 2.4)), ...n, w, w, 'litter2', PAPER, rr(.7, 1), CRISP); }
+    }
+    yield;
+    // at the foot of everything that stands by the kerb
+    for (const [kind, x, , z] of City.hw || []) {
+      const g = inPlay(x, z) && kerbBy(x, z); if (!g) continue; const R = Lived.rough(x, z), n = [g.nx, g.nz];
+      if (/^(lamp|signal|sign|utility|trolleypole|ocs|meter|namepost|stop|hydrant)$/.test(kind)) {
+        const thin = /meter|sign$|namepost/.test(kind), w = thin ? rr(.32, .5) : rr(.55, .9), l = min(w * 2, (g.d - .12) / .82);
+        if (r() < (thin ? .3 : .5) + .3 * R) lay(x + n[0] * l * .32, z + n[1] * l * .32, ...n, w, l, 'foot', kind === 'hydrant' ? RIM : OIL, rr(.35, .8));
+        if (kind === 'utility' && r() < .6 || kind === 'lamp' && r() < .15 + .2 * R) turned(x - n[0] * .95 + n[1] * rr(-1, 1), z - n[1] * .95 - n[0] * rr(-1, 1), 1.7, 'drops', BIRD, rr(.6, .95), CRISP);
+      } else if (/^(bin|bigbelly|binPark)$/.test(kind)) {
+        lay(x + n[0] * .1, z + n[1] * .1, ...n, 1.7, 1.7, 'grease', OIL, rr(.45, .9)); if (r() < .7) lay(x + n[1] * rr(-.7, .7), z - n[0] * rr(-.7, .7), ...n, 1.2, 1.2, 'splash', COFFEE, rr(.6, 1));
+        if (r() < .25 + .7 * R) turned(x + rr(-.3, .3), z + rr(-.3, .3), 1.5, 'litter2', PAPER, rr(.8, 1), CRISP);
+      } else if (/^(bench|table|shelter|newsrack)$/.test(kind) && r() < .3 + .5 * R) turned(x + n[0] * .5, z + n[1] * .5, 1.5, 'litter2', PAPER, rr(.7, 1), CRISP);
+    }
+    yield;
+    // trees: big ones have lifted the slabs, all of them drop leaves in December
+    let nt = 0;
+    for (const [X, Z, , tall] of d.trees) {
+      const x = X / 100, z = Z / 100; if (!(++nt & 255)) yield; if (!inPlay(x, z) || City.surf(x, z) !== 1 || !kerbBy(x, z)) continue;
+      if (tall > 6.5 && r() < .30 + .35 * Lived.rough(x, z)) turned(x, z, 2.6, 'roots', SPLIT, rr(.6, .95), CRISP);
+      if (r() < .45) turned(x + rr(-.8, .8), z + rr(-.8, .8), 2.1, r() < .5 ? 'leaves' : 'leaves2', LEAVES, rr(.7, 1), { crisp: true, flip: r() < .5 });
+    }
+    // out of garages and over the pavement
+    for (const q of Buildings.doors || []) if (q.kind === 'roll' && inPlay(q.x, q.z)) { const g = Street.kerbAt(q.x + q.nx, q.z + q.nz, 0), l = min(5, g ? g.d + .8 : 2.6); if (l > 1.4) lay(q.x + q.nx * (l / 2 + .15), q.z + q.nz * (l / 2 + .15), q.nz, -q.nx, l, 2.1, 'tyres', DIRT, rr(.5, .9)); }
+    yield;
+    // along the kerbs: what fell and stayed, slabs that broke
+    for (const Lk of d.kerb) for (let i = 0, left = 4; i + 3 < Lk.length; i += 2) {
+      const ax = Lk[i] / 100, az = Lk[i + 1] / 100, ex = Lk[i + 2] / 100 - ax, ez = Lk[i + 3] / 100 - az, l = hypot(ex, ez); if (l < .1) continue;
+      for (; left < l; left += rr(3.4, 6.4)) {
+        const x = ax + ex * left / l, z = az + ez * left / l, g = inPlay(x, z) && Street.kerbAt(x, z, 0); if (!g) continue;
+        const R = Lived.rough(x, z), o = rr(.75, 2.6), X = g.x - g.nx * o, Z = g.z - g.nz * o, k = r();
+        if (k < .06 + .34 * R) turned(X, Z, rr(1.2, 1.7), r() < .6 ? 'litter' : 'litter2', PAPER, rr(.7, 1), CRISP);
+        else if (k < .14 + .56 * R) { const w = rr(1.3, 2.4); lay(X, Z, g.nx, g.nz, w, w * .62, r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.5, .9), { crisp: true, flip: r() < .5 }); }
+        else if (k < .24 + .60 * R) turned(X, Z, rr(1, 1.5), r() < .5 ? 'splash' : 'grease', OIL, rr(.25, .6));
+      }
+      left -= l;
+    }
+    yield;
+    // children on South Park
+    for (const [x, z, t] of [[84, -149.6, .4], [122, -151, 0], [170, -150.5, .3], [150, -166.5, 2.9]]) lay(x, z, cos(t), sin(t), 3.4, 1.7, 'chalk', pick([[[250, 226, 236], PAPER[0]], [[226, 240, 252], PAPER[0]], [[250, 244, 200], PAPER[0]]]), .8, CRISP);
+    delete Buildings.doors;
+  };
+  Lived.begin = kit => { K = kit; }; // before either of the two
+
+  Lived.material = map => {
+    const m = new pc.ShaderMaterial({ uniqueName: 'marks', attributes: { aPosition: pc.SEMANTIC_POSITION, aSecond: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aFirst: pc.SEMANTIC_COLOR },
+      vertexGLSL: `attribute vec3 aPosition; attribute vec3 aSecond; attribute vec2 aUv; attribute vec4 aFirst; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec2 mk_far;
+        varying vec2 vU; varying vec3 vA; varying vec3 vB; varying vec2 vK; varying vec2 vP;
+        void main(void) {
+          float a = floor(aFirst.a * 255.0 + 0.5), crisp = step(127.5, a);
+          vU = aUv; vA = aFirst.rgb * 2.0; vB = aSecond * 2.0; vP = vec2(aPosition.x + aPosition.z * 0.73, aPosition.y * 1.3 + aPosition.z * 0.51);
+          vK = vec2((a - crisp * 128.0) / 127.0 * clamp((mk_far.y - distance(aPosition, view_position)) / (mk_far.y - mk_far.x), 0.0, 1.0), crisp);
+          gl_Position = matrix_viewProjection * vec4(aPosition, 1.0);
+        }`,
+      fragmentGLSL: `uniform sampler2D mk_map; uniform sampler2D gd_noise; varying vec2 vU; varying vec3 vA; varying vec3 vB; varying vec2 vK; varying vec2 vP;
+        void main(void) {
+          vec2 m = texture2D(mk_map, vU).rg, e = fwidth(vU) * vec2(2048.0, 1024.0); float a = m.r, t = clamp(m.g / max(a, 0.02), 0.0, 1.0), n = texture2D(gd_noise, vP * 1.7).b * 0.6 + texture2D(gd_noise, vP * 0.31).r * 0.4;
+          float zoom = clamp(1.0 / max(max(e.x, e.y), 0.05), 1.0, 7.0); // points of the picture that one pixel covers: from close by, paint and paper keep their edges
+          a = mix(a * (0.72 + 0.56 * n), clamp((a - 0.5) * zoom + 0.5, 0.0, 1.0) * (1.0 - 0.75 * smoothstep(0.60, 0.72, n)), vK.y);
+          gl_FragColor = vec4(mix(vec3(1.0), mix(vA, vB, t), min(a, 1.0) * vK.x) * 0.5, 1.0);
+        }` });
+    m.name = 'marks'; m.blendType = pc.BLEND_MULTIPLICATIVE2X; m.depthWrite = false; m.depthBias = -4; m.slopeDepthBias = -4; m.setParameter('mk_far', FAR); m.setParameter('mk_map', map); m.update();
+    return m;
+  };
+}
