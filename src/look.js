@@ -83,11 +83,17 @@ const Look = {}; window.Look = Look;
     varying vec3 vWh; vec3 lkAt;
     uniform vec4 lk_size;
     uniform vec4 lk_spin;
-    uniform vec4 lk_up;`,
+    uniform vec4 lk_up;
+    uniform vec4 lk_hurt; // how much of the rubber has been torn off, how far the rim is bent, how flat the tyre is
+    `,
     PRESS = `
       float r_ = length(localPos.yz) / lk_size.x;
       vec3 at = vec3(localPos.x, lk_spin.y * localPos.y - lk_spin.x * localPos.z, lk_spin.x * localPos.y + lk_spin.y * localPos.z);
-      if (r_ > 0.79) { float low = dot(at, lk_up.xyz) + lk_up.w; at.x += sign(at.x) * lk_spin.z * (1.0 - smoothstep(0.0, 0.075, low)) * (1.0 - smoothstep(0.94, 1.0, r_)); at += lk_up.xyz * max(0.0, -low); }
+      if (r_ > 0.79) { float low = dot(at, lk_up.xyz) + lk_up.w; at.x += sign(at.x) * lk_spin.z * (1.0 - smoothstep(0.0, 0.075 + 0.045 * lk_hurt.z, low)) * (1.0 - smoothstep(0.94, 1.0, r_)) * (1.0 + 0.35 * lk_hurt.z * sin(at.z * 38.0)); /* without air the wall folds, not quite evenly */ at += lk_up.xyz * max(0.0, -low); }
+      if (lk_hurt.x + lk_hurt.y > 0.0) {
+        float a_ = atan(localPos.z, localPos.y), rag = 0.5 + 0.5 * sin(a_ * 7.0 + 1.3) * sin(a_ * 17.0), off = smoothstep(rag * 0.7, rag * 0.7 + 0.3, lk_hurt.x); if (r_ > 0.79) at.yz *= mix(1.0, 0.785 / r_, off);
+        float dent = smoothstep(0.86, 0.99, cos(a_ - 0.6)) * lk_hurt.y * smoothstep(0.62, 0.77, r_) * (1.0 - smoothstep(0.80, 0.86, r_)); at.yz *= 1.0 - 0.075 * dent; at.x -= sign(at.x) * 0.012 * dent; // the lip is beaten flat where the kerb struck
+      }
       lkAt = at; localPos = vec3(at.x, lk_spin.y * at.y + lk_spin.x * at.z, lk_spin.y * at.z - lk_spin.x * at.y);
       return localPos;`,
     WHEEL = `
@@ -170,7 +176,11 @@ const Look = {}; window.Look = Look;
       #ifdef LKTYRE
         ccGlossiness = lkSoft(0.70); // the rims are satin
       #else
-        ccGlossiness = lkSoft(0.92);
+        #ifdef LKHURT
+          ccGlossiness = lkSoft(0.92 - 0.34 * clamp(vWay.w, 0.0, 1.0)); // crumpled lacquer mirrors the street less sharply
+        #else
+          ccGlossiness = lkSoft(0.92);
+        #endif
       #endif
     }`;
   const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
@@ -229,22 +239,22 @@ const Look = {}; window.Look = Look;
     #endif`;
 
   // ---------- broken paint. What a point has been through comes with it (dented.js): vNew, its place when the car was new; vHurt: how deep it is scraped (.2 clear coat, .5 colour,
-  // .75 primer, 1 metal), how much of the other thing's colour stuck, how far the paint is cracked, 1 on plastic; vWay: which way it was scraped; vTint: that colour. The points are
+  // .75 primer, 1 metal), how much of the other thing's colour stuck, how far the paint is cracked, 1 on plastic; vWay: which way it was scraped, and in w how far the sheet is crumpled; vTint: that colour. The points are
   // centimetres apart; what is finer comes from one small picture that repeats: r streaks, g flakes, b blotches, a how the streaks slope. Clear coat goes dull and pale, then the
   // colour is off and the primer shows, then the metal; plastic is black all through and turns pale where it is bent
   const HURTVS = `
-    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; varying vec3 vNew; varying vec4 vHurt; varying vec3 vWay; varying vec3 vTint;`,
-    HURTEND = '\n  vNew = aNew; vHurt = aHurt; vWay = aWay.xyz; vTint = aTint.rgb;\n';
+    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint;`,
+    HURTEND = '\n  vNew = aNew; vHurt = aHurt; vWay = aWay; vTint = aTint.rgb;\n';
   const HURT = `
-    varying vec3 vNew; varying vec4 vHurt; varying vec3 vWay; varying vec3 vTint; uniform sampler2D hu_tile;
+    varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; uniform sampler2D hu_tile;
     float huHaze = 0.0, huOff = 0.0, huMetal = 0.0, huStick = 0.0, huPale = 0.0; vec3 huTurn = vec3(0.0);
     void huLook() {
-      vec3 dx = dFdx(vNew), dy = dFdy(vNew), g = abs(cross(dx, dy)); bool top = g.y > max(g.x, g.z) * 1.2; float along = dot(vNew, normalize(vWay + vec3(1e-4))), side = top ? (abs(vWay.x) > abs(vWay.z) ? vNew.z : vNew.x) : vNew.y;
+      vec3 dx = dFdx(vNew), dy = dFdy(vNew), g = abs(cross(dx, dy)); bool top = g.y > max(g.x, g.z) * 1.2; float along = dot(vNew, normalize(vWay.xyz + vec3(1e-4))), side = top ? (abs(vWay.x) > abs(vWay.z) ? vNew.z : vNew.x) : vNew.y;
       vec2 u = vec2(side * 7.3 + along * 0.05, along * 1.15), f = top ? vNew.xz : g.x > g.z ? vNew.zy : vNew.xy; float far = clamp(fwidth(u.x) * 14.0, 0.0, 1.0); // how much finer the streaks are than a pixel
-      vec4 a = texture2D(hu_tile, u), b = texture2D(hu_tile, u * vec2(2.7, 2.1) + 0.37), k = texture2D(hu_tile, f * 7.0), k2 = texture2D(hu_tile, f * 2.6 + 0.21); float s = a.r * 0.6 + b.r * 0.4;
-      float bite = vHurt.r * (0.40 + 1.2 * s) * (0.80 + 0.45 * k2.b), aa = 0.035 + 0.30 * far;
+      vec4 a = texture2D(hu_tile, u), b = texture2D(hu_tile, u * vec2(2.7, 2.1) + 0.37), k = texture2D(hu_tile, f * 7.0), k2 = texture2D(hu_tile, f * 2.6 + 0.21); float slid = min(1.0, 2.0 * length(vWay.xyz)), s = mix(texture2D(hu_tile, f * 23.0).b * 0.5 + texture2D(hu_tile, f * vec2(9.0, 31.0)).r * 0.5, a.r * 0.62 + b.r * 0.38, slid); // struck without sliding: a dull patch with pits, no lines
+      float bite = vHurt.r * (0.30 + 1.35 * s * s + 0.25 * s) * (0.65 + 0.75 * k2.b), aa = 0.035 + 0.30 * far + 0.10 * (1.0 - slid);
       huHaze = smoothstep(0.10 - aa, 0.17 + aa, bite) * step(0.004, vHurt.r); huOff = smoothstep(0.50 - aa, 0.50 + aa, bite); huMetal = smoothstep(0.82 - aa, 0.82 + aa, bite);
-      huStick = smoothstep(1.02 - vHurt.g, 1.20 - 0.75 * vHurt.g, b.r * 0.55 + k2.b * 0.55) * step(0.004, vHurt.g) * (1.0 - 0.75 * huMetal);
+      huStick = smoothstep(1.0 - 0.8 * vHurt.g, 1.45 - 0.7 * vHurt.g, mix(k.b, b.r, slid) * 0.55 + k2.b * 0.55) * step(0.004, vHurt.g) * (1.0 - 0.75 * huMetal);
       float c = vHurt.b, e = 1.0 - 0.80 * smoothstep(0.12, 0.95, c), chip = smoothstep(e, e + 0.03 + 0.2 * far, k.g) * step(0.12, c); huOff = max(huOff, chip); huMetal = max(huMetal, smoothstep(e + 0.10, e + 0.14 + 0.2 * far, k.g) * step(0.12, c)); // paint springs off along a sharp fold in flakes, a pale rim of primer round the metal
       huPale = smoothstep(0.10, 0.75, c) * vHurt.a * (0.5 + 0.5 * k.b); huMetal *= 1.0 - vHurt.a;
       float w = (a.a - 0.5) * 0.6 + (b.a - 0.5) * 0.6; vec3 px = dFdx(vPositionW), py = dFdy(vPositionW), T = px * dFdx(side) + py * dFdy(side); huTurn = (T * inversesqrt(max(dot(T, T), 1e-12)) * w * min(1.0, vHurt.r * 1.5) * (1.0 - far) * 0.9);
@@ -270,8 +280,8 @@ const Look = {}; window.Look = Look;
   Look.hurtPicture = () => {
     const N = 256, D = new Uint8Array(N * N * 4), M = N - 1; let seed = 7; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, rows = (px, py) => { const T = new Float32Array(px * py).map(rnd); return (x, y) => { const u = x / N * px, v = y / N * py, i = u | 0, j = v | 0, e = t => t * t * (3 - 2 * t), a = e(u - i), b = e(v - j), p = (j % py) * px, q = ((j + 1) % py) * px, l = (i + 1) % px; return (T[p + i] * (1 - a) + T[p + l] * a) * (1 - b) + (T[q + i] * (1 - a) + T[q + l] * a) * b; }; };
     const even = F => { const o = Uint32Array.from(F, (_, i) => i).sort((a, b) => F[a] - F[b]), R = new Float32Array(F.length); o.forEach((i, k) => R[i] = k / F.length); return R; }; // every grey as often as every other: a threshold then is a share of the surface
-    const s1 = rows(128, 3), s2 = rows(64, 2), s3 = rows(24, 2), s4 = rows(128, 9), b1 = rows(8, 8), b2 = rows(20, 20), b3 = rows(64, 64), F = new Float32Array(N * N), B = new Float32Array(N * N), G = new Float32Array(N * N), wave = rows(3, 5);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, X = (x + wave(0, y) * 9 + N) % N; F[i] = s1(X, y) * .5 + s2(X, y) * .35 + s3(X, y) * .45 + s4(X, y) * .22; B[i] = b1(x, y) + b2(x, y) * .5 + b3(x, y) * .3; }
+    const s1 = rows(128, 1), s2 = rows(64, 1), s3 = rows(24, 2), s4 = rows(128, 4), b1 = rows(8, 8), b2 = rows(20, 20), b3 = rows(64, 64), F = new Float32Array(N * N), B = new Float32Array(N * N), G = new Float32Array(N * N), wave = rows(3, 5);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, X = (x + wave(0, y) * 9 + N) % N; F[i] = s1(X, y) * .55 + s2(X, y) * .35 + s3(X, y) * .42 + s4(X, y) * .22; B[i] = b1(x, y) + b2(x, y) * .5 + b3(x, y) * .3; }
     const n = 17, P = new Float32Array(n * n * 3).map(rnd); // flakes: cells with corners, each with a grey of its own, small ones round big ones
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0; let d1 = 9, d2 = 9, h = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const k = ((j + q + n) % n * n + (i + p + n) % n) * 3, dx = i + p + P[k] - u, dy = j + q + P[k + 1] - v, d = Math.abs(dx) + Math.abs(dy) + .5 * Math.abs(dx + dy); if (d < d1) { d2 = d1; d1 = d; h = P[k + 2]; } else if (d < d2) d2 = d; } G[y * N + x] = h * .8 + B[y * N + x] * .30 + Math.min(.12, (d2 - d1) * .5); }
     const R = even(F), Q = even(G), H = even(B); for (let i = 0; i < N * N; i++) { const y = i >> 8, x = i & M; D[i * 4] = R[i] * 255; D[i * 4 + 1] = Q[i] * 255; D[i * 4 + 2] = H[i] * 255; D[i * 4 + 3] = Math.max(0, Math.min(255, 128 + (R[y * N + (x + 1 & M)] - R[y * N + (x - 1 & M)]) * 190)); }

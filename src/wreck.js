@@ -48,7 +48,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   const arrays = (mesh, kind) => { const L = [mesh.vertexBuffer, mesh.indexBuffer[0]]; L.forEach(fetch_); const r = Fade.read(mesh); L.forEach(b => { b.storage = EMPTY; }); const n = r.n, c = new Uint8Array(n * 4), k = r.big > 1 ? 255 / r.big : 255; for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) c[i * 4 + j] = j < r.cs ? Math.round(r.vc[i * r.cs + j] * k) : 255; for (let i = 0; i < n * 3; i += 3) { const l = 1 / (Math.hypot(r.vn[i], r.vn[i + 1], r.vn[i + 2]) || 1); r.vn[i] *= l; r.vn[i + 1] *= l; r.vn[i + 2] *= l; } /* some are bytes */ return { kind, vp: r.vp, vn: r.vn, vc: c, ix: r.ix }; };
   let sent = false; Wreck.settle = async () => { // a mesh at a time, with a breath between: nobody notices
     if (given || !o) return; given = true; hire(); const L = [], rest = () => new Promise(r => setTimeout(r, 20)); for (const k of KINDS) { L.push(arrays((kin[k] || o.kinds[k]).mesh, k)); await rest(); }
-    Look.hurtTile(true); await rest(); bench({ sources: L, shade: arrays((kin.shade || o.shade).mesh, 'gloss'), inner }); sent = true; await rest();
+    Look.hurtTile(true); await rest(); bench({ sources: L, shade: arrays((kin.shade || o.shade).mesh, 'gloss'), inner, rehearse: !Wreck.on }); sent = true; await rest();
     if (window.MODELS && MODELS.coupe_in && !inner) Load.model('coupe_in').then(glb => { inner = read(glb); bench({ inner }); seen.n = -1; }).catch(e => console.warn('wreck', e)); // what lies behind the panels: comes when all else has been loaded
   };
   // the parts of coupe_in.glb as plain lists. Each node is named after its panel, or 'inner'
@@ -76,7 +76,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     const D = car.D; if (!o || !D) return; if (D.whole) { if (Wreck.on) fresh(); if (road.size) lying(); return; }
     if (!given) Wreck.settle(); Wreck.on = true;
     if (sent && D.n !== seen.n && !busy) { seen.n = D.n; const w = news(D); if (w) { busy = true; bench({ ...w, turn, state: { part: Array.from(D.part), open: Array.from(D.open), lean: Array.from(D.lean || []), glass: Array.from(D.glass), place: D.place && Array.from({ length: 20 }, (_, i) => D.place(i)) } }); } }
-    swing(dt, car, seat); lying(); fin(D);
+    swing(dt, car); lying(); fin(D); if (seat) inside(D);
   };
 
   // ---------- what comes back from the bench goes to the graphics chip
@@ -97,20 +97,22 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   // ---------- parts that hang: each turns about what still holds it, driven by its weight, the wind and the way the car moves
   function hang(q) { const h = hung.get(q.part) || { a: 0, v: 0 }; if (h.e) drop(h); h.e = thing(q, o.body); h.e.setLocalPosition(q.at[0], q.at[1], q.at[2]); h.axis = new pc.Vec3(...q.axis); hung.set(q.part, h); }
   const Q = new pc.Quat();
-  function swing(dt, car, seat) {
-    const D = car.D, v = Math.abs(car.speed || 0), jolt = car.wheels ? Math.max(car.wheels[0].jolt || 0, car.wheels[1].jolt || 0) : 0, h_ = Math.min(dt, .033); void seat;
+  function swing(dt, car) {
+    const D = car.D, v = Math.abs(car.speed || 0), jolt = car.wheels ? Math.max(car.wheels[0].jolt || 0, car.wheels[1].jolt || 0) : 0, h_ = Math.min(dt, .033);
     for (const [w, h] of hung) {
       if (D.part[w] !== 2) { drop(h); hung.delete(w); continue; }
       const open = Math.max(.08, D.open[w]), t = performance.now() / 1000; let want = open, k = 160, c = 9, push = 0;
-      if (w === P.bonnet) { want = open * (.75 + .25 * Math.sin(t * 1.3)) + Math.min(.55, v * v * .0011); k = 70; push = Math.sin(t * 31) * v * .10 + jolt * 9; } // the wind gets under it
+      if (w === P.bonnet) { want = open * Dented.LID * (.8 + .2 * Math.sin(t * 1.3)) + Math.min(.55, v * v * .0011); k = 70; push = Math.sin(t * 31) * v * .10 + jolt * 9; } // the wind gets under it
       else if (w === P.lid) { k = 90; push = Math.sin(t * 27) * v * .04 + jolt * 9; }
       else if (w === P.doorL || w === P.doorR) { const s = w === P.doorL ? -1 : 1; want = open + Math.max(-.2, Math.min(.5, (car.gLat || 0) * s * -.35)); k = 24; c = 4; push = -v * v * .012; }
-      else if (w === P.bumperF || w === P.bumperR) { const low = h.low ?? (h.low = reach(w)); want = Math.min(low, .10 + open * .8); k = 260; c = 7; push = (Math.sin(t * 53) + Math.sin(t * 37.7)) * Math.min(1, v * .2) * 3 + jolt * 14; if (h.a > low) { h.a = low; h.v *= -.35; } }
+      else if (w === P.bumperF || w === P.bumperR) { const low = h.low ?? (h.low = reach(w)); want = Math.min(low, .012 + Math.max(0, open - .20) * .62); k = 260; c = 7; push = (Math.sin(t * 53) + Math.sin(t * 37.7)) * Math.min(1, v * .2) * 3 + jolt * 14; if (h.a > low) { h.a = low; h.v *= -.35; } }
       else { want = w === P.mirrorL || w === P.mirrorR ? 1.15 : open; k = 60; c = 2.2; push = (car.gLat || 0) * 14 + Math.sin(t * 23) * v * .5 + jolt * 20; }
       const n = 3, d = h_ / n; for (let i = 0; i < n; i++) { h.v += ((want - h.a) * k - h.v * c + push) * d; h.a += h.v * d; } if (h.a < 0) { h.a = 0; h.v *= -.3; } h.a = Math.min(h.a, 1.5);
       Q.setFromAxisAngle(h.axis, h.a * R2D); h.e.setLocalRotation(Q);
     }
   }
+  // from the seat: mirrors that hang, windows that are out
+  function inside(D) { const a = i => D.part[i] === 3 ? 9 : D.part[i] === 2 ? (hung.has(i) ? Math.max(.01, hung.get(i).a) : .3) : 0; Cabin.broken(a(P.mirrorL), a(P.mirrorR), D.glass[2] >= 1 ? 1 : 0, D.glass[3] >= 1 ? 1 : 0); }
   const reach = w => w === P.bumperF ? .195 : .285; // a bumper that hangs by one end touches the road with the other at this angle
 
   // ---------- parts on the road
@@ -139,7 +141,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     for (const k of KINDS) if (kin[k]) { const mi = o.kinds[k]; mi.mesh = kin[k].mesh; mi.material = kin[k].material; Cabin.swap(kin[k].mesh, null); }
     if (shown) letGo(shown); shown = false; if (kin.shade) { const m = o.shade.mesh; o.shade.mesh = kin.shade.mesh; m.destroy(); kin.shade = null; }
     for (const h of hung.values()) drop(h); hung.clear(); off.clear(); leant = -1; o.fin.enabled = true; o.fin.setLocalEulerAngles(0, 0, 0); o.fin.setLocalPosition(0, 0, 0);
-    mats.glass.setParameter('hu_much', 0); Cabin.crack(false); kin = {}; if (bench) bench({ fresh: true }); if (Wreck.changed) Wreck.changed();
+    mats.glass.setParameter('hu_much', 0); Cabin.crack(false); Cabin.broken(0, 0, 0, 0); kin = {}; if (bench) bench({ fresh: true }); if (Wreck.changed) Wreck.changed();
   }
   Wreck.mend = car => { if (car.D) car.D.mend(); if (Wreck.on) fresh(); };
   // a lamp burns as long as it sits in its place or only stands askew
