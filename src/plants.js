@@ -433,7 +433,10 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       plTap = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.35); dAlpha = plTap.{STD_OPACITY_TEXTURE_CHANNEL}; // the same reading gives the brightness, see one()
       #ifndef SHADOW_PASS
         plDx = dFdx(vPositionW); plDy = dFdy(vPositionW);
-        dAlpha = clamp((dAlpha - 0.42) / max(1.6 * fwidth(dAlpha), 0.0001) + 0.5, 0.0, 1.0); // sharp edge one pixel wide, softened by coverage
+        // Sharp edges one pixel wide, softened by coverage. How steep follows from how many points of the picture a pixel holds; measured by the difference between
+        // neighbouring pixels it would jump with every centimetre the car moves, and the crowns would sparkle
+        vec2 plTx = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0)), plTu = dFdx(plTx), plTv = dFdy(plTx);
+        dAlpha = clamp((dAlpha - 0.42) * max(2.4, 0.9 * inversesqrt(max(dot(plTu, plTu), dot(plTv, plTv)) + 1e-6)) + 0.5, 0.0, 1.0);
         ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.10, 0.34, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= clamp(vPl.w + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.25, 0.0, 1.0); // coverage has four steps: a little noise fills in between them, so a tree turns glassy instead of dotted' : ''}
       #endif
