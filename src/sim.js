@@ -41,18 +41,36 @@ const Sim = {};
   }
   Sim.Path = Path; // Sim.blocks(x, z, yaw): would a car parked here stand in a traffic lane?
   Sim.blocks = (x, z, yaw, type) => { const fx = -sin(yaw), fz = -cos(yaw), w = halfW(type), l = (TYPES[type] || 4.6) / 2 - .1, R = l + w + 1.4; for (const Q of [Sim.lanes, Sim.bikes || []]) for (const L of Q) { if (L.far(x, z, R)) continue; for (const o of [-l, -l / 2, 0, l / 2, l]) if (L.within(x + fx * o, z + fz * o, w + (L.rail ? 1.38 : L.bike ? .42 : 1.07))) return true; } return false; };
-  const TYPES = { sedan: 4.74, hatch: 4.22, suv: 4.67, cross: 4.76, boxy: 4.54, pickup: 5.8, van: 5.75, robotaxi: 4.68, robovan: 4.64, shuttle: 3.63, bus: 12.2, lrv: 22.9, stepvan: 7.05, boxtruck: 7.85, garbage: 9.4, coach: 12.6, foodtruck: 7.05, cart: 2.98, moped: 1.96, moped_r: 1.96, cyclist: 1.72, ebike_r: 1.84, scooter_r: 1.34, scooter_h: 1.34, cargobike: 2.56 };
-  const WIDE = { bus: 1.3, lrv: 1.35, stepvan: 1.06, boxtruck: 1.15, garbage: 1.23, coach: 1.28, foodtruck: 1.08, cart: .66, moped: .40, moped_r: .40, cyclist: .33, ebike_r: .36, scooter_r: .30, scooter_h: .30, cargobike: .40 }; // half widths; everything else .97
+  const TYPES = { oldsedan: 4.74, oldhatch: 4.06, oldsuv: 4.43, oldpickup: 4.99, oldvan: 5.41, oldestate: 4.80, sedan: 4.74, hatch: 4.22, suv: 4.67, cross: 4.76, boxy: 4.54, pickup: 5.8, van: 5.75, robotaxi: 4.68, robovan: 4.64, shuttle: 3.63, bus: 12.2, lrv: 22.9, stepvan: 7.05, boxtruck: 7.85, garbage: 9.4, coach: 12.6, foodtruck: 7.05, cart: 2.98, moped: 1.96, moped_r: 1.96, cyclist: 1.72, ebike_r: 1.84, scooter_r: 1.34, scooter_h: 1.34, cargobike: 2.56 };
+  const WIDE = { oldsedan: .90, oldhatch: .88, oldsuv: .92, oldpickup: .88, oldvan: 1.02, oldestate: .88, bus: 1.3, lrv: 1.35, stepvan: 1.06, boxtruck: 1.15, garbage: 1.23, coach: 1.28, foodtruck: 1.08, cart: .66, moped: .40, moped_r: .40, cyclist: .33, ebike_r: .36, scooter_r: .30, scooter_h: .30, cargobike: .40 }; // half widths; everything else .97
   Sim.TYPES = TYPES; const halfW = Sim.halfW = t => WIDE[t] || .97, LONG = { bus: 1, boxtruck: 1, garbage: 1, coach: 1 }, LEAN = { moped_r: 1, cyclist: 1, ebike_r: 1, scooter_r: 1, scooter_h: 1, cargobike: .6 }; // LONG: too long for the corners here, they go straight on
   // Traffic of a weekday afternoon in SoMa, per cent (../data/out_traffic.md says where each figure comes from and which are judgement)
-  const table = o => { const a = []; for (const k in o) for (let i = 0; i < o[k]; i++) a.push(k); return a; }, MOVING = table({ robotaxi: 22, robovan: 13, shuttle: 5, cross: 22, sedan: 16, suv: 5, hatch: 3, van: 3, boxy: 2, pickup: 2, stepvan: 2, boxtruck: 1, garbage: 1, coach: 1, moped_r: 2 }), KERB = [...table({ cross: 36, sedan: 28, suv: 12, hatch: 8, boxy: 4, pickup: 4, van: 4 }), 'cross', 'sedan', 'suv', 'hatch'] /* a driverless car is never parked here: it drives, waits for its rider with the hazard lights on, or is at the depot */, RIDERS = table({ cyclist: 38, ebike_r: 28, scooter_r: 16, scooter_h: 12, cargobike: 6 });
+  const table = o => { const a = []; for (const k in o) for (let i = 0; i < o[k]; i++) a.push(k); return a; }, MOVING = table({ robotaxi: 20, robovan: 12, shuttle: 4, cross: 15, sedan: 12, suv: 5, hatch: 3, van: 3, boxy: 1, pickup: 2, stepvan: 2, boxtruck: 1, garbage: 1, coach: 1, moped_r: 2, oldsuv: 5, oldsedan: 5, oldhatch: 3, oldpickup: 1, oldvan: 1, oldestate: 1 }), KERB = [...table({ cross: 36, sedan: 28, suv: 12, hatch: 8, boxy: 4, pickup: 4, van: 4 }), 'cross', 'sedan', 'suv', 'hatch'] /* a driverless car is never parked here: it drives, waits for its rider with the hazard lights on, or is at the depot */, RIDERS = table({ cyclist: 38, ebike_r: 28, scooter_r: 16, scooter_h: 12, cargobike: 6 });
   Sim.pickParked = n => KERB[n % KERB.length]; const pickRider = () => RIDERS[floor(rnd() * RIDERS.length)];
   Sim.pick = n => MOVING[n % MOVING.length];
-  // Paint: one place in the list of each type (PAINT in main.js) by its share, per cent. White, black and greys are four in five here; red is rare
-  const HUES = { sedan: [28, 24, 16, 16, 6, 10], cross: [31, 25, 29, 4, 11], suv: [29, 25, 20, 20, 6], hatch: [26, 28, 9, 20, 17], boxy: [34, 26, 24, 16], pickup: [36, 26, 20, 18] };
+  // Paint: one place in the list of each type (PAINT in main.js) by its share, per cent. New cars here are white, black and grey, four in five; the older ones are silver, beige, green and dark red as well (docs/lived_cars.md)
+  const HUES = {
+    sedan: [28, 24, 16, 16, 6, 10], cross: [29, 24, 27, 4, 9, 7], suv: [27, 24, 19, 19, 5, 6], hatch: [24, 26, 9, 19, 15, 7], boxy: [32, 25, 23, 14, 6], pickup: [34, 26, 19, 15, 6], van: [46, 20, 16, 12, 6],
+    oldsedan: [16, 20, 13, 9, 11, 8, 8, 8, 7], oldhatch: [19, 17, 12, 13, 12, 13, 8, 6], oldsuv: [21, 16, 15, 11, 8, 9, 11, 9], oldpickup: [32, 14, 13, 12, 14, 10, 5], oldvan: [44, 13, 15, 9, 9, 10], oldestate: [19, 14, 14, 13, 16, 14, 10],
+  };
   const hue = Sim.hue = (type, u) => { const H = HUES[type]; if (!H) return floor(u * 8); let v = u * 100, i = 0; while (i < H.length - 1 && (v -= H[i]) >= 0) i++; return i; };
-  // At the kerb, per cent: what is registered in 94105, 94107 and 94158 (one in six electric, one in ten hybrid), leaning towards electric as the owner of the game sees it
-  const ROW = table({ cross: 23, sedan: 25, suv: 24, hatch: 13, boxy: 5, pickup: 5, van: 5 });
+  // At the kerb: of what is registered in 94105, 94107 and 94158 one in six is electric and one in six older than 2012, but what stands in the street is older than what stands in garages.
+  // So a good half of the shapes are of today, the others from 1985 to 2012, and how many of each depends on the street
+  const TODAY = table({ cross: 23, sedan: 23, suv: 22, hatch: 14, boxy: 7, pickup: 5, van: 6 }), PAST = table({ oldsuv: 32, oldsedan: 28, oldhatch: 20, oldpickup: 8, oldvan: 6, oldestate: 6 });
+  // How rough a street is, 0 to 1: the ballpark and the waterfront are swept and new, the blocks below the freeway and the alleys are not. By street: [name, value]; whatever has no name here is in between
+  const ROUGH = [[/King|Embarcadero|Delancey|Bayside|Federal/, .10], [/South Park/, .25], [/Beale|Main|Rincon|De Boom/, .30], [/2nd|Townsend/, .38], [/Brannan|3rd/, .48], [/Bryant/, .80], [/4th|Sterling/, .60], [/Clyde|Lusk|Stanford|Jack London|Kelly/, .58], [/Zoe|Ritch|Welsh|Freelon|Varney|Taber|Clarence|Bluxome/, .82]];
+  let lanesOf = null;
+  Sim.rough = (x, z, d) => {
+    if (d && d.names) lanesOf = d.names.map(([n, L]) => { const r = ROUGH.find(q => q[0].test(n)); return [r ? r[1] : .45, L.map(l => l.map(C))]; });
+    let best = 26, v = .45; for (const [r, L] of lanesOf || []) for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) { const q = near2(x, z, l[i], l[i + 1], l[i + 2], l[i + 3]); if (q < best) { best = q; v = r; } }
+    return v === .80 && x > 380 ? .40 : v; // Bryant by the bridge has been rebuilt
+  };
+  const kind = (u, w, rough) => u < .24 + .42 * rough ? PAST[floor(w * 100)] : TODAY[floor(w * 100)], share = v => v - floor(v);
+  // No car stands within 40 m of another of the same shape and colour. In the list all: whoever has been placed
+  function unlike(s, all, u) {
+    const near = all.filter(o => o !== s && o.type === s.type && abs(o.x - s.x) < 42 && abs(o.z - s.z) < 42 && hypot(o.x - s.x, o.z - s.z) < 42 /* some are moved a little afterwards */), n = (HUES[s.type] || [1]).length; s.col = hue(s.type, u);
+    for (let g = 0; g < 5 && near.some(o => o.col === s.col); g++) s.col = hue(s.type, u = share(u + .37)); for (let g = 0; g < n && near.some(o => o.col === s.col); g++) s.col = (s.col + 1) % n; return !near.some(o => o.col === s.col);
+  }
   const LIMIT = { King: 13.4, '4th': 8.9 }, POSTED = 11.2, tmp = [0, 0, 0], ta = [0, 0, 0], tb = [0, 0, 0];
 
   // ---------- road network
@@ -170,15 +188,17 @@ const Sim = {};
     for (const s of [...d.shops || [], ...d.cuts || []]) if (s[5] === 'garage') { let x = C(s[0]), z = C(s[1]); const a = sin(s[2]), b = cos(s[2]); for (let q = 0; q < 24 && kerbed(x, z); q++) { x += a * .4; z += b * .4; } DOOR.push([x + a, z + b, (s[12] || 3.7) / 2]); }
     lawful.HYD = HYD; lawful.DOOR = DOOR; const off = lawful.off = beyond;
     for (const s of S) {
-      if (!s.fix && !s.load && s.type !== 'cart') s.type = ROW[s.col * 37 % 100];
+      s.rough = Sim.rough(s.x, s.z); const dice = k => share(abs(s.x * 12.9898 + s.z * 78.233 + s.col * k) * .43758); if (!s.fix && !s.load && s.type !== 'cart') s.type = kind(dice(37.7), dice(61.3), s.rough);
+      if (s.load && s.type === 'pickup' && dice(17.9) < .5) s.type = 'oldpickup'; if (s.load && s.type === 'van' && dice(19.3) < .4 * s.rough) s.type = 'oldvan';
       const l = TYPES[s.type] / 2, fx = -sin(s.yaw), fz = -cos(s.yaw), tiny = l < 1.5, K = window.Street && Street.kerbAt && Street.kerbAt(s.x, s.z); s.kerb = !!K && K.d < 4;
       if (HYD.some(h => { const q = off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || onZebra(s.x - fx * l, s.z - fz * l, 1.8) || onZebra(s.x, s.z, 1.8) || onZebra(s.x + fx * l, s.z + fz * l, 1.8)) { out.add(s); continue; }
       if (s.kerb) for (const [x, z, r, c] of ZONE) if (hypot(x - s.x, z - s.z) < r + 1.5) { if (c[0] < 100) continue; if (c[0] < 200) out.add(s); else if (!s.fix) s.sig = 3; }
       if (s.fix || s.type === 'cart') { if (TYPES[s.type] > 6.5 && s.type !== 'foodtruck' && s.col % 3 === 1) s.sig = 3; continue; }
       if (s.kerb && s.col % 10 === 7) { out.add(s); continue; }
     }
-    const R = S.filter(s => !out.has(s)), last = []; for (const s of R) if (HUES[s.type] && !s.fix) { let u = (s.col * 61 + abs(floor(s.x * 3 + s.z * 7))) % 100 / 100, k = hue(s.type, u); for (let g = 0; g < 3 && last.some(o => o.type === s.type && o.col === k && hypot(o.x - s.x, o.z - s.z) < 14); g++) k = hue(s.type, u = (u + .37) % 1); s.col = k; last.push(s); if (last.length > 6) last.shift(); } // never the same car twice in a row
-    for (const [x, z, yaw, type, col] of DOUBLE) R.push({ x, z, yaw, type, col, fix: 1, sig: 3 });
+    const R = S.filter(s => !out.has(s)), placed = [];
+    for (const s of R) if (HUES[s.type] && !s.fix) { let u = share((s.col * 61 + abs(floor(s.x * 3 + s.z * 7))) / 100); for (let g = 0; g < 6 && !unlike(s, placed, u); g++) { u = share(u + .618); s.type = kind(u, share(u * 7.7 + g * .31), s.rough); } placed.push(s); }
+    for (const [x, z, yaw, type, col] of DOUBLE) R.push({ x, z, yaw, type, col, fix: 1, sig: 3, rough: Sim.rough(x, z) });
     return R;
   }
 
@@ -191,7 +211,7 @@ const Sim = {};
       if (J.some(j => hypot(j.x - s.x, j.z - s.z) < 17) || ZONE.some(q => hypot(q[0] - s.x, q[1] - s.z) < q[2] + 2.5)) return false;
       return !lawful.HYD.some(h => { const q = lawful.off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) && !lawful.DOOR.some(g => { const q = lawful.off(s, g[0], g[1]); return q[0] < g[2] + .5 && q[1] < 1.8; }); };
     for (let i = 0; i < M.length && n < EXTRA; i++) { if (i % 12 === 0) yield; const k = i * 389 % M.length; /* all over the map, not one street full */ if (k % 3 === 2) continue; const [X0, Z0] = M[k], x = C(X0), z = C(Z0), K = Street.kerbAt(x, z, 0); if (!K || K.d > 3.9) continue; let o = 1; if (kerbed(K.x + K.nx * .7, K.z + K.nz * .7)) o = -1; const nx = K.nx * o, nz = K.nz * o; if (kerbed(K.x + nx * .7, K.z + nz * .7)) continue;
-      const type = ROW[k * 37 % 100], m = halfW(type) + .27, s = { x: K.x + nx * m, z: K.z + nz * m, yaw: atan2(-nz, nx), type, col: hue(type, k * 61 % 100 / 100), kerb: true }; let b = 7, h = null; for (const L of roads) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; h = L.at(a, ta)[2]; } } if (h !== null && cos(h - s.yaw) < 0) s.yaw = wrap(s.yaw + PI); if (!free(s)) continue;
+      const rough = Sim.rough(K.x, K.z), type = kind(k * 37 % 100 / 100, share(k * .618034), rough), m = halfW(type) + .27, s = { x: K.x + nx * m, z: K.z + nz * m, yaw: atan2(-nz, nx), type, col: 0, kerb: true, rough }; if (!unlike(s, Sim.standing, k * 61 % 100 / 100)) continue; let b = 7, h = null; for (const L of roads) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; h = L.at(a, ta)[2]; } } if (h !== null && cos(h - s.yaw) < 0) s.yaw = wrap(s.yaw + PI); if (!free(s)) continue;
       const B = s.box = { x: s.x, z: s.z, fx: -sin(s.yaw), fz: -cos(s.yaw), l: TYPES[type] / 2 + .5, w: halfW(type) + .03 }; for (const c of new Set([-B.l * .6, 0, B.l * .6].map(o => cell(B.x + B.fx * o, B.z + B.fz * o)))) stood.has(c) ? stood.get(c).push(B) : stood.set(c, [B]); block.clear(); Sim.standing.push(s); n++; }
   }
 
@@ -222,7 +242,7 @@ const Sim = {};
   let given = null; Sim.take = o => { given = o; if (o) City.openMap(o.open); };
   const placed = d => { const path = o => Object.assign(new Path(o.p), o); Sim.lanes = given.lanes.map(path); Sim.rails = given.rails.map(i => Sim.lanes[i]); Sim.bikes = given.bikes.map(path); Sim.standing = given.standing; stood = given.stood; block = new Map(); lawful.HYD = given.HYD; lawful.DOOR = given.DOOR; lawful.off = beyond; };
   function* first(d) {
-    play = d.play; J = []; zebras(d);
+    play = d.play; J = []; zebras(d); Sim.rough(0, 0, d);
     stood = new Map(); block = new Map(); Sim.bikes = null; Sim.standing = parking(d); for (const q of Sim.standing) { const s = { x: q.x, z: q.z, fx: -sin(q.yaw), fz: -cos(q.yaw), l: TYPES[q.type] / 2 + (q.fix ? .05 : .5), w: max(.4, halfW(q.type) + .03) }; q.box = s; for (const [a, b] of new Set([-s.l * .6, 0, s.l * .6].map(o => cell(s.x + s.fx * o, s.z + s.fz * o))).entries()) stood.has(a) ? stood.get(a).push(s) : stood.set(a, [s]); } block.clear(); yield; let bk = yield* bikes(); yield; const roads = yield* lanes(d); yield; const rl = rails(d); yield; Sim.rails = rl; Sim.lanes = roads.concat(rl);
     Sim.bikes = []; for (const B of bk) { yield; let a = -1; const n = Math.ceil(B.len / 2), ok = i => { B.at(i / n * B.len, tmp); for (const L of Sim.lanes) if (L.within(tmp[0], tmp[1], L.rail ? 1.9 : 1.7) && !(L.at(L.near(tmp[0], tmp[1])[1], ta), abs(sin(ta[2] - tmp[2])) > .5)) return false; return true; }; for (let i = 0; i <= n + 1; i++) { if (i <= n && ok(i)) { if (a < 0) a = i; } else if (a >= 0) { if ((i - 1 - a) * B.len / n > 30) { const L = B.cut(a / n * B.len, (i - 1) / n * B.len); Object.assign(L, { st: B.st, sg: B.sg, dir: B.dir, ax: B.ax, bike: 1 }); Sim.bikes.push(L); } a = -1; } } } // only where it keeps clear of the traffic lanes
     yield* settle(d); n0 = 0; for (const s of Sim.standing) { if (++n0 % 40 === 0) yield; offKerb(s); if (astride(s) && !s.fix) { s.out = 1; if (s.box) s.box.l = s.box.w = -9; } } { const wide = (v, x, z) => TYPES[v.type] / 2 * abs(sin(v.yaw) * x + cos(v.yaw) * z) + halfW(v.type) * abs(cos(v.yaw) * x - sin(v.yaw) * z), L = Sim.standing.filter(s => !s.out).sort((a, b) => (b.fix || 0) - (a.fix || 0)), kept = new Map(), key = (x, z) => Math.floor(x / 12) + ',' + Math.floor(z / 12); // nobody stands inside another
@@ -452,7 +472,7 @@ const Sim = {};
   // It sleeps (c.live = 0) for whoever is neither near the player nor off their line, and has toss of its own: traffic without the player runs as if none of this were here.
   // off: metres to the right of the lane's line, yo: heading against the lane (to the right is plus), want: where off shall go. A car gets sideways only by rolling.
   // lv, ps, lw: what a push adds (to the right, ahead, turning left; m/s, rad/s), used up by the tyres. sr, sp: how the body stands on its springs, on top of the road (rad)
-  let dc = 77; const toss = () => (dc = dc * 48271 % 2147483647) / 2147483647, MASS = { sedan: 1850, hatch: 1500, suv: 2150, cross: 2100, boxy: 1950, pickup: 2300, van: 2500, robotaxi: 2250, robovan: 2500, shuttle: 2450, bus: 13500, lrv: 36000, stepvan: 5200, boxtruck: 7000, garbage: 15000, coach: 15500, foodtruck: 6200, cart: 480, moped: 105, moped_r: 180, cyclist: 90, ebike_r: 105, scooter_r: 95, scooter_h: 95, cargobike: 130 }; Sim.mass = t => MASS[t] || 1900;
+  let dc = 77; const toss = () => (dc = dc * 48271 % 2147483647) / 2147483647, MASS = { oldsedan: 1420, oldhatch: 1180, oldsuv: 1540, oldpickup: 1450, oldvan: 2150, oldestate: 1380, sedan: 1850, hatch: 1500, suv: 2150, cross: 2100, boxy: 1950, pickup: 2300, van: 2500, robotaxi: 2250, robovan: 2500, shuttle: 2450, bus: 13500, lrv: 36000, stepvan: 5200, boxtruck: 7000, garbage: 15000, coach: 15500, foodtruck: 6200, cart: 480, moped: 105, moped_r: 180, cyclist: 90, ebike_r: 105, scooter_r: 95, scooter_h: 95, cargobike: 130 }; Sim.mass = t => MASS[t] || 1900;
   const you = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, v: 0, w: 0, h: 0, still: 0, t: 9, len: 4.56, set: false }, NT = 14, TS = .25, YX = new Float64Array(NT), YZ = new Float64Array(NT), YA = new Float64Array(NT), YB = new Float64Array(NT), ODD = [], HORN = { c: null, kind: '', t: 0, rest: 0 };
   function player2(dt, P) { // where the player's car is, how it really moves (in a slide not where its nose points), and where it will be in the next three and a half seconds
     const Y = you; let vx = dt > 0 ? (P.x - Y.x) / dt : 0, vz = dt > 0 ? (P.z - Y.z) / dt : 0; if (!Y.set || vx * vx + vz * vz > 8000) { vx = -sin(P.yaw) * (P.speed || 0); vz = -cos(P.yaw) * (P.speed || 0); Y.vx = vx; Y.vz = vz; Y.w = 0; Y.yaw = P.yaw; Y.still = 0; Y.set = true; }

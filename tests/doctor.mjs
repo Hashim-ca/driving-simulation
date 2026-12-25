@@ -24,6 +24,7 @@ const TESTS = [
   ['mirror', ['tests/mirror.js']],
   ['builder', ['tests/builder.js']],
   ['stand', ['tests/stand.js']],
+  ['kerb', ['tests/kerb.js']],
   ['folk', ['tests/folk.js']],
   ['clear', ['tests/clear.js', '40']],
   ['flat', ['tests/flat.js']],

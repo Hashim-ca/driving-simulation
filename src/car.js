@@ -24,8 +24,8 @@
 //   car.wheels, order front left, front right, rear left, rear right:
 //     load  N on the road          q     slip against the best slip, both ways together: 1 = the most the tyre can do, 1.5 to 4 = sliding
 //     T     tread, degrees C       comp  travel of the strut, m, + = pressed in, 0 = standing still      vy  its speed, m/s
-//     srf   what it stands on: 0 asphalt, 1 pavement, 2 grass, 3 concrete slab, 4 stone setts, 5 steel (rail, cover, plate)
-//     jolt  0..1, jumps up when the wheel strikes an edge (kerb, rail, cover, joint) and is gone after a tenth of a second
+//     srf   what it stands on: 0 asphalt, 1 pavement, 2 grass, 3 concrete slab, 4 stone setts, 5 steel (rail, cover, plate), 6 a pothole
+//     jolt  0..1, jumps up when the wheel strikes an edge (kerb, rail, cover, joint, rim of a pothole) and is gone after a tenth of a second
 //   engine: rpm, load, boost, hyb as before; car.redline = 7500 (red line); car.clutch 0 open .. 1 closed; car.way +1 up, -1 down: the last shift;
 //     car.kick 0..1, jumps up at a shift under power and fades within a quarter of a second; car.limit true on the limiter;
 //     car.lag 0..1, how much boost is still missing while the foot is down; car.overrun 0..1, foot off at high revs; car.pop counts bangs in the exhaust on the overrun
@@ -149,7 +149,7 @@ class Car {
       let wu = B / A, u = Math.max(-6, Math.min(6, wu - bu)), cy = w.hub + u * dt; const lo = w.rest + S.droop, hi = w.rest + S.travel + .05; if (cy < lo) { cy = lo; u = 0; } if (cy > hi) { cy = hi; u = 0; }
       const N = hit ? Math.max(0, Math.min(24000, kt * (pen - dt * (bn + un * u)) - ct * (bn + un * u))) : 0, F = Math.max(-500, Math.min(26000, fs + (cs + ks * dt) * u));
       w.vy = u; w.hub = cy; w.comp = cy - w.rest; w.cy = cy - bump - w.flat + (hit ? N / S.kt - .002 - .004 * Math.min(1, N / 9000) : 0); /* where it is drawn: always on the road and 2 to 6 mm in it by its load, for the flat foot that a round model does not have */ w.y = w.cy + .05; w.load = N; w.on = N > 0; J.push(F * up[0] * dt, F * up[1] * dt, F * up[2] * dt, c[0], c[1], c[2]);
-      w.jolt *= 1 - Math.min(1, dt * 14); if (!w.on) { w.q = 0; w.a *= .9; w.l = 0; w.slip = w.work = w.tx = w.tz = w.sv = 0; w.spin += (sp + (inp.gas ? 6 : 0)) / w.r * dt; continue; }
+      w.jolt *= 1 - Math.min(1, dt * 14); if (on_ === 6) w.srf = 6; /* known even while the wheel hangs in the air over it */ if (!w.on) { w.q = 0; w.a *= .9; w.l = 0; w.slip = w.work = w.tx = w.tz = w.sv = 0; w.spin += (sp + (inp.gas ? 6 : 0)) / w.r * dt; continue; }
       on++;
       // contact patch, with the wheel's heading laid on the ground
       const rx = c[0] - nx * w.r, ry = c[1] - ny * w.r, rz = c[2] - nz * w.r, st = w.front ? w.st : this.rear, d = this.turn(-Math.sin(st), 0, -Math.cos(st), RD), dn = d[0] * nx + d[1] * ny + d[2] * nz; let fx = d[0] - nx * dn, fy = d[1] - ny * dn, fz = d[2] - nz * dn; const fl = 1 / Math.hypot(fx, fy, fz); fx *= fl; fy *= fl; fz *= fl;
