@@ -19,20 +19,27 @@ const Paint = { ms: {} }; window.Paint = Paint;
   const mark = c => { c.width = c.height = 200; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#ccb'; g.fillRect(0, 0, 200, 200); g.beginPath(); g.rect(20.3, 30.2, 120.7, 100.1); g.clip(); g.fillStyle = 'rgba(74,72,68,.44)'; g.beginPath(); for (const [x, y] of [[10, 180.3], [10, 60.2], [70.1, 58.2], [70.3, 90.2], [130.3, 92.8], [130.1, 40.2], [190.2, 38.2], [190.4, 180.3]]) g.lineTo(x, y); g.fill(); const d = g.getImageData(0, 0, 200, 200).data; let h = 0; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); c.width = c.height = 0; return h; };
 
   // ---------- the other side. The drawing code stands before it in the worker's text
-  const inside = async (JOBS, FONTS, base, CLIPS, same) => {
+  const inside = async (JOBS, FONTS, base, CLIPS, same, TICKET) => {
+    // the last visit's pictures, if they are still there (keep.js)
+    const box = keeper(TICKET), n = await box.open(), parts = o => [...new Set((o || []).flatMap(t => t ? t.levels.map(l => l.buffer) : []))];
+    try {
+      for (let i = 0; i < n; i++) { const m = await box.take(i); if (!m) throw new Error('a picture is missing on the shelf'); postMessage(m, parts(m.o)); JOBS = JOBS.slice(1); }
+    } catch { box.spoil(); }
+    if (n && !JOBS.length) return close();
+    if (n) throw new Error('the shelf broke off');
     const sent = {}, state = () => { const s = Tex.state(), f = {}; for (const k in s.fields) if (!sent[k]) f[k] = s.fields[k]; const w = sent.white ? null : s.whiteN; Object.assign(sent, f); if (w) sent.white = 1; return { seed: s.seed, fields: f, whiteN: w }; }; // each table of noise goes over once
     // a word on a picture needs the game's typefaces in here too. If they cannot be had, the page draws that one picture, from the same place in the row of random numbers
     let text = false; try { if (self.fonts) { await Promise.race([Promise.all(FONTS.map(([f, n, w]) => { const a = new FontFace(n, `url(${base}media/fonts/${f}.woff2) format("woff2")`, { weight: String(w) }); self.fonts.add(a); return a.load(); })), new Promise((_, no) => setTimeout(no, 9000, 'slow'))]); const g = new OffscreenCanvas(8, 8).getContext('2d'), wide = f => { g.font = f; return /40px/.test(g.font) ? g.measureText('T. ROSSI 1926 FOR LEASE').width : 0; }; text = wide('700 40px Overpass,monospace') !== wide('700 40px monospace') && wide('800 40px Overpass,monospace') !== wide('700 40px Overpass,monospace'); } } catch { }
     for (const [n, ...a] of JOBS) {
-      const t0 = performance.now(), m = { k: [n, ...a].join(' ') }, move = []; if (!same && CLIPS.includes(m.k) || !text && /^(walkTex|shopTex|art)$/.test(n)) m.state = state(); Tex.dry = !!m.state; if (m.state && n === 'art') { postMessage(m); continue; }
+      const t0 = performance.now(), m = { k: [n, ...a].join(' ') }, move = []; if (!same && CLIPS.includes(m.k) || !text && /^(walkTex|shopTex|art)$/.test(n)) m.state = state(); Tex.dry = !!m.state; if (m.state && n === 'art') { box.put(m); postMessage(m); continue; }
       let r = n === 'plants' ? Plants.pictures() : n === 'art' ? Art.paint() : n === 'cloud' ? cloudTex() : n === 'waves' ? waveTex({}) : Tex[n](...a); if (r && r.next) { let s, t = performance.now(); do { s = r.next(); if (performance.now() - t > 1000) { t = performance.now(); postMessage({ alive: 1 }); } } while (!s.done); r = s.value; } if (n === 'art') r = Tex.tex(r, null, { clamp: 1, name: 'art' });
-      if (!m.state) { m.o = (Array.isArray(r) ? r : [r]).map(t => t && t.o ? t.o : null); for (const o of m.o) if (o) for (const l of o.levels) move.push(l.buffer); } m.ms = performance.now() - t0; postMessage(m, [...new Set(move)]);
+      if (!m.state) { m.o = (Array.isArray(r) ? r : [r]).map(t => t && t.o ? t.o : null); for (const o of m.o) if (o) for (const l of o.levels) move.push(l.buffer); } m.ms = performance.now() - t0; box.put(m); postMessage(m, [...new Set(move)]); await box.room();
     }
-    close();
+    if (text) await box.close(); close();
   };
   const text = Paint.text = () => {
     const stage = `self.window = self; Math.hypot = ${Math.hypot}; const pc = new Proxy({ Texture: class { constructor(d, o) { this.o = o; } } }, { get: (t, k) => k in t ? t[k] : 'pc.' + String(k) }), document = { createElement: () => new OffscreenCanvas(1, 1) }, City = { MOVES: typeof ArrayBuffer.prototype.transfer === 'function', free: ${City.free}, Col: ${City.Col}, app: { graphicsDevice: {} } }, Tex = { full: true }, Plants = {}, Art = {};`;
-    return `${stage}\n(${TEX})();\n(${PLANTS})();\n(${ART})();\nconst cloudTex = ${Sky.cloudTex}, waveTex = ${Water.waveTex};\n(${inside})(${JSON.stringify(LIST)}, ${JSON.stringify(FONTS)}, ${JSON.stringify(new URL(Type.base || '.', document.baseURI).href)}, ${JSON.stringify(CLIPS)}, (${mark})(new OffscreenCanvas(1, 1)) === ${mark(document.createElement('canvas'))}).catch(e => setTimeout(() => { throw e; }));`;
+    return `${Keep.text}\n${stage}\n(${TEX})();\n(${PLANTS})();\n(${ART})();\nconst cloudTex = ${Sky.cloudTex}, waveTex = ${Water.waveTex};\n(${inside})(${JSON.stringify(LIST)}, ${JSON.stringify(FONTS)}, ${JSON.stringify(new URL(Type.base || '.', document.baseURI).href)}, ${JSON.stringify(CLIPS)}, (${mark})(new OffscreenCanvas(1, 1)) === ${mark(document.createElement('canvas'))}, ${JSON.stringify(Keep.ticket('pictures'))}).catch(e => setTimeout(() => { throw e; }));`;
   };
 
   // ---------- this side
