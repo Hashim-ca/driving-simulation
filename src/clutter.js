@@ -1,0 +1,182 @@
+// Clutter: the things that stand about in a lived-in street, and where. Never alone and never by dice only: three to five things that together say what happened here.
+// A kitchen's back door has its carts, its oil tank and the mop bucket; a warehouse its pallets; somebody who moved out left a sofa with a sign on it.
+//
+//   Clutter.build(d, kit)   generator, after street.js, life.js, art.js and ads.js: finds the places and writes them into City.stands, with a post for whoever walks there
+//   Clutter.spots           [x, z, out x, out z, what, width] of every group, for lived.js, which lays the grease and the splinters under it
+//
+// The models are shown by detail.js, one draw a kind however many stand around, and dissolve at some 40 m. What is large also has a plain shape in the city's own
+// buffers, a little smaller, for the distance and for its shadow. Frame of a model: the wall is behind it (o = 0), a runs to the right along it, u up, o out into the street.
+//
+// What is typical where, and what is only assumed: docs/lived_street.md.
+const Clutter = {}; window.Clutter = Clutter;
+
+// ====================================================================== the models: on the page only
+if (window.Detail) {
+  const { sin, cos, PI } = Math, TAU = PI * 2, { ball, flat, stick } = Detail.tools, hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => Math.min(255, Math.round(v * k)));
+  const WHITE = [255, 255, 255], RUBBER = hex('#1f2022'), BLACK = hex('#1a1b1d'), DARK = hex('#33373a'), STEEL = hex('#a9adaf'), CARD = [hex('#b08a5c'), hex('#a37d50'), hex('#bd9a6c')], TAPE = hex('#cbb78a'), PINE = [hex('#a88a62'), hex('#94775a'), hex('#b59a72')], GREY = hex('#8b8d8c');
+  const wheel = (M, a, u, o, r, w) => { M.bar([[a - w / 2, u, o], [a + w / 2, u, o]], r, 18, RUBBER, 'plastic', true); M.bar([[a - w / 2 - .004, u, o], [a + w / 2 + .004, u, o]], r * .5, 12, GREY, 'plastic', true); };
+  const carton = (M, a, u, o, w, h, d, yaw, n = 0) => M.at(a, u, o, yaw, m => { m.box(0, 0, 0, w, h, d, .004, CARD[n % 3], 'card'); m.box(0, h - .001, 0, .055, .004, d + .004, .001, TAPE, 'plastic'); m.box(0, h - .10, 0, .055, .10, d + .005, .001, TAPE, 'plastic'); if (n % 2 === 0) m.print(-w * .08, h * .16, d / 2 + .0035, w * .62, w * .42, 14); });
+  // a pallet lying flat, .14 high: three stringers, boards over and under. broken: boards are missing
+  const pallet = (M, a, u, o, yaw, broken) => M.at(a, u, o, yaw, m => {
+    for (const k of [-.46, 0, .46]) m.box(0, .02, k, 1.2, .09, .038, .003, PINE[1], 'plank');
+    for (let i = 0; i < 7; i++) if (!(broken && (i === 2 || i === 5))) m.box(-.55 + i * .183 + (broken ? .01 * sin(i * 5) : 0), .11, 0, .10, .018, 1.0, .002, PINE[i % 3], 'plank');
+    for (let i = 0; i < 4; i++) m.box(-.55 + i * .366, 0, 0, .10, .018, 1.0, .002, PINE[(i + 1) % 3], 'plank');
+  });
+  const crate = (M, a, u, o, yaw) => M.at(a, u, o, yaw, m => { // a milk crate: four walls of lattice, open at the top
+    for (let i = 0; i < 4; i++) m.at(0, 0, 0, i * PI / 2, q => { for (const y of [.012, .10, .19, .262]) q.box(0, y, .16, .33, y > .2 ? .024 : .016, .012, .003, WHITE, 'plastic'); for (let k = 0; k < 6; k++) q.box(-.155 + k * .062, .01, .16, .014, .26, .011, .003, WHITE, 'plastic'); });
+    for (let k = 0; k < 6; k++) { m.box(-.13 + k * .052, .012, 0, .014, .012, .32, .002, WHITE, 'plastic'); m.box(0, .012, -.13 + k * .052, .32, .012, .014, .002, WHITE, 'plastic'); }
+  });
+  const sack = (M, a, o, r, seed, u = 0) => { // a full bag with its knot
+    const from = M.p.length; ball(M, a, o, r, BLACK, seed, 'bag', .82); M.turn([[.06, r * 1.50], [.024, r * 1.60], [.055, r * 1.74], [.02, r * 1.80]], 10, BLACK, 'bag', { a, o }); if (u) for (let k = from; k < M.p.length; k += 3) M.p[k + 1] += u;
+  };
+  const cartBody = (M, lid) => {
+    M.taper(0, .10, 0, .44, .50, .56, .66, .84, WHITE, 'plastic'); M.box(0, .925, 0, .60, .035, .70, .010, WHITE, 'plastic'); M.box(0, .80, .315, .30, .06, .03, .010, WHITE, 'plastic'); for (const k of [-1, 1]) { M.box(k * .20, .13, .27, .05, .5, .04, .012, WHITE, 'plastic'); wheel(M, k * .27, .125, -.27, .125, .055); }
+    M.bar([[-.23, .92, -.34], [-.23, .985, -.40], [.23, .985, -.40], [.23, .92, -.34]], .014, 8, BLACK, 'plastic');
+    M.tip('a', -lid, 0, .965, -.34, m => { m.box(0, 0, .355, .605, .022, .73, .010, WHITE, 'plastic'); m.box(0, .02, .355, .50, .028, .58, .014, WHITE, 'plastic'); });
+  };
+
+  Object.assign(Detail.models, {
+    cart(M) { cartBody(M, 0); }, // one of the three the city hands out, shut
+    cartFull(M) { cartBody(M, .52); sack(M, .02, .02, .21, 4, .80); carton(M, -.10, .90, .20, .22, .26, .10, .4, 1); M.tip('o', .3, .15, 1.02, .2, m => m.box(0, 0, 0, .10, .24, .09, .01, hex('#d8d4c8'), 'card')); flat(M, .38, .30, .7, .09, hex('#dcd8cc'), 5); },
+    dumpster(M) { // two yards, on small wheels, two lids: one never quite shuts. Middle of its back at the wall
+      const side = [[.06, .17], [1.02, .17], [1.06, .92], [.06, 1.22]];
+      for (const s of [-1, 1]) { const P = side.map(([o, u]) => [s * .92, u, o]); M.face(s > 0 ? P : P.slice().reverse(), WHITE, 'tint'); M.box(s * .97, .56, .56, .10, .15, .86, .008, WHITE, 'tint'); for (const o of [.22, .92]) { M.box(s * .74, .10, o, .12, .07, .10, .004, DARK, 'paint'); wheel(M, s * .74, .07, o, .07, .05); } }
+      M.face([[-.92, .17, 1.02], [.92, .17, 1.02], [.92, .92, 1.06], [-.92, .92, 1.06]], WHITE, 'tint'); M.face([[.92, .17, .06], [-.92, .17, .06], [-.92, 1.22, .06], [.92, 1.22, .06]], WHITE, 'tint');
+      for (const a of [-.62, 0, .62]) M.tip('a', -.052, a, .17, 1.035, m => m.box(0, 0, 0, .09, .75, .045, .008, WHITE, 'tint')); M.box(0, .885, 1.065, 1.88, .06, .05, .010, WHITE, 'tint'); M.box(0, .17, 1.03, 1.86, .06, .05, .010, WHITE, 'tint');
+      const slope = Math.atan2(.30, 1.02); for (const [a, up] of [[-.47, 0], [.47, .16]]) M.tip('a', slope - up, a, 1.235, .04, m => { m.box(0, 0, .53, .92, .035, 1.08, .014, BLACK, 'plastic'); for (const k of [-.3, 0, .3]) m.box(k, .03, .53, .06, .018, .96, .008, BLACK, 'plastic'); });
+      sack(M, .50, .74, .20, 9, .82); M.print(-.31, .42, 1.052, .34, .35, 13); stick(M, .921, .72, 238, .16, .1); M.at(0, 0, 0, 0, m => m.print(.31, .48, 1.053, .22, .22, 249, 'stick'));
+    },
+    pallets(M) { for (let i = 0; i < 5; i++) pallet(M, .02 * sin(i * 7), i * .137, .58 + .02 * cos(i * 5), .05 * sin(i * 3), i === 4); },
+    palletLean(M) { M.tip('a', -1.34, 0, .52, .30, m => pallet(m, 0, 0, 0, PI / 2, true)); },
+    crates(M) { crate(M, -.20, 0, .20, .08); crate(M, -.19, .275, .21, -.06); crate(M, -.21, .55, .20, .15); crate(M, .22, 0, .24, -.25); },
+    cardboard(M) { // boxes cut open, stood against the wall and tied
+      for (let i = 0; i < 9; i++) M.tip('a', -.17 - i * .004, .03 * sin(i * 9), 0, .24 + i * .022, m => m.tip('o', .02 * sin(i * 4), 0, 0, 0, q => q.box(0, 0, 0, .95 - (i % 3) * .16, 1.12 - (i % 4) * .13, .008, .001, CARD[i % 3], 'card'))); for (const u of [.34, .74]) M.tip('a', -.17, 0, u, .19 + u * -.17 + .13, m => m.box(0, 0, 0, .97, .006, .215, .002, hex('#d8d6cc'), 'plastic'));
+      for (let i = 0; i < 5; i++) M.box(.72 + .02 * sin(i * 5), i * .012, .42 + .03 * cos(i * 4), .62 - .04 * i, .011, .48, .002, CARD[(i + 1) % 3], 'card'); carton(M, .74, .062, .40, .42, .30, .32, .3, 2);
+    },
+    cartons(M) { carton(M, 0, 0, .28, .50, .40, .42, .06, 0); carton(M, .48, 0, .30, .38, .30, .36, -.12, 1); carton(M, -.03, .40, .27, .40, .30, .34, -.10, 2); carton(M, .47, .30, .30, .30, .22, .28, .20, 3); carton(M, .02, .70, .27, .32, .18, .26, .22, 4); carton(M, -.46, 0, .34, .34, .44, .34, .16, 5); },
+    sacks(M) { sack(M, -.36, .34, .30, 2); sack(M, .20, .32, .33, 7); sack(M, -.08, .74, .25, 12); sack(M, .62, .52, .22, 5); sack(M, -.04, .34, .24, 3, .40); carton(M, .68, 0, .22, .36, .28, .30, .5, 1); ball(M, .36, .92, .05, hex('#d9d5c9'), 3, 'plastic'); flat(M, -.55, .85, .5, .10, hex('#dedace'), 4); M.turn([[.030, 0], [.041, .10], [.043, .102]], 14, hex('#e6e2d8'), 'plastic', { a: .10, o: 1.02 }); },
+    mattress(M) { M.tip('a', -.20, 0, .02, .34, m => m.tip('o', .05, 0, 0, 0, q => { q.box(0, 0, 0, 1.36, 1.86, .21, .05, hex('#d6d2c6'), 'cloth'); for (const u of [.08, 1.74]) q.box(0, u, .0, 1.375, .018, .222, .006, hex('#9aa3ad'), 'cloth'); for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) q.box(-.48 + i * .32, .24 + k * .28, .104, .022, .022, .008, .004, hex('#a9a598'), 'cloth'); })); },
+    sofa(M) { // two seats, one cushion askew, and the sign
+      const c = WHITE; M.box(0, .10, .47, 1.62, .24, .82, .04, c, 'cloth'); M.box(0, .28, .16, 1.62, .54, .22, .07, c, 'cloth'); for (const s of [-1, 1]) { M.box(s * .80, .10, .47, .20, .50, .84, .07, c, 'cloth'); for (const o of [.12, .82]) M.box(s * .74, 0, o, .06, .10, .06, .01, hex('#4b3626'), 'plank'); }
+      M.box(-.36, .335, .54, .68, .15, .62, .055, c, 'cloth'); M.at(.38, .345, .60, .16, m => m.tip('o', .07, 0, 0, 0, q => q.box(0, 0, 0, .68, .15, .62, .055, c, 'cloth'))); M.tip('a', -.28, -.34, .47, .44, m => { m.box(0, 0, 0, .40, .43, .006, .001, CARD[1], 'card'); m.print(0, .005, .0045, .39, .42, 12); });
+    },
+    officechair(M) { // the gas spring gave up; one castor is gone, so it leans
+      M.tip('o', .06, 0, 0, .40, m => { for (let i = 0; i < 5; i++) m.at(0, 0, 0, i / 5 * TAU + .3, q => { q.bar([[0, .11, .03], [0, .075, .30]], [.026, .016], 8, BLACK, 'plastic', true); if (i !== 1) { wheel(q, -.016, .03, .30, .03, .018); wheel(q, .016, .03, .30, .03, .018); } }); m.turn([[.03, .10], [.03, .22], [.018, .23], [.018, .34]], 12, STEEL, 'steel');
+        m.box(0, .33, 0, .20, .04, .24, .012, BLACK, 'plastic'); m.box(0, .37, .01, .50, .08, .48, .035, WHITE, 'cloth'); m.tip('a', -.16, 0, .42, -.23, q => { q.box(0, .10, 0, .46, .56, .07, .03, WHITE, 'cloth'); q.box(0, -.04, -.03, .07, .22, .02, .005, BLACK, 'plastic'); }); for (const s of [-1, 1]) { m.bar([[s * .24, .38, .02], [s * .30, .42, .02], [s * .30, .57, .0]], .013, 7, BLACK, 'plastic'); if (s > 0) m.box(s * .30, .56, .02, .06, .03, .25, .012, BLACK, 'plastic'); } ball(m, .10, .12, .035, hex('#c9b46a'), 3, 'plastic'); });
+    },
+    mopbucket(M) { // yellow bucket with its wringer, mop in it, broom against the wall, two pails
+      const y = hex('#c9992a'); M.taper(0, .08, .42, .34, .24, .42, .32, .30, y, 'plastic'); M.box(0, .375, .42, .44, .02, .34, .008, y, 'plastic'); for (const a of [-.15, .15]) for (const o of [.32, .52]) wheel(M, a, .04, o, .04, .025); M.box(0, .34, .34, .34, .16, .10, .01, mul(y, .85), 'plastic'); M.tip('a', -.32, .05, .20, .46, m => { m.bar([[0, 0, 0], [0, 1.28, 0]], .012, 8, PINE[0], 'plank', true); m.turn([[.07, -.06], [.085, .02], [.05, .10], [.02, .13]], 12, hex('#b9b3a4'), 'cloth'); });
+      M.tip('a', -.13, -.42, 0, .20, m => { m.bar([[0, .10, 0], [0, 1.36, 0]], .011, 8, hex('#3f6d9a'), 'plastic', true); m.taper(0, 0, 0, .32, .07, .26, .04, .11, hex('#2f3234'), 'cloth'); });
+      for (const [a, o, c] of [[.46, .30, '#d9d7cf'], [.60, .56, '#c65a2a']]) { M.turn([[.0, .006], [.125, .006], [.148, .36], [.154, .362], [.154, .378], [.142, .378], [.120, .02]], 20, hex(c), 'plastic', { a, o }); M.bar([[a - .15, .35, o], [a - .12, .24, o + .11], [a, .20, o + .165], [a + .12, .24, o + .11], [a + .15, .35, o]], .003, 5, STEEL, 'steel'); }
+    },
+    oiltank(M) { // old frying oil, collected on Tuesdays: a locked steel box on feet, run over many times
+      const c = hex('#4b4f4a'); for (const a of [-.42, .42]) for (const o of [.12, .62]) M.box(a, 0, o, .08, .10, .08, .004, c, 'paint'); M.box(0, .09, .38, 1.04, .82, .64, .02, c, 'paint'); M.tip('a', .10, 0, .92, .06, m => { m.box(0, 0, .33, 1.08, .035, .70, .010, mul(c, 1.1), 'paint'); m.box(0, .03, .36, .46, .03, .40, .008, mul(c, .8), 'paint'); }); M.bar([[-.12, .72, .705], [-.12, .72, .75], [.12, .72, .75], [.12, .72, .705]], .010, 7, STEEL, 'steel'); M.print(-.24, .34, .7025, .24, .24, 13);
+      for (let i = 0; i < 7; i++) M.box(-.36 + i * .12 + .02 * sin(i * 5), .92 - .20 - .10 * (i % 3), .7015, .03 + .02 * (i % 2), .20 + .10 * (i % 3), .004, .001, hex('#17130c'), 'bag');
+    },
+    bikewreck(M) { // still locked, but only what the lock held is left: frame, fork, a bent back wheel
+      const r = (a, u, R, bend) => { const P = []; for (let i = 0; i <= 40; i++) { const g = i / 40 * TAU; P.push([a + cos(g) * R, Math.max(.02, u + sin(g) * R), .30 + bend * sin(g * 2 + .7)]); } M.bar(P, .017, 7, RUBBER, 'plastic'); M.bar(P.map(p => [a + (p[0] - a) * .92, u + (p[1] - u) * .92, p[2]]), .007, 5, STEEL, 'steel'); for (let i = 0; i < 20; i++) if (i % 5) { const q = P[i * 2]; M.bar([[a, u, .30], [a + (q[0] - a) * .92, u + (q[1] - u) * .92, q[2]]], .0014, 3, STEEL, 'steel'); } };
+      const T = (a, b, w = .018, c = WHITE, k = 'tint') => M.bar([[a[0], a[1], .30], [b[0], b[1], .30]], w, 9, c, k, true); r(-.52, .33, .32, .07); T([-.10, .29], [-.17, .84]); T([-.16, .79], [.36, .82]); T([-.10, .29], [.385, .72], .021); T([.335, .89], [.40, .68], .020); T([-.10, .29], [-.52, .33], .010); T([-.165, .80], [-.52, .33], .009); for (const s of [-1, 1]) M.bar([[.40, .69, .30 + s * .035], [.47, .46, .30 + s * .045], [.52, .30, .30 + s * .045]], .010, 7, WHITE, 'tint', true);
+      M.bar([[.34, .93, .02], [.36, .95, .16], [.37, .94, .30], [.36, .95, .44], [.33, .90, .55]], .012, 8, BLACK, 'plastic', true); T([.335, .89], [.35, .95], .014, BLACK, 'plastic'); M.bar([[-.10, .29, .24], [-.10, .29, .36]], .055, 14, DARK, 'iron', true); M.bar([[-.10, .30, .38], [.03, .18, .38]], .010, 6, STEEL, 'steel', true); M.bar([[-.24, .46, .22], [-.24, .46, .42], [-.36, .52, .42], [-.36, .52, .22], [-.24, .46, .22]], .009, 7, BLACK, 'plastic');
+    },
+    ewaste(M) { // a set nobody wants, a printer nobody understood, a lamp
+      M.box(-.22, 0, .32, .56, .46, .42, .03, hex('#2e3032'), 'plastic'); M.box(-.22, .07, .535, .46, .34, .012, .02, hex('#0e1113'), 'screen'); M.box(-.22, .015, .54, .44, .03, .008, .004, hex('#4b4e50'), 'plastic'); M.at(.36, 0, .36, -.35, m => { m.box(0, 0, 0, .46, .20, .38, .03, hex('#c9c6bb'), 'plastic'); m.box(0, .19, -.04, .42, .035, .28, .014, hex('#b1aea4'), 'plastic'); m.box(0, .06, .19, .34, .03, .02, .004, BLACK, 'plastic'); flat(m, 0, .28, .1, .11, hex('#e4e1d7'), 5); });
+      M.tip('o', .11, .78, 0, .24, m => { m.turn([[0, .02], [.13, .02], [.14, .0]], 18, DARK, 'plastic'); m.bar([[0, .02, 0], [0, 1.28, 0]], .011, 8, GREY, 'steel'); m.turn([[.17, 1.16], [.10, 1.42]], 18, hex('#cfc4a4'), 'cloth'); m.turn([[.168, 1.162], [.098, 1.418]], 18, hex('#b9ae90'), 'cloth'); }); M.bar([[-.22, .1, .08], [-.05, .01, .12], [.2, .008, .66], [.05, .008, .82], [-.2, .008, .70]], .005, 5, BLACK, 'plastic');
+    },
+    cone(M) { const d = hex('#d1531f'), w = hex('#d6d3c9'); M.box(0, 0, 0, .37, .035, .37, .012, hex('#26282a'), 'plastic'); for (const [a, b, c] of [[.03, .33, d], [.33, .46, w], [.46, .54, d], [.54, .62, w], [.62, .72, d]]) M.turn([[.137 - .155 * a, a], [.137 - .155 * b, b]], 22, c, 'plastic'); M.turn([[.026, .72], [.020, .725], [.018, .70]], 16, d, 'plastic'); },
+    barricade(M) { // two boards on folding legs, a lamp that has stopped blinking
+      for (const u of [.70, .30]) for (const o of [-.012 - (.98 - u) * .21, .012 + (.98 - u) * .21]) for (let i = 0; i < 6; i++) M.box(-.5 + i * .2, u, o, .2, .20, .022, .003, i & 1 ? hex('#d9d6cc') : hex('#d65a22'), 'paint'); for (const s of [-1, 1]) for (const k of [-1, 1]) M.bar([[s * .5, 0, k * .24], [s * .5, 1.02, k * .02]], .019, 7, hex('#c9c8c0'), 'galv', true);
+      M.box(.5, 1.0, 0, .12, .10, .06, .015, hex('#d9a21f'), 'plastic'); M.at(.5, 1.10, 0, 0, m => { m.bar([[0, .075, -.035], [0, .075, .035]], .075, 18, hex('#d98a1c'), 'screen', true); }); M.box(-.35, 0, 0, .30, .10, .50, .045, hex('#8f7a52'), 'cloth');
+    },
+    paintjob(M) { // step ladder, dust sheet, tins: somebody is painting, or went for lunch
+      for (const [o, s] of [[.62, -1], [1.30, 1]]) for (const a of [-1, 1]) M.bar([[a * .24, 0, o], [a * .16, 1.72, .96 + s * -.03]], .017, 6, hex('#b9bcbc'), 'steel', true); for (let i = 1; i < 6; i++) M.box(0, i * .29, 1.30 - i * .058, .44 - i * .024, .025, .08, .004, hex('#c9cccb'), 'steel'); M.box(0, 1.70, .96, .36, .03, .20, .008, hex('#c8572a'), 'plastic');
+      flat(M, -.1, .72, .2, .85, hex('#c7c2b4'), 2); for (const [a, o, c] of [[.55, .60, '#7f97a0'], [.72, .86, '#d8d3c4']]) { M.turn([[0, .004], [.085, .004], [.085, .185], [.09, .19], [.075, .19], [.072, .15], [0, .15]], 20, hex(c), 'paint', { a, o }); M.turn([[.0862, .05], [.0862, .15]], 20, hex('#e4e0d4'), 'card', { a, o }); } M.at(.42, 0, .92, .5, m => { m.box(0, 0, 0, .27, .05, .36, .01, BLACK, 'plastic'); m.bar([[-.1, .07, .1], [.12, .07, .1]], .028, 10, hex('#7f97a0'), 'cloth', true); });
+    },
+    planter(M) { // knocked over last week, half its soil on the pavement
+      M.tip('o', 1.35, .30, .20, .42, m => { m.turn([[0, .01], [.15, .01], [.20, .36], [.215, .365], [.215, .40], [.19, .40], [.18, .34]], 24, hex('#a5593a'), 'plastic'); m.turn([[.18, .335], [0, .33]], 16, hex('#2c2018'), 'iron'); for (let i = 0; i < 9; i++) { const g = i * .7; m.bar([[0, .33, 0], [cos(g) * .10, .50 + .02 * (i % 3), sin(g) * .10], [cos(g) * .24, .52 + .06 * (i % 2), sin(g) * .24]], [.006, .004, .002], 4, hex(i % 3 ? '#6c6a3a' : '#7f8a4a'), 'plastic'); } });
+      for (let i = 0; i < 16; i++) ball(M, -.18 - .28 * Math.abs(sin(i * 4.1)), .42 + .24 * sin(i * 2.7), .02 + .03 * Math.abs(cos(i * 3)), hex('#2c2018'), i, 'iron', .7);
+    },
+    scaffold(M) { // one bay, 2.1 m wide, 1.05 deep, two lifts of 2 m: frames, braces, planks above the heads of the people, netting
+      const t = hex('#8f9597'), P = (a, b, r = .021) => M.bar([a, b], r, 8, t, 'galv', true); for (const a of [-1.05]) for (const o of [.18, 1.23]) { M.box(a, 0, o, .15, .035, .15, .004, PINE[1], 'plank'); M.box(a, .035, o, .12, .01, .12, .002, t, 'galv'); P([a, .04, o], [a, 4.55, o]); } for (const u of [2.18, 4.18]) { P([-1.05, u, .18], [-1.05, u, 1.23]); for (const o of [.18, 1.23]) P([-1.05, u, o], [1.05, u, o]); for (let i = 0; i < 4; i++) M.box(0, u + .022, .30 + i * .262, 2.16, .042, .245, .005, PINE[i % 3], 'plank'); }
+      P([-1.05, 2.25, 1.23], [1.05, 4.10, 1.23], .014); P([-1.05, .30, .18], [1.05, 2.10, .18], .014); P([-1.05, 3.1, 1.23], [1.05, 3.1, 1.23], .017); P([-1.05, 3.65, 1.23], [1.05, 3.65, 1.23], .017); for (const u of [.1, 2.0]) M.turn([[.030, u + 2], [.030, u + 2.14]], 10, mul(t, .8), 'galv', { a: -1.05, o: 1.23 });
+    },
+    pump(M) { // the hose, the nozzle and the screens on a plain fuel pump; its body is in buildings.js
+      for (const s of [-1, 1]) { M.at(0, 0, 0, s > 0 ? 0 : PI, m => { m.print(-.22, 1.24, .315, .34, .30, 9); m.box(-.22, 1.20, .312, .42, .40, .01, .01, BLACK, 'screen'); m.box(.26, .82, .33, .16, .30, .06, .02, DARK, 'plastic'); m.bar([[.26, 1.02, .37], [.26, .90, .40], [.24, .80, .46]], [.026, .020, .012], 9, hex('#1d5f3a'), 'plastic', true); m.bar([[.27, 1.06, .38], [.36, .70, .46], [.40, .28, .48], [.30, .16, .46], [.14, .34, .42], [.10, .90, .36], [.12, 1.52, .32]], .013, 8, RUBBER, 'plastic'); m.box(-.22, .62, .312, .30, .20, .012, .006, hex('#c9c6bb'), 'plastic'); }); }
+    },
+    squeegee(M) { // at the end of the island: a tub of grey water, the squeegee, paper towels
+      M.taper(0, .55, 0, .20, .20, .26, .26, .26, hex('#27508c'), 'plastic'); M.bar([[0, 0, 0], [0, .56, 0]], .035, 10, GREY, 'steel'); M.box(0, 0, 0, .30, .03, .30, .008, DARK, 'plastic'); M.tip('o', .22, .04, .62, .02, m => { m.bar([[0, 0, 0], [0, .52, 0]], .010, 7, BLACK, 'plastic', true); m.box(0, .50, 0, .22, .05, .03, .008, hex('#c8a22c'), 'plastic'); }); M.box(0, .95, -.10, .28, .26, .14, .03, hex('#d6d4cb'), 'plastic'); M.bar([[0, .56, -.10], [0, 1.0, -.10]], .018, 8, GREY, 'steel'); flat(M, 0, .02, 0, .06, hex('#eceae2'), 3);
+    },
+  });
+}
+
+// ====================================================================== where they stand
+{
+  const { sin, cos, abs, min, max, floor, hypot, ceil, atan2 } = Math;
+  // each thing: w along the wall, d out from it (what must be free), o where its middle goes if it does not have the wall at its back, box: the plain shape inside it [w, h, d, o], c its colour
+  const THING = {
+    cart: { w: .70, d: .90, o: .47, box: [.46, .92, .52, 0], c: 'tint' }, cartFull: { w: .72, d: .92, o: .47, box: [.46, .92, .52, 0], c: 'tint' },
+    dumpster: { w: 2.1, d: 1.2, box: [1.78, .98, .90, .54], c: 'tint' }, pallets: { w: 1.35, d: 1.15, box: [1.1, .60, .90, .58], c: [142, 116, 84] }, palletLean: { w: 1.15, d: .58 }, crates: { w: .9, d: .5 },
+    cardboard: { w: 1.75, d: .75, box: [.6, .85, .10, .24], c: [160, 126, 84] }, cartons: { w: 1.3, d: .58, box: [.80, .36, .28, .28], c: [165, 130, 88] }, sacks: { w: 1.55, d: 1.0, box: [.8, .34, .34, .34], c: [26, 27, 29] },
+    mattress: { w: 1.55, d: .62, box: [1.2, 1.6, .08, .26], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [1.55, .40, .60, .50], c: 'tint' }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [.98, .84, .58, .38], c: [70, 74, 70] },
+    ewaste: { w: 1.45, d: .72 }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
+  };
+  const CART = [[29, 86, 160], [39, 113, 63], [48, 51, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], CRATES = [[52, 86, 140], [168, 58, 44], [60, 62, 66], [186, 146, 52]];
+  // what happened here. The things of a group in the order in which they matter: as many as there is room for
+  const GROUP = {
+    kitchen: ['cart', 'cartFull', 'cart', 'oiltank', 'crates', 'mopbucket'], bakery: ['cart', 'cart', 'crates', 'cardboard', 'sacks'], warehouse: ['pallets', 'palletLean', 'cardboard', 'crates'], moving: ['sofa', 'officechair', 'ewaste', 'cartons'],
+    flat: ['mattress', 'ewaste', 'sacks'], bulk: ['dumpster', 'sacks', 'cardboard'], works: ['paintjob', 'sacks', 'palletLean'], parcels: ['cartons', 'cardboard'], carts: ['cart', 'cartFull', 'cart'], spilt: ['planter', 'crates', 'cartons'],
+  };
+  Clutter.save = () => ({ spots: Clutter.spots, stats: Clutter.stats }); Clutter.load = o => { Object.assign(Clutter, o); }; // handing over from the other processor, see City.save
+
+  Clutter.build = function* (d, kit) {
+    const { box, cyl, buf, addPost, shade } = kit, spots = Clutter.spots = [], stat = Clutter.stats = {}, [X0, X1, Z0, Z1] = d.play, inPlay = (x, z) => x > X0 + 4 && x < X1 - 4 && z > Z0 + 4 && z < Z1 - 4;
+    let seed = 271; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647, rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], add = (k, n = 1) => { stat[k] = (stat[k] || 0) + n; };
+    const trees = d.trees.map(t => [t[0] / 100, t[1] / 100]), cross = (d.x || []).map(q => q.map(v => v / 100)), shops = City.shops || [], doors = Buildings.doors || [], ramps = Street.ramps || [], food = shops.filter(s => /^(cafe|restaurant|bar|market)$/.test(s.kind) && !s.status);
+    // a place at a wall: u along it, o out from it
+    const frame = (F, u) => { const [x, , z] = F.put(u, 0, 0), P = (a, o) => [x + F.tx * a + F.nx * o, z + F.tz * a + F.nz * o]; return Object.assign(P, { x, z, nx: F.nx, nz: F.nz, tx: F.tx, tz: F.tz, yaw: atan2(F.nx, F.nz) }); };
+    const local = (P, x, z) => [(x - P.x) * P.tx + (z - P.z) * P.tz, (x - P.x) * P.nx + (z - P.z) * P.nz];
+    // is a strip w wide and deep out from the wall free, and does a way of 1.3 m stay beside it?
+    const WAY = 1.3, free = (P, w, deep) => {
+      for (const a of [-w / 2, 0, w / 2]) for (const o of [.12, deep / 2, deep]) { const [x, z] = P(a, o); if (City.surf(x, z) !== 1 || !City.kerbed(x, z) || Street.inBld(x, z)) return false; }
+      const y = City.ground(...P(0, deep / 2)); for (const a of [-w / 2, w / 2]) if (abs(City.ground(...P(a, deep / 2)) - y) > .10 * w / 2 + .02) return false;
+      for (let a = -w / 2 - .4; a <= w / 2 + .4; a += .4) for (let o = .3; o <= deep + WAY; o += .25) { const [x, z] = P(a, o); if (City.surf(x, z) === 0 || Street.inBld(x, z)) return false; }
+      const close = (x, z, m, front) => { const [a, o] = local(P, x, z); return abs(a) < w / 2 + m && o > -.6 && o < deep + front; }; let ok = true;
+      City.nearPosts(P.x, P.z, p => { if (close(p[0], p[1], p[2] + .15, p[2] + 1.05)) ok = false; });
+      City.near(P.x + P.nx * 1.2, P.z + P.nz * 1.2, ([a, b, c, e]) => { for (const t of [0, .25, .5, .75, 1]) { const [u, o] = local(P, a + (c - a) * t, b + (e - b) * t); if (o > .15 && o < deep + 1 && abs(u) < w / 2 + .05) ok = false; } });
+      return ok && !trees.some(t => close(t[0], t[1], .55, 1.2)) && !ramps.some(q => close(q.x, q.z, 1.6, 1.9)) && !cross.some(q => close(q[0], q[1], 2, 2.6) || close(q[2], q[3], 2, 2.6)) && !shops.some(s => close(s.x, s.z, max(.9, min(1.4, s.w / 2)), .4) && s.nx * P.nx + s.nz * P.nz > .8)
+        && !doors.some(q => close(q.x, q.z, q.w / 2 + .12, .4) && q.nx * P.nx + q.nz * P.nz > .8) && !(Life.scenes || []).some(S => S.parts.some(p => close(p.x, p.z, .5, .5)));
+    };
+    const stand = (P, kind, a, o, turn, tint, size) => { const [x, z] = P(a, o); City.stand(kind, x, City.ground(x, z), z, P.yaw + turn, tint, size); add(kind); };
+    // one thing, its plain shape, its shade, its posts
+    const thing = (P, kind, a) => {
+      const T = THING[kind], o = T.o || .05, tint = /^cart/.test(kind) ? pick(CART) : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' ? pick(CRATES) : [128, 128, 128], turn = T.o ? rr(-.13, .13) : 0, [x, z] = P(a, o), y = City.ground(x, z);
+      City.stand(kind, x, y, z, P.yaw + turn, tint); add(kind);
+      if (T.box) { const [w, h, b, k] = T.box, q = P(a, o + k), c = T.c === 'tint' ? shade(tint, .85) : T.c; box(buf('plain', x, z), q[0], y, q[1], w, h, b, P.yaw, c, shade(c, 1.1)); }
+      const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
+    };
+    const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: cast }; };
+    // a group: as many of its things as fit in w metres, side by side
+    const group = (P, name, room) => {
+      const L = []; let w = 0; for (const k of GROUP[name]) { const q = THING[k].w + .10; if (w + q > room || L.length > 4) continue; L.push(k); w += q; } if (L.length < 2) return 0;
+      const deep = max(...L.map(k => THING[k].d)); if (!free(P, w, deep)) return 0; if (r() < .5) L.reverse();
+      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
+    };
+
+    // ---------- along the walls. Quiet stretches lie between the loud ones: near is the nearest other group
+    const done = [], near = (x, z, m) => done.some(q => hypot(q[0] - x, q[1] - z) < m); let turn = 0; yield;
+    for (const q of Buildings.list) {
+      if (q.drop || q.gone || q.special) continue; yield;
+      for (const e of q.b[8]) {
+        const F = new Buildings.Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (F.L < 3) continue;
+        for (let u = 1.2 + r() * 2; u < F.L - 1; u += rr(1.4, 2.6)) {
+          const P = frame(F, u); if (!inPlay(P.x, P.z)) continue; const R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), B = Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2); if (R < .42 || City.surf(P.x + P.nx, P.z + P.nz) !== 1) continue;
+          const lane = B < .4, gap = lane ? 12 + 14 * hash(P.x) : 34 + 40 * (1 - R); if (near(P.x, P.z, gap)) continue;
+          const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'works', 'carts', 'spilt'] : ['moving', 'carts', 'parcels', 'flat', 'spilt'];
+          let w = 0; for (let i = 0; i < 3 && !w; i++) w = group(P, names[(turn + i) % names.length], lane ? 5.4 : 3.6) || group(P, names[(turn + i) % names.length], 2.7); if (!w) continue; turn++; done.push([P.x, P.z]); u += w;
+          // now and then somebody is there: on the phone outside, or at the boxes
+          const name = spots[spots.length - 1][4], side = P(w / 2 + .55, .6); if (r() < (lane ? .34 : .2) && free(frame(F, min(F.L - .4, max(.4, u - w + w / 2 + .55))), .5, .7) && City.surf(...side) === 1) Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, w / 2 + .5, .72, 0, -1, 'reach', [6]) : /parcels|warehouse/.test(name) ? who(P, w / 2 + .5, .8, -1, 0, 'phone', [2, 3, 16, 12]) : who(P, w / 2 + .5, .27, 0, 1, 'lean', [2, 3, 12, 8])] });
+        }
+      }
+    }
+  };
+  const hash = v => { const q = sin(v * 12.9898) * 43758.5453; return q - floor(q); };
+}
