@@ -164,8 +164,8 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     }
   }
   const crumb = () => { const r = between(.0028, .0062); return [r, r * between(.55, .9), r * between(.7, 1.3)]; }, dust = () => { const r = between(.0012, .0028); return [r, r * .5, r * between(.6, 1.6)]; };
-  const shard = () => { const r = between(.010, .030) * (rand() < .3 ? 1.4 : 1); return [r, .0015, r * between(.45, 1.1)]; }, flake = () => { const r = between(.002, .007); return [r, .00035, r * between(.5, 1.2)]; };
-  const splinter = () => { const r = between(.007, .034); return [r, .0015, r * between(.15, .5)]; }, clod = () => { const r = between(.002, .009) * (rand() < .12 ? 1.8 : 1); return [r, r * between(.4, .8), r * between(.6, 1.1)]; };
+  const shard = () => { const r = between(.012, .034) * (rand() < .3 ? 1.7 : 1); return [r, .0016, r * between(.45, 1.1)]; }, flake = () => { const r = between(.004, .012) * (rand() < .2 ? 1.8 : 1); return [r, .0005, r * between(.5, 1.2)]; };
+  const splinter = () => { const r = rand() < .35 ? between(.05, .15) : between(.012, .05); return [r, .0018, min(.045, r * between(.15, .5))]; }, clod = () => { const r = between(.0025, .011) * (rand() < .15 ? 2 : 1); return [r, r * between(.4, .8), r * between(.6, 1.1)]; };
   const mud = () => rand() < .6 ? COLOUR.mud : COLOUR.dust;
 
   function crunch(D, e) {
@@ -173,10 +173,10 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     const s = D.shape, kJ = e.energy / 1000, l = hypot(e.nx, e.nz) || 1, ox = -e.nx / l, oz = -e.nz / l, end = abs(oz) > .6; let wall = -1; // ox oz: out of the car, towards what it met
     if (/^(wall|glass|train|rail|truck)$/.test(e.what)) { const w = walls[wall = wallAt++ % 4], p = where(D, e.x, 0, e.z), x = p[0], z = p[2], n = aim(D, e.nx, e.nz); w.x = x + n[0] * .02; w.z = z + n[1] * .02; w.nx = n[0]; w.nz = n[1]; }
     // dry dirt out of arches and sills: straight down where they met
-    const much = Math.round(40 * ramp(sqrt(kJ), 1.2, 14)); if (much) shower(D, much, DIRT, clamp(e.x, -s.w, s.w), .22, clamp(e.z, -s.l, s.l), end ? 1.5 : 1.1, .16, ox, oz, .5 + sqrt(kJ) * .10, clod, mud, wall, .5);
+    const much = Math.round(95 * ramp(sqrt(kJ), 1.2, 11) ** 1.5); if (much) shower(D, much, DIRT, clamp(e.x, -s.w, s.w), .22, clamp(e.z, -s.l, s.l), end ? 1.5 : 1.1, .16, ox, oz, .5 + sqrt(kJ) * .10, clod, mud, wall, .5);
     // paint springs off along the folds, a flake or two at a touch
-    const own = tint(D), chips = Math.round(1 + 26 * ramp(sqrt(kJ), 1.8, 13)); if (kJ > .7) shower(D, chips, FLAKE, e.x, e.y + .1, e.z, .5 + .8 * ramp(kJ, 5, 80), .25, ox, oz, .8 + sqrt(kJ) * .16, flake, () => rand() < .16 ? COLOUR.primer : own, wall);
-    if (end && kJ > 9) shower(D, Math.round(3 + 17 * ramp(kJ, 9, 160)), PLASTIC, e.x, .40, e.z, 1.2, .22, ox, oz, 1 + sqrt(kJ) * .20, splinter, () => rand() < .75 ? COLOUR.black : own, wall);
+    const own = tint(D), chips = Math.round(1 + 44 * ramp(sqrt(kJ), 1.8, 11)); if (kJ > .7) shower(D, chips, FLAKE, e.x, e.y + .1, e.z, .5 + .8 * ramp(kJ, 5, 80), .25, ox, oz, .8 + sqrt(kJ) * .16, flake, () => rand() < .16 ? COLOUR.primer : own, wall);
+    if (end && kJ > 9) shower(D, Math.round(5 + 27 * ramp(kJ, 9, 90)), PLASTIC, e.x, .40, e.z, 1.2, .22, ox, oz, 1 + sqrt(kJ) * .20, splinter, () => rand() < .75 ? COLOUR.black : own, wall);
   }
   function glass(D, e) {
     if (!D.at.set) return; const s = D.shape;
@@ -188,8 +188,8 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   function drop(D, e) {
     const n = PARTS()[e.part] || ''; if (!D.at.set) return;
     if (LAMP.test(n)) { const front = n[4] === 'F', out = front ? -1 : 1; 
-      shower(D, 11, SHARD, e.x, e.y, e.z + out * .05, .35, .12, 0, out, 1.6, shard, front ? COLOUR.clear : () => rand() < .7 ? COLOUR.tail : rand() < .5 ? COLOUR.amber : COLOUR.clear, -1);
-      shower(D, 5, PLASTIC, e.x, e.y, e.z + out * .05, .25, .10, 0, out, 1.2, splinter, () => rand() < .5 ? COLOUR.silver : COLOUR.black, -1); // the mirror behind the lens, and the housing
+      shower(D, 20, SHARD, e.x, e.y, e.z + out * .05, .35, .12, 0, out, 1.6, shard, front ? COLOUR.clear : () => rand() < .7 ? COLOUR.tail : rand() < .5 ? COLOUR.amber : COLOUR.clear, -1);
+      shower(D, 7, PLASTIC, e.x, e.y, e.z + out * .05, .25, .10, 0, out, 1.2, splinter, () => rand() < .5 ? COLOUR.silver : COLOUR.black, -1); // the mirror behind the lens, and the housing
     }
     if (/^mirror/.test(n)) shower(D, 6, SHARD, e.x, e.y, e.z, .15, .10, e.x < 0 ? -1 : 1, 0, .8, shard, COLOUR.silver, -1);
   }
@@ -215,7 +215,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   }
   function splash(D, e) { // the first gush, before it runs quietly
     if (!D.at.set || !window.Smoke || !Smoke.blot || !(D.leak.water > 0)) return; const s = D.shape, L = D.leak, back = L.z > 0 ? 1 : -1, much = min(1, L.water * 33);
-    for (let i = Math.round(3 + 8 * much); i > 0; i--) { const f = rand() * rand(), p = where(D, L.x + (rand() - .5) * .9, 0, back * s.l * (.9 + .35 * f)); Smoke.blot(p[0], p[2], between(.02, .10) * (1.1 - f), 5, between(.6, .95)); }
+    for (let i = Math.round(8 + 16 * much); i > 0; i--) { const f = rand() * rand(), p = where(D, L.x + (rand() - .5) * 1.2, 0, back * s.l * (.85 + .5 * f)); Smoke.blot(p[0], p[2], between(.03, .15) * (1.1 - f), 5, between(.7, .97)); }
   }
   function debt(D) { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), sparks: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], paint: undefined }); return o; }
   const DO = { crunch, glass, drop, burst, steam: splash };
@@ -232,9 +232,10 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
       const p = where(D, k ? .15 : L.x * .9, 0, k ? (rear ? s.l * .72 : -s.l * .72) : L.z * .94), flow = min(1, rate * 33);
       if (v > .8) { // drops along the way, closer together the slower it goes
         o.pool[k] = null; o.trail[k] += dt * (5 + 12 * flow); if (o.trail[k] < 1) continue; o.trail[k] = 0;
-        Smoke.blot(p[0] + (rand() - .5) * .12, p[2] + (rand() - .5) * .12, between(.010, .032) * (k ? .8 : 1.2) * (1 + flow), k ? 6 : 5, between(.55, .95));
+        Smoke.blot(p[0] + (rand() - .5) * .12, p[2] + (rand() - .5) * .12, between(.013, .036) * (k ? .8 : 1.2) * (1 + flow), k ? 6 : 5, between(.55, .95));
       } else { // it stands: a pool that spreads, slower and slower
-        let q = o.pool[k]; if (!q) q = o.pool[k] = { x: p[0], z: p[2], area: .004, slot: null, wait: 0 };
+        let q = o.pool[k];
+        if (!q) { q = o.pool[k] = { x: p[0], z: p[2], area: .004, slot: null, wait: 0 }; for (let i = 0; i < 5; i++) Smoke.blot(q.x + (rand() - .5) * .9, q.z + (rand() - .5) * .9, between(.012, .035), k ? 6 : 5, between(.7, .95)); }
         q.area += dt * flow * (k ? .010 : .045); if ((q.wait -= dt) > 0) continue; q.wait = .12; const r = sqrt(q.area / 3.14) * 1.35; q.slot = Smoke.blot(q.x, q.z, r, k ? 6 : 5, .95, q.slot);
       }
     }

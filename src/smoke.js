@@ -148,6 +148,7 @@ const Smoke = {}; window.Smoke = Smoke;
   }
 
   // ---------- lines and blots for debris.js: pieces of the same row
+  const ROUND = Math.fround(-1.12); // as the row of 32-bit numbers gives it back
   const grip = () => { const k = head; head = (head + 1) % Q; used = Math.min(Q, used + 1); return k; }, laid = k => { send(k); rubMi.instancingCount = used; rubMi.visible = true; rubber.setParameter('rb_head', head); };
   Smoke.pen = () => ({ on: false, x: 0, y: 0, z: 0, nx: 0, nz: 0, s: 0, q: -1 });
   Smoke.line = (e, x, z, half, kind, much, far = 3) => {
@@ -156,8 +157,14 @@ const Smoke = {}; window.Smoke = Smoke;
     const nx = -dz / d, nz = dx / d, k = grip(), o = k * 16, a = -(kind + clamp(much, .01, .98)); RUB.set([e.x, e.y, e.z, e.s, x, y, z, e.s + d, e.nx || nx, e.nz || nz, nx, nz, half, half, a, a], o); laid(k); e.x = x; e.y = y; e.z = z; e.nx = nx; e.nz = nz; e.s += d;
   };
   Smoke.blot = (x, z, r, kind, much, slot) => {
-    if (!rubMi) return null; const age = slot ? (head - slot.k + Q) % Q : 0, k = slot && slot.at === slot.k && RUB[slot.k * 16 + 3] === -1.12 && age < Q * .8 ? slot.k : grip(), o = k * 16, y = City.ground(x, z), a = -(kind + clamp(much, .01, .98)), e = r * 1.12, l = City.ground(x - e, z), h = City.ground(x + e, z);
-    const step_ = Math.abs(l - y) > .06 || Math.abs(h - y) > .06; RUB.set([x - e, step_ ? y : l, z, -1.12, x + e, step_ ? y : h, z, 1.12, 0, 1, 0, 1, r, r, a, a], o); laid(k); return { k, at: k };
+    if (!rubMi) return null;
+    const age = slot ? (head - slot.k + Q) % Q : 0, k = slot && RUB[slot.k * 16 + 3] === ROUND && age < Q * .8 ? slot.k : grip(), o = k * 16, a = -(kind + clamp(much, .01, .98));
+    // what runs, runs downhill: a pool is drawn out towards the lower side, the farther the steeper; on the level it stays round
+    const e = r * 1.12, y = City.ground(x, z), h = .4; let gx = City.ground(x - h, z) - City.ground(x + h, z), gz = City.ground(x, z - h) - City.ground(x, z + h), fall = Math.hypot(gx, gz) / (2 * h);
+    if (fall > .10 || fall < .004) { gx = 1; gz = fall = 0; } else { const l = Math.hypot(gx, gz); gx /= l; gz /= l; } // over a kerb it stays where it is
+    const run = r > .12 ? 1 + Math.min(1.6, fall * 45) : 1, w = r / Math.sqrt(run), ax = x - gx * e * .9, az = z - gz * e * .9, bx = x + gx * e * (2 * run - 1.1), bz = z + gz * e * (2 * run - 1.1);
+    let ya = City.ground(ax, az), yb = City.ground(bx, bz); if (Math.abs(ya - y) > .06 || Math.abs(yb - y) > .06) ya = yb = y;
+    RUB.set([ax, ya, az, ROUND, bx, yb, bz, 1.12, -gz, gx, -gz, gx, w, w, a, a], o); laid(k); return { k };
   };
   Smoke.spark = (x, y, z, vx, vy, vz, g) => bit(x, y, z, vx, vy, vz, .16 + rand() * rand() * .55, 0, .0030 + rand() * .0026, 3, g);
   Smoke.vapour = (x, y, z, vx, vy, vz, much, grey) => { const o = puff(x, y, z, vx + (rand() - .5) * .3, vy, vz + (rand() - .5) * .3, grey ? 2 + rand() * 1.6 : 1.1 + rand() * 1.2, .10 + rand() * .07, (grey ? .026 : .034) * much / Smoke.level, 1, .11 + rand() * .13, 0); if (grey) p[o + LOOK] += 16 * SOOT; };
