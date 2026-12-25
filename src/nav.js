@@ -245,9 +245,13 @@ const Nav = { guide: null }; window.Nav = Nav;
       fill(S.house, C.house, 'evenodd'); if (v.k > 1.1) { g.lineWidth = px * .8; g.strokeStyle = C.edge; g.stroke(S.house); } fill(S.pool, C.water);
       g.lineCap = 'butt'; for (const [m, p] of S.free) { g.globalAlpha = .34; g.strokeStyle = C.free; g.lineWidth = m; g.stroke(p); g.globalAlpha = 1; }
       // past the edge the game's world ends: the city sinks into the dark within a hundred metres
-      const F = 6000, [x0, x1, z0, z1] = play; g.fillStyle = C.beyond;
-      for (let i = 0; i < 12; i++) { const e = i * 8, P = new Path2D(); P.rect(-F, -F, 2 * F, 2 * F); P.rect(x0 - e, z0 - e, x1 - x0 + 2 * e, z1 - z0 + 2 * e); g.globalAlpha = i === 11 ? 1 : .24; g.fill(P, 'evenodd'); }
-      g.globalAlpha = 1;
+      const F = 6000, E = 96, [x0, x1, z0, z1] = play, P = new Path2D(); P.rect(-F, -F, 2 * F, 2 * F); P.rect(x0 - E + .5, z0 - E + .5, x1 - x0 + 2 * E - 1, z1 - z0 + 2 * E - 1);
+      for (const [ax, az, bx, bz, nx, nz] of [[x0, z0, x1, z0, 0, -1], [x1, z0, x1, z1, 1, 0], [x1, z1, x0, z1, 0, 1], [x0, z1, x0, z0, -1, 0]]) { // one side after the other: a board that grows dark outwards, cut slantwise at the corners
+        const q = g.createLinearGradient(ax, az, ax + nx * E, az + nz * E), dx = Math.sign(bx - ax) * E, dz = Math.sign(bz - az) * E;
+        for (let i = 0; i <= 8; i++) { const t = i / 8; q.addColorStop(t, C.beyond + round(255 * (1 - (1 - t) ** 2.2)).toString(16).padStart(2, '0')); }
+        g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.lineTo(bx + nx * E + dx, bz + nz * E + dz); g.lineTo(ax + nx * E - dx, az + nz * E - dz); g.closePath(); g.fillStyle = q; g.fill();
+      }
+      fill(P, C.beyond, 'evenodd');
       drawn = { ...v }; land.style.transformOrigin = '0 0';
     }
     function placeLand() { // the picture as it was drawn, moved to where it belongs now. Says whether it still covers the screen and is sharp enough
@@ -264,9 +268,10 @@ const Nav = { guide: null }; window.Nav = Nav;
       const line = new Map(); // the way itself: names keep off it
       const hit = b => { for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) for (const q of boxes.get(i + ',' + j) || []) if (q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]) return true; return false; };
       const take = b => { taken.push(b); for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) { const c = i + ',' + j; boxes.has(c) ? boxes.get(c).push(b) : boxes.set(c, [b]); } };
+      const right = max(tx(play[0], play[2]), tx(play[1], play[3])) * k - 110;
       const pin = (p, size, text) => { // a place with its name to the right, left, below or above of it; the name is left out where there is no room
         const x = tx(p.x, p.z) * k, z = tz(p.x, p.z) * k, r = size / 2, b = [x - r, z - r, x + r, z + r]; if (hit(b) || onWay(b)) return false; let at = '';
-        if (text) { const w = width(text, 600, 13) + 4; for (const [s, q] of [['r', [x + r + 3, z - 8, x + r + 3 + w, z + 8]], ['l', [x - r - 3 - w, z - 8, x - r - 3, z + 8]], ['d', [x - w / 2, z + r + 1, x + w / 2, z + r + 17]], ['u', [x - w / 2, z - r - 17, x + w / 2, z - r - 1]]]) if (!hit(q) && !onWay(q)) { at = s; take(q); break; } }
+        if (text) { const w = width(text, 600, 13) + 4, S_ = [['r', [x + r + 3, z - 8, x + r + 3 + w, z + 8]], ['l', [x - r - 3 - w, z - 8, x - r - 3, z + 8]], ['d', [x - w / 2, z + r + 1, x + w / 2, z + r + 17]], ['u', [x - w / 2, z - r - 17, x + w / 2, z - r - 1]]]; if (x > right) [S_[0], S_[1]] = [S_[1], S_[0]]; /* names at the edge of the map run inwards */ for (const [s, q] of S_) if (!hit(q) && !onWay(q)) { at = s; take(q); break; } }
         take(b); o.pins.push({ p, size, text: at ? text : '', at }); return true;
       };
       const onWay = b => { for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) for (const [x, y] of line.get(i + ',' + j) || []) if (x > b[0] - 5 && x < b[2] + 5 && y > b[1] - 5 && y < b[3] + 5) return true; return false; };
@@ -372,8 +377,8 @@ const Nav = { guide: null }; window.Nav = Nav;
       chosen = p; shownWay = null; hits.hidden = true; box.classList.remove('list'); if (p && net) { shownWay = way(p); if (going && !going.done && going.place.key && going.place.key === p.key) shownWay = null; } drawCard(); wake();
       if (p && move) see([[p.x, p.z]], max(V.k, 2)); if (p && shownWay && move) see(shownWay.pts, 3);
     }
-    function frameOf(pts, most) { // the view in which all these points lie in the free part of the screen: [x, z, k]
-      const [a, b, c, d] = free(), m = 46, U = pts.map(p => tx(p[0], p[1])), Z = pts.map(p => tz(p[0], p[1])), u0 = min(...U), u1 = max(...U), v0 = min(...Z), v1 = max(...Z);
+    function frameOf(pts, most, below = 0) { // the view in which all these points lie in the free part of the screen: [x, z, k]
+      const [a, b, c, d_] = free(), d = d_ - below, m = 46, U = pts.map(p => tx(p[0], p[1])), Z = pts.map(p => tz(p[0], p[1])), u0 = min(...U), u1 = max(...U), v0 = min(...Z), v1 = max(...Z);
       const k = clamp(min((c - a - 2 * m) / (u1 - u0 || 1), (d - b - 2 * m) / (v1 - v0 || 1), most), K0 * .5, K1), u = (u0 + u1) / 2 + (W / 2 - (a + c) / 2) / k, v = (v0 + v1) / 2 + (H / 2 - (b + d) / 2) / k;
       return [u * cos(B) + v * sin(B), -u * sin(B) + v * cos(B), k];
     }
@@ -386,7 +391,7 @@ const Nav = { guide: null }; window.Nav = Nav;
       if (!net) return; if (!r) { card.append(el('p', 'none', 'No way there by car from here.')); return; }
       const secs = guided ? r.secs : r.time, left = guided ? r.left : r.len, first = r.steps[0], last_ = r.steps[r.steps.length - 1], facts = el('p', 'facts', '<b></b><span></span>'); facts.querySelector('b').textContent = Route.mins(secs); facts.querySelector('span').textContent = `${Route.far(left)}, there at ${clock(secs)}`;
       const note = el('p', 'note'); note.textContent = !guided && first.first && first.turn === 'U' ? 'You face the wrong way: turn round first.' : last_.walk > 34 ? `The last ${Route.far(last_.walk)} are on foot.` : `Stop on the ${last_.right ? 'right' : 'left'} side of ${short(last_.name)}.`;
-      const b = el('button', guided ? 'go end' : 'go'); b.textContent = guided ? 'End guidance' : 'Drive here'; b.onclick = guided ? () => { Nav.end(); chosen = null; drawCard(); wake(); } : () => { const w = shownWay; chosen = null; shownWay = null; Nav.go(p, w); Nav.close(); }; const row_ = el('div', 'do'); const l = el('div'); l.append(facts, note); row_.append(l, b); card.append(row_);
+      const b = el('button', guided ? 'go end' : 'go'); b.textContent = guided ? 'End' : 'Drive here'; if (guided) b.setAttribute('aria-label', 'End guidance'); b.onclick = guided ? () => { Nav.end(); chosen = null; drawCard(); wake(); } : () => { const w = shownWay; chosen = null; shownWay = null; Nav.go(p, w); Nav.close(); }; const row_ = el('div', 'do'); const l = el('div'); l.append(facts, note); row_.append(l, b); card.append(row_);
     }
 
     // ---------- search and groups
@@ -420,7 +425,7 @@ const Nav = { guide: null }; window.Nav = Nav;
     return {
       show() {
         const around = () => { // the car with what is well known round it
-          const c = O.car(), L_ = BIG.map(p => [p[3], p[4]]).sort((a, b) => hypot(a[0] - c.x, a[1] - c.z) - hypot(b[0] - c.x, b[1] - c.z)).slice(0, 3); [V.x, V.z, V.k] = frameOf([[c.x, c.z], ...L_], 2.2); V.k = max(V.k, .7);
+          const c = O.car(), L_ = BIG.map(p => [p[3], p[4]]).sort((a, b) => hypot(a[0] - c.x, a[1] - c.z) - hypot(b[0] - c.x, b[1] - c.z)).slice(0, 4); [V.x, V.z, V.k] = frameOf([[c.x, c.z], ...L_], 2.2, B ? 190 : 0); // below: where the card with the first goals will lie
         };
         box.hidden = false; veil.hidden = false; O.hold(true); document.getElementById('ui').inert = true; document.body.classList.add('atlas'); fit(); const c = O.car(); chosen = null; shownWay = null; hits.hidden = true; box.classList.remove('list'); find.value = ''; group = ''; for (const o of kinds.children) o.setAttribute('aria-pressed', 'false'); drawCard(); V.r = B; V.x = c.x; V.z = c.z; V.k = clamp(min(W, H) / 330, 1.15, 2.4);
         fresh = true; around();
@@ -478,11 +483,11 @@ const Nav = { guide: null }; window.Nav = Nav;
 #atlas .card.few{padding:7px 0}#atlas .card .hit{min-height:54px}
 #atlas::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:calc(var(--t) + 120px);background:linear-gradient(#12171ad9,#12171a99 55%,#12171a00);opacity:var(--in);pointer-events:none}#atlas .side,#atlas .card,#atlas .here,#atlas .thanks{z-index:2}
 #atlas h2{margin:0;font-size:22px;font-weight:600;line-height:1.15;text-wrap:balance}#atlas .what p{margin:3px 0 0;font-size:16px;color:#c3ccd2;line-height:1.3}#atlas .house{margin:6px 0 0;font-size:14.500px;line-height:1.35;color:#a9b3b9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#atlas .do{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:13px}#atlas .do p{margin:0;font-size:15px;line-height:1.3;color:#c3ccd2;text-wrap:balance}#atlas .facts b{color:#fff;font-size:19px;font-weight:600;margin-right:8px}#atlas .facts b,#atlas .facts span{white-space:nowrap}
+#atlas .do{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:13px}#atlas .do>div{min-width:0}#atlas .do p{margin:0;font-size:15px;line-height:1.3;color:#c3ccd2;text-wrap:balance}#atlas .facts b{color:#fff;font-size:19px;font-weight:600;margin-right:8px}#atlas .facts b,#atlas .facts span{white-space:nowrap}
 #atlas .go{height:50px;padding:0 21px;border-radius:25px;background:${HOT};color:${INK};font-weight:600;font-size:17px;white-space:nowrap;flex:none}#atlas .go:active{background:#fff}#atlas .go.end{background:#ffffff24;color:#fff}
 #atlas .here{position:absolute;right:var(--r);bottom:calc(var(--b) + 26px)}#atlas .thanks{position:absolute;left:calc(var(--l) + 4px);bottom:max(5px,calc(env(safe-area-inset-bottom) - 14px));font-size:11px;color:#dfe5e8;pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000}
 #atlas:has(.card:not([hidden])) .here{bottom:calc(var(--b) + var(--card,170px) + 12px)}#atlas.list .here{display:none}
-@media (orientation:landscape){#atlas .side{right:auto;width:min(340px,46vw);max-height:calc(100% - var(--t) - var(--b))}#atlas .bar .shut{position:fixed;right:var(--r);top:var(--t)}#atlas .kinds{margin-right:0;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000)}#atlas .hits{max-height:none;flex:0 1 auto;min-height:0}
+@media (orientation:landscape){#atlas::before{display:none}#atlas .side{right:auto;width:min(340px,46vw);max-height:calc(100% - var(--t) - var(--b))}#atlas .bar .shut{position:fixed;right:var(--r);top:var(--t)}#atlas .kinds{margin-right:0;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),#0000)}#atlas .hits{max-height:none;flex:0 1 auto;min-height:0}
 #atlas .card{right:auto;width:min(340px,46vw);margin:0}#atlas .do{gap:10px}#atlas:has(.card:not([hidden])) .here{bottom:calc(var(--b) + 26px)}#atlas .thanks{left:auto;right:calc(var(--r) + 64px)}}
 @media (min-width:900px) and (min-height:640px){#veil{opacity:1;pointer-events:auto}#atlas{inset:34px;border-radius:26px;--t:18px;--b:18px;--l:18px;--r:18px}#atlas .side,#atlas .card{width:380px}}`;
 }
