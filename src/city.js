@@ -38,8 +38,13 @@ const City = {};
       let X, Y, Z; if (nrm) { X = nrm[0]; Y = nrm[1]; Z = nrm[2]; } else {
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1; X = x / l; Y = y / l; Z = z / l;
       }
-      const k = this.v(a[0], a[1], a[2], X, Y, Z, uv[0], uv[1], col); this.v(b[0], b[1], b[2], X, Y, Z, uv[2], uv[1], col); this.v(c[0], c[1], c[2], X, Y, Z, uv[2], uv[3], col2); this.v(d[0], d[1], d[2], X, Y, Z, uv[0], uv[3], col2);
-      this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      // the four points at once, as v() would write them one by one: most of the city goes through here
+      const P = this.p, N = this.n, K = this.c, o = P.length, k = o / 3, q = k * 4; if (o + 12 > P.a.length) P.room(o + 12); if (o + 12 > N.a.length) N.room(o + 12); if (q + 16 > K.a.length) K.room(q + 16);
+      let A = P.a; A[o] = a[0]; A[o + 1] = a[1]; A[o + 2] = a[2]; A[o + 3] = b[0]; A[o + 4] = b[1]; A[o + 5] = b[2]; A[o + 6] = c[0]; A[o + 7] = c[1]; A[o + 8] = c[2]; A[o + 9] = d[0]; A[o + 10] = d[1]; A[o + 11] = d[2]; P.length = o + 12;
+      if (this.k !== 1) { X = Math.round(X * 127); Y = Math.round(Y * 127); Z = Math.round(Z * 127); } A = N.a; for (let e = o; e < o + 12; e += 3) { A[e] = X; A[e + 1] = Y; A[e + 2] = Z; } N.length = o + 12;
+      if (!this.bare) { const T = this.t, t = k * 2; if (t + 8 > T.a.length) T.room(t + 8); A = T.a; A[t] = A[t + 6] = uv[0]; A[t + 2] = A[t + 4] = uv[2]; A[t + 1] = A[t + 3] = uv[1]; A[t + 5] = A[t + 7] = uv[3]; T.length = t + 8; }
+      A = K.a; for (let e = 0; e < 16; e += 4) { const C = e < 8 ? col : col2; A[q + e] = C[0]; A[q + e + 1] = C[1]; A[q + e + 2] = C[2]; A[q + e + 3] = C[3] ?? 255; } K.length = q + 16;
+      const I = this.i, m = I.length; if (m + 6 > I.a.length) I.room(m + 6); A = I.a; A[m] = A[m + 3] = k; A[m + 1] = k + 1; A[m + 2] = A[m + 4] = k + 2; A[m + 5] = k + 3; I.length = m + 6;
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
@@ -100,10 +105,12 @@ const City = {};
     for (let k = 0; k < I.length; k += 3) {
       const a = I[k] * 2, b = I[k + 1] * 2, c = I[k + 2] * 2, x1 = V[a] / 100, z1 = V[a + 1] / 100, x2 = V[b] / 100, z2 = V[b + 1] / 100, x3 = V[c] / 100, z3 = V[c + 1] / 100, d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-6) continue;
       const i0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - GX) / GS)), i1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - GX) / GS)), j0 = Math.max(0, Math.floor((Math.min(z1, z2, z3) - GZ) / GS)), j1 = Math.min(GH - 1, Math.ceil((Math.max(z1, z2, z3) - GZ) / GS));
-      const e1 = z2 - z3, e2 = z3 - z1; for (let j = j0; j <= j1; j++) { // only the part of the row that can lie inside, plus a cell each side; the test itself is unchanged
-        const z = GZ + j * GS, U = (x3 - x2) * (z - z3), W = (x1 - x3) * (z - z3); let lo = i0, hi = i1; let sure = 0, m = e1 / d, c = -.001 - U / d; if (Math.abs(m) >= 1e-9) { sure++; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
-        m = e2 / d; c = -.001 - W / d; if (Math.abs(m) >= 1e-9) { sure++; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
-        m = -(e1 + e2) / d; c = (U + W) / d - 1.001; if (Math.abs(m) >= 1e-9) { sure++; const i = (c / m + x3 - GX) / GS; if (m > 0) lo = Math.max(lo, Math.floor(i) - 1); else hi = Math.min(hi, Math.ceil(i) + 1); }
+      // where each edge crosses a row goes on by the same step from row to row; only the part of the row that can lie inside, plus a cell each side, is tested
+      const e1 = z2 - z3, e2 = z3 - z1, ux = x3 - x2, wx = x1 - x3, m1 = e1 / d, m2 = e2 / d, m3 = -(e1 + e2) / d, on1 = Math.abs(m1) >= 1e-9, on2 = Math.abs(m2) >= 1e-9, on3 = Math.abs(m3) >= 1e-9, sure = +on1 + +on2 + +on3, off = (x3 - GX) / GS, q1 = on1 ? 1 / (m1 * GS) : 0, q2 = on2 ? 1 / (m2 * GS) : 0, q3 = on3 ? 1 / (m3 * GS) : 0; for (let j = j0; j <= j1; j++) {
+        const z = GZ + j * GS, U = ux * (z - z3), W = wx * (z - z3); let lo = i0, hi = i1;
+        if (on1) { const i = (-.001 - U / d) * q1 + off; if (m1 > 0) { const v = Math.floor(i) - 1; if (v > lo) lo = v; } else { const v = Math.ceil(i) + 1; if (v < hi) hi = v; } }
+        if (on2) { const i = (-.001 - W / d) * q2 + off; if (m2 > 0) { const v = Math.floor(i) - 1; if (v > lo) lo = v; } else { const v = Math.ceil(i) + 1; if (v < hi) hi = v; } }
+        if (on3) { const i = ((U + W) / d - 1.001) * q3 + off; if (m3 > 0) { const v = Math.floor(i) - 1; if (v > lo) lo = v; } else { const v = Math.ceil(i) + 1; if (v < hi) hi = v; } }
         const a = lo + 4, b = hi - 4; if (sure === 3 && b > a) { const r = j * GW; if (or) for (let i = r + a, e = r + b; i <= e; i++) grid[i] |= val; else grid.fill(val, r + a, r + b + 1); } // more than a cell from every edge: inside, whatever the last bit says
         for (let i = lo; i <= hi; i++) { if (i === a && sure === 3 && b > a) i = b + 1; const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
       }

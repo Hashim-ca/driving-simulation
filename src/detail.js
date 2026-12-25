@@ -311,21 +311,26 @@ const Detail = {}; window.Detail = Detail;
   };
 
   // ---------- which of them are drawn
-  let groups = null, grid = null, eye = null; const cellOf = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL);
+  // Loading does not wait for the models: they are made behind the start screen, a few milliseconds' worth a picture, those in sight first, so none is left to make on the road
+  let groups = null, grid = null, eye = null, home = null, asked = [], rest = []; const cellOf = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL);
+  const make = k => {
+    const g = groups[k], M = new Maker(), dev = City.app.graphicsDevice; models[k](M); g.cap = min(g.many, 128); g.data = new Float32Array(g.cap * 16); g.vb = new pc.VertexBuffer(dev, pc.VertexFormat.getDefaultInstancingFormat(dev), g.cap, { usage: pc.BUFFER_DYNAMIC, data: g.data }); g.tris = M.i.length / 3;
+    const mi = g.mi = new pc.MeshInstance(M.mesh(dev), City.mats.detail), e = new pc.Entity('detail ' + k); mi.setInstancing(g.vb); mi.instancingCount = 0; mi.cull = false; e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: true }); home.addChild(e);
+  };
   Detail.start = function* (root) {
-    const S = City.stands || []; City.stands = null; grid = new Map(); const dev = City.app.graphicsDevice, fmt = pc.VertexFormat.getDefaultInstancingFormat(dev), many = {}; groups = {};
-    for (const s of S) { if (!models[s[0]]) continue; many[s[0]] = (many[s[0]] || 0) + 1; const k = cellOf(s[1], s[3]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
-    for (const k in many) { yield; const M = new Maker(); models[k](M); const cap = min(many[k], 128), data = new Float32Array(cap * 16), vb = new pc.VertexBuffer(dev, fmt, cap, { usage: pc.BUFFER_DYNAMIC, data }), mi = new pc.MeshInstance(M.mesh(dev), City.mats.detail); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; mi.receiveShadow = true; groups[k] = { data, vb, mi, cap, n: 0, tris: M.i.length / 3 }; }
-    const e = new pc.Entity('detail'); e.addComponent('render', { meshInstances: Object.values(groups).map(g => g.mi), castShadows: false, receiveShadows: true }); root.addChild(e); eye = null;
+    const S = City.stands || []; City.stands = null; grid = new Map(); groups = {}; asked = []; eye = null; home = new pc.Entity('detail'); root.addChild(home);
+    for (const s of S) { if (!models[s[0]]) continue; (groups[s[0]] || (groups[s[0]] = { many: 0, n: 0, mi: null, tris: 0 })).many++; const k = cellOf(s[1], s[3]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
+    rest = Object.keys(groups); yield; if (rest.length) make(rest.shift()); // one, so that the program for all of them is made while loading
   };
   Detail.update = (x, z, dx, dz) => {
-    if (!groups) return; const l = hypot(dx, dz) || 1; dx /= l; dz /= l; if (eye && hypot(eye.x - x, eye.z - z) < STEP && eye.dx * dx + eye.dz * dz > TURN) return; eye = { x, z, dx, dz };
+    if (!groups) return; if (asked.length || rest.length) { const t = performance.now(); do { const k = asked.shift() || rest.shift(); if (!groups[k].mi) make(k); } while (asked.length + rest.length && performance.now() - t < 3); eye = null; }
+    const l = hypot(dx, dz) || 1; dx /= l; dz /= l; if (eye && hypot(eye.x - x, eye.z - z) < STEP && eye.dx * dx + eye.dz * dz > TURN) return; eye = { x, z, dx, dz };
     for (const k in groups) groups[k].n = 0; const R = FAR[1] + STEP + 1, i0 = floor((x - R) / CELL), i1 = floor((x + R) / CELL), j0 = floor((z - R) / CELL), j1 = floor((z + R) / CELL);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of grid.get(i * 4096 + j) || []) {
-      const X = s[1] - x, Z = s[3] - z, lean = s[6] || 0, W = s[7] || 1, T = s[8] || 1, d = hypot(X, Z); if (d > R || d > 7 && X * dx + Z * dz < d * .25) continue; const g = groups[s[0]]; if (g.n >= g.cap) continue;
+      const X = s[1] - x, Z = s[3] - z, lean = s[6] || 0, W = s[7] || 1, T = s[8] || 1, d = hypot(X, Z); if (d > R) continue; const g = groups[s[0]]; if (!g.mi) { if (!asked.includes(s[0])) asked.push(s[0]); continue; } if (d > 7 && X * dx + Z * dz < d * .25 || g.n >= g.cap) continue;
       const D = g.data, o = g.n++ * 16, C = cos(s[4]), Q = sin(s[4]), t = s[5]; D[o] = C * W; D[o + 1] = 0; D[o + 2] = -Q * W; D[o + 3] = abs((s[1] * 7.13 + s[3] * 3.71) % 1); D[o + 4] = Q * lean; D[o + 5] = T; D[o + 6] = C * lean; D[o + 7] = t ? t[0] / 255 : 2; D[o + 8] = Q * W; D[o + 9] = 0; D[o + 10] = C * W; D[o + 11] = t ? t[1] / 255 : 1; D[o + 12] = s[1]; D[o + 13] = s[2]; D[o + 14] = s[3]; D[o + 15] = t ? t[2] / 255 : 1;
     }
-    for (const k in groups) { const g = groups[k]; g.mi.instancingCount = g.n; g.mi.visible = g.n > 0; if (g.n) g.vb.unlock(0, g.n * 64); }
+    for (const k in groups) { const g = groups[k]; if (!g.mi) continue; g.mi.instancingCount = g.n; g.mi.visible = g.n > 0; if (g.n) g.vb.unlock(0, g.n * 64); }
   };
   Detail.find = kind => [...(grid || new Map()).values()].flat().filter(s => s[0] === kind); // for the tools
   Detail.stats = () => Object.fromEntries(Object.entries(groups || {}).map(([k, g]) => [k, [g.tris, g.n]]));
