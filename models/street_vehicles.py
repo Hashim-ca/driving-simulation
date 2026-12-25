@@ -240,7 +240,7 @@ SK = [lin(c) for c in ('#b98763', '#8a5a3c', '#d9ab86', '#6b4630')]
 def bw(m, f, r, w=.042, sp=12, rim=lin('#9da2a6'), hub=.03, h=None):          # spoked wheel
     mv = shift((0, f, h if h is not None else r)); t = w * .5
     if Q == 0: lt(m, [(-t, r * .86), (-t, r), (t, r), (t, r * .86)], 9, RUB, mv); lt(m, [(t, r * .86), (-t, r * .86)], 9, rim, mv); return
-    lt(m, [(-t * .7, r - 1.8 * t), (-t, r - t), (-t * .55, r - .12 * t), (0, r), (t * .55, r - .12 * t), (t, r - t), (t * .7, r - 1.8 * t)] if hi() else [(-t, r - 1.8 * t), (-t * .7, r), (t * .7, r), (t, r - 1.8 * t)], 20, RUB, mv, mt, 60); lt(m, [(t * .7, r - 1.8 * t), (t * .5, r - 2.7 * t), (-t * .5, r - 2.7 * t), (-t * .7, r - 1.8 * t)], 20, rim, mv, mt, 60)
+    lt(m, [(-t * .7, r - 1.8 * t), (-t, r - t), (-t * .55, r - .12 * t), (0, r), (t * .55, r - .12 * t), (t, r - t), (t * .7, r - 1.8 * t)] if hi() else [(-t, r - 1.8 * t), (-t * .7, r), (t * .7, r), (t, r - 1.8 * t)], 40, RUB, mv, mt, 60); lt(m, [(t * .7, r - 1.8 * t), (t * .5, r - 2.7 * t), (-t * .5, r - 2.7 * t), (-t * .7, r - 1.8 * t)], 40, rim, mv, mt, 60)
     if hi(): lt(m, [(-.045, 0), (-.045, hub), (.045, hub), (.045, 0)], 10, TRIM, mv)
     for i in range(sp if hi() else 5):
         a = 2 * math.pi * i / (sp if hi() else 5); x = .035 if i % 2 else -.035; q = lambda R, b: np.array([0, f + R * math.sin(b), (h if h is not None else r) + R * math.cos(b)]); p0, p1 = q(hub * .8, a + .8) + [x, 0, 0], q(r - 2.5 * t, a); e = np.cross(p1 - p0, [1, 0, 0]); e *= (.0030 if hi() else .005) / np.linalg.norm(e); z = [p0 - e, p0 + e, p1 + e, p1 - e]; m.quads(mt, [z, z[::-1]], rim, 0)
@@ -256,19 +256,33 @@ def mud(m, f, r, a0, a1, w, col, h=None):
     n = {2: 10, 1: 5, 0: 3}[Q]; h = r - .035 if h is None else h; c = [(f + r * math.sin(t), h + r * math.cos(t)) for t in np.linspace(a0, a1, n)]; Z = [[(-w, *p), (w, *p), (w, *q), (-w, *q)] for p, q in zip(c, c[1:])]; m.quads(g, Z, col, 60); m.quads(g, [z[::-1] for z in Z], dim(col, .45), 60)
 def saddle(m, f, h, L=.27, w=.17): bl(m, (0, f, h), (w, L, .070), RUB, .8, 12, 6, warp=lambda X: X * np.stack([.62 - .42 * X[:, 1], np.ones(len(X)), np.ones(len(X))], 1))
 
+def soft(P, times=2):                                            # an outline with its corners cut round, the more often the rounder
+    P = np.array(P, float)
+    for _ in range(times): N = np.roll(P, -1, 0); P = np.stack([P * .78 + N * .22, P * .22 + N * .78], 1).reshape(-1, 2)
+    return [tuple(p) for p in P]
 def ebike(rider=False):
     """Share e-bike of our own: one deep swept frame beam with the battery inside, ivory with marigold panels, small front tray."""
-    m = Mesh(); F, R, r = .58, -.53, .335; iv, ac = lin('#ece7da'), lin('#e8a21c'); bw(m, F, r, .052, 14, lin('#33373b')); bw(m, R, r, .052, 14, lin('#33373b'))
-    ex(m, [(.44, .86), (.36, .90), (.10, .555), (-.10, .46), (-.24, .46), (-.27, .36), (-.20, .245), (-.02, .235), (.18, .36), (.36, .60)] if Q else [(.44, .86), (.36, .90), (-.24, .46), (-.20, .245), (-.02, .235), (.36, .60)], -.040, .040, iv, g, 50); ex(m, [(.33, .74), (.29, .78), (.08, .50), (-.03, .44), (-.02, .34), (.12, .42)], -.044, .044, ac, g, 50) if Q else None
-    tb(m, [(0, -.215, .42), (0, -.245, .60)], .030, iv, 10, g); tb(m, [(0, -.24, .58), (0, -.285, .85)], .015, CHROME, 8); saddle(m, -.31, .885); tb(m, [(0, .43, .70), (0, .375, .93), (0, .345, 1.05)], [.034, .032, .018], iv, 10, g)
-    for s in (1, -1): tb(m, [(s * .035, .44, .72), (s * .050, .50, .52), (s * .050, F, r)], .015, iv, 8, g); tb(m, [(s * .035, -.18, .30), (s * .060, R, r)], .015, iv, 7, g); tb(m, [(s * .020, -.24, .58), (s * .060, R, r)], .010, iv, 6, g) if Q else None
-    if Q: [ex(m, [(R + .30 * math.sin(t), r + .30 * math.cos(t)) for t in np.linspace(-1.2, 1.0, 9)] + [(R + .10, r + .02), (R - .10, r + .02)], s * .056 - .003, s * .056 + .003, ac, g, 0) for s in (1, -1)]
-    mud(m, F, .368, -1.15, .65, .034, iv, r); mud(m, R, .368, -1.65, .70, .034, iv, r); hn = bars(m, .345, 1.04, .30, .15, .02); ft = pedals(m, -.10, .30, 1.35 if rider else .9)
-    y = .66; cb(m, (0, y, .80), (.30, .26, .018), RUB, 0, mt)
-    for s in (1, -1): cb(m, (s * .150, y, .86), (.012, .27, .13), RUB, 0, mt)
-    cb(m, (0, y + .13, .86), (.31, .012, .13), RUB, 0, mt); cb(m, (0, y - .13, .92), (.31, .012, .25), RUB, 0, mt); cb(m, (0, y + .145, .80), (.10, .03, .045), DRL, .01); cb(m, (0, -.905, .52), (.07, .02, .04), RED, .006); lt(m, [(-.055, 0), (-.055, .085), (.055, .085), (.055, 0)], 14, TRIM, shift((0, R, r)))
-    if hi(): cb(m, (0, .335, 1.085), (.075, .06, .02), INK, .006, mt); tb(m, [(-.03, .42, .95), (-.06, .50, .86), (-.03, .47, .70)], .005, INK, 4); lt(m, [(-.05, .02), (-.04, .035), (.04, .035), (.05, .02)], 10, INK, shift((0, F, r))); cb(m, (.0, -.30, .775), (.05, .03, .06), INK, .008, mt)
-    if not rider: tb(m, [(-.05, -.28, .30), (-.15, -.31, .010)], .011, TRIM, 6); return m
+    m = Mesh(); F, R, r = .58, -.53, .335; iv, ac, alu = lin('#ece7da'), lin('#e8a21c'), lin('#a7acb0'); near = hi() and not rider; [bw(m, f, r, .052, 24 if near else 14, alu if Q else lin('#33373b')) for f in (F, R)]
+    beam = [(.44, .86), (.36, .90), (.10, .555), (-.10, .46), (-.24, .46), (-.27, .36), (-.20, .245), (-.02, .235), (.18, .36), (.36, .60)]; panel = [(.33, .74), (.29, .78), (.08, .50), (-.03, .44), (-.02, .34), (.12, .42)]
+    if hi(): ch(m, soft(beam), .043, .016, iv, g, smooth=50); [ch(m, soft(panel, 1), .0035, .002, ac, g, s * .0435, None, 50) for s in (1, -1)]
+    elif Q: ex(m, beam, -.040, .040, iv, g, 50); ex(m, panel, -.044, .044, ac, g, 50)
+    else: ex(m, [(.44, .86), (.36, .90), (-.24, .46), (-.20, .245), (-.02, .235), (.36, .60)], -.040, .040, iv, g, 50)
+    tb(m, [(0, -.215, .42), (0, -.245, .60)], .030, iv, 14, g); tb(m, [(0, -.24, .58), (0, -.285, .85)], .015, CHROME, 12); saddle(m, -.31, .885); tb(m, [(0, .43, .70), (0, .375, .93), (0, .345, 1.05)], [.034, .032, .018], iv, 14, g)
+    for s in (1, -1): tb(m, [(s * .035, .44, .72), (s * .050, .50, .52), (s * .050, F, r)], .015, iv, 10, g); tb(m, [(s * .035, -.18, .30), (s * .060, R, r)], .015, iv, 9, g); tb(m, [(s * .020, -.24, .58), (s * .060, R, r)], .010, iv, 8, g) if Q else None
+    if Q: [ex(m, [(R + .30 * math.sin(t), r + .30 * math.cos(t)) for t in np.linspace(-1.2, 1.0, 22 if hi() else 9)] + [(R + .10, r + .02), (R - .10, r + .02)], s * .056 - .003, s * .056 + .003, ac, g, 0) for s in (1, -1)]
+    [fender(m, f, .366, r, a, b, .034, iv, .024) if Q else mud(m, f, .368, a, b, .034, iv, r) for f, a, b in ((F, -1.15, .65), (R, -1.65, .70))]; hn = bars(m, .345, 1.04, .30, .15, .02); ft = pedals(m, -.10, .30, 1.35 if rider else .9)
+    y = .66; cb(m, (0, y, .80), (.30, .26, .018), RUB, .007, mt)
+    for s in (1, -1): cb(m, (s * .150, y, .86), (.012, .27, .13), RUB, .005, mt)
+    cb(m, (0, y + .13, .86), (.31, .012, .13), RUB, .005, mt); cb(m, (0, y - .13, .92), (.31, .012, .25), RUB, .005, mt); cb(m, (0, y + .145, .80), (.10, .03, .045), DRL, .01); cb(m, (0, -.905, .52), (.07, .02, .04), RED, .006); lt(m, [(-.055, 0), (-.055, .078), (-.048, .085), (.048, .085), (.055, .078), (.055, 0)], 24, TRIM, shift((0, R, r)))
+    if hi(): cb(m, (0, .335, 1.085), (.075, .06, .02), INK, .006, mt); tb(m, [(-.03, .42, .95), (-.06, .50, .86), (-.03, .47, .70)], .005, INK, 6); lt(m, [(-.05, .02), (-.04, .035), (.04, .035), (.05, .02)], 16, INK, shift((0, F, r))); cb(m, (.0, -.30, .775), (.05, .03, .06), INK, .008, mt)
+    if near:                                                     # what one sees from the kerb: rolled rim of the tray and its straps, screws, code to scan, chain case, nuts, reflectors, cables, the number
+        tb(m, [(-.155, y - .13, .932), (-.155, y + .135, .932), (.155, y + .135, .932), (.155, y - .13, .932)], .007, INK, 8); [tb(m, [(x, y - .137, 1.03), (x * .9, y - .03, 1.0), (x, y + .137, .925)], .0035, lin('#3d4145'), 5) for x in (-.09, .09)]; tb(m, [(-.155, y - .137, 1.045), (.155, y - .137, 1.045)], .007, INK, 8)
+        code_(m, (0, -.905, .60), (1, 0, 0), (0, 0, 1), .042); m.quads(g, [[(-.034, .385, 1.0962), (.034, .385, 1.0962), (.034, .350, 1.0962), (-.034, .350, 1.0962)][::-1]], lin('#9fd8c4'), 0); lt(m, [(-.004, 0), (-.004, .010), (.004, .010), (.004, 0)], 8, ac, shift((.02, .32, 1.095)))
+        ch(m, soft([(-.02, .36), (-.12, .372), (-.50, .392), (-.565, .36), (-.565, .31), (-.50, .285), (-.12, .238), (-.02, .245)], 1), .006, .003, lin('#d5d0c2'), g, .062, None, 50)
+        for f in (F, R): [lt(m, [(-.007, 0), (-.007, .012), (.007, .012), (.007, 0)], 6, STEEL, shift((s * .068, f, r))) for s in (1, -1)]; [cb(m, (s * .008, f + .235 * math.sin(a), r + .235 * math.cos(a)), (.004, .03, .05), AMBER, .001, g) for a in (.5, 3.64) for s in (1, -1)]
+        for s in (1, -1): tb(m, [(s * .20, .335, 1.055), (s * .10, .44, 1.02), (s * .03, .455, .92), (s * .045, .47, .66), (s * .052, .55, .44)], .003, INK, 5); [lt(m, [(-.0015, 0), (-.0015, .006), (.0015, .006), (.0015, 0)], 8, STEEL, shift((s * .048, f, h))) for f, h in ((.30, .745), (.0, .40), (.11, .45))]
+        bl(m, (.10, .352, 1.075), (.034, .034, .024), CHROME, 1, 12, 7, g); tb(m, [(0, -.262, .70), (0, -.266, .712)], .0215, INK, 14, mt)
+    if not rider: tb(m, [(-.05, -.28, .30), (-.15, -.31, .010)], .011, TRIM, 8); return m
     person(m, (0, -.27, 1.00), (0, -.03, 1.50), hn, ft, SK[0], lin('#3d5570'), lin('#26282d'), lin('#e2e0da'), 'helmet', helmet=PAINT, bag=(.55, (.29, .15, .40), lin('#2a2d31')), bend=.03); return m
 def cyclist():
     """Own bicycle: diamond frame, dropped shoulders, helmet; frame and helmet take the paint colour."""
@@ -416,8 +430,13 @@ def moped(rider=False):
     person(m, (0, -.330, .955), (0, -.225, 1.485), hn, [(s * .10, .15, .315) for s in (1, -1)], SK[1], lin('#5d6a7c'), lin('#33363c'), lin('#d6d2c8'), 'jet', helmet=lin('#e6e5df'), hair=lin('#1a1412'), knee=(.24, 1, .5), hood=lin('#525e6f'), bend=.025); return grime(centre(m))
 def dock():
     """Station dock: a low post with a slot on a base plate, seen with or without a bike."""
-    m = Mesh(); a, ac = lin('#5d656b'), lin('#e8a21c'); cb(m, (0, 0, .015), (.70, .95, .03), dim(a, .7), .008, mt); ex(m, [(.16, .03), (.13, .62), (.06, .78), (-.08, .80), (-.14, .72), (-.18, .03)], -.085, .085, a, g, 40); cb(m, (0, -.02, .803), (.13, .15, .012), ac, .004)
-    if Q: cb(m, (0, -.155, .56), (.030, .03, .26), INK, .004, mt); cb(m, (0, .03, .812), (.05, .05, .006), lin('#4fd07a'), 0); cb(m, (0, -.30, .05), (.09, .40, .05), INK, .01, mt)
+    m = Mesh(); a, ac = lin('#5d656b'), lin('#e8a21c'); post = [(.16, .03), (.13, .62), (.06, .78), (-.08, .80), (-.14, .72), (-.18, .03)]; cb(m, (0, 0, .015), (.70, .95, .03), dim(a, .7), .008, mt)
+    if hi(): ch(m, soft([(.16, .01), *post[1:-1], (-.18, .01)], 2), .088, .014, a, g, smooth=45); ch(m, soft([(.075, .795), (-.095, .815), (-.095, .803), (.075, .783)], 1), .068, .004, ac, g)
+    else: ex(m, post, -.085, .085, a, g, 40); cb(m, (0, -.02, .803), (.13, .15, .012), ac, .004)
+    if Q: cb(m, (0, -.158, .56), (.030, .03, .26), INK, .004, mt); cb(m, (0, .03, .803 if hi() else .812), (.05, .05, .006), lin('#4fd07a'), .002); cb(m, (0, -.30, .05), (.09, .40, .05), INK, .01, mt)
+    if hi():                                                     # wheel guides, bolts in the plate, a service lid with its screws, the number, a scuffed foot
+        for s in (1, -1): cb(m, (s * .052, -.34, .085), (.012, .30, .07), lin('#8f9498'), .004, mt); [lt(m, [(0, 0), (0, .016), (.010, .014), (.010, 0)][::-1], 6, STEEL, lambda P, x=s * .29, f=f: np.stack([P[:, 1] + x, P[:, 2] + f, P[:, 0] + .030], 1)) for f in (-.40, .40)]; flank(m, s * .0882, [(.09, .16), (.085, .52), (-.10, .52), (-.12, .16)], dim(a, 1.18)); [flank(m, s * .0888, [(f + .005 * math.cos(b), h + .005 * math.sin(b)) for b in np.arange(0, 6.2, 1.05)], INK) for f, h in ((.075, .18), (.072, .50), (-.088, .50), (-.105, .18))]
+        cb(m, (0, -.172, .33), (.07, .004, .05), lin('#e4e6e2'), 0, g); [cb(m, (x, -.1745, .33), (.012, .002, .026), INK, 0, g) for x in (-.018, .0, .018)]; fleck(m, [((s * .089, -.02, .10), (0, 1, 0), (0, 0, 1), 10, .30, .10) for s in (1, -1)], lin('#8d9296'), 9)
     return m
 def kiosk():
     m = Mesh(); a, ac = lin('#5d656b'), lin('#e8a21c'); cb(m, (0, 0, .03), (.80, .60, .06), dim(a, .7), .01, mt); cb(m, (0, 0, 1.12), (.56, .15, 2.12), a, .04); cb(m, (0, 0, 2.20), (.56, .16, .08), ac, .02)
