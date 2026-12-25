@@ -39,7 +39,7 @@ const Nav = { guide: null }; window.Nav = Nav;
 
   let D = null, O = null, net = null, list = null, building = null, draw = null, going = null, was = {};
 
-  Nav.keep = d => { D = { names: d.names, kerb: d.kerb, islk: d.islk, b: d.b.map(b => b[8]), water: d.water, grass: d.sf.grass, bed: d.sf.bed, docks: d.docks, plat: d.plat, rail: d.rail, fwy: d.fwy, pool: d.pool, shops: d.shops, arr: d.arr, signs: d.signs, sgn: d.sgn, play: d.play }; };
+  Nav.keep = d => { D = { names: d.names, kerb: d.kerb, islk: d.islk, b: d.b.map(b => b[8]), water: d.water, grass: d.sf.grass, bed: d.sf.bed, docks: d.docks, plat: d.plat, rail: d.rail, fwy: d.fwy, pool: d.pool, green: d.park, shops: d.shops, arr: d.arr, signs: d.signs, sgn: d.sgn, play: d.play }; };
   Nav.init = o => {
     O = o;
     const m = document.getElementById('map');
@@ -153,14 +153,14 @@ const Nav = { guide: null }; window.Nav = Nav;
     const S = {}, area = (rings, P = new Path2D()) => { for (const r of rings) { P.moveTo(r[0] / 100, r[1] / 100); for (let i = 2; i < r.length; i += 2) P.lineTo(r[i] / 100, r[i + 1] / 100); P.closePath(); } return P; };
     const net_ = ([V, I], P = new Path2D()) => { for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 4; k++) { const q = I[i + k % 3] * 2; k ? P.lineTo(V[q] / 100, V[q + 1] / 100) : P.moveTo(V[q] / 100, V[q + 1] / 100); } return P; }; // triangles
     S.block = area([...D.kerb]); S.isle = area(D.islk);
-    S.water = net_(D.water); S.park = net_(D.bed, net_(D.grass)); S.dock = net_(D.docks);
+    S.water = net_(D.water); S.park = net_(D.bed, net_(D.grass)); area(D.green, S.park); S.dock = net_(D.docks);
     S.house = new Path2D(); for (const e of D.b) { let x = NaN, z = NaN; for (const q of e) { if (q[0] !== x || q[1] !== z) S.house.moveTo(q[0] / 100, q[1] / 100); S.house.lineTo(q[2] / 100, q[3] / 100); x = q[2]; z = q[3]; } S.house.closePath(); }
     S.plat = area(D.plat.map(p => p[0])); S.pool = area(D.pool);
     const line = (l, from) => { const P = new Path2D(); for (let i = from; i + 1 < l.length; i += 2) i === from ? P.moveTo(l[i] / 100, l[i + 1] / 100) : P.lineTo(l[i] / 100, l[i + 1] / 100); return P; };
     S.rail = new Path2D(); for (const l of D.rail) S.rail.addPath(line(l, 1));
     S.free = D.fwy.map(l => [l[1] / 100, line(l, 3)]);
     S.streets = streets();
-    D.kerb = D.islk = D.water = D.grass = D.bed = D.docks = D.b = D.plat = D.pool = D.rail = D.fwy = null; // the lines are all that is needed from here on
+    D.kerb = D.islk = D.water = D.grass = D.bed = D.docks = D.b = D.plat = D.pool = D.green = D.rail = D.fwy = null; // the lines are all that is needed from here on
     return S;
   }
   // Each street as few long lines, for its name: pieces of one name that meet end to end are joined; of two lines side by side (the lanes of King) one is enough
@@ -176,7 +176,7 @@ const Nav = { guide: null }; window.Nav = Nav;
       P = P.map(p => ({ p, len: len(p) })).sort((a, b) => b.len - a.len);
       const kept = [];
       for (const q of P) { const m = along(q.p, q.len / 2); if (q.len > 24 && !kept.some(k => near(k.p, m[0], m[1]) < 34)) kept.push(q); }
-      for (const q of kept) { let p = q.p; const a = p[0], b = p[p.length - 1]; if (abs(b[0] - a[0]) > abs(b[1] - a[1]) ? b[0] < a[0] : b[1] > a[1]) p = p.slice().reverse(); o.push({ name: short(name), p, len: q.len, main: /^(\d|King|The Emb|Bryant|Brannan|Townsend)/.test(name) }); } // names read from the left, or upwards
+      for (const q of kept) { o.push({ name: short(name), p: q.p, len: q.len, main: /^(\d|King|The Emb|Bryant|Brannan|Townsend)/.test(name) }); }
     }
     return o.sort((a, b) => b.main - a.main || b.len - a.len);
   }
@@ -194,31 +194,39 @@ const Nav = { guide: null }; window.Nav = Nav;
     const $ = s => box.querySelector(s), land = $('.land'), top = $('.top'), find = $('input'), hits = $('.hits'), kinds = $('.kinds'), card = $('.card'), here = $('.here'), wipe = $('.wipe');
     const S = shapes(), sign = Object.fromEntries(Object.entries(SIGN).map(([k, d]) => [k, new Path2D(d)])), L = land.getContext('2d', { alpha: false }), T = top.getContext('2d');
 
-    // ---------- what is seen: the point c of the map lies at the spot a of the picture, k pixels a metre, turned by r
+    // ---------- what is seen: the point x, z of the map lies at the spot ax, ay of the picture, k pixels a metre, turned by r
+    // These blocks are twice as wide as they are high. On an upright screen the map lies on its side (B), the bay at the top, so that all of it fits and fills the screen
     const V = { x: 0, z: 0, ax: 0, ay: 0, k: 1.2, r: 0 }, play = D.play, MARGIN = .16;
-    let W = 0, H = 0, dpr = 1, K0 = .4, K1 = 14, drawn = null, dirty = true, frame = 0, last = 0, moved = 0, moving = false, chosen = null, group = '', shownWay = null, fly = null, labels = null, grow = null;
+    let W = 0, H = 0, B = 0, dpr = 1, K0 = .4, K1 = 14, drawn = null, dirty = true, frame = 0, last = 0, moved = 0, moving = false, chosen = null, group = '', shownWay = null, fly = null, labels = null, grow = null;
     const sx = (x, z) => V.ax + ((x - V.x) * cos(V.r) - (z - V.z) * sin(V.r)) * V.k, sy = (x, z) => V.ay + ((x - V.x) * sin(V.r) + (z - V.z) * cos(V.r)) * V.k;
     const under = (px, py) => { const a = (px - V.ax) / V.k, b = (py - V.ay) / V.k; return [V.x + a * cos(V.r) + b * sin(V.r), V.z - a * sin(V.r) + b * cos(V.r)]; };
+    const shift = (dx, dy) => { V.x -= (dx * cos(V.r) + dy * sin(V.r)) / V.k; V.z -= (dy * cos(V.r) - dx * sin(V.r)) / V.k; }; // by so many pixels
     const wake = () => { dirty = true; if (!frame && Nav.up) frame = requestAnimationFrame(paint); };
     const touch = () => { moved = performance.now(); moving = true; wake(); };
 
     function fit() { // the size of the picture
-      const r = box.getBoundingClientRect(); W = round(r.width); H = round(r.height); dpr = min(3, devicePixelRatio || 1); K0 = min(W / (play[1] - play[0] + 60), H / (play[3] - play[2] + 60)); // the whole map
+      const r = box.getBoundingClientRect(); W = round(r.width); H = round(r.height); dpr = min(3, devicePixelRatio || 1); const tall = H > W, long = play[1] - play[0] + 60, wide_ = play[3] - play[2] + 60;
+      B = tall ? -PI / 2 : 0; K0 = min((tall ? H : W) / long, (tall ? W : H) / wide_); // the whole map
       top.width = W * dpr; top.height = H * dpr; land.width = round(W * (1 + 2 * MARGIN) * dpr); land.height = round(H * (1 + 2 * MARGIN) * dpr); land.style.width = W * (1 + 2 * MARGIN) + 'px'; land.style.height = H * (1 + 2 * MARGIN) + 'px';
-      V.ax = W / 2; V.ay = H / 2; drawn = null; labels = null;
+      V.ax = W / 2; V.ay = H / 2; drawn = null; labels = null; room = null;
     }
     // Room that bars and cards leave free, so that a place is never shown underneath them
     const free = () => { const a = [0, 0, W, H], b = box.getBoundingClientRect(); for (const e of [$('.side'), card]) { if (e.hidden || !e.offsetHeight) continue; const r = e.getBoundingClientRect(); if (r.width > W * .7) { if (r.top - b.top < H / 2) a[1] = max(a[1], min(r.bottom - b.top, H * .4)); else a[3] = min(a[3], r.top - b.top); } else a[0] = max(a[0], r.right - b.left); } return a; };
 
+    // The edge of the map may come as far as SLACK pixels into the free part of the screen, no further
+    const SLACK = 110; let room = null;
     function clampView() {
-      V.k = clamp(V.k, K0, K1); if (V.r || fly || grow) return; const [px, pz] = under(W / 2, H / 2), mx = max(0, W / 2 / V.k - 90), mz = max(0, H / 2 / V.k - 90);
-      const cx = play[0] + mx > play[1] - mx ? (play[0] + play[1]) / 2 : clamp(px, play[0] + mx, play[1] - mx), cz = play[2] + mz > play[3] - mz ? (play[2] + play[3]) / 2 : clamp(pz, play[2] + mz, play[3] - mz); V.x += cx - px; V.z += cz - pz;
+      V.k = clamp(V.k, K0 * .5, K1); if (V.r !== B || fly || grow) return;
+      const [a, b, c, d] = room = room || free(), [x, z] = under(W / 2, H / 2), u = tx(x, z), v = tz(x, z), P = [[play[0], play[2]], [play[1], play[3]]], U = P.map(p => tx(...p)), Z = P.map(p => tz(...p));
+      const keep = (o, lo, hi, from, to_, mid) => { const p = lo + (mid - from - SLACK) / V.k, q = hi - (to_ - SLACK - mid) / V.k; return clamp(o, min(p, q), max(p, q)); };
+      const nu = keep(u, min(...U), max(...U), a, c, W / 2), nv = keep(v, min(...Z), max(...Z), b, d, H / 2), du = nu - u, dv = nv - v;
+      V.x += du * cos(B) + dv * sin(B); V.z += dv * cos(B) - du * sin(B);
     }
 
     // ---------- the lower picture
     function drawLand(v = V) {
       const g = L, w = land.width, h = land.height, k = v.k * dpr, ox = (v.ax + W * MARGIN) * dpr, oy = (v.ay + H * MARGIN) * dpr, px = 1 / v.k; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.road; g.fillRect(0, 0, w, h);
-      g.setTransform(k, 0, 0, k, ox - v.x * k, oy - v.z * k); const fill = (p, c, rule = 'nonzero') => { g.fillStyle = c; g.fill(p, rule); };
+      { const c = cos(v.r) * k, n = sin(v.r) * k; g.setTransform(c, n, -n, c, ox - v.x * c + v.z * n, oy - v.x * n - v.z * c); } const fill = (p, c, rule = 'nonzero') => { g.fillStyle = c; g.fill(p, rule); };
       const mesh = (p, c) => { fill(p, c); g.strokeStyle = c; g.lineWidth = .7 * px; g.stroke(p); }; // the stroke closes the hair between two triangles
       fill(S.block, C.block); fill(S.isle, C.block); mesh(S.water, C.water); mesh(S.dock, C.deck); mesh(S.park, C.park); fill(S.plat, C.deck);
       g.lineJoin = 'round'; g.strokeStyle = C.rail; if (v.k > 1.4) { g.lineWidth = max(.16, px * .8); g.stroke(S.rail); }
@@ -228,19 +236,21 @@ const Nav = { guide: null }; window.Nav = Nav;
       const F = 4000, P = new Path2D(); P.rect(-F, -F, 2 * F, 2 * F); P.rect(play[0], play[2], play[1] - play[0], play[3] - play[2]); g.globalAlpha = .8; fill(P, C.beyond, 'evenodd'); g.globalAlpha = 1; g.strokeStyle = C.wall; g.lineWidth = 1.5 * px; g.strokeRect(play[0], play[2], play[1] - play[0], play[3] - play[2]);
       drawn = { ...v }; land.style.transformOrigin = '0 0';
     }
-    function placeLand() { // the picture as it was drawn, moved to where it belongs now
-      const f = V.k / drawn.k, qx = drawn.x + (-W * MARGIN - drawn.ax) / drawn.k, qz = drawn.z + (-H * MARGIN - drawn.ay) / drawn.k; land.style.transform = `translate(${sx(qx, qz)}px,${sy(qx, qz)}px) rotate(${V.r}rad) scale(${f})`;
-      if (V.r) return true; const l = sx(qx, qz), t = sy(qx, qz), w = W * (1 + 2 * MARGIN) * f, h = H * (1 + 2 * MARGIN) * f; return l <= 0 && t <= 0 && l + w >= W && t + h >= H && f < 1.7 && f > .72;
+    function placeLand() { // the picture as it was drawn, moved to where it belongs now. Says whether it still covers the screen and is sharp enough
+      const f = V.k / drawn.k, a = (-W * MARGIN - drawn.ax) / drawn.k, b = (-H * MARGIN - drawn.ay) / drawn.k, c = cos(drawn.r), n = sin(drawn.r), qx = drawn.x + a * c + b * n, qz = drawn.z - a * n + b * c;
+      const l = sx(qx, qz), t = sy(qx, qz), turn = V.r - drawn.r; land.style.transform = `translate(${l}px,${t}px) rotate(${turn}rad) scale(${f})`;
+      return abs(turn) > 1e-6 || (l <= 0 && t <= 0 && l + W * (1 + 2 * MARGIN) * f >= W && t + H * (1 + 2 * MARGIN) * f >= H && f < 1.7 && f > .72);
     }
 
     // ---------- names and places: laid out for the whole map at once whenever the scale has changed, so that nothing jumps while one moves about
     const FONT = (w, s) => `${w} ${s}px Barlow,system-ui,sans-serif`, wide = new Map(), width = (t, w, s) => { const key = w + '|' + s + '|' + t; let v = wide.get(key); if (v === undefined) { T.font = FONT(w, s); wide.set(key, v = T.measureText(t).width); } return v; };
+    const tx = (x, z) => x * cos(B) - z * sin(B), tz = (x, z) => x * sin(B) + z * cos(B); // the map as it lies on the screen
     function layout() {
       const k = V.k, taken = [], boxes = new Map(), cell = 80, o = { k, streets: [], pins: [], arrows: [], group, chosen, n: list ? list.length : 0 };
       const hit = b => { for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) for (const q of boxes.get(i + ',' + j) || []) if (q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]) return true; return false; };
       const take = b => { taken.push(b); for (let i = Math.floor(b[0] / cell); i <= b[2] / cell; i++) for (let j = Math.floor(b[1] / cell); j <= b[3] / cell; j++) { const c = i + ',' + j; boxes.has(c) ? boxes.get(c).push(b) : boxes.set(c, [b]); } };
       const pin = (p, size, text) => { // a place with its name to the right, left, below or above of it; the name is left out where there is no room
-        const x = p.x * k, z = p.z * k, r = size / 2, b = [x - r, z - r, x + r, z + r]; if (hit(b) && p !== chosen) return false; let at = '';
+        const x = tx(p.x, p.z) * k, z = tz(p.x, p.z) * k, r = size / 2, b = [x - r, z - r, x + r, z + r]; if (hit(b) && p !== chosen) return false; let at = '';
         if (text) { const w = width(text, 600, 13) + 4; for (const [s, q] of [['r', [x + r + 3, z - 8, x + r + 3 + w, z + 8]], ['l', [x - r - 3 - w, z - 8, x - r - 3, z + 8]], ['d', [x - w / 2, z + r + 1, x + w / 2, z + r + 17]], ['u', [x - w / 2, z - r - 17, x + w / 2, z - r - 1]]]) if (!hit(q)) { at = s; take(q); break; } }
         take(b); o.pins.push({ p, size, text: at ? text : '', at }); return true;
       };
@@ -251,16 +261,19 @@ const Nav = { guide: null }; window.Nav = Nav;
       for (const s of S.streets) {
         const size = s.main ? 14 : 12.5, w = width(s.name, 600, size), L_ = s.len * k; if (L_ < w * 1.15 || (!s.main && k < 1.15)) continue; const gap = max(w + 150, 280), spots = [];
         for (let n = 1; n <= 16 && L_ / n > gap * .72; n *= 2) for (let i = 0; i < n; i++) spots.push((i + .5) / n);
-        const put = []; for (const f of spots) { const d = f * s.len; if (put.some(e => abs(e - d) * k < gap)) continue; const m = along(s.p, d), c = abs(cos(m[2])), hx = (w / 2 + 4) * c + 9 * (1 - c), hz = (w / 2 + 4) * (1 - c) + 9 * c, b = [m[0] * k - hx, m[1] * k - hz, m[0] * k + hx, m[1] * k + hz]; if (hit(b) || m[0] < play[0] || m[0] > play[1] || m[1] < play[2] || m[1] > play[3]) continue; put.push(d); take(b); o.streets.push(curved(s, d, w, size)); }
+        const put = []; for (const f of spots) { const d = f * s.len; if (put.some(e => abs(e - d) * k < gap)) continue; const m = along(s.p, d), c = abs(cos(m[2] + B)), hx = (w / 2 + 4) * c + 9 * (1 - c), hz = (w / 2 + 4) * (1 - c) + 9 * c, mx = tx(m[0], m[1]) * k, mz = tz(m[0], m[1]) * k, b = [mx - hx, mz - hz, mx + hx, mz + hz]; if (hit(b) || m[0] < play[0] || m[0] > play[1] || m[1] < play[2] || m[1] > play[3]) continue; put.push(d); take(b); o.streets.push(curved(s, d, w, size)); }
       }
-      if (net && k > 1.5) for (const [x, z, yaw] of oneway(k)) { const b = [x * k - 8, z * k - 8, x * k + 8, z * k + 8]; if (!hit(b)) { take(b); o.arrows.push([x, z, yaw]); } }
+      if (net && k > 1.5) for (const [x, z, yaw] of oneway(k)) { const u = tx(x, z) * k, v = tz(x, z) * k, b = [u - 8, v - 8, u + 8, v + 8]; if (!hit(b)) { take(b); o.arrows.push([x, z, yaw]); } }
       const least = group ? 0 : k > 4.2 ? 0 : k > 2.1 ? 1 : k > 1.05 ? 2 : 3, rest = shown.filter(p => (p.big !== 3 || (group && p.group !== group)) && (group ? p.group === group : p.big >= least)).sort((a, b) => b.big - a.big || (a.group === 'Offices') - (b.group === 'Offices'));
       for (const p of rest) pin(p, p.big > 1 || group || k > 6 ? 20 : 11, label(p));
       return o;
     }
-    function curved(s, d, w, size) { // a name along its street: in one piece where that is straight, letter by letter where it bends
-      const a = along(s.p, max(0, d - w / 2 / V.k)), b = along(s.p, min(s.len, d + w / 2 / V.k)), m = along(s.p, d); if (abs(sin(a[2] - b[2])) < .06) return { name: s.name, size, x: m[0], z: m[1], a: atan2(b[1] - a[1], b[0] - a[0]) };
-      const L_ = []; let u = -w / 2; for (const c of s.name) { const l = width(c, 600, size); const q = along(s.p, clamp(d + (u + l / 2) / V.k, 0, s.len)); L_.push([c, q[0], q[1], q[2]]); u += l; } return { name: s.name, size, letters: L_, x: m[0], z: m[1] };
+    function curved(s, d, w, size) { // a name along its street, to be read from the left or upwards: in one piece where that is straight, letter by letter where it bends
+      const half = w / 2 / V.k, m = along(s.p, d), t = m[2] + B, back = cos(t) < -.05 || (cos(t) < .05 && sin(t) > 0) ? -1 : 1, spot_ = u => along(s.p, clamp(d + u * back, 0, s.len));
+      const a = spot_(-half), b = spot_(half), o = { name: s.name, size, x: m[0], z: m[1], a: atan2(b[1] - a[1], b[0] - a[0]) };
+      if (abs(sin(a[2] - b[2])) < .06) return o;
+      o.letters = []; let u = -half; for (const c of s.name) { const l = width(c, 600, size) / V.k, q = spot_(u + l / 2); o.letters.push([c, q[0], q[1], q[2] + (back < 0 ? PI : 0)]); u += l; }
+      return o;
     }
     let single = null; const oneway = k => { // spots for the arrows on streets that run one way
       if (!single) { single = []; for (const w of net.ways) { if (w.bus) continue; w.path.at(w.len / 2, tmp); if (w.sides.filter(o => o.right).length !== w.sides.filter(o => !o.right).length && w.sides.length > 1) continue; if (w.sides.length === 1 && w.sides[0].right) continue; const [x, z, yaw] = tmp; if (net.ways.some(o => o !== w && o.st === w.st && (() => { const [q, u] = o.path.near(x, z); return q < 16 && cos(o.path.at(u, tmp2)[2] - yaw) < -.5; })())) continue; single.push(w); } }
@@ -273,12 +286,12 @@ const Nav = { guide: null }; window.Nav = Nav;
       if (!labels || abs(Math.log(V.k / labels.k)) > .16 || (!moving && !fly && labels.k !== V.k) || labels.group !== group || labels.chosen !== chosen || labels.n !== (list ? list.length : 0)) if (!grow) labels = layout();
       const r = shownWay || (going && !going.done && going.r); if (r) { const from = r === shownWay ? 0 : r.i + 1; g.beginPath(); const [a, b] = r === shownWay ? r.pts[0] : at(r); g.moveTo(sx(a, b), sy(a, b)); for (let i = from; i < r.pts.length; i++) g.lineTo(sx(...r.pts[i]), sy(...r.pts[i])); const w = clamp(3.4 * V.k, 5, 9); g.strokeStyle = INK; g.lineWidth = w + 4; g.stroke(); g.strokeStyle = HOT; g.lineWidth = w; g.stroke(); const e = r.pts[r.pts.length - 1], p = chosen || (going && going.place); if (p) { g.setLineDash([1, 7]); g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(sx(...e), sy(...e)); g.lineTo(sx(p.x, p.z), sy(p.x, p.z)); if (hypot(e[0] - p.x, e[1] - p.z) * V.k > 14) g.stroke(); g.setLineDash([]); } }
       g.globalAlpha = fade; if (labels && fade > 0) {
-        for (const [x, z, yaw] of labels.arrows) { const X = sx(x, z), Y = sy(x, z); if (!seen(X, Y, 10)) continue; g.save(); g.translate(X, Y); g.rotate(-yaw); g.strokeStyle = '#d5dde1'; g.globalAlpha = fade * .8; g.lineWidth = 1.7; g.beginPath(); g.moveTo(0, 6); g.lineTo(0, -6); g.moveTo(-3.5, -2.5); g.lineTo(0, -6); g.lineTo(3.5, -2.5); g.stroke(); g.restore(); }
-        g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (const s of labels.streets) { const X = sx(s.x, s.z), Y = sy(s.x, s.z); if (!seen(X, Y, 120)) continue; g.font = FONT(600, s.size); g.strokeStyle = C.halo; g.fillStyle = C.name; g.lineWidth = 3.4; const dy = s.size * .34; if (!s.letters) { g.save(); g.translate(X, Y); g.rotate(s.a + V.r); g.strokeText(s.name, 0, dy); g.fillText(s.name, 0, dy); g.restore(); continue; } for (const pass of [0, 1]) for (const [c, x, z, a] of s.letters) { g.save(); g.translate(X + (x - s.x) * V.k, Y + (z - s.z) * V.k); g.rotate(a); pass ? g.fillText(c, 0, dy) : g.strokeText(c, 0, dy); g.restore(); } }
+        for (const [x, z, yaw] of labels.arrows) { const X = sx(x, z), Y = sy(x, z); if (!seen(X, Y, 10)) continue; g.save(); g.translate(X, Y); g.rotate(V.r - yaw); g.strokeStyle = '#d5dde1'; g.globalAlpha = fade * .8; g.lineWidth = 1.7; g.beginPath(); g.moveTo(0, 6); g.lineTo(0, -6); g.moveTo(-3.5, -2.5); g.lineTo(0, -6); g.lineTo(3.5, -2.5); g.stroke(); g.restore(); }
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (const s of labels.streets) { const X = sx(s.x, s.z), Y = sy(s.x, s.z); if (!seen(X, Y, 120)) continue; g.font = FONT(600, s.size); g.strokeStyle = C.halo; g.fillStyle = C.name; g.lineWidth = 3.4; const dy = s.size * .34; if (!s.letters) { g.save(); g.translate(X, Y); g.rotate(s.a + V.r); g.strokeText(s.name, 0, dy); g.fillText(s.name, 0, dy); g.restore(); continue; } for (const pass of [0, 1]) for (const [c, x, z, a] of s.letters) { g.save(); g.translate(sx(x, z), sy(x, z)); g.rotate(a + V.r); pass ? g.fillText(c, 0, dy) : g.strokeText(c, 0, dy); g.restore(); } }
         for (const q of labels.pins) { if (q.p === chosen) continue; const X = sx(q.p.x, q.p.z), Y = sy(q.p.x, q.p.z); if (!seen(X, Y, 200)) continue; const c = TONE[q.p.group] || PAPER, R = q.size / 2; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fillStyle = q.size > 12 ? '#1d2529' : c; g.fill(); g.strokeStyle = q.size > 12 ? c : INK; g.lineWidth = q.size > 12 ? 1.3 : 2; g.stroke(); if (q.size > 12 && sign[q.p.group]) { const f = q.size / 24 * .74; g.save(); g.translate(X - 12 * f, Y - 12 * f); g.scale(f, f); g.strokeStyle = c; g.lineWidth = 1.9 / f * .8; g.stroke(sign[q.p.group]); g.restore(); }
           if (q.text) { g.font = FONT(600, 13); const w = q.at === 'r' ? [X + R + 5, Y + 4.5, 'left'] : q.at === 'l' ? [X - R - 5, Y + 4.5, 'right'] : q.at === 'd' ? [X, Y + R + 13, 'center'] : [X, Y - R - 5, 'center']; g.textAlign = w[2]; g.strokeStyle = C.halo; g.lineWidth = 3.4; g.strokeText(q.text, w[0], w[1]); g.fillStyle = c; g.fillText(q.text, w[0], w[1]); g.textAlign = 'center'; } }
       } g.globalAlpha = 1;
-      const goal = chosen || (going && !going.done && going.place); if (goal) { const X = sx(goal.x, goal.z), Y = sy(goal.x, goal.z); g.beginPath(); g.arc(X, Y, 11, 0, 7); g.fillStyle = HOT; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); g.beginPath(); g.arc(X, Y, 4.2, 0, 7); g.fillStyle = PAPER; g.fill(); const t = goal.name; g.font = FONT(600, 15); g.textAlign = 'center'; g.strokeStyle = C.halo; g.lineWidth = 4.5; g.strokeText(t, X, Y - 18); g.fillStyle = PAPER; g.fillText(t, X, Y - 18); }
+      const goal = chosen || (going && !going.done && going.place); if (goal) { const X = sx(goal.x, goal.z), Y = sy(goal.x, goal.z); g.beginPath(); g.arc(X, Y, 11, 0, 7); g.fillStyle = HOT; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); g.beginPath(); g.arc(X, Y, 4.2, 0, 7); g.fillStyle = PAPER; g.fill(); const t = goal.name, w = width(t, 600, 15) / 2 + 10, tx_ = X > -w && X < W + w ? clamp(X, w + (room ? room[0] : 0), max(w, W - w)) : X; g.font = FONT(600, 15); g.textAlign = 'center'; g.strokeStyle = C.halo; g.lineWidth = 4.5; g.strokeText(t, tx_, Y - 18); g.fillStyle = PAPER; g.fillText(t, tx_, Y - 18); }
       { const X = sx(car.x, car.z), Y = sy(car.x, car.z), u = 1.15; g.save(); g.translate(X, Y); g.beginPath(); g.arc(0, 0, 19, 0, 7); g.fillStyle = '#f7f7f32e'; g.fill(); g.rotate(-car.yaw + V.r); g.beginPath(); g.moveTo(0, -10 * u); g.lineTo(7.2 * u, 8 * u); g.lineTo(0, 4 * u); g.lineTo(-7.2 * u, 8 * u); g.closePath(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore(); }
     }
 
@@ -286,26 +299,26 @@ const Nav = { guide: null }; window.Nav = Nav;
     let glide = null;
     function paint(t) {
       frame = 0; if (!Nav.up) return; const dt = min(.05, (t - last) / 1000 || .016); last = t;
-      if (grow) { const u = clamp((t - grow.t0) / grow.ms, 0, 1), e = grow.out ? 1 - u : u, q = 1 - (1 - e) ** 3; V.k = exp(Math.log(grow.k0) + Math.log(grow.k1 / grow.k0) * q); V.r = grow.r0 * (1 - q); V.x = grow.x; V.z = grow.z; V.ax = grow.a0 + (grow.a1 - grow.a0) * q; V.ay = grow.b0 + (grow.b1 - grow.b0) * q; const c = grow; box.style.clipPath = `circle(${c.R0 + (c.R1 - c.R0) * e * e * (3 - 2 * e)}px at ${c.cx}px ${c.cy}px)`; box.style.setProperty('--in', clamp(e * 2 - 1, 0, 1)); placeLand(); drawTop(clamp(e * 2 - 1, 0, 1)); if (u >= 1) { const f = grow.then; grow = null; f(); } wake(); return; }
+      if (grow) { const u = clamp((t - grow.t0) / grow.ms, 0, 1), e = grow.out ? 1 - u : u, q = 1 - (1 - e) ** 3; V.k = exp(Math.log(grow.k0) + Math.log(grow.k1 / grow.k0) * q); V.r = B + grow.r0 * (1 - q); V.x = grow.x; V.z = grow.z; V.ax = grow.a0 + (grow.a1 - grow.a0) * q; V.ay = grow.b0 + (grow.b1 - grow.b0) * q; const c = grow; box.style.clipPath = `circle(${c.R0 + (c.R1 - c.R0) * e * e * (3 - 2 * e)}px at ${c.cx}px ${c.cy}px)`; box.style.setProperty('--in', clamp(e * 2 - 1, 0, 1)); placeLand(); drawTop(clamp(e * 2 - 1, 0, 1)); if (u >= 1) { const f = grow.then; grow = null; f(); } wake(); return; }
       if (fly) { const u = clamp((t - fly.t0) / fly.ms, 0, 1), q = u * u * (3 - 2 * u); V.k = exp(Math.log(fly.k0) + Math.log(fly.k1 / fly.k0) * q); V.x = fly.x0 + (fly.x1 - fly.x0) * q; V.z = fly.z0 + (fly.z1 - fly.z0) * q; V.ax = fly.a0 + (W / 2 - fly.a0) * q; V.ay = fly.b0 + (H / 2 - fly.b0) * q; if (u >= 1) fly = null; touch(); }
-      if (glide) { const f = exp(-dt * 4.2); V.x -= glide.x * dt / V.k; V.z -= glide.y * dt / V.k; glide.x *= f; glide.y *= f; if (hypot(glide.x, glide.y) < 14) glide = null; touch(); }
+      if (glide) { const f = exp(-dt * 4.2); shift(glide.x * dt, glide.y * dt); glide.x *= f; glide.y *= f; if (hypot(glide.x, glide.y) < 14) glide = null; touch(); }
       clampView(); if (moving && !fingers.size && !fly && !glide && t - moved > 90) moving = false;
-      const good = drawn && placeLand(); if (!good || (!moving && (drawn.k !== V.k || drawn.stale))) { drawLand(); placeLand(); }
+      const good = drawn && placeLand(); if (!good || (!moving && drawn.k !== V.k)) { drawLand(); placeLand(); }
       drawTop(); dirty = false; if (moving) wake();
     }
 
     // ---------- fingers
     const fingers = new Map(); let start = null, tapT = 0, tapAt = null, hold = 0, wait = 0, vel = { x: 0, y: 0 };
     const spot = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, zoomAt = (px, py, k) => { const [x, z] = under(px, py); V.k = clamp(k, K0, K1); V.x = x; V.z = z; V.ax = px; V.ay = py; const c = under(W / 2, H / 2); V.x = c[0]; V.z = c[1]; V.ax = W / 2; V.ay = H / 2; };
-    const to = (x, z, k, ms = 380) => { glide = null; k = clamp(k, K0, K1); const c = under(W / 2, H / 2); V.x = c[0]; V.z = c[1]; V.ax = W / 2; V.ay = H / 2; if (still()) { V.x = x; V.z = z; V.k = k; touch(); return; } fly = { t0: performance.now(), ms, k0: V.k, k1: k, x0: V.x, z0: V.z, x1: x, z1: z, a0: V.ax, b0: V.ay }; touch(); };
+    const to = (x, z, k, ms = 380) => { glide = null; k = clamp(k, K0 * .5, K1); const c = under(W / 2, H / 2); V.x = c[0]; V.z = c[1]; V.ax = W / 2; V.ay = H / 2; if (still()) { V.x = x; V.z = z; V.k = k; touch(); return; } fly = { t0: performance.now(), ms, k0: V.k, k1: k, x0: V.x, z0: V.z, x1: x, z1: z, a0: V.ax, b0: V.ay }; touch(); };
     top.addEventListener('pointerdown', e => {
       e.preventDefault(); if (grow) return; find.blur(); try { top.setPointerCapture(e.pointerId); } catch { } const p = spot(e); fingers.set(e.pointerId, p); fly = glide = null; clearTimeout(hold);
       if (fingers.size === 1) { start = { p, t: e.timeStamp, far: 0, two: false }; vel = { x: 0, y: 0, t: e.timeStamp }; hold = setTimeout(() => { if (start && start.far < 9 && fingers.size === 1) { start.far = 99; drop(...under(...p)); } }, 480); } else if (start) { start.two = true; start.at = e.timeStamp; } touch();
     });
     top.addEventListener('pointermove', e => {
       const was_ = fingers.get(e.pointerId); if (!was_ || grow) return; const p = spot(e);
-      if (fingers.size === 1) { const dx = p[0] - was_[0], dy = p[1] - was_[1]; start.far = max(start.far, hypot(p[0] - start.p[0], p[1] - start.p[1])); fingers.set(e.pointerId, p); if (start.far < 7) return; V.x -= dx / V.k; V.z -= dy / V.k; const d = max(1, e.timeStamp - vel.t) / 1000, f = min(1, d / .04); vel.x += (dx / d - vel.x) * f; vel.y += (dy / d - vel.y) * f; vel.t = e.timeStamp; }
-      else if (fingers.size === 2) { const o = [...fingers].find(q => q[0] !== e.pointerId)[1], d0 = hypot(was_[0] - o[0], was_[1] - o[1]), d1 = hypot(p[0] - o[0], p[1] - o[1]); if (abs(d1 - d0) > .5 || start.far) start.far = 99; const m0 = [(was_[0] + o[0]) / 2, (was_[1] + o[1]) / 2], m1 = [(p[0] + o[0]) / 2, (p[1] + o[1]) / 2]; V.x -= (m1[0] - m0[0]) / V.k; V.z -= (m1[1] - m0[1]) / V.k; if (d0 > 20) zoomAt(m1[0], m1[1], V.k * d1 / d0); fingers.set(e.pointerId, p); }
+      if (fingers.size === 1) { const dx = p[0] - was_[0], dy = p[1] - was_[1]; start.far = max(start.far, hypot(p[0] - start.p[0], p[1] - start.p[1])); fingers.set(e.pointerId, p); if (start.far < 7) return; shift(dx, dy); const d = max(1, e.timeStamp - vel.t) / 1000, f = min(1, d / .04); vel.x += (dx / d - vel.x) * f; vel.y += (dy / d - vel.y) * f; vel.t = e.timeStamp; }
+      else if (fingers.size === 2) { const o = [...fingers].find(q => q[0] !== e.pointerId)[1], d0 = hypot(was_[0] - o[0], was_[1] - o[1]), d1 = hypot(p[0] - o[0], p[1] - o[1]); if (abs(d1 - d0) > .5 || start.far) start.far = 99; const m0 = [(was_[0] + o[0]) / 2, (was_[1] + o[1]) / 2], m1 = [(p[0] + o[0]) / 2, (p[1] + o[1]) / 2]; shift(m1[0] - m0[0], m1[1] - m0[1]); if (d0 > 20) zoomAt(m1[0], m1[1], V.k * d1 / d0); fingers.set(e.pointerId, p); }
       touch();
     });
     const up = e => {
@@ -327,12 +340,15 @@ const Nav = { guide: null }; window.Nav = Nav;
       chosen = p; shownWay = null; hits.hidden = true; box.classList.remove('list'); if (p && net) { shownWay = way(p); if (going && !going.done && going.place.key && going.place.key === p.key) shownWay = null; } drawCard(); wake();
       if (p && move) see([[p.x, p.z]], max(V.k, 2)); if (p && shownWay && move) see(shownWay.pts, 3);
     }
-    function see(pts, most) { // moves the map so that all these points lie in the free part of it
-      const [a, b, c, d] = free(), m = 46, x0 = min(...pts.map(p => p[0])), x1 = max(...pts.map(p => p[0])), z0 = min(...pts.map(p => p[1])), z1 = max(...pts.map(p => p[1])), k = clamp(min((c - a - 2 * m) / (x1 - x0 || 1), (d - b - 2 * m) / (z1 - z0 || 1), most), K0, K1); to((x0 + x1) / 2 + (W / 2 - (a + c) / 2) / k, (z0 + z1) / 2 + (H / 2 - (b + d) / 2) / k, k, 460);
+    function frameOf(pts, most) { // the view in which all these points lie in the free part of the screen: [x, z, k]
+      const [a, b, c, d] = free(), m = 46, U = pts.map(p => tx(p[0], p[1])), Z = pts.map(p => tz(p[0], p[1])), u0 = min(...U), u1 = max(...U), v0 = min(...Z), v1 = max(...Z);
+      const k = clamp(min((c - a - 2 * m) / (u1 - u0 || 1), (d - b - 2 * m) / (v1 - v0 || 1), most), K0 * .5, K1), u = (u0 + u1) / 2 + (W / 2 - (a + c) / 2) / k, v = (v0 + v1) / 2 + (H / 2 - (b + d) / 2) / k;
+      return [u * cos(B) + v * sin(B), -u * sin(B) + v * cos(B), k];
     }
+    const see = (pts, most) => { const [x, z, k] = frameOf(pts, most); to(x, z, k, 460); };
     const line2 = p => [p.kind, p.addr].filter(Boolean).join(' · ');
     function drawCard() {
-      const G = going && !going.done, p = chosen || (G && going.place); card.hidden = !p; if (!p) return; const guided = G && (!chosen || (chosen.key && chosen.key === going.place.key) || chosen === going.place), r = guided ? going.r : shownWay; card.replaceChildren(); setTimeout(() => box.style.setProperty('--card', card.offsetHeight + 'px'));
+      const G = going && !going.done, p = chosen || (G && going.place); card.hidden = !p; room = null; if (!p) return; const guided = G && (!chosen || (chosen.key && chosen.key === going.place.key) || chosen === going.place), r = guided ? going.r : shownWay; card.replaceChildren(); room = null; setTimeout(() => box.style.setProperty('--card', card.offsetHeight + 'px'));
       const text = el('div', 'what', '<h2></h2><p></p>'); text.querySelector('h2').textContent = p.name; text.querySelector('p').textContent = line2(p); card.append(text);
       if (p.house && p.house.length > 1) { const h = el('p', 'house'); h.textContent = 'Also here: ' + p.house.filter(n => n !== p.name).join(', '); card.append(h); }
       if (!net) return; if (!r) { card.append(el('p', 'none', 'No way there by car from here.')); return; }
@@ -349,7 +365,7 @@ const Nav = { guide: null }; window.Nav = Nav;
     function showList() {
       if (!list) return; const q = find.value.trim(), c = O.car(), by = L_ => L_.slice().sort((a, b) => hypot(a.x - c.x, a.z - c.z) - hypot(b.x - c.x, b.z - c.z)); wipe.hidden = !q; hits.replaceChildren(); hits.scrollTop = 0;
       if (q) { const F = Places.search(list, q, c).slice(0, 24); if (F.length) rows('', F); else hits.append(el('p', 'none', 'Nothing by that name in these blocks.')); } else if (group) rows('', by(list.filter(p => p.group === group && (!p.house || p.house[0] === p.name))).slice(0, 40)); else { rows('Recent', shelf.get().map(p => list.find(o => o.name === p.name && o.addr === p.addr) || p)); rows('Well known', by(list.filter(p => p.big > 1))); }
-      hits.hidden = false; box.classList.add('list'); card.hidden = true; distances();
+      hits.hidden = false; box.classList.add('list'); card.hidden = true; room = null; distances();
     }
     for (const g of Places.GROUPS) { const b = el('button', '', `<span style="color:${TONE[g]}">${icon(SIGN[g])}</span>${g}`); b.setAttribute('aria-pressed', 'false'); b.onclick = () => { group = group === g ? '' : g; for (const o of kinds.children) o.setAttribute('aria-pressed', String(o === b && !!group)); find.value = ''; chosen = null; shownWay = null; if (group) { showList(); const L_ = list ? list.filter(p => p.group === g) : []; if (L_.length) see([...L_].map(p => [p.x, p.z]), 1.6); } else { hits.hidden = true; box.classList.remove('list'); drawCard(); } wake(); }; kinds.append(b); }
     find.addEventListener('focus', () => { chosen = null; shownWay = null; showList(); }); find.addEventListener('input', showList); find.addEventListener('blur', () => scrollTo(0, 0)); wipe.onclick = () => { find.value = ''; find.focus(); showList(); };
@@ -360,18 +376,19 @@ const Nav = { guide: null }; window.Nav = Nav;
       e.stopPropagation(); if (e.code === 'Escape') { if (!hits.hidden || chosen) { find.blur(); choose(null); } else Nav.close(); return; } if (e.target === find) { if (e.code === 'Enter') { const b = hits.querySelector('.hit'); if (b) b.click(); } if (e.code === 'ArrowDown') { const b = hits.querySelector('.hit'); if (b) { e.preventDefault(); b.focus(); } } return; }
       if (e.target.classList.contains('hit') && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); const n = e.code === 'ArrowDown' ? e.target.nextElementSibling : e.target.previousElementSibling; (n && n.classList.contains('hit') ? n : find).focus(); return; }
       if (e.code === 'Tab') { const F = [...box.querySelectorAll('button,input,canvas.top')].filter(q => q.offsetParent && !q.hidden), i = F.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === F.length - 1) { e.preventDefault(); F[e.shiftKey ? F.length - 1 : 0].focus(); } return; }
-      if (e.target !== top) return; const step = 90 / V.k, go = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.code]; if (go) { V.x += go[0]; V.z += go[1]; e.preventDefault(); touch(); } if (e.key === '+' || e.key === '=') to(...under(W / 2, H / 2), V.k * 1.6, 200); if (e.key === '-') to(...under(W / 2, H / 2), V.k / 1.6, 200); if (e.code === 'Enter') drop(...under(W / 2, H / 2));
+      if (e.target !== top) return; const go = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[e.code]; if (go) { shift(...go); e.preventDefault(); touch(); } if (e.key === '+' || e.key === '=') to(...under(W / 2, H / 2), V.k * 1.6, 200); if (e.key === '-') to(...under(W / 2, H / 2), V.k / 1.6, 200); if (e.code === 'Enter') drop(...under(W / 2, H / 2));
     });
-    addEventListener('resize', () => { if (!Nav.up) return; const c = under(W / 2, H / 2); fit(); V.x = c[0]; V.z = c[1]; grow = null; box.style.clipPath = ''; wake(); });
+    addEventListener('resize', () => { if (!Nav.up) return; const c = under(W / 2, H / 2), gone = grow && grow.out && grow.then; fit(); V.r = B; V.x = c[0]; V.z = c[1]; grow = fly = glide = null; if (gone) return gone(); box.style.clipPath = ''; wake(); });
 
     // ---------- opening out of the small map, and back into it
     const small = () => { const m = document.getElementById('map').getBoundingClientRect(), b = box.getBoundingClientRect(); return { cx: m.left + m.width / 2 - b.left, cy: m.top + m.height / 2 - b.top, R0: m.width / 2, b0: m.top + m.height * .62 - b.top, k0: 1.42 * O.MS * m.width / 260 }; };
-    const between = (out, then) => { const c = O.car(), s = small(), X = sx(c.x, c.z), Y = sy(c.x, c.z); return { ...s, t0: performance.now(), ms: out ? 260 : 380, out, then, x: c.x, z: c.z, a0: s.cx, r0: Route.wrap(c.yaw), k1: V.k, a1: X, b1: Y, R1: hypot(max(s.cx, W - s.cx), max(s.cy, H - s.cy)) + 4 }; };
+    const between = (out, then) => { const c = O.car(), s = small(), X = sx(c.x, c.z), Y = sy(c.x, c.z); return { ...s, t0: performance.now(), ms: out ? 260 : 380, out, then, x: c.x, z: c.z, a0: s.cx, r0: Route.wrap(c.yaw - B), k1: V.k, a1: X, b1: Y, R1: hypot(max(s.cx, W - s.cx), max(s.cy, H - s.cy)) + 4 }; };
     return {
       show() {
-        box.hidden = false; veil.hidden = false; O.hold(true); document.getElementById('ui').inert = true; document.body.classList.add('atlas'); fit(); const c = O.car(); chosen = null; shownWay = null; hits.hidden = true; box.classList.remove('list'); find.value = ''; group = ''; for (const o of kinds.children) o.setAttribute('aria-pressed', 'false'); drawCard(); V.r = 0; V.x = c.x; V.z = c.z; V.k = clamp(min(W, H) / 330, 1.15, 2.4);
-        if (going && !going.done) { const P = going.r.pts.slice(going.r.i), [a, b, e, d] = free(), x0 = min(...P.map(p => p[0]), c.x), x1 = max(...P.map(p => p[0]), c.x), z0 = min(...P.map(p => p[1]), c.z), z1 = max(...P.map(p => p[1]), c.z); V.k = clamp(min((e - a - 92) / (x1 - x0 || 1), (d - b - 92) / (z1 - z0 || 1), 2.4), K0, K1); V.x = (x0 + x1) / 2 + (W / 2 - (a + e) / 2) / V.k; V.z = (z0 + z1) / 2 + (H / 2 - (b + d) / 2) / V.k; } clampView(); const v = under(W / 2, H / 2); V.x = v[0]; V.z = v[1];
-        labels = null; drawLand(); labels = layout(); const end = { x: V.x, z: V.z }; if (still()) { box.style.clipPath = ''; box.style.setProperty('--in', 1); } else grow = between(false, () => { V.x = end.x; V.z = end.z; V.ax = W / 2; V.ay = H / 2; V.r = 0; box.style.clipPath = ''; box.style.setProperty('--in', 1); touch(); }); top.focus({ preventScroll: true }); wake();
+        box.hidden = false; veil.hidden = false; O.hold(true); document.getElementById('ui').inert = true; document.body.classList.add('atlas'); fit(); const c = O.car(); chosen = null; shownWay = null; hits.hidden = true; box.classList.remove('list'); find.value = ''; group = ''; for (const o of kinds.children) o.setAttribute('aria-pressed', 'false'); drawCard(); V.r = B; V.x = c.x; V.z = c.z; V.k = clamp(min(W, H) / 330, 1.15, 2.4);
+        if (going && !going.done) [V.x, V.z, V.k] = frameOf([[c.x, c.z], ...going.r.pts.slice(going.r.i)], 2.4);
+        clampView(); const v = under(W / 2, H / 2); V.x = v[0]; V.z = v[1];
+        labels = null; drawLand(); labels = layout(); const end = { x: V.x, z: V.z }; if (still()) { box.style.clipPath = ''; box.style.setProperty('--in', 1); } else grow = between(false, () => { V.x = end.x; V.z = end.z; V.ax = W / 2; V.ay = H / 2; V.r = B; box.style.clipPath = ''; box.style.setProperty('--in', 1); touch(); }); top.focus({ preventScroll: true }); wake();
       },
       hide(then) {
         if (grow && grow.out) return; find.blur(); fly = glide = null; const end = () => { Nav.up = false; box.hidden = true; veil.hidden = true; box.style.clipPath = ''; land.width = land.height = top.width = top.height = 1; drawn = null; document.getElementById('ui').inert = false; document.body.classList.remove('atlas'); document.getElementById('map').focus({ preventScroll: true }); O.hold(false); if (then) then(); }; document.body.classList.add('leaving'); setTimeout(() => document.body.classList.remove('leaving'), 300); if (still()) return end();
@@ -418,7 +435,7 @@ const Nav = { guide: null }; window.Nav = Nav;
 #atlas h3{margin:9px 17px 4px;font-size:14px;font-weight:600;color:#a9b3b9}#atlas .hit{width:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:7px 17px 7px 14px;text-align:left;touch-action:pan-y}#atlas .hit:active,#atlas .hit:focus-visible{background:#ffffff1c;outline:none;box-shadow:none}
 #atlas .hit .dot{width:34px;height:34px;border-radius:17px;background:#ffffff12;display:grid;place-items:center;flex:none}#atlas .hit .t{flex:1;min-width:0}#atlas .hit b{display:block;font-weight:600;font-size:17px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#atlas .hit i{display:block;font-style:normal;font-size:14.500px;line-height:1.25;color:#b4bec4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#atlas .hit .d{text-align:right;font-weight:600;font-size:15px;line-height:1.2;min-width:50px;font-variant-numeric:tabular-nums;white-space:nowrap}#atlas .hit .d i{font-weight:500}
 #atlas .none{margin:12px 17px;font-size:16px;color:#c3ccd2}
-#atlas .card{position:absolute;left:var(--l);right:var(--r);bottom:var(--b);border-radius:22px;background:#12171a;box-shadow:0 6px 30px #0007;padding:16px 16px 16px 19px;max-width:520px;margin:0 auto}#atlas .card[hidden]{display:none}
+#atlas .card{position:absolute;left:var(--l);right:var(--r);bottom:calc(var(--b) + 6px);border-radius:22px;background:#12171a;box-shadow:0 6px 30px #0007;padding:16px 16px 16px 19px;max-width:520px;margin:0 auto}#atlas .card[hidden]{display:none}
 #atlas h2{margin:0;font-size:22px;font-weight:600;line-height:1.15;text-wrap:balance}#atlas .what p{margin:3px 0 0;font-size:16px;color:#c3ccd2;line-height:1.3}#atlas .house{margin:6px 0 0;font-size:14.500px;line-height:1.35;color:#a9b3b9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #atlas .do{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:13px}#atlas .do p{margin:0;font-size:15px;line-height:1.3;color:#c3ccd2;text-wrap:balance}#atlas .facts b{color:#fff;font-size:19px;font-weight:600;margin-right:8px}#atlas .facts b,#atlas .facts span{white-space:nowrap}
 #atlas .go{height:50px;padding:0 21px;border-radius:25px;background:${HOT};color:${INK};font-weight:600;font-size:17px;white-space:nowrap;flex:none}#atlas .go:active{background:#fff}#atlas .go.end{background:#ffffff24;color:#fff}

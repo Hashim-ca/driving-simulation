@@ -52,6 +52,11 @@ const Places = {}; if (typeof window !== 'undefined') window.Places = Places;
     ['4th & Brannan', 'Muni stop', 'Trains', -277, -115, 0, 0, '4th St', 'T Third', 1, 'muni metro light rail tram'],
     ['Brannan', 'Muni stop', 'Trains', 695, 14, 0, 0, 'The Embarcadero', 'N Judah', 1, 'muni metro light rail tram embarcadero'],
   ];
+  // houses at a corner whose address is not in the street their front looks at (data/out_shops.json)
+  const ADDRESS = {
+    'Blue Bottle Coffee': 'South Park', Farmacy: 'South Park', 'South Park Animal Hospital': 'South Park', 'Kleiner Perkins': 'South Park', 'State Farm': 'South Park', 'Golden Goat Coffee': '3rd St',
+    Noor: 'Brannan St', 'South Beach Cafe': 'The Embarcadero', 'House of Hunan': 'Townsend St', "Town's End Brunch": 'Townsend St', 'Bateau Hair Salon': 'Townsend St',
+  };
   const WELL = { "Red's Java House": 3, 'Hotel Utah Saloon': 2, "MoMo's": 2, 'Blue Bottle Coffee': 2, 'Caffe Centro': 2, 'Delancey Street Restaurant': 2, 'Chronicle Books': 1, Safeway: 2, Walgreens: 1, 'Hotel VIA': 1, 'Hyatt Place': 1, 'Farmacy': 1, '25 Lusk': 1, 'The Grand': 1, 'Marlowe': 1, 'Saison': 1 };
 
   const short = s => s.replace(/ Junior St$/, ' St');
@@ -80,7 +85,7 @@ const Places = {}; if (typeof window !== 'undefined') window.Places = Places;
       const name = FULL[raw] || raw, better = BETTER.find(b => b[0].test(name)), [group, kind] = better ? better.slice(1) : KINDS[type];
       if (pier_(num, x)) continue;
       const nx = sin(yaw), nz = cos(yaw), pier = /^Pier/.test(num), street = pier ? 'The Embarcadero' : faced(names, x / 100, z / 100, nx, nz);
-      const addr = pier ? num + ', The Embarcadero' : num ? num + ' ' + short(street) : short(street);
+      const addr = pier ? num + ', The Embarcadero' : num ? num + ' ' + short(ADDRESS[name] || street) : short(street);
       add({ name, kind, group, x: x / 100, z: z / 100, nx: pier ? 0 : nx, nz: pier ? 0 : nz, street, addr, big: WELL[name] || 0, also: ALSO[kind] });
     }
 
