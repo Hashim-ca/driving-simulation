@@ -229,7 +229,7 @@ const Cabin = {}; window.Cabin = Cabin;
   // ---------- the hands: each holds the rim until the arm runs out, then lets go, moves back along the rim and takes hold again, never both at once
   const V = () => new pc.Vec3(), qA = new pc.Quat(), qB = new pc.Quat(), mA = new pc.Mat4(), mB = new pc.Mat4(), va = V(), vb = V(), vc = V(), AX = V(), HUB = V(), HANDS = [{ s: -1, g: 0, d: 0, t: 1, a: 0, b: 0, open: 0 }, { s: 1, g: 0, d: 0, t: 1, a: 0, b: 0, open: 0 }];
   const about = (m, q, c, dx = 0, dy = 0, dz = 0) => { m.setTRS(pc.Vec3.ZERO, q, pc.Vec3.ONE); m.transformPoint(c, va); m.data[12] = c.x - va.x + dx; m.data[13] = c.y - va.y + dy; m.data[14] = c.z - va.z + dz; return m; };
-  let swing = 0;
+  let swing = 0, tugged = 0;
   // The fog bank under the top of the windscreen: a real pendulum, 55 mm from its pin to its middle. It feels gravity and everything the car does, in all three directions, and air holds it back a little
   const bob = { x: 0, y: -1, z: 0, u: 0, v: 0, w: 0, vx: 0, vy: 0, vz: 0, on: false }, HK = V(), HD = V(), DOWN = new pc.Vec3(0, -1, 0), pull = [0, -9.81, 0];
   function sway(dt, car) {
@@ -340,10 +340,14 @@ const Cabin = {}; window.Cabin = Cabin;
   Cabin.gain = 2.4;
 
   // ---------- the driver's head: leans against braking and bends, rides over bumps, looks a little into the turn
-  const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, h: 0, vh: 0, on: false };
+  const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, vyaw: 0, h: 0, vh: 0, on: false }, belt = new Lurch(Lurch.HEAD);
   Cabin.view = (dt, car, wide, still) => {
-    const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } hd.yaw += ((clamp(car.steer * .42, -.13, .13)) - hd.yaw) * (1 - Math.exp(-dt * 3.5)); }
-    eye[0] = EYE[0] + hd.x; eye[1] = EYE[1] + hd.y; eye[2] = EYE[2] + hd.z; Cabin.V = { p: eye, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: port ? -.125 : -.07, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } { // Eyes go where the car will be in a good second, as every driver's do in a bend (one to two seconds: data/out_feel_feel.md): half the angle it turns in that time, a share of it with the head. The wheels
+        // tell a little before the car turns. In a slide they stay on the way the car really goes. A spring that never swings past, and no quicker than a head
+        const lead = clamp(sp * Math.tan(car.steer) / 2.45, -1.6, 1.6), w = car.o[1] + (lead - car.o[1]) * .7 * (1 - Math.min(1, car.play * 2)), goal = clamp((w * .39 - car.angle / 57.3) * clamp((sp - 1) / 3, 0, 1), -.42, .42), n = Math.ceil(dt * 120 - .01), q = dt / n; for (let i = 0; i < n; i++) { hd.vyaw = clamp(hd.vyaw + ((goal - hd.yaw) * 36 - 12 * hd.vyaw) * q, -.6, .6); hd.yaw += hd.vyaw * q; } } }
+    // in a knock the head goes on against the belt: centimetres and a few degrees, then back past the middle once. It swings about the hips, so forwards it also sinks a little
+    if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.06, .165), si = clamp(belt.right, -.09, .09);
+    eye[0] = EYE[0] + hd.x + si; eye[1] = EYE[1] + hd.y - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + hd.z - go; Cabin.V = { p: eye, roll: -belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + belt.nod + belt.fine, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens
@@ -374,12 +378,12 @@ const Cabin = {}; window.Cabin = Cabin;
     return true;
   }
   const draw = (s, C) => { if ((s.n === 'screen0' ? dial : nav)(s, C)) s.t.upload(); };
-  let tick = 0, turn = 0, rev = 0, seen = null;
+  let tick = 0, turn = 0, rev = 0, seen = null, told = 0;
 
   Cabin.step = (dt, show, C) => {
-    seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
-    const was = swing; swing += (C.car.steer * 9 - swing) * Math.min(1, dt * 18); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
-    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
+    seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; tugged = (C.car.tug || 0) * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
+    const was = swing; { const t = (C.car.tug || 0) * 9; swing += (C.car.steer * 9 - t - (swing - tugged)) * Math.min(1, dt * 18) + t - tugged; tugged = t; } /* a knock tugs the rim round at once, hands and all */ moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
+    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; scr[0].m.setParameter('cb_rev', [rev, hot, 0, 1]); if (C.car.knock !== told) { told = C.car.knock; draw(scr[0], C); } /* after a knock the speed is right in the same picture */ if ((tick += dt) > .055) { tick = 0; draw(scr[turn ^= 1], C); } return true;
   };
 
   // ---------- the simple cabin that the model of the car carries gives way: its triangles go to the end of the list and are left out while this one is drawn
