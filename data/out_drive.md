@@ -98,3 +98,8 @@ Research: a list with sources lay outside the repository (MANUAL911). Kinds of f
 - **The dial wakes up.** Six signs light for a second and go out, the bar of revs runs up and back.
 - **Lively for twenty seconds** (`car.enliven()`): two quick taps on Gas, key E; again ends it. As the maker describes its own button: one gear down or more until the engine turns between 3,000 and 6,000 rpm, later shifts up, the turbo kept awake, a count in the dial. No more power. At a steady 30 mph 3,440 rpm instead of 1,680, 8 dB louder.
 - **Missions are gone** (pick-ups, drop-offs, clock, money, arrow, ring on the road): the owner's wish. The street's name stands at the top left. The dial shows oil temperature and the way driven instead.
+
+## Shifting oneself (24 Dec, night)
+- A flick of the steering thumb is the paddle: up is a gear up, down a gear down (`Touch.Flick`: 24 px or more, quicker than .27 px/ms, 1.8 times more along the screen than across, away from where the thumb rests; the way back never counts). Keys X and Z. The dial and the number by the speed show M and the gear.
+- `car.paddle(d)`: down is refused if the engine would pass 7250 rpm, up if it would fall below 950. Six seconds after the last flick the gearbox shifts by itself again, as in the real car's automatic mode; while the car coasts on the engine that clock stands still. Full gas does not kick down in this time. The red line and lugging still shift on their own, so the engine is never hurt.
+- Test: `node tests/gears.js` (flicks at 60 and 120 Hz, two hours of steering without a gear by mistake, what the gearbox takes and refuses).

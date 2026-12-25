@@ -71,6 +71,18 @@ const Touch = {};
     }
   };
 
+  // The steering thumb steers sideways only, so up and down are free: a short flick up is one gear up, down one gear down. A flick is quick, clearly more up than across, and not the way back from the
+  // last one; whoever steers wildly or lets the thumb creep shifts nothing. Pixels, milliseconds
+  Touch.Flick = class {
+    constructor() { this.L = []; this.no = 0; this.t0 = 0; this.home = 0; this.far = [0, 0]; }
+    down(x, y, t) { this.L.length = 0; this.L.push([x, y, t]); this.t0 = t; this.home = y; this.far[0] = this.far[1] = -1e9; }
+    move(x, y, t) { // 1 up, -1 down, 0 nothing
+      const L = this.L, last = L[L.length - 1]; this.home += (y - this.home) * (1 - Math.exp(-max(0, t - last[2]) / 900)); /* where the thumb rests: it follows slowly */ const off = this.home - y; if (off > 18) this.far[0] = t; else if (off < -18) this.far[1] = t; /* when it was last well above and well below */ while (L.length > 1 && t - L[0][2] > 130) L.shift();
+      let f = 0; if (t - this.t0 > 45 && t > this.no) for (const q of L) { const dy = q[1] - y, a = abs(dy), dt = max(8, t - q[2]); if (a >= 24 && a > 1.8 * abs(x - q[0]) && a / dt > .27 && abs(y - this.home) > abs(q[1] - this.home) + 12 && t - this.far[dy > 0 ? 1 : 0] > 350) { f = sign(dy); break; } } // away from there, never back to it, nor through it in one go
+      L.push([x, y, t]); if (f) { this.no = t + 200; L.splice(0, L.length - 1); } return f;
+    }
+  };
+
   // ---------- the pedals. One rule for both: up is more. The thumb comes down anywhere on Gas and that spot means "go on as you are": from a stand it pulls away gently to PACE, at speed it holds
   // what the car does. From there it slides up for more and down for less; WAY of the short side of the screen is the whole range. Held still, the speed settles by itself.
   // 0 to CITY of the range are speeds (0 to TOP), beyond that it turns into plain power, and the last twentieth is the floor: everything there is, with kickdown.

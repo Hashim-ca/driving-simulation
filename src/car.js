@@ -65,7 +65,7 @@ class Car {
     // suspension and tyre numbers for one corner: stiffer at the back, where the engine is; more anti-roll at the front, so the nose runs wide first
     this.S = { mw: 42, kt: 240000, ct: 700, stop: 170000, travel: .080, droop: -.09 };
     for (const w of this.wheels) { const f = w.front, load = this.m * this.g / 2 * (f ? RZ : -FZ) / WB; w.k = SUS[f ? 0 : 1]; w.bump = SUS[f ? 2 : 3]; w.reb = SUS[f ? 4 : 5]; w.arb = SUS[f ? 6 : 7]; w.mu = f ? 1.235 : 1.207; w.n0 = f ? 4300 : 6000; w.best = f ? .112 : .104; w.len = f ? .32 : .36; w.rest = w.r - this.ride; w.pre = load / w.k; w.flat = load / this.S.kt; }
-    this.time = 0; this.vivid = this.vividly = 0; this.psm = 1; /* 0: stability control does not brake a nose that runs wide, for tests on the skidpad */ this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.shove = [0, 0, 0];
+    this.time = 0; this.man = this.ask = 0; this.pulled = false; this.vivid = this.vividly = 0; this.psm = 1; /* 0: stability control does not brake a nose that runs wide, for tests on the skidpad */ this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.shove = [0, 0, 0];
     this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, sum: .1, rec: null })); // things the car is in touch with
     this.released = false; this.reset(0, 0, 0);
   }
@@ -195,6 +195,10 @@ class Car {
   // light. No more power than before. Asked for again it ends (data/out_drive.md)
   enliven() { this.vivid = this.vivid > 0 ? 0 : 20; if (this.vivid) this.hold = Math.min(this.hold, 0); }
 
+  // A pull at a paddle: d = 1 up, -1 down. The gearbox obeys at once if the engine can bear it, and says so (true). For 6 s after that the gears are the driver's: no shift of its own but at the red line or when the
+  // engine would be strangled, and no kickdown. The time does not run while the car coasts on its engine, stands or leans into a bend. Then it takes over again (data/out_drive.md)
+  paddle(d) { if (this.gear < 0 || !this.run) return false; const n = this.cog + this.ask + d, r = n < 1 || n > 8 ? 0 : (Math.abs(this.speed) + this.over * this.play) * GEARS[n - 1] * FINAL * 9.549 / ROLL; if (n < 1 || n > 8 || d < 0 && r > 7250 || d > 0 && r < 950) return false; this.ask += d; this.man = 6; return true; }
+
   // Pedals to motor force and brake force. Lifting off slows the car on the motor (about 0.17 g) down to a held stop.
   pedals(inp, sp, as, dt) {
     const gas = (inp.gas || 0) * (1 - this.plow), brake = inp.brake || 0; if (!brake) this.released = as < 1.5; /* a brake that brought the car to a stop holds it there, as at a light; reverse is the brake pressed anew at a stand */
@@ -241,12 +245,13 @@ class Car {
     this.wish += (go - this.wish) * Math.min(1, dt * (go > this.wish ? 30 : go > .05 ? 1.1 : .8)); const w = Math.max(this.wish, go), floor = go > .97, alert = this.keep > 0 && t < .5, soft = this.br > .05, slides = this.play > .1 || this.deep > .05; // a slide lives in second gear; first is for the way out of it
     if (t > .35) this.pull = Math.min(1, this.pull + dt * 2); else if (t < .12 && this.pull > 0) { if (this.pull > .3) this.hold = Math.max(this.hold, 1.3); this.pull = 0; } if (t > .6) this.hold = Math.min(this.hold, .28);
     this.soon = false; const R = this.vivid > 0, up = Math.max(alert ? 5200 : readoff(UP, w), R ? 4900 + 1600 * Math.max(0, Math.min(1, (w - .3) / .35)) : 0) /* lively: at a light foot the tallest gear that keeps 3,000, at a deeper one every gear is pulled out */, low = Math.max(soft ? 1450 + 1850 * Math.max(0, Math.min(1, (this.br - .08) / .42)) * (Math.abs(this.gLat) > .85 ? .4 : 1) /* the harder it brakes, the earlier it goes down, one gear after the other, each with its burst of gas; not in the middle of a fast bend, where it would loosen the tail */ : readoff(LOW, Math.min(go, w)), R ? 3000 : 0);
+    if (this.man > 0) { if (!(t < .05 && as > 2 || as < 1 || Math.abs(this.gLat) > .5)) this.man = Math.max(0, this.man - dt); this.pulled = false; if (this.on && this.cut <= 0) { if (this.ask) { n += Math.sign(this.ask); this.ask -= Math.sign(this.ask); this.pulled = true; } else if (n < 8 && at(n) > 7350 || n > 1 && at(n) < 930 && as > .3) n += at(n) > 7000 ? 1 : -1; } if (as < .3) n = this.cog; if (n !== this.cog) this.change(n, go, floor, at); this.hold = Math.max(this.hold, 0); }
     if (this.br > .25) this.hold = Math.min(this.hold, .16); /* on the brakes it does not wait */
-    if (this.on && this.hold <= 0) {
+    if (this.on && this.hold <= 0 && !(this.man > 0)) {
       if (n < 8 && !(soft && go < .05 && at(n) < 6800) /* and never goes up */ && (at(n) > (Math.abs(this.gLat) > .5 ? Math.max(up, 6700) : up) /* no shift up in the middle of a fast bend */ || n === 1 && this.deep > .3 && at(2) > 2000) && at(n + 1) > 1150) n++;
       else if (n > 1 && floor) { let k = n; while (k > 1 && at(k - 1) < (k === 2 ? this.play < .35 && this.deep < .1 && (this.most > .3 || this.surge > .4) ? 5900 : slides ? 0 : 4400 : 5600)) k--; n = n - k > 3 ? k + 1 : k; }
       else if (n > 1 && at(n) < (n === 2 && !R ? this.br > .4 ? 2100 : Math.max(800, Math.min(low, 1450) - 350) : low) * (this.way < 0 && this.hold > -1.5 ? .85 : 1) && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) { n--; if (go > .5) while (n > 1 && at(n) < low && at(n - 1) < Math.min(n === 2 ? 4400 : 6300, up * .97)) n--; }
-      if (n !== this.cog) { const d = Math.abs(n - this.cog); this.shift++; this.way = n > this.cog ? 1 : -1; this.hard = Math.max(.5 * this.vividly, Math.min(1, (go - .2) / .6)); this.kick = Math.max(0, Math.min(1, (go - .3) / .6)) * Math.min(1, Math.max(this.rpm, at(n)) / 5500); this.cut = this.way > 0 ? .045 : .08 + .02 * d; this.hold = this.way > 0 ? (go > .9 ? .28 : .8) : floor ? .14 : go > .3 ? .5 : .22; this.cog = n; }
+      if (n !== this.cog) this.change(n, go, floor, at);
     }
     if (as < .3) this.cog = 1;
     this.soon = t > .1 && this.cog < 8 && this.accel > .4 && at(this.cog) > up - 420; // the next gear is near: the driver's hand is on its way
@@ -263,6 +268,8 @@ class Car {
     { const o = t < .05 && this.br < .9 ? Math.max(0, Math.min(1, (this.rpm - 2600) / 2600)) : 0; this.overrun += (o - this.overrun) * Math.min(1, dt * 10); this.pops = o > .15 ? this.pops + dt * (2 + 9 * o) * (1 + .5 * this.vividly) * (.35 + .65 * Math.abs(Math.sin(this.rpm * .031 + this.pop * 2.4))) : 0; if (this.pops > 1) { this.pops = 0; this.pop++; }
       const h = this.load * Math.min(1, this.rpm / 4000), was = this.off; this.heat += (h - this.heat) * Math.min(1, dt * (h > this.heat ? 1.2 : .5)); this.off = t < .05 ? was + dt : 0; if (was < .24 && this.off >= .24 && this.heat > .30 && this.rpm > 2200 && o <= .15) this.pop++; } // in town: after a real pull one soft bubble, no more
   }
+
+  change(n, go, floor, at) { const d = Math.abs(n - this.cog); this.shift++; this.way = n > this.cog ? 1 : -1; this.hard = Math.max(this.pulled ? .6 : .5 * this.vividly, Math.min(1, (go - .2) / .6)); this.kick = Math.max(0, Math.min(1, (go - .3) / .6)) * Math.min(1, Math.max(this.rpm, at(n)) / 5500); this.cut = this.way > 0 ? .045 : .08 + .02 * d; this.hold = this.way > 0 ? (go > .9 ? .28 : .8) : floor ? .14 : go > .3 ? .5 : .22; this.cog = n; this.pulled = false; }
 
   // underside, bumpers and roof against the ground
   belly() {

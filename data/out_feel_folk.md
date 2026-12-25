@@ -27,11 +27,13 @@ The subjects of [1] were young men in a laboratory: older people are slower, whi
 - **The last tenths of a second:** what is missing to the side is added to stride or flight, a little each picture. If even that is not enough (a wall behind), `shove` keeps the bodies apart.
 - **Afterwards:** they look after the car, most turn round in small steps; one in four throws up an arm, others spread both, shake the head, put a hand on the chest, hold up the phone. About a third just look.
 - **A loud crash:** heads turn after 0.15 to 0.5 s (sound, then reaction), near ones start, many stop, some take a step nearer, whoever has a phone may film.
+- **Someone who likes it:** a car that is loud or slides within sight (`car.thrill`) gets a phone held up, an arm that points along the line to the car, or an arm thrown high. Near and not yet tired of it (`car.sore`: a crash or a fright ends all that for 14 s). At most two at a time begin, at most five are at it; a calm drive gets nothing.
 
 ## How it is made
 No stored clips. Every picture the body is worked out: feet that stand stay on their spot, legs are solved from the feet, the hip flies on a parabola, trunk and arms go through a few poses, differently for each person. So it fits all 18 figures, every distance and direction, and adds only its script to the download.
 
 ## Tests
+- `node tests/fans.js`: how many react to a calm drive (nobody), to a loud one, and to a crash.
 - `node tests/folk.js`: 1968 moves on all figures: no sliding, no sinking, knees within limits, nothing jerks.
 - `node tests/clear.js 2000`: the real car driven at the real crowd on purpose, 5 to 60 mph: straight, chasing with the wheel, swerving off the road, sideways in a slide, in reverse, into the coffee line and the tables. Last run (2027 as the seed): 2000 approaches, 2 hours, nobody touched. In 12 of them (0.6 %) somebody had to be moved by more than 9 cm in one picture, mostly between the car and a wall.
 - In 23 minutes of ordinary driving through the crowd without a stop at any light: 5 people stepped aside, 10 started, the car never braked by itself.
