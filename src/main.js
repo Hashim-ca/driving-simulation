@@ -356,7 +356,7 @@
     const k = car.care > .15 ? 2 : car.plow > .25 || car.esc > 2500 ? 1 : 0; if (k) { if (k === 2 && aid.k !== 2) Sound.play('warn'); if (aid.t <= 0) aid.p = 0; if (k >= aid.k || aid.t < .3) aid.k = k; aid.t = .8; } else if ((aid.t -= dt) <= 0) aid.k = 0;
     aid.p += dt * 3; const on = aid.t > 0 ? aid.k === 2 || aid.p % 1 < .58 ? aid.k : 0 : 0; if (on !== aid.on) { aid.on = on; const c = $('aid').classList; c.toggle('on', on > 0); c.toggle('care', aid.k === 2); } rig.aid = on; rig.trip += Math.abs(car.speed) * dt / 1609; rig.oil += ((car.run ? 192 + 26 * car.load : 62) - rig.oil) * dt / (car.run ? 110 : 900); /* the oil warms up in some minutes, as it does */
     // after a while on the road, twice at the most: how to ask for the lively twenty seconds
-    const hand = matchMedia('(pointer:coarse)').matches; if (shown2 < 2 && car.speed > 6 && toastT <= 0 && !(asked < 1) && (been += dt) > 55) { been = 0; store.set('soma-gears', String(++shown2)); toast('Shift gears yourself', hand ? 'Flick your steering thumb up or down' : 'X for up, Z for down'); }
+    const hand = matchMedia('(pointer:coarse)').matches; if (shown2 < 2 && car.speed > 6 && toastT <= 0 && (been += dt) > (shown2 ? 70 : 18)) { been = 0; store.set('soma-gears', String(++shown2)); toast('Shift gears yourself', hand ? 'Flick your steering thumb up or down' : 'X for up, Z for down'); }
     if (asked < 2 && car.speed > 6 && toastT <= 0 && (rolled += dt) > 40) { rolled = 0; store.set('soma-20', String(++asked)); toast(hand ? 'Tap Gas twice' : 'Press E', '20 seconds of everything the engine has'); }
   }
   // Slower phones: watch the real time between frames, second by second, leaving out the three longest (a hitch is not a slow phone). Below 27 frames a
