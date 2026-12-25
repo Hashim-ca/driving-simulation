@@ -316,7 +316,8 @@ const Ground = {}; window.Ground = Ground;
     }
 
     // ---------- lanes, for wear, stop bars and checks on the paint
-    const lanes = d.lanes.map(L => { const P = []; for (let i = 2; i < L.length; i += 2) P.push([C(L[i]), C(L[i + 1])]); return { st: L[0], dir: L[1], P }; }), laneG = new Grid(6);
+    const lanes = Sim.drawn(d).map(r => ({ st: r.st, dir: r.sg, P: r.p })), // where the traffic drives (sim.js)
+       laneG = new Grid(6);
     const walkLine = (P, step, f) => { let left = 0, s = 0; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-3) continue; const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; let q = left; for (; q < l; q += step) f(a[0] + t[0] * q, a[1] + t[1] * q, t, s + q); left = q - l; s += l; } };
     yield; for (const L of lanes) walkLine(L.P, 2, (x, z, t) => { if (inPlay(x, z, 10)) laneG.add(x - 2.4, z - 2.4, x + 2.4, z + 2.4, [x, z, t[0], t[1]]); });
     const track = (x, z) => { let m = 9, o = 9; for (const q of laneG.at(x, z)) { const e = Math.hypot(x - q[0], z - q[1]); if (e < m) { m = e; o = Math.abs((x - q[0]) * -q[3] + (z - q[1]) * q[2]); } } return Math.exp(-(((o - .8) / .36) ** 2)); }; // 1 in a wheel path
@@ -567,7 +568,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       }
     }
     // along every lane: holes and cracked skin where the wheels run, patches of all ages, open cracks and tarred ones. The worse the block, the more
-    yield; for (const [i, P] of LANES.entries()) { let done = 0; const tick = []; walkLine(P, 3, (x, z, t) => tick.push([x, z, t])); for (const [x, z, t] of tick) for (let again = worn(x, z) > .65 && i < lanes.length ? 3 : worn(x, z) > .65 ? 2 : 1; again--;) {
+    yield; for (const [i, P] of LANES.entries()) { let done = 0; const tick = []; walkLine(P, 3, (x, z, t) => tick.push([x, z, t])); for (const [x, z, t] of tick) for (let again = worn(x, z) > .65 ? 2 : 1; again--;) {
       if (!(done++ & 31)) yield; if (!inPlay(x, z) || joint(x, z) && rand() < .6) continue; const bad = worn(x, z), wet = z > 225 || way2(x, z), pit = again ? 0 : wet ? (x > 292 ? .05 : x < -20 ? .03 : 0) : bad > .65 ? .30 * bad * bad : bad > .4 ? .025 : 0, r = rand() * 3.1, side = rand() < .5 ? -.84 : .84, alley = i >= lanes.length ? rr(-2.2, 2.2) : 0, on = (o, s) => [x - t[1] * (o + alley) + t[0] * s, z + t[0] * (o + alley) + t[1] * s], j = rr(-1, 1); if (bad < .06) continue;
       if (r < pit) { const h = rand() < .5 ? rr(.16, .25) : rr(.25, .40); if (pothole(...on(side + rr(-.18, .18), j), h) && rand() < .45) pothole(...on(side + rr(-.1, .1), j + rr(2.4, 3.2)), rr(.12, .20), { near: 1 }); }
       else if (r < pit + .75 * bad) fit(k => mend('gator', ...on(side * (k & 1 ? -1 : 1) + rr(-.1, .1), j + rr(-1, 1) * k), rr(1.0, 1.7), rr(2.4, 9) * (.5 + bad) / (1 + k * .5), { own: rand() }));
