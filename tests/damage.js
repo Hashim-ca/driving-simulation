@@ -1,0 +1,100 @@
+// The laws of src/damage.js and what they do to src/car.js: node tests/damage.js [many]      many: a million random hits instead of a hundred thousand
+'use strict';
+const path = require('path'), src = f => path.join(process.env.SRC || path.join(__dirname, '../src'), f);
+const Damage = global.Damage = require(src('damage.js')), Car = require(src('car.js'));
+const { abs, max, min, hypot, sin, cos, PI, round } = Math, MPH = 2.237, DT = 1 / 120, MANY = process.argv[2] ? 1e6 : 1e5;
+let bad = 0;
+const ok = (name, good, say = '') => { if (!good) bad++; console.log(`${good ? 'ok  ' : 'BAD '} ${name}  ${say}`); };
+let seed = 11; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+const deepest = D => { let m = 0; for (let i = 0; i < D.ux.length; i++) m = max(m, hypot(D.ux[i], D.uz[i])); return m; };
+const M = Damage.shape('coupe').m, blow = (mph, o = {}, m = M) => { const v = mph / MPH; return { x: 0, y: .5, z: -2.28, nx: 0, ny: 0, nz: 1, v, energy: .5 * m * v * v, slide: 0, what: 'wall', ...o }; };
+const hit = (mph, o, type = 'coupe') => { const D = Damage.make(type); D.hit(blow(mph, o, Damage.shape(type).m)); return D; };
+const state = D => JSON.stringify([D.dents, D.scrapes, D.part, D.open, D.strain, D.lean, D.glass, D.crack, D.ux, D.uz, D.tint, D.dentTint, D.kind, D.leak, D.seen].map(a => ArrayBuffer.isView(a) ? [...a] : a)) + JSON.stringify([D.wheel, D.engine, D.nd, D.ns, D.eaten, D.sprung, D.whole, D.time, D.torn, D.hurt, D.leak.air]);
+const NEW = state(Damage.make('coupe'));
+
+{ // what crash tests and the judge's table say it should be, metres
+  const T = [['wall', {}, [[5, 0, .02], [15, .15, .22], [30, .40, .50], [45, .62, .80]]], ['pole, middle', { what: 'pole' }, [[5, 0, .08], [15, .30, .42], [30, .65, .90], [45, .85, 1.15]]], ['wall, tail first', { z: 2.28, nz: -1 }, [[5, 0, .02], [15, .13, .22], [30, .36, .50]]]];
+  for (const [n, o, L] of T) for (const [mph, a, b] of L) { const d = deepest(hit(mph, o)); ok(`${n}, ${mph} mph: ${a} to ${b} m deep`, d >= a && d <= b, d.toFixed(3)); }
+  const p = deepest(hit(20, { what: 'pole', x: .95, z: .2, nx: -1, nz: 0 })); ok('pole into the door, 20 mph: .35 to .6 m', p > .35 && p < .6, p.toFixed(2));
+}
+{ // energy: what goes in is what is bent, what sprang back and what is told as too much
+  let worst = 0; for (const t of Object.keys(Damage.TYPES)) for (let k = 0; k < 60; k++) { const s = Damage.shape(t), D = Damage.make(t); let sum = 0; for (let j = 0; j < 3; j++) { const a = rnd() * 2 * PI, v = rnd() * 22, E = .5 * s.m * v * v; sum += E; D.hit({ x: sin(a) * s.w, y: .5, z: -cos(a) * s.l, nx: -sin(a), nz: cos(a), v: v + .01, energy: E, what: ['wall', 'pole', 'car', 'truck'][k % 4] }); } worst = max(worst, abs(D.eaten + D.sprung + D.spare - sum) / sum); }
+  ok('energy is accounted for, 25 kinds of vehicle, 3 hits each', worst < .01, `off by ${(worst * 100).toFixed(2)} % at most`);
+}
+{ // harder is never less, in any part
+  let less = 0, jump = 0; const watch = D => [...D.strain, ...D.glass, ...D.wheel.flatMap(w => [w.rim, abs(w.toe), abs(w.camber), abs(w.back)]), D.leak.water, D.leak.oil, D.eaten / 1e5, deepest(D)];
+  for (const o of [{}, { what: 'pole', x: .7 }, { what: 'pole', x: .3 }, { what: 'car', x: -.5, half: .5 }, { z: 2.28, nz: -1, what: 'pole', x: .4 }, { x: .95, z: -1, nx: -1, nz: 0, what: 'pole' }, { x: -.95, z: .6, nx: 1, nz: 0, what: 'car' }]) {
+    let was = null; for (let mph = 1; mph <= 60; mph += .25) { const now = watch(hit(mph, o)); if (was) for (let i = 0; i < now.length; i++) { less = max(less, was[i] - now[i]); if (i < 20 || i === now.length - 1) jump = max(jump, abs(now[i] - was[i])); } was = now; }
+  }
+  ok('harder is never less', less < 1e-3, less.toExponential(1)); ok('no jumps: a quarter of a mile per hour more changes little', jump < .12, jump.toFixed(3));
+}
+{ // left and right alike
+  let off = 0; const P = Damage.PARTS, swap = P.map(n => /L$/.test(n) && n !== 'lid' ? P.indexOf(n.slice(0, -1) + 'R') : /[a-z]R$|[FR]R$/.test(n) && !/^bumper|^plate/.test(n) ? P.indexOf(n.slice(0, -1) + 'L') : P.indexOf(n));
+  for (let k = 0; k < 300; k++) { const a = rnd() * 2 * PI, b = a + (rnd() - .5), mph = rnd() * 45, what = ['pole', 'car', 'wall'][k % 3], e = { x: sin(a) * .95, z: -cos(a) * 2.28, nx: -sin(b), nz: cos(b), what }, A = hit(mph, e), B = hit(mph, { ...e, x: -e.x, nx: -e.nx }); for (let i = 0; i < P.length; i++) off = max(off, abs(A.strain[i] - B.strain[swap[i]])); for (let i = 0; i < 4; i++) for (const q of ['toe', 'camber', 'back', 'rim']) off = max(off, abs(A.wheel[i][q] - B.wheel[i ^ 1][q])); }
+  ok('left and right alike', off < 1e-3, off.toExponential(1));
+}
+{ // small steps along the bumper, and round the corner
+  let jump = 0; for (const what of ['pole', 'car']) { let was = 0; for (let x = -.6; x <= .6; x += .01) { const d = deepest(hit(20, { what, x })); if (was) jump = max(jump, abs(d - was) / d); was = d; } }
+  ok('a centimetre to the side changes the depth little', jump < .05, `${(jump * 100).toFixed(1)} %`);
+}
+{ // what holds and what goes
+  const p = (D, n) => D.part[Damage.P[n]], five = hit(5), wall = hit(30), tail = hit(30, { z: 2.28, nz: -1 }), left = hit(20, { what: 'pole', x: -.7 });
+  ok('5 mph into a wall: nothing falls off, nothing leaks', max(...five.part) <= 1 && !five.leak.water && !five.glass[0]); ok('30 mph head on: radiators run out, engine and tail whole', wall.leak.water > 0 && !wall.leak.oil && !p(wall, 'bumperR') && !p(wall, 'lampRL') && wall.engine.miss === 0);
+  ok('30 mph tail first: oil runs out, the nose is whole', tail.leak.oil > 0 && !p(tail, 'bumperF') && !p(tail, 'lampFL')); ok('a post on the left corner: the left lamp goes, the right one stays', p(left, 'lampFL') === 3 && p(left, 'lampFR') <= 1);
+  const k15 = Damage.make('coupe'), k30 = Damage.make('coupe'); k15.kerb(1, 15 / MPH); k30.kerb(1, 30 / MPH); for (let i = 0; i < 1200; i++) { k15.step(DT, {}); k30.step(DT, {}); } ok('kerb: 15 mph a slow leak, 30 mph flat within ten seconds', k15.wheel[1].air > .5 && k15.wheel[1].air < 1 && k30.wheel[1].air < .05 && k30.wheel[0].air === 1, `${k15.wheel[1].air.toFixed(2)} ${k30.wheel[1].air.toFixed(2)}, toe ${(k30.wheel[1].toe * 57.3).toFixed(1)} deg`);
+  const walk = Damage.make('coupe'); walk.kerb(0, 5 / MPH); ok('kerb at 5 mph: nothing', walk.whole);
+  const ten = Damage.make('coupe'); let grow = true, was = 0; for (let i = 0; i < 10; i++) { ten.hit(blow(15)); const d = deepest(ten); grow = grow && d > was; was = d; } ok('ten hits at 15 mph add up like their energies', grow && abs(was - deepest(hit(15 * Math.sqrt(10)))) < .12, `${was.toFixed(2)} m, one hit of the same energy ${deepest(hit(15 * Math.sqrt(10))).toFixed(2)}`);
+}
+{ // mending, and rubbish
+  const D = Damage.make('coupe'); let nan = 0; const t0 = process.hrtime.bigint(); let n0 = 0;
+  const finite = D => { for (const a of [D.strain, D.open, D.glass, D.ux, D.uz, D.dents, D.scrapes, D.crack, D.leak.air]) for (const v of a) if (!Number.isFinite(v)) return false; for (const w of D.wheel) for (const q in w) if (!Number.isFinite(w[q])) return false; for (const q in D.engine) if (q !== 'dead' && !Number.isFinite(D.engine[q])) return false; return Number.isFinite(D.eaten); };
+  const W = ['wall', 'pole', 'tree', 'car', 'van', 'truck', 'train', 'glass', 'rail', 'kerb', 'edge', 'nothing'], ODD = [0, -0, NaN, Infinity, -5, 1e30, undefined];
+  for (let i = 0; i < MANY; i++) {
+    const odd = i % 50 === 0, a = rnd() * 2 * PI, v = rnd() * 40, e = { x: (rnd() - .5) * 3, y: rnd() * 1.5, z: (rnd() - .5) * 6, nx: sin(a), ny: 0, nz: cos(a), v, energy: .5 * M * v * v * rnd(), slide: rnd() * 20, sx: (rnd() - .5) * 30, sz: (rnd() - .5) * 30, what: W[i % 12], half: i % 3 ? undefined : rnd() * 3 }; if (odd) e[['x', 'nx', 'v', 'energy', 'y', 'half'][i / 50 % 6]] = ODD[round(i / 300) % 7];
+    if (i % 5 === 4) D.rub(e, rnd(), rnd() * 20); else if (i % 5 === 3) D.kerb(i & 3, odd ? ODD[i / 50 % 7 | 0] : rnd() * 25, rnd() * 10); else { D.hit(e); n0++; } if (i % 7 === 0) D.step(rnd() * .1, { speed: rnd() * 40, load: rnd(), hop: rnd() }); if (i % 20 === 19) { if (!finite(D)) nan++; D.mend(); if (i % 2000 === 1999 && state(D) !== NEW) nan += 1000; }
+  }
+  ok(`${MANY} random hits, rubs, kerbs, among them nonsense: never NaN, mended as new`, !nan, `${(Number(process.hrtime.bigint() - t0) / 1e3 / MANY).toFixed(0)} us each`);
+}
+{ // the time of one hit, and of a step
+  const e = blow(30, { what: 'pole', x: .5 }), D = Damage.make('coupe'), T = []; for (let i = 0; i < 3000; i++) { D.mend(); const t = process.hrtime.bigint(); D.hit(e); T.push(Number(process.hrtime.bigint() - t) / 1e6); } T.sort((a, b) => a - b); ok('a hit takes less than 1 ms', T[1500] < 1, `median ${T[1500].toFixed(3)} ms, 99 of 100 under ${T[2970].toFixed(3)}`);
+  const flat = { ground: () => 0, surf: () => 0 }, time = D => { const c = new Car(flat); c.D = D; c.reset(0, 0, 0); const go = n => { for (let i = 0; i < n; i++) c.step({ gas: .3 }, DT); }; go(3000); let best = 1e9; for (let k = 0; k < 9; k++) { const t = process.hrtime.bigint(); go(2000); best = min(best, Number(process.hrtime.bigint() - t) / 2e9); } return best; };
+  const none = time(null), whole = time(Damage.make('coupe')), w = Damage.make('coupe'); w.hit(blow(30)); const broken = time(w); ok('a whole car costs under .05 ms a step', whole - none < .05, `without ${(none * 1000).toFixed(2)} us, whole ${(whole * 1000).toFixed(2)}, broken ${(broken * 1000).toFixed(2)}`);
+}
+
+// ---------- the drive
+const WORLD = (o = {}) => ({ ground: () => 0, surf: () => 0, near: (x, z, f) => (o.seg || []).forEach(f), nearPosts: (x, z, f) => (o.post || []).forEach(f), mass: t => Damage.shape(t).m, long: t => Damage.shape(t).l * 2, cars: o.cars || [], struck: (s, dv, nx, nz) => { s.vx -= nx * dv; s.vz -= nz * dv; },
+  others: (x, z, f) => { for (const s of o.cars || []) { const S = Damage.shape(s.type), w = S.w - .03, l = S.l - w; for (let i = 0; i < 7; i++) { const q = l * (i / 3 - 1); f(s.x - sin(s.yaw) * q, s.z - cos(s.yaw) * q, w, s.vx, s.vz, s); } } } });
+const drive = (D, sec, inp, W = WORLD(), c = null) => { if (!c) { c = new Car(W); c.D = D; W.me = c; c.reset(0, 0, 0); } for (let i = 0; i < sec * 120; i++) { c.save(); c.step({ steer: 0, gas: 0, brake: 0, ...(typeof inp === 'function' ? inp(c, i * DT) : inp) }, DT); if (i & 1) Damage.move(DT * 2, W); } return c; };
+const hold = c => ({ steer: max(-1, min(1, -c.yaw * 3 + c.p[0] * .05)), gas: 1 });
+{
+  const plan = (c, t) => ({ gas: t % 7 < 4 ? .8 : 0, steer: sin(t * 1.3), brake: t % 7 > 5.5 ? .6 : 0, drift: t % 11 > 9 ? 1 : 0 }), full = c => JSON.stringify([c.p, c.v, c.q, c.o, c.rpm, c.steer, c.wheels.map(w => [w.load, w.T, w.spin, w.X, w.Y])]);
+  const a = full(drive(null, 40, plan)), D = Damage.make('coupe'), b = full(drive(D, 40, plan)); ok('a whole car drives exactly as one that cannot break, to the last digit', a === b);
+  const c = new Car(WORLD()); c.D = Damage.make('coupe'); c.D.hit(blow(45)); c.D.kerb(2, 14); drive(null, 8, { gas: .5 }, WORLD(), c); c.D.mend(); drive(null, .1, {}, WORLD(), c); const clean = c.wheels.every(w => !w.sag && !w.lag && !w.aim && !w.tilt && !w.out && w.hold === 1 && w.limp === 1); ok('mended, the drive has forgotten it', clean && !c.askew && !c.crab && !c.dead && c.vim === 1 && c.wind === 1 && c.press_ === 1);
+}
+{
+  const flat = i => D => { D.whole = false; D.leak.air[i] = .9; }, go = f => { const D = Damage.make('coupe'), c = drive(D, 4, c => ({ gas: c.speed < 13 ? .5 : .12 })), x = c.p[0]; f(D); drive(null, 3, { gas: .2 }, WORLD(), c); return [c.p[0] - x, c]; };
+  const [l, cl] = go(flat(0)), [r, cr] = go(flat(1)), [n] = go(() => { }); ok('a flat front tyre pulls to its own side, the same left and right, and can be held', l < -.6 && l > -4 && abs(l + r) < .1 && abs(n) < .02, `${l.toFixed(2)} ${r.toFixed(2)} m in 3 s`); ok('the wheel stands askew against it', cl.askew * 57.3 < -.4 && abs(cl.askew + cr.askew) < .002, `${(cl.askew * 57.3).toFixed(1)} deg`);
+  ok('it stands lower on that corner', cl.wheels[0].sag > .04 && cl.wheels[0].sag < .07 && cl.wheels[1].sag < .001 && cl.roll > .02, `${(cl.wheels[0].sag * 1000).toFixed(0)} mm`);
+  const [bent] = go(D => { D.whole = false; D.wheel[0].toe = -.1; }); ok('a bent front wheel makes it run to one side, slowly', abs(bent) > 1 && abs(bent) < 6, `${bent.toFixed(2)} m in 3 s`);
+}
+{ // the worst there is still gets home
+  const D = Damage.make('coupe'); D.whole = false; for (const w of D.wheel) { w.air = 0; w.shred = 1; w.rim = 1; } D.wheel[0].toe = -.2; D.wheel[2].toe = -.2; D.wheel[0].back = .28; D.wheel[3].back = -.28; D.engine.dead = true; D.engine.power = 0; const c = drive(D, 20, hold), v = c.speed * MPH; ok('four bare rims, bent wheels, engine dead: it still limps on', v > 12 && v < 45, `${v.toFixed(0)} mph after 20 s`); ok('the engine is out, the electric motor drives', !c.run && c.dead);
+  const c2 = drive(null, 3, { brake: 1 }, WORLD(), c); ok('and it can stop', c2.speed < .5); const z = c.p[2]; drive(null, 4, (c, t) => ({ brake: t < .3 ? 0 : 1 }), WORLD(), c); ok('and back out', c.p[2] > z + 1, `${(c.p[2] - z).toFixed(1)} m`);
+  const E = Damage.make('coupe'); E.whole = false; E.engine.water = 0; let boil = 0; const h = drive(E, 240, (c, t) => { if (!boil && E.engine.heat >= .99) boil = t; return { gas: c.speed < 13 ? .5 : .15, steer: -c.yaw * 3 }; }); ok('without water it boils after one to four minutes in town', boil > 60 && boil < 240, `${boil.toFixed(0)} s`); void h;
+}
+{ // real collisions, through the car's own contacts
+  const crash = (o, at, mph, sec = 6, inp = {}) => { const W = WORLD(o), D = Damage.make('coupe'), c = new Car(WORLD()); c.D = D; c.reset(...at); drive(null, .7, { brake: 1 }, WORLD(), c); c.w = W; W.me = c; c.close = null; c.p[0] = at[0]; c.p[2] = at[1]; const f = c.fwd, v = mph / MPH; c.v = [f[0] * v, 0, f[2] * v]; Damage.clear(); drive(null, sec, inp, W, c); return c; }, WALL = [[-60, 0, 60, 0, 0]];
+  const w = crash({ seg: WALL }, [0, 3, 0], 30), d = deepest(w.D); ok('car.js into a wall at 30 mph: the whole nose, even', d > .33 && d < .5 && abs(w.D.wheel[0].back - w.D.wheel[1].back) < .02 && w.D.kind[0] === 1, d.toFixed(2)); const L = Damage.loose.filter(o => o.on); ok('what fell off lies still, on the road, on this side of the wall', L.length > 0 && L.every(o => o.rest && o.p[2] > 0 && o.p[1] > 0 && o.p[1] < .3), L.map(o => `${Damage.PARTS[o.part]} ${o.p.map(v => v.toFixed(1))}`).join('; '));
+  const q = crash({ post: [[.7, 0, .15, 2]] }, [0, 3, 0], 15); ok('into a pole with the right corner', q.D.strain[13] > .9 && q.D.strain[12] < .3 && q.D.kind[0] === 2);
+  const t = { type: 'sedan', x: 0, z: -4, yaw: 0, vx: 0, vz: 0 }, a = crash({ cars: [t] }, [0, 2.5, 0], 30); ok('into the back of a car at 30 mph: both are bent, neither as by a wall', deepest(a.D) > .1 && deepest(a.D) < .27 && deepest(t.dmg) > .1 && deepest(t.dmg) < .3 && t.dmg.part[1] > 0 && !t.dmg.part[0], `${deepest(a.D).toFixed(2)} and ${deepest(t.dmg).toFixed(2)} m`); ok('at the same height', abs(a.D.dents[1] - t.dmg.dents[1]) < .001);
+  const k = { type: 'boxtruck', x: 0, z: -6, yaw: 0, vx: 0, vz: 0 }, b = crash({ cars: [k] }, [0, 2.5, 0], 30); ok('a truck hardly cares', deepest(k.dmg) < .05 && deepest(b.D) > .25, `${deepest(b.D).toFixed(2)} against ${deepest(k.dmg).toFixed(2)} m`);
+  const s = crash({ seg: [[1.4, 60, 1.4, -200, 0]] }, [0, 10, -.05], 30, 4, { gas: .3, steer: -.1 }); let long = 0; for (let i = 0; i < 32; i++) long = max(long, abs(s.D.scrapes[i * 8 + 5] - s.D.scrapes[i * 8 + 2])); ok('along a wall: scraped, the mirror gone, no wheel broken, hardly bent', s.D.ns > 0 && s.D.part[11] === 3 && deepest(s.D) < .1 && s.D.wheel.every(w => w.air === 1), `scrapes up to ${long.toFixed(1)} m`);
+}
+{ // what lies on the road
+  const W = WORLD({ seg: [[-50, -60, 50, -60, 0]] }), out = {}; for (const mph of [15, 30, 45]) { Damage.clear(); const D = Damage.make('coupe'); Object.assign(D.at, { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: -mph / MPH, w: 0, set: true }); for (const i of [0, 10, 12, 16, 19]) D.strained(i, 1); for (let i = 0; i < 60 * 14; i++) Damage.move(1 / 60, W); const L = Damage.loose.filter(o => o.on); out[mph] = L.reduce((a, o) => a - o.p[2] - 1, 0) / L.length; if (!L.every(o => o.rest && abs(o.p[1]) < .5)) out.bad = 1; }
+  ok('parts fly on 2 to 7 m from 15 mph, 9 to 20 from 30, 18 to 40 from 45, and come to rest', !out.bad && out[15] > 2 && out[15] < 7 && out[30] > 9 && out[30] < 20 && out[45] > 18 && out[45] < 40, JSON.stringify(out, (k, v) => typeof v === 'number' ? +v.toFixed(1) : v));
+  Damage.clear(); let most = 0; for (let n = 0; n < 60; n++) { const D = Damage.make('sedan'); Object.assign(D.at, { x: n % 7, z: 0, vz: -20 * rnd(), vx: 5 * rnd(), set: true }); D.strained(n % 20, 1); Damage.move(1 / 60, W); most = max(most, Damage.loose.length); } ok('never more than 24', most <= 24, most); for (let i = 0; i < 60 * 30; i++) Damage.move(1 / 60, W);
+  const t0 = process.hrtime.bigint(); for (let i = 0; i < 6000; i++) Damage.move(1 / 60, W); const us = Number(process.hrtime.bigint() - t0) / 6e6; ok('24 of them at rest cost next to nothing', us < 20 && Damage.loose.every(o => o.rest && Number.isFinite(o.p[0])), `${us.toFixed(1)} us a picture`); ok('none behind the wall', Damage.loose.every(o => o.p[2] > -60.05));
+  Damage.clear(); const D = Damage.make('coupe'); Object.assign(D.at, { x: -.8, z: -25, yaw: 0, vx: 0, vz: 0, set: true }); D.strained(16, 1); for (let i = 0; i < 300; i++) Damage.move(1 / 60, W); const o = Damage.loose.find(o => o.on), z = o.p[2]; const c = drive(Damage.make('coupe'), 7, { gas: .3 }, W); ok('a plate on the road is run over and kicked on', c.p[2] < z - 3 && abs(o.p[2] - z) > .05 && o.on, `moved ${(z - o.p[2]).toFixed(2)} m, the car is ${(z - c.p[2]).toFixed(0)} m on`);
+}
+console.log(bad ? `${bad} BAD` : 'all ok: the damage'); process.exit(bad ? 1 : 0);
