@@ -597,7 +597,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     uniform vec3 material_diffuse; uniform sampler2D gd_noise; uniform sampler2D gd_road; uniform sampler2D gd_map; vec3 gN; float gG;
     vec2 gHash(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
     float gKind() { return floor(vVertexColor.a * 255.0 + 0.5); }
-    float gNear(float px) { return 1.0 - smoothstep(0.0060, 0.0240, px); } // how much of the finest grain a pixel of px metres can show: some twelve metres round the eye. Only there it is read`;
+    // how much of the finest grain a pixel of px metres can show: some twelve metres round the eye. Only there it is read
+    float gNear(float px) { return 1.0 - smoothstep(0.0060, 0.0240, px); }`;
   // gd_road, gd_map (walk): r brightness, gb slope, a shine (textures.js, pack)
   const ASPHALT = `
     vec3 asphalt(vec2 p, vec3 tone, vec4 uv, float al, float px, out vec4 c) { // c: sand and the holes between stones, for the paint as well
