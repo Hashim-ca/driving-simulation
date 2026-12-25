@@ -1453,7 +1453,7 @@ WHEELS = dict(      # openings and machined faces for one spoke, as (fraction of
     steel=dict(n=8, dish=.045, crown=0, holes=[[(.58, .22), (.82, .20), (.82, .80), (.58, .78)]], faces=[], far=[]))
 def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', tyre='matte'):
     """Large alloy, outside facing +x: a tyre whose wall bulges past the rim, a rim lip, a face with real openings and the brake behind them."""
-    m = Mesh(); hw = w / 2; n = (9, 16, 26)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
+    m = Mesh(); hw = w / 2; n = (9, 16, 32)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
     if q == 2:
         d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .040, r), (hw - .012, r - d * .14), (hw + .001, r - d * .46), (hw - .003, r - d * .78), (hw - .012, r * k)], n, [T2, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
         lathe(m, rim, [(hw - .012, r * k), (hw - .006, r * (k - .008)), (hw - .016, R)], n, [face, dim(face, .75)], smooth=40)
@@ -1472,7 +1472,7 @@ def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', t
                 g = Polygon(X).buffer(0).intersection(Polygon(circle((0, 0), R * .70, n)))
                 if not g.is_empty and g.geom_type == 'Polygon' and g.area > 2e-4: cal = q == 2 and math.cos(a + H[0][1] * p - 1.9) > .72; regs.append(Reg(np.array(g.exterior.coords)[:-1], rim if q < 1 else tyre, dim(GUN, .8) if cal else brk, depth=dp * (.75 if cal else 1), wall=shade))
         for F in z['faces'] if q else z['far']: regs.append(Reg(_pol([(R * e, a + t * p) for e, t in F]), rim, face))
-    if q: regs.append(Reg(circle((0, 0), R * .150, 12 if q == 2 else 7), rim, dim(base, 1.6) if not plain else dim(face, .6)))
+    if q: regs.append(Reg(circle((0, 0), R * .150, 14 if q == 2 else 7), rim, dim(face, .42) if not plain else dim(face, .6))); q == 2 and regs.append(Reg(circle((0, 0), R * .105, 14), rim, dim(face, .75)))
     if q == 2: [regs.append(Reg(circle(_pol([(R * .225, i * 2 * math.pi / 5 + .3)])[0], .008, 5), rim, INK)) for i in range(5)]
     patch(m, fn, regs, [], [], seg=.10 if q == 2 else .3, bseg=.02); return m
 def mmirror(m, b, f, h, q, s=(.19, .115, .105), col=PAINT, foot=PIANO):

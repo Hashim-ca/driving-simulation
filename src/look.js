@@ -223,7 +223,7 @@ const Look = {}; window.Look = Look;
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
-  Look.join = parts => Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
+  Look.join = parts => parts.length === 1 ? parts[0].mesh : Fade.join(parts, p => p.name === 'matte' || p.name === 'wheels' ? 51 : p.name === 'lamps' || p.name === 'brake' ? 26 : 0); // efficiency: done while joining
 
   // ---------- the mirror cube
   const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]]; // what goes right, up and into each side of a cube map
@@ -299,15 +299,45 @@ const Look = {}; window.Look = Look;
     const l = (Sim.TYPES[s.type] || 4.6) / 2, w = Math.min(1.25, Sim.halfW ? Sim.halfW(s.type) : .9), big = l > 3 || /van|shuttle/.test(s.type), y1 = (big ? 1.3 : .86) * k, y2 = (big ? 2.4 : 1.44) * k; C0 = Math.cos(s.yaw); S0 = Math.sin(s.yaw); for (let i = 0; i < 3; i++) CABIN[i] = DARK[i] + col[i] * .5;
     ring(X, Y, Z, w, .22 * k, -l, l, col, -.2, v); ring(X, Y, Z, w * .96, y1, -l * .97, l * .97, col, .5, v); ring(X, Y, Z, w * .9, y1, big ? -l * .9 : -l * .45, l * .8, DARK, .1, v); ring(X, Y, Z, w * .74, y2, big ? -l * .86 : -l * .12, l * .5, big ? col : CABIN, .8, v);
   }
+  // The nearest ones as the inside mirror shows them, when one stands right behind: a bonnet, sloping glass, lamps, a grille, a plate, wheels. The same points and the same program, only more of them.
+  // height of the whole, of the nose, of the foot of the windscreen; length of the bonnet and of the windscreen; how far before the end the roof stops
+  const FORM = { car: [1.43, .70, .95, 1.22, .82, .95], tall: [1.67, .90, 1.10, 1.02, .72, .25], short: [1.48, .74, 1.01, 1.02, .80, .40], truck: [1.78, .96, 1.18, 1.25, .66, 2.3], van: [2.35, .98, 1.20, .62, .85, .08], big: [3.05, 1.00, 1.24, .10, .30, .05] };
+  const FORMS = { sedan: 'car', oldsedan: 'car', cross: 'tall', suv: 'tall', boxy: 'tall', oldsuv: 'tall', robotaxi: 'tall', robovan: 'tall', shuttle: 'tall', hatch: 'short', oldhatch: 'short', oldestate: 'short', pickup: 'truck', oldpickup: 'truck', van: 'van', oldvan: 'van' };
+  const SKYLIT = [.085, .105, .130], COATS = [[.035, .045, .060], [.075, .072, .068], [.070, .030, .026]], FACE = [.150, .098, .072], SEAT = [.050, .050, .052], GLASS = [.030, .036, .042], RUBBER = [.012, .012, .013], GRILLE = [.018, .019, .020], CHROME = [.42, .43, .44], LAMP = [[1, .98, .94], [.40, .42, .44]], BOARD = [.62, .63, .62], SHADE = [.016, .016, .017], FINE = 4;
+  const formOf = s => FORMS[s.type] || (Sim.TYPES[s.type] > 6 ? 'big' : ''); // no form: a bicycle or a moped stays as it was
+  let FINEN = 0; // points of one such car, four to a face
+  function body(s, col, sx, sz, v) {
+    const [H, nose, foot, bonnet, screen, tail] = FORM[formOf(s)], l = Sim.TYPES[s.type] / 2, w = Math.min(1.25, Sim.halfW(s.type)) * .97, C = Math.cos(s.yaw), S = Math.sin(s.yaw), X = s.x + sx, Z = s.z + sz, old = /^old/.test(s.type), lit = s.flash > 0 || !old || s.col % 5 < 2;
+    const p = (x, y, z, n, c) => v(X + x * C + z * S, s.y + y, Z - x * S + z * C, n[0] * C + n[2] * S, n[1], -n[0] * S + n[2] * C, c), quad = (a, b, c, d, n, k) => { for (const q of [a, b, c, d]) p(q[0], q[1], q[2], n, k); };
+    const F = [0, 0, -1], UP = [0, 1, 0], slope = [0, .72, -.69], tip = [0, .97, -.24], z1 = -l + bonnet, z2 = z1 + screen, z3 = l - tail, r = w * .76, front = (x0, x1, y0, y1, out, c) => quad([x0, y0, -l - out], [x1, y0, -l - out], [x1, y1, -l - out + .03], [x0, y1, -l - out + .03], F, c);
+    quad([-w * .98, .03, -l + .1], [w * .98, .03, -l + .1], [w * .98, .03, l - .1], [-w * .98, .03, l - .1], UP, SHADE);
+    front(-w * .93, w * .93, .26, nose, 0, col); quad([-w * .93, nose, -l + .03], [w * .93, nose, -l + .03], [w * .97, foot, z1], [-w * .97, foot, z1], tip, col); quad([-w * .93, foot, z1], [w * .93, foot, z1], [r, H - .05, z2], [-r, H - .05, z2], slope, col);
+    // the windscreen, a breath of sky in its upper half, and whoever sits behind it
+    const lean = screen / (H - .05 - foot), pane = (x, y, out, c) => p(x, y, z1 + (y - foot) * lean - out, slope, c), wide = y => w * .86 + (r * .90 - w * .86) * (y - foot) / (H - foot), big = H > 2.9, y0 = foot + .03, y1 = big ? H - .55 : H - .11, on = (x, a, y, b, c) => { pane(x - a, y - b, .035, c); pane(x + a, y - b, .035, c); pane(x + a, y + b, .035, c); pane(x - a, y + b, .035, c); };
+    pane(-wide(y0), y0, .02, GLASS); pane(wide(y0), y0, .02, GLASS); pane(wide(y1), y1, .02, SKYLIT); pane(-wide(y1), y1, .02, SKYLIT); { const m = foot + (H - foot) * .42; const at = big ? -.72 : -.36, one = (y, a) => pane(at + Math.cos(a) * .082, y + Math.sin(a) * .115, .040, FACE), sit = (x, y, w0, w1, h, c) => { pane(x - w0, y, .035, c); pane(x + w0, y, .035, c); pane(x + w1, y + h, .035, c); pane(x - w1, y + h, .035, c); };
+      sit(at, m - .24, .23, .13, .21, COATS[s.col % 3]); for (const [a, b, c, d] of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]]) for (const k of [a, b, c, d]) one(m + .08, (k + .5) * Math.PI / 4); sit(-at, m - .14, .14, .10, .27, SEAT); // shoulders, a head, an empty seat
+      sit(0, big ? y0 : foot - .5, .03, .03, big ? y1 - y0 : .01, RUBBER); sit(0, big ? H - .47 : foot - .5, w * .62, w * .60, big ? .30 : .01, GRILLE); sit(-.05, big ? H - .40 : foot - .5, w * .42, w * .42, big ? .15 : .01, [.55, .27, .03]); } // a bus: the post in the middle of its windscreen, and the route above it (on a car these lie hidden in the bonnet)
+    quad([-r, H - .05, z2], [r, H - .05, z2], [r, H, (z2 + z3) / 2], [-r, H, (z2 + z3) / 2], [0, .99, -.1], col); quad([-r, H, (z2 + z3) / 2], [r, H, (z2 + z3) / 2], [r, H - .05, z3], [-r, H - .05, z3], [0, .99, .1], col);
+    quad([-r, H - .05, z3], [r, H - .05, z3], [w * .93, foot + .04, l - .04], [-w * .93, foot + .04, l - .04], [0, .7, .7], GLASS); quad([-w * .93, foot + .04, l - .04], [w * .93, foot + .04, l - .04], [w * .93, .30, l], [-w * .93, .30, l], [0, 0, 1], col);
+    for (const e of [-1, 1]) {
+      const N = [e, .05, 0], G = [e * .94, .34, 0], W = e * w; quad([W * .93, .26, -l], [W, .26, -l + .5], [W, foot * .5 + nose * .5, -l + .5], [W * .93, nose, -l + .03], [e * .8, 0, -.6], col); quad([W, .26, -l + .5], [W, .26, l - .1], [W * .98, foot + .04, l - .1], [W * .98, foot, z1], N, col); quad([W, .26, -l + .5], [W * .98, foot, z1], [W * .98, foot, z1], [W, foot * .5 + nose * .5, -l + .5], N, col);
+      quad([W * .97, foot, z1], [W * .97, foot + .04, l - .15], [e * r, H - .05, z3], [e * r, H - .05, z2], G, GLASS); for (const z of [-l + .84, l - .92]) { const R = Math.min(.48, .30 + H * .02), o = i => { const a = (i + .5) * Math.PI / 4; return [W * 1.006, .01 + R + R * Math.sin(a), z + R * Math.cos(a)]; }; quad(o(0), o(1), o(2), o(3), N, RUBBER); quad(o(0), o(3), o(4), o(7), N, RUBBER); quad(o(4), o(5), o(6), o(7), N, RUBBER); }
+      quad([W * .62, .01, -l + .62], [W * .95, .01, -l + .62], [W * .95, .34, -l + .62], [W * .62, .34, -l + .62], F, RUBBER); front(W * .58, W * .90, nose - .19, nose - .06, .012, LAMP[lit ? 0 : 1]); quad([W * 1.0, foot + .02, z1 + .26], [W * 1.20, foot + .04, z1 + .26], [W * 1.20, foot + .17, z1 + .28], [W * 1.0, foot + .16, z1 + .28], F, old ? RUBBER : col);
+    }
+    front(-w * .53, w * .53, nose - .20, nose - .07, .010, GRILLE); front(-w * .55, w * .55, nose - .225, nose - .205, .012, old ? CHROME : GRILLE); front(-w * .62, w * .62, .29, .41, .010, GRILLE); front(-.153, .153, .44, .592, .020, BOARD);
+  }
   // A parked car that was pushed away: out of the still picture (the player's car may stand where it stood: inside its shell the paint went black) and in with those that move. Back in its place, the other way round
   Look.gone = s => { const L = s.lk, c = L && L.at; if (!S || !c) return; if (!c.all) c.all = c.i; (c.out || (c.out = new Set()))[s.gone ? 'add' : 'delete'](L.k); const O = [...c.out]; c.i = O.length ? c.all.filter(i => !O.some(k => i >= k && i < k + SHELLN)) : c.all; S.x = 1e9; };
   const DYN = 20, near = []; let at = 0, still = 0; const lay = (x, y, z, a, b, c, col) => { const f = at * 5, k = at * 20; S.f[f] = x; S.f[f + 1] = y; S.f[f + 2] = z; S.b[k + 12] = a * 127; S.b[k + 13] = b * 127; S.b[k + 14] = c * 127; S.b[k + 15] = still; for (let q = 0; q < 3; q++) S.u[k + 16 + q] = Math.sqrt(col[q]) * 255; S.u[k + 19] = SHELL * 40; at++; };
   // the cars that drive nearby, where they will be `ahead` seconds from now; (vx, vz): how fast the player drives, metres a second. The paint moves what it sees in the cube against the
   // player's own motion, which is wrong for a car that keeps pace: it would shiver. So such a car is marked as if it stood far away, and one that stands still as what it is
-  function traffic(x, z, vx, vz, ahead) {
+  const best = [], used = Array(FINE).fill(false); // the few that get a finer body
+  function traffic(x, z, vx, vz, ahead, back) { // back: which way the inside mirror looks, if the picture is for it
     near.length = 0; for (const s of Sim.cars) if (s.type !== 'lrv' && near.length < DYN && Math.abs(s.x - x) + Math.abs(s.z - z) < 44) near.push(s); for (const s of Sim.gone || []) if (near.length < DYN && Math.abs(s.x - x) + Math.abs(s.z - z) < 44) near.push(s);
-    at = 0; for (const s of near) { if (!s.lkC || s.lkT !== s.type || s.lkN !== s.col) { s.lkC = S.colour(s); s.lkT = s.type; s.lkN = s.col; } const v = s.v || 0, sx = -Math.sin(s.yaw), sz = -Math.cos(s.yaw), go = v * ahead; still = -127 * Math.max(0, Math.min(1, v * (sx * vx + sz * vz) / Math.max(4, vx * vx + vz * vz))); shell(s.x + sx * go, s.y, s.z + sz * go, s, s.lkC, Math.min(1, (44 - Math.abs(s.x - x) - Math.abs(s.z - z)) / 6), lay); }
-    S.prim2.count = near.length * SHELLI.length; if (near.length) S.dvb.unlock();
+    best.length = 0; if (back) for (const s of near) { const dx = s.x - x, dz = s.z - z; if (!formOf(s) || dx * back[0] + dz * back[2] < 0) continue; s.lkD = dx * dx + dz * dz; let i = best.length; while (i > 0 && best[i - 1].lkD > s.lkD) i--; best.splice(i, 0, s); if (best.length > FINE) best.length = FINE; }
+    at = back ? FINE * FINEN : 0; let n = 0; for (const s of near) { if (!s.lkC || s.lkT !== s.type || s.lkN !== s.col) { s.lkC = S.colour(s); s.lkT = s.type; s.lkN = s.col; } const v = s.v || 0, sx = -Math.sin(s.yaw), sz = -Math.cos(s.yaw), go = v * ahead; still = -127 * Math.max(0, Math.min(1, v * (sx * vx + sz * vz) / Math.max(4, vx * vx + vz * vz))); const i = best.indexOf(s); if (i >= 0) { const was = at; at = i * FINEN; body(s, s.lkC, 0, 0, lay); at = was; continue; } n++; shell(s.x + sx * go, s.y, s.z + sz * go, s, s.lkC, Math.min(1, (44 - Math.abs(s.x - x) - Math.abs(s.z - z)) / 6), lay); }
+    if (back) for (let i = 0; i < FINE; i++) { if (i >= best.length && used[i]) S.f.fill(0, i * FINEN * 5, (i + 1) * FINEN * 5); used[i] = i < best.length; } // nobody there: all its points in one place
+    S.prim2.count = n * SHELLI.length + (back ? FINE * FINEN * 1.5 : 0); if (near.length || back) S.dvb.unlock();
   }
   // what each side can see from anywhere within STEP metres of here, six lists one after the other
   const sees = (F, c, x, y, z) => { for (let k = 0; k < 4; k++) { const e = F[k >> 1], g = k & 1 ? -1 : 1, X = F[2][0] + g * e[0], Y = F[2][1] + g * e[1], Z = F[2][2] + g * e[2]; if (X * (c.x - x) + Y * (c.y - y) + Z * (c.z - z) + Math.abs(X) * c.a + Math.abs(Y) * (c.b + 3) + Math.abs(Z) * c.c + (STEP + 2) * Math.hypot(X, Z) < 0) return false; } return true; };
@@ -337,13 +367,15 @@ const Look = {}; window.Look = Look;
   const BACK = Look.BACK = { x: .70, y: .30 }; // half its width and height, one metre behind the glass
   let rear = null;
   function mirrorBehind() { // made while loading
-    const map = Look.rear, pass = new pc.RenderPass(dev), data = new ArrayBuffer(DYN * SHELLN * 20);
-    const cars = { f: new Float32Array(data), b: new Int8Array(data), u: new Uint8Array(data), dvb: new pc.VertexBuffer(dev, S.dvb.format, DYN * SHELLN, { usage: pc.BUFFER_DYNAMIC, data }), prim2: { ...S.prim2, count: 0 } };
+    body({ type: 'sedan', x: 0, y: 0, z: 0, yaw: 0, col: 0 }, GLASS, 0, 0, () => { FINEN++; });
+    const map = Look.rear, pass = new pc.RenderPass(dev), many = FINE * FINEN + DYN * SHELLN, data = new ArrayBuffer(many * 20);
+    const I = new Uint16Array(FINE * FINEN * 1.5 + DYN * SHELLI.length); for (let i = 0; i < FINE * FINEN / 4; i++) [0, 1, 2, 0, 2, 3].forEach((k, q) => { I[i * 6 + q] = i * 4 + k; }); for (let i = 0; i < DYN; i++) SHELLI.forEach((k, q) => { I[FINE * FINEN * 1.5 + i * SHELLI.length + q] = FINE * FINEN + i * SHELLN + k; });
+    const cars = { f: new Float32Array(data), b: new Int8Array(data), u: new Uint8Array(data), dvb: new pc.VertexBuffer(dev, S.dvb.format, many, { usage: pc.BUFFER_DYNAMIC, data }), dib: new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, I.length, pc.BUFFER_STATIC, I), prim2: { ...S.prim2, count: 0 } };
     rear = { pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
     pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
     pass.execute = () => {
       set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
-      if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, S.dib); }
+      if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, cars.dib); }
       dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib);
     };
   }
@@ -351,7 +383,7 @@ const Look = {}; window.Look = Look;
     if (!rear) return;
     const { eye: e, s, t, r, cars, sides } = rear; for (let k = 0; k < 3; k++) { s[k] = m[k] / BACK.x; t[k] = m[4 + k] / BACK.y; r[k] = m[8 + k]; e[k] = m[12 + k] + m[4 + k] * 1.05 + r[k] * .9; }
     sides.length = 0; for (let i = 0; i < 6; i++) { const F = FACES[i][2]; if (!F[1] && F[0] * r[0] + F[2] * r[2] > .16) sides.push(i); } // the lists of what each side of the cube sees: one or two of them hold all that lies behind
-    const kept = { f: S.f, b: S.b, u: S.u, dvb: S.dvb, prim2: S.prim2 }; Object.assign(S, cars); traffic(e[0], e[2], 0, 0, 0); Object.assign(S, kept);
+    const kept = { f: S.f, b: S.b, u: S.u, dvb: S.dvb, dib: S.dib, prim2: S.prim2 }; Object.assign(S, cars); traffic(e[0], e[2], 0, 0, 0, r); Object.assign(S, kept);
     rear.pass.render();
   };
 
