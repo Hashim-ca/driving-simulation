@@ -51,7 +51,7 @@
 // Only the name Car leaves this file: the scripts of the page share one room for their names, and MAP, for one, is taken.
 var Car = (() => {
 // Scratch space for one step, so that 120 steps a second leave no garbage behind.
-const HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .359, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.16, HIGH = .46, LEAN = .72, TRACK = 1.606, DRAG = .528, DOWN = .95, AHEAD = .43, LOCK = .30, GRASS = .62, HOLD = [1, 5, .8], TURN = 5.5, THRIFT = 1, DAB = 8, KEEN = .03, PLOW = [.70, .22, 10.5, 5, .62], TAIL = [.30, .17], SUS = [41000, 66000, 2000, 3100, 3300, 5200, 16500, 6200], GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
+const RECESS = [0, 0], MIR = [0, 0, 0, 0], HF = [0, 0, 0], RU = [0, 0, 0], RC = [0, 0, 0], RD = [0, 0, 0], RB = [0, 0, 0], RS = [0, 0, 0], BELLY = [-2.38, -.77, .57, 1.88], AFT = .2585, FZ = -1.519, RZ = .931, WB = 2.45, ROLL = .359, AID = .18, LOOSE = .50, KICK = 5, LONG = 1.16, HIGH = .46, LEAN = .72, TRACK = 1.606, DRAG = .528, DOWN = .95, AHEAD = .43, LOCK = .30, GRASS = .62, HOLD = [1, 5, .8], TURN = 5.5, THRIFT = 1, DAB = 8, KEEN = .03, PLOW = [.70, .22, 10.5, 5, .62], TAIL = [.30, .17], SUS = [41000, 66000, 2000, 3100, 3300, 5200, 16500, 6200], GEARS = [4.89, 3.17, 2.15, 1.56, 1.18, .94, .76, .61], FINAL = 3.02,
   TQ = [[600, 220], [1000, 285], [1500, 350], [2000, 570], [5500, 570], [6500, 525], [7500, 440], [7600, 0]], readoff = (T, n) => { let i = 1; while (i < T.length - 1 && T[i][0] < n) i++; const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (n - a[0]) / (b[0] - a[0]))); }, torque = n => readoff(TQ, n),
   emotor = n => Math.min(150, 40000 * 9.549 / Math.max(n, 1)), BREATH = .52, /* what the engine gives without boost */ MAP = 1.65, UP = [[0, 1950], [.25, 2150], [.5, 3400], [.7, 4900], [.85, 6200], [.96, 7000], [1, 7300]], LOW = [[0, 1120], [.2, 1180], [.35, 1420], [.5, 1800], [.7, 2600], [.85, 3700], [1, 4700]], G = { fx: .5, fz: .5, R: .5, hx: .5, hz: .5, X: .5, Z: .5, ax: .5, az: .5, ar: .5, n: 0, best: [9.5, 9.5, 9.5, 9.5], late: [], nl: 0, C: [], who: null, what: 0 };
 const WHAT = ['wall', 'glass', 'pole', 'tree', 'rail', 'car', 'van', 'truck', 'train', 'kerb', 'edge'], SIDE = ['front', 'rear', 'left', 'right'], VAN = /^(van|robovan|shuttle|cart)$/, TRUCK = /^(bus|coach|boxtruck|garbage|stepvan|foodtruck)$/, SMALL = /^(moped|cyclist|ebike|scooter|cargobike)/, MASS = [0, 0, 0, 0, 0, 1850, 2400, 9000, 0], RUB = [.34, .22, .55, .60, .30, .26, .26, .28, .28, .3, .1]; // mass of what is struck (0 = does not move); friction of paint and plastic on it (a pole or a trunk bites into the bumper)
@@ -69,8 +69,8 @@ class Car {
     this.S = { mw: 42, kt: 240000, ct: 700, stop: 170000, travel: .080, droop: -.09 };
     for (const w of this.wheels) { const f = w.front, load = this.m * this.g / 2 * (f ? RZ : -FZ) / WB; w.k = SUS[f ? 0 : 1]; w.bump = SUS[f ? 2 : 3]; w.reb = SUS[f ? 4 : 5]; w.arb = SUS[f ? 6 : 7]; w.mu = f ? 1.235 : 1.207; w.n0 = f ? 4300 : 6000; w.best = f ? .112 : .104; w.len = f ? .32 : .36; w.rest = w.r - this.ride; w.pre = load / w.k; w.flat = load / this.S.kt; }
     this.time = 0; this.man = this.ask = 0; this.pulled = false; this.vivid = this.vividly = 0; this.psm = 1; /* 0: stability control does not brake a nose that runs wide, for tests on the skidpad */ this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.shove = [0, 0, 0];
-    this.D = null; this.sick = false; this.crab = this.askew = this.shake = this.tick = this.beats = this.misfires = 0; this.vim = 1; this.dead = false; this.wind = 1; this.press_ = 1; this.how = { speed: 0, load: 0, hop: 0 }; this.C = { a: null, b: null, A: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, B: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, x: 0, z: 0, nx: 0, nz: 1, v: 0, energy: 0, sx: 0, sz: 0, what: '', lo: -9, hi: 9 };
-    this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, vx: .1, vz: .1, ran: .1, since: 0, sum: .1, rec: null })); // things the car is in touch with
+    this.D = null; this.mir = 0; this.sick = false; this.crab = this.askew = this.shake = this.tick = this.beats = this.misfires = 0; this.vim = 1; this.dead = false; this.wind = 1; this.press_ = 1; this.how = { speed: 0, load: 0, hop: 0 }; this.C = { a: null, b: null, A: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, B: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, x: 0, z: 0, nx: 0, nz: 1, v: 0, energy: 0, sx: 0, sz: 0, what: '', lo: -9, hi: 9 };
+    this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, vx: .1, vz: .1, ran: .1, give: 0, trav: 0, in: 0, sum: .1, rec: null })); // things the car is in touch with
     this.released = false; this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {
@@ -239,6 +239,8 @@ class Car {
     const vx = g.vx - (this.v[0] + this.o[1] * g.rz), vz = g.vz - (this.v[2] - this.o[1] * g.rx), vn = vx * g.nx + vz * g.nz; C.sx = vx - vn * g.nx; C.sz = vz - vn * g.nz; return M;
   }
 
+  room(D, X, wx, wz, nx, nz) { const c = Math.cos(X.yaw), n = Math.sin(X.yaw), x = wx - X.x, z = wz - X.z; return D.left(x * c - z * n, x * n + z * c, nx * c - nz * n, nx * n + nz * c); } // how far it still has to fold there
+
   // Pedals to motor force and brake force. Lifting off slows the car on the motor (about 0.17 g) down to a held stop.
   pedals(inp, sp, as, dt) {
     const gas = (inp.gas || 0) * (1 - this.plow), brake = inp.brake || 0; if (!brake) this.released = as < 1.5; /* a brake that brought the car to a stop holds it there, as at a light; reverse is the brake pressed anew at a stand */
@@ -329,7 +331,10 @@ class Car {
     const c = G.C[G.n] || (G.C[G.n] = { rx: .5, rz: .5, nx: .5, nz: .5, nu: .5, nw: .5, dep: .5, vx: .5, vz: .5, vn: .5, go: .5, j: .5, k: .5, who: null, what: 0, g: null }); G.n++; c.rx = rx; c.rz = rz; c.nx = nx; c.nz = nz; c.nu = nu; c.nw = nw; c.dep = dep; c.vx = vx; c.vz = vz; c.vn = vn; c.go = 0; c.j = 0; c.k = 0; c.who = who; c.what = what; c.g = null;
   }
   point(px, pz, pr, vx, vz, soft) { // a round thing against the box
-    const { fx, fz, R, hx, hz, X, Z } = G, dx = px - X, dz = pz - Z, u = -fz * dx + fx * dz, w = fx * dx + fz * dz, cu = Math.max(-hx, Math.min(hx, u)), cw = Math.max(-hz, Math.min(hz, w)), du = cu - u, dw = cw - w, d = Math.hypot(du, dw); if (d >= R + pr) return;
+    const { fx, fz, R, hx, hz, X, Z } = G, dx = px - X, dz = pz - Z; let u = -fz * dx + fx * dz, w = fx * dx + fz * dz; if (Math.abs(u) > hx + R + pr || Math.abs(w) > hz + R + pr) return;
+    if (this.D && this.D.bent) { const O = this.D.recess(u, -w, RECESS); u -= O[0]; w += O[1]; }
+    if (G.who && G.who.dmg && G.who.dmg.bent) { const a = Math.max(-hx, Math.min(hx, u)) - u, b = Math.max(-hz, Math.min(hz, w)) - w, l = Math.hypot(a, b) || 1, O = this.theirs(G.who, u + a / l * pr, w + b / l * pr); u += O[0]; w += O[1]; }
+    const cu = Math.max(-hx, Math.min(hx, u)), cw = Math.max(-hz, Math.min(hz, w)), du = cu - u, dw = cw - w, d = Math.hypot(du, dw); if (d >= R + pr) return;
     if (d < 1e-4) { const a = hx - Math.abs(u), b = hz - Math.abs(w); if (a < b) this.touch(u, w, -Math.sign(u || 1), 0, Math.min(.3, a + R + pr), vx, vz, G.who, G.what); else this.touch(u, w, 0, -Math.sign(w || 1), Math.min(.3, b + R + pr), vx, vz, G.who, G.what); return; }
     const c = Math.abs(u) > hx && Math.abs(w) > hz ? (u > 0 ? 1 : 0) + (w > 0 ? 2 : 0) : -1; if (!soft || c < 0) return this.touch(cu, cw, du / d, dw / d, R + pr - d, vx, vz, G.who, G.what);
     const l = G.late[G.nl] || (G.late[G.nl] = { c: 0, d: .5, u: .5, w: .5, nu: .5, nw: .5, dep: .5, vx: .5, vz: .5, who: null, what: 0 }); G.nl++; l.c = c; l.d = d; l.u = cu; l.w = cw; l.nu = du / d; l.nw = dw / d; l.dep = R + pr - d; l.vx = vx; l.vz = vz; l.who = G.who; l.what = G.what;
@@ -337,15 +342,27 @@ class Car {
   line(a, b, c, d, pr, vx, vz, ends) { // the box's corners against a line, then the line's ends against the box
     const { fx, fz, R, hx, hz, X, Z, best } = G, x1 = a - X, z1 = b - Z, x2 = c - X, z2 = d - Z; if (Math.min(x1, x2) > 3.4 + pr || Math.max(x1, x2) < -3.4 - pr || Math.min(z1, z2) > 3.4 + pr || Math.max(z1, z2) < -3.4 - pr) return;
     const u1 = -fz * x1 + fx * z1, w1 = fx * x1 + fz * z1, eu = -fz * (x2 - x1) + fx * (z2 - z1), ew = fx * (x2 - x1) + fz * (z2 - z1), ee = eu * eu + ew * ew; if (ee < 1e-6) return;
-    for (let i = 0; i < 4; i++) { const u = i & 1 ? hx : -hx, w = i & 2 ? hz : -hz, t = ((u - u1) * eu + (w - w1) * ew) / ee; if (t < 0 || t > 1) continue; const du = u - u1 - eu * t, dw = w - w1 - ew * t, q = Math.hypot(du, dw); if (q < best[i]) best[i] = q; if (q < R + pr && q > 1e-5) this.touch(u, w, du / q, dw / q, R + pr - q, vx, vz, G.who, G.what); }
+    const mine = this.D && this.D.bent, other = G.who && G.who.dmg && G.who.dmg.bent;
+    for (let i = 0; i < 4; i++) { let u = i & 1 ? hx : -hx, w = i & 2 ? hz : -hz; if (mine) { const O = this.D.recess(u + Math.sign(u) * R * .7, -w - Math.sign(w) * R * .7, RECESS); u += O[0]; w -= O[1]; }
+      const t = ((u - u1) * eu + (w - w1) * ew) / ee; if (t < 0 || t > 1) continue; let du = u - u1 - eu * t, dw = w - w1 - ew * t; if (other) { const l = Math.hypot(du, dw) || 1, O = this.theirs(G.who, u1 + eu * t + du / l * pr, w1 + ew * t + dw / l * pr); du -= O[0]; dw -= O[1]; } const q = Math.hypot(du, dw); if (q < best[i]) best[i] = q; if (q < R + pr && q > 1e-5) this.touch(u, w, du / q, dw / q, R + pr - q, vx, vz, G.who, G.what); }
     if (ends) { this.point(a, b, pr, vx, vz, true); this.point(c, d, pr, vx, vz, true); }
+  }
+
+  // one of our mirrors meets something; if it is a car, its own mirror may be there too, and else its side gets a mark
+  mirror(k, who, what) {
+    const v = this.v, w = who && who.vx !== undefined ? Math.hypot(v[0] - who.vx, v[2] - who.vz) : Math.hypot(v[0], v[2]); if (w < .5 || who && SMALL.test(who.type)) return; this.mir = this.time + .3; this.D.mirror(k, w, what); if (!who || who.type === 'lrv' || typeof Damage === 'undefined') return;
+    const o = Damage.of(who), c = Math.cos(who.yaw), n = Math.sin(who.yaw), dx = MIR[k * 2] - who.x, dz = MIR[k * 2 + 1] - who.z, x = dx * c - dz * n, z = dx * n + dz * c, s = o.shape; if (Math.abs(z + s.l * .3) < .45) o.mirror(x > 0 ? 1 : 0, w); else if (s.roof > 1.1) { o.whole = false; o.scratch(x > 0 ? s.w : -s.w, .98, z, x > 0 ? s.w : -s.w, .98, Math.max(-s.l, Math.min(s.l, z + (Math.cos(this.yaw - who.yaw) > 0 ? -1 : 1) * Math.min(1.5, w * .12))), .05, .45, this.tint); o.n++; }
+  }
+  // how far the other one is pushed in where it faces the place u, w of ours; in our frame
+  theirs(s, u, w) {
+    const { fx, fz, X, Z } = G, x = X - fz * u + fx * w - s.x, z = Z + fx * u + fz * w - s.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw), O = s.dmg.recess(x * c - z * n, x * n + z * c, RECESS), a = O[0] * c + O[1] * n, b = -O[0] * n + O[1] * c; O[0] = -fz * a + fx * b; O[1] = fx * a + fz * b; return O;
   }
 
   // a wheel goes over a kerb: a small push back at that corner, and the rim is tugged round with it
   kerb(w, up, x, y, z, nx, nz, vx, vz, rx, ry, rz) {
     const l = Math.hypot(nx, nz); if (l < .02 || this.time - (w.kerbed || -9) < .2) return; nx /= l; nz /= l; const vn = Math.abs(vx * nx + vz * nz), v = up ? vn : vn * .4; if (v < .5) return; w.kerbed = this.time;
     const dv = up ? Math.min(.35, .03 * vn) : 0; if (up) { const j = this.m * dv; this.imp(nx * j, 0, nz * j, rx, ry, rz); if (w.front) this.pull_(-Math.sign(w.x), vn / 12); }
-    if (this.D) { const high = Math.abs(this.gh(x + nx * .55, z + nz * .55) - this.gh(x - nx * .55, z - nz * .55)), k = Math.max(0, Math.min(1, (high - .02) / .10)), s = Math.abs(vz * nx - vx * nz); this.D.kerb(this.wheels.indexOf(w), v * k, k > .8 && s > 4 && vn < .35 * s ? s : 0); } // a dropped kerb is no blow
+    if (this.D) { const high = Math.abs(this.gh(x + nx * .55, z + nz * .55) - this.gh(x - nx * .55, z - nz * .55)), k = Math.max(0, Math.min(1, (high - .02) / .10)), s = Math.abs(vz * nx - vx * nz); this.D.kerb(this.wheels.indexOf(w), up ? (v + .15 * s) * k : v * k, k > .8 && s > 4 && vn < .35 * s ? s : 0); } // a dropped kerb is no blow
     this.note(WHAT[9], null, x, y, z, nx, nz, v, dv, Math.abs(vz * nx - vx * nz), w.x < 0 ? 'left' : 'right').on = false;
   }
 
@@ -363,22 +380,22 @@ class Car {
     const { fx, fz } = G, C = G.C, m = this.m, I = this.I[1], M = this.meet; for (const g of M) if (g.on) { g.age += dt; g.max = 0; g.sum = 0; }
     for (let q = 0; q < NC; q++) {
       const c = C[q]; let g = null, free = null; for (const h of M) { if (h.on) { if (h.who === c.who && h.nx * c.nx + h.nz * c.nz > .7) { g = h; break; } } else if (!free) free = h; }
-      if (!g) { g = free; if (!g) { g = M[0]; for (const h of M) if (h.seen > g.seen) g = h; } g.on = true; g.who = c.who; g.what = c.what; g.age = 0; g.phase = g.turn = 0; g.vin = 0; g.back = 0; g.max = 0; g.sum = 0; g.rec = null; g.deep = .03; g.nx = c.nx; g.nz = c.nz; }
+      if (!g) { g = free; if (!g) { g = M[0]; for (const h of M) if (h.seen > g.seen) g = h; } g.on = true; g.who = c.who; g.what = c.what; g.age = 0; g.phase = g.turn = 0; g.give = g.trav = 0; g.vin = 0; g.back = 0; g.max = 0; g.sum = 0; g.rec = null; g.deep = .03; g.nx = c.nx; g.nz = c.nz; }
       g.seen = 0; c.g = g; if (-c.vn >= g.max) { g.max = -c.vn; g.rx = c.rx; g.rz = c.rz; g.nx = c.nx; g.nz = c.nz; g.nu = c.nu; g.nw = c.nw; g.vx = c.vx; g.vz = c.vz; g.what = c.what; }
     }
     for (const g of M) {
       if (!g.on) continue; if (g.seen > .15) { g.on = false; if (g.rec) g.rec.on = false; g.rec = g.who = null; continue; } if (g.seen > 0) { g.seen += dt; continue; } g.seen = 1e-9;
       const fresh = g.age === 0, again = !fresh && g.max > .35 && (g.phase ? g.max > g.back + .3 : g.max > g.vin * 1.15 + .2);
-      if (!fresh && !again) continue; const v = g.max; g.vin = Math.max(v, .05); g.phase = g.turn = 0; g.deep = Math.min(.075, .028 + .012 * v); g.back = v < .15 ? 0 : v * (.08 + .26 * Math.exp(-v / 3.5));
+      if (!fresh && !again) continue; const v = g.max; g.vin = Math.max(v, .05); g.phase = g.turn = 0; g.give = g.trav = 0; g.deep = Math.min(.075, .028 + .012 * v); g.back = v < .15 ? 0 : v * (.08 + .26 * Math.exp(-v / 3.5));
       if (v < .12 || again && g.rec && g.age < .05) continue; // too light to tell of, or the second corner of the same blow
       const rn = g.rz * g.nx - g.rx * g.nz, own = 1 / (1 / m + rn * rn / I), small = g.who && SMALL.test(g.who.type), W = small || !g.who ? 0 : this.w.mass && this.w.mass(g.who.type) || MASS[g.what], e = g.back / v, arm = W ? (this.p[2] + g.rz - g.who.z) * g.nx - (this.p[0] + g.rx - g.who.x) * g.nz : 0, T = W ? 1 / (1 / W + arm * arm / (W * ((g.who.len || (this.w.long && this.w.long(g.who.type)) || 4.7) ** 2 * .083 + .3))) : 0 /* struck at a corner it turns away, and so weighs less */, me = W ? own * T / (own + T) : own, dv = (1 + e) * v * me / m, wx = this.p[0] + g.rx, wz = this.p[2] + g.rz, sx = this.v[0] + this.o[1] * g.rz, sz = this.v[2] - this.o[1] * g.rx;
       if (g.rec) g.rec.on = false; g.age = 0; g.ran = 0; if (g.what === 0 && this.w.glass && this.w.glass(wx, wz)) g.what = 1;
       g.rec = this.note(WHAT[g.what], g.who, wx, this.p[1] - this.ride + .5, wz, g.nx, g.nz, v, dv, Math.abs(sz * g.nx - sx * g.nz), Math.abs(g.nw) > Math.abs(g.nu) ? g.nw < 0 ? 'front' : 'rear' : g.nu > 0 ? 'left' : 'right');
-      if (this.D) { const L = this.meet_(g, wx, wz), C = this.C, s = small ? (this.w.mass && this.w.mass(g.who.type) || 100) : 0; if (L) { C.v = v; C.energy = .5 * me * v * v * (1 - e * e) * (small ? s / (s + own) : 1); L.clash(C); } } // before the speeds change: what flies off keeps the speed it had
+      if (this.D) { const L = this.meet_(g, wx, wz), C = this.C, s = small ? (this.w.mass && this.w.mass(g.who.type) || 100) : 0; if (L) { C.v = v; C.energy = .5 * me * v * v * (1 - e * e) * (small ? s / (s + own) : 1); L.clash(C); g.give = Math.min(1.2, this.room(C.a, C.A, wx, wz, g.nx, g.nz) + (C.b ? this.room(C.b, C.B, wx, wz, -g.nx, -g.nz) : 0)); } } // before the speeds change: what flies off keeps the speed it had
       this.jar = Math.max(this.jar, Math.min(1, (dv - .3) / 2.5)); if (g.nw < -.3) this.pull_(-(g.rz * -fx - g.rx * -fz) / .9, dv / 4); if (g.nw * this.gear < -.3) this.bump = this.time; if (g.nw < -.3 && this.gear > 0 && dv > 1) this.smash = this.time;
       if (g.who && this.w.struck) { const q = g.who, ax = q.vx, az = q.vz; this.w.struck(q, W ? (1 + e) * v * me / W : 0, g.nx, g.nz, wx, wz); if (W && q.vx !== undefined && ax !== undefined) for (let i = 0; i < NC; i++) if (C[i].g === g) { C[i].vx += q.vx - ax; C[i].vz += q.vz - az; } }
     }
-    for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; c.go = g.vin < .05 ? 0 : g.phase === 0 ? -g.vin * Math.sqrt(Math.max(0, 1 - c.dep / g.deep)) : g.phase === 1 ? g.back : 0; }
+    for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; c.go = g.vin < .05 ? 0 : g.phase === 0 ? -g.vin * Math.sqrt(Math.max(0, 1 - (c.dep + g.trav) / (g.deep + g.give))) : g.phase === 1 ? g.back : 0; }
   }
 
   // The body outline (a box with rounded corners) against walls, posts and other vehicles.
@@ -390,10 +407,11 @@ class Car {
     G.hx = this.half[0] - G.R - .07 * this.slim; G.hz = this.half[1] - G.R - .07 * this.slim; G.X = X; G.Z = Z; G.best.fill(9); G.nl = 0; G.n = 0; this.hit *= .9;
     // walls and posts do not move, so the ones close by are only looked up again after the car has moved a metre
     let N = this.close; if (!N || Math.hypot(X - N.x, Z - N.z) > 1) { const S = new Set(), T = new Set(), q = 4.6; if (W.near) W.near(X, Z, s => { if (Math.min(s[0], s[2]) < X + q && Math.max(s[0], s[2]) > X - q && Math.min(s[1], s[3]) < Z + q && Math.max(s[1], s[3]) > Z - q) S.add(s); }); if (W.nearPosts) W.nearPosts(X, Z, s => { if (Math.abs(s[0] - X) < q + s[2] && Math.abs(s[1] - Z) < q + s[2]) T.add(s); }); N = this.close = { x: X, z: Z, seg: [...S], post: [...T] }; }
-    G.who = null; for (const s of N.seg) { G.what = s[4] || 0; this.line(s[0], s[1], s[2], s[3], 0, 0, 0, true); }
-    for (const s of N.post) { G.what = s[3] === undefined ? 2 : s[3]; this.point(s[0], s[1], s[2], 0, 0, false); }
+    const my = this.D && Math.hypot(v[0], v[2]) > .5 && this.time > this.mir ? this.D : null; if (my) for (let k = 0; k < 2; k++) { const u = k ? 1.02 : -1.02, w = .68; MIR[k * 2] = X - fz * u + fx * w; MIR[k * 2 + 1] = Z + fx * u + fz * w; } // where the mirrors stand out
+    G.who = null; for (const s of N.seg) { G.what = s[4] || 0; if (my) for (let k = 0; k < 2; k++) { const u = k ? .9 : -.9, ax = X - fz * u + fx * .68, az = Z + fx * u + fz * .68, mx = MIR[k * 2], mz = MIR[k * 2 + 1]; if (side(s[0], s[1], s[2], s[3], ax, az) * side(s[0], s[1], s[2], s[3], mx, mz) < 0 && side(ax, az, mx, mz, s[0], s[1]) * side(ax, az, mx, mz, s[2], s[3]) < 0) this.mirror(k, null, 'wall'); } this.line(s[0], s[1], s[2], s[3], 0, 0, 0, true); }
+    for (const s of N.post) { G.what = s[3] === undefined ? 2 : s[3]; if (my) for (let k = 0; k < 2; k++) if (Math.hypot(s[0] - MIR[k * 2], s[1] - MIR[k * 2 + 1]) < s[2] + .05) this.mirror(k, null, WHAT[G.what]); this.point(s[0], s[1], s[2], 0, 0, false); }
     // other vehicles come as rows of circles: neighbours in a row are joined, so the side is flat to slide along
-    if (W.others) { G.ar = -1; W.others(X, Z, this.circle || (this.circle = (x, z, r, vx = 0, vz = 0, who = null) => { if (who !== G.who || G.ar < 0) { G.who = who; const t = who ? who.type : ''; G.what = t === 'lrv' ? 8 : TRUCK.test(t) ? 7 : VAN.test(t) ? 6 : SMALL.test(t) ? 2 : 5; } this.point(x, z, r, vx, vz, false); if (G.ar === r && Math.hypot(x - G.ax, z - G.az) < 2 * r + .3) this.line(G.ax, G.az, x, z, r, vx, vz, false); G.ax = x; G.az = z; G.ar = r; })); }
+    if (W.others) { G.ar = -1; W.others(X, Z, this.circle || (this.circle = (x, z, r, vx = 0, vz = 0, who = null) => { if (who !== G.who || G.ar < 0) { G.who = who; const t = who ? who.type : ''; G.what = t === 'lrv' ? 8 : TRUCK.test(t) ? 7 : VAN.test(t) ? 6 : SMALL.test(t) ? 2 : 5; } if (this.D && this.time > this.mir) for (let k = 0; k < 2; k++) if (who && Math.hypot(x - MIR[k * 2], z - MIR[k * 2 + 1]) < r + .03) this.mirror(k, who, WHAT[G.what]); this.point(x, z, r, vx, vz, false); if (G.ar === r && Math.hypot(x - G.ax, z - G.az) < 2 * r + .3) this.line(G.ax, G.az, x, z, r, vx, vz, false); G.ax = x; G.az = z; G.ar = r; })); }
     for (let i = 0; i < G.nl; i++) { const q = G.late[i]; if (G.best[q.c] > q.d + .02) this.touch(q.u, q.w, q.nu, q.nw, q.dep, q.vx, q.vz, q.who, q.what); } // skip joints of a wall that the corner is already sliding along
     const C = G.C, NC = G.n; this.meetings(NC, dt); let rub = 0, ram = false; const ease = (1 - this.slim) * (1 - .75 * Math.max(0, 1 - Math.hypot(v[0], v[2]) / 3) * Math.min(1, Math.abs(this.motor) / 2500)); /* getting away again: whoever is on the gas at a crawl does not stay stuck to a wall by friction */
     if (NC) {
@@ -406,8 +424,8 @@ class Car {
       }
       let blow = false; for (let q = 0; q < NC; q++) if (C[q].g.phase < 2 && C[q].g.vin > .12) blow = true;
       const pl = Math.hypot(px, pz), pk = pl > .35 ? .35 / pl : 1; this.p[0] += px * pk; this.p[2] += pz * pk;
-      for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; g.sum += c.j / m / dt; if (c.nw * this.gear < -.93 && c.j > 0 && Math.abs(this.sn) < .5 && !(c.who && this.w.leant && c.who.type !== 'lrv')) ram = true; if (g.phase === 0) { const u = (v[0] + o[1] * c.rz - c.vx) * c.nx + (v[2] - o[1] * c.rx - c.vz) * c.nz; if (u > -.03 || c.dep >= g.deep) g.turn = 1; } else if (g.phase === 1 && g.age > .03) g.turn = 2; }
-      for (const g of this.meet) if (g.on && g.turn > g.phase) g.phase = g.turn; // after all its contacts have been asked
+      for (let q = 0; q < NC; q++) { const c = C[q], g = c.g; g.sum += c.j / m / dt; if (c.nw * this.gear < -.93 && c.j > 0 && Math.abs(this.sn) < .5 && !(c.who && this.w.leant && c.who.type !== 'lrv')) ram = true; if (g.phase === 0) { const u = (v[0] + o[1] * c.rz - c.vx) * c.nx + (v[2] - o[1] * c.rx - c.vz) * c.nz; if (g.give && u < 0) g.in = Math.max(g.in, -u * dt); if (u > -.03 || c.dep + g.trav >= g.deep + g.give) g.turn = 1; } else if (g.phase === 1 && g.age > .03) g.turn = 2; }
+      for (const g of this.meet) { if (g.on && g.give && g.phase === 0) { const f = g.turn ? 1 : Math.min(1, g.in / Math.max(1e-4, g.give - g.trav)); g.trav += g.in; g.in = 0; if (this.D) this.D.give(f); if (g.who && g.who.dmg) g.who.dmg.give(f); } if (g.on && g.turn > g.phase) g.phase = g.turn; } // after all its contacts have been asked
       const dx = v[0] - v0, dz = v[2] - v1, ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx; if (blow) { this.shove[0] += right; this.shove[1] += ahead; this.shove[2] += o[1] - o1; }
       // The blow comes low, the weight wants to go on: the nose dips when it is stopped, the roof leans towards what the side runs into. After that it swings out on its own springs.
       // The first metre per second counts most: a parking tap nods by half a degree, 30 mph by four
