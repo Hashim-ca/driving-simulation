@@ -339,7 +339,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       }
     };
     const byte = v => v > 1 ? 255 : v * 255 + .5 | 0;
-    net(24, .20, 0, 1, (o, a, b, k) => { d[o] = byte(a / .012); d[o + 2] = byte(chance(k, 3, 9)); d[o + 3] = byte(b / .012); }); net(7, .22, .34, 21, (o, a) => { d[o + 1] = byte(a / .045); });
+    net(24, .20, 0, 1, (o, a, b, k) => { d[o] = byte(a / .012); d[o + 2] = byte(chance(k, 3, 9)); d[o + 3] = byte(b / .012); }); net(7, .22, .50, 21, (o, a) => { d[o + 1] = byte(a / .045); });
     return upload(d, N, N, { name: 'cracks', linear: 1, aniso: 8 });
   };
   // sidewalk: 4 x 4 flags of 3 feet. 0-9 plain, each with its own broom strokes and stains; 10 cracked across, 11 a corner gone and filled, 12 stones laid bare, 13 the paver's stamp, 14 stained by rust, 15 patched
