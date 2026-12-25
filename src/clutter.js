@@ -1,7 +1,7 @@
 // Clutter: the things that stand about in a lived-in street, and where. Never alone and never by dice only: three to five things that together say what happened here.
 // A kitchen's back door has its carts, its oil tank and the mop bucket; a warehouse its pallets; somebody who moved out left a sofa with a sign on it.
 //
-//   Clutter.build(d, kit)   generator, after street.js, life.js, art.js and ads.js: finds the places and writes them into City.stands, with a post for whoever walks there
+//   Clutter.build(d, kit)   generator, after Walls.gather, when every wall, tree and post stands: finds the places and writes them into City.stands, with a post for whoever walks there
 //   Clutter.spots           [x, z, out x, out z, what, width] of every group, for lived.js, which lays the grease and the splinters under it
 //
 // The models are shown by detail.js, one draw a kind however many stand around, and dissolve at some 40 m. What is large also has a plain shape in the city's own
@@ -129,10 +129,10 @@ if (window.Detail) {
 
   Clutter.build = function* (d, kit) {
     const { box, cyl, buf, addPost, shade } = kit, spots = Clutter.spots = [], stat = Clutter.stats = {}, [X0, X1, Z0, Z1] = d.play, inPlay = (x, z) => x > X0 + 4 && x < X1 - 4 && z > Z0 + 4 && z < Z1 - 4;
-    let seed = 271; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647, rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], add = (k, n = 1) => { stat[k] = (stat[k] || 0) + n; };
+    let seed = 271, cart = 0; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647, rr = (a, b) => a + r() * (b - a), pick = l => l[floor(r() * l.length)], add = (k, n = 1) => { stat[k] = (stat[k] || 0) + n; };
     const trees = d.trees.map(t => [t[0] / 100, t[1] / 100]), cross = (d.x || []).map(q => q.map(v => v / 100)), shops = City.shops || [], doors = Buildings.doors || [], ramps = Street.ramps || [], food = shops.filter(s => /^(cafe|restaurant|bar|market)$/.test(s.kind) && !s.status);
     // a place at a wall: u along it, o out from it
-    const frame = (F, u) => { const [x, , z] = F.put(u, 0, 0), P = (a, o) => [x + F.tx * a + F.nx * o, z + F.tz * a + F.nz * o]; return Object.assign(P, { x, z, nx: F.nx, nz: F.nz, tx: F.tx, tz: F.tz, yaw: atan2(F.nx, F.nz) }); };
+    const frame = (F, u, out = 0) => { const [x, , z] = F.put(u, 0, out), P = (a, o) => [x + F.tx * a + F.nx * o, z + F.tz * a + F.nz * o]; return Object.assign(P, { x, z, nx: F.nx, nz: F.nz, tx: F.tx, tz: F.tz, yaw: atan2(F.nx, F.nz) }); };
     const local = (P, x, z) => [(x - P.x) * P.tx + (z - P.z) * P.tz, (x - P.x) * P.nx + (z - P.z) * P.nz];
     // is a strip w wide and deep out from the wall free, and does a way of 1.3 m stay beside it?
     const WAY = 1.3, free = (P, w, deep) => {
@@ -148,7 +148,7 @@ if (window.Detail) {
     const stand = (P, kind, a, o, turn, tint, size) => { const [x, z] = P(a, o); City.stand(kind, x, City.ground(x, z), z, P.yaw + turn, tint, size); add(kind); };
     // one thing, its plain shape, its shade, its posts
     const thing = (P, kind, a) => {
-      const T = THING[kind], o = T.o || .05, tint = /^cart/.test(kind) ? pick(CART) : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' ? pick(CRATES) : [128, 128, 128], turn = T.o ? rr(-.13, .13) : 0, [x, z] = P(a, o), y = City.ground(x, z);
+      const T = THING[kind], o = T.o || .05, tint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' ? pick(CRATES) : [128, 128, 128], turn = T.o ? rr(-.13, .13) : 0, [x, z] = P(a, o), y = City.ground(x, z);
       City.stand(kind, x, y, z, P.yaw + turn, tint); add(kind);
       if (T.box) { const [w, h, b, k] = T.box, q = P(a, o + k), c = T.c === 'tint' ? shade(tint, .85) : T.c; box(buf('plain', x, z), q[0], y, q[1], w, h, b, P.yaw, c, shade(c, 1.1)); }
       const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
@@ -161,20 +161,59 @@ if (window.Detail) {
       let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
     };
 
+    // ---------- fuel stations: hoses and screens on the pumps (their bodies: buildings.js, fuel()), a tub with the squeegee, a full bin at the end of an island
+    for (const q of Buildings.list) if (q.special === 'fuel' && !q.drop) for (const [i, [dx, dz]] of [[-.25, -.22], [.25, -.22], [.25, .22], [-.25, .22]].entries()) {
+      const x = (q.x0 + q.x1) / 2 + dx * (q.x1 - q.x0) + 1.1, z = (q.z0 + q.z1) / 2 + dz * (q.z1 - q.z0), y = City.h(x - 1.1, z);
+      City.stand('pump', x, y + .15, z, 0); add('pump'); spots.push([x, z, 0, 1, 'fuel', 3]);
+      if (i % 2 === 0) City.stand('squeegee', x + .82, y + .16, z, Math.PI / 2); else { City.stand('bin', x - 1.95, y + .16, z, 0); cyl(buf('plain', x, z), [x - 1.95, y + .16, z], [x - 1.95, y + 1.05, z], .27, .29, 9, [47, 91, 70]); addPost(x - 1.95, z, .32); }
+    }
+    // ---------- what is left of a bicycle, on racks that nobody uses
+    for (const p of City.hw || []) if (p[0] === 'rack' && inPlay(p[1], p[3])) {
+      const g = Street.kerbAt(p[1], p[3]); if (!g || Lived.rough(p[1], p[3]) < .3 || (City.stands || []).some(s => s[0] === 'bicycle' && hypot(s[1] - p[1], s[3] - p[3]) < 1) || r() < .45) continue;
+      const s = r() < .5 ? 1 : -1; City.stand('bikewreck', p[1] - g.nx * .24 * s, City.ground(p[1], p[3]), p[3] - g.nz * .24 * s, atan2(g.nx * s, g.nz * s), pick([[60, 90, 100], [120, 44, 38], [44, 46, 50], [150, 140, 110]])); add('bikewreck');
+    } yield;
+    // ---------- scaffolds: a front that is being repaired. The way goes on beside it
+    const scaffolds = []; {
+      for (const F of Walls.seen()) {
+        const q = F.q; if (q.special || scaffolds.length > 4 || q.b[3] / 100 - City.h(...q.c) < 6) continue; const n = min(8, floor((F.L - .6) / 2.1)); if (n < 4 || scaffolds.length > 4) continue;
+        const P = frame(F, F.L / 2), R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), g = Street.kerbAt(P.x + P.nx * 2, P.z + P.nz * 2, 0); if (!inPlay(P.x, P.z) || R < .3 || Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2) < .4 || !g || hypot(g.x - P.x, g.z - P.z) < 3.1 || scaffolds.some(s => hypot(s[0] - P.x, s[1] - P.z) < 110)) continue;
+        if (shops.some(s => { const [a, o] = local(P, s.x, s.z); return abs(a) < F.L / 2 + 1 && abs(o) < 1.2; }) || !free(P, n * 2.1 + .3, 1.35) || !Walls.stands(F, F.L / 2, F.ground(F.L / 2) + 3.2)) continue;
+        for (let i = 0; i <= n; i++) {
+          const a = (i - n / 2) * 2.1, [x, z] = P(a, 0), y = City.ground(...P(a, .6)), B = buf('plain', x, z), at = (b, u, o) => { const p = P(a + b, o); return [p[0], y + u, p[1]]; }, T = [136, 142, 144];
+          for (const o of [.18, 1.23]) { cyl(B, at(0, 0, o), at(0, 4.52, o), .017, .017, 4, T, false); addPost(...[at(0, 0, o)].map(p => [p[0], p[2]])[0], .06, 2); }
+          if (i === n) continue; const m = P(a + 1.05, 0); City.stand('scaffold', m[0], y, m[1], P.yaw); add('scaffold bays');
+          for (const u of [2.18, 4.18]) { const p = P(a + 1.05, .69); box(B, p[0], y + u + .026, p[1], 2.1, .03, .98, P.yaw, [150, 122, 88]); }
+          const c = [44, 74, 62], sag = .05 * (i % 2), S = buf('two', x, z); S.quad(at(.02, 2.30, 1.26), at(2.08, 2.30, 1.26), at(2.08, 4.40 - sag, 1.26), at(.02, 4.40 + sag - .05, 1.26), shade(c, .9 + .2 * r())); // debris net
+        }
+        scaffolds.push([P.x, P.z]); spots.push([P.x, P.z, P.nx, P.nz, 'works', 3]); for (const s of [-1, 1]) { const [x, z] = P(s * (n * 1.05 + .55), 1.1); if (City.surf(x, z) === 1 && !Street.inBld(x, z)) { City.stand('cone', x, City.ground(x, z), z, r() * 6); addPost(x, z, .17); add('cone'); } }
+      }
+    } yield;
+
+    // ---------- Townsend by the station: people who wait for a train or for somebody, bicycles that were left for the day
+    { const line = []; for (let x = -262; x < -140; x += 1) { const g = Street.kerbAt(x, 141, 0); if (g && g.d < 9 && g.nz < -.8) line.push(g); } let last = -999, k = 0;
+      for (const g of line) { if (g.x - last < 8.5) continue; const at = (a, o) => [g.x - g.nz * a - g.nx * o, g.z + g.nx * a - g.nz * o], yaw = atan2(g.nx, g.nz), P = Object.assign((a, o) => at(a, 1.35 - o), { x: g.x - g.nx * 1.35, z: g.z - g.nz * 1.35, nx: g.nx, nz: g.nz, tx: -g.nz, tz: g.nx, yaw });
+        const ok = (a, o, m) => { const [x, z] = at(a, o); let q = City.surf(x, z) === 1 && !Street.inBld(x, z); City.nearPosts(x, z, p => { if (hypot(p[0] - x, p[1] - z) < p[2] + m) q = false; }); return q && !trees.some(t => hypot(t[0] - x, t[1] - z) < .6 + m) && !ramps.some(t => hypot(t.x - x, t.z - z) < 1.6 + m) && !cross.some(q => hypot(q[0] - x, q[1] - z) < 2.4 + m || hypot(q[2] - x, q[3] - z) < 2.4 + m); };
+        if (k % 3 !== 1) { if (![-.9, 0, .9].every(a => ok(a, .62, .35))) continue; const [x, z] = at(0, .62), y = City.ground(x, z); City.stand('rack', x, y, z, yaw); for (const [o, tilt, on] of [[.17, .06, 1], [-.17, -.06, k % 2]]) if (on) { City.stand('bicycle', x - g.nx * o, y, z - g.nz * o, yaw, pick([[52, 92, 88], [150, 56, 44], [36, 38, 44], [196, 170, 92]])); City.stands[City.stands.length - 1][6] = tilt; } addPost(x, z, .42, 2); Life.shade.push([x, z, yaw, .75, .25]); add('station bicycles'); }
+        else { const spots_ = [[-.7, 1.1], [.1, 1.25], [.85, 1.05]].filter(([a, o]) => ok(a, o, .28)); if (spots_.length < 2) continue; Life.scenes.push({ x: P.x, z: P.z, need: 2, parts: spots_.map(([a, o], i) => who(P, a, 1.35 - o, i === 1 ? .3 : 1 - i, i === 1 ? 1 : .35, ['wait', 'phone', 'talk'][i], [[5, 9, 10, 15, 16], [2, 3, 16, 12], [1, 10, 8, 14, 4]][i])) }); add('station people'); }
+        last = g.x; k++; spots.push([P.x, P.z, g.nx, g.nz, 'wait', 1.6]); }
+    } yield;
+
     // ---------- along the walls. Quiet stretches lie between the loud ones: near is the nearest other group
     const done = [], near = (x, z, m) => done.some(q => hypot(q[0] - x, q[1] - z) < m); let turn = 0; yield;
-    for (const q of Buildings.list) {
-      if (q.drop || q.gone || q.special) continue; yield;
-      for (const e of q.b[8]) {
-        const F = new Buildings.Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (F.L < 3) continue;
-        for (let u = 1.2 + r() * 2; u < F.L - 1; u += rr(1.4, 2.6)) {
-          const P = frame(F, u); if (!inPlay(P.x, P.z)) continue; const R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), B = Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2); if (R < .42 || City.surf(P.x + P.nx, P.z + P.nz) !== 1) continue;
-          const lane = B < .4, gap = lane ? 12 + 14 * hash(P.x) : 34 + 40 * (1 - R); if (near(P.x, P.z, gap)) continue;
-          const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'works', 'carts', 'spilt'] : ['moving', 'carts', 'parcels', 'flat', 'spilt'];
-          let w = 0; for (let i = 0; i < 3 && !w; i++) w = group(P, names[(turn + i) % names.length], lane ? 5.4 : 3.6) || group(P, names[(turn + i) % names.length], 2.7); if (!w) continue; turn++; done.push([P.x, P.z]); u += w;
-          // now and then somebody is there: on the phone outside, or at the boxes
-          const name = spots[spots.length - 1][4], side = P(w / 2 + .55, .6); if (r() < (lane ? .34 : .2) && free(frame(F, min(F.L - .4, max(.4, u - w + w / 2 + .55))), .5, .7) && City.surf(...side) === 1) Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, w / 2 + .5, .72, 0, -1, 'reach', [6]) : /parcels|warehouse/.test(name) ? who(P, w / 2 + .5, .8, -1, 0, 'phone', [2, 3, 16, 12]) : who(P, w / 2 + .5, .27, 0, 1, 'lean', [2, 3, 12, 8])] });
-        }
+    // a stretch of wall that is really there, and has no door in it as far as one can tell: how far out it stands, or null
+    const solid = (F, u, w) => {
+      let out = -1; for (const a of [-w / 2, -w / 4, 0, w / 4, w / 2]) { if (u + a < .1 || u + a > F.L - .1) return null; const g = F.ground(u + a), q = Walls.stands(F, u + a, g + .32), p = Walls.stands(F, u + a, g + 1.1); if (!q || !p || q[1] > 2 || F.q.special && p[1] !== 1) return null; out = max(out, q[0], p[0]); }
+      return out;
+    };
+    for (const F of Walls.seen()) {
+      if (F.L < 3) continue; yield;
+      for (let u = 1.2 + r() * 2; u < F.L - 1; u += rr(1.4, 2.6)) {
+        let P = frame(F, u); if (!inPlay(P.x, P.z)) continue; const R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), B = Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2); if (R < .42 || City.surf(P.x + P.nx, P.z + P.nz) !== 1) continue;
+        const lane = B < .4, gap = lane ? 14 + 18 * hash(P.x) : 38 + 44 * (1 - R); if (near(P.x, P.z, gap)) continue; const out = solid(F, u, 2.2); if (out === null) continue; P = frame(F, u, out);
+        const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'works', 'carts', 'spilt'] : ['moving', 'carts', 'parcels', 'flat', 'spilt'];
+        let w = 0; for (let i = 0; i < 5 && !w; i++) { const name = names[(turn + i) % names.length], most = lane ? 5.4 : 3.6; if (spots.some(s => s[4] === name && hypot(s[0] - P.x, s[1] - P.z) < (name === 'spilt' ? 150 : 52))) continue; /* no two alike in one view */ w = solid(F, u, most) !== null && group(P, name, most) || group(P, name, 2.4); } if (!w) continue; turn++; done.push([P.x, P.z]); u += w;
+        // now and then somebody is there: on the phone outside, or at the boxes
+        const name = spots[spots.length - 1][4], side = P(w / 2 + .55, .6); if (r() < (lane ? .34 : .2) && free(frame(F, min(F.L - .4, max(.4, u - w + w / 2 + .55)), out), .5, .7) && City.surf(...side) === 1) Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, w / 2 + .5, .72, 0, -1, 'reach', [6]) : /parcels|warehouse/.test(name) ? who(P, w / 2 + .5, .8, -1, 0, 'phone', [2, 3, 16, 12]) : who(P, w / 2 + .5, .27, 0, 1, 'lean', [2, 3, 12, 8])] });
       }
     }
   };

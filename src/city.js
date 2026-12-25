@@ -177,7 +177,7 @@ const City = {};
     { const L = [545, -238.8, 566, -239.6, 574, -243.6, 582, -246, 594, -248.6, 606, -250.6, 618, -252.6, 632, -254.6, 694, -254.8]; for (let i = 0; i + 3 < L.length; i += 2) addSeg(L[i], L[i + 1], L[i + 2], L[i + 3]); }
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); if (window.Clutter) yield* Clutter.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); trim();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); trim();
   };
 
   // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
