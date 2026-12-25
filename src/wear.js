@@ -68,6 +68,14 @@ const Wear = { NUM: 4, ROW: 20 };
   const shaded = s => { const T = typeof Plants !== 'undefined' && Plants.trees; return !!T && T.some(t => t.h > 3 && Math.abs(t.x - s.x) < 4 && Math.abs(t.z - s.z) < 4); };
   Wear.of = s => s.v !== undefined ? Wear.give(s.type, bit(++born * .61803399 + s.col * .137), .35, CLEAN.test(s.type) ? 'clean' : 'drives') : Wear.give(s.type, bit(Math.abs(s.x * 12.9898 + s.z * 78.233) * 43.7585), s.rough, CLEAN.test(s.type) ? 'clean' : 'stands', shaded(s));
 
+  // the row of a broken car: with a body of its own (bodies.js), and, from farther away or when all bodies are taken, the nearest that the shared model can show
+  const mine = new Float32Array(4), like = new Float32Array(4); Wear.own = w => { mine.set(w); mine[0] += 262144; return mine; };
+  Wear.hurt = (w, D) => {
+    like.set(w); if (D.whole) return like; const bits = (from, n) => Math.floor(like[2] / from) % n, S = D.shape, front = D.depth(0, -S.l, 1.2), deep = Math.max(front, D.depth(0, S.l, 1.2), D.depth(S.w, 0, 1.5), D.depth(-S.w, 0, 1.5)), dent = deep > .10 ? 3 : deep > .03 ? 2 : 0;
+    if (dent > bits(256, 4)) like[2] += 256 * (dent - bits(256, 4)); if (!bits(8192, 8)) { let f = front > .25 ? 7 : 0; for (let i = 0; i < 4 && !f; i++) if (D.wheel[i].air < .4) f = i + 1; like[2] += 8192 * f; }
+    const b = D.part[0] === 3 ? PARTS.lost : D.part[0] === 2 ? PARTS.hang : 0; if (b && !(like[3] % 16384 & b)) like[3] += b; return like;
+  };
+
   // ---------- the buffer
   const LINES = () => [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14, pc.SEMANTIC_ATTR15, pc.SEMANTIC_ATTR13];
   Wear.format = dev => new pc.VertexFormat(dev, LINES().map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
@@ -96,6 +104,7 @@ const Wear = { NUM: 4, ROW: 20 };
   // wr_type: front and rear axle along the car, tyre radius, inner face; the same as fd_wheel, but for all levels of detail
   Wear.VS = `
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
+    attribute vec3 bk_new; attribute vec4 bk_hurt; attribute vec4 bk_way; attribute vec4 bk_tint; uniform vec4 bk_wheel[4]; varying vec4 vHurt; varying vec4 vWay; varying vec4 vTint; vec3 wrAt = vec3(0.0); // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
     varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
     uniform vec4 fd_wheel; uniform vec4 wr_type;
     float wrBits(float v, float from, float n) { return mod(floor(v / from), n); }
@@ -105,9 +114,9 @@ const Wear = { NUM: 4, ROW: 20 };
       vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w);
       vAlong = vec4(instance_line3.xyz, 0.0);
       mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0));
-      vec4 w = instance_line5; vec3 p = vertex_position.xyz;
+      vec4 w = instance_line5; bool own = w.x > 262143.5; vec3 p = own ? bk_new : vertex_position.xyz; wrAt = p; vHurt = own ? bk_hurt : vec4(0.0); vWay = own ? bk_way : vec4(0.0); vTint = own ? bk_tint : vec4(0.0);
       vWear = vec4(wrBits(w.x, 1.0, 64.0) / 63.0, wrBits(w.x, 64.0, 64.0) / 63.0, wrBits(w.x, 4096.0, 64.0) / 63.0, w.y);
-      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0) + (wrBits(w.z, 8192.0, 8.0) > 6.5 ? 4.0 : 0.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * wrBits(w.z, 262144.0, 8.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
+      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0) + (wrBits(w.z, 8192.0, 8.0) > 6.5 ? 4.0 : 0.0) + (own ? 8.0 : 0.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * wrBits(w.z, 262144.0, 8.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
       vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0); mat4 wheel = mat4(1.0); float low = p.y;
       #ifdef VERTEX_COLOR
         float a = floor(vertex_color.a * 255.0 + 0.5); bool loose = a > 52.5 && a < 58.5; // a cover and leaves do not turn with the wheels
@@ -166,6 +175,16 @@ const Wear = { NUM: 4, ROW: 20 };
           if (wrBits(w.w, 2048.0, 2.0) > 0.5 && !(code > 6.5 && code < 7.5) && !(code > 8.5 && code < 10.5) && !inWheel) gone = true;
         #endif
         if (gone) return mat4(0.0);
+        if (own) { // the springs and tyres of a broken car
+          float along = (p.z - wr_type.x) / (wr_type.y - wr_type.x), across = p.x / 1.6 + 0.5; vec4 a = bk_wheel[0], b = bk_wheel[1], c = bk_wheel[2], d = bk_wheel[3];
+          if (inWheel) {
+            vec4 k = p.z < 0.0 ? (p.x < 0.0 ? a : b) : (p.x < 0.0 ? c : d); float s = sign(p.x), y = k.x * s, r = k.y * s; mat3 t = mat3(cos(y), 0.0, -sin(y), 0.0, 1.0, 0.0, sin(y), 0.0, cos(y)), l = mat3(cos(r), -sin(r), 0.0, sin(r), cos(r), 0.0, 0.0, 0.0, 1.0);
+            vec3 q = (wheel * vec4(p, 1.0)).xyz - fc, e = t * l * q; e.y -= k.w; e.z += k.z; float down = e.y + fc.y;
+            if (k.w > 0.01) e.x += s * 0.028 * (1.0 - smoothstep(0.0, 0.10, down)) * step(0.70 * fc.y, length(q.yz)); if (down < 0.004) e.y = 0.004 - fc.y;
+            mat3 R = t * l * mat3(wheel[0].xyz, wheel[1].xyz, wheel[2].xyz); wheel = mat4(vec4(R[0], 0.0), vec4(R[1], 0.0), vec4(R[2], 0.0), vec4(fc + e - R * p, 1.0)); low = max(down, 0.0); move = vec3(0.0);
+          } else if (!loose) move.y -= mix(mix(a.w, b.w, across), mix(c.w, d.w, across), clamp(along, -0.6, 1.6));
+          if (!inWheel) move += vertex_position.xyz - p;
+        }
       }
       vAlong.w = low + move.y; fm = fm * mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(move, 1.0)) * wheel;
       return matrix_model * fm;
@@ -196,8 +215,10 @@ const Wear = { NUM: 4, ROW: 20 };
       dAlbedo = c * shade * (0.93 + 0.10 * wrFine.g); lkRim = 0.0; lkLamp = 0.0;
     }`;
   Wear.DECL = `
-    varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp; uniform sampler2D lk_grime; uniform vec4 wr_type;
-    float wrCoat = 1.0, wrBare = 0.0;
+    #define WRECK (mod(vWorn.z + 0.5, 8.0) > 4.0)
+    #define OWN (vWorn.z > 7.5)
+    varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp; varying vec4 vHurt; varying vec4 vWay; varying vec4 vTint; uniform sampler2D lk_grime; uniform vec4 wr_type;
+    float wrCoat = 1.0, wrBare = 0.0, wrLost = 0.0;
     float wrDice(float k) { return fract(vWear.w * k + 0.137 * k); }
     vec4 wrBig, wrFine; float wrUp;`;
   const LOOK = Wear.LOOK = `
@@ -223,6 +244,16 @@ const Wear = { NUM: 4, ROW: 20 };
       float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 72.0, 0.25, 1.0) * mix(0.40, 1.0, smoothstep(0.0, 0.075, vAlong.w));
       dAlbedo = mix(mix(wall, face, tread), vec3(0.066, 0.061, 0.053), clamp((0.05 + 0.34 * dirt * (0.2 + 0.9 * wrBig.g)) * mix(0.8, 1.25, tread), 0.0, 0.45)) * shade; // brown of the road, and dark where the foot meets it
     }
+    // what a blow did (bodies.js). vHurt: how deep it is scraped (.2 lacquer, .5 colour, .75 primer, 1 metal), how much of the other car's paint sticks, how sharply the sheet is folded, plastic or steel
+    void wrHurt() {
+      vec4 h = vHurt; if (h.x + h.y + h.z < 0.01 || lkMatte > 0.5 && h.x < 0.05) return; float along = vObj.z + 0.6 * vObj.x, over = vObj.y + 0.006 * sin(along * 5.0);
+      vec4 a = texture2D(lk_grime, vec2(over * 1.55, along * 0.09)), b = texture2D(lk_grime, vec2(over * 5.3 + 0.31, along * 0.21)); float px = fwidth(over) * 90.0, line = mix(0.62 * a.b + 0.50 * b.b, 0.5, clamp(px - 0.6, 0.0, 0.8)), rough = wrFine.g;
+      float d = h.x * (0.55 + 1.05 * line), fold = h.z * (0.75 + 0.55 * wrFine.r) - 0.25 * (1.0 - rough), plastic = step(0.5, h.w); vec3 under = mix(vec3(0.36, 0.36, 0.35), vec3(0.018), plastic), metal = mix(vec3(0.27, 0.27, 0.28), vec3(0.018), plastic);
+      float dull = smoothstep(0.05, 0.22, d), off = lkPaint * smoothstep(0.50, 0.56, d), bare = lkPaint * smoothstep(0.80, 0.88, d), stick = h.y * smoothstep(0.42, 0.62, 0.7 * a.g + 0.5 * b.b) * smoothstep(0.10, 0.30, h.x);
+      dAlbedo = mix(dAlbedo, dAlbedo * 0.80 + 0.045, dull * 0.55); dAlbedo = mix(dAlbedo, under, off); dAlbedo = mix(dAlbedo, metal, bare); dAlbedo = mix(dAlbedo, vTint.rgb, 0.80 * stick);
+      float lift = lkPaint * smoothstep(0.52, 0.58, fold), sheet = lkPaint * smoothstep(0.64, 0.70, fold); dAlbedo = mix(dAlbedo, under, lift); dAlbedo = mix(dAlbedo, metal, sheet);
+      wrLost = max((1.0 - (1.0 - 0.65 * dull)), max(max(off, stick * 0.8), lift));
+    }
     void wrAge() {
       float dirt = vWear.x, fade = vWear.y, dust = vWear.z; vec3 p = vObj;
       float open = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * mix(1.0, 75.0, lkMatte), 0.0, 1.0); open = mix(0.12, 1.0, open * open); // the baked shade of arches and gaps falls on dirt as well
@@ -233,13 +264,13 @@ const Wear = { NUM: 4, ROW: 20 };
       dAlbedo = mix(dAlbedo, mix(vec3(lum), dAlbedo, 0.55) * 0.86 + 0.075, 0.55 * chalk);
       float bare = max(0.0, fade - 0.60) * 2.5, m = 0.72 * wrBig.r + 0.28 * wrFine.r, th = 1.02 - bare * (0.60 * wrUp + 0.16 * smoothstep(0.75, 1.0, p.y / max(p.y, 1.05))), px = fwidth(m) + 0.004, peel = lkPaint * smoothstep(th - px, th + px, m) * step(0.01, bare);
       dAlbedo = mix(dAlbedo, dAlbedo * 0.72 + 0.135 * (0.8 + 0.4 * wrFine.g), 0.85 * peel); dAlbedo += lkPaint * 0.10 * step(0.01, bare) * smoothstep(th - 4.0 * px - 0.015, th, m) * (1.0 - peel); // the lifting edge is white
-      wrCoat = (1.0 - 0.70 * chalk) * (1.0 - peel) * (1.0 - 0.92 * wrBare * lkPaint);
+      wrCoat = (1.0 - 0.70 * chalk) * (1.0 - peel) * (1.0 - 0.92 * wrBare * lkPaint) * (1.0 - wrLost);
       // rust: from the lip of the arches, the sills, and out of chips
       float ru = mod(floor((vWorn.w + 0.5) / 8.0), 4.0); if (ru > 0.5 && lkPaint > 0.5) { float ring = 1.0 - smoothstep(0.0, 0.02 + 0.03 * ru, abs(min(rf, rb) - wr_type.z * 1.15)), sill = 1.0 - smoothstep(0.0, 0.06 * ru, p.y - wr_type.z * 0.95), k = smoothstep(0.70, 0.86, 0.50 * wrBig.g + 0.40 * wrFine.r + 0.20 * max(ring, sill) + 0.03 * ru); dAlbedo = mix(dAlbedo, mix(vec3(0.135, 0.050, 0.018), vec3(0.050, 0.022, 0.012), wrFine.g), k * 0.92); wrCoat *= 1.0 - k; }
       // knocks at the height of other people's bumpers
       float end = max(smoothstep(wr_type.x - 0.30, wr_type.x - 0.62, p.z), smoothstep(wr_type.y + 0.30, wr_type.y + 0.62, p.z)) * smoothstep(0.25, 0.36, p.y) * (1.0 - smoothstep(0.62, 0.78, p.y)), hurt = clamp(0.25 * min(vWorn.z, 3.0) + 0.55 * fade + 0.25 * dirt, 0.0, 1.0);
       float scrape = lkPaint * end * smoothstep(0.80 - 0.22 * hurt, 0.92 - 0.18 * hurt, 0.62 * wrFine.b + 0.45 * wrBig.r) * smoothstep(0.50, 0.62, wrBig.g) * step(0.12, hurt); dAlbedo = mix(dAlbedo, mix(vec3(0.045), vec3(0.24), step(0.5, wrDice(19.0)) * step(lum, 0.3)), 0.60 * scrape); wrCoat *= 1.0 - scrape;
-      if (vWorn.z > 3.5 && p.z < wr_type.x - 0.25) { float f = min(abs(cos(p.z * 8.0 + p.x * 4.0)), abs(cos(p.x * 7.0 + p.y * 9.0)) + wrUp), k = (1.0 - smoothstep(0.03, 0.11, f + 0.12 * (wrFine.g - 0.5))) * smoothstep(0.36, 0.54, wrFine.r), q = abs(vVertexColor.a * 255.0 - 251.0) < 0.5 ? 0.0 : 1.0; dAlbedo = mix(dAlbedo, mix(vec3(0.014), vec3(0.17, 0.17, 0.175), q), 0.85 * k * lkPaint); wrCoat *= 1.0 - k; if (lkPaint < 0.5 && p.x < 0.25) dAlbedo *= 0.22; } // paint breaks along the folds: metal, or black plastic at the bumper; and lamps that are holes
+      if (WRECK && p.z < wr_type.x - 0.25) { float f = min(abs(cos(p.z * 8.0 + p.x * 4.0)), abs(cos(p.x * 7.0 + p.y * 9.0)) + wrUp), k = (1.0 - smoothstep(0.03, 0.11, f + 0.12 * (wrFine.g - 0.5))) * smoothstep(0.36, 0.54, wrFine.r), q = abs(vVertexColor.a * 255.0 - 251.0) < 0.5 ? 0.0 : 1.0; dAlbedo = mix(dAlbedo, mix(vec3(0.014), vec3(0.17, 0.17, 0.175), q), 0.85 * k * lkPaint); wrCoat *= 1.0 - k; if (lkPaint < 0.5 && p.x < 0.25) dAlbedo *= 0.22; } // paint breaks along the folds: metal, or black plastic at the bumper; and lamps that are holes
       // black plastic goes grey
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.060, 0.061, 0.063) * (0.8 + 0.4 * wrBig.r)), lkMatte * outer * (1.0 - rim) * min(1.0, fade * 1.1));
       // what the road throws up: from below, more behind the wheels; and long runs down the doors
@@ -256,7 +287,8 @@ const Wear = { NUM: 4, ROW: 20 };
     }
     // dents: what a mirror-smooth door does to the picture in it when it is no longer smooth. One or two small ones from parking, a larger one, or a door that was hit
     vec3 wrDent(vec3 n) {
-      if (vWorn.z > 3.5 && vObj.z < wr_type.x + 0.25 && lkMatte < 0.5) { vec3 f = normalize(cross(dFdx(vPositionW), dFdy(vPositionW))); return normalize(mix(n, dot(f, n) < 0.0 ? -f : f, 0.85)); } // crumpled sheet: flat bits with creases between them
+      if (OWN && vHurt.z > 0.02 && lkMatte < 0.5) { vec3 f = normalize(cross(dFdx(vPositionW), dFdy(vPositionW))); n = normalize(mix(n, dot(f, n) < 0.0 ? -f : f, 0.45 * min(1.0, vHurt.z * 3.0))); }
+      if (WRECK && vObj.z < wr_type.x + 0.25 && lkMatte < 0.5) { vec3 f = normalize(cross(dFdx(vPositionW), dFdy(vPositionW))); return normalize(mix(n, dot(f, n) < 0.0 ? -f : f, 0.85)); } // crumpled sheet: flat bits with creases between them
       float kind = mod(vWorn.z + 0.5, 4.0) - 0.5; if (kind < 0.5 || lkPaint < 0.5) return n; vec2 g = vec2(0.0); float size = kind > 2.5 ? 0.24 : kind > 1.5 ? 0.13 : 0.060, deep = kind > 2.5 ? 0.075 : kind > 1.5 ? 0.018 : 0.0062;
       for (int i = 0; i < 2; i++) { float k = float(i) * 7.0; if (vObj.x * (wrDice(11.0 + k) - 0.5) < 0.0) continue; vec2 d = vObj.zy - vec2(mix(-1.35, 1.65, wrDice(23.0 + k)), mix(0.50, 0.82, wrDice(41.0 + k))); if (i == 1) d.x *= 0.6; d /= size; g += d * (deep / size) * exp(-0.5 * dot(d, d)); }
       if (kind > 2.5) g *= 1.0 + 0.9 * (wrBig.r - 0.5) + 0.5 * (wrFine.b - 0.5);
@@ -264,12 +296,16 @@ const Wear = { NUM: 4, ROW: 20 };
     }`;
   // glass: an even film of dust, thicker towards the lower edge, and clean where the wipers have been. wr_plate.w: height of the foot of the windscreen
   Wear.GLASS = LOOK + `
-    uniform vec4 wr_plate;
+    uniform vec4 wr_plate; uniform vec4 bk_glass;
     float wrFilm() {
       wrLook(); vec3 n = normalize(vNormalW); float d = 0.70 * vWear.z + 0.40 * vWear.x, along = dot(n, vAlong.xyz), back = smoothstep(0.1, 0.4, along), front = smoothstep(0.1, 0.4, -along), h = vObj.y - wr_plate.w;
       d *= 0.12 + 0.50 * wrUp + 0.30 * (1.0 - wrUp) * back; d *= 0.80 + 0.75 * (1.0 - smoothstep(0.0, 0.30, h)); vec2 a = vec2(vObj.x + 0.58, h * 1.75), b = vec2(vObj.x - 0.06, h * 1.75), r = vec2(length(a), length(b));
       float px = fwidth(vObj.x) + fwidth(h) * 1.75 + 0.006; vec2 swept = smoothstep(vec2(0.13), vec2(0.13 + px), r) * (1.0 - smoothstep(vec2(0.60 - px, 0.52 - px), vec2(0.60, 0.52), r)); d *= 1.0 - 0.72 * front * max(swept.x, swept.y) * step(0.0, h);
-      if (vWorn.z > 3.5 && front > 0.5) { // struck once from inside
+      if (OWN && front > 0.5 && bk_glass.x > 0.0) { // laminated: rays and rings round the place, long cracks when the frame is bent, white when all of it is broken
+        vec2 c = vec2(vObj.x - bk_glass.y, h * 1.75 - bk_glass.z); float l = length(c), a = atan(c.y, c.x), t = a * 2.55 + 0.35 * sin(l * 13.0) + bk_glass.w, far = 0.35 + 1.5 * bk_glass.x, ray = abs(fract(t) - 0.5) * l * 2.4, ring_ = abs(fract(l * 7.0 + 0.5 * fract(sin(floor(t) * 78.2) * 43.7)) - 0.5) * 0.28, w = px * 0.7 + 0.0015, u = a * 5.1 + 0.6 * sin(l * 9.0 + 2.0), ray2 = abs(fract(u) - 0.5) * l * 1.2;
+        d += 0.55 * (1.0 - smoothstep(0.5 * w, 1.6 * w, min(min(ray, l > 0.25 * far && bk_glass.x > 0.35 ? ray2 : 9.0), l < 0.45 * far ? ring_ : 9.0))) * (1.0 - smoothstep(0.7 * far, far, l)) + 0.35 * (1.0 - smoothstep(0.02, 0.07, l)) + 0.16 * bk_glass.x * (1.0 - smoothstep(0.2 * far, 0.8 * far, l));
+      }
+      if (WRECK && front > 0.5) { // struck once from inside
         vec2 c = vec2(vObj.x + 0.34, h * 1.75 - 0.42); float l = length(c), a = atan(c.y, c.x), t = a * 2.55 + 0.35 * sin(l * 13.0), ray = abs(fract(t) - 0.5) * l * 2.4, ring_ = abs(fract(l * 7.0 + 0.5 * fract(sin(floor(t) * 78.2) * 43.7)) - 0.5) * 0.28, w = px * 0.7 + 0.0015;
         d += 0.55 * (1.0 - smoothstep(0.5 * w, 1.6 * w, min(ray, l < 0.42 ? ring_ : 9.0))) * (1.0 - smoothstep(0.45, 0.80, l)) + 0.35 * (1.0 - smoothstep(0.02, 0.07, l));
       }
@@ -278,6 +314,7 @@ const Wear = { NUM: 4, ROW: 20 };
 
   Wear.fit = (m, dev) => {
     m.shaderChunks.glsl.set('transformInstancingVS', Wear.VS); LINES().forEach((k, i) => m.setAttribute('instance_line' + (i + 1), k));
+    for (const [k, a] of [['bk_new', pc.SEMANTIC_ATTR7], ['bk_hurt', pc.SEMANTIC_ATTR8], ['bk_way', pc.SEMANTIC_ATTR9], ['bk_tint', pc.SEMANTIC_ATTR10]]) m.setAttribute(k, a); m.setParameter('bk_wheel[0]', new Float32Array(16)); m.setParameter('bk_glass', [0, 0, 0, 0]);
     m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.update(); return m;
   };
 
