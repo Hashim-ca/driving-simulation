@@ -37,6 +37,14 @@ const Ground = {}; window.Ground = Ground;
     const y0 = corner(k, i, j, fine, a, b + 1, q), y1 = corner(k, i, j, fine, a + 1, b, q), up = fu + fw <= 1, o = up ? corner(k, i, j, fine, a, b, q) : corner(k, i, j, fine, a + 1, b + 1, q); // the diagonal runs from (0, 1) to (1, 0)
     return (up ? o + (y1 - o) * fu + (y0 - o) * fw : o + (y0 - o) * (1 - fu) + (y1 - o) * (1 - fw)) / 100;
   };
+  // Which layer lies on top where two share a place: millimetres by kind of paving (see KIND in tests/layers.js), fitted to the heights as built (scripts/ranks.py), so that as little as possible is in
+  // doubt. All others have 0; paint has 5 and a little more the fresher it is, for it lies on all of them
+  const RANK = Ground.RANK = { 1: 4.5, 11: 1.5, 12: 2, 17: 4.5, 21: 3, 23: 3, 24: 7, 25: 7, 29: 1, 31: 0.5, 33: 1.5 };
+  let NEAR = .45;
+  Ground.near = n => { // the camera's near plane has moved
+    NEAR = n;
+    for (const name of ['paint', 'walk', 'grass']) if (Ground.mats) Ground.mats[name].setParameter('gd_near', n);
+  };
   Ground.height = ht; // road surface exactly as drawn (within 2 cm of City.h where wheels go)
   const nrm = (x, z) => { const k = cellAt(x, z), n = G.n; if (inFine(k % n, k / n | 0)) { const a = City.h(x - 1, z) - City.h(x + 1, z), b = City.h(x, z - 1) - City.h(x, z + 1), l = Math.hypot(a, 2, b); return [a / l, 2 / l, b / l]; } const u = clamp((x - G.x0) / G.s - k % n, 0, 1), w = clamp((z - G.z0) / G.s - (k / n | 0), 0, 1), L = f => (f[k] * (1 - u) + f[k + 1] * u) * (1 - w) + (f[k + n] * (1 - u) + f[k + n + 1] * u) * w, a = L(gx), b = L(gz), l = Math.hypot(a, 1, b); return [a / l, 1 / l, b / l]; };
 
@@ -433,8 +441,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
          const O = PARK[t]; if (O && inOval(m[0], m[1])) return lay(O[0], Q, UP + O[3], O[0] === 'walk' ? own : none, O[1], O[2], 'site ' + t, .006);
          if (up && (t === 'asphalt' || t === 'parking') && m[0] > 480) { const [s, o] = embAt(m[0], m[1]); if (o > -12 && o < 16 && s < 1080) return; if (o > 15 && o < 25 && s < 1080) return top(Q, 12, PROM, 'site concrete', 3, K[3]); } // the median and the edge of the promenade carry no asphalt: what the survey shows there is its own offset
          const [col0, kind] = pave(t, K, m[0], m[1]), col = t === 'track' && m[0] < -262 && m[0] > -292 ? LOOK.bed : col0; if (m[0] > 480 && K[0] === 'walk') { const [s, o] = embAt(m[0], m[1]); if (!up && o > 15 && o < 40 && s < 1000) return 0; /* slivers of paving that stick out over the gutter */ if (up && o > 19 && o < 62 && (t === 'concrete' || t === 'stone')) return top(Q, 12, PROM, 'site ' + t, 3, K[3]);
-           if (o > -11.5 && o < 15 && s < 1080 && (t === 'track' || !JUNCT.some(j => s > j[0] && s < j[1]))) return lay('walk', Q, up ? up + K[3] : .0035, setts, SETT, 26, 'site setts', up ? .006 : .003); } // the median is all setts, but for the crossings
-          if (up && kind === 10) return top(Q, 10, col, 'site ' + t, 3, K[3]); lay(K[0], Q, up ? up + K[3] : .0035, K[0] === 'walk' ? (kind === 26 ? setts : kind === 10 || kind === 28 || kind === 29 || kind === 34 ? flagMap(r) : own) : none, col, kind, 'site ' + t, up ? .006 : .003); }); }); }
+           if (o > -11.5 && o < 15 && s < 1080 && (t === 'track' || !JUNCT.some(j => s > j[0] && s < j[1]))) return lay('walk', Q, up ? up + K[3] : .0060, setts, SETT, 26, 'site setts', up ? .006 : .003); } // the median is all setts, but for the crossings
+          if (up && kind === 10) return top(Q, 10, col, 'site ' + t, 3, K[3]); lay(K[0], Q, up ? up + K[3] : t === 'track' ? .0065 : .0035, K[0] === 'walk' ? (kind === 26 ? setts : kind === 10 || kind === 28 || kind === 29 || kind === 34 ? flagMap(r) : own) : none, col, kind, 'site ' + t, up ? .006 : .003); }); }); }
     // the slab each track lies in, wherever no track lane is surveyed: part of the road surface, so that crossings and tyre marks lie on top of it
     yield; { const K = LOOK.track; for (const L of d.rail || []) if (!L[0]) for (let i = 1; i + 3 < L.length; i += 2) { const a = [C(L[i]), C(L[i + 1])], b = [C(L[i + 2]), C(L[i + 3])], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 5.5)), px = -(b[1] - a[1]) / l, pz = (b[0] - a[0]) / l; if (l < .1 || !inPlay((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 45)) continue;
       for (let k = 0; k < n; k++) { const at = (t, o) => [a[0] + (b[0] - a[0]) * t / n + px * o, a[1] + (b[1] - a[1]) * t / n + pz * o], m = at(k + .5, 0); if (City.kerbed(...m) || [[.05, 0], [.5, 0], [.95, 0], [.5, .9], [.5, -.9]].every(([t, o]) => Ground.laid(...at(k + t, o)))) continue; lay('walk', [at(k, -1.32), at(k + 1, -1.32), at(k + 1, 1.32), at(k, 1.32)], .0035, flagMap(nearRun(m[0], m[1], 14) || world), LOOK.bed, K[2], 'track slabs', .002); } } }
@@ -739,8 +747,23 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     const T0 = performance.now(), dev = app.graphicsDevice, noise = noiseTex(dev); yield;
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }, road = yield* pic('roadTex'), walk = yield* pic('walkTex'), grass = yield* pic('grassTex'), grey = yield* pic('greyTex', 'road grey', 206); Ground.tex = { road: grey, walk: yield* pic('greyTex', 'walk grey', 236, 1), grass, noise }; yield;
     const water = (window.Water && Water.level !== undefined ? Water.level : -.4).toFixed(2);
+    // Where two layers share a place within a few millimetres the eye must always see the same one on top: each kind is lifted by some millimetres (RANK), as an eye 1.2 m above
+    // the road sees them, at any distance and in depth only: nothing moves in the picture. The offset is a fixed number of the depth range, so it asks for the camera's near plane (Ground.near)
+    const RANKED = `
+      uniform float gd_near;
+      float gRank(float kind, float wear) {
+        #ifdef GD_PAINT
+          return 5.0 + 2.6 * (1.0 - wear) + 0.3 * mod(kind, 8.0);
+        #else
+          ${Object.entries(RANK).map(([kind, rank]) => `if (kind == ${kind}.0) return ${rank.toFixed(1)};`).join('\n          ')}
+          return 0.0;
+        #endif
+      }`;
+    const LIFT = 'gl_Position.z -= 0.00167 * gd_near * gRank(floor(vertex_color.a * 255.0 + 0.5), fract(vertex_texCoord1.x));';
     const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road);
-      const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = 1.0; }'); m.update(); return m; };
+      const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = 1.0; }');
+      if (bias) { c.set('litUserDeclarationVS', (defs || '') + RANKED); c.set('litUserMainEndVS', LIFT); m.setParameter('gd_near', NEAR); }
+      m.update(); return m; };
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
     const w = mats.wear = new pc.ShaderMaterial({ uniqueName: 'groundWear', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec4 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec4 vU; varying vec4 vC; varying vec3 vP; void main(void) { vU = aUv; vC = aCol; vP = aPosition; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: WEARF });
     w.blendType = pc.BLEND_MULTIPLICATIVE2X; w.depthWrite = false; w.depthBias = -3; w.slopeDepthBias = -3; w.setParameter('gd_noise', noise); w.update();

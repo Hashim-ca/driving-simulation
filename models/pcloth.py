@@ -481,10 +481,11 @@ def backpack(c,m,J,H):
                 m_=(np.abs(u[:,0])<.09)&(u[:,1]>.80);C[m_]*=.5
             else:
                 d=np.exp(-((u[:,1]-.62)/.05)**2);C=C*(1-.75*d[:,None]);C[np.abs(u[:,1]-.62)<.03]=rgb(o.get('zip','#8c8f94'))
-                q=np.maximum(np.abs(u[:,0])-.16,np.abs(u[:,1]-.05)-.13);C[(q<0)&(u[:,2]<-.4)]=rgb(o.get('tag','#6b5a48'))
+                q=np.maximum(np.abs(u[:,0])-.16,np.abs(u[:,1]-.05)-.13);C[(q<0)&(u[:,2]<-.4)]=rgb(o.get('tag',o['c']))
             return C
         return f
     P,FF,U=blob(np.array([0,yc,zb-dp/2]),(o.get('w',.29)*s,ht,dp),R,12,7,.42);P[:,0]*=1-.10*np.clip(U[:,1],0,1)*(U[:,2]<0);w=one(len(P),('chest',.8),('spine',.2));p=Part('pack',P,FF,w,pt(0),{'U':U},None,None,.8);out.append(p)
+    print('swag',c['n'],[round(float(v),4) for v in(yc-ht*.17,zb-dp*.97-.0325,o.get('w',.29)*s*.80,ht*.50)],flush=True)          # where src/swag.js hangs the name: height, depth, width and height of the front pocket
     P,FF,U=blob(np.array([0,yc-ht*.17,zb-dp*.97]),(o.get('w',.29)*s*.80,ht*.50,.065),R,10,6,.4);keep=[f for f in FF if U[f][:,2].min()<.4];out.append(Part('pack2',P,keep,one(len(P),('chest',.8),('spine',.2)),pt(1),{'U':U},None,None,.8))
     for sg in(-1,1):
         pts=[];Ns=[];x0=.090*s;yS=J['arm.L'][1];cy=yS-.10*s;ta=np.linspace(0,1,17)

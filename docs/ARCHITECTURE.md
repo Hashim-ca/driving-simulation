@@ -27,6 +27,11 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `load.js` | Downloads, the unpacking worker, second tries |
+| `keep.js` | Keeps what the workers have worked out (city, pictures) in the browser, so that the next visit takes it from there. `python3 tests/shelf.py dist` proves it is the same |
+| `gauge.js` | The hidden smoothness gauge: five taps on the street name (or the key G) show pictures a second, hitches, script time and start time of this very phone. `python3 tests/gauge.py dist` tries it |
+| `swag.js` | The labels on people's backpacks: company names in plain lettering and a few jokes |
+| `walls.js` | What makes a house front more than a plane: sills, pipes, meters, vents, footings, found by scanning each wall |
+| `detail.js` | Street furniture in full from close by: poles, meters, cans, boxes, benches, litter. One instanced mesh a kind over the plain shapes of `street.js`; grain, rust, screens and notices are worked out in the shader |
 | `unpack.js` | Turns the packed model files back into `.glb` |
 | `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |
 | `shaders.js` | Begins all shader programs as soon as the engine stands, from their finished texts in `shaders.json` (`npm run shaders` renews it); programs with the same text are made once |

@@ -1,8 +1,8 @@
 """python3 mkpeople.py [p0 p3 ...]  builds people/pN.glb and people/meta.json (OUT=folder to build elsewhere)"""
-import sys,time,struct,re;import os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import sys,time,struct,re,io;import os;from PIL import Image;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from people import *;import pface,pmove,pcloth,pseat,pslim,pstrap
 from scipy.ndimage import distance_transform_edt,gaussian_filter
-JQ=84
+WQ=80          # the pictures travel as WebP: at the same size half as many points again as JPEG gave
 def joinparts(name,parts,uvs=True):
     o=0;P=[];Fc=[];U=[];Wt=[];N=[];M=[];Cc=[]
     for p in parts:P.append(p.lP);Fc.append(p.lF+o);U.append(p.luv);Wt.append(p.lw);N.append(p.lN);M.append(np.full(len(p.lF),p.mat));Cc.append(np.c_[p.lc if getattr(p,'lc',None) is not None else np.ones((len(p.lP),3)),np.full(len(p.lP),getattr(p,'tint',1.))]);o+=len(p.lP)
@@ -24,6 +24,7 @@ def mat(name,img,alpha=False):
     t=nt.nodes.new('ShaderNodeTexImage');t.image=img;v=nt.nodes.new('ShaderNodeVertexColor');v.layer_name='Color';x=nt.nodes.new('ShaderNodeMix');x.data_type='RGBA';x.blend_type='MULTIPLY';x.inputs[0].default_value=1
     nt.links.new(t.outputs[0],x.inputs[6]);nt.links.new(v.outputs[0],x.inputs[7]);nt.links.new(x.outputs[2],b.inputs['Base Color'])
     if alpha:
+        u=nt.nodes.new('ShaderNodeUVMap');mp=nt.nodes.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(8,1,1);nt.links.new(u.outputs[0],mp.inputs[0]);nt.links.new(mp.outputs[0],t.inputs[0])          # the strands go round eight times: phair.REP
         g=nt.nodes.new('ShaderNodeMath');g.operation='GREATER_THAN';g.inputs[1].default_value=.42;nt.links.new(t.outputs[1],g.inputs[0]);nt.links.new(g.outputs[0],b.inputs['Alpha'])
     m.use_backface_culling=False;nt.nodes.active=t;return m
 def bakeao(ob,dist=.35,spp=24):
@@ -57,8 +58,8 @@ def assemble(c,parts,work):
     for grp in([p for p in m0 if p not in loose],loose):
         ob=joinparts('body',grp);ob.data.materials.append(None);q=np.clip(bakeao(ob),0,1).astype('f4');a=np.minimum(a,cv2.medianBlur(np.where(maskof(grp),q,1).astype('f4'),3));bpy.data.objects.remove(ob)
     a=gaussian_filter(np.where(cov.reshape(TH,TW),a,0),.7)/np.maximum(gaussian_filter(cov.reshape(TH,TW).astype(float),.7),.2);a=np.clip(a.ravel(),0,1)
-    a=np.maximum(1-(1-np.clip(a*1.12,0,1))*aw*.80,af);e=np.where(sk[:,None],np.array([.75,1.05,1.12]),1.);img=img*a[:,None]**e
-    im=img.reshape(TH,TW,3);_,ix=distance_transform_edt(~cov.reshape(TH,TW),return_indices=True);im=im[ix[0],ix[1]];cv2.imwrite(work+'/%s_atlas.jpg'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'),[cv2.IMWRITE_JPEG_QUALITY,JQ,cv2.IMWRITE_JPEG_OPTIMIZE,1])
+    a=np.maximum(1-(1-np.clip(a*1.12,0,1))*aw*.80,af);e=np.where(sk[:,None],np.array([.93,1.02,1.04]),1.);img=img*a[:,None]**e
+    im=img.reshape(TH,TW,3);_,ix=distance_transform_edt(~cov.reshape(TH,TW),return_indices=True);im=im[ix[0],ix[1]];cv2.imwrite(work+'/%s_atlas.png'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'))
     return m0,hair,im,sc
 LODT=dict(bud=4,head=430,eye=18,hand=96,hair=230,sheet=170,hat=250,brim=26,helmet=120,pants=330,shoe=66,pack=70,pack2=34,bag=44,cup=44,phone=14,tail=60,bun=70,lining=70,strap=44,scarf=90,scarf2=20,glasses=96,lan=8,badge=6,band=36,tote=70,laptop=12,apron=80,stroller=420,hijab=260)
 def lodmesh(m0,im,total=1640):
@@ -175,7 +176,9 @@ def squeeze(path):
     for im in g.get('images',[]):
         v=bv[im['bufferView']]
         while len(out)%4:out.append(0)
-        d=bn[v.get('byteOffset',0):v.get('byteOffset',0)+v['byteLength']];views.append({'buffer':0,'byteOffset':len(out),'byteLength':len(d)});out.extend(d);im['bufferView']=len(views)-1
+        d=bn[v.get('byteOffset',0):v.get('byteOffset',0)+v['byteLength']];f=io.BytesIO();pic=Image.open(io.BytesIO(d));st='strands' in im.get('name','');pic.convert('RGBA' if st else 'RGB').save(f,'WEBP',quality=55 if st else WQ,alpha_quality=40,method=6);d=f.getvalue();im['mimeType']='image/webp';views.append({'buffer':0,'byteOffset':len(out),'byteLength':len(d)});out.extend(d);im['bufferView']=len(views)-1
+    for t in g['textures']:t['extensions']={'EXT_texture_webp':{'source':t.pop('source')}}
+    g['extensionsUsed']=g.get('extensionsUsed',[])+['EXT_texture_webp']
     for m in g['materials']:
         if 'hair' in m['name']:m['alphaMode']='MASK';m['alphaCutoff']=.42;m['doubleSided']=True
     g['accessors']=acc;g['bufferViews']=views;g['buffers']=[{'byteLength':len(out)}];g['extensionsUsed']=sorted(set([e for e in g.get('extensionsUsed',[]) if 'materials' not in e]+['KHR_mesh_quantization']));g['extensionsRequired']=['KHR_mesh_quantization']
@@ -293,7 +296,7 @@ def tints(c):
 def json_verts(p):
     b=open(p,'rb').read();g=json.loads(b[20:20+struct.unpack('<I',b[12:16])[0]]);return [g['accessors'][q['attributes']['POSITION']]['count'] for m in g['meshes'] for q in m['primitives']]
 def build(c,outdir,work):
-    bpy.ops.wm.read_factory_settings(use_empty=True);propside(next((s for s,k in c.get('grip',{}).items() if k in('phone','cup','ice','laptop')),'R'));V=shape(c);pose,H0=stand(c,V);R,H=pose(1.);VP=lbs(V,WF,R,H,H0);J={n:H[s] for n,s,_ in RB};J['lids']=np.array([0,J['lids'][1],(H['eye.L'][2]+H['eye.R'][2])/2]);J['eyes']=J['lids'].copy()
+    c=dict(c,skin=skintone(c['skin']));bpy.ops.wm.read_factory_settings(use_empty=True);propside(next((s for s,k in c.get('grip',{}).items() if k in('phone','cup','ice','laptop')),'R'));V=shape(c);pose,H0=stand(c,V);R,H=pose(1.);VP=lbs(V,WF,R,H,H0);J={n:H[s] for n,s,_ in RB};J['lids']=np.array([0,J['lids'][1],(H['eye.L'][2]+H['eye.R'][2])/2]);J['eyes']=J['lids'].copy()
     parts=[];hold={};sole=.022
     if 'layers' in c:
         import pcloth,phair
@@ -317,10 +320,12 @@ def build(c,outdir,work):
     settle(c,parts,J,CL)
     al=c.get('alt',[]);tn=max([q.name for q in parts if q.name.startswith('top')],default='')
     for q in parts:
+        if q.name[:4] in('head','hand','legs') and q.name!='headband':q.tint=.92
+        if q.name[:3]=='eye':q.tint=.96
         if al and q.name==tn:q.tint=.66
         if al and q.name=='pants':q.tint=.33
-    m0,hair,im,sc=assemble(c,parts,work);im[:9,:9]=1;cv2.imwrite(work+'/%s_atlas.jpg'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'),[cv2.IMWRITE_JPEG_QUALITY,JQ,cv2.IMWRITE_JPEG_OPTIMIZE,1])
-    ao=pmove.rig(c,J,CL);bo=joinparts('body',m0+hair);A=mat('person'+('#pram' if c.get('stroller') else '')+tints(c),bpy.data.images.load(work+'/%s_atlas.jpg'%c['n']));bo.data.materials.append(A)
+    m0,hair,im,sc=assemble(c,parts,work);im[:9,:9]=1;cv2.imwrite(work+'/%s_atlas.png'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'))
+    ao=pmove.rig(c,J,CL);bo=joinparts('body',m0+hair);A=mat('person'+('#pram' if c.get('stroller') else '')+tints(c),bpy.data.images.load(work+'/%s_atlas.png'%c['n']));bo.data.materials.append(A)
     if hair:bo.data.materials.append(mat('hair',bpy.data.images.load(work+'/strands.png'),True));bo.data.polygons.foreach_set('material_index',np.concatenate([np.full(len(p.lF),p.mat) for p in m0+hair]).astype(int))
     lo=lodmesh(m0,im);lo.data.materials.clear();lo.data.materials.append(A)
     for o in(bo,lo):o.parent=ao;m=o.modifiers.new('arm','ARMATURE');m.object=ao
@@ -331,7 +336,7 @@ def build(c,outdir,work):
     pslim.slim(p)
     for q in m0+hair:k=q.name;tris[k]=tris.get(k,0)+len(q.lF)
     for q in('_all','_outer'):c.pop(q,None)
-    return sp,dict(tris=sum(tris.values()),lod=len(lo.data.polygons),verts=sum(json_verts(p)),raw=raw//1024,kb=os.path.getsize(p)//1024,atlas=os.path.getsize(work+'/%s_atlas.jpg'%c['n'])//1024,pxm=round(sc),parts=tris)
+    return sp,dict(tris=sum(tris.values()),lod=len(lo.data.polygons),verts=sum(json_verts(p)),raw=raw//1024,kb=os.path.getsize(p)//1024,atlas=0,pxm=round(sc),parts=tris)
 if __name__=='__main__':
     from cast import CAST
     sel=sys.argv[1:];out=os.environ.get('OUT',os.path.join(os.path.dirname(os.path.abspath(__file__)),'people'));work='/tmp/ppl/work';os.makedirs(work,exist_ok=True);os.makedirs(out,exist_ok=True);mp=out+'/meta.json';meta=json.load(open(mp)) if os.path.exists(mp) else {}

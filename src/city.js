@@ -43,7 +43,7 @@ const City = {};
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
-  const BARE = /^(plain|two|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
+  const BARE = /^(plain|fine|two|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
   let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
     const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
@@ -109,7 +109,7 @@ const City = {};
       }
     }
   };
-  const cellOf = (x, z) => { const i = Math.round((x - GX) / GS), j = Math.round((z - GZ) / GS); return i < 0 || j < 0 || i >= GW || j >= GH ? -1 : j * GW + i; };
+  const cellOf = (x, z) => { const i = (x - GX) / GS + .5, j = (z - GZ) / GS + .5; return i >= 0 && j >= 0 && i < GW && j < GH ? (j | 0) * GW + (i | 0) : -1; };
   City.surf = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] & 3; }; // 0 road, 1 kerbed, 2 grass
   City.kerbed = (x, z) => { const u = (x - GX) / GS, v = (z - GZ) / GS, i = Math.round(u), j = Math.round(v); return i >= 0 && j >= 0 && i < GW && j < GH && (grid[j * GW + i] >> (u > i ? 1 : 0) + (v > j ? 2 : 0) + 4 & 1) === 1; };
   City.layer = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] >> 2 & 3; }; City.setLayer = (x, z) => { const k = cellOf(x, z); if (k >= 0) grid[k] |= 4; }; // what lies on top of the kerbed ground there, see the end of Ground.build
@@ -166,9 +166,11 @@ const City = {};
     yield; for (let q = 0; q < 4; q++) { for (const t of [d.side, d.isl, d.sf.grass, d.sf.bed]) raster(t[0], t[1], 16 << q, GX + (q & 1 ? .125 : -.125), GZ + (q & 2 ? .125 : -.125), 1); yield; } // and the same four times finer, for whoever stands or drives right at a kerb: City.kerbed
 
     yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook();
+    // the bank between Bryant and the service road below it is steeper than a roof: its foot is a wall for a car, which used to climb it as far as the railing on top
+    { const L = [545, -238.8, 566, -239.6, 574, -243.6, 582, -246, 594, -248.6, 606, -250.6, 618, -252.6, 632, -254.6, 694, -254.8]; for (let i = 0; i + 3 < L.length; i += 2) addSeg(L[i], L[i + 1], L[i + 2], L[i + 3]); }
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); trim();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.build(d, kit, bufs); trim();
   };
 
   // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
@@ -177,12 +179,12 @@ const City = {};
     for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, cook(B, n === 'roof' || n === 'leaf', BARE.test(n))]; City.freeBuf(B); }
     const lamps = {}; for (const k in City.lampBuf) lamps[k] = cook(City.lampBuf[k]);
     const G = grid; grid = G.slice(); // a copy stays here for Sim.give, what is sent is gone
-    yield ['City', 0, { grid: G, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
+    yield ['City', 0, { grid: G, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, stands: City.stands, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
     for (const [n, M] of PARTS()) yield [n, 0, M.save()];
   };
   let sent = null; City.load = function* (got, kit) {
     for (const [p, v] of got.map) { let q = City.d; for (const k of p.slice(0, -1)) q = q[k]; q[p[p.length - 1]] = v; }
-    const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
+    const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.stands = o.stands; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
     for (const [n, M] of PARTS()) { yield; const r = M.load(got[n], kit); if (r && r.next) yield* r; got[n] = null; if (n === 'Ground') yield* Ground.finish(City.app); if (n === 'Plants') yield* Plants.finish(City.app); }
   };
 
@@ -259,7 +261,7 @@ const City = {};
       const w = mats.wire = new pc.ShaderMaterial({ uniqueName: 'overheadWire', attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR },
         vertexGLSL: 'attribute vec3 aPosition; attribute vec3 aNormal; attribute vec4 aCol; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float w_px; varying vec4 vC; void main(void) { float d = distance(aPosition, view_position), r = 0.009, k = max(r, 0.55 * w_px * d); vC = vec4(aCol.rgb * aCol.rgb * 0.7, r / k); gl_Position = matrix_viewProjection * vec4(aPosition + normalize(aNormal) * (k - r), 1.0); }',
         fragmentGLSL: '#include "gammaPS"\nvarying vec4 vC; void main(void) { gl_FragColor = vec4(gammaCorrectOutput(vC.rgb), vC.a); }' }); w.blendType = pc.BLEND_NORMAL; w.depthWrite = false; w.setParameter('w_px', .0014); w.update(); }
-    yield; mats.plain = std(m => { m.gloss = .38; }); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; });
+    yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; });
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
@@ -269,7 +271,7 @@ const City = {};
     for (const n in mats) { const k = n === 'text2glass' ? 4 : /^text/.test(n) ? 3 : /^f_.*_(curtain|grid)$|^ground$/.test(n) ? 2 : /^hero|^shop$|^groundb$|^f_.*_(punched|ribbon)$/.test(n) ? 1 : 0; if (k && !mats[n].depthBias) mats[n].depthBias = -3 * k; }
     for (const [mi, n] of made) mi.material = mats[n];
     for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
-    yield; if (window.Tech) Tech.finish(tex, std, root); yield; if (window.Lots) Lots.finish(tex, std, root); yield; if (window.Posters) Posters.finish(std, root); yield; if (window.Art) yield* Art.finish(std, root); yield; if (window.Ads) yield* Ads.finish(std, root); yield;
+    yield; if (window.Tech) Tech.finish(tex, std, root); yield; if (window.Lots) Lots.finish(tex, std, root); yield; if (window.Posters) Posters.finish(std, root); yield; if (window.Art) yield* Art.finish(std, root); yield; if (window.Ads) yield* Ads.finish(std, root); yield; if (window.Detail) yield* Detail.start(root); yield;
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }

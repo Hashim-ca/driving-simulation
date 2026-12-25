@@ -290,7 +290,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
   };
   // normal map for one bay by one storey of a facade (set normalMapTiling to 4,4). Null where it would add nothing
   const facadeNrm = (pat, win) => {
-    const key = pat + '_' + win, brick = pat === 'brick' || pat === 'pbrick'; if (win === 'curtain' || (!brick && pat !== 'siding')) return null;
+    const key = pat + '_' + win, brick = pat === 'brick' || pat === 'pbrick'; if (brick || win === 'curtain' || pat !== 'siding') return null; // bricks get their relief in the shader (light.js, RELIEF)
     const Hh = 192, W = brick ? 192 : 64, h = new Float32Array(W * Hh);
     if (brick) { const per = Math.round(BAY[win] / .212); for (let y = 0; y < Hh; y++) { const c = y >> 2, head = c % 6 === 2, bw = W / (head ? per * 2 : per); for (let x = 0; x < W; x++) { const u = (x + .5) / bw + (c % 2) * .5, f = (u - Math.floor(u)) * bw; h[y * W + x] = ((y & 3) === 3 || f < 1 ? 0 : .8 + .3 * hash(Math.floor(u) % (per * 2), c)); } } }
     else for (let y = 0; y < Hh; y++) { const f = (y % 9.6) / 9.6; for (let x = 0; x < W; x++) h[y * W + x] = f * 1.6; }
