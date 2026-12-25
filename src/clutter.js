@@ -177,17 +177,18 @@ if (window.Detail) {
     cart: { w: .70, d: .90, o: .47, box: Clutter.CART, c: 'tint' }, cartFull: { w: .72, d: .92, o: .47, box: Clutter.CART, c: 'tint' },
     dumpster: { w: 2.1, d: 1.2, box: [[1.76, .20, .86, .53], [1.76, .86, .84, .53]], c: 'tint' }, pallets: { w: 1.35, d: 1.15, box: [[1.08, .03, .86, .58], [1.08, .62, .86, .58]], c: [84, 68, 50] }, palletLean: { w: 1.15, d: .58 }, crates: { w: .9, d: .5 },
     cardboard: { w: 1.75, d: .75, box: [[.58, .03, .08, .31], [.58, .72, .08, .19]], c: [160, 126, 84] }, cartons: { w: 1.3, d: .58, box: [[.44, .02, .32, .28], [.44, .37, .32, .28]], c: [165, 130, 88] }, sacks: { w: 1.55, d: 1.0, box: [[.40, .05, .16, .38], [.40, .34, .16, .38]], c: [26, 27, 29] }, sacksFew: { w: 1.0, d: .75 },
-    mattress: { w: 1.55, d: .62, box: [[1.06, .14, .10, .30], [1.06, 1.60, .10, .02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
+    mattress: { w: 1.55, d: .62, box: [[1.06, .14, .10, .30], [1.06, 1.60, .10, .02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, seat: { w: .55, d: .75, o: .30, size: [.9, .9] }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
     ewaste: { w: 1.25, d: .72 }, lampset: { w: 1.0, d: .75 }, shelf: { w: .95, d: .45, box: [[.80, .03, .22, .12], [.80, 1.10, .22, .12]], c: [150, 128, 98] }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
   };
-  const CART = [[29, 86, 160], [39, 113, 63], [48, 51, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], CRATES = [[52, 86, 140], [168, 58, 44], [60, 62, 66], [186, 146, 52]];
-  // what happened here. The first thing is always there, of the others two or three, by chance and in any order (beside a mattress another one each time); MOST: no more groups of a kind than this
+  const CART = [[29, 86, 160], [39, 113, 63], [48, 51, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], COOKS = [8, 1, 10, 3, 9, 2, 14], CRATES = [[52, 86, 140], [168, 58, 44], [60, 62, 66], [186, 146, 52]];
+  // what happened here. The first thing is always there, of the others two or three, by chance and in any order; MOST: no more groups of a kind than this
   const GROUP = {
     kitchen: ['cart', 'cartFull', 'oiltank', 'crates', 'mopbucket', 'cart'], bakery: ['cart', 'crates', 'cardboard', 'sacksFew', 'mopbucket'],
     warehouse: ['pallets', 'palletLean', 'cardboard', 'crates', 'cartons'], moving: ['sofa', 'officechair', 'lampset', 'cartons', 'shelf'],
-    flat: ['mattress', 'ewaste', 'shelf', 'lampset', 'officechair', 'cardboard'], office: ['officechair', 'shelf', 'ewaste', 'cardboard', 'planter', 'lampset'], bulk: ['dumpster', 'sacks', 'cardboard', 'sacksFew', 'palletLean'],
+    flat: ['mattress'], pause: ['seat', 'crates'], office: ['officechair', 'shelf', 'ewaste', 'cardboard', 'planter', 'lampset'], bulk: ['dumpster', 'sacks', 'cardboard', 'sacksFew', 'palletLean'],
     works: ['paintjob', 'palletLean', 'cartons'], parcels: ['cartons', 'cardboard', 'cartons'], carts: ['cart', 'cartFull', 'cart', 'crates'], spilt: ['planter', 'crates', 'cartons'],
-  }, MOST = { flat: 4, office: 8, moving: 8, spilt: 6 };
+  }, MOST = { flat: 4, office: 8, moving: 8, spilt: 6, works: 6, pause: 7 };
+  const BESIDE = [['ewaste', 'shelf'], ['officechair', 'planter'], ['lampset', 'cardboard'], ['palletLean', 'crates']]; // with each of the four mattresses
   Clutter.save = () => ({ spots: Clutter.spots, stats: Clutter.stats, vents: Clutter.vents }); Clutter.load = o => { Object.assign(Clutter, o); }; // handing over from the other processor, see City.save
 
   Clutter.build = function* (d, kit) {
@@ -211,8 +212,8 @@ if (window.Detail) {
     const stand = (P, kind, a, o, turn, tint, size) => { const [x, z] = P(a, o); City.stand(kind, x, City.ground(x, z), z, P.yaw + turn, tint, size); add(kind); };
     // one thing, its plain shape, its shade, its posts
     const thing = (P, kind, a) => {
-      const T = THING[kind], o = T.o || .05, tint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' ? pick(CRATES) : [128, 128, 128], turn = T.o ? rr(-.13, .13) : 0, [x, z] = P(a, o), y = City.ground(x, z);
-      City.stand(kind, x, y, z, P.yaw + turn, tint); add(kind);
+      const T = THING[kind], o = T.o || .05, tint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' || kind === 'seat' ? pick(CRATES) : [128, 128, 128], turn = T.o ? rr(-.13, .13) : 0, [x, z] = P(a, o), y = City.ground(x, z);
+      City.stand(kind, x, y, z, P.yaw + turn, tint, T.size); add(kind);
       if (T.box) { const c = cos(turn), n = sin(turn); Clutter.plain(kit, (i, k) => T.o ? P(a + i * c + k * n, o - i * n + k * c) : P(a + i, o + k), y, ...T.box, T.c === 'tint' ? tint : T.c); }
       const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
     };
@@ -226,14 +227,13 @@ if (window.Detail) {
       }, (u, v) => shade(c, .82 + .22 * abs(sin(u * 31 + v * 5))), (u, v) => max(0, v - .55) * 1.6);
     };
     // a group: as many of its things as fit in w metres, side by side
-    let last = []; const group = (P, name, room) => {
-      const [first, ...rest] = GROUP[name], many = 3 + floor(r() * 2), L = []; let w = 0;
+    const group = (P, name, room) => {
+      const [first, ...rest] = name === 'flat' ? [...GROUP.flat, ...BESIDE[stat['group flat'] || 0]] : GROUP[name], many = 3 + floor(r() * 2), L = []; let w = 0;
       for (let i = rest.length - 1; i > 0; i--) { const k = floor(r() * (i + 1)), t = rest[i]; rest[i] = rest[k]; rest[k] = t; }
-      if (name === 'flat') rest.unshift(...rest.splice(rest.indexOf(GROUP.flat[1 + (stat['group flat'] || 0)]), 1));
       for (const k of [first, ...rest]) { const q = THING[k].w + .10; if (w + q > room || L.length >= many) continue; L.push(k); w += q; }
       if (L.length < 2 || name === 'flat' && L.length < 3) return 0;
       const deep = max(...L.map(k => THING[k].d)); if (!free(P, w, deep)) return 0; if (r() < .5) L.reverse();
-      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); if (k === 'pallets' && tarps++ % 2) tarp(P, a + q / 2); a += q; } last = L; spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
+      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); if (k === 'seat') Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [who(P, a + q / 2, .70, rr(-.3, .3), 1, 'sit', COOKS)] }); if (k === 'pallets' && tarps++ % 2) tarp(P, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
     };
 
     // ---------- fuel stations: hoses and screens on the pumps (their bodies: buildings.js, fuel()), a tub with the squeegee, a full bin at the end of an island
@@ -307,18 +307,12 @@ if (window.Detail) {
       for (let u = 1.2 + r() * 2; u < F.L - 1; u += rr(1.4, 2.6)) {
         let P = frame(F, u); if (!inPlay(P.x, P.z)) continue; const R = Lived.rough(P.x + P.nx * 2, P.z + P.nz * 2), B = Lived.busy(P.x + P.nx * 2, P.z + P.nz * 2); if (R < .42 || City.surf(P.x + P.nx, P.z + P.nz) !== 1) continue;
         const lane = B < .4, gap = lane ? 14 + 18 * hash(P.x) : 38 + 44 * (1 - R); if (near(P.x, P.z, gap) || !free(P, 1.6, .5)) continue; const out = solid(F, u, 2.2); if (out === null) continue; P = frame(F, u, out);
-        const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'office', 'works', 'spilt'] : ['moving', 'carts', 'office', 'parcels', 'flat', 'spilt'];
+        const cook = food.some(s => hypot(s.x - P.x, s.z - P.z) < 26), by = doors.find(D => { const [a, o] = local(P, D.x, D.z); return abs(a) < 4 && abs(o) < .5; }), names = cook && by && by.kind !== 'roll' && (stat['group pause'] || 0) < MOST.pause ? ['pause', 'pause', 'pause', 'pause', 'pause'] : cook && r() < .7 ? ['kitchen', 'bakery', 'kitchen'] : by && by.kind === 'roll' ? ['warehouse', 'bulk', 'works', 'parcels'] : lane ? ['bulk', 'moving', 'carts', 'flat', 'warehouse', 'office', 'works', 'spilt'] : ['moving', 'carts', 'office', 'parcels', 'flat', 'spilt'];
         let w = 0; for (let i = 0; i < 5 && !w; i++) { const name = names[(turn + i) % names.length], most = lane ? 5.4 : 3.6; if ((stat['group ' + name] || 0) >= (MOST[name] || 99) || spots.some(s => s[4] === name && hypot(s[0] - P.x, s[1] - P.z) < (name === 'spilt' ? 150 : 52))) continue; /* no two alike in one view */ w = solid(F, u, most) !== null && group(P, name, most) || group(P, name, 2.4); } if (!w) continue; turn++; done.push([P.x, P.z]); u += w; if (/kitchen|bakery/.test(spots[spots.length - 1][4])) { const [x, z] = P(rr(-1, 1), .12); vents.push([x, City.ground(x, z) + 2.7, z, P.nx, P.nz]); }
-        // somebody only where they have a reason: a cook on two crates by a tidy back door, a painter at the wall, a driver with the parcels. Nobody lingers by things that were thrown out
-        const name = spots[spots.length - 1][4], cook2 = /kitchen|bakery/.test(name) && !last.some(k => /Full|sacks|oil/.test(k)), a = w / 2 + .5;
-        if (!cook2 && !/works|parcels/.test(name)) continue;
-        if (City.surf(...P(a, .6)) !== 1 || !free(frame(F, min(F.L - .4, u - w / 2 + .5), out), .5, .7)) continue;
-        let part = name === 'works' ? who(P, a, .72, 0, -1, 'reach', [6]) : who(P, a, .8, -1, 0, 'kneel', [13, 8, 11]);
-        if (cook2) {
-          const q = P(a, .30); part = who(P, a, .70, rr(-.3, .3), 1, 'sit', [8, 1, 10, 3, 9, 2, 14]); add('cook on a crate');
-          City.stand('seat', q[0], City.ground(...q), q[1], P.yaw + rr(-.2, .2), pick(CRATES), [.9, .9]); addPost(q[0], q[1], .22); Life.shade.push([q[0], q[1], P.yaw, .2, .2]);
-        }
-        Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [part] });
+        // somebody only where they have work to do: a painter at the wall, somebody bringing parcels (and the cook on a break, see 'seat'). Nobody lingers by things that were thrown out
+        const name = spots[spots.length - 1][4], a = w / 2 + .5;
+        if (!/works|parcels/.test(name) || City.surf(...P(a, .6)) !== 1 || !free(frame(F, min(F.L - .4, u - w / 2 + .5), out), .5, .7)) continue;
+        Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, a, .72, 0, -1, 'reach', [6]) : who(P, a, .8, -1, 0, 'kneel', [13, 8, 11])] });
       }
     }
   };
