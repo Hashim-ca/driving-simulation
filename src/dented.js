@@ -4,7 +4,8 @@
 //   B.add(source, panel)                  more triangles, for example what lies behind the panels
 //   Dented.dent(B, blow)                  one blow: { x, y, z, nx, nz, radius, depth, kind } as in damage.js
 //   Dented.scrape(B, line, tint, stick)   one scrape: { x0, y0, z0, x1, y1, z1, width, deep }; tint: colour of the other thing (0..255), stick: how much of it stays, 0..1
-//   All but add are generators: run them in slices, Dented.now(generator) runs one through and gives its value
+//   Dented.pack(B, S)                     what goes to the graphics chip: { points: ArrayBuffer, lists: by kind { index, seen }, pieces: [{ part, points, index, at, axis }] }
+//   All but add and pack are generators: run them in slices, Dented.now(generator) runs one through and gives its value
 //
 // Frame as in models/: metres, x right, y up from the road, z backwards.
 //
@@ -13,7 +14,8 @@
 // it stands up in folds. A strip shortened by the share e in folds as long as L stands up by L / pi * sqrt(e). The folds are flat faces between straight ridges that cross, and near the
 // edge of a panel, where it is hemmed, they are flatter. (4) Triangles are cut along the ridges, so a ridge is a line and the faces are flat. (5) Normals turn as the triangles turn: smooth
 // parts keep the normals they were made with, at a sharp ridge each side gets its own. (6) There the paint cracks: that goes into the points as a number, the shader does the rest (look.js: LKHURT).
-const Dented = (() => {
+// The whole is one function that uses nothing from outside, so that a worker can be made of its text (wreck.js).
+const denting = () => {
   const { abs, max, min, sqrt, hypot, floor, round, sign, imul } = Math;
   const clamp = (v, a, b) => max(a, min(b, v));
   const ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -37,6 +39,41 @@ const Dented = (() => {
   const COUPE = {
     seats: { x: .57, z0: -.86, z1: 1.02 }, // inside of this nothing is ever pushed
     bonnet: { hinge: -1.06, lock: -2.02, y: .55 }, // z of its hinges and of its lock, height of the lock
+    // what a part turns about when it hangs or gapes: the place, the axis, and for a bumper on which side it still holds (lean: the end that gave way)
+    hinge(part, lean) {
+      const k = lean > 0 ? -1 : 1; // the side that holds
+      switch (part) {
+        case P.bonnet: return { at: [0, .80, -1.06], axis: [1, 0, 0] };
+        case P.lid: return { at: [0, .86, 1.545], axis: [-1, 0, 0] };
+        case P.doorL: return { at: [-.79, .55, -.62], axis: [0, -1, 0] };
+        case P.doorR: return { at: [.79, .55, -.62], axis: [0, 1, 0] };
+        case P.bumperF: return { at: [k * .80, .46, -1.72], axis: [0, 0, k] };
+        case P.bumperR: return { at: [k * .80, .60, 1.72], axis: [0, 0, k] };
+        case P.wingFL: case P.wingRL: return { at: [-.62, .80, part === P.wingFL ? FA : RA], axis: [0, 0, -1] };
+        case P.wingFR: case P.wingRR: return { at: [.62, .80, part === P.wingFR ? FA : RA], axis: [0, 0, 1] };
+        case P.mirrorL: return { at: [-.785, .868, -.50], axis: [0, 0, 1] };
+        case P.mirrorR: return { at: [.785, .868, -.50], axis: [0, 0, -1] };
+        case P.plateR: return { at: [k * .13, .515, 2.10], axis: [0, 0, k] };
+        case P.exhaust: return { at: [0, .50, 1.75], axis: [1, 0, 0] };
+        case P.lampFL: case P.lampFR: return { at: [part === P.lampFL ? -.60 : .60, .52, -2.02], axis: [1, 0, 0] };
+        default: return { at: [0, .8, 2], axis: [0, 0, 1] };
+      }
+    },
+    // what the driver's cabin of cabin.js hides: is not drawn from the seat (Cabin.strip has the same)
+    hidden(kind, x, y, z) {
+      const X = abs(x), glass = .84 + (z + .935) * .393; if (kind > LAMPS) return false;
+      if (X < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012)) return true;
+      return kind === MATTE && X < .80 && y > .20 && (z > .06 && z < 1.45 && y < 1.30 || z > -.925 && z <= .06 && y < glass - .010);
+    },
+    place(part) { // the middle of a part, as Damage has it (damage.js: place)
+      const n = PARTS[part], x = /L$/.test(n) ? -1 : 1, l = 2.28, w = .95;
+      if (/^bumper|^plate/.test(n)) return [0, .43, /F$/.test(n) ? -l : l];
+      if (/^lamp/.test(n)) return [x * w * .72, .65, n[4] === 'F' ? -l : l];
+      if (/^wing/.test(n)) return [x * w, .65, n[4] === 'F' ? FA : RA];
+      return { bonnet: [0, .70, -l * .7], lid: [0, .88, l * .75], doorL: [-w, .6, 0], doorR: [w, .6, 0], mirrorL: [-w, 1, -l * .3], mirrorR: [w, 1, -l * .3], spoiler: [0, .93, l * .95], exhaust: [0, .3, l] }[n];
+    },
+    // 1 rear, 2 left, 3 right window; 0: the windscreen
+    pane(x, z) { return z < .9 && abs(x) < .70 && z < -.05 ? 0 : z > .80 && abs(x) < .60 ? 1 : x < 0 ? 2 : 3; },
     // cuts where a part ends without a line in the model: axis, value, where
     cuts: [[1, CHIN, (x, y, z) => z < -1.60], [0, INNERNOSE, (x, y, z) => z < -1.70 && y > .44 && y < .70], [0, -INNERNOSE, (x, y, z) => z < -1.70 && y > .44 && y < .70],
       [1, TAIL, (x, y, z) => z > 1.55], [2, LIDFRONT, (x, y) => y > .7 && x < .5]],
@@ -415,7 +452,78 @@ const Dented = (() => {
     return true;
   }
 
-  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, body, dent, scrape, now, noise, Body };
-})();
+  // ---------- for the graphics chip: one list of points of 48 bytes: place, normal, colour, place when new, hurt, way, tint
+  const STRIDE = 48;
+  class Out {
+    constructor(n) { this.n = 0; this.size(n); }
+    size(n) { const b = new ArrayBuffer(n * STRIDE); if (this.b) new Uint8Array(b).set(new Uint8Array(this.b, 0, this.n * STRIDE)); this.b = b; this.f = new Float32Array(b); this.h = new Int16Array(b); this.u = new Uint8Array(b); this.s = new Int8Array(b); this.cap = n; }
+    put(B, i, x, y, z, a, b, c, col, alpha) {
+      if (this.n === this.cap) this.size(Math.ceil(this.cap * 1.4) + 256);
+      const k = this.n++, o = k * 12, h = k * 24, u = k * 48, q = i * 3, w = i * 4, { f, u: U } = this;
+      f[o] = x; f[o + 1] = y; f[o + 2] = z; this.h[h + 6] = a * 32767; this.h[h + 7] = b * 32767; this.h[h + 8] = c * 32767;
+      for (let j = 0; j < 3; j++) U[u + 20 + j] = col ? col[j] : B.c[w + j]; U[u + 23] = alpha < 0 ? B.c[w + 3] : alpha;
+      f[o + 6] = B.q[q]; f[o + 7] = B.q[q + 1]; f[o + 8] = B.q[q + 2];
+      for (let j = 0; j < 4; j++) { U[u + 36 + j] = col ? j === 3 ? B.hurt[w + 3] : 0 : B.hurt[w + j]; this.s[u + 40 + j] = B.way[w + j]; U[u + 44 + j] = B.tint[w + j]; }
+      return k;
+    }
+    done() { return this.b.slice(0, this.n * STRIDE); }
+  }
+  const turnAbout = (h, angle) => { // -> function(x, y, z, out): turned about the hinge; w 0: a direction only
+    const [a, b, c] = h.axis, s = Math.sin(angle), k = Math.cos(angle), r = 1 - k, [X, Y, Z] = h.at;
+    return (x, y, z, out, w) => { if (w) { x -= X; y -= Y; z -= Z; } const d = (a * x + b * y + c * z) * r; out[0] = x * k + (b * z - c * y) * s + a * d + (w ? X : 0); out[1] = y * k + (c * x - a * z) * s + b * d + (w ? Y : 0); out[2] = z * k + (a * y - b * x) * s + c * d + (w ? Z : 0); };
+  };
+  const BACK = [11, 11, 12], CRUMB = [150, 176, 166];
+  // S: { part, open, lean, glass } as in damage.js, and place: for parts that have come off the point their body on the road turns about
+  function pack(B, S) {
+    const N = B.n, T = B.t, { p, m, i: I, plan } = B, out = new Out(N + 4096), at = new Int32Array(N).fill(-1), lists = KINDS.map(() => [[], []]), v = [0, 0, 0], pieces = new Map(), moved = [], state = w => w < 20 ? S.part[w] : 0;
+    for (let w = 0; w < 20; w++) if (state(w) === 1 && S.open[w] > .003) moved[w] = turnAbout(plan.hinge(w, S.lean ? S.lean[w] : 0), S.open[w] * (w === P.bonnet || w === P.lid ? 1 : w < P.bonnet ? .22 : w < SKINS ? .30 : .5));
+    const point = (O, i, w, back, kind, lone) => {
+      const o = i * 3, turned = !lone && moved[w], d = back ? -.0025 : 0; let x = p[o] + m[o] * d, y = p[o + 1] + m[o + 1] * d, z = p[o + 2] + m[o + 2] * d, a = m[o], b = m[o + 1], c = m[o + 2];
+      if (turned) { turned(x, y, z, v, 1); x = v[0]; y = v[1]; z = v[2]; turned(a, b, c, v, 0); a = v[0]; b = v[1]; c = v[2]; }
+      if (lone) { x -= lone[0]; y -= lone[1]; z -= lone[2]; } if (back) { a = -a; b = -b; c = -c; }
+      const dark = kind > MATTE && w < 20 && state(w) > 1 && w !== P.doorL && w !== P.doorR; // a lamp that has gone out: glass without light
+      return O.put(B, i, x, y, z, a, b, c, back ? BACK : dark ? (w < P.lampRL ? [70, 72, 74] : [38, 5, 6]) : null, back || lone && kind === MATTE ? 51 : lone && kind > MATTE ? 26 : -1);
+    };
+    const flip = new Int32Array(N).fill(-1), panes = [0, 0, 0, 0].map(() => []);
+    for (let t = 0; t < T; t++) {
+      const kind = B.kind[t], w = B.part[t], a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2], s = state(w); if (B.gone[w] && s !== 3) continue;
+      const q = B.q, x = (q[a * 3] + q[b * 3] + q[c * 3]) / 3, y = (q[a * 3 + 1] + q[b * 3 + 1] + q[c * 3 + 1]) / 3, z = (q[a * 3 + 2] + q[b * 3 + 2] + q[c * 3 + 2]) / 3, lamp = w >= P.lampFL && w <= P.lampRR;
+      if (kind === GLASS && w === SHELL || kind === GLASS && (w === P.doorL || w === P.doorR)) { const g = plan.pane(x, z); if (g && S.glass[g] >= 1) { panes[g].push(a, b, c); continue; } }
+      if (lamp && s) { // splinters stay in the rim, the middle is out
+        const e = w <= P.lampFR ? hypot(abs(x) - EYE[0], y - EYE[1]) / .108 : 0, luck = hash(round(x * 90), round(y * 90), w);
+        if (kind === GLASS && e < (s === 1 ? .35 : .72) + luck * .45) continue;
+        if (w <= P.lampFR && s > 1 && kind !== GLASS && e < (kind === LAMPS ? .55 + luck * .9 : .66)) continue;
+        if (w >= P.lampRL && s > 1 && kind !== GLOSS && hash(round(x * 14), 5, w) < .55) continue;
+      }
+      if (s >= 2 && !lamp) { // a piece of its own: hanging, or on the road
+        let P_ = pieces.get(w); if (!P_) { const h = plan.hinge(w, S.lean ? S.lean[w] : 0), L = s === 3 ? S.place && S.place[w] || plan.place(w) : h.at; pieces.set(w, P_ = { part: w, state: s, at: L, axis: h.axis, out: new Out(4096), index: [], a: new Map(), b: new Map() }); }
+        if (kind === GLASS) continue; const g = (M, i, back) => { let k = M.get(i); if (k === undefined) M.set(i, k = point(P_.out, i, w, back, kind, P_.at)); return k; };
+        P_.index.push(g(P_.a, a, 0), g(P_.a, b, 0), g(P_.a, c, 0)); if (kind === GLOSS && w < SKINS) P_.index.push(g(P_.b, a, 1), g(P_.b, c, 1), g(P_.b, b, 1)); continue;
+      }
+      const L = lists[kind][plan.hidden(kind, x, y, z) ? 1 : 0]; for (const i of [a, b, c]) { if (at[i] < 0) at[i] = point(out, i, w, 0, kind); L.push(at[i]); }
+      if (kind === GLOSS && s === 1 && w < SKINS) { const M = lists[MATTE][0]; for (const i of [a, c, b]) { if (flip[i] < 0) flip[i] = point(out, i, w, 1, kind); M.push(flip[i]); } } // one sees behind it now
+    }
+    for (let g = 1; g < 4; g++) if (panes[g].length) fringe(B, panes[g], g, out, lists[MATTE][0]);
+    return { points: out.done(), count: out.n, lists: lists.map(([a, b]) => ({ index: Uint32Array.from(a.concat(b)), seen: a.length })), pieces: [...pieces.values()].map(q => ({ part: q.part, state: q.state, at: q.at, axis: q.axis, points: q.out.done(), count: q.out.n, index: Uint32Array.from(q.index) })) };
+  }
+  // Hardened glass is gone in one instant. In the seal round the window a fringe of crumbs stays
+  function fringe(B, L, g, out, list) {
+    const edges = new Map(), { p, m } = B, key = i => round(B.q[i * 3] * 2000) * 1e8 + round(B.q[i * 3 + 1] * 2000) * 1e4 + round(B.q[i * 3 + 2] * 2000);
+    for (let k = 0; k < L.length; k += 3) for (let e = 0; e < 3; e++) { const a = L[k + e], b = L[k + (e + 1) % 3], u = key(a), v = key(b), id = u < v ? u + '|' + v : v + '|' + u; edges.set(id, edges.has(id) ? null : [a, b, L[k + (e + 2) % 3]]); }
+    let n = 0;
+    for (const v of edges.values()) {
+      if (!v) continue; const [a, b, c] = v.map(i => i * 3), l = hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]), N = max(1, round(l / .009)), at = (j, u) => p[a + j] + (p[b + j] - p[a + j]) * u; if (l < 1e-4) continue;
+      let ix = p[c] - at(0, .5), iy = p[c + 1] - at(1, .5), iz = p[c + 2] - at(2, .5); const ex = (p[b] - p[a]) / l, ey = (p[b + 1] - p[a + 1]) / l, ez = (p[b + 2] - p[a + 2]) / l, d = ix * ex + iy * ey + iz * ez; ix -= d * ex; iy -= d * ey; iz -= d * ez; const s = 1 / (hypot(ix, iy, iz) || 1);
+      for (let j = 0; j < N; j++) {
+        const r = hash(n++, g, 11), h = r < .25 ? 0 : (.003 + .012 * r * r) * s, u = j / N, w = (j + 1) / N, o = (hash(n, g, 5) - .5) * .8 / N, q = (u + w) / 2 + o, t = (hash(n, g, 7) - .5) * .9; if (!h) continue;
+        const A = [at(0, u), at(1, u), at(2, u)], E = [at(0, w), at(1, w), at(2, w)], C = [at(0, q) + ix * h, at(1, q) + iy * h, at(2, q) + iz * h], nx = m[a] + ex * t, ny = m[a + 1] + ey * t, nz = m[a + 2] + ez * t, k = [A, E, C].map(P_ => out.put(B, a / 3, P_[0], P_[1], P_[2], nx * .8, ny * .8, nz * .8, CRUMB, 51)), f = [A, E, C].map(P_ => out.put(B, a / 3, P_[0], P_[1], P_[2], -nx * .8, -ny * .8, -nz * .8, CRUMB, 51));
+        list.push(k[0], k[1], k[2], f[0], f[2], f[1]);
+      }
+    }
+  }
+
+  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, body, dent, scrape, pack, now, noise, Body };
+};
+const Dented = denting();
 if (typeof window !== 'undefined') window.Dented = Dented;
 if (typeof module !== 'undefined') module.exports = Dented;

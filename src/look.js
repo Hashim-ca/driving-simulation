@@ -64,6 +64,9 @@ const Look = {}; window.Look = Look;
           wrWords(); wrPlate(); wrAge();
         #endif
       #endif
+      #ifdef LKHURT
+        huPaint();
+      #endif
       #ifdef LKTYRE
         lkRim *= step(length(vWh.yz), 0.77 * lk_size.x); wheel(hi);
       #endif
@@ -105,6 +108,9 @@ const Look = {}; window.Look = Look;
       #ifdef LKWEAR
         dNormalW = wrDent(dNormalW);
       #endif
+      #ifdef LKHURT
+        huLook();
+      #endif
       vec3 a = dFdx(vNormalW), b = dFdy(vNormalW); lkVar = min(0.10, 0.45 * (dot(a, a) + dot(b, b))); // a bend smaller than a pixel spreads the highlight, so that thin glints do not crawl
       lkAO = mix(0.34, 1.0, smoothstep(-0.28, 0.55, vObj.y + 0.42 * dNormalW.y));
       #if LK < 2
@@ -124,6 +130,9 @@ const Look = {}; window.Look = Look;
         #ifdef LKWEAR
           g = mix(min(g, 0.30), g, wrCoat);
         #endif
+        #ifdef LKHURT
+          g = mix(mix(g, 0.46, huHaze * 0.8), mix(0.30, 0.66, huMetal), max(huOff, huStick));
+        #endif
         #ifdef LKTYRE
           g = mix(g, 0.27, lkRub);
         #endif
@@ -134,6 +143,9 @@ const Look = {}; window.Look = Look;
       #ifdef LKWEAR
         dMetalness = max(lkMetal * 0.55 * wrCoat, lkRim * 0.92);
       #endif
+      #ifdef LKHURT
+        dMetalness = max(dMetalness, huMetal * (1.0 - huStick) * 0.9);
+      #endif
       #if LK == 3
         dMetalness = 0.85 * smoothstep(0.25, 0.5, min(dAlbedo.r, min(dAlbedo.g, dAlbedo.b)));
       #endif
@@ -141,6 +153,9 @@ const Look = {}; window.Look = Look;
   const COAT = `void getClearCoat() { ccSpecularity = 1.0 - lkMatte;
       #ifdef LKWEAR
         ccSpecularity *= wrCoat;
+      #endif
+      #ifdef LKHURT
+        ccSpecularity *= (1.0 - 0.72 * huHaze) * (1.0 - max(huOff, huStick));
       #endif
       #ifdef LKTYRE
         ccSpecularity *= 0.55;
@@ -207,15 +222,58 @@ const Look = {}; window.Look = Look;
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }
     #endif`;
 
+  // ---------- broken paint. What a point has been through comes with it (dented.js): vNew, its place when the car was new; vHurt: how deep it is scraped (.2 clear coat, .5 colour,
+  // .75 primer, 1 metal), how much of the other thing's colour stuck, how far the paint is cracked, 1 on plastic; vWay: which way it was scraped; vTint: that colour. The points are
+  // centimetres apart; what is finer comes from one small picture that repeats: r streaks, g flakes, b blotches, a how the streaks slope. Clear coat goes dull and pale, then the
+  // colour is off and the primer shows, then the metal; plastic is black all through and turns pale where it is bent
+  const HURTVS = `
+    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; varying vec3 vNew; varying vec4 vHurt; varying vec3 vWay; varying vec3 vTint;`,
+    HURTEND = '\n  vNew = aNew; vHurt = aHurt; vWay = aWay.xyz; vTint = aTint.rgb;\n';
+  const HURT = `
+    varying vec3 vNew; varying vec4 vHurt; varying vec3 vWay; varying vec3 vTint; uniform sampler2D hu_tile;
+    float huHaze = 0.0, huOff = 0.0, huMetal = 0.0, huStick = 0.0, huPale = 0.0;
+    void huLook() {
+      vec3 dx = dFdx(vNew), dy = dFdy(vNew), g = abs(cross(dx, dy)); bool top = g.y > max(g.x, g.z) * 1.2; float along = dot(vNew, normalize(vWay + vec3(1e-4))), side = top ? (abs(vWay.x) > abs(vWay.z) ? vNew.z : vNew.x) : vNew.y;
+      vec2 u = vec2(side * 7.3 + along * 0.05, along * 1.15), f = top ? vNew.xz : g.x > g.z ? vNew.zy : vNew.xy; float far = clamp(fwidth(u.x) * 14.0, 0.0, 1.0); // how much finer the streaks are than a pixel
+      vec4 a = texture2D(hu_tile, u), b = texture2D(hu_tile, u * vec2(2.7, 2.1) + 0.37), k = texture2D(hu_tile, f * 7.0), k2 = texture2D(hu_tile, f * 2.6 + 0.21); float s = a.r * 0.6 + b.r * 0.4;
+      float bite = vHurt.r * (0.40 + 1.2 * s) * (0.80 + 0.45 * k2.b), aa = 0.035 + 0.30 * far;
+      huHaze = smoothstep(0.10 - aa, 0.17 + aa, bite) * step(0.004, vHurt.r); huOff = smoothstep(0.50 - aa, 0.50 + aa, bite); huMetal = smoothstep(0.82 - aa, 0.82 + aa, bite);
+      huStick = smoothstep(1.02 - vHurt.g, 1.20 - 0.75 * vHurt.g, b.r * 0.55 + k2.b * 0.55) * step(0.004, vHurt.g) * (1.0 - 0.75 * huMetal);
+      float c = vHurt.b, e = 1.0 - 0.80 * smoothstep(0.12, 0.95, c), chip = smoothstep(e, e + 0.03 + 0.2 * far, k.g) * step(0.12, c); huOff = max(huOff, chip); huMetal = max(huMetal, smoothstep(e + 0.10, e + 0.14 + 0.2 * far, k.g) * step(0.12, c)); // paint springs off along a sharp fold in flakes, a pale rim of primer round the metal
+      huPale = smoothstep(0.10, 0.75, c) * vHurt.a * (0.5 + 0.5 * k.b); huMetal *= 1.0 - vHurt.a;
+      float w = (a.a - 0.5) * 0.6 + (b.a - 0.5) * 0.6; vec3 px = dFdx(vPositionW), py = dFdy(vPositionW), T = px * dFdx(side) + py * dFdy(side); dNormalW = normalize(dNormalW - T * inversesqrt(max(dot(T, T), 1e-12)) * w * min(1.0, vHurt.r * 1.5) * (1.0 - far) * 0.9);
+    }
+    void huPaint() { // over whatever colour the spot had
+      dAlbedo = mix(dAlbedo, dAlbedo * 0.75 + vec3(0.075, 0.076, 0.078), huHaze * 0.75); dAlbedo = mix(dAlbedo, mix(vec3(0.27, 0.275, 0.27), vec3(0.020, 0.0205, 0.021), vHurt.a), huOff);
+      dAlbedo = mix(dAlbedo, vec3(0.46, 0.465, 0.47), huMetal); dAlbedo = mix(dAlbedo, vTint * vTint, huStick * 0.85); dAlbedo += vec3(0.10, 0.10, 0.105) * huPale * (0.4 + 0.6 * huOff);
+      float bare = max(max(huOff, huStick), huHaze * 0.35); lkPaint *= 1.0 - bare; lkMetal *= 1.0 - bare;
+    }`;
+  // the picture for it, 256 x 256: once, when the first car is hurt or in a quiet moment before
+  Look.hurtPicture = () => {
+    const N = 256, D = new Uint8Array(N * N * 4), M = N - 1; let seed = 7; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, rows = (px, py) => { const T = new Float32Array(px * py).map(rnd); return (x, y) => { const u = x / N * px, v = y / N * py, i = u | 0, j = v | 0, e = t => t * t * (3 - 2 * t), a = e(u - i), b = e(v - j), p = (j % py) * px, q = ((j + 1) % py) * px, l = (i + 1) % px; return (T[p + i] * (1 - a) + T[p + l] * a) * (1 - b) + (T[q + i] * (1 - a) + T[q + l] * a) * b; }; };
+    const even = F => { const o = Uint32Array.from(F, (_, i) => i).sort((a, b) => F[a] - F[b]), R = new Float32Array(F.length); o.forEach((i, k) => R[i] = k / F.length); return R; }; // every grey as often as every other: a threshold then is a share of the surface
+    const s1 = rows(128, 3), s2 = rows(64, 2), s3 = rows(24, 2), s4 = rows(128, 9), b1 = rows(8, 8), b2 = rows(20, 20), b3 = rows(64, 64), F = new Float32Array(N * N), B = new Float32Array(N * N), G = new Float32Array(N * N), wave = rows(3, 5);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, X = (x + wave(0, y) * 9 + N) % N; F[i] = s1(X, y) * .5 + s2(X, y) * .35 + s3(X, y) * .45 + s4(X, y) * .22; B[i] = b1(x, y) + b2(x, y) * .5 + b3(x, y) * .3; }
+    const n = 17, P = new Float32Array(n * n * 3).map(rnd); // flakes: cells with corners, each with a grey of its own, small ones round big ones
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0; let d1 = 9, d2 = 9, h = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const k = ((j + q + n) % n * n + (i + p + n) % n) * 3, dx = i + p + P[k] - u, dy = j + q + P[k + 1] - v, d = Math.abs(dx) + Math.abs(dy) + .5 * Math.abs(dx + dy); if (d < d1) { d2 = d1; d1 = d; h = P[k + 2]; } else if (d < d2) d2 = d; } G[y * N + x] = h * .8 + B[y * N + x] * .30 + Math.min(.12, (d2 - d1) * .5); }
+    const R = even(F), Q = even(G), H = even(B); for (let i = 0; i < N * N; i++) { const y = i >> 8, x = i & M; D[i * 4] = R[i] * 255; D[i * 4 + 1] = Q[i] * 255; D[i * 4 + 2] = H[i] * 255; D[i * 4 + 3] = Math.max(0, Math.min(255, 128 + (R[y * N + (x + 1 & M)] - R[y * N + (x - 1 & M)]) * 190)); }
+    return D;
+  };
+  let hurtTile = null; Look.hurtTile = full => { // a grey point until it is needed
+    if (!hurtTile || full && hurtTile.width < 9) { const old = hurtTile, N = full ? 256 : 1; hurtTile = new pc.Texture(dev, { name: 'scratches', width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, anisotropy: 4, levels: [full ? Look.hurtPicture() : new Uint8Array([128, 0, 128, 128])] }); dev.scope.resolve('hu_tile').setValue(hurtTile); if (old) old.destroy(); }
+    return hurtTile;
+  };
+
   const shade = t => { const s = t.replace('skyOpen(vPositionW, worldNormal)', 'skyOpen(vPositionW, worldNormal) * lkAO'); if (s === t) throw new Error('look.js: a paint was made before Sky.texts'); return s; }; // without the sky's own text the car would stand in the engine's plain light
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n' : '') + (o.hurt ? '#define LKHURT\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : o.hurt ? '#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);
     m.useMetalness = true; m.diffuseVertexColor = true; m.metalness = .5; m.gloss = kind === 'matte' ? .3 : .9; m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = 1; m.shaderChunksVersion = '2.24';
-    c.set('litUserDeclarationPS', def + DECL + sweep + (o.inst ? Wear.DECL + (LK === 2 ? '\n    float wrGlass = 0.0;' : '') : '')); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : OBJ.replace('LKY', F(0)));
+    c.set('litUserDeclarationPS', def + DECL + sweep + (o.hurt ? HURT : '') + (o.inst ? Wear.DECL + (LK === 2 ? '\n    float wrGlass = 0.0;' : '') : '')); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '') + (o.hurt ? HURTVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : OBJ.replace('LKY', F(0)) + (o.hurt ? HURTEND : ''));
+    if (o.hurt) { m.setAttribute('aNew', pc.SEMANTIC_ATTR7); m.setAttribute('aHurt', pc.SEMANTIC_ATTR8); m.setAttribute('aWay', pc.SEMANTIC_ATTR9); m.setAttribute('aTint', pc.SEMANTIC_ATTR10); Look.hurtTile(); }
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
