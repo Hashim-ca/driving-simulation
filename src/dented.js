@@ -250,8 +250,10 @@ const denting = () => {
     };
     for (let k = 0; k < rims.length; k += 3) { const u = rim(rims[k], 0), v = rim(rims[k + 1], 0), U = rim(rims[k], 1), V = rim(rims[k + 1], 1); B.triangle(u, U, V, MATTE, rims[k + 2]); B.triangle(u, V, v, MATTE, rims[k + 2]); }
   }
-  function* body(sources, plan = COUPE) {
+  // coarse: the simple shape that throws the shadow. It is bent as it is, without cuts
+  function* body(sources, plan = COUPE, coarse = false) {
     const B = new Body(plan); for (const s of sources) B.add(s); yield;
+    if (coarse) { settle(B, places(B)); pair(B, places(B)); B.coarse = B.ready = true; return B; }
     for (const [axis, v, where] of plan.cuts) slice(B, axis, v, where); yield;
     settle(B, places(B)); yield; hems(B, places(B)); yield; pair(B, places(B));
     for (let i = 0; i < B.n; i++) B.hurt[i * 4 + 3] = PLASTIC.has(B.of[i]) ? 255 : 0;
@@ -278,7 +280,8 @@ const denting = () => {
 
   // ---------- one blow
   const COL = .05, S0 = -3, H0 = -1.2, NS = 120, NH = 56, SLOPE = [1.5, 2.2, 1.15]; // strips across the blow; how steeply the sheet beside each kind of thing is dragged along
-  function* dent(B, e, limit = 125000) {
+  function* dent(B, e, limit = 110000) {
+    if (B.coarse) limit = 0;
     const nx = e.nx, nz = e.nz, ux = nz, uz = -nx, D = e.depth, slope = SLOPE[e.kind], tall = e.kind > 0, { seats, bonnet } = B.plan;
     const half = e.kind === 1 ? 9 : max(e.kind === 2 ? .07 : .10, e.radius - .05 - .7 * D / slope), high = .16, turnK = round(Math.atan2(nx, nz) / .7854) * .7854, dx = Math.sin(turnK), dz = Math.cos(turnK);
     // the face of the thing: how much later than its foremost line it reaches a place beside or above it
@@ -385,7 +388,7 @@ const denting = () => {
       const s = where(a, b); let k = -1; if (s) { k = B.point(a, b, s); const g = twin.at(B.twin[a], B.twin[b]); if (twin.a[g] === -1) { B.twin[k] = B.twins; twin.put(g, B.twin[a], B.twin[b], B.twins++); } else B.twin[k] = twin.v[g]; made++; } mid.put(h, a, b, k); return k;
     };
     for (let j = 0; j < T; j++) {
-      if (B.t > limit) break; const t = L[j], o = t * 3, a = B.i[o], b = B.i[o + 1], c = B.i[o + 2], x = split(a, b), y = split(b, c), z = split(c, a), n = (x >= 0) + (y >= 0) + (z >= 0); if (!n) continue;
+      if (B.t >= limit) break; const t = L[j], o = t * 3, a = B.i[o], b = B.i[o + 1], c = B.i[o + 2], x = split(a, b), y = split(b, c), z = split(c, a), n = (x >= 0) + (y >= 0) + (z >= 0); if (!n) continue;
       const K = B.kind[t], w = B.part[t], set = (u, v, s) => { B.i[o] = u; B.i[o + 1] = v; B.i[o + 2] = s; }, more = (u, v, s) => { L.push(B.t); B.triangle(u, v, s, K, w); };
       if (n === 3) { set(a, x, z); more(x, b, y); more(z, y, c); more(x, y, z); }
       else if (n === 1) { if (x >= 0) { set(a, x, c); more(x, b, c); } else if (y >= 0) { set(a, b, y); more(a, y, c); } else { set(a, b, z); more(z, b, c); } }
@@ -430,7 +433,7 @@ const denting = () => {
   }
 
   // ---------- one scrape along the body. Only what stands out farthest is touched: arches, the edge of a door, its handle
-  function* scrape(B, S, tint, stick = .5, limit = 125000) {
+  function* scrape(B, S, tint, stick = .5, limit = 116000) {
     const l = hypot(S.x1 - S.x0, S.z1 - S.z0), mx = (S.x0 + S.x1) / 2, mz = (S.z0 + S.z1) / 2, flank = l > .3 ? abs(S.z1 - S.z0) > abs(S.x1 - S.x0) : abs(mx) > .70 && abs(mz) < 1.9, out = flank ? [sign(mx) || 1, 0] : [0, sign(mz) || 1], w = max(.04, S.width), deep = clamp(S.deep, 0, 1);
     const a0 = flank ? min(S.z0, S.z1) : min(S.x0, S.x1), a1 = flank ? max(S.z0, S.z1) : max(S.x0, S.x1), pad = l > .3 ? .05 : w * .5, y0 = flank ? (S.z0 < S.z1 ? S.y0 : S.y1) : S.x0 < S.x1 ? S.y0 : S.y1, y1 = S.y0 + S.y1 - y0, tol = .012 + .05 * deep, dir = [flank ? 0 : 127, 0, flank ? 127 : 0];
     const along = (x, z) => flank ? z : x, proud = (x, z) => x * out[0] + z * out[1], high = a => y0 + (y1 - y0) * clamp((a - a0) / max(.01, a1 - a0), 0, 1) + (noise(a * 4, 2.5, 8.1) - .5) * .02, H = l > .3 ? w * .5 + .02 : max(.06, w * .28);
@@ -486,7 +489,8 @@ const denting = () => {
     };
     const flip = new Int32Array(N).fill(-1), panes = [0, 0, 0, 0].map(() => []);
     for (let t = 0; t < T; t++) {
-      const kind = B.kind[t], w = B.part[t], a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2], s = state(w); if (B.gone[w] && s !== 3) continue;
+      const kind = B.kind[t], w = B.part[t], a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2], s = state(w); if (B.gone[w]) continue; // came off before
+     
       const q = B.q, x = (q[a * 3] + q[b * 3] + q[c * 3]) / 3, y = (q[a * 3 + 1] + q[b * 3 + 1] + q[c * 3 + 1]) / 3, z = (q[a * 3 + 2] + q[b * 3 + 2] + q[c * 3 + 2]) / 3, lamp = w >= P.lampFL && w <= P.lampRR;
       if (kind === GLASS && w === SHELL || kind === GLASS && (w === P.doorL || w === P.doorR)) { const g = plan.pane(x, z); if (g && S.glass[g] >= 1) { panes[g].push(a, b, c); continue; } }
       if (lamp && s) { // splinters stay in the rim, the middle is out
@@ -522,7 +526,67 @@ const denting = () => {
     }
   }
 
-  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, body, dent, scrape, pack, now, noise, Body };
+  // ---------- the windscreen: two sheets of glass with a film between, so it cracks and stays. A picture of W x H points over the pane, x from -.75 to .75, z from -1.10 to -.05 (look.js, cabin.js):
+  // r: how brightly a crack catches light, g: how white the glass is crushed. much: 0..1; x: where it began; struck: something hit the glass itself, else the frame was bent
+  const PANE = { W: 1024, H: 640 };
+  function cracks(much, x, struck) {
+    const { W, H } = PANE, D = new Uint8Array(W * H * 2); let seed = 5 + abs(round(x * 40)) * 7; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+    const cx = x + .75, cy = struck ? .52 : 1.06; // metres from the left edge and down along the glass, which is 1.15 long
+    const mark = (x0, y0, x1, y1, wide, bright) => {
+      const X0 = x0 / 1.5 * W, Y0 = y0 / 1.15 * H, X1 = x1 / 1.5 * W, Y1 = y1 / 1.15 * H, r = wide + 1.2, dx = X1 - X0, dy = Y1 - Y0, l = dx * dx + dy * dy || 1;
+      for (let j = max(0, floor(min(Y0, Y1) - r)); j <= min(H - 1, max(Y0, Y1) + r); j++) for (let i = max(0, floor(min(X0, X1) - r)); i <= min(W - 1, max(X0, X1) + r); i++) {
+        const t = clamp(((i - X0) * dx + (j - Y0) * dy) / l, 0, 1), d = hypot(i - X0 - dx * t, j - Y0 - dy * t), v = clamp(wide + .5 - d, 0, 1) * bright * 255, o = (j * W + i) * 2; if (v > D[o]) D[o] = v;
+      }
+    };
+    // one crack: runs on almost straight, bends slowly, in short pieces that each catch the light differently
+    const run = (px, py, a, long, wide, bend, fork) => {
+      const way = [[px, py]]; let l = 0, turn = (rnd() - .5) * bend;
+      while (l < long) {
+        const d = .008 + rnd() * .020; turn += (rnd() - .5) * bend * .8 - turn * .10; a += turn * .35 + (rnd() - .5) * .10; const x1 = px + Math.cos(a) * d, y1 = py + Math.sin(a) * d;
+        mark(px, py, x1, y1, wide * (1 - .5 * l / long), .35 + .65 * rnd() * rnd() + (rnd() < .12 ? .3 : 0)); px = x1; py = y1; l += d; way.push([px, py]); if (px < 0 || px > 1.5 || py < 0 || py > 1.15) break;
+        if (rnd() < fork * d / .02) run(px, py, a + (rnd() < .5 ? -1 : 1) * (.35 + rnd() * .5), long * (.15 + rnd() * .3), wide * .8, bend, 0);
+      }
+      return way;
+    };
+    if (!struck || much > .5) for (let k = 0, n = 1 + floor(much * 2.4); k < n; k++) { // from the lower edge, in a long arc
+      const side = k % 2 ? -1 : 1, from = struck ? [cx, cy] : [clamp(cx + side * (.05 + k * .13), .12, 1.38), 1.08]; run(from[0], from[1], -1.57 + side * (.5 + rnd() * .5) + (struck ? rnd() * 6 : 0), .5 + much * .9, .75, .05, .02);
+    }
+    if (!struck) return D;
+    const n = 11 + floor(much * 8), rays = [];
+    for (let k = 0; k < n; k++) { const a = (k + rnd() * .7) / n * 6.283; rays.push(run(cx + Math.cos(a) * .012, cy + Math.sin(a) * .012, a, (.10 + .55 * rnd() * rnd()) * (.5 + much), .8, .12, .05)); }
+    for (let c = 0, r = .022; r < .05 + .16 * much; c++, r *= 1.32 + rnd() * .2) for (let k = 0; k < n; k++) { // rings, from ray to ray
+      if (rnd() < .12 + c * .09) continue; const at = q => rays[q % n].find(([u, v]) => hypot(u - cx, v - cy) >= r * (.92 + .16 * hash(q % n, c, 3))), a = at(k), b = at(k + 1); if (a && b) mark(a[0], a[1], b[0], b[1], .7, .4 + .6 * rnd());
+    }
+    for (let k = 0; k < 260 * much; k++) { const a = rnd() * 6.283, r = .035 * much * sqrt(rnd()), b = rnd() * 6.283, l = .003 + rnd() * .007, u = cx + Math.cos(a) * r, v = cy + Math.sin(a) * r; mark(u, v, u + Math.cos(b) * l, v + Math.sin(b) * l, .6, .5 + .5 * rnd()); }
+    const R0 = .045 * much; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = hypot(i / W * 1.5 - cx, j / H * 1.15 - cy); if (d < R0 * 2.4) D[(j * W + i) * 2 + 1] = 255 * clamp(1.15 - d / R0 * (.7 + .5 * noise(i * .13, j * .13, 2)), 0, 1) * (.5 + .5 * noise(i * .5, j * .5, 5)); }
+    return D;
+  }
+
+  // ---------- the bench on which all this is done, in a worker or on the page. It keeps the body. What it is told: { sources, shade: the triangles of the car and of its shadow, inner: what lies
+  // behind the panels, fresh: mend, jobs: [{ dent } or { scrape, tint, stick }], state, glass: { much, x, struck } }; what it says: what pack gives, the shadow's points, the picture of the cracks
+  function bench(say) {
+    let given = {}, B = null, dark = null, inside = false;
+    const ready = () => { if (B) return; B = now(body(given.sources)); dark = given.shade && now(body([given.shade], { ...COUPE, cuts: [] }, true)); inside = false; };
+    const furnish = () => { if (inside || !given.inner) return; for (const s of given.inner) B.add(s, s.part ?? INNER); inside = true; };
+    return d => {
+      if (d.sources) given = { sources: d.sources, shade: d.shade, inner: d.inner || given.inner };
+      if (d.inner) given.inner = d.inner;
+      if (d.fresh) B = null;
+      if (!given.sources) return;
+      ready(); if (!d.jobs) return;
+      furnish(); const t0 = Date.now();
+      for (const j of d.jobs) if (j.dent) { now(dent(B, j.dent)); if (dark) now(dent(dark, j.dent)); } else now(scrape(B, j.scrape, j.tint, j.stick));
+      const r = pack(B, d.state); for (const q of r.pieces) if (q.state === 3) B.gone[q.part] = 1;
+      r.turn = d.turn; if (d.glass) r.crack = cracks(d.glass.much, d.glass.x, d.glass.struck);
+      if (dark) {
+        const I = []; for (let t = 0; t < dark.t; t++) if (dark.part[t] >= 20 || d.state.part[dark.part[t]] < 2) I.push(dark.i[t * 3], dark.i[t * 3 + 1], dark.i[t * 3 + 2]);
+        r.shade = { p: dark.p.slice(0, dark.n * 3), m: dark.m.slice(0, dark.n * 3), c: dark.c.slice(0, dark.n * 4), i: I };
+      }
+      r.ms = Date.now() - t0; const L = [r.points, ...r.lists.map(l => l.index.buffer), ...r.pieces.flatMap(q => [q.points, q.index.buffer])]; if (r.crack) L.push(r.crack.buffer); say(r, L);
+    };
+  }
+
+  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, body, dent, scrape, pack, cracks, PANE, bench, now, noise, Body };
 };
 const Dented = denting();
 if (typeof window !== 'undefined') window.Dented = Dented;
