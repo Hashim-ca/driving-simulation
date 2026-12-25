@@ -1790,7 +1790,7 @@ def main(sel):
         elif n in AVS: av_write(n)
         elif n == 'av_parts': av_parts()
         elif n in MOD:
-            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=64, even=True); write(oldcars.join(m, q) if q else one_part(m), f'{OUT}/{n}{e}.glb')      # two draws near by: lacquered, dull and lit parts together, then the glass
+            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=64, even=True); x = oldcars.extras(n, q); x.p and bake(x, .35, rays=16, even=True); m.p.update(x.p); write(oldcars.join(m, q), f'{OUT}/{n}{e}.glb')      # two draws near by: lacquered, dull and lit parts together, then the glass
         elif n == 'driver': write(one_part(mdriver(), 'matte'), f'{OUT}/driver.glb')
         elif n in SPEC: m = auto(n); bake(m, .65, rays=24); write(m, f'{OUT}/{n}.glb'); write(one_part(auto(n, 0)), f'{OUT}/{n}_lo.glb')
         else: m = jobs[n](); bake(m, .7 if n == 'ev' else .55, rays=40 if n == 'ev' else 20, reach=.55 if n in ('ev', 'bus', 'lrv') else .25); write(m, f'{OUT}/{n}.glb')

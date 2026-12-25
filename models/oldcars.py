@@ -16,7 +16,7 @@ from cars import (Mesh, MBody, Draw, PAINT, BLACK, TYRE, CLAD, SEAM, INK, HOUSE,
                   mplate, mcabin, av_liner, wiper, soup, bake, write, shut, _ss)
 
 PANEL = dict(bonnet=1, boot=2, front=4, rear=5, wingL=6, wingR=7, doorFL=8, doorFR=9, doorRL=10, doorRR=11)
-PART = dict(hub=44, boot=45, bag=46, rack=47, load=48, ticket=49, front=50, stickers=52, cover=53, leaves=54)
+PART = dict(hub=44, boot=45, bag=46, rack=47, load=48, ticket=49, front=50, stickers=52, cover=53, leaves=54, camper=55)
 G, M = 'gloss', 'matte'
 LENS, DULL, AMBER, REDL, REDD, CLEAR = lin('#c3cacd'), lin('#8b9195'), lin('#c9720f'), lin('#8e1512'), lin('#5c0c0d'), lin('#cfd2cf')
 CHROME, PLASTIC, GREY, STEEL, HUBCAP, PANE = lin('#b4b8bb'), lin('#26282a'), lin('#55585a'), lin('#4c4f52'), lin('#a4a8ab'), lin('#20272b')
@@ -134,12 +134,12 @@ FACE = dict(oldsedan=f_oldsedan, oldhatch=f_oldhatch, oldsuv=f_oldsuv, oldpickup
 # ---------------------------------------------------------------- wheels: painted steel, and a cover that may be gone
 def cover(r, w, q, k, kind):
     """The wheel's cover, a pressed disc of silver plastic in front of the steel wheel."""
-    m = Mesh(); part = f'm{PART["hub"]}'; R = r * k; X = w / 2 + .002; n = (9, 14, 22)[q]; dish = .010 if kind != 'dish' else .016; ns = dict(seven=7, nine=9, dish=0)[kind]
-    fn = lambda P: (lambda e: np.stack([X - dish * (1 - e * e) + (.012 * np.exp(-(e / .22) ** 4) if kind == 'dish' else 0), P[:, 0], P[:, 1]], 1))(np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1)); regs = [Reg(circle((0, 0), R, n), part, HUBCAP)]; pol = lambda L: [(R * e * math.sin(a), R * e * math.cos(a)) for e, a in L]
+    m = Mesh(); part = f'm{PART["hub"]}'; R = r * k; X = w / 2 + .002; n = (9, 14, 22)[q]; dish = .010; ns = dict(seven=7, nine=9, dish=0)[kind]
+    fn = lambda P: (lambda e: np.stack([X - dish * (1 - e * e) + 0, P[:, 0], P[:, 1]], 1))(np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1)); regs = [Reg(circle((0, 0), R, n), part, HUBCAP)]; pol = lambda L: [(R * e * math.sin(a), R * e * math.cos(a)) for e, a in L]
     if q:
         for i in range(ns):
             a, p = i * 2 * math.pi / ns, 2 * math.pi / ns; regs.append(Reg(rnd(pol([(.46, a + p * .34), (.88, a + p * .20), (.88, a + p * .80), (.46, a + p * .66)]), .012, q - 1), part, lin('#17181a')))
-        if kind == 'dish': regs += [Reg(circle((0, 0), R * .74, n), part, dim(HUBCAP, .62)), Reg(circle((0, 0), R * .70, n), part, HUBCAP)]
+        if kind == 'dish': regs += [Reg(circle((0, 0), R * .74, n), part, dim(HUBCAP, .62)), Reg(circle((0, 0), R * .70, n), part, HUBCAP), Reg(circle((0, 0), R * .36, n), part, dim(HUBCAP, .9))]
         regs.append(Reg(circle((0, 0), R * .20, 8), part, dim(HUBCAP, .7)))
     patch(m, fn, regs, [], [], seg=.12 if q == 2 else .3, bseg=.02); return m
 def wheels(m, c, q):
@@ -164,7 +164,7 @@ def old(name, q):
     # --- glass
     ws0, ws1 = U('cw', .035), U('wt', .0)
     def pane(a, z, d_, k=5): e = [(u, 1 - rho(u) * .92 - d_) for u in np.linspace(a, z, (2, 3, k)[q])]; return e + [(u, -v) for u, v in e[::-1]]
-    P(1, [(ws0 - .060, -.92), (ws0 - .060, .92), (ws0 + .03, .91), (ws0 + .03, -.91)], M, BLACK, .01); P(1, pane(ws0 - .012, ws1 + .020, .012), G, INK, .03); P(0, pane(ws0 + .010, ws1 - .008, .036), GL, PANE, .035)
+    P(1, [(ws0 - .055, -.80), (ws0 - .055, .80), (ws0 + .03, .86), (ws0 + .03, -.86)], M, BLACK, .01); P(1, pane(ws0 - .012, ws1 + .020, .012), G, INK, .03); P(0, pane(ws0 + .010, ws1 - .008, .036), GL, PANE, .035)
     if spoil: rw0, rw1 = U('su', .03), U('rg', -.04)
     elif van: rw0 = rw1 = 0
     elif bed: rw0, rw1 = U('rr', .10), U('rg', -.07)
@@ -272,9 +272,11 @@ def options(m, d, c, q, panes):
         for f in np.arange(long[1] + .15, long[0], .32 if hi else .64): cbox(m, L, (-.44, f, top + .045), (.36, .028, .028), lin('#a8a49a'), 0)
         [cbox(m, L, (x_, sum(long) / 2 - .1, top + .02 + h), (.14, (long[0] - long[1]) * .92, .038), lin('#9a7a4e'), 0) for x_, h in ((.22, 0), (.38, 0), (.28, .040))]
     elif name in ('oldsuv', 'oldestate'):   # a surfboard, deck down, with its strap
-        t = np.linspace(-1, 1, 11 if hi else 7); w = .27 * np.sqrt(np.maximum(0, 1 - np.abs(t) ** 2.6)); y = sum(long) / 2 + .1 + t * 1.20; h = top + .045 + .10 * t ** 4; R = np.stack([np.stack([-w, y, h + .02], 1), np.stack([0 * w, y, h + .045], 1), np.stack([w, y, h + .02], 1), np.stack([0 * w, y, h - .015], 1)], 1) + [.16, 0, 0]
+        t = np.linspace(-1, 1, 11 if hi else 7); w = .27 * np.sqrt(np.maximum(0, 1 - np.abs(t) ** 2.6)); y = sum(long) / 2 + .1 + t * 1.20; h = top + .045 + .055 * t ** 4; R = np.stack([np.stack([-w, y, h + .02], 1), np.stack([0 * w, y, h + .060], 1), np.stack([w, y, h + .02], 1), np.stack([0 * w, y, h - .020], 1)], 1) + [.16, 0, 0]
         m.quads(L, [[R[i][j], R[i][(j + 1) % 4], R[i + 1][(j + 1) % 4], R[i + 1][j]] for i in range(len(t) - 1) for j in range(4)], lin('#c9c1a4'), 60); [cbox(m, L, (.16, f, top + .072), (.60, .035, .012), lin('#22324a'), 0) for f in (f0, f1)]
     else: blob(m, L, (.12, (f0 + f1) / 2, top + .17), (.78, 1.35, .36), lin('#1c1e20'), .32, 12 if hi else 8, 6 if hi else 4)
+    if name == 'oldsedan': tarp(m, d, c, q)
+    if name == 'oldvan': camper(m, b, q)
     if not q: return
     # a paper under the wiper
     u = U('cw', .16); Q = np.array([b.on(u + a, v, .012) for a, v in ((0, -.52), (0, -.40), (.20, -.38), (.20, -.50))]); m.quads(part('ticket'), [Q[::-1]], lin('#d9d6c4'), 0); Q2 = np.array([b.on(u + a, v, .014) for a, v in ((.02, -.51), (.02, -.41), (.05, -.408), (.05, -.508))]); m.quads(part('ticket'), [Q2[::-1]], lin('#2c5a86'), 0)
@@ -297,13 +299,40 @@ def options(m, d, c, q, panes):
             for s in (-1, 1):
                 for i in range(16): z = rng.normal(0, .16); y = a + rng.choice([-1, 1]) * (r * .62 + abs(rng.normal(0, .14))); x_ = s * (c['xw'] + z * .8); an = rng.uniform(0, 6.28); l = rng.uniform(.020, .038); o = np.array([x_, y, .012 + rng.uniform(0, .02)]); u_, v_ = np.array([math.cos(an), math.sin(an), rng.uniform(-.2, .2)]) * l, np.array([-math.sin(an), math.cos(an), rng.uniform(-.2, .2)]) * l * .6; T3 += [[o - u_, o - v_, o + u_], [o - u_, o + u_, o + v_]]; CC += [COL[i % 5]] * 2
         T3 = np.array(T3); n_ = np.cross(T3[:, 1] - T3[:, 0], T3[:, 2] - T3[:, 0])[:, 2] < 0; T3[n_] = T3[n_][:, ::-1]; m.tris(part('leaves'), T3, np.array(CC), 0)
-    if name == 'oldsedan': tarp(m, d, c, q)
+def camper(m, b, q):
+    """A van to live in: windows cut into the sides with curtains behind them, a hatch and a small sun panel on the roof."""
+    K = f'm{PART["camper"]}'; k = Mesh(); X = lambda f, h, o: (float(b.at(f, h)) + o, f, h)
+    def sheet(f0, f1, h0, h1, o, col): k.quads(K, [[X(f0, h0, o), X(f1, h0, o), X(f1, h1, o), X(f0, h1, o)][::-1 if f1 < f0 else 1]], col, 0)
+    for f0, f1, cols in ((.10, -.62, ('#6b5a48', '#8b7a62')), (-.82, -1.95, ('#76604c', '#927f66'))):
+        sheet(f0, f1, 1.17, 1.63, .008, INK); sheet(f0 - .035, f1 + .035, 1.205, 1.595, .010, lin('#171c20')); n = 6 if q == 2 else 2; w = (f0 - f1 - .09) / n
+        for i in range(n):
+            if i == n // 2: continue
+            a = f0 - .045 - w * i; sheet(a, a - w * .96, 1.21, 1.59, .012, lin(cols[i % 2]))
+    both(m, k); top = 2.06; cbox(m, K, (.10, -.35, top + .05), (.52, .52, .11), lin('#c8c6bd'), .03 if q == 2 else 0); cbox(m, K, (0, -1.55, top + .045), (1.30, .78, .035), lin('#10151f'), 0); cbox(m, K, (0, -1.55, top + .036), (1.34, .82, .030), lin('#9a9ea0'), 0)
+def extras(name, q):
+    """The same for a modern shape: racks, and a ladder on the delivery van."""
+    m = Mesh(); hi = q == 2; K, L = f'm{PART["rack"]}', f'm{PART["load"]}'
+    if name == 'van':
+        top = 2.505
+        for f in (.55, -.75, -2.05): cbox(m, K, (0, f, top + .105), (1.62, .045, .030), PLASTIC, 0); [cbox(m, K, (s * .79, f, top + .01), (.035, .06, .20), PLASTIC, 0) for s in (-1, 1)]
+        for s in (0, .38): cbox(m, L, (-.62 + s, -.80, top + .16), (.030, 3.2, .080), lin('#a8672a'), 0)
+        for f in np.arange(-2.25, .75, .32 if hi else .64): cbox(m, L, (-.43, f, top + .16), (.38, .030, .030), lin('#a8a49a'), 0)
+        tube(m, L, [(.45, .60, top + .17), (.45, -2.2, top + .17)], .055, lin('#cfd0cc'), 8 if hi else 4)
+    elif name == 'pickup':
+        x, top = .90, 1.93
+        for f in (-1.05, -2.62): tube(m, K, [(-x, f, 1.28), (-x, f, top), (x, f, top), (x, f, 1.28)], .024, PLASTIC, 5 if hi else 3, False)
+        [tube(m, K, [(s * x, -.55, top), (s * x, -2.75, top)], .022, PLASTIC, 5 if hi else 3, False) for s in (-1, 1)]; [cbox(m, L, (h, -1.5, top + .045), (.14, 2.7, .040), lin('#9a7a4e'), 0) for h in (-.3, -.12, .10)]
+    elif name in ('suv', 'boxy', 'cross'):
+        top, x, f0, f1, w = dict(suv=(1.705, .62, -.25, -1.25, .74), boxy=(1.86, .66, -.1, -1.2, .80), cross=(1.615, .58, -.30, -1.05, .70))[name]
+        for f in (f0, f1): cbox(m, K, (0, f, top + .050), (2 * x, .060, .022), PLASTIC, 0); [cbox(m, K, (s * (x - .02), f, top + .005), (.06, .08, .09), PLASTIC, 0) for s in (-1, 1)]
+        blob(m, L, (.06, (f0 + f1) / 2 - .05, top + .235), (w, 1.55, .34), lin('#17191b'), .34, 12 if hi else 8, 6 if hi else 4)
+    return m
 def tarp(m, d, c, q):
     """A cover of grey cloth over the whole car, down to the middle of the wheels."""
     b = d.b; st = b.stations(.02, .34 if q == 2 else .7); T = b.tab(st); K = f'm{PART["cover"]}'; R = []
     for i, (df, dh, ef, eh) in enumerate(T):
         if dh < .50: continue
-        w = b.at(ef, min(eh, float(b.belt(ef)))); t = i * 1.7; low = .30 + .025 * math.sin(t); nose = abs(ef) > 1.9
+        w = b.at(ef, min(eh, float(b.belt(ef)))); t = i * 1.7; low = .235 + .025 * math.sin(t); nose = abs(ef) > 1.9
         R.append([(0, df, dh + .035), (w * .55, df * .985 + ef * .015, dh + .030), (b.at(ef, eh) + .015, ef, eh + .030), (w + .045 + .012 * math.sin(t * 2), ef, min(eh, float(b.belt(ef)) - .05)), (w + .060 + .020 * math.sin(t * 3), ef, .58), (w + .050 + .030 * math.sin(t * 5), ef, low)])
     R = np.array(R); f = R[:, :, 1]; Q = [[R[i][j], R[i][j + 1], R[i + 1][j + 1], R[i + 1][j]] for i in range(len(R) - 1) for j in range(5)]
     for e, s in ((0, 1), (-1, -1)): A = R[e].copy(); B = A.copy(); B[:, 2] = np.minimum(B[:, 2], .30); B[:, 1] += s * .05; Q += [[A[j], B[j], B[j + 1], A[j + 1]][::1 if s > 0 else -1] for j in range(3)]

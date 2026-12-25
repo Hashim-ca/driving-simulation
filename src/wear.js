@@ -8,7 +8,7 @@
 //
 // The four numbers of a car are packed whole numbers, so that one row is enough:
 //   0  dirt + 64 fade + 4096 dust, each 0..63      1  a number between 0 and 1 that shifts all patterns
-//   2  odd panel + 32 its paint + 256 dents + 1024 rims + 8192 flat tyre + 65536 rust + 262144 kind of number plate      3  PARTS: which optional parts of the model are there + 16384 times three digits of the plate
+//   2  odd panel + 32 its paint + 256 dents + 1024 rims + 8192 flat tyre + 65536 rust + 262144 kind of number plate + 2097152 what is written on it      3  PARTS: which optional parts of the model are there + 16384 times three digits of the plate
 // A model says in the alpha of its points what they are (models/cars.py): 255 less the number of the panel for paint, 44 to 58 for dull parts, 51 being the plain ones.
 const Wear = { NUM: 4, ROW: 20 };
 // ROW: numbers a car takes in the fleet's buffers. main.js writes them, sky.js reads them for the shade under the cars
@@ -28,12 +28,12 @@ const Wear = { NUM: 4, ROW: 20 };
     oldsuv: [.08, .62, .15, .75], oldsedan: [.18, .95, .18, .85], oldhatch: [.15, .85, .18, .85], oldpickup: [.25, .95, .25, .95], oldvan: [.25, .90, .25, .95], oldestate: [.35, 1, .22, .85],
   };
   const OTHER = [.05, .45, .15, .70];
-  const mix = (a, b, t) => a + (b - a) * t, whole = v => Math.max(0, Math.min(63, Math.round(v * 63)));
-  Wear.give = (type, seed, rough = .4, how = 'stands') => {
+  const mix = (a, b, t) => a + (b - a) * t, bit = v => v - Math.floor(v), whole = v => Math.max(0, Math.min(63, Math.round(v * 63)));
+  Wear.give = (type, seed, rough = .4, how = 'stands', tree = false) => {
     let s = Math.floor(seed * 2147483000) % 2147483646 + 1;
     const dice = () => (s = s * 48271 % 2147483647) / 2147483647; dice(); dice();
     const [f0, f1, d0, d1] = LIFE[type] || OTHER, old = /^old/.test(type), stands = how === 'stands';
-    let fade = mix(f0, f1, Math.pow(dice(), 1.25 - .5 * rough)), dirt = mix(d0, d1, Math.pow(dice(), 2.0 - rough));
+    let fade = mix(f0, f1, Math.pow(dice(), 1.9 - rough)), dirt = mix(d0, d1, Math.pow(dice(), 2.0 - rough));
     let dust = stands ? Math.pow(dice(), 2.8 - 1.5 * rough) * mix(.55, 1, rough) : .25 * dice() * dirt;
     let odd = 0, tint = 0, dent = 0, rim = 0, flat = 0, rust = 0, parts = 0; const seldom = p => dice() < p;
     if (how === 'clean') { fade = 0; dirt = .06 + .08 * dice(); dust = 0; }
@@ -45,23 +45,27 @@ const Wear = { NUM: 4, ROW: 20 };
         for (const b of [1, 2, 4, 8]) if (seldom(.10 + .10 * rough)) parts |= b; if (seldom(.05)) parts |= 15;
         if (seldom(.30)) parts |= PARTS.stickers;
       } else rim = seldom(.25) ? 1 : 0;
-      if (seldom(type === 'oldpickup' ? .45 : .12)) parts |= PARTS.rack; if (parts & PARTS.rack && seldom(type === 'oldpickup' ? .6 : .3)) parts |= PARTS.load;
+      const work = /van$|pickup$/.test(type); if (seldom(work ? .38 : old ? .12 : .08)) parts |= PARTS.rack; if (parts & PARTS.rack && seldom(work ? .65 : .45)) parts |= PARTS.load;
       if (stands) {
-        if (seldom(.05)) parts |= PARTS.ticket;
+        if (seldom(.05)) parts |= PARTS.ticket; if (type === 'oldsedan' && rough > .3 && seldom(.03)) parts |= PARTS.cover;
         // forgotten for months: leaves at the wheels, dust thick enough to write in, sometimes a flat tyre, a boot, a bag for a window, a bumper that hangs. None where the street is smart
         if (seldom((old ? .20 : .02) * Math.max(0, rough - .25) * 1.6)) {
           dust = .75 + .25 * dice(); dirt = Math.max(dirt, .6); parts |= PARTS.leaves; const w = dice();
-          if (w < .34) flat = 1 + Math.floor(dice() * 4); else if (w < .54) parts |= PARTS.bag; else if (w < .72) parts |= PARTS.hang; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else if (w < .91) dent = 3; else if (type === 'oldsedan') parts |= PARTS.cover;
+          if (w < .34) flat = 1 + Math.floor(dice() * 4); else if (w < .54) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
         }
       }
     }
+    // what is painted on it: 1 to 4 a firm's lettering, 5 a van one can live in, 6 and 7 somebody's tag
+    const word = /van$/.test(type) && type !== 'stepvan' && type !== 'robovan' ? 1 : /pickup$/.test(type) ? .5 : 0, w8 = dice(), sign = !word ? 0 : type === 'oldvan' && stands && w8 < .20 * rough ? 5 : word === 1 && stands && w8 < (type === 'oldvan' ? .75 : .45) * rough ? 6 + (dice() * 2 | 0) : w8 > 1 - .5 * word ? 1 + (dice() * 4 | 0) : 0;
     const trade = /^(van|stepvan|boxtruck|garbage|coach|foodtruck|pickup|oldpickup|oldvan)$/.test(type), plate = trade && seldom(.8) ? 4 : old ? 1 : seldom(.09) ? 3 : 2;
-    return Float32Array.of(whole(dirt) + 64 * whole(fade) + 4096 * whole(dust), dice(), odd + 32 * tint + 256 * dent + 1024 * rim + 8192 * flat + 65536 * rust + 262144 * plate, parts + 16384 * Math.floor(dice() * 999.99));
+    let own = dice(); while ((bit(own * 59 + .137 * 59) < .2) !== (tree && dust > .15)) own = dice(); // droppings, for the shader: only under trees
+    return Float32Array.of(whole(dirt) + 64 * whole(fade) + 4096 * whole(dust), own, odd + 32 * tint + 256 * dent + 1024 * rim + 8192 * flat + 65536 * rust + 262144 * plate + 2097152 * sign, parts + 16384 * Math.floor(dice() * 999.99));
   };
 
   // Thrown from where a car stands, or from a count if it drives: the same parked car looks the same whenever one comes back
-  const CLEAN = /^(robotaxi|robovan|shuttle|dock|kiosk|ebike|scooter)$/, bit = v => v - Math.floor(v); let born = 0;
-  Wear.of = s => s.v !== undefined ? Wear.give(s.type, bit(++born * .61803399 + s.col * .137), .35, CLEAN.test(s.type) ? 'clean' : 'drives') : Wear.give(s.type, bit(Math.abs(s.x * 12.9898 + s.z * 78.233) * 43.7585), s.rough, CLEAN.test(s.type) ? 'clean' : 'stands');
+  const CLEAN = /^(robotaxi|robovan|shuttle|dock|kiosk|ebike|scooter)$/; let born = 0;
+  const shaded = s => { const T = typeof Plants !== 'undefined' && Plants.trees; return !!T && T.some(t => t.h > 3 && Math.abs(t.x - s.x) < 4 && Math.abs(t.z - s.z) < 4); };
+  Wear.of = s => s.v !== undefined ? Wear.give(s.type, bit(++born * .61803399 + s.col * .137), .35, CLEAN.test(s.type) ? 'clean' : 'drives') : Wear.give(s.type, bit(Math.abs(s.x * 12.9898 + s.z * 78.233) * 43.7585), s.rough, CLEAN.test(s.type) ? 'clean' : 'stands', shaded(s));
 
   // ---------- the buffer
   const LINES = () => [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14, pc.SEMANTIC_ATTR15, pc.SEMANTIC_ATTR13];
@@ -70,7 +74,10 @@ const Wear = { NUM: 4, ROW: 20 };
   // ---------- number plates. The model has a white board at a known height; what is stamped on it is this car's own, front and back the same
   Wear.PLATES = { sedan: [.435, .545], cross: [.475, .68], suv: [.545, .80], hatch: [.455, .68], boxy: [.590, .86], pickup: [.625, .605], van: [.485, .74], robotaxi: [.50, .745], robovan: [.47, .737], shuttle: [.64, .64], stepvan: [.56, .70], boxtruck: [.64, .72], garbage: [.62, 9], foodtruck: [.60, .56], coach: [.74, .70],
     oldsedan: [.470, .800], oldhatch: [.450, .790], oldsuv: [.560, .890], oldpickup: [.520, .515], oldvan: [.520, .520], oldestate: [.500, .810] };
-  Wear.plate = type => { const h = Wear.PLATES[type]; return h ? [...h, Sim.TYPES[type] / 2 - .42, 0] : [9, 9, 99, 0]; };
+  Wear.plate = type => { const h = Wear.PLATES[type]; return h ? [...h, Sim.TYPES[type] / 2 - .42, COWL[type] || 1.1] : [9, 9, 99, 1.1]; };
+  const COWL = { sedan: .97, cross: 1.12, suv: 1.17, hatch: 1.05, boxy: 1.25, pickup: 1.31, van: 1.23, oldsedan: .96, oldhatch: 1.02, oldsuv: 1.10, oldpickup: 1.07, oldvan: 1.20, oldestate: .94 }; // where the windscreen begins
+  // the flat part of a side where a firm writes its name
+  const NOWHERE = [90, 91, 90, 91]; Wear.side = type => ({ van: [-.55, 2.35, 1.10, 2.15], oldvan: [-.25, 2.10, .93, 1.76], pickup: [-1.12, -.14, .74, 1.08], oldpickup: [-.95, -.02, .70, .985] })[type] || NOWHERE;
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
   Wear.ABC = '0123456789ABCDEFGHJKLMNPRSTUVWXYZ';
   Wear.number = w => { // for tests: the same as wrStamp below. Three signs that are digits come from the row PARTS, the other four are thrown from the car's number
@@ -99,9 +106,14 @@ const Wear = { NUM: 4, ROW: 20 };
       mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0));
       vec4 w = instance_line5; vec3 p = vertex_position.xyz;
       vWear = vec4(wrBits(w.x, 1.0, 64.0) / 63.0, wrBits(w.x, 64.0, 64.0) / 63.0, wrBits(w.x, 4096.0, 64.0) / 63.0, w.y);
-      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * wrBits(w.z, 262144.0, 8.0));
+      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * wrBits(w.z, 262144.0, 8.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
       vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0);
-      if (abs(p.x) > fd_wheel.w) {
+      #ifdef VERTEX_COLOR
+        float a = floor(vertex_color.a * 255.0 + 0.5); bool loose = a > 52.5 && a < 58.5; // a cover and leaves do not turn with the wheels
+      #else
+        bool loose = false;
+      #endif
+      if (abs(p.x) > fd_wheel.w && !loose) {
         bool fr = p.z < 0.0; fc = vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y); vec2 fq = p.yz - fc.yz;
         inWheel = dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02;
         if (inWheel && fw.x + fw.y > 0.0) {
@@ -119,7 +131,7 @@ const Wear = { NUM: 4, ROW: 20 };
           else if (p.x * at.x > 0.0 && p.z * at.y > 0.0) { move.y = -0.062; float low = p.y + move.y; if (low < 0.0) move.y = -p.y; move.x = sign(p.x) * 0.030 * (1.0 - smoothstep(0.0, 0.10, low)) * step(0.70 * fd_wheel.z, length(p.yz - fc.yz)); }
         }
         #ifdef VERTEX_COLOR
-          float a = floor(vertex_color.a * 255.0 + 0.5), code = a > 43.5 && a < 58.5 ? a - 44.0 : -1.0, panel = a > 229.5 ? 255.0 - a : 0.0; bool gone = false;
+          float code = a > 43.5 && a < 58.5 ? a - 44.0 : -1.0, panel = a > 229.5 ? 255.0 - a : 0.0; bool gone = false;
           if (code > -0.5 && code < 6.5 || code > 7.5) {
             if (code < 0.5) gone = wrBits(w.w, (p.z < 0.0 ? 1.0 : 4.0) * (p.x < 0.0 ? 1.0 : 2.0), 2.0) > 0.5;
             else if (code < 1.5) gone = wrBits(w.w, 16.0, 2.0) < 0.5;
@@ -131,6 +143,7 @@ const Wear = { NUM: 4, ROW: 20 };
             else if (code < 8.5) gone = wrBits(w.w, 1024.0, 2.0) < 0.5;
             else if (code < 9.5) gone = wrBits(w.w, 2048.0, 2.0) < 0.5;
             else if (code < 10.5) gone = wrBits(w.w, 4096.0, 2.0) < 0.5;
+            else if (code < 11.5) gone = abs(wrBits(w.z, 2097152.0, 8.0) - 5.0) > 0.5;
           }
           if (a > 0.5 && a < 1.5) panel = 4.0; // a lamp or a slot in the front bumper goes with it
           if (panel > 3.5 && panel < 4.5) {
@@ -148,15 +161,24 @@ const Wear = { NUM: 4, ROW: 20 };
   // ---------- the surface. lk_grime: red large blotches, green dust, blue long runs, alpha sparse spots. Along the car and up on sides, nose and tail, along and across on the roof; the one glides into the other
   // the board itself
   const PLATE = `
-    uniform sampler2D lk_abc; uniform vec4 wr_plate;
+    uniform sampler2D lk_abc; uniform vec4 wr_plate; uniform vec4 wr_side;
     float wrChar(float i) { float v = floor((i < 2.5 ? vStamp.x : i < 4.5 ? vStamp.y : vStamp.z) + 0.5), k = i < 2.5 ? i : i < 4.5 ? i - 3.0 : i - 5.0; return mod(floor(v / (k < 0.5 ? 1.0 : k < 1.5 ? 33.0 : 1089.0)), 33.0); }
+    bool wrCloth() { return abs(vVertexColor.a * 255.0 - 53.0) < 0.5; } // the cover over a whole car
+    void wrWords() { // lettering of a firm, or a tag, on both sides between the wheels. wr_side: from and to along the car, lower and upper edge
+      float what = floor((vWorn.w + 0.5) / 256.0); if (what < 0.5 || abs(what - 5.0) < 0.5 || lkPaint < 0.5 || wrUp > 0.5) return; bool left = vObj.x < 0.0;
+      vec2 q = vec2((vObj.z - wr_side.x) / (wr_side.y - wr_side.x), (wr_side.w - vObj.y) / (wr_side.w - wr_side.z)); if (!left) q.x = 1.0 - q.x; vec2 dx = dFdx(q), dy = dFdy(q); if (abs(vObj.x) < 0.70 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return;
+      float n = what - 1.0 - step(4.5, what); bool tag = what > 5.5; if (tag && (left ? wrDice(83.0) : wrDice(97.0)) < 0.3) return; vec2 at = vec2(mod(n, 2.0) * 0.5, 0.25 + floor(n * 0.5) * 0.1875), k = vec2(0.5, 0.1875);
+      float ink = textureGrad(lk_abc, at + q * k, dx * k, dy * k).r, d = wrDice(43.0); vec3 dark = d < 0.3 ? vec3(0.012, 0.030, 0.110) : d < 0.5 ? vec3(0.010, 0.075, 0.040) : d < 0.7 ? vec3(0.230, 0.016, 0.014) : vec3(0.016), c = dot(dAlbedo, vec3(0.333)) > 0.10 ? dark : vec3(0.60, 0.59, 0.55);
+      if (tag) c = d < 0.45 ? vec3(0.010, 0.010, 0.012) : d < 0.65 ? vec3(0.016, 0.045, 0.220) : d < 0.8 ? vec3(0.300, 0.020, 0.030) : vec3(0.42, 0.43, 0.44);
+      ink *= tag ? 0.93 : 1.0 - 0.75 * vWear.y * smoothstep(0.45, 0.62, wrFine.r); dAlbedo = mix(dAlbedo, c, ink); // vinyl flakes with the years
+    }
     void wrPlate() {
       bool nose = vObj.z < 0.0; vec2 q = vec2(nose ? -vObj.x : vObj.x, vObj.y - (nose ? wr_plate.x : wr_plate.y)) / vec2(0.1525, 0.076); if (abs(vObj.z) < wr_plate.z || abs(q.x) > 1.0 || abs(q.y) > 1.0) return;
-      float kind = floor((vWorn.w + 0.5) / 32.0); if (kind < 0.5) return; vec3 c = vec3(0.70, 0.71, 0.70); float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 1.4, 0.5, 1.0);
+      float kind = mod(floor((vWorn.w + 0.5) / 32.0), 8.0); if (kind < 0.5 || wrCloth()) return; vec3 c = vec3(0.70, 0.71, 0.70); float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 1.4, 0.5, 1.0);
       float col = (q.x * 0.5 + 0.5) * 7.6 - 0.3, i = floor(col); vec2 cell = vec2(clamp((fract(col) - 0.5) * 1.06 + 0.5, 0.02, 0.98), clamp((0.42 - q.y) / 1.12, 0.01, 0.99)), dx = dFdx(q), dy = dFdy(q);
       float n = wrChar(clamp(i, 0.0, 6.0)), on = step(0.0, col) * step(col, 7.0) * step(q.y, 0.42) * step(-0.70, q.y); vec2 k = vec2(4.03, -0.893);
-      float ink = textureGrad(lk_abc, (vec2(mod(n, 16.0), floor(n / 16.0)) + cell) / vec2(16.0, 4.0), dx * k / vec2(16.0, 4.0), dy * k / vec2(16.0, 4.0)).r * on; c = mix(c, kind > 1.5 || wrDice(5.0) < 0.6 ? vec3(0.020, 0.042, 0.150) : vec3(0.020, 0.030, 0.090), ink);
-      vec2 w = vec2(q.x / 0.42 * 0.5 + 0.5, (0.94 - q.y) / 0.40); if (w.x > 0.0 && w.x < 1.0 && w.y > 0.0 && w.y < 1.0) c = mix(c, vec3(0.42, 0.020, 0.024), textureGrad(lk_abc, (vec2(4.0 * w.x, 3.0 + w.y)) / vec2(16.0, 4.0), dx * vec2(4.76, 0.0) / vec2(16.0, 4.0), dy * vec2(0.0, -2.5) / vec2(16.0, 4.0)).r);
+      float ink = textureGrad(lk_abc, (vec2(mod(n, 16.0), floor(n / 16.0)) + cell) / vec2(32.0, 16.0), dx * k / vec2(32.0, 16.0), dy * k / vec2(32.0, 16.0)).r * on; ink = clamp((ink - 0.12) * 1.45, 0.0, 1.0); c = mix(c, vec3(0.008, 0.020, 0.095), ink);
+      vec2 w = vec2(q.x / 0.42 * 0.5 + 0.5, (0.94 - q.y) / 0.40); if (w.x > 0.0 && w.x < 1.0 && w.y > 0.0 && w.y < 1.0) c = mix(c, vec3(0.42, 0.020, 0.024), textureGrad(lk_abc, (vec2(4.0 * w.x, 3.0 + w.y)) / vec2(32.0, 16.0), dx * vec2(4.76, 0.0) / vec2(32.0, 16.0), dy * vec2(0.0, -2.5) / vec2(32.0, 16.0)).r);
       vec2 s = vec2(abs(q.x) - 0.80, q.y - 0.72); if (!nose && abs(s.x) < 0.10 && abs(s.y) < 0.17) { float y = wrDice(71.0); c = q.x < 0.0 ? vec3(0.45, 0.42, 0.36) : y < 0.3 ? vec3(0.50, 0.16, 0.03) : y < 0.6 ? vec3(0.05, 0.22, 0.10) : y < 0.8 ? vec3(0.55, 0.42, 0.03) : vec3(0.05, 0.12, 0.35); } // month and year
       dAlbedo = c * shade * (0.93 + 0.10 * wrFine.g); lkRim = 0.0; lkLamp = 0.0;
     }`;
@@ -180,8 +202,9 @@ const Wear = { NUM: 4, ROW: 20 };
     }
     void wrAge() {
       float dirt = vWear.x, fade = vWear.y, dust = vWear.z; vec3 p = vObj;
+      float open = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * mix(1.0, 75.0, lkMatte), 0.0, 1.0); open = mix(0.12, 1.0, open * open); // the baked shade of arches and gaps falls on dirt as well
       float outer = mix(1.0, max(step(0.66, abs(p.x)), max(step(p.z, wr_type.x - 0.30), step(wr_type.y + 0.30, p.z))), lkMatte); // the cabin stays as it is
-      vec2 wf = vec2(p.y - wr_type.z, p.z - wr_type.x), wb = vec2(p.y - wr_type.z, p.z - wr_type.y); float rf = length(wf), rb = length(wb), rr = min(rf, rb) / max(wr_type.z, 0.1), rim = step(rr, 1.02) * step(wr_type.w, abs(p.x)) * (1.0 - lkPaint);
+      vec2 wf = vec2(p.y - wr_type.z, p.z - wr_type.x), wb = vec2(p.y - wr_type.z, p.z - wr_type.y); float rf = length(wf), rb = length(wb), rr = min(rf, rb) / max(wr_type.z, 0.1), rim = step(rr, 1.02) * step(wr_type.w, abs(p.x)) * (1.0 - lkPaint) * (wrCloth() ? 0.0 : 1.0);
       // sun: colour goes, then the lacquer comes off in sheets, first where it lies flat
       float lum = dot(dAlbedo, vec3(0.30, 0.55, 0.15)), chalk = lkPaint * fade * (0.28 + 0.72 * wrUp) * (0.65 + 0.7 * wrBig.r);
       dAlbedo = mix(dAlbedo, mix(vec3(lum), dAlbedo, 0.55) * 0.86 + 0.075, 0.55 * chalk);
@@ -199,10 +222,10 @@ const Wear = { NUM: 4, ROW: 20 };
       float side = 1.0 - wrUp, h = p.y + 0.34 * (wrBig.r - 0.5) + 0.10 * (wrFine.g - 0.5), plume = 0.0; if (wr_type.z > 0.1) { float a = p.z - wr_type.x - wr_type.z, b = p.z - wr_type.y - wr_type.z; plume = exp(-max(0.0, a) * 2.6) * step(0.0, a) + exp(-max(0.0, b) * 2.6) * step(0.0, b); }
       float mud = outer * side * dirt * clamp(1.15 * (1.0 - smoothstep(0.16, 0.62 + 0.30 * dirt, h)) + 0.50 * plume * (1.0 - smoothstep(0.35, 0.95, h)) + 0.05, 0.0, 1.0) * (0.70 + 0.55 * wrFine.g);
       dAlbedo *= 1.0 - 0.30 * lkPaint * side * dirt * smoothstep(0.50, 0.85, wrBig.b) * smoothstep(0.42, 0.62, p.y);
-      dAlbedo = mix(dAlbedo, vec3(0.118, 0.102, 0.083), clamp(0.80 * mud, 0.0, 0.82) * mix(1.0, 0.50, lkMatte)); wrCoat *= 1.0 - 0.85 * clamp(mud * 1.3, 0.0, 1.0);
+      dAlbedo = mix(dAlbedo, vec3(0.108, 0.095, 0.079) * open, clamp(0.80 * mud, 0.0, 0.82) * mix(1.0, 0.50, lkMatte)); wrCoat *= 1.0 - 0.85 * clamp(mud * 1.3, 0.0, 1.0);
       // dust that settles, and what birds and trees let fall
-      float film = outer * (1.0 - rim) * dust * (0.10 + 0.90 * wrUp) * (0.45 + 1.0 * wrBig.g * wrBig.g + 0.35 * wrFine.g); dAlbedo = mix(dAlbedo, vec3(0.235, 0.215, 0.185), clamp(0.50 * film, 0.0, 0.60)); wrCoat *= 1.0 - clamp(0.95 * film, 0.0, 0.92);
-      float drop = lkPaint * wrUp * smoothstep(0.92, 0.99, wrUp) * smoothstep(0.35, 0.5, dust) * smoothstep(0.60, 0.70, wrFine.a) * smoothstep(0.56, 0.60, wrBig.r); dAlbedo = mix(dAlbedo, vec3(0.58, 0.58, 0.54) * (0.55 + 0.6 * wrFine.g), 0.88 * drop); wrCoat *= 1.0 - drop;
+      float film = outer * (1.0 - rim) * dust * (0.045 + 0.955 * wrUp) * (0.45 + 1.0 * wrBig.g * wrBig.g + 0.35 * wrFine.g); dAlbedo = mix(dAlbedo, vec3(0.235, 0.215, 0.185) * open, clamp(0.50 * film, 0.0, 0.60)); wrCoat *= 1.0 - clamp(0.95 * film, 0.0, 0.92);
+      float drop = lkPaint * smoothstep(0.92, 0.99, wrUp) * step(wrDice(59.0), 0.2) * smoothstep(0.62, 0.78, wrBig.a + 0.45 * (wrFine.g - 0.5)) * step(0.50, wrBig.r); dAlbedo = mix(dAlbedo, vec3(0.40, 0.40, 0.37) * (0.45 + 0.8 * wrFine.g), 0.75 * drop); wrCoat *= 1.0 - drop;
       // wheels: brake dust on the metal, more in front; the road on the tyre
       if (rim > 0.5) { float bright = smoothstep(0.02, 0.10, lum), kind = mod(vWorn.w + 0.5, 8.0) - 0.5; dAlbedo *= mix(1.0, kind < 0.5 ? 1.0 : kind < 1.5 ? 0.62 : kind < 2.5 ? 0.80 : 0.45, bright * step(rr, 0.78));
         float brake = dirt * (rf < rb ? 1.0 : 0.6); dAlbedo = mix(dAlbedo, vec3(0.060, 0.047, 0.038), bright * step(rr, 0.78) * clamp(brake * (0.35 + 0.65 * wrFine.g + 0.25 * (1.0 - rr)), 0.0, 0.85)); dAlbedo = mix(dAlbedo, vec3(0.062, 0.057, 0.050), step(0.74, rr) * (1.0 - bright) * clamp(0.06 + 0.42 * dirt * (0.1 + 0.9 * wrBig.g), 0.0, 0.5)); wrCoat *= 1.0 - 0.8 * dirt; lkRim *= 1.0 - 0.75 * dirt; }
@@ -214,14 +237,19 @@ const Wear = { NUM: 4, ROW: 20 };
       if (vWorn.z > 2.5) { float e = exp(-6.0 * dot(g, g) - 0.0) ; g *= 1.0 + 0.9 * (wrBig.r - 0.5) + 0.5 * (wrFine.b - 0.5); }
       return normalize(n - vAlong * g.x - vec3(0.0, g.y, 0.0));
     }`;
-  // glass: a film of dust, thinner where the wipers go
+  // glass: an even film of dust, thicker towards the lower edge, and clean where the wipers have been. wr_plate.w: height of the foot of the windscreen
   Wear.GLASS = LOOK + `
-    float wrFilm() { wrLook(); float d = 0.75 * vWear.z + 0.35 * vWear.x; d *= 0.16 + 0.60 * wrUp + 0.28 * (1.0 - wrUp) * smoothstep(0.1, 0.4, dot(normalize(vNormalW), vAlong));
-      return clamp(d * (0.15 + 0.75 * wrBig.g + 0.30 * wrBig.b * (1.0 - wrUp)), 0.0, 0.55); }`;
+    uniform vec4 wr_plate;
+    float wrFilm() {
+      wrLook(); vec3 n = normalize(vNormalW); float d = 0.70 * vWear.z + 0.40 * vWear.x, along = dot(n, vAlong), back = smoothstep(0.1, 0.4, along), front = smoothstep(0.1, 0.4, -along), h = vObj.y - wr_plate.w;
+      d *= 0.12 + 0.50 * wrUp + 0.30 * (1.0 - wrUp) * back; d *= 0.80 + 0.75 * (1.0 - smoothstep(0.0, 0.30, h)); vec2 a = vec2(vObj.x + 0.58, h * 1.75), b = vec2(vObj.x - 0.06, h * 1.75), r = vec2(length(a), length(b));
+      float px = fwidth(vObj.x) + fwidth(h) * 1.75 + 0.006; vec2 swept = smoothstep(vec2(0.13), vec2(0.13 + px), r) * (1.0 - smoothstep(vec2(0.60 - px, 0.52 - px), vec2(0.60, 0.52), r)); d *= 1.0 - 0.72 * front * max(swept.x, swept.y) * step(0.0, h);
+      return clamp(d * (0.86 + 0.16 * wrBig.g + 0.16 * wrFine.g + 0.10 * wrBig.b * (1.0 - wrUp)), 0.0, 0.50);
+    }`;
 
   Wear.fit = (m, dev) => {
     m.shaderChunks.glsl.set('transformInstancingVS', Wear.VS); LINES().forEach((k, i) => m.setAttribute('instance_line' + (i + 1), k));
-    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 0]); m.update(); return m;
+    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.update(); return m;
   };
 
   // ---------- the letters of the plates, as strokes on a grid of 4 by 8: thirty-three signs and the word on top
@@ -232,10 +260,30 @@ const Wear = { NUM: 4, ROW: 20 };
     A: [[0, 0, 0, 5.6, 2, 8, 4, 5.6, 4, 0], [0, 3, 4, 3]], B: [[0, 0, 0, 8, 3, 8, 3.8, 7.2, 3.8, 5, 3, 4.2, 0, 4.2], [3, 4.2, 4, 3.4, 4, 1, 3, 0, 0, 0]], C: [[4, 6.8, 3, 8, 1, 8, 0, 7, 0, 1, 1, 0, 3, 0, 4, 1.2]], D: [[0, 0, 0, 8, 2.8, 8, 4, 6.8, 4, 1.2, 2.8, 0, 0, 0]], E: [[3.8, 8, 0, 8, 0, 0, 3.8, 0], [0, 4.2, 3, 4.2]], F: [[3.8, 8, 0, 8, 0, 0], [0, 4.2, 3, 4.2]],
     G: [[4, 6.8, 3, 8, 1, 8, 0, 7, 0, 1, 1, 0, 3, 0, 4, 1, 4, 3.8, 2.4, 3.8]], H: [[0, 0, 0, 8], [4, 0, 4, 8], [0, 4.1, 4, 4.1]], J: [[4, 8, 4, 1, 3, 0, 1, 0, 0, 1, 0, 2]], K: [[0, 0, 0, 8], [4, 8, 0, 3.2], [1.4, 4.8, 4, 0]], L: [[0, 8, 0, 0, 3.8, 0]], M: [[0, 0, 0, 8, 2, 4, 4, 8, 4, 0]], N: [[0, 0, 0, 8, 4, 0, 4, 8]], P: [[0, 0, 0, 8, 3, 8, 4, 7, 4, 4.8, 3, 3.8, 0, 3.8]],
     R: [[0, 0, 0, 8, 3, 8, 4, 7, 4, 4.9, 3, 3.9, 0, 3.9], [2.2, 3.9, 4, 0]], S: [[4, 7, 3, 8, 1, 8, 0, 7, 0, 5.4, 4, 2.8, 4, 1, 3, 0, 1, 0, 0, 1]], T: [[0, 8, 4, 8], [2, 8, 2, 0]], U: [[0, 8, 0, 1, 1, 0, 3, 0, 4, 1, 4, 8]], V: [[0, 8, 2, 0, 4, 8]], W: [[0, 8, .9, 0, 2, 5, 3.1, 0, 4, 8]], X: [[0, 0, 4, 8], [0, 8, 4, 0]], Y: [[0, 8, 2, 4, 4, 8], [2, 4, 2, 0]], Z: [[0, 8, 4, 8, 0, 0, 4, 0]] };
+  // Four firms that do not exist (numbers with 555 are never given out) and two tags, each 512 by 192
+  function words(g) {
+    const S = 'Helvetica, Arial, sans-serif', R = 'Georgia, serif', at = (i, f) => { g.save(); g.translate(i % 2 * 512, 256 + (i >> 1) * 192); g.beginPath(); g.rect(2, 2, 508, 188); g.clip(); f(); g.restore(); };
+    const T = (t, y, font, w = 480, x = 256) => { g.font = font; g.fillText(t, x, y, w); }, bar = (x, y, w, h) => g.fillRect(x, y, w, h);
+    at(0, () => { T('MARLOWE & DIAZ', 52, '800 62px ' + S); bar(20, 88, 472, 6); T('PLUMBING · DRAINS · HEATING', 116, '700 30px ' + S); T('415 555 0142', 162, '700 40px ' + S); });
+    at(1, () => { T('Saltwind', 66, 'italic 700 96px ' + R, 400); T('BAKERY & PROVISIONS', 132, '600 30px ' + S, 420); T('baked before you wake', 168, 'italic 400 28px ' + R); });
+    at(2, () => { g.lineWidth = 10; g.beginPath(); g.moveTo(74, 20); g.lineTo(34, 100); g.lineTo(66, 100); g.lineTo(44, 172); g.lineTo(104, 78); g.lineTo(72, 78); g.closePath(); g.fill(); T('TIDELINE', 60, '800 74px ' + S, 370, 312); T('ELECTRIC CO.', 118, '700 44px ' + S, 370, 312); T('LIC 0555 · 628 555 0177', 162, '600 26px ' + S, 370, 312); });
+    at(3, () => { g.lineWidth = 7; g.strokeRect(14, 14, 484, 164); T('HOLLIS TILE & STONE', 66, '700 48px ' + R, 440); T('KITCHENS  BATHS  FLOORS', 114, '600 28px ' + S, 440); T('San Francisco  415 555 0119', 152, '500 26px ' + S, 440); });
+    // tags: one line, quickly, with the wrist
+    g.lineCap = g.lineJoin = 'round'; const line = (w, ...P) => { g.lineWidth = w; g.beginPath(); g.moveTo(P[0], P[1]); for (let i = 2; i + 5 < P.length + 1; i += 6) g.bezierCurveTo(P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5]); g.stroke(); };
+    const drip = (...P) => { for (let i = 0; i < P.length; i += 3) { g.lineWidth = 3.2; g.beginPath(); g.moveTo(P[i], P[i + 1]); g.lineTo(P[i] + 1, P[i + 1] + P[i + 2]); g.stroke(); } };
+    at(4, () => { // slanted, all in one go, underlined twice
+      line(12, 58, 128, 70, 70, 96, 30, 128, 22, 120, 60, 92, 118, 84, 146, 104, 120, 130, 84, 158, 62); line(12, 158, 62, 150, 96, 140, 120, 150, 134, 176, 128, 196, 86, 206, 54, 196, 90, 188, 120, 196, 138); line(12, 226, 24, 214, 70, 200, 116, 196, 150, 214, 110, 240, 84, 262, 88, 268, 104, 250, 134, 226, 138);
+      line(12, 330, 58, 296, 60, 280, 96, 288, 124, 306, 140, 338, 112, 340, 74, 344, 110, 356, 132, 382, 116); line(12, 412, 26, 398, 80, 388, 120, 384, 150); line(10, 366, 74, 396, 66, 430, 58, 462, 50); line(9, 60, 166, 180, 150, 330, 156, 470, 136); line(6, 130, 180, 230, 168, 340, 172, 440, 158); drip(150, 136, 34, 286, 126, 40, 385, 148, 26);
+    });
+    at(5, () => { // fat letters drawn as outlines that lean on one another
+      [['M', 92, 100, -.10], ['O', 208, 92, .06], ['T', 322, 100, -.05], ['H', 424, 94, .09]].forEach(([t, x, y, a]) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(1.12, 1); g.font = '900 128px "Arial Black", Helvetica, sans-serif'; g.lineWidth = 42; g.strokeStyle = '#fff'; g.strokeText(t, 0, 0); g.lineWidth = 25; g.strokeStyle = g.fillStyle = '#000'; g.strokeText(t, 0, 0); g.fillText(t, 0, 0); g.lineWidth = 4; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(-34, -38); g.lineTo(-22, -50); g.stroke(); g.restore(); });
+      line(7, 40, 182, 180, 174, 330, 186, 484, 176); drip(92, 166, 20, 214, 168, 18, 424, 166, 22);
+    });
+  }
   const letters = dev => {
-    if (abc) return abc; const c = document.createElement('canvas'), W = c.width = 512, H = c.height = 256, g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 5.4; g.lineCap = g.lineJoin = 'round';
+    if (abc) return abc; const c = document.createElement('canvas'), W = c.width = 1024, H = c.height = 1024, g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 7.6; g.lineCap = g.lineJoin = 'round';
     [...Wear.ABC].forEach((k, i) => { const x = i % 16 * 32 + 6.5, y = (i >> 4) * 64 + 57; for (const l of STROKES[k]) { g.beginPath(); for (let j = 0; j < l.length; j += 2) g.lineTo(x + l[j] * 4.75, y - l[j + 1] * 6.25); g.stroke(); } });
-    g.font = 'italic 700 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('California', 64, 224, 120);
+    g.font = 'italic 700 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('California', 64, 224, 120); words(g);
     const p = g.getImageData(0, 0, W, H).data, D = new Uint8Array(W * H); for (let i = 0; i < D.length; i++) D[i] = p[i * 4]; c.width = c.height = 0;
     return abc = Tex.sent(new pc.Texture(dev, { name: 'plate letters', width: W, height: H, format: pc.PIXELFORMAT_R8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [D] }));
   };
