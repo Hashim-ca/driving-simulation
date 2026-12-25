@@ -6,7 +6,7 @@
 const Touch = {};
 {
   const { min, max, abs, sign, sin, cos, atan2, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a));
-  const K = Touch.K = { TRAVEL: .20, DEAD: .012, SOFT: 0, SOFTER: .35, SLOW: 5, FAST: 16, LEAST: 1, TAU: .006, OUT: 22, CALM: 14, BACK: 18, HELP: .3, NEAR: .2, FIRM: 1.5, CRUISE: 13.4, OVER: .40, WELL: .85, CORNER: 7.2, BRUSH: .3, TURN: .3, REST: .5, HOLD: 7.8 };
+  const K = Touch.K = { TRAVEL: .20, DEAD: .012, SOFT: 0, SOFTER: .35, SLOW: 5, FAST: 16, LEAST: 1, TAU: .006, OUT: 22, CALM: 14, BACK: 18, HELP: .3, NEAR: .2, FIRM: 1.5, CRUISE: 13.4, OVER: .40, WELL: .85, CORNER: 7.2, BRUSH: .6, TURN: .3, REST: .5, HOLD: 7.8 };
   Touch.travel = (w, h) => clamp(min(w, h) * K.TRAVEL, 64, 96); // in CSS pixels, each way
   const fast = v => clamp((abs(v) - K.SLOW) / (K.FAST - K.SLOW), 0, 1); // 0 in a junction, 1 on an open road (m/s)
   // share of the travel (-1..1) to share of the lock: a straight line, mixed with a cube the faster the car goes
@@ -31,15 +31,16 @@ const Touch = {};
     down(x, travel) { this.on = true; this.rest = 0; this.x0 = x; this.R = travel; this.L = clamp(x - 8, travel * .55, travel); this.raw = 0; } // near the edge of the screen the way to the left is shorter, so that full lock stays in reach
     move(x) { if (this.on) { const d = x - this.x0; this.raw = clamp(d / (d < 0 ? this.L : this.R), -1, 1); } }
     up() { this.on = false; this.raw = this.rest = 0; }
+    key(k) { if (abs(k) > .02) { this.on = this.keyed = true; this.raw = k; } else if (this.keyed) { this.keyed = false; this.up(); } } // an arrow key is a thumb that goes right over and comes back by itself: the same helps for both
     read(dt, car) { // the wish, + to the right
       const v = car ? car.speed : 0; this.slow += (this.raw - this.slow) * (1 - Math.exp(-dt / K.TAU));
       const goal = Touch.curve(this.slow, v) * Touch.most(v), out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * fast(v) : K.BACK) * dt; this.wish += clamp(goal - this.wish, -r, r);
       const lane = car && this.links ? this.help(dt, car, v) : 0; return clamp(this.wish + (car && this.links ? this.corner(dt, car, v) : 0) + (this.way ? 0 : lane), -1, 1);
     }
-    // The feet. With the thumb well over, the holding gas and no gas at all let the speed come down to what a corner takes, by lifting and brushing the brakes; full gas stays full gas
+    // The feet. With the thumb well over, the holding gas and no gas at all let the speed come down to what a corner takes, by lifting and braking, the more the faster it comes in; full gas stays full gas
     feet(dt, car, gas, brake, full, turn = abs(this.raw), far = 0) { // far 0..1: how far the pedal is into the range of plain power
       const v = car.speed, W = this.way, over = (W ? 1 : clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1)) * (1 - far), goal = W ? W.cap[min(W.cap.length - 1, Math.round(this.at + v * .15))] : K.CRUISE + 3 + (K.CORNER - 2.4 * clamp((this.full - .7) * 2, 0, 1) - K.CRUISE - 3) * over * (2 - over), fast = v - goal; this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
-      const want = over > 0 && !full && !brake && !(car.play > .1) ? clamp(fast * .3, 0, K.BRUSH) : 0, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0 }); F.ease += clamp(want - F.ease, -4 * dt, 5 * dt);
+      const want = over > 0 && !full && !brake && !(car.play > .1) ? clamp(fast * .15, 0, K.BRUSH) : 0, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0 }); F.ease += clamp(want - F.ease, -4 * dt, 5 * dt);
       F.gas = full || brake || car.play > .1 ? gas : over > 0 ? min(gas, clamp(.10 + (goal - v) * .14, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = brake; F.drag = v > 3 && !full && !brake ? F.ease : 0; F.round = full || W ? 0 : clamp((this.full - .6) * 2, 0, 1); F.grip = full ? 0 : min(1, F.ease * 2 + (W && abs(this.wish) > .3 ? 1 : over)); return F;
     }
     // The help in a corner: a thumb that goes well over at a junction means one of the streets there. While the thumb roughly agrees with the line into that street, the car takes that line;

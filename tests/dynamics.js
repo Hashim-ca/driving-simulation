@@ -1,7 +1,7 @@
 // What the car does at the limit, as numbers to hold against road tests (data/out_widebody.md). Run: node tests/dynamics.js [another car.js]
 const Car = require(require('path').resolve(process.argv[2] || __dirname + '/../src/car.js')), dt = 1 / 120, MPH = 2.237, G = 9.81, D = 57.2958, flat = { ground: () => 0, surf: () => 0 }, T = [];
 const I = o => ({ steer: 0, gas: 0, brake: 0, ...o }), out = (name, v, unit = '') => { T.push([name, v, unit]); console.log(name.padEnd(62), (typeof v === 'number' ? v.toFixed(2) : v), unit); };
-const at = mph => { const c = new Car(flat); c.reset(0, 0, 0); for (let i = 0; i < 60; i++) c.step(I({ brake: 1 }), dt); c.v = [0, 0, -mph / MPH]; for (const w of c.wheels) w.l = 0; return c; };
+const at = mph => { const c = new Car(flat); c.reset(0, 0, 0); c.psm = 0; /* off, as for a road test: what the tyres and the chassis do by themselves */ for (let i = 0; i < 60; i++) c.step(I({ brake: 1 }), dt); c.v = [0, 0, -mph / MPH]; for (const w of c.wheels) w.l = 0; return c; };
 const run = (c, f, s, cb) => { for (let i = 0; i < Math.round(s / dt); i++) { c.step(I(typeof f === 'function' ? f(c, i * dt) : f), dt); cb && cb(c, i * dt); } return c; };
 const beta = c => { const f = c.fwd; return c.speed < 2 ? 0 : Math.atan2(c.v[0] * -f[2] + c.v[2] * f[0], c.speed) * D; }, vel = c => Math.hypot(c.v[0], c.v[2]), lat = c => c.o[1] * vel(c) / G, hold = V => c => Math.max(0, Math.min(1, .2 + (V - vel(c)) * .5));
 const pitch = c => Math.asin(c.fwd[1]) * D, roll = c => Math.asin(c.rot([1, 0, 0])[1]) * D, load = c => c.wheels.map(w => w.load), sum = a => a.reduce((p, q) => p + q, 0);
