@@ -4,6 +4,8 @@
 //   Builder.go(d)        gives it the map (after Trains.prep). false: there is no worker, the page does it itself
 //   Builder.wait()       generator: takes the meshes as they come and puts them on the graphics chip, piece by piece. At the end what City.load needs, or null, and
 //                        then the page does it itself. It yields a promise whenever there is nothing to do
+//   Builder.late()       after that: the streets (Sim.give), or a promise of them while the worker is at it
+//   Builder.rest()       generator, last: the meshes nobody had to wait for (City.more). Then the worker is ended
 //   Builder.play(s, c)   generator: paints canvas c with the strokes s that were recorded in the worker
 //
 // It is the same code both ways, so the city is the same to the last bit. Nothing is shared: meshes are moved, not copied, each as soon as it is worked out, and the
@@ -11,13 +13,14 @@
 const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder = Builder;
 {
   const LIMIT = 16e6, SILENT = 40; // bytes under way at most before the worker waits; how often in a row the page waits a second for nothing before it gives the worker up (time in which the page itself was busy says nothing about the worker)
-  let W = null, started = 0, asked = false, box = [], ring = null, quiet = 0, out = false; let tell = null, streets = null; const end = v => { if (W) W.terminate(); W = null; streets = v; if (tell) tell(v); }, fail = why => { if (out) return; out = true; Builder.why = why; end(null); if (ring) ring(); };
+  let W = null, started = 0, asked = false, box = [], ring = null, quiet = 0, out = false; let tell = null, streets = null, told = false;
+  const give = v => { if (told) return; told = true; streets = v; if (tell) tell(v); }, end = () => { if (W) W.terminate(); W = null; give(null); if (ring) ring(); }, fail = why => { if (out) return; out = true; Builder.why = why; end(); };
   Builder.start = () => started || (started = (async () => {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof FontFace !== 'function' || /[?&]page\b/.test(location.search)) return fail('no worker here'); // ?page: for the tests
     try {
       const S = [...document.querySelectorAll('script[src]')].map(s => s.src), of = n => S.find(s => s.split('?')[0].endsWith('/' + n + '.js')), text = await Promise.all('type road water textures ground buildings heroes heroes_second heroes_third heroes_blocks heroes_fourth heroes_bay walls plants shops tech_list tech lots_data lots street posters art ads life city sim'.split(' ').map(async n => { const r = await fetch(of(n), { cache: 'force-cache' }); if (!r.ok) throw new Error(n + ' ' + r.status); return r.text(); }));
       const base = new URL('.', document.baseURI).href, u = URL.createObjectURL(new Blob([`${Keep.text}\n(${stage})(${JSON.stringify(base)});\nMath.hypot = (slow => ${Math.hypot})(Math.hypot);\n`, text.join('\n;\n'), `\n;(${work})(${LIMIT});`], { type: 'text/javascript' }));
-      W = new Worker(u); W.onerror = e => { if (e.preventDefault) e.preventDefault(); if (out) end(null); fail('stopped: ' + (e.message || 'not started')); }; W.onmessageerror = () => { if (out) end(null); fail('message lost'); }; W.onmessage = e => { quiet = 0; if (e.data.late !== undefined) { if (e.data.why) Builder.why = e.data.why; return end(e.data.late); } if (e.data.fail) return fail(e.data.fail); if (!e.data.alive) box.push(e.data); if (ring) ring(); };
+      W = new Worker(u); W.onerror = e => { if (e.preventDefault) e.preventDefault(); if (out) end(); fail('stopped: ' + (e.message || 'not started')); }; W.onmessageerror = () => { if (out) end(); fail('message lost'); }; W.onmessage = e => { quiet = 0; if (e.data.why) Builder.why = e.data.why; if (e.data.late !== undefined) return give(e.data.late); if (e.data.fail) return fail(e.data.fail); if (!e.data.alive) box.push(e.data); if (ring) ring(); };
     } catch (e) { fail(String(e && e.message || e)); }
   })());
   Builder.go = d => {
@@ -35,7 +38,18 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
   };
 
   // what the worker does after the city: the first half of Sim (Sim.give). Null if it did not get there; then the page does it itself
-  Builder.late = () => { if (!W) return streets; const t0 = performance.now(), t = setTimeout(() => end(null), 6000); return new Promise(r => { tell = r; }).then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); }; // a promise only while the worker is still at it
+  Builder.late = () => { if (told || !W) return streets; const t0 = performance.now(), t = setTimeout(end, 6000); return new Promise(r => { tell = r; }).then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); }; // a promise only while the worker is still at it
+
+  // The last meshes. Whatever goes wrong here, the city stands without them: then there are none, rather than some
+  Builder.rest = function* () {
+    const t0 = performance.now(), made = {}, L = []; quiet = 0;
+    for (; ;) {
+      const m = box.shift();
+      if (!m) { if (!W || quiet > 8) break; yield new Promise(r => { const t = setTimeout(() => { quiet++; r(); }, 1000); ring = () => { clearTimeout(t); ring = null; r(); }; }); continue; }
+      if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') L.push(['mesh', m.n, m.v]); else if (m.gone) break; else if (m.over) { end(); Builder.restBy = Math.round(performance.now() - t0); City.made = made; return L; }
+    }
+    end(); for (const k in made) made[k].destroy(); console.warn('builder: the walls stay bare. ' + Builder.why); return [];
+  };
 
   // ---------- strokes: what was done to a canvas in the worker, as numbers. The words of a line decide how much room a sign takes, so signs are planned and painted in one go;
   // the worker only measures. Painting stays with the page, on the same kind of canvas as ever
@@ -105,8 +119,9 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
         await window.FONTS; if (Type.faces.map(f => f.status).join() !== m.faces) throw new Error('other typefaces'); if (m.seed) Ads.seed = m.seed; { const roll = Math.random; let first = true; Math.random = () => { if (!first) return roll(); first = false; return m.chance; }; } /* the page throws the dice */ City.search = m.search; box = keeper(m.keep); { const n = await box.open(); if (n) { try { return await replay(n); } catch (e) { box.spoil(); throw e; } } } if (m.sun) self.Sky = { sunDir: m.sun }; let alive = performance.now(), cost = 0;
         const run = async g => { for (; ;) { const t = performance.now(), s = g.next(), u = performance.now(); cost += u - t; if (s.done) return; if (typeof s.value === 'number') postMessage({ share: s.value }); else if (Array.isArray(s.value)) { const [name, n, v] = s.value; send({ name, n, v }); } if (u - alive > 1000) { alive = u; postMessage({ alive: 1 }); } if (away > LIMIT) await new Promise(r => { open = r; }); const disk = box.room(); if (disk) await disk; } };
         const old = prints(m.d); await run(City.plan(m.d)); send({ name: 'map', v: [...prints(m.d, old)] }); old.clear(); await run(City.save()); send({ done: Math.round(cost) }); done = true;
-        let streets = null; await run((function* () { streets = yield* Sim.give(m.d); })()); const last = { late: streets }; box.put(last); await box.close(); /* before the page hears of it: then it ends this worker */ postMessage(last, [streets.open.buffer]);
-      } catch (err) { if (done) postMessage({ late: null, why: String(err && err.stack || err) }); else postMessage({ fail: String(err && err.stack || err) }); }
+        let streets = null; await run((function* () { streets = yield* Sim.give(m.d); })()); const last = { late: streets }; box.put(last); postMessage(last, [streets.open.buffer]);
+        await run(City.more()); const over = { over: 1 }; box.put(over); await box.close(); /* before the page hears of it: then it ends this worker */ postMessage(over);
+      } catch (err) { if (done) { postMessage({ late: null, why: String(err && err.stack || err) }); postMessage({ gone: 1 }); } else postMessage({ fail: String(err && err.stack || err) }); }
     };
   }
 }

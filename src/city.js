@@ -157,14 +157,14 @@ const City = {};
   // City.steps builds in small steps so the page can breathe in between (a number is the share done so far, a promise is something to wait for); City.build does it all at once.
   // Two halves: plan() works out every triangle, wall and place, finish() makes pictures, materials and meshes of them on the graphics chip. Where the browser can,
   // builder.js runs the first half on a second processor and hands the results over, see City.save; else both run here.
-  City.build = (app, d) => { const s = City.steps(app, d); let r; do r = s.next(); while (!r.done); return r.value; };
+  City.build = (app, d) => { for (const s of [City.steps(app, d), City.last()]) while (!s.next().done); };
   const ready = (d, painted) => { // what both halves stand on
     City.d = d; if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
     return City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
   };
   City.steps = function* (app, d) {
     City.app = app; Tex.device = app.graphicsDevice; Tex.full = true; const far = window.Builder && Builder.go(d), kit = ready(d);
-    if (far) { const got = yield* Builder.wait(); if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
+    if (far) { const got = yield* Builder.wait(); apart = !!got; if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
     yield* City.plan(d, kit); yield .75; return yield* finish(app, d);
   };
   City.plan = function* (d, kit = ready(d)) {
@@ -177,7 +177,15 @@ const City = {};
     { const L = [545, -238.8, 566, -239.6, 574, -243.6, 582, -246, 594, -248.6, 606, -250.6, 618, -252.6, 632, -254.6, 694, -254.8]; for (let i = 0; i + 3 < L.length; i += 2) addSeg(L[i], L[i + 1], L[i + 2], L[i + 3]); }
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.build(d, kit, bufs); trim();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); trim();
+  };
+
+  // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
+  City.more = function* () { bufs.clear(); if (window.Walls) yield* Walls.dress(); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };
+  let apart = false; City.last = function* () { // on the page, before the pictures of the drive are made ready: takes them, from there or from here
+    const list = [], take = ([, n, v]) => { const mi = City.meshFrom(v, City.mats[n], false, BARE.test(n)); list.push(mi); City.stats.tris += v.i.length / 3; City.stats.meshes++; };
+    if (apart) for (const m of yield* Builder.rest()) { take(m); yield; } else for (const m of City.more()) { if (m) take(m); yield; }
+    if (!list.length) return; const e = new pc.Entity('fine'); e.addComponent('render', { meshInstances: list, castShadows: true, receiveShadows: true }); City.root.addChild(e);
   };
 
   // ---------- handing over: what the first half leaves behind, as plain numbers, lists and maps. Each file knows its own; functions stay where they are
@@ -284,7 +292,7 @@ const City = {};
     // signal lamps
     City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }
-    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); sent = null; City.lampBuf = null; app.root.addChild(root); return root;
+    City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); sent = null; City.lampBuf = null; app.root.addChild(root); return City.root = root;
   }
   City.Buf = Buf; City.hex = H;
 }

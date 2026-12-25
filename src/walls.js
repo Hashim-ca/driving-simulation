@@ -2,8 +2,11 @@
 // with a laser would: how far does the surface stand out at every hand's breadth (scan). From that it knows by itself, for hand-made and ordinary houses alike, where the openings are, what is bare
 // wall, how the ground runs, and what is taken by signs, shops and pictures. Then it hangs up what is missing: sills, lintels, footings, downpipes, meters, vents, lamps, cables, anchor plates.
 //
-//   Walls.build(d, kit, bufs)   generator, after Buildings.landmarks. Everything goes into the material "fine": like "plain", but it dissolves between FAR[0] and FAR[1] metres (city.js), and
-//                               main.js leaves out the squares beyond. So it costs nothing where a phone could not show it, and cannot shimmer there
+//   Walls.gather(d, kit, bufs)  generator, after Buildings.landmarks: every triangle that stands on, in or before a wall that can be seen from the street, copied out of the city's buffers
+//   Walls.dress()               generator, any time later (City.more): scans each wall and hangs things on it. The city is on its way by then, so nobody waits for this half
+//
+// Everything goes into the material "fine": like "plain", but it dissolves between FAR[0] and FAR[1] metres (city.js), and main.js leaves out the squares beyond. So it costs nothing where a
+// phone could not show it, and cannot shimmer there.
 //
 // All of it is GUESS: which house has its meter where nobody has written down. The kinds and their sizes are those of San Francisco (data/out_deep_walls.md). It never covers an opening, a sign, a
 // mural, a shop or an awning, nothing stands out more than 35 cm, and walls, collisions and lettering stay as they are.
@@ -28,9 +31,9 @@ const Walls = {}; window.Walls = Walls;
   function scan(L, top) {
     nu = Math.max(1, Math.floor(F.L / CE)); ny = Math.max(1, Math.ceil((top - yb) / CE)); const n = nu * ny; if (D.length < n) { D = new Float32Array(n); M = new Uint8Array(n); C = new Uint32Array(n); cov = new Uint8Array(n); } D.fill(NONE, 0, n); M.fill(0, 0, n); cov.fill(0, 0, n); VN = 0; if (!VU) { VU = new Float32Array(6000); VY = new Float32Array(6000); NU = new Int16Array(6000); NY_ = new Int16Array(6000); LU = new Int16Array(4000); LY = new Int16Array(400); } LU.fill(-1); LY.fill(-1);
     const x0 = F.x, z0 = F.z, { tx, tz, nx, nz } = F, q = new Float64Array(9);
-    for (let k = 0; k < L.length; k += 2) { const S = L[k], t = L[k + 1], I = S.I, p = S.P; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let e = 0; e < 3; e++) { const i = I[t + e] * 3, x = p[i] - x0, z = p[i + 2] - z0, u = x * tx + z * tz, y = p[i + 1]; q[e * 3] = u; q[e * 3 + 1] = y; q[e * 3 + 2] = x * nx + z * nz; if (u < u0) u0 = u; if (u > u1) u1 = u; if (y < v0) v0 = y; if (y > v1) v1 = y; }
+    for (let k = 0; k < L.length; k += 2) { const S = L[k], t = L[k + 1], p = S.P; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let e = 0; e < 3; e++) { const i = (t + e) * 3, x = p[i] - x0, z = p[i + 2] - z0, u = x * tx + z * tz, y = p[i + 1]; q[e * 3] = u; q[e * 3 + 1] = y; q[e * 3 + 2] = x * nx + z * nz; if (u < u0) u0 = u; if (u > u1) u1 = u; if (y < v0) v0 = y; if (y > v1) v1 = y; }
       const det = (q[3] - q[0]) * (q[7] - q[1]) - (q[6] - q[0]) * (q[4] - q[1]); if (Math.abs(det) < 1e-5) continue; const i0 = Math.max(0, Math.ceil(u0 / CE - .5)), i1 = Math.min(nu - 1, Math.floor(u1 / CE - .5)), j0 = Math.max(0, Math.ceil((v0 - yb) / CE - .5)), j1 = Math.min(ny - 1, Math.floor((v1 - yb) / CE - .5)); if (i1 < i0 || j1 < j0) continue;
-      const col = S.C[I[t]], kind = S.kind(I[t], col, S); if (kind === 1 && VN < 5990) for (let e = 0; e < 3; e++) { const u = q[e * 3], y = q[e * 3 + 1], i = Math.floor(u / CE) + 2, j = Math.floor((y - yb) / CE) + 2; if (i < 0 || j < 0 || i > 3999 || j > 399) continue; VU[VN] = u; VY[VN] = y; NU[VN] = LU[i]; LU[i] = VN; NY_[VN] = LY[j]; LY[j] = VN++; }
+      const col = S.C[t], kind = S.kind(t, col, S); if (kind === 1 && VN < 5990) for (let e = 0; e < 3; e++) { const u = q[e * 3], y = q[e * 3 + 1], i = Math.floor(u / CE) + 2, j = Math.floor((y - yb) / CE) + 2; if (i < 0 || j < 0 || i > 3999 || j > 399) continue; VU[VN] = u; VY[VN] = y; NU[VN] = LU[i]; LU[i] = VN; NY_[VN] = LY[j]; LY[j] = VN++; }
       // across a row the shares of the corners change by fixed steps
       const [ua, ya, oa, ub, yb_, ob, uc, yc, oc] = q, da = (yc - ya) / det, ea = (uc - ua) / det, db = (yb_ - ya) / det, eb = (ub - ua) / det, sb = ob - oa, sc = oc - oa;
       for (let j = j0; j <= j1; j++) {
@@ -115,7 +118,8 @@ const Walls = {}; window.Walls = Walls;
     if (full && top < g0 + HIGH - .5 && L > 7 && !f.scup) for (let i = 0, n = Math.round(L / 9); i < n; i++) { const u = (i + .5) * L / n, o = bare(u - .2, u + .2, top - 1.05, top - .75, .01); if (o === null) continue; block(u - .13, u + .13, top - 1.02, top - .80, o, o + .05, sh(wallAt(u, top - .9), .8), 'f'); plate(u - .11, u + .11, top - 1.0, top - .82, o + .02, [18, 18, 18]); add('scupper'); }
   }
 
-  Walls.build = function* (d, kit, bufs) {
+  let todo = null; // the walls and their triangles, between the two halves
+  Walls.gather = function* (d, kit, bufs) {
     K = kit; const t0 = performance.now(), S = Walls.stats = { faces: 0, tris: 0 }, facts = Buildings.facts || {}, none = {}, list = [], CX = 64, CZ = 64, CN = 128, cells = new Array(256 * CN).fill(null), square = (x, z) => { const i = Math.floor(x / G8) + CX, j = Math.floor(z / G8) + CZ; return i < 0 || j < 0 || i > 255 || j >= CN ? -1 : i * CN + j; }; // squares of 8 m, -512 to 1536 by -512 to 512
     // the streets as points, by squares of 8 m
     const road = new Array(256 * CN).fill(null); for (const L of d.lanes) for (let i = 2; i + 3 < L.length; i += 2) { const a = [L[i] / 100, L[i + 1] / 100], b = [L[i + 2] / 100, L[i + 3] / 100], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 5)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, c = square(x, z); if (c >= 0) (road[c] || (road[c] = [])).push([x, z]); } }
@@ -124,12 +128,16 @@ const Walls = {}; window.Walls = Walls;
     // every triangle that stands on, in or before one of these walls
     const all = [...bufs].filter(([k]) => !/^(road|walk|paint|grass|leaf|wire|wear|roof|fine)/.test(k)).map(([k, b]) => [k.split('|')[0], b]); for (const b of [window.Tech && Tech.buf, window.Posters && Posters.buf, window.Art && Art.buf, window.Ads && Ads.buf, window.Ads && Ads.bufR, window.Lots && Lots.sg, window.Lots && Lots.dc]) if (b) all.push(['sign', b]);
     const four = () => 4, KIND = n => /^f_.*_blank$/.test(n) ? () => 1 : /^(f_|groundb?$)/.test(n) ? () => 2 : n === 'plain' ? (i, c) => (c >>> 24) < 200 ? 3 : 1 : n === 'hero' ? (i, c, S) => { const u = S.t[i * 2], v = S.t[i * 2 + 1]; return u < .5 && v > .344 && v < .594 ? 1 : 3; } : four; let since = performance.now();
-    for (const [n, b] of all) { const I = b.i.a, p = b.p.a, nn = b.n.a, one = b.k || 127, N = b.i.length, src = { I, P: p, C: new Uint32Array(b.c.a.buffer, 0, b.p.length / 3), t: b.t && b.t.a, kind: KIND(n), n }; let k0 = -1, l = null;
-      for (let t = 0; t < N; t += 3) { const a = I[t] * 3, e = I[t + 1] * 3, c = I[t + 2] * 3, x = (p[a] + p[e] + p[c]) / 3, z = (p[a + 2] + p[e + 2] + p[c + 2]) / 3, k = square(x, z); if (k !== k0) { k0 = k; l = k < 0 ? null : cells[k]; } if (!l) continue; for (let i = 0; i < l.length; i++) { const G = l[i], X = x - G.x, Z = z - G.z, o = X * G.nx + Z * G.nz; if (o < -1.9 || o > 2.6) continue; const u = X * G.tx + Z * G.tz; if (u < -.5 || u > G.L + .5 || Math.abs(nn[a] * G.nx + nn[a + 2] * G.nz) < .25 * one) continue; G.T.push(src, t); } if (!(t & 16383) && performance.now() - since > 8) { yield; since = performance.now(); } } }
-    S.sort = Math.round(performance.now() - t0);
+    for (const [n, b] of all) { const I = b.i.a, p = b.p.a, nn = b.n.a, one = b.k || 127, N = b.i.length, C = new Uint32Array(b.c.a.buffer, 0, b.p.length / 3), uv = n === 'hero' ? b.t.a : null, src = { P: new City.Col(Float32Array, 288), C: new City.Col(Uint32Array), t: uv && new City.Col(), kind: KIND(n), n }; let k0 = -1, l = null; // a copy: the buffers are gone when the walls are dressed
+      for (let t = 0; t < N; t += 3) { const a = I[t] * 3, e = I[t + 1] * 3, c = I[t + 2] * 3, x = (p[a] + p[e] + p[c]) / 3, z = (p[a + 2] + p[e + 2] + p[c + 2]) / 3, k = square(x, z); if (k !== k0) { k0 = k; l = k < 0 ? null : cells[k]; } if (!l) continue; let to = -1; for (let i = 0; i < l.length; i++) { const G = l[i], X = x - G.x, Z = z - G.z, o = X * G.nx + Z * G.nz; if (o < -1.9 || o > 2.6) continue; const u = X * G.tx + Z * G.tz; if (u < -.5 || u > G.L + .5 || Math.abs(nn[a] * G.nx + nn[a + 2] * G.nz) < .25 * one) continue; if (to < 0) { to = src.C.length; for (const v of [I[t], I[t + 1], I[t + 2]]) { src.P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); src.C.push(C[v]); if (uv) src.t.push(uv[v * 2], uv[v * 2 + 1]); } } G.T.push(src, to); } if (!(t & 16383) && performance.now() - since > 8) { yield; since = performance.now(); } } }
+    for (const G of list) for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i]; if (s.P instanceof City.Col) { s.P = s.P.a; s.C = s.C.a; if (s.t) s.t = s.t.a; } }
+    S.sort = Math.round(performance.now() - t0); todo = { kit, list, facts };
+  };
+  Walls.dress = function* () {
+    if (!todo) return; const { kit, list, facts } = todo, S = Walls.stats, t0 = performance.now(); let since = t0; todo = null; K = kit;
     for (const G of list) {
       if (G.T.length < 4) continue; F = G; g0 = Math.max(F.ground(0), F.ground(F.L)); const low = Math.min(F.ground(0), F.ground(F.L), F.ground(F.L / 2)); yb = low - .3; const e = K.H; void e; const f = facts[G.q.id] ? Object.assign({ }, facts[G.q.id], G.q.wf) : G.q.wf || {}; G.q.wf = f; r = stream(G.x * 3.7 + G.z * 9.1 + G.L); { const m = new Map(); for (let i = 0; i < G.T.length; i += 2) { const n = G.T[i].n; if (/^f_|^ground/.test(n)) m.set(n, (m.get(n) || 0) + 1); } let b = 0; F.skin = 'plain'; for (const [n, v] of m) if (v > b) { b = v; F.skin = n; } }
-      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (/^f_|^ground|^plain|^hero/.test(s.n)) for (let q = 0; q < 3; q++) { const y = s.P[s.I[t + q] * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + HIGH)); dress(G.q, f, G.near); S.faces++; S.tris += out; G.T = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
+      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (/^f_|^ground|^plain|^hero/.test(s.n)) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + HIGH)); dress(G.q, f, G.near); S.faces++; S.tris += out; G.T = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
     }
     S.ms = Math.round(performance.now() - t0); D = new Float32Array(0); M = cov = mark = new Uint8Array(0); C = new Uint32Array(0); Q = new Int32Array(0); VU = VY = null;
   };
