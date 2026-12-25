@@ -350,18 +350,18 @@ const Nav = { guide: null }; window.Nav = Nav;
     const to = (x, z, k, ms = 380) => { glide = null; k = clamp(k, K0 * .5, K1); const c = under(W / 2, H / 2); V.x = c[0]; V.z = c[1]; V.ax = W / 2; V.ay = H / 2; if (still()) { V.x = x; V.z = z; V.k = k; touch(); return; } fly = { t0: performance.now(), ms, k0: V.k, k1: k, x0: V.x, z0: V.z, x1: x, z1: z, a0: V.ax, b0: V.ay }; touch(); };
     top.addEventListener('pointerdown', e => {
       e.preventDefault(); if (grow) return; find.blur(); try { top.setPointerCapture(e.pointerId); } catch { } const p = spot(e); fingers.set(e.pointerId, p); fly = glide = null; clearTimeout(hold);
-      if (fingers.size === 1) { start = { p, t: e.timeStamp, far: 0, two: false }; vel = { x: 0, y: 0, t: e.timeStamp }; hold = setTimeout(() => { if (start && start.far < 9 && fingers.size === 1) { start.far = 99; drop(...under(...p)); } }, 480); } else if (start) { start.two = true; start.at = e.timeStamp; } touch();
+      if (fingers.size === 1) { start = { p, t: e.timeStamp, far: 0, two: false }; vel = { x: 0, y: 0, t: e.timeStamp }; hold = setTimeout(() => { if (start && start.far < 9 && fingers.size === 1) { start.far = 1e9; drop(...under(...p)); } }, 480); } else if (start) { start.two = true; start.at = e.timeStamp; } touch();
     });
     top.addEventListener('pointermove', e => {
       const was_ = fingers.get(e.pointerId); if (!was_ || grow) return; const p = spot(e);
       if (fingers.size === 1) { const dx = p[0] - was_[0], dy = p[1] - was_[1]; start.far = max(start.far, hypot(p[0] - start.p[0], p[1] - start.p[1])); fingers.set(e.pointerId, p); if (start.far < 7) return; if (fresh) { fresh = false; if (!chosen) drawCard(); } shift(dx, dy); const d = max(1, e.timeStamp - vel.t) / 1000, f = min(1, d / .04); vel.x += (dx / d - vel.x) * f; vel.y += (dy / d - vel.y) * f; vel.t = e.timeStamp; }
-      else if (fingers.size === 2) { const o = [...fingers].find(q => q[0] !== e.pointerId)[1], d0 = hypot(was_[0] - o[0], was_[1] - o[1]), d1 = hypot(p[0] - o[0], p[1] - o[1]); if (abs(d1 - d0) > .5 || start.far) start.far = 99; const m0 = [(was_[0] + o[0]) / 2, (was_[1] + o[1]) / 2], m1 = [(p[0] + o[0]) / 2, (p[1] + o[1]) / 2]; shift(m1[0] - m0[0], m1[1] - m0[1]); if (d0 > 20) zoomAt(m1[0], m1[1], V.k * d1 / d0); fingers.set(e.pointerId, p); }
+      else if (fingers.size === 2) { const o = [...fingers].find(q => q[0] !== e.pointerId)[1], d0 = hypot(was_[0] - o[0], was_[1] - o[1]), d1 = hypot(p[0] - o[0], p[1] - o[1]); if (abs(d1 - d0) > .5 || start.far) start.far = 1e9; const m0 = [(was_[0] + o[0]) / 2, (was_[1] + o[1]) / 2], m1 = [(p[0] + o[0]) / 2, (p[1] + o[1]) / 2]; shift(m1[0] - m0[0], m1[1] - m0[1]); if (d0 > 20) zoomAt(m1[0], m1[1], V.k * d1 / d0); fingers.set(e.pointerId, p); }
       touch();
     });
     const up = e => {
       if (!fingers.delete(e.pointerId)) return; clearTimeout(hold); touch(); if (fingers.size) { vel = { x: 0, y: 0, t: e.timeStamp }; return; } const s = start; start = null; if (!s || e.type === 'pointercancel') return;
       if (s.two) { if (s.far < 9 && e.timeStamp - s.at < 300) to(...under(W / 2, H / 2), V.k / 2, 260); return; } // a tap with two fingers: further away
-      if (s.far >= 7) { if (s.far < 99 && e.timeStamp - vel.t < 60 && hypot(vel.x, vel.y) > 120) glide = { x: clamp(vel.x, -2600, 2600), y: clamp(vel.y, -2600, 2600) }; return; }
+      if (s.far >= 7) { if (s.far < 1e9 && e.timeStamp - vel.t < 60 && hypot(vel.x, vel.y) > 120) glide = { x: clamp(vel.x, -2600, 2600), y: clamp(vel.y, -2600, 2600) }; return; }
       if (tapAt && e.timeStamp - tapT < 300 && hypot(tapAt[0] - s.p[0], tapAt[1] - s.p[1]) < 34) { clearTimeout(wait); tapAt = null; const [x, z] = under(...s.p), k = min(K1, V.k * 2.1), f = V.k / k, c = under(W / 2, H / 2); to(x + (c[0] - x) * f, z + (c[1] - z) * f, k, 260); return; }
       tapAt = s.p; tapT = e.timeStamp; const near_ = pick(...s.p); if (near_) { tapAt = null; choose(near_); return; } const at_ = under(...s.p); wait = setTimeout(() => { tapAt = null; if (!Nav.up) return; if (chosen || !hits.hidden) choose(null); else drop(...at_); }, 300);
     }; top.addEventListener('pointerup', up); top.addEventListener('pointercancel', up);
