@@ -61,7 +61,7 @@ const Look = {}; window.Look = Look;
         #if LK == 2
           dAlbedo = mix(dAlbedo, vec3(0.25, 0.225, 0.19), smoothstep(0.0, 0.5, wrGlass));
         #else
-          wrPlate(); wrAge();
+          wrWords(); wrPlate(); wrAge();
         #endif
       #endif
       #ifdef LKTYRE
