@@ -82,6 +82,16 @@ const Walls = {}; window.Walls = Walls;
   const place = (u, w, h, y0, m = .06) => { const lim = Math.min(4, F.L * .3); for (let k = 0; k * .25 < lim; k++) for (const s of k ? [1, -1] : [1]) { const c = u + s * k * .25, o = bare(c - w / 2 - m, c + w / 2 + m, y0 - m, y0 + h + m); if (o !== null) return [c, o]; } return null; };
   const paint = c => { const v = C[c]; return [v & 255, v >> 8 & 255, v >> 16 & 255]; }, wallAt = (u, y) => { const c = at(u, y); return c < 0 ? [150, 146, 138] : paint(c); };
 
+  // does the house have a sill of its own there? The scan looks at every 12.5 cm and misses a slim one, so this looks at the pieces themselves: an upright face that stands before the wall (p) and holds the point
+  const ledged = (u, y, p) => {
+    const T = F.T;
+    for (let i = 0; i < T.length; i += 2) {
+      const P3 = T[i].P, k = T[i + 1] * 3, a = P3[k + 1], b = P3[k + 4], c = P3[k + 7]; if (Math.max(a, b, c) < y || Math.min(a, b, c) > y || Math.max(a, b, c) - Math.min(a, b, c) > .4) continue;
+      let lo = 1e9, hi = -1e9, near = 1e9; for (let e = 0; e < 9; e += 3) { const X = P3[k + e] - F.x, Z = P3[k + e + 2] - F.z, w = X * F.tx + Z * F.tz, o = X * F.nx + Z * F.nz; if (w < lo) lo = w; if (w > hi) hi = w; if (o < near) near = o; }
+      if (lo <= u && hi >= u && near > p + .02) return true;
+    }
+    return false;
+  };
   // openings: patches that lie deeper than the wall round them. [left, right, foot, head, plane of the wall round it, round top, reaches the ground]
   const BIN = new Int32Array(200); let mark = new Uint8Array(0), Q = new Int32Array(0);
   function openings() {
@@ -123,7 +133,7 @@ const Walls = {}; window.Walls = Walls;
     const hung = Walls.hung = [], L = F.L, year = f.year || 0, old = year ? year < 1950 : /^f_p?brick|corr/.test(F.skin), top = Math.min(yb + ny * CE, F.top), O = openings(), S = Walls.stats, add = k => { S[k] = (S[k] || 0) + 1; const t = S.by || (S.by = {}); t[k] = (t[k] || 0) + out - was; was = out; }, high = Math.min(top - .3, g0 + 4.6), res = 'MSH'.includes(f.use || '-') && !!f.use, brick = /brick|^groundb/.test(F.skin), full = yb + ny * CE >= F.top - .3; let any = null, was = 0;
     // ledges: a sill where an opening ends in the bare wall, a drip or a steel angle over it
     const ledge = r() < .5 ? .075 : .06, head = brick ? (r() < .6 ? 1 : 0) : r() < .4 ? 2 : 0, own = r() < .35; for (const o of O) {
-      const m = (o.u0 + o.u1) / 2; if (!o.foot && o.w < 6) { const p = bare(o.u0 + .13, o.u1 - .13, o.y0 - .22, o.y0 - .13, .02); if (p !== null) { const c = own ? mix(wallAt(m, o.y0 - .2), [226, 220, 206], .45) : wallAt(m, o.y0 - .2), t = brick ? .085 : .07; block(o.u0 - .07, o.u1 + .07, o.y0 - t, o.y0 + .004, p, p + ledge, sh(c, 1.04)); take(o.u0 - .1, o.u1 + .1, o.y0 - .3, o.y0); add('sill'); } }
+      const m = (o.u0 + o.u1) / 2; if (!o.foot && o.w < 6) { const p = bare(o.u0 + .13, o.u1 - .13, o.y0 - .22, o.y0 - .13, .02); if (p !== null && !ledged(m, o.y0 - .04, p)) { const c = own ? mix(wallAt(m, o.y0 - .2), [226, 220, 206], .45) : wallAt(m, o.y0 - .2), t = brick ? .085 : .07; block(o.u0 - .07, o.u1 + .07, o.y0 - t, o.y0 + .004, p, p + ledge, sh(c, 1.04)); take(o.u0 - .1, o.u1 + .1, o.y0 - .3, o.y0); add('sill'); } }
       if (head && !o.round && o.w < 5) { const p = bare(o.u0 + .13, o.u1 - .13, o.y1 + .14, o.y1 + .22, .02); if (p !== null) { const c = wallAt(m, o.y1 + .2); if (head === 1) block(o.u0 - .12, o.u1 + .12, o.y1 - .004, o.y1 + .012, p, p + .012, [70, 52, 44], 'lr'); else block(o.u0 - .09, o.u1 + .09, o.y1 + .02, o.y1 + .075, p, p + .05, sh(c, 1.03)); add('head'); } }
     }
     // footing: the strip of concrete every house stands on, level on top, where the ground runs away below it
