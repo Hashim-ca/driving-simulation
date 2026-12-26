@@ -15,7 +15,7 @@ const Detail = {}; window.Detail = Detail;
   const { sin, cos, hypot, min, max, floor, round, abs, PI } = Math;
   const CODE = { paint: 0, tint: 1, galv: 2, pole: 3, plank: 4, plastic: 5, screen: 6, print: 7, iron: 8, steel: 9, stick: 10, bag: 11, card: 12, cloth: 13 };
   const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => min(255, round(v * k)));
-  const WHITE = [255, 255, 255], GALV = hex('#a3a8aa'), DARK = hex('#2f3437'), BLACK = hex('#17191a'), STEEL = hex('#b9bdbf'), IRON = hex('#4a4441'), CONC = hex('#a9a59b');
+  const WHITE = [255, 255, 255], GALV = hex('#a6aaa9'), DARK = hex('#3a3f42'), BLACK = hex('#2c2e2f'), STEEL = hex('#b9bdbf'), IRON = hex('#4a4441'), CONC = hex('#a9a59b');
 
   // ---------- the maker: triangles with smooth normals
   class Maker {
@@ -223,6 +223,44 @@ const Detail = {}; window.Detail = Detail;
     for (const side of [1, -1]) { const L = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const A = at(i + .5, j), B = at(i - .5, j), C = at(i, j + .5), D = at(i, j - .5), u = A.map((v, k) => v - B[k]), w = C.map((v, k) => v - D[k]), N = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]]; L.push(M.v(at(i, j), N.map(v => v * side), side > 0 ? c : mul(c, .7), 'plastic')); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i; M.i.push(L[k], L[k + 1], L[k + n + 2], L[k], L[k + n + 2], L[k + n + 1]); } }
   }
 
+  // A signal head, over the plain one of street.js: three cast sections with their seams, round-backed; doors with hinges and wing nuts; long visors with a rolled edge. The lamps themselves are not here
+  function vhead(plate) {
+    return M => {
+      const green = hex('#566a60'), dark = hex('#262928'), pale = hex('#a9aeac'), S = .35, R = .145;
+      for (let q = 0; q < 3; q++) {
+        const u = q * S, e = .006; // the back of a section: five faces, drawn in towards the seams
+        const back = [[-.176, .02], [-.176, -.055], [-.115, -.103], [.115, -.103], [.176, -.055], [.176, .02]];
+        for (let i = 0; i + 1 < back.length; i++) { const [a, o] = back[i], [b, p] = back[i + 1]; M.face([[b, u + e, p], [a, u + e, o], [a, u + S - e, o], [b, u + S - e, p]], mul(green, .94 + .05 * ((i + q) % 3)), 'paint'); }
+        for (const v of [u + e, u + S - e]) M.face(back.map(([a, o]) => [a, v, o]), mul(green, .85), 'paint');
+        M.box(0, u + .10, -.106, .15, .15, .010, .004, green, 'paint'); // a raised panel in the middle of the back
+        for (const [a, b, c, d] of [[-.163, u + .175, .024, .334], [.163, u + .175, .024, .334]]) M.box(a, b - d / 2, .092, c, d, .022, .005, green, 'paint');
+        for (const v of [u + .008, u + S - .034]) M.box(0, v, .092, .336, .026, .022, .005, green, 'paint');
+        for (const v of [u + .07, u + .27]) { M.box(-.180, v, .080, .014, .034, .024, .004, green, 'paint'); M.bar([[.176, v + .01, .075], [.176, v + .01, .118]], .006, 6, STEEL, 'steel', true); M.box(.176, v + .004, .112, .030, .012, .008, .003, STEEL, 'steel'); }
+        const n = 22, from = -.50, turn = 4.14, long = t => .26 * (.66 + .34 * min(1, max(0, sin(t) + .50) * 1.2)), at = (t, r, o) => [cos(t) * r, u + S / 2 + sin(t) * r, o];
+        for (let i = 0; i < n; i++) {
+          const g = from + turn * i / n, h = from + turn * (i + 1) / n, r1 = R + .0165, r0 = R + .0035, N = t => [cos(t), sin(t), 0], I = t => [-cos(t), -sin(t), 0];
+          M.quad([at(g, r1, .10), at(h, r1, .10), at(h, r1, long(h) + .1), at(g, r1, long(g) + .1)], [N(g), N(h), N(h), N(g)], green, 'paint');
+          M.quad([at(h, r0, .10), at(g, r0, .10), at(g, r0, long(g) + .1), at(h, r0, long(h) + .1)], [I(h), I(g), I(g), I(h)], dark, 'plastic');
+          M.quad([at(g, r0, long(g) + .1), at(h, r0, long(h) + .1), at(h, r1, long(h) + .1), at(g, r1, long(g) + .1)], [0, 0, 1], mul(green, 1.05), 'paint');
+        }
+        for (let i = 0; i < 24; i++) { const g = i / 24 * TAU, h = (i + 1) / 24 * TAU; M.quad([at(g, .1395, .1135), at(h, .1395, .1135), at(h, .152, .1115), at(g, .152, .1115)], [0, 0, 1], dark, 'plastic'); } // the rubber that holds the lens
+      }
+      for (const [u, d] of [[S * 3, 1], [0, -1]]) M.bar([[0, u - d * .01, -.02], [0, u + d * .035, -.02]], .036, 12, pale, 'galv', true);
+      if (plate) { const w = .268, H = S * 3 + .096; for (const [a, u, W, h] of [[-(w + .172) / 2, -.096, w - .172, H + .096], [(w + .172) / 2, -.096, w - .172, H + .096], [0, -.096, .35, .098], [0, S * 3 - .002, .35, .098]]) M.box(a, u, .017, W, h, .008, .002, mul(green, .86), 'paint'); }
+    };
+  }
+  Object.assign(models, {
+    vhead: vhead(false), vheadPlate: vhead(true),
+    phead(M) { // the pedestrian head: a cast case with a frame round its dark face, a rain lip, and the clamp that holds it to the pole
+      const green = hex('#566a60'), pale = hex('#a9aeac'); for (const s of [-1, 1]) M.box(s * .224, -.004, 0, .022, .428, .172, .006, green, 'paint'); for (const u of [-.004, .406]) M.box(0, u, 0, .47, .020, .172, .006, green, 'paint');
+      M.box(0, .01, -.084, .44, .40, .016, .006, green, 'paint'); M.box(0, .425, .165, .492, .008, .20, .003, green, 'paint'); for (const s of [-1, 1]) M.box(s * .243, .24, .165, .006, .19, .19, .002, green, 'paint');
+      for (const u of [.09, .30]) { M.box(0, u, -.14, .07, .05, .11, .010, pale, 'galv'); for (const s of [-1, 1]) M.bolt(s * .024, u + .02, -.083, .008); }
+      M.bolt(-.205, .37, .086, .006); M.bolt(.205, .37, .086, .006); M.bolt(-.205, .02, .086, .006); M.bolt(.205, .02, .086, .006);
+    },
+    // what holds a sign: a bolt with its washer in front, behind it a short channel and the steel band round the post. o = 0 is the face of the sign; the width is 1 for a post 35 mm from its middle
+    bracket(M) { M.bolt(0, 0, .0015, .008); M.box(0, -.018, -.013, .13, .036, .018, .003, STEEL, 'steel'); M.box(0, -.010, -.05, .078, .020, .075, .004, STEEL, 'steel'); },
+  });
+
   Detail.tools = { ball, flat, stick };
 
   // ---------- the sheet of prints: notices, faces of machines, plates, stickers. All invented here. [x, y, width, height] on 2048 x 1024
@@ -295,23 +333,28 @@ const Detail = {}; window.Detail = Detail;
         float t = atan(p.x, p.z) / 6.2831853, R2 = max(dot(p.xz, p.xz), 0.0004), k = R2 > 0.02 ? 2.0 : 1.0; vec2 e = vec2(p.z * dFdx(p.x) - p.x * dFdx(p.z), p.z * dFdy(p.x) - p.x * dFdy(p.z)) / R2 / 6.2831853, y = vec2(dFdx(h), dFdy(h));
         a = textureGrad(gd_noise, vec2(t * k, h * 0.61) + s, vec2(e.x * k, y.x * 0.61), vec2(e.y * k, y.y * 0.61)); b = textureGrad(gd_noise, vec2(t * k * 4.0, h * 4.1) + s * 1.7, vec2(e.x * k * 4.0, y.x * 4.1), vec2(e.y * k * 4.0, y.y * 4.1)); d = textureGrad(gd_noise, vec2(t * k * 5.0, h * 0.42) + s * 2.3, vec2(e.x * k * 5.0, y.x * 0.42), vec2(e.y * k * 5.0, y.y * 0.42)); q = vec2(t * k * 0.6, h);
       } else { a = texture2D(gd_noise, q * vec2(0.83, 0.61) + s); b = texture2D(gd_noise, q * vec2(4.7, 4.1) + s * 1.7); d = texture2D(gd_noise, q * vec2(5.9, 0.42) + s * 2.3); }
-      if (code == 1) { if (vInst.r > 1.5) { code = 2; c *= vec3(0.37, 0.39, 0.40); } else c *= pow(vInst.rgb, vec3(2.2)); } // no paint given: bare zinc
+      if (code == 1) { if (vInst.r > 1.5) { code = 2; c *= vec3(0.37, 0.385, 0.385); } else c *= pow(vInst.rgb, vec3(2.2)); } // no paint given: bare zinc
       float worn = 0.35 + 0.65 * fract(s * 7.31), foot = 1.0 - smoothstep(0.02, 0.28 + 0.25 * a.g, h);
-      if (code <= 1) { // painted metal: faded on top, dirt drawn down by the rain, chips that show primer or rust, most of all at the foot
-        float lum = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(lum) * 1.12 + 0.012, 0.10 + 0.16 * a.b * worn); c *= 0.92 + 0.16 * a.r;
-        float dirt = smoothstep(0.50, 0.86, d.r * 0.7 + a.g * 0.35) * worn; c = mix(c, c * vec3(0.55, 0.50, 0.44) + 0.004, dirt * 0.65);
-        float rim = 0.90 - 0.13 * foot * worn - 0.13 * worn * worn, chip = smoothstep(0.0, 0.03, b.r * 0.62 + a.b * 0.38 - rim); vec3 rust = mix(vec3(0.17, 0.062, 0.022), vec3(0.070, 0.030, 0.016), b.g); float halo = smoothstep(-0.05, 0.0, b.r * 0.62 + a.b * 0.38 - rim); c = mix(c, c * vec3(0.92, 0.72, 0.55), halo * 0.55); c = mix(c, rust, chip * 0.92);
-        dtGloss = mix(mix(0.62, 0.40, dirt), 0.12, chip); bump = (b.b - 0.5) * 0.00022 * fine - chip * 0.0005 * near;
-      } else if (code == 2) { // hot-dip galvanized: the crystals of the zinc, white bloom, tears of rust from the bolts
-        vec2 g = q * 74.0 + (b.rg - 0.5) * 3.0; float sp = dtHash(floor(g) + floor(s * 9.0)), sp2 = dtHash(floor(g * 0.47 + 5.0)); c *= 0.80 + 0.22 * a.r + (0.17 * (sp - 0.5) + 0.12 * (sp2 - 0.5)) * near; c = mix(c, vec3(0.50, 0.51, 0.51), 0.42 * smoothstep(0.52, 0.86, d.g * 0.6 + a.b * 0.4));
-        float r = smoothstep(0.60, 0.92, d.r * 0.55 + a.g * 0.35 + foot * 0.34); c = mix(c, mix(vec3(0.20, 0.085, 0.035), vec3(0.10, 0.045, 0.022), b.g), r * 0.8); dtMetal = 0.50 * (1.0 - r); dtGloss = 0.40 + 0.14 * (sp - 0.5) * near - 0.22 * r; bump = (sp - 0.5) * 0.00008 * fine;
+      if (code <= 1) { // painted metal: many coats by hand. Bleached on top, patches where tags were painted over, never quite the same tone and duller; runs; scuffs at the height of bumpers and bags; chips that show primer or rust, most of all at the foot
+        float lum = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(lum) * 1.10 + 0.008, 0.08 + 0.16 * a.b * worn); c *= 0.93 + 0.14 * a.r;
+        float coat = 0.0; if (h < 2.4 && on.y < 0.5) { vec2 g = vec2(q.x * 1.3 + s, h * 1.15 + s * 0.7), k = floor(g), f = abs(fract(g) - 0.5); float r = dtHash(k + 3.0); vec2 half_ = vec2(0.30 + 0.20 * fract(r * 17.0), 0.18 + 0.28 * fract(r * 41.0));
+          coat = step(r, 0.42 * worn) * (1.0 - smoothstep(-0.02, 0.02 + px, max(f.x - half_.x, f.y - half_.y) + (b.b - 0.5) * 0.05)); c *= mix(1.0, 0.80 + 0.40 * fract(r * 91.0), coat); }
+        float dirt = smoothstep(0.50, 0.86, d.r * 0.7 + a.g * 0.35) * worn; c = mix(c, c * vec3(0.66, 0.62, 0.56) + 0.006, dirt * 0.55);
+        vec4 w = texture2D(gd_noise, vec2(q.x * 1.1 + s * 3.1, h * 9.7)); float scuff = smoothstep(0.66, 0.74, w.r * 0.8 + b.g * 0.2) * smoothstep(0.24, 0.40, h) * (1.0 - smoothstep(0.75, 1.15, h)) * worn * step(on.y, 0.5) * near; c = mix(c, vec3(lum) * 0.7 + 0.10, scuff * 0.50);
+        float rim = 0.90 - 0.13 * foot * worn - 0.10 * worn * worn, v = b.r * 0.62 + a.b * 0.38 - rim, chip = smoothstep(0.0, 0.02, v); vec3 rust = mix(vec3(0.17, 0.066, 0.026), vec3(0.075, 0.034, 0.019), b.g); float halo = smoothstep(-0.05, 0.0, v); c = mix(c, c * vec3(0.92, 0.74, 0.58), halo * 0.5); c = mix(c, rust, chip * 0.92);
+        dtGloss = mix(mix(0.70 - 0.14 * coat, 0.42, dirt), 0.14, max(chip, scuff * 0.6)); bump = ((b.b - 0.5) * 0.00022 + (d.g - 0.5) * 0.00030) * fine - chip * 0.0005 * near + coat * 0.00010 * near;
+      } else if (code == 2) { // hot-dip galvanized, decades old: a dull, streaky grey; the crystals of the zinc only show from close by and where the light grazes them; white bloom, tears of rust from the bolts
+        vec2 g = q * 62.0 + (b.rg - 0.5) * 3.4; float sp = dtHash(floor(g) + floor(s * 9.0)), sp2 = dtHash(floor(g * 0.41 + 5.0)); c *= 0.86 + 0.26 * a.r + 0.16 * (d.b - 0.5) + (0.10 * (sp - 0.5) + 0.08 * (sp2 - 0.5)) * near;
+        c = mix(c, vec3(0.47, 0.48, 0.475), 0.55 * smoothstep(0.50, 0.80, d.g * 0.6 + a.b * 0.4)); c *= 1.0 - 0.22 * smoothstep(0.52, 0.78, d.r * 0.7 + a.g * 0.3); // rain
+        float r = smoothstep(0.64, 0.90, d.r * 0.50 + a.g * 0.32 + foot * 0.36); c = mix(c, mix(vec3(0.21, 0.095, 0.042), vec3(0.11, 0.052, 0.027), b.g), r * 0.75);
+        dtMetal = 0.42 * (1.0 - r); dtGloss = 0.38 + (0.16 * (sp - 0.5) + 0.10 * (sp2 - 0.5)) * near - 0.20 * r; bump = (sp - 0.5) * 0.00006 * fine;
       } else if (code == 3) { // wood that has stood in the rain for forty years: long checks, grey outside, brown inside, thousands of staples
         float ang = atan(p.x, p.z) / 6.2831853, R = length(p.xz), arc = ang * 1.15; vec2 e = vec2(p.z * dFdx(p.x) - p.x * dFdx(p.z), p.z * dFdy(p.x) - p.x * dFdy(p.z)) / max(R * R, 0.001) / 6.2831853; vec2 hy = vec2(dFdx(h), dFdy(h));
         #define DT_G(u, v, o) textureGrad(gd_noise, vec2(ang * u, h * v) + o, vec2(e.x * u, hy.x * v), vec2(e.y * u, hy.y * v))
         vec4 g1 = DT_G(3.0, 0.09, s), g2 = DT_G(14.0, 0.21, s * 1.3), g3 = DT_G(47.0, 0.62, s * 2.1);
-        float grain = g1.r * 0.35 + g2.r * 0.35 + g3.r * 0.30; c = mix(vec3(0.105, 0.073, 0.048), vec3(0.285, 0.248, 0.208), smoothstep(0.28, 0.72, grain)); c = mix(c, vec3(0.055, 0.042, 0.032), 0.55 * smoothstep(0.50, 0.80, g1.g) * (1.0 - smoothstep(1.0, 5.0, h)));
+        float grain = g1.r * 0.35 + g2.r * 0.35 + g3.r * 0.30; c = mix(vec3(0.150, 0.118, 0.088), vec3(0.375, 0.335, 0.285), smoothstep(0.25, 0.75, grain)); c = mix(c, vec3(0.085, 0.064, 0.048), 0.60 * smoothstep(0.48, 0.78, g1.g) * (1.0 - smoothstep(0.8, 4.5, h))); c = mix(c, c * vec3(0.80, 0.66, 0.52), 0.5 * smoothstep(0.55, 0.8, a.b)); /* bleached to the south, brown where it is sheltered, dark with tar towards the foot */
         float cx = ang * 17.0 + (g1.b - 0.5) * 1.1, id = floor(cx), wide = (DT_G(5.0, 0.16, id * 0.37 + s).g - 0.47) * 0.030, crack = 1.0 - smoothstep(wide * 0.5, wide * 0.5 + 0.0012 + px, abs(fract(cx) - 0.5) * 1.15 / 17.0); crack *= step(0.0, wide) * smoothstep(0.0, 0.0015 + px, wide); c = mix(c, vec3(0.012, 0.009, 0.007), crack * 0.93);
-        c *= 1.0 - 0.45 * foot; dtGloss = 0.16 + 0.10 * g3.g; bump = (g2.r - 0.5) * 0.0016 * near + (g3.r - 0.5) * 0.0011 * fine - crack * 0.0035 * near;
+        c *= 1.0 - 0.25 * foot; dtGloss = 0.16 + 0.10 * g3.g; bump = (g2.r - 0.5) * 0.0016 * near + (g3.r - 0.5) * 0.0011 * fine - crack * 0.0035 * near;
         if (h > 0.8 && h < 2.25 && near > 0.0) { vec2 g = vec2(arc / 0.036, h / 0.047); vec2 k = floor(g); float r = dtHash(k + floor(s * 5.0)), dens = 0.42 * smoothstep(0.8, 1.2, h) * (1.0 - smoothstep(1.9, 2.25, h)); if (r < dens) { float t = (dtHash(k + 9.0) - 0.5) * 2.2; vec2 f = (fract(g) - 0.5 - (vec2(dtHash(k + 3.0), dtHash(k + 4.0)) - 0.5) * 0.5) * vec2(0.036, 0.047); f = vec2(f.x * cos(t) + f.y * sin(t), -f.x * sin(t) + f.y * cos(t)); float st = (1.0 - smoothstep(0.0052, 0.0052 + px, abs(f.x))) * (1.0 - smoothstep(0.0006, 0.0006 + px, abs(f.y))) * min(1.0, 0.0012 / px); vec3 iron = r < dens * 0.5 ? vec3(0.16, 0.07, 0.03) : vec3(0.52); c = mix(c, iron, st); dtGloss = mix(dtGloss, 0.6, st); float scrap = step(r, dens * 0.07) * step(max(abs(f.x) - 0.008 - 0.006 * b.r, abs(f.y) - 0.006 - 0.010 * b.g), 0.0); c = mix(c, vec3(0.50, 0.47, 0.40), scrap * (1.0 - st) * near); } }
       } else if (code == 4) { // a slat: grain along it, darker where hands and rain have been, its own shade
         float id = floor(p.z * 9.1 + 20.0) + floor(p.y * 7.0) * 3.0; vec4 g1 = texture2D(gd_noise, vec2(p.x * 0.31, (p.y + p.z) * 3.1) + id * 0.37 + s), g2 = texture2D(gd_noise, vec2(p.x * 0.9, (p.y + p.z) * 13.0) + id * 0.71); float g = g1.r * 0.55 + g2.r * 0.45; c *= mix(0.55, 1.35, smoothstep(0.25, 0.75, g)) * (0.86 + 0.28 * dtHash(vec2(id, floor(s * 3.0)))); c = mix(c, vec3(dot(c, vec3(0.4, 0.45, 0.15))) * vec3(1.05, 1.0, 0.94), 0.40 * a.b + 0.2 * worn); dtGloss = 0.26 + 0.12 * g2.g; bump = (g2.r - 0.5) * 0.0007 * near + (g1.r - 0.5) * 0.0007 * near;
@@ -329,6 +372,7 @@ const Detail = {}; window.Detail = Detail;
         if (raw.r > 0.996 && raw.b > 0.996 && vInst.r < 1.5) c = pow(vInst.rgb, vec3(2.2)); float st = a.g * 0.7 + b.b * 0.3, rim = smoothstep(0.035, 0.0, abs(st - 0.60)) * 0.5 + smoothstep(0.60, 0.64, st); c *= 0.86 + 0.22 * a.r + 0.12 * (b.a - 0.5) * near; c = mix(c, c * vec3(0.72, 0.60, 0.44), rim * 0.65 * worn); c = mix(c, c * 0.55, foot * 0.6); dtGloss = 0.10; bump = ((a.b - 0.5) * 0.010 + (b.r - 0.5) * 0.0018) * near + (sin(q.x * 1500.0) + sin(q.y * 1500.0)) * 0.00004 * fine;
       }
       else { vec4 w = texture2D(gd_noise, q * 2.3 + b.rg * 0.10 + s); c *= 0.7 + 0.6 * w.r; dtGloss = 0.74; bump = (w.r - 0.5) * 0.020 * near + (b.r - 0.5) * 0.0026 * near; }
+      if (code != 7 && code != 10 && code != 6) { float up = smoothstep(0.55, 0.95, dtN.y) * step(0.04, h); c = mix(c, vec3(0.20, 0.185, 0.16), up * (0.22 + 0.30 * a.g)); dtGloss *= 1.0 - 0.45 * up; dtMetal *= 1.0 - 0.7 * up; } // dust lies on whatever faces the sky
       if (bump != 0.0) dtBump(bump); dAlbedo = c;
     }`;
 
