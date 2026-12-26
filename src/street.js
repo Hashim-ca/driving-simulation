@@ -43,7 +43,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
           vec3 s = cross(t, e); s = s / max(length(s), 0.02); float R = aKind.b * 0.051 / px * 1.15, wide = R + 1.0; vR = R;
           vec3 paint = aKind.r * aKind.r * mix(vec3(1.0), vec3(1.06, 0.80, 0.62), aKind.g);
           vec3 l = sky_L - t * dot(sky_L, t), v = -e + t * dot(e, t); float up = length(l), turn = acos(clamp(dot(l, v) / max(up * length(v), 0.001), -1.0, 1.0));
-          float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.17, aKind.r) * step(aKind.g, 0.3);
+          float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.17, aKind.r) * step(aKind.g, 0.3) * step(aKind.b, 0.17); // along a wire, not on its beads and clamps
           vLit = paint * (lt_sun * sun + lt_sky * 0.62 + lt_sun * 0.10) + lt_sun * glint * 0.16;
           vLit = mix(skyHaze(e), vLit, exp(-d * sky_sun.w)); vSee = smoothstep(0.7, 3.5, d); // one that passes close by the camera would be a beam across the picture
           vAcross = vec3(side * wide, dot(s, sky_L), s.y); gl_Position = matrix_viewProjection * vec4(aPosition + s * (side * wide * px), 1.0);

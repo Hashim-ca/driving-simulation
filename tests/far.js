@@ -33,6 +33,7 @@ vm.createContext(world);
 world.Buildings = { list: map.b.map((b, i) => ({ b, i })), beyond: vm.runInContext(rule, world) };
 const giving = (file, names) => read(file).replace(/\n\}\s*$/, `\n  window.TEXTS = Object.assign(window.TEXTS || {}, { ${names} });\n}\n`);
 vm.runInContext(read('far.js'), world);
+vm.runInContext(read('ownshade.js'), world);
 vm.runInContext(giving('sky.js', 'HAZEFN, GRAIN, DOMEVS: VS, DOMEFS: FS'), world);
 vm.runInContext(giving('water.js', 'WATER_VS, WATER_FS, SOLID_VS, SOLID_FS, LINE_VS, LINE_FS, RUN_VS'), world);
 const { Far, TEXTS } = world;

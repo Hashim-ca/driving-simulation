@@ -40,7 +40,7 @@ const Clutter = {}; window.Clutter = Clutter;
 // ====================================================================== the models: on the page only
 if (window.Detail) {
   const { sin, cos, PI } = Math, TAU = PI * 2, { ball, flat, stick } = Detail.tools, hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => Math.min(255, Math.round(v * k)));
-  const WHITE = [255, 255, 255], RUBBER = hex('#1f2022'), BLACK = hex('#1a1b1d'), DARK = hex('#33373a'), STEEL = hex('#a9adaf'), CARD = [hex('#957d5f'), hex('#87704f'), hex('#9d8768')], TAPE = hex('#a89a7c'), PINE = [hex('#94826a'), hex('#827462'), hex('#a1907a')], GREY = hex('#8b8d8c');
+  const WHITE = [255, 255, 255], RUBBER = hex('#1f2022'), BLACK = hex('#1a1b1d'), DARK = hex('#33373a'), STEEL = hex('#a9adaf'), CARD = [hex('#8f7b61'), hex('#816d52'), hex('#978469')], TAPE = hex('#a89a7c'), PINE = [hex('#94826a'), hex('#827462'), hex('#a1907a')], GREY = hex('#8b8d8c');
   const wheel = (M, a, u, o, r, w) => { M.bar([[a - w / 2, u, o], [a + w / 2, u, o]], r, 18, RUBBER, 'plastic', true); M.bar([[a - w / 2 - .004, u, o], [a + w / 2 + .004, u, o]], r * .5, 12, GREY, 'plastic', true); };
 
   // ---------- soft shapes. Real things bulge, sag and crease: a face is a grid whose points are moved, with normals worked out from the moved surface
@@ -261,7 +261,7 @@ if (window.Detail) {
     planter(M) { // knocked over last week, half its soil on the pavement
       M.tip('o', 1.35, .30, .20, .42, m => { m.turn([[0, .01], [.15, .01], [.20, .36], [.215, .365], [.215, .40], [.19, .40], [.18, .34]], 24, hex('#86593f'), 'plastic'); m.turn([[.18, .335], [0, .33]], 16, hex('#2c2018'), 'iron'); for (let i = 0; i < 9; i++) { const g = i * .7; m.bar([[0, .33, 0], [cos(g) * .10, .50 + .02 * (i % 3), sin(g) * .10], [cos(g) * .24, .52 + .06 * (i % 2), sin(g) * .24]], [.006, .004, .002], 4, hex(i % 3 ? '#6c6a3a' : '#7f8a4a'), 'plastic'); } });
       const soil = (x, z) => { // a heap that slid out: steep where it left the pot, thin and ragged at its rim
-        const g = Math.atan2(z, x), far = Math.hypot(x / .30, z / .25) + .16 * sin(3 * g + 1) + .10 * sin(7 * g) + .06 * sin(13 * g + 2) + .05 * sin(x * 130) * sin(z * 117); return .075 * Math.max(0, 1 - far) ** 1.4 + .006 * sin(x * 61 + 2) * sin(z * 57) * clamp(1.2 - far, 0, 1) + clamp((1.04 - far) * .05, -.012, .004);
+        const g = Math.atan2(z, x), far = Math.hypot(x / .30, z / .25) + .16 * sin(3 * g + 1) + .10 * sin(7 * g) + .06 * sin(13 * g + 2) + .05 * sin(x * 130) * sin(z * 117); const k = clamp(1 - far, 0, 1); return .062 * k * k * (3 - 2 * k) * (.8 + .3 * sin(x * 19 + 1) * sin(z * 23)) + .006 * sin(x * 61 + 2) * sin(z * 57) * clamp(1.2 - far, 0, 1) + clamp((1.04 - far) * .05, -.012, .004);
       };
       const from = M.i.length; skin(M, 46, 34, (s, t) => { const x = (s - .5) * .74, z = (.5 - t) * .62; return [x - .22, soil(x, z), z + .42]; }, hex('#3b3129'), 'cloth');
       const kept = []; for (let k = from; k < M.i.length; k += 3) if ([0, 1, 2].some(q => M.p[M.i[k + q] * 3 + 1] > -.004)) kept.push(M.i[k], M.i[k + 1], M.i[k + 2]); M.i.length = from; M.i.push(...kept); // what lies under the pavement is left out
@@ -300,7 +300,7 @@ if (window.Detail) {
   // each thing: w along the wall, d out from it (what must be free), o where its middle goes if it does not have the wall at its back, box: its plain shape, foot and top, c its colour
   const THING = {
     cart: { w: .70, d: .90, o: .47, box: Clutter.CART, c: 'tint' }, cartFull: { w: .72, d: .92, o: .47, box: Clutter.CART, c: 'tint' },
-    dumpster: { w: 2.1, d: 1.2, box: [[1.76, .20, .86, .53], [1.76, .60, .84, .53]], c: 'tint' }, pallets: { w: 1.35, d: 1.15, box: [[1.02, .03, .80, .58], [1.02, .52, .80, .58]], c: [40, 35, 29] }, palletLean: { w: 1.15, d: .58 }, crates: { w: .9, d: .5 },
+    dumpster: { w: 2.1, d: 1.2, box: [[1.76, .20, .86, .53], [1.76, .60, .84, .53]], c: 'tint' }, pallets: { w: 1.35, d: 1.15, box: [[1.02, .03, .80, .58], [1.02, .52, .80, .58]], c: [66, 57, 46] }, palletLean: { w: 1.15, d: .58 }, crates: { w: .9, d: .5 },
     cardboard: { w: 1.75, d: .75, box: [[.56, .03, .04, .13], [.56, .62, .03, 0]], c: [138, 115, 86] }, cartons: { w: 1.3, d: .58, box: [[.44, .02, .32, .28], [.44, .37, .32, .28]], c: [140, 118, 90] }, sacks: { w: 1.55, d: 1.0, box: [[.30, .05, .14, .36], [.30, .28, .14, .36]], c: [26, 27, 29] }, sacksFew: { w: 1.0, d: .75 },
     mattress: { w: 1.55, d: .62, box: [[1.02, .14, .08, .265], [1.02, 1.56, .06, -.02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, seat: { w: .55, d: .75, o: .30, size: [.9, .9] }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
     ewaste: { w: 1.25, d: .72 }, lampset: { w: 1.0, d: .75 }, shelf: { w: .95, d: .45, box: [[.60, .03, .01, .012], [.60, 1.10, .01, .012]], c: [150, 128, 98] }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
@@ -346,7 +346,7 @@ if (window.Detail) {
     const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: [cast[spots.length % cast.length], cast[(spots.length + 1) % cast.length]] }; }; // two of those who fit, others at the next place: sim.js takes the first of them it finds, so a longer list would mean the same face everywhere
     // a tarpaulin over a stack: flat on top, its skirt flaps
     let tarps = 0; const tarp = (P, a) => {
-      const c = tarps % 4 < 2 ? [42, 82, 134] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .765, W = 1.36, D = 1.14; add('tarp');
+      const c = tarps % 4 < 2 ? [48, 80, 120] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .785, W = 1.36, D = 1.14; add('tarp');
       Clutter.sheet(kit, x, z, 16, 6, (u, v) => { // round the stack: v from the middle of the top (0) over the edge (.5) down to the hem (1)
         const g = u * 4, side = min(3, floor(g)), t = (g - side) * 2 - 1, k = min(1, v * 2), [i, o] = [[t, -1], [1, t], [-t, 1], [-1, -t]][side], drop = max(0, v - .5) * 2, puff = 1 + .10 * drop * (1 + sin(u * 38) * .8), p = P(a + i * W / 2 * k * puff, .58 + o * D / 2 * k * puff);
         return [p[0], y + top + .02 - drop * (.42 + .10 * sin(u * 23)) - .03 * sin(v * 6), p[1]];
