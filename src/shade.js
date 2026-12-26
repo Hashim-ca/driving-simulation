@@ -28,6 +28,22 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     mailbox: [[SLAB, 0, 0, .26, .25, .15], ...legs(.2, .2, .025, .16)],
     newsrack: [[SLAB, 0, 0, .75, .23, .40], [BOX, -.55, 0, .05, .05, .4], [BOX, .55, 0, .05, .05, .4]],
     paystation: [[BOX, 0, 0, .13, .11, 1.6]],
+    // posts: as thick as they are drawn at the ground (street.js). The posts of City.addPost are wider, to keep people and cars off, and all of that would be black
+    signal: [[POLE, 0, 0, .072, .072, 3]],
+    signalWide: [[POLE, 0, 0, .128, .128, 3]],
+    mast: [[POLE, 0, 0, .142, .142, 3]],
+    lamp: [[POLE, 0, 0, .112, .112, 3]],
+    lampS: [[POLE, 0, 0, .112, .112, 3]],
+    ocs: [[POLE, 0, 0, .140, .140, 3]],
+    trolleypole: [[POLE, 0, 0, .135, .135, 3]],
+    utility: [[POLE, 0, 0, .182, .182, 3]],
+    parklamp: [[POLE, 0, 0, .095, .095, 3]],
+    hydrant: [[POLE, 0, 0, .145, .145, .8]],
+    hydrantHP: [[POLE, 0, 0, .187, .187, 1]],
+    sign: [[POLE, 0, 0, .045, .045, 1.2]],
+    namepost: [[POLE, 0, 0, .048, .048, 1.2]],
+    stop: [[POLE, 0, 0, .050, .050, 1.2]],
+    meter: [[POLE, 0, 0, .042, .042, 1.2]],
   };
   // how far the shade of a shape reaches beyond its edge
   const reach = (shape, r, h) => shape === POLE ? Math.min(.7, .10 + 5 * r) : shape === BOX ? Math.min(.8, .12 + .7 * h) : Math.min(.9, .10 + 1.5 * h);
