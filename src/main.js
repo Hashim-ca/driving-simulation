@@ -401,7 +401,7 @@
   let ask = 0; const look = m => { ask = m; if (m === 2 && !Cabin.ready) { Cabin.load().then(() => { if (ask === 2 && Cabin.ready) look(2); }).catch(() => { }); m = 0; } /* the view stays behind the car until the cabin is there, then the seat opens by itself */ camMode = m; snap = true; document.body.classList.toggle('seat', m === 2); };
 
   // ---------- camera
-  const cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }; let cy = 0, bend = 0;
+  const cp = new pc.Vec3(), ct = new pc.Vec3(), qa = new pc.Quat(), qb = new pc.Quat(), wallP = { x: .5, z: .5, hit: false }, tall = Object.assign([], { n: 0 }), TALL = /^(bus|coach|boxtruck|garbage|stepvan|foodtruck|lrv)$/; let cy = 0, bend = 0;
   const wallHit = s => { if (wallP.hit) return; const a = s[0], b = s[1], ex = s[2] - a, ez = s[3] - b, u = Math.max(0, Math.min(1, ((wallP.x - a) * ex + (wallP.z - b) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(wallP.x - a - ex * u, wallP.z - b - ez * u) < .55) wallP.hit = true; };
   // ---------- the wheel in the simple cabin, which only other views see, through the glass. Its hands and needles (arm0, arm1, needle0..2) are left out
   const HUB = new pc.Vec3(-.37, .705, -.07), COL = new pc.Vec3(0, .407, .914), v0 = new pc.Vec3(), qc = new pc.Quat(); let swing = 0;
@@ -438,9 +438,19 @@
     // the lens hangs at roof height: low enough to see the rear tyres stand on the road. From higher up the bumper hides them and the car seems to float. How it follows: lurch.js, Chase
     chase.step(dt, car, y, snap);
     const slid = reduce ? 0 : car.play * Math.min(1, Math.abs(car.angle) / 24); const D = (camMode ? 10 : port ? 6.0 : 5.7) + slid * .55 + Math.min(1.2, sp * .045) + (reduce ? 0 : chase.gap), Hh = (camMode ? 4.35 /* under the wires, the lights and the signs over the street, not through them */ : (port ? 1.55 : 1.45) - .13 * Math.min(1, sp / 28)) - (camMode ? 0 : slid * .12); const turned = Math.min(1, Math.abs(orb.y) / .55), round = turned * turned * (3 - 2 * turned), lean = reduce || camMode ? 0 : chase.side * (1 - round), ca = cy + orb.y, near = D * Math.cos(Math.max(0, orb.p) * .9) + round * Math.abs(Math.sin(orb.y)) * (port ? 3.2 : 0), wx = x + Math.sin(ca) * near + Math.cos(ca) * lean * .45, wz = z + Math.cos(ca) * near - Math.sin(ca) * lean * .45; /* swings to the outside of a corner, a little late */ // pull in if a wall is in the way
-    const blocked = t => { wallP.x = x + (wx - x) * t; wallP.z = z + (wz - z) * t; wallP.hit = false; City.near(wallP.x, wallP.z, wallHit); return wallP.hit; };
+    // over a car behind the lens rises, below. A truck, a bus or a train is too high for that, it would stand inside it: before those it comes closer, as before a wall
+    tall.n = 0;
+    car.w.others(x + (wx - x) * .7, z + (wz - z) * .7, (ox, oz, ow, vx, vz, s) => {
+      if (s && !TALL.test(s.type) || Math.hypot(ox - x, oz - z) > 12) return;
+      tall[tall.n++] = ox; tall[tall.n++] = oz; tall[tall.n++] = ow + .45;
+    });
+    const blocked = t => {
+      wallP.x = x + (wx - x) * t; wallP.z = z + (wz - z) * t; wallP.hit = false; City.near(wallP.x, wallP.z, wallHit);
+      for (let i = 0; i < tall.n && !wallP.hit; i += 3) wallP.hit = Math.hypot(wallP.x - tall[i], wallP.z - tall[i + 1]) < tall[i + 2];
+      return wallP.hit;
+    };
     let k = 1; for (let t = .42; t < 1.05; t += .1) if (blocked(Math.min(1, t))) { let a = t - .1, b = Math.min(1, t); for (let i = 0; i < 4; i++) { const m = (a + b) / 2; if (blocked(m)) b = m; else a = m; } k = Math.max(.42, a); break; } // the exact place, or the camera would move in steps
-    camera.k = snap ? k : camera.k + (k - camera.k) * (1 - Math.exp(-dt * (k < camera.k ? 7 : 1.8))); const fx = x + (wx - x) * camera.k, fz = z + (wz - z) * camera.k; let up = 0; for (const t of [1, .75]) { const mx = x + (fx - x) * t, mz = z + (fz - z) * t; car.w.others(mx, mz, (ox, oz, ow) => { const q = 1.35 - (Math.hypot(ox - mx, oz - mz) - ow) / 1.6; if (q > up) up = Math.min(1, q); }); } camera.up += (up - camera.up) * (snap ? 1 : 1 - Math.exp(-dt * (up > camera.up ? 6 : 1.6))); // rises over a car that stands or drives where the camera would be
+    camera.k = snap ? k : camera.k + (k - camera.k) * (1 - Math.exp(-dt * (k < camera.k ? 7 : 1.8))); const fx = x + (wx - x) * camera.k, fz = z + (wz - z) * camera.k; let up = 0; for (const t of [1, .75]) { const mx = x + (fx - x) * t, mz = z + (fz - z) * t; car.w.others(mx, mz, (ox, oz, ow, vx, vz, s) => { if (!s || TALL.test(s.type)) return; const q = 1.35 - (Math.hypot(ox - mx, oz - mz) - ow) / 1.6; if (q > up) up = Math.min(1, q); }); } camera.up += (up - camera.up) * (snap ? 1 : 1 - Math.exp(-dt * (up > camera.up ? 6 : 1.6))); // rises over a car that stands or drives where the camera would be
     const la = Math.max(-.35, Math.min(.75, late.ahead)), lr = Math.max(-.35, Math.min(.35, late.right)), lx = -Math.sin(car.yaw) * la + Math.cos(car.yaw) * lr, lz = -Math.cos(car.yaw) * la - Math.sin(car.yaw) * lr; cp.set(fx + lx, Math.max(chase.y + Hh - round * .25 + orb.p * (orb.p > 0 ? 3.6 : 1.5) + Math.max((1 - camera.k) * 1.5, camera.up * 1.6), City.ground(fx, fz) + (orb.p < 0 ? .35 : .6)), fz + lz); /* close in, it looks over the roof */ cam.setPosition(cp); { const f = 5 * (1 - round) + round * Math.abs(Math.sin(orb.y)) * .3; const e = lean * .9 + (reduce ? 0 : chase.look * (port ? .35 : .75) * (1 - round)); ct.set(x - Math.sin(cy) * f - Math.cos(cy) * e + lx * .6, chase.y + (port ? .55 : .75), z - Math.cos(cy) * f + Math.sin(cy) * e + lz * .6); } cam.lookAt(ct); if (!reduce) cam.rotateLocal(((car.tremor || 0) * (camMode ? .4 : .7) + late.nod + late.fine) * R2D, 0, lean * .8 - late.tilt * R2D); /* looks and leans into it */ cam.camera.fov = (port ? 63 : 53) + (reduce ? 0 : chase.lens); snap = false;
   } const late = new Lurch(Lurch.CHASE); camera.k = 1; camera.up = 0; const chase = new Lurch.Chase();
 
