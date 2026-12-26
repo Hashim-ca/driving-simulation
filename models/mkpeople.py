@@ -1,6 +1,6 @@
 """python3 mkpeople.py [p0 p3 ...]  builds people/pN.glb and people/meta.json (OUT=folder to build elsewhere)"""
 import sys,time,struct,re,io;import os;from PIL import Image;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from people import *;import pface,pmove,pcloth,pseat,pslim,pstrap
+from people import *;import pface,pmove,pcloth,phair,pseat,pslim,pstrap
 from scipy.ndimage import distance_transform_edt,gaussian_filter
 WQ=80          # the pictures travel as WebP: at the same size half as many points again as JPEG gave
 def joinparts(name,parts,uvs=True):
@@ -63,8 +63,9 @@ def assemble(c,parts,work):
     a=np.maximum(1-(1-np.clip(a*1.12,0,1))*aw*.80,af);e=np.where(sk[:,None],np.array([.93,1.02,1.04]),1.);img=img*a[:,None]**e
     im=img.reshape(TH,TW,3);_,ix=distance_transform_edt(~cov.reshape(TH,TW),return_indices=True);im=im[ix[0],ix[1]];cv2.imwrite(work+'/%s_atlas.png'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'))
     return m0,hair,im,sc
+HAIRT=dict(hair=190,sheet=130,bun=40,tail=44)          # triangles of the hair from afar
 LODT=dict(bud=4,head=430,eye=18,hand=96,hair=230,sheet=170,hat=250,brim=26,helmet=120,pants=330,shoe=66,pack=70,pack2=34,bag=44,cup=44,phone=14,tail=60,bun=70,lining=70,strap=44,scarf=90,scarf2=20,glasses=96,lan=8,badge=6,band=36,tote=70,laptop=12,apron=80,stroller=420,hijab=260)
-def lodmesh(m0,im,total=1640):
+def lodmesh(m0,im,hair=(),total=1800):
     """the mid-distance mesh: every part simplified on its own (so nothing tears), then the same picture put back on it. Each triangle takes the uv island under its
     middle; where that would run over an island edge the triangle gets plain vertex colours instead"""
     bl=np.stack([gaussian_filter(im[:,:,i],1.2) for i in range(3)],-1);smp=lambda uv:bl[np.clip(uv[...,1].astype(int),0,TH-1),np.clip(uv[...,0].astype(int),0,TW-1)]
@@ -74,6 +75,7 @@ def lodmesh(m0,im,total=1640):
     for i,p in enumerate(m0):          # sleeves that show under a waistcoat are half of the figure
         if p.name in outer[:-1] and getattr(p,'o',{}).get('collar')=='hood':want[i]=300
         if p.name in outer[:-1] and getattr(m0[[q.name for q in m0].index(outer[-1])],'o',{}).get('sleeve',2.)<0:want[i]=330
+    crown=[(p,HAIRT[p.name]) for p in hair if p.name in HAIRT];total-=sum(n for _,n in crown)
     f=min(1.,(total-430-36)/max(1,sum(v for i,v in want.items() if not m0[i].name.startswith(('head','eye')))));out=[]
     jobs=[]
     for i,p in enumerate(m0):
@@ -119,10 +121,15 @@ def lodmesh(m0,im,total=1640):
         # corners with plain colours need their own vertices
         P2=P[Fq].reshape(-1,3);q=Part(p.name,P2,[[3*a,3*a+1,3*a+2] for a in range(len(Fq))],None);q.lP=P2;q.lF=np.arange(len(P2)).reshape(-1,3);q.luv=np.array(L);q.lN=N[Fq].reshape(-1,3);q.lw=w[Fq].reshape(-1,w.shape[1]);q.lc=np.concatenate([np.ones((3,3)) if c is None else c for c in C]);q.tint=getattr(p,'tint',1.);q.plain=nb
         if p.name in('hair','sheet'):q.lP=q.lP+q.lN*.0035
-        if p.name in outer[:-1] and want[i]<300:q.lP=q.lP-q.lN*.002
+        if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
+    # the hair from afar: the same shape in a plain colour, no strands to look through. Without it everybody beyond 16 m was bald
+    for p,n in crown:
+        o=tomesh('d',p.lP,[list(map(int,t)) for t in p.lF])
+        if len(p.lF)>n:m=o.modifiers.new('d','DECIMATE');m.ratio=n/len(p.lF)
+        o.modifiers.new('t','TRIANGULATE');applymod(o);P,Fq=frommesh(o);bpy.data.objects.remove(o);Fq=np.array([t for t in Fq if len(set(t))==3]);i=cKDTree(p.lP).query(P)[1];q=Part(p.name,P,Fq.tolist(),None);q.lP=P;q.lF=Fq;q.luv=np.full((len(Fq),3,2),4.);q.lN=p.lN[i];q.lw=p.lw[i];q.lc=p.lc[i]*phair.GREY*(.86+.22*vnoise(P,55))[:,None];q.tint=1.;q.plain=len(Fq);out.append(q)
     print('  lod',[(q.name,len(q.lF),q.plain) for q in out]);ob=joinparts('lod',out);return ob
 def bary(l,t):
     a,b,c=t;v0,v1,v2=b-a,c-a,l-a;d00=v0@v0;d01=v0@v1;d11=v1@v1;d20=v2@v0;d21=v2@v1;dn=d00*d11-d01*d01
@@ -309,7 +316,7 @@ def build(c,outdir,work):
         for m in c['_all']:
             if m.name!='pants' and m.F:
                 t=pcloth.bvh(m.A['P'],m.F)
-                for p in skin:p.sub(pcloth.hide(p.P,p.F,t,.09,4 if p.name=='head' else 1))
+                for p in skin:p.sub(pcloth.hide(p.P,p.F,t,.055 if p.name=='head' else .09,7 if p.name=='head' else 1))
     hd=skin[0];X=hd.A['X'];e=X[:,1]-pface.hairline(c)(X)
     if any(q.name=='hair' for q in parts) and c['style'] not in('coils','buzz','bald'):hd.sub([f for f in hd.F if e[f].min()<.22])
     parts=skin+pface.eyeparts(c,VP)+parts
@@ -318,6 +325,7 @@ def build(c,outdir,work):
         if isinstance(h,dict):h['eye']=hold['eye']
     CL,sp,_=pmove.clips(c,J,sole,{k:v for k,v in hold.items() if k in 'LR'})
     parts[0].neck=J['neck'][1]+.01
+    for q in parts:q.neck_=J['neck'][1]
     for q in parts:q.waist=(J['thigh.L'][1]+J['thigh.R'][1])/2-.01
     settle(c,parts,J,CL)
     al=c.get('alt',[]);tn=max([q.name for q in parts if q.name.startswith('top')],default='')
@@ -325,12 +333,13 @@ def build(c,outdir,work):
         if q.name[:4] in('hand','legs'):q.tint=.86          # .84 to .935 is skin, from dry to where it shines a little
         if q.name=='head':q.tint=.89
         if q.name[:3]=='eye':q.tint=.96
+        if q.name[:4]=='shoe' and rgb(c['shoe']['c']).mean()>.12:q.tint=.15          # light shoes get one of six colours in the game (main.js)
         if al and q.name==tn:q.tint=.66
         if al and q.name=='pants':q.tint=.33
     m0,hair,im,sc=assemble(c,parts,work);im[:9,:9]=1;cv2.imwrite(work+'/%s_atlas.png'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'))
     ao=pmove.rig(c,J,CL);bo=joinparts('body',m0+hair);A=mat('person'+('#pram' if c.get('stroller') else '')+tints(c),bpy.data.images.load(work+'/%s_atlas.png'%c['n']));bo.data.materials.append(A)
     if hair:bo.data.materials.append(mat('hair',bpy.data.images.load(work+'/strands.png'),True));bo.data.polygons.foreach_set('material_index',np.concatenate([np.full(len(p.lF),p.mat) for p in m0+hair]).astype(int))
-    lo=lodmesh(m0,im);lo.data.materials.clear();lo.data.materials.append(A)
+    lo=lodmesh(m0,im,hair);lo.data.materials.clear();lo.data.materials.append(A)
     for o in(bo,lo):o.parent=ao;m=o.modifiers.new('arm','ARMATURE');m.object=ao
     p=f'{outdir}/{c["n"]}.glb';bpy.ops.export_scene.gltf(filepath=p,export_format='GLB',export_yup=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_vertex_color='ACTIVE',export_normals=True,export_texcoords=True,export_skins=True,export_influence_nb=4,export_optimize_animation_size=False,export_image_format='AUTO')
     raw=os.path.getsize(p);squeeze(p);oneview(p);tris={}

@@ -10,7 +10,7 @@
 //   a box standing on the ground, half as wide as w                the same with atan(w / e) instead of asin
 //   a slab with clear height h below it                            the share of the sky the slab covers, a product of two edges' terms
 // So the shade is tight and deep at the foot, takes the shape of the thing, and is wider and weaker the higher the thing is above the ground. Where the sun shines, the sky gives only
-// three eighths of the light, and the shade is so much weaker. All of it goes by the root, since the picture is laid over with shade after the camera curve.
+// a third of the light; the shade is made weaker there, but not by as much, as grit and damp darken every foot. All of it goes by the root, since the picture is laid over with shade after the camera curve.
 const Shade = { stands: null };
 if (typeof window !== 'undefined') window.Shade = Shade;
 {
@@ -57,24 +57,24 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     vec2 edge(vec2 u) { return u / sqrt(1.0 + u * u); }
     void main(void) {
       vec2 p = vB.xy, h = vB.zw;
-      float kind = floor(vS.z * 0.1 + 0.02), lit = clamp(vS.z - 10.0 * kind, 0.0, 1.0), sky = mix(1.0, 0.375, lit), a;
+      float kind = floor(vS.z * 0.1 + 0.02), lit = clamp(vS.z - 10.0 * kind, 0.0, 1.0), sky = mix(1.0, 0.60, lit), a;
       if (kind < 0.5) { // a car: how much of the sky a spot on the road still sees, and none of the sun beneath the body or in the car's own shadow
         float d = off(p, h), o = d > 0.0 ? 0.5 + 0.5 * d / sqrt(d * d + 0.42) : 0.5 + 0.5 * d / sqrt(d * d + 0.018);
         float in_ = min(min(off(p + vS.xy * 0.15, h), off(p + vS.xy * 0.42, h)), min(off(p + vS.xy * 0.70, h), off(p + vS.xy * 0.98, h - 0.12)));
-        a = 0.985 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * mix(1.0, 0.375, lit * smoothstep(-0.10, 0.16, in_));
+        a = 0.985 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * mix(1.0, 0.30, lit * smoothstep(-0.10, 0.16, in_));
         a = (1.0 - pow(1.0 - a, 0.55)) * (1.0 - smoothstep(70.0, 110.0, vD));
       } else if (kind > 3.5) {
         vec2 k = max(abs(p) - h, 0.0) / vec2(0.09, 0.12);
         a = 1.0 - smoothstep(0.0, 1.0, length(k));
-        a *= a * 0.72;
+        a *= a * 0.85;
       } else {
         if (kind < 2.5) {
           vec2 q = max(abs(p) - h, 0.0);
           float e = kind < 1.5 ? max(length(p) - h.x, 0.0) : length(q), wide = kind < 1.5 ? asin(min(1.0, h.x / max(length(p), 0.001))) : atan(min(h.x, h.y) * 1.3, e);
-          a = 0.3183 * wide * (1.0 - e / sqrt(e * e + vS.x * vS.x));
+          a = 0.3183 * wide * (1.0 - e / sqrt(e * e + vS.x * vS.x)) * 1.5 + 0.45 * exp(-e * 30.0) * step(0.9, vS.y); // and the dark line where two things meet: dirt, and no light from below either
         } else {
           vec2 t = (edge((p + h) / vS.x) - edge((p - h) / vS.x)) * 0.5;
-          a = t.x * t.y;
+          a = t.x * t.y * 1.25;
         }
         a = (1.0 - sqrt(1.0 - min(a * vS.y * sky, 0.96))) * (1.0 - smoothstep(48.0, 76.0, vD));
         a = max(0.0, a - 0.012); // the quad ends here

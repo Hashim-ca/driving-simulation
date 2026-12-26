@@ -176,7 +176,7 @@ const Posters = {}; window.Posters = Posters;
   // handing over from the other processor, see City.save
   Posters.save = () => ({ buf: City.cookBuf(Posters.buf), marks: Posters.marks, stats: Posters.stats }); Posters.load = o => { Object.assign(Posters, o); Shops.fronts = null; };
   Posters.finish = (std, root) => { // called with the other materials
-    const B = Posters.buf; if (!B || !B.i.length) return; const m = std(m => { m.diffuseMap = Tex.tex(...Posters.paint(), { clamp: 1, name: 'posters' }); m.gloss = .3; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; m.depthBias = -1; m.slopeDepthBias = -1; }); Tex.slim(m.diffuseMap, [m], 'cut');
+    const B = Posters.buf; if (!B || !B.i.length) return; const m = std(m => { m.diffuseMap = Tex.tex(...Posters.paint(), { clamp: 1, name: 'posters' }); m.gloss = .3; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; m.depthBias = -1; m.slopeDepthBias = -1; }); Tex.slim(m.diffuseMap, [m], 'cut'); Tex.cut(m);
     const e = new pc.Entity('posters'); e.addComponent('render', { meshInstances: [City.meshFrom(B, m)], castShadows: false }); root.addChild(e); City.freeBuf(B); Posters.buf = null;
   };
 }

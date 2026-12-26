@@ -62,10 +62,10 @@ def unlab(L):
 def skintone(h):
     """the colour of real skin (linear) at the lightness of h. Measured faces lie at Lab hue 45 to 57 degrees with chroma 14 (very dark) to 22; painted ones are always too yellow and
     too strong, and the camera's curve adds a fifth in the shade"""
-    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[14.,17.8,21.,21.5,18.5]));L=min(L,56+(L-56)*.55);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
+    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[14.,17.8,21.,21.5,18.5]));L=min(L,53+(L-53)*.50);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
 def dull(h,k=.66):
     """the colour of cloth that has been washed and worn: less pure than the word for it, never white as paper"""
-    c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.22*smooth(.35,.85,y))
+    c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.42*smooth(.30,.80,y))
 def smooth(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def gauss(x,m,s):return np.exp(-((x-m)/s)**2)
 def shape(c):
@@ -76,7 +76,9 @@ def shape(c):
         m,wt=c.get('mus','averagemuscle'),c.get('wt',{'averageweight':1})
         for k,q in wt.items():tgt(f'macrodetails/universal-{sx}-{a}-{m}-{k}',wa*q,V)
         tgt(f'macrodetails/proportions/{sx}-{a}-averagemuscle-averageweight-idealproportions',wa*c.get('ideal',.35),V)
-    for n,w in c.get('face',{}).items():
+    # MakeHuman's necks are longer and thinner, its skulls a little larger than those one meets
+    fc=dict(c.get('face',{}));add=lambda n,w:fc.__setitem__(n,fc.get(n,0)+w);fc.pop('neck/neck-scale-vert-incr',0);add('neck/neck-scale-vert-decr',.45);add('neck/neck-scale-horiz-incr',.40 if sx=='male' else .15);add('neck/neck-scale-depth-incr',.30 if sx=='male' else .10);add('head/head-scale-vert-decr',.22);add('head/head-scale-horiz-decr',.12);add('eyes/*-eye-scale-decr',.12)
+    for n,w in fc.items():
         # 'x/l-foo' keys starting with * apply to both sides
         if '*' in n:
             for q in 'lr':tgt(n.replace('*',q),w,V)
