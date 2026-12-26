@@ -555,7 +555,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const LAMBERT = `
     float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
-      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.62 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
+      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.52 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
     }`;
   // The far pictures of trees get no cast shadows. Without this every tree beyond 120 m stood in full sun, also in the shade of a row of houses: the same height of the shade as in SEEP, and the
   // side of the crown that is turned away (vPl.z). Their light from the sky is that of the middle of a crown
@@ -575,7 +575,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // bark has relief: its plates and furrows are as high as they are bright. Only on wood, and only as far as a point of the picture is smaller than a plate
   const BARKED = `
     void getNormal() {
-      dNormalW = dVertexNormalW; float h = sqrt(dAlbedo.g), hx = dFdx(h), hy = dFdy(h); if (plLeaf < 0.5) { vec3 a = cross(plDy, dNormalW), b = cross(dNormalW, plDx); float d = dot(plDx, a); dNormalW = normalize(abs(d) * dNormalW - sign(d) * 0.036 * (hx * a + hy * b) * smoothstep(0.0006, 0.0024, length(plDx)) * (1.0 - smoothstep(0.01, 0.05, length(plDx)))); }
+      dNormalW = dVertexNormalW; float h = sqrt(dAlbedo.g), hx = dFdx(h), hy = dFdy(h); if (plLeaf < 0.5) { vec3 a = cross(plDy, dNormalW), b = cross(dNormalW, plDx); float d = dot(plDx, a); vec3 up = 0.036 * (hx * a + hy * b) / (d + (d < 0.0 ? -1e-9 : 1e-9)) * smoothstep(0.0006, 0.0024, length(plDx)) * (1.0 - smoothstep(0.01, 0.05, length(plDx))); dNormalW = normalize(dNormalW - up / max(1.0, length(up) * 1.1)) /* never steeper than that, or single points of the bark flash */; }
     }`;
   const one = m => { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL), a = c.get('diffusePS'), b = a.replace('texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS}).r,', 'plTap.r,'); if (a === b) console.error('plants: Tex.slim has changed'); c.set('diffusePS', b); m.update(); };
   // Waxy leaves glint: those that lie flat toward the sun and the eye throw it back white, the more so the glossier; the drawn blades that are brightest lie so (plTap). In the shade the sky does the
@@ -735,7 +735,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     plan = { models, trees, shrubs, LG, cover, PLANK, up, stats: { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out }, ms: [tB - t0, performance.now() - tB] };
   };
   // two numbers in one: brightness (below 8) and, in 32 steps, how bare a tree is; warmth (-1 to 1) and, in 16 steps, how dusty
-  const tintOf = t => t.tint + 8 * floor((t.bare || 0) * 31.99), warmOf = t => t.warm + 2 * floor((t.dust || 0) * 15.99);
+  const tintOf = t => t.tint + 8 * floor((t.bare || 0) * 31.99), warmOf = t => t.warm + 2 * floor((t.dust ?? .10 + .22 * hash2(t.x * 53 | 0, t.z * 53 | 0)) * 15.99); // bushes have no number of their own: it follows from where they stand
   let plan = null; // what was planted, until the meshes stand
   Plants.save = () => { for (const m of plan.models) for (const k of ['hi', 'lo', 'low']) if (m[k]) m[k] = m[k].plain(); return { ...plan, shrubs: bushes.pack(plan.shrubs), LG: turf.pack(plan.LG) }; };
   Plants.load = function* (o) { const shrubs = bushes.open(o.shrubs); yield; plan = { ...o, shrubs, LG: turf.open(o.LG) }; };
