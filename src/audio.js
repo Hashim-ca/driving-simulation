@@ -605,7 +605,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   // a soft round note: a sine with a little of its octave, that swells within 12 ms and dies away over t seconds
   const tone = (bus, f, at, g, t) => {
     const e = A.createGain(), from = now + .01 + at;
-    e.gain.setValueAtTime(0, from); e.gain.linearRampToValueAtTime(g, from + .012); e.gain.exponentialRampToValueAtTime(g * .001, from + t); e.connect(bus);
+    e.gain.value = 0; e.gain.setValueAtTime(0, from); e.gain.linearRampToValueAtTime(g, from + .012); e.gain.setTargetAtTime(0, from + .012, t / 6); e.connect(bus);
     for (const [k, v] of [[1, 1], [2, .16]]) { const o = A.createOscillator(), q = A.createGain(); o.frequency.value = f * k; q.gain.value = v; o.connect(q); q.connect(e); o.start(from); o.stop(from + t + .02); }
   };
   Sound.play = (name, s, at) => {
@@ -621,8 +621,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'tick': shot('tick', { g: s ? .085 : .06, rate: s ? 1.06 : .84, bus: C }); break; // the relay of the indicators
       case 'warn': for (const k of [0, 1]) shot('c_tap', { g: .34, bus: U, keep: 1, at: k * .13, rate: 1.12 }); break; // the car brakes for somebody
       case 'tap': shot('c_tap', { g: .3, bus: U, keep: 1 }); break;
-      case 'soon': tone(U, 587, 0, .05, .5); break; // a turn comes up: one soft note, as cars have it
-      case 'there': tone(U, 523, 0, .045, .5); tone(U, 784, .17, .045, .9); break;
+      case 'soon': tone(U, 587, 0, .085, .5); break; // a turn comes up: one soft note, as cars have it
+      case 'there': tone(U, 523, 0, .075, .5); tone(U, 784, .17, .075, .9); break;
       default: shot('c_ok', { g: .28, bus: U, keep: 1 });
     } } catch (e) { console.warn('Sound: ' + e); }
   };
