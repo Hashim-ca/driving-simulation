@@ -135,7 +135,7 @@ def study(name, frames):
         for j in range(k, n - 1):
             flow = ahead[j][min(h - 1, max(0, int(y))), min(w - 1, max(0, int(x)))]
             x, y = x + flow[0], y + flow[1]
-        ends.append([min(.995, max(.005, x / w)), min(.995, max(.005, y / h))])
+        ends.append([float(min(.995, max(.005, x / w))), float(min(.995, max(.005, y / h)))])  # plain numbers: numpy's do not reach the page
     cv2.imwrite(f'{OUT}/heat_{name}.jpg', np.clip(np.stack([grey[-1] * .4, grey[-1] * .4, grey[-1] * .4 + spread * 2], -1), 0, 255).astype(np.uint8))
     return dict(flash=round(flashing / (n - 2), 2), pop=count['pop'], jerk=count['jerk']), kept[:6], ends
 
