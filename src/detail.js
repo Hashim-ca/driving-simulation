@@ -266,6 +266,12 @@ const Detail = {}; window.Detail = Detail;
       for (const u of [.09, .30]) { M.box(0, u, -.14, .07, .05, .11, .010, pale, 'galv'); for (const s of [-1, 1]) M.bolt(s * .024, u + .02, -.083, .008); }
       M.bolt(-.205, .37, .086, .006); M.bolt(.205, .37, .086, .006); M.bolt(-.205, .02, .086, .006); M.bolt(.205, .02, .086, .006);
     },
+    button(M) { // the push button at a crossing: a yellow cast box with a big steel button in its ring, a plate with an arrow above it, a band round the post
+      const y = hex('#a98a2e'); M.box(0, 0, 0, .118, .178, .068, .012, y, 'paint'); const rim = (r0, r1, o0, o1, c, code) => { for (let i = 0; i < 20; i++) { const g = i / 20 * TAU, h = (i + 1) / 20 * TAU, at = (t, r, o) => [cos(t) * r, .075 + sin(t) * r, o]; M.quad([at(g, r0, o0), at(h, r0, o0), at(h, r1, o1), at(g, r1, o1)], [[cos(g), sin(g), .8], [cos(h), sin(h), .8], [cos(h), sin(h), .8], [cos(g), sin(g), .8]], c, code); } };
+      rim(.040, .034, .034, .046, y, 'paint'); rim(.030, .024, .038, .047, STEEL, 'steel'); rim(.024, 0, .047, .0485, STEEL, 'steel');
+      M.box(0, .19, -.012, .13, .20, .004, .002, hex('#c9cbc6'), 'paint'); M.box(-.012, .235, -.0095, .056, .012, .002, .0005, BLACK, 'paint'); M.tip('o', .78, .012, .240, -.0095, m => m.box(.008, -.006, 0, .030, .012, .002, .0005, BLACK, 'paint')); M.tip('o', -.78, .012, .241, -.0095, m => m.box(.008, -.006, 0, .030, .012, .002, .0005, BLACK, 'paint')); for (const u of [.202, .374]) M.bolt(0, u, -.010, .005);
+      for (const u of [.02, .150]) M.box(0, u, -.055, .05, .016, .05, .003, STEEL, 'steel');
+    },
     // what holds a sign: a bolt with its washer in front, behind it a short channel and the steel band round the post. o = 0 is the face of the sign; the width is 1 for a post 35 mm from its middle
     bracket(M) { M.bolt(0, 0, .0015, .008); M.box(0, -.018, -.013, .13, .036, .018, .003, STEEL, 'steel'); M.box(0, -.010, -.05, .078, .020, .075, .004, STEEL, 'steel'); },
   });

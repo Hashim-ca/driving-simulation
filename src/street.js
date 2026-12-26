@@ -122,7 +122,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const h = City.h, surf = City.surf, pr = d.pr;
     const gy = (x, z) => { // sidewalk surface as drawn. The map of what is kerbed is half a metre coarse: right at a kerb the pavement counts, a post well out on the carriageway stands on the road
       if (City.kerbed(x, z)) return City.ground(x, z); const k = Street.kerbAt && Street.kerbAt(x, z); return Ground.height(x, z) + (k ? k.d < 1 && (x - k.x) * k.nx + (z - k.z) * k.nz <= .06 : surf(x, z)) * .15; };
-    const GALV = H('#8b8f8e'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#516872'), POWDER = H('#5e737a'), SLATE = H('#43565f'), RAIL = H('#29526a'), HEAD = H('#46564f'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#273c3e'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
+    const GALV = H('#8b8f8e'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#516872'), POWDER = H('#5e737a'), SLATE = H('#43565f'), RAIL = H('#29526a'), HEAD = H('#46564f'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#213233'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
       YEL = H('#e3b32c'), WHITE = H('#ecebe6'), CONC = H('#b9b5ab');
     const hw = City.hw = [], note = (k, x, y, z, r, top, o) => { hw.push([k, x, y, z, r, top, o]); }; // register, used by the checker script
 
@@ -250,7 +250,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       box(B, ...P(0, 0, 0), w * 2, H3, .19, yaw, HEAD); B.quad(P(-w, 0, -.095), P(w, 0, -.095), P(w, 0, .095), P(-w, 0, .095), HEAD);
       if (plated) { plate(B, P, -.265, .265, -.092, H3 + .092, .02, shade(HEAD, .8)); back(B, P, -.265, .265, -.092, H3 + .092, .015, shade(HEAD, 1.1)); }
       ['g', 'y', 'r'].forEach((c, q) => {
-        const u = s * (q + .5); disc(B, P, 0, u, .105, r, 9, H({ g: '#2c5a4b', y: '#8a6322', r: '#6b2c27' }[c])); // unlit: the tint shows in the sun, under grey dust
+        const u = s * (q + .5); disc(B, P, 0, u, .105, r, 9, H({ g: '#28493e', y: '#6b5026', r: '#552925' }[c])); // unlit: the tint shows in the sun, under grey dust
         disc(lamp(key + c), P, 0, u, .112, r * .97, 14, LC[c], true);
         const A = small ? 4 : 8, l = small ? .13 : .25, v = r + .012; // the visor: a tube open below, cut back towards its lower edges
         for (let k = 0; k < A; k++) {
@@ -311,7 +311,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         // pedestrian heads look across the road; the crossing runs with the traffic beside it
         const cross = J.t === 2 ? [['z', V, b, 1]] : [['x', U, a, J.legs[b > 0 ? 'V' : '-V']], ['z', V, b, J.legs[a > 0 ? 'U' : '-U']]];
         cross.forEach(([ax, D, s, ok], q) => { if (!ok) return; const f = [-D[0] * s, -D[1] * s], yaw = yawOf(f), e = [f[1], -f[0]], m = q ? -1 : 1; phead(x + f[0] * .2 + e[0] * m * .0, y + 2.28 + (q ? 0 : 0), z + f[1] * .2 + e[1] * m * .0, yaw, J.ph + ax);
-          const g = yaw + Math.PI, Pb = frame(x, y, z, g); box(B, ...Pb(0, .98, .08), .11, .17, .07, g, YEL); disc(B, Pb, 0, 1.065, .117, .028, 6, GALV); });
+          const g = yaw + Math.PI, Pb = frame(x, y, z, g); { const o = PC === FOREST ? .15 : p.arm ? .17 : .09, e = Pb(0, 0, o); box(B, ...Pb(0, .98, o), .11, .17, .06, g, YEL); disc(B, Pb, 0, 1.055, o + .032, .028, 6, GALV); City.stand('button', e[0], y + .98, e[2], g); } });
       }
       // controller cabinet a few metres back from one corner
       const p = at(1, -1) || at(-1, 1) || at(1, 1); if (p && J.t !== 2) { const q = [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [5, 0], [0, 5], [0, -5], [-5, 0]].map(o => spot(p.x + o[0], p.z + o[1], .95, .5, 0)).find(Boolean); if (q) { const B = buf('plain', q.x, q.z), c = H('#66716a'), P = frame(q.x, q.y, q.z, q.yaw + Math.PI); box(B, q.x, q.y, q.z, 1.16, .14, .76, q.yaw, CONC); box(B, q.x, q.y + .14, q.z, 1.05, 1.55, .66, q.yaw, c, shade(c, 1.1)); plate(B, P, -.46, .46, .24, 1.6, .345, shade(c, .9)); plate(B, P, .3, .36, .8, .98, .36, DARK); claim('cabinet', q, .5, 1.7, .55); } }
