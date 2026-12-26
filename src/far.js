@@ -1,7 +1,8 @@
 // Everything that stands beyond the streets one can drive: the towers of Rincon Hill, downtown and Mission Rock, the hills behind the city, and the few low clouds.
 //
 //   Far.towers(app)      the mesh of the towers and hills, for the one material 'farTower'
-//   Far.VS, Far.FS       its shader; Far.fronts(app) makes the picture of the fronts it reads
+//   Far.clouds(app)      the low clouds: one mesh of upright pictures; Far.picture loads what they show
+//   Far.VS, Far.FS       the towers' shader; Far.fronts(app) makes the picture of the fronts it reads
 //
 // A tower 300 m to 2 km away is 10 to 300 pixels high. What makes it real there is not more edges but: floors and bays of the right size, fading into their mean before they can shimmer
 // (a picture with mip levels), glass that shows the sky it faces and lower down the dark town, one side in the sun and the shade of its neighbours on it, plant and setbacks at the top,
@@ -163,10 +164,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     clear: ['sheet', 3.0, 3.9, [.36, .38, .39], [.07, .13, .16], .22],
     silver: ['sheet', 3.2, 4.0, [.40, .41, .41], [.10, .13, .15], .24],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
-    rincon: ['piers', 4.6, 3.1, [.42, .43, .42], [.07, .13, .15], .17],
+    rincon: ['piers', 4.6, 3.1, [.60, .60, .57], [.10, .16, .18], .17],
     sail: ['bands', 3.0, 4.5, [.56, .57, .57], [.09, .13, .16], .20],
     plant: ['none', 8, 8, [.21, .21, .205], [0, 0, 0], 0],
     crown: ['none', 8, 8, [.42, .43, .43], [0, 0, 0], 0],
+    white: ['none', 8, 8, [.66, .66, .63], [0, 0, 0], 0],
     quartz: ['bands', 4.2, 3.9, [.56, .55, .52], [.10, .12, .13], .08],
     canyon: ['bands', 5.0, 3.6, [.27, .15, .115], [.08, .10, .11], .12],
     sand: ['holes', 3.6, 3.9, [.40, .33, .25], [.08, .10, .11], .10],
@@ -345,6 +347,26 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         put({ R: slab(x, z, 4 + rnd() * 4, 3 + rnd() * 3), y0: y - .1, y1: y + 2 + rnd() * 2.4, look: 'plant', tone: 1.5 - tone * .4 });
       }
     };
+    // a straight white member on a front, from a to b, w wide, lying half a metre before the wall
+    const brace = (a, b, w, cx, cz) => {
+      const m = [(a[0] + b[0]) / 2 - cx, (a[2] + b[2]) / 2 - cz];
+      const l = Math.hypot(...m) || 1;
+      const out = Math.abs(m[0]) > Math.abs(m[1]) ? [Math.sign(m[0]), 0, 0] : [0, 0, Math.sign(m[1])];
+      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const s = [d[1] * out[2] - d[2] * out[1], d[2] * out[0] - d[0] * out[2], d[0] * out[1] - d[1] * out[0]];
+      const n = Math.hypot(...s) || l;
+      const dark = shade(a[0] + out[0] * 2, a[2] + out[2] * 2);
+      const v = [[a, -1], [a, 1], [b, 1], [b, -1]].map(([p, g]) => vertex(p[0] + s[0] / n * g * w / 2 + out[0] * .6, p[1] + s[1] / n * g * w / 2, p[2] + s[2] / n * g * w / 2 + out[2] * .6,
+        out[0], 0, out[2], LOOKS.white[3], 0, 0, 0, dark, KINDS.none, [0, 0, 0]));
+      I.push(v[0], v[1], v[2], v[0], v[2], v[3], v[0], v[2], v[1], v[0], v[3], v[2]); // seen from both sides
+    };
+    const sail3 = (T, cx, cz) => { // a triangle of glass that stands up at a corner
+      const [name, , , wall, glass, gloss] = LOOKS.silver;
+      const m = [T[0][0] + T[1][0] - 2 * cx, T[0][2] + T[1][2] - 2 * cz];
+      const n = Math.abs(m[0]) > Math.abs(m[1]) ? [Math.sign(m[0]), 0] : [0, Math.sign(m[1])];
+      const v = T.map((p, i) => vertex(...p, n[0], 0, n[1], wall, gloss, i / 4, p[1] / 62, -50, KINDS[name], glass));
+      I.push(...v, v[0], v[2], v[1]);
+    };
     const tower = (R, y0, h, look, { step = [], round = false, tone = 1 } = {}) => {
       let k = 1;
       let y = y0;
@@ -368,9 +390,25 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     // ---------- the outlines of the map; some are known by their first corner
     const KNOWN = {
       '703,-1015': (R, h) => tower(R, 0, h, 'steel', { step: [[.93, .86]] }),
-      '713,-879': (R, h) => { // drawn in towards the top
-        put({ R, y0: 0, y1: h * .9, k: .86, look: 'silver' });
-        put({ R: scaled(R, .86), y0: h * .9, y1: h, k: .94, look: 'crown', tone: 1.2 });
+      '713,-879': (R, h) => { // drawn in towards the top; white braces cross each front from edge to edge and meet in the corners, which stand up higher than what lies between
+        const k = .86;
+        const y1 = h * .9;
+        put({ R, y0: 0, y1, k, look: 'silver' });
+        const [cx, cz] = middle(R);
+        const Q = [[0, 1], [2, 3], [4, 5], [6, 7]].map(([a, b]) => [R[a], R[b]]);
+        const at = (i, y) => {
+          const m = 1 - (1 - k) * y / y1;
+          return [cx + (Q[i % 4][0] - cx) * m, y, cz + (Q[i % 4][1] - cz) * m];
+        };
+        for (let i = 0; i < 4; i++) {
+          const mid = y => [0, 1, 2].map(c => (at(i, y)[c] + at(i + 1, y)[c]) / 2);
+          brace(at(i, 14), mid(y1 * .55), 1.5, cx, cz);
+          brace(mid(y1 * .55), at(i, y1), 1.5, cx, cz);
+          brace(at(i + 1, 14), mid(y1 * .55), 1.5, cx, cz);
+          brace(mid(y1 * .55), at(i + 1, y1), 1.5, cx, cz);
+          sail3([at(i, y1), mid(y1), [at(i, h)[0], h, at(i, h)[2]]], cx, cz);
+          sail3([mid(y1), at(i + 1, y1), [at(i + 1, h)[0], h, at(i + 1, h)[2]]], cx, cz);
+        }
       },
       '815,-890': (R, h) => tower(R, 0, h, 'clear', { step: [[.62, .9], [.84, .78]] }),
       '599,-696': (R, h) => tower(R, 0, h, 'bronze', { step: [[.95, .84]] }),
@@ -407,7 +445,8 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       add(R, h, () => own ? own(R, h) : tower(R, 0, h, look, { step, tone }));
     }
 
-    // ---------- Rincon Hill, from the city map: two slender towers with bowed fronts, pale piers from top to bottom and a drum on the roof; one of glass; slabs with balconies
+    // ---------- Rincon Hill, from the city map. Two slender white towers with round corners: narrow piers from top to bottom, a heavier line every dozen floors, a plain white band
+    // of 14 m at the top, a lower shoulder along one side. Beside them one of glass and slabs with balconies. SOURCED: a photo from 4th and Townsend in January; GUESS: floors, the slabs
     for (const q of window.Buildings && Buildings.list || []) {
       if (q.drop || !Buildings.beyond(q)) continue;
       const X = q.b[8].map(e => e[0] / 100);
@@ -421,11 +460,13 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       const h = q.b[3] / 100;
       const y0 = q.b[2] / 100 - 14;
       if (h > 170) {
-        const R = oval(x, z, w * 1.06, d * 1.06, 2.9, 20);
+        const R = oval(x, z, w, d, 7, 24);
         add(R, h, () => {
-          put({ R, y0, y1: h - 9, look: 'rincon', round: true });
-          put({ R: scaled(R, .95), y0: h - 9, y1: h - 6.5, look: 'plant', round: true });
-          put({ R, y0: h - 6.5, y1: h, look: 'crown', round: true });
+          put({ R, y0, y1: h - 14, look: 'rincon', round: true, roof: false });
+          put({ R: scaled(R, 1.012), y0: h - 14, y1: h, look: 'white', round: true });
+          for (const t of [.25, .5, .75]) put({ R: scaled(R, 1.012), y0: y0 + (h - y0) * t, y1: y0 + (h - y0) * t + 1.4, look: 'white', round: true, roof: false });
+          put({ R: slab(x + w * .30, z - d * .06, w * .62, d * .62), y0, y1: y0 + (h - y0) * .80, look: 'rincon', base: y0 });
+          put({ R: slab(x, z, w * .4, d * .4), y0: h - .1, y1: h + 2.6, look: 'plant' });
         });
       } else {
         const round = h > 120;
@@ -516,6 +557,64 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     Far.stats = { triangles: I.length / 3, corners: n };
     return mesh;
   };
+
+  // ---------- the low clouds: small fair-weather cumulus with their bases at 900 m, most of them where the land beyond the bay warms. Each is one picture (media/clouds.jpg, made by
+  // scripts/sky/clouds.py) that stands at its true place and drifts with the wind, so near ones move faster than far ones. x, z, width, height, how ragged. GUESS: all of it
+  const PLACES = [[13000, -9000, 1900, 520, 0.5], [17000, -4500, 2600, 700, 0.4], [15500, -1200, 1500, 380, 0.7], [20500, 1500, 2800, 800, 0.4],
+    [16500, 4200, 1700, 460, 0.6], [14000, 7800, 2100, 600, 0.5], [19000, 9500, 2900, 850, 0.4], [11000, 12500, 1600, 420, 0.7],
+    [6500, 16500, 2200, 600, 0.5], [-1500, 19500, 1900, 520, 0.6], [7000, -17000, 2400, 650, 0.5], [500, -20000, 2700, 700, 0.5],
+    [-7000, -15500, 1500, 380, 0.8], [11500, 1800, 1100, 300, 0.9], [9500, -5200, 1000, 260, 1.0], [-13500, 11000, 2100, 450, 0.8]];
+  Far.clouds = app => {
+    const P = [];
+    const U = [];
+    const I = [];
+    PLACES.map((p, i) => [i, ...p]).sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2])).forEach(([i, x, z, w], k) => {
+      for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+        P.push(x, z, w * 1.28);
+        U.push(a, b, i % 4, Math.floor(i / 4));
+      }
+      I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+    });
+    const mesh = new pc.Mesh(app.graphicsDevice);
+    mesh.setPositions(P);
+    mesh.setVertexStream(pc.SEMANTIC_TEXCOORD0, U, 4);
+    mesh.setIndices(new Uint16Array(I));
+    mesh.update();
+    return mesh;
+  };
+  Far.picture = async (app, url) => {
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    const t = new pc.Texture(app.graphicsDevice, {
+      name: 'clouds', width: im.width, height: im.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
+    });
+    t.setSource(im);
+    return t;
+  };
+  Far.CLOUDVS = `
+    attribute vec3 aPlace; attribute vec4 aCorner; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec2 far_drift;
+    varying vec2 vUv; varying vec3 vD; varying float vA;
+    void main(void) {
+      vec2 p = mod(aPlace.xy + far_drift + 32000.0, 64000.0) - 32000.0 - view_position.xz; float l = length(p), w = aPlace.z; vec2 d = p / l;
+      vD = vec3(p.x - d.y * aCorner.x * w * 0.5, 900.0 - w * 0.035 + aCorner.y * w * 0.5 - view_position.y, p.y + d.x * aCorner.x * w * 0.5);
+      vA = smoothstep(5000.0, 8000.0, l) * (1.0 - smoothstep(25000.0, 31000.0, l));
+      vUv = (aCorner.zw + vec2(aCorner.x * 0.5 + 0.5, 1.0 - aCorner.y)) / 4.0;
+      gl_Position = matrix_viewProjection * vec4(vD + view_position, 1.0); gl_Position.z = gl_Position.w * 0.999998;
+    }`;
+  Far.CLOUDFS = (haze, grain) => `
+    #include "gammaPS"
+    #include "tonemappingPS"
+    ${haze}
+    ${grain}
+    varying vec2 vUv; varying vec3 vD; varying float vA; uniform vec3 sky_sunRGB; uniform vec3 sky_amb; uniform sampler2D far_clouds;
+    void main(void) {
+      vec3 t = texture2D(far_clouds, vUv).rgb; float a = smoothstep(0.03, 0.98, t.b) * vA; if (a < 0.004) discard;
+      vec3 c = sky_sunRGB * t.r * t.r * 1.9 + sky_amb * t.g * t.g * 0.62;
+      c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.15)); // most of the haze lies lower than the clouds
+      gl_FragColor = vec4(gammaCorrectOutput(toneMap(skyKnee(c))) + grain(), a);
+    }`;
 
   // Depth: real up to 60 % of the far plane, then squeezed as in water.js, so towers, bridge and shore hide each other rightly
   Far.VS = `
