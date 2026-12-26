@@ -239,6 +239,9 @@
     const vec3 Y = vec3(0.3, 0.59, 0.11);
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
+    if (ppSkin + ppEye < 0.5) { // folds stand out from the cloth round them (the same picture, softer), or the light of the whole sky would iron them flat
+      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 0.8), 0.70, 1.26);
+    }
     ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
     ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.016; // the edge of a brow or a beard is a change of colour, not a step
   }
