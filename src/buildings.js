@@ -282,6 +282,11 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     if (pat === 'flat' && (u1 - u0 < .3 || y1 - y0 < .3)) { F.rect('plain', u0, u1, y0, y1, o, wall); return; }
     const c = tint(pat, wall); F.rect('f_' + pat + '_blank', u0, u1, y0, y1, o, c, [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4], c);
   };
+  // the foot of an opening, d deep. Before a door that is a step of stone, down to the pavement, never a strip of painted wall
+  Buildings.foot = (F, a, b, y, d, o, c) => {
+    const low = Math.min(F.ground(a), F.ground(b)); if (y > Math.max(F.ground(a), F.ground(b)) + .3 || y < low - .1) { F.up('plain', a, b, y, -d, o, c); return; }
+    F.up('plain', a, b, y, -d, o + .02, [124, 120, 112]); if (y > low + .01) F.rect('plain', a, b, low - .1, y, o + .02, [116, 112, 104]);
+  };
   // a rolling shutter: slats of 7.5 cm, eight to a strip of the picture; the last strip is cut, not squeezed
   Buildings.shutter = (F, a, b, y0, y1, o, c) => {
     const [u0, v0, u1, v1] = rowUv('slat', 0, b - a);

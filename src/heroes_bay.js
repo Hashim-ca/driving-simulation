@@ -11,7 +11,7 @@
   const pane = (F, a, b, y0, y1, o, v, c = W1) => { const i = ((v % 16) + 16) % 16, q = uvOf((i % 8) * 128, (i >> 3) * 208, 128, 208), r = (b - a) / (y1 - y0) / (128 / 208); let [u0, v0, u1, v1] = q; if (r < 1) { const k = (1 - r) / 2 * (u1 - u0); u0 += k; u1 -= k; } else v0 = v1 - (v1 - v0) / r; F.rect('hero', a, b, y0, y1, o, c, [u0, v0, u1, v1]); };
   const bar = (F, a, b, y0, y1, o, k0 = 0, k1 = 1) => { const S = 1024; F.rect('hero', a, b, y0, y1, o, W1, [(514 + 508 * k0) / S, 1 - 670 / S, (514 + 508 * k1) / S, 1 - 418 / S]); };
   // sides of an opening: d deep behind the wall at o
-  const reveal = (F, a, b, y0, y1, o, d, c, sill = 1) => { F.side(P, a, y0, y1, o - d, o, 1, sh(c, .84)); F.side(P, b, y0, y1, o - d, o, -1, sh(c, .84)); F.down(P, a, b, y1, o - d, o, sh(c, .55)); if (sill) F.up(P, a, b, y0, o - d, o, sh(c, 1.05)); };
+  const reveal = (F, a, b, y0, y1, o, d, c, sill = 1) => { F.side(P, a, y0, y1, o - d, o, 1, sh(c, .84)); F.side(P, b, y0, y1, o - d, o, -1, sh(c, .84)); F.down(P, a, b, y1, o - d, o, sh(c, .55)); if (sill) Buildings.foot(F, a, b, y0, d - o, o, sh(c, 1.05)); };
   // strip of wall a-b with one opening wa-wb per row; W draws the wall
   const strip = (W, F, a, b, y0, y1, wa, wb, rows, o, c) => { W(F, a, wa, y0, y1, o, c); W(F, wb, b, y0, y1, o, c); let y = y0; for (const [p, q] of rows) { W(F, wa, wb, y, p, o, c); y = q; } W(F, wa, wb, y, y1, o, c); };
   // glass with bars. nv, nh = panes across and up

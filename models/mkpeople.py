@@ -1,6 +1,6 @@
 """python3 mkpeople.py [p0 p3 ...]  builds people/pN.glb and people/meta.json (OUT=folder to build elsewhere)"""
 import sys,time,struct,re,io;import os;from PIL import Image;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from people import *;import pface,pmove,pcloth,phair,pseat,pslim,pstrap
+from people import *;import pface,pmove,pcloth,phair,pseat,pslim,pstrap,punder
 from scipy.ndimage import distance_transform_edt,gaussian_filter
 WQ=80          # the pictures travel as WebP: at the same size half as many points again as JPEG gave
 def joinparts(name,parts,uvs=True):
@@ -345,7 +345,7 @@ def build(c,outdir,work):
     raw=os.path.getsize(p);squeeze(p);oneview(p);tris={}
     if not c.get('stroller'):pseat.add(p)          # sit, lean, kneel and reach
     pstrap.fix(p)          # straps stay on the trunk when an arm goes up
-    pslim.slim(p)
+    pslim.slim(p);punder.run(p)
     for q in m0+hair:k=q.name;tris[k]=tris.get(k,0)+len(q.lF)
     for q in('_all','_outer'):c.pop(q,None)
     return sp,dict(tris=sum(tris.values()),lod=len(lo.data.polygons),verts=sum(json_verts(p)),raw=raw//1024,kb=os.path.getsize(p)//1024,atlas=0,pxm=round(sc),parts=tris)
