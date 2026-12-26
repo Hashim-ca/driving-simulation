@@ -70,6 +70,7 @@ const Look = {}; window.Look = Look;
       #endif
       #if LK == 1
         dAlbedo *= 1.0 - 0.62 * LKIN * step(0.66, abs(vObj.x)) * step(vObj.y, 0.62) * step(0.2, c.r) * step(c.b, 0.3 * c.r); // the brake's clamp: deep in the wheel, and brown with dust from the pads
+        dAlbedo *= 1.0 - 0.40 * step(1.95, vObj.z) * step(abs(vObj.x), 0.17) * step(abs(vObj.y - 0.45), 0.10) * step(0.4, lo); // the plate is old sheet metal, not paper: it was the brightest thing in the shade
       #endif
       dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
@@ -228,6 +229,12 @@ const Look = {}; window.Look = Look;
         vec3 c = clamp(vVertexColor.rgb, 0.0, 1.0); float lo = min(c.g, c.b), white = step(0.93, min(c.r, lo)), red = step(0.6, c.r) * step(c.g, 0.4), dim = step(0.3, c.r) * step(c.r, 0.6) * step(c.g, 0.1);
         float f = saturate(dot(dNormalW, dViewDirW)); f = 0.45 + 1.1 * f * f; // brightest seen straight on
         vec2 q = vObj.xy * 130.0, w = fwidth(q); q = cos(q * 6.2832); f *= 1.0 + 0.28 * q.x * q.y * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); // a row of diodes under the lens
+        #ifdef LKOWN
+          if (vObj.z > 1.0) { // the tail: cells of three centimetres behind the glass with darker webs between, weaker where the line runs out round the haunches
+            float u = vObj.x * 31.0, wide = fwidth(u), cell = smoothstep(0.02, 0.24, 0.5 - abs(fract(u) - 0.5));
+            f *= mix(mix(0.30, 1.12, cell), 0.90, smoothstep(0.25, 0.8, wide)) * (1.0 - 0.62 * smoothstep(0.60, 0.92, abs(vObj.x)));
+          }
+        #endif
         dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + mix(vec3(1.0, 0.012, 0.010), vec3(1.0, 0.020, 0.010), smoothstep(6.0, 16.0, LKREAR)) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
       #endif
     }`;
