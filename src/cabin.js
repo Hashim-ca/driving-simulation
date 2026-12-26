@@ -406,14 +406,14 @@ const Cabin = {}; window.Cabin = Cabin;
   Cabin.gain = 1.75;
 
   // ---------- the driver's head: leans against braking and bends, rides over bumps, looks a little into the turn
-  const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, vyaw: 0, h: 0, vh: 0, on: false }, belt = new Lurch(Lurch.HEAD);
+  const eye = EYE.slice(), hd = { yaw: 0, vyaw: 0 }, belt = new Lurch(Lurch.HEAD), neck = new Lurch.Neck();
   Cabin.view = (dt, car, wide, still) => {
-    const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } { // Eyes go where the car will be in a good second, as every driver's do in a bend (one to two seconds: data/out_feel_feel.md): half the angle it turns in that time, a share of it with the head. The wheels
+    const port = wide < 1, sp = car.speed; if (dt > 0) { const d = o.body.getWorldTransform().data; neck.step(dt, car, -d[9], d[1], still ? Lurch.Neck.STILL : Lurch.Neck.HOLD); } if (!still && dt > 0) { { // Eyes go where the car will be in a good second, as every driver's do in a bend (one to two seconds: data/out_feel_feel.md): half the angle it turns in that time, a share of it with the head. The wheels
         // tell a little before the car turns. In a slide they stay on the way the car really goes. A spring that never swings past, and no quicker than a head
         const lead = clamp(sp * Math.tan(car.steer) / 2.45, -1.6, 1.6), w = car.o[1] + (lead - car.o[1]) * .7 * (1 - Math.min(1, car.play * 2)), goal = clamp((w * .39 - car.angle / 57.3) * clamp((sp - 1) / 3, 0, 1), -.42, .42), n = Math.ceil(dt * 120 - .01), q = dt / n; for (let i = 0; i < n; i++) { hd.vyaw = clamp(hd.vyaw + ((goal - hd.yaw) * 36 - 12 * hd.vyaw) * q, -.6, .6); hd.yaw += hd.vyaw * q; } } }
     // in a knock the head goes on against the belt: centimetres and a few degrees, then back past the middle once. It swings about the hips, so forwards it also sinks a little
     if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.06, .165), si = clamp(belt.right, -.09, .09);
-    eye[0] = EYE[0] + hd.x + si; eye[1] = EYE[1] + hd.y - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + hd.z - go; Cabin.V = { p: eye, roll: -belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + belt.nod + belt.fine, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens
