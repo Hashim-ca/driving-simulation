@@ -138,9 +138,9 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
           fill(2, a, a + 15, y, y + 6, .56 + .06 * rnd()); // the strip before the floor: glass too, but nothing behind it
           pane(2, a, a + 15, y + 7, y + 32, .22);
         }
-        fill(3, x + 11, x + 32, y, y + 9, .22);
-        pane(3, x + 11, x + 21, y + 9, y + 31, .35);
-        pane(3, x + 22, x + 32, y + 9, y + 31, .35);
+        fill(3, x + 10, x + 32, y, y + 7, .44); // between the piers even the parapets are dark, so the eye sees upright strips
+        pane(3, x + 10, x + 21, y + 7, y + 31, .30);
+        pane(3, x + 22, x + 32, y + 7, y + 31, .30);
       }
     }
     return Tex.sent(new pc.Texture(app.graphicsDevice, {
@@ -151,21 +151,22 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
 
   // What a front is made of: kind, size of a bay and of a floor in metres, wall (share of light thrown back), glass seen through, how much of the sky the glass mirrors square on
   const LOOKS = {
-    pale: ['holes', 3.4, 3.9, [.46, .44, .40], [.10, .13, .15], .10],
-    stone: ['piers', 3.2, 3.9, [.40, .37, .32], [.09, .11, .12], .10],
+    pale: ['holes', 3.4, 3.9, [.37, .355, .325], [.10, .13, .15], .10],
+    stone: ['piers', 3.2, 3.9, [.33, .305, .265], [.09, .11, .12], .10],
     granite: ['piers', 3.6, 3.9, [.15, .115, .10], [.05, .05, .05], .12],
-    rose: ['holes', 3.2, 3.8, [.33, .25, .22], [.09, .10, .11], .10],
+    rose: ['holes', 3.2, 3.8, [.25, .205, .185], [.09, .10, .11], .10],
     terra: ['piers', 3.0, 3.7, [.45, .42, .36], [.09, .10, .10], .08],
-    brick: ['holes', 3.4, 3.7, [.21, .13, .10], [.08, .10, .11], .08],
+    brick: ['holes', 3.4, 3.7, [.17, .115, .092], [.08, .10, .11], .08],
     grey: ['bands', 5.2, 3.8, [.29, .29, .28], [.08, .11, .13], .12],
-    cream: ['bands', 4.6, 3.2, [.47, .44, .38], [.10, .13, .14], .12],
-    homes: ['bands', 4.0, 3.1, [.50, .50, .48], [.09, .13, .15], .15],
-    steel: ['sheet', 3.0, 4.0, [.33, .35, .36], [.08, .11, .14], .18],
+    cream: ['bands', 4.6, 3.2, [.37, .35, .31], [.10, .13, .14], .12],
+    homes: ['bands', 4.0, 3.1, [.42, .42, .41], [.09, .13, .15], .15],
+    steel: ['sheet', 3.0, 4.0, [.27, .29, .30], [.08, .11, .14], .18],
     clear: ['sheet', 3.0, 3.9, [.36, .38, .39], [.07, .13, .16], .22],
+    azure: ['sheet', 3.0, 3.6, [.20, .26, .32], [.05, .12, .20], .34],
     silver: ['sheet', 3.2, 4.0, [.40, .41, .41], [.10, .13, .15], .24],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
-    rincon: ['piers', 4.6, 3.1, [.60, .60, .57], [.10, .16, .18], .17],
-    sail: ['bands', 3.0, 4.5, [.56, .57, .57], [.09, .13, .16], .20],
+    rincon: ['piers', 4.6, 3.1, [.55, .55, .525], [.10, .16, .18], .17],
+    sail: ['piers', 2.7, 4.5, [.52, .53, .53], [.07, .09, .11], .20],
     plant: ['none', 8, 8, [.21, .21, .205], [0, 0, 0], 0],
     crown: ['none', 8, 8, [.42, .43, .43], [0, 0, 0], 0],
     white: ['none', 8, 8, [.66, .66, .63], [0, 0, 0], 0],
@@ -184,9 +185,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     const hx = S[0] / flat;
     const hz = S[2] / flat;
     const fall = S[1] / flat;
-    return (x, z) => {
+    return (x, z, own) => {
       let top = -50;
-      for (const { R, h, cx, cz, r } of blocks) {
+      for (const block of blocks) {
+        if (block === own) continue;
+        const { R, h, cx, cz, r } = block;
         const along = (cx - x) * hx + (cz - z) * hz;
         if (along < -r || h - Math.max(0, along - r) * fall < top || Math.abs((cx - x) * hz - (cz - z) * hx) > r) continue;
         for (let i = 0, n = R.length; i < n; i += 2) {
@@ -235,7 +238,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     return R.map((v, i) => i & 1 ? cz + dz + (v - cz) * k : cx + dx + (v - cx) * k);
   };
 
-  Far.towers = app => {
+  Far.towers = function* (app) {
     const P = [];
     const N = [];
     const C = [];
@@ -249,6 +252,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     const blocks = []; // what throws shade
     const parts = [];
     let shade = () => -50;
+    let own = null; // the block that is being built
 
     const vertex = (x, y, z, nx, ny, nz, wall, gloss, u, v, dark, kind, glass) => {
       P.push(x, y, z);
@@ -301,21 +305,24 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         const [bx, bz] = top(j);
         const bays = round ? l / bay : Math.max(1, Math.round(l / bay)); // whole bays from corner to corner
         const pieces = name !== 'none' && l > 24 && !round ? 3 : 1; // the edge of a shadow falls across a wide front, not along it
+        const on = t => [R[i * 2] + (R[j * 2] - R[i * 2]) * t, R[i * 2 + 1] + (R[j * 2 + 1] - R[i * 2 + 1]) * t];
+        const darks = Array.from({ length: pieces + 1 }, (_, q) => {
+          const [x, z] = on(q / pieces);
+          return shade(cx + (x - cx) * .97 + f[0], cz + (z - cz) * .97 + f[1], own);
+        });
         for (let q = 0; q < pieces; q++) {
-          const corner = (t, up) => {
-            const x0 = R[i * 2] + (R[j * 2] - R[i * 2]) * t;
-            const z0 = R[i * 2 + 1] + (R[j * 2 + 1] - R[i * 2 + 1]) * t;
+          const corner = (t, up, dark) => {
+            const [x0, z0] = on(t);
             const x = up ? ax + (bx - ax) * t : x0;
             const z = up ? az + (bz - az) * t : z0;
             const nx = na[0] + (nb[0] - na[0]) * t;
             const nz = na[1] + (nb[1] - na[1]) * t;
-            const dark = shade(cx + (x0 - cx) * .97 + f[0], cz + (z0 - cz) * .97 + f[1]);
             const y = up ? y1 : y0;
             return vertex(x, y, z, nx, 0, nz, wall, gloss, slip + (run + bays * t) / 8, lift + (y - base) / floor / 16, dark, kind, glass);
           };
           const t0 = q / pieces;
           const t1 = (q + 1) / pieces;
-          const v = [corner(t0, false), corner(t1, false), corner(t1, true), corner(t0, true)];
+          const v = [corner(t0, false, darks[q]), corner(t1, false, darks[q + 1]), corner(t1, true, darks[q + 1]), corner(t0, true, darks[q])];
           if (s > 0) I.push(v[0], v[2], v[1], v[0], v[3], v[2]);
           else I.push(v[0], v[1], v[2], v[0], v[2], v[3]);
         }
@@ -355,7 +362,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
       const s = [d[1] * out[2] - d[2] * out[1], d[2] * out[0] - d[0] * out[2], d[0] * out[1] - d[1] * out[0]];
       const n = Math.hypot(...s) || l;
-      const dark = shade(a[0] + out[0] * 2, a[2] + out[2] * 2);
+      const dark = shade(a[0] + out[0] * 2, a[2] + out[2] * 2, own);
       const v = [[a, -1], [a, 1], [b, 1], [b, -1]].map(([p, g]) => vertex(p[0] + s[0] / n * g * w / 2 + out[0] * .6, p[1] + s[1] / n * g * w / 2, p[2] + s[2] / n * g * w / 2 + out[2] * .6,
         out[0], 0, out[2], LOOKS.white[3], 0, 0, 0, dark, KINDS.none, [0, 0, 0]));
       I.push(v[0], v[1], v[2], v[0], v[2], v[3], v[0], v[2], v[1], v[0], v[3], v[2]); // seen from both sides
@@ -383,8 +390,9 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       const [cx, cz] = middle(R);
       let r = 0;
       for (let i = 0; i < R.length; i += 2) r = Math.max(r, Math.hypot(R[i] - cx, R[i + 1] - cz));
-      blocks.push({ R, h, cx, cz, r });
-      parts.push({ d: Math.hypot(cx - 330, cz + 60), build });
+      const block = { R, h, cx, cz, r };
+      blocks.push(block);
+      parts.push({ d: Math.hypot(cx - 330, cz + 60), block, build });
     };
 
     // ---------- the outlines of the map; some are known by their first corner
@@ -392,7 +400,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       '703,-1015': (R, h) => tower(R, 0, h, 'steel', { step: [[.93, .86]] }),
       '713,-879': (R, h) => { // drawn in towards the top; white braces cross each front from edge to edge and meet in the corners, which stand up higher than what lies between
         const k = .86;
-        const y1 = h * .9;
+        const y1 = h * .935;
         put({ R, y0: 0, y1, k, look: 'silver' });
         const [cx, cz] = middle(R);
         const Q = [[0, 1], [2, 3], [4, 5], [6, 7]].map(([a, b]) => [R[a], R[b]]);
@@ -411,7 +419,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         }
       },
       '815,-890': (R, h) => tower(R, 0, h, 'clear', { step: [[.62, .9], [.84, .78]] }),
-      '599,-696': (R, h) => tower(R, 0, h, 'bronze', { step: [[.95, .84]] }),
+      '599,-696': (R, h) => { // blue glass that stands up as a screen round the plant. SOURCED: the January photo
+        put({ R, y0: 0, y1: h - 9, look: 'azure', roof: false });
+        put({ R: scaled(R, 1.01), y0: h - 9, y1: h, look: 'azure', tone: .7 });
+      },
+      '492,-660': (R, h) => tower(R, 0, h, 'clear', { step: [[.95, .84]] }),
       '947,-553': (R, h) => tower(R, 0, h, 'homes', { round: true }),
       '897,-596': (R, h) => tower(R, 0, h, 'homes', { round: true }),
       '681,-497': (R, h) => tower(R, 0, h, 'clear', { step: [[.94, .86]] }),
@@ -481,8 +493,8 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       for (let q = 0; q < W.length - 1; q++) {
         const [a, r0] = W[q];
         const [b, r1] = W[q + 1];
-        const open = q > 5;
-        put({ R: oval(x, z, r0 * 2, r0 * 2, 4, 24), y0: h * a, y1: h * b, k: r1 / r0, look: open ? 'crown' : 'sail', round: true, base: 0, at: [x, z], roof: q === 7, tone: open ? 1.35 : 1 });
+        const open = q > 5; // the crown is a lattice with nothing behind it
+        put({ R: oval(x, z, r0 * 2, r0 * 2, 4, 24), y0: h * a, y1: h * b, k: r1 / r0, look: 'sail', round: true, base: 0, at: [x, z], roof: q === 7, tone: open ? 1.25 : 1 });
       }
     };
     const pyramid = ({ x, z, h }) => { // white, with the two lift shafts as fins on its upper half and a plain metal tip
@@ -504,7 +516,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     }
     shade = shadows(blocks);
     parts.sort((a, b) => a.d - b.d); // the near ones first: what they hide need not be painted
-    for (const p of parts) p.build();
+    for (const p of parts) {
+      own = p.block;
+      p.build();
+      yield;
+    }
 
     // ---------- hills: houses in rows up to the green tops, wet and green after the first winter rain
     const ROWS = [-.1, .12, .3, .5, .7, .86, 1];
@@ -658,10 +674,10 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         vec3 air = mix(skyHaze(r), far_high, smoothstep(0.0, 0.55, r.y)); air = mix(vec3(0.17, 0.165, 0.16) * (sky_sunRGB * 0.30 + sky_amb * 0.6), air, town);
         float edge = 1.0 - abs(dot(d, n)); edge *= edge; float f = vC.a + (1.0 - vC.a) * edge * edge * (1.0 - vC.a * 0.6);
         float hit = max(0.0, dot(r, sky_sun.xyz)); hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; // the sun in panes that do not all stand quite true: a lobe some five degrees wide
-        c += glass * (vG * (light * 0.55 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
+        c += glass * (vG * (light * 0.35 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
       }
       // the air between: it takes contrast away, blue first, and puts its own light in
-      vec3 clear = exp(-l * sky_sun.w * vec3(0.80, 1.0, 1.32));
+      vec3 clear = exp(-l * sky_sun.w * 0.55 * vec3(0.80, 1.0, 1.32));
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(mix(skyHaze(v), c, clear))) + grain(), 1.0);
     }`;
 }
