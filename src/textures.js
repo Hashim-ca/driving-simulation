@@ -69,6 +69,26 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       m[map] = r.light; const S = n => `texture2DBias(${n}, {${N}_UV}, {STD_TEXTURE_BIAS})`, a = `{${N}_DECODE}(${S(`{${N}_NAME}`)}).{${N}_CHANNEL}`, s = m.shaderChunks.glsl.get(chunk) || src.get(chunk), g = mask === 'glass' && map === 'diffuseMap', o = s.replace(a, g ? `ycJoin(ycTap(${S(`{${N}_NAME}`)}.rg), ${S('yc_hue')}.rg)` : `ycJoin(${S(`{${N}_NAME}`)}.r, ${S('yc_hue')}.rg)`); if (o === s) console.error('slim: engine chunk has changed', chunk); m.shaderChunks.glsl.set(chunk, JOIN + (g ? TAP : '') + o); if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24'; }
       if (mask === 'cut') { m.opacityMap = r.light; m.opacityMapChannel = 'g'; } else if (mask) { m.metalnessMap = m.glossMap = null; m.shaderChunks.glsl.set('metalnessPS', `void getMetalness() { dMetalness = ycMask * ${m.metalness.toFixed(3)}; }`); m.shaderChunks.glsl.set('glossPS', `void getGlossiness() { dGlossiness = ycMask * ${m.gloss.toFixed(3)} + 0.0000001;\n}`); } /* the glass mask came with the picture: no second and third look at it */ m.setParameter('yc_hue', r.hue); m.update(); }
   };
+  // Something cut out of its picture: rails, letters, signs, murals. A plain limit leaves stairs along every edge, and thin bars go wholly once they are smaller than a pixel. So close by the
+  // edge is one pixel wide, and from where a pixel holds more than a point of the picture the share of the pixel that is filled counts itself; coverage makes a soft edge of either
+  Tex.cut = (m, limit = .5) => {
+    m.shaderChunks.glsl.set('opacityPS', `
+      uniform float material_opacity;
+      void getOpacity() {
+        float cut = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};
+        #ifdef SHADOW_PASS
+          dAlpha = step(${limit.toFixed(2)}, cut);
+        #else
+          vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
+          float cutHolds = min(length(dFdx(cutAt)), length(dFdy(cutAt)));
+          dAlpha = mix(clamp((cut - ${limit.toFixed(2)}) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
+        #endif
+      }`);
+    if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
+    m.alphaTest = .1;
+    m.alphaToCoverage = true;
+    m.update();
+  };
   Tex.part = (t, mask) => { t.parts = split(t, mask); }; // ahead of Tex.slim, as soon as the picture is there (paint.js)
   Tex.state = s => { if (!s) return { seed, fields: { ...fields }, whiteN }; seed = s.seed; Object.assign(fields, s.fields); if (s.whiteN) whiteN = s.whiteN; }; // where the row of random numbers stands
   Tex.free = () => { for (const k in fields) delete fields[k]; whiteN = null; }; // noise tables, only needed while painting

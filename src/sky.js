@@ -107,9 +107,8 @@ const Sky = {}; window.Sky = Sky;
   // 5x5 filter with the depth of each tap moved along the lit surface, so contact stays tight without acne. (Efficiency:) nine reads only where they matter.
   // Five will do, the middle and the four corners, if they agree, no tree throws its shadow here (a single leaf between them would show as a square), and either this is deep in the
   // shade of a house or some way off, where a point of the shadow map is only a few pixels large. ltC, the city map at this spot, knows of houses and trees; addAmbient has read it before the sun is worked out.
-  const PCF = `${MAP}${Light.DECL}
-    uniform vec3 sky_me; // the middle of the shadow of the player's car, x and z, and the square of its reach
-    float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
+  const PCF = `${MAP}${Light.DECL}${OwnShade.glsl(SUN)}
+    float cityShade(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
       vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.30, 0.495, max(e.x, e.y))) * (1.0 - step(0.9995, sc.z));
@@ -126,13 +125,14 @@ const Sky = {}; window.Sky = Sky;
       else if (bare && off && t > 4.999) s = 1.0;
       // No roof throws its shadow here, so it is a pole, a parked car, a railing close by: a narrow edge, four reads. Roofs and crowns are far from their shadow, and its edge is wide. Wide also
       // round the player's car: it moves over the points of the shadow map, and with a narrow edge its pillars and windows would jump from one point to the next in every picture
-      else if (bare && ltC.r < vPositionW.y - 3.0 && dot(vPositionW.xz - sky_me.xy, vPositionW.xz - sky_me.xy) > sky_me.z) {
+      else if (bare && ltC.r < vPositionW.y - 3.0) {
         vec2 lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f, p0 = (2.0 - f) / lo - 1.0, p1 = f / hi + 1.0;
         s = (lo.x * lo.y * SKY_TAP(p0.x, p0.y) + hi.x * lo.y * SKY_TAP(p1.x, p0.y) + lo.x * hi.y * SKY_TAP(p0.x, p1.y) + hi.x * hi.y * SKY_TAP(p1.x, p1.y)) / 16.0;
       }
       else s = clamp((m * 49.0 + dot(q, vec4(wx.x * wy.x, wx.z * wy.x, wx.x * wy.z, wx.z * wy.z)) + 7.0 * (SKY_TAP(ox.y, oy.x) * wy.x + SKY_TAP(ox.x, oy.y) * wx.x + SKY_TAP(ox.z, oy.y) * wx.z + SKY_TAP(ox.y, oy.z) * wy.z)) / 144.0, 0.0, 1.0);
       return mix(far, s, w);
     }
+    float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { float s = cityShade(SHADOWMAP_PASS(shadowMap), sc, shadowParams); return s > 0.001 ? min(s, ownShade(vPositionW, dVertexNormalW)) : s; }
     float getShadowSpotPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { return getShadowPCF5x5(SHADOWMAP_PASS(shadowMap), sc, shadowParams); }`;
   // Tone curve of a phone's camera, fitted to things measured in photos of the same streets: concrete in the sun 165, in the shade 80, dark things in the shade 15 to 25, white
   // paint in the sun just under white, then a shoulder. Per channel, so sun, sky and lamps bleach as they do in a picture. It stands in for the engine's ACES2 option, which
@@ -221,7 +221,7 @@ const Sky = {}; window.Sky = Sky;
       spot(Shade.POLE, q.x, y, q.z, c, s, 0, 0, .13, .13, 1.3, 1, sun);
       if (q.rest > .04) for (const e of [-.10, .10]) spot(Shade.BOX, q.x, y, q.z, c, s, e, -.04, .045, .13, .10, q.rest, sun);
     };
-    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]], me = [0, 0, 0]; let fleet, player, body = null, plan = null; dev.scope.resolve('sky_me').setValue(me);
+    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]]; let fleet, player, body = null, plan = null;
     const F = { x: 0.1, z: 0.1, rx: 0.1, rz: 0.1, sx: 0.1, sz: 0.1, lit: 0.1 }, HT = new Float32Array(70), HU = new Float32Array(70);
     const lay = (cx, cz, hx, hz, g, nx, nz, foot) => { // a sheet of nx by nz pieces under the player's car, each corner on the ground where it lies
       const X = hx + g, Z = hz + g, { x, z, rx, rz } = F; for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const p = cx - X + 2 * X * i / nx, q = cz - Z + 2 * Z * j / nz; HT[k++] = City.ground(x + rx * p - rz * q, z + rz * p + rx * q) + .012; }
@@ -235,7 +235,7 @@ const Sky = {}; window.Sky = Sky;
       if (player && !body) { const b = player.findByName('body'); if (b && b.render && b.render.meshInstances[0]) { body = b; plan = planOf(b.render.meshInstances.slice(0, 1)); } }
       if (body) { // laid on the road point by point, not on the body: a squatting car would push one end of it into the road, and at a kerb one flat sheet would hang in the air
         const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * SUN[0] + rz * SUN[2]) / SUN[1], sz = (-rz * SUN[0] + rx * SUN[2]) / SUN[1];
-        F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); me[0] = x - SUN[0] / SUN[1] * .65; me[1] = z - SUN[2] / SUN[1] * .65; me[2] = 20; dev.scope.resolve('sky_me').setValue(me); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
+        F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
       }
       if (fleet) for (const g of fleet.children) { const a = g.enabled && g.render && g.render.meshInstances[0]; if (!a || !a.instancingData) continue; const B = g.plan || (g.plan = planOf(g.render.meshInstances)); if (B[0] === B[1]) continue; const M = a.instancingData.vertexBuffer.storage, k = a.instancingCount * Wear.ROW; for (let m = 0; m < k; m += Wear.ROW) if (M[m + 3] >= 0 && (M[m + 12] - c.x) ** 2 + (M[m + 14] - c.z) ** 2 < 12100) quad(M, m, B[0], B[1], B[2], B[3], .03); }
       Shade.look(c.x);
@@ -384,7 +384,7 @@ const Sky = {}; window.Sky = Sky;
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.
     const ground = contacts(app), bounds = new pc.BoundingBox(), hx = -SUN[0] / SUNH, hz = -SUN[2] / SUNH; let far = 0; app.on('framerender', () => {
       const cam = app.systems.camera.cameras[0]; if (!cam) return; const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, r = sun.light.shadowDistance * .54, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l, u = a * r * 1.5, v = b * r * .74, y = City.h(c.x, c.z) + r * .24;
-      bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
+      bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); OwnShade.draw(); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
     });
     let time = 0; const wind = [0, 0]; return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
   };
