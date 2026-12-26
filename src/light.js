@@ -82,6 +82,7 @@ const Light = {}; window.Light = Light;
   const WINDOW = `
     uniform vec3 lt_hor;
     uniform vec3 lt_zen;
+    uniform vec2 lt_veil; // see weather()
     vec3 ltSunny = vec3(0.0); // what the sun falls on inside: it goes into the colour of the pane, so that the shadows on the wall lie on it as well
     // use: 0 office, 1 lit home, 2 home, 3 workshop or store, 4 shop or bar at the street: nearly black by day, with a few lamps deep inside
     vec3 ltRoom(vec2 x, vec2 S, vec2 N, vec3 w, vec3 l, vec2 id, float use, float px) {
@@ -324,11 +325,13 @@ const Light = {}; window.Light = Light;
         wall *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, max(wall.r, max(wall.g, wall.b))));
         { float l = dot(wall, vec3(0.33)), pale = 1.0 - smoothstep(0.04, 0.12, l); wall = mix(wall, wall * mix(0.34, 1.22, pale) + mix(0.010, 0.004, pale), soot * mix(1.0, 0.6, pale)); // runs: dark on a light wall, a shade paler on a dark one. The colour of the wall stays
           vec3 dirt = mix(vec3(0.125, 0.115, 0.100), wall * 0.62 + 0.012, 0.45) * (0.8 + 0.4 * s.b); wall = mix(wall, dirt, dust * (LT_KIND == 1 ? 0.6 : 1.0) * (1.0 - 0.65 * pale)); }
-        ${glazed ? `{ vec2 tx = vUv0 * vec2(textureSize(texture_diffuseMap, 0)); ltFar = smoothstep(0.30, 0.80, min(length(dFdx(tx)), length(dFdy(tx)))); } glass = mix(smoothstep(0.30, 0.55, ycMask), clamp((ycMask - 0.115) / 0.765, 0.0, 1.0), ltFar); /* bare wall has 0.11 in the picture (textures.js): it counted as an eighth of glass and worked out a whole window for every pixel */ // from where a dot of the picture is a pixel, bars pale into the pane instead of breaking up
+        ${glazed ? `{ vec2 tx = vUv0 * vec2(textureSize(texture_diffuseMap, 0)); ltFar = smoothstep(0.30, 0.80, min(length(dFdx(tx)), length(dFdy(tx)))); } glass = mix(smoothstep(0.30, 0.55, ycMask), clamp(ycMask / 0.88, 0.0, 1.0), ltFar); // from where a dot of the picture is a pixel, bars pale into the pane instead of breaking up
         #if ${pane ? 1 : 0}
           // every window has its own story. The picture knows where the glass is and paints bars and some of the blinds; the rest is worked out
           vec2 cell = floor(vUv0 * 4.0 + 0.002), f = fract(vUv0 * 4.0 + 0.002), id = cell + floor(n.xz * 7.0 + 0.37) * 17.0; float r = ltHash(id), clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec3 pane = dAlbedo * mix(0.6, 1.1, fract(r * 57.1));
-          if (glass > 0.01) { float hang = lt_N.z > 2.5 ? 0.0 : lt_N.z > 0.5 ? (r < 0.3 ? 2.0 : r < 0.5 ? 1.0 : r < 0.62 ? 3.0 : 0.0) : r < 0.2 ? 2.0 : 0.0; vec3 o = ltWindow(p, n, ut, h, f * lt_S - lt_O.xy, lt_O.zw, lt_N.xy, id, hang, h < 3.9 && lt_N.z < 2.5 ? 4.0 : lt_N.z, -1.0, step(0.5, lt_N.z), lt_N.w, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); pane = mix(pane, o, clear); }
+          // Bare wall has 0.11 in the picture (textures.js), so from afar it counts as an eighth of glass: a veil of the sky lies on it. Its look hangs on that by now, but no window need be worked out for it
+          if (ycMask < 0.16) { vec3 v = normalize(p - view_position); float e = 1.0 - max(-dot(v, n), 0.0); e *= e; ltGlow = glass * lt_sky * (lt_veil.x + lt_veil.y * e * e); }
+          else if (glass > 0.01) { float hang = lt_N.z > 2.5 ? 0.0 : lt_N.z > 0.5 ? (r < 0.3 ? 2.0 : r < 0.5 ? 1.0 : r < 0.62 ? 3.0 : 0.0) : r < 0.2 ? 2.0 : 0.0; vec3 o = ltWindow(p, n, ut, h, f * lt_S - lt_O.xy, lt_O.zw, lt_N.xy, id, hang, h < 3.9 && lt_N.z < 2.5 ? 4.0 : lt_N.z, -1.0, step(0.5, lt_N.z), lt_N.w, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); pane = mix(pane, o, clear); }
           ltPane = glass; dAlbedo = mix(wall, pane, glass);
         #else
           float clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))); if (glass > 0.01 && side > 0.5) { vec3 o = ltFree(p, n, dot(p.xz, vec2(n.z, -n.x)), h, 0.0, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); ltPane = glass; dAlbedo = mix(dAlbedo, o, clear); }
