@@ -108,5 +108,25 @@ for (const grade of [.08, .16]) { // up a hill, foot off everything, and no cree
   drive(c, () => ({}), 1, () => DT, c => R.push(Math.asin(c.rot([1, 0, 0])[1]) * DEG));
   check('  with the engine out it stands quite still', span(R) < .001 && c.run === 0, span(R).toFixed(4) + ' deg');
 }
+{ // the driver's head in a blow: sh = change of speed to the right and ahead, m/s, and of spin, rad/s, within .09 s
+  const knock = (sh, fps, kind = Lurch.HEAD) => {
+    const h = new Lurch(kind), car = { shove: [0, 0, 0], v: [0, 0, 0], scrape: 0 }, L = [], n = Math.round(.09 * fps);
+    h.clear(car);
+    for (let i = 0; i < fps * 2; i++) {
+      if (i < n) for (let k = 0; k < 3; k++) car.shove[k] += sh[k] / n;
+      h.step(1 / fps, car);
+      L.push([i / fps, h.ahead, h.quake, h.turn, h.nod]);
+    }
+    return L;
+  };
+  const top = (L, k) => Math.max(...L.map(r => Math.abs(r[k]))), last = (L, k, e) => Math.max(...L.filter(r => Math.abs(r[k]) > e).map(r => r[0]));
+  const wall = knock([0, -12, 0], 60), tap = knock([0, -1, 0], 60), back = knock([0, 6, 0], 60), corner = knock([2, -6, 2.5], 60);
+  check('into a wall at 25 mph: the picture shivers by .8 to 1.6 degrees, for a moment', top(wall, 2) * DEG > .8 && top(wall, 2) * DEG < 1.6 && last(wall, 2, .003) < .4, `${(top(wall, 2) * DEG).toFixed(2)} deg, ${last(wall, 2, .003).toFixed(2)} s`);
+  check('  a bump in parking does not make it shiver', top(tap, 2) === 0, (top(tap, 2) * DEG).toFixed(2) + ' deg');
+  check('  the camera behind never shivers', top(knock([0, -12, 2], 60, Lurch.CHASE), 2) === 0, '');
+  check('struck from behind: back into the seat, then forward nearly as far', Math.max(...back.map(r => r[1])) > -.7 * Math.min(...back.map(r => r[1])), `${(Math.min(...back.map(r => r[1])) * 100).toFixed(1)} and ${(Math.max(...back.map(r => r[1])) * 100).toFixed(1)} cm`);
+  check('struck at a corner: the look stays behind the turn and is back within .5 s', top(corner, 3) * DEG > 2 && last(corner, 3, .01) < .5, `${(top(corner, 3) * DEG).toFixed(1)} deg, ${last(corner, 3, .01).toFixed(2)} s`);
+  check('  all of it at 30 pictures a second as at 60', Math.abs(top(knock([0, -12, 0], 30), 1) / top(wall, 1) - 1) < .1 && Math.abs(top(knock([2, -6, 2.5], 30), 3) / top(corner, 3) - 1) < .1, '');
+}
 console.log(bad ? bad + ' FAILED' : 'all ok');
 process.exitCode = bad ? 1 : 0;

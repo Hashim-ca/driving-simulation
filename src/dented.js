@@ -705,7 +705,7 @@ const denting = () => {
   }
 
   // ---------- the bench on which all this is done, in a worker or on the page. It keeps the body. What it is told: { sources, shade: the triangles of the car and of its shadow, inner: what lies
-  // behind the panels, rehearse: true once, fresh: mend, rest: true to get the whole car, jobs: [{ dent } or { scrape, tint, stick }], state, glass: { much, x, struck } }; what it says: what pack gives, the shadow's points, the picture of the cracks
+  // behind the panels, rehearse: true once, fresh: mend, rest: true to get the whole car, pane: { much, x, struck } for the picture of the cracks alone, jobs: [{ dent } or { scrape, tint, stick }], state, glass: { much, x, struck } }; what it says: what pack gives, the shadow's points, the picture of the cracks
   function bench(say) {
     let given = {}, B = null, dark = null, inside = false;
     const ready = () => { if (B) return; B = now(body(given.sources)); dark = given.shade && now(body([given.shade], { ...COUPE, cuts: [] }, true)); inside = false; };
@@ -718,6 +718,7 @@ const denting = () => {
       if (d.rest && given.sources) { // the whole car laid out like a broken one: the page keeps it ready, so that the first blow shows at once
         ready(); furnish(); const none = new Array(20).fill(0), r = pack(B, { part: none, open: none, glass: [0, 0, 0, 0] }); r.rest = true; r.turn = d.turn; say(r, load(r)); return;
       }
+      if (d.pane) { const c = cracks(d.pane.much, d.pane.x, d.pane.struck); say({ turn: d.turn, pane: c }, [c.buffer]); return; } // the windscreen by itself, before the long work on the metal: glass breaks in the blow
       if (!given.sources) return;
       if (d.rehearse) { ready(); furnish(); const T = new Array(20).fill(0); T[0] = T[2] = 2; now(dent(B, { x: 0, y: .45, z: -2.28, nx: 0, nz: 1, radius: .8, depth: .2, kind: 1 })); now(dent(B, { x: .95, y: .5, z: 0, nx: -1, nz: 0, radius: .5, depth: .1, kind: 0 })); pack(B, { part: T, open: T, lean: T, glass: [0, 0, 1, 0] }); B = null; } // a crash into nothing: from then on the machine knows these loops and does them two or three times as fast
       ready(); if (!d.jobs) return;

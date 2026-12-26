@@ -80,8 +80,9 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
           dAlpha = step(${limit.toFixed(2)}, cut);
         #else
           vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
-          float cutHolds = min(length(dFdx(cutAt)), length(dFdy(cutAt)));
+          float cutHolds = max(length(dFdx(cutAt)), length(dFdy(cutAt)));
           dAlpha = mix(clamp((cut - ${limit.toFixed(2)}) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
+          dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer
         #endif
       }`);
     if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
@@ -114,6 +115,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
   // REF: colour of a clean wall of each pattern (display 0..1)
   const REF = { brick: [.61, .40, .32], pbrick: [.80, .78, .73], conc: [.78, .75, .69], flat: [.87, .84, .76], panel: [.69, .71, .72], siding: [.86, .84, .79], corr: [.62, .64, .64], glass: [.60, .68, .72] };
   // part of the hue difference is dropped, so that frames and blinds painted into the same picture stay close to neutral
+  Tex.ref = pat => REF[pat] || REF.flat; // a wall's corner colour times this is what one sees
   Tex.tint = (pat, c) => { const r = REF[pat] || REF.flat, q = [0, 1, 2].map(i => c[i] / r[i]), l = q[0] * .3 + q[1] * .59 + q[2] * .11; const k = pat === 'brick' ? .6 : .85; return q.map(v => Math.max(0, Math.min(255, l + (v - l) * k))); };
   const FL = 3.6, BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4, blank: 5 };
   // pixel size of the 4 bay x 4 floor tile. Brick needs 192 rows a floor so that one course is exactly 4 texels

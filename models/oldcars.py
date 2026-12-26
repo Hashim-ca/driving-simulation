@@ -204,6 +204,7 @@ def old(name, q):
     if bed: P(0, [(U('bf', .05), -.885), (U('bf', .05), .885), (U('dk', -.06), .885), (U('dk', -.06), -.885)], M, PLASTIC, .01, depth=.42, dirn=(0, 0, -1), wall=dim(PLASTIC, 1.2)); Pl(1, [(U('rg', .035), -1), (U('rg', .035), 1)], .020, col=cars.GAP); Sl(1, [(-.612, 1.20), (-.612, .36)], .014, col=cars.GAP)
     m = b.build(vcols=(.32, .64) if q else (.5,), xin=c['xw'] - c['w'] / 2 - .04)
     if q: panels(m, d, c)
+    else: cbox(m, M, (0, (Fa + Ra) / 2, rk + .02), (1.16, Fa - Ra + .8, .14), BLACK, 0)
     # --- fittings
     mmirror(m, b, *c['mir'], q, c.get('ms', (.18, .10, .105)), c.get('mcol', PAINT), PLASTIC)
     fh, rh = c['plates']; pf = max(D(d.fas(fh + e))[0] for e in (-.076, 0, .076)); pr = min(D(d.tail(rh + e))[0] for e in (-.076, 0, .076)) if c.get('pr') is None else c['pr']; kp = Mesh(); mplate(kp, pf + .004, fh, 1, min(q, 1), ''); mplate(m, pr + .004, rh, -1, min(q, 1), '')
@@ -367,6 +368,7 @@ def join(m, q):
     return o
 def make(name):
     for q, e in ((2, ''), (1, '_mid'), (0, '_lo')):
+        if str(q) not in os.environ.get('QS', '210'): continue
         m, opt = old(name, q); bake(m, .6, rays=40, even=True); opt.p and bake(opt, .35, rays=16, even=True)
         for k, L in opt.p.items(): m.p.setdefault(k, []).extend(L)
         write(join(m, q), f'{cars.OUT}/{name}{e}.glb')

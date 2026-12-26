@@ -30,5 +30,9 @@ const Resolve = {}; if (typeof window !== 'undefined') window.Resolve = Resolve;
     try { read(bare(source)); if (open.length) give('open #if'); } catch (e) { return null; }
     if (!put.size) return out.join('\n'); return out.map(l => { if (!l.includes('{') || l.includes('#')) return l; for (const [k, v] of put) if (l.includes(k)) l = l.split(k).join(v); return l; }).join('\n');
   };
-  Resolve.attach = dev => { const seen = new WeakSet(); dev.on('shader:generate', ({ definition: d }) => { if (seen.has(d) || d.shaderLanguage === 'wgsl') return; seen.add(d); for (const [s, i] of [['vshader', 'vincludes'], ['fshader', 'fincludes']]) { const t = d[s] && Resolve.text(d[s], d[i]); if (t) d[s] = t; else Resolve.left = (Resolve.left || 0) + 1; } }); };
+  // The colour of a corner is read inside the triangle, never beside it: at the rim of a triangle the chip takes it at the middle of the pixel, which for a strip thinner than a pixel lies far outside,
+  // and a colour that falls off towards one side is carried on below zero there: black dashes along pipes and corners that jump from picture to picture, white ones on the other side
+  // Not where a shader brings its own (vSafe, light.js): a pane of 'plain' measures by how its corner colours change from pixel to pixel, and that must run on evenly past the rim
+  const inside = i => { if (!i || (i.get('litUserDeclarationPS') || '').includes('vSafe')) return; for (const k of ['varyingsVS', 'varyingsPS']) { const t = i.get(k); if (t) i.set(k, t.replace(/^varying vec4 vVertexColor;/m, 'centroid varying vec4 vVertexColor;')); } };
+  Resolve.attach = dev => { const seen = new WeakSet(); dev.on('shader:generate', ({ definition: d }) => { if (seen.has(d) || d.shaderLanguage === 'wgsl') return; seen.add(d); inside(d.vincludes); inside(d.fincludes); for (const [s, i] of [['vshader', 'vincludes'], ['fshader', 'fincludes']]) { const t = d[s] && Resolve.text(d[s], d[i]); if (t) d[s] = t; else Resolve.left = (Resolve.left || 0) + 1; } }); };
 }

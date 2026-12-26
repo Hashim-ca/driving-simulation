@@ -28,7 +28,7 @@ const Broken = (() => {
   }
   // How it still drives. A flat tyre rolls on its rim at a walk; a wheel that stands askew, a nose pushed into the wheels, an engine without oil: it stays
   function top(D) {
-    if (!D || D.whole) return Infinity; if (D.drives < .4) return 0; let v = Infinity;
+    if (!D || D.whole) return Infinity; if (D.drives < .4 || D.front > .35 || D.tail > .45) return 0; /* radiator in the fan, or the tail in its wheels: it is towed */ let v = Infinity;
     for (const w of D.wheel) { if (abs(w.camber) > .10 || abs(w.back) > .09 || abs(w.toe) > .09) return 0; if (w.air < .35) v = min(v, 4.2); else if (w.air < .8) v = min(v, 8); if (abs(w.toe) > .04 || w.rim > .6) v = min(v, 7); }
     if (D.engine.water < .15 || D.engine.heat > .8) v = min(v, 5); for (const i of [0, 1]) if (D.part[i] === 2) v = min(v, 6); /* a bumper that drags */ return v;
   }

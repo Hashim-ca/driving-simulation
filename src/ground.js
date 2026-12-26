@@ -808,7 +808,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         side = 0.7 * (abs(dot(to, gTurn(dFdx(p), way))) + abs(dot(to, gTurn(dFdy(p), way)))) + 0.0015; in_ = clamp(rim / side + 0.5, 0.0, 1.0); tone *= mix(1.0, 0.05 + 1.90 * size, in_);
       }
       #endif
-      float old = smoothstep(0.075, 0.165, tone.g), l = (1.0 + (s.r * 2.0 - 1.0) * (0.72 + 0.50 * old)) * (0.62 + c.a * 0.46 + c.b * 0.30) * (0.80 + b.a * 0.40) * (1.0 + (grit.r - 0.5) * fine * (0.85 + 0.50 * old));
+      float old = smoothstep(0.075, 0.165, tone.g), l = (1.0 + (s.r * 2.0 - 1.0) * (0.72 + 0.50 * old)) * (0.62 + c.a * 0.46 + c.b * 0.30) * (0.69 + b.a * 0.62) * (1.0 + (grit.r - 0.5) * fine * (0.85 + 0.50 * old));
       // wheels rub the binder off the stones and polish them; between them engines drip
       float o = abs(uv.x) - 0.84, tr = exp(-o * o * 9.5) * min(1.0, uv.y), oil = exp(-uv.x * uv.x * 5.5) * uv.y * (0.45 + 0.55 * old), drip = smoothstep(0.66, 0.78, c.b + 0.10 * b.b) * (0.14 + 0.20 * min(1.0, oil)), m = 0.80 + b.r * 0.16 + b.b * 0.24 + bad * (b.r - 0.45) * 0.22 - drip + tr * (0.01 + 0.17 * b.r * c.b + 0.05 * b.a) * old - oil * (0.07 + 0.30 * b.b * (0.45 + 0.55 * b.a)) * (1.0 + 0.5 * bad) - max(0.0, uv.y - 1.0) * (oil + tr) * (0.03 + 0.12 * b.a), n = 1.05 - 0.12 * tr;
       float rub = tr * smoothstep(0.40, 0.60, b.g * 0.42 + b.a * 0.28 + c.g * 0.30 + (grit.r - 0.5) * 0.30 * fine) * (1.0 - 0.45 * smoothstep(0.012, 0.06, px)); // only the tops of the stones are polished, here and there: against the sun the track glitters in pieces; far off the stones scatter it

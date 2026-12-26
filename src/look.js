@@ -27,13 +27,13 @@ const Look = {}; window.Look = Look;
       uniform vec4 lk_size;
       float lkRub;
     #endif
-    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); `;
+    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust, lkSeam; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); `;
   // what a spot is: the paint, a fixed colour under lacquer, or something dull. Meshes that hold several parts say so in the vertex alpha: 1 paint, .2 matte, .1 lamp, 0 the rest
   const ALBEDO = `
     uniform vec3 material_diffuse;
     void getAlbedo() {
       vec4 c = clamp(vVertexColor, 0.0, 1.0); float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
-      lkPaint = smoothstep(0.35, 0.9, c.a); lkMetal = 0.0; lkLamp = 0.0; lkMatte = 0.0; lkDust = 0.0;
+      lkPaint = smoothstep(0.35, 0.9, c.a); lkMetal = 0.0; lkLamp = 0.0; lkMatte = 0.0; lkDust = 0.0; lkSeam = 0.0;
       #if LK == 0
         lkMatte = smoothstep(0.15, 0.17, c.a) * (1.0 - smoothstep(0.23, 0.35, c.a)); lkLamp = smoothstep(0.05, 0.08, c.a) * (1.0 - smoothstep(0.12, 0.15, c.a));
       #elif LK == 1
@@ -69,6 +69,9 @@ const Look = {}; window.Look = Look;
         dAlbedo = mix(dAlbedo, vec3(0.17, 0.158, 0.14), lkDust);
       #endif
       #if LK == 1
+        if (abs(c.a - 0.314) < 0.02 && LKIN > 0.5) { // a shut line, four or five millimetres of black (models/seams.js): where that is less than a pixel and a half it mirrors the street like the paint beside it, by as much as it is too thin. It broke up into dots that crawled
+          vec3 k = fwidth(vObj); lkSeam = 1.0 - clamp(0.0045 / (1.5 * max(length(k), 1e-5)), 0.0, 1.0); lkMatte *= 1.0 - lkSeam;
+        }
         dAlbedo *= 1.0 - 0.85 * LKIN * step(0.66, abs(vObj.x)) * step(vObj.y, 0.62) * step(0.2, c.r) * step(c.b, 0.3 * c.r); // the brake's clamp: deep in the wheel, and brown with dust from the pads
         dAlbedo *= 1.0 - 0.40 * step(1.95, vObj.z) * step(abs(vObj.x), 0.17) * step(abs(vObj.y - 0.45), 0.10) * step(0.4, lo); // the plate is old sheet metal, not paper: it was the brightest thing in the shade
       #endif
@@ -160,7 +163,7 @@ const Look = {}; window.Look = Look;
       #if LK == 2
         float g = 0.93;
       #else
-        float g = mix(0.60, mix(0.45, LKBASE, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp);
+        float g = mix(0.60, mix(0.45, LKBASE, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp); g = mix(g, 0.92, lkSeam);
         #ifdef LKWEAR
           g = mix(min(g, 0.30), g, wrCoat);
         #endif
