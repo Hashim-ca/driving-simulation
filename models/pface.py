@@ -49,7 +49,7 @@ def headpaint(S,c):
         nonlocal C;C=C*(1+m[:,None]*(np.array(col)-1))
     def mix(m,col):
         nonlocal C;C=C*(1-m[:,None])+np.array(col)*m[:,None]
-    red=np.array([1.12,.80,.80])*(1-dark)+np.array([1.05,.88,.86])*dark;bl=c.get('blush',.5)
+    red=np.array([1.12,.80,.80])*(1-dark)+np.array([1.05,.88,.86])*dark;bl=c.get('blush',.5)*.7
     mul(gauss(ax,.40,.17)*gauss(y,6.98,.16)*fr*bl,red)                                     # cheeks
     mul(gauss(ax,0,.13)*gauss(y,6.93,.11)*(z>1.42)*(.35+.5*bl),red);mul(gauss(ax,0,.2)*gauss(y,6.28,.09)*fr*.3,red)
     mul((ax>.70)*(y>6.8)*(y<7.45)*(z<.7)*(z>.25)*.55,red)                                    # ears
@@ -112,6 +112,9 @@ def headpaint(S,c):
     # --- occlusion the geometry is too coarse for
     mul(smooth(6.32,6.02,y)*(z>.35)*(z<1.45)*smooth(.75,.45,ax)*.75,(.58,.49,.47));mul(gauss(ax,0,.13)*gauss(y,6.80,.035)*(z>1.3)*.45,(.62,.54,.53))
     return C
+def sheen(X):
+    """where a face shines a little: forehead, bridge and tip of the nose, cheekbones, lower lip. 0 to 1"""
+    ax=np.abs(X[:,0]);y=X[:,1];fr=X[:,2]>.95;return np.clip(gauss(y,7.74,.20)*gauss(ax,0,.42)*.85+gauss(ax,0,.10)*smooth(6.80,6.90,y)*smooth(7.55,7.35,y)+gauss(ax,.40,.12)*gauss(y,7.08,.07)*.5+gauss(ax,0,.16)*gauss(y,6.55,.035)*.9,0,1)*fr
 def headpart(c,V,Wr):
     fb=[i for i in FACE['body'] if min(V0[v][1] for v in F[i])>4.75 and max(abs(V0[v][0]) for v in F[i])<1.75 and not(max(V0[v][1] for v in F[i])<5.5 and max(abs(V0[v][0]) for v in F[i])>1.5)]
     # nothing of the mouth cavity: drop faces that sit behind the lips

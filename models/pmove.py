@@ -106,18 +106,18 @@ def clips(c,J,sole,hold):
             D['neck']=Ry(yaw*.3)@Rx(m['lean']*.8+m.get('slouch',0));D['head']=Ry(yaw*.12+m['look'])@Rz(.6*side+m.get('tilt',0))@Rx(1.2+.8*bob)
             for s,q in(('L',0),('R',.5)):lf[s]=foot(s,t+q)
         else:
-            sw=math.sin(w*t);br=math.sin(w*t*(2 if not ph else 2)+.6);k=m.get('hip',1);sx=(.036+.007*sw)*k;root=np.array([sx,0,.004*math.sin(w*t+1.1)]);RP=Rz(-4.6*k)@Ry(6*k+1.5*sw);D['hips']=RP
-            D['spine']=Rz(1.6*k)@Ry(2*k)@Rx(-1.5);D['chest']=Rz(2.6*k)@Ry(-1-2*k+.8*sw)@Rx(1.5+m.get('slouch',0)*.8+.55*br);D['neck']=Rx(2+m.get('slouch',0));D['head']=I
-            look=cyc(t,[(0,-4),(.14,-5),(.26,17),(.44,19),(.56,3),(.70,-19),(.86,-16)]);D['head']=Ry(look)@Rz(m.get('tilt',1.5))@Rx(1.5+1.2*math.sin(w*t+2))
+            sw=math.sin(w*t);br=math.sin(w*t*(2 if not ph else 2)+.6);k=m.get('hip',1)*1.25;sx=(.036+.007*sw)*k;root=np.array([sx,0,.004*math.sin(w*t+1.1)]);RP=Rz(-4.6*k)@Ry(6*k+1.5*sw);D['hips']=RP
+            D['spine']=Rz(1.6*k)@Ry(2*k)@Rx(-2.5);D['chest']=Rz(2.6*k)@Ry(-1-2*k+.8*sw)@Rx(4.5+m.get('slouch',0)*.8+.55*br);D['neck']=Rx(7+m.get('slouch',0));D['head']=I
+            look=cyc(t,[(0,-4),(.14,-5),(.26,17),(.44,19),(.56,3),(.70,-19),(.86,-16)]);D['head']=Ry(look)@Rz(m.get('tilt',1.5))@Rx(4+1.2*math.sin(w*t+2))
             if kind=='wait':          # at the kerb: a long look up the street, then down it, weight going from foot to foot
-                look=cyc(t,[(0,-4),(.09,-46),(.27,-52),(.38,-8),(.50,44),(.70,50),(.82,6),(.91,2)]);D['neck']=Ry(look*.22)@Rx(3+m.get('slouch',0));D['head']=Ry(look)@Rz(m.get('tilt',1.5)-.05*look)@Rx(2.5+1.2*math.sin(w*t+2));D['chest']=Ry(look*.10)@D['chest']
+                look=cyc(t,[(0,-4),(.09,-46),(.27,-52),(.38,-8),(.50,44),(.70,50),(.82,6),(.91,2)]);D['neck']=Ry(look*.22)@Rx(7+m.get('slouch',0));D['head']=Ry(look)@Rz(m.get('tilt',1.5)-.05*look)@Rx(2.5+1.2*math.sin(w*t+2));D['chest']=Ry(look*.10)@D['chest']
             if kind=='talk':          # to somebody in front: nods, small turns, hands that speak
                 nod=cyc(t,[(0,0),(.05,5),(.09,0),(.14,4),(.19,0),(.46,1),(.51,6),(.56,0),(.80,2)]);look=cyc(t,[(0,-3),(.2,2),(.36,-14),(.46,3),(.62,1),(.76,12),(.86,0)]);D['head']=Ry(look)@Rz(2.5*math.sin(w*t+1))@Rx(1+nod);D['chest']=Ry(2.2*math.sin(w*t+.8))@D['chest']
             for s,sg in(('L',1),('R',-1)):
-                free=(s=='R')==(k>0);wd=.078*c['h']/1.72;lf[s]=(np.array([sg*wd+(0 if not free else sg*(.035+.012*abs(k))),an[s][1],-.015 if not free else .09+.03*(abs(k)-1)]),0.,0.)
+                free=(s=='R')==(k>0);wd=.078*c['h']/1.72;lf[s]=(np.array([sg*wd+(0 if not free else sg*(.035+.012*abs(k))),an[s][1],-.045 if not free else .055+.03*(abs(k)-1)]),0.,0.)
             y=9
             for s in 'LR':
-                hj=RP@(J[f'thigh.{s}']-hipm)+root;f=lf[s][0];l=sum(LB[s])*(.9965);y=min(y,f[1]+math.sqrt(l*l-(f[0]-hj[0])**2-(f[2]-hj[2])**2)-hj[1])
+                hj=RP@(J[f'thigh.{s}']-hipm)+root;f=lf[s][0];l=sum(LB[s])*(.9993);y=min(y,f[1]+math.sqrt(l*l-(f[0]-hj[0])**2-(f[2]-hj[2])**2)-hj[1])
             root[1]=y
         if ph:
             if call:D['neck']=D['chest']@Rx(4);D['head']=Ry(-5+3*math.sin(w*t+.6))@Rx(3+2.2*math.sin(w*2*t+1))@Rz(3)

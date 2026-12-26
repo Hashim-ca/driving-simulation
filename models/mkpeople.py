@@ -5,7 +5,7 @@ from scipy.ndimage import distance_transform_edt,gaussian_filter
 WQ=80          # the pictures travel as WebP: at the same size half as many points again as JPEG gave
 def joinparts(name,parts,uvs=True):
     o=0;P=[];Fc=[];U=[];Wt=[];N=[];M=[];Cc=[]
-    for p in parts:P.append(p.lP);Fc.append(p.lF+o);U.append(p.luv);Wt.append(p.lw);N.append(p.lN);M.append(np.full(len(p.lF),p.mat));Cc.append(np.c_[p.lc if getattr(p,'lc',None) is not None else np.ones((len(p.lP),3)),np.full(len(p.lP),getattr(p,'tint',1.))]);o+=len(p.lP)
+    for p in parts:P.append(p.lP);Fc.append(p.lF+o);U.append(p.luv);Wt.append(p.lw);N.append(p.lN);M.append(np.full(len(p.lF),p.mat));Cc.append(np.c_[p.lc if getattr(p,'lc',None) is not None else np.ones((len(p.lP),3)),np.full(len(p.lP),getattr(p,'sheen',getattr(p,'tint',1.)))]);o+=len(p.lP)
     P,Fc,U,Wt,N,M,Cc=[np.concatenate(x) for x in(P,Fc,U,Wt,N,M,Cc)];me=bpy.data.meshes.new(name);me.from_pydata([B(p) for p in P],[],[tuple(map(int,f)) for f in Fc])
     l=me.uv_layers.new(name='UV');uv=U.reshape(-1,2).copy();mm=np.repeat(M,3)==0;uv[mm]/=(TW,TH);uv[:,1]=1-uv[:,1];l.data.foreach_set('uv',uv.astype('f4').ravel())
     ca=me.color_attributes.new('Color','FLOAT_COLOR','POINT');ca.data.foreach_set('color',np.clip(Cc,0,1).astype('f4').ravel());me.color_attributes.active_color=ca
@@ -40,7 +40,9 @@ def maskof(grp):
     return m.reshape(TH,TW)
 def assemble(c,parts,work):
     m0=[p for p in parts if not p.mat];hair=[p for p in parts if p.mat]
-    for p in m0:lowpoly(p);p.buv=p.luv.copy()
+    for p in m0:
+        lowpoly(p);p.buv=p.luv.copy()
+        if p.name=='head':p.sheen=.845+.088*pface.sheen(p.A['X'][cKDTree(p.P).query(p.lP)[1]])
     sh={p.name:p for p in m0};twin=[]
     if 'shoeL' in sh and len(sh['shoeL'].lP)==len(sh['shoeR'].lP):
         a,b=sh['shoeL'],sh['shoeR'];nA=a.nA;M=np.arange(len(a.lP));M=(M//nA)*nA+(nA-M%nA)%nA;b.lF=M[a.lF][:,[0,2,1]];b.flat=a.flat.copy();b.lN=normals(b.lP,b.lF.tolist());twin=[b]
@@ -320,7 +322,8 @@ def build(c,outdir,work):
     settle(c,parts,J,CL)
     al=c.get('alt',[]);tn=max([q.name for q in parts if q.name.startswith('top')],default='')
     for q in parts:
-        if q.name[:4] in('head','hand','legs') and q.name!='headband':q.tint=.92
+        if q.name[:4] in('hand','legs'):q.tint=.86          # .84 to .935 is skin, from dry to where it shines a little
+        if q.name=='head':q.tint=.89
         if q.name[:3]=='eye':q.tint=.96
         if al and q.name==tn:q.tint=.66
         if al and q.name=='pants':q.tint=.33
