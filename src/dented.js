@@ -591,8 +591,10 @@ const denting = () => {
       }
       return way;
     };
-    if (!struck || much > .5) for (let k = 0, n = 1 + floor(much * 2.4); k < n; k++) { // from the lower edge, in a long arc
-      const side = k % 2 ? -1 : 1, from = struck ? [cx, cy] : [clamp(cx + side * (.05 + k * .13), .12, 1.38), 1.08]; run(from[0], from[1], -1.57 + side * (.5 + rnd() * .5) + (struck ? rnd() * 6 : 0), .5 + much * .9, .75, .05, .02);
+    // from the lower edge, in long arcs. The pane lies so flat that a crack leaning much to the side would hug the dashboard seen from the seat: they climb
+    if (!struck || much > .5) for (let k = 0, n = 1 + floor(much * (struck ? 2.4 : 5)); k < n; k++) {
+      const side = k % 2 ? -1 : 1, from = struck ? [cx, cy] : [clamp(cx + side * (.05 + k * .13), .12, 1.38), 1.08];
+      run(from[0], from[1], -1.57 + side * (struck ? .5 + rnd() * .5 : rnd() * .55 - .1) + (struck ? rnd() * 6 : 0), .5 + much * .9, .75, .05, struck ? .02 : .05);
     }
     if (!struck) return D;
     const n = 11 + floor(much * 8), rays = [];
