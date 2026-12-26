@@ -260,7 +260,7 @@
       float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0);
       if (ppSkin > 0.5) {
         vec3 sun = lt_sun * skySunAt(ltC, vPositionW.y);
-        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 22.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
+        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 36.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
         vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
         dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
         float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);

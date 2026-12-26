@@ -41,7 +41,7 @@ def eyebrow(X,N,c):
     s=strands(X,D,95,.07,7);return np.clip(m*(b.get('den',.95)*.95+.50*s),0,1)*b.get('den',.95)*.95
 def skinbase(X,c,r):
     s=rgb(c['skin']);L=s.mean();n1=fbm(X,5,3);n2=fbm(X+3,40,2)
-    n3=vnoise(X+8,14);C=s*(1+.075*n1[:,None]*np.array([.6,1.1,1.15])+.045*n2[:,None]+.04*n3[:,None]*np.array([.3,1.,1.]));return C,L
+    n3=vnoise(X+8,14);C=s*(1+.10*n1[:,None]*np.array([.5,1.1,1.2])+.06*n2[:,None]+.065*n3[:,None]*np.array([.25,1.,1.]));return C,L
 def headpaint(S,c):
     X=S['X'];N=S['N'];x,y,z=X.T;ax=np.abs(x);sx=np.sign(x);C,L=skinbase(X,c,0);male=c['sex']=='male';age=c.get('years',30);old=np.clip((age-32)/38,0,1);dark=np.clip((.32-L)/.25,0,1)
     fr=z>.95
@@ -55,6 +55,11 @@ def headpaint(S,c):
     mul((ax>.70)*(y>6.8)*(y<7.45)*(z<.7)*(z>.25)*.35,red)                                    # ears
     mul(gauss(y,7.75,.25)*gauss(ax,0,.4)*fr*.35,(1.05,1.05,1.0));mul(gauss(ax,.33,.13)*gauss(y,7.12,.05)*fr*.25,(1.06,1.05,1.03)) # light forehead, under-eye triangle
     if male:mul(beardmask(X,N,dict(c,beard_style='full'))*(.55 if not c.get('shaved') else .35)*(1-.5*dark),(.76,.81,.88)) # shaved-skin tone
+    # no face is one colour: yellowish on the brow, red in the middle, greyer round mouth and jaw; and it turns away to the temples and under the cheekbones
+    mul(smooth(7.45,7.70,y)*fr*.8,(1.03,1.02,.93));mul(gauss(y,6.98,.24)*smooth(.62,.30,ax)*fr*(.45+.4*bl),(1.03,.90,.89))
+    mul(smooth(6.80,6.40,y)*fr*(.8 if male else .45),(.93,.965,1.0));mul(smooth(.46,.74,ax)*(z>.6)*(y>6.2)*.55,(.86,.81,.80))
+    mul(line(ax,y,[(.68,6.98,.8),(.52,6.82,1),(.38,6.62,.7)],.085)*(.34 if not male else .42),(.80,.74,.74))
+    mul(gauss(ax,.30,.21)*gauss(y,7.30,.135)*fr*.40,(.78,.70,.72))
     # --- eye sockets
     ex,ey=ax-.31,y-7.285
     mul(gauss(ex,-.02,.17)*gauss(ey,.095,.060)*fr*.8,(.70,.64,.65))                          # upper lid / socket
@@ -63,15 +68,15 @@ def headpaint(S,c):
     cr=c.get('crease',1.);mul(line(ax,y,[(.20,7.325,.4),(.25,7.366,1),(.32,7.382,1),(.40,7.366,1),(.465,7.32,.7)],.010)*fr*cr*.75,(.56,.47,.45))   # lid crease
     liner=c.get('liner',.0)
     up=[(.200,7.268,.5),(.225,7.300,.8),(.27,7.328,1),(.32,7.334,1),(.375,7.324,1),(.425,7.300,1),(.452,7.283,1)];hair=rgb(c['hair']);lash=np.minimum(hair*.35,.02)
-    mix(np.clip(line(ax,y,up,.0115+.006*liner)*fr*(.72+.28*liner)*1.1,0,.95),lash+np.array([.012,.007,.006]))
+    mix(np.clip(line(ax,y,up,.0085+.006*liner)*fr*((.52 if male else .64)+.36*liner)*1.1,0,.95),lash+np.array([.012,.007,.006]))
     if liner:mix(line(ax,y,[(.44,7.285,1),(.485,7.303,.5)],.010)*fr*liner,lash)
-    low=[(.205,7.262,.4),(.25,7.240,.8),(.32,7.234,.9),(.39,7.246,1),(.445,7.272,1)];mix(line(ax,y,low,.009)*fr*(.42+.2*liner),lash+np.array([.05,.025,.02]))
+    low=[(.205,7.262,.4),(.25,7.240,.8),(.32,7.234,.9),(.39,7.246,1),(.445,7.272,1)];mix(line(ax,y,low,.009)*fr*(.24+.3*liner),lash+np.array([.05,.025,.02]))
     mix(gauss(ax,.200,.014)*gauss(y,7.262,.012)*fr*.7,rgb('#b06a5e')*(1-.6*dark))            # caruncle
     if c.get('shadow'):mix(gauss(ex,.02,.12)*gauss(ey,.075,.032)*fr*.45,rgb(c['shadow']))
     # --- nose
     mul(gauss(ax,.088,.045)*gauss(y,6.855,.028)*(N[:,1]<.1)*(z>1.3)*1.0,(.30,.20,.20))       # nostrils
     mul(line(ax,y,[(.175,6.985,.5),(.205,6.92,1),(.19,6.85,1),(.15,6.825,.5)],.016)*fr*.65,(.62,.52,.50)) # wing crease
-    mul(gauss(ax,.10,.035)*gauss(y,7.10,.12)*(z>1.3)*.28,(.80,.76,.76));mul(gauss(ax,0,.032)*smooth(6.95,7.1,y)*smooth(7.5,7.3,y)*(z>1.3)*.28,(1.12,1.10,1.08))
+    mul(gauss(ax,.105,.038)*gauss(y,7.10,.15)*(z>1.25)*.50,(.80,.74,.74));mul(gauss(ax,0,.032)*smooth(6.95,7.1,y)*smooth(7.5,7.3,y)*(z>1.3)*.28,(1.12,1.10,1.08))
     mul(gauss(ax,0,.022)*gauss(y,6.785,.035)*(z>1.3)*.25,(.82,.76,.76))                      # philtrum
     # --- mouth
     u,l,lp,mid=lips(X);lc=rgb(c['lip'])*.62+rgb(c['skin'])*np.array([.84,.56,.56])*.38 if c.get('lip') else rgb(c['skin'])*(np.array([.82,.60,.58]) if male else np.array([.86,.54,.54]))*(1-.0*dark)+np.array([.015,.0,.004])
@@ -110,7 +115,7 @@ def headpaint(S,c):
         if c.get('fringe'):dens=dens*smooth(7.72,7.56,y+.10*s+.16*(z>.9))*(1-.5*c.get('thin',0))
         mix(np.clip(dens*(.93+.12*s),0,.97),hc*(.62+.25*s[:,None]))
     # --- occlusion the geometry is too coarse for
-    mul(smooth(6.32,6.02,y)*(z>.35)*(z<1.45)*smooth(.75,.45,ax)*.75,(.57,.52,.52));mul(gauss(ax,0,.13)*gauss(y,6.80,.035)*(z>1.3)*.45,(.62,.56,.57))
+    mul(smooth(6.30,6.00,y+.12*(ax-.3).clip(0)-.10*(1.0-z).clip(0))*smooth(.05,.40,z)*(z<1.45)*(1-.35*smooth(5.75,5.45,y))*.92,(.50,.44,.44));mul(gauss(y,6.16,.07)*gauss(ax,.30,.30)*(z>.6)*.35,(.75,.70,.70));mul(gauss(ax,0,.13)*gauss(y,6.80,.035)*(z>1.3)*.45,(.62,.56,.57))
     return C
 def sheen(X):
     """where a face shines a little: forehead, bridge and tip of the nose, cheekbones, lower lip. 0 to 1"""
@@ -129,14 +134,14 @@ def headpart(c,V,Wr):
     if c.get('beard',0)>.55:
         m=beardmask(X,None,c);Q=normals(P,f2);P=P+Q*(m*c.get('beardlen',.006)*(1+.35*vnoise(X,14)))[:,None]
     ax=np.abs(X[:,0]);keep=.25+.75*np.maximum.reduce([gauss(ax,.32,.20)*gauss(X[:,1],7.29,.12)*(X[:,2]>1.05),gauss(ax,0,.24)*gauss(X[:,1],6.90,.14)*(X[:,2]>1.2),gauss(ax,0,.32)*gauss(X[:,1],6.61,.13)*(X[:,2]>1.2)]);keep[(ax>.68)&(X[:,1]>6.8)&(X[:,1]<7.4)&(X[:,2]<.75)]=.22;keep[X[:,1]<6.1]=.1
-    p=Part('head',P,f2,Wr[ids],lambda S:headpaint(S,c),{'X':X},uv,c.get('headtris',2080),3.1,keep=np.clip(keep,.02,1));p.idens=lambda ix:1. if np.ptp(p.lP[p.lF[ix].ravel()][:,1])>.19*c['h']/1.72 and p.lP[p.lF[ix].ravel()][:,1].max()>c['h']*.96 else .5;return p
+    p=Part('head',P,f2,Wr[ids],lambda S:headpaint(S,c),{'X':X},uv,c.get('headtris',2150),2.5,keep=np.clip(keep,.02,1));p.idens=lambda ix:1. if np.ptp(p.lP[p.lF[ix].ravel()][:,1])>.19*c['h']/1.72 and p.lP[p.lF[ix].ravel()][:,1].max()>c['h']*.96 else .5;return p
 def eyepaint(S,c):
     u,v=S['E'][:,0],S['E'][:,1];r=np.hypot(u,v);a=np.arctan2(v,u);iris=rgb(c['iris']);ri=.50;d=np.clip((.32-rgb(c['skin']).mean())/.25,0,1)
     C=np.tile(np.array([.47,.42,.395])*(1-.12*d),(len(u),1));C*=(1-.30*smooth(.55,1.0,np.abs(u))[:,None]*np.array([.4,1,1]));C*=1-.03*smooth(.4,.8,vnoise(np.c_[a*3,r*2,r*0],3))[:,None]*np.array([0,1,1])
     f=vnoise(np.c_[np.cos(a)*6,np.sin(a)*6,r*1.2],3.2);rr=r/ri;I=iris*(.80+.34*f[:,None]+.75*np.exp(-((rr-.55)/.2)**2)[:,None]);I*=(1-.72*smooth(.76,1.0,rr))[:,None]
     m=smooth(ri+.03,ri-.03,r)[:,None];C=C*(1-m)+I*m;p=smooth(.215,.165,r)[:,None];C=C*(1-p)+.004*p
     C*=(1-.34*smooth(.02,.45,v))[:,None]                                              # lid shadow on the upper half
-    C+=(np.exp(-((u+.13)**2+(v-.13)**2)/.055**2)*.45+np.exp(-((u-.12)**2+(v+.16)**2)/.09**2)*.03)[:,None]   # window glint
+    C+=(np.exp(-((u+.13)**2+(v-.13)**2)/.075**2)*.85+np.exp(-((u-.12)**2+(v+.16)**2)/.09**2)*.03)[:,None]   # window glint
     return C
 def eyeparts(c,V):
     o=[];look=c.get('gaze',(0,-3))

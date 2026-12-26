@@ -273,7 +273,7 @@ def evenhems(p):
 def turnhems(p,Q,t=.007):
     """the thickness of the cloth, along every edge of the simplified mesh that had it"""
     kd=cKDTree(Q);nb={}
-    F_=p.lF.tolist();N=normals(p.lP,F_);P2=[];Fn=[];W2=[];N2=[];n0=len(p.lP)
+    F_=p.lF.tolist();N=p.lN;P2=[];Fn=[];W2=[];N2=[];n0=len(p.lP)
     for f in F_:
         for i in f:nb.setdefault(i,set()).update(f)
     for L in loops(F_):
@@ -297,6 +297,14 @@ def lowpoly(p,unwrap=True):
         if len(p.lF)+2*e>want or len(p.lF)+2*e<want*.93:p.tris=max(60,want-2*e);p.uv=None;_lowpoly(p)
         p.tris=want
     turnhems(p,Q);return p
+def finenormals(p):
+    """the shading of the fine mesh on the simple one, a little softened: cheeks, jaws, fingers and sleeves are round although their triangles are not"""
+    k={'head':3,'hand':2,'tops':5,'pant':4}.get(p.name[:4] if not p.name.startswith('top') else 'tops')
+    if not k:return
+    N=lap(normals(p.P,p.F),p.F,k,.5,None if p.keep is None else 1-np.clip((p.keep-.45)/.4,0,1)*.7);T=tri(p.F);t=BVHTree.FromPolygons([tuple(a) for a in p.P],[tuple(map(int,a)) for a in T]);Q=np.zeros_like(p.lP)
+    for i,q in enumerate(p.lP):
+        l,_,j,_=t.find_nearest(tuple(q));v=T[j];w=1/(np.linalg.norm(p.P[v]-np.array(l),axis=1)+1e-5);Q[i]=(N[v]*w[:,None]).sum(0)
+    Q/=np.linalg.norm(Q,axis=1)[:,None]+1e-9;Q+=p.lN*.2;Q/=np.linalg.norm(Q,axis=1)[:,None]+1e-9;bad=(Q*p.lN).sum(1)<.25;Q[bad]=p.lN[bad];p.lN=Q
 def _lowpoly(p):
     o=tomesh(p.name,p.P,p.F,p.uv);me=o.data;nt=sum(len(f)-2 for f in p.F)
     if p.tris and nt>p.tris:
@@ -332,7 +340,7 @@ def _lowpoly(p):
         p.lw/=p.lw.sum(1)[:,None]
     p.flat=np.zeros(len(p.lF),bool)
     if 'pid' in p.A:q=np.asarray(p.A['pid'])[cKDTree(p.P).query(p.lP)[1]];p.flat=(np.abs(q[p.lF]-2)<.01).sum(1)>=2      # turned-in edges: one plain colour, no texels
-    p.lN=normals(p.lP,[list(f) for f in p.lF]);bpy.data.objects.remove(o);return p
+    p.lN=normals(p.lP,[list(f) for f in p.lF]);bpy.data.objects.remove(o);finenormals(p);return p
 
 # ---------- uv islands packed by pixel mask into a W x H atlas
 TW,TH=640,560;SS=2          # the atlas, and how many samples across a texel it is painted with: a zip, a stripe or a check has clean edges only so

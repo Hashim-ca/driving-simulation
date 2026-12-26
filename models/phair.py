@@ -47,7 +47,7 @@ def strandtex(fn):
     from PIL import Image
     Image.merge('LA',(Image.fromarray((im*255+.5).astype('u1')),Image.fromarray((a*255+.5).astype('u1')))).save(fn,optimize=True)
 def rgb1(x):return np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4)
-def hue(c,k='hair'):return rgb(c[k])*.92+.004                 # even black hair throws a little light back
+def hue(c,k='hair'):return rgb(c[k])*.84+.0022                 # even black hair throws a little light back
 ROUND=6          # times the picture goes round the head
 def whorl(P,pole):
     """how far round the head, in metres, for strands that all come from one spot (the crown), from a parting, or run together to where the hair is tied: the only way to lay them on a
@@ -102,7 +102,7 @@ def lashes(c,H):
     """upper lashes: a thin alpha strip that follows the lid edge"""
     R=[];st=c.get('lash',.6 if c['sex']=='female' else .3)
     for sg in(1,-1):
-        rt=np.array([H.at((sg*x,y,1.45)) for x,y in((.215,7.285),(.26,7.325),(.32,7.335),(.38,7.325),(.43,7.300),(.455,7.285))]);rt=smoothpath(rt,1);L=.0030+.0030*st;P=[];
+        rt=np.array([H.at((sg*x,y,1.45)) for x,y in((.215,7.285),(.26,7.325),(.32,7.335),(.38,7.325),(.43,7.300),(.455,7.285))]);rt=smoothpath(rt,1);L=.0016+.0040*st;P=[];
         out=np.array([[sg*(-.25+.9*t),.75+.25*t,1.] for t in np.linspace(0,1,6)]);out/=np.linalg.norm(out,axis=1)[:,None];R.append((rt-out*.0006,rt+out*(L*np.array([.5,.8,1,1.05,1.1,.9]))[:,None]))
     P=[];Fc=[];U=[];N=[]
     for a,b in R:
@@ -204,7 +204,7 @@ def hairparts(c,VP,parts):
             P,FF,U=blob(t+np.array([0,.004,-.008]),(.030,.026,.024),np.eye(3),8,5,1.);out.append(Part('tie',P,FF,one(len(P),'head'),lambda S:np.tile(rgb(c.get('tiec','#202024')),(len(S['P']),1)),{'U':U},None,None,.5))
     if c.get('hijab'):out+=hijab(c,H,parts)
     out.append(lashes(c,H))
-    cap=c.get('maxcards',156 if Y and Y.get('sheet') else 118)
+    cap=c.get('maxcards',160 if Y and Y.get('sheet') else 124)
     if len(recs)>cap:recs=[recs[i] for i in sorted(rng.choice(len(recs),cap,replace=False))]
     if recs:
         nk=H.at((0,6.3,-.1))[1]
