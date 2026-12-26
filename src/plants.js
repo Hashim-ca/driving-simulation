@@ -149,7 +149,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
     yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
-    yield; S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[88, 95, 56], [100, 102, 62], [76, 86, 50], [116, 106, 66]] });
+    yield; S('lfElm', { twig: [92, 80, 68], tw: 4, dep: 2, kids: 5, kind: 'oval', w: .5, L: 17, per: 6, keep: .55, cols: [[66, 75, 37], [76, 80, 41], [57, 68, 33], [90, 84, 46]] });
     // Leaf sizes are those of the trees: ficus 6 to 9 cm, Brisbane box 9 to 14 in whorls at the twig ends, Victorian box 8 to 13 with a wavy edge, magnolia 14 to 22, New Zealand Christmas tree 4 to 6. A branch is a metre long, a sprig (sf) six tenths
     // Colours after photos of these streets: a ficus on Brannan in the sun has red : green : blue = 78 : 100 : 47 in the middle, 157 : 181 : 113 where it glints, 22 : 34 : 15 in its gaps
     const T = (n, o) => shoots(g, CELL[n], o);
@@ -536,6 +536,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const COMBINE = `
     vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
       vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.12, 1.10, 0.66); /* the leaf's own colour, deeper and a little warmer; more than this and a crown against the sun glows like neon */
+      if (plLeaf > 0.5) sun *= (0.78 + 1.40 * smoothstep(0.20, 0.50, plTap.r)) * (1.0 + 0.9 * plThin * smoothstep(0.20, 0.50, plTap.r)); // one blade takes the sun full, its neighbour hardly
       float flat_ = smoothstep(0.36, 0.60, plTap.r) * (1.0 - 1.4 * vDust), nh = max(dot(dNormalW, normalize(dViewDirW - dLightDirNormW)), 0.0), glint = plLeaf * (0.010 + 0.20 * flat_) * nh * nh * nh, sky = plLeaf * (0.008 + 0.05 * flat_);
       return albedo * (plShade + sun * mix(vec3(1.0), own, plThin * 0.8)) + sun * glint + plShade * vec3(0.92, 1.0, 1.12) * sky;
     }`;
