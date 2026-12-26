@@ -366,6 +366,7 @@ const Sky = {}; window.Sky = Sky;
       vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { return specularity + (max(0.8 * gloss * min(vec3(1.0), specularity * 25.0), specularity) - specularity) * pow5(1.0 - saturate(cosTheta)); }`);
     chunks.set('lightSpecularBlinnPS', `
       float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) {
+        if (dAtten <= 0.0) return 0.0; // in the shade there is no glint to work out
         float p = exp2(gloss * 11.0), a = 2.0 / (p + 2.0), nh = max(dot(worldNormal, h), 0.0), nv = max(dot(worldNormal, viewDir), 0.0), nl = max(dot(worldNormal, -lightDirNorm), 0.0);
         return pow(nh, p) / a * 0.5 / max(nl * sqrt(mix(nv * nv, 1.0, a)) + nv * sqrt(mix(nl * nl, 1.0, a)), 0.01);
       }`);

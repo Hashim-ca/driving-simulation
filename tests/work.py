@@ -19,7 +19,9 @@ STORE = '/tmp/work_shaders'
 FUNCTION = r'(?:float|vec[234]|void) %s\([^;{}]*\)\s*\{'
 MARKS = [
     dict(name='kept', at=r'(?=evaluateBackend\(\);)', needs=r'\bdiscard\b', cut=(r'evaluateBackend\(\);', '')),
-    dict(name='own shade', at=r'if \(dot\(d, d\) > 42\.0\) return 1\.0;', cut=(r'if \(dot\(d, d\) > 42\.0\) return 1\.0;', 'return dot(d, d) > 42.0 ? 1.0 : 0.5;')),
+    dict(name='own shade', at=r'if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;', cut=(r'(if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;)[^}]*\}', r'\1 return 0.5; }')),
+    dict(name='cracks', at=r'if \(split\.x \+ split\.y > 0\.0\) \{', body=True),
+    dict(name='glint', at=r'if \(dAtten <= 0\.0\) return 0\.0;', cut=(r'(if \(dAtten <= 0\.0\) return 0\.0;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='shade 9', at=r'(?<=else )s = clamp\(\(m \* 49\.0', wrap=True, cut=(r'else s = clamp\(\(m \* 49\.0[^;]*;', 'else s = 0.3 * m;')),
     dict(name='shade 4', at=r'else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{', cut=(r'(else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{)[^}]*\}', r'\1 s = 0.4 * m; }')),
     dict(name='broken', at=FUNCTION % 'broken'),
@@ -90,6 +92,12 @@ def without(text, mark):
     if 'cut' in mark:
         return re.sub(mark['cut'][0], mark['cut'][1], text, count=1)
     m = re.search(mark['at'], text)
+    if 'body' in mark:
+        i, depth = m.end(), 1
+        while depth:
+            depth += (text[i] == '{') - (text[i] == '}')
+            i += 1
+        return text[:m.end()] + '}' + text[i:]
     i, depth = m.end(), 1
     while depth:
         depth += (text[i] == '{') - (text[i] == '}')
