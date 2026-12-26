@@ -380,7 +380,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     }
     // Wires are ribbons that turn to the eye (Street.wire): two corners a point. For each point the way the wire runs is in the normal; in the colour are its grey, how brown it is,
     // its half thickness (255 = 51 mm) and the side. COPPER is the wire the cars run on, STEEL what carries it, ALU bare power lines, SHEATH telephone cable, bleached by the sun
-    const COPPER = [30, 120], STEEL = [46, 40], ALU = [50, 20], SHEATH = [28, 40], PALE = [122, 30]; // dark against the sky, as in every photograph
+    const COPPER = [30, 120], STEEL = [46, 40], ALU = [50, 20], SHEATH = [28, 40], PALE = [76, 30], CLAMP = [32, 60]; // dark against the sky, as in every photograph
     const strand = (pts, r = .006, [grey, brown] = STEEL) => {
       const n = pts.length, thick = max(1, round(r * 5000)); let B = null, from = 0;
       for (let i = 0; i < n; i++) {
@@ -398,7 +398,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const span = (A, B, hits) => { const ya = A.y + Math.min(A.top, 7), yb = B.y + Math.min(B.top, 7); hits.sort((p, q) => Math.hypot(p[0] - A.x, p[2] - A.z) - Math.hypot(q[0] - A.x, q[2] - A.z)); 
       const P = [[A.x, ya, A.z], ...hits, [B.x, yb, B.z]]; for (let i = 0; i + 1 < P.length; i++) { const l = hypot(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]); strand(l > 3 ? hang(P[i], P[i + 1], l * .006, 3) : [P[i], P[i + 1]], .004); }
       for (const [a, b] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) { strand(part(a, b, .5, .62), .026, PALE); strand(part(a, b, .75, 1.3), .014, PALE); } // what keeps the pole dead: a clay bead and a rod of glass fibre
-      for (const q of hits) { strand([[q[0], q[1] + .05, q[2]], [q[0], q[1] - .01, q[2]]], .017, PALE); strand([[q[0], q[1] - .01, q[2]], [q[0], q[1] - .085, q[2]]], .030, STEEL); } // the clamp the running wire hangs in
+      for (const q of hits) { strand([[q[0], q[1] + .05, q[2]], [q[0], q[1] - .01, q[2]]], .017, PALE); strand([[q[0], q[1] - .01, q[2]], [q[0], q[1] - .085, q[2]]], .026, CLAMP); } // the clamp the running wire hangs in
     };
     const ocs = []; // pairs of rail centres to support, with the direction out from the first toward the second
     if (N.length === 2) { let s = 0, next = 8; for (let i = 0; i + 1 < N[0].length; i++) { const [a, b] = [N[0][i], N[0][i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); while (next < s + l) { const t = (next - s) / l, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, q = near(N[1], x, z); if (q[0] < 14 && within(x, z, 5)) ocs.push([x, z, q[1], q[2], 'twin']); next += 30; } s += l; } }
