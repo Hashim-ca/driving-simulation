@@ -443,7 +443,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // coolant: as much hiss as smoke.js shows steam at the bumper; without it, by the clock
     const steam = typeof Smoke !== 'undefined' ? Math.max(Smoke.steam || 0, Smoke.boil || 0) /* boil: from the damage of the car, steam: without it */ : undefined; let hs = 0; if (steam !== undefined) hs = steam; else if (H.hiss > 0) { H.hiss = still ? H.hiss - dt : 0; const t = 6.5 - H.hiss; hs = mix(t, .3, 1.3) * Math.exp(-Math.max(0, t - 1.3) / 2.1) * mix(H.hiss, 0, .5); }
     if (hs > .02 && !H.boil) H.boil = now; else if (hs <= .02) H.boil = 0; const gush = hs > .004 ? .30 + .70 * Math.exp(-(now - H.boil) / 4) : 0; // it bursts out, then less and less presses behind it; it spits when little is left
-    set(n.leak.g, hs > .004 ? .17 * Math.sqrt(hs) * gush * (In ? .45 : 1) * (.92 + .06 * me.o[1] + .20 * (1 - gush) * me.o[2]) : 0, .05); set(n.leak.f, 2300 + 1900 * gush * hs + 250 * me.o[1], .06);
+    set(n.leak.g, hs > .004 ? .22 * Math.sqrt(hs) * gush * (In ? .45 : 1) * (.92 + .06 * me.o[1] + .20 * (1 - gush) * me.o[2]) : 0, .05); set(n.leak.f, 2300 + 1900 * gush * hs + 250 * me.o[1], .06);
   }
 
   // ============================================================ a car that breaks
