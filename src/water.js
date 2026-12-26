@@ -57,18 +57,18 @@ void main() {
   vec4 sh = texture2D(uShore, (p - uBox.xy) * uBox.zw);                     // r: distance to a wall, g: under a deck, b: open water
   // where the wind touches the water and where it does not: broad patches, and lanes drawn out along the tide, which runs past the piers (z). Smooth lanes show the pale low sky, ruffled ones darken
   float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0;
-  float lane = texture2D(uWave, vec2(p.x * .0081 + p.y * .0009, p.y * .00083) + uT * vec2(.0009, .0005)).a - .5;
-  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * .8 + lane * 1.7, .30, 1.75);
+  float lane = texture2D(uWave, vec2(p.x * .0062 + p.y * .0009, p.y * .0006) + uT * vec2(.0009, .0005)).a - .5;
+  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy + lane * 2.4, .20, 1.75);
   // wavelets of a short stretch of water under a light wind: some 3 m from crest to crest and a hand high, most of the slope in ripples under a metre. Three sheets that turn against each other
   vec2 s = vec2(0.0); float v = 0.0;
-  layer(rot(p, vec2(1.0, 0.0)) / 23.0 + uT * vec2(.075, .070), vec2(1.0, 0.0), .55, s, v);
-  layer(rot(p, vec2(.857, .515)) / 8.3 + uT * vec2(.155, .092), vec2(.857, .515), .72, s, v);
-  layer(rot(p, vec2(.788, -.616)) / 2.9 + uT * vec2(.225, .300), vec2(.788, -.616), .80, s, v);
+  layer(rot(p, vec2(1.0, 0.0)) / 31.0 + uT * vec2(.056, .052), vec2(1.0, 0.0), .30, s, v);
+  layer(rot(p, vec2(.857, .515)) / 11.0 + uT * vec2(.117, .069), vec2(.857, .515), .66, s, v);
+  layer(rot(p, vec2(.788, -.616)) / 3.7 + uT * vec2(.176, .235), vec2(.788, -.616), .88, s, v);
   s *= amp; v = v * amp * amp * .5 + .0018;                                  // per-axis slope variance not resolved by the normal
   // far away the eye meets the wave faces that lean toward it
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
   float c = max(dot(N, V), .02), sg = sqrt(v), F = .02 + .98 * pow(1.0 - c, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
-  vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.25, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
+  vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.35, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
   vec3 body = uBody * (sky_sunRGB * sky_sun.y + sky_amb) * mix(.72, 1.0, sh.r) * (1.0 + 1.1 * dot(s, V.xz) + patchy * .10);
   vec3 col = mix(body, sky, F);
   vec3 H = normalize(V + sky_sun.xyz); vec2 hs = -H.xz / max(H.y, .05) - vec2(s.x, s.y); float gv = v + .0016; // sun glitter: chance that a facet has the mirror slope
@@ -116,10 +116,13 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const N = 256, a = new Uint8Array(N * N * 4), sx = new Float32Array(N * N), sy = new Float32Array(N * N), hh = new Float32Array(N * N); let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const T = new Float32Array(N); for (let i = 0; i < N; i++) T[i] = Math.sin(i / N * 6.283185);
+    // the sheet is bent a little before the waves run over it: crests of straight waves would be as long as the sheet, those of the bay break off after a few lengths
+    const X = new Float32Array(N * N), Y = new Float32Array(N * N), bend = (a, b, p) => Math.sin((a * p[0] + b * p[1]) / N * 6.283185 + p[2]);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const m = j * N + i; X[m] = i + 5 * bend(i, j, [1, 2, .4]) + 3 * bend(i, j, [-3, 2, 2.1]) + 1.6 * bend(i, j, [4, 5, 1.2]); Y[m] = j + 5 * bend(i, j, [2, -1, 1.7]) + 3 * bend(i, j, [3, 3, .2]) + 1.6 * bend(i, j, [-5, 4, 3.3]); }
     for (let q = 0; q < 56; q++) {
-      yield; const k = 2 + 54 * Math.pow(rnd(), 1.6), th = .78 + (rnd() + rnd() + rnd() - 1.5) * 1.5, kx = Math.round(Math.cos(th) * k), ky = Math.round(Math.sin(th) * k), kl = Math.hypot(kx, ky); if (!kl) continue;
+      yield; const k = 2 + 54 * Math.pow(rnd(), 1.6), th = .78 + (rnd() + rnd() + rnd() - 1.5) * (1.5 + .5 * k / 56) /* the shorter, the less they care where the wind comes from */, kx = Math.round(Math.cos(th) * k), ky = Math.round(Math.sin(th) * k), kl = Math.hypot(kx, ky); if (!kl) continue;
       const slope = Math.pow(kl, -.22), ph = Math.floor(rnd() * N), Q = N / 4;
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = ((kx * i + ky * j + ph) % N + N) % N, m = j * N + i, c = T[(t + Q) % N], s = T[t]; hh[m] += slope / kl * s; const sharp = c * (1 + .35 * s); sx[m] += slope * sharp * kx / kl; sy[m] += slope * sharp * ky / kl; }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const m = j * N + i, t = Math.round(kx * X[m] + ky * Y[m] + ph) & 255, c = T[t + Q & 255], s = T[t]; hh[m] += slope / kl * s; const sharp = c * (1 + .35 * s); sx[m] += slope * sharp * kx / kl; sy[m] += slope * sharp * ky / kl; }
     }
     let ss = 0, h2 = 0; for (let m = 0; m < N * N; m++) { ss += sx[m] * sx[m] + sy[m] * sy[m]; h2 += hh[m] * hh[m]; } const ks = .33 / Math.sqrt(ss / (N * N)), kh = .2 / Math.sqrt(h2 / (N * N));
     for (let m = 0; m < N * N; m++) { const x = clamp(sx[m] * ks, -1, 1), y = clamp(sy[m] * ks, -1, 1); a[m * 4] = (x * .5 + .5) * 255 + .5; a[m * 4 + 1] = (y * .5 + .5) * 255 + .5; a[m * 4 + 2] = Math.min(255, (x * x + y * y) * .5 * 255 + .5); a[m * 4 + 3] = clamp((hh[m] * kh * .5 + .5) * 255, 0, 255); }
@@ -296,7 +299,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });
-    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.052, .076, .066]); wm.setParameter('uChop', .40); wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
+    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.080, .120, .102]); /* silt: grey-green */ wm.setParameter('uChop', .34); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
     const mesh = (B, m, name, bucket) => { const g = new pc.Mesh(dev), n = B.p.length / 3; g.setPositions(B.p.view); if (B.n.length) g.setNormals(B.n.view); if (B.t.length) g.setUvs(0, B.t.view); if (B.c.length) g.setColors32(B.c.view); g.setIndices(n > 65535 ? new Uint32Array(B.i) : new Uint16Array(B.i)); g.update(pc.PRIMITIVE_TRIANGLES); const mi = new pc.MeshInstance(g, m); if (bucket !== undefined) mi.drawBucket = bucket; const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); root.addChild(e); stats.tris += B.i.length / 3; stats.draws++; stats[name] = B.i.length / 3; return mi; };
     // beyond the far plane the engine would cull these, so test only the direction
     const f0 = new pc.Vec3(), facing = (cx, cz, r) => camera => { const n = camera._node || camera.node; if (!n) return true; const p = n.getPosition(), f = n.forward, dx = cx - p.x, dz = cz - p.z; return dx * f.x + dz * f.z > -r; };
