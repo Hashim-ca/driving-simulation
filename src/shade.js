@@ -176,9 +176,9 @@ if (typeof window !== 'undefined') window.Shade = Shade;
       if (clear) put(SLAB, x, z, yaw, hx, hz, clear); else put(BOX, x, z, yaw, hx, hz, high, ROUGHLY);
       take(x, z, Math.max(.3, Math.min(hx, hz)));
     }
-    // poles and trunks. A post of a third of a metre or more is no pole but the room something else takes up; its shape is not known here
+    // poles and trunks. A post of a third of a metre or more is no pole but the room something else takes up; its shape is not known here; nor is a small one marked 0 (clutter.js, whose things give their own footprints)
     City.everyPost(([x, z, r, what]) => {
-      if (what === 3) put(POLE, x, z, 0, r * .85, r * .85, 3); else if (r < .37 && free(x, z)) put(POLE, x, z, 0, r, r, r < .12 ? 1.2 : 3, ROUGHLY);
+      if (what === 3) put(POLE, x, z, 0, r * .85, r * .85, 3); else if ((what || r >= .35) && r < .37 && free(x, z)) put(POLE, x, z, 0, r, r, r < .12 ? 1.2 : 3, ROUGHLY);
     });
     return all;
   };
