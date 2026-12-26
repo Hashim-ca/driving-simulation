@@ -38,7 +38,7 @@ def eyebrow(X,N,c):
     w=th*np.interp(t,[-.06,.05,.3,.62,1.0],[.55,1.0,1.0,.75,.22]);e=(y-yc)/w
     m=np.exp(-np.abs(e)**3.2)*smooth(-.05,.12,t)*smooth(1.04,.86,t)*(X[:,2]>1.0)
     ang=np.interp(t,[0,.25,.6,1],[1.15,.55,.12,-.45]);D=np.c_[sg*np.cos(ang),np.sin(ang),np.zeros(len(t))]
-    s=strands(X,D,95,.07,7);return np.clip(m*(b.get('den',.95)*.95+.50*s),0,1)*b.get('den',.95)*.95
+    s=strands(X,D,95,.07,7);return np.clip(m*(b.get('den',.95)*1.10+.42*s),0,1)*min(1.,b.get('den',.95)*1.03)
 def skinbase(X,c,r):
     s=rgb(c['skin']);L=s.mean();n1=fbm(X,5,3);n2=fbm(X+3,40,2)
     n3=vnoise(X+8,14);C=s*(1+.10*n1[:,None]*np.array([.5,1.1,1.2])+.06*n2[:,None]+.065*n3[:,None]*np.array([.25,1.,1.]));return C,L
@@ -62,8 +62,8 @@ def headpaint(S,c):
     mul(gauss(ax,.30,.21)*gauss(y,7.30,.135)*fr*.40,(.78,.70,.72))
     # --- eye sockets
     ex,ey=ax-.31,y-7.285
-    mul(gauss(ex,-.02,.17)*gauss(ey,.095,.060)*fr*.8,(.70,.64,.65))                          # upper lid / socket
-    mul(gauss(ex,-.13,.055)*gauss(ey,.03,.10)*fr*.8,(.65,.58,.60))                            # inner corner
+    mul(gauss(ex,-.02,.17)*gauss(ey,.095,.060)*fr*.55,(.70,.64,.65))                          # upper lid / socket
+    mul(gauss(ex,-.13,.055)*gauss(ey,.03,.10)*fr*.45,(.65,.58,.60))                            # inner corner
     bag=line(ax,y,[(.19,7.215,.7),(.24,7.175,1),(.32,7.155,1),(.41,7.18,.6)],.028)*fr;mul(bag*(.28+.42*old+c.get('tired',0)),(.80,.70,.74))
     cr=c.get('crease',1.);mul(line(ax,y,[(.20,7.325,.4),(.25,7.366,1),(.32,7.382,1),(.40,7.366,1),(.465,7.32,.7)],.010)*fr*cr*.75,(.56,.47,.45))   # lid crease
     liner=c.get('liner',.0)
@@ -100,7 +100,7 @@ def headpaint(S,c):
         mx,my=r.uniform(-.55,.55),r.uniform(6.3,7.1);mix(np.exp(-((x-mx)**2+(y-my)**2)/.011**2)*fr*.7,rgb(c['skin'])*.3)
     # --- hair on skin
     hc=hair
-    b=eyebrow(X,N,c);bc=rgb(c['browc']) if c.get('browc') else hc*.75+.004;mix(b*.93,bc)
+    b=eyebrow(X,N,c);bc=rgb(c['browc'])*.8 if c.get('browc') else hc*.60+.003;mix(b*.96,bc)
     if c.get('beard'):
         m=beardmask(X,N,c);D=np.c_[sx*.12,-np.ones(len(x)),np.zeros(len(x))];D/=np.linalg.norm(D,axis=1)[:,None];s=strands(X,D,60,.10,7);bd=c['beard']
         bcol=rgb(c.get('beardc',c['hair']));gp=np.clip(.62+.55*strands(X+3,D,85,.09,5),0,1)*c.get('greybeard',0);cc=bcol*(1+.45*s[:,None]);cc=cc*(1-gp[:,None])+rgb('#96928b')*(1+.3*s[:,None])*gp[:,None]
@@ -114,12 +114,45 @@ def headpaint(S,c):
         dens=dens*(1-ear)
         if c.get('fringe'):dens=dens*smooth(7.72,7.56,y+.10*s+.16*(z>.9))*(1-.5*c.get('thin',0))
         mix(np.clip(dens*(.93+.12*s),0,.97),hc*(.62+.25*s[:,None]))
+    if 'up' in S:          # shade that the features throw on each other
+        u_=1-S['up'];k_=1-S['cav'];C=C*(1.05+.16*dark)*np.clip(1-.56*u_-.48*np.clip(k_-.10,0,1),.24,1)[:,None]**np.array([.86,1.04,1.08])
     # --- occlusion the geometry is too coarse for
-    mul(smooth(6.30,6.00,y+.12*(ax-.3).clip(0)-.10*(1.0-z).clip(0))*smooth(.05,.40,z)*(z<1.45)*(1-.35*smooth(5.75,5.45,y))*.92,(.50,.44,.44));mul(gauss(y,6.16,.07)*gauss(ax,.30,.30)*(z>.6)*.35,(.75,.70,.70));mul(gauss(ax,0,.13)*gauss(y,6.80,.035)*(z>1.3)*.45,(.62,.56,.57))
+    mul(smooth(6.30,6.00,y+.12*(ax-.3).clip(0)-.10*(1.0-z).clip(0))*smooth(.05,.40,z)*(z<1.45)*(1-.35*smooth(5.75,5.45,y))*.45,(.50,.44,.44));mul(gauss(y,6.16,.07)*gauss(ax,.30,.30)*(z>.6)*.35,(.75,.70,.70));mul(gauss(ax,0,.13)*gauss(y,6.80,.035)*(z>1.3)*.45,(.62,.56,.57))
     return C
 def sheen(X):
     """where a face shines a little: forehead, bridge and tip of the nose, cheekbones, lower lip. 0 to 1"""
     ax=np.abs(X[:,0]);y=X[:,1];fr=X[:,2]>.95;return np.clip(gauss(y,7.74,.20)*gauss(ax,0,.42)*.85+gauss(ax,0,.10)*smooth(6.80,6.90,y)*smooth(7.55,7.35,y)+gauss(ax,.40,.12)*gauss(y,7.08,.07)*.5+gauss(ax,0,.16)*gauss(y,6.55,.035)*.9,0,1)*fr
+def sculpt(X,c):
+    """The planes of a skull that the smooth base lacks, as a height in metres on canonical points: brow ridge, root of the nose, the hollow above the lid, cheekbone and what lies under it,
+    temples, wings of the nose, the furrow under the lip, chin, angle of the jaw, tendons and larynx of the neck. After the usual anthropometry: glabella 4 to 6 mm before the root of the nose, the nose's tip 20 mm"""
+    ax=np.abs(X[:,0]);y,z=X[:,1],X[:,2];fr=smooth(.85,1.05,z);m=1. if c['sex']=='male' else .22;old=np.clip((c.get('years',30)-32)/38,0,1);G=gauss;f=c.get('face',{});full=f.get('cheek/*-cheek-volume-incr',0)+.6*f.get('neck/neck-double-incr',0)
+    h=.0024*m*G(y,7.475,.060)*smooth(.06,.17,ax)*smooth(.60,.42,ax)+.0010*m*G(y,7.53,.07)*G(ax,0,.12)-.0019*G(y,7.345,.075)*G(ax,0,.075)
+    h+=-.0017*G(y,7.405,.030)*G(ax,.30,.14)-.0014*G(ax,.165,.035)*G(y,7.31,.07)-.0010*(1+old)*line(ax,y,[(.19,7.205,.8),(.27,7.135,1),(.38,7.105,.5)],.024)
+    h+=.0019*G(ax,.47,.13)*G(y,7.10,.07)-.0024*(.55+.45*m)*max(0,1-full)*G(ax,.52,.11)*G(y,6.79,.13)-.0016*G(ax,.60,.08)*G(y,7.60,.13)
+    h+=-.0011*(.45+old)*line(ax,y,[(.215,6.95,.7),(.275,6.85,1),(.32,6.72,.8),(.335,6.62,.3)],.018)-.0013*line(ax,y,[(.178,6.985,.5),(.205,6.92,1),(.19,6.85,.8)],.013)+.0011*G(ax,.135,.035)*G(y,6.90,.040)
+    h+=-.0008*G(ax,0,.020)*G(y,6.79,.035)+.0004*G(ax,.042,.014)*G(y,6.79,.035)-.0015*G(ax,0,.14)*G(y,6.445,.028)+.0007*G(ax,.02,.13)*G(y,6.56,.03)+.0006*np.exp(-((y-6.608)/.014)**2)*smooth(.27,.22,ax)*(z>1.33)
+    h+=(.0005+.0013*m)*G(ax,.05,.10)*G(y,6.23,.08);h=h*fr
+    h+=.0020*m*G(ax,.62,.09)*G(y,6.58,.11)*G(z,.62,.22)-.0010*m*G(y,6.33,.05)*smooth(.2,.4,ax)*smooth(.4,.6,z)
+    nk=smooth(6.25,6.05,y)*(z>.2);h+=nk*(.0020*(.6+.4*m)*line(ax,y,[(.52,6.35,.6),(.36,6.0,1),(.17,5.62,1)],.055)+.0030*(m>.5)*G(ax,0,.07)*G(y,5.86,.075)*(z>.7))
+    return h
+def occluded(P,Fq,trees,up=True):
+    """for each point of a fine mesh: how much of the light from above reaches it past brow, nose, lip, chin, hair and hat, and how open its nearest neighbourhood is (4 cm)"""
+    N=normals(P,Fq);r=np.random.default_rng(4);D=[]
+    for el in(22,42,62,82):
+        n=max(3,int(12*math.cos(math.radians(el))))
+        for j in range(n):a=2*math.pi*(j+.5*(el==42))/n;D.append([math.cos(math.radians(el))*math.sin(a),math.sin(math.radians(el)),math.cos(math.radians(el))*math.cos(a)])
+    D=np.array(D);s=r.normal(size=(34,3));s/=np.linalg.norm(s,axis=1)[:,None];U=np.ones(len(P));C=np.ones(len(P));O=P+N*.0012
+    def see(L,o,far):
+        k=0
+        for w,d in L:
+            for t in trees:
+                if t.ray_cast(o,d,far)[0] is not None:break
+            else:k+=w
+        return k
+    for i in range(len(P)):
+        o=tuple(O[i]);d=s*np.sign(s@N[i])[:,None];w=d@N[i];C[i]=see(list(zip(w,map(tuple,d))),o,.040)/w.sum()
+        if up:w=D@N[i];g=w>.05;U[i]=see(list(zip(w[g],map(tuple,D[g]))),o,.30)/max(w[g].sum(),1e-6) if g.any() else .55
+    return lap(U[:,None],Fq,1)[:,0],lap(C[:,None],Fq,1)[:,0]
 def headpart(c,V,Wr):
     fb=[i for i in FACE['body'] if min(V0[v][1] for v in F[i])>4.75 and max(abs(V0[v][0]) for v in F[i])<1.75 and not(max(V0[v][1] for v in F[i])<5.5 and max(abs(V0[v][0]) for v in F[i])>1.5)]
     # nothing of the mouth cavity: drop faces that sit behind the lips
@@ -132,12 +165,13 @@ def headpart(c,V,Wr):
     cen=np.array([.840,1-.516])
     def warp(u):d=u-cen;r=np.linalg.norm(d,axis=1)[:,None]/.33;return cen+d*(2.3/(1+1.3*np.clip(r,0,1.6)))
     hd=np.array([u[:,0].min()>.62 and 1-u[:,1].max()<.86 and 1-u[:,1].min()>.15 for u in uv]);uv=[warp(u) if h else u for u,h in zip(uv,hd)]
+    P=P+normals(P,f2)*(sculpt(X,c)*c['h']/1.72)[:,None]
     if c.get('beard',0)>.55:
         m=beardmask(X,None,c);Q=normals(P,f2);P=P+Q*(m*c.get('beardlen',.006)*(1+.35*vnoise(X,14)))[:,None]
-    ax=np.abs(X[:,0]);keep=.25+.75*np.maximum.reduce([gauss(ax,.32,.20)*gauss(X[:,1],7.29,.12)*(X[:,2]>1.05),gauss(ax,0,.24)*gauss(X[:,1],6.90,.14)*(X[:,2]>1.2),gauss(ax,0,.32)*gauss(X[:,1],6.61,.13)*(X[:,2]>1.2)]);keep[(ax>.68)&(X[:,1]>6.8)&(X[:,1]<7.4)&(X[:,2]<.75)]=.22;keep[X[:,1]<6.1]=.1
-    p=Part('head',P,f2,Wr[ids],lambda S:headpaint(S,c),{'X':X},uv,c.get('headtris',2080),2.5,keep=np.clip(keep,.02,1));p.idens=lambda ix:1. if np.ptp(p.lP[p.lF[ix].ravel()][:,1])>.19*c['h']/1.72 and p.lP[p.lF[ix].ravel()][:,1].max()>c['h']*.96 else .5;return p
+    ax=np.abs(X[:,0]);keep=.25+.75*np.maximum.reduce([gauss(ax,.32,.20)*gauss(X[:,1],7.29,.12)*(X[:,2]>1.05),gauss(ax,0,.24)*gauss(X[:,1],6.90,.14)*(X[:,2]>1.2),gauss(ax,0,.32)*gauss(X[:,1],6.61,.13)*(X[:,2]>1.2)]);keep[(ax>.68)&(X[:,1]>6.8)&(X[:,1]<7.4)&(X[:,2]<.75)]=.62;keep[X[:,1]<6.1]=.1
+    p=Part('head',P,f2,Wr[ids],lambda S:headpaint(S,c),{'X':X},uv,c.get('headtris',2620),2.6,keep=np.clip(keep,.02,1));p.idens=lambda ix:1. if np.ptp(p.lP[p.lF[ix].ravel()][:,1])>.19*c['h']/1.72 and p.lP[p.lF[ix].ravel()][:,1].max()>c['h']*.96 else .5;return p
 def eyepaint(S,c):
-    u,v=S['E'][:,0],S['E'][:,1];r=np.hypot(u,v);a=np.arctan2(v,u);iris=rgb(c['iris']);ri=.50;d=np.clip((.32-rgb(c['skin']).mean())/.25,0,1)
+    u,v=S['E'][:,0],S['E'][:,1];r=np.hypot(u,v);a=np.arctan2(v,u);iris=rgb(c['iris']);iris=(iris*.72+iris.mean()*.28)*(1-.38*smooth(.06,.16,iris.mean()));ri=.50;d=np.clip((.32-rgb(c['skin']).mean())/.25,0,1)
     C=np.tile(np.array([.47,.42,.395])*(1-.12*d),(len(u),1));C*=(1-.30*smooth(.55,1.0,np.abs(u))[:,None]*np.array([.4,1,1]));C*=1-.03*smooth(.4,.8,vnoise(np.c_[a*3,r*2,r*0],3))[:,None]*np.array([0,1,1])
     f=vnoise(np.c_[np.cos(a)*6,np.sin(a)*6,r*1.2],3.2);rr=r/ri;I=iris*(.80+.34*f[:,None]+.75*np.exp(-((rr-.55)/.2)**2)[:,None]);I*=(1-.72*smooth(.76,1.0,rr))[:,None]
     m=smooth(ri+.03,ri-.03,r)[:,None];C=C*(1-m)+I*m;p=smooth(.215,.165,r)[:,None];C=C*(1-p)+.004*p
@@ -154,13 +188,14 @@ def eyeparts(c,V):
         for j in range(n):FF.append([0,1+j,1+(j+1)%n])
         for q in range(len(rings)-2):
             for j in range(n):a,b2=1+q*n+j,1+q*n+(j+1)%n;FF.append([a,a+n,b2+n,b2])
-        g=rot((0,1,0),look[0]-sg*1.2)@rot((1,0,0),-look[1]);Q=np.array(Q)@g.T+cc;E=np.array(E);uv=[E[f]*.013 for f in FF];p=Part('eye'+str(sg),Q,FF,one(len(Q),'head' if c.get('stroller') else 'eyes'),lambda S:eyepaint(S,c),{'E':E},uv,None,1.9,snap=False);p.noao=1;p.R=R;p.c=cc;o.append(p)
+        g=rot((0,1,0),look[0]-sg*1.2)@rot((1,0,0),-look[1]);Q=np.array(Q)@g.T+cc;E=np.array(E);uv=[E[f]*.013 for f in FF];p=Part('eye'+str(sg),Q,FF,one(len(Q),'head' if c.get('stroller') else 'eyes'),lambda S:eyepaint(S,c),{'E':E},uv,None,1.9,snap=False);p.ao=.30;p.aof=.62;p.R=R;p.c=cc;o.append(p)
     return o
 def bodyskin(S,c):
     X=S['X'];C,L=skinbase(X,c,1);kn=S.get('kn')
     if kn is not None:
-        C=C*(1+kn[:,None]*np.array([.05,-.16,-.16]));n=S['nail'];C=C*(1-n[:,None]*.65)+(rgb(c['nails']) if c.get('nails') else rgb(c['skin'])*np.array([1.05,.86,.84])+.05)*n[:,None]*.65
+        C=C*(1+kn[:,None]*np.array([.0,-.22,-.24]));n=S['nail'];C=C*(1-n[:,None]*.65)+(rgb(c['nails']) if c.get('nails') else rgb(c['skin'])*np.array([1.14,.92,.90])+.06)*n[:,None]*.65
         dk=np.clip((.32-L)/.25,0,1);pl=np.clip(S['palm'],0,1)[:,None];C=C*(1-pl*.7)+(rgb(c['skin'])*(1+.9*dk)+np.array([.05,.01,.01])*(1-.5*dk))*pl*.7
+        if 'cav' in S:C=C*(1.03+.16*np.clip((.32-L)/.25,0,1))*np.clip(1-.85*np.clip(.92-S['cav'],0,1),.25,1)[:,None]**np.array([.80,1.05,1.08])
     return C
 def handparts(c,V,VP,Wr,Rh,sleeve=1.):
     o=[]
@@ -178,7 +213,7 @@ def handparts(c,V,VP,Wr,Rh,sleeve=1.):
         for i in range(1,6):
             a,b=m(f'finger{i}-3','head'),m(f'finger{i}-3','tail');L=np.linalg.norm(b-a);w=(b-a)/L;t=(X-a)@w/L;d=np.linalg.norm(X-a-np.clip(t,0,1)[:,None]*(b-a),axis=1);dd=dor if i>1 else -(BN@unit(np.cross(w,np.cross(n+f_*0,w))*.6+unit(m('finger2-1','head')-m('finger1-1','head'))*-.0));nail=np.maximum(nail,smooth(.42,.55,t)*smooth(1.15,1.02,t)*smooth(.55,.8,dd)*(d<.12))
             for j in(1,2,3):k=m(f'finger{i}-{j}','head');kn=np.maximum(kn,np.exp(-(np.linalg.norm(X-k,axis=1)/.11)**2)*np.clip(dor+.3,0,1))
-        o.append(Part('hand'+s,VP[ids],f2,Wr[ids],lambda S:bodyskin(S,c),{'X':X,'kn':kn,'nail':nail,'palm':smooth(.2,.7,-dor)},[VT[FT[i]] for i in fb],340 if sleeve>.9 else 620,1.6))
+        HP=VP[ids];HP=HP+normals(HP,f2)*(kn*.0010-nail*.0003)[:,None];o.append(Part('hand'+s,HP,f2,Wr[ids],lambda S:bodyskin(S,c),{'X':X,'kn':kn,'nail':nail,'palm':smooth(.2,.7,-dor)},[VT[FT[i]] for i in fb],480 if sleeve>.9 else 620,1.8));o[-1].fold=.9
     return o
 def legpart(c,VP,Wr,lo,hi):
     fb=[i for i in FACE['body'] if lo<V0[F[i]][:,1].mean()<hi and abs(V0[F[i]][:,0].mean())<2.4];ids,f2=sub(VP,[F[i] for i in fb]);A={'X':V0[ids]}

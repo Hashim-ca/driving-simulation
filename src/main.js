@@ -262,7 +262,7 @@
       dNormalW = normalize(n - g);
     }`,
     // skin is dry (gloss .30, a wide weak sheen) and shines a little more on forehead, nose and lip: the vertex alpha says where
-    SHINE = 'void getGlossiness() { float sheen = clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0); dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.24 * sheen + 0.04 * sin(vUv0.x * 1900.0) * sin(vUv0.y * 1700.0) : 0.10; }',
+    SHINE = 'void getGlossiness() { float sheen = clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0); dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.24 * sheen : 0.10; }',
     WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.40 + 0.40 * clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0) : 0.16; }',
     // Sunlight goes into skin and comes out again a little farther on: 3.7 mm for red, 1.4 for green, 0.7 for blue. On a flat cheek that is nothing, round a nose, a lip or a finger it carries the light well past
     // the edge of the shade, red farthest (after Penner's skin that depends on the curvature). Thin ears and fingers let the sun through from behind. Cloth has a nap that catches light along its edge

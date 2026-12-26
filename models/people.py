@@ -119,7 +119,7 @@ def stand(c,V):
                 else:
                     a={None:(6,10,14),'phone':(4,18,22),'cup':(-6,16,24),'strap':(0,22,30),'bar':(-4,22,30),'laptop':(2,8,10)}[grip];q=0
                     S_=ax
-                    if grip is None:fdn=unit(m*.90+unit(th)*.34+n*.30);S_=between(fd,unit(fd*(1-k)+fdn*k));fd=S_@fd
+                    if grip in(None,'phone'):fdn=unit(m*.90+unit(th)*.34+n*.30) if grip is None else unit(m*.80+n*.52+unit(th)*.12);S_=between(fd,unit(fd*(1-k)+fdn*k));fd=S_@fd
                     axc=np.cross(fd,unit(n*.55+(m)*.45*(1 if grip is None else .2)));axc=unit(axc)
                     for j,b in enumerate(ch):q+=a[j]*k;R[b]=Hd@rot(axc,q)@S_
         for b in MB:
