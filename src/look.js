@@ -45,6 +45,7 @@ const Look = {}; window.Look = Look;
       #endif
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
       #ifdef LKWEAR
+        { float thin = 1.0 - clamp(0.0055 / (1.5 * max(length(fwidth(vObj)), 1e-5)), 0.0, 1.0); if (c.a > 0.9 && hi < 0.20) c.rgb = mix(c.rgb, vec3(0.80), thin); } // a joint between panels, half a centimetre of dark: where that is less than a pixel it gives way to the paint beside it, or it breaks up into dots that crawl
         #if LK != 2
           wrLook();
         #endif
