@@ -20,6 +20,8 @@ Evergreens carry their leaves in whorls at the twig ends (`span` in `shoots`), a
 - A picture seen aslant is squeezed one way only, and the chip reads the level that fits the other way: palm leaflets, thinner than a pixel, then blink against the sky. `OPACITY` adds the squeezed way to the level. That took three quarters of the flicker from the palms of the Embarcadero.
 - Far pictures against the sun need light in them (`FAR_POS`, `vPl.z`), or they stand before the sky like black card. Compare them with the sparse model at the distance where the two change places.
 - A hedge is a row of metres: blunt noses, few differences of brightness from one to the next (`even` in `bush`), or one sees the boxes.
+- The two broad sprays in the heart of each bough (`s.core`) are twice as large as the others. They always show the ficus picture, whose leaves are smallest; with the tree's own picture the leaves came out a foot long, and against the sky they were black cut-outs.
+- The heart of a crown is deep green (16 to 20 on screen in the photo of South Park, against the sun), not black.
 - The far sheet holds 25 trees. A 26th was once drawn from outside it, as a plane tree.
 - Only crowns give way to walls and traffic (`give` in `TREE_POS`). When trunks did, one by the kerb was drawn up into a curtain.
 - `plants.js` also runs in the worker that builds the city. There is no `Sky` there: read the sun in `finish`, not when the file loads.
