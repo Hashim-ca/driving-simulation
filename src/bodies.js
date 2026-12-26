@@ -41,7 +41,7 @@ const smithing = Dented => {
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const g = S.fa + S.r - f - .30, a = f + .28 + g * i / 4, b = f + .28 + g * (i + 1) / 4; box(s * (w - .33) - .015, s * (w - .33) + .015, .30, min(H(a), H(b)) - .02, a, b, black); } box(-w * .60, w * .60, .24, H(S.fa + S.r + .05), S.fa + S.r + .05, S.fa + S.r + .08, black); // inner wings, wall before the feet
     beam(aft, mid - .05, mid + .055, -1, steel); box(-w * .70, w * .70, .30, S.high + .10, min(r, aft(w * .7)) - .16, min(r, aft(w * .7)) - .14, dark); box(-w * .78, w * .78, .27, .30, S.ra + S.r, r - .12, black);
     for (const z0 of [S.fa, S.ra]) for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { // the liners of the wheel arches: what one sees round a wheel when the panel before it has gone
-      const at = i => (i / 9 * 230 - 25) * Math.PI / 180, R = S.r + .075, x0 = s * (w - .30), x1 = s * (w - .06), f = z0 < 0 ? -1 : 1, a = at(i), b = at(i + 1), A = [S.r + R * sin(a), z0 + f * R * cos(a)], C = [S.r + R * sin(b), z0 + f * R * cos(b)], p = [[x0, A[0], A[1]], [x1, A[0], A[1]], [x1, C[0], C[1]], [x0, C[0], C[1]]]; quad(...p, black); quad(p[3], p[2], p[1], p[0], black);
+      const at = i => (12 + i / 9 * 156) * Math.PI / 180, R = S.r + .055, x0 = s * (w - .32), x1 = s * (w - .15), f = z0 < 0 ? -1 : 1, a = at(i), b = at(i + 1), A = [S.r + R * sin(a), z0 + f * R * cos(a)], C = [S.r + R * sin(b), z0 + f * R * cos(b)], p = [[x0, A[0], A[1]], [x1, A[0], A[1]], [x1, C[0], C[1]], [x0, C[0], C[1]]]; quad(...p, black); quad(p[3], p[2], p[1], p[0], black);
     }
     return { kind: MATTE, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
   }
