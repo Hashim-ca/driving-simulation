@@ -60,6 +60,9 @@ const ONEWAY = [
   ['Freelon St', -262, -132, -131, -125, 1, 0],
   ['South Park, north side', 70, 210, -178, -170, -1, 0],
   ['South Park, south side', 70, 210, -146, -138, 1, 0],
+  ['3rd St', -11, 11, -290, 305, 0, -1],
+  ['4th St', -291, -263, -290, 118, 0, 1], // between Townsend and King it is open both ways
+  ['Bryant St', -340, 262, -264, -246, 1, 0],
 ];
 
 function check(r, found) {
@@ -69,6 +72,9 @@ function check(r, found) {
   let red = 0,
     track = 0,
     lost = 0;
+  for (const q of r.steps)
+    if (q.turn === 'U' && !q.first && !r.chain[0].rim && /^(3rd|4th|Bryant) /.test(q.name))
+      note('the wrong way', 'turns round on ' + q.name);
   for (let s = 0, i = 0; s < r.len; s += 2) {
     while (i + 2 < P.length && r.s[i + 1] < s) i++;
     const l = r.s[i + 1] - r.s[i] || 1,
@@ -87,19 +93,21 @@ function check(r, found) {
       note('on the tracks', here);
       track = -1e9;
     }
-    if (r.chain.some(w => w.against)) continue; // the edge of the map, where one can only turn round
     const lane = beside(open, x, z, yaw, 1.2) || onAlley(x, z, yaw);
     lost = lane ? 0 : lost + 2;
     if (lost > 34 && !crossing(x, z) && !r.steps.some(q => q.turn === 'U' && abs(q.at - s) < 60)) {
       note('beside every lane', here);
       lost = -1e9;
     }
+    const behind = r.chain[0].rim && s < 60; // the car stands behind the last junction, before the wall at the end of the map: there it can only turn round
+    if (behind) continue;
     for (const [n, x0, x1, z0, z1, dx, dz] of ONEWAY)
       if (x > x0 && x < x1 && z > z0 && z < z1 && -sin(yaw) * dx - cos(yaw) * dz < -0.5) note('the wrong way', `${n} ${here}`);
   }
 }
 // turns: each one is a movement the traffic makes, or an arrow painted on the road, or belongs to an alley; none against a sign
 const lefts = d.arr.filter(a => !a[0]).map(a => [a[1] / 100, a[2] / 100, a[3]]),
+  rights = d.arr.filter(a => a[0]).map(a => [a[1] / 100, a[2] / 100, a[3]]),
   signs = d.signs.map(q => [d.sgn[q[0]], q[1] / 100, q[2] / 100, q[3]]);
 const moves = links.flatMap(k =>
   k.mv.filter(m => !m.only && !m.to.bus).map(m => ({ turn: m.turn, a: k.at(k.len, [0, 0, 0]), b: m.to.at(0, [0, 0, 0]) })),
@@ -114,8 +122,8 @@ function turns(found) {
         here = `${w.name} ${e.turn} ${e.to.name} at ${a[0].toFixed(0)},${a[1].toFixed(0)}`,
         made = moves.some(m => m.turn === e.turn && hypot(m.a[0] - a[0], m.a[1] - a[1]) < 2 && hypot(m.b[0] - b[0], m.b[1] - b[1]) < 2);
       const paint =
-        e.turn === 'L' &&
-        lefts.some(q => {
+        e.turn !== 'S' &&
+        (e.turn === 'L' ? lefts : rights).some(q => {
           const ahead = (a[0] - q[0]) * -sin(a[2]) + (a[1] - q[1]) * -cos(a[2]),
             side = (a[0] - q[0]) * cos(a[2]) - (a[1] - q[1]) * sin(a[2]);
           return ahead > -14 && ahead < 80 && abs(side) < 14 && abs(wrap(q[2] - a[2])) < 0.8;
@@ -149,7 +157,7 @@ const start = () => {
     if (w.bus || w.len < 20) continue;
     const s = 4 + rnd() * (w.len - 8),
       p = w.path.at(s, [0, 0, 0]);
-    if (w.rim && w.len - s < 30) continue;
+
     return { x: p[0], z: p[1], yaw: p[2] + (rnd() < 0.15 ? PI : 0) };
   }
 };
@@ -193,7 +201,8 @@ const start = () => {
     // the words: what is said has to be what the line does
     for (const q of r.steps) {
       if (q.turn !== 'L' && q.turn !== 'R') continue;
-      if (q.first) continue;
+      if (q.first || r.steps.some(o => o.turn === 'U' && q.at - o.at >= 0 && q.at - o.at < 12)) continue; // just turned round: the line before points the other way
+
       const at = (s, o = []) => {
           let i = 0;
           while (i + 2 < r.pts.length && r.s[i + 1] < s) i++;
@@ -204,7 +213,9 @@ const start = () => {
         b = at(min(q.at + 26, e ? max(q.at + 12, e.at - 1) : r.len)),
         t = wrap(b - a);
       if (abs(t) > 0.5 && t > 0 !== (q.turn === 'L'))
-        words.push(`${Route.say(q)} but the line turns ${t.toFixed(1)} at ${q.at.toFixed(0)} of ${r.len.toFixed(0)}`);
+        words.push(
+          `from ${from.x.toFixed(0)},${from.z.toFixed(0)},${from.yaw.toFixed(1)} to ${place.name}: ${Route.say(q)} but the line turns ${t.toFixed(1)} at ${q.at.toFixed(0)} of ${r.len.toFixed(0)}`,
+        );
       if (!q.name) words.push('a turn into a street without a name');
       if (q.lanes && !q.lanes.some(l => l.ok)) words.push('no lane is right for ' + Route.say(q));
     }
@@ -221,6 +232,32 @@ const start = () => {
   ok('turning round on the way only where a street ends', again < n * 0.12, again + ' trips');
   ok('words fit the turns', !words.length, words.length ? words.length + ': ' + some(words) : '');
   console.log(`     ${(ms / n).toFixed(2)} ms a trip, ${worst.toFixed(1)} at worst`);
+}
+{
+  // the ends of the map: from every lane that leads to a last junction, late in the block, where a guide is tempted to say "turn round"
+  const found = {},
+    none = [];
+  let n = 0;
+  for (const w of net.ways) {
+    if (w.bus || w.alley || w.len < 30) continue;
+    for (const left of [10, 16, 24, 32, 45, 60]) {
+      if (left > w.len - 2) continue;
+      const p = w.path.at(w.len - left, [0, 0, 0]);
+      for (let k = 0; k < 6; k++) {
+        const place = any(list),
+          r = Route.find(net, { x: p[0], z: p[1], yaw: p[2] }, Route.goal(net, place));
+        n++;
+        if (r) check(r, found);
+        else none.push(`${p[0].toFixed(0)},${p[1].toFixed(0)} to ${place.name}`);
+      }
+    }
+  }
+  const all = Object.entries(found).map(([k, v]) => `${v.length} ${k}: ${some(v)}`);
+  ok(
+    `${n} trips from the last metres before a junction`,
+    !all.length && !none.length,
+    all.concat(none.length ? `${none.length} without a way: ${some(none)}` : []).join('; '),
+  );
 }
 {
   // the search finds the quickest one: the same without looking ahead takes just as long

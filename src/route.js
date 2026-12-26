@@ -6,14 +6,19 @@
 //   Route.follow(route, { x, z, yaw })      how far along the car is; off: it has left the route
 //
 // Roads are the lanes the traffic drives on (Sim.links), without the bus lanes, the tracks and the bicycle lanes, plus the alleys, where no traffic drives in the game.
-// Turns are those the traffic makes, plus the left turns that are painted on the road (arrows in the map) and that traffic here leaves out, minus those a sign forbids.
+// Turns are those the traffic makes, plus those that are painted on the road (arrows in the map) and that traffic here leaves out, minus those a sign forbids.
+// On 3rd the right turns have a lane of their own beyond the bus lane: one crosses that quickly, and never drives along it.
+// Nobody is told to turn round on a one-way street. The one exception stands behind the last junction, with nothing but the wall at the end of the map ahead. King St and the bridge ramp end at the wall too, and lead
+// nowhere else: who is on them goes to the end and turns round there.
 const Route = {};
 if (typeof window !== 'undefined') window.Route = Route;
 {
   const { abs, atan2, cos, hypot, max, min, sin, round } = Math;
   const wrap = a => atan2(sin(a), cos(a));
   const RIM = 9; // metres the car keeps from the wall at the end of the map
-  const CHANGE = 30; // metres a change of lane takes
+  const CHANGE = 30, // metres a change of lane takes
+    SHORT = 14; // and when there is little room left
+  const ONEWAY = /^(3rd|4th|Bryant) /; // nobody turns round there
   const ALLEY = 5.2,
     TOP = 13.4; // metres a second: in an alley, and the fastest anybody gets anywhere
   const WAIT = { S: 8, R: 9, L: 14 }; // seconds lost at a junction with lights, on average
@@ -202,6 +207,10 @@ if (typeof window !== 'undefined') window.Route = Route;
       if (T.length && !forbidden(w, 'L')) w.exits.push({ at: w.len, to: T[0].o, in: 0, turn: 'L', pts: curve(a, T[0].b), time: WAIT.L });
     }
 
+    pockets(
+      of,
+      (d.arr || []).filter(a => a[0]).map(a => ({ x: d2(a[1]), z: d2(a[2]) })),
+    );
     alleys(Path, d, play, add);
     yield* joints(ways, Sim.rails || []);
     const net = { ways, play, Path };
@@ -213,6 +222,38 @@ if (typeof window !== 'undefined') window.Route = Route;
     }
     return net;
   };
+
+  // Right turns from a lane of their own beyond the bus lane, where right arrows are painted (3rd at Brannan and at Bryant): early, with an easy curve, or late and dearer
+  function pockets(of, arrows) {
+    for (const w of of.values()) {
+      const bus = w.sides.find(o => o.right && o.to.bus);
+      if (w.bus || w.rim || !bus) continue;
+      const turn = bus.to.exits.find(e => e.turn === 'R');
+      if (!turn) continue;
+      const end = w.path.at(w.len, [0, 0, 0]),
+        off = a => (a.x - end[0]) * cos(end[2]) - (a.z - end[1]) * sin(end[2]),
+        ahead = a => (a.x - end[0]) * -sin(end[2]) + (a.z - end[1]) * -cos(end[2]),
+        arrow = arrows.find(a => off(a) > 4.5 && off(a) < 14 && ahead(a) > -40 && ahead(a) < 12);
+      if (!arrow) continue;
+      const side = off(arrow),
+        stop = [end[0] + cos(end[2]) * side, end[1] - sin(end[2]) * side, end[2]];
+      for (const [from, over, more] of [
+        [54, 30, 0],
+        [29, 17, 9],
+      ]) {
+        if (w.len < from + 4) continue;
+        const pts = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10,
+            p = w.path.at(w.len - from + over * t, [0, 0, 0]),
+            q = side * t * t * (3 - 2 * t);
+          pts.push([p[0] + cos(end[2]) * q, p[1] - sin(end[2]) * q]);
+        }
+        pts.push(...curve(stop, turn.to.path.at(0, [0, 0, 0])));
+        w.exits.push({ at: w.len - from, to: turn.to, in: 0, turn: 'R', pts, time: WAIT.R + more, lead: from, pocket: true });
+      }
+    }
+  }
 
   // Lanes side by side: for each lane its neighbours the same way, how far along they lie beside it (a to b), and which side
   function* beside(lanes) {
@@ -377,7 +418,7 @@ if (typeof window !== 'undefined') window.Route = Route;
     const L = [],
       { x, z, nx = 0, nz = 0, street = '' } = place;
     for (const w of net.ways) {
-      if (w.bus) continue;
+      if (w.bus || /^Sterling/.test(w.name)) continue; // the ramp to the bridge is no place to stop
       const reach = 105;
       if (x < w.box[0] - reach || x > w.box[1] + reach || z < w.box[2] - reach || z > w.box[3] + reach) continue;
       const lo = min(4, w.len / 2),
@@ -478,6 +519,24 @@ if (typeof window !== 'undefined') window.Route = Route;
     }
     return L.sort((a, b) => a.q - b.q)[0];
   };
+  // Too near the lights to change lanes any more: the turns of the lanes beside this one, across them once they are clear. A last resort too
+  const late = w => {
+    if (w.late) return w.late;
+    w.late = [];
+    if (w.rim || w.against) return w.late;
+    const row = [w];
+    for (let i = 0; i < row.length; i++)
+      for (const o of row[i].sides) if (!o.to.bus && o.b > row[i].len - 12 && !row.includes(o.to)) row.push(o.to);
+    const end = w.path.at(w.len, [0, 0, 0]),
+      own = new Set(w.exits.filter(e => e.at > w.len - 1).map(e => e.to));
+    for (const o of row)
+      for (const e of o.exits) {
+        if (e.turn === 'S' || !(e.pocket || e.at > o.len - 1) || own.has(e.to)) continue;
+        own.add(e.to);
+        w.late.push({ at: w.len, to: e.to, in: e.in, turn: e.turn, pts: curve(end, e.to.path.at(e.in, [0, 0, 0])), time: WAIT[e.turn] });
+      }
+    return w.late;
+  };
   // The street ends at the edge of the map and there is no lane back: the only way out is to turn round and go back to the last junction
   const back = (net, w) => {
     if (w.back !== undefined) return w.back;
@@ -543,19 +602,25 @@ if (typeof window !== 'undefined') window.Route = Route;
           heap.push({ f: t, t, goal: g, from: c });
         }
       for (const e of c.w.exits) if (e.at >= c.s - 0.5) go(e.to, e.in, c.t + max(0, e.at - c.s) / c.w.speed + e.time, c, { exit: e });
-      const over = c.s + CHANGE;
-      if (over < c.w.len)
+      for (const [length, more] of [
+        [CHANGE, 3],
+        [SHORT, 12],
+      ]) {
+        const over = c.s + length;
+        if (over >= c.w.len) continue;
         for (const o of c.w.sides) {
           if (o.to.bus || over < o.a || over > o.b) continue;
           c.w.path.at(over, tmp);
           const u = o.to.path.near(tmp[0], tmp[1])[1];
-          if (u < o.to.len - 2) go(o.to, u, c.t + CHANGE / c.w.speed + 3, c, { change: o });
+          if (u < o.to.len - 2) go(o.to, u, c.t + length / c.w.speed + more, c, { change: o, length });
         }
+      }
       if (!round_) continue;
+      for (const e of late(c.w)) go(e.to, e.in, c.t + (c.w.len - c.s) / c.w.speed + e.time + ROUND, c, { exit: e });
       const s = min(c.w.len, c.s + 12),
-        o = other(net, c.w, s);
+        o = ONEWAY.test(c.w.name) ? null : other(net, c.w, s);
       if (o) go(o.o, o.u, c.t + ROUND, c, { round: s });
-      else if (c.w.rim) {
+      else if (c.w.rim && (!c.from || !ONEWAY.test(c.w.name))) {
         const b = back(net, c.w);
         go(b, max(0, b.len - s), c.t + ROUND * 2, c, { round: s });
       }
@@ -605,11 +670,11 @@ if (typeof window !== 'undefined') window.Route = Route;
         const e = v.exit;
         along(w, c.s, max(c.s, e.at));
         const quiet = e.turn === 'S' || (w.name === e.to.name && w.alley);
-        if (!quiet) steps.push({ turn: e.turn, at: len, till: len, name: e.to.name, lanes: lanes(w, e), way: w });
+        if (!quiet) steps.push({ turn: e.turn, at: len + (e.lead || 0), till: len, name: e.to.name, lanes: lanes(w, e), way: w });
         for (const p of e.pts) put(p[0], p[1], 5);
         if (!quiet) {
           const q = steps[steps.length - 1];
-          q.till += (len - q.at) * 0.6;
+          q.till = q.at + (len - q.at) * 0.6;
         } // said until the car is well round the corner
         time += e.time;
         T[T.length - 1] = time;
@@ -619,8 +684,8 @@ if (typeof window !== 'undefined') window.Route = Route;
         for (let k = 0; k <= 10; k++) {
           const t = k / 10,
             q = t * t * (3 - 2 * t);
-          w.path.at(c.s + CHANGE * t, tmp);
-          const s = next.s - CHANGE * (1 - t),
+          w.path.at(c.s + v.length * t, tmp);
+          const s = next.s - v.length * (1 - t),
             b = o.path.at(max(0, s), [0, 0, 0]);
           put(tmp[0] + (b[0] - tmp[0]) * q, tmp[1] + (b[1] - tmp[1]) * q, w.speed);
         }
@@ -643,7 +708,7 @@ if (typeof window !== 'undefined') window.Route = Route;
     if (w.alley || !w.sides.length) return null;
     const row = [w],
       seen = new Set(row),
-      last = exit.at > w.len - 12,
+      last = exit.pocket || exit.at > w.len - 12,
       at = last ? w.len : exit.at; // last: at the lights; else into an alley on the way there
     for (let i = 0; i < row.length; i++)
       for (const o of row[i].sides)
@@ -658,11 +723,13 @@ if (typeof window !== 'undefined') window.Route = Route;
       off.set(o, (tmp[0] - e[0]) * cos(e[2]) - (tmp[1] - e[1]) * sin(e[2]));
     }
     row.sort((a, b) => off.get(a) - off.get(b));
-    return row.map(o => {
-      const X = last ? o.exits.filter(q => q.at > o.len - 1) : o === w ? [exit] : [],
+    const signs = row.map(o => {
+      const X = last ? o.exits.filter(q => q.at > o.len - 1 && !q.pocket) : o === w ? [exit] : [],
         may = t => X.some(q => q.turn === t);
       return { L: may('L'), S: !last || may('S'), R: may('R'), ok: may(exit.turn) };
     });
+    if (last && row.some(o => o.exits.some(q => q.pocket))) signs.push({ L: false, S: false, R: true, ok: exit.turn === 'R' }); // the lane of its own, right of the bus lane
+    return signs;
   }
 
   // ---------- on the way

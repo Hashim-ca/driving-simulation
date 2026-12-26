@@ -81,6 +81,7 @@ window.Nav = Nav;
       } catch {}
     },
   };
+  const WALK = 34; // metres from the lane to the door that are worth a word: more than across the pavement
   const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   const el = (tag, cls, html) => {
     const e = document.createElement(tag);
@@ -560,7 +561,7 @@ window.Nav = Nav;
       `<canvas class="land"></canvas><canvas class="top" tabindex="0" role="application" aria-label="Map. Drag to move, pinch to zoom, tap a place or hold a spot to go there"></canvas>
 <div class="side"><div class="bar"><label class="find">${icon('M10.500 4.500a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l4.500 4.500')}<input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Where to?" aria-label="Search for a place"><button class="wipe" aria-label="Clear" hidden>${icon('M7 7l10 10M17 7L7 17')}</button></label><button class="shut" aria-label="Close the map">${icon('M6 6l12 12M18 6L6 18')}</button></div>
 <div class="kinds" role="group" aria-label="Kinds of places"></div><div class="hits" role="listbox" aria-label="Places" hidden></div></div>
-<button class="here" aria-label="Back to the car">${icon('M12 4l6 15-6-3.500L6 19z')}</button><div class="card" hidden></div><small class="thanks">© OpenStreetMap contributors</small>`,
+<button class="here" aria-label="Back to the car">${icon('M12 4l6 15-6-3.500L6 19z')}</button><div class="card" hidden></div><small class="thanks"><span class="north" role="img" aria-label="The arrow points north">N${icon('M12 21V4M6.500 9.500L12 4l5.500 5.500', 24, 2.6)}</span>© OpenStreetMap contributors</small>`,
     );
     box.id = 'atlas';
     box.setAttribute('role', 'dialog');
@@ -638,7 +639,9 @@ window.Nav = Nav;
       const tall = H > W,
         long = play[1] - play[0] + 60,
         wide_ = play[3] - play[2] + 60;
-      B = tall ? -PI / 2 : 0;
+      B = tall ? -PI / 2 : 0; // the streets here run aslant to the compass: north lies between the bay and Market Street
+      $('.north svg').style.transform = `rotate(${tall ? -45 : 45}deg)`;
+
       K0 = min((tall ? H : W) / long, (tall ? W : H) / wide_); // the whole map
       top.width = W * dpr;
       top.height = H * dpr;
@@ -676,7 +679,7 @@ window.Nav = Nav;
       if (lids && room) return lids;
       const o = box.getBoundingClientRect();
       lids = [];
-      for (const e of [$('.find'), $('.shut'), ...kinds.children, hits, card, here]) {
+      for (const e of [$('.find'), $('.shut'), ...kinds.children, hits, card, here, $('.thanks')]) {
         if (e.hidden || !e.offsetHeight) continue;
         const q = e.getBoundingClientRect();
         lids.push([q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]);
@@ -859,6 +862,7 @@ window.Nav = Nav;
           }
       };
       const right = max(tx(play[0], play[2]), tx(play[1], play[3])) * k - 110;
+      const leftmost = min(tx(play[0], play[2]), tx(play[1], play[3])) * k;
       const pin = (p, size, text) => {
         // a place with its name to the right, left, below or above of it; the name is left out where there is no room
         const x = tx(p.x, p.z) * k,
@@ -875,9 +879,9 @@ window.Nav = Nav;
               ['d', [x - w / 2, z + r + 1, x + w / 2, z + r + 17]],
               ['u', [x - w / 2, z - r - 17, x + w / 2, z - r - 1]],
             ];
-          if (x > right) [S_[0], S_[1]] = [S_[1], S_[0]];
-          /* names at the edge of the map run inwards */ for (const [s, q] of S_)
-            if (!hit(q) && !onWay(q)) {
+          if (x > right) [S_[0], S_[1]] = [S_[1], S_[0]]; // names at the edge of the map run inwards, and none runs far out of it
+          for (const [s, q] of S_)
+            if (q[2] < right + 165 && q[0] > leftmost - 55 && !hit(q) && !onWay(q)) {
               at = s;
               take(q);
               break;
@@ -1542,7 +1546,7 @@ window.Nav = Nav;
       drawCard();
       wake();
       if (p && move) see([[p.x, p.z]], max(V.k, 2));
-      if (p && shownWay && move) see(shownWay.pts, 3);
+      if (p && shownWay && move) see([...shownWay.pts, [p.x, p.z]], 3);
     }
     function frameOf(pts, most, below = 0) {
       // the view in which all these points lie in the free part of the screen: [x, z, k]
@@ -1608,7 +1612,7 @@ window.Nav = Nav;
       note.textContent =
         !guided && first.first && first.turn === 'U'
           ? 'You face the wrong way: turn round first.'
-          : last_.walk > 34
+          : last_.walk > WALK
             ? `The last ${Route.far(last_.walk)} are on foot.`
             : `Stop on the ${last_.right ? 'right' : 'left'} side of ${short(last_.name)}.`;
       const b = el('button', guided ? 'go end' : 'go');
@@ -1686,6 +1690,7 @@ window.Nav = Nav;
         const [p, d] = b.far,
           r = way(p);
         d.innerHTML = r ? `${Route.mins(r.time)}<i>${Route.far(r.len)}</i>` : '';
+        if (r && r.goal.q > WALK) b.querySelector('.t i').textContent = `${p.addr} · last ${Route.far(r.goal.q)} on foot`; // said before anybody chooses it
         await new Promise(q => setTimeout(q));
       }
     }
@@ -1746,7 +1751,13 @@ window.Nav = Nav;
       shownWay = null;
       showList();
     });
-    find.addEventListener('input', showList);
+    find.addEventListener('input', () => {
+      if (find.value.trim() && group) { // whoever types looks everywhere
+        group = '';
+        for (const o of kinds.children) o.setAttribute('aria-pressed', 'false');
+      }
+      showList();
+    });
     find.addEventListener('blur', () => scrollTo(0, 0));
     wipe.onclick = () => {
       find.value = '';
@@ -2021,10 +2032,11 @@ window.Nav = Nav;
 #atlas svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;display:block;flex:none}
 #atlas .side,#atlas .card,#atlas .here,#atlas .thanks{opacity:var(--in)}
 #atlas .side{position:absolute;left:var(--l);right:var(--r);top:var(--t);display:flex;flex-direction:column;pointer-events:none}#atlas .side>*{pointer-events:auto}
-#atlas .bar{display:flex;gap:8px}#atlas .find{flex:1;min-width:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 4px 0 15px;border-radius:24px;background:#12171af2;box-shadow:0 2px 14px #0005}
+#atlas .bar,#atlas .kinds{flex:none}#atlas .bar{display:flex;gap:8px}#atlas .find{flex:1;min-width:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 4px 0 15px;border-radius:24px;background:#12171af2;box-shadow:0 2px 14px #0005}
 #atlas input{flex:1;min-width:0;height:48px;border:0;padding:0;background:none;color:#fff;font:500 18px/1 Barlow,system-ui,sans-serif;outline:none;-webkit-user-select:text;user-select:text;touch-action:manipulation}#atlas input::placeholder{color:#c3ccd2;opacity:1}#atlas .find:focus-within{box-shadow:0 0 0 2px #fff,0 2px 14px #0005}
 #atlas .wipe{width:44px;height:44px;display:grid;place-items:center}#atlas .wipe[hidden]{display:none}#atlas .wipe svg{width:18px;height:18px}
 #atlas .shut,#atlas .here{width:48px;height:48px;border-radius:24px;background:#12171af2;display:grid;place-items:center;box-shadow:0 2px 14px #0005;flex:none}#atlas .shut:active,#atlas .here:active{background:#fff;color:${INK}}
+#atlas .north{display:inline-flex;align-items:center;gap:2px;margin-right:9px;font-weight:600;font-size:13px;vertical-align:-2px}#atlas .north svg{width:15px;height:15px}
 #atlas .kinds{display:flex;gap:7px;overflow-x:auto;margin:0 calc(-1*var(--r)) 0 calc(-1*var(--l));padding:4px var(--r) 4px var(--l);touch-action:pan-x;scrollbar-width:none}#atlas .kinds::-webkit-scrollbar{display:none}
 #atlas .kinds button{position:relative;height:44px;padding:0 14px 0 9px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px;white-space:nowrap;flex:none;isolation:isolate;touch-action:pan-x}#atlas .kinds button::before{content:"";position:absolute;z-index:-1;inset:4px 0;border-radius:18px;background:#12171af2;box-shadow:0 1px 8px #0004}#atlas .kinds svg{width:20px;height:20px}
 #atlas .kinds [aria-pressed=true]{color:${INK}}#atlas .kinds [aria-pressed=true]::before{background:${PAPER}}#atlas .kinds [aria-pressed=true] span{color:${INK}!important}
