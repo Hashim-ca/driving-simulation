@@ -58,12 +58,12 @@ void main() {
   // where the wind touches the water and where it does not: broad patches, and lanes drawn out along the tide, which runs past the piers (z). Smooth lanes show the pale low sky, ruffled ones darken
   float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0;
   float lane = texture2D(uWave, vec2(p.x * .0062 + p.y * .0009, p.y * .0006) + uT * vec2(.0009, .0005)).a - .5;
-  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .12, 1.6);
+  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .20, 1.6);
   // wavelets of a short stretch of water under a light wind: some 3 m from crest to crest and a hand high, most of the slope in ripples under a metre. Three sheets that turn against each other
   vec2 s = vec2(0.0); float v = 0.0;
   layer(rot(p, vec2(1.0, 0.0)) / 31.0 + uT * vec2(.056, .052), vec2(1.0, 0.0), .30, s, v);
   layer(rot(p, vec2(.857, .515)) / 11.0 + uT * vec2(.117, .069), vec2(.857, .515), .66, s, v);
-  layer(rot(p, vec2(.788, -.616)) / 3.7 + uT * vec2(.176, .235), vec2(.788, -.616), .88, s, v);
+  layer(rot(p, vec2(.788, -.616)) / 2.9 + uT * vec2(.225, .300), vec2(.788, -.616), .95, s, v);
   s *= amp; v = v * amp * amp * .5 + .0018;                                  // per-axis slope variance not resolved by the normal
   // far away the eye meets the wave faces that lean toward it
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
@@ -331,7 +331,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });
-    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.080, .120, .102]); /* silt: grey-green */ wm.setParameter('uChop', .27); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
+    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.070, .106, .090]); /* silt: grey-green */ wm.setParameter('uChop', .27); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
     const mesh = (B, m, name, bucket) => { const g = new pc.Mesh(dev), n = B.p.length / 3; g.setPositions(B.p.view); if (B.n.length) g.setNormals(B.n.view); if (B.t.length) g.setUvs(0, B.t.view); if (B.c.length) g.setColors32(B.c.view); g.setIndices(n > 65535 ? new Uint32Array(B.i) : new Uint16Array(B.i)); g.update(pc.PRIMITIVE_TRIANGLES); const mi = new pc.MeshInstance(g, m); if (bucket !== undefined) mi.drawBucket = bucket; const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); root.addChild(e); stats.tris += B.i.length / 3; stats.draws++; stats[name] = B.i.length / 3; return mi; };
     // beyond the far plane the engine would cull these, so test only the direction
     const f0 = new pc.Vec3(), facing = (cx, cz, r) => camera => { const n = camera._node || camera.node; if (!n) return true; const p = n.getPosition(), f = n.forward, dx = cx - p.x, dz = cz - p.z; return dx * f.x + dz * f.z > -r; };

@@ -338,7 +338,7 @@ def fabric(S,o,c):
     if k=='denim':tw=vnoise(np.c_[P[:,0]*1.,P[:,1]*.18,P[:,2]],900);lum+=.13*tw+.05*fine
     elif k=='knit':lum+=.06*np.sin(P[:,1]*2*math.pi/.0085)+.06*vnoise(P,300)
     elif k=='fleece':lum+=.08*vnoise(P,210)+.07*vnoise(P,480)
-    elif k=='wool':lum+=.10*vnoise(P,330)+.05*big;C=C*(1-.18*(vnoise(P+5,430)>.5)[:,None])
+    elif k=='wool':lum+=.05*vnoise(P,330)+.05*big;C=C*(1-.08*(vnoise(P+5,430)>.5)[:,None])
     elif k=='heather':lum+=.13*vnoise(P*np.array([1,.35,1]),420)
     elif k=='nylon':lum+=.02*big
     elif k=='leather':lum+=.05*vnoise(P,240)+.06*big

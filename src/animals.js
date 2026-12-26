@@ -123,6 +123,24 @@ const Animals = {}; window.Animals = Animals;
   // no building between two points at the heights flown
   const clear = (p) => { const b = { path: p }; for (let q = .04; q < 1; q += .08) { curve(b, q); if (roof(b.x, b.z) + .8 > b.y && !(q > .85)) return false; } return true; };
 
+  // ---------- birds and people keep apart
+  const nobody = (x, z, r) => !Sim.peds.some(q => q.on && Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r);
+  // how much higher than its path a bird flies here, so that it passes three metres above everybody within four; eased, so that it climbs over and does not jump. k: 0 while it leaves or reaches the ground
+  function over(b, dt, k = 1) {
+    let up = 0;
+    for (const q of Sim.peds) {
+      if (!q.on || Math.abs(q.x - b.x) > 5 || Math.abs(q.z - b.z) > 5) continue;
+      up = Math.max(up, (City.ground(q.x, q.z) + 3.1 - b.y) * (1 - ease(clamp((Math.hypot(q.x - b.x, q.z - b.z) - 3.6) / 1.4, 0, 1))));
+    }
+    b.lift = mix(b.lift || 0, up * k, Math.min(1, dt * 5)); return b.lift;
+  }
+  // the way that leads away from everybody near by, the one who startled it first of all
+  function awayFrom(x, z, from) {
+    const l = Math.hypot(x - from.x, z - from.z) || 1; let ax = (x - from.x) / l, az = (z - from.z) / l;
+    for (const q of Sim.peds) if (q.on) { const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d < 7 && d > .01) { ax += dx / d * (7 - d) / 3; az += dz / d * (7 - d) / 3; } }
+    const k = Math.hypot(ax, az) || 1; return [ax / k, az / k];
+  }
+
   // ---------- pigeons
   const flocks = [];
   const FED = /spilt|bulk|kitchen|bakery|pause/;
@@ -130,10 +148,10 @@ const Animals = {}; window.Animals = Animals;
     const fed = (window.Clutter && Clutter.spots || []).filter(s => FED.test(s[4]) && Math.abs(s[0] - P.x) < far && Math.abs(s[1] - P.z) < far);
     for (let t = 0; t < 40; t++) {
       let x, z; if (t < 6 && fed.length) { const s = fed[Math.floor(rnd() * fed.length)], o = rng(1.3, 2.2); x = s[0] + s[2] * o; z = s[1] + s[3] * o; } else if (rnd() < .3 && Math.hypot(P.x - 150, P.z + 160) < 120) { x = rng(60, 240); z = rng(-178, -146); } else { const a = rnd() * TAU, r = rng(near, far); x = P.x + Math.cos(a) * r; z = P.z + Math.sin(a) * r; }
-      const r = Math.hypot(x - P.x, z - P.z); if (r < near || r > far + 25 || !standable(x, z, .9) || !standable(x + 1, z, .3) || !standable(x - 1, z, .3)) continue; if (hidden && r < 45 && seen(x, z, 2)) continue; if (flocks.some(o => o !== f && Math.hypot(o.x - x, o.z - z) < 14)) continue; return { x, z };
+      const r = Math.hypot(x - P.x, z - P.z); if (r < near || r > far + 25 || !standable(x, z, .9) || !standable(x + 1, z, .3) || !standable(x - 1, z, .3) || !nobody(x, z, 4)) continue; if (hidden && r < 45 && seen(x, z, 2)) continue; if (flocks.some(o => o !== f && Math.hypot(o.x - x, o.z - z) < 14)) continue; return { x, z };
     } return null;
   }
-  const flockSeat = (f, i) => { for (let t = 0; t < 12; t++) { const a = rnd() * TAU, r = .35 + Math.sqrt(rnd()) * 1.7, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (standable(x, z, .25)) return [x, City.ground(x, z), z]; } return [f.x, City.ground(f.x, f.z), f.z]; };
+  const flockSeat = (f, i) => { for (let t = 0; t < 12; t++) { const a = rnd() * TAU, r = .35 + Math.sqrt(rnd()) * 1.7, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (standable(x, z, .25) && (t > 8 || nobody(x, z, 2.5))) return [x, City.ground(x, z), z]; } return [f.x, City.ground(f.x, f.z), f.z]; };
   function ledgeNear(x, z, r0, r1) { const L = ledges.filter(l => { const r = Math.hypot(l.x - x, l.z - z); return r > r0 && r < r1; }); return L.length ? L[Math.floor(rnd() * L.length)] : null; }
   function settle(f, s) { f.x = s.x; f.z = s.z; f.ledge = null; f.up = false; for (const b of f.b) { [b.x, b.y, b.z] = flockSeat(f); b.yaw = rnd() * TAU; b.st = 'idle'; b.t = rng(.1, 1.5); } }
   function flush(f, P, from) {
@@ -144,8 +162,8 @@ const Animals = {}; window.Animals = Animals;
     if (!to) { ledge = ledgeNear(f.x, f.z, 0, 45); to = ledge || { x: f.x, z: f.z }; }
     const ox = f.x, oz = f.z; f.x = to.x; f.z = to.z; f.ledge = ledge; const m = f.b.length;
     f.b.forEach((b, i) => {
-      const e = ledge ? [ledge.x + ledge.tx * (i - m / 2) * Math.min(.3, (ledge.len - 1) / m), ledge.y, ledge.z + ledge.tz * (i - m / 2) * Math.min(.3, (ledge.len - 1) / m)] : flockSeat(f), D = Math.hypot(e[0] - b.x, e[2] - b.z), H = 6 + D * .16 + rng(-1, 1.5), ax = b.x - from.x, az = b.z - from.z, al = Math.hypot(ax, az) || 1, s = rng(.8, 1.2) * 3;
-      b.path = [b.x, b.y, b.z, b.x + ax / al * s + (e[0] - b.x) * .18, b.y + H * 1.2, b.z + az / al * s + (e[2] - b.z) * .18, e[0] - (e[0] - ox) * .25 + rng(-1.5, 1.5), e[1] + H * .9, e[2] - (e[2] - oz) * .25 + rng(-1.5, 1.5), ...e]; b.st = 'wait'; b.t = .05 + Math.hypot(b.x - from.x, b.z - from.z) * .035 + rnd() * .22; b.T = (D + H * 1.6) / 9.5 + 1; b.q = 0; b.yaw0 = ledge ? ledge.yaw + rng(-.4, .4) : rnd() * TAU;
+      const e = ledge ? [ledge.x + ledge.tx * (i - m / 2) * Math.min(.3, (ledge.len - 1) / m), ledge.y, ledge.z + ledge.tz * (i - m / 2) * Math.min(.3, (ledge.len - 1) / m)] : flockSeat(f), D = Math.hypot(e[0] - b.x, e[2] - b.z), H = 6 + D * .16 + rng(-1, 1.5), [ax, az] = awayFrom(b.x, b.z, from), s = rng(.8, 1.2) * 4;
+      b.path = [b.x, b.y, b.z, b.x + ax * s + (e[0] - b.x) * .10, b.y + H * 1.2, b.z + az * s + (e[2] - b.z) * .10, e[0] - (e[0] - ox) * .25 + rng(-1.5, 1.5), e[1] + H * .9, e[2] - (e[2] - oz) * .25 + rng(-1.5, 1.5), ...e]; b.st = 'wait'; b.t = .05 + Math.hypot(b.x - from.x, b.z - from.z) * .035 + rnd() * .22; b.T = (D + H * 1.6) / 9.5 + 1; b.q = 0; b.yaw0 = ledge ? ledge.yaw + rng(-.4, .4) : rnd() * TAU;
     });
   }
   function pigeons(dt, P, state) {
@@ -153,7 +171,7 @@ const Animals = {}; window.Animals = Animals;
     for (const f of flocks) {
       const r = Math.hypot(f.x - P.x, f.z - P.z); if (r > 105 || (r > 60 && !seen(f.x, f.z, 4))) { const s = flockSpot(f, P, 22, 70, true); if (s) settle(f, s); else if (r > 130) continue; }
       if (!f.up && !f.ledge) { // the car, a walker or a dog too close
-        if (r < 3.2 + vs * .85) flush(f, P, P); else if (boom.r && Math.hypot(f.x - boom.x, f.z - boom.z) < boom.r) flush(f, P, boom); else for (const q of Sim.peds) if (q.on && Math.abs(q.x - f.x) < 3 && Math.abs(q.z - f.z) < 3) { for (const b of f.b) { const e = Math.hypot(b.x - q.x, b.z - q.z); if (e < .62 && b.st !== 'wait') { flush(f, P, q); break; } if (e < 1.6 && b.st !== 'fly' && b.st !== 'wait') { b.st = 'walk'; b.t = .8; b.gx = b.x + (b.x - q.x) / e * 1.5; b.gz = b.z + (b.z - q.z) / e * 1.5; b.v = .75; } } if (f.up) break; }
+        if (r < 3.2 + vs * .85) flush(f, P, P); else if (boom.r && Math.hypot(f.x - boom.x, f.z - boom.z) < boom.r) flush(f, P, boom); else for (const q of Sim.peds) if (q.on && Math.abs(q.x - f.x) < 4 && Math.abs(q.z - f.z) < 4) { for (const b of f.b) { const e = Math.hypot(b.x - q.x, b.z - q.z); if (e < 1.25 && b.st !== 'wait') { flush(f, P, q); break; } if (e < 2.3 && b.st !== 'fly' && b.st !== 'wait') { b.st = 'walk'; b.t = .8; b.gx = b.x + (b.x - q.x) / e * 1.5; b.gz = b.z + (b.z - q.z) / e * 1.5; b.v = .75; } } if (f.up) break; }
         if (!f.up) for (const g of dogs) if (g.vis && Math.hypot(g.x - f.x, g.z - f.z) < 2.6) { flush(f, P, g); break; }
       } else if (f.ledge && !f.up && (f.cool += dt) > f.stay) { f.stay = rng(18, 45); flush(f, P, { x: f.x, z: f.z }); }
       let flying = false;
@@ -161,7 +179,12 @@ const Animals = {}; window.Animals = Animals;
         if (b.st === 'wait') { flying = true; if ((b.t -= dt) < 0) { b.st = 'fly'; b.q = 0; b.phase = rnd(); } drawStand('pigeon', b, { look: 0, head: -.2 }); continue; }
         if (b.st === 'fly') {
           flying = true; const s = b.q, rate = (.55 + .9 * Math.sin(Math.PI * Math.min(1, s * 1.05 + .12))) / b.T; b.q += rate * dt; if (b.q >= 1) { b.st = 'idle'; b.t = rng(.3, 2); [b.x, b.y, b.z] = b.path.slice(9); b.roll = 0; b.yaw = b.ledge ? b.yaw0 : b.yaw; if (f.ledge) b.yaw = b.yaw0; drawStand('pigeon', b); continue; }
-          const v = curve(b, b.q); face(b, v, dt); const land = ease(clamp((b.q - .80) / .15, 0, 1)), up = 1 - ease(clamp(b.q / .25, 0, 1)); b.pitch = mix(clamp(b.climb * .55, -.3, .6), .75, Math.max(land, up * .7)); b.y += .10; // beats: about 8 a second leaving and landing, 6 in level flight, with short glides
+          const v = curve(b, b.q); face(b, v, dt); const land = ease(clamp((b.q - .80) / .15, 0, 1)), up = 1 - ease(clamp(b.q / .25, 0, 1)); b.pitch = mix(clamp(b.climb * .55, -.3, .6), .75, Math.max(land, up * .7)); b.y += .10 + over(b, dt, ease(clamp((b.q - .06) / .2, 0, 1)) * ease(clamp((1 - b.q) / .12, 0, 1)));
+          if (!f.ledge && b.q > .62 && b.q < .86 && !nobody(b.path[9], b.path[11], 2.6)) { // somebody has walked to where it wanted to come down: once more up and round to a free place
+            let e = null; for (let t = 0; t < 14 && !e; t++) { const a = rnd() * TAU, d = rng(5, 13), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (standable(x, z, .3) && nobody(x, z, 4)) e = [x, City.ground(x, z), z]; }
+            if (e) { const l = Math.hypot(...v) || 1, D = Math.hypot(e[0] - b.x, e[2] - b.z); b.path = [b.x, b.y - .10 - b.lift, b.z, b.x + v[0] / l * 5, b.y + 2.5, b.z + v[2] / l * 5, e[0] - v[0] / l * 2, e[1] + 6, e[2] - v[2] / l * 2, ...e]; b.T = (D + 9) / 8.5 + .8; b.q = 0; }
+          }
+          // beats: about 8 a second leaving and landing, 6 in level flight, with short glides
           b.phase += dt * (up > .2 || land > .2 ? 8.5 : 6.2); const gl = land < .1 && up < .1 && Math.sin(time * 1.7 + b.i * 1.3) > .55, w = b.phase * TAU, amp = gl ? 0 : mix(.75, 1.15, Math.max(up, land)); drawFly('pigeon', b, gl ? .30 : .18 + amp * Math.sin(w), gl ? -.10 : .55 * amp * Math.sin(w - 1.15) - .12, gl ? .1 : .30 * Math.max(0, -Math.cos(w - .6)) * amp); continue;
         }
         b.t -= dt; let o = { look: b.look || 0 };
@@ -179,7 +202,7 @@ const Animals = {}; window.Animals = Animals;
   const gulls = [];
   function perchFor(g, P, r0, r1, unseen) {
     const free = p => !p.by || p.by === g, ok = p => { const r = Math.hypot(p.x - P.x, p.z - P.z); return r > r0 && r < r1 && free(p) && !(unseen && r < 60 && seen(p.x, p.z, 1)); }, L = [];
-    for (const p of lamps) if (ok(p)) L.push(p); for (const p of piles) if (ok(p)) L.push(p, p); for (const l of ledges) if (ok(l)) L.push(l); for (const s of shore) { if (s.p === undefined) { const x = s.x - s.nx * .45, z = s.z - s.nz * .45; s.p = roof(x, z) < 1 ? { x, z, y: Math.max(City.ground(x, z), waterY + .3), yaw: Math.atan2(-s.nx, -s.nz) + rng(-1, 1), low: true } : null; } if (s.p && ok(s.p)) L.push(s.p); }
+    for (const p of lamps) if (ok(p)) L.push(p); for (const p of piles) if (ok(p)) L.push(p, p); for (const l of ledges) if (ok(l)) L.push(l); for (const s of shore) { if (s.p === undefined) { const x = s.x - s.nx * .45, z = s.z - s.nz * .45; s.p = roof(x, z) < 1 ? { x, z, y: Math.max(City.ground(x, z), waterY + .3), yaw: Math.atan2(-s.nx, -s.nz) + rng(-1, 1), low: true } : null; } if (s.p && ok(s.p) && nobody(s.p.x, s.p.z, 4)) L.push(s.p); }
     return L.length ? L[Math.floor(rnd() * L.length)] : null;
   }
   const sit = (g, p) => { if (g.p) g.p.by = null; g.p = p; p.by = g; g.st = 'perch'; g.x = p.x; g.y = p.y; g.z = p.z; g.yaw = p.yaw; g.roll = 0; g.t = rng(14, 50); g.look = 0; g.lt = rng(.5, 3); };
@@ -190,17 +213,17 @@ const Animals = {}; window.Animals = Animals;
       if (g.st === 'perch') {
         if (r > 105) { const p = perchFor(g, P, 22, 85, true); if (p) sit(g, p); else spawnGull(g, P); continue; }
         if ((g.lt -= dt) < 0) { g.want = rng(-1.5, 1.5); g.lt = rng(.8, 4); g.preen = rnd() < .15 ? 1 : 0; } g.look = mix(g.look, g.want || 0, Math.min(1, dt * 7)); g.pr = mix(g.pr || 0, g.preen || 0, Math.min(1, dt * 4)); drawStand('gull', g, { look: g.look + g.pr * 1.6, head: g.pr * .9, lean: .02 * Math.sin(time * 1.3 + g.i) });
-        if ((g.t -= dt) < 0 || (g.p.low && r < 5 + Math.abs(P.speed))) { g.p.by = null; g.p = null; g.st = 'soar'; g.v = 5; g.climb = .5; g.t = 3; g.up = 1.6; const a = g.yaw; g.tx = g.x - Math.sin(a) * 40; g.tz = g.z - Math.cos(a) * 40; g.y += .15; } continue;
+        if ((g.t -= dt) < 0 || (g.p.low && (r < 5 + Math.abs(P.speed) || !nobody(g.x, g.z, 2.6)))) { g.p.by = null; g.p = null; g.st = 'soar'; g.v = 5; g.climb = .5; g.t = 3; g.up = 1.6; if (!nobody(g.x, g.z, 7)) { const [ax, az] = awayFrom(g.x, g.z, P); g.yaw = Math.atan2(-ax, -az); } const a = g.yaw; g.tx = g.x - Math.sin(a) * 40; g.tz = g.z - Math.cos(a) * 40; g.y += .15; } continue;
       }
       if (g.st === 'land') {
-        g.q += dt / g.T * (1.25 - .75 * g.q); if (g.q >= 1) { sit(g, g.p); continue; } const v = curve(g, g.q); face(g, v, dt, 6); const l = ease(clamp((g.q - .72) / .25, 0, 1)); g.pitch = mix(clamp(g.climb * .6, -.35, .3), .62, l); g.y += .16; g.ph += dt * 3.6; const w = g.ph * TAU, a = l; drawFly('gull', g, .28 + a * .55 * Math.sin(w), -.22 + a * .4 * Math.sin(w - 1.1), .15); if (r > 130) spawnGull(g, P); continue;
+        g.q += dt / g.T * (1.25 - .75 * g.q); if (g.q >= 1) { sit(g, g.p); continue; } const v = curve(g, g.q); face(g, v, dt, 6); const l = ease(clamp((g.q - .72) / .25, 0, 1)); g.pitch = mix(clamp(g.climb * .6, -.35, .3), .62, l); g.y += .16 + over(g, dt, ease(clamp((1 - g.q) / .12, 0, 1))); g.ph += dt * 3.6; const w = g.ph * TAU, a = l; drawFly('gull', g, .28 + a * .55 * Math.sin(w), -.22 + a * .4 * Math.sin(w - 1.1), .15); if (r > 130) spawnGull(g, P); continue;
       }
       // soaring: steer to a wandering point, bank into turns, flap in short runs
       if (r > 135) { spawnGull(g, P); continue; } g.t -= dt; if (g.t <= 0) {
         g.t = rng(4, 9); if (rnd() < .16) { const p = perchFor(g, g, 14, 45, false); if (p) { const y = p.y, dx = p.x - g.x, dz = p.z - g.z, D = Math.hypot(dx, dz), fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw), path = [g.x, g.y, g.z, g.x + fx * D * .4, g.y - 1, g.z + fz * D * .4, p.x - dx / D * 7, y + 1.2, p.z - dz / D * 7, p.x, y, p.z]; if (clear(path)) { g.st = 'land'; g.q = 0; g.T = (D + Math.abs(g.y - y)) / 8.5 + .8; g.path = path; g.p = p; p.by = g; continue; } } }
         const a = rnd() * TAU, R = rng(10, 60); g.tx = P.x - Math.sin(P.yaw) * 22 + Math.cos(a) * R; g.tz = P.z - Math.cos(P.yaw) * 22 + Math.sin(a) * R; g.ty = rng(12, 30); }
       const want = Math.atan2(-(g.tx - g.x), -(g.tz - g.z)), dy = clamp(wrap(want - g.yaw), -1, 1), wr = clamp(dy * .8, -.62, .62); g.w = mix(g.w || 0, wr, Math.min(1, dt * 1.6)); g.yaw += g.w * dt; g.roll = mix(g.roll, Math.atan(g.w * g.v / 9.8) * 1.25, Math.min(1, dt * 4)); g.v = mix(g.v, 9.8 + 1.5 * Math.sin(time * .4 + g.i), Math.min(1, dt * .7));
-      const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw); let floor = 0; for (const s of [0, 9, 20, 34]) floor = Math.max(floor, roof(g.x + fx * s, g.z + fz * s)); floor = inWater(g.x, g.z) && floor < 1 ? waterY + 4 : Math.max(floor + 5, 10); const ty = Math.max(g.ty || 18, floor), vy = clamp((ty - g.y) * .45, -1.6, 2.6); g.climb = mix(g.climb, vy, Math.min(1, dt * 1.4)); g.y = Math.max(g.y + g.climb * dt, roof(g.x, g.z) + 1.2); g.x += fx * g.v * dt; g.z += fz * g.v * dt; g.pitch = Math.atan2(g.climb, g.v) + .03;
+      const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw); let floor = 0; for (const s of [0, 9, 20, 34]) floor = Math.max(floor, roof(g.x + fx * s, g.z + fz * s)); floor = inWater(g.x, g.z) && floor < 1 ? waterY + 4 : Math.max(floor + 5, 10); const ty = Math.max(g.ty || 18, floor), vy = clamp((ty - g.y) * .45, -1.6, 2.6); g.climb = mix(g.climb, vy, Math.min(1, dt * 1.4)); g.y = Math.max(g.y + g.climb * dt, roof(g.x, g.z) + 1.2); g.x += fx * g.v * dt; g.z += fz * g.v * dt; g.pitch = Math.atan2(g.climb, g.v) + .03; g.y += over(g, dt) * Math.min(1, dt * 2.5);
       g.fl = mix(g.fl || 0, g.up > 0 || g.climb > .55 || Math.sin(time * .9 + g.i * 2.1) > .62 ? 1 : 0, Math.min(1, dt * 3)); if (g.up > 0) g.up -= dt; g.ph = (g.ph || 0) + dt * (g.up > 0 ? 3.6 : 2.9); const w = g.ph * TAU, a = g.fl; g.look = clamp(g.w, -.4, .4); drawFly('gull', g, mix(.20 + .02 * Math.sin(time * 1.1 + g.i), .16 + .52 * Math.sin(w), a), mix(-.34, -.16 + .42 * Math.sin(w - 1.1), a), mix(.10, .05 + .16 * Math.max(0, -Math.cos(w - .5)), a));
     }
   }

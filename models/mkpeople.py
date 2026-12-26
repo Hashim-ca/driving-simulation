@@ -332,6 +332,7 @@ def build(c,outdir,work):
         if q.name[:4] in('hand','legs'):q.tint=.86          # .84 to .935 is skin, from dry to where it shines a little
         if q.name=='head':q.tint=.89
         if q.name[:3]=='eye':q.tint=.96
+        if q.name[:4]=='shoe' and rgb(c['shoe']['c']).mean()>.12:q.tint=.15          # light shoes get one of six colours in the game (main.js)
         if al and q.name==tn:q.tint=.66
         if al and q.name=='pants':q.tint=.33
     m0,hair,im,sc=assemble(c,parts,work);im[:9,:9]=1;cv2.imwrite(work+'/%s_atlas.png'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'))
