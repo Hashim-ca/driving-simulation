@@ -46,12 +46,22 @@ const City = {};
       A = K.a; for (let e = 0; e < 16; e += 4) { const C = e < 8 ? col : col2; A[q + e] = C[0]; A[q + e + 1] = C[1]; A[q + e + 2] = C[2]; A[q + e + 3] = C[3] ?? 255; } K.length = q + 16;
       const I = this.i, m = I.length; if (m + 6 > I.a.length) I.room(m + 6); A = I.a; A[m] = A[m + 3] = k; A[m + 1] = k + 1; A[m + 2] = A[m + 4] = k + 2; A[m + 5] = k + 3; I.length = m + 6;
     }
+    // an upright piece of wall from (ax, az) to (bx, bz): what quad() would do with its four corners, without making them
+    wall(ax, az, bx, bz, y0, y1, X, Y, Z, col, uv = UNIT, col2 = col) {
+      const P = this.p, N = this.n, K = this.c, o = P.length, k = o / 3, q = k * 4; if (o + 12 > P.a.length) P.room(o + 12); if (o + 12 > N.a.length) N.room(o + 12); if (q + 16 > K.a.length) K.room(q + 16);
+      let A = P.a; A[o] = A[o + 9] = ax; A[o + 2] = A[o + 11] = az; A[o + 3] = A[o + 6] = bx; A[o + 5] = A[o + 8] = bz; A[o + 1] = A[o + 4] = y0; A[o + 7] = A[o + 10] = y1; P.length = o + 12;
+      if (this.k !== 1) { X = Math.round(X * 127); Y = Math.round(Y * 127); Z = Math.round(Z * 127); } A = N.a; for (let e = o; e < o + 12; e += 3) { A[e] = X; A[e + 1] = Y; A[e + 2] = Z; } N.length = o + 12;
+      if (!this.bare) { const T = this.t, t = k * 2; if (t + 8 > T.a.length) T.room(t + 8); A = T.a; A[t] = A[t + 6] = uv[0]; A[t + 2] = A[t + 4] = uv[2]; A[t + 1] = A[t + 3] = uv[1]; A[t + 5] = A[t + 7] = uv[3]; T.length = t + 8; }
+      A = K.a; const f = col[3] ?? 255, g = col2[3] ?? 255; A[q] = A[q + 4] = col[0]; A[q + 1] = A[q + 5] = col[1]; A[q + 2] = A[q + 6] = col[2]; A[q + 3] = A[q + 7] = f; A[q + 8] = A[q + 12] = col2[0]; A[q + 9] = A[q + 13] = col2[1]; A[q + 10] = A[q + 14] = col2[2]; A[q + 11] = A[q + 15] = g; K.length = q + 16;
+      const I = this.i, m = I.length; if (m + 6 > I.a.length) I.room(m + 6); A = I.a; A[m] = A[m + 3] = k; A[m + 1] = k + 1; A[m + 2] = A[m + 4] = k + 2; A[m + 5] = k + 3; I.length = m + 6;
+    }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
   const BARE = /^(plain|fine|two|cloth|leaf|text2glass|wire|rails)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
-  let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
+  let now = null, nowM, nowI, nowJ, quick = new Map(); const buf = (mat, x, z) => {
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
-    const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;
+    let Q = quick.get(mat); if (!Q) quick.set(mat, Q = new Map()); const at = i * 4096 + j; now = Q.get(at); if (now) { nowM = mat; nowI = i; nowJ = j; return now; }
+    const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); Q.set(at, b); nowM = mat; nowI = i; nowJ = j; return now = b;
   };
   // box with yaw; (x,y,z) is the centre of the base. What hangs over the heads of the people on the street has an underside too
   const box = (B, x, y, z, sx, sy, sz, yaw, col, top = col) => {
@@ -113,7 +123,7 @@ const City = {};
         if (on1) { const i = (-.001 - U / d) * q1 + off; if (m1 > 0) { const v = Math.floor(i) - 1; if (v > lo) lo = v; } else { const v = Math.ceil(i) + 1; if (v < hi) hi = v; } }
         if (on2) { const i = (-.001 - W / d) * q2 + off; if (m2 > 0) { const v = Math.floor(i) - 1; if (v > lo) lo = v; } else { const v = Math.ceil(i) + 1; if (v < hi) hi = v; } }
         if (on3) { const i = ((U + W) / d - 1.001) * q3 + off; if (m3 > 0) { const v = Math.floor(i) - 1; if (v > lo) lo = v; } else { const v = Math.ceil(i) + 1; if (v < hi) hi = v; } }
-        const a = lo + 4, b = hi - 4; if (sure === 3 && b > a) { const r = j * GW; if (or) for (let i = r + a, e = r + b; i <= e; i++) grid[i] |= val; else grid.fill(val, r + a, r + b + 1); } // more than a cell from every edge: inside, whatever the last bit says
+        const a = lo + 3, b = hi - 3; if (sure === 3 && b > a) { const r = j * GW; if (or) for (let i = r + a, e = r + b; i <= e; i++) grid[i] |= val; else grid.fill(val, r + a, r + b + 1); } // more than a cell from every edge: inside, whatever the last bit says
         for (let i = lo; i <= hi; i++) { if (i === a && sure === 3 && b > a) i = b + 1; const x = GX + i * GS, u = (e1 * (x - x3) + U) / d, v = (e2 * (x - x3) + W) / d; if (u >= -.001 && v >= -.001 && u + v <= 1.001) or ? grid[j * GW + i] |= val : grid[j * GW + i] = val; }
       }
     }
@@ -171,21 +181,25 @@ const City = {};
     if (far) { const got = yield* Builder.wait(); apart = !!got; if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
     yield* City.plan(d, kit); yield .75; return yield* finish(app, d);
   };
-  City.plan = function* (d, kit = ready(d)) {
+  City.plan = function* (d, kit = ready(d), only) { // only 'lists': without the triangles of the ground; only 'floor': nothing else, see City.floor
     grid = new Uint8Array(GW * GH);
     raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);
     yield; for (let q = 0; q < 4; q++) { for (const t of [d.side, d.isl, d.sf.grass, d.sf.bed]) raster(t[0], t[1], 16 << q, GX + (q & 1 ? .125 : -.125), GZ + (q & 2 ? .125 : -.125), 1); yield; } // and the same four times finer, for whoever stands or drives right at a kerb: City.kerbed
 
-    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook();
+    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit, only); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook(); if (only === 'floor') return;
     // the bank between Bryant and the service road below it is steeper than a roof: its foot is a wall for a car, which used to climb it as far as the railing on top
     { const L = [545, -238.8, 566, -239.6, 574, -243.6, 582, -246, 594, -248.6, 606, -250.6, 618, -252.6, 632, -254.6, 694, -254.8]; for (let i = 0; i + 3 < L.length; i += 2) addSeg(L[i], L[i + 1], L[i + 2], L[i + 3]); }
-    yield .33; yield* Buildings.build(d, kit, City.used = new Set());
-    yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); trim();
+    const done = () => Buildings.settled(); // the last window of each builder
+    yield .33; yield* Buildings.build(d, kit, City.used = new Set()); done();
+    yield .42; yield* Shops.build(d, kit); done(); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit); done();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); done(); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); done(); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); done(); trim();
   };
 
+  // The ground alone, for a second worker: its meshes go to the page as they are done, then what is left
+  City.floor = function* (d) { yield* City.plan(d, undefined, 'floor'); yield ['floor', 0, Ground.floor()]; };
+
   // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
-  City.more = function* () { bufs.clear(); if (window.Lived) Lived.begin(City.kit); if (window.Walls) yield* Walls.dress(); if (window.Lived) yield* Lived.ground(City.d); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };
+  City.more = function* () { bufs.clear(); quick.clear(); now = null; if (window.Lived) Lived.begin(City.kit); if (window.Walls) yield* Walls.dress(); if (window.Lived) yield* Lived.ground(City.d); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };
   let apart = false; City.last = function* () { // on the page, before the pictures of the drive are made ready: takes them, from there or from here
     const list = [], flat = [], take = ([, n, v]) => { const mi = City.meshFrom(v, City.mats[n], false, BARE.test(n)); (n === 'marks' ? flat : list).push(mi); City.stats.tris += v.i.length / 3; City.stats.meshes++; };
     if (apart) for (const m of yield* Builder.rest()) { take(m); yield; } else for (const m of City.more()) { if (m) take(m); yield; }
@@ -258,11 +272,14 @@ const City = {};
   };
   const FORM = { bare: () => DESC(true)(), buf: () => DESC(false)(), ground: () => Ground.form(false), wear: () => Ground.form(true) }, DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
   City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
-  const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
+  // City.hand (builder.js): the numbers of a mesh go to the other worker as they are, and it packs them (City.cookRaw). What stays is a ticket, as after City.ship
+  City.hand = null; City.raw_ = B => { const o = { fine: B.k === 1, bare: B.bare }; for (const k of 'pntci') o[k] = [B[k].a, B[k].length]; return o; };
+  City.cookRaw = (o, keep, bare) => { const B = new Buf(o.fine, o.bare); for (const k of 'pntci') { B[k].a = o[k][0]; B[k].length = o[k][1]; } const t = cook(B, keep, bare); City.freeBuf(B); return t; };
+  const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; if (City.hand) return City.hand(B, keep, bare); const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
 
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
   City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
-    now = null;
+    now = null; quick.clear(); if (window.Buildings && Buildings.settled) Buildings.settled();
     const L = new Map(); for (const [k, B] of bufs) { if (!B.i.length) { bufs.delete(k); continue; } const [n, i, j] = k.split('|'), at = (+i + 8) * 2 + (+j + 8 & 1) + (+j + 8 >> 1) * 64; if (!L.has(n)) L.set(n, []); L.get(n).push([at, k]); }
     for (const [n, T] of L) { T.sort((a, b) => a[0] - b[0]); let A = null; const N = T.map(q => bufs.get(q[1]).p.length / 3), J_ = T.map(q => bufs.get(q[1]).i.length); for (let g = 0; g < T.length; g++) { const k = T[g][1], B = bufs.get(k), m = N[g]; bufs.delete(k); if (A && A.p.length / 3 + m > 65000) { yield [n, A]; A = null; } if (!A) { A = B; let v = 0, w = 0; for (let h = g; h < T.length && v + N[h] <= 65000; h++) { v += N[h]; w += J_[h]; } if (v > m) for (const [q, c] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) if (q !== 't' || !A.bare) A[q].fit(v * c); if (v > m) A.i.fit(w); /* room for all that will join, no more */ continue; }
       const o = A.p.length / 3; if (!A.bare) { A.t.room((o + m) * W); A.t.length = o * W; } for (const [q, w] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) { if (q === 't' && A.bare) continue; const a = A[q], b = B[q]; a.room((o + m) * w); a.a.set(b.a.subarray(0, Math.min(b.length, m * w)), o * w); a.length = (o + m) * w; } const I = A.i, J = B.i, e = I.length; I.room(e + J.length); for (let q = 0; q < J.length; q++) I.a[e + q] = J.a[q] + o; I.length = e + J.length; City.freeBuf(B); }

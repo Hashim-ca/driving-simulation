@@ -246,9 +246,10 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     *drip() { const a = L2(.12); let p = 0; for (let i = 0; i < a.length; i++) { const t = i / S2, f = 720 + 900 * Math.min(1, t / .030); p += TAU * f / S2; a[i] = Math.sin(p) * Math.exp(-t / .014) * Math.min(1, t / .001); } burst(a, 0, 2600, 1, .002, .2, .0002); yield; return done(a, 200); }
   };
   const raw = {}, B = {}; let job = null, todo = Object.keys(BANK); // most needed first, as written above
+  const SELF = typeof document !== 'undefined' && document.currentScript && document.currentScript.src || 'audio.js'; // its own address: on the site every file lies in a folder of its own
   let W = null, heard = 0; // the worker: null not asked yet, false not to be had
   function hire() { // render the bank on another processor core, so that no frame waits for it
-    try { W = new Worker('audio.js'); W.onerror = e => { if (e.preventDefault) e.preventDefault(); W = false; }; W.onmessage = e => { const { name, a, sr } = e.data, i = todo.indexOf(name); if (i < 0) return; if (sr) a[0].sr = sr; raw[name] = a; todo.splice(i, 1); heard = performance.now(); if (!todo.length && W) { W.terminate(); W = false; } }; } catch { W = false; }
+    try { W = new Worker(SELF); W.onerror = e => { if (e.preventDefault) e.preventDefault(); W = false; }; W.onmessage = e => { const { name, a, sr } = e.data, i = todo.indexOf(name); if (i < 0) return; if (sr) a[0].sr = sr; raw[name] = a; todo.splice(i, 1); heard = performance.now(); if (!todo.length && W) { W.terminate(); W = false; } }; } catch { W = false; }
   }
   function build(ms) { // render the bank for up to ms milliseconds, unless the worker does it
     if (!todo.length) return true; if (ms < 1e5) { if (W === null) { hire(); heard = performance.now(); } if (W && performance.now() - heard > 15000) { W.terminate(); W = false; } if (W) return false; } else if (W) { W.terminate(); W = false; }

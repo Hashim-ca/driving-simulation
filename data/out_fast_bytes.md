@@ -17,7 +17,7 @@ On the line before the first drive, gzip, without the pictures of the loading sc
 **After a change of the coder**: `node scripts/unpack/make.mjs` (needs clang), then build. The build compares script and WebAssembly.
 
 ## Proposal for the site (not done, other repository)
-`scripts/site.mjs` puts all files but the page into a folder named after its contents, `v-<hash>/`. In the site's `next.config.mjs`, `headers()`:
+`scripts/site.mjs` puts all files but the page into a folder named after its contents, `v-<hash>/`. (Since 26 December each file has a folder of its own; one for all made every release a first visit.) In the site's `next.config.mjs`, `headers()`:
 
     { source: "/drive-around-soma/v-:hash/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }
 

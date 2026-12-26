@@ -8,37 +8,47 @@
 //   Builder.rest()       generator, last: the meshes nobody had to wait for (City.more). Then the worker is ended
 //   Builder.play(s, c)   generator: paints canvas c with the strokes s that were recorded in the worker
 //
+// Where the phone has cores for it, there are two workers. The second one draws the ground (City.floor), a quarter of the work, while the first one works out only its heights and lists
+// and goes on to the houses; and when that is through, it packs the finished meshes for the chip, which the first one hands it over a line of their own (City.hand). The page puts it all
+// together. If one of them breaks, both are given up. Their shelves (keep.js) count only together: they tell each other whether they have one.
+//
 // It is the same code both ways, so the city is the same to the last bit. Nothing is shared: meshes are moved, not copied, each as soon as it is worked out, and the
 // worker is ended when it is done. If it cannot start, has no canvas or not the same typefaces, breaks or falls silent, City.steps goes on as if it had never been there.
 const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder = Builder;
 {
   const LIMIT = 16e6, SILENT = 40; // bytes under way at most before the worker waits; how often in a row the page waits a second for nothing before it gives the worker up (time in which the page itself was busy says nothing about the worker)
-  let W = null, started = 0, asked = false, box = [], ring = null, quiet = 0, out = false; let tell = null, streets = null, told = false;
-  const give = v => { if (told) return; told = true; streets = v; if (tell) tell(v); }, end = () => { if (W) W.terminate(); W = null; give(null); if (ring) ring(); }, fail = why => { if (out) return; out = true; Builder.why = why; end(); };
+  const FLOOR = 1e6; // the second worker numbers its meshes from here on
+  let W = null, W2 = null, split = false, print = '', started = 0, asked = false, box = [], ring = null, quiet = 0, out = false; let tell = null, streets = null, told = false;
+  const give = v => { if (told) return; told = true; streets = v; if (tell) tell(v); }, end = one => { if (W) W.terminate(); W = null; if (W2 && !one) { W2.terminate(); W2 = null; } give(null); if (ring) ring(); }, fail = why => { if (out) return; out = true; Builder.why = why; end(); };
   Builder.start = () => started || (started = (async () => {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof FontFace !== 'function' || /[?&]page\b/.test(location.search)) return fail('no worker here'); // ?page: for the tests
     try {
       const S = [...document.querySelectorAll('script[src]')].map(s => s.src), of = n => S.find(s => s.split('?')[0].endsWith('/' + n + '.js')), text = await Promise.all('type road water textures lived ground buildings heroes heroes_second heroes_third heroes_blocks heroes_fourth heroes_bay walls plants shops tech_list tech lots_data lots street posters art ads clutter life city sim'.split(' ').map(async n => { const r = await fetch(of(n), { cache: 'force-cache' }); if (!r.ok) throw new Error(n + ' ' + r.status); return r.text(); }));
-      const base = new URL('.', document.baseURI).href, u = URL.createObjectURL(new Blob([`${Keep.text}\n(${stage})(${JSON.stringify(base)});\nMath.hypot = (slow => ${Math.hypot})(Math.hypot);\n`, text.join('\n;\n'), `\n;(${work})(${LIMIT});`], { type: 'text/javascript' }));
-      W = new Worker(u); W.onerror = e => { if (e.preventDefault) e.preventDefault(); if (out) end(); fail('stopped: ' + (e.message || 'not started')); }; W.onmessageerror = () => { if (out) end(); fail('message lost'); }; W.onmessage = e => { quiet = 0; if (e.data.why) Builder.why = e.data.why; if (e.data.late !== undefined) return give(e.data.late); if (e.data.fail) return fail(e.data.fail); if (!e.data.alive) box.push(e.data); if (ring) ring(); };
+      const base = new URL('.', document.baseURI).href, code = [`${Keep.text}\n(${stage})(${JSON.stringify(base)});\nMath.hypot = (slow => ${Math.hypot})(Math.hypot);\n`, text.join('\n;\n'), `\n;(${work})(${LIMIT});`], u = URL.createObjectURL(new Blob(code, { type: 'text/javascript' })); print = code.join('').replace(JSON.stringify(base), '') + window.MAP; // not the address the page has: it is another one after each release
+      W = new Worker(u); W.onerror = e => { if (e.preventDefault) e.preventDefault(); if (out) end(); fail('stopped: ' + (e.message || 'not started')); }; W.onmessageerror = () => { if (out) end(); fail('message lost'); }; W.onmessage = e => { quiet = 0; if (e.data.kept) { Builder.kept = 1; return; } if (e.data.why) Builder.why = e.data.why; if (e.data.late !== undefined) return give(e.data.late); if (e.data.fail) return fail(e.data.fail); if (!e.data.alive) box.push(e.data); if (ring) ring(); };
+      if ((navigator.hardwareConcurrency || 4) > 3 || /[?&]two\b/.test(location.search)) { W2 = new Worker(u); W2.onerror = e => { if (e.preventDefault) e.preventDefault(); fail('the ground stopped: ' + (e.message || 'not started')); }; W2.onmessageerror = () => fail('message lost'); W2.onmessage = e => { quiet = 0; if (e.data.fail) return fail(e.data.fail); if (e.data.closed) { if (W2) W2.terminate(); W2 = null; return; } if (!e.data.alive) box.push(e.data); if (ring) ring(); }; }
     } catch (e) { fail(String(e && e.message || e)); }
   })());
   Builder.go = d => {
-    if (out) return false; if (!asked) { asked = true; Builder.start().then(() => { if (W) W.postMessage({ d, faces: Type.faces.map(f => f.status).join(), seed: window.Ads && Ads.seed, chance: Math.random(), sun: window.Sky && Sky.sunDir, search: location.search,
-      keep: Keep.ticket('city', [Type.faces.map(f => f.status).join(), window.Ads && Ads.seed, window.Sky && Sky.sunDir].join('/')) }); }).catch(e => fail(String(e && e.message || e))); } return !out;
+    if (out) return false; if (!asked) { asked = true; Builder.start().then(() => { if (!W) return;
+      const faces = Type.faces.map(f => f.status).join(), sun = window.Sky && Sky.sunDir, two = !!W2, of = shelf => Keep.ticket(shelf, print, [faces, window.Ads && Ads.seed, sun, two].join('/')), all = { d, faces, seed: window.Ads && Ads.seed, chance: Math.random(), sun, search: location.search, two };
+      split = two; const line = two && new MessageChannel(); W.postMessage({ ...all, keep: of('city'), line: two && line.port1 }, two ? [line.port1] : []); if (two) W2.postMessage({ ...all, floor: FLOOR, keep: of('floor'), line: line.port2 }, [line.port2]);
+    }).catch(e => fail(String(e && e.message || e))); } return !out;
   };
   Builder.wait = function* () {
-    const t0 = performance.now(), made = {}, got = { mesh: [] };
-    for (let done = false; !done;) {
+    const t0 = performance.now(), made = {}, got = { mesh: [] }, after = []; let floor = null, all = false; // after: what the first worker sends when it has gone on already and the second is not through
+    for (let done = false; !done || split && !all;) {
       if (out) { for (const k in made) made[k].destroy(); box = []; return null; }
       const m = box.shift(); if (!m) { if (quiet > SILENT) { fail('silent'); continue; } yield new Promise(r => { const t = setTimeout(() => { quiet++; r(); }, 1000); ring = () => { clearTimeout(t); ring = null; r(); }; }); continue; }
-      if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') got.mesh.push([m.n, m.v]); else if (m.name) got[m.name] = m.v; else if (m.share) yield m.share * .7; else if (m.done) { done = true; Builder.ms = m.done; }
+      if (m.finished) { all = true; continue; } if (done && !m.two && m.name !== 'floor') { after.push(m); continue; }
+      if (m.ship) { made[m.ship] = City.early(m.o); const w = m.two ? W2 : W; if (w) w.postMessage({ took: m.size }); yield; } else if (m.name === 'floor') floor = m.v; else if (m.name === 'mesh') got.mesh.push([m.n, m.v]); else if (m.name) got[m.name] = m.v; else if (m.share) yield m.share * .7; else if (m.done) { done = true; Builder.ms = m.done; }
     }
-    out = true; /* the worker goes on with the streets, see Builder.late */ Builder.waited = Math.round(performance.now() - t0); City.made = made; return got;
+    box = [...after, ...box]; if (floor) Object.assign(got.Ground, floor);
+    out = true; /* the worker goes on with the streets, see Builder.late */ Builder.waited = Math.round(performance.now() - t0); City.made = made; Builder.two = split; return got;
   };
 
   // what the worker does after the city: the first half of Sim (Sim.give). Null if it did not get there; then the page does it itself
-  Builder.late = () => { if (told || !W) return streets; const t0 = performance.now(), t = setTimeout(end, 6000); return new Promise(r => { tell = r; }).then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); }; // a promise only while the worker is still at it
+  Builder.late = () => { if (told || !W) return streets; const t0 = performance.now(), t = setTimeout(() => end(), 6000); return new Promise(r => { tell = r; }).then(v => { clearTimeout(t); Builder.lateBy = Math.round(performance.now() - t0); return v; }); }; // a promise only while the worker is still at it
 
   // The last meshes. Whatever goes wrong here, the city stands without them: then there are none, rather than some
   Builder.rest = function* () {
@@ -46,7 +56,7 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
     for (; ;) {
       const m = box.shift();
       if (!m) { if (!W || quiet > 8) break; yield new Promise(r => { const t = setTimeout(() => { quiet++; r(); }, 1000); ring = () => { clearTimeout(t); ring = null; r(); }; }); continue; }
-      if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') L.push(['mesh', m.n, m.v]); else if (m.gone) break; else if (m.over) { end(); Builder.restBy = Math.round(performance.now() - t0); City.made = made; return L; }
+      if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') L.push(['mesh', m.n, m.v]); else if (m.gone) break; else if (m.over) { end(true); /* the second may still be writing down its part; it is ended when it says so */ Builder.restBy = Math.round(performance.now() - t0); City.made = made; return L; }
     }
     end(); for (const k in made) made[k].destroy(); console.warn('builder: the walls stay bare. ' + Builder.why); return [];
   };
@@ -92,7 +102,7 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
     self.document = { fonts: self.fonts, createElement: k => { if (k !== 'canvas') throw new Error('no ' + k + ' here'); return new self.NoteCanvas(); } };
   }
   function work(LIMIT) {
-    let away = 0, open = null, ships = 0; const goods = (v, L, deep) => { // canvases into strokes, and which blocks of memory are moved instead of copied
+    let away = 0, open = null, ships = 0, floor = 0; const goods = (v, L, deep) => { // canvases into strokes, and which blocks of memory are moved instead of copied
       if (!v || typeof v !== 'object' || deep > 5) return v; if (v instanceof NoteCanvas) v = v.strokes(); if (ArrayBuffer.isView(v)) { if (v.byteLength > 2048 && v.byteLength === v.buffer.byteLength) L.add(v.buffer); return v; } if (v instanceof ArrayBuffer) { L.add(v); return v; }
       if (Array.isArray(v)) { if (v.length < 300) for (let i = 0; i < v.length; i++) if (i in v) v[i] = goods(v[i], L, deep + 1); } else if (Object.getPrototypeOf(v) === Object.prototype) for (const k in v) v[k] = goods(v[k], L, deep + 1); return v;
     };
@@ -112,13 +122,20 @@ const Builder = { why: '' }; if (typeof document !== 'undefined') window.Builder
         if (away > LIMIT) await new Promise(r => { open = r; });
       }
     };
-    City.ship = o => { const id = ++ships, q = o.q, size = q.data.byteLength + q.i.byteLength, l = o.i.length; away += size; send({ ship: id, size, o }); return { cooked: 1, ship: id, key: o.key, i: { length: l } }; }; // the mesh goes at once, a ticket stays
+    City.ship = o => { const id = ++ships, q = o.q, size = q.data.byteLength + q.i.byteLength, l = o.i.length; away += size; send({ ship: id, size, o, two: floor ? 1 : 0 }); return { cooked: 1, ship: id, key: o.key, i: { length: l } }; }; // the mesh goes at once, a ticket stays
     self.onmessage = async e => {
       const m = e.data; let done = false; if (m.took) { away -= m.took; if (open && away < LIMIT) { open(); open = null; } return; }
       try {
-        await window.FONTS; if (Type.faces.map(f => f.status).join() !== m.faces) throw new Error('other typefaces'); if (m.seed) Ads.seed = m.seed; { const roll = Math.random; let first = true; Math.random = () => { if (!first) return roll(); first = false; return m.chance; }; } /* the page throws the dice */ City.search = m.search; box = keeper(m.keep); { const n = await box.open(); if (n) { try { return await replay(n); } catch (e) { box.spoil(); throw e; } } } if (m.sun) self.Sky = { sunDir: m.sun }; let alive = performance.now(), cost = 0;
-        const run = async g => { for (; ;) { const t = performance.now(), s = g.next(), u = performance.now(); cost += u - t; if (s.done) return; if (typeof s.value === 'number') postMessage({ share: s.value }); else if (Array.isArray(s.value)) { const [name, n, v] = s.value; send({ name, n, v }); } if (u - alive > 1000) { alive = u; postMessage({ alive: 1 }); } if (away > LIMIT) await new Promise(r => { open = r; }); const disk = box.room(); if (disk) await disk; } };
-        const old = prints(m.d); await run(City.plan(m.d)); send({ name: 'map', v: [...prints(m.d, old)] }); old.clear(); await run(City.save()); send({ done: Math.round(cost) }); done = true;
+        await window.FONTS; if (Type.faces.map(f => f.status).join() !== m.faces) throw new Error('other typefaces'); if (m.seed) Ads.seed = m.seed; { const roll = Math.random; let first = true; Math.random = () => { if (!first) return roll(); first = false; return m.chance; }; } /* the page throws the dice */ City.search = m.search; ships = floor = m.floor || 0; box = keeper(m.keep);
+        const line = m.line, heard = [], ask = () => heard.length ? Promise.resolve(heard.shift()) : new Promise(r => { line.onmessage = e => { line.onmessage = e => heard.push(e.data); r(e.data); }; }); if (line) line.onmessage = e => heard.push(e.data);
+        { let n = await box.open(); if (line) { line.postMessage({ have: n > 0 }); if (!(await ask()).have) n = 0; } if (n) { if (!floor) postMessage({ kept: 1 }); try { await replay(n); if (floor) { postMessage({ finished: 1 }); postMessage({ closed: 1 }); } return; } catch (e) { box.spoil(); throw e; } } } if (m.sun) self.Sky = { sunDir: m.sun }; let alive = performance.now(), cost = 0;
+        const run = async g => { for (; ;) { const t = performance.now(), s = g.next(), u = performance.now(); cost += u - t; if (s.done) return; if (typeof s.value === 'number') { if (!floor) postMessage({ share: s.value }); } else if (Array.isArray(s.value)) { const [name, n, v] = s.value; send({ name, n, v }); } if (u - alive > 1000) { alive = u; postMessage({ alive: 1 }); } if (away > LIMIT) await new Promise(r => { open = r; }); const disk = box.room(); if (disk) await disk; } };
+        if (floor) { // the second worker: the ground, then whatever the first one hands over
+          await run(City.floor(m.d)); for (; ;) { const q = await ask(); if (q.last) break; ships = q.id - 1; City.cookRaw(q.o, q.keep, q.bare); if (away > LIMIT) await new Promise(r => { open = r; }); const disk = box.room(); if (disk) await disk; }
+          postMessage({ finished: 1 }); await box.close(); /* the page need not wait for the disk */ return postMessage({ closed: 1 });
+        }
+        if (line) City.hand = (B, keep, bare) => { const id = ++ships, o = City.raw_(B), length = B.i.length; line.postMessage({ id, o, keep, bare }, [...'pntci'].map(k => o[k][0].buffer)); return { cooked: 1, ship: id, key: bare ? 'bare' : 'buf', i: { length } }; };
+        const old = prints(m.d); await run(City.plan(m.d, undefined, m.two ? 'lists' : undefined)); send({ name: 'map', v: [...prints(m.d, old)] }); old.clear(); await run(City.save()); if (line) { City.hand = null; line.postMessage({ last: 1 }); } send({ done: Math.round(cost) }); done = true;
         let streets = null; await run((function* () { streets = yield* Sim.give(m.d); })()); const last = { late: streets }; box.put(last); postMessage(last, [streets.open.buffer]);
         await run(City.more()); const over = { over: 1 }; box.put(over); await box.close(); /* before the page hears of it: then it ends this worker */ postMessage(over);
       } catch (err) { if (done) { postMessage({ late: null, why: String(err && err.stack || err) }); postMessage({ gone: 1 }); } else postMessage({ fail: String(err && err.stack || err) }); }

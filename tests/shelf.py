@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Is the city from the shelf (src/keep.js) the very same as the one worked out? python3 tests/shelf.py BUILD [chromium|webkit]
 One browser comes back three times. What the workers send at the second visit (worked out, and kept) and at the third (taken from the shelf) must be the same to the last byte,
-and the third visit must be the quicker one. Also: another build empties the shelf, and a page without storage starts as ever."""
+and the third visit must be the quicker one. Also: a release that changes neither the city nor its map keeps the shelf, another map empties it, and a page without storage starts as ever."""
 import os, sys, time, functools, threading, http.server
 ENGINE = sys.argv[2] if len(sys.argv) > 2 else 'chromium'
 if ENGINE == 'webkit': os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/tmp/pwb')
@@ -40,6 +40,7 @@ def visit(context, port, hook=True, before=None):
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
     if hook: page.add_init_script(HOOK)
     if before: page.add_init_script(before)
+    page.add_init_script("Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 6 })")  # two workers, as on a phone
     start = time.time(); page.goto(f'http://127.0.0.1:{port}/index.html')
     for _ in range(900):
         time.sleep(.1)
@@ -62,7 +63,9 @@ with sync_playwright() as p:
     check('the same to the last byte', second['sums'] == third['sums'] and count > 150, f'{count} messages')
     check('the third visit is quicker', third['waited'] < second['waited'] * .6, f"waits for the city {third['waited']} ms, before {second['waited']}")
     other = visit(context, port, False, "Object.defineProperty(window, 'CODEMARK', { get: () => 'another build', set() { } })")
-    check('another build does not take it', not other['errors'] and other['waited'] > third['waited'] * 1.5, f"{other['waited']} ms")
+    check('a release that leaves the city as it is keeps the shelf', not other['errors'] and other['waited'] < second['waited'] * .6, f"{other['waited']} ms")
+    moved = visit(context, port, False, "{ let v; Object.defineProperty(window, 'MAP', { get: () => v, set(m) { v = [m[0] + '?2', m[1]]; } }); }")
+    check('another map does not take it', not moved['errors'] and moved['waited'] > third['waited'] * 1.5, f"{moved['waited']} ms")
     without = visit(context, port, False, "Object.defineProperty(window, 'indexedDB', { get() { throw new Error('no storage here'); } }); Object.defineProperty(window, 'localStorage', { get() { throw new Error('no storage here'); } })")
     check('without storage it starts as ever', not without['errors'] and not without['why'], str(without['errors'][:2]) + without['why'])
     browser.close()

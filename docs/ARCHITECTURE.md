@@ -8,10 +8,14 @@
 
 What waits for what (`boot()` in `main.js` is the place to read):
 
-1. **Downloads** begin with a small script at the top of `index.html` (`EARLY`), before the engine is read: the map, the shader texts, then the bundles, three at a time. `load.js` takes the pieces over.
-2. **Workers.** One unpacks the bundles (`load.js`, `unpack.js`), one works out the city (`builder.js`). If a worker is not to be had, the page does the same work itself, with the same result.
+1. **Downloads** begin with a small script at the top of `index.html` (`EARLY`), before the engine is read: the map, the shader texts, then the bundles, six at a time. `load.js` takes the pieces over.
+2. **Workers.** One unpacks the bundles (`load.js`, `unpack.js`), one or two work out the city (`builder.js`): from four processors on a second one draws the ground and packs the finished meshes, which takes the first one, for whom the page waits, about a third of its work off. If a worker is not to be had, the page does the same work itself, with the same result.
 3. **On the page four tracks take turns**, about 24 ms each (`steps`, `pause`): the city on its way to the graphics chip, the garage (cars, player, cabin, people, trains), the baked light, the first shaders.
 4. Then sky, water, traffic, which need the finished city. Then `City.release` gives back what only building needs, and `warm()` makes the rest of the shaders.
+
+**What a release costs.** `scripts/site.mjs` gives every file a folder named after its own contents, which a browser may keep for good; the cars travel one bundle a kind, the people in three. So whoever comes back loads what has changed and nothing else. What the workers have worked out stays in the browser (`keep.js`) under a name made from the worker's own code and the map: a release that changes neither finds it still there. `python3 tests/timeline.py OUT.json BUILD,BUILD` shows a start step by step, by thread; `python3 tests/site.py FOLDER PATH` opens the site as it is served.
+
+**Programs.** Keep them under 96 (`npm run shaders` says how many): Safari's graphics process forgets a third of them at the 97th. What differs between two materials by a number belongs in a uniform, not in the text: all fronts with a picture (`f_*`) are one program, `lt_K` says which kind.
 
 Two rules that were learnt the hard way. A worker is done before the page is: wait for the last thing taken, not for the last thing sent. And a worker knows only the scripts it is given: a missing one must stop it, never let it go on with a default.
 
@@ -45,7 +49,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `ground.js` | Roads, paint, kerbs, sidewalks, tracks, seawall |
 | `buildings.js` | Ordinary buildings, from footprint, height and material |
 | `heroes*.js` | Buildings modelled by hand, one entry each, by building id |
-| `shops.js` | Shopfronts, signs, awnings, lit rooms |
+| `shops.js` | Shopfronts, signs, awnings, lit rooms. What one sees through the glass of all other houses: `docs/windows.md` |
 | `tech.js`, `tech_list.js` | Signs of tech offices. The list is generated from `data/out_tech.json` |
 | `posters.js` | Posters, banners, window lettering |
 | `ads.js` | Billboards, platform and shelter panels, pasted rows, ads on buses and trucks. Real companies: name and one plain line, sources in `data/out_ads.md`. The rest is satire about invented ones |

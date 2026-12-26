@@ -159,6 +159,28 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   };
   // the paint of sashes and bars: never quite white, never two the same, uprights a little darker than what lies level and catches the sky
   const worn = (c, upright, dice) => { const s = Math.sin(dice * 12.9898) * 43758.5453, k = (upright ? .84 : .90) + .09 * (s - Math.floor(s)), hi = Math.max(c[0], c[1], c[2]); return c.map((v, i) => i < 3 ? v * k * (hi > 200 ? 1 - (hi - 200) / 460 - i * .012 : 1) : v); };
+  // Which shop a pane belongs to: the one whose front it stands in, or, round the corner of a house, the nearest within 8 m. 0 = nobody knows
+  const KIND = { bar: 1, restaurant: 1, club: 1, cafe: 2, shop: 3, market: 4, gym: 5, office: 6, salon: 6, bank: 6, hotel: 6, gallery: 6, other: 6, garage: 7, vacant: 7 };
+  Buildings.fronts = [];
+  // Asked for each of 18 000 panes: so the fronts lie in squares of 8 m, each in all that it can reach, in their order (of two that are equally near the first one counts)
+  let laid = null, count = 0, cells = null; const REACH = 8;
+  const kindAt = ([x, , z], nx, nz) => {
+    const L = Buildings.fronts;
+    if (L !== laid || L.length !== count) {
+      laid = L; count = L.length; cells = new Map();
+      for (const f of L) { const r = Math.max(8, Math.hypot(3.5, (f[4] || 0) / 2 + 1.2)) + .01; for (let i = Math.floor((f[0] - r) / REACH); i <= (f[0] + r) / REACH; i++) for (let j = Math.floor((f[1] - r) / REACH); j <= (f[1] + r) / REACH; j++) { const k = i * 4096 + j, l = cells.get(k); l ? l.push(f) : cells.set(k, [f]); } }
+    }
+    const near = cells.get(Math.floor(x / REACH) * 4096 + Math.floor(z / REACH)); if (!near) return 0;
+    let best = 8, kind = 0;
+    for (let i = 0; i < near.length; i++) {
+      const f = near[i], sin = f[2], cos = f[3], dx = x - f[0], dz = z - f[1], facing = nx * sin + nz * cos, along = Math.abs(dx * cos - dz * sin);
+      const far = facing > .8 && Math.abs(dx * sin + dz * cos) < 3.5 && along < f[4] / 2 + 1.2 ? along * .2 : Math.hypot(dx, dz);
+      if (far < best) { best = far; kind = KIND[f[5]] || 6; }
+    }
+    return kind;
+  };
+  // What a window's corners say is worked out once it has all its panes and bars, not again with each of them: when the next one begins, and at the end of each builder (city.js)
+  let late = null; const NOTHING = [0, 0, 0, 1]; Buildings.settled = () => { if (late) { const [F, w] = late; late = null; F.tell(w); } };
   let TOP = 1e9; Buildings.sill = 0; const damp = (c, y, top) => [c[0], c[1], c[2], Math.max(0, Math.min(255, (top - y) * 10))];
   class Face {
     constructor(x1, z1, x2, z2) { this.L = Math.hypot(x2 - x1, z2 - z1) || .001; this.x = x2; this.z = z2; this.tx = (x1 - x2) / this.L; this.tz = (z1 - z2) / this.L; this.nx = -this.tz; this.nz = this.tx; this.mx = (x1 + x2) / 2; this.mz = (z1 + z2) / 2; }
@@ -174,22 +196,23 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       if (this.pane && mat === 'plain' && this.bar(u0, u1, y0, y1, o, c)) c = worn(c, y1 - y0 > u1 - u0, u0 + u1 + y0);
       // a plain piece as large as a wall is a wall: plaster, with all that belongs to it
       if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 14) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
-      if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
+      if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).wall(this.x + this.tx * u0 + this.nx * o, this.z + this.tz * u0 + this.nz * o, this.x + this.tx * u1 + this.nx * o, this.z + this.tz * u1 + this.nz * o, y0, y1, this.nx, 0, this.nz, c, uv, c2 || c); }
+    // What kind of place lies behind a pane at the street: Buildings.kinds, from the list of shops. The corner colours are full, so light.js reads it from the upright part of the normal: n / 127, half a degree a step
     // One pane. Panes side by side in one plane, with no more than a post between them, are one window: the same room lies behind them
     // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow
     glass(u0, u1, y0, y1, o, hang, grid) {
       const q = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1), B = this.b('plain'), at = B.c.length;
-      B.quad(this.put(u0, y0, q), this.put(u1, y0, q), this.put(u1, y1, q), this.put(u0, y1, q), [0, 0, 0, 1], undefined, undefined, [this.nx, 0, this.nz]);
+      B.wall(this.x + this.tx * u0 + this.nx * q, this.z + this.tz * u0 + this.nz * q, this.x + this.tx * u1 + this.nx * q, this.z + this.tz * u1 + this.nz * q, y0, y1, this.nx, kindAt(this.at((u0 + u1) / 2, y0, 0), this.nx, this.nz) / 127, this.nz, NOTHING);
       let w = this.pane; if (!hang) hang = Buildings.use; const one = { B, at, u0, u1, y0, y1, hang };
       if (!grid && w && !w.grid && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
       else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1, grid };
-      this.tell(w);
+      if (late && late[1] !== w) Buildings.settled(); late = [this, w];
     }
     // A bar, a post or a rail in front of the glass that was laid last
     bar(u0, u1, y0, y1, o, c) {
       const w = this.pane, W = w.u1 - w.u0, H = w.y1 - w.y0; if (o - w.o > .13 || o <= w.o) return 0; const high = y1 - y0 > H * .45 && u1 - u0 < .16, wide = u1 - u0 > (w.all[0].u1 - w.all[0].u0) * .6 && y1 - y0 < .16; if (high === wide) return 0;
       const m = high ? (u0 + u1) / 2 : (y0 + y1) / 2, a = high ? w.u0 : w.y0, L = high ? w.across : w.up; if (m < a + .11 || m > (high ? w.u1 : w.y1) - .11 || (high ? y0 > w.y1 || y1 < w.y0 : u0 > w.u1 || u1 < w.u0)) return high || wide;
-      if (!L.some(v => Math.abs(v - m) < .06)) L.push(m); w.tone = (c[0] + c[1] + c[2]) / 3; w.tone = w.tone < 55 ? 0 : w.tone < 115 ? 1 : w.tone < 185 ? 2 : 3; this.tell(w); return 1;
+      if (!L.some(v => Math.abs(v - m) < .06)) L.push(m); w.tone = (c[0] + c[1] + c[2]) / 3; w.tone = w.tone < 55 ? 0 : w.tone < 115 ? 1 : w.tone < 185 ? 2 : 3; late = late && late[1] === w ? late : (Buildings.settled(), [this, w]); return 1;
     }
     tell(w) {
       const W = w.u1 - w.u0, H = w.y1 - w.y0, m = (w.u0 + w.u1) / 2, x = this.x + this.tx * m, z = this.z + this.tz * m, bx = Math.round(this.nx * 127), bz = Math.round(this.nz * 127), bl = Math.hypot(bx, bz) /* normals reach the chip in bytes */, off = v => Math.abs(v - Math.floor(v) - .5);
@@ -694,6 +717,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
+    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind]);
     Buildings.doors = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};

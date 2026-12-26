@@ -7,8 +7,8 @@
 <script>
 const META = SPEEDS;
 { // The big files start to come down with the first bytes of the page, a few at a time, what is needed first first. The pieces wait here until load.js takes them over
-  const LINE = 3, wait = [], E = window.EARLY = { files: {}, got: 0, all: BYTES, tell: () => { } }; let busy = 0;
-  const run = async b => { const r = await fetch(b.f); if (!r.ok) throw new Error(b.f + ' ' + r.status); if (b.json) { b.value = await r.json(); b.count(b.size); } else if (r.body && r.body.getReader) for (const rd = r.body.getReader(); ;) { const v = await rd.read(); if (v.done) break; b.add(v.value); } else b.add(new Uint8Array(await r.arrayBuffer())); };
+  const LINE = 6, wait = [], E = window.EARLY = { files: {}, got: 0, all: BYTES, tell: () => { } }; let busy = 0;
+  const run = async b => { const r = await fetch(b.f, { priority: b.json ? 'high' : 'low' }); /* the map before the models: the city waits for it, and takes longest */ if (!r.ok) throw new Error(b.f + ' ' + r.status); if (b.json) { b.value = await r.json(); b.count(b.size); } else if (r.body && r.body.getReader) for (const rd = r.body.getReader(); ;) { const v = await rd.read(); if (v.done) break; b.add(v.value); } else b.add(new Uint8Array(await r.arrayBuffer())); };
   const next = () => { while (busy < LINE && wait.length) { const b = wait.shift(); busy++; run(b).catch(e => { b.bad = e; }).then(() => { b.done = true; b.wake(); b.end(); busy--; next(); }); } };
   E.open = (f, json, size = 0) => { const b = { f, json, size, parts: [], wake() { }, count(n) { E.got += n; E.tell(); }, add(v) { b.parts.push(v); b.wake(); b.count(v.length); } }; b.over = new Promise(r => b.end = r); wait.push(b); next(); return b; };
   for (const [f, n] of [MAP, ...(SHADERS ? [['shaders.json', SHADERS]] : [])]) E.files[f] = E.open(f, true, n); for (const p of PACKS) if (!p.late) E.files[p.f] = E.open(p.f);
@@ -162,7 +162,7 @@ body.seat #dash,body.seat #ui::after{display:none}
 for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 </script>
 <p id="why" role="alert" hidden></p>
-<style>#gauge{position:fixed;z-index:9;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 64px);display:grid;grid-template-columns:auto auto;gap:3px 10px;padding:11px 14px;border-radius:12px;background:#0c1012e6;color:#fff;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums;cursor:pointer}#gauge b{text-align:right}#gauge span{color:#c4ccd0}</style>
+<style>#gauge{position:fixed;z-index:9;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:366px;box-sizing:border-box;display:grid;grid-template-columns:auto auto;gap:2px 12px;padding:12px 14px;border-radius:12px;background:#0c1012f2;color:#fff;font-size:15px;line-height:1.3;font-variant-numeric:tabular-nums;cursor:pointer}#gauge b{text-align:right;white-space:nowrap}#gauge span{color:#c4ccd0}#gauge i{grid-column:1/-1;font-style:normal}@media(orientation:landscape)and (max-height:520px){#gauge{max-width:calc(100vw - 24px);grid-template-columns:auto auto auto auto;font-size:14px}}</style>
 <style>#why{position:fixed;left:var(--l);right:var(--r);top:42%;margin:0 auto;max-width:460px;background:#101416;color:#fff;border-radius:16px;padding:15px 18px;font-size:16px;overflow-wrap:anywhere;z-index:9}</style>
 <script>
 // Says on the phone itself what went wrong. STAGE(name) is called at each loading step and remembered: if the phone closes the page
@@ -170,8 +170,9 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
 {
   const get = () => { try { return localStorage.getItem('soma.stage'); } catch { return null; } }, set = v => { try { v ? localStorage.setItem('soma.stage', v) : localStorage.removeItem('soma.stage'); } catch { } };
   const why = document.getElementById('why'), last = get();
+  const log = []; // when each step began: gauge.js
   window.WHY = t => { why.textContent = t; why.hidden = !t; };
-  window.STAGE = v => { window.STAGE.now = v; set(v === 'done' ? '' : v); };
+  window.STAGE = v => { window.STAGE.now = v; log.push([v, performance.now()]); window.STAGE.log = log; set(v === 'done' ? '' : v); };
   window.DIED = last || '';
   if (last) document.getElementById('msg').className = 'say on', document.getElementById('msg').textContent = 'Trying again. Last time your phone stopped at: ' + last;
   // iPhones take the graphics memory, or the whole page, from a game in the background. The place of the car is kept until the page is left on purpose, and the

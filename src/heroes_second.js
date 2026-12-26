@@ -63,9 +63,10 @@
   // light comes from the window and from above: the back of the floor and the far corners lie darker. grade: brightness of the four points of the piece that was laid last
   const grade = (F, ...k) => { const c = F.b(LIT).c, o = c.length - 16; for (let i = 0; i < 16; i++) if (i % 4 < 3) c.a[o + i] = Math.min(255, c.a[o + i] * k[i >> 2]); };
   const room = (F, a, b, y0, y1, d0, d1, c) => {
-    const s = c.side || sh(c.back, .8); F.up(LIT, a, b, y0, -d1, -d0, c.floor, DOT); grade(F, 1.15, 1.15, .62, .62); F.down(LIT, a, b, y1, -d1, -d0, c.ceil, DOT); grade(F, .72, .72, .9, .9);
-    const m = (a + b) / 2; lit(F, a, m, y0, y1, -d1, c.back); grade(F, .56, .76, .92, .66); lit(F, m, b, y0, y1, -d1, c.back); grade(F, .76, .56, .66, .92);
-    F.side(LIT, a, y0, y1, -d1, -d0, 1, s, DOT); grade(F, .92, .58, .68, 1); F.side(LIT, b, y0, y1, -d1, -d0, -1, s, DOT); grade(F, .58, .92, 1, .68);
+    const s = c.side || sh(c.back, .8), far = Math.max(.45, Math.min(1, 1.3 - d1 / 8)); // by day a deep room is lit by its window: seven metres in, hardly half as light
+    F.up(LIT, a, b, y0, -d1, -d0, c.floor, DOT); grade(F, 1.15, 1.15, .62 * far, .62 * far); F.down(LIT, a, b, y1, -d1, -d0, c.ceil, DOT); grade(F, .72, .72, .9, .9);
+    const m = (a + b) / 2; lit(F, a, m, y0, y1, -d1, c.back); grade(F, .56 * far, .76 * far, .92 * far, .66 * far); lit(F, m, b, y0, y1, -d1, c.back); grade(F, .76 * far, .56 * far, .66 * far, .92 * far);
+    F.side(LIT, a, y0, y1, -d1, -d0, 1, s, DOT); grade(F, .92, .58 * far, .68 * far, 1); F.side(LIT, b, y0, y1, -d1, -d0, -1, s, DOT); grade(F, .58 * far, .92, 1, .68 * far);
   };
   const rtable = (F, u, o, y, c, r = .36) => { X.K.cyl(F.b(P), F.at(u, y + .7, o), F.at(u, y + .74, o), r, r, 10, c); X.K.cyl(F.b(P), F.at(u, y, o), F.at(u, y + .7, o), .03, .03, 5, [40, 42, 44], false); };
   // table with two chairs on the pavement, out of the walking line; blocks cars like the shops' own
@@ -381,7 +382,7 @@
       F.side(P, a, y - .3, y + 2.75, -2.2, 0, 1, sh(c, .8)); F.side(P, 6.6, y - .3, y + 2.75, -2.2, 0, -1, sh(c, .8)); F.down(P, a, 6.6, y + 2.75, -2.2, 0, sh(c, .66)); F.up(P, a, 6.6, y, -2.2, .02, [150, 147, 140]); glassy(F, a, 3.2, y, y + 2.75, fr, { D: 2.15, bare: 1, n: 2, rm: RM.white, dp: 5 }); F.rect(P, 3.2, 6.6, y, y + 2.75, -2.15, [214, 218, 214]); for (let k = 1; k < 3; k++) F.rect(P, 3.2 + k * 1.13 - .015, 3.2 + k * 1.13 + .015, y, y + 2.75, -2.14, sh(c, .7));
       text(F, 4.4, y + 3.6, 2.6, 'Cadre', '#e0dfda', '#b0433f', 'italic 600 54px Georgia,serif', .02, .42); if (wide) 0; }]; }, after: F => { belt(F, T - .5, T - .42, .03, sh(c, .85)); } } : 0 });
     const F = W([288.1, -152.9], [288.1, -159.6]), y = gd(F, 3); // the right half
-    F.rect(P, .3, 1.35, y, y + 2.7, .02, fr); F.rect(H, .42, 1.23, y + .1, y + 2.6, .03, WHT, pane('dark', .8, 2.5)); room(F, 1.95, 6.35, y + .35, y + 2.75, -.004, .02, { floor: [120, 100, 80], ceil: [230, 228, 220], back: [186, 178, 164] }); F.rect(P, 1.9, 6.4, y + .3, y + 2.8, .012, fr); F.rect(LIT, 2, 6.3, y + .4, y + 2.7, .02, [128, 112, 94], DOT, [206, 198, 182]); for (const [a, b, h, k] of [[2.4, 3.9, .72, [150, 112, 76]], [4.4, 6, .72, [150, 112, 76]], [2.7, 3.1, 1.12, [60, 62, 66]], [4.8, 5.3, 1.15, [60, 62, 66]]]) F.rect(LIT, a, b, y + .4, y + .4 + h, .024, k, DOT); F.rect(GL, 2, 6.3, y + .4, y + 2.7, .04, WHT); for (const u of [3.43, 4.87]) F.rect(P, u - .035, u + .035, y + .35, y + 2.75, .05, fr); F.rect(P, 2, 6.3, y + 2.0, y + 2.07, .052, fr);
+    F.rect(P, .3, 1.35, y, y + 2.7, .02, fr); F.rect(H, .42, 1.23, y + .1, y + 2.6, .03, WHT, pane('dark', .8, 2.5)); F.rect(P, 1.9, 6.4, y + .3, y + 2.8, .012, fr); F.glass(2, 6.3, y + .4, y + 2.7, .03, Buildings.HANG.dark, [3, 1]); for (const u of [3.43, 4.87]) F.rect(P, u - .035, u + .035, y + .35, y + 2.75, .05, fr); F.rect(P, 2, 6.3, y + 2.0, y + 2.07, .052, fr);
     text(F, 4.3, y + 3.45, 2.6, 'e2vc', '#e0dfda', '#5d6166', '600 60px Overpass,Arial,sans-serif', .02, .5);
   });
   // B086, 555 2nd St: a white Victorian between two stacks of bay windows over a black ground floor; arched stair on the left, black boarded front and awning of Movida on the right
