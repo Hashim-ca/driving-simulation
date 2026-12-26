@@ -38,6 +38,7 @@ const Light = {}; window.Light = Light;
     for (let c = 0; c < 3; c++) { lifted.sky[c] = P.sky[c] * k; lifted.sun[c] = P.sun[c] * k; }
     P.dev.scope.resolve('lt_sky').setValue(lifted.sky);
     P.dev.scope.resolve('lt_sun').setValue(lifted.sun);
+    P.dev.scope.resolve('lt_dark').setValue(1 / k); // black things are not lifted: the ambient light of sky.js
   };
 
   // e.x = share of sky, e.y = returned light, both for a surface at p that looks along n; c = the city map there (a = height of the ground, b = tint)
