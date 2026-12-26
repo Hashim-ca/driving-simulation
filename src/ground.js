@@ -862,7 +862,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       float m = 0.875 + b.g * 0.18 + f.b * 0.05, px = max(fw.x, fw.y), l = wt.r * 2.0, turn = 0.0; gG = 0.18; gN = vec3(f.r - f.g, 0.0, f.b - f.a) * 0.05;
       if (yard) { // behind the sidewalk: old slabs and worn asphalt, poured whenever there was money
         vec2 t = min(fract(v), 1.0 - fract(v)) * vec2(4.6, 5.3); float as = step(0.42, h.x), r2 = fract(h.y * 7.0 + floor(v.x) * 0.37 + floor(v.y) * 0.61);
-        c = mix(c * (0.62 + 0.25 * r2), vec3(0.128 + 0.045 * r2) * vec3(1.02, 1.0, 0.96), as); m *= (1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.02 + fw.x + fw.y, min(t.x, t.y)))) * mix(1.0, l, 0.22 + 0.36 * as) * (1.0 - 0.36 * smoothstep(0.56, 0.74, b.g + f.b * 0.3 - 0.15)); gN = vec3(wt.g - 0.5, 0.0, wt.b - 0.5);
+        c = mix(c * (0.62 + 0.25 * r2), vec3(0.128 + 0.045 * r2) * vec3(1.02, 1.0, 0.96), as); m *= (1.0 - 0.38 * (1.0 - smoothstep(0.004, 0.012 + 0.6 * (fw.x + fw.y), min(t.x, t.y)))) * mix(1.0, l, 0.22 + 0.36 * as) * (1.0 - 0.36 * smoothstep(0.56, 0.74, b.g + f.b * 0.3 - 0.15)); gN = vec3(wt.g - 0.5, 0.0, wt.b - 0.5);
       } else if (flags) { // scored flags. The city mends its walks a few at a time
         float far = smoothstep(0.02, 0.35, px); vec2 job = gHash(floor(id / vec2(k < 11.0 ? 6.0 : 4.0, 5.0)) + 7.0);
         m *= 0.80 + mix(h.y * 0.08, 0.04, far) + job.x * 0.13 + (b.r - 0.5) * 0.30 + (b.g - 0.5) * 0.10; m *= h.y > 0.975 - 0.05 * lv.x ? (k < 11.0 ? 0.74 : 0.90) : h.y < 0.030 ? 1.18 : 1.0; m *= l * mix(1.0, l, 0.35 + 0.4 * job.y);
