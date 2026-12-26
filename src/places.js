@@ -43,7 +43,7 @@ const Places = {}; if (typeof window !== 'undefined') window.Places = Places;
     ['Pelican mural', 'Mural', 'Sights', -200, -74, 0, 1, 'Brannan St', '466 Brannan St', 0, 'painting wall art'],
     ['Octopus mural', 'Mural', 'Sights', -89.5, -78, 0, 1, 'Brannan St', '426 Brannan St', 0, 'painting wall art'],
     ['Sterling St bridge ramp', 'Bay Bridge', 'Sights', 376, -262, 0, 1, 'Bryant St', 'Bryant & Sterling', 0, 'bay bridge freeway i-80 oakland'],
-    ['South Park', 'Park', 'Parks', 138, -158, 0, 0, 'South Park', 'Between 2nd & 3rd', 3, 'garden playground oval'],
+    ['South Park', 'Park', 'Parks', 162, -158, 0, 0, 'South Park', 'Between 2nd & 3rd', 3, 'garden playground oval'],
     ['South Beach Park', 'Park', 'Parks', 430, 262, 0, 0, 'King St', 'King St at the marina', 2, 'lawn'],
     ['Brannan Street Wharf', 'Waterfront park', 'Parks', 716, 40, 0, 0, 'The Embarcadero', 'The Embarcadero & Brannan', 2, 'bay lawn pier'],
     ['Caltrain, 4th & King', 'Train station', 'Trains', -291, 190, 1, 0, '4th St', '700 4th St', 3, 'caltrain station railway san jose'],
