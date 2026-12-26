@@ -69,11 +69,18 @@ void main() {
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
   float c = max(dot(N, V), .02), sg = sqrt(v), F = .02 + .98 * pow(1.0 - c, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
   vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.35, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
+  if (sh.r < .8) { // piers and the sea wall stand mirrored in the water before them: where does the mirrored look go, and is it still low enough when it gets there?
+    vec2 g = vec2(texture2DLod(uShore, (p + vec2(6.0, 0.0) - uBox.xy) * uBox.zw, 0.0).r, texture2DLod(uShore, (p + vec2(0.0, 6.0) - uBox.xy) * uBox.zw, 0.0).r) - sh.r; float run = length(R.xz), to = -dot(R.xz, g) / max(run * length(g), 1e-4);
+    float wall = smoothstep(.05, .45, to) * (1.0 - smoothstep(1.4, 4.6 + 12.0 * sg, sh.r * 30.0 / max(to, .1) * R.y / run)); sky = mix(sky, vec3(.085, .080, .072) * (sky_sunRGB * .30 + sky_amb), wall * .8 * (1.0 - smoothstep(.5, .8, sh.r)));
+  }
   vec3 body = uBody * (sky_sunRGB * sky_sun.y + sky_amb) * mix(.72, 1.0, sh.r) * (1.0 + 1.1 * dot(s, V.xz) + patchy * .10);
   vec3 col = mix(body, sky, F);
   vec3 H = normalize(V + sky_sun.xyz); vec2 hs = -H.xz / max(H.y, .05) - vec2(s.x, s.y); float gv = v + .0016; // sun glitter: chance that a facet has the mirror slope
   float g = exp(-dot(hs, hs) / (2.0 * gv)) / (6.283 * gv) / max(4.0 * c * pow(H.y, 4.0), .04); col += sky_sunRGB * min(g * .0628, 12.0) * (1.0 - sh.g);
-  float lap = (1.0 - smoothstep(.0, .085, sh.r + .05 * patchy)) * smoothstep(.56, .74, texture2D(uWave, p * .31 + uT * vec2(.03, -.02)).a * .6 + texture2D(uWave, p.yx * .083 - uT * .012).a * .5); col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45); // thin lace of foam where it slaps at walls and piles
+  if (sh.r < .13) { // thin lace of foam where it slaps at walls and piles
+    float fine = clamp(log2(dist * .09), 0.0, 8.0), lap = (1.0 - smoothstep(.0, .085, sh.r + .05 * patchy)) * smoothstep(.56, .74, texture2DLod(uWave, p * .31 + uT * vec2(.03, -.02), fine).a * .6 + texture2DLod(uWave, p.yx * .083 - uT * .012, max(0.0, fine - 1.9)).a * .5);
+    col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45);
+  }
   col *= mix(1.0, .22, sh.g);
   gl_FragColor = vec4(finish(col, d, dist, .5), 1.0);
 }`;
