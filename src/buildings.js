@@ -147,7 +147,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   };
   // dirt gathers under whatever sheds rain: the alpha of a wall's colour says how far down it is from the parapet, or from the window sill right above (255 = 25 m or more). light.js draws the runs
   // ---------- glass of the hand-made buildings. light.js works out what one sees in it, and needs to know the window for that: the colours of the four corners tell. Red and green: where in the
-  // window (0 to 1), blue: what hangs behind it (3 bits), how light the bars are (2), a number that keeps the window's own dice from lying on an edge (3); alpha: lights across and up, 8 by 8, below 200
+  // window (0 to 1), blue: what hangs behind it (3 bits), how light the bars are (2), a number that keeps the window's own dice from lying on an edge (3); alpha: lights across and up, 8 by 6, and two bits for the size, below 200
   const HANG = { dark: 0, curtain: 1, shade: 2, slats: 3, drawn: 4, lit: 5, home: 6, store: 7 };
   Buildings.use = 0; // what a room is for where nothing hangs in the window: HANG.dark (an office), home or store. Set for each building
   // which pane of the picture in heroes.js was meant, by its place there: eight across, two rows, [0..3] % 4 = curtain, shade, slats, curtain. Of the shades often only the dark part or the cloth
@@ -191,7 +191,10 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     }
     tell(w) {
       const W = w.u1 - w.u0, H = w.y1 - w.y0, m = (w.u0 + w.u1) / 2, x = this.x + this.tx * m, z = this.z + this.tz * m, bx = Math.round(this.nx * 127), bz = Math.round(this.nz * 127), bl = Math.hypot(bx, bz) /* normals reach the chip in bytes */, off = v => Math.abs(v - Math.floor(v) - .5);
-      const lights = (L, a, l) => { const n = L.length + 1, s = [...L].sort((p, q) => p - q); if (n > 8 || s.some((v, i) => Math.abs((v - a) / l * n - i - 1) > .16)) return 1; return n; }, code = 1 + 3 * ((lights(w.across, w.u0, W) - 1) * 8 + lights(w.up, w.y0, H) - 1);
+      // evenly spaced bars only. More lights than fit in the number: two or three go together
+      const lights = (L, a, l, most) => { const n = L.length + 1; if ([...L].sort((p, q) => p - q).some((v, i) => Math.abs((v - a) / l * n - i - 1) > .16)) return 1; for (let k = 1; k <= n; k++) if (n % k === 0 && n / k <= most) return n / k; };
+      const scale = l => { const v = Math.log2(l) * 9; return off(v + .5) < .25 ? 0 : 1; }; // 0: near a whole step, 1: near a half
+      const code = 1 + 4 * ((lights(w.across, w.u0, W, 8) - 1) * 6 + lights(w.up, w.y0, H, 6) - 1) + scale(W) * 2 + scale(H);
       let dice = 0, best = 9; for (let i = 0; i < 8; i++) { const e = Math.max(off((x * bz - z * bx) / bl / 1.7 + i / 8), off((w.y0 + w.y1) / 2 / 1.3 + i / 8)); if (e < best) { best = e; dice = i; } }
       const byte = v => Math.round(255 * Math.max(0, Math.min(1, v)) ** (1 / 2.2)); // the engine takes colours for sRGB
       for (const { B, at, u0, u1, hang } of w.all) { const a = B.c.a, r0 = byte((u0 - w.u0) / W), r1 = byte((u1 - w.u0) / W); for (let i = 0; i < 4; i++) { const k = at + i * 4; a[k] = i === 1 || i === 2 ? r1 : r0; a[k + 1] = i > 1 ? 255 : 0; a[k + 2] = hang * 32 + w.tone * 8 + dice; a[k + 3] = code; } }
