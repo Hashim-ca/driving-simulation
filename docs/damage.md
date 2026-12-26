@@ -104,3 +104,14 @@ turned on in the books and gave way there for ever: now its turning is read from
 (`hull`, `clear`, `apart`): the way out is the shortest along the sides of either body, read at 33 places across what they share. During a blow the metal folds as far as the two come closer, a corner that swings in folds what it meets, and
 `FULL` (8 cm) is the room beyond that. The blow lasts as long as the way the metal gives allows: (ROOM + give) / (.47 v), 50 to 110 ms over 1.5 g; longer would mean drawing one in the other. J.
 Held by tests/blows.js: 282 crashes, overlap of the drawn outlines in every step. Not counted: sheet of a side that stands ahead of a nose that is gone.
+
+## Held against published tests (26 December 2026)
+Full frontal wall at 35 mph: tests/blows.js gives 52 cm of lasting crush, 30 g at the peak, 83 ms above 1.5 g, 2.5 mph of rebound.
+- Peak and length: 86 vehicles, mean 28.7 g and 120 ms at 35 mph, 22.6 g and 122 ms at 30 mph (Glass 2002, quoted in PMC3503406). Ours is as hard and somewhat shorter.
+- Lasting crush at 35 mph in single NHTSA reports: 447 mm (Nissan Murano 2025), 499 mm (Ford Mustang 2005), 504 mm (Dodge Durango 2019), 558 mm (Ford Explorer 2002).
+Not held against a source: poles, offset hits, flanks, rebound at low speed.
+
+## Nothing torn stands in another vehicle (26 Dec)
+A part that lies on the road met only cars that drive, and a door swung open whatever stood beside it. Now `rid` (damage.js) pushes a part that reaches above the belly of any vehicle, standing or driving, out over the shortest way
+(3 m/s, 7 in the first moment; caught between two it slips out along them), and `Damage.room` says how far a door may swing before its edge would be inside the outline beside it (wreck.js for ours, bodies.js for the others).
+What lies flat under a car, lower than 25 cm, may lie there. Not covered: crumpled sheet that is still fast to its own car. J.

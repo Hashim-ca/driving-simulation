@@ -56,6 +56,24 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   // is there anything to do for this person?
   Folk.busy = (q, r) => q.act > 0 || q.gaze > 0 || q.jolt > 0 || q.sign > 0 || r && (r.w > .002 || r.gaze > .004);
 
+  // Which clip a person plays. sim.js knows what they do this instant; a body needs longer: who stops takes the last short steps out, who stands has stood for a moment before the feet go
+  // again, and nobody starts to talk and leaves off in one breath. A leap or a step out of a car's way waits for nothing (Folk.pose bends the figure then, whatever the clip).
+  // o: { spin, yaw, round, does, held, due }, kept by the caller; has: the clips of this figure. Returns the clip's name; o.round: the feet tread on the spot
+  const FEET = { walk: 1, walkphone: 1 }, LAST = { stop: .34 /* so long the wish to stand must hold */, steps: .7, stand: .7, set: .16 /* off on a walk after that */, chat: 1.4 };
+  Folk.does = function (o, q, dt, has) {
+    if (dt > 0) o.spin += (abs(wrap(q.yaw - o.yaw)) / dt - o.spin) * min(1, dt * 7); o.yaw = q.yaw;
+    const goes = q.st === 'walk' || q.dodge > 0, turns = !goes && !q.act && !q.clip && o.spin > (FEET[o.does] ? .25 : .6); // nobody turns on the spot like a chessman: little steps
+    const want = q.act && !q.pram ? q.phone && has.phone ? 'phone' : 'idle' : q.clip && has[q.clip] ? q.clip : goes || turns ? q.phone && has.walkphone ? 'walkphone' : 'walk'
+      : q.talk && q.mode === 'loop' && has.talk ? 'talk' : q.phone && has.phone ? 'phone' : q.mode === 'kerb' && has.wait ? 'wait' : 'idle';
+    const was = o.does; o.held = (o.held || 0) + dt;
+    if (want !== was) {
+      const from = FEET[was], to = FEET[want]; if (o.wish !== !!to) { o.wish = !!to; o.due = 0; } o.due += dt;
+      const now = !was || q.act || q.dodge > 0 || !FEET[was] && !has[was] || (from && to ? o.held > LAST.steps : from ? o.held > LAST.steps && o.due > LAST.stop : to ? goes ? o.held > (q.haz > 0 || q.rush > 0 || q.v > .5 ? 0 : LAST.set) : o.held > LAST.stand && o.due > .06 : o.held > LAST.chat && o.due > .3);
+      if (now) { o.does = want; o.held = 0; o.due = 0; }
+    } else o.due = 0;
+    o.round = !!FEET[o.does] && !goes; return o.does;
+  };
+
   const O = { x: .5, z: .5 }, E = { x: .5, z: .5 }, F = { x: .5, y: .5, z: .5, up: .5, yaw: .5, bend: .5, on: .5 };
   // where foot s (0 left, 1 right) is at time t, in the street: on the ground, or on its way through the air from one spot to the next
   function step(r, q, s, t, first, ground) {

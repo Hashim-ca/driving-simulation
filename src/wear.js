@@ -9,7 +9,7 @@
 // The four numbers of a car are packed whole numbers, so that one row is enough:
 //   0  dirt + 64 fade + 4096 dust, each 0..63      1  a number between 0 and 1 that shifts all patterns
 //   2  odd panel + 32 its paint + 256 dents + 1024 rims + 8192 tyres (1 to 4 flat, 5 and 6 a wheel off and a jack, 7 the front smashed) + 65536 rust + 262144 kind of number plate + 2097152 what is written on it      3  PARTS: which optional parts of the model are there + 16384 times three digits of the plate
-// A model says in the alpha of its points what they are (models/cars.py): 255 less the number of the panel for paint, 44 to 58 for dull parts, 51 being the plain ones.
+// A model says in the alpha of its points what they are (models/cars.py): 255 less the number of the panel for paint, 44 to 58 for dull parts, 51 being the plain ones. 3 black glass (hard, nothing behind it), 5 a pane one looks through
 const Wear = { NUM: 4, ROW: 20 };
 // ROW: numbers a car takes in the fleet's buffers. main.js writes them, sky.js reads them for the shade under the cars
  if (typeof window !== 'undefined') window.Wear = Wear;
@@ -82,7 +82,7 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.format = dev => new pc.VertexFormat(dev, LINES().map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
 
   // ---------- number plates. The model has a white board at a known height; what is stamped on it is this car's own, front and back the same
-  Wear.PLATES = { sedan: [.435, .545], cross: [.475, .68], suv: [.545, .80], hatch: [.455, .68], boxy: [.590, .86], pickup: [.625, .605], van: [.485, .74], robotaxi: [.50, .745], robovan: [.47, .737], shuttle: [.64, .64], stepvan: [.56, .70], boxtruck: [.64, .72], garbage: [.62, 9], foodtruck: [.60, .56], coach: [.74, .70],
+  Wear.PLATES = { sedan: [.435, .545], cross: [.475, .68], suv: [.545, .80], hatch: [.455, .68], boxy: [.590, .86], pickup: [.625, .605], van: [.485, .74], robotaxi: [.50, .745], robovan: [.47, .737], shuttle: [.64, .64], stepvan: [.56, .70], boxtruck: [.64, .72], garbage: [.62, .61], cart: [9, .535], foodtruck: [.56, .80], coach: [.74, .70],
     oldsedan: [.470, .800], oldhatch: [.450, .790], oldsuv: [.560, .890], oldpickup: [.520, .515], oldvan: [.520, .520], oldestate: [.500, .810] };
   Wear.plate = type => { const h = Wear.PLATES[type]; return h ? [...h, Sim.TYPES[type] / 2 - .42, COWL[type] || 1.1] : [9, 9, 99, 1.1]; };
   const COWL = { sedan: .97, cross: 1.12, suv: 1.17, hatch: 1.05, boxy: 1.25, pickup: 1.31, van: 1.23, oldsedan: .96, oldhatch: 1.02, oldsuv: 1.10, oldpickup: 1.07, oldvan: 1.20, oldestate: .94 }; // where the windscreen begins
@@ -90,8 +90,9 @@ const Wear = { NUM: 4, ROW: 20 };
   const NOWHERE = [90, 91, 90, 91]; Wear.side = type => ({ van: [-.55, 2.35, 1.10, 2.15], oldvan: [-.25, 2.10, .93, 1.76], pickup: [-1.12, -.14, .74, 1.08], oldpickup: [-.95, -.02, .70, .985] })[type] || NOWHERE;
   // glass: what the panes behind the middle pillar let through, that pillar, the end of the cabin, the backs of the front seats
   const PANE = { sedan: [.70, .27, 1.70, .36], hatch: [.66, .20, 1.75, .36], cross: [.24, .27, 1.95, .36], suv: [.22, .24, 2.05, .38], boxy: [.20, .22, 2.05, .44], pickup: [.30, -.10, .86, .16], van: [0, -.60, -.62, -.66], oldsedan: [.72, .22, 1.45, .36], oldhatch: [.72, .20, 1.70, .36], oldsuv: [.40, .20, 2.05, .36], oldpickup: [.72, .30, .50, .30], oldvan: [0, -.60, -.55, -.58], oldestate: [.72, .20, 2.05, .36],
-      robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], bus: [.55, -9, 5.9, 10.8], coach: [.30, -9, 5.9, 10.85], stepvan: [0, -9, -1.3, -1.35], boxtruck: [0, -9, -1.9, -1.95], garbage: [0, -9, -2.6, -2.65], foodtruck: [0, -9, -1.3, -1.35] },
-    CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], bus: [1.2, 1.14, 2.66, -5.9], coach: [1.2, 1.70, 3.04, -5.7], stepvan: [.92, 1.52, 2.42, -2.9], boxtruck: [.92, 1.46, 2.20, -3.7], garbage: [1.05, 1.42, 2.42, -4.6], foodtruck: [.92, 1.52, 2.42, -2.9] };
+      robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], bus: [.55, -9, 5.9, 10.8], coach: [.30, -9, 5.9, 10.85], stepvan: [0, -1.62, -1.45, -1.78], boxtruck: [0, -2.48, -2.20, -2.72], garbage: [0, -2.72, -2.68, -3.17], foodtruck: [.30, -1.60, 3.40, -1.77], cart: [.70, .45, .74, .30] },
+    CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], bus: [1.2, 1.14, 2.66, -5.9], coach: [1.2, 1.70, 3.04, -5.7], stepvan: [.92, 1.52, 2.42, -2.9], boxtruck: [.92, 1.46, 2.20, -3.7], garbage: [1.06, 1.36, 2.42, -4.55], foodtruck: [.96, 1.52, 2.42, -2.9], cart: [.60, 1.00, 1.56, -1.05] };
+  Wear.TWIN = { garbage: 1.10 }; // lorries with two axles at the back: how far apart
   Wear.pane = (type, near) => { const p = PANE[type]; return !p ? [.60, -9, 0, 0] : [p[0], p[1], near ? -20 : p[2] + 20, p[3]]; }; // near: the model has a cabin of its own
   Wear.cab = type => CAB[type] || [.71, COWL[type] || 1.1, (COWL[type] || 1.1) + .40, (Wear.axles && Wear.axles[type] ? Wear.axles[type][0] : -1.5) + .95];
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
@@ -102,7 +103,7 @@ const Wear = { NUM: 4, ROW: 20 };
   };
   const STAMP = `
     vec3 wrStamp(vec4 w) { // the seven signs, two or three to a number, each 0 to 32
-      float kind = wrBits(w.z, 262144.0, 8.0), n = floor(w.w / 16384.0); vec4 u = fract(vec4(427.0, 518.0, 609.0, 700.0) * w.y + 0.137 * vec4(427.0, 518.0, 609.0, 700.0)), l = 10.0 + floor(u * 22.99), d = floor(u * 9.99); vec3 t = vec3(floor(n / 100.0), wrBits(n, 10.0, 10.0), mod(n, 10.0));
+      float kind = wrBits(int(w.z), 18, 7); int three = int(w.w) >> 14; vec4 u = fract(vec4(427.0, 518.0, 609.0, 700.0) * w.y + 0.137 * vec4(427.0, 518.0, 609.0, 700.0)), l = 10.0 + floor(u * 22.99), d = floor(u * 9.99); vec3 t = vec3(three / 100, three / 10 % 10, three % 10);
       if (kind > 2.5 && kind < 3.5) return vec3(t.x + 33.0 * t.y + 1089.0 * t.z, l.x + 33.0 * l.y, l.z + 33.0 * d.w);
       vec4 a = kind > 3.5 ? vec4(d.x, l.y, d.zw) : vec4(kind < 1.5 ? 4.0 + floor(u.x * 3.99) : 8.0 + floor(u.x * 1.99), l.yzw); return vec3(a.x + 33.0 * a.y + 1089.0 * a.z, a.w + 33.0 * t.x, t.y + 33.0 * t.z);
     }`;
@@ -113,36 +114,41 @@ const Wear = { NUM: 4, ROW: 20 };
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
     attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
     varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
-    uniform vec4 fd_wheel; uniform vec4 wr_type;
-    float wrBits(float v, float from, float n) { return mod(floor(v / from), n); }
+    uniform vec4 fd_wheel; uniform vec4 wr_type; uniform float wr_twin; // wr_twin: how far behind the rear axle a second one runs, or 0
+    float wrBits(int v, int from, int mask) { return float(v >> from & mask); } bool wrHas(int v, int from) { return (v >> from & 1) == 1; } // the packed numbers are whole: shifting them out is a third of the work of dividing
     ${STAMP}
     mat4 getModelMatrix() {
       vec2 fk = vec2(instance_line3.w, instance_line4.w), fw = floor((abs(fk) + 1.0) / 4.0);
       vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w);
       vAlong = vec4(instance_line3.xyz, 0.0);
-      mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0));
-      vec4 w = instance_line5; bool own = w.x > 262143.5; vec3 p = own ? aNew : vertex_position.xyz; vNew = p; vHurt = own ? aHurt : vec4(0.0); vWay = own ? aWay : vec4(0.0); vTint = own ? aTint.rgb : vec3(0.0); bool board = !own || aTint.a > 0.5;
-      vWear = vec4(wrBits(w.x, 1.0, 64.0) / 63.0, wrBits(w.x, 64.0, 64.0) / 63.0, wrBits(w.x, 4096.0, 64.0) / 63.0, w.y);
-      vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0) + (wrBits(w.z, 8192.0, 8.0) > 6.5 ? 4.0 : 0.0) + (own ? 8.0 : 0.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * (board ? wrBits(w.z, 262144.0, 8.0) : 0.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
-      vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0); mat4 wheel = mat4(1.0); float low = p.y;
+      mat3 fm = mat3(instance_line1.xyz, instance_line2.xyz, instance_line3.xyz); vec4 w = instance_line5; ivec3 n = ivec3(w.xzw); // n: the three packed numbers
+      bool own = w.x > 262143.5; vec3 p = own ? aNew : vertex_position.xyz; vNew = p; vHurt = own ? aHurt : vec4(0.0); vWay = own ? aWay : vec4(0.0); vTint = own ? aTint.rgb : vec3(0.0); bool board = !own || aTint.a > 0.5;
+      vWear = vec4(vec3(n.xxx >> ivec3(0, 6, 12) & 63) / 63.0, w.y);
+      int tyres = n.y >> 13 & 7; vWorn = vec4(ivec4(n.y & 31, n.y >> 5 & 7, (n.y >> 8 & 3) + (tyres == 7 ? 4 : 0) + (own ? 8 : 0), (n.y >> 10 & 7) + (n.y >> 13 & 24) + (board ? n.y >> 13 & 224 : 0) + (n.y >> 13 & 1792)));
+      vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0); mat3 wheel = mat3(1.0); vec3 hub = vec3(0.0); bool turned = false; float low = p.y; // a point of a wheel goes to wheel * p + hub
       #ifdef VERTEX_COLOR
         float a = floor(vertex_color.a * 255.0 + 0.5); bool loose = a > 52.5 && a < 58.5; // a cover and leaves do not turn with the wheels
       #else
         bool loose = false;
       #endif
       if (abs(p.x) > fd_wheel.w && !loose) {
-        bool fr = p.z < 0.0; fc = vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y); vec2 fq = p.yz - fc.yz;
+        bool fr = p.z < 0.0; fc = vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y + wr_twin * step(fd_wheel.y + 0.5 * wr_twin, p.z)); vec2 fq = p.yz - fc.yz;
         inWheel = dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02;
         if (inWheel && fw.x + fw.y > 0.0) {
+          #ifdef SHADOW_PASS
+            fw.y = 0.0; // a shadow does not show how far a wheel has rolled, nor how flat its foot is
+          #endif
           float a = -fw.y * 0.02454369, b = fr ? (fw.x - 16.0) * 0.035 : 0.0, c = cos(a), s = sin(a), d = cos(b), e = sin(b);
-          mat3 fr3 = mat3(d, 0.0, -e, e * s, c, d * s, e * c, -s, d * c); wheel = mat4(vec4(fr3[0], 0.0), vec4(fr3[1], 0.0), vec4(fr3[2], 0.0), vec4(fc - fr3 * fc, 1.0)); low = (fr3 * (p - fc)).y + fc.y;
+          wheel = mat3(d, 0.0, -e, e * s, c, d * s, e * c, -s, d * c); hub = fc - wheel * fc; low = c * fq.x - s * fq.y + fc.y; turned = true;
         }
       }
       vec3 move = vec3(0.0);
-      if (inWheel && low < 0.014) { move.y = 0.006 - low; move.x = sign(p.x) * 0.006 * (1.0 - low / 0.014); } // the weight of the car: a tyre stands on a flat foot, not on a point
+      #ifndef SHADOW_PASS
+        if (inWheel && low < 0.014) { move.y = 0.006 - low; move.x = sign(p.x) * 0.006 * (1.0 - low / 0.014); } // the weight of the car: a tyre stands on a flat foot, not on a point
+      #endif
       {
         // a flat tyre: that corner comes down, the tyre spreads at the foot
-        float flat_ = wrBits(w.z, 8192.0, 8.0);
+        float flat_ = float(tyres);
         bool gone = false, off = flat_ > 4.5 && flat_ < 6.5;
         if (off) { // that corner stands on a jack
           float e = flat_ < 5.5 ? -1.0 : 1.0; if (inWheel && p.x < 0.0 && p.z * e > 0.0) gone = true; else if (!inWheel) move.y += 0.055 * (clamp(0.5 - p.x * 0.5, 0.0, 1.0) + clamp(0.5 + p.z * e * 0.36, 0.0, 1.0)) * 0.5;
@@ -157,44 +163,39 @@ const Wear = { NUM: 4, ROW: 20 };
         #ifdef VERTEX_COLOR
           float code = a > 43.5 && a < 58.5 ? a - 44.0 : -1.0, panel = a > 229.5 ? 255.0 - a : 0.0;
           if (code > -0.5 && code < 6.5 || code > 7.5) {
-            if (code < 0.5) gone = wrBits(w.w, (p.z < 0.0 ? 1.0 : 4.0) * (p.x < 0.0 ? 1.0 : 2.0), 2.0) > 0.5;
-            else if (code < 1.5) gone = wrBits(w.w, 16.0, 2.0) < 0.5;
-            else if (code < 2.5) gone = wrBits(w.w, 32.0, 2.0) < 0.5;
-            else if (code < 3.5) gone = wrBits(w.w, 64.0, 2.0) < 0.5;
-            else if (code < 4.5) gone = wrBits(w.w, 128.0, 2.0) < 0.5;
-            else if (code < 5.5) gone = wrBits(w.w, 256.0, 2.0) < 0.5;
-            else if (code < 6.5) panel = 4.0;
-            else if (code < 8.5) gone = wrBits(w.w, 1024.0, 2.0) < 0.5;
-            else if (code < 9.5) gone = wrBits(w.w, 2048.0, 2.0) < 0.5;
-            else if (code < 10.5) gone = wrBits(w.w, 4096.0, 2.0) < 0.5;
-            else if (code < 11.5) gone = abs(wrBits(w.z, 2097152.0, 8.0) - 5.0) > 0.5;
-            else if (code < 12.5) gone = !off || p.z * (flat_ - 5.5) < 0.0;
-            else if (code < 13.5) gone = flat_ < 6.5 && wrBits(w.w, 16.0, 2.0) < 0.5;
-            else gone = wrBits(w.w, 32.0, 2.0) < 0.5;
+            int k = int(code + 0.5);
+            if (k == 0) gone = wrHas(n.z, (p.z < 0.0 ? 0 : 2) + (p.x < 0.0 ? 0 : 1));
+            else if (k < 6) gone = !wrHas(n.z, k + 3);
+            else if (k == 6) panel = 4.0;
+            else if (k < 11) gone = !wrHas(n.z, k + 2);
+            else if (k == 11) gone = (n.y >> 21 & 7) != 5;
+            else if (k == 12) gone = !off || p.z * (flat_ - 5.5) < 0.0;
+            else if (k == 13) gone = flat_ < 6.5 && !wrHas(n.z, 4);
+            else gone = !wrHas(n.z, 5);
             if (code > 13.5 || code > 9.5 && code < 10.5 || code > 11.5 && code < 12.5) move = vec3(0.0); // what lies on the road stays there
           }
           if (a > 0.5 && a < 1.5) panel = 4.0; // a lamp or a slot in the front bumper goes with it
           if (flat_ > 6.5 && !own && panel > 0.5 && panel < 1.5) move.y += 0.17 * sin(3.1416 * clamp((p.z - wr_type.x + 0.75) / 1.1, 0.0, 1.0)) * (1.0 - 0.45 * abs(p.x)); // a bonnet folds in the middle
           if (panel > 3.5 && panel < 4.5) {
-            if (wrBits(w.w, 512.0, 2.0) > 0.5) { float e = vWear.w < 0.5 ? 1.0 : -1.0, k = clamp(p.x * e * 0.55 + 0.5, 0.0, 1.0); move.y -= 0.17 * k; move.z -= 0.05 * k; }
-            if (wrBits(w.w, 8192.0, 2.0) > 0.5) gone = true;
+            if (wrHas(n.z, 9)) { float e = vWear.w < 0.5 ? 1.0 : -1.0, k = clamp(p.x * e * 0.55 + 0.5, 0.0, 1.0); move.y -= 0.17 * k; move.z -= 0.05 * k; }
+            if (wrHas(n.z, 13)) gone = true;
           }
-          if (wrBits(w.w, 2048.0, 2.0) > 0.5 && !(code > 6.5 && code < 7.5) && !(code > 8.5 && code < 10.5) && !inWheel) gone = true;
+          if (wrHas(n.z, 11) && !(code > 6.5 && code < 7.5) && !(code > 8.5 && code < 10.5) && !inWheel) gone = true;
         #endif
         if (gone) return mat4(0.0);
         if (own) { // the springs and tyres of a broken car
           float along = (p.z - wr_type.x) / (wr_type.y - wr_type.x), across = p.x / 1.6 + 0.5; vec4 a = bk_wheel[0], b = bk_wheel[1], c = bk_wheel[2], d = bk_wheel[3];
           if (inWheel) {
             vec4 k = p.z < 0.0 ? (p.x < 0.0 ? a : b) : (p.x < 0.0 ? c : d); float s = sign(p.x), y = k.x * s, r = k.y * s; mat3 t = mat3(cos(y), 0.0, -sin(y), 0.0, 1.0, 0.0, sin(y), 0.0, cos(y)), l = mat3(cos(r), -sin(r), 0.0, sin(r), cos(r), 0.0, 0.0, 0.0, 1.0);
-            vec3 q = (wheel * vec4(p, 1.0)).xyz - fc, e = t * l * q; e.y -= k.w; e.z += k.z; float down = e.y + fc.y;
+            mat3 tl = t * l; vec3 q = wheel * p + hub - fc, e = tl * q; e.y -= k.w; e.z += k.z; float down = e.y + fc.y;
             if (k.w > 0.01) e.x += s * 0.028 * (1.0 - smoothstep(0.0, 0.10, down)) * step(0.70 * fc.y, length(q.yz)); if (down < 0.004) e.y = 0.004 - fc.y;
-            mat3 R = t * l * mat3(wheel[0].xyz, wheel[1].xyz, wheel[2].xyz); wheel = mat4(vec4(R[0], 0.0), vec4(R[1], 0.0), vec4(R[2], 0.0), vec4(fc + e - R * p, 1.0)); low = max(down, 0.0); move = vec3(0.0);
+            wheel = tl * wheel; hub = fc + e - wheel * p; turned = true; low = max(down, 0.0); move = vec3(0.0);
           } else if (!loose) move.y -= mix(mix(a.w, b.w, across), mix(c.w, d.w, across), clamp(along, -0.6, 1.6));
           if (!inWheel) low = vertex_position.y; // the engine begins with the bent place
         }
       }
-      vAlong.w = low + move.y; fm = fm * mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(move, 1.0)) * wheel;
-      return matrix_model * fm;
+      vAlong.w = low + move.y; vec3 at = instance_line4.xyz + fm * (move + hub); if (turned) fm = fm * wheel;
+      return mat4(vec4(fm[0], 0.0), vec4(fm[1], 0.0), vec4(fm[2], 0.0), vec4(at, 1.0)); // the fleet's node stands at the middle of the world, unturned: no matrix_model
     }`;
 
   // ---------- the surface. lk_grime: red large blotches, green dust, blue long runs, alpha sparse spots. Along the car and up on sides, nose and tail, along and across on the roof; the one glides into the other
@@ -244,10 +245,10 @@ const Wear = { NUM: 4, ROW: 20 };
       vec2 wall = vec2(d.x > 0.0 ? wr_cab.x : -wr_cab.x, d.z > 0.0 ? wr_pane.z - 20.0 : wr_cab.w); float tx = max(0.0, (wall.x - p.x) / d.x), tz = max(0.0, (wall.y - p.z) / d.z), t = min(tx, tz), block = 0.0; vec3 q = p + d * t;
       float through = smoothstep(belt - 0.02 - px, belt + 0.02 + px, q.y) * (1.0 - smoothstep(wr_cab.z - 0.04 - px, wr_cab.z + px, q.y));
       if (tx < tz) through *= (rows ? smoothstep(0.03 - px, 0.05 + px, abs(fract(q.z / 1.565) - 0.5)) : smoothstep(0.03 - px, 0.05 + px, abs(q.z - wr_pane.y))) * (q.z > wr_pane.y ? wr_pane.x : 0.72); else through *= 0.72 * (1.0 - smoothstep(wr_cab.x - 0.09, wr_cab.x - 0.03, abs(q.x))) * step(d.z, 0.0) + step(0.0, d.z) * wr_pane.x * step(wr_pane.x, 5.0);
-      if (rows) { for (int i = 0; i < 2; i++) { float a = ((i == 0 ? 0.62 : -0.62) - p.x) / d.x; vec3 s = p + d * a; float u = abs(fract(s.z / (wr_pane.w - 10.0)) - 0.30), one = fract(sin(floor(s.z / (wr_pane.w - 10.0)) * 12.9 + float(i) * 7.7 + vWear.w * 40.0) * 437.5); block = max(block, step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.13 - px, 0.15 + px, u)) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.22 + px, s.y)), step(one, 0.38) * (1.0 - smoothstep(0.10 - px, 0.13 + px, length(vec2(u * (wr_pane.w - 10.0), (s.y - belt - 0.38) * 0.8)))))); } }
+      if (rows) { for (int i = 0; i < 2; i++) { float a = ((i == 0 ? 0.62 : -0.62) - p.x) / d.x; vec3 s = p + d * a; float u = abs(fract(s.z / (wr_pane.w - 10.0)) - 0.30), one = fract(sin(floor(s.z / (wr_pane.w - 10.0)) * 12.9 + float(i) * 7.7 + vWear.w * 40.0) * 437.5); block = max(block, step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.13 - px, 0.15 + px, u)) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.22 + px, s.y)), max(step(one, 0.38) * (1.0 - smoothstep(0.10 - px, 0.13 + px, length(vec2(u * (wr_pane.w - 10.0), (s.y - belt - 0.38) * 0.8)))), step(0.55, one) * (1.0 - smoothstep(0.016 - px, 0.022 + px, abs(fract(s.z / (wr_pane.w - 10.0)) - 0.74) * (wr_pane.w - 10.0)))))); /* backs of seats, heads, poles */ } }
       else { float a = (wr_pane.w - p.z) / d.z; vec3 s = p + d * a; block = step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.12 - px, 0.14 + px, abs(abs(s.x) - 0.38))) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.21 + px, s.y)), (1.0 - smoothstep(0.23, 0.25, abs(abs(s.x) - 0.38))) * (1.0 - smoothstep(belt - 0.02 - px, belt + 0.04 + px, s.y))); }
       if (!rows && vInst.b > 0.0) { vec3 h = vec3(-0.37, belt + 0.14, 0.02) - p; float k = dot(h, d); vec3 e = d * k - h, b = vec3(e.x, e.y + 0.27, e.z) * vec3(0.55, 1.0, 0.9); block = max(block, step(0.0, k) * step(k, t) * max(1.0 - smoothstep(0.095 - px, 0.115 + px, length(e * vec3(1.15, 0.9, 1.0))), 1.0 - smoothstep(0.13 - px, 0.16 + px, length(b)))); } // whoever drives
-      through *= 1.0 - block; vec3 r = -v; vec3 o = lkFrom(); vec3 far = textureLod(mir_map, r * lkGuess(r) + o, 3.6).rgb;
+      through *= 1.0 - block; vec3 r = -v; if (rows) r -= 2.0 * dot(r, ax) * ax; /* the mirror cube is taken where the player stands: beyond a bus beside him it holds only that bus. The near side of the street stands in for the far one */ vec3 o = lkFrom(); vec3 far = textureLod(mir_map, r * lkGuess(r) + o, 3.6).rgb;
       far = lkPane(lkShown(far, r)); far = far / (1.0 + 1.1 * dot(far, vec3(0.3, 0.55, 0.15))); /* two panes and a dark cabin between: what is bright beyond them comes through softly, never white */
       wrSeen = far * through + (rows ? vec3(0.030, 0.0305, 0.031) : vec3(0.010, 0.0105, 0.011)) * (1.0 - through) * (0.6 + 0.8 * block);
       wrSeen *= wrLets(n) * (1.0 - wrMirrors(n, v)); dAlbedo *= 0.35;
@@ -336,7 +337,7 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.fit = (m, dev) => {
     m.shaderChunks.glsl.set('transformInstancingVS', Wear.VS); LINES().forEach((k, i) => m.setAttribute('instance_line' + (i + 1), k));
     m.setParameter('bk_wheel[0]', new Float32Array(16)); m.setParameter('bk_glass', [0, 0, 0, 0]);
-    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.setParameter('wr_pane', Wear.pane()); m.setParameter('wr_cab', [.7, 9, 9, 0]); m.update(); return m;
+    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('wr_twin', 0); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.setParameter('wr_pane', Wear.pane()); m.setParameter('wr_cab', [.7, 9, 9, 0]); m.update(); return m;
   };
 
   // ---------- the letters of the plates, as strokes on a grid of 4 by 8: thirty-three signs and the word on top

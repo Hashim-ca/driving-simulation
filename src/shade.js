@@ -111,10 +111,17 @@ if (typeof window !== 'undefined') window.Shade = Shade;
       vec2 p = vB.xy, h = vB.zw;
       float kind = floor(vS.z * 0.1 + 0.02), lit = clamp(vS.z - 10.0 * kind, 0.0, 1.0), sky = mix(1.0, 0.60, lit), a;
       if (kind < 0.5) { // a car: how much of the sky a spot on the road still sees, and none of the sun beneath the body or in the car's own shadow
-        float d = off(p, h), o = d > 0.0 ? 0.5 + 0.5 * d / sqrt(d * d + 0.42) : 0.5 + 0.5 * d / sqrt(d * d + 0.018);
-        float in_ = min(min(off(p + vS.xy * 0.15, h), off(p + vS.xy * 0.42, h)), min(off(p + vS.xy * 0.70, h), off(p + vS.xy * 0.98, h - 0.12)));
-        a = 0.985 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * mix(1.0, 0.30, lit * smoothstep(-0.10, 0.16, in_));
-        a = (1.0 - pow(1.0 - a, 0.55)) * (1.0 - smoothstep(70.0, 110.0, vD));
+        float d = off(p, h);
+        a = 0.0;
+        if (d < 0.80) { // beyond that there is none
+          float o = d > 0.0 ? 0.5 + 0.5 * d / sqrt(d * d + 0.42) : 0.5 + 0.5 * d / sqrt(d * d + 0.018), sun = 1.0;
+          if (lit > 0.0) { // in the shade of a house it does not matter where the car's own shadow lies
+            float in_ = min(min(off(p + vS.xy * 0.15, h), off(p + vS.xy * 0.42, h)), min(off(p + vS.xy * 0.70, h), off(p + vS.xy * 0.98, h - 0.12)));
+            sun = mix(1.0, 0.30, lit * smoothstep(-0.10, 0.16, in_));
+          }
+          a = 0.985 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * sun;
+          a = (1.0 - pow(1.0 - a, 0.55)) * (1.0 - smoothstep(70.0, 110.0, vD));
+        }
       } else if (kind > 3.5) {
         vec2 k = max(abs(p) - h, 0.0) / vec2(0.09, 0.12);
         a = 1.0 - smoothstep(0.0, 1.0, length(k));

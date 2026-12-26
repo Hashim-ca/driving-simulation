@@ -198,7 +198,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       const scale = l => { const v = Math.log2(l) * 9; return off(v + .5) < .25 ? 0 : 1; }; // 0: near a whole step, 1: near a half
       const code = 1 + 4 * ((lights(w.across, w.u0, W, 8, w.grid && w.grid[0]) - 1) * 6 + lights(w.up, w.y0, H, 6, w.grid && w.grid[1]) - 1) + scale(W) * 2 + scale(H);
       let dice = 0, best = 9; for (let i = 0; i < 8; i++) { const e = Math.max(off((x * bz - z * bx) / bl / 1.7 + i / 8), off((w.y0 + w.y1) / 2 / 1.3 + i / 8)); if (e < best) { best = e; dice = i; } }
-      const byte = v => Math.round(255 * Math.max(0, Math.min(1, v)) ** (1 / 2.2)); // the engine takes colours for sRGB
+      const byte = v => Math.round(255 * (v <= .0031308 ? Math.max(0, v) * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - .055)); // the engine takes colours for sRGB
       for (const { B, at, u0, u1, hang } of w.all) { const a = B.c.a, r0 = byte((u0 - w.u0) / W), r1 = byte((u1 - w.u0) / W); for (let i = 0; i < 4; i++) { const k = at + i * 4; a[k] = i === 1 || i === 2 ? r1 : r0; a[k + 1] = i > 1 ? 255 : 0; a[k + 2] = hang * 32 + w.tone * 8 + dice; a[k + 3] = code; } }
     }
     // The dark in a joint: where one surface meets another, less of the sky gets in. The baked light knows nothing finer than 2 m, so the corner that lies deeper gets it here, in the colour
