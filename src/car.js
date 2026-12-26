@@ -261,7 +261,9 @@ class Car {
     const m = this.m, t = this.th, push = Math.pow(t, 1.5); let F = 0, B = 0; this.wake(as, go, dt); this.engine(sp, back ? 0 : t, dt, back ? 0 : go);
     if (back) { if (sp > .5) B = 9000 * t; else F = -push * m * 2.6 * Math.max(0, Math.min(1, (6.5 + sp) / 1.5)); }
     else if (sp < -.5 && go > 0) B = 9000; else F = Math.min(m * 13, this.torque * GEARS[this.cog - 1] * FINAL * .91 / ROLL) * (this.cut > 0 ? 1 - (this.way > 0 ? .58 : .30) * this.hard : 1 + .34 * this.kick) * (1 + .16 * this.surge) * (1 - .5 * Math.max(0, Math.min(1, this.stall * 2 - 1.4))); /* pushing against something: the control takes the drive back */
-    if (go < .9 && !back && this.play < .1 && F > 0) F = this.flow += (F - this.flow) * Math.min(1, dt / .055); else this.flow = F; // shafts, mounts and tyres give a little: under a light foot no push begins or changes at a corner, nor does a gear change
+    // Shafts, mounts and tyres give a little: under a light foot no pulling away and no gear change begins at a corner. Not while cruising: there it would lag behind the thumb, which then holds a speed worse (tests/pedal.js)
+    const gives = go < .9 && !back && this.play < .1 && F > 0 && (as < 3 || this.cut > -.15);
+    if (gives) F = this.flow += (F - this.flow) * Math.min(1, dt / .055); else this.flow = F;
     const lift = Math.max(0, 1 - t / .12); let regen = 0; this.dragF = 0;
     if (lift > 0) { regen = lift * m * (.55 + .16 * GEARS[this.cog - 1] * Math.min(1, this.rpm / 3000)) * Math.max(.45, Math.min(1, as / 2.2)); this.dragF = regen; /* the engine brakes the rear wheels only: that is what brings the tail round */ } // engine braking
     // The last metre: a good driver eases the pedal as the car comes to rest, so that it settles instead of being nailed to the road. Pressed right down it stops as hard as it can, and the nose bobs
