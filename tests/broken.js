@@ -27,6 +27,11 @@ for (const type in WHEEL) {
     if (s.dmg) Broken.forget(s.dmg); Bodies.near(0, 0);
   }
 }
+// The simpler models say where their windows are (alpha 5, wear.js: wrPane). Without that mark a window is dull plastic, white all over under the low sun
+for (const type of only ? [] : [...Object.keys(WHEEL), 'cart']) for (const level of ['_mid', '_lo']) {
+  let panes = 0; for (const g of glb(path.join(CARS, type + level + '.glb'))) for (let i = 3, C = g.mesh.vc; i < C.length; i += 4) if (C[i] === 5) panes++;
+  if (panes < 8) fail(`${type}${level}: windows without their mark (${panes} points)`);
+}
 { // a mistake in one body does not stop the picture
   const s = { type: 'sedan', x: 0, z: 0, y: 0, yaw: 0, col: 0 }; if (Bodies.SRC.sedan) { errors.length = 0; Broken.clash(s, null, 8, 0, -1, 0, -2.3, 'wall'); s.dmg.place = () => { throw new Error('for the test'); }; try { for (let i = 0; i < 3; i++) Bodies.near(0, 0); if (!s.dmg.lost) fail('a broken body was not put aside'); } catch (e) { fail('a mistake stops the picture: ' + e.message); } errors.length = 0; } }
 if (errors.length) fail(errors[0]); console.log(`${bad ? 'FAIL' : 'ok  '} ${runs} blows on ${Object.keys(Bodies.SRC).length} types, ${sets} bodies laid out, up to ${most} triangles`); process.exit(bad ? 1 : 0);

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""film.py BUILD OUT [spots.json] [--only=0,2] [--old=OUT_OF_ANOTHER_BUILD] [--ratio=2] [--fast] [--all] [--traffic]: back-to-back pictures of a slow drive, and what is wrong between them.
+"""film.py BUILD OUT [spots.json] [--only=0,2] [--old=OUT_OF_ANOTHER_BUILD] [--ratio=2] [--fast] [--all] [--traffic] [--keep]: back-to-back pictures of a slow drive, and what is wrong between them.
 
 Without spots.json: four streets, one place each (--all: two), 16 pictures a place, 4 cm and 1/60 s apart, from behind the car and from the seat, upright and across.
 With spots.json (the list of spots.py: [name, x, y, z, target x, y, z, field of view]): your own places, the camera creeps forward by 4 cm a picture and the world runs.
 Other cars stand still while the pictures are taken; --traffic lets them drive.
+--keep: all pictures of the clips are kept beside the sheet.
 --fast: 20 cm a picture (27 mph) and twice as many: for things that change over a distance.
 
 Every picture is laid over its neighbours along the way things move (optical flow), so that moving alone does not count. Three faults:
@@ -199,6 +200,9 @@ with sync_playwright() as p:
                 sheet.append((v / {'flash': 6, 'pop': 7, 'jerk': 1.5}[kind], strip(frames, fault), f'{name}  {kind} {v:.1f}  {thing[:70]}'))
         json.dump(numbers, open(OUT + '/film.json', 'w'), indent=1)
         cv2.imwrite(f'{OUT}/last_{name}.jpg', frames[-1])
+        if 'keep' in flags:
+            for k, f in enumerate(frames):
+                cv2.imwrite(f'{OUT}/{name}_{k:02d}.jpg', f, [cv2.IMWRITE_JPEG_QUALITY, 97])
         page.evaluate('PARKED()')
     browser.close()
 

@@ -21,7 +21,7 @@ for (const name of ['FIC', 'BOX', 'PIT', 'MAG']) {
 }
 
 // ----- pixels: the area of all leaf cards of one near tree, in square metres
-const MOST = { F1: 719, F2: 708, B1: 521, B2: 544, V: 568, M1: 456, M2: 482, X: 548, P1: 490, K1: 440 }; // as much as before the leaves were made half as large
+const MOST = { F1: 719, F2: 708, B1: 521, B2: 544, V: 568, M1: 456, M2: 482, X: 548, P1: 490, K1: 440, A: 450 }; // as much as before the leaves were made half as large
 const area = o => {
   let sum = 0; for (let k = 0; k < o.i.length; k += 3) {
     const [a, b, c] = [o.i[k], o.i[k + 1], o.i[k + 2]]; if (o.t[a * 2] * AW < BX) continue;
@@ -52,5 +52,6 @@ say(Object.values(BARE).every(([a, b]) => a >= 0 && b < .75 && a < b), 'no tree 
 const chunk = n => { const i = text.indexOf(`const ${n} = \``); return text.slice(i, text.indexOf('`;', i)); };
 say(/uniform vec4 pl_wind/.test(chunk('WIND')) && ['SWAPS', 'TREE_INST', 'FAR_INST', 'GRASS_INST'].every(n => !/uniform vec4 pl_wind/.test(chunk(n))), 'the wind is declared once, where the engine reads it first');
 // ----- far trees: 2,000 of them stand in the map, so their picture is a small net, and only those in view are sent to the chip
-say(+text.match(/GX = (\d+);/)[1] <= 3 && /see\(t\.x, t\.z, .*\) pushFar\(t\)/.test(text), 'a far tree has at most 18 triangles, and only those in view are drawn');
+say(+text.match(/GX = (\d+);/)[1] <= 3 && /see\(t\.x, t\.z, .*\) S\.outs\.push\(t\)/.test(text) && /if \(t\.far\) pushFar\(t\)/.test(text), 'a far tree has at most 18 triangles, and only those in view that no house hides are drawn');
+say(CODES.length <= 25, `the sheet of far pictures has room for 25 trees (${CODES.length} in use)`);
 if (bad) process.exit(1);
