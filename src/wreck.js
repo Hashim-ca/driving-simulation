@@ -106,6 +106,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
       else if (w === P.lid) { k = 90; push = Math.sin(t * 27) * v * .04 + jolt * 9; }
       else if (w === P.doorL || w === P.doorR) { const s = w === P.doorL ? -1 : 1; want = open + Math.max(-.2, Math.min(.5, (car.gLat || 0) * s * -.35)); k = 24; c = 4; push = -v * v * .012; }
       else if (w === P.bumperF || w === P.bumperR) { const low = h.low ?? (h.low = reach(w)); want = Math.min(low, .012 + Math.max(0, open - .20) * .62); k = 260; c = 7; push = (Math.sin(t * 53) + Math.sin(t * 37.7)) * Math.min(1, v * .2) * 3 + jolt * 14; if (h.a > low) { h.a = low; h.v *= -.35; } }
+      else if (w >= P.wingFL && w <= P.wingRR) { want = open * .3; k = 220; push = jolt * 8 + Math.sin(t * 33) * v * .04; } // a wing is stiff and still bolted to the pillar
       else { want = w === P.mirrorL || w === P.mirrorR ? 1.15 : open; k = 60; c = 2.2; push = (car.gLat || 0) * 14 + Math.sin(t * 23) * v * .5 + jolt * 20; }
       const n = 3, d = h_ / n; for (let i = 0; i < n; i++) { h.v += ((want - h.a) * k - h.v * c + push) * d; h.a += h.v * d; } if (h.a < 0) { h.a = 0; h.v *= -.3; } h.a = Math.min(h.a, 1.5);
       Q.setFromAxisAngle(h.axis, h.a * R2D); h.e.setLocalRotation(Q);

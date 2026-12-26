@@ -438,7 +438,7 @@ const denting = () => {
       own[j * 3] = x; own[j * 3 + 1] = y; own[j * 3 + 2] = z; if (l > 0) for (let e = 0; e < 3; e++) { const g = twin[I[o + e]], k = g * 3; F[k] += x; F[k + 1] += y; F[k + 2] += z; A[g] += l; } } };
     sum(was, before, F0); move(); sum(now, area, F1);
     const done = new Uint8Array(B.n), old = new Float32Array(B.m), sharp = new Uint8Array(G);
-    for (let g = 0; g < G; g++) if (area[g] > 0) { const s = (1 - hypot(now[g * 3], now[g * 3 + 1], now[g * 3 + 2]) / area[g]) - (1 - hypot(was[g * 3], was[g * 3 + 1], was[g * 3 + 2]) / (before[g] || 1)); sharp[g] = clamp(s * 900, 0, 255); }
+    for (let g = 0; g < G; g++) if (area[g] > 0) { const s = (1 - hypot(now[g * 3], now[g * 3 + 1], now[g * 3 + 2]) / area[g]) - (1 - hypot(was[g * 3], was[g * 3 + 1], was[g * 3 + 2]) / (before[g] || 1)); sharp[g] = clamp(s * 1250, 0, 255); }
     // the shortest turn that takes a to b, applied to the normal that point i had
     const spin = (i, k, ax, ay, az, bx, by, bz) => {
       const la = hypot(ax, ay, az), lb = hypot(bx, by, bz), m = B.m, o = i * 3, r = k * 3; if (la < 1e-12 || lb < 1e-12) return; ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb; const d = ax * bx + ay * by + az * bz; if (d < -.98) { m[r] = bx; m[r + 1] = by; m[r + 2] = bz; return; }
@@ -475,7 +475,7 @@ const denting = () => {
     }
     const lean = l > .3 ? .008 : .03; // what slides past is stiff: it touches the arches before the door between them
     yield; for (let g = 0; g < (l > .3 ? 14 : 2); g++) for (let k = 1; k < 119; k++) far[k] = max(far[k], far[k - 1] - lean, far[k + 1] - lean);
-    const deepAt = (x, y, z) => { const a = along(x, z); if (!inside(x, y, z, 0)) return 0; const f = clamp((a + 3) * 20 - .5, 0, 118.9), i = floor(f), top = far[i] + (far[i + 1] - far[i]) * (f - i), low = (top - proud(x, z)) / tol; if (low > 1) return 0; const ends = l > .3 ? ease(a0 - pad, a0 + min(.25, l * .3), a) * ease(a1 + pad, a1 - min(.15, l * .2), a) : 1 - ease(.4, 1, abs(a - (a0 + a1) / 2) / pad); return deep * (1 - ease(.4, 1, low)) * (1 - ease(.55, 1, abs(y - high(a)) / H)) * ends; };
+    const deepAt = (x, y, z) => { const a = along(x, z); if (!inside(x, y, z, 0)) return 0; const f = clamp((a + 3) * 20 - .5, 0, 118.9), i = floor(f), top = far[i] + (far[i + 1] - far[i]) * (f - i), low = (top - proud(x, z)) / tol; if (low > 1) return 0; const ends = l > .3 ? ease(a0 - pad, a0 + min(.25, l * .3), a) * ease(a1 + pad, a1 - min(.15, l * .2), a) : (1 - ease(.25, 1, abs(a - (a0 + a1) / 2) / pad)) * (.35 + .95 * noise(x * 11 + 3, y * 13, z * 11)); return deep * (1 - ease(.4, 1, low)) * (1 - ease(.35, 1, abs(y - high(a)) / H * (.85 + .4 * noise(a * 9, y * 9, 6.6)))) * ends; };
     let more = near.list; for (let k = 0; k < 4; k++) { more = cutEdges(B, near, (a, b) => { const { p } = B, u = a * 3, v = b * 3, d = (p[u] - p[v]) ** 2 + (p[u + 1] - p[v + 1]) ** 2 + (p[u + 2] - p[v + 2]) ** 2; return d > .0016 && inside((p[u] + p[v]) / 2, (p[u + 1] + p[v + 1]) / 2, (p[u + 2] + p[v + 2]) / 2, .02) ? .5 : 0; }, limit, more, near.list); if (!more.length) break; yield; }
     const done = new Uint8Array(B.n);
     for (const t of near.list) for (let e = 0; e < 3; e++) {
