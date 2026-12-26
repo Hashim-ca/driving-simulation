@@ -218,8 +218,8 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     if (waiting) for (const { dent } of waiting.jobs) if (dent) { const q = Dented.push(S.r, dent, gone); Dented.move(S.r, q, 0, 1, S.dirty); } // struck again meanwhile: the worker does not know of it yet
     change(S, D);
   }
-  // the quick push on a small part of the car, a few times, a picture each: the machine learns it before it is needed
-  function rehearse(r) { const m = 5000, R = { points: r.points.slice(0, m * Dented.STRIDE), of: r.of.slice(0, m), hem: r.hem.slice(0, m), count: m, lists: r.lists.slice(0, 2).map(L => ({ index: L.index.filter((_, i) => { const t = i - i % 3; return L.index[t] < m && L.index[t + 1] < m && L.index[t + 2] < m; }) })) }, none = new Uint8Array(32), dirty = new Uint8Array(9); let n = 0; const go = () => { if (n++ > 11 || Wreck.on) return; for (const kind of [1, 2, 0]) { const q = Dented.push(R, { x: .2, y: .45, z: -2.28, nx: 0, nz: 1, radius: .5, depth: .12, kind }, none); Dented.lean(R, q); Dented.move(R, q, 0, .5, dirty); Dented.move(R, q, .5, 0, dirty); } setTimeout(go, 40); }; go(); }
+  // the quick push on a small part of the car, a few times, a third of it a picture: the machine learns it before it is needed
+  function rehearse(r) { const m = 5000, R = { points: r.points.slice(0, m * Dented.STRIDE), of: r.of.slice(0, m), hem: r.hem.slice(0, m), count: m, lists: r.lists.slice(0, 2).map(L => ({ index: L.index.filter((_, i) => { const t = i - i % 3; return L.index[t] < m && L.index[t + 1] < m && L.index[t + 2] < m; }) })) }, none = new Uint8Array(32), dirty = new Uint8Array(9); let n = 0; const go = () => { if (n > 35 || Wreck.on) return; const q = Dented.push(R, { x: .2, y: .45, z: -2.28, nx: 0, nz: 1, radius: .5, depth: .12, kind: [1, 2, 0][n++ % 3] }, none); Dented.lean(R, q); Dented.move(R, q, 0, .5, dirty); Dented.move(R, q, .5, 0, dirty); /* one kind a time: all three held a picture up, and the drive has just begun */ setTimeout(go, 40); }; go(); }
   function change(S, D) {
     const { r } = S, old = shown; shown = S;
     for (const k of KINDS) {
