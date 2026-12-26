@@ -212,7 +212,7 @@ const Look = {}; window.Look = Look;
           ccGlossiness = lkSoft(0.92);
         #endif
         #ifdef LKWEAR
-          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) ccGlossiness = min(ccGlossiness, 0.80); // a pane is bent a little everywhere: the sun in it is a soft patch, not a flash
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) ccGlossiness = min(ccGlossiness, 0.90); // a pane is bent a little everywhere
         #endif
       #endif
     }`;
@@ -371,6 +371,9 @@ const Look = {}; window.Look = Look;
     if (o.hurt || o.inst) { m.setAttribute('aNew', pc.SEMANTIC_ATTR7); m.setAttribute('aHurt', pc.SEMANTIC_ATTR8); m.setAttribute('aWay', pc.SEMANTIC_ATTR9); m.setAttribute('aTint', pc.SEMANTIC_ATTR10); Look.hurtTile(); }
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
+    { // The sun is half a degree wide. The common highlight (sky.js) spreads it over eight, which suits asphalt; in lacquer and glass it was a white cloud a metre across. Here it is a small hard light
+      const t = src.get('lightSpecularBlinnPS'), wide = 'float p = exp2(gloss * 11.0)', u = t.replace(wide, 'float p = exp2(gloss * 11.0 + 4.0 * smoothstep(0.80, 0.92, gloss))').replace('return pow(nh, p)', 'return min(60.0, pow(nh, p)').replace(', 0.01);\n', ', 0.01));\n');
+      if (u === t || !t.includes(wide)) throw new Error('look.js: the highlight of sky.js reads otherwise'); c.set('lightSpecularBlinnPS', u); }
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
     if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' { vec3 n = normalize(vNormalW); dAlpha = 1.0 - (vVertexColor.a > 0.9 ? 0.9 : wrLets(n)) * (1.0 - wrMirrors(n, normalize(view_position - vPositionW))); } wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
