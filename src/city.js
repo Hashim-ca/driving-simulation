@@ -199,8 +199,8 @@ const City = {};
     yield ['City', 0, { grid: G, segs, posts: postG, seed, lamps, shops: City.shops, hw: City.hw, stands: City.stands, signals: City.signals, scoot: City.scoot, used: City.used, names: textN, sheet: tc }];
     for (const [n, M] of PARTS()) yield [n, 0, M.save()];
   };
-    // for detail.js: something that is shown in full from close by. [kind, x, y, z, yaw, tint or null, lean, width, height]; size: [as wide, as high] as the model
-  City.stand = (kind, x, y, z, yaw = 0, tint = null, size) => { (City.stands = City.stands || []).push(size ? [kind, x, y, z, yaw, tint, 0, ...size] : [kind, x, y, z, yaw, tint || null]); };
+    // for detail.js: something that is shown in full from close by. [kind, x, y, z, yaw, tint or null, lean, width, height]; size: [as wide, as high] as the model; lean: metres forwards for each metre of height
+  City.stand = (kind, x, y, z, yaw = 0, tint = null, size, lean = 0) => { (City.stands = City.stands || []).push(size || lean ? [kind, x, y, z, yaw, tint || null, lean, ...size || [1, 1]] : [kind, x, y, z, yaw, tint || null]); };
   let sent = null; City.load = function* (got, kit) {
     for (const [p, v] of got.map) { let q = City.d; for (const k of p.slice(0, -1)) q = q[k]; q[p[p.length - 1]] = v; }
     const o = got.City; grid = o.grid; for (const [k, v] of o.segs) segs.set(k, v); for (const [k, v] of o.posts) postG.set(k, v); seed = o.seed; City.lampBuf = o.lamps; textN = o.names; City.shops = o.shops; City.hw = o.hw; City.stands = o.stands; City.signals = o.signals; City.scoot = o.scoot; City.used = o.used; cutting = false; sent = got.mesh; yield* Builder.play(o.sheet, tc);
@@ -270,20 +270,17 @@ const City = {};
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
     let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of sent || City.packs(bufs)) {
-      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
+      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire|rails/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
     if (window.Lived) Lived.start(dev);
     const std = (f) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; f && f(m); m.update(); return m; };
     const masked = t => std(m => { m.diffuseMap = t; m.diffuseMapChannel = 'rgb'; m.metalnessMap = t; m.metalnessMapChannel = 'a'; m.metalness = 1; m.glossMap = t; m.glossMapChannel = 'a'; m.gloss = 1.12; }), glazed = t => { const m = masked(t); Tex.slim(t, [m], 'glass'); return m; };
     mats.road = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.road) || roadTex(); m.gloss = .28; }); mats.walk = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.walk) || walkTex(); m.gloss = .18; }); mats.grass = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.grass) || grassTex(); m.gloss = .1; }); mats.roof = std(m => { m.diffuseMap = mats.road.diffuseMap; m.gloss = .1; });
-    { // overhead wires: never thinner than about a pixel, and paler instead. Otherwise they break up into dashes. w_px: size of a pixel at one metre (main.js, camera)
-      const w = mats.wire = new pc.ShaderMaterial({ uniqueName: 'overheadWire', attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR },
-        vertexGLSL: 'attribute vec3 aPosition; attribute vec3 aNormal; attribute vec4 aCol; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float w_px; varying vec4 vC; void main(void) { float d = distance(aPosition, view_position), r = 0.009, k = max(r, 0.55 * w_px * d); vC = vec4(aCol.rgb * aCol.rgb * 0.7, r / k * smoothstep(0.7, 3.5, d)); /* one that passes close by the camera would be a black beam across the picture */ gl_Position = matrix_viewProjection * vec4(aPosition + normalize(aNormal) * (k - r), 1.0); }',
-        fragmentGLSL: '#include "gammaPS"\nvarying vec4 vC; void main(void) { gl_FragColor = vec4(gammaCorrectOutput(vC.rgb), vC.a); }' }); w.blendType = pc.BLEND_NORMAL; w.depthWrite = false; w.setParameter('w_px', .0014); w.update(); }
+    mats.wire = Street.wire(); mats.rails = Street.rails(); // overhead wires, rails in the street
     yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
-    const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut');
+    const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut'); Street.sheeting(mats.sign);
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
     for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(yield* pic('facade', p, w)), n = yield* pic('facadeNrm', p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
     yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;
@@ -293,7 +290,7 @@ const City = {};
     for (const g of ['yes', 'no']) { const e = new pc.Entity(g); e.addComponent('render', { meshInstances: groups[g], castShadows: g === 'yes', receiveShadows: true }); root.addChild(e); }
     yield; if (window.Tech) Tech.finish(tex, std, root); yield; if (window.Lots) Lots.finish(tex, std, root); yield; if (window.Posters) Posters.finish(std, root); yield; if (window.Art) yield* Art.finish(std, root); yield; if (window.Lived) { const map = window.Paint && (yield* Paint.ready('marks')) || (yield* Lived.paint()); mats.marks = Lived.material(map); } yield; if (window.Ads) yield* Ads.finish(std, root); yield; if (window.Detail) yield* Detail.start(root); yield;
     // signal lamps
-    City.lamps = {}; const lm = new pc.StandardMaterial(); lm.useLighting = false; lm.emissive = new pc.Color(1, 1, 1); lm.emissiveVertexColor = true; lm.emissiveIntensity = 1.6; lm.useFog = false; lm.useSkybox = false; lm.diffuse = new pc.Color(0, 0, 0); lm.update();
+    City.lamps = {}; const lm = Street.lens();
     for (const k in City.lampBuf) { const e = new pc.Entity(k); e.addComponent('render', { meshInstances: [City.meshFrom(City.lampBuf[k], lm)], castShadows: false }); e.enabled = false; root.addChild(e); City.lamps[k] = e; }
     City.stats = { tris, meshes: groups.yes.length + groups.no.length }; bufs.clear(); sent = null; City.lampBuf = null; app.root.addChild(root); return City.root = root;
   }

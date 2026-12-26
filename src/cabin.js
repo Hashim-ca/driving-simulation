@@ -33,7 +33,7 @@ const Cabin = {}; window.Cabin = Cabin;
     () => { const c = cells(40, .95, .4), h = dots(8, .115), n = noise(64, 64); return [each((x, y, i) => Math.min(c[i] * .22 + n[i] * .03, 0) + c[i] * .22 + (h[i] - 1) * 1.6), 1.35, h]; }, // 1 perforated leather
     () => { const a = noise(128, 128), b = noise(9, 13), c = noise(22, 30), d = noise(64, 40); return [each((x, y, i) => a[i] * .55 + d[i] * .35), .7, each((x, y, i) => .5 + b[i] * .11 + c[i] * .09 + a[i] * .16)]; }, // 2 suede: the nap lies this way and that
     () => { const c = cells(84, .9, .5), n = noise(128, 128); return [each((x, y, i) => c[i] * .5 + n[i] * .12), .9]; }, // 3 soft plastic
-    () => { const a = noise(5, 256), b = noise(11, 128), c = noise(3, 90); const f = each((x, y, i) => a[i] * .5 + b[i] * .35 + c[i] * .25); return [f, .45, each((x, y, i) => .5 + .4 * f[i])]; }, // 4 brushed metal
+    () => { const a = noise(3, 256), b = noise(7, 256), c = noise(2, 128); const f = each((x, y, i) => a[i] * .5 + b[i] * .35 + c[i] * .15); return [f, .30, each((x, y, i) => .5 + .4 * f[i])]; }, // 4 brushed metal
     () => { const f = each((x, y) => { const a = Math.abs(((x + y) * 14) % 1 - .5) * 2, b = Math.abs(((x - y + 1) * 14) % 1 - .5) * 2; return Math.min(1, Math.min(a, b) * 1.7); }); return [f, 2.6]; }, // 5 knurling
     () => { const a = noise(70, 70), b = noise(128, 128), c = noise(12, 12); return [each((x, y, i) => a[i] * .8 + b[i] * .6), 2.2, each((x, y, i) => .5 + a[i] * .28 + b[i] * .16 + c[i] * .1)]; }, // 6 carpet
     () => { const n = noise(90, 60), th = [.30, .70], m = new Float32Array(N * N), h = each((x, y, i) => { let v = n[i] * .02 - Math.exp(-(((y - .5) / .035) ** 2)) * 1.4 - .18 * Math.exp(-(((y - .5) / .16) ** 2)); for (const c of th) { const u = x * 8, k = Math.floor(u), l = (u - k - .5) / .40, w = (y - c - (u - k - .5) * .035) / .050, d = l * l * l * l + w * w; if (d < 1) { const q = Math.sqrt(1 - d); v = .35 + q * .75 + .09 * Math.sin((u * 5 + w * 1.1) * T); m[i] = Math.min(1, q * 2.4); } else v -= .5 * Math.exp(-(d - 1) * 1.6); } return v; }); return [h, 3.4, m]; }, // 7 a seam with a row of stitches on either side
@@ -43,7 +43,24 @@ const Cabin = {}; window.Cabin = Cabin;
     () => [each((x, y) => { const u = x * 10, v = y * 14, z = Math.abs(v % 2 - 1); return .5 + .5 * Math.cos((u + z * 1.0) * T); }), 1.6], // 11 belt webbing
     () => { const d = dots(6, .30); return [each((x, y, i) => (d[i] < .5 ? 1 - d[i] : 0) * -1.2 + 1), 1.6, each((x, y, i) => d[i])]; }, // 12 pierced metal
   ];
-  function tile(k) { const [h, s, b] = LAYERS[k](), d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = (h[y * N + (x + 1 & M)] - h[y * N + (x - 1 & M)]) * s, dy = (h[(y + 1 & M) * N + x] - h[(y - 1 & M) * N + x]) * s, l = 127 / Math.sqrt(1 + dx * dx + dy * dy); d[i * 4] = 128 - dx * l; d[i * 4 + 1] = 128 - dy * l; d[i * 4 + 2] = clamp((b ? b[i] : .5 + h[i] * .5) * 255, 0, 255); d[i * 4 + 3] = 255; } return d; }
+  // The fourth channel of the first three tiles carries what lies over everything: 0 the touch of fingers and a cloth on a screen, 1 dust, 2 slow clouds of wear.
+  const OVER = (() => {
+    const wipe = noise(5, 40), soft = noise(6, 6), fine = noise(128, 128), mid = noise(24, 24), slow = noise(3, 4), next = noise(11, 9), P = [];
+    for (let i = 0; i < 15; i++) P.push([rnd(), rnd(), rnd() * 3.14, .028 + rnd() * .014, .35 + rnd() * .65, rnd() < .4 ? 1.5 + rnd() * 2.5 : 1]); // x, y, turn, size, how clear, how far it slid
+    const wrap = d => d - Math.round(d);
+    const touch = (x, y, i) => {
+      let v = .10 + .10 * soft[i] + .07 * Math.max(0, wipe[i]);
+      for (const [px, py, a, r, k, slid] of P) {
+        const dx = wrap(x - px), dy = wrap(y - py), u = (dx * Math.cos(a) + dy * Math.sin(a)) / slid, w = -dx * Math.sin(a) + dy * Math.cos(a), d = Math.hypot(u, w * 1.35) / r;
+        if (d < 1.2) v += k * .55 * clamp((1.15 - d) * 3, 0, 1) * (.62 + .38 * fine[i]) * (slid > 1 ? .5 : 1);
+      }
+      return v;
+    };
+    const dust = (x, y, i) => .30 + .16 * mid[i] + .12 * slow[i] + (fine[i] > .74 ? (fine[i] - .74) * 2.6 : 0);
+    const cloud = (x, y, i) => .5 + .26 * slow[i] + .17 * next[i] + .09 * mid[i];
+    return [touch, dust, cloud];
+  })();
+  function tile(k) { const [h, s, b] = LAYERS[k](), d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = (h[y * N + (x + 1 & M)] - h[y * N + (x - 1 & M)]) * s, dy = (h[(y + 1 & M) * N + x] - h[(y - 1 & M) * N + x]) * s, l = 127 / Math.sqrt(1 + dx * dx + dy * dy); d[i * 4] = 128 - dx * l; d[i * 4 + 1] = 128 - dy * l; d[i * 4 + 2] = clamp((b ? b[i] : .5 + h[i] * .5) * 255, 0, 255); d[i * 4 + 3] = k < 3 ? clamp(OVER[k](x / N, y / N, i) * 255, 0, 255) : 255; } return d; }
   return tile; };
   async function detailTiles() {
     try { const w = new Worker(URL.createObjectURL(new Blob([`const t = (${tiles})(); onmessage = e => { const d = t(e.data); postMessage(d, [d.buffer]); };`], { type: 'text/javascript' }))), L = []; for (let k = 0; k < TILES; k++) L.push(await new Promise((ok, no) => { const t = setTimeout(no, 8000, new Error('slow')); w.onmessage = e => { clearTimeout(t); ok(e.data); }; w.onerror = e => { clearTimeout(t); no(e); }; w.postMessage(k); })); w.terminate(); return L; }
@@ -59,8 +76,13 @@ const Cabin = {}; window.Cabin = Cabin;
 
   // ---------- shaders. Everything is reckoned in the car model's own frame; cb_car takes it to the world
   // number: [detail tile or -1, strength of its relief, roughness, metal], [brightness of its reflections, how much the tile's height colours it, velvet, special]
-  const MAT = [[0, .95, .53, 0, .72, .22, 0, 0], [1, 1, .53, 0, .72, .3, 0, 1], [2, .34, .94, 0, .25, .24, .8, 0], [3, .55, .64, 0, .7, .12, .03, 0], [-1, 0, .07, 0, 1, 0, 0, 0], [4, .32, .34, 1, 1, .16, 0, 0], [5, 1, .28, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .82, 0, .35, .1, 0, 0], [7, 1, .62, 0, .7, 0, 0, 2],
-    [8, .28, .95, 0, .2, .2, .5, 0], [9, .8, .50, 0, .75, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .7, 0, .35, 0, 0, 0], [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .13, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .62, 0, .7, 0, 0, 8], [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0], [-1, 0, .02, 1, 1, 0, 0, 11]];
+  const MAT = [
+    [0, .95, .50, 0, 1.0, .20, .02, 0], [1, 1, .50, 0, .95, .3, .02, 1], [2, .34, .94, 0, .25, .24, .8, 0], [3, .50, .52, 0, .95, .10, 0, 0], // leather, pierced leather, suede, hard plastic
+    [-1, 0, .07, 0, 1, 0, 0, 0], [4, .15, .40, 1, 1, .08, 0, 0], [5, 1, .30, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .74, 0, .6, .1, 0, 0], [7, 1, .58, 0, .9, 0, 0, 2], // black gloss, brushed metal, knurling, carpet, rubber, seam
+    [8, .28, .95, 0, .2, .2, .5, 0], [9, .8, .47, 0, .80, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .8, 0, .2, 0, 0, 0], // roof lining, skin, sign, light, cloth, dark gap
+    [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .16, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .58, 0, .9, 0, 0, 8], // webbing, nail, chrome, slots, mirror, seam in tan
+    [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0], [-1, 0, .02, 1, 1, 0, 0, 11], // pierced metal, thread, hem, lens, door mirror
+  ];
   const MIRROR = MAT.findIndex(m => m[7] === 11); // the glass of the door mirrors
   const GLOB = `
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
@@ -77,13 +99,13 @@ const Cabin = {}; window.Cabin = Cabin;
   const VERT = arm => `
     attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? BEND + ' varying float vThin;' : ''}
     uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform vec2 cb_hang; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
-    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut; varying float vWorn; uniform float cb_worn;
     void main(void) { vec3 p = aPosition.xyz * cb_q.w + cb_q.xyz, n = aNormal.xyz;
       ${arm ? 'vThin = aWt.w; limb(p, n, cb_part); vP = p; vN = n;' : `vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;
       if (abs(vP.x) > 0.80 && aCol.a * 255.0 > ${MIRROR - .5} && aCol.a * 255.0 < ${MIRROR + .5}) { // the glass of a door mirror hangs with its broken housing (wreck.js); past 8: it is gone
         float s = sign(vP.x), t = s < 0.0 ? cb_hang.x : cb_hang.y; if (t > 8.0) vP = vec3(0.0); else if (t > 0.0) { vec2 h = vec2(s * 0.785, 0.868), d = vP.xy - h; float c = cos(t), k = -s * sin(t); vP.xy = h + vec2(c * d.x - k * d.y, k * d.x + c * d.y); vN.xy = vec2(c * vN.x - k * vN.y, k * vN.x + c * vN.y); }
       }`}
-      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
+      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); vWorn = cb_worn * smoothstep(0.105, 0.165, abs(aPosition.x * cb_q.w + cb_q.x)); gl_Position = matrix_viewProjection * W; }`;
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
     float cbWindow(vec3 p, vec3 r, float s) {
@@ -105,15 +127,16 @@ const Cabin = {}; window.Cabin = Cabin;
     #ifdef SKIN
     uniform sampler2D cb_skin;
     #endif
-    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut; varying float vWorn;
     ${WINDOWS} ${LIGHT} ${NOISE}
     void main(void) {
       int id = int(vId * 255.0 + 0.5); vec4 m = cb_m[id], k = cb_k[id]; int sp = int(k.w + 0.5); vec3 al = vC.rgb * vC.rgb, V = normalize(cb_eye - vP), g = normalize(vN), n = g; float rough = m.z, metal = m.w, a = 1.0, cave = 1.0, nail = 0.0; vec3 em = vec3(0.0);
       vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vU), uy = dFdy(vU);
       if (m.x >= 0.0) {
         vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y;
+        float fine = clamp(0.25 * log2(max(max(dot(ux, ux), dot(uy, uy)) * 65536.0, 1.0)), 0.0, 1.0); r *= 1.0 - 0.65 * fine; rough += fine * m.y * (1.0 - rough) * 0.22; // grain too small to be seen widens the sheen; left in the slope it sparkled
         #ifdef SKIN
-        if (sp == 3) { vec4 h = textureGrad(cb_skin, vU / 11.0, ux / 11.0, uy / 11.0); nail = smoothstep(0.72, 0.90, h.a); r = r * (1.0 - nail) + (h.xy * 2.0 - 1.0) * 0.95; float b = clamp((h.a - 0.375) * 3.33, -1.0, 1.0) * (1.0 - nail); al *= pow(vec3(h.z * 2.0), vec3(0.8, 1.1, 1.15)) * (1.0 + b * (b > 0.0 ? vec3(-0.02, -0.20, -0.20) : vec3(0.13, 0.03, 0.01))); rough = mix(rough, 0.24, nail); }
+        if (sp == 3) { vec4 h = textureGrad(cb_skin, vU / 11.0, ux / 11.0, uy / 11.0); nail = smoothstep(0.72, 0.90, h.a); r = r * (1.0 - nail) + (h.xy * 2.0 - 1.0) * 0.95; float b = clamp((h.a - 0.375) * 3.33, -1.0, 1.0) * (1.0 - nail); float hue = texture(cb_detail, vec3(vU * 0.19, 2.0)).a - 0.5; al *= pow(vec3(h.z * 2.0), vec3(1.25, 1.6, 1.7)) * (1.0 + b * (b > 0.0 ? vec3(-0.04, -0.32, -0.30) : vec3(0.22, 0.07, 0.03))) * (1.0 + hue * vec3(0.06, -0.13, -0.11)); rough += hue * 0.16; rough = mix(rough, 0.24, nail); }
         #endif
         vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
         al *= 1.0 + (t.z - 0.5) * 2.0 * k.y;
@@ -122,10 +145,22 @@ const Cabin = {}; window.Cabin = Cabin;
         if (sp == 9) { cave = mix(1.0, 0.10, 1.0 - t.z); al *= cave; }
         rough = clamp(rough + (0.5 - t.z) * 0.12 * m.y, 0.05, 1.0);
       }
-      if (m.x == 0.0 || m.x == 3.0) { float h = cbNoise(vU * 1.3 + 3.0) + 0.45 * cbNoise(vU * 3.1); vec3 py = cross(dy, g), px = cross(g, dx); float d = dot(dx, py); n = normalize(n - (py * dFdx(h) + px * dFdy(h)) * 0.0011 * sign(d) / max(abs(d), 1e-12)); rough += (h - 0.72) * 0.10; } // hide over foam is never quite even: its shine wanders
+      // Hide lies over foam and is never quite even, hard plastic is wiped here and not there: both shine in slow clouds. Edges and what hands touch are rubbed smooth.
+      float bend = min(length(fwidth(g)) / max(length(fwidth(vP)), 1e-5), 900.0);
+      if (id == 0 || id == 1 || id == 3 || id == 9 || id == 21) {
+        float cloud = texture(cb_detail, vec3(vU * 0.21, 2.0)).a - 0.5, plastic = id == 3 ? 1.0 : 0.0, edge = smoothstep(90.0, 420.0, bend) * (0.35 + 0.65 * plastic);
+        al *= 1.0 + cloud * 0.30; rough += cloud * 0.34 - edge * 0.12 - vWorn * (0.13 + 0.20 * cloud);
+        n = normalize(mix(n, g, vWorn * 0.45)); k.x *= 1.0 + 0.25 * edge;
+        rough = clamp(rough, 0.24, 0.95);
+      }
       vec3 lm = texture(cb_light, vL).rgb; lm *= lm; float open = lm.r + lm.g + lm.b;
       vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * (open * 0.4 + 1e-4)); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
-      { vec3 l = vec3(-0.40, 0.56, -0.60) - vP; float d = dot(l, l); amb += vec3(0.150, 0.138, 0.120) * max(0.0, dot(n, l) + 0.10) / (0.02 + d * (0.35 + 3.0 * d)) * smoothstep(0.62, 0.48, vP.y) * smoothstep(-0.05, -0.34, vP.z) * smoothstep(0.38, 0.26, abs(vP.x + 0.40)); } // a soft lamp under the dashboard lights the feet
+      { vec3 l = vec3(-0.40, 0.56, -0.60) - vP; float d = dot(l, l); amb += vec3(0.040, 0.037, 0.032) * max(0.0, dot(n, l) + 0.10) / (0.02 + d * (0.35 + 3.0 * d)) * smoothstep(0.62, 0.48, vP.y) * smoothstep(-0.05, -0.34, vP.z) * smoothstep(0.38, 0.26, abs(vP.x + 0.40)); } // a soft lamp under the dashboard lights the feet
+      amb *= mix(0.50, 1.25, smoothstep(0.03, 0.60, open)); // what the windows do not reach stays dark in a photo
+      if (g.y > 0.35 && (id == 0 || id == 3 || id == 8 || id == 9 || id == 4)) { // dust on what lies flat, most of it under the windscreen, where no cloth gets
+        float d = texture(cb_detail, vec3(vP.xz * 7.0, 1.0)).a, lies = smoothstep(0.35, 0.95, g.y) * mix(0.35, 1.0, smoothstep(-0.50, -0.80, vP.z)) * smoothstep(0.66, 0.84, vP.y);
+        al += vec3(0.30, 0.285, 0.26) * lies * d * d * 0.075; rough = mix(rough, 0.9, lies * d * 0.35);
+      }
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
@@ -135,25 +170,25 @@ const Cabin = {}; window.Cabin = Cabin;
       vec3 dif = al * (1.0 - metal) * cave, c;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
-        dif *= vec3(0.82, 0.775, 0.755); vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
-        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.16, 0.035, 0.014) * smoothstep(0.35, -0.55, gl))); }
+        dif *= vec3(0.92, 0.88, 0.90); vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
+        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.11, 0.034, 0.016) * smoothstep(0.35, -0.55, gl))); }
       else
       #endif
       c = dif * (amb + sun * max(nl, 0.0) * sh);
       c += k.z * al * pow(1.0 - nv, 2.5) * (amb * 1.6 + sun * sh * 0.35); // the pile of velvet and wool catches the light edge-on
       vec3 F0 = mix(vec3(0.04) * k.x, al, metal), r = reflect(-V, normalize(mix(n, g, 0.65 * smoothstep(0.3, 0.6, rough)))); /* dull things mirror the street with their shape, not with every grain: that sparkled */ vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; vec3 F = F0 * ab.x + ab.y * k.x;
       float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
-      vec3 env = cbStreet(r, 0.12 + rough) * see * mix(occ, 1.0, 0.0) + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
+      vec3 env = cbStreet(r, 0.12 + rough); env = mix(vec3(dot(env, vec3(0.2126, 0.7152, 0.0722))), env, 0.62) * see * occ + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
       if (sh > 0.0 && nl > 0.0) { vec3 h = normalize(V + cb_sun); float nh = max(dot(n, h), 0.0), A = max(rough * rough, 0.012), d = nh * nh * (A * A - 1.0) + 1.0, D = A * A / (d * d), G = 0.25 / mix(nv * nl, 1.0, A * 0.6 + 0.05); c += min(D * G, 60.0) * nl * F * sun * sh * 0.32 * cave; }
-      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.135); w.z = 1.0; c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0 * vec3(0.66, 0.70, 0.72); w /= length(w); vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk) / cb_gain; } // Look.behind: a little wider than a flat mirror would show it
+      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.135); w.z = 1.0; c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0; c *= vec3(0.66, 0.70, 0.72) / (1.0 + 0.35 * max(c.g - 0.6, 0.0)); w /= length(w); vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk) / cb_gain; } // Look.behind: a little wider than a flat mirror would show it
       if (sp == 11) { // a door mirror: the same picture as the inside one, and the car's own side along its inner edge
-        float sd = sign(vP.x); vec3 o = vec3(sd * 0.9373, 0.9429, -0.4205), h = normalize(normalize(normalize(vec3(-0.37, 1.07, 0.38) - o) + normalize(vec3(sd * 0.145, 0.012, 1.0))) + vec3((vP.xy - o.xy) * 0.42, 0.0)); /* the bulge of the glass, reckoned here: as eight-bit normals it came in steps (models/cabin.py has the same) */ vec3 w = reflect(normalize(vP - cb_eye), h); w /= max(w.z, 0.2); c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0 * vec3(0.70, 0.73, 0.74); float in_ = -sign(vP.x) * w.x, own = smoothstep(-0.078, -0.070, in_ + 0.10 * max(w.y - 0.02, 0.0)); c = mix(c, (cb_a1 + cb_a2) * 0.22 * (0.010 + 0.10 * smoothstep(-0.075, -0.045, w.y) * smoothstep(0.03, -0.03, w.y) + 0.05 * smoothstep(0.03, 0.05, w.y)), own) / cb_gain; }
+        float sd = sign(vP.x); vec3 o = vec3(sd * 0.9373, 0.9429, -0.4205), h = normalize(normalize(normalize(vec3(-0.37, 1.07, 0.38) - o) + normalize(vec3(sd * 0.145, 0.012, 1.0))) + vec3((vP.xy - o.xy) * 0.42, 0.0)); /* the bulge of the glass, reckoned here: as eight-bit normals it came in steps (models/cabin.py has the same) */ vec3 w = reflect(normalize(vP - cb_eye), h); w /= max(w.z, 0.2); c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0; c *= vec3(0.70, 0.73, 0.74) / (1.0 + 0.35 * max(c.g - 0.6, 0.0)); float in_ = -sign(vP.x) * w.x, own = smoothstep(-0.078, -0.070, in_ + 0.10 * max(w.y - 0.02, 0.0)); c = mix(c, (cb_a1 + cb_a2) * 0.22 * (0.010 + 0.10 * smoothstep(-0.075, -0.045, w.y) * smoothstep(0.03, -0.03, w.y) + 0.05 * smoothstep(0.03, 0.05, w.y)), own) / cb_gain; }
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_gain + em)) + (cbHash(gl_FragCoord.xy * 0.37) - 0.5) / 255.0, a);
     }`;
   const SCREEN = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform sampler2D cb_pic; uniform vec4 cb_rev; uniform float cb_lum; uniform float cb_gain;
+    ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform sampler2D cb_pic; uniform highp sampler2DArray cb_detail; uniform vec4 cb_rev; uniform float cb_lum; uniform float cb_gain;
     varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${WINDOWS} ${LIGHT}
     void main(void) {
@@ -164,14 +199,21 @@ const Cabin = {}; window.Cabin = Cabin;
         float on = smoothstep(cb_rev.x + wx, cb_rev.x - wx, x), tip = exp(-abs(x - cb_rev.x) * 26.0) * step(x, cb_rev.x + 0.004); c = mix(c, k * (0.035 + on * (0.42 + 0.9 * tip)) * mix(0.35, 1.0, seg), in_);
         if (cb_rev.y > 0.5) c += vec3(1.0, 0.10, 0.04) * in_ * 0.8 * on;
       }
-      float nv = clamp(dot(n, V), 0.0, 1.0), F = 0.03 + 0.6 * pow(1.0 - nv, 5.0); vec3 env = cbStreet(r, 0.18) * cbWindow(vP, r, 0.02) * F; float sh = vOut > 0.01 && dot(n, cb_sun) > 0.0 ? cbShadow(vP + n * 0.003, 0.001) : 0.0; env += cb_sunC * vOut * sh * dot(n, cb_sun) * 0.0055;
+      // The panel gives light of its own: its black is never quite black and it fades a little when seen from the side. Over it lies glass: it mirrors the room behind the driver (the pale
+      // lining above, the dark seats below) and the windows, and where fingers have been the reflection is dull and the sun shows them.
+      float nv = clamp(dot(n, V), 0.0, 1.0), F = 0.035 + 0.6 * pow(1.0 - nv, 5.0), touch = texture(cb_detail, vec3(vU * vec2(1.9, 1.35) + 0.13, 0.0)).a * (cb_rev.w > 0.5 ? 0.35 : 1.0);
+      c = (c + vec3(0.0016, 0.0019, 0.0024)) * mix(0.72, 1.0, smoothstep(0.35, 0.95, nv));
+      vec3 room = (cb_a0 + cb_a1 + cb_a2) * mix(0.006, 0.050, smoothstep(0.02, 0.50, r.y + 0.16 * r.x)), env = room;
+      env += cbStreet(r, 0.18 + 0.3 * touch) * cbWindow(vP, r, 0.03 + 0.1 * touch);
+      env *= F * (1.0 - 0.35 * touch); env += (cb_a0 + cb_a1 + cb_a2) * touch * 0.0011;
+      float sh = vOut > 0.01 && dot(n, cb_sun) > 0.0 ? cbShadow(vP + n * 0.003, 0.001) : 0.0; env += cb_sunC * vOut * sh * dot(n, cb_sun) * (0.004 + 0.020 * touch * touch);
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_lum + env * cb_gain)), 1.0);
     }`;
   // the glass seen from inside: a printed edge that breaks up into dots, a darker band at the top, the dashboard mirrored in it, a breath of dust in the sun
   const GLASS = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${NOISE} ${Look.CRACK}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
@@ -182,13 +224,26 @@ const Cabin = {}; window.Cabin = Cabin;
         float band = smoothstep(1.165, 1.200, vP.y) * (1.0 - smoothstep(0.022, 0.085, d));
         c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
-        c += in_ * F * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * cb_sun.y * 0.12); // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
+        c += in_ * F * 1.8 * vec3(0.036, 0.037, 0.039) * (cb_a0 + cb_sunC * vOut * cb_sun.y); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
+        // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
+        float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0));
+        if (glare > 0.002) {
+          vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
+          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0)).a, lines = texture(cb_detail, vec3(vec2(arc * 1.7, 0.31), 2.0)).a, swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
+          c += cb_sunC * glare * swept * (0.45 + film * film * 1.1 + (lines - 0.5) * 0.6) * 0.017;
+        }
       }
       if (hu_much > 0.0 && side < 0.5) { // cracks: against the bright street a dark line with a bright edge, where the sun is on them they burn
         vec2 k = huPane(vP, v * 2.0); float sunny = cb_sun.y > 0.0 ? vOut * pow(max(0.0, dot(v, cb_sun)) * 0.5 + 0.5, 3.0) : 0.0; vec3 sky = cb_a0 * 0.9 + cb_sunC * sunny * 0.30;
         c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
       }
-      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) a = 0.0; /* the window is broken out */ gl_FragColor = vec4(col, a);
+      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); 
+      if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) { // the window is out: crumbs of a few millimetres stay in its seal, here more, there none
+        vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * vP.yz * 260.0, i = floor(q); float k = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), m = fract(k * 57.31), more = smoothstep(-0.5, 0.9, sin(vP.z * 23.0 + vP.y * 31.0) + 0.5 * sin(vP.z * 61.0));
+        float in_ = 1.0 - smoothstep(-w, w, d - 0.009 - 0.011 * k * k * more); vec3 crumb = (cb_a0 * 0.22 + cb_sunC * vOut * max(0.0, cb_sun.y) * 0.10 * m * m) * vec3(0.72, 0.86, 0.80) * (0.15 + 0.85 * m * m);
+                a = max(solid, in_ * 0.85); col = mix(gammaCorrectOutput(toneMap(crumb * cb_gain)) * a, vec3(0.012), solid);
+      }
+      gl_FragColor = vec4(col, a);
     }`;
 
   // ---------- the model: the file's blocks go to the graphics chip as they are
@@ -210,9 +265,9 @@ const Cabin = {}; window.Cabin = Cabin;
     const sg = texture('cabin signs', 512, 512, pc.PIXELFORMAT_R8, { levels: [signs()], anisotropy: 4 }); sent(sg); await idle();
     const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n.replace(/\d$/, '') /* the name stands in the shader's text: the two screens share one program */, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), '#define SKIN\n varying float vThin;\n' + FRAG, { ...base, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.setParameter('cb_hand[0]', m === solid ? NEAR : new Float32Array(8)); m.alphaToCoverage = true; } arm.setParameter('cb_skin', skin);
-    scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1); return { n, c, g, t, m, w, h, key: '' }; });
-    const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
-    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mis.push(mi); }
+    scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_detail', detail); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1.25); return { n, c, g, t, m, w, h, key: '' }; });
+    const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.setParameter('cb_detail', detail); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; glass.bare = true; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
+    ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mi.setParameter('cb_worn', k === 'wheel' ? 1 : 0); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
   })());
   Cabin.warm = on => { if (on) { state = 2; first = true; place(0, null); if (seen) lights(0, seen); } else { first = false; ent.enabled = false; state = 3; } };
@@ -263,11 +318,13 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // The joints: the file holds the hand closed on the rim, and for its other poses (open, a finger at the paddle, over the selector) how each finger bone turns against the one before it.
   // Fingers do not move as one: the forefinger lands first, the little finger last. k: way to the selector, open: hand let go of the rim, pull: at the paddle
+  const life = { t: 0, ease: 0 }, restless = f => { const t = life.t * (.31 + .07 * (f * 3 % 5)) + f * 2.4, w = .5 + .5 * Math.sin(t) * Math.sin(t * .43 + f); return [.05, .085, .035, .03, .06][f % 5] * w * w; };
   const share = new Float32Array(3), qt = new Float32Array(4);
-  function fingers(n, A, k, open, pull) {
-    const B = n.bones, X = A.poses, key = k * 97 + open * 11 + pull * 1.7; if (n.key === key) return; n.key = key;
+  // ease: how loosely the rim is held, 0 to 1. A resting finger is never quite still: each gives a millimetre at its own time, the forefinger most; in a bend the grip closes
+  function fingers(n, A, k, open, pull, ease = 0, side = 0) {
+    const B = n.bones, X = A.poses, key = k * 97 + open * 11 + pull * 1.7 + ease * life.t; if (n.key === key) return; n.key = key;
     for (let f = 0; f < 5; f++) {
-      const late = (f ? f - 1 : 1.5) * .035; share[2] = X[2] ? ss(.42 + late, .84 + late, k) : 0; share[0] = Math.max(open, ss(.02 + late * .6, .24 + late * .6, k)) * (1 - share[2]); share[1] = pull * (1 - share[0] - share[2]); const rest = 1 - share[0] - share[1] - share[2];
+      const late = (f ? f - 1 : 1.5) * .035; share[2] = X[2] ? ss(.42 + late, .84 + late, k) : 0; share[0] = Math.max(open, ss(.02 + late * .6, .24 + late * .6, k), ease * restless(f + side * 5)) * (1 - share[2]); share[1] = pull * (1 - share[0] - share[2]); const rest = 1 - share[0] - share[1] - share[2];
       for (let j = 0; j < 3; j++) {
         const b = f * 3 + j, c = A.joints[b], o = (b + 1) * 8, u = o - 8; qt[0] = qt[1] = qt[2] = 0; qt[3] = rest; for (let p = 0; p < X.length; p++) if (share[p] > 0) for (let i = 0; i < 4; i++) qt[i] += X[p][b][i] * share[p];
         const l = 1 / Math.hypot(qt[0], qt[1], qt[2], qt[3]), x = qt[0] * l, y = qt[1] * l, z = qt[2] * l, w = qt[3] * l;
@@ -290,7 +347,9 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // the turn that takes one bone with its hinge to another place: a along the bone, h the hinge, both of length 1 and square to each other
   const turnTo = (q, a, h, b, g) => { qC.setFromDirections(a, b); qC.transformVector(h, va); vb.cross(va, g); return q.setFromAxisAngle(b, Math.atan2(vb.dot(b), va.dot(g)) * R2D).mul(qC); };
+  const body = [0, 0, 0];
   function hands(dt) {
+    life.t += dt; life.ease += (1 - ss(.10, .55, Math.abs(swing)) - life.ease) * Math.min(1, dt * 5);
     const L = [deg(64), deg(84)]; // how far a hand goes down towards the lap, and up over the top
     HANDS.forEach((h, i) => { const other = HANDS[1 - i], dn = h.s < 0 ? 1 : -1; // turning left (+) takes the left hand down
       if (h.t < 1) { h.t = Math.min(1, h.t + dt / .30); const k = ss(0, 1, h.t); h.d = mix(h.a, h.b, k); h.open = Math.min(1, 1.25 * Math.sin(Math.PI * h.t)); if (h.t >= 1) { h.g = h.d - swing; h.open = 0; } }
@@ -301,10 +360,10 @@ const Cabin = {}; window.Cabin = Cabin;
       about(n.m, qA, vb, GO.x - vb.x + AX.x * lift + R.x * lift * .5, GO.y - vb.y + AX.y * lift + R.y * lift * .5, GO.z - vb.z + AX.z * lift + R.z * lift * .5);
       if (k > 0) { // off the rim towards the driver, over in an arc, down on the selector; the push comes from the wrist
         const v = ss(.05, .94, k), hop = Math.sin(Math.PI * v), p = Math.sin(Math.PI * Math.min(1, S.push)) * (S.dir > 0 ? 1 : -1), T = A.lever, K = Cabin.grip; qC.set(...T.turn); if (p) qC.mul2(qB.setFromEulerAngles(-4 * p, 0, 0), qC); qD.slerp(qA, qC, v); n.m.transformPoint(w0, at0); GO.set(T.at[0] + K[0], T.at[1] + K[1], T.at[2] + K[2] - p * .009); at0.lerp(at0, GO, v); about(n.m, qD, w0, at0.x - w0.x, at0.y - w0.y + hop * .030, at0.z - w0.z + hop * .040); qA.copy(qD); }
-      const x = 1 - S.pull[i]; fingers(n, A, k, h.open, S.pull[i] > 0 ? ss(0, .35, x) * (1 - ss(.55, 1, x)) * (Math.abs(h.g) < .2 ? 1 : .35) : 0);
+      const x = 1 - S.pull[i]; fingers(n, A, k, h.open, S.pull[i] > 0 ? ss(0, .35, x) * (1 - ss(.55, 1, x)) * (Math.abs(h.g) < .2 ? 1 : .35) : 0, life.ease, i);
       const c = A.palm; for (let q = 0; q < 3; q++) NEAR[i * 4 + q] = n.m.data[q] * c[0] + n.m.data[4 + q] * c[1] + n.m.data[8 + q] * c[2] + n.m.data[12 + q]; NEAR[i * 4 + 3] = .62;
       // the forearm runs from the wrist to the elbow, which finds its place between hand and shoulder; what the hand turns more than it does is given to the skin little by little
-      n.m.transformPoint(w0, w1); reach(A.shoulder, A.side, out); d0.sub2(e0, w0).normalize(); d1.sub2(e1, w1).normalize(); u0.set(...A.upper); u1.sub2(s1, e1).normalize(); h0.cross(d0, u0).normalize(); h1.cross(d1, u1).normalize();
+      n.m.transformPoint(w0, w1); body[0] = A.shoulder[0] + neck.x * .7; body[1] = A.shoulder[1] + neck.y * .7 + .0016 * Math.sin(life.t * 1.6); body[2] = A.shoulder[2] + neck.z * .7; reach(body, A.side, out); // the shoulders go with the head and with the breath d0.sub2(e0, w0).normalize(); d1.sub2(e1, w1).normalize(); u0.set(...A.upper); u1.sub2(s1, e1).normalize(); h0.cross(d0, u0).normalize(); h1.cross(d1, u1).normalize();
       turnTo(qB, d0, h0, d1, h1); about(n.fore, qB, w0, w1.x - w0.x, w1.y - w0.y, w1.z - w0.z); tw.copy(qB).invert().mul(qA); let an = 2 * Math.atan2(tw.x * d0.x + tw.y * d0.y + tw.z * d0.z, tw.w); an = Math.atan2(Math.sin(an), Math.cos(an)) * .5; const B = n.bones, S1 = Math.sin(an); B[0] = d0.x * S1; B[1] = d0.y * S1; B[2] = d0.z * S1; B[3] = Math.cos(an); // about the line through the wrist: shift = half of (wrist - turned wrist)
       { const r = turnAt(B, 0, A.wrist), x = (w0.x - r[0]) * .5, y = (w0.y - r[1]) * .5, z = (w0.z - r[2]) * .5; B[4] = x * B[3] + y * B[2] - z * B[1]; B[5] = y * B[3] + z * B[0] - x * B[2]; B[6] = z * B[3] + x * B[1] - y * B[0]; B[7] = -x * B[0] - y * B[1] - z * B[2]; }
       turnTo(qB, u0, h0, u1, h1); about(n.up, qB, e0, e1.x - e0.x, e1.y - e0.y, e1.z - e0.z); n.mi.setParameter('cb_up', n.up.data);
@@ -348,19 +407,19 @@ const Cabin = {}; window.Cabin = Cabin;
     const m = o.body.getWorldTransform(); car_.copy(m); inv.copy(m).invert(); const S = Sky.sunDir, d = inv.data; for (let i = 0; i < 3; i++) sun[i] = d[i] * S[0] + d[4 + i] * S[1] + d[8 + i] * S[2];
     let sunny = 0; const P = C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); for (const q of [-.6, .6]) sunny += Sky.sunny(P.x + fx * q, P.z + fz * q) * .5; lit = sunny; bright += (sunny - bright) * (1 - Math.exp(-dt * 5)); const h = Math.hypot(sun[0], sun[2]) || 1, sk = Sky.skyLight, sc = Sky.sunColor;
     TO.forEach(([x, z], i) => { const face = Math.max(0, -(x * sun[0] + z * sun[2]) / h), toward = Math.max(0, (x * sun[0] + z * sun[2]) / h); for (let c = 0; c < 3; c++) AMB[i][c] = sk[c] * [1.32, 1.22, 1.08][c] * (1.05 + .5 * toward) + sc[c] * (.10 + .20 * face) + sc[c] * bright * [.055, .046, .038][c] * 1.4; const L = AMB[i][0] * .3 + AMB[i][1] * .6 + AMB[i][2] * .1; for (let c = 0; c < 3; c++) AMB[i][c] += (L * [1.03, 1, .95][c] - AMB[i][c]) * .62; }); // the eye takes the light of the room it sits in for white: what the sky adds in blue is mostly gone
-    for (const q of mats) { q.setParameter('cb_car', car_.data); q.setParameter('cb_sunM', look); q.setParameter('cb_sun', s3); q.setParameter('cb_sunC', sc); q.setParameter('cb_a0', AMB[0]); q.setParameter('cb_a1', AMB[1]); q.setParameter('cb_a2', AMB[2]); q.setParameter('cb_shade', sunny > 0 ? 1 : 0); q.setParameter('cb_eye', eye); q.setParameter('cb_gain', Cabin.gain * (Look.lift || 1)); } s3[0] = sun[0]; s3[1] = sun[1]; s3[2] = sun[2];
+    for (const q of mats) { q.setParameter('cb_car', car_.data); q.setParameter('cb_sunM', look); q.setParameter('cb_sun', s3); q.setParameter('cb_sunC', sc); q.setParameter('cb_a0', AMB[0]); q.setParameter('cb_a1', AMB[1]); q.setParameter('cb_a2', AMB[2]); q.setParameter('cb_shade', sunny > 0 ? 1 : 0); q.setParameter('cb_eye', eye); q.setParameter('cb_gain', Cabin.gain * (q.bare ? 1 : Look.lift || 1)); /* the shade in the cabin is lifted with the shade outside, but not what hangs in the windscreen: it would lie over the street like a veil */ } s3[0] = sun[0]; s3[1] = sun[1]; s3[2] = sun[2];
   }
-  Cabin.gain = 2.4;
+  Cabin.gain = 1.75;
 
   // ---------- the driver's head: leans against braking and bends, rides over bumps, looks a little into the turn
-  const eye = EYE.slice(), hd = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, vyaw: 0, h: 0, vh: 0, on: false }, belt = new Lurch(Lurch.HEAD);
+  const eye = EYE.slice(), hd = { yaw: 0, vyaw: 0 }, belt = new Lurch(Lurch.HEAD), neck = new Lurch.Neck();
   Cabin.view = (dt, car, wide, still) => {
-    const port = wide < 1, sp = car.speed; if (!still && dt > 0) { const lat = clamp(car.o[1] * sp, -9, 9), lon = clamp(car.accel || 0, -10, 10), vy = car.v[1], heave = clamp((vy - hd.vh) / Math.max(dt, .008), -14, 14); hd.vh = vy; const k = 90, c = 15; for (const [p, v, f] of [['x', 'vx', lat * .0042], ['z', 'vz', lon * .0042], ['y', 'vy', -heave * .0022]]) { hd[v] += ((f - hd[p]) * k - hd[v] * c) * dt; hd[p] = clamp(hd[p] + hd[v] * dt, -.035, .035); } { // Eyes go where the car will be in a good second, as every driver's do in a bend (one to two seconds: data/out_feel_feel.md): half the angle it turns in that time, a share of it with the head. The wheels
+    const port = wide < 1, sp = car.speed; if (dt > 0) { const d = o.body.getWorldTransform().data; neck.step(dt, car, -d[9], d[1], still ? Lurch.Neck.STILL : Lurch.Neck.HOLD); } if (!still && dt > 0) { { // Eyes go where the car will be in a good second, as every driver's do in a bend (one to two seconds: data/out_feel_feel.md): half the angle it turns in that time, a share of it with the head. The wheels
         // tell a little before the car turns. In a slide they stay on the way the car really goes. A spring that never swings past, and no quicker than a head
         const lead = clamp(sp * Math.tan(car.steer) / 2.45, -1.6, 1.6), w = car.o[1] + (lead - car.o[1]) * .7 * (1 - Math.min(1, car.play * 2)), goal = clamp((w * .39 - car.angle / 57.3) * clamp((sp - 1) / 3, 0, 1), -.42, .42), n = Math.ceil(dt * 120 - .01), q = dt / n; for (let i = 0; i < n; i++) { hd.vyaw = clamp(hd.vyaw + ((goal - hd.yaw) * 36 - 12 * hd.vyaw) * q, -.6, .6); hd.yaw += hd.vyaw * q; } } }
     // in a knock the head goes on against the belt: centimetres and a few degrees, then back past the middle once. It swings about the hips, so forwards it also sinks a little
     if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.06, .165), si = clamp(belt.right, -.09, .09);
-    eye[0] = EYE[0] + hd.x + si; eye[1] = EYE[1] + hd.y - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + hd.z - go; Cabin.V = { p: eye, roll: -belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + belt.nod + belt.fine, fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens
@@ -371,11 +430,21 @@ const Cabin = {}; window.Cabin = Cabin;
   const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
   // Signs of our own, on a field of 24 by 24: stability, charge, oil, brake, engine, belt. When the ignition comes on they all light up for a moment, as they must in every car, and go out again
   const SIGN = ['M6.4 10.4 7.900 5.700Q8.300 4.500 9.500 4.500h5Q15.700 4.500 16.100 5.700L17.600 10.400M5 10.400h14v3.700H5zM6.500 14.100v1.800h2.200v-1.800M15.300 14.100v1.800h2.200v-1.800M8.200 18.200c2.300 1.100-2.300 2.300 0 3.500M15.800 18.200c2.300 1.100-2.300 2.300 0 3.500', 'M3.500 8.500h17v10h-17zM6.500 8.500V6h3.500v2.500M14 8.500V6h3.500v2.500M6.500 13.500h4M15.500 11.500v4M13.500 13.500h4', 'M12 4c3.600 4.700 5.200 7.100 5.200 9.800a5.200 5.200 0 0 1-10.400 0C6.800 11.100 8.400 8.700 12 4z', 'M12 6a6 6 0 1 0 .01 0zM12 8.800v4M12 15.100v.1M4.600 6.300a9.400 9.400 0 0 0 0 11.400M19.400 6.300a9.400 9.400 0 0 1 0 11.400', 'M5.500 10.500H8l1.800-2.300h5.400l1.800 2.300h2.500v6.200H17l-1.800 2.300H9.300l-1.800-2.300h-2zM12.300 8.200V5.500M10 5.500h4.600M3 11v5', 'M12 3.800a2.100 2.100 0 1 0 .01 0zM7.500 20v-6.300q0-3.700 4.500-3.700t4.500 3.700V20M8.500 11.300 16 18.500'], RED = '#ff4a30', AMB_ = '#ffb020', SHOW = [[1, RED], [2, RED], [4, AMB_], [0, AMB_], [3, RED], [5, RED]], paths = []; function sign(g, i, x, y, size, c) { const p = paths[i] || (paths[i] = new Path2D(SIGN[i])), k = size / 24; g.save(); g.translate(x - size / 2, y - size / 2); g.scale(k, k); g.strokeStyle = c; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.stroke(p); g.restore(); }
-  // what a broken car tells its driver: too hot or without water, oil, engine, tyres, stability, charge. At most six, the worst first
+  // what a broken car tells its driver: water, oil, engine, tyres, stability, charge, the belts and bags after a hard blow, a door or lid that is open, a lamp that is out. At most six, the worst first
   SIGN.push('M12 14V5.500a2 2 0 0 0-4 0V14a4 4 0 1 0 4 0zM15 7h3M15 10.500h3M3.500 20.500c1.500-1.500 2.800-1.500 4.200 0s2.800 1.500 4.300 0 2.800-1.500 4.200 0 2.800 1.500 4.300 0', 'M7 5.500C4.500 9 4.500 14 7.500 18.500h9C19.500 14 19.500 9 17 5.500M7.500 18.500v2M10.500 18.500v2M13.500 18.500v2M16.500 18.500v2M12 8.500v4.500M12 15.600v.1');
+  SIGN.push('M12 4.500a5.500 5.500 0 0 0-3 10v2.500h6v-2.500a5.500 5.500 0 0 0-3-10zM10 19.800h4M3.200 10h1.800M19 10h1.800M5.400 3.800l1.300 1.300M18.600 3.800l-1.300 1.300',
+    'M8.500 5.200q3.500-2 7 0v13.600q-3.500 1.800-7 0zM8.500 9.800q3.500-1.600 7 0M8.500 15.800h7M8.500 10 4 13.800M15.500 10 20 13.800', 'M8.500 4a2.100 2.100 0 1 0 .01 0zM5.500 20.500v-7q0-3 2.800-3 2.200 0 2.700 2.600l.7 3.700h3.600v3.700M16 7.200a3.900 3.900 0 1 0 .01 0z');
   function ills(car) {
-    const D = car && car.D, L = []; if (!D || D.whole) return L; const E = D.engine;
-    if (E.heat > .3 || E.water < .35) L.push([6, RED]); if (E.oil < .4) L.push([2, RED]); if (E.knock > .1 || E.miss > .02 || E.dead) L.push([4, E.dead ? RED : AMB_]); if (D.wheel.some(q => q.air < .75)) L.push([7, AMB_]); if (D.wheel.some(q => q.rim > .3 || Math.abs(q.toe) > .04)) L.push([0, AMB_]); if (E.dead) L.push([1, RED]);
+    const D = car && car.D, L = []; if (!D || D.whole) return L; const E = D.engine, P = Dented.P, open = w => D.part[w] > 1 || D.part[w] === 1 && D.open[w] > .10;
+    if (E.heat > .3 || E.water < .85) L.push([6, E.heat > .3 || E.water < .4 ? RED : AMB_]);
+    if (E.oil < .4) L.push([2, RED]);
+    let hard = false; for (let k = Math.min(D.nd, 32) - 1; k >= 0; k--) hard = hard || D.dents[k * 8 + 7] > .22; if (hard) L.push([10, RED]);
+    if (E.knock > .1 || E.miss > .02 || E.dead) L.push([4, E.dead ? RED : AMB_]);
+    if (E.dead) L.push([1, RED]);
+    if (D.wheel.some(q => q.air < .75)) L.push([7, AMB_]);
+    if ([P.doorL, P.doorR, P.bonnet, P.lid].some(open)) L.push([9, RED]);
+    if (D.wheel.some(q => q.rim > .3 || Math.abs(q.toe) > .04)) L.push([0, AMB_]);
+    if ([P.lampFL, P.lampFR, P.lampRL, P.lampRR].some(w => D.part[w] > 1)) L.push([8, AMB_]);
     return L.slice(0, 6);
   }
   function dial(s, C) { // in front of the driver: revs across the top, the speed below, oil and the way driven on the left, power on the right
@@ -425,7 +494,10 @@ const Cabin = {}; window.Cabin = Cabin;
   // another mesh in place of one of them (wreck.js), null: the first one again
   Cabin.swap = (was, now) => { const c = cut.find(q => q.was.mesh === was); if (!c) return; Object.assign(c, now || c.was); c.mesh.primitive[0].count = bare ? c.out : c.all; };
   // what else is broken, as seen from the seat: how far the door mirrors hang (radians, 9: gone), and which windows are out
-  const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => { hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr; };
+  const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => {
+    hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr;
+    if (dev) { dev.scope.resolve('cb_hang').setValue(hang); dev.scope.resolve('cb_open').setValue(open); } // set anew: the engine does not look into a list it was given before
+  };
   Cabin.crack = on => { if (dev) dev.scope.resolve('hu_much').setValue(on ? 1 : 0); };
   let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ bob, sway, node, scr, mats, HANDS, STICK, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });

@@ -24,7 +24,7 @@ def lin(h, a=0):
     return np.array([((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c] + [a], float)
 def dim(c, k): return np.array([c[0] * k, c[1] * k, c[2] * k, c[3]])
 PAINT = np.array([1, 1, 1, 1.])
-GLASS, GLASS2, GASKET = lin('#1b2126'), lin('#262d33'), lin('#101113')
+GLASS, GLASS2, GASKET = lin('#1b2126', 5 / 255), lin('#262d33', 5 / 255), lin('#101113')      # alpha 5: a pane (wear.js: wrPane)
 BLACK, TRIM, GAP, TYRE = lin('#141517'), lin('#222427'), lin('#0c0c0d'), lin('#1f1f21')
 SILVER, DARKRIM, DISC = lin('#d3d6d9'), lin('#33363a'), lin('#7d8084')
 LAMP, DRL, BUCKET, LENS = lin('#dfe7ee'), lin('#ffffff'), lin('#20242a'), lin('#aab6c2')
@@ -768,7 +768,7 @@ def sensors(m, b, q, z0=1.61, rf=-.25):
 # Two invented operators: LIRRO (white cars with a cobalt and saffron sweep) and PELLOO (burgundy city pods with sand trim). Nothing here follows a real maker's car, livery or mark.
 # av_robotaxi / av_robovan / av_shuttle (L): L = 2 near (glass you can see through, cabin, lettering), 1 middle, 0 far (one part).
 SKY, SKYD, LINE, INKB, SAND, SNOW = lin('#93cdea'), lin('#5fadd8'), lin('#2f7fb5'), lin('#1f5f93'), lin('#6db4dc'), lin('#f3f6f7')      # light blue and white; the van's light blue is its tint, PAINT.robovan
-AVGL, PIANO, SEATC, SEATD, LEDW, LEDR = lin('#12161a'), lin('#0d0e10'), lin('#8c8f96'), lin('#4a4d55'), lin('#ffffff'), lin('#ff2418')
+AVGL, PIANO, SEATC, SEATD, LEDW, LEDR = lin('#12161a', 5 / 255), lin('#0d0e10'), lin('#8c8f96'), lin('#4a4d55'), lin('#ffffff'), lin('#ff2418')
 def _rp(P, r, n=3):
     """Open line with rounded corners."""
     P = [np.array(p, float) for p in P]; out = [P[0]]
@@ -1360,8 +1360,8 @@ def cyclist():
 # Everyday cars of the 2024-2026 kind, all our own designs. modern(name, q): q 2 = near (see-through glass, cabin), 1 = middle, 0 = far. All three are cut
 # from the same drawing, only with fewer points, so lamps, windows, wheels and outline stay put when the game changes from one to the next.
 import shapely.affinity
-INK, SMOKE, PIANO, CLAD, BRIGHT, GUN = lin('#0b0d10'), lin('#12171c'), lin('#0d0e10'), lin('#1c1d1f'), lin('#c9ccd0'), lin('#4a4d52')
-SEAM, HOUSE, OPTIC, REDGL, REDDK = PAINT * [.10, .10, .105, 1], lin('#14171b'), lin('#59636d'), lin('#7c1016'), lin('#24070a')      # joint in the paint, lamp housing, unlit lens, unlit red glass, tail lamp housing
+INK, SMOKE, PIANO, CLAD, BRIGHT, GUN = lin('#0b0d10'), lin('#12171c', 5 / 255), lin('#0d0e10'), lin('#1c1d1f'), lin('#c9ccd0'), lin('#4a4d52')
+SEAM, HOUSE, OPTIC, REDGL, REDDK = PAINT * [.15, .15, .155, 1], lin('#14171b'), lin('#59636d'), lin('#7c1016'), lin('#24070a')      # joint in the paint, lamp housing, unlit lens, unlit red glass, tail lamp housing
 MRES = {2: dict(nr=3, tol=.0022, mx=.30, nb=.24, nA=30, sg=.26, dh=.16, nT=13, rl=(0, .3, .62), nc=15, bs=.03, bp=.018, ang=18.),
         1: dict(nr=1, tol=.007, mx=.75, nb=.7, nA=18, sg=.60, dh=.40, nT=8, rl=(0, .5), nc=7, bs=.09, bp=.05, ang=36.),
         0: dict(nr=0, tol=.018, mx=1.3, nb=1.2, nA=12, sg=1.1, dh=.7, nT=6, rl=(.3,), nc=3, bs=.16, bp=.14, ang=0)}
@@ -1453,7 +1453,7 @@ WHEELS = dict(      # openings and machined faces for one spoke, as (fraction of
     steel=dict(n=8, dish=.045, crown=0, holes=[[(.58, .22), (.82, .20), (.82, .80), (.58, .78)]], faces=[], far=[]))
 def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', tyre='matte'):
     """Large alloy, outside facing +x: a tyre whose wall bulges past the rim, a rim lip, a face with real openings and the brake behind them."""
-    m = Mesh(); hw = w / 2; n = (9, 16, 32)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
+    m = Mesh(); hw = w / 2; n = (9, 16, 32)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; mild = lambda A, B, t: np.array(A) * (1 - t) + np.array(B) * t; face, dark = (mild(face, dark, .25), mild(dark, face, .22)) if q == 1 else (mild(face, dark, .40), mild(dark, face, .35)) if q == 0 else (face, dark); base = face if plain else dark
     if q == 2:
         d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .040, r), (hw - .012, r - d * .14), (hw + .001, r - d * .46), (hw - .003, r - d * .78), (hw - .012, r * k)], n, [T2, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
         lathe(m, rim, [(hw - .012, r * k), (hw - .006, r * (k - .008)), (hw - .016, R)], n, [face, dim(face, .75)], smooth=40)
@@ -1463,7 +1463,7 @@ def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', t
     p = 2 * math.pi / ns
     def fn(P):
         e = np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1); an = np.arctan2(P[:, 0], P[:, 1]); return np.stack([hw - .016 - z['dish'] * (1 - e * e) + .012 * np.exp(-(e / .19) ** 4) + z['crown'] * np.cos(an * ns) * np.sin(np.pi * np.clip((e - .2) / .75, 0, 1)), P[:, 0], P[:, 1]], 1)
-    regs = [Reg(circle((0, 0), R, n), rim, base)]; dp = .045 if q == 2 else 0; well, brk = lin('#08090a'), dim(DISC, .60); shade = dim(base, .55)
+    regs = [Reg(circle((0, 0), R, n), rim, base)]; dp = .045 if q == 2 else 0; well, brk = lin('#08090a'), dim(DISC, 1.25); shade = dim(base, .55)
     for i in range(ns):
         a = i * p
         for H in z['holes'][:2 if q == 2 else 1]:
@@ -1634,7 +1634,7 @@ def mpanels(d, c, lines):
     L = getattr(d, 'lid', None)
     if L: L = [(L[0][0], 0)] * (L[0][1] > 0) + list(L) + [(L[-1][0], 0)] * (L[-1][1] > 0); d.P(0, [*L, *[(u, -v) for u, v in L[::-1] if v > 0]], 'gloss', pid('boot'))
     for R, n in ((b.sregs, ns), (b.pregs, np_)): new = R[n:]; del R[n:]; R[:0] = new      # under everything else
-def shut(r): r.shut = True         # rear windows: clear from outside, closed on the inside, so no daylight shines through the car and the cabin reads dark
+def shut(r): pass         # rear windows were closed on the inside; now one sees the street through the far ones, as one does
 def modern(name, q=2):
     c = MOD[name]; hi = q == 2; g, mt = 'gloss', 'matte'; amp, hv0 = c.get('dome', (.010, .56)); r = c['r']
     ck, tk_ = c.get('cheek'), c.get('tcheek')

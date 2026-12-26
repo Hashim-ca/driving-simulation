@@ -265,9 +265,9 @@ class Skin:
         for q in rg.choice(vis, 60): c0 = P[q]; rr = .00035 + .0005 * rg.random() ** 2; li *= 1 - (.07 + .13 * rg.random()) * np.exp(-(np.linalg.norm(P - c0, axis=1) / rr) ** 2)
         for dd, ff, rr, k in ((.088, 48, .0011, .55), (.132, 112, .0008, .4), (.061, 142, .0007, .35)): x = ((f - ff + 180) % 360 - 180) * np.pi / 180 * r; li *= 1 - k * np.exp(-((d - dd) ** 2 + x ** 2) / rr ** 2)
         # hair of the forearm, only a hint: thin streaks that lie towards the little finger's side, none inside and at the wrist
-        x = f * np.pi / 180 * .036; al, ac = d * .82 + x * .57, -d * .57 + x * .82; den = ss(.012, .055, d) * ss(-15, 40, f) * ss(215, 150, np.where(f < -100, f + 360, f)) * ss(.02, .10, W[:, FORE] + W[:, UPPER]); q = np.zeros(n)
+        x = f * np.pi / 180 * .036; al, ac = d * .82 + x * .57, -d * .57 + x * .82; den = ss(.012, .055, d) * ss(-15, 40, f) * ss(215, 150, np.where(f < -100, f + 360, f)) * ss(.02, .10, W[:, FORE] + W[:, UPPER]); den = np.maximum(den, .45 * ss(.25, .75, back) * noF * ss(-.080, -.045, d)); q = np.zeros(n)
         for sd, fr in ((1, 1050), (2, 830), (3, 940)): b = al + .003 * noise3(np.stack([al, ac, d * 0], 1), 90, 40 + sd); g = noise3(np.stack([ac * fr + 3 * noise3(np.stack([al, ac, d * 0], 1), 110, 50 + sd), b * 105, d * 0 + sd * 9.1], 1), 1, 60 + sd); q = np.maximum(q, ss(.46, .80, g))
-        li *= 1 - .17 * q * den; h += .000025 * q * den
+        li *= 1 - .27 * q * den; h += .000035 * q * den
         for i in CH:
             on = (W[:, 1 + FING.index(CH[i][2])] > .5); x, y, z = s.loc(P, CH[i][2]); u, v, k = s.nail(P, i); on = on & (z > -.002); m = ss(-.02, .06, k) * on; rim = np.exp(-((k + .10) / .13) ** 2) * on * (u < 1.0) * (1 - m); na = np.maximum(na, m)
             h += rim * .00036 - m * .00020 * ss(.22, 0., k); lun = np.exp(-(((u - .04) / .17) ** 2 + (v / .52) ** 2)) * m; free = ss(.885, .925, u + .045 * v * v) * m; li = li * (1 - .30 * np.exp(-((k - .015) / .075) ** 2) * on * (u < .97)) * (1 + .10 * lun + .30 * free + .12 * m); re = re * (1 - m) + m * (.42 - .30 * lun - .75 * free + .15 * ss(.8, .88, u) * (1 - free)); re += .35 * rim

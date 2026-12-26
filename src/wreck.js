@@ -1,7 +1,10 @@
 // Wreck: shows on the player's car what car.D (damage.js) says has happened to it. The bending itself is dented.js, done in a worker, so that a crash costs the page no more than handing the
 // new points to the graphics chip. A whole car is drawn from its own model as ever and costs nothing here.
+// The worker takes a few tenths of a second. So that the blow shows at once, the page keeps the whole car laid out like a broken one (rest), pushes its points in without folds in the very
+// picture of the blow (Dented.push), and takes parts off by leaving out their triangles (detach). The good body from the worker goes to the graphics chip a part a picture, then takes over.
 //
 //   Wreck.init({ app, body, player, kinds, blade, neck, shade, coloured })   kinds: the MeshInstances of the car by name; shade: the one that throws the shadow; coloured: () => the paint
+//   Wreck.hull(parts)             the simple closed hull that throws the car's shadow: { p, n, i }
 //   Wreck.settle()                a quiet moment: the worker gets the car, so that the first crash finds everything ready
 //   Wreck.step(dt, car, seat)     every picture
 //   Wreck.mend(car)               the car from before
@@ -11,9 +14,58 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
 {
   const KINDS = Dented.KINDS, P = Dented.P, STONE = [150, 145, 136], GREY = [96, 98, 100], R2D = 180 / Math.PI;
   const EMPTY = new ArrayBuffer(0);
-  let o = null, dev, fmt, mats, kin = {}, first = null, given = false, busy = false, turn = 0, shown = false, inner = null;
+  let o = null, dev, fmt, mats, kin = {}, first = null, given = false, busy = false, turn = 0, shown = null, rest = null, coming = null, waiting = null, inner = null;
   const seen = { n: -1, dents: new Float32Array(32), ends: new Float32Array(32 * 8), part: new Uint8Array(20), open: new Float32Array(20), glass: new Float32Array(4) };
   const hung = new Map(), road = new Map(), off = new Map(); // parts that hang on the car, bodies on the road by number, parts that came off and wait for their body
+
+  // What throws the car's shadow: one closed, simple hull. A rough copy of the shell had gaps of a hand's breadth between its pieces, and spots of sun jumped about in the shadow while the car
+  // rolled. parts: { name: { vp, ix } } as Fade.read gives them. Cuts across the car every few centimetres, each from its widest place over the top and back along the bottom, joined to a tube
+  Wreck.hull = parts => {
+    const { min, max, abs, sin, cos, hypot, PI } = Math, V = [], I = [], RING = 7, CUTS = 30;
+    const tube = (rings, closed = true) => { // rings of equal length, one behind the other, seen from outside anticlockwise
+      const k = V.length / 3, m = rings[0].length; for (const r of rings) for (const q of r) V.push(q[0], q[1], q[2]);
+      for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < m; i++) { const u = k + j * m + i, v = k + j * m + (i + 1) % m; I.push(u, v, u + m, v, v + m, u + m); }
+      if (closed) for (const [j, turn] of [[0, 0], [rings.length - 1, 1]]) for (let i = 1; i + 1 < m; i++) { const u = k + j * m; turn ? I.push(u, u + i, u + i + 1) : I.push(u, u + i + 1, u + i); }
+    };
+    // the body
+    const shell = ['gloss', 'matte', 'glass'].map(n => parts[n]).filter(Boolean), side = (x, y, z) => abs(x) > .80 && y > .80 && abs(z + .5) < .28; let z0 = 9, z1 = -9; // side: the mirrors, which get boxes of their own
+    const M = [[9, -9, 9, -9, 9, -9], [9, -9, 9, -9, 9, -9]];
+    for (const { vp } of shell) for (let i = 0; i < vp.length; i += 3) { z0 = min(z0, vp[i + 2]); z1 = max(z1, vp[i + 2]); if (side(vp[i], vp[i + 1], vp[i + 2])) { const b = M[vp[i] < 0 ? 0 : 1]; for (let k = 0; k < 3; k++) { b[k * 2] = min(b[k * 2], vp[i + k]); b[k * 2 + 1] = max(b[k * 2 + 1], vp[i + k]); } } }
+    const at = Array.from({ length: CUTS }, (_, j) => { const t = j / (CUTS - 1); return z0 + .004 + (z1 - z0 - .008) * (.45 * t + .55 * (1 - cos(PI * t)) / 2); }), cut = at.map(() => []), per = 255 / (z1 - z0), first = Uint8Array.from({ length: 256 }, (_, i) => { let j = 0; while (j < CUTS && at[j] <= z0 + (i - 1) / per) j++; return j; }); // closer together at nose and tail; first: with which cut to begin at a place
+    for (const { vp, ix } of shell) for (let t = 0; t < ix.length; t += 3) {
+      const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, A = vp[a + 2], B = vp[b + 2], C = vp[c + 2], lo = min(A, B, C), hi = max(A, B, C); let j = first[max(0, (lo - z0) * per | 0)]; while (j < CUTS && at[j] <= lo) j++;
+      if (j === CUTS || at[j] >= hi || side(vp[a], vp[a + 1], A)) continue; // most lie between two cuts
+      for (; j < CUTS && at[j] < hi; j++) {
+        const z = at[j], q = []; for (const [u, v] of [[a, b], [b, c], [c, a]]) { const d = vp[u + 2] - z, e = vp[v + 2] - z; if (d < 0 === e < 0) continue; const f = d / (d - e); q.push(vp[u] + (vp[v] - vp[u]) * f, vp[u + 1] + (vp[v + 1] - vp[u + 1]) * f); }
+        if (q.length === 4) cut[j].push(q);
+      }
+    }
+    const rings = cut.map((L, j) => {
+      let w = .05; for (const q of L) w = max(w, abs(q[0]), abs(q[2])); w = min(w, 1.02);
+      const over = [], under = []; for (let i = 0; i <= RING; i++) { // both sides of the car are alike: the right half, mirrored
+        const x = w * .996 * sin(i / RING * PI / 2); let up = -9, low = 9;
+        for (const [a, b, c, d] of L) { const u = min(abs(a), abs(c)), v = max(abs(a), abs(c)); if (a * c < 0 ? x > v : x < u || x > v) continue; const f = v - u < 1e-6 ? 0 : (x - abs(a)) / (abs(c) - abs(a)), y = a * c < 0 ? (b + d) / 2 : b + (d - b) * f; up = max(up, y); low = min(low, y); }
+        over.push([x, up]); under.push([x, low]);
+      }
+      for (const [N, bad] of [[over, -9], [under, 9]]) for (let i = 0; i <= RING; i++) if (N[i][1] === bad) { const near = N.filter(q => q[1] !== bad).sort((p, q) => abs(p[0] - N[i][0]) - abs(q[0] - N[i][0]))[0]; N[i][1] = near ? near[1] : .4; }
+      for (let i = 0; i <= RING; i++) if (over[i][1] - under[i][1] < .02) over[i][1] = under[i][1] + .02;
+      const R = []; for (let i = RING; i > 0; i--) R.push([over[i][0], over[i][1], at[j]]); for (let i = 0; i <= RING; i++) R.push([-over[i][0], over[i][1], at[j]]); for (let i = RING; i > 0; i--) R.push([-under[i][0], under[i][1], at[j]]); for (let i = 0; i <= RING; i++) R.push([under[i][0], under[i][1], at[j]]); return R;
+    });
+    tube(rings);
+    const box = (x0, x1, y0, y1, za, zb) => tube([za, zb].map(z => [[x1, y0, z], [x1, y1, z], [x0, y1, z], [x0, y0, z]])); for (const b of M) if (b[0] < 8) box(b[0] + .005, b[1] - .005, b[2] + .01, b[3] - .01, b[4] + .01, b[5] - .01);
+    // the wheels: closed cylinders, measured on the model
+    { const { vp } = parts.wheels, W = [0, 1, 2, 3].map(() => [9, -9, 9, -9, 9, -9]); for (let i = 0; i < vp.length; i += 3) { const b = W[(vp[i] < 0 ? 0 : 1) + (vp[i + 2] < 0 ? 0 : 2)]; for (let k = 0; k < 3; k++) { b[k * 2] = min(b[k * 2], vp[i + k]); b[k * 2 + 1] = max(b[k * 2 + 1], vp[i + k]); } }
+      for (const b of W) { const r = (b[3] - b[2]) / 2, y = (b[2] + b[3]) / 2, z = (b[4] + b[5]) / 2; tube([b[0], b[1]].map(x => Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 2 * PI; return [x, y + r * cos(a), z + r * sin(a)]; }))); } }
+    // the wing: cuts along its length, never thinner than the shadow map can hold; its two necks as posts
+    const slab = (vp, axis, n, pick) => { let lo = 9, hi = -9; for (let i = 0; i < vp.length; i += 3) if (pick(vp[i])) { lo = min(lo, vp[i + axis]); hi = max(hi, vp[i + axis]); } const step = (hi - lo) / n, B = Array.from({ length: n + 1 }, () => [9, -9, 9, -9, 9, -9]);
+      for (let i = 0; i < vp.length; i += 3) if (pick(vp[i])) for (const j of [Math.floor((vp[i + axis] - lo) / step), Math.ceil((vp[i + axis] - lo) / step)]) { const b = B[max(0, min(n, j))]; for (let k = 0; k < 3; k++) { b[k * 2] = min(b[k * 2], vp[i + k]); b[k * 2 + 1] = max(b[k * 2 + 1], vp[i + k]); } }
+      const wide = b => { for (let k = 0; k < 6; k += 2) if (b[k + 1] - b[k] < .032) { const m = (b[k] + b[k + 1]) / 2; b[k] = m - .016; b[k + 1] = m + .016; } return b; };
+      tube(B.filter(b => b[0] < 8).map(wide).map((b, j) => { const v = lo + step * j; return axis ? [[b[1], v, b[4]], [b[1], v, b[5]], [b[0], v, b[5]], [b[0], v, b[4]]].reverse() : [[v, b[2], (b[4] + b[5]) / 2], [v, (b[2] + b[3]) / 2, b[5]], [v, b[3], (b[4] + b[5]) / 2], [v, (b[2] + b[3]) / 2, b[4]]].reverse(); })); };
+    if (parts.blade) slab(parts.blade.vp, 0, 12, () => true); if (parts.neck) for (const s of [-1, 1]) slab(parts.neck.vp, 1, 3, x => x * s > 0);
+    const N = new Float32Array(V.length); for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], e = [0, 1, 2].map(k => V[b + k] - V[a + k]), f = [0, 1, 2].map(k => V[c + k] - V[a + k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; for (const v of [a, b, c]) for (let k = 0; k < 3; k++) N[v + k] += n[k]; }
+    for (let i = 0; i < N.length; i += 3) { const l = 1 / (hypot(N[i], N[i + 1], N[i + 2]) || 1); N[i] *= l; N[i + 1] *= l; N[i + 2] *= l; }
+    return { p: Float32Array.from(V), n: N, i: I };
+  };
 
   Wreck.init = given_ => {
     o = given_; dev = o.app.graphicsDevice;
@@ -32,13 +84,30 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: index.length, indexed: true }; m.aabb = new pc.BoundingBox(new pc.Vec3(0, .7, 0), new pc.Vec3(1.4, 1.1, 2.7)); m.vertexBuffer.storage = m.indexBuffer[0].storage = EMPTY; return m;
   };
 
+  // A body on the graphics chip: { r: what the worker gave, vb, mesh: by kind, users: parts that are drawn from its points }. Built a step a picture, none larger than a megabyte or so
+  const MEG = 1 << 20, GL = () => dev.gl;
+  const write = (buffer, from, bytes) => { const gl = GL(), at = gl.COPY_WRITE_BUFFER; gl.bindBuffer(at, buffer.impl.bufferId); gl.bufferSubData(at, from, bytes); gl.bindBuffer(at, null); };
+  function* build(r) {
+    const S = { r, vb: null, mesh: {}, users: 0, dirty: new Uint8Array(Math.ceil(r.count / Dented.PAGE)), up: 0 }, bytes = new Uint8Array(r.points); coming.S = S;
+    const vb = S.vb = new pc.VertexBuffer(dev, fmt, r.count, { data: EMPTY }), gl = GL(); vb.storage = EMPTY; vb.impl.bufferId = gl.createBuffer(); // the engine would make a copy full of zeros first
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb.impl.bufferId); gl.bufferData(gl.ARRAY_BUFFER, bytes.length, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    for (let at = 0; at < bytes.length; at += MEG) { write(vb, at, bytes.subarray(at, Math.min(bytes.length, at + MEG))); S.up = at + MEG; yield; }
+    let sum = 0; for (let i = 0; i < KINDS.length; i++) { const L = r.lists[i].index; S.mesh[KINDS[i]] = solid(vb, r.count, L); sum += L.byteLength; if (sum > MEG / 2) { sum = 0; yield; } }
+    if (r.crack) { Look.crackPicture(r.crack); yield; }
+    if (r.shade) { const m = S.shade = new pc.Mesh(dev), q = r.shade; m.setPositions(q.p); m.setNormals(q.m); m.setColors32(q.c); m.setIndices(q.i); m.update(); yield; }
+    for (const q of r.pieces) { q.mesh = solid(q.points, q.count, q.index); yield; }
+    return S;
+  }
+  const refresh = S => { const page = Dented.PAGE * Dented.STRIDE, all = new Uint8Array(S.r.points); for (let i = 0; i < S.dirty.length; i++) if (S.dirty[i]) { let j = i; while (S.dirty[j + 1]) j++; write(S.vb, i * page, all.subarray(i * page, Math.min(all.length, (j + 1) * page))); S.dirty.fill(0, i, j + 1); i = j; } };
+  const letGo = S => { S.old = true; if (S.users) return; for (const k in S.mesh) { S.mesh[k].vertexBuffer = null; S.mesh[k].destroy(); } S.vb.destroy(); };
+
   // ---------- the bench: in a worker, or here if there is none
   let bench = null;
   function hire() {
     if (bench) return;
     try {
       const w = new Worker(URL.createObjectURL(new Blob([`const Dented = (${denting})(); const work = Dented.bench((r, L) => postMessage(r, L)); onmessage = e => { try { work(e.data); } catch (x) { postMessage({ bad: String(x && x.stack || x) }); } };`], { type: 'text/javascript' })));
-      const here = () => { const b = Dented.bench(take); bench = d => setTimeout(b, 0, d); given = sent = busy = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0); Wreck.settle(); };
+      const here = () => { const b = Dented.bench(take); bench = d => setTimeout(b, 0, d); given = sent = busy = false; waiting = null; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0); Wreck.settle(); };
       w.onmessage = e => { if (e.data.bad) { console.error(e.data.bad); w.terminate(); here(); } else take(e.data); }; w.onerror = e => { if (e.preventDefault) e.preventDefault(); w.terminate(); here(); };
       bench = d => w.postMessage(d);
     } catch { const b = Dented.bench(take); bench = d => setTimeout(b, 0, d); }
@@ -49,8 +118,9 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   let sent = false; Wreck.settle = async () => { // a mesh at a time, with a breath between: nobody notices
     if (given || !o) return; given = true; hire(); const L = [], rest = () => new Promise(r => setTimeout(r, 20)); for (const k of KINDS) { L.push(arrays((kin[k] || o.kinds[k]).mesh, k)); await rest(); }
     Look.hurtTile(true); await rest(); bench({ sources: L, shade: arrays((kin.shade || o.shade).mesh, 'gloss'), inner, rehearse: !Wreck.on }); sent = true; await rest();
-    if (window.MODELS && MODELS.coupe_in && !inner) Load.model('coupe_in').then(glb => { inner = read(glb); bench({ inner }); seen.n = -1; }).catch(e => console.warn('wreck', e)); // what lies behind the panels: comes when all else has been loaded
+    if (window.MODELS && MODELS.coupe_in && !inner) Load.model('coupe_in').then(glb => { inner = read(glb); bench({ inner }); seen.n = -1; }).catch(e => console.warn('wreck', e)).then(ask); else ask(); // what lies behind the panels: comes when all else has been loaded
   };
+  const ask = () => { if (!Wreck.on && !rest && !coming) bench({ rest: true, turn }); };
   // the parts of coupe_in.glb as plain lists. Each node is named after its panel, or 'inner'
   function read(glb) {
     const v = new DataView(glb), n = v.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, n))), at = 28 + n, T = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, W = { SCALAR: 1, VEC3: 3, VEC4: 4 };
@@ -73,29 +143,84 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   }
 
   Wreck.step = (dt, car, seat) => {
-    const D = car.D; if (!o || !D) return; if (D.whole) { if (Wreck.on) fresh(); if (road.size) lying(); return; }
+    const D = car.D; if (!o || !D) return; if (D.whole) { if (Wreck.on) fresh(); if (coming) on(D); if (road.size) lying(); return; }
     if (!given) Wreck.settle(); Wreck.on = true;
-    if (sent && D.n !== seen.n && !busy) { seen.n = D.n; const w = news(D); if (w) { busy = true; bench({ ...w, turn, state: { part: Array.from(D.part), open: Array.from(D.open), lean: Array.from(D.lean || []), glass: Array.from(D.glass), place: D.place && Array.from({ length: 20 }, (_, i) => D.place(i)) } }); } }
-    swing(dt, car); lying(); fin(D); if (seat) inside(D);
+    if (rest || coming && coming.rest) { while (coming && coming.rest) on(D); if (rest) { const S = rest; rest = null; change(S, D); } } // the first blow
+    if (D.n !== seen.n && sent) {
+      seen.n = D.n; const w = news(D); if (w) { at_once(w.jobs, D); if (waiting) { waiting.jobs.push(...w.jobs); waiting.glass = w.glass || waiting.glass; } else waiting = w; }
+    }
+    if (waiting && !busy) {
+      const w = waiting; waiting = null; busy = true;
+      bench({ ...w, turn, state: { part: Array.from(D.part), open: Array.from(D.open), lean: Array.from(D.lean || []), glass: Array.from(D.glass), place: D.place && Array.from({ length: 20 }, (_, i) => D.place(i)) } });
+    }
+    if (coming) on(D); swing(dt, car); lying(); fin(D); if (seat) inside(D);
+    for (const w of [P.doorL, P.doorR]) if (hung.has(w)) hung.get(w).e.enabled = !seat; // the driver sees the lining of the cabin there; the pushed-in skin would come out through it
   };
 
-  // ---------- what comes back from the bench goes to the graphics chip
-  function take(r) {
-    busy = false; if (r.turn !== turn) return; const vb = new pc.VertexBuffer(dev, fmt, r.count, { data: r.points }), old = shown; shown = {};
-    KINDS.forEach((k, i) => {
-      const mi = o.kinds[k], L = r.lists[i], mesh = solid(vb, r.count, L.index); if (!kin[k]) kin[k] = { mesh: mi.mesh, material: mi.material, bucket: mi.drawBucket };
-      mi.mesh = mesh; if (mats[k] && mi.material !== mats[k]) mi.material = mats[k]; shown[k] = mesh; Cabin.swap(kin[k].mesh, { mesh, all: L.index.length, out: L.seen });
-    });
-    shown.vb = vb; if (old) letGo(old); if (r.crack) { Look.crackPicture(r.crack); mats.glass.setParameter('hu_much', 1); Cabin.crack(true); }
-    if (r.shade) { const m = new pc.Mesh(dev), s = r.shade; m.setPositions(s.p); m.setNormals(s.m); m.setColors32(s.c); m.setIndices(s.i); m.update(); if (!kin.shade) kin.shade = { mesh: o.shade.mesh }; else o.shade.mesh.destroy(); o.shade.mesh = m; }
-    for (const q of r.pieces) q.state === 3 ? loosen(q) : hang(q); Wreck.ms = r.ms; if (Wreck.changed) Wreck.changed();
+  // ---------- in the very picture of the blow: the points pushed in, the parts that let go taken off
+  const gone = new Uint8Array(32); // parts that lie on the road: no blow to the car moves them
+  function at_once(jobs, D) {
+    if (!shown) return;
+    for (const { dent } of jobs) if (dent) for (const S of [shown, coming && coming.S]) if (S) Dented.push(S.r.points, S.r.of, S.r.count, dent, gone).forEach((v, i) => { if (v) S.dirty[i] = 1; });
+    for (let w = P.lampFL; w <= P.lampRR; w++) if (D.part[w] > 1) unlit(shown, w); refresh(shown);
+    for (let w = 0; w < 20; w++) if (D.part[w] > 1) detach(w, D); if (Wreck.changed) Wreck.changed();
   }
-  const letGo = s => { for (const k of KINDS) { s[k].vertexBuffer = null; s[k].destroy(); } s.vb.destroy(); };
-  const thing = (q, parent) => { const e = new pc.Entity('part ' + Dented.PARTS[q.part]), mi = new pc.MeshInstance(solid(q.points, q.count, q.index), mats.gloss); e.addComponent('render', { meshInstances: [mi], castShadows: false }); mi.drawBucket = 200; parent.addChild(e); return e; };
-  const drop = h => { const m = h.e.render.meshInstances[0].mesh; h.e.destroy(); if (m.vertexBuffer) m.destroy(); };
+  function unlit(S, w) { // a lamp goes out in the same instant
+    const u = new Uint8Array(S.r.points), c = w < P.lampRL ? [70, 72, 74] : [38, 5, 6];
+    for (const k of [2, 3]) { const L = S.r.lists[k]; for (let q = 0; q < L.runs.length; q += 3) if (L.runs[q] === w) for (let j = L.runs[q + 1], end = j + L.runs[q + 2]; j < end; j++) { const i = L.index[j], o = i * Dented.STRIDE + 20; u[o] = c[0]; u[o + 1] = c[1]; u[o + 2] = c[2]; S.dirty[i / Dented.PAGE | 0] = 1; } }
+  }
+  const whose = (w, D) => { const L = [w]; for (const k in Dented.COUPE.sits) if (Dented.COUPE.sits[k] === w && D.part[k] < 2) L.push(+k); return L; }; // a plate goes with its bumper
+  // takes the triangles of these parts out of a body; gives back those of the painted sheets and of what is dull
+  function cut(S, parts) {
+    const out = [null, null];
+    S.r.lists.forEach((L, i) => {
+      const got = []; for (let k = 0; k < L.runs.length; k += 3) if (L.runs[k + 2] && parts.includes(L.runs[k])) { const from = L.runs[k + 1], n = L.runs[k + 2]; if (i < 2) got.push(L.index.slice(from, from + n)); L.index.fill(0, from, from + n); L.runs[k + 2] = 0; const m = S.mesh[KINDS[i]]; if (m) write(m.indexBuffer[0], from * 4, new Uint8Array(L.index.buffer, from * 4, n * 4)); }
+      if (got.length) { const all = out[i] = new Uint32Array(got.reduce((a, q) => a + q.length, 0)); let n = 0; for (const q of got) { all.set(q, n); n += q.length; } }
+    });
+    return out;
+  }
+  function detach(w, D) {
+    if (w === P.spoiler || w >= P.lampFL && w <= P.lampRR) return; const lost = D.part[w] === 3; if (lost && gone[w] || !lost && hung.has(w)) return;
+    const on_ = whose(w, D), h = hung.get(w), hinge = h || Dented.COUPE.hinge(w, D.lean ? D.lean[w] : 0), at = lost ? D.place && D.place(w) || Dented.COUPE.place(w) : hinge.at; let e;
+    if (coming && coming.S) cut(coming.S, on_);
+    if (h) { hung.delete(w); e = new pc.Entity('part'); h.e.setLocalRotation(pc.Quat.IDENTITY); h.e.setLocalPosition(h.at[0] - at[0], h.at[1] - at[1], h.at[2] - at[2]); h.e.reparent(e); }
+    else {
+      const L = cut(shown, on_), S = shown; if (!L[0] && !L[1]) return; S.users++; e = new pc.Entity('part'); const c = new pc.Entity('of the body');
+      c.addComponent('render', { meshInstances: L.map((ix, i) => ix && new pc.MeshInstance(solid(S.vb, S.r.count, ix), i ? mats.matte : mats.gloss)).filter(Boolean), castShadows: false }); for (const m of c.render.meshInstances) m.drawBucket = 200; c.of = S; c.setLocalPosition(-at[0], -at[1], -at[2]); e.addChild(c);
+    }
+    if (lost) { gone[w] = 1; off.set(w, { part: w, e }); } else { o.body.addChild(e); e.setLocalPosition(at[0], at[1], at[2]); hung.set(w, { a: 0, v: 0, e, at, axis: new pc.Vec3(...hinge.axis) }); }
+  }
+
+  // ---------- what comes back from the bench goes to the graphics chip, a step a picture, and then takes over
+  function take(r) {
+    if (r.turn !== turn) return; if (r.rest && (Wreck.on || rest)) return;
+    if (!r.rest && waiting) for (const { dent } of waiting.jobs) if (dent) Dented.push(r.points, r.of, r.count, dent, gone); // struck again meanwhile
+    coming = { rest: !!r.rest, S: null, go: null }; coming.go = build(r); if (r.rest) rehearse(r);
+  }
+  function on(D) { const q = coming.go.next(); if (!q.done) return; const S = q.value, first = coming.rest; coming = null; if (first) { rest = S; return; } busy = false; change(S, D); }
+  // the quick push on a small part of the car, a few times, a picture each: the machine learns it before it is needed
+  function rehearse(r) { const p = r.points.slice(0, 5000 * Dented.STRIDE), of = r.of.slice(0, 5000), none = new Uint8Array(32); let n = 0; const go = () => { if (n++ > 11 || Wreck.on) return; for (const kind of [1, 2, 0]) Dented.push(p, of, 5000, { x: .2, y: .45, z: -2.28, nx: 0, nz: 1, radius: .5, depth: .02, kind }, none); setTimeout(go, 40); }; go(); }
+  function change(S, D) {
+    const { r } = S, old = shown; shown = S;
+    for (const k of KINDS) {
+      const mi = o.kinds[k], L = r.lists[KINDS.indexOf(k)], mesh = S.mesh[k]; if (!kin[k]) kin[k] = { mesh: mi.mesh, material: mi.material, bucket: mi.drawBucket };
+      mi.mesh = mesh; if (mats[k] && mi.material !== mats[k]) mi.material = mats[k]; Cabin.swap(kin[k].mesh, { mesh, all: L.index.length, out: L.seen });
+    }
+    if (r.crack) { mats.glass.setParameter('hu_much', 1); Cabin.crack(true); }
+    if (S.shade) { if (!kin.shade) kin.shade = { mesh: o.shade.mesh }; else o.shade.mesh.destroy(); o.shade.mesh = S.shade; }
+    for (const q of r.pieces) q.state === 3 ? loosen(q) : D.part[q.part] === 2 ? hang(q) : q.mesh.destroy(); // one that hung when the worker began may lie on the road by now
+    for (let w = 0; w < 20; w++) if (D.part[w] > 1) { if (hung.has(w) || gone[w]) cut(S, whose(w, D)); else detach(w, D); }
+    refresh(S); r.pieces = []; r.crack = r.shade = null; if (old) letGo(old); Wreck.ms = r.ms; if (Wreck.changed) Wreck.changed();
+  }
+  const thing = (q, parent) => { const e = new pc.Entity('part ' + Dented.PARTS[q.part]), mi = new pc.MeshInstance(q.mesh, mats.gloss); e.addComponent('render', { meshInstances: [mi], castShadows: false }); mi.drawBucket = 200; parent.addChild(e); return e; };
+  const drop = h => { // an entity takes its meshes along when nobody else draws them; the points of the body stay with the body
+    if (h.shadow) { o.app.scene.layers.getLayerById(pc.LAYERID_WORLD).removeShadowCasters(h.shadow); for (const mi of h.shadow) mi.destroy(); }
+    const of = h.e.findComponents('render').map(c => [c, c.entity.of]).filter(q => q[1]); for (const [c, S] of of) { for (const mi of c.meshInstances) mi.mesh.vertexBuffer = null; S.users--; }
+    h.e.destroy(); for (const [, S] of of) if (S.old) letGo(S);
+  };
 
   // ---------- parts that hang: each turns about what still holds it, driven by its weight, the wind and the way the car moves
-  function hang(q) { const h = hung.get(q.part) || { a: 0, v: 0 }; if (h.e) drop(h); h.e = thing(q, o.body); h.e.setLocalPosition(q.at[0], q.at[1], q.at[2]); h.axis = new pc.Vec3(...q.axis); hung.set(q.part, h); }
+  function hang(q) { const h = hung.get(q.part) || { a: 0, v: 0 }; if (h.e) drop(h); h.e = thing(q, o.body); h.at = q.at; h.e.setLocalPosition(q.at[0], q.at[1], q.at[2]); h.axis = new pc.Vec3(...q.axis); hung.set(q.part, h); }
   const Q = new pc.Quat();
   function swing(dt, car) {
     const D = car.D, v = Math.abs(car.speed || 0), jolt = car.wheels ? Math.max(car.wheels[0].jolt || 0, car.wheels[1].jolt || 0) : 0, h_ = Math.min(dt, .033);
@@ -107,7 +232,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
       else if (w === P.doorL || w === P.doorR) { const s = w === P.doorL ? -1 : 1; want = open + Math.max(-.2, Math.min(.5, (car.gLat || 0) * s * -.35)); k = 24; c = 4; push = -v * v * .012; }
       else if (w === P.bumperF || w === P.bumperR) { const low = h.low ?? (h.low = reach(w)); want = Math.min(low, .012 + Math.max(0, open - .20) * .62); k = 260; c = 7; push = (Math.sin(t * 53) + Math.sin(t * 37.7)) * Math.min(1, v * .2) * 3 + jolt * 14; if (h.a > low) { h.a = low; h.v *= -.35; } }
       else if (w >= P.wingFL && w <= P.wingRR) { want = open * .3; k = 220; push = jolt * 8 + Math.sin(t * 33) * v * .04; } // a wing is stiff and still bolted to the pillar
-      else { want = w === P.mirrorL || w === P.mirrorR ? 1.15 : open; k = 60; c = 2.2; push = (car.gLat || 0) * 14 + Math.sin(t * 23) * v * .5 + jolt * 20; }
+      else { want = w === P.mirrorL || w === P.mirrorR ? .56 : open; /* on its cable and half its foot: low, but still in the driver's view */ k = 60; c = 2.2; push = (car.gLat || 0) * 14 + Math.sin(t * 23) * v * .5 + jolt * 20; }
       const n = 3, d = h_ / n; for (let i = 0; i < n; i++) { h.v += ((want - h.a) * k - h.v * c + push) * d; h.a += h.v * d; } if (h.a < 0) { h.a = 0; h.v *= -.3; } h.a = Math.min(h.a, 1.5);
       Q.setFromAxisAngle(h.axis, h.a * R2D); h.e.setLocalRotation(Q);
     }
@@ -117,19 +242,31 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   const reach = w => w === P.bumperF ? .195 : .285; // a bumper that hangs by one end touches the road with the other at this angle
 
   // ---------- parts on the road
-  function loosen(q) { if (hung.has(q.part)) { drop(hung.get(q.part)); hung.delete(q.part); } off.set(q.part, q); }
+  function loosen(q) {
+    const w = q.part; gone[w] = 1; if (hung.has(w)) { drop(hung.get(w)); hung.delete(w); } if (off.has(w)) drop(off.get(w)); off.delete(w);
+    for (const h of road.values()) if (h.part === w && h.rough) { const e = thing(q, o.app.root); e.setPosition(h.e.getPosition()); e.setRotation(h.e.getRotation()); e.setLocalScale(h.e.getLocalScale()); drop(h); h.e = e; h.rough = false; h.shadow = shade(e); return; } // it lies there already, taken off in a hurry
+    off.set(w, { part: w, e: thing(q, o.app.root) }); off.get(w).e.enabled = false;
+  }
+  // it throws a shadow with the simple material of the car's own shadow: that program is there already
+  function shade(e) {
+    const L = []; for (const c of e.findComponents('render')) for (const mi of c.meshInstances) { const m = new pc.MeshInstance(mi.mesh, o.shade.material, c.entity); m.castShadow = true; m.cull = false; L.push(m); }
+    o.app.scene.layers.getLayerById(pc.LAYERID_WORLD).addShadowCasters(L); return L;
+  }
   const VQ = new pc.Quat();
   function lying() {
     if (!window.Damage || !Damage.loose) return; const now = new Set();
     for (const b of Damage.loose) {
       if (!b.on || b.type !== 'coupe' && !(o.car && b.of === o.car.D)) continue; const key = b.id; let h = road.get(key);
-      if (!h) { const q = b.part === P.spoiler ? 'wing' : off.get(b.part); if (!q) continue; h = q === 'wing' ? { e: wing() } : { e: thing(q, o.app.root) }; if (q !== 'wing') off.delete(b.part); road.set(key, h); }
+      if (!h) {
+        const q = b.part === P.spoiler ? { e: wing() } : off.get(b.part); if (!q) continue; off.delete(b.part); if (!q.e.parent) o.app.root.addChild(q.e); q.e.enabled = true;
+        h = { e: q.e, part: b.part, rough: b.part !== P.spoiler && !!q.e.children.length, shadow: shade(q.e) }; road.set(key, h);
+      }
       now.add(key); h.e.setPosition(b.p[0], b.p[1], b.p[2]); h.e.setRotation(VQ.set(b.q[0], b.q[1], b.q[2], b.q[3])); const f = b.flat ? .35 : 1; if (h.f !== f) h.e.setLocalScale(1, h.f = f, 1);
     }
-    for (const [k, h] of road) if (!now.has(k)) { if (h.e.children.length) h.e.destroy(); else drop(h); road.delete(k); }
+    for (const [k, h] of road) if (!now.has(k)) { drop(h); road.delete(k); }
   }
   // The wing: on the car it leans when a neck gives way; on the road it is drawn from the same two meshes
-  function wing() { const e = new pc.Entity('part spoiler'), m = Dented.COUPE.place(P.spoiler); for (const s of [o.blade, o.neck]) { const c = new pc.Entity(), a = s.render.meshInstances[0]; c.addComponent('render', { meshInstances: [new pc.MeshInstance(a.mesh, a.material)], castShadows: false }); c.setLocalPosition(-m[0], -m[1], -m[2]); e.addChild(c); } o.app.root.addChild(e); return e; }
+  function wing() { const e = new pc.Entity('part spoiler'), m = Dented.COUPE.place(P.spoiler); for (const s of [o.blade, o.neck]) { const c = new pc.Entity(), a = s.render.meshInstances[0]; c.addComponent('render', { meshInstances: [new pc.MeshInstance(a.mesh, a.material)], castShadows: false }); c.setLocalPosition(-m[0], -m[1], -m[2]); e.addChild(c); } return e; }
   let leant = -1;
   function fin(D) {
     const s = D.part[P.spoiler], a = s === 3 ? 9 : s ? (D.lean && D.lean[P.spoiler] < 0 ? 1 : -1) * (s === 1 ? D.open[P.spoiler] * .25 : .16 + D.open[P.spoiler] * .2) : 0; if (a === leant) return; leant = a; const h = o.fin; h.enabled = s !== 3;
@@ -137,16 +274,17 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   }
 
   // ---------- whole again
+  const scrap = S => { if (S.shade) S.shade.destroy(); for (const q of S.r.pieces) if (q.mesh) q.mesh.destroy(); letGo(S); };
   function fresh() {
-    turn++; busy = false; Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
+    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
     for (const k of KINDS) if (kin[k]) { const mi = o.kinds[k]; mi.mesh = kin[k].mesh; mi.material = kin[k].material; Cabin.swap(kin[k].mesh, null); }
-    if (shown) letGo(shown); shown = false; if (kin.shade) { const m = o.shade.mesh; o.shade.mesh = kin.shade.mesh; m.destroy(); kin.shade = null; }
-    for (const h of hung.values()) drop(h); hung.clear(); off.clear(); leant = -1; o.fin.enabled = true; o.fin.setLocalEulerAngles(0, 0, 0); o.fin.setLocalPosition(0, 0, 0);
-    mats.glass.setParameter('hu_much', 0); Cabin.crack(false); Cabin.broken(0, 0, 0, 0); kin = {}; if (bench) bench({ fresh: true }); if (Wreck.changed) Wreck.changed();
+    if (shown) letGo(shown); shown = null; if (kin.shade) { const m = o.shade.mesh; o.shade.mesh = kin.shade.mesh; m.destroy(); kin.shade = null; }
+    for (const L of [hung, off]) { for (const h of L.values()) drop(h); L.clear(); } leant = -1; o.fin.enabled = true; o.fin.setLocalEulerAngles(0, 0, 0); o.fin.setLocalPosition(0, 0, 0);
+    mats.glass.setParameter('hu_much', 0); Cabin.crack(false); Cabin.broken(0, 0, 0, 0); kin = {}; if (bench) { bench({ fresh: true }); ask(); } if (Wreck.changed) Wreck.changed();
   }
   Wreck.mend = car => { if (car.D) car.D.mend(); if (Wreck.on) fresh(); };
   // a lamp burns as long as it sits in its place or only stands askew
   Wreck.burns = (x, front) => !Wreck.on || seen.part[(front ? P.lampFL : P.lampRL) + (x < 0 ? 0 : 1)] < 2;
   Wreck.lamps = list => list.filter(q => Math.abs(q.p[0]) < .02 || Wreck.burns(q.p[0], !q.red));
-  Wreck.debug = () => ({ seen, hung, road, off, kin, get busy() { return busy; }, mats, bench });
+  Wreck.debug = () => ({ seen, hung, road, off, kin, get busy() { return busy || !!coming; }, get shown() { return shown; }, get rest() { return rest; }, mats, bench });
 }
