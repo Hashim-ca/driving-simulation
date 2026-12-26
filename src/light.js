@@ -135,9 +135,9 @@ const Light = {}; window.Light = Light;
       q = o + k * z;
       if (zf < min(D, zc)) { c = r2 < 0.4 ? vec3(0.20, 0.135, 0.085) : r2 < 0.75 ? vec3(0.27, 0.26, 0.245) : vec3(0.13, 0.125, 0.12); c *= 0.92 + 0.16 * step(0.5, fract(q.x * 0.9 + 0.5 * floor(z * 5.0))) * (1.0 - smoothstep(0.02, 0.06, px)); cs = min(l.y / max(l.z, 0.05), 1.6); }
       else if (zc < D) { c = vec3(0.30) * (0.5 + 0.5 * r3); cs = 0.0; }
-      else if (bare > 0.5) { c = mix(vec3(0.40, 0.385, 0.35), vec3(0.24, 0.235, 0.225), step(0.5, r3)) * (0.86 + 0.14 * step(0.012, abs(fract(q.x / 1.22) - 0.5))); c *= 1.0 - 0.75 * ltBox(vec2((fract(q.x / 6.1 + r) - 0.5) * 6.1, q.y - 1.0), vec2(0.45, 1.05), px); }
+      else if (bare > 0.5 || kind > 5.5 && r3 > 0.55) { c = mix(vec3(0.40, 0.385, 0.35), vec3(0.24, 0.235, 0.225), step(0.5, r3)) * (0.86 + 0.14 * step(0.012, abs(fract(q.x / 1.22) - 0.5))); c *= 1.0 - 0.75 * ltBox(vec2((fract(q.x / 6.1 + r) - 0.5) * 6.1, q.y - 1.0), vec2(0.45, 1.05), px); }
       else {
-        float i = kind < 1.5 ? (r3 < 0.6 ? 1.0 : 7.0) : kind < 2.5 ? 0.0 : kind < 3.5 ? 3.0 : kind < 4.5 ? 2.0 : kind < 5.5 ? 5.0 : r3 < 0.65 ? 6.0 : 4.0; vec2 f = vec2(fract(q.x / 5.8 + r), q.y / 2.9);
+        float i = kind < 1.5 ? (r3 < 0.6 ? 1.0 : 7.0) : kind < 2.5 ? 0.0 : kind < 3.5 ? 3.0 : kind < 4.5 ? 2.0 : kind < 5.5 ? 5.0 : r3 < 0.40 ? 6.0 : 4.0; vec2 f = vec2(fract(q.x / 5.8 + r), q.y / 2.9);
         c = ltPainted(i, f, px * 1.3); shine = glow * smoothstep(0.45, 0.95, dot(c, vec3(0.4, 0.4, 0.2))) * 0.10 * on; c *= 0.85;
       }
       vec3 lit = c * (day / (1.0 + 0.6 * z * z) + fill) + shine, sunlit = c * LT_IN(z) * cs;
@@ -161,8 +161,9 @@ const Light = {}; window.Light = Light;
         W = kind < 2.5 ? 0.55 : kind < 4.5 ? 0.44 : 1.7; float e = q.x / W + r * 5.0, n = ltHash(vec2(floor(e), r * 37.0 + 2.0)), n2 = fract(n * 91.3), n3 = fract(n * 317.0), f = (fract(e) - 0.5) * W + (n3 - 0.5) * 0.10, y = q.y - foot, tall, half_, there; vec3 d;
         if (n < many) {
           if (kind < 2.5 && n3 < 0.5 || kind > 4.5) { float big = kind > 4.5 ? 1.9 : 1.0; tall = 0.16 * big; there = ltBox(vec2(f, y - tall * 0.5), vec2(0.075 * big, tall * 0.5), soft); d = mix(vec3(0.42, 0.40, 0.36), vec3(0.30, 0.13, 0.07), step(0.5, n2)); // a plant in its pot
-            vec2 g = vec2(f, y - tall * 1.75) / big, v = mat2(0.82, 0.57, -0.57, 0.82) * g * 24.0, i = floor(v); float m = ltHash(i + n * 50.0), a = step(length(g * vec2(1.0, 0.72)) / 0.17 + 0.30 * m, 1.02) * clamp((0.46 - length((v - i - 0.5) * vec2(0.62, 1.15))) * big / (24.0 * soft) + 0.5, 0.0, 1.0); // leaves the size of a hand, thinner towards the rim
-            a = mix(a, 0.75 * smoothstep(0.19, 0.12, length(g * vec2(1.0, 0.72))), smoothstep(0.012, 0.03, px)); d = mix(d, vec3(0.030, 0.052, 0.020) * (0.5 + 1.3 * m), a); there = max(there, a); }
+            vec2 g = vec2(f, y - tall * 1.75) / big, v = g * 21.0, i = floor(v), t = v - i - 0.5; float m = ltHash(i + n * 50.0), m2 = fract(m * 37.0), rim = length(g * vec2(1.0, 0.72)) / 0.17, turn = m2 * 6.28; // leaves the size of a hand, every one turned its own way, thinner towards the rim, the dark of the crown between them
+            t = vec2(t.x * cos(turn) + t.y * sin(turn), t.y * cos(turn) - t.x * sin(turn)); float a = step(rim + 0.30 * m, 1.05) * clamp((0.60 - length(t * vec2(0.80, 1.45))) * big / (21.0 * soft) + 0.5, 0.0, 1.0), deep = 0.92 * smoothstep(0.92, 0.70, rim + 0.18 * sin(atan(g.y, g.x) * 5.0 + n * 30.0));
+            d = mix(mix(d, vec3(0.012, 0.018, 0.009), deep), vec3(0.030, 0.052, 0.020) * (0.5 + 1.3 * m), mix(a, deep * 0.6, smoothstep(0.015, 0.04, px))); a = max(a, deep); there = max(there, a); }
           else { tall = 0.10 + 0.42 * n2 * (kind < 2.5 ? 0.6 : 1.0); half_ = (kind < 2.5 ? 0.035 : 0.04 + 0.11 * n2 * n3); if (n3 > 0.45 && half_ < 0.08) half_ *= 1.0 - 0.6 * smoothstep(0.62, 0.74, y / tall); there = ltBox(vec2(f, y - tall * 0.5), vec2(half_, tall * 0.5), soft); d = ltGoods(n2 + 0.37) * (0.75 + 0.25 * smoothstep(1.0, 0.2, abs(f) / half_)); d = mix(d, vec3(0.55, 0.53, 0.48), 0.7 * step(abs(y / tall - 0.42), 0.13) * step(0.4, n3)); }
           there *= 1.0 - smoothstep(0.035, 0.075, px); lit = mix(lit, d * (day * 0.80 + fill), there); sunlit = mix(sunlit, d * LT_IN(b), there); }
       }
@@ -239,7 +240,7 @@ const Light = {}; window.Light = Light;
         }
       }
       if (use > 3.5 && hang < 0.5) { // on the glass itself: a frosted band, a notice or two
-        float foot = h - x.y, a = kind > 4.5 && kind < 6.5 && r2 > 0.55 ? 0.82 * smoothstep(px + 0.004, 0.0, abs(h - 1.12) - 0.33) : 0.0; cover = max(cover, a); cloth = mix(cloth, vec3(0.44, 0.47, 0.47), step(0.01, a));
+        float foot = h - x.y, a = kind > 4.5 && kind < 6.5 && fract(house * 29.0) > 0.70 ? 0.82 * smoothstep(px + 0.004, 0.0, abs(h - 1.12) - 0.18 - 0.2 * fract(house * 71.0)) : 0.0; cover = max(cover, a); cloth = mix(cloth, vec3(0.44, 0.47, 0.47), step(0.01, a));
         if (px < 0.05 && foot < 1.5) for (float i = 0.0; i < 2.0; i++) { float m = fract(r3 * 7.3 + i * 0.41), m2 = fract(m * 29.0); vec2 b = x - vec2(i < 0.5 ? 0.30 : S.x - 0.34, clamp(1.15 + 0.5 * m2 - foot, 0.25, S.y - 0.25)), sz = m2 < 0.4 ? vec2(0.11, 0.14) : m2 < 0.75 ? vec2(0.15, 0.10) : vec2(0.055); a = ltBox(b, sz, px + 0.002) * step(0.68, m) * (1.0 - smoothstep(0.03, 0.05, px));
           vec3 sheet = m2 < 0.45 ? vec3(0.50, 0.49, 0.45) : m2 < 0.6 ? vec3(0.30, 0.46, 0.26) : m2 < 0.92 ? vec3(0.50, 0.42, 0.27) : vec3(0.42, 0.07, 0.05); sheet *= 1.0 - 0.45 * step(0.55, fract(b.y * 34.0)) * step(abs(b.x), sz.x * 0.75) * step(abs(b.y), sz.y * 0.75) * (1.0 - smoothstep(0.004, 0.012, px)); cloth = mix(cloth, sheet, a); cover = max(cover, a); }
       }
