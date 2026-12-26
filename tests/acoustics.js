@@ -12,7 +12,7 @@ let code = fs.readFileSync(file, 'utf8'), shared = null;
   code = code.replace(a, 'const raw = SHARED ? { ...SHARED } : {}, B = {}; let job = null, todo = SHARED ? [] : Object.keys(BANK);');
 }
 const dice = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-function load(world, seed = 7) {
+function load(world, seed = +(process.env.SEED || 7)) { // SEED: other dice, for what is never twice the same
   const M = {}; for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k]; M.random = dice(seed);
   const win = {}, keys = ['window', 'self', 'document', 'Math', 'performance', 'console', 'addEventListener', 'SHARED', 'City', 'Sim', 'Smoke', 'Damage', 'Debris', 'Animals'];
   return new Function(...keys, code + '\nreturn Sound;')(win, win, {}, M, performance, console, () => { }, shared, world.City, world.Sim, world.Smoke, world.Damage, undefined, undefined);
