@@ -9,7 +9,7 @@
     "start": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "shaders": "node scripts/build.mjs && python3 scripts/shaders.py && node scripts/build.mjs",
-    "test": "node scripts/mark.mjs && node tests/check.js map && node tests/mirror.js && node tests/exposure.js && node tests/damage.js && node tests/debris.js && node tests/dented.js && node tests/builder.js && node tests/plants.js && node tests/stand.js && node tests/folk.js && node tests/clear.js 40 && node --max-old-space-size=3000 tests/flat.js && node --max-old-space-size=3000 tests/clash.js && node --max-old-space-size=4500 tests/panes.js && node tests/sound.js && node --max-old-space-size=3000 tests/holes.js && node --max-old-space-size=3000 tests/walk.js && node tests/kerb.js && node tests/feel.js && node tests/broken.js && node --max-old-space-size=3000 tests/potholes.js && node --max-old-space-size=3000 tests/route.js"
+    "test": "node scripts/mark.mjs && node tests/check.js map && node tests/far.js && node tests/mirror.js && node tests/exposure.js && node tests/damage.js && node tests/debris.js && node tests/dented.js && node tests/builder.js && node tests/plants.js && node tests/stand.js && node tests/folk.js && node tests/clear.js 40 && node --max-old-space-size=3000 tests/flat.js && node --max-old-space-size=3000 tests/clash.js && node --max-old-space-size=4500 tests/panes.js && node tests/sound.js && node --max-old-space-size=3000 tests/holes.js && node --max-old-space-size=3000 tests/walk.js && node tests/kerb.js && node tests/feel.js && node tests/broken.js && node --max-old-space-size=3000 tests/potholes.js && node --max-old-space-size=3000 tests/route.js"
   },
   "dependencies": { "playcanvas": "2.24.2" },
   "devDependencies": { "esbuild": "0.28.2" }
