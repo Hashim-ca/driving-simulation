@@ -166,7 +166,7 @@ const denting = () => {
       this.p.set(s.vp, at * 3); this.q.set(s.vp, at * 3); this.m.set(s.vn, at * 3); this.c.set(s.vc, at * 4); this.n += n;
       this.of.fill(part, at, at + n); this.hem.fill(255, at, at + n); this.squeeze.fill(0, at, at + n);
       for (const L of [this.hurt, this.way, this.tint]) L.fill(0, at * 4, (at + n) * 4);
-      for (let i = 0; i < T; i++) this.triangle(at + s.ix[i * 3], at + s.ix[i * 3 + 1], at + s.ix[i * 3 + 2], kind, part);
+      for (let i = 0; i < T; i++) this.triangle(at + s.ix[i * 3], at + s.ix[i * 3 + 1], at + s.ix[i * 3 + 2], kind, s.own ? s.own[i] : part); // own: what the model knows of each of its triangles, for plan.panel
       if (this.ready) pair(this, places(this, at), at);
       return at;
     }
@@ -210,7 +210,7 @@ const denting = () => {
       const o = t * 3; let above = false, below = false;
       for (let e = 0; e < 3; e++) { const i = I[e] = B.i[o + e], d = B.q[i * 3 + axis] - v; s[e] = abs(d) < 4e-4 ? 0 : sign(d); above = above || s[e] > 0; below = below || s[e] < 0; }
       if (!above || !below) continue;
-      const a = I[0] * 3, b = I[1] * 3, c = I[2] * 3; if (!where(abs(B.q[a] + B.q[b] + B.q[c]) / 3, (B.q[a + 1] + B.q[b + 1] + B.q[c + 1]) / 3, (B.q[a + 2] + B.q[b + 2] + B.q[c + 2]) / 3)) continue;
+      const a = I[0] * 3, b = I[1] * 3, c = I[2] * 3; if (!where(abs(B.q[a] + B.q[b] + B.q[c]) / 3, (B.q[a + 1] + B.q[b + 1] + B.q[c + 1]) / 3, (B.q[a + 2] + B.q[b + 2] + B.q[c + 2]) / 3, B.part[t])) continue;
       const kind = B.kind[t], part = B.part[t], zero = s.indexOf(0), put = (x, y, z) => { B.i[o] = x; B.i[o + 1] = y; B.i[o + 2] = z; };
       if (zero >= 0) { const x = I[zero], y = I[(zero + 1) % 3], z = I[(zero + 2) % 3], m = cut(y, z); put(x, y, m); B.triangle(x, m, z, kind, part); continue; }
       const one = s[0] !== s[1] && s[0] !== s[2] ? 0 : s[1] !== s[0] && s[1] !== s[2] ? 1 : 2, x = I[one], y = I[(one + 1) % 3], z = I[(one + 2) % 3], m = cut(x, y), n = cut(x, z);
@@ -221,7 +221,7 @@ const denting = () => {
   // every point belongs to one panel only
   function settle(B, id) {
     const of = pieces(B, id), { q } = B, N = B.n, free = new Uint8Array(N).fill(1), twice = new Pairs(4096);
-    for (let t = 0; t < B.t; t++) { const a = B.i[t * 3] * 3, b = B.i[t * 3 + 1] * 3, c = B.i[t * 3 + 2] * 3; B.part[t] = B.plan.panel(B.kind[t], (q[a] + q[b] + q[c]) / 3, (q[a + 1] + q[b + 1] + q[c + 1]) / 3, (q[a + 2] + q[b + 2] + q[c + 2]) / 3, of[t]); }
+    for (let t = 0; t < B.t; t++) { const a = B.i[t * 3] * 3, b = B.i[t * 3 + 1] * 3, c = B.i[t * 3 + 2] * 3; B.part[t] = B.plan.panel(B.kind[t], (q[a] + q[b] + q[c]) / 3, (q[a + 1] + q[b + 1] + q[c + 1]) / 3, (q[a + 2] + q[b + 2] + q[c + 2]) / 3, of[t], B.part[t]); }
     for (let o = 0; o < B.t * 3; o++) {
       const i = B.i[o], w = B.part[o / 3 | 0]; if (free[i]) { free[i] = 0; B.of[i] = w; continue; } if (B.of[i] === w) continue;
       const h = twice.at(i, w); if (twice.a[h] !== -1) { B.i[o] = twice.v[h]; continue; } const j = B.copy(i); B.of[j] = w; twice.put(h, i, w, j); B.i[o] = j;
@@ -386,9 +386,9 @@ const denting = () => {
       const o = i * 3, w = B.of[i], x = p[o], y = p[o + 1], z = p[o + 2]; if (B.gone[w]) continue;
       if (STIFF.has(w)) { let L = stiff.get(w); if (!L) stiff.set(w, L = []); L.push(i); continue; }
       if (plain && w === P.bonnet && lock > .004) { // other cars (bodies.js): one ridge, two calm halves, the hinges hold, the front edge stays low
-        const long = bonnet.hinge - bonnet.lock, f = clamp((bonnet.hinge - q[o + 2]) / long, 0, 1), u = clamp((q[o] + .9) / .15, 0, 11.99), k = floor(u), a = (locks[k] + (locks[k + 1] - locks[k]) * (u - k)) * f, r = middle(q[o]), tent = f < r ? f / r : (1 - f) / (1 - r);
+        const long = bonnet.hinge - bonnet.lock, f = clamp((bonnet.hinge - q[o + 2]) / long, 0, 1), u = clamp((q[o] + .9) / .15, 0, 11.99), k = floor(u), a = max(locks[k] + (locks[k + 1] - locks[k]) * (u - k), lock * .8) * f, r = middle(q[o]), tent = f < r ? f / r : (1 - f) / (1 - r);
         const high = min(.32, sqrt(max(0, (long / 2) ** 2 - ((long - lock) / 2) ** 2)) * (.26 + .34 * ease(.10, .40, lock))), up = e.kind === 2 ? high * (.35 + .65 * f) * max(0, 1 - abs(q[o] - e.x) / .72) * min(1, f * 1.6) : high * tent;
-        field(x, y, z); ph(i); const was = stand(B.squeeze[i], .5); B.squeeze[i] = min(.7, B.squeeze[i] + min(.4, lock * .5)); move[o] = nx * a * .8; move[o + 1] = min(up, max(0, .34 - (y - q[o + 1]))) + (stand(B.squeeze[i], .5) - was) * .30 * max(.3, hemmed(B, i)); move[o + 2] = nz * a; hit[i] = 1; continue;
+        field(x, y, z); ph(i); const was = stand(B.squeeze[i], .5); B.squeeze[i] = min(.7, B.squeeze[i] + min(.4, lock * .5)); move[o] = nx * a * .8 - q[o] * min(.24, lock * .55) * f * (e.kind === 2 ? 1 : .35); /* a sheet that folds gets narrower */ move[o + 1] = min(up, max(0, .34 - (y - q[o + 1]))) + (stand(B.squeeze[i], .5) - was) * .30 * max(.3, hemmed(B, i)); move[o + 2] = nz * a; hit[i] = 1; continue;
       }
       if (w === P.bonnet && lock > .004) { // held by its hinges behind and its lock in front it folds across the middle, straight, like a tent
         const long = bonnet.hinge - bonnet.lock, f = clamp((bonnet.hinge - q[o + 2]) / long, 0, 1), top = sqrt(max(0, (long / 2) ** 2 - ((long - lock) / 2) ** 2)) * (.30 + .52 * ease(.10, .40, lock)), /* a short push only bows it: the sheet gives way at its front edge first */ r = middle(q[o]), tent = f < r ? f / r : (1 - f) / (1 - r);

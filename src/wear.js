@@ -69,7 +69,8 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.of = s => s.v !== undefined ? Wear.give(s.type, bit(++born * .61803399 + s.col * .137), .35, CLEAN.test(s.type) ? 'clean' : 'drives') : Wear.give(s.type, bit(Math.abs(s.x * 12.9898 + s.z * 78.233) * 43.7585), s.rough, CLEAN.test(s.type) ? 'clean' : 'stands', shaded(s));
 
   // the row of a broken car: with a body of its own (bodies.js), and, from farther away or when all bodies are taken, the nearest that the shared model can show
-  const mine = new Float32Array(4), like = new Float32Array(4); Wear.own = w => { mine.set(w); mine[0] += 262144; return mine; };
+  const mine = new Float32Array(4), like = new Float32Array(4); Wear.own = w => { mine.set(w); mine[0] += 262144; const p = mine[3] % 16384; for (const b of [PARTS.hang, PARTS.lost]) if (p & b) mine[3] -= b; /* its bumper is where damage.js has it */ return mine; };
+  Wear.bumper = w => { const p = w[3] % 16384; return p & PARTS.lost ? 3 : p & PARTS.hang ? 2 : 0; };
   Wear.hurt = (w, D) => {
     like.set(w); if (D.whole) return like; const bits = (from, n) => Math.floor(like[2] / from) % n, S = D.shape, front = D.depth(0, -S.l, 1.2), deep = Math.max(front, D.depth(0, S.l, 1.2), D.depth(S.w, 0, 1.5), D.depth(-S.w, 0, 1.5)), dent = deep > .10 ? 3 : deep > .03 ? 2 : 0;
     if (dent > bits(256, 4)) like[2] += 256 * (dent - bits(256, 4)); if (!bits(8192, 8)) { let f = front > .25 ? 7 : 0; for (let i = 0; i < 4 && !f; i++) if (D.wheel[i].air < .4) f = i + 1; like[2] += 8192 * f; }
@@ -104,7 +105,7 @@ const Wear = { NUM: 4, ROW: 20 };
   // wr_type: front and rear axle along the car, tyre radius, inner face; the same as fd_wheel, but for all levels of detail
   Wear.VS = `
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
-    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; vec3 wrAt = vec3(0.0); // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
+    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
     varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
     uniform vec4 fd_wheel; uniform vec4 wr_type;
     float wrBits(float v, float from, float n) { return mod(floor(v / from), n); }
@@ -114,7 +115,7 @@ const Wear = { NUM: 4, ROW: 20 };
       vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w);
       vAlong = vec4(instance_line3.xyz, 0.0);
       mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0));
-      vec4 w = instance_line5; bool own = w.x > 262143.5; vec3 p = own ? aNew : vertex_position.xyz; wrAt = vNew = p; vHurt = own ? aHurt : vec4(0.0); vWay = own ? aWay : vec4(0.0); vTint = own ? aTint.rgb : vec3(0.0); bool board = !own || aTint.a > 0.5;
+      vec4 w = instance_line5; bool own = w.x > 262143.5; vec3 p = own ? aNew : vertex_position.xyz; vNew = p; vHurt = own ? aHurt : vec4(0.0); vWay = own ? aWay : vec4(0.0); vTint = own ? aTint.rgb : vec3(0.0); bool board = !own || aTint.a > 0.5;
       vWear = vec4(wrBits(w.x, 1.0, 64.0) / 63.0, wrBits(w.x, 64.0, 64.0) / 63.0, wrBits(w.x, 4096.0, 64.0) / 63.0, w.y);
       vWorn = vec4(wrBits(w.z, 1.0, 32.0), wrBits(w.z, 32.0, 8.0), wrBits(w.z, 256.0, 4.0) + (wrBits(w.z, 8192.0, 8.0) > 6.5 ? 4.0 : 0.0) + (own ? 8.0 : 0.0), wrBits(w.z, 1024.0, 8.0) + 8.0 * wrBits(w.z, 65536.0, 4.0) + 32.0 * (board ? wrBits(w.z, 262144.0, 8.0) : 0.0) + 256.0 * wrBits(w.z, 2097152.0, 8.0));
       vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0); mat4 wheel = mat4(1.0); float low = p.y;
@@ -183,7 +184,7 @@ const Wear = { NUM: 4, ROW: 20 };
             if (k.w > 0.01) e.x += s * 0.028 * (1.0 - smoothstep(0.0, 0.10, down)) * step(0.70 * fc.y, length(q.yz)); if (down < 0.004) e.y = 0.004 - fc.y;
             mat3 R = t * l * mat3(wheel[0].xyz, wheel[1].xyz, wheel[2].xyz); wheel = mat4(vec4(R[0], 0.0), vec4(R[1], 0.0), vec4(R[2], 0.0), vec4(fc + e - R * p, 1.0)); low = max(down, 0.0); move = vec3(0.0);
           } else if (!loose) move.y -= mix(mix(a.w, b.w, across), mix(c.w, d.w, across), clamp(along, -0.6, 1.6));
-          if (!inWheel) move += vertex_position.xyz - p;
+          if (!inWheel) low = vertex_position.y; // the engine begins with the bent place
         }
       }
       vAlong.w = low + move.y; fm = fm * mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(move, 1.0)) * wheel;

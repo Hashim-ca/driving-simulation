@@ -10,7 +10,7 @@ const Broken = (() => {
   const { abs, max, min, hypot } = Math, list = [], KEEP = 40, FAR = 300, HOW = { speed: 0, load: .1, hop: 0, run: true };
   const can = s => typeof Damage !== 'undefined' && !!Damage.TYPES[s.type];
   function watch(s) {
-    const D = s.dmg; if (!D || D.whole || list.includes(D)) return D; D.car = s; list.push(D);
+    const D = s.dmg; if (!D || D.whole || list.includes(D)) return D; D.car = s; list.push(D); const old = s.wear && typeof Wear !== 'undefined' ? Wear.bumper(s.wear) : 0; if (old > D.part[0]) { D.part[0] = old; D.open[0] = max(D.open[0], old === 3 ? .6 : .4); D.n++; } else if (old === 3) for (const o of Damage.loose) if (o.of === D && o.part === 0) o.on = false; // its front bumper had gone before (wear.js)
     if (list.length > KEEP) { let k = -1, far = -1; list.forEach((q, i) => { if (q !== D && (q.far || 0) > far) { far = q.far || 0; k = i; } }); if (k >= 0) forget(list[k]); }
     return D;
   }
