@@ -591,7 +591,12 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale; vec4 plTap; vec3 plDx; vec3 plDy;
     void getOpacity() {
-      plTap = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.45); dAlpha = plTap.{STD_OPACITY_TEXTURE_CHANNEL}; // the same reading gives the brightness, see one()
+      #ifdef SHADOW_PASS
+        const float level = -1.0; // finer than its points ask for: in the coarse levels the holes are closed (knit), and it is through them that the sun dapples the road
+      #else
+        const float level = 0.45;
+      #endif
+      plTap = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + level); dAlpha = plTap.{STD_OPACITY_TEXTURE_CHANNEL}; // the same reading gives the brightness, see one()
       #ifndef SHADOW_PASS
         plDx = dFdx(vPositionW); plDy = dFdy(vPositionW);
         // Sharp edges one pixel wide, softened by coverage. How steep follows from how many points of the picture a pixel holds; measured by the difference between
