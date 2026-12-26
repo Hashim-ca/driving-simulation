@@ -237,7 +237,13 @@ const Cabin = {}; window.Cabin = Cabin;
         vec2 k = huPane(vP, v * 2.0); float sunny = cb_sun.y > 0.0 ? vOut * pow(max(0.0, dot(v, cb_sun)) * 0.5 + 0.5, 3.0) : 0.0; vec3 sky = cb_a0 * 0.9 + cb_sunC * sunny * 0.30;
         c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
       }
-      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) a = 0.0; /* the window is broken out */ gl_FragColor = vec4(col, a);
+      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); 
+      if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) { // the window is out: crumbs of a few millimetres stay in its seal, here more, there none
+        vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * vP.yz * 260.0, i = floor(q); float k = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), m = fract(k * 57.31), more = smoothstep(-0.5, 0.9, sin(vP.z * 23.0 + vP.y * 31.0) + 0.5 * sin(vP.z * 61.0));
+        float in_ = 1.0 - smoothstep(-w, w, d - 0.009 - 0.011 * k * k * more); vec3 crumb = (cb_a0 * 0.22 + cb_sunC * vOut * max(0.0, cb_sun.y) * 0.10 * m * m) * vec3(0.72, 0.86, 0.80) * (0.15 + 0.85 * m * m);
+                a = max(solid, in_ * 0.85); col = mix(gammaCorrectOutput(toneMap(crumb * cb_gain)) * a, vec3(0.012), solid);
+      }
+      gl_FragColor = vec4(col, a);
     }`;
 
   // ---------- the model: the file's blocks go to the graphics chip as they are
@@ -424,11 +430,21 @@ const Cabin = {}; window.Cabin = Cabin;
   const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
   // Signs of our own, on a field of 24 by 24: stability, charge, oil, brake, engine, belt. When the ignition comes on they all light up for a moment, as they must in every car, and go out again
   const SIGN = ['M6.4 10.4 7.900 5.700Q8.300 4.500 9.500 4.500h5Q15.700 4.500 16.100 5.700L17.600 10.400M5 10.400h14v3.700H5zM6.500 14.100v1.800h2.200v-1.800M15.300 14.100v1.800h2.200v-1.800M8.200 18.200c2.300 1.100-2.300 2.300 0 3.500M15.800 18.200c2.300 1.100-2.300 2.300 0 3.500', 'M3.500 8.500h17v10h-17zM6.500 8.500V6h3.500v2.500M14 8.500V6h3.500v2.500M6.500 13.500h4M15.500 11.500v4M13.500 13.500h4', 'M12 4c3.600 4.700 5.200 7.100 5.200 9.800a5.200 5.200 0 0 1-10.400 0C6.800 11.100 8.400 8.700 12 4z', 'M12 6a6 6 0 1 0 .01 0zM12 8.800v4M12 15.100v.1M4.600 6.300a9.400 9.400 0 0 0 0 11.400M19.400 6.300a9.400 9.400 0 0 1 0 11.400', 'M5.500 10.500H8l1.800-2.300h5.400l1.800 2.300h2.500v6.200H17l-1.800 2.300H9.300l-1.800-2.300h-2zM12.300 8.200V5.500M10 5.500h4.600M3 11v5', 'M12 3.800a2.100 2.100 0 1 0 .01 0zM7.500 20v-6.300q0-3.700 4.500-3.700t4.500 3.700V20M8.500 11.300 16 18.500'], RED = '#ff4a30', AMB_ = '#ffb020', SHOW = [[1, RED], [2, RED], [4, AMB_], [0, AMB_], [3, RED], [5, RED]], paths = []; function sign(g, i, x, y, size, c) { const p = paths[i] || (paths[i] = new Path2D(SIGN[i])), k = size / 24; g.save(); g.translate(x - size / 2, y - size / 2); g.scale(k, k); g.strokeStyle = c; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.stroke(p); g.restore(); }
-  // what a broken car tells its driver: too hot or without water, oil, engine, tyres, stability, charge. At most six, the worst first
+  // what a broken car tells its driver: water, oil, engine, tyres, stability, charge, the belts and bags after a hard blow, a door or lid that is open, a lamp that is out. At most six, the worst first
   SIGN.push('M12 14V5.500a2 2 0 0 0-4 0V14a4 4 0 1 0 4 0zM15 7h3M15 10.500h3M3.500 20.500c1.500-1.500 2.800-1.500 4.200 0s2.800 1.500 4.300 0 2.800-1.500 4.200 0 2.800 1.500 4.300 0', 'M7 5.500C4.500 9 4.500 14 7.500 18.500h9C19.500 14 19.500 9 17 5.500M7.500 18.500v2M10.500 18.500v2M13.500 18.500v2M16.500 18.500v2M12 8.500v4.500M12 15.600v.1');
+  SIGN.push('M12 4.500a5.500 5.500 0 0 0-3 10v2.500h6v-2.500a5.500 5.500 0 0 0-3-10zM10 19.800h4M3.200 10h1.800M19 10h1.800M5.400 3.800l1.300 1.300M18.600 3.800l-1.300 1.300',
+    'M8.500 5.200q3.500-2 7 0v13.600q-3.500 1.800-7 0zM8.500 9.800q3.500-1.600 7 0M8.500 15.800h7M8.500 10 4 13.800M15.500 10 20 13.800', 'M8.500 4a2.100 2.100 0 1 0 .01 0zM5.500 20.500v-7q0-3 2.800-3 2.200 0 2.700 2.600l.7 3.700h3.600v3.700M16 7.200a3.900 3.900 0 1 0 .01 0z');
   function ills(car) {
-    const D = car && car.D, L = []; if (!D || D.whole) return L; const E = D.engine;
-    if (E.heat > .3 || E.water < .35) L.push([6, RED]); if (E.oil < .4) L.push([2, RED]); if (E.knock > .1 || E.miss > .02 || E.dead) L.push([4, E.dead ? RED : AMB_]); if (D.wheel.some(q => q.air < .75)) L.push([7, AMB_]); if (D.wheel.some(q => q.rim > .3 || Math.abs(q.toe) > .04)) L.push([0, AMB_]); if (E.dead) L.push([1, RED]);
+    const D = car && car.D, L = []; if (!D || D.whole) return L; const E = D.engine, P = Dented.P, open = w => D.part[w] > 1 || D.part[w] === 1 && D.open[w] > .10;
+    if (E.heat > .3 || E.water < .85) L.push([6, E.heat > .3 || E.water < .4 ? RED : AMB_]);
+    if (E.oil < .4) L.push([2, RED]);
+    let hard = false; for (let k = Math.min(D.nd, 32) - 1; k >= 0; k--) hard = hard || D.dents[k * 8 + 7] > .22; if (hard) L.push([10, RED]);
+    if (E.knock > .1 || E.miss > .02 || E.dead) L.push([4, E.dead ? RED : AMB_]);
+    if (E.dead) L.push([1, RED]);
+    if (D.wheel.some(q => q.air < .75)) L.push([7, AMB_]);
+    if ([P.doorL, P.doorR, P.bonnet, P.lid].some(open)) L.push([9, RED]);
+    if (D.wheel.some(q => q.rim > .3 || Math.abs(q.toe) > .04)) L.push([0, AMB_]);
+    if ([P.lampFL, P.lampFR, P.lampRL, P.lampRR].some(w => D.part[w] > 1)) L.push([8, AMB_]);
     return L.slice(0, 6);
   }
   function dial(s, C) { // in front of the driver: revs across the top, the speed below, oil and the way driven on the left, power on the right
@@ -478,7 +494,10 @@ const Cabin = {}; window.Cabin = Cabin;
   // another mesh in place of one of them (wreck.js), null: the first one again
   Cabin.swap = (was, now) => { const c = cut.find(q => q.was.mesh === was); if (!c) return; Object.assign(c, now || c.was); c.mesh.primitive[0].count = bare ? c.out : c.all; };
   // what else is broken, as seen from the seat: how far the door mirrors hang (radians, 9: gone), and which windows are out
-  const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => { hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr; };
+  const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => {
+    hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr;
+    if (dev) { dev.scope.resolve('cb_hang').setValue(hang); dev.scope.resolve('cb_open').setValue(open); } // set anew: the engine does not look into a list it was given before
+  };
   Cabin.crack = on => { if (dev) dev.scope.resolve('hu_much').setValue(on ? 1 : 0); };
   let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ bob, sway, node, scr, mats, HANDS, STICK, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
