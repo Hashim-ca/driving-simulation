@@ -134,14 +134,14 @@ const Cabin = {}; window.Cabin = Cabin;
       vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vU), uy = dFdy(vU);
       if (m.x >= 0.0) {
         vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y;
-        float fine = clamp(0.25 * log2(max(max(dot(ux, ux), dot(uy, uy)) * 65536.0, 1.0)), 0.0, 1.0); r *= 1.0 - 0.65 * fine; rough += fine * m.y * (1.0 - rough) * 0.22; // grain too small to be seen widens the sheen; left in the slope it sparkled
+        float fine = clamp(0.25 * log2(max(max(dot(ux, ux), dot(uy, uy)) * 65536.0, 1.0)), 0.0, 1.0); r *= 1.0 - 0.85 * fine; rough += fine * m.y * (1.0 - rough) * 0.28; // grain too small to be seen widens the sheen; left in the slope it sparkled
         #ifdef SKIN
         if (sp == 3) { vec4 h = textureGrad(cb_skin, vU / 11.0, ux / 11.0, uy / 11.0); nail = smoothstep(0.72, 0.90, h.a); r = r * (1.0 - nail) + (h.xy * 2.0 - 1.0) * 0.95; float b = clamp((h.a - 0.375) * 3.33, -1.0, 1.0) * (1.0 - nail); float hue = texture(cb_detail, vec3(vU * 0.19, 2.0)).a - 0.5; al *= pow(vec3(h.z * 2.0), vec3(1.25, 1.6, 1.7)) * (1.0 + b * (b > 0.0 ? vec3(-0.04, -0.32, -0.30) : vec3(0.22, 0.07, 0.03))) * (1.0 + hue * vec3(0.06, -0.13, -0.11)); rough += hue * 0.16; rough = mix(rough, 0.24, nail); }
         #endif
         vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
         al *= 1.0 + (t.z - 0.5) * 2.0 * k.y;
         if (sp == 1) { cave = mix(0.25, 1.0, t.z); }
-        if (sp == 2 || sp == 8 || sp == 10) { al = mix(al * 0.82, sp == 2 ? vec3(0.36, 0.245, 0.16) : sp == 8 ? vec3(0.085, 0.052, 0.036) : al * 1.9, t.z); rough = mix(rough, 0.75, t.z); }
+        if (sp == 2 || sp == 8 || sp == 10) { al = mix(al * 0.82, sp == 2 ? vec3(0.36, 0.245, 0.16) * (1.0 - 0.45 * fine) : sp == 8 ? vec3(0.085, 0.052, 0.036) : al * 1.9, t.z); rough = mix(rough, 0.75, t.z); }
         if (sp == 9) { cave = mix(1.0, 0.10, 1.0 - t.z); al *= cave; }
         rough = clamp(rough + (0.5 - t.z) * 0.12 * m.y, 0.05, 1.0);
       }
@@ -162,7 +162,8 @@ const Cabin = {}; window.Cabin = Cabin;
         al += vec3(0.30, 0.285, 0.26) * lies * d * d * 0.075; rough = mix(rough, 0.9, lies * d * 0.35);
       }
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
-      if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
+      if (id == 23) al *= mix(1.0, 0.55, smoothstep(0.00035, 0.0009, length(dx))); // a stitch only a few points wide would twinkle: it sinks into the hide
+      if (sp == 5) { em = al * cb_glow * 0.30; /* a thread of light hardly shows by day */ al = vec3(0.25); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
       vec3 h0 = vP - cb_hand[0].xyz, h1 = vP - cb_hand[1].xyz; amb *= (1.0 - cb_hand[0].w * exp(-dot(h0, h0) * 420.0)) * (1.0 - cb_hand[1].w * exp(-dot(h1, h1) * 420.0)); // a hand darkens what it lies on
       float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
@@ -170,8 +171,8 @@ const Cabin = {}; window.Cabin = Cabin;
       vec3 dif = al * (1.0 - metal) * cave, c;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
-        dif *= vec3(0.42, 0.402, 0.390); /* measured against the lit road outside: skin under a roof is darker than that */ vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
-        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.11, 0.034, 0.016) * smoothstep(0.35, -0.55, gl))); }
+        amb *= 0.52; dif *= vec3(0.78, 0.745, 0.72); /* measured against the lit road outside: skin under a roof is darker than that */ vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
+        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.080, 0.028, 0.014) * smoothstep(0.35, -0.55, gl))); }
       else
       #endif
       c = dif * (amb + sun * max(nl, 0.0) * sh);
@@ -407,7 +408,7 @@ const Cabin = {}; window.Cabin = Cabin;
     const m = o.body.getWorldTransform(); car_.copy(m); inv.copy(m).invert(); const S = Sky.sunDir, d = inv.data; for (let i = 0; i < 3; i++) sun[i] = d[i] * S[0] + d[4 + i] * S[1] + d[8 + i] * S[2];
     let sunny = 0; const P = C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); for (const q of [-.6, .6]) sunny += Sky.sunny(P.x + fx * q, P.z + fz * q) * .5; lit = sunny; bright += (sunny - bright) * (1 - Math.exp(-dt * 5)); const h = Math.hypot(sun[0], sun[2]) || 1, sk = Sky.skyLight, sc = Sky.sunColor;
     TO.forEach(([x, z], i) => { const face = Math.max(0, -(x * sun[0] + z * sun[2]) / h), toward = Math.max(0, (x * sun[0] + z * sun[2]) / h); for (let c = 0; c < 3; c++) AMB[i][c] = sk[c] * [1.32, 1.22, 1.08][c] * (1.05 + .5 * toward) + sc[c] * (.10 + .20 * face) + sc[c] * bright * [.055, .046, .038][c] * 1.4; const L = AMB[i][0] * .3 + AMB[i][1] * .6 + AMB[i][2] * .1; for (let c = 0; c < 3; c++) AMB[i][c] += (L * [1.03, 1, .95][c] - AMB[i][c]) * .62; }); // the eye takes the light of the room it sits in for white: what the sky adds in blue is mostly gone
-    for (const q of mats) { q.setParameter('cb_car', car_.data); q.setParameter('cb_sunM', look); q.setParameter('cb_sun', s3); q.setParameter('cb_sunC', sc); q.setParameter('cb_a0', AMB[0]); q.setParameter('cb_a1', AMB[1]); q.setParameter('cb_a2', AMB[2]); q.setParameter('cb_shade', sunny > 0 ? 1 : 0); q.setParameter('cb_eye', eye); q.setParameter('cb_gain', Cabin.gain * (q.bare ? 1 : Look.lift || 1)); /* the shade in the cabin is lifted with the shade outside, but not what hangs in the windscreen: it would lie over the street like a veil */ } s3[0] = sun[0]; s3[1] = sun[1]; s3[2] = sun[2];
+    for (const q of mats) { q.setParameter('cb_car', car_.data); q.setParameter('cb_sunM', look); q.setParameter('cb_sun', s3); q.setParameter('cb_sunC', sc); q.setParameter('cb_a0', AMB[0]); q.setParameter('cb_a1', AMB[1]); q.setParameter('cb_a2', AMB[2]); q.setParameter('cb_shade', sunny > 0 ? 1 : 0); q.setParameter('cb_eye', eye); q.setParameter('cb_gain', Cabin.gain * (q.bare ? 1 : Math.sqrt(Look.lift || 1))); /* the shade in the cabin is lifted with the shade outside, but not what hangs in the windscreen: it would lie over the street like a veil */ } s3[0] = sun[0]; s3[1] = sun[1]; s3[2] = sun[2];
   }
   Cabin.gain = 1.75;
 
