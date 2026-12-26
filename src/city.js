@@ -268,14 +268,14 @@ const City = {};
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
     let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of sent || City.packs(bufs)) {
-      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
+      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire|rails/.test(n); mi.castShadows = cs; made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
     if (window.Lived) Lived.start(dev);
     const std = (f) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; f && f(m); m.update(); return m; };
     const masked = t => std(m => { m.diffuseMap = t; m.diffuseMapChannel = 'rgb'; m.metalnessMap = t; m.metalnessMapChannel = 'a'; m.metalness = 1; m.glossMap = t; m.glossMapChannel = 'a'; m.gloss = 1.12; }), glazed = t => { const m = masked(t); Tex.slim(t, [m], 'glass'); return m; };
     mats.road = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.road) || roadTex(); m.gloss = .28; }); mats.walk = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.walk) || walkTex(); m.gloss = .18; }); mats.grass = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.grass) || grassTex(); m.gloss = .1; }); mats.roof = std(m => { m.diffuseMap = mats.road.diffuseMap; m.gloss = .1; });
-    mats.wire = Street.wire(); // overhead wires
+    mats.wire = Street.wire(); mats.rails = Street.rails(); // overhead wires, rails in the street
     yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut'); Street.sheeting(mats.sign);
