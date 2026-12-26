@@ -59,7 +59,7 @@ Every part looks at how deep the outline is pushed in where it is held. Strain .
 | Lamp | 4 cm | 13 cm | 21 cm |
 | Plate | 6 cm | 17 cm | 28 cm |
 | Lids, wings, doors | 9 to 17 cm | 27 to 50 cm | never |
-| Mirror | a touch | brushed at 17 mph | brushed at 25 mph |
+| Mirror | a touch | brushed at 15 mph | brushed at 25 mph |
 
 What hangs is shaken off while driving: a bumper after roughly half a minute at town speed (J).
 
