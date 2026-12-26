@@ -52,7 +52,7 @@ A pole into the door at 20 mph: .59.
 Everything is settled at the first touch (`meetings` in `src/car.js`): the direction, the levers on both bodies, the change of speed and the time. It is then carried out as half a sine of force, in each step the same push on both, with friction along the surface. While it lasts nothing else counts between the two.
 
 - **Bounce** (K): e = .08 + .26 exp(-v / 3.5), v in m/s: about .3 at a walk, .1 at 20 mph, .08 above 35.
-- **Time**: 2.2 (deep + give) / (v (1 + e)), between .05 and .18 s. give is what folds on both sides, deep what springs back, 5 to 11 cm (J). A car stops in a wall in some 85 ms, at a post in 110 to 150.
+- **Time**: 2.2 (deep + give) / (v (1 + e)), with 2.6 instead of 2.2 between two cars, kept between .05 and .18 s. give is what folds on both sides, deep what springs back, 5 to 11 cm (J). A car stops in a wall in some 85 ms, at a post in 110 to 150.
 - **Weight** (K): both masses and both turning inertias count. Struck off its middle a car turns away and so weighs less.
 - **Friction** (J): .4 between cars that fold into each other, 1 in the groove of a post, .26 to .34 for paint on paint or plaster.
 - **A post** is left only the way the car came in. It never bends or breaks.
@@ -66,7 +66,7 @@ Every part looks at how deep the outline is pushed in where it is held. Strain .
 
 | Part | loose | hanging | off |
 |---|---|---|---|
-| Bumper cover | 3 cm, or a kerb at 10 mph | 18 cm, or a kerb at 15 | about half a metre, sooner if struck at one end |
+| Bumper cover | 3 cm, or a kerb at 10 mph | 18 cm, or a kerb at 25 | about half a metre, sooner if struck at one end |
 | Lamp | 4 cm | 13 cm | 21 cm |
 | Plate | 6 cm | 17 cm | 28 cm |
 | Lids, wings, doors | 9 to 17 cm | 27 to 50 cm | never |
