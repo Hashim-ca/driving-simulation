@@ -62,6 +62,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `places.js` | Where one can go: shops and offices of the city map, sights and parks by hand; forgiving search |
 | `nav.js` | The big map (it opens out of the small one and the game stands still meanwhile), choosing a goal, and the guidance on the drive. Made when it is first opened, nothing of it runs before |
 | `fade.js` | Dissolves between levels of detail, so nothing pops |
+| `far.js` | What stands beyond the streets: the towers of Rincon Hill, downtown and Mission Rock (one mesh, one draw, fronts from one small picture with mip levels, shade of the neighbours worked out once), the hills, the low clouds. The two pictures of cloud, `media/clouds.jpg` and `media/cirrus.jpg`, are made by `scripts/sky/`; run `clouds.py` again when the places of the clouds change |
 | `textures.js` | Every surface texture, drawn in code |
 
 ## Models

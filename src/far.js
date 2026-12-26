@@ -161,9 +161,9 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     cream: ['bands', 4.6, 3.2, [.37, .35, .31], [.10, .13, .14], .12],
     homes: ['bands', 4.0, 3.1, [.42, .42, .41], [.09, .13, .15], .15],
     steel: ['sheet', 3.0, 4.0, [.27, .29, .30], [.08, .11, .14], .18],
-    clear: ['sheet', 3.0, 3.9, [.36, .38, .39], [.07, .13, .16], .22],
-    azure: ['sheet', 3.0, 3.6, [.20, .26, .32], [.05, .12, .20], .34],
-    silver: ['sheet', 3.2, 4.0, [.40, .41, .41], [.10, .13, .15], .24],
+    clear: ['sheet', 3.0, 3.9, [.24, .26, .27], [.07, .13, .16], .22],
+    azure: ['sheet', 3.0, 3.6, [.10, .15, .20], [.04, .11, .20], .32],
+    silver: ['sheet', 3.2, 4.0, [.28, .30, .30], [.06, .09, .10], .20],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
     rincon: ['piers', 4.6, 3.1, [.55, .55, .525], [.10, .16, .18], .17],
     sail: ['piers', 2.7, 4.5, [.52, .53, .53], [.07, .09, .11], .20],
@@ -398,9 +398,10 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     // ---------- the outlines of the map; some are known by their first corner
     const KNOWN = {
       '703,-1015': (R, h) => tower(R, 0, h, 'steel', { step: [[.93, .86]] }),
-      '713,-879': (R, h) => { // drawn in towards the top; white braces cross each front from edge to edge and meet in the corners, which stand up higher than what lies between
+      '713,-879': (_, h) => { // drawn in towards the top; white braces cross each front from edge to edge and meet in the corners, which stand up higher than what lies between
+        const R = slab(693, -886, 40, 36);
         const k = .86;
-        const y1 = h * .935;
+        const y1 = h * .95;
         put({ R, y0: 0, y1, k, look: 'silver' });
         const [cx, cz] = middle(R);
         const Q = [[0, 1], [2, 3], [4, 5], [6, 7]].map(([a, b]) => [R[a], R[b]]);
@@ -664,17 +665,17 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     void main(void) {
       vec3 v = vP - view_position, n = normalize(vN); float l = length(v); vec3 d = v / l;
       float sunny = max(0.0, dot(n, sky_sun.xyz)) * smoothstep(-1.5, 1.5, vP.y - vF.z);
-      float glass = min(1.0, dot(texture2D(far_fronts, vF.xy), vK) * 1.2);
+      float glass = min(1.0, dot(texture2D(far_fronts, vF.xy, 0.4), vK) * 1.2);
       float open = mix(0.58, 1.0, smoothstep(0.0, 70.0, vP.y)); // between houses less of the sky is left
       vec3 light = sky_sunRGB * sunny + sky_amb * open * (0.74 + 0.26 * n.y), c = vC.rgb * light * (1.0 - glass);
       if (vC.a > 0.01) {
         vec3 r = reflect(d, n);
         // what the glass faces: the sky, paler low down; and where the look goes down or nearly level, the town over the way, with a ragged edge
         float town = smoothstep(-14.0, 14.0, vP.y + 170.0 * r.y - 44.0 - 20.0 * sin(vP.x * 0.071 + vP.z * 0.093) * sin(vP.x * 0.023 - vP.z * 0.031));
-        vec3 air = mix(skyHaze(r), far_high, smoothstep(0.0, 0.55, r.y)); air = mix(vec3(0.17, 0.165, 0.16) * (sky_sunRGB * 0.30 + sky_amb * 0.6), air, town);
+        vec3 air = mix(skyHaze(r), far_high, smoothstep(0.0, 0.36, r.y)); air = mix(vec3(0.17, 0.165, 0.16) * (sky_sunRGB * 0.30 + sky_amb * 0.6), air, town);
         float edge = 1.0 - abs(dot(d, n)); edge *= edge; float f = vC.a + (1.0 - vC.a) * edge * edge * (1.0 - vC.a * 0.6);
         float hit = max(0.0, dot(r, sky_sun.xyz)); hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; // the sun in panes that do not all stand quite true: a lobe some five degrees wide
-        c += glass * (vG * (light * 0.35 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
+        c += glass * (vG * (light * 0.26 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
       }
       // the air between: it takes contrast away, blue first, and puts its own light in
       vec3 clear = exp(-l * sky_sun.w * 0.55 * vec3(0.80, 1.0, 1.32));
