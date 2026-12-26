@@ -15,7 +15,7 @@
 const Look = {}; window.Look = Look;
 {
   const RANGE = 8, EYE = 1.0, NEAR = 2.5; // brightest value the cube can hold (stored as a square root); its height above the road; the nearest distance it can tell
-  const SEEN = [[4, 0, .10], [8, 0, .12], [13, -4, .09], [13, 4, .09], [19, 0, .12], [24, -8, .08], [24, 8, .08], [31, 0, .12], [38, -11, .10], [38, 11, .10]]; // metres ahead and to the side, and how much each counts
+  const SEEN = [[5, 0, .20], [8, 0, .17], [12, -3, .10], [12, 3, .10], [18, 0, .12], [24, -6, .07], [24, 6, .07], [34, 0, .07], [46, -9, .05], [46, 9, .05]]; // metres ahead and to the side, and what share of the picture's ground each stands for
   let app, dev, cubes, set, S = null, now = 0, mean = 0, turning = false;
 
   // ---------- vehicle materials. vObj: the place on the car, in the car's own frame, ground at 0
@@ -582,9 +582,10 @@ const Look = {}; window.Look = Look;
       lit += Sky.sunny(x, z) * weight;
       open += Math.min(1, Light.open(x, z)) * weight;
     }
-    // In stops. As long as a third of the ground is in the sun nothing opens: the shade is as dark as it is. Only where hardly any sun is left it gets lighter, by up to 1.75 stops, the more the
-    // narrower the street. The glare of the low sun before the lens closes the eye by up to four tenths
-    const dim = 1 - Math.min(1, Math.max(0, (lit - .06) / .27)), dark = Math.min(1.75, Math.max(0, -.62 * Math.log2(.30 * Math.max(.1, open) + .02)));
+    // In stops. A street wholly in the shade gets lighter by up to 1.75 stops, the more the narrower it is; one two thirds in the shade by about two thirds of that; with most of the ground in the
+    // sun nothing opens, and the shade is as dark as it is. The glare of the low sun before the lens closes the eye by up to four tenths
+    const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.75, Math.max(0, -.62 * Math.log2(.30 * Math.max(.1, open) + .02)));
+    Look.lit = lit;
     const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, q = dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z);
     if (cut) now = mean = q;
     mean += (q - mean) * (1 - Math.exp(-dt / 2)); // the light of the last two seconds
