@@ -148,7 +148,7 @@ def eyeparts(c,V):
         for j in range(n):FF.append([0,1+j,1+(j+1)%n])
         for q in range(len(rings)-2):
             for j in range(n):a,b2=1+q*n+j,1+q*n+(j+1)%n;FF.append([a,a+n,b2+n,b2])
-        g=rot((0,1,0),look[0]-sg*1.2)@rot((1,0,0),-look[1]);Q=np.array(Q)@g.T+cc;E=np.array(E);uv=[E[f]*.013 for f in FF];p=Part('eye'+str(sg),Q,FF,one(len(Q),'eyes'),lambda S:eyepaint(S,c),{'E':E},uv,None,1.9,snap=False);p.noao=1;p.R=R;p.c=cc;o.append(p)
+        g=rot((0,1,0),look[0]-sg*1.2)@rot((1,0,0),-look[1]);Q=np.array(Q)@g.T+cc;E=np.array(E);uv=[E[f]*.013 for f in FF];p=Part('eye'+str(sg),Q,FF,one(len(Q),'head' if c.get('stroller') else 'eyes'),lambda S:eyepaint(S,c),{'E':E},uv,None,1.9,snap=False);p.noao=1;p.R=R;p.c=cc;o.append(p)
     return o
 def bodyskin(S,c):
     X=S['X'];C,L=skinbase(X,c,1);kn=S.get('kn')

@@ -25,7 +25,7 @@ CAST=[
    face={'head/head-rectangular':.35,'nose/nose-width2-decr':.2,'chin/chin-jaw-drop-incr':.25,'cheek/*-cheek-bones-incr':.35,'mouth/mouth-lowerlip-volume-incr':.2,'eyes/*-eye-scale-decr':.15,'asym/asym-jaw-1-l':.35,'asym/asym-eye-1-r':.3,'neck/neck-scale-vert-incr':.35},
    expr={'eye-*-slit':0.07,'mouth-corner-puller':.06},brow=J(w=.040,arch=.030,y=7.46),
    layers=[HOODIE(c='#33353a',ease=.026,print=('blocks','#8d897e',.62,4.05,.20))],
-   bottom=CHINO(c='#3b3a33',crease=0,ease=.019,flare=.012),shoe=J(c='#6c6a66',c2='#55565a',laces='#b9b5aa',sole='#d8d3c6'),pack=J(c='#3a4038',zip='#8a8f88'),phones=J(c='#1d1f22',lift=.010),grip={'R':'phone'},case='#30343c',move=J(stance='wide',arm=18,sway=.024,slouch=3,hip=1.35,pocket='L',kanga=1)),
+   bottom=CHINO(c='#3b3a33',crease=0,ease=.019,flare=.012),shoe=J(c='#6c6a66',c2='#55565a',laces='#b9b5aa',sole='#d8d3c6'),pack=J(c='#3a4038',zip='#8a8f88'),phones=J(c='#1d1f22',lift=.005),grip={'R':'phone'},case='#30343c',move=J(stance='wide',arm=18,sway=.024,slouch=3,hip=1.35,pocket='L',kanga=1)),
  J(n='p3',alt=[('#6d7f69', '#2a2c31'), ('#46536b', '#a79c86')],sex='female',h=1.70,years=30,eth={'caucasian':.55,'african':.45},age={'young':1},skin='#a87450',hair='#2a1a12',hair2='#4e3120',mix2=.3,iris='#4a2f1a',style='curly',part=.12,hairline=7.98,blush=.4,liner=.35,lip='#9d5048',freckles=.5,
    face={'head/head-round':.3,'nose/nose-scale-horiz-incr':.15,'cheek/*-cheek-volume-incr':.2,'mouth/mouth-upperlip-volume-incr':.35,'mouth/mouth-lowerlip-volume-incr':.35,'eyes/*-eye-scale-incr':.10,'asym/asym-brown-2-l':.4,'asym/asym-mouth-2-r':.25},
    expr={'mouth-corner-puller':.18,'eye-*-slit':0.05},brow=J(w=.032,arch=.045,y=7.47),
@@ -100,5 +100,5 @@ CAST=[
    face={'head/head-square':.25,'nose/nose-scale-vert-incr':.2,'nose/nose-scale-horiz-incr':.15,'cheek/*-cheek-volume-incr':.15,'eyes/*-eye-bag-incr':.45,'asym/asym-nose-2-l':.35,'asym/asym-brown-1-l':.3},
    expr={'mouth-corner-puller':.20,'eye-*-slit':0.07},brow=J(w=.040,arch=.024,y=7.455),hat=J(kind='beanie',c='#7a7f86'),
    layers=[J(c='#40463d',ease=.020,cloth_look='nylon',collar='stand',ch=.050,zip='#22262a',hem=.1,quilt=.085,qh=.010,cuffpin=.9,hempin=.5,fold=1.2,pockets='slant',cloth=J(shrink=-.03,bend=.35))],
-   bottom=JEAN(c='#33435f',fade=.4),shoe=J(kind='boot',c='#7a5a3c',sole='#d9d2c2',tread='#3b342b',laces='#4a3524',high=.095),stroller=J(c='#3d4148',bag='#b9763f',hat='#e3d6bf'),grip={'L':'bar','R':'bar'},move=J(stride=.70,arm=8,lean=5,sway=.018)),
+   bottom=JEAN(c='#33435f',fade=.4),shoe=J(kind='boot',c='#7a5a3c',sole='#d9d2c2',tread='#3b342b',laces='#4a3524',high=.095),stroller=J(c='#3d4148',bag='#7d6a52',hat='#e3d6bf'),grip={'L':'bar','R':'bar'},move=J(stride=.70,arm=8,lean=5,sway=.018)),
 ]

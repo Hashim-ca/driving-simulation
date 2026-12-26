@@ -383,7 +383,7 @@ def earbuds(c,H):
         out.append(Part('bud',np.array(P),FF,one(len(P),'head'),lambda S:np.tile(rgb(c['buds']),(len(S['P']),1)),{'U':np.zeros((len(P),3))},None,None,.7))
     return out
 def headphones(c,H):
-    o=c['phones'];k=H.k;out=[];eL=H.at((.76,7.12,.50));r=abs(eL[0])+.012;top=H.P[:,1].max()+.016+o.get('lift',.010);cy=eL[1];z=eL[2]+.004;pts=[];Ns=[]
+    o=c['phones'];k=H.k;out=[];eL=H.at((.76,7.12,.50));r=abs(eL[0])+.012;top=H.P[:,1].max()+.010+o.get('lift',.002);cy=eL[1];z=eL[2]+.004;pts=[];Ns=[]
     for i in range(15):a=math.pi*i/14;pts.append([math.cos(a)*(r+.004),cy+.02+(top-cy-.02)*math.sin(a)**.8,z-.004]);Ns.append([math.cos(a),math.sin(a),0])
     P,FF,U=ribbon(np.array(pts),np.array(Ns),.022,.009);pt=lambda S:np.tile(rgb(o['c']),(len(S['P']),1))*(1+.04*vnoise(S['P'],300))[:,None];out.append(Part('band',P,FF,one(len(P),'head'),pt,{'U':U},None,None,.7))
     for s in(1,-1):
