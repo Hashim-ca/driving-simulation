@@ -70,7 +70,7 @@ def weigh(text, kind):
     kept = f'{STORE}/{mark}.json'
     if os.path.exists(kept):
         return json.load(open(kept))
-    base = f'{STORE}/{mark}'
+    base = f'{STORE}/{mark}.{os.getpid()}'  # two of these may run at once
     open(f'{base}.{kind}', 'w').write(text.replace('#version 300 es', '#version 310 es', 1))
     r = subprocess.run(f'glslangValidator -G --aml --amb -o {base}.a {base}.{kind} && spirv-opt -O --loop-unroll --ccp --cfg-cleanup -O {base}.a -o {base}.b && spirv-dis {base}.b', shell=True, capture_output=True, text=True)
     if r.returncode:
@@ -109,7 +109,10 @@ def weigh(text, kind):
         elif re.match(r'Op(F(Add|Sub|Mul|Div|Mod|Negate|Ord|Unord)|VectorTimes|MatrixTimesS|I(Add|Sub|Mul|Equal|Not)|S(Div|Less|Greater|Rem|Mod|Neg)|U(Div|Mod|Less|Greater)|Bit|Shift|Select|Convert|DPd|Fwidth|Logical)', op):
             ops += n
     out = [ops, reads, loops]
-    json.dump(out, open(kept, 'w'))
+    json.dump(out, open(base, 'w'))
+    os.replace(base, kept)
+    for x in (kind, 'a', 'b'):
+        os.remove(f'{base}.{x}')
     return out
 
 
