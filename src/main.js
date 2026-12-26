@@ -239,7 +239,8 @@
     const vec3 Y = vec3(0.3, 0.59, 0.11);
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
-    ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 : 0.016) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
+    ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
+    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.016; // the edge of a brow or a beard is a change of colour, not a step
   }
   #endif
 }`,
@@ -248,18 +249,44 @@
       float d = dot(a, r); vec3 g = (r * ppSlope.x + q * ppSlope.y) * sign(d) / max(abs(d), 1e-9); g *= min(1.0, 0.85 / (length(g) + 1e-4));
       dNormalW = normalize(n - g);
     }`,
-    SHINE = 'void getGlossiness() { dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.30 * sqrt(dAlbedo.g) + 0.05 * sin(vUv0.x * 1900.0) * sin(vUv0.y * 1700.0) : 0.10; }', WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.62 : 0.4; }',
-    // sunlight goes into skin and comes out again a little farther on, red: a narrow warm seam where the sun just stops reaching. Cloth has a nap that catches light along its edge
-    FLESH = `{ float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0); if (ppSkin > 0.5) { float d = (dot(dVertexNormalW, sky_L) - 0.02) * 5.0; dDiffuseLight += lt_sun * skySunAt(ltC, vPositionW.y) * exp(-d * d) * vec3(0.050, 0.014, 0.008); } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv; }\n`,
+    // skin is dry (gloss .30, a wide weak sheen) and shines a little more on forehead, nose and lip: the vertex alpha says where
+    SHINE = 'void getGlossiness() { float sheen = clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0); dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.24 * sheen + 0.04 * sin(vUv0.x * 1900.0) * sin(vUv0.y * 1700.0) : 0.10; }',
+    WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.40 + 0.40 * clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0) : 0.4; }',
+    // Sunlight goes into skin and comes out again a little farther on: 3.7 mm for red, 1.4 for green, 0.7 for blue. On a flat cheek that is nothing, round a nose, a lip or a finger it carries the light well past
+    // the edge of the shade, red farthest (after Penner's skin that depends on the curvature). Thin ears and fingers let the sun through from behind. Cloth has a nap that catches light along its edge
+    FLESH = `{
+      float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0);
+      if (ppSkin > 0.5) {
+        vec3 sun = lt_sun * skySunAt(ltC, vPositionW.y);
+        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 22.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
+        vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
+        dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
+        float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);
+        dDiffuseLight += sun * through * vec3(0.42, 0.08, 0.03);
+      } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv;
+    }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
-    LOCKS = `{ vec3 a = dFdx(vPositionW), b = dFdy(vPositionW); vec2 c = dFdx(ppUV), d = dFdy(ppUV); vec3 T = b * c.x - a * d.x; float l = dot(T, T); T = l > 1e-20 ? T * inversesqrt(l) : vec3(0.0, 1.0, 0.0); T *= T.y < 0.0 ? -1.0 : 1.0; vec3 n = litArgs_worldNormal; T = normalize(T - n * dot(T, n));
-      float g = ppGrey - 0.42; vec3 h = normalize(sky_L + dViewDirW), u = normalize(vec3(0.0, 1.0, 0.0) + dViewDirW); float p = dot(normalize(T + n * (0.10 + 0.55 * g)), h), q = dot(normalize(T + n * (0.55 * g - 0.12)), h), r = dot(normalize(T + n * (0.05 + 0.50 * g)), u); p = max(0.0, 1.0 - p * p); q = max(0.0, 1.0 - q * q); r = max(0.0, 1.0 - r * r);
-      float nl = max(dot(n, sky_L), 0.0), sun = nl > 0.0 ? dAtten / (nl + 0.08) * smoothstep(-0.1, 0.4, nl) : 0.0; litArgs_emission += lt_sun * sun * (0.022 * pow(p, 50.0) * (0.35 + 1.6 * ppGrey) + 0.16 * litArgs_albedo * pow(q, 9.0)) + lt_sky * ltOpen * pow(r, 14.0) * (0.016 + 0.22 * litArgs_albedo) * (0.35 + 1.6 * ppGrey) * smoothstep(-0.3, 0.5, n.y); }\n`;
+    // The strands run down the head from the crown; at the crown itself, where that says nothing, the light lies on the hair as on any rough thing
+    LOCKS = `{ vec3 n = litArgs_worldNormal, T = vec3(0.0, 1.0, 0.0) - n * n.y; float side = length(T); T = side > 0.02 ? T / side : dViewDirW; side = smoothstep(0.15, 0.6, side);
+      float g = ppGrey - 0.42; vec3 h = normalize(sky_L + dViewDirW), u = normalize(vec3(0.0, 1.0, 0.0) + dViewDirW); float p = dot(normalize(T + n * (0.10 + 0.70 * g)), h), q = dot(normalize(T + n * (0.70 * g - 0.12)), h), r = dot(normalize(T + n * (0.05 + 0.60 * g)), u), k = max(dot(n, h), 0.0); p = max(0.0, 1.0 - p * p); q = max(0.0, 1.0 - q * q); r = max(0.0, 1.0 - r * r);
+      p = mix(pow(k, 24.0) * 0.6, pow(p, 60.0), side); q = mix(pow(k, 6.0) * 0.6, pow(q, 10.0), side); r = pow(r, 14.0) * side; float shine = 0.15 + 2.0 * ppGrey * ppGrey * 2.4;
+      float nl = max(dot(n, sky_L), 0.0), sun = nl > 0.0 ? dAtten / (nl + 0.08) * smoothstep(-0.1, 0.4, nl) : 0.0; litArgs_emission += lt_sun * sun * (0.016 * p * shine + 0.15 * litArgs_albedo * q) + lt_sky * ltOpen * r * (0.010 + 0.20 * litArgs_albedo) * shine * smoothstep(-0.3, 0.5, n.y); }\n`,
+    // each strand has a light back and lies in the shade of the one over it: the picture's grey, drawn apart, and its slope
+    STRANDS = `
+#ifdef STD_DIFFUSE_TEXTURE
+  {
+    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.42 + 0.58 * lift;
+    vec2 uv = {STD_DIFFUSE_TEXTURE_UV}, px = dFdx(uv), py = dFdy(uv); float far = smoothstep(2.0, 5.0, max(length(px * vec2(512.0, 640.0)), length(py * vec2(512.0, 640.0))));
+    float hx = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + px)).g, hy = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + py)).g;
+    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0045 * (1.0 - far);
+  }
+#endif
+`;
   function dress(r) {
     const looks = [[[1, 1, 1], [1, 1, 1]]]; let pram = false, src = pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL); const end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + s.slice(k); };
     for (const a of r.materials) { const m = a.resource, c = m.shaderChunks.glsl;
       if (/^hair/.test(m.name)) { // the picture's alpha is made as steep as one pixel, so the edge of a lock is a line and no pattern of dots
-        c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppUV = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), '\n#ifdef STD_DIFFUSE_TEXTURE\n  ppGrey = albedoTexture.g; ppUV = {STD_DIFFUSE_TEXTURE_UV};\n#endif\n')); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
+        c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppSlope = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), STRANDS)); c.set('normalMapPS', RELIEF); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
       if (!/^person/.test(m.name)) continue; pram = /#pram/.test(m.name); for (const l of m.name.split('|').slice(1)) looks.push(l.split(';').map(c => c.split(',').map(Number)));
       const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.update(); }
     return { looks, pram };
