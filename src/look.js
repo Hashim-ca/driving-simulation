@@ -562,6 +562,9 @@ const Look = {}; window.Look = Look;
     const e = mean - now;
     if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false;
     now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
-    app.scene.exposure = Math.pow(2, now);
+    // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
+    const open = now > 0 ? now * .2 : now;
+    app.scene.exposure = Math.pow(2, open);
+    Light.lift(Look.lift = Math.pow(2, now - open));
   };
 }
