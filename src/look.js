@@ -27,7 +27,7 @@ const Look = {}; window.Look = Look;
       uniform vec4 lk_size;
       float lkRub;
     #endif
-    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust, lkSeam; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); `;
+    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust, lkSeam; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); vec3 lkPane(vec3 c); `;
   // what a spot is: the paint, a fixed colour under lacquer, or something dull. Meshes that hold several parts say so in the vertex alpha: 1 paint, .2 matte, .1 lamp, 0 the rest
   const ALBEDO = `
     uniform vec3 material_diffuse;
@@ -166,6 +166,7 @@ const Look = {}; window.Look = Look;
         float g = mix(0.60, mix(0.45, LKBASE, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp); g = mix(g, 0.92, lkSeam);
         #ifdef LKWEAR
           g = mix(min(g, 0.30), g, wrCoat);
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) g = 0.93; // a pane drawn on a simple model: hard and smooth. As plastic it spread the sun all over a rear window, and the shade of every palm leaf jumped about in it
         #endif
         #ifdef LKHURT
           g = mix(mix(g, 0.46, huHaze * 0.8), mix(0.30, 0.66, huMetal), max(huOff, huStick));
@@ -267,7 +268,7 @@ const Look = {}; window.Look = Look;
     float lkFar(vec3 w, float t, float a) { vec3 m = abs(w); return t * ${NEAR.toFixed(1)} / (max(a, 0.002) * max(m.x, max(m.y, m.z))); }
     float lkLod(vec3 r, float gloss) { vec3 dx = dFdx(r), dy = dFdy(r); return clamp(max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7), 1.0, LKSIZE - 1.0); } // never the first copy: it is drawn without smooth edges, and a flat door enlarges its steps. The second one is the mean of four
     // What stands opposite is in truth broken up by windows, sky and shade: less of one colour and less of one brightness than the simple city, so a pane does not turn red or white all over
-    vec3 lkPane(vec3 c) { float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.55) / (1.0 + 0.55 * l); }
+    vec3 lkPane(vec3 c) { float l = dot(c, vec3(0.3, 0.55, 0.15)); float g = mix(0.30, 1.0, smoothstep(0.10, 0.65, abs(dot(dNormalW, dViewDirW)))); return mix(vec3(l), c, 0.10) * 0.65 * g / (1.0 + 0.55 * l); } // dim and nearly without colour: one brick house, taken whole, turned the windows of every car in the street red
     vec3 lkShown(vec3 c, vec3 r) {
       float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, lkRoad(r))) : 1.0; // the car shades the road beside it
       return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45) * (1.0 - lk_dim));
@@ -277,12 +278,12 @@ const Look = {}; window.Look = Look;
       vec3 calcReflection(vec3 r, float gloss) { // the lacquer, asked for first
         vec3 o = lkFrom(), q = dReflDirW, w; float soft = 0.0;
         #ifdef LKWEAR
-          { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 1.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
+          { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 1.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) soft = 3.2; } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
         #endif
         float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
         vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)).rgb, r);
         #ifdef LKWEAR
-          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp); else sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, 0.70);
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) { sharp = lkPane(sharp); lkUnder = lkPane(lkUnder); } else { float k = mix(0.36, 0.30, smoothstep(0.55, 0.95, dNormalW.y)); sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, k); lkUnder = mix(vec3(dot(lkUnder, vec3(0.3, 0.55, 0.15))), lkUnder, k); } // a roof mirrors the sky pale and greyish
         #endif
         return sharp;
       }
