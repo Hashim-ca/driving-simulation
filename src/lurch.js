@@ -40,9 +40,10 @@ Lurch.HEAD = { top: 5.6, near: 21, w: 12, z: .50, nod: 4.4, nw: 12, nz: .50, til
     step(dt, car, y, snap) {
       if (snap || Math.abs(y - this.height[0]) > .7) this.clear(y);
       const sp = Math.hypot(car.v[0], car.v[2]), play = car.play || 0;
-      // Hills are climbed with the car, but a hop over a kerb or a nod of its springs stays the car's own: only the slow part of its rise is passed on at once
-      this.climb += (car.v[1] - this.climb) * (1 - Math.exp(-dt / .6));
-      settle(this.height, y + this.climb * .57, 3.5, dt);
+      // It goes by the street under the four wheels, not by the body on its springs; the slope tells it early that a hill begins, so that it does not lag behind
+      const W = car.wheels, street = y + (W[0].comp + W[1].comp + W[2].comp + W[3].comp) / 4, slope = Math.asin(within(car.fwd[1], -1, 1)) - (car.pitch || 0) / 57.3;
+      this.climb += (sp * Math.sign(car.speed || 0) * slope - this.climb) * (1 - Math.exp(-dt / .1));
+      settle(this.height, street + this.climb * .333, 6, dt);
       settle(this.hang, within(car.accel * .05, -.40, .50), 4.5, dt); // the follower brakes and pulls away a moment later
       settle(this.swing, within(car.gLat, -1.2, 1.2), 5, dt);
       settle(this.eye, within(car.o[1] * .9, -1, 1) * (1 - play) * Math.min(1, sp / 7), 8, dt);
