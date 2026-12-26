@@ -282,7 +282,12 @@ void getOpacity() {
 
         // ---------- things in the room, only where there is depth to show them
         if (open && !papered && !dark && D > 1.6) {
-          const lamp = (a, o, u) => { box(IN, a - .006, a + .006, u + .2, rt, o - .006, o + .006, [40, 34, 28], 'f'); box(IN, a - .13, a + .13, u, u + .2, o - .1, o + .1, [255, 226, 170], 'flrb'); }, seat = (a, o) => { box(IN, a - .36, a + .36, .7, .74, o - .32, o + .32, [146, 104, 66], 'ft'); box(IN, a - .03, a + .03, 0, .7, o - .03, o + .03, [40, 34, 30], 'f'); for (const s of [-.62, .62]) { box(IN, a + s - .18, a + s + .18, .42, .47, o - .18, o + .18, [88, 60, 40], 'ftlr'); box(IN, a + s * 1.28 - .02, a + s * 1.28 + .02, .42, .88, o - .18, o + .18, [78, 52, 34], 'flr'); } };
+          const lamp = (a, o, u) => { // a shade that narrows upwards, lit from below: bright at the rim, amber at the wire
+            box(IN, a - .006, a + .006, u + .16, rt, o - .006, o + .006, [40, 34, 28], 'f');
+            const at = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, z]) => [P(a + x * .10, u, o + O + z * .10), P(a + x * .045, u + .17, o + O + z * .045)]);
+            for (const i of [0, 1, 3]) quad(IN, at[i][0], at[(i + 1) % 4][0], at[(i + 1) % 4][1], at[i][1], [255, 226, 166], null, [150, 92, 44]);
+            quad(IN, at[3][0], at[2][0], at[1][0], at[0][0], [255, 244, 214]);
+          }, seat = (a, o) => { box(IN, a - .36, a + .36, .7, .74, o - .32, o + .32, [146, 104, 66], 'ft'); box(IN, a - .03, a + .03, 0, .7, o - .03, o + .03, [40, 34, 30], 'f'); for (const s of [-.62, .62]) { box(IN, a + s - .18, a + s + .18, .42, .47, o - .18, o + .18, [88, 60, 40], 'ftlr'); box(IN, a + s * 1.28 - .02, a + s * 1.28 + .02, .42, .88, o - .18, o + .18, [78, 52, 34], 'flr'); } };
           const spots = [lb > 1.4 ? L + lb / 2 : null, rb > 1.4 ? dr + rb / 2 : null].filter(v => v != null);
           if (room[4]) for (const a of spots) { lamp(a, -1.0, 2.05); if (w > 5.5) lamp(a, -2.1, 2.05); }
           if (kind === 'cafe' || kind === 'restaurant') spots.forEach((a, i) => { if (i || kind === 'restaurant' || spots.length < 2) seat(a, -.85); else { box(IN, a - .9, a + .9, 0, 1.02, -2.2, -1.6, [104, 72, 46], 'flr'); box(IN, a - .95, a + .95, 1.02, 1.08, -2.25, -1.55, [214, 206, 190], 'ft'); box(IN, a - .5, a + .1, 1.08, 1.42, -2.1, -1.7, [186, 190, 190], 'flrt'); } });
