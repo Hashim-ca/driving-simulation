@@ -990,9 +990,9 @@ const Sim = {};
     const calm = !(q.haz > 0) && !(q.rush > 0) && q.mode !== 'cross'; let waits = false; q.same = (q.same ?? 9) + dt; q.hold = max(0, (q.hold || 0) - dt);
     if (calm && W.go > 0) {
       if (W.go < .22 && q.hold === 0) q.hold = .8 + (q.i * 7 % 10) * .05;
-      if (q.hold === 0 && q.v === 0 && !(q.st !== 'walk' && q.same < .7)) { const h = freeSide(q, atan2(q.x - W.tx, q.z - W.tz)); if (h === null) q.hold = .7 + (q.i * 3 % 10) * .05; else if (h !== 0) { q.bend = h; q.bent = .9; } }
+      if (q.hold === 0 && q.v === 0 && !(q.st !== 'walk' && q.same < 1.2)) { const h = freeSide(q, atan2(q.x - W.tx, q.z - W.tz)); if (h === null) q.hold = .7 + (q.i * 3 % 10) * .05; else if (h !== 0) { q.bend = h; q.bent = .9; } }
       if (q.bent > 0) { q.bent -= dt; const y = atan2(q.x - W.tx, q.z - W.tz) + q.bend; W.tx = q.x - sin(y) * .8; W.tz = q.z - cos(y) * .8; } // round whoever stands there, for as long as a step or two takes
-      if (q.hold > 0 || q.st !== 'walk' && q.same < .7) { waits = true; q.jam += dt; W.go = 0; W.face = NaN; }
+      if (q.hold > 0 || q.st !== 'walk' && q.same < 1.2) { waits = true; q.jam += dt; W.go = 0; W.face = NaN; }
     }
 
     // ---- the player's car

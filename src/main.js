@@ -239,8 +239,6 @@
   float dye = vVertexColor.a;
   if (dye < 0.83) {
     dAlbedo *= dye > 0.5 ? ppl_a : dye > 0.25 ? ppl_b : ppl_c;
-    vec2 w = vUv0 * vec2(3072.0, 2688.0), e = fwidth(w);
-    dAlbedo *= 1.0 + 0.12 * (1.0 - smoothstep(0.7, 2.0, max(e.x, e.y))) * sin(w.x) * sin(w.y); // a weave that fades out before it could shimmer
   } else if (dye < 0.94) ppSkin = 1.0; else if (dye < 0.98) ppEye = 1.0;
   #ifdef STD_DIFFUSE_TEXTURE
   {
@@ -250,10 +248,10 @@
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
     if (ppSkin + ppEye < 0.5) { // folds stand out from the cloth round them (the same picture, softer), or the light of the whole sky would iron them flat
-      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 0.8), 0.70, 1.26);
+      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 1.0), 0.64, 1.28);
     }
     ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
-    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.016; // the edge of a brow or a beard is a change of colour, not a step
+    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.021; // the edge of a brow or a beard is a change of colour, not a step
   }
   #endif
 }`,
@@ -275,7 +273,7 @@
         vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
         dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
         float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);
-        dDiffuseLight += sun * through * vec3(0.42, 0.08, 0.03);
+        dDiffuseLight += sun * through * vec3(0.22, 0.05, 0.02);
       } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv;
     }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
@@ -288,10 +286,10 @@
     STRANDS = `
 #ifdef STD_DIFFUSE_TEXTURE
   {
-    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.42 + 0.58 * lift;
+    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.60 + 0.40 * lift;
     vec2 uv = {STD_DIFFUSE_TEXTURE_UV}, px = dFdx(uv), py = dFdy(uv); float far = smoothstep(2.0, 5.0, max(length(px * vec2(512.0, 640.0)), length(py * vec2(512.0, 640.0))));
     float hx = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + px)).g, hy = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + py)).g;
-    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0045 * (1.0 - far);
+    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0016 * (1.0 - far);
   }
 #endif
 `;
@@ -313,7 +311,7 @@
     speeds = Array.from({ length: PEOPLE }, (_, i) => META[i]); const dressed = res.slice(0, PEOPLE).map(dress); for (const r of res) for (const q of r.materials) if (q.resource) Fade.one(q.resource);
     for (let i = 0; i < n; i++) {
       yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }); Swag.hang(e, i % PEOPLE, app.graphicsDevice);
-      const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e), spin: .01, yaw: .01, amp: 1, round: false };
+      const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e), spin: .01, yaw: .01, amp: 1, round: false, does: '' };
       for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); m.setParameter('ppl_c', SHOES[(i * 5 + Math.floor(i / PEOPLE)) % 6]); } }
       e.addComponent('anim', { activate: true, speed: 1 }); o.anims = {}; r.animations.forEach(a => { const t = a.resource; o.anims[(t.name || a.name).split('.')[0]] = t; }); app.root.addChild(e); crowd.push(o); e.enabled = false;
     }
@@ -322,9 +320,9 @@
   const LOD1 = 14, LOD2 = 18, GONE1 = 70, GONE2 = 81; // simple model from here on, dissolved by there. Sim puts new people beyond GONE2 or out of sight
   function pose(o, q, dt, cut) { // whoever is out of the picture or behind a building, and throws no shadow into it, need not be moved or animated
     if (q.on) { if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) > 3) o.a = cut ? 1 : 0; o.x = q.x; o.z = q.z; } o.a = q.on ? cut ? 1 : Math.min(1, o.a + dt * 3) : Math.max(0, o.a - dt * 3); if (!o.a && q.leave) q.held = q.leave = false; // comes and goes in a third of a second
-    const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) { o.ran = false; return; } // what they have with them shows with them
-    o.spin += ((dt > 0 ? Math.abs(Math.atan2(Math.sin(q.yaw - o.yaw), Math.cos(q.yaw - o.yaw))) / dt : 0) - o.spin) * Math.min(1, dt * 7); o.yaw = q.yaw; const busy = o.rig && Folk.busy(q, o.rig), round = q.st !== 'walk' && !q.act && !q.clip && o.spin > (o.round ? .25 : .6), /* nobody turns on the spot like a chessman: little steps */ walk = q.st === 'walk' || q.dodge > 0 || round, want = q.act && !q.pram ? q.phone && o.anims.phone ? 'phone' : 'idle' : q.clip && o.anims[q.clip] ? q.clip : walk ? (q.phone && o.anims.walkphone ? 'walkphone' : 'walk') : q.talk && q.mode === 'loop' && o.anims.talk ? 'talk' : q.phone && o.anims.phone ? 'phone' : q.mode === 'kerb' && o.anims.wait ? 'wait' : 'idle', a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, .25); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
-    const tall = dots / d, every = busy || tall > (o.every === 1 ? 56 : 62) ? 1 : tall > (o.every === 2 ? 28 : 32) ? 2 : 3; o.every = every; const go = round ? .35 : q.k, near = o.rig && walk && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1; o.round = round; o.amp += (amp - o.amp) * Math.min(1, dt * 6); a.speed = (walk ? (q.dodge > 0 ? 2.2 : go / o.amp) : .72 + .06 * (o.i * 7 % 11)) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // below 60 points of height every second picture, below 30 every third: larger, and the legs are seen to stand still while the body moves on
+    const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) { o.ran = false; o.does = ''; return; } // what they have with them shows with them
+    const busy = o.rig && Folk.busy(q, o.rig), want = Folk.does(o, q, dt, o.anims), walk = want === 'walk' || want === 'walkphone', round = o.round, a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, walk ? .22 : /^walk/.test(o.clip) ? .32 : .5); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
+    const tall = dots / d, every = busy || tall > (o.every === 1 ? 56 : 62) ? 1 : tall > (o.every === 2 ? 28 : 32) ? 2 : 3; o.every = every; const go = round ? .35 : q.k, near = o.rig && walk && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1; o.amp += (amp - o.amp) * Math.min(1, dt * 6); a.speed = (walk ? (q.dodge > 0 ? 2.2 : go / o.amp) : .72 + .06 * (o.i * 7 % 11)) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // below 60 points of height every second picture, below 30 every third: larger, and the legs are seen to stand still while the body moves on
     const far = d * zoom > (o.far ? LOD1 : LOD2); if (o.far === undefined || cut) o.ft = +far; o.far = far; o.ft = far ? Math.min(1, o.ft + dt * 4) : Math.max(0, o.ft - dt * 4); const t = o.ft, v = o.a * (1 - Fade.turn(o, 'gone', d, GONE1, GONE2 - 3, o.now = (o.now || 0) + dt)), hi = t < 1, lo = t > 0, kh = t > 0 ? -t : v < 1 ? v || .001 : 0, kl = t < 1 ? t : v < 1 ? v || .001 : 0; if (hi !== o.lh) { o.lh = hi; for (const r of o.hi) r.enabled = hi; } const cs = d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9), on = lo || cs, ks = lo ? kl : 0; o.show = lo; if (on !== o.ll) { o.ll = on; for (const r of o.lo) r.enabled = on; } if (hi && kh !== o.kh) Fade.set(o.mh, o.kh = kh); if (on && ks !== o.kl) Fade.set(o.ml, o.kl = ks);
     if (cs !== o.cs) { o.cs = cs; for (const r of o.lo) r.castShadows = cs; } // as far as the shadow map reaches, and into the picture
     if (o.ran && o.rig && !q.clip) { // the clip has written the bones since the last picture
