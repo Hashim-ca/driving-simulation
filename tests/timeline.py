@@ -151,7 +151,9 @@ def visit(browser_context, address, line):
         done.set()
         w.join()
     # what is kept is written after the start
-    time.sleep(6 if int(F.get('visits') or 1) > 1 else 0)
+    if int(F.get('visits') or 1) > 1:
+        time.sleep(6)
+        log['kept'] = page.evaluate('navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().then(e => Math.round(e.usage / 1e6)) : 0')
     page.close()
 
     def at(ms):
@@ -186,7 +188,7 @@ def main():
                     log = visit(b, f'http://127.0.0.1:{server.server_port}/', line)
                     result.setdefault(name, []).append(log)
                     log['visit'] = n + 1
-                    print(name, 'run', run + 1, 'visit', n + 1, 'drive %.1f s' % (log['drive'] / 1000), 'menu %.1f' % (log.get('menu', 0) / 1000), 'peak MB', log['peak'], 'cpu', log['cpu'], 'files', len(log['files']), 'MB over the line %.2f' % (sum(f[3] for f in log['files']) / 1e6),
+                    print(name, 'run', run + 1, 'visit', n + 1, 'drive %.1f s' % (log['drive'] / 1000), 'menu %.1f' % (log.get('menu', 0) / 1000), 'peak MB', log['peak'], 'kept MB', log.get('kept', '-'), 'cpu', log['cpu'], 'files', len(log['files']), 'MB over the line %.2f' % (sum(f[3] for f in log['files']) / 1e6),
                           'programs', len(log['programs']), 'letters', sum(q[1] for q in log['programs']), log['shaders'], log['builder'], log['errors'], flush=True)
                     json.dump(result, open(OUT, 'w'))
                 b.close()

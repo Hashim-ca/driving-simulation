@@ -23,18 +23,22 @@ const Keep = {}; if (typeof window !== 'undefined') window.Keep = Keep;
 
   Keep.visit = before + 1; // 1 the first time this browser opens this very version, 2 the next time, and so on
 
+  let same = '', mark = ''; // the text print() saw last and what came of it: both workers of the city have the same one
   // called once the car stands on the street: only a visit that came this far counts
   Keep.arrived = () => {
+    same = '';
     try { localStorage.setItem(VISITS, JSON.stringify([window.CODEMARK, Math.min(9, before + 1), Math.min(9, ever + 1)])); } catch { }
   };
 
   // 53 bits of a text (cyrb53): a megabyte takes a few milliseconds
   const print = t => {
+    if (t === same) return mark;
     let a = 0xdeadbeef, b = 0x41c6ce57;
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
     a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
     b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
-    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36) + '.' + t.length;
+    same = t;
+    return mark = (4294967296 * (2097151 & b) + (a >>> 0)).toString(36) + '.' + t.length;
   };
   Keep.ticket = (shelf, code, extra = '') => {
     if (!ever || !window.CODEMARK || typeof indexedDB === 'undefined' || TESTING.test(location.search)) return null;
