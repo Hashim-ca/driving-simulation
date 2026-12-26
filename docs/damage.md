@@ -110,3 +110,8 @@ Full frontal wall at 35 mph: tests/blows.js gives 52 cm of lasting crush, 30 g a
 - Peak and length: 86 vehicles, mean 28.7 g and 120 ms at 35 mph, 22.6 g and 122 ms at 30 mph (Glass 2002, quoted in PMC3503406). Ours is as hard and somewhat shorter.
 - Lasting crush at 35 mph in single NHTSA reports: 447 mm (Nissan Murano 2025), 499 mm (Ford Mustang 2005), 504 mm (Dodge Durango 2019), 558 mm (Ford Explorer 2002).
 Not held against a source: poles, offset hits, flanks, rebound at low speed.
+
+## Nothing torn stands in another vehicle (26 Dec)
+A part that lies on the road met only cars that drive, and a door swung open whatever stood beside it. Now `rid` (damage.js) pushes a part that reaches above the belly of any vehicle, standing or driving, out over the shortest way
+(3 m/s, 7 in the first moment; caught between two it slips out along them), and `Damage.room` says how far a door may swing before its edge would be inside the outline beside it (wreck.js for ours, bodies.js for the others).
+What lies flat under a car, lower than 25 cm, may lie there. Not covered: crumpled sheet that is still fast to its own car. J.

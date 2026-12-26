@@ -254,6 +254,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
       else if (w >= P.wingFL && w <= P.wingRR) { want = open * .3; k = 220; push = jolt * 8 + Math.sin(t * 33) * v * .04; } // a wing is stiff and still bolted to the pillar
       else { want = w === P.mirrorL || w === P.mirrorR ? .56 : open; /* on its cable and half its foot: low, but still in the driver's view */ k = 60; c = 2.2; push = (car.gLat || 0) * 14 + Math.sin(t * 23) * v * .5 + jolt * 20; }
       const n = 3, d = h_ / n; for (let i = 0; i < n; i++) { h.v += ((want - h.a) * k - h.v * c + push) * d; h.a += h.v * d; } if (h.a < 0) { h.a = 0; h.v *= -.3; } h.a = Math.min(h.a, 1.5);
+      if (w === P.doorL || w === P.doorR) { const most = Damage.room(D, h.at[0], h.at[2], 1.25, w === P.doorL ? -1 : 1, h.a); if (h.a > most) { h.a = most; h.v = Math.min(0, h.v); } } // it rests against the car beside it, not in it
       Q.setFromAxisAngle(h.axis, h.a * R2D); h.e.setLocalRotation(Q);
     }
   }
