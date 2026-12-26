@@ -352,7 +352,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
     at(14, () => { for (let q = 0; q < 5; q++) { const x = rr(60, 190); g.fillStyle = `rgba(70,46,30,${rr(.12, .3)})`; g.fillRect(x, 0, rr(4, 16), rr(90, 250)); } }); at(15, () => { g.fillStyle = 'rgba(176,172,164,.75)'; g.fillRect(40, 60, 130, 116); g.strokeStyle = 'rgba(36,34,32,.8)'; g.lineWidth = 1.6; g.strokeRect(40, 60, 130, 116); });
     const T = g.getImageData(0, 0, n, n).data; drop(c); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, a = x & F - 1, b = y & F - 1, q = Math.min(a, F - a, b, F - b), id = (y >> 8) * 4 + (x >> 8), st = big[(y >> 2) * 256 + (x >> 2)], s2 = big[((y * 3 >> 1) & 255) * 256 + ((x * 3 >> 1) + 50 & 255)], sp = w[((y & 255) << 8) + (x + (y >> 8) * 53 & 255)], br = w[((id & 1 ? y : x) + id * 37 & 255) * 256 + ((id & 1 ? x : y) >> 5) + id * 11 & 65535], t = T[i * 4] / 128, bare = id === 12 && q > 5 ? 1 : 0;
-      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .52 : q < 3 ? .80 : q < 11 ? 1.035 : 1); h[i] = (q < 1.5 ? -5 : q < 4 ? -1.2 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
+      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .60 : q < 3 ? .90 : q < 11 ? 1.045 : 1); h[i] = (q < 1.5 ? -5 : q < 4 ? -1.2 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
     City.free(T); return pack(n, l, h, 17, gl, 'walk');
   };
   // small plain copies for roofs and the few things that want an ordinary picture
