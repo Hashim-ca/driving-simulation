@@ -63,6 +63,7 @@ def measure(d):
         for r in (2500, 4500): row(f'own engine, full load, {r} rpm', 'half orders 1.5, 4.5, 7.5 of unlike headers', '-12 to -2 dB of all orders', share(r, 1, half), -12, -2, 'dB', 'osu')
         up = lambda r: [db(G[r, l][5][(G[r, l][4] > a) & (G[r, l][4] < b)].sum()) for a, b in ((1000, 5000), (60, 400)) for l in (1, 0)]
         for r in (2500, 4500): u = up(r); row(f'own engine, {r} rpm', 'load lifts the top most: 1-5 kHz against 60-400 Hz', '3 to 15 dB more', u[0] - u[1] - u[2] + u[3], 3, 15, 'dB', 'sonodyno')
+        CV['load'] = [db(G[2500, 1][5][(G[2500, 1][4] > a) & (G[2500, 1][4] < b)].sum()) - db(G[2500, 0][5][(G[2500, 0][4] > a) & (G[2500, 0][4] < b)].sum()) for a, b in ((60, 400), (400, 1000), (1000, 5000))]
         row('own engine, full load, 2,500 to 7,200 rpm', 'level grows with 30 to 50 log10(rpm)', '30 to 50', slope(rs[1:], [G[r, 1][2] for r in rs[1:]]), 30, 50, 'dB/dec', 'priede'); CV['engine level'] = dict(x=rs, got=[G[r, 1][2] for r in rs], off=[G[r, 0][2] for r in rs]); X['engine loose orders'] = {r: round(share(r, 1, other), 1) for r in (2500, 4500, 7200)}; X['full over off dB'] = {r: round(G[r, 1][2] - G[r, 0][2], 1) for r in rs}
     if have('sweep'):
         a, j = load(d, 'sweep'); m = a.mean(1); T = np.array(j['rows']); ts = np.arange(3, 9.6, .25); er = [(fund(cut(m, t - .06, t + .06), np.interp(t, T[:, 0], T[:, 1]) / 20, .06) / (np.interp(t, T[:, 0], T[:, 1]) / 20) - 1) * 100 for t in ts]
