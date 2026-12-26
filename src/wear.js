@@ -230,7 +230,7 @@ const Wear = { NUM: 4, ROW: 20 };
     // glass: how much light one pane lets through. wr_pane: that of the panes behind the pillar between the doors, where this pillar is, where the cabin ends (0: a model with a cabin of its own), where the front seats' backs are.
     // Front windows let through at least 70 per cent by law here; behind the pillar a tall car leaves the factory with dark ones; and one in seven has had a film put on
     uniform vec4 wr_pane; uniform vec4 wr_cab;
-    float wrLets(vec3 n) { float behind = smoothstep(-0.02, 0.02, vObj.z - wr_pane.y), a = mix(0.72, wr_pane.x, behind), side = step(abs(dot(n, normalize(vAlong.xyz))), 0.6); return a * (wrDice(67.0) < 0.14 && abs(wr_pane.z) > 0.01 ? mix(1.0, mix(0.62, 0.38, behind), side) : 1.0); }
+    float wrLets(vec3 n) { float behind = smoothstep(-0.02, 0.02, vObj.z - wr_pane.y), a = mix(0.60, wr_pane.x * 0.85, behind), side = step(abs(dot(n, normalize(vAlong.xyz))), 0.6); return a * (wrDice(67.0) < 0.14 && abs(wr_pane.z) > 0.01 ? mix(1.0, mix(0.62, 0.38, behind), side) : 1.0); }
     float wrMirrors(vec3 n, vec3 v) { float f = 1.0 - clamp(dot(n, v), 0.0, 1.0), g = f * f; f = 0.043 + 0.957 * g * g * f; return 2.0 * f / (1.0 + f); }
     vec4 wrBig, wrFine; float wrUp;`;
   const LOOK = Wear.LOOK = `
@@ -246,6 +246,7 @@ const Wear = { NUM: 4, ROW: 20 };
       if (tx < tz) through *= (rows ? smoothstep(0.03 - px, 0.05 + px, abs(fract(q.z / 1.565) - 0.5)) : smoothstep(0.03 - px, 0.05 + px, abs(q.z - wr_pane.y))) * (q.z > wr_pane.y ? wr_pane.x : 0.72); else through *= 0.72 * (1.0 - smoothstep(wr_cab.x - 0.09, wr_cab.x - 0.03, abs(q.x))) * step(d.z, 0.0) + step(0.0, d.z) * wr_pane.x * step(wr_pane.x, 5.0);
       if (rows) { for (int i = 0; i < 2; i++) { float a = ((i == 0 ? 0.62 : -0.62) - p.x) / d.x; vec3 s = p + d * a; float u = abs(fract(s.z / (wr_pane.w - 10.0)) - 0.30), one = fract(sin(floor(s.z / (wr_pane.w - 10.0)) * 12.9 + float(i) * 7.7 + vWear.w * 40.0) * 437.5); block = max(block, step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.13 - px, 0.15 + px, u)) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.22 + px, s.y)), step(one, 0.38) * (1.0 - smoothstep(0.10 - px, 0.13 + px, length(vec2(u * (wr_pane.w - 10.0), (s.y - belt - 0.38) * 0.8)))))); } }
       else { float a = (wr_pane.w - p.z) / d.z; vec3 s = p + d * a; block = step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.12 - px, 0.14 + px, abs(abs(s.x) - 0.38))) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.21 + px, s.y)), (1.0 - smoothstep(0.23, 0.25, abs(abs(s.x) - 0.38))) * (1.0 - smoothstep(belt - 0.02 - px, belt + 0.04 + px, s.y))); }
+      if (!rows && vInst.b > 0.0) { vec3 h = vec3(-0.37, belt + 0.14, 0.02) - p; float k = dot(h, d); vec3 e = d * k - h, b = vec3(e.x, e.y + 0.27, e.z) * vec3(0.55, 1.0, 0.9); block = max(block, step(0.0, k) * step(k, t) * max(1.0 - smoothstep(0.095 - px, 0.115 + px, length(e * vec3(1.15, 0.9, 1.0))), 1.0 - smoothstep(0.13 - px, 0.16 + px, length(b)))); } // whoever drives
       through *= 1.0 - block; vec3 r = -v; vec3 o = lkFrom(); vec3 far = textureLod(mir_map, r * lkGuess(r) + o, 2.0).rgb;
       wrSeen = lkShown(far, r) * through + (rows ? vec3(0.030, 0.0305, 0.031) : vec3(0.010, 0.0105, 0.011)) * (1.0 - through) * (0.6 + 0.8 * block);
       wrSeen *= wrLets(n) * (1.0 - wrMirrors(n, v)); dAlbedo *= 0.35;

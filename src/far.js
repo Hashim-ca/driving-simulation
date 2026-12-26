@@ -138,7 +138,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
           fill(2, a, a + 15, y, y + 6, .56 + .06 * rnd()); // the strip before the floor: glass too, but nothing behind it
           pane(2, a, a + 15, y + 7, y + 32, .22);
         }
-        fill(3, x + 10, x + 32, y, y + 7, .44); // between the piers even the parapets are dark, so the eye sees upright strips
+        fill(3, x + 10, x + 32, y, y + 7, .56 + .08 * rnd()); // between the piers even the parapets are dark, so the eye sees upright strips
         pane(3, x + 10, x + 21, y + 7, y + 31, .30);
         pane(3, x + 22, x + 32, y + 7, y + 31, .30);
       }
@@ -165,11 +165,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     azure: ['sheet', 3.0, 3.6, [.10, .15, .20], [.04, .11, .20], .32],
     silver: ['sheet', 3.2, 4.0, [.28, .30, .30], [.06, .09, .10], .20],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
-    rincon: ['piers', 4.6, 3.1, [.37, .37, .355], [.06, .11, .13], .17],
-    sail: ['piers', 2.7, 4.5, [.40, .41, .41], [.07, .09, .11], .20],
+    rincon: ['piers', 4.6, 3.1, [.30, .30, .285], [.05, .09, .105], .13],
+    sail: ['piers', 2.7, 4.5, [.33, .34, .34], [.07, .09, .11], .20],
     plant: ['none', 8, 8, [.21, .21, .205], [0, 0, 0], 0],
     crown: ['none', 8, 8, [.42, .43, .43], [0, 0, 0], 0],
-    white: ['none', 8, 8, [.45, .45, .43], [0, 0, 0], 0],
+    white: ['none', 8, 8, [.35, .35, .335], [0, 0, 0], 0],
     quartz: ['bands', 4.2, 3.9, [.56, .55, .52], [.10, .12, .13], .08],
     canyon: ['bands', 5.0, 3.6, [.27, .15, .115], [.08, .10, .11], .12],
     sand: ['holes', 3.6, 3.9, [.40, .33, .25], [.08, .10, .11], .10],
