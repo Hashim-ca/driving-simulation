@@ -121,7 +121,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     };
     // a pane from the sill up; behind some a blind hangs down and lies pale behind the glass
     const pane = (ch, x0, x1, y0, y1, blinds) => {
-      const v = .80 + (rnd() - .5) * .22 - (rnd() < .07 ? .16 : 0);
+      const v = .80 + (rnd() - .5) * .30 - (rnd() < .10 ? .20 : 0);
       fill(ch, x0, x1, y0, y1, v);
       if (rnd() < blinds) fill(ch, x0, x1, Math.round(y1 - (y1 - y0) * (.2 + .8 * rnd() ** 1.5)), y1, .50 + .12 * rnd());
     };
@@ -165,11 +165,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     azure: ['sheet', 3.0, 3.6, [.10, .15, .20], [.04, .11, .20], .32],
     silver: ['sheet', 3.2, 4.0, [.28, .30, .30], [.06, .09, .10], .20],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
-    rincon: ['piers', 4.6, 3.1, [.55, .55, .525], [.10, .16, .18], .17],
-    sail: ['piers', 2.7, 4.5, [.52, .53, .53], [.07, .09, .11], .20],
+    rincon: ['piers', 4.6, 3.1, [.37, .37, .355], [.06, .11, .13], .17],
+    sail: ['piers', 2.7, 4.5, [.40, .41, .41], [.07, .09, .11], .20],
     plant: ['none', 8, 8, [.21, .21, .205], [0, 0, 0], 0],
     crown: ['none', 8, 8, [.42, .43, .43], [0, 0, 0], 0],
-    white: ['none', 8, 8, [.66, .66, .63], [0, 0, 0], 0],
+    white: ['none', 8, 8, [.45, .45, .43], [0, 0, 0], 0],
     quartz: ['bands', 4.2, 3.9, [.56, .55, .52], [.10, .12, .13], .08],
     canyon: ['bands', 5.0, 3.6, [.27, .15, .115], [.08, .10, .11], .12],
     sand: ['holes', 3.6, 3.9, [.40, .33, .25], [.08, .10, .11], .10],
@@ -575,12 +575,12 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     return mesh;
   };
 
-  // ---------- the low clouds: small fair-weather cumulus with their bases at 900 m, most of them where the land beyond the bay warms. Each is one picture (media/clouds.jpg, made by
+  // ---------- the low clouds: small fair-weather cumulus with their bases at 900 m, in loose groups, most of them where the land beyond the bay warms. Each is one picture (media/clouds.jpg, made by
   // scripts/sky/clouds.py) that stands at its true place and drifts with the wind, so near ones move faster than far ones. x, z, width, height, how ragged. GUESS: all of it
-  const PLACES = [[13000, -9000, 1900, 420, 0.65], [17000, -4500, 2600, 560, 0.55], [15500, -1200, 1500, 300, 0.85], [20500, 1500, 2800, 640, 0.55],
-    [16500, 4200, 1700, 370, 0.75], [14000, 7800, 2100, 480, 0.65], [19000, 9500, 2900, 680, 0.55], [11000, 12500, 1600, 340, 0.85],
-    [6500, 16500, 2200, 480, 0.65], [-1500, 19500, 1900, 420, 0.75], [7000, -17000, 2400, 520, 0.65], [500, -20000, 2700, 560, 0.65],
-    [-7000, -15500, 1500, 300, 0.95], [11500, 1800, 1100, 240, 1], [9500, -5200, 1000, 210, 1], [-13500, 11000, 2100, 360, 0.95]];
+  const PLACES = [[20500, -11800, 1900, 420, 0.65], [20200, -4800, 2600, 560, 0.55], [26500, -4100, 2100, 420, 0.85], [27800, -900, 2800, 640, 0.55],
+    [16900, 5500, 1700, 370, 0.75], [22200, 10900, 2400, 550, 0.65], [20100, 8200, 2900, 680, 0.55], [22600, 15900, 2000, 420, 0.85],
+    [12100, 21200, 2200, 480, 0.65], [1600, 22000, 1900, 420, 0.75], [12200, -23400, 2400, 520, 0.65], [5700, -27600, 2700, 560, 0.65],
+    [-6700, -18500, 1500, 300, 0.95], [15500, -3000, 1100, 240, 1], [16200, -7200, 1000, 210, 1], [-14000, 12000, 2100, 360, 0.95]];
   Far.clouds = app => {
     const P = [];
     const U = [];
@@ -624,9 +624,9 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     attribute vec3 aPlace; attribute vec4 aCorner; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec2 far_drift;
     varying vec2 vUv; varying vec3 vD; varying float vA;
     void main(void) {
-      vec2 p = mod(aPlace.xy + far_drift + 32000.0, 64000.0) - 32000.0 - view_position.xz; float l = length(p), w = aPlace.z; vec2 d = p / l;
+      vec2 p = mod(aPlace.xy + far_drift + 38000.0, 76000.0) - 38000.0 - view_position.xz; float l = length(p), w = aPlace.z; vec2 d = p / l;
       vD = vec3(p.x - d.y * aCorner.x * w * 0.5, 900.0 - w * 0.035 + aCorner.y * w * 0.5 - view_position.y, p.y + d.x * aCorner.x * w * 0.5);
-      vA = smoothstep(5000.0, 8000.0, l) * (1.0 - smoothstep(25000.0, 31000.0, l));
+      vA = smoothstep(5000.0, 8000.0, l) * (1.0 - smoothstep(30000.0, 37000.0, l));
       vUv = (aCorner.zw + vec2(aCorner.x * 0.5 + 0.5, 1.0 - aCorner.y)) / 4.0;
       gl_Position = matrix_viewProjection * vec4(vD + view_position, 1.0); gl_Position.z = gl_Position.w * 0.999998;
     }`;
@@ -639,7 +639,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     void main(void) {
       vec3 t = texture2D(far_clouds, vUv).rgb; float a = smoothstep(0.03, 0.98, t.b) * vA; if (a < 0.004) discard;
       vec3 c = sky_sunRGB * t.r * t.r * t.r * 1.32 + sky_amb * t.g * t.g * 0.62;
-      c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.17)); // most of the haze lies lower than the clouds
+      c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.15)); // most of the haze lies lower than the clouds
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(skyKnee(c))) + grain(), a);
     }`;
 
@@ -666,6 +666,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
       vec3 v = vP - view_position, n = normalize(vN); float l = length(v); vec3 d = v / l;
       float sunny = max(0.0, dot(n, sky_sun.xyz)) * smoothstep(-1.5, 1.5, vP.y - vF.z);
       float glass = min(1.0, dot(texture2D(far_fronts, vF.xy, 0.4), vK) * 1.2);
+      float some = texture2D(far_fronts, vF.xy * vec2(0.37, 0.093) + 0.3, 1.0).g; // whole groups of floors have their blinds down or stand dark: no two parts of a front are quite alike
       float open = mix(0.58, 1.0, smoothstep(0.0, 70.0, vP.y)); // between houses less of the sky is left
       vec3 light = sky_sunRGB * sunny + sky_amb * open * (0.74 + 0.26 * n.y), c = vC.rgb * light * (1.0 - glass);
       if (vC.a > 0.01) {
@@ -675,7 +676,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         vec3 air = mix(skyHaze(r), far_high, smoothstep(0.0, 0.36, r.y)); air = mix(vec3(0.17, 0.165, 0.16) * (sky_sunRGB * 0.30 + sky_amb * 0.6), air, town);
         float edge = 1.0 - abs(dot(d, n)); edge *= edge; float f = vC.a + (1.0 - vC.a) * edge * edge * (1.0 - vC.a * 0.6);
         float hit = max(0.0, dot(r, sky_sun.xyz)); hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; // the sun in panes that do not all stand quite true: a lobe some five degrees wide
-        c += glass * (vG * (light * 0.26 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
+        c += glass * (0.66 + 0.75 * some) * (vG * (light * 0.26 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
       }
       // the air between: it takes contrast away, blue first, and puts its own light in
       vec3 clear = exp(-l * sky_sun.w * 0.55 * vec3(0.80, 1.0, 1.32));
