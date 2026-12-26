@@ -38,7 +38,7 @@ const denting = () => {
   const screenFoot = x => x < .30 ? 1.115 - x * .083 : x < .54 ? 1.09 - (x - .30) * .271 : 1.025 - (x - .54) * .64;
   const EYE = [.632, .606, -2.1031], AXIS = [.1634, .2211, -.9614], CHIN = .47, INNERNOSE = .43, TAIL = .632, LIDFRONT = 1.545, FA = -1.2605, RA = 1.1895;
   const COUPE = {
-    seats: { x: .57, z0: -.86, z1: 1.02 }, // inside of this nothing is ever pushed
+    seats: { x: .57, z0: -1.42, z1: 1.40 }, // inside of this nothing is ever pushed: the cabin, and ahead and behind the wheels, which are the last thing to give way
     sits: { [P.plateR]: P.bumperR, [P.mirrorL]: P.doorL, [P.mirrorR]: P.doorR, [P.lampFL]: P.wingFL, [P.lampFR]: P.wingFR }, // on what a part sits: with that it hangs and falls
     bonnet: { hinge: -1.06, lock: -2.02, y: .55 }, // z of its hinges and of its lock, height of the lock
     // what a part turns about when it hangs or gapes: the place, the axis, and for a bumper on which side it still holds (lean: the end that gave way)
@@ -258,7 +258,14 @@ const denting = () => {
     const B = new Body(plan); for (const s of sources) B.add(s); yield;
     if (coarse) { settle(B, places(B)); pair(B, places(B)); B.coarse = B.ready = true; return B; }
     for (const [axis, v, where] of plan.cuts) slice(B, axis, v, where); yield;
-    settle(B, places(B)); yield; hems(B, places(B)); yield; pair(B, places(B));
+    settle(B, places(B)); yield;
+    { // the lining of a door is a board with corners only: cut small, or it would stay straight where the skin before it is pushed in
+      const near = { list: [] }, long = (a, b) => (B.q[a * 3] - B.q[b * 3]) ** 2 + (B.q[a * 3 + 1] - B.q[b * 3 + 1]) ** 2 + (B.q[a * 3 + 2] - B.q[b * 3 + 2]) ** 2 > .017 ? .5 : 0; B.twins = 1;
+      for (let t = 0; t < B.t; t++) if (B.kind[t] === MATTE && (B.part[t] === P.doorL || B.part[t] === P.doorR)) near.list.push(t);
+      let more = near.list; for (let k = 0; k < 5 && more.length; k++) more = cutEdges(B, near, long, 1e9, more, near.list);
+      B.twins = 0;
+    }
+    yield; hems(B, places(B)); yield; pair(B, places(B));
     for (let i = 0; i < B.n; i++) B.hurt[i * 4 + 3] = PLASTIC.has(B.of[i]) ? 255 : 0;
     B.ready = true; return B;
   }
@@ -283,7 +290,7 @@ const denting = () => {
 
   // ---------- one blow
   const COL = .05, S0 = -3, H0 = -1.2, NS = 120, NH = 56, SLOPE = [1.5, 2.2, 1.15]; // strips across the blow; how steeply the sheet beside each kind of thing is dragged along
-  function* dent(B, e, limit = 110000) {
+  function* dent(B, e, limit = max(110000, min(128000, B.t + 8000))) { // however many blows there were, the next one still gets some triangles
     if (B.coarse) limit = 0;
     hard = .42 + .58 * ease(.10, .38, e.depth); // a light blow is taken up in front, what lies behind keeps its round shape
     const nx = e.nx, nz = e.nz, ux = nz, uz = -nx, D = e.depth, slope = SLOPE[e.kind], tall = e.kind > 0, { seats, bonnet } = B.plan;
@@ -312,7 +319,7 @@ const denting = () => {
     // how far the seats are behind the place that is struck: the body gives way only before them
     const free = max(abs(nx) > .02 ? ((nx > 0 ? -seats.x : seats.x) - e.x) / nx : -9, abs(nz) > .02 ? ((nz > 0 ? seats.z0 : seats.z1) - e.z) / nz : -9, .05) - t0;
     const back = new Float32Array(NS * NH); // how far the skin goes in, strip by strip
-    for (let b = 0; b < rows; b++) for (let a = 0; a < NS; a++) { const k = b * NS + a; if (skin[k] < 8) back[k] = min(free * .72, max(0, t0 + D - late((a + .5) * COL + S0, tall ? 0 : (b + .5) * COL + H0) - skin[k])); }
+    for (let b = 0; b < rows; b++) for (let a = 0; a < NS; a++) { const k = b * NS + a; if (skin[k] < 8) back[k] = min(free * .85, max(0, t0 + D - late((a + .5) * COL + S0, tall ? 0 : (b + .5) * COL + H0) - skin[k])); }
     smooth(skin, rows, tall ? 1 : 3); smooth(back, rows, tall ? 1 : 2);
     yield;
     const at = (L, s, h) => { // between the strips
@@ -384,7 +391,7 @@ const denting = () => {
           + (e.kind === 2 ? 0 : (crest - y) * tent * tent * ease(.05, .3, lock)) + (stand(B.squeeze[i], .5) - was) * (.3 + .7 * f) * max(.6, hemmed(B, i)) + lock * .09 * (fold(wavy(q[o])) + .2) * ease(.70, 1, f); // its front edge buckles too
         move[o + 2] = nz * a; hit[i] = 1; continue;
       }
-      const lining = (w === P.doorL || w === P.doorR) && !sheet(i); if (!field(x, y, z, lining)) continue; hit[i] = 1;
+      const lining = abs(nx) > .5 && (w === P.doorL || w === P.doorR) && !sheet(i); /* a blow from ahead leaves it where it is */ if (!field(x, y, z, lining)) continue; hit[i] = 1;
       const a = m[o], b = m[o + 1], c = m[o + 2], plane = 1 - (a * nx + c * nz) ** 2, soft = lining ? 0 : w === INNER ? .30 : B.c[i * 4 + 3] < 200 && w >= SKINS && abs(q[o]) < .80 ? .35 : PLASTIC.has(w) ? .7 : 1; let lift = 0;
       if (fShort > .004) { ph(i); const was = B.squeeze[i], e1 = min(.75, was + fShort), K = max(.015, plane); lift = (stand(e1, K) - stand(was, K)) * soft * hemmed(B, i); B.squeeze[i] = e1; }
       if (fWave) lift += fWave * soft * (.4 + 1.2 * noise(q[o] * 6, q[o + 1] * 6, q[o + 2] * 6)) * (1 - plane * .6);
@@ -465,7 +472,7 @@ const denting = () => {
   // ---------- one scrape along the body. Only what stands out farthest is touched: arches, the edge of a door, its handle
   function* scrape(B, S, tint, stick = .5, limit = 116000) {
     const l = hypot(S.x1 - S.x0, S.z1 - S.z0), mx = (S.x0 + S.x1) / 2, mz = (S.z0 + S.z1) / 2, flank = l > .3 ? abs(S.z1 - S.z0) > abs(S.x1 - S.x0) : abs(mx) > .70 && abs(mz) < 1.9, out = flank ? [sign(mx) || 1, 0] : [0, sign(mz) || 1], w = max(.04, S.width), deep = clamp(S.deep, 0, 1);
-    const a0 = flank ? min(S.z0, S.z1) : min(S.x0, S.x1), a1 = flank ? max(S.z0, S.z1) : max(S.x0, S.x1), pad = l > .3 ? .05 : w * .5, y0 = flank ? (S.z0 < S.z1 ? S.y0 : S.y1) : S.x0 < S.x1 ? S.y0 : S.y1, y1 = S.y0 + S.y1 - y0, tol = .012 + .05 * deep, dir = l > .3 ? [flank ? 0 : 127, 0, flank ? 127 : 0] : [0, 0, 0]; // struck without sliding: no direction
+    const a0 = flank ? min(S.z0, S.z1) : min(S.x0, S.x1), a1 = flank ? max(S.z0, S.z1) : max(S.x0, S.x1), pad = l > .3 ? .05 : w * .5, y0 = flank ? (S.z0 < S.z1 ? S.y0 : S.y1) : S.x0 < S.x1 ? S.y0 : S.y1, y1 = S.y0 + S.y1 - y0, tol = .012 + .05 * deep, dir = l > .3 || flank ? [flank ? 0 : 127, 0, flank ? 127 : 0] : [0, 0, 0]; // struck without sliding: no direction. Along the flank something always slides, one of the two is driving
     const along = (x, z) => flank ? z : x, proud = (x, z) => x * out[0] + z * out[1], high = a => y0 + (y1 - y0) * clamp((a - a0) / max(.01, a1 - a0), 0, 1) + (noise(a * 4, 2.5, 8.1) - .5) * .02, H = l > .3 ? w * .5 + .02 : max(.06, w * .28);
     const far = new Float32Array(120).fill(-9), strip = a => clamp(floor((a + 3) * 20), 0, 119);
     const inside = (x, y, z, r) => { const a = along(x, z); return a > a0 - pad - r && a < a1 + pad + r && abs(y - high(a)) < H + r; }, near = { list: [] };

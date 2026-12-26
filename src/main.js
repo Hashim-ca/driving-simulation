@@ -307,7 +307,7 @@
       shown += (Math.max(-1, Math.min(1, S.raw)) - shown) * Math.min(1, dt * (S.on ? 40 : 13)); const at = Math.round(shown * 200) / 4; if (was.knob !== at) { was.knob = at; knob.style.transform = `translateX(${at}%)`; } };
   }
   // Mending: the picture closes for a blink, and the car is whole
-  const mended = () => document.body.classList.remove('hurt'); let mending = 0; function repair() { if (mending || !Wreck.on) return; const b = $('blink'); b.classList.add('on'); Sound.play('tick', 1); mending = setTimeout(() => { Wreck.mend(car); mended(); requestAnimationFrame(() => { b.classList.remove('on'); mending = 0; }); }, reduce ? 0 : 170); }
+  const mended = () => { document.body.classList.remove('hurt'); Smoke.clear(); if (window.Debris) Debris.clear(); }; /* nor does its steam hang before the new car */ let mending = 0; function repair() { if (mending || !Wreck.on) return; const b = $('blink'); b.classList.add('on'); Sound.play('tick', 1); mending = setTimeout(() => { Wreck.mend(car); mended(); requestAnimationFrame(() => { b.classList.remove('on'); mending = 0; }); }, reduce ? 0 : 170); }
   function wreck(dt) {
     Wreck.car = car; Wreck.step(dt, car, camMode === 2); if (Wreck.on !== !!was.hurt) { was.hurt = Wreck.on; document.body.classList.toggle('hurt', Wreck.on); }
   }
