@@ -72,7 +72,7 @@ def assemble(c,parts,work):
         S=texels(p);C=np.clip(p.paint(S),0,1);d=getattr(p,'fold',0)
         if d:n=S['N'];l=S['lN'];q=((n-l)@np.array([.10,.62,.42]))*d;C=C*np.clip(1+q,.55,1.4)[:,None]
         big=S['px'];k_=(big//(TW*SS)//SS)*TW+big%(TW*SS)//SS;g_=np.where(p._in,1.,.02);k,iv=np.unique(k_,return_inverse=True);iv=iv.ravel();g=np.bincount(iv,g_);C=np.stack([np.bincount(iv,g_*C[:,j]) for j in range(3)],-1)/g[:,None]
-        p._px=k;img[k]=C;cov[k]=True;aw[k]=getattr(p,'ao',.35 if p.name[:4]=='hand' else 1.);af[k]=getattr(p,'aof',.3 if p.name[:4]!='hand' else .62);sk[k]=p.name[:4] in('head','hand','legs')
+        p._px=k;img[k]=C;cov[k]=True;aw[k]=getattr(p,'ao',.35 if p.name[:4]=='hand' else .45 if p.name=='head' else 1.);af[k]=getattr(p,'aof',.3 if p.name[:4]!='hand' else .62);sk[k]=p.name[:4] in('head','hand','legs')
         if p.flat.any():
             q=(np.arange(8)[:,None]*TW+np.arange(8)[None]+p.patch).ravel();o=getattr(p,'o',{});img[q]=rgb(o.get('c','#333333'))*.55;cov[q]=True;aw[q]=0
     # hands and what they hold move a lot, so they must not leave a baked shadow on the clothes, nor the clothes on them
@@ -151,7 +151,7 @@ def lodmesh(m0,im,hair=(),total=1800):
     for p,n in crown:
         o=tomesh('d',p.lP,[list(map(int,t)) for t in p.lF])
         if len(p.lF)>n:m=o.modifiers.new('d','DECIMATE');m.ratio=n/len(p.lF)
-        o.modifiers.new('t','TRIANGULATE');applymod(o);P,Fq=frommesh(o);bpy.data.objects.remove(o);Fq=np.array([t for t in Fq if len(set(t))==3]);i=cKDTree(p.lP).query(P)[1];q=Part(p.name,P,Fq.tolist(),None);q.lP=P;q.lF=Fq;q.luv=np.full((len(Fq),3,2),4.);q.lN=p.lN[i];q.lw=p.lw[i];q.lc=p.lc[i]*phair.GREY*(.86+.22*vnoise(P,55))[:,None];q.tint=1.;q.plain=len(Fq);out.append(q)
+        o.modifiers.new('t','TRIANGULATE');applymod(o);P,Fq=frommesh(o);bpy.data.objects.remove(o);Fq=np.array([t for t in Fq if len(set(t))==3]);i=cKDTree(p.lP).query(P)[1];q=Part(p.name,P,Fq.tolist(),None);q.lP=P-p.lN[i]*.004;q.lF=Fq;q.luv=np.full((len(Fq),3,2),4.);q.lN=p.lN[i];q.lw=p.lw[i];q.lc=p.lc[i]*phair.GREY*(.86+.22*vnoise(P,55))[:,None];q.tint=1.;q.plain=len(Fq);out.append(q)
     print('  lod',[(q.name,len(q.lF),q.plain) for q in out]);ob=joinparts('lod',out);return ob
 def nohole(F,kept):
     """what a collar covers may go, but not a lone patch of a neck that shows as a black spot from the side"""
@@ -305,7 +305,7 @@ def settle(c,parts,J,CL):
     ct=c['layers'][-1].get('coat',0)
     if tops and ct<.1:          # what comes out from under a hem is no wider than the hem: hips stood out below it like ears
         o_=by[tops[-1]][0];hy=np.percentile(o_.P[o_.A['arm']<.3][:,1],4) if 'arm' in o_.A else o_.P[:,1].min()
-        for p in by.get('pants',[]):k=smooth(hy-.13,hy+.01,p.P[:,1])*.020*smooth(.05,.12,np.abs(p.P[:,0]));p.P=p.P-normals(p.P,p.F)*k[:,None]
+        for p in by.get('pants',[]):k=smooth(hy-.20,hy+.01,p.P[:,1])*.011*smooth(.05,.12,np.abs(p.P[:,0]));p.P=p.P-normals(p.P,p.F)*k[:,None]
     if ct>.1:          # a long coat or apron: the legs swing under it, so the trousers are narrower there
         hy=by[tops[-1]][0].P[:,1].min()
         for p in by.get('pants',[]):k=smooth(hy-.03,hy+.06,p.P[:,1])*.014;p.P=p.P-normals(p.P,p.F)*k[:,None]
@@ -373,6 +373,9 @@ def build(c,outdir,work):
     for q in parts:q.neck_=J['neck'][1]
     for q in parts:q.waist=(J['thigh.L'][1]+J['thigh.R'][1])/2-.01
     settle(c,parts,J,CL)
+    hd=skin[0];hd.fold=.9;cover=[pcloth.bvh(q.P if q.mat==0 else q.lP,[list(map(int,f)) for f in(q.F if q.mat==0 else q.lF)]) for q in parts if q.name in('head','hat','brim','hair','sheet','hijab') or q.name[:3]=='eye'];hd.A['up'],hd.A['cav']=pface.occluded(hd.P,hd.F,cover)
+    for q in skin[1:]:
+        if q.name[:4]=='hand':q.A['cav']=pface.occluded(q.P,q.F,[pcloth.bvh(q.P,q.F)],False)[1]
     al=c.get('alt',[]);tn=max([q.name for q in parts if q.name.startswith('top')],default='')
     for q in parts:
         if q.name[:4] in('hand','legs'):q.tint=.86          # .84 to .935 is skin, from dry to where it shines a little
