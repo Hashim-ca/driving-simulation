@@ -360,7 +360,8 @@ const Sky = {}; window.Sky = Sky;
     const box = new pc.Mesh(dev), s = 10; box.setPositions([-s, -s, -s, s, -s, -s, s, s, -s, -s, s, -s, -s, -s, s, s, -s, s, s, s, s, -s, s, s]); box.setIndices([0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0]); box.update();
     const dome = add('dome', box, mat('skyDome', VS, FS, { aPosition: pc.SEMANTIC_POSITION }), 0), line = mat('farTower', Far.VS, Far.FS(HAZEFN, GRAIN), { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aColor: pc.SEMANTIC_COLOR, aFront: pc.SEMANTIC_TEXCOORD0, aKind: pc.SEMANTIC_TEXCOORD1, aGlass: pc.SEMANTIC_TEXCOORD2 });
     line.cull = pc.CULLFACE_BACK; line.depthWrite = true; line.setParameter('far_high', Sky.seen(-.2, .55, .8)); line.setParameter('far_fronts', yield* Far.fronts(app)); line.update(); yield; add('skyline', yield* Far.towers(app), line, 1); yield;
-    const low = mat('farCloud', Far.CLOUDVS, Far.CLOUDFS(HAZEFN, GRAIN), { aPlace: pc.SEMANTIC_POSITION, aCorner: pc.SEMANTIC_TEXCOORD0 }); low.blendType = pc.BLEND_NORMAL; low.update(); add('clouds', Far.clouds(app), low, .5);
+    const low = mat('farCloud', Far.CLOUDVS, Far.CLOUDFS(HAZEFN, GRAIN), { aPlace: pc.SEMANTIC_POSITION, aCorner: pc.SEMANTIC_TEXCOORD0 }); low.blendType = pc.BLEND_NORMAL; low.update();
+    { const e = add('clouds', Far.clouds(app), low, 0); e.render.layers = [pc.LAYERID_WORLD]; e.render.meshInstances[0].calculateSortDistance = () => 1e9; } // see-through things are not painted in the layer of the sky; here they come first of all and lie behind everything by their depth
 
     // Shadow map: a box fixed in size and snapped to whole texels, laid ahead of the camera, so edges never crawl. It is long
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.

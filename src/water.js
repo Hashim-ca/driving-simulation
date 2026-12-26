@@ -58,7 +58,7 @@ void main() {
   // where the wind touches the water and where it does not: broad patches, and lanes drawn out along the tide, which runs past the piers (z). Smooth lanes show the pale low sky, ruffled ones darken
   float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0;
   float lane = texture2D(uWave, vec2(p.x * .0062 + p.y * .0009, p.y * .0006) + uT * vec2(.0009, .0005)).a - .5;
-  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy + lane * 2.4, .20, 1.75);
+  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .12, 1.6);
   // wavelets of a short stretch of water under a light wind: some 3 m from crest to crest and a hand high, most of the slope in ripples under a metre. Three sheets that turn against each other
   vec2 s = vec2(0.0); float v = 0.0;
   layer(rot(p, vec2(1.0, 0.0)) / 31.0 + uT * vec2(.056, .052), vec2(1.0, 0.0), .30, s, v);
@@ -94,7 +94,7 @@ void main() { gl_FragColor = vec4(lit(pow(vC.rgb, vec3(2.2)), normalize(vN), vP,
   const RUN_VS = `attribute vec3 vertex_position; attribute vec3 vertex_normal; attribute vec4 vertex_color; attribute vec2 vertex_texCoord0; varying vec3 vP; varying vec3 vN; varying vec4 vC;
 uniform float uRoad[${RUN.n}]; uniform float uT;${DEPTH}
 void main() {
-  float long = ${((RUN.n - 1) * RUN.step).toFixed(1)}, s = mod(vertex_texCoord0.x + vertex_texCoord0.y * uT, long), k = min(1.0, min(s, long - s) / 40.0), at = (s + vertex_position.x) / ${RUN.step.toFixed(1)}; int i = int(clamp(floor(at), 0.0, ${(RUN.n - 2).toFixed(1)}));
+  float whole = ${((RUN.n - 1) * RUN.step).toFixed(1)}, s = mod(vertex_texCoord0.x + vertex_texCoord0.y * uT, whole), k = min(1.0, min(s, whole - s) / 40.0), at = (s + vertex_position.x) / ${RUN.step.toFixed(1)}; int i = int(clamp(floor(at), 0.0, ${(RUN.n - 2).toFixed(1)}));
   float y = mix(uRoad[i], uRoad[i + 1], at - float(i)) + (vertex_texCoord0.y > 0.0 ? -8.6 : 0.0); vec2 a = vec2(.9964, -.0848), q = vec2(1006.5, -346.5) + a * (s + vertex_position.x + ${RUN.from.toFixed(1)}) + vec2(-a.y, a.x) * vertex_position.z;
   vP = vec3(q.x, y + vertex_position.y * k, q.y); vN = vec3(a.x * vertex_normal.x - a.y * vertex_normal.z, vertex_normal.y, a.y * vertex_normal.x + a.x * vertex_normal.z); vC = vertex_color; gl_Position = farClip(vP);
 }`;
@@ -299,7 +299,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });
-    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.080, .120, .102]); /* silt: grey-green */ wm.setParameter('uChop', .31); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
+    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.080, .120, .102]); /* silt: grey-green */ wm.setParameter('uChop', .27); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
     const mesh = (B, m, name, bucket) => { const g = new pc.Mesh(dev), n = B.p.length / 3; g.setPositions(B.p.view); if (B.n.length) g.setNormals(B.n.view); if (B.t.length) g.setUvs(0, B.t.view); if (B.c.length) g.setColors32(B.c.view); g.setIndices(n > 65535 ? new Uint32Array(B.i) : new Uint16Array(B.i)); g.update(pc.PRIMITIVE_TRIANGLES); const mi = new pc.MeshInstance(g, m); if (bucket !== undefined) mi.drawBucket = bucket; const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); root.addChild(e); stats.tris += B.i.length / 3; stats.draws++; stats[name] = B.i.length / 3; return mi; };
     // beyond the far plane the engine would cull these, so test only the direction
     const f0 = new pc.Vec3(), facing = (cx, cz, r) => camera => { const n = camera._node || camera.node; if (!n) return true; const p = n.getPosition(), f = n.forward, dx = cx - p.x, dz = cz - p.z; return dx * f.x + dz * f.z > -r; };
