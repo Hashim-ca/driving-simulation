@@ -370,7 +370,7 @@
     stand(dt, a);
     { const L = camera.lean, k = snap || state !== 'drive' ? 1 : Math.min(1, dt * 9); L[0] += (Math.max(-1.3, Math.min(1.3, car.gLat)) - L[0]) * k; L[1] += (Math.max(-1.2, Math.min(1.2, car.accel / 9.81)) - L[1]) * k; L[2] += (L[0] - L[2]) * (snap ? 1 : Math.min(1, dt * 3.2)); player.children[0].setLocalEulerAngles(car.pitch * .35, 0, car.roll * .35); } // the body leans, dives and squats as its springs do, and a third more, so that it can be seen from behind
     spoiler(dt); ignite(dt); if (state !== 'drive') { menuT += dt * (reduce ? 0 : 1); const g = 2.55 + Math.sin(menuT * .07) * .5, r = port ? 8.2 : 6.9; cam.setPosition(x + Math.sin(g) * r, y + 1.10, z + Math.cos(g) * r); cam.lookAt(x, y + (port ? 0 : .45), z); cam.camera.fov = port ? 54 : 40; camera.y[0] = y; return; }
-    roam(dt); cockpit(dt); if (City.mats.wire) City.mats.wire.setParameter('w_px', 2 * Math.tan(cam.camera.fov / 2 / R2D) / app.graphicsDevice.height);
+    roam(dt); cockpit(dt); { const w = 2 * Math.tan(cam.camera.fov / 2 / R2D) / app.graphicsDevice.height; app.graphicsDevice.scope.resolve('w_px').setValue(w); if (City.mats.wire) City.mats.wire.setParameter('w_px', w); } /* what a pixel covers a metre away: thin things are never thinner, city.js */
     { const dim = camMode === 2 ? .78 : 0; if (player.paint && player.dim !== dim) { player.paint.setParameter('lk_dim', player.dim = dim); Wreck.paint.setParameter('lk_dim', dim); } } // from the seat a hood full of bare sky looks like a hole in the car
     { const near = camMode === 2 ? .12 : .45; if (cam.camera.nearClip !== near) { cam.camera.nearClip = near; Ground.near(near); } } // depth is spent close to the lens: starting at 12 cm outside the car as well, windows and signs far down the street flickered against their walls
     if (camMode === 2) { const v = Cabin.view(dt, car, wide, reduce); cp.set(v.p[0], v.p[1], v.p[2]); player.children[0].getWorldTransform().transformPoint(cp, cp); cam.setPosition(cp); qa.setFromEulerAngles((v.pitch + orb.p) * R2D, (v.yaw + orb.y) * R2D, (v.roll || 0) * R2D); cam.setRotation(EU.copy(player.getRotation()).mul(qa)); cam.camera.fov = v.fov; return; }
@@ -407,10 +407,10 @@
   // not help, the processor is the brake: the pixels are given back and the steps that save its work come first. The last two steps are only for less than
   // 20. If all runs at full speed for 15 seconds, the slow spell was not the phone's fault: one step of pixels returns, twice a visit at most.
   // A phone that has shown 60 and then stays between 27 and 52 for four seconds has grown warm: an eighth fewer pixels each way, twice at most and never below
-  // It begins with two points of the screen to one of the page (small screens) and climbs from there to all the screen has, in two steps, as long as it keeps up; a step that costs
-  // frames is taken back at once and not tried again for three days.
+  // On a phone with three points of the screen to one of the page it begins with 2.5 and goes to all three some ten seconds later, as long as it keeps up; a step that costs
+  // frames is taken back at once and, once tried in earnest, not again for three days. Two points are the least it begins with. node tests/pace.js plays it through.
   // 1.5 per point, which the eye hardly finds. If that does not help (the battery saver holds it at 30), they come back and the next try waits four times as long.
-  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, up: 0, top_: 9, left: [['px', .75], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
+  const pace = { far: 0, last: 0, sum: 0, n: 0, top: [0, 0, 0], rest: 2, bad: 0, was: 0, back: 0, cpu: 0, good: 0, ups: 0, full: 9, quick: 0, slow: 0, soft: 0, ease: 0, from: 0, wait: 0, span: 30, up: 0, held: 0, first: 0, top_: 9, left: [['px', .75], ['px', .75], ['light'], ['far'], ['px', .85], ['px', .8]] };
   function recall() { // what this phone needed the last three days it is given from the start (2: the mirror image is no longer among it, it costs less than any step here and stuttered)
     try { const [t, left, px, sh, far, top] = JSON.parse(store.get('soma-pace3')); if (Date.now() - t > 2.6e8 || !(px >= .7)) return; pace.left = left; pace.px = px; pace.far = far; pace.top_ = top || 9; if (sh < 45) { sun.light.shadowDistance = sh; sun.light.shadowResolution = 1024; } calm(); } catch { }
   }
@@ -419,13 +419,31 @@
     const p = pace, now = performance.now(), ms = now - p.last; p.last = now; if (document.hidden || ms > 1000) { p.sum = p.n = 0; p.top.fill(0); p.rest = 1; return; } if (p.rest > 0) { p.rest -= ms / 1000; return; }
     p.sum += ms; p.n++; const T = p.top; if (ms > T[0]) { T[2] = T[1]; T[1] = T[0]; T[0] = ms; } else if (ms > T[1]) { T[2] = T[1]; T[1] = ms; } else if (ms > T[2]) T[2] = ms; if (p.sum < 1000 || p.n < 5) return;
     const mean = (p.sum - T[0] - T[1] - T[2]) / (p.n - 3); p.sum = p.n = 0; T.fill(0); const g = app.graphicsDevice, keep = () => store.set('soma-pace3', JSON.stringify([Date.now(), p.left, g.maxPixelRatio, p.sd || sun.light.shadowDistance, p.far, p.top_])), px = s => s[0] === 'px';
-    if (p.up) { const [b, n] = p.up; if (mean > 18.4) { g.maxPixelRatio = b; p.top_ = b; p.up = 0; p.rest = .7; p.good = 0; keep(); return; } p.up = n > 4 ? 0 : [b, n + 1]; if (!p.up) { p.full = Math.max(p.full, g.maxPixelRatio); keep(); } return; } // was that step up too much? Five seconds tell
+    if (p.up) { // was that step up too much? One bad second tells, three good ones let it stand
+      const [b, n, first] = p.up;
+      if (mean > 18.4) {
+        p.held = [g.maxPixelRatio, mean];
+        g.maxPixelRatio = b;
+        if (!first) p.top_ = b; // the first seconds of a drive are no fair trial: it may be tried once more
+        p.up = 0; p.rest = .7; p.good = 0;
+        keep();
+        return;
+      }
+      p.up = n > 1 ? 0 : [b, n + 1, first];
+      if (!p.up) { p.full = Math.max(p.full, g.maxPixelRatio); keep(); }
+      return;
+    }
+    if (p.held) { // fewer pixels brought nothing: the screen itself is held at 30 to save the battery, and then the sharp picture costs no smoothness
+      const [r, before] = p.held;
+      p.held = 0;
+      if (mean > 18.5 && mean < 37 && mean > before * .9) { g.maxPixelRatio = r; p.rest = .7; p.good = 0; keep(); return; }
+    }
     if (p.back) { const b = p.back; p.back = 0; if (mean > 37 && mean > p.was * .88) { g.maxPixelRatio = b; p.cpu = 1; p.left = [...p.left.filter(s => !px(s)), ['px', .75], ...p.left.filter(px)]; p.bad = 1; p.rest = .3; keep(); return; } }
     if (mean < 18.2) p.quick = 1; if (p.wait > 0) p.wait--; p.good = mean < 17.8 ? p.good + 1 : 0;
     if (p.from) { const b = p.from; p.from = 0; if (mean > 18.5 && mean > p.was * .9) { g.maxPixelRatio = b; p.soft--; p.wait = p.span; p.span *= 4; p.rest = .7; return; } }
     if (p.soft && p.good > 89 && !p.ease) { p.ease++; p.soft--; p.good = 0; p.rest = .7; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .875); return; }
     { const r = Math.min(g.maxPixelRatio, devicePixelRatio || 1), k = r * .875; p.slow = p.quick && mean > 19 && mean <= 37 ? p.slow + 1 : 0; if (p.slow > 3 && !p.wait && p.soft < 2 && k >= 1.5) { p.from = r; p.was = mean; p.soft++; p.slow = p.bad = 0; p.rest = .7; g.maxPixelRatio = k; return; } }
-    { const r = g.maxPixelRatio, all = Math.min(p.all, p.top_, devicePixelRatio || 1); if (!p.soft && !p.ups && p.left.length === 6 && p.good > 7 && r < all - .05) { p.up = [r, 0]; p.good = 0; p.rest = .5; g.maxPixelRatio = Math.min(all, r * 1.25); return; } }
+    { const r = g.maxPixelRatio, all = Math.min(p.all, p.top_, devicePixelRatio || 1); if (!p.soft && !p.ups && p.left.length === 6 && p.good > (p.top_ < 9 || g.maxPixelRatio < p.first ? 7 : 2) && r < all - .05) { p.up = [r, 0]; p.good = 0; p.rest = .5; g.maxPixelRatio = Math.min(all, r * 1.25); return; } }
     if (!p.soft && p.good > 14 && p.ups < 2 && g.maxPixelRatio < Math.min(p.full, devicePixelRatio || 1) - .01) { p.ups++; p.good = 0; g.maxPixelRatio = Math.min(p.full, g.maxPixelRatio / .75); p.left.unshift(['px', .75]); keep(); return; }
     p.bad = mean > 50 ? 2 : mean > 37 ? p.bad + 1 : 0; if (p.bad < 2 || !p.left.length || ((p.left.length < 3 || p.cpu && px(p.left[0])) && mean <= 50)) return;
     const [kind, k] = p.left.shift(), r = Math.min(g.maxPixelRatio, devicePixelRatio || 1); p.was = mean; p.bad = 0; p.rest = .7;
@@ -559,7 +577,7 @@
       try { const [t, x, z, yaw] = JSON.parse(sessionStorage.getItem('soma.place')); if (!test && Date.now() - t < 18e5 && [x, z, yaw].every(Number.isFinite)) car.reset(x, z, yaw); } catch { } /* where the car stood when the phone closed the page, see index.html */ window.PLACE = () => state === 'drive' && [car.p[0], car.p[2], car.yaw];
       P.x = car.p[0]; P.z = car.p[2]; P.yaw = car.yaw; Sim.placeAll(P);
       controls(); Nav.init({ car: () => P, names, MS, Sim, offices: window.TECH, hold, toast, play: n => Sound.play(n) }); City.kit = null; City.release(app, test); await pause(); /* before the shaders are made, which needs the most room */ stage('warming up'); const inside = inner.stands && await Promise.race([inner.stands, new Promise(r => setTimeout(r, inner.ms))]); if (inside) Cabin.warm(true); await warm(); if (inside) Cabin.warm(false); Shaders.done(); { const load = Cabin.load; Cabin.load = () => load().then(v => { order(); return v; }); } order(); state = 'menu'; frame(1 / 60); await pause(); app.on('update', frame); app.on('frameend', () => Gauge.frame(performance.now() - began)); PROGRESS(1); $('msg').textContent = 'Ready'; document.body.className = 'menu'; setTimeout(Wreck.settle, 250); /* the worker gets the car while the start screen is up, so that the first crash finds everything ready */
-      window.SOMA = { get parked() { return parked; }, rig, app, car, P, Sim, City, cam, start, frame, input, groups, set mode(v) { look(v); }, tp(x, z, y) { car.reset(x, z, y); snap = true; tick++; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; if (!test) recall(); pace.all = small ? 3 : 2; pace.full = Math.max(ratio, Math.min(pace.px || 0, pace.all)); app.graphicsDevice.maxPixelRatio = pace.px ? Math.min(pace.px, pace.all, devicePixelRatio || 1) : ratio; app.resizeCanvas(); app.autoRender = !test; if (!test && matchMedia('(pointer:coarse)').matches) steady(); Gauge.init($('street'), measures);
+      window.SOMA = { get parked() { return parked; }, rig, app, car, P, Sim, City, cam, start, frame, input, groups, set mode(v) { look(v); }, tp(x, z, y) { car.reset(x, z, y); snap = true; tick++; P.x = x; P.z = z; P.yaw = y; Sim.placeAll(P); } }; if (!test) recall(); pace.all = small ? 3 : 2; pace.full = Math.max(ratio, Math.min(pace.px || 0, pace.all)); app.graphicsDevice.maxPixelRatio = pace.px ? Math.min(pace.px, pace.all, devicePixelRatio || 1) : ratio; if (!pace.px && small && devicePixelRatio > 2.4 && !test) { app.graphicsDevice.maxPixelRatio = pace.first = 2.5; pace.up = [ratio, 0, true]; pace.rest = 1; } /* a first visit begins with a step up on trial */  app.resizeCanvas(); app.autoRender = !test; if (!test && matchMedia('(pointer:coarse)').matches) steady(); Gauge.init($('street'), measures);
       window.READY = 1; stage('first picture'); requestAnimationFrame(() => requestAnimationFrame(() => { stage('done'); }));
       if (!test) { let n = 0; const go = () => { if (state !== 'menu') return; if (!document.hidden && $('sheet').hidden && ++n > 8) start(); else requestAnimationFrame(go); }; go(); } // straight into driving, once a few real pictures are drawn behind the still one; waits while the credits are open
     } catch (e) { fail(e); window.READY = 'fail ' + (e.stack || e); }
