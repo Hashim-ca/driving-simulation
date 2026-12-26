@@ -440,7 +440,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const WIND = `
     uniform vec4 pl_wind; uniform vec3 pl_cam; uniform vec4 pl_lod; varying vec4 vPl; varying float vDust;
     float plHoles(vec3 p, vec2 o, float bare) { // how much of a spray in the middle of p is there
-      vec3 h = p * vec3(1.25, 1.55, 1.25) + o.xyx * vec3(0.71, 0.53, 0.37); float n = 0.5 + 0.25 * (sin(h.x + 1.7 * sin(h.z * 0.8)) + sin(h.y + 1.9 * sin(h.x * 0.7 + h.z * 0.6))) + dot(p.xz, vec2(sin(o.x * 3.1), cos(o.y * 2.7))) * 0.07;
+      vec3 h = p * vec3(1.25, 1.55, 1.25) + o.xyx * vec3(0.71, 0.53, 0.37); float n = 0.5 + 0.10 * (sin(h.x + 1.7 * sin(h.z * 0.8)) + sin(h.y + 1.9 * sin(h.x * 0.7 + h.z * 0.6))) + 0.18 * (sin(h.x * 3.3 + 2.1 * sin(h.z * 2.6)) + sin(h.y * 3.1 + 2.3 * sin(h.x * 2.2 + h.z * 2.9))) + dot(p.xz, vec2(sin(o.x * 3.1), cos(o.y * 2.7))) * 0.06; // many small gaps, few large
       float k = bare > 0.0 ? smoothstep(bare - 0.03, bare + 0.05, n) : 1.0; return k * step(0.25, k);
     }
     vec2 plLean(vec2 o, float y) { return vec2(sin(o.x * 1.9 + o.y), cos(o.y * 2.3 - o.x)) * 0.0042 * y * y; }
@@ -537,7 +537,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
       vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.12, 1.10, 0.66); /* the leaf's own colour, deeper and a little warmer; more than this and a crown against the sun glows like neon */
       if (plLeaf > 0.5) sun *= (0.78 + 1.40 * smoothstep(0.20, 0.50, plTap.r)) * (1.0 + 0.9 * plThin * smoothstep(0.20, 0.50, plTap.r)); // one blade takes the sun full, its neighbour hardly
-      float flat_ = smoothstep(0.36, 0.60, plTap.r) * (1.0 - 1.4 * vDust), nh = max(dot(dNormalW, normalize(dViewDirW - dLightDirNormW)), 0.0), glint = plLeaf * (0.010 + 0.20 * flat_) * nh * nh * nh, sky = plLeaf * (0.008 + 0.05 * flat_);
+      float flat_ = smoothstep(0.36, 0.60, plTap.r) * (1.0 - 1.4 * vDust) * smoothstep(0.75, 1.10, albedo.g / (albedo.r + 0.001)) /* dry leaves are dull */, nh = max(dot(dNormalW, normalize(dViewDirW - dLightDirNormW)), 0.0), glint = plLeaf * (0.010 + 0.20 * flat_) * nh * nh * nh, sky = plLeaf * (0.008 + 0.05 * flat_);
       return albedo * (plShade + sun * mix(vec3(1.0), own, plThin * 0.8)) + sun * glint + plShade * vec3(0.92, 1.0, 1.12) * sky;
     }`;
   const OPACITY = (fade) => `
@@ -723,7 +723,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   Plants.lit = chunks => {
     const probe = Light.DECL.includes('cityCrown('), AMB = Light.MAP + Light.DECL + `
       void addAmbient(vec3 worldNormal) {
-        ltC = skyCity(vPositionW, dVertexNormalW); vec3 a; if (plLeaf > 0.5) { a = ${probe ? 'cityCrown(vPositionW, worldNormal) * 1.25' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.75, 1.55, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
+        ltC = skyCity(vPositionW, dVertexNormalW); vec3 a; if (plLeaf > 0.5) { a = ${probe ? 'cityCrown(vPositionW, worldNormal) * 1.25' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
         dDiffuseLight += processEnvironment(a); plShade = dDiffuseLight;
       }`, seep = SEEP(Light.MAP);
     for (const m of new Set(S.all.map(g => g.mi.material))) { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('ambientPS', AMB); c.set('shadowPCF5PS', seep); m.update(); }
