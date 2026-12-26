@@ -48,7 +48,7 @@ const City = {};
     }
     plain() { if (this.k !== 1) return; const n = this.n, m = new Col(Int8Array, n.a.length), a = m.a, b = n.a; for (let i = 0; i < n.length; i++) a[i] = Math.round(b[i] * 127); m.length = n.length; n.free(); this.n = m; this.k = 127; }
   }
-  const BARE = /^(plain|fine|two|cloth|leaf|text2glass|wire)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
+  const BARE = /^(plain|fine|two|cloth|leaf|text2glass|wire|rails)$/; const bufs = new Map(); let cutting = true; // until the shops have cut their openings into the walls
   let now = null, nowM, nowI, nowJ; const buf = (mat, x, z) => {
     const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; // mostly the same as the last time
     const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new Buf(cutting && /^(f_|groundb?$)/.test(mat), BARE.test(mat))); nowM = mat; nowI = i; nowJ = j; return now = b;

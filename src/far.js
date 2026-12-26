@@ -1,7 +1,7 @@
-// Everything that stands beyond the streets one can drive: the towers of Rincon Hill, downtown and Mission Rock, the hills behind the city, and the few low clouds.
+// Everything that stands beyond the streets one can drive: the towers of Rincon Hill, downtown and Mission Rock, the hills behind the city, and the picture of the high cloud.
 //
 //   Far.towers(app)      the mesh of the towers and hills, for the one material 'farTower'
-//   Far.clouds(app)      the low clouds: one mesh of upright pictures; Far.pictures(app, set) loads what they and the high cloud show
+//   Far.cirrus(app, set) loads the picture of the high cloud
 //   Far.VS, Far.FS       the towers' shader; Far.fronts(app) makes the picture of the fronts it reads
 //
 // A tower 300 m to 2 km away is 10 to 300 pixels high. What makes it real there is not more edges but: floors and bays of the right size, fading into their mean before they can shimmer
@@ -138,7 +138,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
           fill(2, a, a + 15, y, y + 6, .56 + .06 * rnd()); // the strip before the floor: glass too, but nothing behind it
           pane(2, a, a + 15, y + 7, y + 32, .22);
         }
-        fill(3, x + 10, x + 32, y, y + 7, .44); // between the piers even the parapets are dark, so the eye sees upright strips
+        fill(3, x + 10, x + 32, y, y + 7, .56 + .08 * rnd()); // between the piers even the parapets are dark, so the eye sees upright strips
         pane(3, x + 10, x + 21, y + 7, y + 31, .30);
         pane(3, x + 22, x + 32, y + 7, y + 31, .30);
       }
@@ -165,11 +165,11 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     azure: ['sheet', 3.0, 3.6, [.10, .15, .20], [.04, .11, .20], .32],
     silver: ['sheet', 3.2, 4.0, [.28, .30, .30], [.06, .09, .10], .20],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
-    rincon: ['piers', 4.6, 3.1, [.37, .37, .355], [.06, .11, .13], .17],
-    sail: ['piers', 2.7, 4.5, [.40, .41, .41], [.07, .09, .11], .20],
+    rincon: ['piers', 4.6, 3.1, [.30, .30, .285], [.05, .09, .105], .13],
+    sail: ['piers', 2.7, 4.5, [.33, .34, .34], [.07, .09, .11], .20],
     plant: ['none', 8, 8, [.21, .21, .205], [0, 0, 0], 0],
     crown: ['none', 8, 8, [.42, .43, .43], [0, 0, 0], 0],
-    white: ['none', 8, 8, [.45, .45, .43], [0, 0, 0], 0],
+    white: ['none', 8, 8, [.35, .35, .335], [0, 0, 0], 0],
     quartz: ['bands', 4.2, 3.9, [.56, .55, .52], [.10, .12, .13], .08],
     canyon: ['bands', 5.0, 3.6, [.27, .15, .115], [.08, .10, .11], .12],
     sand: ['holes', 3.6, 3.9, [.40, .33, .25], [.08, .10, .11], .10],
@@ -575,73 +575,23 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     return mesh;
   };
 
-  // ---------- the low clouds: small fair-weather cumulus with their bases at 900 m, in loose groups, most of them where the land beyond the bay warms. Each is one picture (media/clouds.jpg, made by
-  // scripts/sky/clouds.py) that stands at its true place and drifts with the wind, so near ones move faster than far ones. x, z, width, height, how ragged. GUESS: all of it
-  const PLACES = [[20500, -11800, 1900, 420, 0.65], [20200, -4800, 2600, 560, 0.55], [26500, -4100, 2100, 420, 0.85], [27800, -900, 2800, 640, 0.55],
-    [16900, 5500, 1700, 370, 0.75], [22200, 10900, 2400, 550, 0.65], [20100, 8200, 2900, 680, 0.55], [22600, 15900, 2000, 420, 0.85],
-    [12100, 21200, 2200, 480, 0.65], [1600, 22000, 1900, 420, 0.75], [12200, -23400, 2400, 520, 0.65], [5700, -27600, 2700, 560, 0.65],
-    [-6700, -18500, 1500, 300, 0.95], [15500, -3000, 1100, 240, 1], [16200, -7200, 1000, 210, 1], [-14000, 12000, 2100, 360, 0.95]];
-  Far.clouds = app => {
-    const P = [];
-    const U = [];
-    const I = [];
-    PLACES.map((p, i) => [i, ...p]).sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2])).forEach(([i, x, z, w], k) => {
-      for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-        P.push(x, z, w * 1.12);
-        U.push(a, b, i % 4, Math.floor(i / 4));
-      }
-      I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
-    });
-    const mesh = new pc.Mesh(app.graphicsDevice);
-    mesh.setPositions(P);
-    mesh.setVertexStream(pc.SEMANTIC_TEXCOORD0, U, 4);
-    mesh.setIndices(new Uint16Array(I));
-    mesh.update();
-    return mesh;
-  };
-  // The two pictures of cloud come by themselves; until then, and if they do not come at all, the sky is clear
-  Far.pictures = (app, set) => {
-    const load = async (url, uniform, format, address) => {
-      const im = new Image();
-      im.src = url;
-      await im.decode();
-      const t = new pc.Texture(app.graphicsDevice, {
-        name: uniform, width: im.width, height: im.height, format, mipmaps: true, anisotropy: address === pc.ADDRESS_REPEAT ? 4 : 1,
-        addressU: address, addressV: address, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
-      });
-      t.setSource(im);
-      set(uniform, t);
-    };
+  // The high cloud comes by itself (media/cirrus.jpg, made by scripts/sky/cirrus.py); until then, and if it does not come at all, the sky is clear
+  Far.cirrus = (app, set) => {
     const none = new pc.Texture(app.graphicsDevice, { name: 'no cloud', width: 1, height: 1, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, levels: [new Uint8Array([0, 0, 0, 255])] });
     set('sky_cloud', none);
-    set('far_clouds', none);
-    Far.here = Promise.all([
-      load('media/cirrus.jpg', 'sky_cloud', pc.PIXELFORMAT_R8, pc.ADDRESS_REPEAT),
-      load('media/clouds.jpg', 'far_clouds', pc.PIXELFORMAT_RGBA8, pc.ADDRESS_CLAMP_TO_EDGE),
-    ]).catch(e => console.warn('no clouds', e && e.message || ''));
+    const load = async () => {
+      const im = new Image();
+      im.src = 'media/cirrus.jpg';
+      await im.decode();
+      const t = new pc.Texture(app.graphicsDevice, {
+        name: 'cirrus', width: im.width, height: im.height, format: pc.PIXELFORMAT_R8, mipmaps: true, anisotropy: 4,
+        addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
+      });
+      t.setSource(im);
+      set('sky_cloud', t);
+    };
+    Far.here = load().catch(e => console.warn('no high cloud', e && e.message || ''));
   };
-  Far.CLOUDVS = `
-    attribute vec3 aPlace; attribute vec4 aCorner; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec2 far_drift;
-    varying vec2 vUv; varying vec3 vD; varying float vA;
-    void main(void) {
-      vec2 p = mod(aPlace.xy + far_drift + 38000.0, 76000.0) - 38000.0 - view_position.xz; float l = length(p), w = aPlace.z; vec2 d = p / l;
-      vD = vec3(p.x - d.y * aCorner.x * w * 0.5, 900.0 - w * 0.035 + aCorner.y * w * 0.5 - view_position.y, p.y + d.x * aCorner.x * w * 0.5);
-      vA = smoothstep(5000.0, 8000.0, l) * (1.0 - smoothstep(30000.0, 37000.0, l));
-      vUv = (aCorner.zw + vec2(aCorner.x * 0.5 + 0.5, 1.0 - aCorner.y)) / 4.0;
-      gl_Position = matrix_viewProjection * vec4(vD + view_position, 1.0); gl_Position.z = gl_Position.w * 0.999998;
-    }`;
-  Far.CLOUDFS = (haze, grain) => `
-    #include "gammaPS"
-    #include "tonemappingPS"
-    ${haze}
-    ${grain}
-    varying vec2 vUv; varying vec3 vD; varying float vA; uniform vec3 sky_sunRGB; uniform vec3 sky_amb; uniform sampler2D far_clouds;
-    void main(void) {
-      vec3 t = texture2D(far_clouds, vUv).rgb; float a = smoothstep(0.03, 0.98, t.b) * vA; if (a < 0.004) discard;
-      vec3 c = sky_sunRGB * t.r * t.r * t.r * 1.32 + sky_amb * t.g * t.g * 0.62;
-      c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.15)); // most of the haze lies lower than the clouds
-      gl_FragColor = vec4(gammaCorrectOutput(toneMap(skyKnee(c))) + grain(), a);
-    }`;
 
   // Depth: real up to 60 % of the far plane, then squeezed as in water.js, so towers, bridge and shore hide each other rightly
   Far.VS = `

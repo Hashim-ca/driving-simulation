@@ -223,8 +223,8 @@ class Skin:
         H = s.H; h = np.zeros(len(P)); back = ss(.1, .75, -(N @ H.n)); s.N, s.W = N, W
         for i in range(2, 6):
             b = CH[i][0]; k = H.J[b]; r = P - k; r = r - np.outer(r @ H.n, H.n); a = r @ H.d[b]; l = r @ H.k; h += (.0023, .0027, .0022, .0019)[i - 2] * np.exp(-((a - .001) / .0095) ** 2 - (l / .0070) ** 2) * back           # heads of the long bones
-            o = H.m * .016 + H.k * (.004 - .003 * (i - 2)); ab = k - o; t = np.clip((P - o) @ ab / (ab @ ab), 0, 1); q = P - o - t[:, None] * ab; q = q - np.outer(q @ H.n, H.n); h += .0013 * np.exp(-(np.linalg.norm(q, axis=1) / .0030) ** 2) * ss(.10, .6, t) * ss(1.02, .86, t) * back          # sinews
-            if i < 5: g = (k + H.J[CH[i + 1][0]]) / 2 - H.m * .004; r = P - g; r = r - np.outer(r @ H.n, H.n); h -= .0015 * np.exp(-((r @ H.m) / .014) ** 2 - ((r @ H.k) / .0050) ** 2) * back          # hollows between them
+            o = H.m * .016 + H.k * (.004 - .003 * (i - 2)); ab = k - o; t = np.clip((P - o) @ ab / (ab @ ab), 0, 1); q = P - o - t[:, None] * ab; q = q - np.outer(q @ H.n, H.n); h += .0019 * np.exp(-(np.linalg.norm(q, axis=1) / .0030) ** 2) * ss(.10, .6, t) * ss(1.02, .86, t) * back          # sinews
+            if i < 5: g = (k + H.J[CH[i + 1][0]]) / 2 - H.m * .004; r = P - g; r = r - np.outer(r @ H.n, H.n); h -= .0021 * np.exp(-((r @ H.m) / .014) ** 2 - ((r @ H.k) / .0050) ** 2) * back          # hollows between them
             x, y, z = s.loc(P, CH[i][1]); h += .0009 * np.exp(-(x / .0075) ** 2 - (y / .0060) ** 2) * ss(0, .006, z)
             x, y, z = s.loc(P, CH[i][2]); h += .0004 * np.exp(-(x / .0050) ** 2 - (y / .0055) ** 2) * ss(0, .005, z)
         x, y, z = s.loc(P, CH[1][1]); on = W[:, 1:4].sum(1) > .3; h += (.0016 * np.exp(-(x / .010) ** 2 - (y / .010) ** 2) * ss(0, .008, z) - .0008 * np.exp(-((x - .017) / .009) ** 2)) * on; x, y, z = s.loc(P, CH[1][2]); h += .0010 * np.exp(-(x / .0075) ** 2 - (np.abs(y) / .012) ** 4) * on * ss(-.006, .002, z) - .0004 * np.exp(-((x - .008) / .005) ** 2) * on * ss(.004, -.002, np.abs(y) - .006)
@@ -237,7 +237,7 @@ class Skin:
         h += on * (.0034 * np.exp(-((d - .010) / .0095) ** 2) * fw(128, 21) + .0012 * np.exp(-((d - .002) / .010) ** 2) * fw(2, 24)                                                          # ends of the two forearm bones
             + .0032 * l(.075, .150, .215, .262) * fw(34 - 60 * (d - .15), 24) - .0016 * l(.080, .150, .200, .250) * fw(70, 11) + .0016 * l(.05, .12, .20, .25) * fw(102, 17) - .0013 * l(.045, .10, .20, .245) * fw(136, 9) - .0015 * l(.03, .09, .20, .25) * fw(172, 10)          # muscles of the forearm and the furrows between them
             + .0010 * l(-.012, .004, .035, .095) * (fw(-78, 7) + .8 * fw(-55, 7)) + .0006 * l(-.01, .01, .03, .08) * (fw(72, 8) + fw(100, 8)))          # sinews at the wrist
-        h += .00065 * s.veins(P)
+        h += .00095 * s.veins(P)
         for i in CH:
             on = W[:, 1 + FING.index(CH[i][2])] > .5; u, v, k = s.nail(P, i); x, y, z = s.loc(P, CH[i][2]); m = ss(-.05, .35, k) * on * (z > 0); h -= m * (.0004 + .0006 * (1 - np.minimum(v * v, 1)))
         return h
@@ -246,7 +246,7 @@ class Skin:
         H = s.H; s.N, s.W = N, W; n = len(P); h, li, re, na = np.zeros(n), np.ones(n), np.zeros(n), np.zeros(n); wob = noise3(P, 420, 3) * .0005 + noise3(P, 150, 4) * .0004; j2 = noise3(P, 900, 5); back = -(N @ H.n)
         def lines(b, at, half, depth, dark, pal=False, bow=0., sig=.00042):         # creases across a joint, each a little crooked, fading to the sides
             nonlocal h, li, re; x, y, z = s.loc(P, b); on = W[:, [0, *(1 + FING.index(c) for c in CH[int(b[6])])]].sum(1) * (W[:, 1 + FING.index(b)] + (W[:, FING.index(b)] if b[-1] != '1' else W[:, 0]) > .5); side = ss(-.001, .003, -z if pal else z)
-            for q, (a, k) in enumerate(at): d = x + wob * (1 + (q % 3) * .5) - a - bow * (np.sign(a) if a else 0) * -(y / half) ** 2 * .0016; g = np.exp(-(d / (sig * (1 if q % 2 else 1.25))) ** 2) * ss(half * (1.05 - .1 * (q % 3)), half * .45, np.abs(y + .0008 * ((q * 37) % 5 - 2))) * side * on * k * (.75 + .35 * j2); h -= depth * 1.35 * g; li *= 1 - dark * 1.1 * g; re += .35 * g
+            for q, (a, k) in enumerate(at): d = x + wob * (1 + (q % 3) * .5) - a - bow * (np.sign(a) if a else 0) * -(y / half) ** 2 * .0016; g = np.exp(-(d / (sig * (1 if q % 2 else 1.25))) ** 2) * ss(half * (1.05 - .1 * (q % 3)), half * .45, np.abs(y + .0008 * ((q * 37) % 5 - 2))) * side * on * k * (.75 + .35 * j2); h -= depth * 1.6 * g; li *= 1 - dark * 1.45 * g; re += .45 * g
         for i in range(2, 6):
             sc = (0, 0, 1, 1.05, 1, .85)[i]; lines(CH[i][1], [(a * sc, k) for a, k in ((-.0066, .45), (-.0044, .75), (-.0024, .9), (-.0005, 1.), (.0014, .95), (.0034, .8), (.0056, .5))], .0092 * sc, .00020, .20, bow=1.); lines(CH[i][2], [(a * sc, k) for a, k in ((-.0030, .5), (-.0013, .9), (.0004, 1), (.0022, .6))], .0074 * sc, .00015, .17, bow=.6)
             lines(CH[i][1], [(-.0014, 1), (.0012, .8)], .0104 * sc, .00030, .24, True, sig=.0006); lines(CH[i][2], [(0, 1)], .0090 * sc, .00028, .22, True, sig=.0006); lines(CH[i][0], [(.022 * sc, .9), (.025 * sc, .6)], .0115 * sc, .00032, .22, True, sig=.0006)
@@ -256,7 +256,7 @@ class Skin:
         d, f, r = s.arm(P); noF = W[:, 1:16].sum(1) < .25; bk = ss(20, 62, f) * ss(160, 120, f)
         for q, (a, k) in enumerate(((-.0165, .45), (-.0128, .8), (-.0092, 1.), (-.0060, .7), (-.0030, .9), (.0004, .55), (.0040, .3))): x = d + wob * 2.2 - a - .004 * ((f - 90) / 60) ** 2 * (1 if q % 2 else .5) - .0012 * np.sin(f / 23 + q * 2.1); g = np.exp(-(x / (.00055 + .0002 * (q % 2))) ** 2) * bk * noF * k * (.55 + .5 * noise3(P, 130, 30 + q)); h -= .00036 * np.maximum(g, 0); li *= 1 - .10 * np.maximum(g, 0); re += .25 * np.maximum(g, 0)
         for a, k in ((-.002, 1.), (.006, .7)): g = np.exp(-((d + wob * 2 - a) / .0007) ** 2) * ss(-8, -35, f) * ss(-172, -150, f) * noF * k; h -= .00036 * g; li *= 1 - .16 * g; re += .3 * g
-        v = s.veins(P); h += .00034 * v; li *= 1 - .040 * v; re -= .70 * v
+        v = s.veins(P); h += .00045 * v; li *= 1 - .070 * v; re -= .85 * v
         # fields between fine lines, longer across the arm than along; larger where the skin is loose
         dor = ss(-.3, .3, back) * (W[:, 1:16].sum(1) < .5) + ss(-150, -120, f) * ss(-10, 20, f) * (d > .01); c = cells3(P @ np.stack([H.k * .8, H.n * .8, H.m * 1.25]).T, 620, 2); h += .000040 * c * (.35 + .65 * np.clip(dor, 0, 1)); li *= .975 + .035 * c
         # colour: no two spots alike, a few freckles, one mole
@@ -267,7 +267,7 @@ class Skin:
         # hair of the forearm, only a hint: thin streaks that lie towards the little finger's side, none inside and at the wrist
         x = f * np.pi / 180 * .036; al, ac = d * .82 + x * .57, -d * .57 + x * .82; den = ss(.012, .055, d) * ss(-15, 40, f) * ss(215, 150, np.where(f < -100, f + 360, f)) * ss(.02, .10, W[:, FORE] + W[:, UPPER]); den = np.maximum(den, .45 * ss(.25, .75, back) * noF * ss(-.080, -.045, d)); q = np.zeros(n)
         for sd, fr in ((1, 1050), (2, 830), (3, 940)): b = al + .003 * noise3(np.stack([al, ac, d * 0], 1), 90, 40 + sd); g = noise3(np.stack([ac * fr + 3 * noise3(np.stack([al, ac, d * 0], 1), 110, 50 + sd), b * 105, d * 0 + sd * 9.1], 1), 1, 60 + sd); q = np.maximum(q, ss(.46, .80, g))
-        li *= 1 - .27 * q * den; h += .000035 * q * den
+        li *= 1 - .36 * q * den; h += .000035 * q * den
         for i in CH:
             on = (W[:, 1 + FING.index(CH[i][2])] > .5); x, y, z = s.loc(P, CH[i][2]); u, v, k = s.nail(P, i); on = on & (z > -.002); m = ss(-.02, .06, k) * on; rim = np.exp(-((k + .10) / .13) ** 2) * on * (u < 1.0) * (1 - m); na = np.maximum(na, m)
             h += rim * .00036 - m * .00020 * ss(.22, 0., k); lun = np.exp(-(((u - .04) / .17) ** 2 + (v / .52) ** 2)) * m; free = ss(.885, .925, u + .045 * v * v) * m; li = li * (1 - .30 * np.exp(-((k - .015) / .075) ** 2) * on * (u < .97)) * (1 + .10 * lun + .30 * free + .12 * m); re = re * (1 - m) + m * (.42 - .30 * lun - .75 * free + .15 * ss(.8, .88, u) * (1 - free)); re += .35 * rim
@@ -278,7 +278,7 @@ class Skin:
         H = s.H; J = H.J; red = np.zeros(len(P)); near = lambda c, r: np.exp(-(np.linalg.norm(P - c, axis=1) / r) ** 2); d, f, r = s.arm(P)
         for i in range(1, 6): b = CH[i]; red += (.50 if i > 1 else .42) * near(J[b[1]] - H.pal[b[1]] * .008, .0095) + (.36 if i > 1 else .42) * near(J[b[2]] - H.pal[b[2]] * .007, .0080) + .50 * ss(.45, 1.05, ((P - J[b[2]]) @ H.d[b[2]]) / H.len[b[2]]) * (W[:, 1 + FING.index(b[2])] > .5) + (.42 * near(J[b[0]] - H.n * .012, .0120) if i > 1 else 0)
         pal = ss(-.2, .6, N @ H.n) * ss(.10, -.02, d) + ss(-20, -70, f) * ss(-175, -140, f) * ss(-.02, .06, d); red += rnd(P, 45, 7) * .13 + rnd(P, 22, 8) * .10 + .06 + .12 * pal; out = ss(10, 60, f) * ss(.01, .07, d); red = np.clip(red - .10 * out, -.2, 1.)
-        c = SKIN[None] * (1 + rnd(P, 70, 1) * .035 + rnd(P, 18, 2) * .035)[:, None]; return c * (1 - red[:, None] * np.array([.04, .27, .29])) * (1 + pal[:, None] * np.array([.10, .08, .08])) * (1 - out[:, None] * np.array([.10, .13, .16]))
+        c = SKIN[None] * (1 + rnd(P, 70, 1) * .035 + rnd(P, 18, 2) * .035)[:, None]; return c * (1 - red[:, None] * np.array([.07, .40, .40])) * (1 + pal[:, None] * np.array([.10, .08, .08])) * (1 - out[:, None] * np.array([.10, .13, .16]))
 rnd = noise3; SKIN = np.array([.440, .262, .178])
 
 # ---------------------------------------------------------------- the mesh: subdivided, shaped, flattened out, thinned to what the game can afford
