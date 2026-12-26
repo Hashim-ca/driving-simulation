@@ -1,4 +1,4 @@
-// Sky, sun, haze and image-based light for 22 December, 14:30 PST, San Francisco. Everything here comes from one
+// Sky, sun, haze and image-based light for 22 December, 13:20 PST, San Francisco. Everything here comes from one
 // Rayleigh + Mie + ozone model, so the dome, the fog, the ambient light and the reflections always agree.
 //
 //   Sky.build(app, {small})  -> {sun, dome, sunDir (unit vector toward the sun), update(camPos, dt, P)}
@@ -11,8 +11,9 @@ const Sky = {}; window.Sky = Sky;
   const RAD = Math.PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
   // ---------- where the sun is
-  // Azimuth 214.5 deg, altitude 20.3 deg (+0.05 refraction). geo.py's axes: +x points to azimuth 45.19, +z to 135.19.
-  const ALT = 20.38 * RAD, AZ = 214.54, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
+  // 13:20: azimuth 198.4 deg, altitude 26.55 deg, refraction in it. geo.py's axes: +x points to azimuth 45.19, +z to 135.19. A house 12 m high throws 24 m of shade: 21 m
+  // across the numbered streets, 11 m across the named ones, so that nearly every street has a sunlit side. The baked light (scripts/light) and mirror.json belong to this direction
+  const ALT = 26.55 * RAD, AZ = 198.38, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
 
   // ---------- atmosphere (red, green, blue at 680, 550, 440 nm); clear winter air with a light haze
   const RG = 6371e3, RT = 6451e3, HR = 8000, HM = 1200, AOD = .07, G = .76, BR = [5.8e-6, 13.5e-6, 33.1e-6], BO = [.65e-6, 1.88e-6, .085e-6], BM = [680, 550, 440].map(l => AOD * Math.pow(l / 550, -1.2) / HM);
