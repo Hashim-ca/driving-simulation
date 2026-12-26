@@ -232,7 +232,7 @@ const Cabin = {}; window.Cabin = Cabin;
         float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0)) - 0.005;
         if (glare > 0.0) {
           vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
-          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0)).a, swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
+          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0), 2.5).a, /* blurred: single grains twinkled in the sky like snow */ swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
           c += cb_sunC * glare * swept * (0.45 + film * film * 1.1) * 0.017;
         }
       }
@@ -421,8 +421,8 @@ const Cabin = {}; window.Cabin = Cabin;
         // tell a little before the car turns. In a slide they stay on the way the car really goes. A spring that never swings past, and no quicker than a head
         const lead = clamp(sp * Math.tan(car.steer) / 2.45, -1.6, 1.6), w = car.o[1] + (lead - car.o[1]) * .7 * (1 - Math.min(1, car.play * 2)), goal = clamp((w * .39 - car.angle / 57.3) * clamp((sp - 1) / 3, 0, 1), -.42, .42), n = Math.ceil(dt * 120 - .01), q = dt / n; for (let i = 0; i < n; i++) { hd.vyaw = clamp(hd.vyaw + ((goal - hd.yaw) * 36 - 12 * hd.vyaw) * q, -.6, .6); hd.yaw += hd.vyaw * q; } } }
     // in a knock the head goes on against the belt: centimetres and a few degrees, then back past the middle once. It swings about the hips, so forwards it also sinks a little
-    if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.06, .165), si = clamp(belt.right, -.09, .09);
-    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.08, .165), si = clamp(belt.right, -.09, .09);
+    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt + belt.quakeR, yaw: hd.yaw + belt.turn - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + belt.quake + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens

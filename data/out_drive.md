@@ -62,6 +62,9 @@ Asphalt: noise with waves from 8 m to half a metre, each half as long one lower 
 - `car.heave` and `car.tremor` are worked out in the car's own steps, so that a phone at 30 pictures a second sees the same road as one at 60.
 - With "reduce motion" the eyes take out nine tenths, and the camera behind neither falls back nor leans.
 
+## The driver's head in a crash (26 December 2026)
+Asked for by an examiner; what is "real" here is his trade knowledge, not a source we could open. Besides nodding into the belt the view now shivers after a blow (12.5 times a second, 1.3 degrees at 25 mph into a wall, gone after .3 s; nothing at a parking bump), keeps back a part of the turn when the car is struck at a corner, and comes forward out of the seat after being struck from behind, about three quarters as far as it was thrown back. Only from the seat: the camera behind is not in the crash. Off with "reduce motion".
+
 ## The last yard of a stop, and standing
 A light stop used to end with a jerk of .25 g, twice as hard as the braking just before it: the hold for standing came in at once. It now comes in over a quarter of a second at a crawl and holds on hills of 16 percent. A light foot presses the brake in over a tenth of a second, a full one is as quick as before (60 to 0 unchanged). While the engine idles the body shivers by a sixtieth of a degree in step with the crank.
 

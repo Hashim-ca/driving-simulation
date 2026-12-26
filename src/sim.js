@@ -613,7 +613,7 @@ const Sim = {};
     const au = AUTO[s.type], fresh = !s.bad, u = toss(); s.hurt = max(s.hurt, dv); s.pass = null; s.want = s.off; s.rev = 0; s.bad = 1; const H = s.hurt; if (!fresh && s.badT < 1) return; if (fresh) s.badT = 0;
     // a tap: a moment, on. A knock: hazard lights, the driver collects himself. A hard one: stands with the lights blinking until the player has gone. A driverless car stops at once and stands for long
     s.haz = au ? .25 : H < .5 ? 99 : .8 + u * 1.1; let stay = au ? 34 + u * 20 : H < .5 ? 2.2 + u * 2.4 : H < 1.6 ? 7 + u * 7 : 26 + u * 22; if (s.link.L === undefined) stay = min(stay, au ? 16 : 5 + u * 4); s.stay = s.badT + stay; // nobody blocks a crossing longer than he must
-    if (!fresh) return; const t = toss(); if (au) { if (t < .35) say(s, 'chirp', .5); } else if (H < .5) { if (t < .3) say(s, 'tap', .7 + u * .8); } else if (t < .55) say(s, H > 1.6 || u < .5 ? 'long' : 'two', .7 + u * 1.3);
+    if (!fresh) return; const t = toss(); if (au) { if (t < .35) say(s, 'chirp', .5); } else if (H < .5) { if (t < .12) say(s, 'tap', .7 + u * .8); } else if (t < .12) /* one honks before a crash, seldom after it */ say(s, H > 1.6 || u < .5 ? 'long' : 'two', .7 + u * 1.3);
   };
   // al ahead, la to its right, tw turning left: what that does to one in traffic
   function push_(s, al, la, tw) { const C = cos(s.yo), S = sin(s.yo); s.lv += la * C; s.ps -= la * S; s.lw = clamp(s.lw + tw, -3.6, 3.6); if (s.v > .5) { const v = s.v + al; s.v = max(0, v); if (v < 0) s.ps += v; } else { s.ps += al * C; s.lv += al * S; } }

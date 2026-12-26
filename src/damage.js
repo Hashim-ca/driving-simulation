@@ -9,6 +9,7 @@
 //                             sx, sz (the same as a vector: how the thing runs along the body), what (as in car.knocks), half (half width of the thing, m), over (0..1: how much of the bumper's height it meets) }
 //   D.rub(e, metres, press)   scraping on for so many metres, leaning on it with press m/s2. Same e, only x y z n what slide are read
 //   D.kerb(i, v, slide)       wheel i strikes a kerb or the rim of a hole: v at right angles to the edge
+//   D.chin(x, v)              the lip under the nose strikes a kerb, x: on which side (0 both)
 //   D.step(dt, car)           slow things: fluids run out, air leaks, a loose part works itself off. car: { speed, load, run, hop: how much the wheels jump, 0..1 }. Nothing to do for a whole car (D.whole)
 //   D.mend()                  as new
 //
@@ -21,6 +22,7 @@
 //   D.glass, D.crack          front, rear, left, right: 0..1; where the cracks start, 3 each
 //   D.wheel                   [FL, FR, RL, RR] of { air 0..1, rim 0..1, toe rad (+ front edge towards the car's middle), camber rad (+ the top leans out), back m (+ towards the tail), shred 0..1 (1: the rubber is gone, the rim is on the road) }
 //   D.engine                  { power, water, oil 1..0, steam 0..1 (from the radiators: D.leak.x z says where), smoke 0..1 (from the engine: too hot, or without oil), knock 0..1, dead, heat 0..1 (1: boils), miss 0..1 (how often it misfires) }      D.leak  { water, oil: share lost a second; air: [4]; x, z: where the water comes out }
+//   D.front, D.tail           how deep nose and tail have gone in, m      D.limp  0..1: from a third of a metre in front the frame is askew and the car only limps      D.skew  rad, both front wheels point that much to the left
 //   D.drives                  1 fine .. 0 stands for good: for the drivers of sim.js (the player's car always limps on)
 //   D.ux, D.uz, Damage.shape(type).at    crush of the outline, station by station: whoever wants the true shape reads that instead of the dents
 //   D.eaten, D.sprung, D.spare           where the energy of all hits went, J: into bent metal, into what sprang back, into what the crush could not take (more than 1.6 m)
@@ -29,7 +31,7 @@
 //   Damage.on(kind, D, e)     'crunch' 'glass' 'scrape' 'burst' 'drop' 'drag' 'spark' 'steam': written by whoever makes sound and dust. e is used again and again: copy what you keep. x y z in the car's frame
 //   Damage.loose              what lies on the road: up to 24 of { on, id, part, of, type, p, q, v, w, half: [3], rest, flat }, stepped by Damage.move(dt, world). A slot with on = false is empty; id changes when it is used anew
 const Damage = (() => {
-  const { abs, max, min, sqrt, hypot, sin, cos, floor, PI } = Math;
+  const { abs, max, min, sqrt, hypot, sin, cos, sign, floor, PI } = Math;
   const clamp = (v, a, b) => max(a, min(b, v));
   const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
   const PARTS = ['bumperF', 'bumperR', 'bonnet', 'lid', 'doorL', 'doorR', 'wingFL', 'wingFR', 'wingRL', 'wingRR', 'mirrorL', 'mirrorR',
@@ -126,7 +128,7 @@ const Damage = (() => {
     }
 
     mend() {
-      this.n++; this.nd = this.ns = 0; this.eaten = this.sprung = this.spare = 0; this.whole = true; this.time = 0; this.rubbed = this.told = this.struck = -9; this.used = this.cx = this.cz = this.span = this.hurt = this.torn = 0; this.soft = this.bent = this.free = this.late = false; this.fold = 1; this.wait.length = 0; this.at.wall = false;
+      this.n++; this.nd = this.ns = 0; this.eaten = this.sprung = this.spare = 0; this.whole = true; this.time = 0; this.rubbed = this.told = this.struck = -9; this.used = this.cx = this.cz = this.span = this.hurt = this.torn = this.front = this.tail = this.limp = this.skew = 0; this.soft = this.bent = this.free = this.late = false; this.fold = 1; this.wait.length = 0; this.at.wall = false;
       for (const a of [this.dents, this.kind, this.scrapes, this.tint, this.dentTint, this.part, this.open, this.strain, this.lean, this.glass, this.crack, this.ux, this.uz, this.ex, this.ez, this.seen, this.leak.air]) a.fill(0);
       for (const w of this.wheel) { w.air = 1; w.rim = w.toe = w.camber = w.back = w.shred = w.cut = 0; }
       Object.assign(this.engine, NEW); this.leak.water = this.leak.oil = this.leak.x = this.leak.z = 0;
@@ -310,7 +312,10 @@ const Damage = (() => {
     }
     // The coupe carries its radiators in the front corners and the engine behind the rear axle; the others have both in the nose. An electric car opens the switch of its battery
     machine(e, y, f, b, F, B) {
-      const s = this.shape, L = this.leak, E = this.engine, lost = L.water + L.oil;
+      const s = this.shape, L = this.leak, E = this.engine, lost = L.water + L.oil; this.front = max(this.front, F); this.tail = max(this.tail, B);
+      { const k = ramp(F, .32, .72), g = k - this.limp; if (g > 0) { // the front frame stands askew: both wheels point to one side, by three degrees at most
+        this.skew = (abs(this.lean[P.bumperF]) > .02 ? sign(this.lean[P.bumperF]) : this.id & 1 ? 1 : -1) * k * .05; this.limp = k;
+      } }
       if (s.engine > 0) {
         L.water = max(L.water, ramp(max(f[0], f[2]), .18, .5) * .03); L.oil = max(L.oil, ramp(B, .30, .6) * .04);
         E.miss = max(E.miss, ramp(B, .34, .7) * .6); this.torn = max(this.torn, ramp(B, .4, .9) * .5);
@@ -341,13 +346,18 @@ const Damage = (() => {
       speak('burst', this, i & 1 ? s.w : -s.w, .2, i < 2 ? s.fa : s.ra, rate, { wheel: i });
     }
 
+    // the lip under the nose strikes a kerb at v m/s, x: which side of it. It scrapes at a walk, at 15 mph the cover cracks and hangs, at 25 it is torn along the bottom
+    chin(x, v) {
+      if (!(v > .8) || !isFinite(x + v)) return; const s = this.shape, w = s.w * .7, a = x < 0 ? -w : x > 0 ? .1 : -w, b = x > 0 ? w : x < 0 ? -.1 : w; this.whole = false; this.n++;
+      this.scratch(a, .13, -s.l, b, .13, -s.l, .05, .45 + .5 * ramp(v, 1, 5)); if (x) this.lean[P.bumperF] = x < 0 ? -1 : 1;
+      this.strained(P.bumperF, .18 * ramp(v, 1, 3) + .45 * ramp(v, 3.5, 6.5) + .27 * ramp(v, 6.5, 12)); speak(v > 3.5 ? 'crunch' : 'scrape', this, x, .13, -s.l, min(.05, v * .006), { what: 'kerb', nz: 1, v, part: P.bumperF });
+    }
     kerb(i, v, slide = 0) {
       if (!(v > 4) && !(slide > 2) || !isFinite(v + slide)) return;
       const w = this.wheel[i], bent = ramp(v, 8, 18) * .12; this.whole = false; this.n++;
       w.rim = max(w.rim, ramp(v, 4, 14) * .8, slide > 2 ? .05 : 0); w.toe = min(w.toe, -bent); w.camber = max(w.camber, ramp(v, 9, 20) * .08); // pushed back at the foot: toe out, and the foot goes in under the car
       if (i < 2 || w.back <= 0) w.back = max(w.back, ramp(v, 14, 24) * .10);
-    if (i < 2) this.wear(P.bumperF, ramp(v, 8, 16) * .35); // the chin strikes it too
-      if (v > 6) this.flat(i, v > 11.5 ? .9 : .003 + .04 * ramp(v, 6, 11.5)); // slower, the tyre swallows the edge; then the rim pinches its side; in the end it bursts at once
+        if (v > 6) this.flat(i, v > 11.5 ? .9 : .003 + .04 * ramp(v, 6, 11.5)); // slower, the tyre swallows the edge; then the rim pinches its side; in the end it bursts at once
     }
 
     step(dt, car) {
