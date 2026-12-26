@@ -52,7 +52,7 @@
   const cap = (pts, T, c, o = .06, h = .22, ends = [1, 1]) => run(pts, [[0, 0], [o, .0], [o, h], [-.22, h], [-.22, -.35]], T, c, ends);
   const ptsOf = (F, us, o = 0) => us.map(u => { const p = F.at(u, 0, Array.isArray(o) ? o[us.indexOf(u)] : o); return [p[0], p[2]]; });
   const ends = F => ptsOf(F, [F.L, 0]);
-  const name = (F, t, u, w, y, bg, fg, font = '800 44px Overpass,Arial,sans-serif', o = .05, d) => { const uv = X.K.addText(t, bg, fg, font); if (uv) F.rect('text', u - w / 2, u + w / 2, y - w / 16, y + w / 16, o, d || W1, uv); };
+  const name = (F, t, u, w, y, bg, fg, font = '800 44px Overpass,Arial,sans-serif', o = .05, d) => { const uv = X.K.addText(t, bg, fg, font, undefined, o > .5); if (uv) F.rect('text', u - w / 2, u + w / 2, y - w / 16, y + w / 16, o, d || W1, uv); };
   const dentils = (F, y, h, o, step, c, w = .5, u0 = 0, u1 = F.L) => { const n = Math.max(1, Math.round((u1 - u0) / step)); for (let i = 0; i < n; i++) { const u = u0 + (i + .5) * (u1 - u0) / n; F.block(P, u - step * w / 2, u + step * w / 2, y, y + h, 0, o, c, 't'); } };
   // bay window over several floors. pts from right to left seen from the street; fl: [[floor, sill, head, next floor], ...]
   function bay(pts, fl, col, { mat = 'clad', ww = .3, pan = 1, foot = 1, top = 'shelf', cw = .09, round = 0, min = .55 } = {}) {
@@ -305,7 +305,7 @@
   // sign board of any shape: the lettering keeps its proportions, the empty ends of the strip are cut off, never the word itself
   const plate = (F, t, u, y, w, h, bg, fg, font = '800 50px Overpass,Arial,sans-serif', o = .05, back = 0) => { const uv = X.K.addText(t, bg, fg, font); if (!uv) return; const f = Math.min(1, Math.max(w / h / 8, (t.length * .7 * parseInt(font.match(/(\d+)px/)[1]) + 20) / 512)), k = (uv[2] - uv[0]) * (1 - f) / 2; if (back) F.block(P, u - w / 2 - .05, u + w / 2 + .05, y - h / 2 - .05, y + h / 2 + .05, 0, o - .01, hexc(bg)); F.rect('text', u - w / 2, u + w / 2, y - Math.min(h, w / 8 / f) / 2, y + Math.min(h, w / 8 / f) / 2, o, W1, [uv[0] + k, uv[1], uv[2] - k, uv[3]]); };
   // lettering on the slope of an awning drawn by awning(): k = how far down the slope
-  const slant = (F, t, u, w, y, drop, out, k, bg, fg, font) => { const uv = X.K.addText(t, bg, fg, font); if (!uv) return; const s = Math.hypot(drop, out - .05), m = w / 16 / s, pt = v => [y - drop * v + .014, .05 + (out - .05) * v + .014], [ya, oa] = pt(Math.min(1, k + m)), [yb, ob] = pt(Math.max(0, k - m)); F.b('text').quad(F.at(u - w / 2, ya, oa), F.at(u + w / 2, ya, oa), F.at(u + w / 2, yb, ob), F.at(u - w / 2, yb, ob), W1, uv); };
+  const slant = (F, t, u, w, y, drop, out, k, bg, fg, font) => { const uv = X.K.addText(t, bg, fg, font, undefined, 1); if (!uv) return; const s = Math.hypot(drop, out - .05), m = w / 16 / s, pt = v => [y - drop * v + .014, .05 + (out - .05) * v + .014], [ya, oa] = pt(Math.min(1, k + m)), [yb, ob] = pt(Math.max(0, k - m)); F.b('text').quad(F.at(u - w / 2, ya, oa), F.at(u + w / 2, ya, oa), F.at(u + w / 2, yb, ob), F.at(u - w / 2, yb, ob), W1, uv); };
   // sign that sticks out over the sidewalk, square or round, read from both sides
   function blade(F, t, u, y, w, h, bg, fg, font, { o = .25, round = 0, thick = .09 } = {}) {
     const p = F.at(u, 0, o), q = F.at(u, 0, o + w), A = Fc([p[0], p[2]], [q[0], q[2]]), B = Fc([q[0], q[2]], [p[0], p[2]]), c = hexc(bg), ls = Array.isArray(t) ? t : [t], lh = Math.min(h / ls.length, .5 * w) * (round ? .8 : .92);
