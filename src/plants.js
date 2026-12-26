@@ -438,8 +438,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // One tree is not like the next, though both are the same model: plHoles thins its crown here and there, more on one side, so that sky and branches show; plLean bends its trunk.
   // plSway: the trunk and the boughs move slowly and little, each bough in its own time; plTwig turns every spray about its middle, faster, in gusts that run through the crown
   const WIND = `
-    uniform vec3 pl_cam; uniform vec4 pl_lod; varying vec4 vPl; varying float vDust;
-    float plHoles(vec3 p, vec2 o, float bare) { // how much of a spray in the middle of p is there. The same sum stands in view.mjs' preview and in tests/plants.js
+    uniform vec4 pl_wind; uniform vec3 pl_cam; uniform vec4 pl_lod; varying vec4 vPl; varying float vDust;
+    float plHoles(vec3 p, vec2 o, float bare) { // how much of a spray in the middle of p is there
       vec3 h = p * vec3(1.25, 1.55, 1.25) + o.xyx * vec3(0.71, 0.53, 0.37); float n = 0.5 + 0.25 * (sin(h.x + 1.7 * sin(h.z * 0.8)) + sin(h.y + 1.9 * sin(h.x * 0.7 + h.z * 0.6))) + dot(p.xz, vec2(sin(o.x * 3.1), cos(o.y * 2.7))) * 0.07;
       float k = bare > 0.0 ? smoothstep(bare - 0.03, bare + 0.05, n) : 1.0; return k * step(0.25, k);
     }
@@ -454,7 +454,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     }`;
   const SWAPS = `
     // trees, line1.w: heading + 8 *; pictures, line2.w: cell + 32 * (0: whole; else 1 + tick at which it began to go, or 1 + SWAP[1] + tick at which it began to come). Gives how much of the near tree and of its picture is there
-    uniform vec4 pl_wind; vec2 plSwap(float code) {
+    vec2 plSwap(float code) {
       if (code < 0.5) return vec2(1.0); float back = step(${SWAP[1] + 0.5}, code), e = mod(mod(pl_wind.w * ${SWAP[0]}.0, ${SWAP[1]}.0) - (code - 1.0 - back * ${SWAP[1]}.0), ${SWAP[1]}.0) / ${SWAP[0]}.0;
       float a = clamp(e * 4.0, 0.0, 1.0), b = clamp(e * 4.0 - 1.0, 0.0, 1.0); return back > 0.5 ? vec2(a, 1.0 - b) : vec2(1.0 - b, a);
     }`;
@@ -487,7 +487,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     }`;
   // grass and litter: one vec4 each; w packs heading 6 bits, height 6, tint 6, picture 2, rank 4
   const GRASS_INST = `
-    attribute vec4 instance_line1; uniform vec4 pl_wind; uniform vec4 pl_cell; vec2 plUv; vec2 plPart; // plPart: how much of the picture's width a tuft shows, and which part
+    attribute vec4 instance_line1; uniform vec4 pl_cell; vec2 plUv; vec2 plPart; // plPart: how much of the picture's width a tuft shows, and which part
     mat4 getModelMatrix() { return mat4(1.0); }`;
   const GRASS_POS = `
     vec3 getWorldPosition() { return dPositionW; }
@@ -643,7 +643,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const up = d.site && d.site.raised || []; // later surveyed items lie on earlier ones
     yield; for (const q of up) if (q.t === 'lawn') { const X = q.p.map(p => p[0]), Z = q.p.map(p => p[1]); for (let i = floor(min(...X) / TS); i <= floor(max(...X) / TS); i++) for (let j = floor(min(...Z) / TS); j <= floor(max(...Z) / TS); j++) { const n = i + ',' + j; let l = LG.get(n); if (!l) LG.set(n, l = { t: [], e: [] }); (l.r = l.r || []).push(q); q.p.forEach((a, k) => { const b = q.p[(k + 1) % q.p.length]; l.e.push([a[0], a[1], b[0], b[1]]); }); } }
     const PLANK = new Map(); for (let k = 0, Q = d.planks || []; k < Q.length; k += 4) { const i = Math.round((C(Q[k]) - 57) / .92), l = PLANK.get(i); l ? l.push(C(Q[k + 2]), C(Q[k + 3])) : PLANK.set(i, [C(Q[k + 2]), C(Q[k + 3])]); }     const { inPoly, onTop, onPlank, lawnY } = lawns({ LG, cover, PLANK, up });
-    const bush = (kind, x, y, z, s, sy = s, tint = 1, yaw = R() * 6.28, warm = 0) => shrubs.push({ kind, x, y, z, yaw, sx: s, sy, tint: tint * (.66 + R() * .44), warm: warm + (R() - .5) * .24 });
+    const bush = (kind, x, y, z, s, sy = s, tint = 1, yaw = R() * 6.28, warm = 0) => shrubs.push({ kind, x, y, z, yaw: (yaw % (2 * PI) + 2 * PI) % (2 * PI), sx: s, sy, tint: tint * (.66 + R() * .44), warm: warm + (R() - .5) * .24 });
     seed(4242); const bay = (x, z) => x > 562 && x < 775 && z > -246 && z < -70;
     yield; for (const [a, b, c] of edges) { // foundation planting: only where the lawn's edge runs along a building
       const l = hypot(b[0] - a[0], b[1] - a[1]); if (l < .6) continue; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, w = wall(mx, mz, 3.6); if (!w || isFwy(mx, mz)) continue; let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if ((c[0] - mx) * nx + (c[1] - mz) * nz < 0) { nx = -nx; nz = -nz; }
