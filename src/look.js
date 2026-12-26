@@ -50,8 +50,8 @@ const Look = {}; window.Look = Look;
       lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
       #ifdef LKFLAKE
         // Black metallic: what shows is not a colour that scatters but flakes that mirror, dull and broad, under a clear coat. They give every face that looks up a pale sheen of the sky,
-        // and leave the flanks dark. The game's paint colour is what is left between the flakes; 22 times that is how much they mirror, nearly without a tint
-        p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.42) * 22.0;
+        // and leave the flanks dark. The game's paint colour is what is left between the flakes; 15 times that is how much they mirror, nearly without a tint
+        p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.42) * 15.0;
       #endif
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       #ifdef LKFLAKE
@@ -60,7 +60,7 @@ const Look = {}; window.Look = Look;
           float arch = max(1.0 - smoothstep(0.0, 0.55, abs(q.z + 0.72)), 1.0 - smoothstep(0.0, 0.60, abs(q.z - 1.80)));
           lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.34;
         }
-        { vec3 q = vObj * 620.0, w = fwidth(q); float near = 1.0 - smoothstep(0.35, 1.1, max(w.x, max(w.y, w.z))); if (near > 0.0) { float k = fract(sin(dot(floor(q), vec3(12.9898, 78.233, 37.719))) * 43758.5453); dAlbedo *= 1.0 + near * lkPaint * (6.0 * smoothstep(0.90, 1.0, k) - 0.3); } } // flakes under the lacquer, a millimetre and a half: only from close by
+        { vec3 q = vObj * 620.0, w = fwidth(q); float near = 1.0 - smoothstep(0.35, 1.1, max(w.x, max(w.y, w.z))); if (near > 0.0) { float k = fract(sin(dot(floor(q), vec3(12.9898, 78.233, 37.719))) * 43758.5453); dAlbedo *= 1.0 + near * lkPaint * (1.3 * smoothstep(0.80, 1.0, k) - 0.13); } } // flakes under the lacquer, a millimetre and a half: only from close by
       #endif
       #ifdef LKOWN
         if (lkLamp > 0.5) dAlbedo *= 1.0 - 0.88 * step(0.3, c.r) * step(c.g, 0.4 * c.r); // a red lamp that is off is dark glass: with the low sun on it, it looked lit
@@ -69,7 +69,7 @@ const Look = {}; window.Look = Look;
         dAlbedo = mix(dAlbedo, vec3(0.17, 0.158, 0.14), lkDust);
       #endif
       #if LK == 1
-        dAlbedo *= 1.0 - 0.62 * LKIN * step(0.66, abs(vObj.x)) * step(vObj.y, 0.62) * step(0.2, c.r) * step(c.b, 0.3 * c.r); // the brake's clamp: deep in the wheel, and brown with dust from the pads
+        dAlbedo *= 1.0 - 0.85 * LKIN * step(0.66, abs(vObj.x)) * step(vObj.y, 0.62) * step(0.2, c.r) * step(c.b, 0.3 * c.r); // the brake's clamp: deep in the wheel, and brown with dust from the pads
         dAlbedo *= 1.0 - 0.40 * step(1.95, vObj.z) * step(abs(vObj.x), 0.17) * step(abs(vObj.y - 0.45), 0.10) * step(0.4, lo); // the plate is old sheet metal, not paper: it was the brightest thing in the shade
       #endif
       dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
@@ -126,7 +126,7 @@ const Look = {}; window.Look = Look;
       float fine = min(1.0, 0.004 / px), m = a * 27.0, k = fract(sin(floor(m) * 12.9898) * 43758.5453), arc = smoothstep(0.35, 0.45, abs(sin(a)));
       float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * (1.0 - smoothstep(1.0 - 7.0 * px, 1.0, fract(m))) * smoothstep(0.856, 0.860, q) * (1.0 - smoothstep(0.894, 0.898, q)) * arc;
       float ribs = sin(a * 240.0) * smoothstep(0.915, 0.920, q) * (1.0 - smoothstep(0.945, 0.950, q)) * (1.0 - smoothstep(0.003, 0.010, px));
-      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.30, 1.24, 1.14), smoothstep(0.90, 0.97, q));
+      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.16, 1.12, 1.05), smoothstep(0.90, 0.97, q));
       dAlbedo = mix(dAlbedo, mix(wall, tread, smoothstep(0.955, 0.970, q)) * ao, lkRub);
       float turn = b * 0.88 * step(q, 0.768); dAlbedo = mix(dAlbedo, material_diffuse * mix(0.70, 0.46, q) + 0.004, turn); lkPaint = mix(lkPaint, 0.55, turn); lkMetal = mix(lkMetal, 0.55, turn); lkMatte = mix(lkMatte, 0.30, turn); lkRim *= 1.0 - turn;
       dAlbedo *= mix(1.0, mix(0.42, 1.0, smoothstep(0.18, 0.66, q)), lkPaint * (1.0 - lkRub)); // deep in the bowl less light gets to the lacquer
@@ -250,7 +250,11 @@ const Look = {}; window.Look = Look;
       #if LK == 2
         float once = 0.043 + 0.957 * f; return vec3(2.0 * once / (1.0 + once)); // a pane mirrors twice, at its outer and its inner face
       #endif
-      return specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f; }
+      vec3 all_ = specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f;
+      #if LK < 2 && defined(LKOWN)
+        all_ *= 1.0 - 0.65 * lkMatte * (1.0 - lkRim); // rubber and grained plastic are full of pores: with the sun behind the eye they mirrored as much as they are light, and looked brown
+      #endif
+      return all_; }
     float getFresnelCC(float cosTheta) { return 0.052 + 0.948 * pow5(1.0 - saturate(cosTheta)); }`;
   // The cube was taken from one spot, a car is metres long: walk along the mirrored ray to the road or to where the house fronts stand, and look there from
   // the cube's own middle. What is seen there says how far away it really is (alpha, NEAR / depth, exact on flat walls), and the second look goes to that point. So a picture that is a
