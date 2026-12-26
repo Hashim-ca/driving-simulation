@@ -280,15 +280,15 @@ const Ground = {}; window.Ground = Ground;
       if (c[0] < 540 && !inPlay(c[0], c[1], 34)) return lay('walk', P, UP, flagMap(world), WALK, 10, 'walk far', .05);
       if (emb(c[0], c[1])) return lay('walk', P, UP, setts, SETT, 26, 'medians', .007);
       const p = prom(c[0], c[1]); slab(P, p ? 12 : 10, p ? PROM : c[0] > 262 && c[0] < 292 ? NEW : WALK, 'walk');
-    }; yield* eachTriY(d.side, P => walkTri(P, 7));
-    yield* eachTriY(d.isl, P => inPlay(...mid(P), 34) && emb(...mid(P)) ? lay('walk', P, UP, setts, SETT, 26, 'medians', .007) : inPlay(...mid(P), 34) ? top(P, 10, ((x, z) => x < -262 && x > -292 && Math.abs(x + 277) > 2.4 && Math.abs(z) < 262 ? GREY(.17) : ISL)(...mid(P)), 'medians') : lay('walk', P, UP, flagMap(world), ISL, 10, 'medians', .05));
+    }; if (!lists) yield* eachTriY(d.side, P => walkTri(P, 7));
+    if (!lists) yield* eachTriY(d.isl, P => inPlay(...mid(P), 34) && emb(...mid(P)) ? lay('walk', P, UP, setts, SETT, 26, 'medians', .007) : inPlay(...mid(P), 34) ? top(P, 10, ((x, z) => x < -262 && x > -292 && Math.abs(x + 277) > 2.4 && Math.abs(z) < 262 ? GREY(.17) : ISL)(...mid(P)), 'medians') : lay('walk', P, UP, flagMap(world), ISL, 10, 'medians', .05));
 
-    for (const q of d.low || []) yield* eachTriY(q[1], P => lay('walk', P, UP + .016, (x, z) => { if (x < 300) return [x, z, 0, 0]; const [s, o] = embAt(x, z); return [s, o, 0, 0]; }, [132, 129, 122], 33, 'medians', .006));
+    if (!lists) for (const q of d.low || []) yield* eachTriY(q[1], P => lay('walk', P, UP + .016, (x, z) => { if (x < 300) return [x, z, 0, 0]; const [s, o] = embAt(x, z); return [s, o, 0, 0]; }, [132, 129, 122], 33, 'medians', .006));
 
     // ---------- park and planting
     const own = (x, z) => [x, z, 0, 0];
-    yield* eachTriY(d.sf.path, P => lay('walk', P, .166, own, [190, 185, 174], 13, 'park', .005)); yield* eachTriY(d.sf.play, P => lay('walk', P, .172, own, [176, 122, 78], 14, 'park', .008));
-    yield* eachTriY(d.sf.grass, P => { if (inPlay(...mid(P), 90)) lay('grass', P, .168, own, [104, 120, 74], 0, 'grass', .006); }); yield* eachTriY(d.sf.bed, P => lay('grass', P, .174, own, [92, 78, 62], 1, 'grass', .01));
+    if (!lists) { yield* eachTriY(d.sf.path, P => lay('walk', P, .166, own, [190, 185, 174], 13, 'park', .005)); yield* eachTriY(d.sf.play, P => lay('walk', P, .172, own, [176, 122, 78], 14, 'park', .008));
+    yield* eachTriY(d.sf.grass, P => { if (inPlay(...mid(P), 90)) lay('grass', P, .168, own, [104, 120, 74], 0, 'grass', .006); }); yield* eachTriY(d.sf.bed, P => lay('grass', P, .174, own, [92, 78, 62], 1, 'grass', .01)); }
 
     // ---------- kerbs with a rounded nose and a concrete gutter pan
     const red = [1.3, .30, .22].map(k => code(.215 * k)), CAP = { 1: [206, 158, 40], 2: [66, 128, 78], 3: red, 4: [52, 98, 160] }, KERB = CEMENT(.325), GUT = CEMENT(.265), zones = new Map();
@@ -668,7 +668,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       }
       const q = sub[j * G.n + i], e = s / q; for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) { const X = x + a * e, Z = z + b * e; if (q === 1 && flat([[X, Z], [X, Z + e], [X + e, Z + e], [X + e, Z]], .002)) { roadPoly([[X, Z], [X, Z + e], [X + e, Z + e], [X + e, Z]]); continue; } roadPoly([[X, Z], [X, Z + e], [X + e, Z]]); roadPoly([[X + e, Z], [X, Z + e], [X + e, Z + e]]); }
     }
-    if (d.shoretri) yield* eachTriY(d.shoretri, P => lay('road', P, 0, plainRoad, asphalt, 114, 'road'));
+    if (d.shoretri && !lists) yield* eachTriY(d.shoretri, P => lay('road', P, 0, plainRoad, asphalt, 114, 'road'));
 
     { const spray = (x, z, a, l, up, c, plain) => { const t = [Math.cos(a), Math.sin(a)], p = [-t[1], t[0]], P = [[0, -.36], [l, -.36], [l, .36], [0, .36]].map(([s, u]) => [x + t[0] * s + p[0] * u, z + t[1] * s + p[1] * u]); lay('wear', P, up, (u, v) => [(u - x) * p[0] + (v - z) * p[1], (u - x) * t[0] + (v - z) * t[1], .36, l], [150 + 100 * rand(), c * 40, plain ? 128 : rand() < .4 ? 255 : 0], 8, 'utility marks', .02); };
       for (const [x, z, R] of sprayed) lay('wear', [[x - R, z - R], [x - R, z + R], [x + R, z + R], [x + R, z - R]], .014, (u, v) => [u - x, v - z + R, R, 2 * R], [235, 40, 64], 8, 'utility marks', .02); // somebody has sprayed a ring round the hole, so that it gets mended, or at least seen

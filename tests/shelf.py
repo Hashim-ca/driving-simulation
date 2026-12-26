@@ -40,6 +40,7 @@ def visit(context, port, hook=True, before=None):
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
     if hook: page.add_init_script(HOOK)
     if before: page.add_init_script(before)
+    page.add_init_script("Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 6 })")  # two workers, as on a phone
     start = time.time(); page.goto(f'http://127.0.0.1:{port}/index.html')
     for _ in range(900):
         time.sleep(.1)
