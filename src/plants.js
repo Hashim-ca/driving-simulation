@@ -442,7 +442,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         B.lit = [l, l, l, l, l]; const N = norm([x / w * .7 + (R() - .5) * .3, y > .8 ? 1.2 : .28, z / half + (R() - .5) * .3]), at = wide < 1 ? .5 + .5 * wide : wide; return B.v([x * at, y + (y > 0 ? (i % n % 3 - 1) * .018 : 0), z * wide], N, ...U(turn[i], v), k, max(0, y) * .08);
       }));
       for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) B.i.push(rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i], rows[j + 1][i + 1], rows[j][i + 1]);
-      for (let i = 1; i < n - 1; i++) B.i.push(rows[3][0], rows[3][i + 1], rows[3][i]);
+      B.lit = [1, 1, 1, 1, 1]; const lid = plan.map(([x, z], i) => B.v([x * .85, top + (i % 3 - 1) * .018, z * .70], [0, 1, 0], ...U(clamp(.5 + x / 1.1, 0, 1), clamp(.5 + z / 1.1, 0, 1)), .80, .08)); // the top has the picture from above, or it is drawn out into stripes
+      for (let i = 1; i < n - 1; i++) B.i.push(lid[0], lid[i + 1], lid[i]);
       B.lit = null; const round = s => { let i = 0; while (way[i + 1] < s) i++; const a = plan[i], b = plan[(i + 1) % n], q = (s - way[i]) / (way[i + 1] - way[i]), l = hypot(b[0] - a[0], b[1] - a[1]); return [mix(a[0], b[0], q), mix(a[1], b[1], q), (b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
       for (let i = 0; i < 54; i++) { // loose shoots: on the top upright, round the body lying against it, one over the other
         const side = i % 10 > 2, L = side ? .27 + R() * .17 : .17 + R() * .14; let p, dir, N;
@@ -612,7 +613,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         // neighbouring pixels it would jump with every centimetre the car moves, and the crowns would sparkle
         dAlpha = clamp((dAlpha - 1.10 + 0.70 * vDust.y) * max(1.5, 0.9 * inversesqrt(plLong)) + 0.5, 0.0, 1.0);
         ${fade === 2 ? `{ vec2 to = 0.5 - abs(fract(plCell) - 0.5); if (frond) to.x = 0.5; if (plCell.x > 0.0 && plCell.y < 3.0) dAlpha *= smoothstep(0.2, 1.0, min(to.x, to.y) * 256.0 * inversesqrt(plLong)); } // a pixel that a card only grazes reads beyond its edge, where the next picture lies: that drew dotted lines (the palm's frond is two cells long)` : ''}
-        ${fade === 2 ? 'if (!frond && plCell.x > 0.0 && plCell.y < 3.0) { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.30, 0.37, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out. Not the lowest row (hedge, old leaf bases: solid bodies, which became glass at their rim) and not the frond of a palm: it is a narrow strip, and faded it stood in the sky as a flat grey ghost with its tip hanging loose' : ''}
+        ${fade === 2 ? 'if (!frond && plCell.x > 0.0 && plCell.y < 3.0) { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.31, 0.36, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out. Not the lowest row (hedge, old leaf bases: solid bodies, which became glass at their rim) and not the frond of a palm: it is a narrow strip, and faded it stood in the sky as a flat grey ghost with its tip hanging loose' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= vPl.w;' : ''}
         dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // coverage knows only quarters: for a value between two of them the chip lays both in a chequer over the crown
       #endif
