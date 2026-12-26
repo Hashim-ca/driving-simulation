@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes media/cirrus.jpg: thin high cloud as one tiling sheet, seen from below. Usage: python3 scripts/sky/cirrus.py [preview.png]
 How such cloud is made: small heads let ice crystals fall; the crystals sink into slower wind and are drawn out behind into long bent threads, which the air then tears. So here: patches
-of heads, each with some dozens of threads that share its bend, thinned and torn by slow noise, over a faint veil. Along the wind (across the picture) things change slowly, so that way
+of heads, each with some dozens of threads that share its bend, thinned and torn by slow noise. Along the wind (across the picture) things change slowly, so that way
 half the points do. Own work."""
 import os, sys
 import numpy as np
@@ -41,11 +41,13 @@ for cx, cy, sx, sy in patches:
             y = y + push[j, i]; j = (y * H).astype(int) % H
             np.add.at(sheet, (j, i), rng.uniform(.3, 1) * np.exp(-t * rng.uniform(1.2, 3)) * np.minimum(1, t * 14) * long)
 fine = blur(sheet, .8, .9); soft = blur(sheet, 7, 6); veil = blur(sheet, 26, 30)
-v = fine * .55 + soft * .9 + veil * .8
+v = fine * .65 + soft * .8 + veil * .35
 v /= np.percentile(v, 99.3)
 v *= .35 + 1.1 * fbm(6, 14, 7, 5, .62)  # torn by the air
 v *= np.clip(fbm(3, 5, 33, 3) * 3.2 - .75, 0, 1) * .85 + .15
 v = np.clip(1 - np.exp(-1.35 * np.clip(v, 0, None)), 0, 1)
+clean = np.percentile(v, 62)  # two thirds of the sky are clean, as in the January photos; no veil over all of it
+v = np.clip(v - clean, 0, None); v = v * v / (v + .05); v *= .93 / np.percentile(v, 99.9); v = np.clip(v, 0, 1)
 im = Image.fromarray((v * 255).astype('uint8'))
 im.save(os.path.join(ROOT, 'media/cirrus.jpg'), quality=80, optimize=True)
 print(os.path.getsize(os.path.join(ROOT, 'media/cirrus.jpg')), 'bytes, mean', v.mean())

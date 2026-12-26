@@ -162,7 +162,7 @@ const Sky = {}; window.Sky = Sky;
       if (d.y > 0.01) {
         vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
         float a = texture2D(sky_cloud, p * 0.111 + vec2(0.31, 0.12) + sky_wind).r, b = texture2D(sky_cloud, p * vec2(0.31, 0.47) + vec2(0.1, 0.6) + sky_wind * 1.6).r;
-        cl = a * (0.62 + 0.75 * b) * smoothstep(0.01, 0.13, d.y) * 0.62;
+        cl = a * (0.62 + 0.75 * b) * smoothstep(0.01, 0.13, d.y) * 0.52;
         float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.06, 1.20, 1.32); col = mix(col, max(lit, col * 1.03), cl);
       }
       return col;
