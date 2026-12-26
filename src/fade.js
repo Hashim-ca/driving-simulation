@@ -14,12 +14,13 @@ const Fade = {};
   Fade.inst = m => { if (!m.fades) { m.fades = 1; add(m, 'varying vec4 vInst;', 'vInst.w'); } return m; }; // vInst.rgb: paint, vInst.a: code
   Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
   // Things that stand still and fade by distance: whole up to a metres from the eye, gone at b. Whoever stops in between looks at them half faded for minutes, and a pattern of pixels
-  // is then a chequer on every pole. So they fade by coverage: a share of the samples inside each pixel, five steps, no pattern
+  // is then a chequer on every pole. So they fade by coverage: a share of the samples inside each pixel, five steps, no pattern.
+  // Whole quarters: what lies between two steps some chips mix from both, and that is a chequer again
   Fade.near = (m, a, b) => {
     m.setDefine('LT_FREE', '');
     m.shaderChunks.glsl.set('opacityPS', `
       uniform vec2 fd_n;
-      void getOpacity() { dAlpha = clamp((fd_n.y - distance(vPositionW, view_position)) * fd_n.x, 0.0, 1.0); }`);
+      void getOpacity() { dAlpha = floor(clamp((fd_n.y - distance(vPositionW, view_position)) * fd_n.x, 0.0, 1.0) * 4.0 + 0.5) * 0.25; }`);
     m.shaderChunksVersion = m.shaderChunksVersion || '2.24';
     m.alphaToCoverage = true;
     m.setParameter('fd_n', [1 / (b - a), b]);

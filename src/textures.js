@@ -82,6 +82,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
           vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
           float cutHolds = min(length(dFdx(cutAt)), length(dFdy(cutAt)));
           dAlpha = mix(clamp((cut - ${limit.toFixed(2)}) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
+          dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer
         #endif
       }`);
     if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
