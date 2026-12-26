@@ -27,6 +27,21 @@ const Fade = {};
     return m;
   };
   Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
+  // One level of detail for another by distance, but over in a quarter of a second: whoever stops at the wrong distance would else look at a chequer of the two. o keeps its state under key,
+  // now is any clock in seconds. Gives the share of the farther one. It changes beyond b and back within a; what was out of sight for a while starts right
+  Fade.turn = (o, key, d, a, b, now) => {
+    const s = o[key] || (o[key] = { far: false, share: 0, at: -9 }), dt = now - s.at;
+    if (dt > .3 || dt < 0) {
+      s.far = d > (a + b) / 2;
+      s.share = s.far ? 1 : 0;
+    } else {
+      if (d > b) s.far = true;
+      else if (d < a) s.far = false;
+      s.share = s.far ? Math.min(1, s.share + dt * 4) : Math.max(0, s.share - dt * 4);
+    }
+    s.at = now;
+    return s.share;
+  };
   Fade.band = (d, a, b) => d <= a ? 0 : d >= b ? 1 : (d - a) / (b - a);
 
   // the points of a mesh in arrays of fixed size: lists that grow lay about by the ten megabytes while the cars were made. n points, cs numbers a colour, big: the value of white. Fade.free gives them back

@@ -414,7 +414,7 @@ def lining(z_corner=-.030, z_end=.64):
     rim = lambda z: angle(S.out(0, sw_top(z) - .003, z, -1)[0] * [-1, 1, 1]); side_z = np.r_[np.full(8, z_corner), np.linspace(z_corner, z_end, 40)[1:]]
     side_a = np.r_[np.linspace(ha[-1], rim(z_corner), 8), [rim(z) for z in np.linspace(z_corner, z_end, 40)[1:]]]; side_a[8:] = gaussian_filter1d(side_a[8:], 1.5, mode='nearest')
     pts = [on_shell(a, z)[0] for a, z in zip(side_a, side_z)]; sv = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]; sv /= sv[-1]
-    near_ = np.array([0, .0010, .0030, .0070, .0120, .0190]); v_ = np.r_[near_ / .60, np.linspace(.019 / .60, 1, 17)[1:]]; u_ = np.r_[1 - near_ / .62, np.linspace(1 - .019 / .62, 0, 13)[1:]]; u_ = np.r_[-u_, u_[::-1][1:]]
+    near_ = np.array([0, .0010, .0030, .0070, .0120, .0190]); v_ = np.r_[near_ / .60, np.linspace(.019 / .60, 1, 17)[1:]]; u_ = np.r_[1 - near_ / .62, np.linspace(1 - .019 / .62, 0, 25)[1:]]; u_ = np.r_[-u_, u_[::-1][1:]]
     P, N = [], []
     for v in v_:
         az, zz, row, rn = np.interp(v, sv, side_a), np.interp(v, sv, side_z), [], []

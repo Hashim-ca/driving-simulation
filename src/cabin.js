@@ -155,9 +155,9 @@ const Cabin = {}; window.Cabin = Cabin;
       }
       vec3 lm = texture(cb_light, vL).rgb; lm *= lm; float open = lm.r + lm.g + lm.b;
       vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * (open * 0.4 + 1e-4)); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
-      { vec3 l = vec3(-0.40, 0.56, -0.60) - vP; float d = dot(l, l); amb += vec3(0.040, 0.037, 0.032) * max(0.0, dot(n, l) + 0.10) / (0.02 + d * (0.35 + 3.0 * d)) * smoothstep(0.62, 0.48, vP.y) * smoothstep(-0.05, -0.34, vP.z) * smoothstep(0.38, 0.26, abs(vP.x + 0.40)); } // a soft lamp under the dashboard lights the feet
+      if (vP.y < 0.62) { vec3 l = vec3(-0.40, 0.56, -0.60) - vP; float d = dot(l, l); amb += vec3(0.040, 0.037, 0.032) * max(0.0, dot(n, l) + 0.10) / (0.02 + d * (0.35 + 3.0 * d)) * smoothstep(0.62, 0.48, vP.y) * smoothstep(-0.05, -0.34, vP.z) * smoothstep(0.38, 0.26, abs(vP.x + 0.40)); } // a soft lamp under the dashboard lights the feet
       amb *= mix(0.50, 1.25, smoothstep(0.03, 0.60, open)); // what the windows do not reach stays dark in a photo
-      if (g.y > 0.35 && (id == 0 || id == 3 || id == 8 || id == 9 || id == 4)) { // dust on what lies flat, most of it under the windscreen, where no cloth gets
+      if (g.y > 0.45 && vP.y > 0.69 && (id == 0 || id == 3 || id == 8 || id == 9 || id == 4)) { // dust on what lies flat, most of it under the windscreen, where no cloth gets
         float d = texture(cb_detail, vec3(vP.xz * 7.0, 1.0)).a, lies = smoothstep(0.35, 0.95, g.y) * mix(0.35, 1.0, smoothstep(-0.50, -0.80, vP.z)) * smoothstep(0.66, 0.84, vP.y);
         al += vec3(0.30, 0.285, 0.26) * lies * d * d * 0.075; rough = mix(rough, 0.9, lies * d * 0.35);
       }
@@ -171,17 +171,19 @@ const Cabin = {}; window.Cabin = Cabin;
       vec3 dif = al * (1.0 - metal) * cave, c;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
-        amb *= 0.52; dif *= vec3(0.78, 0.745, 0.72); /* measured against the lit road outside: skin under a roof is darker than that */ vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
+        amb *= 0.40; dif *= vec3(0.72, 0.688, 0.665); /* measured against the lit road outside: skin under a roof is darker than that */ vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
         c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.080, 0.028, 0.014) * smoothstep(0.35, -0.55, gl))); }
       else
       #endif
       c = dif * (amb + sun * max(nl, 0.0) * sh);
       c += k.z * al * pow(1.0 - nv, 2.5) * (amb * 1.6 + sun * sh * 0.35); // the pile of velvet and wool catches the light edge-on
+      if (k.x > 0.35) { // cloth, lining, carpet and dark gaps mirror nothing worth reckoning, and they fill a third of the picture
       vec3 F0 = mix(vec3(0.04) * k.x, al, metal), r = reflect(-V, normalize(mix(n, g, 0.65 * smoothstep(0.3, 0.6, rough)))); /* dull things mirror the street with their shape, not with every grain: that sparkled */ vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; vec3 F = F0 * ab.x + ab.y * k.x;
       float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
       vec3 env = cbStreet(r, 0.12 + rough); env = mix(vec3(dot(env, vec3(0.2126, 0.7152, 0.0722))), env, 0.62) * see * occ + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
       if (sh > 0.0 && nl > 0.0) { vec3 h = normalize(V + cb_sun); float nh = max(dot(n, h), 0.0), A = max(rough * rough, 0.012), d = nh * nh * (A * A - 1.0) + 1.0, D = A * A / (d * d), G = 0.25 / mix(nv * nl, 1.0, A * 0.6 + 0.05); c += min(D * G, 60.0) * nl * F * sun * sh * 0.32 * cave; }
-      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.135); w.z = 1.0; c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0; c *= vec3(0.66, 0.70, 0.72) / (1.0 + 0.35 * max(c.g - 0.6, 0.0)); w /= length(w); vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk) / cb_gain; } // Look.behind: a little wider than a flat mirror would show it
+      }
+      if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.135); w.z = 1.0; c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0; c *= vec3(0.66, 0.70, 0.72) / (1.0 + 0.35 * max(c.g - 0.6, 0.0)); w /= length(w); if (cb_smoke.w > 0.0) { vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk); } c /= cb_gain; } // Look.behind: a little wider than a flat mirror would show it
       if (sp == 11) { // a door mirror: the same picture as the inside one, and the car's own side along its inner edge
         float sd = sign(vP.x); vec3 o = vec3(sd * 0.9373, 0.9429, -0.4205), h = normalize(normalize(normalize(vec3(-0.37, 1.07, 0.38) - o) + normalize(vec3(sd * 0.225, -0.006, 1.0))) + vec3((vP.xy - o.xy) * 0.42, 0.0)); /* the bulge of the glass, reckoned here: as eight-bit normals it came in steps (models/cabin.py has the same) */ vec3 w = reflect(normalize(vP - cb_eye), h); w /= max(w.z, 0.2); c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0; c *= vec3(0.70, 0.73, 0.74) / (1.0 + 0.35 * max(c.g - 0.6, 0.0)); float in_ = -sign(vP.x) * w.x, own = smoothstep(-0.152, -0.144, in_ + 0.10 * max(w.y - 0.02, 0.0)); c = mix(c, (cb_a1 + cb_a2) * 0.22 * (0.010 + 0.10 * smoothstep(-0.075, -0.045, w.y) * smoothstep(0.03, -0.03, w.y) + 0.05 * smoothstep(0.03, 0.05, w.y)), own) / cb_gain; }
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * cb_gain + em)) + (cbHash(gl_FragCoord.xy * 0.37) - 0.5) / 255.0, a);
@@ -227,11 +229,11 @@ const Cabin = {}; window.Cabin = Cabin;
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
         c += in_ * F * 1.8 * vec3(0.036, 0.037, 0.039) * (cb_a0 * 0.55 * smoothstep(-0.55, -0.92, vP.z) + cb_sunC * vOut * cb_sun.y * mix(0.25, 1.0, smoothstep(0.0, 0.7, -cb_sun.z))); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
         // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
-        float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0));
-        if (glare > 0.002) {
+        float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0)) - 0.005;
+        if (glare > 0.0) {
           vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
-          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0)).a, lines = texture(cb_detail, vec3(vec2(arc * 1.7, 0.31), 2.0)).a, swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
-          c += cb_sunC * glare * swept * (0.45 + film * film * 1.1 + (lines - 0.5) * 0.6) * 0.017;
+          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0), 2.5).a, /* blurred: single grains twinkled in the sky like snow */ swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
+          c += cb_sunC * glare * swept * (0.45 + film * film * 1.1) * 0.017;
         }
       }
       if (hu_much > 0.0 && side < 0.5) { // cracks: against the bright street a dark line with a bright edge, where the sun is on them they burn
@@ -419,8 +421,8 @@ const Cabin = {}; window.Cabin = Cabin;
         // tell a little before the car turns. In a slide they stay on the way the car really goes. A spring that never swings past, and no quicker than a head
         const lead = clamp(sp * Math.tan(car.steer) / 2.45, -1.6, 1.6), w = car.o[1] + (lead - car.o[1]) * .7 * (1 - Math.min(1, car.play * 2)), goal = clamp((w * .39 - car.angle / 57.3) * clamp((sp - 1) / 3, 0, 1), -.42, .42), n = Math.ceil(dt * 120 - .01), q = dt / n; for (let i = 0; i < n; i++) { hd.vyaw = clamp(hd.vyaw + ((goal - hd.yaw) * 36 - 12 * hd.vyaw) * q, -.6, .6); hd.yaw += hd.vyaw * q; } } }
     // in a knock the head goes on against the belt: centimetres and a few degrees, then back past the middle once. It swings about the hips, so forwards it also sinks a little
-    if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.06, .165), si = clamp(belt.right, -.09, .09);
-    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.08, .165), si = clamp(belt.right, -.09, .09);
+    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt + belt.quakeR, yaw: hd.yaw + belt.turn - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + belt.quake + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens
