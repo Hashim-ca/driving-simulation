@@ -11,7 +11,7 @@
 // fragment shader from the place on the object, so it stays sharp however close one gets and weighs nothing.
 const Detail = {}; window.Detail = Detail;
 {
-  const FAR = [32, 44], CELL = 24, TURN = Math.cos(.22), STEP = 2.5, TAU = Math.PI * 2;
+  const FAR = [41, 44], CELL = 24, TURN = Math.cos(.22), STEP = 2.5, TAU = Math.PI * 2;
   const { sin, cos, hypot, min, max, floor, round, abs, PI } = Math;
   const CODE = { paint: 0, tint: 1, galv: 2, pole: 3, plank: 4, plastic: 5, screen: 6, print: 7, iron: 8, steel: 9, stick: 10, bag: 11, card: 12, cloth: 13, cast: 14 };
   const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => min(255, round(v * k)));
@@ -235,7 +235,7 @@ const Detail = {}; window.Detail = Detail;
   // A signal head, over the plain one of street.js: three cast sections with their seams, round-backed; doors with hinges and wing nuts; long visors with a rolled edge. The lamps themselves are not here
   function vhead(plate) {
     return M => {
-      const green = hex('#313d38'), dark = hex('#262928'), pale = hex('#a9aeac'), S = .35, R = .145;
+      const green = hex('#2a342f'), dark = hex('#262928'), pale = hex('#a9aeac'), S = .35, R = .145;
       for (let q = 0; q < 3; q++) {
         const u = q * S, e = .006; // the back of a section: five faces, drawn in towards the seams
         const back = [[-.176, .02], [-.176, -.055], [-.115, -.103], [.115, -.103], [.176, -.055], [.176, .02]];
@@ -261,7 +261,7 @@ const Detail = {}; window.Detail = Detail;
   Object.assign(models, {
     vhead: vhead(false), vheadPlate: vhead(true),
     phead(M) { // the pedestrian head: a cast case with a frame round its dark face, a rain lip, and the clamp that holds it to the pole
-      const green = hex('#313d38'), pale = hex('#a9aeac'); for (const s of [-1, 1]) M.box(s * .224, -.004, 0, .022, .428, .172, .006, green, 'cast'); for (const u of [-.004, .406]) M.box(0, u, 0, .47, .020, .172, .006, green, 'cast');
+      const green = hex('#2a342f'), pale = hex('#a9aeac'); for (const s of [-1, 1]) M.box(s * .224, -.004, 0, .022, .428, .172, .006, green, 'cast'); for (const u of [-.004, .406]) M.box(0, u, 0, .47, .020, .172, .006, green, 'cast');
       M.box(0, .01, -.084, .44, .40, .016, .006, green, 'cast'); M.box(0, .425, .165, .492, .008, .20, .003, green, 'cast'); for (const s of [-1, 1]) M.box(s * .243, .24, .165, .006, .19, .19, .002, green, 'cast');
       for (const u of [.09, .30]) { M.box(0, u, -.14, .07, .05, .11, .010, pale, 'galv'); for (const s of [-1, 1]) M.bolt(s * .024, u + .02, -.083, .008); }
       M.bolt(-.205, .37, .086, .006); M.bolt(.205, .37, .086, .006); M.bolt(-.205, .02, .086, .006); M.bolt(.205, .02, .086, .006);
@@ -337,12 +337,12 @@ const Detail = {}; window.Detail = Detail;
     #define LT_NOISE
       uniform sampler2D gd_noise;
     #endif
-    float dtGloss = 0.3; float dtMetal = 0.0;
+    float dtGloss = 0.3; float dtMetal = 0.0; vec3 dtNormal = vec3(0.0); // the engine asks for the normal after the colour and would throw away what is written into its own
     float dtHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     vec3 dtSheet(vec2 uv, int id, out float a) { vec4 r = dt_cell[id]; vec4 t = texture2D(dt_sheet, r.xy + vec2(clamp(uv.x, 0.004, 0.996), clamp(uv.y, 0.004, 0.996)) * r.zw); a = t.a; return pow(t.rgb / max(t.a, 0.01), vec3(2.2)); }
-    void dtBump(float h) { vec3 x = dFdx(vPositionW), y = dFdy(vPositionW), n = dNormalW, a = cross(y, n), b = cross(n, x); float d = dot(x, a); dNormalW = normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b)); }
+    void dtBump(float h) { vec3 x = dFdx(vPositionW), y = dFdy(vPositionW), n = dVertexNormalW, a = cross(y, n), b = cross(n, x); float d = dot(x, a); dtNormal = normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b)); }
     void getAlbedo() {
-      vec3 raw = vVertexColor.rgb, c = pow(raw, vec3(2.2)), p = dtO, on = abs(dtN); int code = int(vVertexColor.a * 255.0 / 16.0); float s = vInst.a * 37.0, h = p.y, px = length(fwidth(p)), near = 1.0 - smoothstep(0.0025, 0.009, px), fine = 1.0 - smoothstep(0.0008, 0.0030, px), bump = 0.0;
+      dtNormal = dVertexNormalW; vec3 raw = vVertexColor.rgb, c = pow(raw, vec3(2.2)), p = dtO, on = abs(dtN); int code = int(vVertexColor.a * 255.0 / 16.0); float s = vInst.a * 37.0, h = p.y, px = length(fwidth(p)), near = 1.0 - smoothstep(0.0025, 0.009, px), fine = 1.0 - smoothstep(0.0008, 0.0030, px), bump = 0.0;
       vec2 q = on.y > 0.72 ? p.xz : on.x > on.z ? vec2(p.z, p.y) : vec2(p.x, p.y);
       vec4 a, b, d; if (mod(vVertexColor.a * 255.0, 16.0) > 8.0 && on.y < 0.9) { // round: the noise runs once around and meets itself
         float t = atan(p.x, p.z) / 6.2831853, R2 = max(dot(p.xz, p.xz), 0.0004), k = R2 > 0.02 ? 2.0 : 1.0; vec2 e = vec2(p.z * dFdx(p.x) - p.x * dFdx(p.z), p.z * dFdy(p.x) - p.x * dFdy(p.z)) / R2 / 6.2831853, y = vec2(dFdx(h), dFdy(h));
@@ -353,7 +353,10 @@ const Detail = {}; window.Detail = Detail;
       if (code <= 1) { // painted metal: many coats by hand. Bleached on top, patches where tags were painted over, never quite the same tone and duller; runs; scuffs at the height of bumpers and bags; chips that show primer or rust, most of all at the foot
         float lum = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(lum) * 1.10 + 0.008, 0.08 + 0.16 * a.b * worn); c *= 0.93 + 0.14 * a.r;
         float coat = 0.0; if (h < 2.4 && on.y < 0.5) { vec2 g = vec2(q.x * 1.3 + s, h * 1.15 + s * 0.7), k = floor(g), f = abs(fract(g) - 0.5); float r = dtHash(k + 3.0); vec2 half_ = vec2(0.30 + 0.20 * fract(r * 17.0), 0.18 + 0.28 * fract(r * 41.0));
-          coat = step(r, 0.42 * worn) * (1.0 - smoothstep(-0.02, 0.02 + px, max(f.x - half_.x, f.y - half_.y) + (b.b - 0.5) * 0.05)); c *= mix(1.0, 0.80 + 0.40 * fract(r * 91.0), coat); }
+          coat = step(r, 0.42 * worn) * step(lum, 0.45) * (1.0 - smoothstep(-0.02, 0.02 + px, max(f.x - half_.x, f.y - half_.y) + (b.b - 0.5) * 0.05)); c *= mix(1.0, 0.80 + 0.40 * fract(r * 91.0), coat); }
+        if (lum > 0.38 && h < 1.2) { // white paint near the ground: hands, dogs, splashes; rust weeps from under the flanges
+          float weep = smoothstep(0.52, 0.74, d.g * 0.7 + b.r * 0.3) * (smoothstep(0.30, 0.52, h) * step(h, 0.535) + smoothstep(0.62, 0.02, h) * 0.5); c = mix(c, c * vec3(0.62, 0.40, 0.24), 0.75 * weep);
+          c *= 1.0 - vec3(0.34, 0.37, 0.42) * smoothstep(0.42, 0.70, a.g * 0.6 + b.g * 0.4) * (1.0 - 0.6 * smoothstep(0.05, 0.75, h)); }
         float dirt = smoothstep(0.50, 0.86, d.r * 0.7 + a.g * 0.35) * worn; c = mix(c, c * vec3(0.66, 0.62, 0.56) + 0.006, dirt * 0.55);
         vec4 w = texture2D(gd_noise, vec2(q.x * 1.1 + s * 3.1, h * 9.7)); float scuff = smoothstep(0.66, 0.74, w.r * 0.8 + b.g * 0.2) * smoothstep(0.24, 0.40, h) * (1.0 - smoothstep(0.75, 1.15, h)) * worn * smoothstep(0.45, 0.62, a.r) * step(on.y, 0.5) * near; c = mix(c, vec3(lum) * 0.7 + 0.10, scuff * 0.50);
         float rim = 0.90 - 0.13 * foot * worn - 0.10 * worn * worn, v = b.r * 0.62 + a.b * 0.38 - rim, chip = smoothstep(0.0, 0.02, v); vec3 rust = mix(vec3(0.17, 0.066, 0.026), vec3(0.075, 0.034, 0.019), b.g); float halo = smoothstep(-0.05, 0.0, v); c = mix(c, c * vec3(0.92, 0.74, 0.58), halo * 0.5); c = mix(c, rust, chip * 0.92);
@@ -386,7 +389,7 @@ const Detail = {}; window.Detail = Detail;
         int id = int(raw.b * 255.0 + 0.5); vec2 uv = raw.rg; float al, tone = 1.0; if (code == 10) { float r = dtHash(vec2(float(id), floor(s * 100.0))), r2 = fract(r * 91.7), r3 = fract(r * 517.3); bool big = id == 213 || id == 249 || (id >= 230 && id <= 234); if (r > (big ? 0.62 : 0.55)) discard; id = big ? int(r2 * 7.99) : 16 + int(r2 * 10.99); if (id > 23 && !big) id += 5; tone = 0.72 + 0.28 * r3; if (b.r * 0.5 + a.g * 0.5 > 0.60 + 0.35 * r3) discard; /* torn */ }
         c = dtSheet(uv, id, al); if (al < 0.5) discard; float lum = dot(c, vec3(0.3, 0.55, 0.15)); if (id == 14 && lum > 0.215 - 0.05 * b.r) discard; /* ink on the bare carton, thin in places */ if (code == 10) c = mix(vec3(lum) * vec3(1.02, 1.0, 0.93), c, tone) * 0.86; c = mix(c, vec3(0.10, 0.09, 0.075), 0.30 * worn * smoothstep(0.48, 0.80, d.r)); c *= 0.90 + 0.18 * a.r; dtGloss = 0.42 - 0.2 * a.b; bump = (a.b - 0.5) * 0.0025 * float(code == 10) * near;
       } else if (code == 8) { c = mix(c, vec3(0.12, 0.05, 0.024), smoothstep(0.40, 0.70, b.r * 0.5 + a.g * 0.5)); dtGloss = 0.22; bump = (b.r - 0.5) * 0.0007 * near; }
-      else if (code == 14) { c *= 0.84 + 0.30 * a.r; c = mix(c, c * 1.5 + 0.012, 0.6 * smoothstep(0.50, 0.75, d.g)); dtGloss = 0.30 + 0.10 * a.b; bump = (b.r - 0.5) * 0.0004 * fine; } // painted castings high up: matt, streaked by the rain
+      else if (code == 14) { c *= 0.84 + 0.30 * a.r; c = mix(c, c * 1.5 + 0.012, 0.6 * smoothstep(0.50, 0.75, d.g)); dtGloss = 0.26 + 0.10 * a.b; ltPane = 0.8; bump = (b.r - 0.5) * 0.0004 * fine; } // painted castings high up: matt, streaked by the rain
       else if (code == 9) { float r = smoothstep(0.56, 0.78, b.g * 0.55 + a.r * 0.45); c = mix(c * (0.72 + 0.4 * b.r), vec3(0.15, 0.065, 0.028), r * 0.75); dtMetal = 0.85 * (1.0 - r); dtGloss = 0.62 - 0.35 * r; }
       else if (code == 12) { // cardboard: the flutes show through, corners soften, wet at the foot
         float fl = sin(q.x * 900.0) * fine, damp = foot * smoothstep(0.35, 0.65, a.g); c *= (0.86 + 0.26 * a.r + 0.10 * (b.r - 0.5)) * (1.0 + 0.05 * fl); c = mix(c, c * vec3(0.52, 0.45, 0.40), max(damp * 0.9, 0.5 * worn * smoothstep(0.58, 0.72, d.g * 0.5 + a.b * 0.5))); dtGloss = 0.16; bump = ((a.r - 0.5) * 0.006 + (b.g - 0.5) * 0.0010) * near + fl * 0.00006;
@@ -397,12 +400,13 @@ const Detail = {}; window.Detail = Detail;
         vec4 w = texture2D(gd_noise, q * vec2(3.1, 0.9) + b.rg * 0.05 + s), v = texture2D(gd_noise, q * vec2(1.3, 2.2) + s * 1.9); float ridge = 1.0 - abs(w.r * 2.0 - 1.0), ridge2 = 1.0 - abs(v.g * 2.0 - 1.0);
         c *= 0.8 + 0.4 * w.g; c = mix(c, vec3(0.10, 0.095, 0.085), 0.22 * smoothstep(0.5, 1.0, dtN.y) * a.g + 0.10 * foot); dtGloss = 0.70 - 0.22 * a.g; bump = (ridge * ridge * 0.010 + ridge2 * ridge2 * 0.012 + (b.r - 0.5) * 0.0012) * near; }
       if (code != 7 && code != 10 && code != 6) { float up = smoothstep(0.55, 0.95, dtN.y) * step(0.04, h); c = mix(c, vec3(0.20, 0.185, 0.16), up * (code == 14 ? 0.10 : 0.14 + 0.26 * a.g)); dtGloss *= 1.0 - 0.45 * up; dtMetal *= 1.0 - 0.7 * up; } // dust lies on whatever faces the sky
+      if (code < 4) { float far = smoothstep(18.0, 38.0, distance(vPositionW, view_position)); c = mix(c, (code == 3 ? vec3(0.181, 0.153, 0.119) : code == 2 ? vec3(0.258, 0.275, 0.271) : code == 1 ? pow(vInst.rgb, vec3(2.2)) * pow(raw, vec3(2.2)) : pow(raw, vec3(2.2))) * (0.90 + 0.20 * a.r), far * 0.85); dtGloss = mix(dtGloss, 0.36, far); dtMetal *= 1.0 - far; } // goes over into the plain shape's paint before it dissolves into it, or the two would make a chequer
       if (bump != 0.0) dtBump(bump); dAlbedo = c;
     }`;
 
   Detail.material = () => {
     const m = new pc.StandardMaterial(), dev = City.app.graphicsDevice, c = m.shaderChunks.glsl; m.name = 'detail'; m.useMetalness = true; m.diffuseVertexColor = true; m.vertexColorGamma = false;
-    c.set('litUserDeclarationVS', VS); c.set('litUserMainEndVS', VEND); c.set('diffusePS', SURFACE); c.set('metalnessPS', 'void getMetalness() { dMetalness = dtMetal; }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = dtGloss + 0.0000001; }'); m.shaderChunksVersion = '2.24';
+    c.set('litUserDeclarationVS', VS); c.set('litUserMainEndVS', VEND); c.set('diffusePS', SURFACE); c.set('normalMapPS', 'void getNormal() { dNormalW = dtNormal; }'); c.set('metalnessPS', 'void getMetalness() { dMetalness = dtMetal; }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = dtGloss + 0.0000001; }'); m.shaderChunksVersion = '2.24';
     const pic = sheet(), t = new pc.Texture(dev, { name: 'notices', width: SHEET[0], height: SHEET[1], format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, flipY: false }); t.setSource(pic); m.setParameter('dt_sheet', t);
     const cell = new Float32Array(128); RECT.forEach(([x, y, w, h], i) => cell.set([x / SHEET[0], (y + h) / SHEET[1], w / SHEET[0], -h / SHEET[1]], i * 4)); m.setParameter('dt_cell[0]', cell); return Fade.near(m, ...FAR);
   };

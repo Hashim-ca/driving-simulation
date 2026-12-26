@@ -260,7 +260,12 @@ if (window.Detail) {
     },
     planter(M) { // knocked over last week, half its soil on the pavement
       M.tip('o', 1.35, .30, .20, .42, m => { m.turn([[0, .01], [.15, .01], [.20, .36], [.215, .365], [.215, .40], [.19, .40], [.18, .34]], 24, hex('#86593f'), 'plastic'); m.turn([[.18, .335], [0, .33]], 16, hex('#2c2018'), 'iron'); for (let i = 0; i < 9; i++) { const g = i * .7; m.bar([[0, .33, 0], [cos(g) * .10, .50 + .02 * (i % 3), sin(g) * .10], [cos(g) * .24, .52 + .06 * (i % 2), sin(g) * .24]], [.006, .004, .002], 4, hex(i % 3 ? '#6c6a3a' : '#7f8a4a'), 'plastic'); } });
-      skin(M, 30, 14, (s, t) => { const x = (s - .5) * .64, z = (.5 - t) * .56, r = Math.hypot(x / .30, z / .26), k = Math.max(0, 1 - r - .22 * sin(6 * Math.atan2(z, x) + 1)); return [x - .22, .012 + .10 * k * k + .005 * sin(x * 47 + z * 23) * sin(z * 53 - x * 9) * Math.min(1, k * 4) - .03 * (k ? 0 : 1), z + .42]; }, hex('#3a2f27'), 'cloth');
+      const soil = (x, z) => { // a heap that slid out: steep where it left the pot, thin and ragged at its rim
+        const g = Math.atan2(z, x), far = Math.hypot(x / .30, z / .25) + .16 * sin(3 * g + 1) + .10 * sin(7 * g) + .06 * sin(13 * g + 2) + .05 * sin(x * 130) * sin(z * 117); return .075 * Math.max(0, 1 - far) ** 1.4 + .006 * sin(x * 61 + 2) * sin(z * 57) * clamp(1.2 - far, 0, 1) + clamp((1.04 - far) * .05, -.012, .004);
+      };
+      const from = M.i.length; skin(M, 46, 34, (s, t) => { const x = (s - .5) * .74, z = (.5 - t) * .62; return [x - .22, soil(x, z), z + .42]; }, hex('#3b3129'), 'cloth');
+      const kept = []; for (let k = from; k < M.i.length; k += 3) if ([0, 1, 2].some(q => M.p[M.i[k + q] * 3 + 1] > -.004)) kept.push(M.i[k], M.i[k + 1], M.i[k + 2]); M.i.length = from; M.i.push(...kept); // what lies under the pavement is left out
+      for (let i = 0; i < 14; i++) { const g = i * 2.4, r = .30 + .11 * Math.abs(sin(i * 5.1)), k = .006 + .010 * Math.abs(sin(i * 3.7)); soft(M, cos(g) * r - .22, -.002, sin(g) * r * .85 + .42, k * 2.2, k * 1.3, k * 1.8, k * .6, [1, 1, 1], hex('#352b24'), 'cloth'); }
     },
     scaffold(M) { // one bay, 2.1 m wide, 1.05 deep, two lifts of 2 m: frames, braces, planks above the heads of the people, netting
       const t = hex('#8f9597'), P = (a, b, r = .021) => M.bar([a, b], r, 8, t, 'galv', true); for (const a of [-1.05]) for (const o of [.18, 1.23]) { M.box(a, 0, o, .15, .035, .15, .004, PINE[1], 'plank'); M.box(a, .035, o, .12, .01, .12, .002, t, 'galv'); P([a, .04, o], [a, 4.55, o]); } for (const u of [2.18, 4.18]) { P([-1.05, u, .18], [-1.05, u, 1.23]); for (const o of [.18, 1.23]) P([-1.05, u, o], [1.05, u, o]); for (let i = 0; i < 4; i++) M.box(0, u + .022, .30 + i * .262, 2.16, .042, .245, .005, PINE[i % 3], 'plank'); }
@@ -300,7 +305,7 @@ if (window.Detail) {
     mattress: { w: 1.55, d: .62, box: [[1.02, .14, .08, .265], [1.02, 1.56, .06, -.02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, seat: { w: .55, d: .75, o: .30, size: [.9, .9] }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
     ewaste: { w: 1.25, d: .72 }, lampset: { w: 1.0, d: .75 }, shelf: { w: .95, d: .45, box: [[.60, .03, .01, .012], [.60, 1.10, .01, .012]], c: [150, 128, 98] }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
   };
-  const CART = [[38, 74, 122], [48, 92, 60], [50, 52, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], COOK = [12], LOADERS = [8, 14, 11, 10, 4], CRATES = [[62, 82, 114], [128, 60, 50], [62, 63, 66], [150, 126, 66]];
+  const CART = [[38, 74, 122], [48, 92, 60], [50, 52, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[98, 90, 90], [90, 98, 86], [122, 102, 80], [84, 90, 102], [106, 68, 60]], COOK = [12], LOADERS = [8, 14, 11, 10, 4], CRATES = [[62, 82, 114], [128, 60, 50], [62, 63, 66], [150, 126, 66]];
   // what happened here. The first thing is always there, of the others two or three, by chance and in any order; MOST: no more groups of a kind than this
   const GROUP = {
     kitchen: ['cart', 'cartFull', 'oiltank', 'crates', 'mopbucket', 'cart'], bakery: ['cart', 'crates', 'cardboard', 'sacksFew', 'mopbucket'],
@@ -341,7 +346,7 @@ if (window.Detail) {
     const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: [cast[spots.length % cast.length], cast[(spots.length + 1) % cast.length]] }; }; // two of those who fit, others at the next place: sim.js takes the first of them it finds, so a longer list would mean the same face everywhere
     // a tarpaulin over a stack: flat on top, its skirt flaps
     let tarps = 0; const tarp = (P, a) => {
-      const c = tarps % 4 < 2 ? [38, 84, 148] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .72, W = 1.36, D = 1.14; add('tarp');
+      const c = tarps % 4 < 2 ? [42, 82, 134] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .765, W = 1.36, D = 1.14; add('tarp');
       Clutter.sheet(kit, x, z, 16, 6, (u, v) => { // round the stack: v from the middle of the top (0) over the edge (.5) down to the hem (1)
         const g = u * 4, side = min(3, floor(g)), t = (g - side) * 2 - 1, k = min(1, v * 2), [i, o] = [[t, -1], [1, t], [-t, 1], [-1, -t]][side], drop = max(0, v - .5) * 2, puff = 1 + .10 * drop * (1 + sin(u * 38) * .8), p = P(a + i * W / 2 * k * puff, .58 + o * D / 2 * k * puff);
         return [p[0], y + top + .02 - drop * (.42 + .10 * sin(u * 23)) - .03 * sin(v * 6), p[1]];

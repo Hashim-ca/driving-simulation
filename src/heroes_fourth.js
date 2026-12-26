@@ -204,7 +204,7 @@
   // SOURCED (panoramas 423dc624, a60573ed): one storey, plaster laid on by hand and painted black (a street photo of the corner; taken for brick before), cut-in corner door behind a square post that carries the name in upright letters, three low windows under small shingled hoods on Brannan and one on 4th, gooseneck lamps, a lower black part to the
   // west, a black yard wall with a pale coping and two openings along 4th. GUESS: heights of the yard wall to 0.3 m
   Heroes.list.B126 = (q, x) => {
-    begin(q, x, 126); const c = hexc('#20242e'), trim = hexc('#1b1e26'), T = q.b[3] / 100 + .25, zS = -74.39, xE = -289.8, C = paintP(c), cs = [[-289.9, -83.24], [xE, -76.2]], [E, S1] = [faces(cs)[0], faces([[-291.8, zS], [-308.07, zS]])[0]], gs = gmin(S1), ge = gmin(E), G = Math.max(gs, ge), low = (F, a, b) => [a, b, G + .85, G + 2.35];
+    begin(q, x, 126); const c = hexc('#212534'), trim = hexc('#1b1f2c'), T = q.b[3] / 100 + .25, zS = -74.39, xE = -289.8, C = paintP(c), cs = [[-289.9, -83.24], [xE, -76.2]], [E, S1] = [faces(cs)[0], faces([[-291.8, zS], [-308.07, zS]])[0]], gs = gmin(S1), ge = gmin(E), G = Math.max(gs, ge), low = (F, a, b) => [a, b, G + .85, G + 2.35];
     const ws = [[1.7, 3.3], [4.6, 6.4], [9, 10.6]].map(([a, b]) => [S1.L - b, S1.L - a]).reverse().map(h => low(S1, ...h)), we = [low(E, 4.4, 6.0)];
     for (const [F, hs, g] of [[S1, ws, gs], [E, we, ge]]) { band(F, 0, F.L, g - .6, T, hs, C); F.rect(P, 0, F.L, g - .6, G + .5, .03, trim); F.up(P, 0, F.L, G + .5, 0, .03, trim); for (const h of hs) { win(F, ...h, { n: 2, col: trim, D: .2, jamb: c, g: 'll', mw: .05 }); Heroes.awning(F, h[0] - .25, h[1] + .25, G + 3.05, .4, .75, hexc('#3b3835'), trim); } }
     // corner: door set back under the wall, wood post in the angle

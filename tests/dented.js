@@ -36,4 +36,16 @@ const through = (B, side) => {
   let q = say({ bumperF: 2, bonnet: 2, lampFL: 2 }, [{ dent: blow({ depth: .3 }) }]); ok('hanging parts are pieces of their own', q.pieces.map(p => p.part).sort().join() === `${D.P.bumperF},${D.P.bonnet}` && fine(q)); q = say({ bumperF: 3, bonnet: 2 }); ok('what falls off is given once', q.pieces.some(p => p.part === D.P.bumperF && p.state === 3) && !say({ bumperF: 3, bonnet: 2 }).pieces.some(p => p.part === D.P.bumperF));
   q = say({ bumperF: 3, glass: [.8, 1, 1, 0] }); ok('broken windows leave a fringe', fine(q)); work({ fresh: true }); ok('mended: as many triangles as before', tris(say({})) === whole); }
 { const a = D.cracks(.8, .2, true), b = D.cracks(.8, .2, true); let n = 0; for (let i = 0; i < a.length; i += 2) if (a[i] > 60) n++; ok('the windscreen cracks the same way every time', a.every((v, i) => v === b[i])); const s = n / (a.length / 2); ok('one can still see through', s > .002 && s < .06, (s * 100).toFixed(1) + ' %'); }
+{ // the hull that throws the shadow (wreck.js): closed, facing outwards, as large as the car
+  global.Dented = D; const none = class { }, W = new Function('window', 'pc', fs.readFileSync(at('src/wreck.js'), 'utf8') + '\nreturn Wreck;')({}, { Quat: none, Vec3: none });
+  const all = Object.fromEntries(read(at('models/cars/coupe.glb')).map(s => [s.kind, s])), H = W.hull(all), edge = new Map(); let open = 0, room = 0;
+  for (let t = 0; t < H.i.length; t += 3) {
+    for (let e = 0; e < 3; e++) { const k = H.i[t + e] + '_' + H.i[t + (e + 1) % 3]; edge.set(k, (edge.get(k) || 0) + 1); }
+    const [a, b, c] = [0, 1, 2].map(k => H.i[t + k] * 3), p = H.p; room += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+  }
+  for (const [k, n] of edge) if (n !== 1 || edge.get(k.split('_').reverse().join('_')) !== 1) open++;
+  const size = L => { const r = [9, -9, 9, -9, 9, -9]; for (const vp of L) for (let i = 0; i < vp.length; i++) { r[i % 3 * 2] = Math.min(r[i % 3 * 2], vp[i]); r[i % 3 * 2 + 1] = Math.max(r[i % 3 * 2 + 1], vp[i]); } return r; };
+  const a = size([H.p]), b = size(['gloss', 'matte', 'glass', 'wheels', 'blade', 'neck'].map(k => all[k].vp)), off = Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  ok('the hull for the shadow is closed', !open, open + ' open edges'); ok('  and faces outwards', room > 5 && room < 8, room.toFixed(1) + ' cubic metres'); ok('  and is as large as the car', off < .03, (off * 100).toFixed(1) + ' cm'); ok('  of few triangles', H.i.length / 3 < 2600, H.i.length / 3);
+}
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exit(bad ? 1 : 0);

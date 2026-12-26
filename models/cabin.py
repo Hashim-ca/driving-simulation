@@ -20,7 +20,7 @@ EYE = np.array([-.37, 1.07, .38])
 MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .055), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .036), skin=(11, .024),
             icon=(12, 1), glow=(13, 1), cloth=(14, .040), black=(15, 1), web=(16, .024), nail=(17, 1), chrome=(18, 1), vent=(19, 1), mirror=(20, 1), stitchd=(21, 1), mesh=(22, .012), thread=(23, 1), hem=(24, 1), lens=(25, 1), mirror2=(26, 1))
 def lin(h, k=1.): c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return np.array([((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c]) * k
-CHAR, TAN, TAND = lin('#2b2a2a'), lin('#775340'), lin('#563c2e'); SOFT, INKY, DARK = lin('#2a2b2e'), lin('#0d0e10'), lin('#17181a')
+CHAR, TAN, TAND = lin('#2b2a2a'), lin('#7a5539'), lin('#583e2b'); SOFT, INKY, DARK = lin('#2a2b2e'), lin('#0d0e10'), lin('#17181a')
 ALU, BRONZE, GUN = lin('#b4b2ad'), lin('#7d7468'), lin('#55575b'); SUEDE, ROOF = lin('#434142'), lin('#8d8880'); RUBBER, CARPET = lin('#1c1d1f'), lin('#2a2a2d'); THREAD = lin('#b0926f')
 
 def v3(*a): return np.array(a, float)
@@ -396,7 +396,7 @@ for z in Zp:
     zc = min(z, .0292); x = ws_x(zc); A = S.top(x + .0045, zc)[0]; open_ = zc >= -.43; y1 = sw_top(max(zc, -.424)) - .003 if open_ else .858; h = S.out(0, y1, zc, -1); B = h[0] if h is not None else v3(-.752, y1, zc); B = B if B[0] > -.80 else v3(-.77, y1, zc)
     q, n, a, b = across(zc, A, B, (0, .0006, .0022, .0050, .0090, .0140), (0, .0010, .0030, .0070, .0120), 7); d = np.minimum(round_(a, .013, .003, lap(z)), round_(b, .011, .004, lap(z)) if open_ else 9.); PP.append(q); PN.append(n); PO.append(d); PA.append(a)
 PP, PN, PO = np.array(PP), np.array(PN), np.array(PO); PN = unit(sm(PN, 1.2)); PO[-2] = np.minimum(PO[-2], .0270); PO[-1] = np.minimum(PO[-1], .0150); PO[-3:] = np.minimum(PO[-3:], np.array([round_(a, .020, .003, .0237) + k * .003 for a, k in zip(PA[-3:], (2, 1, 0))]) + 9 * (np.array(PA[-3:]) > .020)); # its end does not stand out over the glass like a horn
-PIL = PP - PN * PO[..., None]; PIL[:-3] = sm(PIL[:-3], .7)
+PIL = PP - PN * PO[..., None]; PIL[:-3] = sm(PIL[:-3], .7); PIL[-3:, :4] = PIL[-3:, 4:5]
 for s in (-1, 1): grid('static', PIL * [-s, 1, 1], 'knit', SUEDE, out=lambda P: v3(-s, .1, .15) + 0 * P, w=.75)
 # The roof lining: one woven sheet, stretched from the head of the windscreen to behind the driver and from door to door. It rolls in at the glass and at the doors; its front corners lie under the pillars' panels
 def on_shell(a, z):
@@ -430,13 +430,13 @@ LIN = lining(); grid('static', LIN[:, ::-1], 'knit', ROOF, out=lambda P: v3(0, .
 q_ = [tuple(q) for q in resamp(SW, 150, True)]; SP, SN = [], []
 for i, (z, y) in enumerate(q_):
     h = S.out(0, y, z, -1) if y > .97 else None; SP.append(h[0] if h is not None and -.80 < h[0][0] else v3(np.interp(y, [.89, .96, .975], [-.7720, -.7360, -.7260]) + (0 if z < 0 else .02), y, z))
-SP = sm(np.array(SP), 2.2, True); t_ = unit(np.roll(SP, -1, 0) - np.roll(SP, 1, 0)); n_ = unit(np.stack([SP[:, 0], (SP[:, 1] - .80) * 1.2, 0 * SP[:, 0]], 1)); o_ = unit(np.cross(t_, n_)); o_ = o_ * np.sign((o_ * (SP - SP.mean(0))).sum(1, keepdims=True)); kp = [i for i in range(len(SP)) if SP[i, 1] > .905]; br = [k for k in range(len(kp)) if (kp[k] - kp[k - 1]) % len(SP) != 1]; kp = kp[br[0]:] + kp[:br[0]] if br else kp
+SP = sm(np.array(SP), 2.2, True); t_ = unit(np.roll(SP, -1, 0) - np.roll(SP, 1, 0)); n_ = unit(np.stack([SP[:, 0], (SP[:, 1] - .80) * 1.2, 0 * SP[:, 0]], 1)); o_ = unit(np.cross(t_, n_)); o_ = o_ * np.sign((o_ * (SP - SP.mean(0))).sum(1, keepdims=True)); kp = list(range(len(SP))) + [0, 1]          # all the way round
 # below the glass goes down into the door: between it and the leather lies the scraper, a dark lip of flocked rubber
 low = sorted((i for i in range(len(SP)) if SP[i, 1] <= .932 and SP[i, 2] > -.405 and SP[i, 2] < .60), key=lambda i: SP[i, 2]); door_y = lambda z: max(.862, min(belt_low(z) + .002, .885)) if z > -.62 else .872
 belt_low = lambda z: float(np.interp(z, *(lambda q: (q[:, 0], q[:, 1]))(np.array(sorted([(a, b) for a, b in SW if b < .93])))))
 sill = []
 for i in low:
-    a = SP[i] - n_[i] * .0070 + v3(0, .0015, 0); b = v3(.7480, door_y(SP[i, 2]) + .0008, SP[i, 2]); sill.append([mix(a, b, t) + v3(0, h, 0) for t, h in ((0, -.0050), (.02, .0010), (.16, .0040), (.34, .0030), (.42, .0002), (.70, .0010), (1, -.0030))])
+    a = SP[i] - n_[i] * .0070 + v3(0, .0015, 0); b = v3(max(-.7480, a[0] + .010), door_y(SP[i, 2]) + .0008, SP[i, 2]); sill.append([mix(a, b, t) + v3(0, h, 0) for t, h in ((0, -.0050), (.02, .0010), (.16, .0040), (.34, .0030), (.42, .0002), (.70, .0010), (1, -.0030))])
 sill = sm(np.array(sill), 1.2)
 for s in (-1, 1): grid('static', sill * [-s, 1, 1], 'rubber', RUBBER * .8, out=lambda P: v3(0, 1, 0) + 0 * P, w=.9)
 for s in (-1, 1):
@@ -526,7 +526,9 @@ def pane(R, f, inn, flip=1):
     for r in P: bad = np.isnan(r[:, 0]); r[bad] = r[~bad][0] if (~bad).any() else 0
     P[:2] = P[:2] * 0 + sm(P[:2].transpose(1, 0, 2), 1.5, True).transpose(1, 0, 2); P = np.concatenate([P, P[:, :1]], 1); D = np.array(D); D = np.concatenate([D, D[:, :1]], 1); al = np.concatenate([np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))])[None]] * len(P)); return P, np.stack([D, al], -1)
 P, D = pane(WS, S.top, 1); p = grid('glass', P, 'lens', (0, 0, 0), out=lambda q: v3(0, .9, .6) - q, uvs=D, cv=True, w=.1)
-for s in (-1, 1): P, D = pane(SW, lambda z, y: S.out(0, y, z, -1), 1); grid('glass', P * [-s, 1, 1], 'lens', (0, 0, 1), out=lambda q: v3(0, 1, 0) - q, uvs=D, cv=True, w=.1)
+def door_glass(z, y):          # in its front corner a ray from the side meets the stem of the mirror: there the pane goes on as it would
+    h = S.out(0, y, z, -1); return h if h is not None and h[0][0] > -.785 else (v3(-np.interp(y, [.89, .96, .975, 1.03], [.7720, .7360, .7260, .700]), y, z), unit(v3(-1, .45, 0)), True)
+for s in (-1, 1): P, D = pane(SW, door_glass, 1); grid('glass', P * [-s, 1, 1], 'lens', (0, 0, 1), out=lambda q: v3(0, 1, 0) - q, uvs=D, cv=True, w=.1)
 
 # ---------------------------------------------------------------- arms: posed and shaped in hand.py; a T-shirt's sleeves; a fitness band on the left wrist
 import hand as hd
@@ -715,7 +717,7 @@ def heal(a):
 def quiet(a):
     for q in CH:                # quieten the grain inside each rectangle
         x, y, w, h = q['r']; r = a[y:y + h, x:x + w]
-        for c in range(3): z = r[..., c]; z = cv2.medianBlur(np.ascontiguousarray(z, 'f4'), 3) if min(z.shape) > 4 else z; r[..., c] = gaussian_filter(z, 1.0 if min(z.shape) > 6 else .5, mode='nearest')
+        for c in range(3): z = r[..., c]; z = cv2.medianBlur(np.ascontiguousarray(z, 'f4'), 3) if min(z.shape) > 4 else z; r[..., c] = gaussian_filter(z, 1.7 if min(z.shape) > 28 else 1.0 if min(z.shape) > 6 else .5, mode='nearest')
         a[y - 1:y + h + 1, x - 1:x + w + 1] = np.pad(r, ((1, 1), (1, 1), (0, 0)), mode='edge')
     return a
 import time as _t; t0_ = _t.time(); 

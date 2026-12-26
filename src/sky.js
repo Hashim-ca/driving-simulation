@@ -123,7 +123,9 @@ const Sky = {}; window.Sky = Sky;
       vec4 q = vec4(SKY_TAP(ox.x, oy.x), SKY_TAP(ox.z, oy.x), SKY_TAP(ox.x, oy.z), SKY_TAP(ox.z, oy.z)); float m = SKY_TAP(ox.y, oy.y), t = m + q.x + q.y + q.z + q.w, s; bool off = dot(dx.xy, dx.xy) + dot(dy.xy, dy.xy) > 0.08 * px * px, bare = ltC.g < vPositionW.y - 1.0;
       if (bare && t < 0.001 && (off || ltC.r - vPositionW.y > 2.5)) s = 0.0;
       else if (bare && off && t > 4.999) s = 1.0;
-      else if (bare && ltC.r < vPositionW.y - 3.0) { // no roof throws its shadow here, so it is a pole, a car, a person close by: a narrow edge, four reads. Roofs and crowns are far from their shadow, and its edge is wide
+      // No roof throws its shadow here, so it is a pole, a parked car, a railing close by: a narrow edge, four reads. Roofs and crowns are far from their shadow, and its edge is wide. Wide also
+      // round the player's car: it moves over the points of the shadow map, and with a narrow edge its pillars and windows would jump from one point to the next in every picture
+      else if (bare && ltC.r < vPositionW.y - 3.0) {
         vec2 lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f, p0 = (2.0 - f) / lo - 1.0, p1 = f / hi + 1.0;
         s = (lo.x * lo.y * SKY_TAP(p0.x, p0.y) + hi.x * lo.y * SKY_TAP(p1.x, p0.y) + lo.x * hi.y * SKY_TAP(p0.x, p1.y) + hi.x * hi.y * SKY_TAP(p1.x, p1.y)) / 16.0;
       }
@@ -160,7 +162,7 @@ const Sky = {}; window.Sky = Sky;
       if (d.y > 0.01) {
         vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
         float a = texture2D(sky_cloud, p * 0.111 + vec2(0.31, 0.12) + sky_wind).r, b = texture2D(sky_cloud, p * vec2(0.31, 0.47) + vec2(0.1, 0.6) + sky_wind * 1.6).r;
-        cl = a * (0.62 + 0.75 * b) * smoothstep(0.01, 0.13, d.y) * 0.62;
+        cl = a * (0.62 + 0.75 * b) * smoothstep(0.01, 0.13, d.y) * 0.52;
         float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.06, 1.20, 1.32); col = mix(col, max(lit, col * 1.03), cl);
       }
       return col;
