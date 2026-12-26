@@ -56,6 +56,7 @@ MARKS = [
     dict(name='pane', at=FUNCTION % 'ltWindow'),
     dict(name='room', at=FUNCTION % 'ltRoom', inside='pane'),
     dict(name='mirror', at=FUNCTION % 'ltMirror', inside='pane'),
+    dict(name='house in the glass', at=r'(?<=if \(over > 0\.999\) return sky;)', cut=(r'(if \(over > 0\.999\) return sky;)[\s\S]*?\n {0,4}\}', r'\1 return sky * 0.5;\n    }'), inside='mirror'),
     dict(name='car paint', at=FUNCTION % 'wrAge'),
     dict(name='car pane', at=r'(?<=belt - 0\.10\) return;)', body=True),
     dict(name='car hurt', at=FUNCTION % 'huPaint'),
