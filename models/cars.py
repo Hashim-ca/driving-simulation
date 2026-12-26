@@ -1458,7 +1458,7 @@ def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', t
         d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .040, r), (hw - .012, r - d * .14), (hw + .001, r - d * .46), (hw - .003, r - d * .78), (hw - .012, r * k)], n, [T2, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
         lathe(m, rim, [(hw - .012, r * k), (hw - .006, r * (k - .008)), (hw - .016, R)], n, [face, dim(face, .75)], smooth=40)
     elif q == 1: lathe(m, tyre, [(-hw, r * .985), (hw - .03, r), (hw - .002, r * .92), (hw - .012, R)], n, [TYRE, TYRE, TYRE], smooth=50)
-    else: lathe(m, tyre, [(hw - .05, r), (hw - .010, r), (hw - .010, R)], n, [TYRE, TYRE], smooth=0)
+    else: lathe(m, tyre, [(-hw + .01, r * .985), (hw - .02, r), (hw - .010, R)], n, [TYRE, TYRE], smooth=0)      # as wide as it is: from behind one saw cars on sticks
     if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .010, r * .955)], n if q == 2 else n // 2, dim(BLACK, .6), smooth=0)
     p = 2 * math.pi / ns
     def fn(P):
@@ -1692,6 +1692,7 @@ def modern(name, q=2):
     m = b.build(vcols=c.get('vcols', (.32, .64) if q else (.5,)), xin=c['xw'] - c['w'] / 2 - .04)
     # --- fittings
     mmirror(m, b, *c['mir'], q, c.get('ms', (.19, .105, .105)), c.get('mcol', PAINT))
+    if not hi: cbox(m, mt, (0, (Fa + Ra) / 2, rk + .02), (1.24, Fa - Ra + .9, .14), BLACK, 0)      # what hangs under a car, or daylight shows through
     if hi:
         av_liner(m, b, U('cw', .02), U('rr', .10) if van or bed else U('rg', -.02), bh(0) - .02, dim(LINER, .45)); wiper(m, b, ws0 - .012, .60, ws0 + .012, -.12); wiper(m, b, ws0 - .012, -.14, ws0 + .012, -.80); mcabin(m, b, c, q); cbox(m, mt, (0, (Fa + Ra) / 2, rk + .05), (1.10, Fa - Ra + .6, .10), BLACK, 0)
     if q and c.get('fin', 1): fin(m, b, U('rr', c.get('finu', -.10)), c.get('fincol', PAINT))
@@ -1812,7 +1813,9 @@ def main(sel):
         elif n in AVS: av_write(n)
         elif n == 'av_parts': av_parts()
         elif n in MOD:
-            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')): m = modern(n, q); bake(m, .6, rays=64, even=True); x = oldcars.extras(n, q); x.p and bake(x, .35, rays=16, even=True); m.p.update(x.p); write(oldcars.join(m, q), f'{OUT}/{n}{e}.glb')      # two draws near by: lacquered, dull and lit parts together, then the glass
+            for q, e in ((2, ''), (1, '_mid'), (0, '_lo')):
+                if str(q) not in os.environ.get('QS', '210'): continue
+                m = modern(n, q); bake(m, .6, rays=64, even=True); x = oldcars.extras(n, q); x.p and bake(x, .35, rays=16, even=True); m.p.update(x.p); write(oldcars.join(m, q), f'{OUT}/{n}{e}.glb')      # two draws near by: lacquered, dull and lit parts together, then the glass
         elif n == 'driver': write(one_part(mdriver(), 'matte'), f'{OUT}/driver.glb')
         elif n in SPEC: m = auto(n); bake(m, .65, rays=24); write(m, f'{OUT}/{n}.glb'); write(one_part(auto(n, 0)), f'{OUT}/{n}_lo.glb')
         else: m = jobs[n](); bake(m, .7 if n == 'ev' else .55, rays=40 if n == 'ev' else 20, reach=.55 if n in ('ev', 'bus', 'lrv') else .25); write(m, f'{OUT}/{n}.glb')
