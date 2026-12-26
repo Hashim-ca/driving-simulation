@@ -271,10 +271,14 @@ const Look = {}; window.Look = Look;
     #if LK == 0
       vec3 lkUnder;
       vec3 calcReflection(vec3 r, float gloss) { // the lacquer, asked for first
-        vec3 o = lkFrom(), q = dReflDirW, w; float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
-        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, lkLod(r, gloss)).rgb, r);
+        vec3 o = lkFrom(), q = dReflDirW, w; float soft = 0.0;
         #ifdef LKWEAR
-          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp);
+          { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 1.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
+        #endif
+        float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
+        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)).rgb, r);
+        #ifdef LKWEAR
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp); else sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, 0.70);
         #endif
         return sharp;
       }
