@@ -131,6 +131,8 @@ void getOpacity() {
     const t = sheet; sheet = null;
     mats.text2 = std(m => { m.diffuseMap = t; m.gloss = .38; });
     const i = mats.text2in = new pc.StandardMaterial(); i.useLighting = false; i.useSkybox = false; i.diffuse = new pc.Color(0, 0, 0); i.emissive = new pc.Color(1, 1, 1); i.emissiveMap = t; i.emissiveVertexColor = true; i.vertexColorGamma = true; i.update(); Tex.slim(t, [mats.text2, i], 'cut');
+    { const at = (n, q) => City.app.graphicsDevice.scope.resolve(n).setValue(q), hue = mats.text2.getParameter('yc_hue'); at('lt_shelf', mats.text2.diffuseMap); at('lt_shelfH', hue && hue.data); } // the painted rooms also hang at the back of what light.js shows behind the glass of the hand-made houses
+   
     for (const [m, chunk, out] of [[mats.text2, 'diffusePS', 'dAlbedo'], [i, 'emissivePS', 'dEmission']]) { const c = m.shaderChunks.glsl, s = c.get(chunk), o = s.replace(/(\w+) \*= (saturate\(vVertexColor\.[^;]+);/, '$1 = vVertexColor.a > 0.25 && vVertexColor.a < 0.75 ? $2 : $1 * $2;'); if (o === s) console.error('signs: engine chunk has changed', chunk); c.set(chunk, out === 'dEmission' ? o.slice(0, o.lastIndexOf('}')) + DIM : o); c.set('opacityPS', CUT); m.alphaTest = .3; m.alphaToCoverage = true; m.update(); } Shops.aged(mats.text2);
     mats.text2glass = std(m => { m.diffuse = new pc.Color(.05, .06, .065); m.diffuseVertexColor = false; m.metalness = 0; m.gloss = .93; m.useMetalnessSpecularColor = false; m.specularityFactor = 1; m.refractionIndex = 1 / 3.4; m.opacity = .30; m.blendType = pc.BLEND_NORMAL; m.opacityFadesSpecular = false; m.depthWrite = false; });
   };
