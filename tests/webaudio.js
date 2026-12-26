@@ -6,7 +6,9 @@ class Param {
   get value() { return this.v; } set value(v) { this.v = v; this.ev = []; this.tg = null; }
   setValueAtTime(v, t) { this.add([0, t, v]); return this; } linearRampToValueAtTime(v, t) { this.add([1, t, v]); return this; } setTargetAtTime(v, t, c) { this.add([2, t, v, Math.max(c, 1e-6)]); return this; }
   add(e) { let i = this.ev.length; while (i && this.ev[i - 1][1] > e[1]) i--; this.ev.splice(i, 0, e); } cancelScheduledValues(t) { this.ev = this.ev.filter(e => e[1] < t); }
-  run(t0) { const d = 1 / this.C.sampleRate, b = this.buf; if (!this.ev.length && !this.tg) { b.fill(this.v); return b; }
+  run(t0) { const b = this.own(t0); if (!this.in.length) return b; const k = Math.round(t0 * this.C.sampleRate / Q), o = Float32Array.from(b); // a sound plugged into a setting is added to it, both channels as one
+    for (const [n, i] of this.in) { const x = n.pull(k, i); if (x) for (const c of x) for (let j = 0; j < Q; j++) o[j] += c[j] / x.length; } return o; }
+  own(t0) { const d = 1 / this.C.sampleRate, b = this.buf; if (!this.ev.length && !this.tg) { b.fill(this.v); return b; }
     for (let i = 0; i < Q; i++) { const t = t0 + i * d; while (this.ev.length && this.ev[0][1] <= t + 1e-9) { const e = this.ev.shift(); if (e[0] === 2) this.tg = [e[2], Math.exp(-d / e[3])]; else { this.v = e[2]; this.tg = null; } this.last = [e[1], this.v]; }
       if (this.ev.length && this.ev[0][0] === 1) { const e = this.ev[0], [a, v] = this.last || [t0, this.v]; b[i] = v + (e[2] - v) * Math.max(0, Math.min(1, (t - a) / (e[1] - a))); } else { if (this.tg) { this.v = this.tg[0] + (this.v - this.tg[0]) * this.tg[1]; if (Math.abs(this.v - this.tg[0]) < 1e-9) { this.v = this.tg[0]; this.tg = null; } } b[i] = this.v; } } return b; }
 }
@@ -21,9 +23,9 @@ class Nd {
 }
 class Gain extends Nd { constructor(C) { super(C); this.gain = new Param(C, 1); } process(k) { const g = this.gain.run(this.t(k)), x = this.mix(0, k); return x && [x.map(c => { const o = new Float32Array(Q); for (let i = 0; i < Q; i++) o[i] = c[i] * g[i]; return o; })]; } }
 class Biquad extends Nd {
-  constructor(C) { super(C); this.type = 'lowpass'; this.frequency = new Param(C, 350); this.Q = new Param(C, 1); this.s = []; }
+  constructor(C) { super(C); this.type = 'lowpass'; this.frequency = new Param(C, 350); this.Q = new Param(C, 1); this.gain = new Param(C, 0); this.s = []; }
   process(k) { const sr = this.C.sampleRate, f = this.frequency.run(this.t(k))[0], q = this.Q.run(this.t(k))[0]; let x = this.mix(0, k); if (!x) { if (!this.s.length || !this.ring) return null; this.ring--; x = this.s.map(() => new Float32Array(Q)); } else this.ring = 40;
-    const w = TAU * Math.min(f, sr * .499) / sr, c = Math.cos(w), al = Math.sin(w) / 2 / (this.type === 'bandpass' ? q : Math.pow(10, q / 20)), a0 = 1 + al, a1 = -2 * c / a0, a2 = (1 - al) / a0; let b0, b1, b2; if (this.type === 'lowpass') { b1 = (1 - c) / a0; b0 = b2 = b1 / 2; } else if (this.type === 'highpass') { b1 = -(1 + c) / a0; b0 = b2 = -b1 / 2; } else { b0 = al / a0; b1 = 0; b2 = -b0; }
+    const w = TAU * Math.min(f, sr * .499) / sr, c = Math.cos(w), al = Math.sin(w) / 2 / (this.type === 'bandpass' ? q : Math.pow(10, q / 20)), a0 = 1 + al; let a1 = -2 * c / a0, a2 = (1 - al) / a0, b0, b1, b2; if (this.type === 'highshelf') { const g = Math.pow(10, this.gain.run(this.t(k))[0] / 40), h = Math.sin(w) * Math.SQRT2 * Math.sqrt(g), d = g + 1 - (g - 1) * c + h; a1 = 2 * (g - 1 - (g + 1) * c) / d; a2 = (g + 1 - (g - 1) * c - h) / d; b0 = g * (g + 1 + (g - 1) * c + h) / d; b1 = -2 * g * (g - 1 + (g + 1) * c) / d; b2 = g * (g + 1 + (g - 1) * c - h) / d; } else if (this.type === 'lowpass') { b1 = (1 - c) / a0; b0 = b2 = b1 / 2; } else if (this.type === 'highpass') { b1 = -(1 + c) / a0; b0 = b2 = -b1 / 2; } else { b0 = al / a0; b1 = 0; b2 = -b0; }
     return [x.map((X, n) => { const s = this.s[n] || (this.s[n] = [0, 0]), o = new Float32Array(Q); let [u, v] = s; for (let i = 0; i < Q; i++) { const y = b0 * X[i] + u; u = b1 * X[i] - a1 * y + v; v = b2 * X[i] - a2 * y; o[i] = y; } s[0] = u; s[1] = v; return o; })]; }
 }
 class Shaper extends Nd { process(k) { const x = this.mix(0, k), c = this.curve; return x && [x.map(X => X.map(v => { const p = Math.max(0, Math.min(1, (v + 1) / 2)) * (c.length - 1), i = Math.min(c.length - 2, Math.floor(p)); return c[i] + (c[i + 1] - c[i]) * (p - i); }))]; } }

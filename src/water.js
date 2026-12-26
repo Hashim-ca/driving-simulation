@@ -31,7 +31,7 @@ uniform sampler2D uSky; uniform vec3 view_position; uniform vec3 sky_f0; uniform
 vec3 skyAt(vec3 d) { return texture2D(uSky, d.xz / (1.0 + max(d.y, 0.0)) * .5 + .5).rgb; }
 vec3 hazeAt(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)), k = .5 + .5 * c; k *= k * k; return max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2); }
 vec3 finish(vec3 c, vec3 d, float dist, float strength) { // haze, tone curve, a grain of dither against banding
-  c = mix(hazeAt(d), c, exp(-dist * strength * sky_sun.w));
+  c = mix(hazeAt(d), c, exp(-dist * strength * sky_sun.w * vec3(.80, 1.0, 1.32))); // blue goes first
   return gammaCorrectOutput(toneMap(c)) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.0;
 }`;
 
@@ -55,24 +55,34 @@ vec2 rot(vec2 p, vec2 r) { return vec2(p.x * r.x + p.y * r.y, -p.x * r.y + p.y *
 void main() {
   vec3 d = vP - view_position; float dist = length(d); vec3 V = -d / dist; vec2 p = vP.xz;
   vec4 sh = texture2D(uShore, (p - uBox.xy) * uBox.zw);                     // r: distance to a wall, g: under a deck, b: open water
-  float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0; // wind patches
-  float amp = uChop * mix(.34, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * .9, .45, 1.6);
+  // where the wind touches the water and where it does not: broad patches, and lanes drawn out along the tide, which runs past the piers (z). Smooth lanes show the pale low sky, ruffled ones darken
+  float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0;
+  float lane = texture2D(uWave, vec2(p.x * .0062 + p.y * .0009, p.y * .0006) + uT * vec2(.0009, .0005)).a - .5;
+  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .12, 1.6);
+  // wavelets of a short stretch of water under a light wind: some 3 m from crest to crest and a hand high, most of the slope in ripples under a metre. Three sheets that turn against each other
   vec2 s = vec2(0.0); float v = 0.0;
-  layer(rot(p, vec2(1.0, 0.0)) / 53.0 + uT * vec2(.052, .049), vec2(1.0, 0.0), .40, s, v);
-  layer(rot(p, vec2(.857, .515)) / 17.3 + uT * vec2(.108, .061), vec2(.857, .515), .62, s, v);
-  layer(rot(p, vec2(.788, -.616)) / 5.9 + uT * vec2(.150, .207), vec2(.788, -.616), .85, s, v);
-  s *= amp; v = v * amp * amp * .5 + .0025;                                  // per-axis slope variance not resolved by the normal
+  layer(rot(p, vec2(1.0, 0.0)) / 31.0 + uT * vec2(.056, .052), vec2(1.0, 0.0), .30, s, v);
+  layer(rot(p, vec2(.857, .515)) / 11.0 + uT * vec2(.117, .069), vec2(.857, .515), .66, s, v);
+  layer(rot(p, vec2(.788, -.616)) / 3.7 + uT * vec2(.176, .235), vec2(.788, -.616), .88, s, v);
+  s *= amp; v = v * amp * amp * .5 + .0018;                                  // per-axis slope variance not resolved by the normal
   // far away the eye meets the wave faces that lean toward it
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
   float c = max(dot(N, V), .02), sg = sqrt(v), F = .02 + .98 * pow(1.0 - c, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
-  vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.25, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
-  vec3 body = uBody * (sky_sunRGB * sky_sun.y + sky_amb) * mix(.72, 1.0, sh.r) * (1.0 + .7 * dot(s, V.xz) + patchy * .12);
+  vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.35, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
+  if (sh.r < .8) { // piers and the sea wall stand mirrored in the water before them: where does the mirrored look go, and is it still low enough when it gets there?
+    vec2 g = vec2(texture2DLod(uShore, (p + vec2(6.0, 0.0) - uBox.xy) * uBox.zw, 0.0).r, texture2DLod(uShore, (p + vec2(0.0, 6.0) - uBox.xy) * uBox.zw, 0.0).r) - sh.r; float run = length(R.xz), to = -dot(R.xz, g) / max(run * length(g), 1e-4);
+    float wall = smoothstep(.05, .45, to) * (1.0 - smoothstep(1.4, 4.6 + 12.0 * sg, sh.r * 30.0 / max(to, .1) * R.y / run)); sky = mix(sky, vec3(.085, .080, .072) * (sky_sunRGB * .30 + sky_amb), wall * .8 * (1.0 - smoothstep(.5, .8, sh.r)));
+  }
+  vec3 body = uBody * (sky_sunRGB * sky_sun.y + sky_amb) * mix(.72, 1.0, sh.r) * (1.0 + 1.1 * dot(s, V.xz) + patchy * .10);
   vec3 col = mix(body, sky, F);
   vec3 H = normalize(V + sky_sun.xyz); vec2 hs = -H.xz / max(H.y, .05) - vec2(s.x, s.y); float gv = v + .0016; // sun glitter: chance that a facet has the mirror slope
   float g = exp(-dot(hs, hs) / (2.0 * gv)) / (6.283 * gv) / max(4.0 * c * pow(H.y, 4.0), .04); col += sky_sunRGB * min(g * .0628, 12.0) * (1.0 - sh.g);
-  float lap = (1.0 - smoothstep(.0, .085, sh.r + .05 * patchy)) * smoothstep(.56, .74, texture2D(uWave, p * .31 + uT * vec2(.03, -.02)).a * .6 + texture2D(uWave, p.yx * .083 - uT * .012).a * .5); col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45); // thin lace of foam where it slaps at walls and piles
-  col *= mix(1.0, .22, sh.g);
-  gl_FragColor = vec4(finish(col, d, dist, 1.0), 1.0);
+  if (sh.r < .13) { // thin lace of foam where it slaps at walls and piles
+    float fine = clamp(log2(dist * .09), 0.0, 8.0), lap = (1.0 - smoothstep(.0, .085, sh.r + .05 * patchy)) * smoothstep(.56, .74, texture2DLod(uWave, p * .31 + uT * vec2(.03, -.02), fine).a * .6 + texture2DLod(uWave, p.yx * .083 - uT * .012, max(0.0, fine - 1.9)).a * .5);
+    col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45);
+  }
+  col = mix(col, vec3(.016, .021, .018) + col * .03, sh.g); // under a deck it is dark, and what little is mirrored there is the deck
+  gl_FragColor = vec4(finish(col, d, dist, .5), 1.0);
 }`;
 
   // Lit, vertex-coloured solids (towers, decks, hills). Same tone mapping as the scene, then haze.
@@ -84,7 +94,17 @@ vec3 lit(vec3 alb, vec3 n, vec3 p, float hz) {
 void main() { vP = vertex_position; vN = vertex_normal; vC = vertex_color; gl_Position = farClip(vP); }`;
   const SOLID_FS = `varying vec3 vP; varying vec3 vN; varying vec4 vC;
 ${LIT}
-void main() { gl_FragColor = vec4(lit(pow(vC.rgb, vec3(2.2)), normalize(vN), vP, vC.a), 1.0); }`;
+void main() { gl_FragColor = vec4(lit(pow(vC.rgb, vec3(2.2)), normalize(vN), vP, vC.a * .55), 1.0); }`;
+  // Traffic on both roadways of the bridge: boxes a few pixels long that move along its axis. uRoad: height of the upper roadway every 80 m; uAxis: start, direction; aRun: place, speed.
+  // vertex_position: ahead, up, to the side of the middle of the vehicle
+  const RUN = { from: -300, step: 80, n: 41 };
+  const RUN_VS = `attribute vec3 vertex_position; attribute vec3 vertex_normal; attribute vec4 vertex_color; attribute vec2 vertex_texCoord0; varying vec3 vP; varying vec3 vN; varying vec4 vC;
+uniform float uRoad[${RUN.n}]; uniform float uT;${DEPTH}
+void main() {
+  float whole = ${((RUN.n - 1) * RUN.step).toFixed(1)}, s = mod(vertex_texCoord0.x + vertex_texCoord0.y * uT, whole), k = min(1.0, min(s, whole - s) / 40.0), at = (s + vertex_position.x) / ${RUN.step.toFixed(1)}; int i = int(clamp(floor(at), 0.0, ${(RUN.n - 2).toFixed(1)}));
+  float y = mix(uRoad[i], uRoad[i + 1], at - float(i)) + (vertex_texCoord0.y > 0.0 ? -8.6 : 0.0); vec2 a = vec2(.9964, -.0848), q = vec2(1006.5, -346.5) + a * (s + vertex_position.x + ${RUN.from.toFixed(1)}) + vec2(-a.y, a.x) * vertex_position.z;
+  vP = vec3(q.x, y + vertex_position.y * k, q.y); vN = vec3(a.x * vertex_normal.x - a.y * vertex_normal.z, vertex_normal.y, a.y * vertex_normal.x + a.x * vertex_normal.z); vC = vertex_color; gl_Position = farClip(vP);
+}`;
   // Round members (cables, hangers, truss bars). Never thinner than about a pixel; the missing width becomes transparency, so nothing crawls.
   const LINE_VS = `attribute vec3 vertex_position; attribute vec3 vertex_normal; attribute vec2 vertex_texCoord0; attribute vec4 vertex_color; varying vec3 vP; varying vec3 vS; varying vec3 vT; varying vec2 vQ; varying vec3 vC;
 uniform vec3 view_position; uniform mat4 matrix_projection; uniform float uHalfH;${DEPTH}
@@ -95,7 +115,7 @@ void main() {
 }`;
   const LINE_FS = `varying vec3 vP; varying vec3 vS; varying vec3 vT; varying vec2 vQ; varying vec3 vC;
 ${LIT}
-void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT * sqrt(max(1.0 - u * u, .05))); gl_FragColor = vec4(lit(pow(vC, vec3(2.2)), n, vP, 1.0), vQ.y); }`;
+void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT * sqrt(max(1.0 - u * u, .05))); gl_FragColor = vec4(lit(pow(vC, vec3(2.2)), n, vP, .55), vQ.y); }`;
 
   // ---------- textures
   // Tiling wave field: 56 sine waves with whole-number wave vectors, spread around the wind (from the west, so toward +x +z here)
@@ -103,10 +123,13 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const N = 256, a = new Uint8Array(N * N * 4), sx = new Float32Array(N * N), sy = new Float32Array(N * N), hh = new Float32Array(N * N); let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const T = new Float32Array(N); for (let i = 0; i < N; i++) T[i] = Math.sin(i / N * 6.283185);
+    // the sheet is bent a little before the waves run over it: crests of straight waves would be as long as the sheet, those of the bay break off after a few lengths
+    const X = new Float32Array(N * N), Y = new Float32Array(N * N), bend = (a, b, p) => Math.sin((a * p[0] + b * p[1]) / N * 6.283185 + p[2]);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const m = j * N + i; X[m] = i + 5 * bend(i, j, [1, 2, .4]) + 3 * bend(i, j, [-3, 2, 2.1]) + 1.6 * bend(i, j, [4, 5, 1.2]); Y[m] = j + 5 * bend(i, j, [2, -1, 1.7]) + 3 * bend(i, j, [3, 3, .2]) + 1.6 * bend(i, j, [-5, 4, 3.3]); }
     for (let q = 0; q < 56; q++) {
-      yield; const k = 2 + 54 * Math.pow(rnd(), 1.6), th = .78 + (rnd() + rnd() + rnd() - 1.5) * 1.5, kx = Math.round(Math.cos(th) * k), ky = Math.round(Math.sin(th) * k), kl = Math.hypot(kx, ky); if (!kl) continue;
+      yield; const k = 2 + 54 * Math.pow(rnd(), 1.6), th = .78 + (rnd() + rnd() + rnd() - 1.5) * (1.5 + .5 * k / 56) /* the shorter, the less they care where the wind comes from */, kx = Math.round(Math.cos(th) * k), ky = Math.round(Math.sin(th) * k), kl = Math.hypot(kx, ky); if (!kl) continue;
       const slope = Math.pow(kl, -.22), ph = Math.floor(rnd() * N), Q = N / 4;
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = ((kx * i + ky * j + ph) % N + N) % N, m = j * N + i, c = T[(t + Q) % N], s = T[t]; hh[m] += slope / kl * s; const sharp = c * (1 + .35 * s); sx[m] += slope * sharp * kx / kl; sy[m] += slope * sharp * ky / kl; }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const m = j * N + i, t = Math.round(kx * X[m] + ky * Y[m] + ph) & 255, c = T[t + Q & 255], s = T[t]; hh[m] += slope / kl * s; const sharp = c * (1 + .35 * s); sx[m] += slope * sharp * kx / kl; sy[m] += slope * sharp * ky / kl; }
     }
     let ss = 0, h2 = 0; for (let m = 0; m < N * N; m++) { ss += sx[m] * sx[m] + sy[m] * sy[m]; h2 += hh[m] * hh[m]; } const ks = .33 / Math.sqrt(ss / (N * N)), kh = .2 / Math.sqrt(h2 / (N * N));
     for (let m = 0; m < N * N; m++) { const x = clamp(sx[m] * ks, -1, 1), y = clamp(sy[m] * ks, -1, 1); a[m * 4] = (x * .5 + .5) * 255 + .5; a[m * 4 + 1] = (y * .5 + .5) * 255 + .5; a[m * 4 + 2] = Math.min(255, (x * x + y * y) * .5 * 255 + .5); a[m * 4 + 3] = clamp((hh[m] * kh * .5 + .5) * 255, 0, 255); }
@@ -157,15 +180,15 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const seg = [[0, 55.8, W2, 139.6], [W2, 139.6, W3, 153], [W3, 153, W4 - 14, 87], [W4 + 14, 87, W5, 153], [W5, 153, W6, 139.6], [W6, 139.6, END, 62]].find(g => s <= g[2]) || [W6, 139.6, END, 62], t = clamp((s - seg[0]) / (seg[2] - seg[0]), 0, 1), L = seg[2] - seg[0]; return lerp(seg[1], seg[3], t) - 4 * SAG * (L / MAIN) ** 2 * t * (1 - t);
   };
   function bridge() {
-    const S = newBuf(), L = newBuf(), steel = [112, 121, 128], dark = [90, 98, 104], deck = [120, 122, 122], conc = [160, 157, 149], under = [104, 109, 112], HW = 10.05, DEP = 10.7, PAN = 9.2;
+    const S = newBuf(), L = newBuf(), steel = [94, 104, 104], truss = [76, 86, 87], dark = [64, 73, 75], deck = [104, 106, 106], conc = [116, 117, 111], under = [58, 62, 65], HW = 10.05, DEP = 10.7, PAN = 9.2;
     const sect = (s0, s1, u0, u1, a, b, col, bot = col) => { // slab from s0 to s1 between two offsets below the roadway
       const y0 = road(s0), y1 = road(s1), P = (s, y, u, v) => at(s, u, y + v); Q(S, P(s0, y0, u1, b), P(s1, y1, u1, b), P(s1, y1, u0, b), P(s0, y0, u0, b), col); Q(S, P(s0, y0, u0, a), P(s1, y1, u0, a), P(s1, y1, u1, a), P(s0, y0, u1, a), bot);
       Q(S, P(s0, y0, u1, a), P(s1, y1, u1, a), P(s1, y1, u1, b), P(s0, y0, u1, b), col); Q(S, P(s1, y1, u0, a), P(s0, y0, u0, a), P(s0, y0, u0, b), P(s1, y1, u0, b), col);
     };
     const START = -255; // east face of the San Francisco anchorage
-    for (let s = START; s < END; s += 36.8) { const e = Math.min(END, s + 36.8); if (s > W4 - 20 && e < W4 + 20) continue; sect(s, e, -9.4, 9.4, -1.5, 0, deck, under); sect(s, e, -9.4, 9.4, -9.9, -8.6, deck, under); for (const g of [-1, 1]) { const a = Math.min(g * 9.4, g * 10.5), b = Math.max(g * 9.4, g * 10.5); sect(s, e, a, b, -1.7, 1.0, steel); sect(s, e, a, b, -DEP, -9.0, steel); } }
+    for (let s = START; s < END; s += 36.8) { const e = Math.min(END, s + 36.8); if (s > W4 - 20 && e < W4 + 20) continue; sect(s, e, -9.4, 9.4, -1.5, 0, deck, under); sect(s, e, -9.4, 9.4, -9.9, -8.6, deck, under); for (const g of [-1, 1]) { const a = Math.min(g * 9.4, g * 10.5), b = Math.max(g * 9.4, g * 10.5); sect(s, e, a, b, -1.7, 1.0, truss, under); sect(s, e, a, b, -DEP, -9.0, truss, under); } }
     // stiffening truss: a post at every panel point and one diagonal per panel, alternating
-    let n = 0; for (let s = START; s < END - 1; s += PAN, n++) { if (s > W4 - 14 && s < W4 + 5) continue; const e = Math.min(END, s + PAN), far = s > W4; for (const u of [-HW, HW]) { if (!far) line(L, at(s, u, road(s) - 10), at(s, u, road(s) - 1.2), .28, dark); const up = n % 2; line(L, at(s, u, road(s) - (up ? 9.9 : 1.2)), at(e, u, road(e) - (up ? 1.2 : 9.9)), .42, steel); } if (s < W2 + 120) for (const v of [-1.9, -10.3]) line(L, at(s, -9.6, road(s) + v), at(s, 9.6, road(s) + v), .45, under); }
+    let n = 0; for (let s = START; s < END - 1; s += PAN, n++) { if (s > W4 - 14 && s < W4 + 5) continue; const e = Math.min(END, s + PAN), far = s > W4; for (const u of [-HW, HW]) { if (!far) line(L, at(s, u, road(s) - 10), at(s, u, road(s) - 1.2), .28, dark); const up = n % 2; line(L, at(s, u, road(s) - (up ? 9.9 : 1.2)), at(e, u, road(e) - (up ? 1.2 : 9.9)), .42, truss); } if (s < W2 + 120) for (const v of [-1.9, -10.3]) line(L, at(s, -9.6, road(s) + v), at(s, 9.6, road(s) + v), .45, under); }
     // main cables with their hangers, one pair of rope groups per panel
     for (const u of [-HW, HW]) {
       const pts = [], add = (a, b, k) => { for (let i = 0; i < k; i++) pts.push([lerp(a, b, i / k), lerp(a, b, (i + 1) / k)]); }; add(0, W2, 12); add(W2, W3, 26); add(W3, W4 - 14, 12); add(W4 + 14, W5, 12); add(W5, W6, 22); add(W6, END, 8);
@@ -180,11 +203,11 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
       const lo = r - DEP - 2, m = (B0 + lo) / 2 + 1, up = r + 8.5, k = (up + top) / 2 - 1; strut(B0 + 2, 3.2); cross(B0 + 3, m); strut(m, 2.2); cross(m, lo); strut(lo, 2.8); strut(up, 2.8); cross(up, k); strut(k, 2.4); cross(k, top - 3); strut(top - 1.6, 3.6);
       for (const g of [-1, 1]) { beam(S, at(s, g * uu(top), top), at(s, g * uu(top), top + 3.4), 4.2, 6.4, steel, 2.6, 3.6, [AX[0], 0, AX[1]]); line(L, at(s, g * uu(top), top + 3.4), at(s, g * uu(top), top + 7), .18, dark); }
       // concrete pier with a fender skirt at the waterline
-      const box = (l, w, a, b, col, l2 = l, w2 = w) => beam(S, at(s, 0, a), at(s, 0, b), w, l, col, w2, l2, [AX[0], 0, AX[1]]); box(17, 38, -6, 3.2, [120, 112, 100]); box(14, 34, 3.2, 9, conc, 13, 33); box(12.6, 32, 9, B0, conc);
+      const box = (l, w, a, b, col, l2 = l, w2 = w) => beam(S, at(s, 0, a), at(s, 0, b), w, l, col, w2, l2, [AX[0], 0, AX[1]]); box(17, 38, -6, 3.2, [106, 101, 93]); box(14, 34, 3.2, 9, conc, 13, 33); box(12.6, 32, 9, B0, conc);
     }
     const block = (s, l, w, a, b, col, l2 = l, w2 = w) => beam(S, at(s, 0, a), at(s, 0, b), w, l, col, w2, l2, [AX[0], 0, AX[1]]);
     // W4, the concrete centre anchorage both halves of the bridge pull on
-    block(W4, 60, 36, -6, 5, [140, 133, 121]); block(W4, 52, 30, 5, 70, conc, 40, 27); block(W4, 40, 27, 70, 87.4, conc, 36, 26);
+    block(W4, 60, 36, -6, 5, [118, 115, 108]); block(W4, 52, 30, 5, 70, conc, 40, 27); block(W4, 40, 27, 70, 87.4, conc, 36, 26);
     // W1 beside the Embarcadero: twin concrete shafts with a cap (13 x 32 m in OpenStreetMap)
     { const g = 2.2; for (const u of [-11.5, 11.5]) beam(S, at(0, u, g), at(0, u, 44.4), 6.4, 11, conc, 4.6, 7.5, [AX[0], 0, AX[1]]); block(0, 7.6, 27.6, 41.6, 44.8, conc); block(0, 5, 22, 21, 23.6, conc); block(0, 12.6, 31, -1, g + 1.6, conc); }
     // two bents on the way up to the anchorage (assumed), then the anchorage itself, x 699-751
@@ -193,21 +216,79 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     return [S, L];
   }
 
+  // Vehicles for RUN_VS. Upper roadway towards the city (-s), lower one away from it, five lanes each; gaps as in thick but moving traffic. GUESS: which and how many
+  function traffic() {
+    const B = newBuf();
+    let seed = 23;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const paint = [[206, 207, 206], [206, 207, 206], [150, 153, 156], [150, 153, 156], [52, 54, 58], [52, 54, 58], [30, 31, 34], [92, 98, 108], [110, 38, 34], [44, 62, 96]];
+    const box = (at, v, x0, x1, y0, y1, half, u, col) => {
+      const P = (x, y, z) => [x, y, u + z * half];
+      for (const q of [[P(x0, y0, 1), P(x1, y0, 1), P(x1, y1, 1), P(x0, y1, 1)], [P(x1, y0, -1), P(x0, y0, -1), P(x0, y1, -1), P(x1, y1, -1)], [P(x0, y1, 1), P(x1, y1, 1), P(x1, y1, -1), P(x0, y1, -1)], [P(x1, y0, 1), P(x1, y0, -1), P(x1, y1, -1), P(x1, y1, 1)], [P(x0, y0, -1), P(x0, y0, 1), P(x0, y1, 1), P(x0, y1, -1)]]) {
+        Q(B, ...q, col);
+        for (let i = 0; i < 4; i++) B.t.push(at, v);
+      }
+    };
+    for (const way of [-1, 1]) for (let lane = 0; lane < 5; lane++) {
+      const u = (lane - 2) * 3.5;
+      const v = way * (17 + lane * 1.3);
+      for (let s = rnd() * 60; s < (RUN.n - 1) * RUN.step - 30; s += 26 + 150 * rnd() ** 1.6) {
+        const kind = rnd();
+        const c = paint[Math.floor(rnd() * paint.length)];
+        if (kind < .07 && lane > 2) { // a lorry: cab and box
+          box(s, v, -7, 5, .9, 3.9, 1.25, u, [196, 196, 192]);
+          box(s, v, way > 0 ? 5.4 : -9.4, way > 0 ? 7.6 : -7.2, .5, 3, 1.2, u, c);
+        } else if (kind < .13) box(s, v, -6, 6, .4, 3.2, 1.25, u, [176, 178, 180]);
+        else {
+          const tall = kind < .55 ? .22 : 0;
+          box(s, v, -2.3, 2.3, .28, .95 + tall, .92, u, c);
+          box(s, v, -1.7, 1.2, .95 + tall, 1.46 + tall * 1.6, .78, u, [38, 42, 47]);
+        }
+      }
+    }
+    return B;
+  }
+
   // ---------- far shore: everything at its real bearing and height. Shapes are approximate, coordinates and heights from general knowledge.
   function farShore() {
     const B = newBuf(), L = newBuf(), nz = (x, s) => Math.sin(x * 1.7 + s) * .5 + Math.sin(x * 3.9 + s * 2.3) * .28 + Math.sin(x * 9.1 + s * .7) * .16 + Math.sin(x * 21 + s) * .08;
-    // hills as three bands: built-up flats, slope, ridge. Points: [x, z, height], ordered north to south, seen from the west
-    const range = (R, foot, cols, rough, hz = 255, sub = 5) => { const P = []; for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < sub; k++) { const t = k / sub, a = R[i], b = R[i + 1], u = i + t; P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], (1 - Math.cos(t * Math.PI)) / 2) * (1 + rough * nz(u * 1.3, R.length))]); } P.push(R[R.length - 1]);
-      const cx = 900, cz = 0, row = (p, q, h) => [lerp(cx, p[0], q), LV + h, lerp(cz, p[1], q)]; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], m = v => v * (.42 + .16 * nz(i * .8, 3)); const rows = [[p => row(p, foot, 0), cols[0]], [p => row(p, foot, 14), cols[0]], [p => row(p, lerp(foot, 1, .55), m(p[2])), cols[1]], [p => row(p, 1, p[2]), cols[2]]]; for (let r = 0; r < 3; r++) { const s = .92 + .12 * nz(i * 2.1 + r, 7), c = rows[r + 1][1].map(v => clamp(v * s, 0, 255)); Q(B, rows[r][0](a), rows[r][0](b), rows[r + 1][0](b), rows[r + 1][0](a), c, hz); } } };
-    const flats = [138, 138, 130], slope = [104, 112, 84], ridge = [112, 118, 88];
-    range([[13000, -13500, 60], [16500, -10500, 170], [20900, -4326, 310], [19600, -900, 390], [18940, 2570, 581], [18310, 3500, 537], [18200, 5200, 440], [18080, 6960, 537], [17000, 9000, 430], [16110, 10780, 493], [15300, 14000, 400], [14900, 18000, 340], [14450, 22130, 330], [15500, 27000, 300], [16500, 34000, 420], [11140, 52850, 600]], .60, [flats, slope, ridge], .13, 95);
-    range([[-800, -24500, 330], [-1405, -23892, 784], [600, -21500, 420], [2500, -15000, 260], [4337, -11383, 150], [6500, -12500, 90], [9000, -13000, 60]], .9, [slope, slope, ridge], .12, 100);     // Marin
-    range([[3300, -9300, 40], [4100, -8646, 240], [4927, -7981, 60]], .93, [slope, slope, ridge], .1);                                                                                         // Angel Island
-    range([[-1900, 6900, 12], [-2300, 6200, 45], [-2979, 5000, 88], [-2600, 4700, 60], [-1500, 3900, 22], [-1700, 2600, 25], [-1983, 1347, 95], [-2750, 1500, 50]], .93, [[132, 131, 126], [140, 139, 133], [128, 130, 118]], .1); // Potrero, Hunters Point
+    // Hills: one smooth body from the foot to the crest, with spurs and gullies that the sun picks out. Points of the crest: [x, z, height], ordered north to south, seen from the west;
+    // foot: share of the way from here to the crest at which the hill begins; cols: houses on the flats, woods in the gullies, grass on the spurs
+    const range = (R, foot, cols, rough, hz = 255, sub = 5) => {
+      const P = [];
+      for (let i = 0; i + 1 < R.length; i++) {
+        const [a, b] = [R[i], R[i + 1]];
+        for (let k = 0; k < sub; k++) {
+          const t = k / sub;
+          P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], (1 - Math.cos(t * Math.PI)) / 2) * (1 + rough * nz((i + t) * 1.3, R.length))]);
+        }
+      }
+      P.push(R[R.length - 1]);
+      const rows = 9, n = P.length, at = [], first = B.p.length / 3;
+      const spur = (i, v) => nz(i * .55 + v * .9, 3) * .7 + nz(i * 1.7 - v * 1.3, 11) * .45; // -1 gully, 1 spur
+      for (let i = 0; i < n; i++) for (let r = 0; r <= rows; r++) {
+        const v = r / rows, q = lerp(foot, 1, v), top = P[i][2], body = v * v * (1.6 - .6 * v);
+        at.push([lerp(900, P[i][0], q), LV + (r ? 6 + (top - 6) * body * (1 + .55 * spur(i, v) * (1 - v)) : -1), lerp(0, P[i][1], q)]);
+      }
+      for (let i = 0; i < n; i++) for (let r = 0; r <= rows; r++) {
+        const p = (a, b) => at[clamp(a, 0, n - 1) * (rows + 1) + clamp(b, 0, rows)], [a, b, c, d] = [p(i - 1, r), p(i + 1, r), p(i, r - 1), p(i, r + 1)];
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], m = [u[2] * w[1] - u[1] * w[2], u[0] * w[2] - u[2] * w[0], u[1] * w[0] - u[0] * w[1]], l = Math.hypot(...m) * (m[1] < 0 ? -1 : 1) || 1;
+        const v = r / rows, s = clamp(.5 + spur(i, v) * .9, 0, 1), town = clamp((.42 - v) / .3, 0, 1) * (.7 + .3 * nz(i * 5.1 + r * 3.3, 2)), k = .9 + .2 * nz(i * 3.7 + r * 5.9, 5);
+        B.p.push(...p(i, r));
+        B.n.push(m[0] / l, m[1] / l * 1.6, m[2] / l); // a little flatter than it is: the eye reads slopes seen from far off that way
+        B.c.push(...[0, 1, 2].map(q => clamp(lerp(lerp(cols[1][q], cols[2][q], s), cols[0][q], town) * k, 0, 255)), hz);
+        if (i + 1 < n && r < rows) { const g = first + i * (rows + 1) + r, h = g + rows + 1; B.i.push(g, h, h + 1, g, h + 1, g + 1); }
+      }
+    };
+    const flats = [122, 119, 110], slope = [48, 58, 40], ridge = [98, 100, 70]; // roofs, woods in the gullies, grass that the first rain has made green
+    range([[11500, -16500, 0], [13000, -13500, 60], [16500, -10500, 170], [20900, -4326, 310], [19600, -900, 390], [18940, 2570, 581], [18310, 3500, 537], [18200, 5200, 440], [18080, 6960, 537], [17000, 9000, 430], [16110, 10780, 493], [15300, 14000, 400], [14900, 18000, 340], [14450, 22130, 330], [15500, 27000, 300], [16500, 34000, 420], [11140, 52850, 600], [6000, 58000, 0]], .60, [flats, slope, ridge], .13, 50, 6);
+    range([[-2600, -25500, 0], [-800, -24500, 330], [-1405, -23892, 784], [600, -21500, 420], [2500, -15000, 260], [4337, -11383, 150], [6500, -12500, 90], [9000, -13000, 60], [10400, -14500, 0]], .9, [slope, slope, ridge], .12, 50, 5);     // Marin
+    range([[2500, -9900, 0], [3300, -9300, 60], [4100, -8646, 240], [4927, -7981, 80], [5600, -7400, 0]], .93, [slope, slope, ridge], .1);                                                                                         // Angel Island
+    range([[-1500, 7700, 0], [-1900, 6900, 12], [-2300, 6200, 45], [-2979, 5000, 88], [-2600, 4700, 60], [-1500, 3900, 22], [-1700, 2600, 25], [-1983, 1347, 95], [-2750, 1500, 50], [-3300, 700, 0]], .93, [[132, 131, 126], [140, 139, 133], [128, 130, 118]], .1); // Potrero, Hunters Point
     // low shoreline: buildings and trees as a ragged strip
     const strip = (x0, z0, x1, z1, lo, hi, n, col, seed) => { for (let i = 0; i < n; i++) { const t = i / n, u = (i + .55 + .4 * nz(i * 1.9, seed)) / n, h = lo + (hi - lo) * Math.pow(Math.abs(nz(i * 2.7, seed * 1.3)), 1.4), a = [lerp(x0, x1, t), lerp(z0, z1, t)], b = [lerp(x0, x1, Math.max(u, t + .4 / n)), lerp(z0, z1, Math.max(u, t + .4 / n))], c = col.map(v => v * (.88 + .22 * nz(i, seed))); Q(B, [a[0], LV, a[1]], [b[0], LV, b[1]], [b[0], LV + h, b[1]], [a[0], LV + h, a[1]], c); } Q(B, [x0, LV, z0], [x1, LV, z1], [x1, LV + lo, z1], [x0, LV + lo, z0], col); };
     strip(4024, -1729, 4903, -1278, 5, 16, 16, [104, 110, 96], 1); strip(4991, -2989, 4024, -1729, 5, 20, 30, [116, 118, 106], 2);  // Treasure Island
-    for (const [x, z, w, h] of [[4211, -1418, 32, 72], [4290, -1500, 40, 38], [4160, -1560, 46, 24], [4400, -1650, 60, 20]]) beam(B, [x, LV, z], [x, LV + h, z], w, w * .8, [168, 170, 170]);
+    for (const [x, z, w, h] of [[4211, -1418, 32, 72], [4290, -1500, 40, 38], [4160, -1560, 46, 24], [4400, -1650, 60, 20]]) beam(B, [x, LV, z], [x, LV + h, z], w, w * .8, [138, 140, 140]);
     strip(4300, 3000, 5900, 8200, 5, 15, 40, [112, 114, 102], 3); strip(5900, 8200, 6900, 13500, 5, 13, 24, [112, 114, 102], 4); strip(6900, 13500, 7200, 22000, 5, 12, 20, [118, 118, 108], 5); // Alameda, San Leandro
     strip(9800, -3000, 7400, 1400, 5, 16, 24, [120, 120, 112], 6); strip(7400, 1400, 5500, 2800, 5, 18, 18, [116, 114, 108], 7);     // Emeryville, port of Oakland
     for (let i = 0; i < 16; i++) { const a = nz(i * 3.1, 9), x = 9585 + a * 700, z = 5657 + nz(i * 5.3, 4) * 600, h = 45 + 80 * Math.abs(nz(i * 1.7, 2)); beam(B, [x, LV, z], [x, LV + h, z], 42, 42, [150, 150, 148]); } // downtown Oakland
@@ -217,7 +298,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     { const w = [226, 229, 230], x = 4910, z = -536; beam(B, [x, LV, z], [x, LV + 160, z], 11, 11, w, 7, 7); for (const e of [-1, 1]) line(L, [x, LV + 158, z], [x + (e > 0 ? 330 : -160), LV + 55, z + (e > 0 ? 190 : -60)], .8, w); let p = [5240, LV + 52, -346]; line(L, [4440, LV + 56, -590], [4910, LV + 55, -536], 2.6, w); line(L, [4910, LV + 55, -536], p, 2.6, w); for (let i = 1; i <= 8; i++) { const t = i / 8, q = [lerp(5240, 7420, t), LV + lerp(50, 7, t * t), lerp(-346, 1240, t)]; line(L, p, q, 2.6, w); line(L, [q[0], LV, q[2]], q, 2.2, w); p = q; } } // east span: tower and skyway behind the island
     // Yerba Buena Island: a wooded dome about 1 km by 0.8 km, 103 m high, a road cut at the bridge's end
     const cx = 4110, cz = -640, hgt = (x, z) => { const g = (a, b, h, r, q) => h * Math.exp(-(((x - a) / r) ** 2 + ((z - b) / q) ** 2)); return Math.max(g(4083, -653, 97, 250, 235), g(3890, -800, 58, 150, 150), g(4330, -520, 62, 190, 160), g(4180, -860, 60, 190, 140)) + 6 * nz(x * .012, z * .01) + 4 * nz(z * .021, x * .017); }, U = 40, V = 9, id = [];
-    const base = B.p.length / 3; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const a = i / U * 6.2832, r = Math.pow(j / V, .8), rx = (470 + 45 * nz(a * 1.3, 2)) * r, rz = (390 + 40 * nz(a * 1.7, 5)) * r, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz, y = j === V ? -1 : Math.max(4, hgt(x, z) * Math.min(1, (1 - r) * 4 + .15)), e = 8, nx = (hgt(x - e, z) - hgt(x + e, z)) / (2 * e), nq = (hgt(x, z - e) - hgt(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nq), g = .5 + .5 * nz(x * .03, z * .023), t = j >= V - 1 ? .8 : g > .74 ? .6 : 0, c = [lerp(62 + 18 * g, 150, t), lerp(76 + 18 * g, 142, t), lerp(56 + 10 * g, 118, t)]; B.p.push(x, LV + y, z); B.n.push(nx / l, 1 / l, nq / l); B.c.push(...c, 255); }
+    const base = B.p.length / 3; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const a = i / U * 6.2832, r = Math.pow(j / V, .8), rx = (470 + 45 * nz(a * 1.3, 2)) * r, rz = (390 + 40 * nz(a * 1.7, 5)) * r, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz, y = j === V ? -1 : Math.max(4, hgt(x, z) * Math.min(1, (1 - r) * 4 + .15)), e = 8, nx = (hgt(x - e, z) - hgt(x + e, z)) / (2 * e), nq = (hgt(x, z - e) - hgt(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nq), g = .5 + .5 * nz(x * .03, z * .023), t = j >= V - 1 ? .8 : g > .82 ? .35 : 0, c = [lerp(54 + 16 * g, 112, t), lerp(66 + 16 * g, 108, t), lerp(48 + 9 * g, 90, t)]; B.p.push(x, LV + y, z); B.n.push(nx / l, 1 / l, nq / l); B.c.push(...c, 150); }
     for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const k = base + j * (U + 1) + i; B.i.push(k, k + 1, k + U + 2, k, k + U + 2, k + U + 1); }
     return [B, L];
   }
@@ -250,7 +331,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });
-    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.042, .074, .066]); wm.setParameter('uChop', .62); wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
+    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.080, .120, .102]); /* silt: grey-green */ wm.setParameter('uChop', .27); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
     const mesh = (B, m, name, bucket) => { const g = new pc.Mesh(dev), n = B.p.length / 3; g.setPositions(B.p.view); if (B.n.length) g.setNormals(B.n.view); if (B.t.length) g.setUvs(0, B.t.view); if (B.c.length) g.setColors32(B.c.view); g.setIndices(n > 65535 ? new Uint32Array(B.i) : new Uint16Array(B.i)); g.update(pc.PRIMITIVE_TRIANGLES); const mi = new pc.MeshInstance(g, m); if (bucket !== undefined) mi.drawBucket = bucket; const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); root.addChild(e); stats.tris += B.i.length / 3; stats.draws++; stats[name] = B.i.length / 3; return mi; };
     // beyond the far plane the engine would cull these, so test only the direction
     const f0 = new pc.Vec3(), facing = (cx, cz, r) => camera => { const n = camera._node || camera.node; if (!n) return true; const p = n.getPosition(), f = n.forward, dx = cx - p.x, dz = cz - p.z; return dx * f.x + dz * f.z > -r; };
@@ -260,7 +341,9 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     // water sheet: rows across the shoreline, columns stepping out from just inland of the seawall. City ground hides its inner edge.
     { const zs = [-13000, -9000, -6000, -4000, -2700, -2000, -1500, -1238, -1080, -952, -820, -700, -600]; for (let z = -520; z <= 720; z += 62) zs.push(z); zs.push(820, 940, 1080, 1250, 1450, 1800, 2314, 3000, 3786, 5153, 6747, 9000, 14000, 26000); const xs = [0, 60, 125, 195, 270, 350, 440, 540, 650, 780, 930, 1100, 1350, 1700, 2300, 3400, 6000, 14000], B = newBuf(), n = xs.length;
       zs.forEach((z, j) => xs.forEach((x, i) => { B.p.push(coast(z) + x, LV, z); if (j && i) { const k = j * n + i; B.i.push(k - n - 1, k - 1, k, k - n - 1, k, k - n); } })); const mi = mesh(B, wm, 'water', 20); mi.cull = false; }
-    yield; const [S, L] = bridge(); yield; const [F, FL] = farShore(); yield; mesh(S, solid, 'bridge', 30).isVisibleFunc = facing(2400, -465, 300); mesh(L, wire, 'cables').isVisibleFunc = facing(2400, -465, 300); mesh(F, solid, 'shore', 30).cull = false; mesh(FL, wire, 'cranes').isVisibleFunc = facing(6500, 1800, 1500);
+    yield; const [S, L] = bridge(); yield; const [F, FL] = farShore(); yield; const span = mesh(S, solid, 'bridge', 30); span.isVisibleFunc = facing(2400, -465, 300); mesh(L, wire, 'cables').isVisibleFunc = facing(2400, -465, 300);
+    const run = mat('run', RUN_VS, SOLID_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 }); run.setParameter('uRoad[0]', Float32Array.from({ length: RUN.n }, (_, i) => LV + road(RUN.from + i * RUN.step)));
+    { const mi = mesh(traffic(), run, 'bridge traffic', 30); mi.isVisibleFunc = facing(2400, -465, 300); mi.setCustomAabb(span.aabb.clone()); } /* its corners are told round each vehicle's middle: main.js, which asks what is hidden, must hear where they are */ mesh(F, solid, 'shore', 30).cull = false; mesh(FL, wire, 'cranes').isVisibleFunc = facing(6500, 1800, 1500);
 
     // instanced boats and piles use the city's ordinary painted material, so they take the same sun, shadows and fog
     const fmt = pc.VertexFormat.getDefaultInstancingFormat(dev), M = new pc.Mat4(), R = new pc.Quat(), P3 = new pc.Vec3(), S3 = new pc.Vec3(), base = (g, metal) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = metal; m.gloss = g; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.update(); return m; };
@@ -286,7 +369,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     }
     let t = 0; bob(0);
     const update = (cam, dt) => {
-      t += dt || 0; wm.setParameter('uT', t % 3600); wire.setParameter('uHalfH', dev.height / 2);
+      t += dt || 0; wm.setParameter('uT', t % 3600); run.setParameter('uT', t % 3600); wire.setParameter('uHalfH', dev.height / 2);
       const near = Math.hypot(cam.x - 540, cam.z - 430) < 520; for (const g of boats) if (g.e.enabled !== near) g.e.enabled = near; if (near && (!City.seen || City.seen.inView(560, LV + 5, 430, 290))) bob(t); // rock the boats while they can be seen
     };
     update({ x: 0, y: 0, z: 0 }, 0); Water.stats = stats; return { update, stats, root, material: wm };
