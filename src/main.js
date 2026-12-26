@@ -228,7 +228,7 @@
   const DYE = `
   float dye = vVertexColor.a;
   if (dye < 0.83) {
-    dAlbedo *= dye > 0.5 ? ppl_a : ppl_b;
+    dAlbedo *= dye > 0.5 ? ppl_a : dye > 0.25 ? ppl_b : ppl_c;
     vec2 w = vUv0 * vec2(3072.0, 2688.0), e = fwidth(w);
     dAlbedo *= 1.0 + 0.12 * (1.0 - smoothstep(0.7, 2.0, max(e.x, e.y))) * sin(w.x) * sin(w.y); // a weave that fades out before it could shimmer
   } else if (dye < 0.94) ppSkin = 1.0; else if (dye < 0.98) ppEye = 1.0;
@@ -282,14 +282,16 @@
   }
 #endif
 `;
+  // what light shoes are multiplied by: worn white, black, brown, blue grey, sand, dark grey
+  const SHOES = [[.92, .90, .86], [.16, .16, .17], [.46, .36, .27], [.36, .41, .47], [.66, .60, .50], [.28, .27, .26]];
   function dress(r) {
     const looks = [[[1, 1, 1], [1, 1, 1]]]; let pram = false, src = pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL); const end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + s.slice(k); };
     for (const a of r.materials) { const m = a.resource, c = m.shaderChunks.glsl;
       if (/^hair/.test(m.name)) { // the picture's alpha is made as steep as one pixel, so the edge of a lock is a line and no pattern of dots
         c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppSlope = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), STRANDS)); c.set('normalMapPS', RELIEF); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
       if (!/^person/.test(m.name)) continue; pram = /#pram/.test(m.name); for (const l of m.name.split('|').slice(1)) looks.push(l.split(';').map(c => c.split(',').map(Number)));
-      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.update(); }
-    return { looks, pram };
+      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\nuniform vec3 ppl_c;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.setParameter('ppl_c', [1, 1, 1]); m.update(); }
+    r.looks = looks; return { looks, pram }; // trains.js dresses the people at the stops
   }
   // needs only the models and how many people there are, so it may run long before Sim knows them. Who pushes a pram is told to Sim afterwards: prams()
   const FOLK = small ? 26 : 40, prams = () => crowd.forEach((o, i) => { Sim.peds[i].pram = o.pram; });
@@ -299,7 +301,7 @@
     for (let i = 0; i < n; i++) {
       yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }); Swag.hang(e, i % PEOPLE, app.graphicsDevice);
       const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e), spin: .01, yaw: .01, amp: 1, round: false };
-      for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); } }
+      for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); m.setParameter('ppl_c', SHOES[(i * 5 + Math.floor(i / PEOPLE)) % 6]); } }
       e.addComponent('anim', { activate: true, speed: 1 }); o.anims = {}; r.animations.forEach(a => { const t = a.resource; o.anims[(t.name || a.name).split('.')[0]] = t; }); app.root.addChild(e); crowd.push(o); e.enabled = false;
     }
   }
