@@ -96,7 +96,7 @@ const Light = {}; window.Light = Light;
       }
       else { c = shop > 0.5 ? mix(vec3(0.22, 0.17, 0.12), vec3(0.32, 0.31, 0.29), step(0.4, r2)) : r2 < 0.5 ? vec3(0.13, 0.13, 0.14) : r2 < 0.8 ? vec3(0.27, 0.19, 0.12) : vec3(0.30, 0.29, 0.27); cs = l.y / max(l.z, 0.1); }
       // nothing stands in it: whatever was drawn here looked cut from paper, and by day one sees hardly more than the dark
-      vec3 light = on * lamp * mix(0.30, 0.42, office) + vec3(0.40, 0.43, 0.46) * exp(-0.42 * q.z) + shop * (0.25 + 1.25 * r2 * r2) * (vec3(1.00, 1.04, 1.08) * exp(-0.75 * q.z) + vec3(0.40, 0.385, 0.36)); // by the window the floor is as light as a table in a room
+      vec3 light = on * lamp * mix(0.30, 0.42, office) + vec3(0.40, 0.43, 0.46) * exp(-0.42 * q.z) + shop * (0.45 + 1.05 * r2 * r2) * (vec3(1.00, 1.04, 1.08) * exp(-0.75 * q.z) + vec3(0.40, 0.385, 0.36)); // by the window the floor is as light as a table in a room
       if (l.z > 0.04) { // the sun through the window: a patch on the floor or the wall, with the shadows of the bars in it
         vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), k) * smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
         v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = mix(0.40, 0.22, shop) * c * v.x * v.y * min(cs, 1.6);
@@ -314,7 +314,7 @@ const Light = {}; window.Light = Light;
         #if ${pane ? 1 : 0}
           // every window has its own story. The picture knows where the glass is and paints bars and some of the blinds; the rest is worked out
           vec2 cell = floor(vUv0 * 4.0 + 0.002), f = fract(vUv0 * 4.0 + 0.002), id = cell + floor(n.xz * 7.0 + 0.37) * 17.0; float r = ltHash(id), clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec3 pane = dAlbedo * mix(0.6, 1.1, fract(r * 57.1));
-          if (glass > 0.01) { float hang = lt_N.z > 2.5 ? 0.0 : lt_N.z > 0.5 ? (r < 0.3 ? 2.0 : r < 0.5 ? 1.0 : r < 0.62 ? 3.0 : 0.0) : r < 0.2 ? 2.0 : 0.0; vec3 o = ltWindow(p, n, ut, h, f * lt_S - lt_O.xy, lt_O.zw, lt_N.xy, id, hang, lt_N.z, -1.0, step(0.5, lt_N.z), lt_N.w, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); pane = mix(pane, o, clear); }
+          if (glass > 0.01) { float hang = lt_N.z > 2.5 ? 0.0 : lt_N.z > 0.5 ? (r < 0.3 ? 2.0 : r < 0.5 ? 1.0 : r < 0.62 ? 3.0 : 0.0) : r < 0.2 ? 2.0 : 0.0; vec3 o = ltWindow(p, n, ut, h, f * lt_S - lt_O.xy, lt_O.zw, lt_N.xy, id, hang, h < 3.9 && lt_N.z < 2.5 ? 4.0 : lt_N.z, -1.0, step(0.5, lt_N.z), lt_N.w, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); pane = mix(pane, o, clear); }
           ltPane = glass; dAlbedo = mix(wall, pane, glass);
         #else
           float clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))); if (glass > 0.01 && side > 0.5) { vec3 o = ltFree(p, n, dot(p.xz, vec2(n.z, -n.x)), h, 0.0, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); ltPane = glass; dAlbedo = mix(dAlbedo, o, clear); }
