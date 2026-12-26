@@ -161,20 +161,23 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
 
   // ---------- with the blow: the metal folds, the parts let go
   const gone = new Uint8Array(32); // parts that lie on the road: no blow to the car moves them
-  const folding = [], FOLD = .13, LEAST = .035; let slack = false; // blows whose metal is still on its way; the longest and the shortest it takes, s; parts have let go and still hang on the car
+  const folding = [], FOLD = .13, LEAST = .035; let slack = false, share = 1; // blows whose metal is still on its way; how long it takes where nothing moves in, and at least, s; parts have let go and still hang on the car
   // The outline that others touch follows the car's way into the thing (damage.js: give). How much of the last bend it still lacks, in metres
   const lacks = D => { if (!D.soft) return 0; let m = 0; for (let i = 0; i < D.ux.length; i++) m = Math.max(m, Math.hypot(D.ux[i] - D.ex[i], D.uz[i] - D.ez[i])); return m; };
+  // which part of the way that is left the metal has gone in the last picture: wheels and wing lean along (main.js: stand)
+  Wreck.follow = D => shown && D.n !== seen.n ? 0 : share;
   function begin(jobs, D) {
     if (!shown) return; slack = true;
-    for (const { dent } of jobs) if (dent) folding.push({ rec: Dented.push(shown.r, dent, gone), at: 0, t: 0, from: Math.max(.01, lacks(D)) });
+    for (const { dent } of jobs) if (dent) folding.push({ rec: Dented.push(shown.r, dent, gone), at: 0, t: 0, idle: 0, left: 9, from: Math.max(.01, lacks(D)) });
   }
   function fold(D, dt) {
-    let least = 1; const left = folding.length ? lacks(D) : 0;
+    let least = 1, was = 1; const left = folding.length ? lacks(D) : 0;
     for (let i = 0; i < folding.length; i++) {
-      const q = folding[i]; if (!q.rec.m) { Dented.lean(shown.r, q.rec); least = 0; continue; } // the picture after the blow: now it begins to move
-      q.t += dt; const to = Math.max(q.at, Math.min(1, q.t / LEAST, Math.max(1 - left / q.from, q.t / FOLD))), b = to > .985 ? 1 : to; Dented.move(shown.r, q.rec, q.at, b, shown.dirty); q.at = b; least = Math.min(least, b);
+      const q = folding[i]; if (!q.rec.m) { Dented.lean(shown.r, q.rec); least = was = 0; continue; } // the picture after the blow: now it begins to move
+      q.t += dt; q.idle = left < q.left - 1e-5 ? 0 : q.idle + dt; q.left = left; // the car moves in, and the metal with it; where nothing moves in, it goes by itself
+      const to = Math.max(q.at, Math.min(1, q.t / LEAST, Math.max(1 - left / q.from, q.idle > .03 ? q.at + dt / FOLD : 0))), b = to > .985 ? 1 : to; Dented.move(shown.r, q.rec, q.at, b, shown.dirty); was = Math.min(was, q.at); q.at = b; least = Math.min(least, b);
     }
-    for (let i = folding.length - 1; i >= 0; i--) if (folding[i].at >= 1) folding.splice(i, 1);
+    share = was < 1 ? (least - was) / (1 - was) : 1; for (let i = folding.length - 1; i >= 0; i--) if (folding[i].at >= 1) folding.splice(i, 1);
     if (slack && least > .45) { slack = false; for (let w = P.lampFL; w <= P.lampRR; w++) if (D.part[w] > 1) unlit(shown, w); for (let w = 0; w < 20; w++) if (D.part[w] > 1) detach(w, D); if (Wreck.changed) Wreck.changed(); }
     refresh(shown);
   }
@@ -293,7 +296,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   // ---------- whole again
   const scrap = S => { if (S.shade) S.shade.destroy(); for (const q of S.r.pieces) if (q.mesh) q.mesh.destroy(); letGo(S); };
   function fresh() {
-    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); folding.length = 0; slack = false; Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
+    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); folding.length = 0; slack = false; share = 1; Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
     for (const k of KINDS) if (kin[k]) { const mi = o.kinds[k]; mi.mesh = kin[k].mesh; mi.material = kin[k].material; Cabin.swap(kin[k].mesh, null); }
     if (shown) letGo(shown); shown = null; if (kin.shade) { const m = o.shade.mesh; o.shade.mesh = kin.shade.mesh; m.destroy(); kin.shade = null; }
     for (const L of [hung, off]) { for (const h of L.values()) drop(h); L.clear(); } leant = -1; o.fin.enabled = true; o.fin.setLocalEulerAngles(0, 0, 0); o.fin.setLocalPosition(0, 0, 0);

@@ -1,5 +1,5 @@
 // Fade: how one level of detail turns into the next, and how things end far away. A fine pattern of pixels lets a growing share of the new model
-// through and the same share less of the old one, so nothing jumps and no hole opens. The code of a thing: 0 = whole, 0..1 = that share of its
+// through and the same share less of the old one, so nothing jumps and no hole opens; it lasts a quarter of a second. The code of a thing: 0 = whole, 0..1 = that share of its
 // pixels, -1..0 = the pixels the other model leaves free. Instanced things carry it in the unused last row of their matrix, their paint beside it.
 const Fade = {};
 {
@@ -13,12 +13,18 @@ const Fade = {};
   const coat = [0, 0, 0]; Fade.wheels = (c, steer, turn) => { const k = Math.max(1, Math.min(31, Math.round(steer / .035) + 16)) * 4, n = (Math.floor(turn / 6.2831853 * 256) & 255) * 4; coat[0] = c[0]; coat[1] = c[1] + (c[1] < 0 ? -k : k); coat[2] = c[2] + (c[2] < 0 ? -n : n); return coat; };
   Fade.inst = m => { if (!m.fades) { m.fades = 1; add(m, 'varying vec4 vInst;', 'vInst.w'); } return m; }; // vInst.rgb: paint, vInst.a: code
   Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
-  // small things that lie still: whole up to a metres from the eye, gone at b
-  Fade.near = (m, a, b) => { add(m, 'uniform vec2 fd_n;', 'max(0.001, (fd_n.y - distance(vPositionW, view_position)) * fd_n.x)'); m.setParameter('fd_n', [1 / (b - a), b]); m.update(); return m; };
-  // the same without the pattern, for things only a pixel or two wide out there (pipes, cables, sills): on them it would show as dots. They lie on a wall that is drawn before them
-  Fade.soft = (m, a, b) => {
-    m.setDefine('LT_FREE', ''); m.blendType = pc.BLEND_NORMAL; m.depthWrite = true; m.setParameter('fd_n', [1 / (b - a), b]); m.shaderChunksVersion = '2.24';
-    m.shaderChunks.glsl.set('opacityPS', 'uniform vec2 fd_n;\nvoid getOpacity() { dAlpha = clamp((fd_n.y - distance(vPositionW, view_position)) * fd_n.x, 0.0, 1.0); }'); m.update(); return m;
+  // Things that stand still and fade by distance: whole up to a metres from the eye, gone at b. Whoever stops in between looks at them half faded for minutes, and a pattern of pixels
+  // is then a chequer on every pole. So they fade by coverage: a share of the samples inside each pixel, five steps, no pattern
+  Fade.near = (m, a, b) => {
+    m.setDefine('LT_FREE', '');
+    m.shaderChunks.glsl.set('opacityPS', `
+      uniform vec2 fd_n;
+      void getOpacity() { dAlpha = clamp((fd_n.y - distance(vPositionW, view_position)) * fd_n.x, 0.0, 1.0); }`);
+    m.shaderChunksVersion = m.shaderChunksVersion || '2.24';
+    m.alphaToCoverage = true;
+    m.setParameter('fd_n', [1 / (b - a), b]);
+    m.update();
+    return m;
   };
   Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
   Fade.band = (d, a, b) => d <= a ? 0 : d >= b ? 1 : (d - a) / (b - a);

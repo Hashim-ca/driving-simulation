@@ -76,7 +76,7 @@ window.Tech = {};
   // handing over from the other processor, see City.save
   Tech.save = () => ({ stats: Tech.stats, list: Tech.list, buf: City.cookBuf(Tech.buf), cv: Tech.cv }); Tech.load = function* (o) { Tech.stats = o.stats; Tech.list = o.list; Tech.buf = o.buf; if (o.cv) { Tech.cv = document.createElement('canvas'); yield* Builder.play(o.cv, Tech.cv); } };
   Tech.finish = (tex, std, root) => { // called with the other materials
-    const B = Tech.buf; if (!B || !B.i.length) return; const m = std(m => { m.diffuseMap = tex(Tech.cv, null, { clamp: 1, name: 'tech' }); m.gloss = .4; m.alphaTest = .4; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(m.diffuseMap, [m], 'cut');
+    const B = Tech.buf; if (!B || !B.i.length) return; const m = std(m => { m.diffuseMap = tex(Tech.cv, null, { clamp: 1, name: 'tech' }); m.gloss = .4; m.alphaTest = .4; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(m.diffuseMap, [m], 'cut'); Tex.cut(m, .4);
     const e = new pc.Entity('tech'); e.addComponent('render', { meshInstances: [City.meshFrom(B, m)], castShadows: false }); root.addChild(e); City.freeBuf(B); Tech.buf = null; Tech.cv = null;
   };
 }
