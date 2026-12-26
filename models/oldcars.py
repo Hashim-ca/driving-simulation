@@ -358,13 +358,14 @@ def tarp(m, d, c, q):
     both(m, k)
 
 def join(m, q):
-    """All parts but the glass as one, each point marked with what it is."""
+    """All parts but the glass as one, each point marked with what it is. Paint keeps its panel number and a pane its 5 (wear.js: wrPane). Until 26 December 2026 the 5 was wiped off here:
+    every window of a car more than 13 m away was then dull black plastic to the shader, and the low sun lay on all of it as one white sheet with the leaves' shade jumping about in it."""
     o = Mesh(); code = dict(matte=51, wheels=51, lamps=26, brake=26, n1=1)
     for k, L in m.p.items():
         if k == 'glass': o.p[k] = L; continue
         a = code.get(k, int(k[1:]) if k[0] == 'm' and k[1:].isdigit() else 0)
         for P, N, C in L:
-            C = C.copy(); C[..., 3] = np.where(C[..., 3] > .5, C[..., 3], a / 255); o.p.setdefault(G, []).append((P, N, C))
+            C = C.copy(); C[..., 3] = np.where((C[..., 3] > .5) | (np.abs(C[..., 3] * 255 - 5) < .5), C[..., 3], a / 255); o.p.setdefault(G, []).append((P, N, C))
     return o
 def make(name):
     for q, e in ((2, ''), (1, '_mid'), (0, '_lo')):
