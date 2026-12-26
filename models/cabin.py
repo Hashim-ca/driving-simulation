@@ -369,6 +369,7 @@ for s in (-1, 1):
     f = Fr((s * .716, .898, -.605), (.55 * s * s, 0, s * .84), (0, 1, .1)); f = face(v3(s * -.2, 1.05, .3), v3(s * .703, .896, -.598), k=.9); plate('static', f, circ(.0265, 24), .02, .003, 'soft', SOFT, 2); lathe('static', f, [(.0235, .0002), (.0230, .0022), (.0216, .0026), (.0210, .0012)], 'chrome', ALU * .8, 28); plate('static', f.at(0, 0, .0010), circ(.0210, 24), .001, .0003, 'mesh', GUN, 1, crown=.003)
 
 # ---------------------------------------------------------------- roof lining, pillars and the soft edge round each window
+def round2(P): from scipy.interpolate import CubicSpline; n = len(P); return CubicSpline(np.arange(n), P, axis=0)(np.linspace(0, n - 1, 2 * n - 1))
 def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5, e_=None):
     """A padded trim that runs along a window's rim R (points in a plan, f gives the skin there). wd: its width over the roof"""
     t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = e_ or [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0215), (.0080, .0255), (.0180, .0275), (wd * .7, .0275), (wd * .95, .0268), (wd * 1.03, .0120)]; pr = []
@@ -377,7 +378,9 @@ def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5, e_=None):
         h = B0[i] or B0[i - 1]; p0, n0 = h[0], unit(h[1]); g = f(*(r + q * .022)); nn = unit(n0 + (unit(g[1]) if g is not None else n0)); a3 = inn(q); a3 = unit(a3 - nn * (a3 @ nn)); pr.append((p0, nn, a3))
     p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); slim = 1 - .60 * (1 - ss(-.32, -.08, p0[:, 2]))[:, None] if mat == 'suede' and wd > .078 else 1.; sink = 1 - .50 * (1 - ss(-.375, -.30, p0[:, 2]))[:, None] if wd > .078 else 1.; P = np.stack([p0 + a3 * a * (slim if a > .02 else 1.) - nn * d * sink for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
     if not brk: P = np.concatenate([P, P[:1]])
-    cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02; return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
+    cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02
+    if brk: P, cen = round2(P), round2(cen)          # its edge stands against the sky: half as long pieces, bent
+    return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
 # the head of the windscreen: the roof lining ends in a firm rounded lip over the glass
 edge('static', WS, S.top, lambda q: v3(q[0], 0, q[1]), .079, ROOF, lambda p: p[1] > 1.17 and p[2] > -.045, 'knit', .5, [(-.0045, .003), (-.0042, .0095), (-.0020, .0155), (.0025, .0200), (.0090, .0228), (.0190, .0238), (.0400, .0240), (.0600, .0240), (.0740, .0232), (.0770, .0130)])
 sw_t = np.array(sorted([(a, b) for a, b in SW if b > .955 and a > -.427 and a < .64])); ws_l = np.array(sorted([(b, a) for a, b in WS if a < -.44 and b > -.80])); sw_top = lambda z: float(np.interp(z, sw_t[:, 0], sw_t[:, 1])); ws_x = lambda z: float(np.interp(z, ws_l[:, 0], ws_l[:, 1]))
@@ -515,7 +518,7 @@ def hand(s):
     k = 'right' if s == 'R' else 'left'; g, A = GR[k], ARMS[k]; G, T = g['G'], g['T']; lv = GR['lever']
     def seen(P, N, W, X):
         a = (N * unit(EYE - P)).sum(1); k = ss(-.25, .35, a); d = X @ HD.arm; fg = W[:, 1:16].sum(1) > .5; back = -(N @ (G @ HD.n)); k = np.maximum(k, .62 * ss(-.2, .5, back) * (d < 0)); k = np.maximum(k, .85 * np.exp(-(a / .20) ** 2)); th = W[:, 1:4].sum(1) > .5; k = np.where(th, np.maximum(k, .85 * ss(-.5, -.2, a)), k); return np.clip(.06 + .94 * k * np.where(fg & ~th, .72, 1.) * np.where(fg, 1., np.interp(d, (-.03, .03, .16, .22), (.80, .55, .45, .12))), 0, 1)
-    M, fine = hd.build(HD, UVH, WIDE, g['a'], A, 6050 if s == 'R' else 5350, seen)
+    M, fine = hd.build(HD, UVH, WIDE, g['a'], A, 8000 if s == 'R' else 7300, seen)
     if HANDPIC is None: HANDPIC = hd.picture(HD, fine, WIDE)
     other = [hd.OPEN, GR['pullr' if s == 'R' else 'pulll']] + ([lv['a']] if s == 'R' else []); qs = [hd.joints(HD, g['a'], o, G, T) for o in other]; P, N, F = M['P'], M['N'], M['F']; piv = qs[0][1]; qs = [q for q, _ in qs]; mid = T + G @ (HD.J['finger3-1'] * .95 + HD.n * .022); top3 = np.argsort(-M['W'][:, 1:16], 1)[:, :3]; w3 = np.take_along_axis(M['W'][:, 1:16], top3, 1); w3 = w3 * (M['W'][:, 1:16].sum(1) / np.maximum(w3.sum(1), 1e-9))[:, None]; m = (lambda P: P * FLIP + MID) if s == 'L' else (lambda P: P); v = FLIP if s == 'L' else 1
     if s == 'L': P, N, F, qs = m(P), N * FLIP, F[:, ::-1], [q * [1, -1, -1, 1] for q in qs]

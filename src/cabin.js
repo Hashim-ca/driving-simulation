@@ -78,7 +78,7 @@ const Cabin = {}; window.Cabin = Cabin;
   // number: [detail tile or -1, strength of its relief, roughness, metal], [brightness of its reflections, how much the tile's height colours it, velvet, special]
   const MAT = [
     [0, .95, .50, 0, 1.0, .20, .02, 0], [1, 1, .50, 0, .95, .3, .02, 1], [2, .34, .94, 0, .25, .24, .8, 0], [3, .50, .52, 0, .95, .10, 0, 0], // leather, pierced leather, suede, hard plastic
-    [-1, 0, .07, 0, 1, 0, 0, 0], [4, .30, .38, 1, 1, .12, 0, 0], [5, 1, .30, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .74, 0, .6, .1, 0, 0], [7, 1, .58, 0, .9, 0, 0, 2], // black gloss, brushed metal, knurling, carpet, rubber, seam
+    [-1, 0, .07, 0, 1, 0, 0, 0], [4, .15, .40, 1, 1, .08, 0, 0], [5, 1, .30, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .74, 0, .6, .1, 0, 0], [7, 1, .58, 0, .9, 0, 0, 2], // black gloss, brushed metal, knurling, carpet, rubber, seam
     [8, .28, .95, 0, .2, .2, .5, 0], [9, .8, .47, 0, .80, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .8, 0, .2, 0, 0, 0], // roof lining, skin, sign, light, cloth, dark gap
     [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .16, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .58, 0, .9, 0, 0, 8], // webbing, nail, chrome, slots, mirror, seam in tan
     [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0], [-1, 0, .02, 1, 1, 0, 0, 11], // pierced metal, thread, hem, lens, door mirror
@@ -136,7 +136,7 @@ const Cabin = {}; window.Cabin = Cabin;
         vec4 t = textureGrad(cb_detail, vec3(vU, m.x), ux, uy); vec2 r = (t.xy * 2.0 - 1.0) * m.y;
         float fine = clamp(0.25 * log2(max(max(dot(ux, ux), dot(uy, uy)) * 65536.0, 1.0)), 0.0, 1.0); r *= 1.0 - 0.65 * fine; rough += fine * m.y * (1.0 - rough) * 0.22; // grain too small to be seen widens the sheen; left in the slope it sparkled
         #ifdef SKIN
-        if (sp == 3) { vec4 h = textureGrad(cb_skin, vU / 11.0, ux / 11.0, uy / 11.0); nail = smoothstep(0.72, 0.90, h.a); r = r * (1.0 - nail) + (h.xy * 2.0 - 1.0) * 0.95; float b = clamp((h.a - 0.375) * 3.33, -1.0, 1.0) * (1.0 - nail); al *= pow(vec3(h.z * 2.0), vec3(0.8, 1.1, 1.15)) * (1.0 + b * (b > 0.0 ? vec3(-0.02, -0.20, -0.20) : vec3(0.13, 0.03, 0.01))); rough = mix(rough, 0.24, nail); }
+        if (sp == 3) { vec4 h = textureGrad(cb_skin, vU / 11.0, ux / 11.0, uy / 11.0); nail = smoothstep(0.72, 0.90, h.a); r = r * (1.0 - nail) + (h.xy * 2.0 - 1.0) * 0.95; float b = clamp((h.a - 0.375) * 3.33, -1.0, 1.0) * (1.0 - nail); float hue = texture(cb_detail, vec3(vU * 0.19, 2.0)).a - 0.5; al *= pow(vec3(h.z * 2.0), vec3(1.25, 1.6, 1.7)) * (1.0 + b * (b > 0.0 ? vec3(-0.04, -0.32, -0.30) : vec3(0.22, 0.07, 0.03))) * (1.0 + hue * vec3(0.06, -0.13, -0.11)); rough += hue * 0.16; rough = mix(rough, 0.24, nail); }
         #endif
         vec3 py = cross(dy, g), px = cross(g, dx), S = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float f = inversesqrt(max(max(dot(S, S), dot(B, B)), 1e-20)); n = normalize(g + (S * r.x + B * r.y) * f);
         al *= 1.0 + (t.z - 0.5) * 2.0 * k.y;
@@ -159,7 +159,7 @@ const Cabin = {}; window.Cabin = Cabin;
       amb *= mix(0.50, 1.25, smoothstep(0.03, 0.60, open)); // what the windows do not reach stays dark in a photo
       if (g.y > 0.35 && (id == 0 || id == 3 || id == 8 || id == 9 || id == 4)) { // dust on what lies flat, most of it under the windscreen, where no cloth gets
         float d = texture(cb_detail, vec3(vP.xz * 7.0, 1.0)).a, lies = smoothstep(0.35, 0.95, g.y) * mix(0.35, 1.0, smoothstep(-0.50, -0.80, vP.z)) * smoothstep(0.66, 0.84, vP.y);
-        al += vec3(0.30, 0.285, 0.26) * lies * d * d * 0.11; rough = mix(rough, 0.9, lies * d * 0.35);
+        al += vec3(0.30, 0.285, 0.26) * lies * d * d * 0.075; rough = mix(rough, 0.9, lies * d * 0.35);
       }
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (sp == 5) { em = al * cb_glow; al = vec3(0.7); }
@@ -171,7 +171,7 @@ const Cabin = {}; window.Cabin = Cabin;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
         dif *= vec3(0.92, 0.88, 0.90); vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
-        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.16, 0.035, 0.014) * smoothstep(0.35, -0.55, gl))); }
+        c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.11, 0.034, 0.016) * smoothstep(0.35, -0.55, gl))); }
       else
       #endif
       c = dif * (amb + sun * max(nl, 0.0) * sh);
@@ -224,13 +224,13 @@ const Cabin = {}; window.Cabin = Cabin;
         float band = smoothstep(1.165, 1.200, vP.y) * (1.0 - smoothstep(0.022, 0.085, d));
         c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
-        c += in_ * F * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.95 + cb_sunC * vOut * cb_sun.y * 0.22); // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
+        c += in_ * F * 1.8 * vec3(0.056, 0.057, 0.060) * (cb_a0 + cb_sunC * vOut * cb_sun.y); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
         // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
         float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0));
         if (glare > 0.002) {
           vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
-          float film = texture(cb_detail, vec3(q * 2.6, 1.0)).a, lines = texture(cb_detail, vec3(vec2(arc * 1.7, 0.31), 2.0)).a, swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
-          c += cb_sunC * glare * swept * (0.35 + film * film * 1.6 + (lines - 0.5) * 0.5) * 0.022;
+          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0)).a, lines = texture(cb_detail, vec3(vec2(arc * 1.7, 0.31), 2.0)).a, swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
+          c += cb_sunC * glare * swept * (0.45 + film * film * 1.1 + (lines - 0.5) * 0.6) * 0.017;
         }
       }
       if (hu_much > 0.0 && side < 0.5) { // cracks: against the bright street a dark line with a bright edge, where the sun is on them they burn
@@ -312,11 +312,13 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // The joints: the file holds the hand closed on the rim, and for its other poses (open, a finger at the paddle, over the selector) how each finger bone turns against the one before it.
   // Fingers do not move as one: the forefinger lands first, the little finger last. k: way to the selector, open: hand let go of the rim, pull: at the paddle
+  const life = { t: 0, ease: 0 }, restless = f => { const t = life.t * (.31 + .07 * (f * 3 % 5)) + f * 2.4, w = .5 + .5 * Math.sin(t) * Math.sin(t * .43 + f); return [.05, .085, .035, .03, .06][f % 5] * w * w; };
   const share = new Float32Array(3), qt = new Float32Array(4);
-  function fingers(n, A, k, open, pull) {
-    const B = n.bones, X = A.poses, key = k * 97 + open * 11 + pull * 1.7; if (n.key === key) return; n.key = key;
+  // ease: how loosely the rim is held, 0 to 1. A resting finger is never quite still: each gives a millimetre at its own time, the forefinger most; in a bend the grip closes
+  function fingers(n, A, k, open, pull, ease = 0, side = 0) {
+    const B = n.bones, X = A.poses, key = k * 97 + open * 11 + pull * 1.7 + ease * life.t; if (n.key === key) return; n.key = key;
     for (let f = 0; f < 5; f++) {
-      const late = (f ? f - 1 : 1.5) * .035; share[2] = X[2] ? ss(.42 + late, .84 + late, k) : 0; share[0] = Math.max(open, ss(.02 + late * .6, .24 + late * .6, k)) * (1 - share[2]); share[1] = pull * (1 - share[0] - share[2]); const rest = 1 - share[0] - share[1] - share[2];
+      const late = (f ? f - 1 : 1.5) * .035; share[2] = X[2] ? ss(.42 + late, .84 + late, k) : 0; share[0] = Math.max(open, ss(.02 + late * .6, .24 + late * .6, k), ease * restless(f + side * 5)) * (1 - share[2]); share[1] = pull * (1 - share[0] - share[2]); const rest = 1 - share[0] - share[1] - share[2];
       for (let j = 0; j < 3; j++) {
         const b = f * 3 + j, c = A.joints[b], o = (b + 1) * 8, u = o - 8; qt[0] = qt[1] = qt[2] = 0; qt[3] = rest; for (let p = 0; p < X.length; p++) if (share[p] > 0) for (let i = 0; i < 4; i++) qt[i] += X[p][b][i] * share[p];
         const l = 1 / Math.hypot(qt[0], qt[1], qt[2], qt[3]), x = qt[0] * l, y = qt[1] * l, z = qt[2] * l, w = qt[3] * l;
@@ -339,7 +341,9 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // the turn that takes one bone with its hinge to another place: a along the bone, h the hinge, both of length 1 and square to each other
   const turnTo = (q, a, h, b, g) => { qC.setFromDirections(a, b); qC.transformVector(h, va); vb.cross(va, g); return q.setFromAxisAngle(b, Math.atan2(vb.dot(b), va.dot(g)) * R2D).mul(qC); };
+  const body = [0, 0, 0];
   function hands(dt) {
+    life.t += dt; life.ease += (1 - ss(.10, .55, Math.abs(swing)) - life.ease) * Math.min(1, dt * 5);
     const L = [deg(64), deg(84)]; // how far a hand goes down towards the lap, and up over the top
     HANDS.forEach((h, i) => { const other = HANDS[1 - i], dn = h.s < 0 ? 1 : -1; // turning left (+) takes the left hand down
       if (h.t < 1) { h.t = Math.min(1, h.t + dt / .30); const k = ss(0, 1, h.t); h.d = mix(h.a, h.b, k); h.open = Math.min(1, 1.25 * Math.sin(Math.PI * h.t)); if (h.t >= 1) { h.g = h.d - swing; h.open = 0; } }
@@ -350,10 +354,10 @@ const Cabin = {}; window.Cabin = Cabin;
       about(n.m, qA, vb, GO.x - vb.x + AX.x * lift + R.x * lift * .5, GO.y - vb.y + AX.y * lift + R.y * lift * .5, GO.z - vb.z + AX.z * lift + R.z * lift * .5);
       if (k > 0) { // off the rim towards the driver, over in an arc, down on the selector; the push comes from the wrist
         const v = ss(.05, .94, k), hop = Math.sin(Math.PI * v), p = Math.sin(Math.PI * Math.min(1, S.push)) * (S.dir > 0 ? 1 : -1), T = A.lever, K = Cabin.grip; qC.set(...T.turn); if (p) qC.mul2(qB.setFromEulerAngles(-4 * p, 0, 0), qC); qD.slerp(qA, qC, v); n.m.transformPoint(w0, at0); GO.set(T.at[0] + K[0], T.at[1] + K[1], T.at[2] + K[2] - p * .009); at0.lerp(at0, GO, v); about(n.m, qD, w0, at0.x - w0.x, at0.y - w0.y + hop * .030, at0.z - w0.z + hop * .040); qA.copy(qD); }
-      const x = 1 - S.pull[i]; fingers(n, A, k, h.open, S.pull[i] > 0 ? ss(0, .35, x) * (1 - ss(.55, 1, x)) * (Math.abs(h.g) < .2 ? 1 : .35) : 0);
+      const x = 1 - S.pull[i]; fingers(n, A, k, h.open, S.pull[i] > 0 ? ss(0, .35, x) * (1 - ss(.55, 1, x)) * (Math.abs(h.g) < .2 ? 1 : .35) : 0, life.ease, i);
       const c = A.palm; for (let q = 0; q < 3; q++) NEAR[i * 4 + q] = n.m.data[q] * c[0] + n.m.data[4 + q] * c[1] + n.m.data[8 + q] * c[2] + n.m.data[12 + q]; NEAR[i * 4 + 3] = .62;
       // the forearm runs from the wrist to the elbow, which finds its place between hand and shoulder; what the hand turns more than it does is given to the skin little by little
-      n.m.transformPoint(w0, w1); reach(A.shoulder, A.side, out); d0.sub2(e0, w0).normalize(); d1.sub2(e1, w1).normalize(); u0.set(...A.upper); u1.sub2(s1, e1).normalize(); h0.cross(d0, u0).normalize(); h1.cross(d1, u1).normalize();
+      n.m.transformPoint(w0, w1); body[0] = A.shoulder[0] + hd.x * .7; body[1] = A.shoulder[1] + hd.y * .7 + .0016 * Math.sin(life.t * 1.6); body[2] = A.shoulder[2] + hd.z * .7; reach(body, A.side, out); // the shoulders go with the head and with the breath d0.sub2(e0, w0).normalize(); d1.sub2(e1, w1).normalize(); u0.set(...A.upper); u1.sub2(s1, e1).normalize(); h0.cross(d0, u0).normalize(); h1.cross(d1, u1).normalize();
       turnTo(qB, d0, h0, d1, h1); about(n.fore, qB, w0, w1.x - w0.x, w1.y - w0.y, w1.z - w0.z); tw.copy(qB).invert().mul(qA); let an = 2 * Math.atan2(tw.x * d0.x + tw.y * d0.y + tw.z * d0.z, tw.w); an = Math.atan2(Math.sin(an), Math.cos(an)) * .5; const B = n.bones, S1 = Math.sin(an); B[0] = d0.x * S1; B[1] = d0.y * S1; B[2] = d0.z * S1; B[3] = Math.cos(an); // about the line through the wrist: shift = half of (wrist - turned wrist)
       { const r = turnAt(B, 0, A.wrist), x = (w0.x - r[0]) * .5, y = (w0.y - r[1]) * .5, z = (w0.z - r[2]) * .5; B[4] = x * B[3] + y * B[2] - z * B[1]; B[5] = y * B[3] + z * B[0] - x * B[2]; B[6] = z * B[3] + x * B[1] - y * B[0]; B[7] = -x * B[0] - y * B[1] - z * B[2]; }
       turnTo(qB, u0, h0, u1, h1); about(n.up, qB, e0, e1.x - e0.x, e1.y - e0.y, e1.z - e0.z); n.mi.setParameter('cb_up', n.up.data);
