@@ -238,7 +238,7 @@ def garment(o,V,VP,col,pose,H0,steps):
     else:pin=np.maximum(smooth(.55,1.1,X[:,1]),o.get('pinall',0.))
     if o.get('cuffpin') and kind=='top':pin=np.maximum(pin,smooth(o.get('sleeve',2.)-.16,o.get('sleeve',2.)-.05,m.A['al'])*o['cuffpin'])
     if o.get('hempin'):pin=np.maximum(pin,smooth(o['hem']+.35,o['hem']+.1,X[:,1])*o['hempin']*(m.A['arm']<.4))
-    if kind=='bottom' and o.get('hemhold',.8):pin=np.maximum(pin,smooth(b+.5,b+.12,X[:,1])*o.get('hemhold',.8))
+    if kind=='bottom' and o.get('hemhold',.25):pin=np.maximum(pin,smooth(b+.5,b+.12,X[:,1])*o.get('hemhold',.25))
     m.A['pin']=np.clip(pin,0,1)
     sd=np.stack([vnoise(X+k*9.1,1.5) for k in range(3)],-1)*.0035*(1-m.A['pin'])[:,None]*o.get('seed',1.);K=[k+sd for k in K]
     if o.get('drape',1):
@@ -290,7 +290,7 @@ def finish(m):
 # the lap, above a tight hem. They are written down here, in canonical body space, as a height in metres: the fine mesh is pushed out by it and the picture is shaded by its slope
 HIP={s:V0[SK['joints'][f'upperleg01.{s}____head']].mean(0) for s in 'LR'};KNE={s:V0[SK['joints'][f'lowerleg01.{s}____head']].mean(0) for s in 'LR'};ANK={s:V0[SK['joints'][f'foot.{s}____head']].mean(0) for s in 'LR'}
 # how a cloth creases: height, how close the creases lie, how sharp they are, how much the long soft ones show
-CREASE={'denim':(1.5,1.0,.75,.8),'cotton':(1.6,1.05,.6,1.1),'check':(1.5,1.05,.6,1.),'plaid':(1.5,1.05,.55,1.1),'nylon':(1.5,1.35,.85,.9),'wool':(1.4,.72,.25,1.2),'fleece':(1.3,.70,.15,1.2),'heather':(1.6,.88,.35,1.2),'knit':(1.2,.85,.2,1.1)}
+CREASE={'denim':(2.1,1.0,.75,.8),'cotton':(2.0,1.05,.6,1.1),'check':(2.0,1.05,.6,1.),'plaid':(1.8,1.05,.55,1.1),'nylon':(1.5,1.35,.85,.9),'wool':(1.4,.72,.25,1.2),'fleece':(1.3,.70,.15,1.2),'heather':(2.0,.88,.35,1.2),'knit':(1.2,.85,.2,1.1)}
 def limb(X,ja,jb,jc):
     """along a limb from joint a over b to c (0, 1, 2) and round it: cos = its front, sin = its outer side"""
     t=np.full(len(X),-1.);co=np.zeros(len(X));si=np.zeros(len(X))
@@ -322,7 +322,7 @@ def folds(X,arm,o,seed=0.,du=0.):
         t,co,si=limb(X,HIP,KNE,ANK);l1=np.linalg.norm(KNE['L']-HIP['L']);u=t*l1+du;t=u/l1;y=X[:,1]-du;leg=smooth(.15,.45,t);ln=o.get('len',-7.55)
         # behind the knee and slanting to its sides; over the shoe; under the seat; across the lap from the fork outwards
         h=h+leg*A*.0056*np.exp(-((t-1.03)/.17)**2)*(.35+.65*smooth(.55,-.5,co))*crease(u,co,si,2.3*F,.8,.7,3.)
-        h=h+leg*A*(.0068 if o.get('hemhold',.8) else .0056)*np.exp(-((y-ln-1.0)/.62)**2)*smooth(.05,.45,y-ln)*crease(u,co,si,2.1*F,.9,.45,5.)
+        h=h+leg*A*(.0068 if o.get('hemhold',.25) else .0056)*np.exp(-((y-ln-1.0)/.62)**2)*smooth(.05,.45,y-ln)*crease(u,co,si,2.1*F,.9,.45,5.)
         h=h+leg*A*.0030*crease(u,co,si,.85*F,.7,1.3,9.)*BIG
         fork=np.hypot(X[:,0],(y+.55)*1.0);an=np.arctan2(y+.55,np.abs(X[:,0])+.15);fr=X[:,2]>.15
         h=h+A*.0044*np.exp(-((fork-.95)/.55)**2)*np.where(fr,1.,.75)*np.clip(vnoise(np.c_[an*3.6*F+sd,fork*.35,fr*4.],1.)*1.7,-1,1)*smooth(-2.6,-1.2,y)
@@ -336,8 +336,8 @@ def fabric(S,o,c):
         q=o.get('seed_',0.);fh=folds(X,S['arm'],o,q);sl_=(folds(X,S['arm'],o,q,.055)-folds(X,S['arm'],o,q,-.055))/.011;lum*=(1+np.clip(.95*sl_,-.50,.34))*(1+np.clip(fh/.010,-1,1)*(.15 if k!='denim' else .20))
     u=np.where(onarm,al*2.45,y)                       # length coordinate in decimetres
     if k=='denim':tw=vnoise(np.c_[P[:,0]*1.,P[:,1]*.18,P[:,2]],900);lum+=.13*tw+.05*fine
-    elif k=='knit':lum+=.10*np.sin((P[:,1] if not 0 else 0)*2*math.pi/.0085)*(1-.0)+.06*vnoise(P,300)
-    elif k=='fleece':lum+=.16*vnoise(P,210)+.10*vnoise(P,480)
+    elif k=='knit':lum+=.06*np.sin(P[:,1]*2*math.pi/.0085)+.06*vnoise(P,300)
+    elif k=='fleece':lum+=.08*vnoise(P,210)+.07*vnoise(P,480)
     elif k=='wool':lum+=.10*vnoise(P,330)+.05*big;C=C*(1-.18*(vnoise(P+5,430)>.5)[:,None])
     elif k=='heather':lum+=.13*vnoise(P*np.array([1,.35,1]),420)
     elif k=='nylon':lum+=.02*big
@@ -522,11 +522,11 @@ def backpack(c,m,J,H):
         def f(S):
             u=S['U'];C=np.tile(rgb(o['c']),(len(u),1))*(1+.07*vnoise(S['P'],420)+.05*fbm(S['P'],12,2))[:,None];d=np.zeros(len(u))
             if kind==0:
-                bk=u[:,2]<.3;d=np.exp(-((u[:,2]+.10)/.035)**2)*(u[:,1]>-.7);C=C*(1-.8*d[:,None]);C[(np.abs(u[:,2]+.10)<.018)&(u[:,1]>-.7)]=rgb(o.get('zip','#8c8f94'));C[(np.abs(u[:,2]-.55)<.05)]*=.7
+                bk=u[:,2]<.3;d=np.exp(-((u[:,2]+.10)/.035)**2)*(u[:,1]>-.7);C=C*(1-.8*d[:,None]);C[(np.abs(u[:,2]+.10)<.018)&(u[:,1]>-.7)]=rgb(o.get('zip','#8c8f94'))*.35+.004;C[(np.abs(u[:,2]-.55)<.05)]*=.7
                 if o.get('base'):C[u[:,1]<-.62]=rgb(o['base'])
                 m_=(np.abs(u[:,0])<.09)&(u[:,1]>.80);C[m_]*=.5
             else:
-                d=np.exp(-((u[:,1]-.62)/.05)**2);C=C*(1-.75*d[:,None]);C[np.abs(u[:,1]-.62)<.03]=rgb(o.get('zip','#8c8f94'))
+                d=np.exp(-((u[:,1]-.62)/.05)**2);C=C*(1-.75*d[:,None]);C[np.abs(u[:,1]-.62)<.03]=rgb(o.get('zip','#8c8f94'))*.35+.004
                 q=np.maximum(np.abs(u[:,0])-.16,np.abs(u[:,1]-.05)-.13);C[(q<0)&(u[:,2]<-.4)]=rgb(o.get('tag',o['c']))
             return C
         return f

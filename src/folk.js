@@ -105,7 +105,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) put(b);
     if (!walk || still) return;
     for (let s = 0; s < 2; s++) { if (HELD[who] === s) continue;
-      const B = ARM + s * 4, g = s ? -1 : 1, k = (any(i, 7) < .5 ? 1 - s : s) ? 1.05 + .25 * any(i, 8) : .45 + .4 * any(i, 9); get(B); get(B + 1); get(B + 2);
+      const B = ARM + s * 4, g = s ? -1 : 1, k = (any(i, 7) < .5 ? 1 - s : s) ? .82 + .25 * any(i, 8) : .35 + .35 * any(i, 9); get(B); get(B + 1); get(B + 2);
       eul(T0, 0, g * (2 + 3 * any(i, 11 + s)), 1); if (k < 1) mix(B, T0, B, k); else { inv(T1, T0); mul(T1, T1, B); eul(T2, 0, 0, 0); mix(T1, T2, T1, k); mul(B, T0, T1); }
       eul(T0, -g * 6 * any(i, 13 + s), 0, -10 * any(i, 15 + s)); mul(B + 1, B + 1, T0); eul(T0, -g * (4 + 10 * any(i, 17 + s)), 0, -4 * any(i, 19 + s)); mul(B + 2, B + 2, T0); put(B); put(B + 1); put(B + 2); }
   };

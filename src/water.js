@@ -252,12 +252,37 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
   // ---------- far shore: everything at its real bearing and height. Shapes are approximate, coordinates and heights from general knowledge.
   function farShore() {
     const B = newBuf(), L = newBuf(), nz = (x, s) => Math.sin(x * 1.7 + s) * .5 + Math.sin(x * 3.9 + s * 2.3) * .28 + Math.sin(x * 9.1 + s * .7) * .16 + Math.sin(x * 21 + s) * .08;
-    // hills as three bands: built-up flats, slope, ridge. Points: [x, z, height], ordered north to south, seen from the west
-    const range = (R, foot, cols, rough, hz = 255, sub = 5) => { const P = []; for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < sub; k++) { const t = k / sub, a = R[i], b = R[i + 1], u = i + t; P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], (1 - Math.cos(t * Math.PI)) / 2) * (1 + rough * nz(u * 1.3, R.length))]); } P.push(R[R.length - 1]);
-      const cx = 900, cz = 0, row = (p, q, h) => [lerp(cx, p[0], q), LV + h, lerp(cz, p[1], q)]; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], m = v => v * (.42 + .16 * nz(i * .8, 3)); const rows = [[p => row(p, foot, 0), cols[0]], [p => row(p, foot, 14), cols[0]], [p => row(p, lerp(foot, 1, .55), m(p[2])), cols[1]], [p => row(p, 1, p[2]), cols[2]]]; for (let r = 0; r < 3; r++) { const s = .92 + .12 * nz(i * 2.1 + r, 7), c = rows[r + 1][1].map(v => clamp(v * s, 0, 255)); Q(B, rows[r][0](a), rows[r][0](b), rows[r + 1][0](b), rows[r + 1][0](a), c, hz); } } };
-    const flats = [116, 114, 106], slope = [72, 80, 58], ridge = [84, 92, 62]; // roofs, woods in the folds, grass that the first rain has made green
-    range([[11500, -16500, 0], [13000, -13500, 60], [16500, -10500, 170], [20900, -4326, 310], [19600, -900, 390], [18940, 2570, 581], [18310, 3500, 537], [18200, 5200, 440], [18080, 6960, 537], [17000, 9000, 430], [16110, 10780, 493], [15300, 14000, 400], [14900, 18000, 340], [14450, 22130, 330], [15500, 27000, 300], [16500, 34000, 420], [11140, 52850, 600], [6000, 58000, 0]], .60, [flats, slope, ridge], .13, 62);
-    range([[-2600, -25500, 0], [-800, -24500, 330], [-1405, -23892, 784], [600, -21500, 420], [2500, -15000, 260], [4337, -11383, 150], [6500, -12500, 90], [9000, -13000, 60], [10400, -14500, 0]], .9, [slope, slope, ridge], .12, 62);     // Marin
+    // Hills: one smooth body from the foot to the crest, with spurs and gullies that the sun picks out. Points of the crest: [x, z, height], ordered north to south, seen from the west;
+    // foot: share of the way from here to the crest at which the hill begins; cols: houses on the flats, woods in the gullies, grass on the spurs
+    const range = (R, foot, cols, rough, hz = 255, sub = 5) => {
+      const P = [];
+      for (let i = 0; i + 1 < R.length; i++) {
+        const [a, b] = [R[i], R[i + 1]];
+        for (let k = 0; k < sub; k++) {
+          const t = k / sub;
+          P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], (1 - Math.cos(t * Math.PI)) / 2) * (1 + rough * nz((i + t) * 1.3, R.length))]);
+        }
+      }
+      P.push(R[R.length - 1]);
+      const rows = 9, n = P.length, at = [], first = B.p.length / 3;
+      const spur = (i, v) => nz(i * .55 + v * .9, 3) * .7 + nz(i * 1.7 - v * 1.3, 11) * .45; // -1 gully, 1 spur
+      for (let i = 0; i < n; i++) for (let r = 0; r <= rows; r++) {
+        const v = r / rows, q = lerp(foot, 1, v), top = P[i][2], body = v * v * (1.6 - .6 * v);
+        at.push([lerp(900, P[i][0], q), LV + (r ? 6 + (top - 6) * body * (1 + .55 * spur(i, v) * (1 - v)) : -1), lerp(0, P[i][1], q)]);
+      }
+      for (let i = 0; i < n; i++) for (let r = 0; r <= rows; r++) {
+        const p = (a, b) => at[clamp(a, 0, n - 1) * (rows + 1) + clamp(b, 0, rows)], [a, b, c, d] = [p(i - 1, r), p(i + 1, r), p(i, r - 1), p(i, r + 1)];
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], m = [u[2] * w[1] - u[1] * w[2], u[0] * w[2] - u[2] * w[0], u[1] * w[0] - u[0] * w[1]], l = Math.hypot(...m) * (m[1] < 0 ? -1 : 1) || 1;
+        const v = r / rows, s = clamp(.5 + spur(i, v) * .9, 0, 1), town = clamp((.42 - v) / .3, 0, 1) * (.7 + .3 * nz(i * 5.1 + r * 3.3, 2)), k = .9 + .2 * nz(i * 3.7 + r * 5.9, 5);
+        B.p.push(...p(i, r));
+        B.n.push(m[0] / l, m[1] / l * 1.6, m[2] / l); // a little flatter than it is: the eye reads slopes seen from far off that way
+        B.c.push(...[0, 1, 2].map(q => clamp(lerp(lerp(cols[1][q], cols[2][q], s), cols[0][q], town) * k, 0, 255)), hz);
+        if (i + 1 < n && r < rows) { const g = first + i * (rows + 1) + r, h = g + rows + 1; B.i.push(g, h, h + 1, g, h + 1, g + 1); }
+      }
+    };
+    const flats = [122, 119, 110], slope = [48, 58, 40], ridge = [98, 100, 70]; // roofs, woods in the gullies, grass that the first rain has made green
+    range([[11500, -16500, 0], [13000, -13500, 60], [16500, -10500, 170], [20900, -4326, 310], [19600, -900, 390], [18940, 2570, 581], [18310, 3500, 537], [18200, 5200, 440], [18080, 6960, 537], [17000, 9000, 430], [16110, 10780, 493], [15300, 14000, 400], [14900, 18000, 340], [14450, 22130, 330], [15500, 27000, 300], [16500, 34000, 420], [11140, 52850, 600], [6000, 58000, 0]], .60, [flats, slope, ridge], .13, 50, 6);
+    range([[-2600, -25500, 0], [-800, -24500, 330], [-1405, -23892, 784], [600, -21500, 420], [2500, -15000, 260], [4337, -11383, 150], [6500, -12500, 90], [9000, -13000, 60], [10400, -14500, 0]], .9, [slope, slope, ridge], .12, 50, 5);     // Marin
     range([[3300, -9300, 40], [4100, -8646, 240], [4927, -7981, 60]], .93, [slope, slope, ridge], .1);                                                                                         // Angel Island
     range([[-1500, 7700, 0], [-1900, 6900, 12], [-2300, 6200, 45], [-2979, 5000, 88], [-2600, 4700, 60], [-1500, 3900, 22], [-1700, 2600, 25], [-1983, 1347, 95], [-2750, 1500, 50], [-3300, 700, 0]], .93, [[132, 131, 126], [140, 139, 133], [128, 130, 118]], .1); // Potrero, Hunters Point
     // low shoreline: buildings and trees as a ragged strip
