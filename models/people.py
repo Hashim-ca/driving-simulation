@@ -278,6 +278,7 @@ def turnhems(p,Q,t=.007):
         for i in f:nb.setdefault(i,set()).update(f)
     for L in loops(F_):
         if len(L)<5 or np.median(kd.query(p.lP[L])[0])>.02:continue
+        if getattr(p,'o',{}).get('_inner') and np.linalg.norm(p.lP[L]-p.lP[L[1:]+L[:1]],axis=1).sum()<.45:continue          # a gap in a shirt, cut where the coat covers it, is no hem: it showed as a black bar
         S=set(L);k=len(L);n=n0+len(P2)
         for i in L:
             j=[x for x in nb[i] if x not in S];v=p.lP[j].mean(0)-p.lP[i] if j else np.array([0,.01,0]);v=v-N[i]*(v@N[i]);v/=np.linalg.norm(v)+1e-9;P2.append(p.lP[i]-N[i]*t+v*.002);W2.append(p.lw[i]);N2.append(unit(N[i]*.25-v))
