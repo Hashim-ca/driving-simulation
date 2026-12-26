@@ -180,7 +180,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const seg = [[0, 55.8, W2, 139.6], [W2, 139.6, W3, 153], [W3, 153, W4 - 14, 87], [W4 + 14, 87, W5, 153], [W5, 153, W6, 139.6], [W6, 139.6, END, 62]].find(g => s <= g[2]) || [W6, 139.6, END, 62], t = clamp((s - seg[0]) / (seg[2] - seg[0]), 0, 1), L = seg[2] - seg[0]; return lerp(seg[1], seg[3], t) - 4 * SAG * (L / MAIN) ** 2 * t * (1 - t);
   };
   function bridge() {
-    const S = newBuf(), L = newBuf(), steel = [94, 104, 104], truss = [76, 86, 87], dark = [64, 73, 75], deck = [104, 106, 106], conc = [127, 127, 123], under = [58, 62, 65], HW = 10.05, DEP = 10.7, PAN = 9.2;
+    const S = newBuf(), L = newBuf(), steel = [94, 104, 104], truss = [76, 86, 87], dark = [64, 73, 75], deck = [104, 106, 106], conc = [116, 117, 111], under = [58, 62, 65], HW = 10.05, DEP = 10.7, PAN = 9.2;
     const sect = (s0, s1, u0, u1, a, b, col, bot = col) => { // slab from s0 to s1 between two offsets below the roadway
       const y0 = road(s0), y1 = road(s1), P = (s, y, u, v) => at(s, u, y + v); Q(S, P(s0, y0, u1, b), P(s1, y1, u1, b), P(s1, y1, u0, b), P(s0, y0, u0, b), col); Q(S, P(s0, y0, u0, a), P(s1, y1, u0, a), P(s1, y1, u1, a), P(s0, y0, u1, a), bot);
       Q(S, P(s0, y0, u1, a), P(s1, y1, u1, a), P(s1, y1, u1, b), P(s0, y0, u1, b), col); Q(S, P(s1, y1, u0, a), P(s0, y0, u0, a), P(s0, y0, u0, b), P(s1, y1, u0, b), col);
