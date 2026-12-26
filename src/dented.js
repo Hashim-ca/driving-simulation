@@ -293,7 +293,7 @@ const denting = () => {
   function* dent(B, e, limit = max(110000, min(128000, B.t + 8000))) { // however many blows there were, the next one still gets some triangles
     if (B.coarse) limit = 0;
     hard = .42 + .58 * ease(.10, .38, e.depth); // a light blow is taken up in front, what lies behind keeps its round shape
-    const nx = e.nx, nz = e.nz, ux = nz, uz = -nx, D = e.depth, slope = SLOPE[e.kind], tall = e.kind > 0, { seats, bonnet } = B.plan;
+    const nx = e.nx, nz = e.nz, ux = nz, uz = -nx, D = e.depth, slope = SLOPE[e.kind], tall = e.kind > 0, { seats, bonnet, fine = 1 } = B.plan; // fine: a plan with few triangles to spare (bodies.js) has the large folds only
     const half = e.kind === 1 ? 9 : max(e.kind === 2 ? .07 : .10, e.radius - .05 - .7 * D / slope), high = .16, turnK = round(Math.atan2(nx, nz) / .7854) * .7854, dx = Math.sin(turnK), dz = Math.cos(turnK);
     // the face of the thing: how much later than its foremost line it reaches a place beside or above it
     const late = (s, h) => {
@@ -326,11 +326,11 @@ const denting = () => {
       const a = clamp((s - S0) / COL - .5, 0, NS - 1.001), i = floor(a), u = a - i, b = tall ? 0 : clamp((h - H0) / COL - .5, 0, NH - 1.001), j = floor(b), v = b - j, k = j * NS + i, x = L[k] + (L[k + 1] - L[k]) * u; return v ? x + (L[k + NS] + (L[k + NS + 1] - L[k + NS]) * u - x) * v : x;
     };
     // the way of a point: along n, sideways, share by which the body is shortened here, wave beside the dent
-    let fAlong = 0, fSide = 0, fShort = 0, fWave = 0; const reach = 2 * D + .22, side = half < 5 ? half + D / slope + .02 : 9;
-    const field = (x, y, z, together = false) => { // together: what sits right behind a door's skin goes with it, or it would come out through it
-      const a = x - e.x, b = z - e.z, s = a * ux + b * uz, h = y - e.y, t = a * nx + b * nz; fAlong = fSide = fShort = fWave = 0; if (t > t0 + reach + 1.2 || abs(s) > side + .45 || !tall && abs(h) > high + D / 1.3 + .4) return false;
-      const k = min(8, at(skin, s, h)), d = at(back, s, h), into = max(0, t - k - (together ? .14 : 0)); let hit = false;
-      if (d > .0005) { const Z = min(2 * d + .16, max(free - (k - t0), d * 1.45)), g = clamp(1 - into / Z, 0, 1), r = sqrt(g); fAlong = d * g * r; fShort = min(.62, 1.5 * d / Z * r) * ease(0, .02, g); hit = g > 0; }
+    let fPack = 0, fAlong = 0, fSide = 0, fShort = 0, fWave = 0; const reach = 2 * D + .22, side = half < 5 ? half + D / slope + .02 : 9;
+    const field = (x, y, z, together = 0) => { // together: how far behind the skin things go with it as a whole: the lining of a door would come out through it otherwise
+      const a = x - e.x, b = z - e.z, s = a * ux + b * uz, h = y - e.y, t = a * nx + b * nz; fPack = fAlong = fSide = fShort = fWave = 0; if (t > t0 + reach + 1.2 || abs(s) > side + .45 || !tall && abs(h) > high + D / 1.3 + .4) return false;
+      const k = min(8, at(skin, s, h)), d = at(back, s, h), into = max(0, t - k - together); let hit = false;
+      if (d > .0005) { const Z = min(2 * d + .16, max(free - (k - t0), d * 1.45)), g = clamp(1 - into / Z, 0, 1), r = sqrt(g); fAlong = d * g * r; fShort = min(.62, 1.5 * d / Z * r) * ease(0, .02, g); fPack = max(fAlong, d - .62 * into); /* what is packed behind the skin stays behind it */ hit = g > 0 || fPack > 0; }
       if (side < 5) { // beside the dent the sheet is drawn towards it and stands out in a wave
         const w = max(0, abs(s) - half), l = D / slope; fWave = ease(l * .75, l, w) * (1 - ease(l, l + .10 + D * .9, w)) * min(.022, D * .13);
         const pull = w < l ? w / max(l, .01) : max(0, 1 - (w - l) / (.25 + D)); fSide = -sign(s) * pull * D * .13 * ease(k + reach, k, t); hit = hit || fWave > 1e-4 || abs(fSide) > 1e-4;
@@ -344,9 +344,9 @@ const denting = () => {
     const ask = i => { // 0: nothing happens here
       if (i >= want.length) { const n = i * 1.4 | 0; want = grown(want, n); short = grown(short, n); turns = grown(turns, n * 4); asked = grown(asked, n); }
       if (asked[i]) return want[i]; asked[i] = 1; const o = i * 3, hit = field(B.p[o], B.p[o + 1], B.p[o + 2]), lid = hood && B.of[i] === P.bonnet; short[i] = fShort + (lid ? .1 : 0); if (!hit && !lid) return want[i] = 0;
-      return want[i] = B.of[i] === INNER ? .12 : !sheet(i) ? .15 : fShort > .02 || fWave > .002 || fAlong > .003 ? .062 : lid ? .08 : 9;
+      return want[i] = B.of[i] === INNER ? .12 : !sheet(i) ? .15 : fShort > .02 || fWave > .002 || fAlong > .003 ? fine > .5 ? .062 : .085 : lid ? .08 : 9;
     };
-    const turnsOf = i => { if (asked[i] < 2) { ask(i); asked[i] = 2; phases(B.q[i * 3], B.q[i * 3 + 1], B.q[i * 3 + 2], dx, dz); turns.set(U, i * 4); } };
+    const turnsOf = i => { if (asked[i] !== 2) { ask(i); asked[i] = 2; phases(B.q[i * 3], B.q[i * 3 + 1], B.q[i * 3 + 2], dx, dz); turns.set(U, i * 4); } };
     const ph = i => { turnsOf(i); const o = i * 4; U[0] = turns[o]; U[1] = turns[o + 1]; U[2] = turns[o + 2]; U[3] = turns[o + 3]; };
     for (let i = 0; i < B.n; i++) ask(i);
     for (let t = 0; t < B.t; t++) {
@@ -357,7 +357,7 @@ const denting = () => {
     yield;
     const small = (a, b) => {
       const u = a * 3, v = b * 3, { p } = B, l = (p[u] - p[v]) ** 2 + (p[u + 1] - p[v + 1]) ** 2 + (p[u + 2] - p[v + 2]) ** 2; if (l < .0038) return 0; const x = ask(a), y = ask(b); let w = min(x || 9, y || 9);
-      if (w > 8 && l > .01) { field((p[u] + p[v]) / 2, (p[u + 1] + p[v + 1]) / 2, (p[u + 2] + p[v + 2]) / 2); if (fShort > .02 || fWave > .002 || fAlong > .003) w = sheet(a) ? .062 : .15; } return l > w * w ? .5 : 0;
+      if (w > 8 && l > .01) { field((p[u] + p[v]) / 2, (p[u + 1] + p[v + 1]) / 2, (p[u + 2] + p[v + 2]) / 2); if (fShort > .02 || fWave > .002 || fAlong > .003) w = sheet(a) ? fine > .5 ? .062 : .085 : .15; } return l > w * w ? .5 : 0;
     };
     const all = near.list; let more = all; for (let k = 0; k < 4; k++) { more = cutEdges(B, near, small, limit, more, all); if (!more.length) break; yield; } // an edge that was short enough stays so: only what was cut is looked at again
     const between = (u, v) => { const k = Math.ceil(min(u, v) + 1e-6); if (k >= max(u, v)) return 0; const s = (k - u) / (v - u); return s < .18 || s > .82 ? 0 : s; };
@@ -373,7 +373,7 @@ const denting = () => {
     yield;
     more = all; if (D > .015) for (let k = 0; k < 4; k++) { // the ridges of all families, one a round
       more = cutEdges(B, near, (a, b) => {
-        if (!sheet(a)) return 0; ask(a); ask(b); const f = (short[a] + short[b]) / 2; if (f < .03) return 0; turnsOf(a); turnsOf(b); const n = D > .05 && f > .14 ? 4 : 2;
+        if (!sheet(a)) return 0; ask(a); ask(b); const f = (short[a] + short[b]) / 2; if (f < .03) return 0; turnsOf(a); turnsOf(b); const n = D > .05 && f > .14 && fine > .5 ? 4 : 2;
         for (let w = 0; w < n; w++) { const r = between(turns[a * 4 + w], turns[b * 4 + w]); if (r) return r; } return 0;
       }, limit, more, all); if (!more.length) break; yield;
     }
@@ -381,9 +381,15 @@ const denting = () => {
     const N = B.n, move = new Float32Array(N * 3), hit = new Uint8Array(N), { p, m, q } = B, stiff = new Map();
     let lock = 0, crest = 0; if (hood) for (let i = 0; i < N; i++) if (B.of[i] === P.bonnet && abs(tentAt(i)) < .12) crest = max(crest, p[i * 3 + 1]); // how high the lid already stands along its fold
     if (hood) for (let s = -.3; s < .31; s += .1) { field(s, bonnet.y, bonnet.lock); lock += fAlong / 7; }
+    const plain = fine < .5, locks = plain && hood ? Array.from({ length: 13 }, (_, i) => { field(i * .15 - .9, bonnet.y, bonnet.lock); return fAlong; }) : null; // how far the front edge of the lid goes in, across the car
     for (let i = 0; i < N; i++) {
       const o = i * 3, w = B.of[i], x = p[o], y = p[o + 1], z = p[o + 2]; if (B.gone[w]) continue;
       if (STIFF.has(w)) { let L = stiff.get(w); if (!L) stiff.set(w, L = []); L.push(i); continue; }
+      if (plain && w === P.bonnet && lock > .004) { // other cars (bodies.js): one ridge, two calm halves, the hinges hold, the front edge stays low
+        const long = bonnet.hinge - bonnet.lock, f = clamp((bonnet.hinge - q[o + 2]) / long, 0, 1), u = clamp((q[o] + .9) / .15, 0, 11.99), k = floor(u), a = (locks[k] + (locks[k + 1] - locks[k]) * (u - k)) * f, r = middle(q[o]), tent = f < r ? f / r : (1 - f) / (1 - r);
+        const high = min(.32, sqrt(max(0, (long / 2) ** 2 - ((long - lock) / 2) ** 2)) * (.26 + .34 * ease(.10, .40, lock))), up = e.kind === 2 ? high * (.35 + .65 * f) * max(0, 1 - abs(q[o] - e.x) / .72) * min(1, f * 1.6) : high * tent;
+        field(x, y, z); ph(i); const was = stand(B.squeeze[i], .5); B.squeeze[i] = min(.7, B.squeeze[i] + min(.4, lock * .5)); move[o] = nx * a * .8; move[o + 1] = min(up, max(0, .34 - (y - q[o + 1]))) + (stand(B.squeeze[i], .5) - was) * .30 * max(.3, hemmed(B, i)); move[o + 2] = nz * a; hit[i] = 1; continue;
+      }
       if (w === P.bonnet && lock > .004) { // held by its hinges behind and its lock in front it folds across the middle, straight, like a tent
         const long = bonnet.hinge - bonnet.lock, f = clamp((bonnet.hinge - q[o + 2]) / long, 0, 1), top = sqrt(max(0, (long / 2) ** 2 - ((long - lock) / 2) ** 2)) * (.30 + .52 * ease(.10, .40, lock)), /* a short push only bows it: the sheet gives way at its front edge first */ r = middle(q[o]), tent = f < r ? f / r : (1 - f) / (1 - r);
         field(x, y, z); const front = f * f, a = lock * f * (1 - front) + max(fAlong, lock * f) * front, short = min(.5, fShort + lock * .25); ph(i); const was = stand(B.squeeze[i], .5); B.squeeze[i] = min(.7, B.squeeze[i] + short);
@@ -391,11 +397,11 @@ const denting = () => {
           + (e.kind === 2 ? 0 : (crest - y) * tent * tent * ease(.05, .3, lock)) + (stand(B.squeeze[i], .5) - was) * (.3 + .7 * f) * max(.6, hemmed(B, i)) + lock * .09 * (fold(wavy(q[o])) + .2) * ease(.70, 1, f); // its front edge buckles too
         move[o + 2] = nz * a; hit[i] = 1; continue;
       }
-      const lining = q[o] * nx < -.35 && (w === P.doorL || w === P.doorR) && !sheet(i); /* of the door that is struck: a blow from ahead or on the other side leaves it where it is */ if (!field(x, y, z, lining)) continue; hit[i] = 1;
+      const lining = q[o] * nx < -.35 && (w === P.doorL || w === P.doorR) && !sheet(i); /* of the door that is struck: a blow from ahead or on the other side leaves it where it is */ if (!field(x, y, z, lining ? .14 : B.plan.lined && w === SHELL && !sheet(i) ? B.plan.lined : 0)) continue; hit[i] = 1;
       const a = m[o], b = m[o + 1], c = m[o + 2], plane = 1 - (a * nx + c * nz) ** 2, soft = lining ? 0 : w === INNER ? .30 : B.c[i * 4 + 3] < 200 && w >= SKINS && abs(q[o]) < .80 ? .35 : PLASTIC.has(w) ? .7 : 1; let lift = 0;
       if (fShort > .004) { ph(i); const was = B.squeeze[i], e1 = min(.75, was + fShort), K = max(.015, plane); lift = (stand(e1, K) - stand(was, K)) * soft * hemmed(B, i); B.squeeze[i] = e1; }
       if (fWave) lift += fWave * soft * (.4 + 1.2 * noise(q[o] * 6, q[o + 1] * 6, q[o + 2] * 6)) * (1 - plane * .6);
-      move[o] = nx * fAlong + ux * fSide + a * lift; move[o + 1] = b * lift; move[o + 2] = nz * fAlong + uz * fSide + c * lift;
+      const go = plain && !sheet(i) && !lining ? fPack : fAlong; move[o] = nx * go + ux * fSide + a * lift; move[o + 1] = b * lift; move[o + 2] = nz * go + uz * fSide + c * lift;
     }
     yield;
     for (const [w, L] of stiff) {

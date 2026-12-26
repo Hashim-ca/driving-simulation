@@ -1596,7 +1596,9 @@ class Draw:
         if s.q >= lv: s.b.S(poly, part, col, r if s.q else 0, True, where, **s._k(k))
     def P(s, lv, poly, part, col, r=0., mir=False, **k):
         if s.q >= lv: s.b.P(poly, part, col, r if s.q else 0, True, mir, **s._k(k))
-    def Pl(s, lv, L, w=.0055, mir=False, col=SEAM): s.q >= lv and s.b.Pgap(L, w if s.hi else w * 1.3, col, 'gloss' if col[3] > .5 else 'matte', mir)
+    def Pl(s, lv, L, w=.0055, mir=False, col=SEAM):
+        if mir and L[0][0] > s.U('rm') and lv < 2: s.lid = getattr(s, 'lid', []) + list(L)
+        s.q >= lv and s.b.Pgap(L, w if s.hi else w * 1.3, col, 'gloss' if col[3] > .5 else 'matte', mir)
     def Sl(s, lv, L, w=.0055, where=0, col=SEAM): s.q >= lv and s.b.Sgap(L, w if s.hi else w * 1.3, col, 'gloss' if col[3] > .5 else 'matte', where)
     def F(s, lv, L, part, col, r=0., mir=True, end=None, **k):
         """Region on the nose from (height, v) pairs; T: the same on the tail. A region across the middle gives its right half with v = 0 at both ends and mir=False."""
@@ -1605,6 +1607,7 @@ class Draw:
         s.P(lv, L, part, col, r, mir, **k)
     def joint(s, hf, hr, af=42, ar=40):
         """Joints between bumpers and wings: from the wheel arch up to the lamps."""
+        s.hf, s.hr, s.af, s.ar = hf, hr, af, ar
         e = s.b.R + (s.c.get('clad') or 0) + .001; ha = s.b.r + .012; p = lambda q, g, a: (q + g * e * math.cos(math.radians(a)), ha + e * math.sin(math.radians(a))); s.Sl(1, [p(s.Fa, 1, af), tuple(s.E(s.fas(hf)))]); s.Sl(1, [p(s.Ra, -1, ar), tuple(s.E(s.tail(hr)) + [.03, 0])])
     def corners(s, hf, hr):
         """Dark lower edge of the bumpers carried back to the wheel arches."""
@@ -1613,6 +1616,24 @@ class Draw:
         """A shallow framed seat for the front plate."""
         s.c.get('seatp', 1) and s.F(1, [(h - .096, 0), (h + .096, 0), (h + .096, .222), (h - .096, .222)], 'gloss', PAINT, .015, False, depth=.014)
     def T(s, *a, **k): s.F(*a, end=s.tail, **k)
+def mpanels(d, c, lines):
+    """Doors, bonnet, lid, wings and bumpers as fields of the same paint that know their number (oldcars.PANEL): what is torn off, opens or bends by itself (src/dented.js)."""
+    from oldcars import PANEL
+    b, U, E, Fa, Ra = d.b, d.U, d.E, d.Fa, d.Ra; da, dc, si, hv = lines; d1, d2, d3 = c['doors']; bh = lambda f: float(b.belt(f)); pid = lambda n: PAINT * [1, 1, 1, (255 - PANEL[n]) / 255]; ha = b.r + .012; e = b.R + (c.get('clad') or 0) + .001; van = c.get('van')
+    ns, np_ = len(b.sregs), len(b.pregs); arch = lambda q, g, a: (q + g * e * math.cos(math.radians(a)), ha + e * math.sin(math.radians(a))); hf = getattr(d, 'hf', .72 if van else c['prof'] and .74); hr = getattr(d, 'hr', .72); af, ar = getattr(d, 'af', 30), getattr(d, 'ar', 30)
+    pf, pr = arch(Fa, 1, af), arch(Ra, -1, ar); back = lambda L: [tuple(p) for p in L][::-1]
+    for s, w in ((1, 'R'), (-1, 'L')):
+        dd = [(1.36, 2.055), (d2, 2.055), (d2, si)] if van else [(d2, bh(d2) + .012), (d2 - .008, (bh(d2) + si) / 2), (d2, si)]
+        d.S(0, [*[tuple(p) for p in da], (Fa - e, si), (Fa - e, .05), (4, .05), (4, 3), (d1 - .03, 3)], 'gloss', pid('wing' + w), where=s)
+        d.S(0, [pf, tuple(E(d.fas(hf))), (4, hf), (4, 0), (Fa, 0)], 'gloss', pid('front'), where=s); d.S(0, [pr, tuple(E(d.tail(hr)) + [.03, 0]), (-4, hr), (-4, 0), (Ra, 0)], 'gloss', pid('rear'), where=s)
+        d.S(0, [*[tuple(p) for p in da], *back(dd)], 'gloss', pid('doorF' + w), where=s)
+        if dc is not None: d.S(0, [*dd, *back(dc)], 'gloss', pid('doorR' + w), where=s)
+    f1 = d.fas(hf); hood = min(u for u, v in hv) if hv else U('fn', .06); d.P(0, [(U('fb') - .5, -1.2), (U('fb') - .5, 1.2), (f1, 1.2), (f1, .84), (hood, .80), (hood, -.80), (f1, -.84), (f1, -1.2)], 'gloss', pid('front'))
+    t1 = d.tail(hr); d.P(0, [(t1, -1.2), (t1, 1.2), (U('re') + .5, 1.2), (U('re') + .5, -1.2)], 'gloss', pid('rear'))
+    if hv: d.P(0, [*hv, *[(u, -v) for u, v in hv[-2::-1]]], 'gloss', pid('bonnet'))
+    L = getattr(d, 'lid', None)
+    if L: L = [(L[0][0], 0)] * (L[0][1] > 0) + list(L) + [(L[-1][0], 0)] * (L[-1][1] > 0); d.P(0, [*L, *[(u, -v) for u, v in L[::-1] if v > 0]], 'gloss', pid('boot'))
+    for R, n in ((b.sregs, ns), (b.pregs, np_)): new = R[n:]; del R[n:]; R[:0] = new      # under everything else
 def shut(r): r.shut = True         # rear windows: clear from outside, closed on the inside, so no daylight shines through the car and the cabin reads dark
 def modern(name, q=2):
     c = MOD[name]; hi = q == 2; g, mt = 'gloss', 'matte'; amp, hv0 = c.get('dome', (.010, .56)); r = c['r']
@@ -1665,6 +1686,7 @@ def modern(name, q=2):
         h = c['hh'] + .025 * (f < d2); S(1, [(f + .100, h - .013), (f + .100, h + .013), (f - .100, h + .015), (f - .100, h - .011)], g, SEAM, .012); S(2, [(f + .096, h - .009), (f + .096, h + .009), (f - .096, h + .011), (f - .096, h - .007)], g, PAINT, .009)
     if c.get('flap'): f, h, s_ = c['flap']; Sl(2, [*rnd([(f + .075, h - .075), (f + .075, h + .075), (f - .075, h + .080), (f - .075, h - .070)], .025, 3), ], .005, s_)
     MFACE[name](d); d.plate(c['plates'][0])
+    mpanels(d, c, [da, dc if d3 is not None else None, si, hv if c.get('hood', 1) else None])
     if bed:                 # open box, gap behind the cab, dark step bumper
         P(0, [(U('bf', .06), -.885), (U('bf', .06), .885), (U('dk', -.08), .885), (U('dk', -.08), -.885)], mt, CLAD, .02, depth=.48, dirn=(0, 0, -1), wall=dim(CLAD, 1.3)); Pl(1, [(U('rg', .035), -1), (U('rg', .035), 1)], .022, col=GAP); Sl(1, [(-.915, 1.40), (-.915, .40)], .014, col=GAP); Pl(1, [(U('dk', -.03), -.90), (U('dk', -.03), .90)], col=GAP)
     m = b.build(vcols=c.get('vcols', (.32, .64) if q else (.5,)), xin=c['xw'] - c['w'] / 2 - .04)

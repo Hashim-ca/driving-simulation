@@ -68,6 +68,9 @@ const Look = {}; window.Look = Look;
         dAlbedo = mix(dAlbedo, vec3(0.62, 0.66, 0.65) * (0.35 + 0.65 * huCrack.x), max(huCrack.x, huCrack.y));
       #endif
       #ifdef LKHURT
+        #ifdef LKWEAR
+        if (OWN) // only a car with a body of its own (bodies.js)
+        #endif
         huPaint(dAlbedo);
       #endif
       #ifdef LKTYRE
@@ -299,8 +302,8 @@ const Look = {}; window.Look = Look;
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);
     m.useMetalness = true; m.diffuseVertexColor = true; m.metalness = .5; m.gloss = kind === 'matte' ? .3 : .9; m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = 1; m.shaderChunksVersion = '2.24';
-    c.set('litUserDeclarationPS', def + DECL + sweep + (o.hurt ? HURT : '') + (o.crack ? CRACK : '') + (o.inst ? Wear.DECL + (LK === 2 ? '\n    float wrGlass = 0.0;' : '') : '')); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '') + (o.hurt ? HURTVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : OBJ.replace('LKY', F(0)) + (o.hurt ? HURTEND : ''));
-    if (o.hurt) { m.setAttribute('aNew', pc.SEMANTIC_ATTR7); m.setAttribute('aHurt', pc.SEMANTIC_ATTR8); m.setAttribute('aWay', pc.SEMANTIC_ATTR9); m.setAttribute('aTint', pc.SEMANTIC_ATTR10); Look.hurtTile(); }
+    c.set('litUserDeclarationPS', def + DECL + sweep + (o.hurt ? HURT : '') + (o.crack ? CRACK : '') + (o.inst ? Wear.DECL + (LK === 2 ? '\n    float wrGlass = 0.0;' : '') : '')); c.set('litUserDeclarationVS', VARY + (o.wheel ? WHEELVS : '') + (o.hurt && !o.inst ? HURTVS : '')); c.set('litUserMainEndVS', o.wheel ? '\n  vWh = vertex_position.xyz;\n  vObj = lkAt + vec3(0.0, lk_size.x, 0.0);\n' : o.inst ? '\n  vObj = wrAt;\n' : OBJ.replace('LKY', F(0)) + (o.hurt ? HURTEND : ''));
+    if (o.hurt || o.inst) { m.setAttribute('aNew', pc.SEMANTIC_ATTR7); m.setAttribute('aHurt', pc.SEMANTIC_ATTR8); m.setAttribute('aWay', pc.SEMANTIC_ATTR9); m.setAttribute('aTint', pc.SEMANTIC_ATTR10); Look.hurtTile(); }
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
