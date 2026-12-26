@@ -230,7 +230,7 @@ const Wear = { NUM: 4, ROW: 20 };
     // glass: how much light one pane lets through. wr_pane: that of the panes behind the pillar between the doors, where this pillar is, where the cabin ends (0: a model with a cabin of its own), where the front seats' backs are.
     // Front windows let through at least 70 per cent by law here; behind the pillar a tall car leaves the factory with dark ones; and one in seven has had a film put on
     uniform vec4 wr_pane; uniform vec4 wr_cab;
-    float wrLets(vec3 n) { float behind = smoothstep(-0.02, 0.02, vObj.z - wr_pane.y), a = mix(0.72, wr_pane.x, behind), side = step(abs(dot(n, normalize(vAlong.xyz))), 0.6); return a * (wrDice(67.0) < 0.14 && abs(wr_pane.z) > 0.01 ? mix(1.0, mix(0.62, 0.38, behind), side) : 1.0); }
+    float wrLets(vec3 n) { float behind = smoothstep(-0.02, 0.02, vObj.z - wr_pane.y), a = mix(0.60, wr_pane.x * 0.85, behind), side = step(abs(dot(n, normalize(vAlong.xyz))), 0.6); return a * (wrDice(67.0) < 0.14 && abs(wr_pane.z) > 0.01 ? mix(1.0, mix(0.62, 0.38, behind), side) : 1.0); }
     float wrMirrors(vec3 n, vec3 v) { float f = 1.0 - clamp(dot(n, v), 0.0, 1.0), g = f * f; f = 0.043 + 0.957 * g * g * f; return 2.0 * f / (1.0 + f); }
     vec4 wrBig, wrFine; float wrUp;`;
   const LOOK = Wear.LOOK = `

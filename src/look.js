@@ -212,6 +212,9 @@ const Look = {}; window.Look = Look;
         #else
           ccGlossiness = lkSoft(0.92);
         #endif
+        #ifdef LKWEAR
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) ccGlossiness = min(ccGlossiness, 0.80); // a pane is bent a little everywhere: the sun in it is a soft patch, not a flash
+        #endif
       #endif
     }`;
   const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)));
@@ -261,6 +264,8 @@ const Look = {}; window.Look = Look;
     float lkGuess(vec3 r) { return min(min(lkRoad(r), 13.0 / max(length(r.xz), 0.05)), 40.0); }
     float lkFar(vec3 w, float t, float a) { vec3 m = abs(w); return t * ${NEAR.toFixed(1)} / (max(a, 0.002) * max(m.x, max(m.y, m.z))); }
     float lkLod(vec3 r, float gloss) { vec3 dx = dFdx(r), dy = dFdy(r); return clamp(max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7), 1.0, LKSIZE - 1.0); } // never the first copy: it is drawn without smooth edges, and a flat door enlarges its steps. The second one is the mean of four
+    // What stands opposite is in truth broken up by windows, sky and shade: less of one colour and less of one brightness than the simple city, so a pane does not turn red or white all over
+    vec3 lkPane(vec3 c) { float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.55) / (1.0 + 0.55 * l); }
     vec3 lkShown(vec3 c, vec3 r) {
       float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, lkRoad(r))) : 1.0; // the car shades the road beside it
       return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45) * (1.0 - lk_dim));
@@ -269,7 +274,11 @@ const Look = {}; window.Look = Look;
       vec3 lkUnder;
       vec3 calcReflection(vec3 r, float gloss) { // the lacquer, asked for first
         vec3 o = lkFrom(), q = dReflDirW, w; float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
-        return lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, lkLod(r, gloss)).rgb, r);
+        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, lkLod(r, gloss)).rgb, r);
+        #ifdef LKWEAR
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp);
+        #endif
+        return sharp;
       }
       void addReflection(vec3 r, float gloss) { dReflection += vec4(lkUnder, material_reflectivity); }
     #else
@@ -280,7 +289,7 @@ const Look = {}; window.Look = Look;
         #endif
         vec3 seen = lkShown(textureLod(mir_map, r * t + o, lod).rgb, r);
         #if LK == 2 && defined(LKWEAR)
-          seen /= max(dAlpha, 0.08); // what a pane mirrors lies over what one sees through it, however clear it is
+          seen = lkPane(seen) / max(dAlpha, 0.08); // what a pane mirrors lies over what one sees through it, however clear it is
         #endif
         return seen;
       }
