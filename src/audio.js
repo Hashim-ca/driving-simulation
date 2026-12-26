@@ -166,7 +166,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // the big one: the whole front goes at once, a roar of torn steel for as long as it is pushed together, and nothing after it
     ...many('wreck', 2, function* (v) { const a = L2(.62), B = [[230, .7, 1.1], [610, .6, 1], [1500, .5, .8], [3600, .5, .26]].map(([f, q, g]) => [bq('bp', f * (1 - .07 * v), q, S2), g]); let z = 0, w = 0; for (let i = 0; i < a.length; i++) { const t = i / S2, n = rn(); if (!(i % 190)) w = .35 + r01() * r01() * 1.5; z += (w - z) * .03; const e = Math.min(1, t / .0025) * (t < .085 ? 1 : Math.exp(-(t - .085) / .042)) * z; let x = 0; for (const [F, g] of B) x += F(n) * g; a[i] = x * e; } yield; ring(a, 0, 96 - v * 7, 2, .5, .004); ring(a, 0, 171, 2.4, .5, .003); panel(a, 0, 260, 5200, 26, 5, .2, .8, .0006); yield; return done(a, 700, 1.5); }),
     // the push itself: a ton and a half stopped in a tenth of a second. Felt more than heard, bent a little so that something of it reaches a small speaker
-    ...many('thud', 2, function* (v) { const a = L2(.55), s = v ? .92 : 1; for (const [f, n, g] of [[39, 1.3, .8], [57, 1.8, 1], [84, 2.1, .8], [121, 2.2, .45], [168, 2.4, .25]]) ring(a, 0, f * s, n, g, .010); ring(a, .055 + .02 * v, 49 * s, 1.4, .35, .010); yield; for (let i = 0; i < a.length; i++) a[i] = Math.tanh(a[i] * 1.6 + .22) - .218; return done(a, 900); }),
+    ...many('thud', 2, function* (v) { const a = L2(.55), s = v ? .92 : 1; for (const [f, n, g] of [[58, 1.5, .5], [92, 1.8, 1], [126, 2, .95], [163, 2.1, .7], [214, 2.2, .35]]) ring(a, 0, f * s, n, g, .010); ring(a, .055 + .02 * v, 88 * s, 1.4, .35, .008); yield; const low = bq('hp', 48, .8, S2); for (let i = 0; i < a.length; i++) a[i] = low(Math.tanh(a[i] * 1.6 + .22) - .218); /* below that no small speaker follows, it would only press the rest down */ return done(a, 900); }),
     // a bumper cover, a grille, a lamp housing: hard plastic splits, bright and dry, some of it a moment later
     ...many('split', 3, function* (v) { const a = L2(.22); for (let k = 0; k < 16; k++) { const u = k < 3 ? .0005 + k * .0016 * r01() : -Math.log(1 - r01() * .98) * .022, g = (k < 3 ? .9 : .5 * Math.pow(r01() + .03, 1.4)) * Math.exp(-u / .05); burst(a, u, 1700 + r01() * 3600, 1, .0014 + r01() * .0018, g, .00025); ring(a, u, 900 + r01() * 1500, 2.6 + r01() * 2, g * .55, .0004); } yield; return done(a, 400, 1.4); }),
     // side windows chattering in their rubber
@@ -300,7 +300,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   }
   // a one-off. o: g gain, rate, pan, lp (Hz), rev (0..1), at (s from now), bus, dur, keep (never dropped for voice count)
   function shot(name, o = {}) {
-    const b = buf(name); if (!b || !N || (live >= MAXV - (o.keep ? 0 : 4)) || !(o.g > 1e-4)) return null;
+    const b = buf(name); if (!b || !N || (live >= MAXV - (o.keep ? 0 : 4)) || !(o.g > 1e-4)) return null; if (o.bus === N.bed && now - H.t < 2.5 && H.e > 2.5) return null; // a crash has right of way: no steps and no birds while its pieces come down
     const s = A.createBufferSource(), t = now + (o.at || 0), g = gain(o.g), to = o.bus || N.world, P = panner(to); s.buffer = b; s.playbackRate.value = o.rate || 1; if (P.pan) P.n.pan.value = clamp(o.pan || 0, -1, 1);
     let tail = s; if (o.lp) { const f = filt('lowpass', o.lp, .5); s.connect(f); tail = f; } tail.connect(g); g.connect(P.n); let r = null; if (o.rev) { r = gain(o.rev, to.rv || N.rev); g.connect(r); }
     if (o.dur) { s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.g, t + .012); g.gain.setValueAtTime(o.g, t + o.dur); g.gain.setTargetAtTime(0, t + o.dur, .018); }
@@ -397,7 +397,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function knock(r) {
     const e = Math.min(22, Math.max(r.dv || 0, .55 * (r.v || 0))), w = r.what, kerb = w === 'kerb'; if (kerb) H.kerb = now; if (e < .06) return; const since = now - H.t; if (since < .10 && e < H.e * .8) return; // what comes on the heels of a harder one is part of it
     H.e = since < .5 ? Math.max(e, H.e * .5) : e; H.t = now;
-    const In = E.inside, bum = r.side === 'front' || r.side === 'rear', pan = side(r.x, r.z, In ? .75 : .8), A_ = (e < 3.6 ? .255 * Math.pow(e / .22, .42) : .825 * Math.pow(Math.min(e, 18) / 3.6, .75)) * /* the ceiling of a phone is low: so the small ones are kept small, and from 25 mph on a crash grows longer and lower rather than louder */ (.94 + Math.random() * .12) * (In ? .92 : 1), hard = mix(e, .2, 6);
+    const In = E.inside, bum = r.side === 'front' || r.side === 'rear', pan = side(r.x, r.z, In ? .75 : .8), A_ = (e < 3.6 ? .255 * Math.pow(e / .22, .42) : .825 * Math.pow(Math.min(e, 18) / 3.6, .90)) * /* the ceiling of a phone is low: so the small ones are kept small, and from 25 mph on a crash grows longer and lower rather than louder */ (.94 + Math.random() * .12) * (In ? .92 : 1), hard = mix(e, .2, 6);
     // How deep it goes and how long it takes: from damage.js if the record says so, else by its rule: beyond b0 every metre of crush takes b1 more speed (docs/damage.md).
     const q = r.who, across = q && q.yaw !== undefined && Math.abs(r.nx * Math.sin(q.yaw) + r.nz * Math.cos(q.yaw)) < .6 ? 1 : 0, /* its flank */ v = Math.max(r.v || 0, e * .9) * (q ? .62 : 1), deep = r.give || Math.max(0, v - (bum ? 2.2 : 1.2)) / 26 * (w === 'pole' || w === 'tree' ? 1.6 : 1), last = .8 * (r.pulse || .09 + .05 * Math.min(1.1, deep)) /* the force swells and sinks like half a sine; after four fifths of it the metal is folded and springs back */, slow = clamp(.10 / last, .55, 1.35), fierce = mix(e, 2, 16);
     const lp = (In ? 800 + 1000 * hard : 3200 + 9000 * Math.sqrt(hard)) * (w === 'edge' ? .5 : 1), m = (k, a, f, rate, at) => lay(pick(k), A_ * a, Math.min(11500, f), rate * (.93 + Math.random() * .14), pan, at);
@@ -405,21 +405,21 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     if (kerb) m('rim', .95, lp * 1.3, 1, 0); else m('knock', (bum ? 1 : .5) * (1 + .7 * (1 - mix(e, .2, 1.6))) * (1 - .55 * mix(e, 3, 9)), lp, bum ? 1 : 1.12, 0);
     if (bum && !kerb && v > 2.4) m('split', .55 * mix(v, 2, 7), lp * 1.4, 1, .001 + .004 * Math.random());
     // the push goes through the whole car: the seat hears it first of all
-    if (!kerb && e > .5) lay(pick('thud'), Math.min(1.5, .115 * Math.pow(e, .98)) * (In ? 1.5 : 1), 900, .92 + .12 * Math.random() + .16 * (1 - fierce), 0, 0);
-    m('body', (In ? .50 : .16) * (kerb ? .7 : 1), 2600, 1.04 - .10 * hard, 0);
+    if (!kerb && e > .5) lay(pick('thud'), Math.min(.80, .072 * Math.pow(e, .92)) * (In ? 1.5 : 1), 900, .92 + .12 * Math.random() + .16 * (1 - fierce), 0, 0);
+    m('body', (In ? .42 : .12) * (kerb ? .7 : 1), 2600, 1.04 - .10 * hard, 0);
     // what the thing answers
     if (w === 'pole') m('post', .95 * mix(e, .15, 1.2), lp * 1.4, 1, 0); else if (w === 'rail') m('rails', .60, lp * 1.3, 1, 0); else if (w === 'tree') { m('trunk', 1.05, lp, 1, 0); if (e > 1.2) m('twigs', .42 * mix(e, .8, 7), 9000, 1, .05); } else if (w === 'glass') m('pane', .75, lp, 1, 0); else if (w === 'wall') { m('grit', .75 * mix(e, .3, 3), lp * 1.2, 1, .002); if (e > 4) m('grit', .16 * mix(e, 4, 12), 7000, .62, last * .9); } /* dust and crumbs of plaster come down after it */
     else if (w === 'car') { m(across ? 'sheet' : 'knock', across ? .85 : .6, lp, across ? .92 : .88, .005 + .008 * Math.random()); if (across && e > 1) m('glass', .42 * mix(e, .8, 5), lp, .94, .016); } /* the other one is a hollow body too: its bumper, or the thin skin of its door */
     else if (w === 'van' || w === 'truck') m('sheet', .9, lp, w === 'van' ? .74 : .58, .007); else if (w === 'train') { m('post', .6, lp, .52, 0); m('sheet', .7, lp, .6, .004); }
     if (e > .3 && (!bum || kerb || w !== 'wall')) m('sheet', bum || kerb ? .40 * mix(e, 1.4, 5) : 1.05 * mix(e, .25, 1), lp, (bum ? 1 : 1.10) - .10 * hard, .001); // our own flank is one big tin
     // it folds, step by step, for as long as it takes; the other one at its own pace
-    if (deep > .015 && !kerb) { m('crush', .85 * (w === 'tree' ? .6 : 1) * Math.pow(mix(deep, 0, .45), .4), lp, slow, .002); if (q || deep > .35) m('crush', (q ? .60 : .55 * mix(deep, .3, .8)) * Math.pow(mix(deep, 0, .4), .4), lp * .8, slow * (q ? .86 : .78), q ? last * (.35 + .25 * Math.random()) : last * .45); }
-    const soft = w === 'tree' ? .45 : w === 'pole' ? .6 : 1; if (e > 5 && !kerb) m('wreck', .85 * soft * mix(e, 4.5, 15), lp * 1.1, slow * 1.05, 0);
+    if (deep > .015 && !kerb) { m('crush', 1.6 * (w === 'tree' ? .6 : 1) * Math.pow(mix(deep, 0, .45), .4), lp, slow, .002); if (q || deep > .35) m('crush', (q ? .60 : .55 * mix(deep, .3, .8)) * Math.pow(mix(deep, 0, .4), .4), lp * .8, slow * (q ? .86 : .78), q ? last * (.35 + .25 * Math.random()) : last * .45); }
+    const soft = w === 'tree' ? .45 : w === 'pole' ? .6 : 1; if (e > 5 && !kerb) m('wreck', 1.05 * soft * mix(e, 3.5, 13), lp * 1.1, slow * 1.05, 0);
     if (fierce > .45 && !kerb) { m('wreck', .42 * soft * fierce, lp * .45, .70, last * .8); m('crush', .34 * fierce, lp * .6, .62, last * 1.5); } // the faster, the longer it goes on, and the lower: engine, floor and frame come after the sheet
     if (e > .7) m('glass', (bum ? .16 : .42) * mix(e, .6, 4), In ? 2600 : lp, 1, .012 + .02 * Math.random()); // the windows shiver in their rubber
     if (In) lay(pick('cabin'), .05 + .22 * mix(e, .1, 4), 7000, .95 + Math.random() * .1, pan * .4, .004 + .06 * mix(e, 2, 8)); // what lay about in the car flies once the car has slowed, not before
     // for a moment the ear, and everybody's attention, are taken. The engine steps back, the city further, and it comes back slower
-    const st = mix(e, 1.6, 8.5) * (kerb ? .4 : 1); if (st > H.stun) { H.stun = st; H.hold = .05 + .35 * st * st; }
+    const st = mix(e, 1.6, 8.5) * (kerb ? .4 : 1); if (st > H.stun) { H.stun = st; H.hold = .05 + .50 * st * st; }
     if (kerb) return; if (e > 2.6) { H.c1 = .50 + Math.random() * .2; H.c2 = e > 4 ? H.c1 + .55 + Math.random() * .4 : 0; H.pan = pan; } if (e > 6.5) { H.tick = 1.6 + Math.random(); H.ticks = 9; if (r.side === 'front') H.hiss = 6.5; }
   }
   // how much of the sound of sliding is grain, steel, plastic
@@ -443,7 +443,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // coolant: as much hiss as smoke.js shows steam at the bumper; without it, by the clock
     const steam = typeof Smoke !== 'undefined' ? Math.max(Smoke.steam || 0, Smoke.boil || 0) /* boil: from the damage of the car, steam: without it */ : undefined; let hs = 0; if (steam !== undefined) hs = steam; else if (H.hiss > 0) { H.hiss = still ? H.hiss - dt : 0; const t = 6.5 - H.hiss; hs = mix(t, .3, 1.3) * Math.exp(-Math.max(0, t - 1.3) / 2.1) * mix(H.hiss, 0, .5); }
     if (hs > .02 && !H.boil) H.boil = now; else if (hs <= .02) H.boil = 0; const gush = hs > .004 ? .30 + .70 * Math.exp(-(now - H.boil) / 4) : 0; // it bursts out, then less and less presses behind it; it spits when little is left
-    set(n.leak.g, hs > .004 ? .22 * Math.sqrt(hs) * gush * (In ? .45 : 1) * (.92 + .06 * me.o[1] + .20 * (1 - gush) * me.o[2]) : 0, .05); set(n.leak.f, 2300 + 1900 * gush * hs + 250 * me.o[1], .06);
+    set(n.leak.g, hs > .004 ? .56 * Math.sqrt(hs) * gush * (In ? .30 : 1) * (.92 + .06 * me.o[1] + .20 * (1 - gush) * me.o[2]) : 0, .05); set(n.leak.f, 2300 + 1900 * gush * hs + 250 * me.o[1], .06);
   }
 
   // ============================================================ a car that breaks
@@ -454,7 +454,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const lastPick = {}, pickOf = (name, n) => name + (lastPick[name] = ((lastPick[name] || 0) + 1 + Math.floor(Math.random() * (n - 1 || 1))) % n);
   function hear(kind, D, e, x, z) {
     if (!awake()) return; now = A.currentTime; const o = place(x, z), far = 6 / Math.max(6, o.d); if (o.d > 90) return;
-    const In = E.inside && o.d < 4, tin = In ? .72 : E.inside ? .45 : 1, lp = Math.min(In ? (K_.open ? 9000 : 2600) : 15000, airF(o.d, o.back, 0)), P = (g, more) => ({ g: g * far * tin, pan: o.pan, lp, bus: N.hit, rev: .22, at: o.d / 340, rate: .94 + Math.random() * .12, ...more });
+    const In = E.inside && o.d < 4, tin = In ? .72 : E.inside ? .45 : 1, lp = Math.min(In ? (K_.open ? 9000 : 2600) : 15000, airF(o.d, o.back, 0)), P = (g, more) => ({ g: g * far * tin, pan: o.pan, lp, bus: N.hit, rev: .22, at: o.d / 340, rate: .94 + Math.random() * .12, keep: 1, ...more });
     if (kind === 'glass' && e.pane > 0 && spaced('glass', .08)) shot(pickOf('crumbs', 2), P(.62, { keep: 1, at: o.d / 340 + .012 + .035 * Math.random() }));
     else if (kind === 'glass' && spaced('screen', .3)) shot(pickOf('clack', 3), P(.20 * Math.min(1, .4 + e.much), { rate: 1.7 })); // the windscreen gives one dull crack, it does not fall
     else if (kind === 'drop') { const n = Damage.PARTS[e.part] || ''; if (/^(lamp|mirror)/.test(n) && spaced(n, .1)) { const at = o.d / 340 + .010 + .040 * Math.random(); shot(pickOf('bits', 2), P(.26, { at, rate: .9 + Math.random() * .3 })); if (spaced('lens', .03)) shot(pickOf('split', 3), P(.24, { at, rate: 1.25 + Math.random() * .3 })); } } // a lamp bursts a moment after the bumper; the part itself is heard where and when it lands: fallen()
@@ -469,7 +469,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     for (let i = 0; i < L.length && i < 24; i++) {
       const o = L[i]; if (FELL.id[i] !== o.id) { FELL.id[i] = o.id; FELL.vy[i] = o.v[1]; FELL.wait[i] = 0; } if (!o.on || o.rest) { FELL.vy[i] = 0; continue; }
       const vy = o.v[1], blow = vy - (FELL.vy[i] - 9.81 * dt); FELL.vy[i] = vy; FELL.wait[i] -= dt; const x = o.p[0], z = o.p[2]; if (Math.hypot(x - E.x, z - E.z) > 60) continue; const n = Damage.PARTS[o.part] || '', small = o.m < 3, steel = /^(door|bonnet|lid|wing|exhaust|plate)/.test(n), v = Math.hypot(o.v[0], o.v[2]);
-      if (blow > .7 && FELL.wait[i] <= 0) { FELL.wait[i] = .045; const p = place(x, z); shot(pickOf(small ? 'plink' : steel ? 'plate' : 'flop', small || !steel ? 3 : 2), { g: Math.min(.7, (small ? .15 : .21) * Math.pow(blow, .8) * Math.pow(o.m / (small ? 2 : 5), .25)) * 6 / Math.max(6, p.d) * (E.inside ? .5 : 1), rate: (n.startsWith('plate') ? 1.5 : 1) * (.88 + Math.random() * .24), pan: p.pan, lp: Math.min(E.inside ? 2600 : 13000, airF(p.d, p.back, 0)), bus: N.hit, rev: .25, at: p.d / 340 }); }
+      if (blow > .7 && FELL.wait[i] <= 0) { FELL.wait[i] = .045; const p = place(x, z); shot(pickOf(small ? 'plink' : steel ? 'plate' : 'flop', small || !steel ? 3 : 2), { g: Math.min(.7, (small ? .15 : .21) * Math.pow(blow, .8) * Math.pow(o.m / (small ? 2 : 5), .25)) * 6 / Math.max(6, p.d) * (E.inside ? .5 : 1), rate: (n.startsWith('plate') ? 1.5 : 1) * (.88 + Math.random() * .24), pan: p.pan, lp: Math.min(E.inside ? 2600 : 13000, airF(p.d, p.back, 0)), bus: N.hit, rev: .25, at: p.d / 340, keep: 1 }); }
       const slip = v > .5 && Math.abs(vy) < .6 ? v * Math.min(1, o.m / 4) : 0; if (slip > best) { best = slip; if (K_.drag < .05) { K_.drag = .05; K_.dragV = v * (small ? .5 : 1); K_.steel = steel ? 1 : 0; K_.dragX = x; K_.dragZ = z; } }
     }
   }
