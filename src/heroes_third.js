@@ -17,7 +17,7 @@
   const pane = (F, a, b, y0, y1, o, v = nv()) => { const k = .9 + (v % 5) * .05; F.rect(P, a, b, y0, y1, o, [30 * k, 36 * k, 40 * k], undefined, [104 * k, 126 * k, 143 * k]); };
   const barUv = (a, b) => { const [x, y, w, h] = BAR; return [(x + 2 + a * (w - 4)) / S, 1 - (y + h - 2) / S, (x + 2 + b * (w - 4)) / S, 1 - (y + 2) / S]; };
   const Fc = (a, b) => faces([a, b])[0]; // wall between two points; outside is on the left hand going from a to b as in the outlines, u runs from b to a
-  const W = (F, m, a, b, y0, y1, c, o = 0) => { if (b - a < .01 || y1 - y0 < .01) return; if (m === 'clad') clad(F, a, b, y0, y1, c, o); else if (m === P) F.rect(P, a, b, y0, y1, o, c); else X.plainWall(F, m, a, b, y0, y1, o, c); };
+  const W = (F, m, a, b, y0, y1, c, o = 0) => { if (b - a < .01 || y1 - y0 < .01) return; if (m === 'clad') clad(F, a, b, y0, y1, c, o); else if (m === P || m === 'pbrick') Buildings.coat(F, m === P ? 'flat' : m, a, b, y0, y1, o, c); else X.plainWall(F, m, a, b, y0, y1, o, c); };
   // wall with openings [centre, width, foot, height]; strips with the same openings are joined, so no needless pieces
   function holed(F, m, a, b, y0, y1, holes, c, o = 0) {
     const cut = [a, b]; for (const [u, w] of holes) cut.push(u - w / 2, u + w / 2); const us = [...new Set(cut.map(v => +Math.min(b, Math.max(a, v)).toFixed(3)))].sort((p, q) => p - q); let run0 = null;
@@ -26,7 +26,7 @@
   }
   const reveal = (F, u, w, y, h, d, c, o = 0) => { const a = u - w / 2, b = u + w / 2; F.side(P, a, y, y + h, -d, o, 1, sh(c, .82)); F.side(P, b, y, y + h, -d, o, -1, sh(c, .82)); F.down(P, a, b, y + h, -d, o, sh(c, .55)); F.up(P, a, b, y, -d, o, sh(c, 1.02)); };
   // fixed window or shop glass: nx by ny panes in a recess. v: number = curtained pane pictures, 'c' = clear, 'b' = bar room
-  function grid(F, u, w, y, h, nx, ny, fr, { d = .14, t = .05, v = 'c', rv = fr, sill, k = 0, rows } = {}) {
+  function grid(F, u, w, y, h, nx, ny, fr, { d = .14, t = .038, v = 'c', rv = fr, sill, k = 0, rows } = {}) {
     const a = u - w / 2, b = u + w / 2; reveal(F, u, w, y, h, d, rv); if (v === 'c') { const n = Math.max(1, Math.round(w / 2.2)); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); } else if (v === 'b') F.rect('hero', a, b, y, y + h, -d, W1, barUv(k, Math.min(1, k + w / 5))); else for (let i = 0; i < nx; i++) F.rect('hero', a + w * i / nx, a + w * (i + 1) / nx, y, y + h, -d, W1, paneUv(nv()));
     const z = -d + .035; for (let i = 0; i <= nx; i++) { const m = a + w * i / nx; F.rect(P, Math.max(a, m - t / 2), Math.min(b, m + t / 2), y, y + h, z, fr); } for (const r of rows || Array.from({ length: ny + 1 }, (_, j) => j / ny)) { const m = y + h * r; F.rect(P, a, b, Math.max(y, m - t / 2), Math.min(y + h, m + t / 2), z + .004, fr); }
     if (sill) F.block(P, a - .08, b + .08, y - .1, y, 0, .08, sill);
@@ -43,7 +43,7 @@
   }
   // door leaf in a recess with a step; leaf: painted panel door, glass: shop door
   function door(F, u, w, g, h, c, { d = .35, glass = 0, fr = c, leaves = 1, tr = 0, rv = fr } = {}) { const a = u - w / 2, b = u + w / 2; F.side(P, a, g - .4, g + h, -d, 0, 1, sh(rv, .75)); F.side(P, b, g - .4, g + h, -d, 0, -1, sh(rv, .75)); F.down(P, a, b, g + h, -d, 0, sh(rv, .5)); F.up(P, a, b, g + .02, -d, .04, [126, 121, 112]); const dh = h - tr; for (let i = 0; i < leaves; i++) { const p = a + w * i / leaves, q = a + w * (i + 1) / leaves; if (glass) { pane(F, p, q, g, g + dh, -d); for (const [m, n, e, f] of [[p, p + .09, g, g + dh], [q - .09, q, g, g + dh], [p, q, g, g + .22], [p, q, g + dh - .1, g + dh]]) F.rect(P, m, n, e, f, -d + .03, fr); } else F.rect('hero', p, q, g, g + dh, -d, c, uvOf(...DOOR)); } if (tr) { pane(F, a, b, g + dh, g + h, -d); F.rect(P, a, b, g + dh - .04, g + dh + .05, -d + .04, fr); } }
-  const iron = (F, r, a, b, y0, y1, o, c) => { const R = X.rowUv(r, 0, b - a); F.rect('iron', a, b, y0, y1, o, c, R); };
+  const iron = (F, r, a, b, y0, y1, o, c) => { if (r === 'slat') { Buildings.shutter(F, a, b, y0, y1, o, c); return; } const R = X.rowUv(r, 0, b - a); F.rect('iron', a, b, y0, y1, o, c, R); };
   // folding gate or roll shutter in an opening
   const shut = (F, u, w, g, h, r, c, d = .25) => { reveal(F, u, w, g - .4, h + .4, d, c); F.rect(P, u - w / 2, u + w / 2, g - .4, g + h, -d - .01, sh(c, .5)); iron(F, r, u - w / 2, u + w / 2, g, g + h, -d + .02, c); };
   // every outline wall that is not a front, up to T, and the flat roof
@@ -297,8 +297,8 @@
   const line = (q, ...is) => is.flatMap((k, j) => { const e = q.b[8][k]; return j ? [[e[2] / 100, e[3] / 100]] : [[e[0] / 100, e[1] / 100], [e[2] / 100, e[3] / 100]]; }); // corner points along outline edges, for mouldings
   const span = (n, a, b) => Array.from({ length: n }, (_, i) => a + (i + .5) * (b - a) / n);
   // steel or timber window of many panes: glass, a pale blind behind the upper part, thin bars. fat: thicker bars at these shares of the height
-  function loft(F, u, w, y, h, nx, ny, fr, { d = .2, t = .045, rv = fr, blind = 0, fat = [], sill, bl = [190, 188, 178] } = {}) {
-    const a = u - w / 2, b = u + w / 2, z = -d + .035, n = Math.max(1, Math.round(w / 2.4)); reveal(F, u, w, y, h, d, rv); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); if (blind) F.rect(P, a, b, y + h * (1 - blind), y + h, -d + .02, sh(bl, .92), undefined, bl);
+  function loft(F, u, w, y, h, nx, ny, fr, { d = .2, t = .036, rv = fr, blind = 0, fat = [], sill } = {}) {
+    const a = u - w / 2, b = u + w / 2, z = -d + .035; reveal(F, u, w, y, h, d, rv); F.glass(a, b, y, y + h, -d, 0, [nx, ny]); if (blind) F.glass(a, b, y + h * (1 - blind), y + h, -d + .02, Buildings.HANG.drawn, [nx, Math.max(1, Math.round(ny * blind))]);
     for (let i = 0; i <= nx; i++) { const m = a + w * i / nx, k = i && i < nx ? t : t * 1.8; F.rect(P, Math.max(a, m - k / 2), Math.min(b, m + k / 2), y, y + h, z, fr); } for (let j = 0; j <= ny; j++) { const m = y + h * j / ny, k = j && j < ny ? t : t * 1.8; F.rect(P, a, b, Math.max(y, m - k / 2), Math.min(y + h, m + k / 2), z + .004, fr); } for (const f of fat) F.rect(P, a, b, y + h * f - .09, y + h * f + .09, z + .012, fr);
     if (sill) F.block(P, a - .06, b + .06, y - .1, y, 0, .08, sill, 'lr');
   }
@@ -338,7 +338,7 @@
     const side = (F, n, m, ent, lane) => { const L = F.L, bw = (L - m) / n, w = bw - m, us = Array.from({ length: n }, (_, i) => m + w / 2 + i * bw), hs = us.flatMap((u, i) => [i === ent ? [u, w, g - 1, 6.1] : [u, w, g + 1.3, 3.8], [u, w, g + 7, 2.05], [u, w, g + 10.3, 1.95]]); holed(F, 'brick', 0, L, g - 1.2, T, hs, b);
       us.forEach((u, i) => { const nx = Math.max(4, Math.round(w / .5)); loft(F, u, w, g + 7, 2.05, nx, 4, wh, { rv: b, d: .16, blind: [0, 0, .4, 0][(i + ent + 1) % 4], sill: sh(b, .75) }); loft(F, u, w, g + 10.3, 1.95, nx, 4, wh, { rv: b, d: .16, blind: [.7, 1, .5, .8][i % 4], sill: sh(b, .75) });
         if (i === ent) { const y = F.ground(u); loft(F, u, w, g + 3.9, 1.2, nx, 2, wh, { rv: b, d: .16 }); F.block(P, u - w / 2, u + w / 2, g + 3.68, g + 3.95, -.16, .04, wh, 'lr'); for (const s of [-1, 1]) loft(F, u + s * (w / 2 - .55), 1.1, y + .35, g + 3.68 - y - .35, 2, 5, wh, { rv: wh, d: .16 }); for (const s of [-1, 1]) F.rect(P, u + s * (w / 2 - .55) - .55, u + s * (w / 2 - .55) + .55, y - .3, y + .35, -.02, sh(b, .8)); door(F, u, w - 2.4, y, g + 3.66 - y, [48, 50, 52], { glass: 1, leaves: 2, fr: wh, rv: wh, d: .7, tr: .6 }); }
-        else { const board = !lane && i === n - 1; loft(F, u, w, g + 1.3, 3.8, nx, 7, wh, { rv: b, d: .16, fat: [.7], sill: sh(b, .75) }); if (board) F.rect(P, u - w / 2 + .05, u + w / 2 - .05, g + 1.36, g + 3.85, -.14, [168, 170, 168], undefined, [196, 198, 194]); } });
+        else { const board = !lane && i === n - 1; loft(F, u, w, g + 1.3, 3.8, nx, 7, wh, { rv: b, d: .16, fat: [.7], sill: sh(b, .75) }); if (board) F.glass(u - w / 2, u + w / 2, g + 1.3, g + 1.3 + 3.8 * 5 / 7, -.145, Buildings.HANG.drawn, [nx, 5]); /* papered from inside */ } });
       for (let i = 0; i <= n; i++) { const u = m / 2 + i * bw, r = i && i < n ? m / 2 - .06 : m / 2; stand(F, 'brick', Math.max(0, u - r), Math.min(L, u + r), g - 1.2, T - 1.35, .13, sh(b, 1.02)); } F.block(P, 0, L, g - 1.2, g + .45, 0, .16, hexc('#5c4a42'), 'b'); };
     side(F, 4, .95, 1); side(N, 5, .95, -1); side(S0, 5, .95, -1, 1); const u2 = .95 + (F.L - .95) / 4 * 1.5 - .5; F.block(P, u2 - .62, u2 + .62, g + 5.75, g + 6.6, .1, .2, hexc('#e6e4dc')); plate(F, 'G16', u2, g + 6.18, 1.15, .62, '#e6e4dc', '#26282a', '800 58px Overpass,Arial,sans-serif', .21);
     const c = line(q, 0, 1, 2); run(c, [[0, 0], [.16, 0], [.18, .1], [.34, .16], [.36, .3], [.5, .36], [.52, .5], [.14, .52]], T - 1.4, cr, [1, 1]); run(c, prof.bead, T - 1.75, sh(b, .85)); cap(c, T, sh(b, .85), .16, .12);
