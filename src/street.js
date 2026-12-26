@@ -14,7 +14,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
   // Colours. The King Street and Embarcadero steel blue, black signal heads, yellow platform edges and
   // glass platform canopies follow photographs of 2nd & King (Wikimedia Commons, 2008 and 2017). Others are assumed.
   const LC = { g: [2, 150, 62], y: [185, 72, 2], r: [135, 2, 1], w: [150, 165, 185], h: [170, 32, 2], c: [170, 32, 2] }; // linear values for the unlit lamp material
-  const TAU = Math.PI * 2, { hypot, max, min, round, sin, cos } = Math, frac = v => v - Math.floor(v), chance = (x, z, k = 0) => frac(sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453); // 0 to 1, always the same at one place
+  const TAU = Math.PI * 2, { max, min, round, sin, cos } = Math, hypot = (...a) => Math.hypot(...a), /* asked for each time: index.html puts a quicker one in its place */ frac = v => v - Math.floor(v), chance = (x, z, k = 0) => frac(sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453); // 0 to 1, always the same at one place
 
   const cells = (s, m = new Map()) => { return { m, add(x0, z0, x1, z1, v) { for (let i = Math.floor(x0 / s); i <= Math.floor(x1 / s); i++) for (let j = Math.floor(z0 / s); j <= Math.floor(z1 / s); j++) { const k = i * 4096 + j; m.has(k) ? m.get(k).push(v) : m.set(k, [v]); } }, at(x, z) { return m.get(Math.floor(x / s) * 4096 + Math.floor(z / s)) || []; } }; };
   const C = v => v / 100; const inTri = (V, a, b, c, x, z) => { const X = i => C(V[i * 2]), Z = i => C(V[i * 2 + 1]), f = (p, q) => (X(q) - X(p)) * (z - Z(p)) - (Z(q) - Z(p)) * (x - X(p)), s = f(a, b), t = f(b, c), u = f(c, a); return (s >= 0 && t >= 0 && u >= 0) || (s <= 0 && t <= 0 && u <= 0); };
@@ -28,7 +28,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
 
   // ---------- two materials that only this file needs (city.js makes them on the page)
   // Wires. A wire of 12 mm is thinner than a pixel from ten metres on. So a ribbon is laid that is always wide enough to be drawn, and what it covers of each pixel is worked out: no steps,
-  // no dashes, and it fades with the distance as in a photograph. The picture is mixed after the camera curve, where half a pixel of black would weigh more than twice too much: hence the power.
+  // no dashes, and it fades with the distance as in a photograph. The picture is mixed after the camera curve, where half a pixel of black weighs more than twice too much; a phone sharpens dark lines against the sky, so half of that is left in: hence the power.
   // Light on a thin round thing: the mean over its visible half (Lambert), and the glint that runs along bare metal
   Street.wire = () => {
     const m = new pc.ShaderMaterial({
@@ -40,10 +40,10 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         varying vec3 vLit; varying vec3 vAcross; varying float vR; varying float vSee;
         void main(void) {
           vec3 e = aPosition - view_position, t = normalize(aAlong); float d = length(e), px = max(w_px * d, 0.00001), side = aKind.a * 2.0 - 1.0; e /= max(d, 0.001);
-          vec3 s = cross(t, e); s = s / max(length(s), 0.02); float R = aKind.b * 0.051 / px, wide = R + 1.0; vR = R;
+          vec3 s = cross(t, e); s = s / max(length(s), 0.02); float R = aKind.b * 0.051 / px * 1.15, wide = R + 1.0; vR = R;
           vec3 paint = aKind.r * aKind.r * mix(vec3(1.0), vec3(1.06, 0.80, 0.62), aKind.g);
           vec3 l = sky_L - t * dot(sky_L, t), v = -e + t * dot(e, t); float up = length(l), turn = acos(clamp(dot(l, v) / max(up * length(v), 0.001), -1.0, 1.0));
-          float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.35, aKind.r) * step(aKind.g, 0.3);
+          float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.27, aKind.r) * step(aKind.g, 0.3);
           vLit = paint * (lt_sun * sun + lt_sky * 0.62 + lt_sun * 0.10) + lt_sun * glint * 0.16;
           vLit = mix(skyHaze(e), vLit, exp(-d * sky_sun.w)); vSee = smoothstep(0.7, 3.5, d); // one that passes close by the camera would be a beam across the picture
           vAcross = vec3(side * wide, dot(s, sky_L), s.y); gl_Position = matrix_viewProjection * vec4(aPosition + s * (side * wide * px), 1.0);
@@ -53,9 +53,9 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         #include "tonemappingPS"
         varying vec3 vLit; varying vec3 vAcross; varying float vR; varying float vSee;
         void main(void) {
-          float x = vAcross.x, a = clamp(min(2.0 * vR, vR + 0.75 - abs(x)) / 1.5, 0.0, 1.0); // how much of the pixel is wire, seen a little softly
+          float x = vAcross.x, a = clamp(min(2.0 * vR, vR + 0.65 - abs(x)) / 1.3, 0.0, 1.0); // how much of the pixel is wire, seen a little softly
           float round = clamp(x / max(vR, 0.5), -1.0, 1.0) * smoothstep(0.8, 2.5, vR); // near by one sees that it is round: bright on top, dark below
-          gl_FragColor = vec4(gammaCorrectOutput(toneMap(vLit * (1.0 + round * (0.55 * vAcross.y + 0.35 * vAcross.z)))), (1.0 - pow(1.0 - a, 0.4545)) * vSee);
+          gl_FragColor = vec4(gammaCorrectOutput(toneMap(vLit * (1.0 + round * (0.55 * vAcross.y + 0.35 * vAcross.z)))), (1.0 - pow(1.0 - a, 0.72)) * vSee);
         }`,
     });
     m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('w_px', .0014); m.update(); return m;
@@ -75,9 +75,9 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         void main(void) {
           float px = max(fwidth(vU.x) * 1.3, 0.001), gone = 1.0 - smoothstep(0.12, 0.50, px); if (gone <= 0.0) discard;
           vec4 n = texture2D(gd_noise, vU * vec2(1.7, 0.31)); vec3 e = vP - view_position; float d = length(e); e /= d; vec3 up = vec3(0.0, 1.0, 0.0);
-          float wide = 0.006 * (n.r - 0.5), groove = share(-0.080, -0.036, px), head = share(-0.036, 0.036, px), bright = min(head, share(-0.026, 0.012 + wide, px)), dirt = share(0.036, 0.058, px) * (0.3 + 0.7 * n.g), all = groove + head + dirt;
+          float wide = 0.006 * (n.r - 0.5), groove = share(-0.080, -0.036, px), head = share(-0.036, 0.036, px), bright = min(head, share(-0.022, 0.006 + wide, px)), dirt = share(0.036, 0.058, px) * (0.3 + 0.7 * n.g), all = groove + head + dirt;
           vec3 light = cityLight(vP, up) + sky_sunRGB * sky_L.y * skyFarSun(vP + vec3(0.0, 0.05, 0.0), vec3(0.0)); float grazing = pow(1.0 - max(-e.y, 0.0), 4.0);
-          vec3 c = light * (groove * vec3(0.034, 0.032, 0.030) + (head - bright) * mix(vec3(0.115, 0.090, 0.072), vec3(0.16, 0.145, 0.13), n.b) + dirt * vec3(0.060, 0.056, 0.050)) + bright * (light * 0.17 + skyHaze(vec3(e.x, abs(e.y), e.z)) * ltOpen * (0.16 + 0.50 * grazing));
+          vec3 c = light * (groove * vec3(0.034, 0.032, 0.030) + (head - bright) * mix(vec3(0.115, 0.090, 0.072), vec3(0.16, 0.145, 0.13), n.b) + dirt * vec3(0.060, 0.056, 0.050)) + bright * (light * 0.16 + skyHaze(vec3(e.x, abs(e.y), e.z)) * ltOpen * (0.05 + 0.24 * grazing));
           c /= max(all, 0.001); c = mix(skyHaze(e), c, exp(-d * sky_sun.w)); gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)), min(all, 1.0) * gone);
         }`,
     });
@@ -122,7 +122,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const h = City.h, surf = City.surf, pr = d.pr;
     const gy = (x, z) => { // sidewalk surface as drawn. The map of what is kerbed is half a metre coarse: right at a kerb the pavement counts, a post well out on the carriageway stands on the road
       if (City.kerbed(x, z)) return City.ground(x, z); const k = Street.kerbAt && Street.kerbAt(x, z); return Ground.height(x, z) + (k ? k.d < 1 && (x - k.x) * k.nx + (z - k.z) * k.nz <= .06 : surf(x, z)) * .15; };
-    const GALV = H('#979c9b'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#6d8892'), POWDER = H('#7f979d'), SLATE = H('#566d76'), RAIL = H('#3b667c'), HEAD = H('#566a60'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#273c3e'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
+    const GALV = H('#8b8f8e'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#516872'), POWDER = H('#5e737a'), SLATE = H('#43565f'), RAIL = H('#29526a'), HEAD = H('#46564f'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#273c3e'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
       YEL = H('#e3b32c'), WHITE = H('#ecebe6'), CONC = H('#b9b5ab');
     const hw = City.hw = [], note = (k, x, y, z, r, top, o) => { hw.push([k, x, y, z, r, top, o]); }; // register, used by the checker script
 
@@ -304,8 +304,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
           const { r, L, yaw, t, name } = p.arm; lathe(B, x, y, z, [[.142, 0], [.136, .8], [.088, 6.5], [0, 6.53]], 9, PC); const tip = [x - r[0] * L, y + 6.35, z - r[1] * L];
           pipe(B, [[x, y + 5.45, z], [x - r[0] * L * .25, y + 6.0, z - r[1] * L * .25], [x - r[0] * L * .6, y + 6.28, z - r[1] * L * .6], tip], .065, .035, 5, PC);
           vhead(tip[0] - t[0] * .15, y + 5.62, tip[2] - t[1] * .15, yaw, p.arm.key, false, true); if (name) blade(name, x - r[0] * L * .5 - t[0] * .1, y + 5.62, z - r[1] * L * .5 - t[1] * .1, yaw, 1.83, .4, block(name, J.x, J.z), 1);
-        } else lathe(B, x, y, z, [[.072, 0], [.066, .3], [.060, 5.6], [0, 5.63]], 8, PC);
-        addPost(x, z, .2); taken(x, z, .8); note('signal', x, y, z, .2, y + 6.5); model(p.arm ? 'mast' : 'signal', { x, y, z, yaw: p.arm ? p.arm.yaw : 0, tint: PC === GALV ? null : PC }); masts.push({ x, z, y, r: p.arm ? .1 : .06 });
+        } else lathe(B, x, y, z, PC === FOREST ? [[.128, 0], [.122, .3], [.112, 5.6], [0, 5.64]] : [[.072, 0], [.066, .3], [.060, 5.6], [0, 5.63]], PC === FOREST ? 10 : 8, PC);
+        addPost(x, z, .2); taken(x, z, .8); note('signal', x, y, z, .2, y + 6.5); model(p.arm ? 'mast' : PC === FOREST ? 'signalWide' : 'signal', { x, y, z, yaw: p.arm ? p.arm.yaw : 0, tint: PC === GALV ? null : PC }); masts.push({ x, z, y, r: p.arm ? .1 : .06 });
         // name blades on two opposite corners, each along its own street
         if (a === b && J.t !== 2) { if (nice(J.nu)) blade(nice(J.nu), x + U[0] * -a * .5, y + 5.33, z + U[1] * -a * .5, Math.atan2(-U[1], U[0]), .914, .203, block(nice(J.nu), J.x, J.z)); if (nice(J.nv)) blade(nice(J.nv), x + V[0] * -b * .5, y + 5.1, z + V[1] * -b * .5, Math.atan2(-V[1], V[0]), .914, .203, block(nice(J.nv), J.x, J.z)); }
         // pedestrian heads look across the road; the crossing runs with the traffic beside it
@@ -314,7 +314,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
           const g = yaw + Math.PI, Pb = frame(x, y, z, g); box(B, ...Pb(0, .98, .08), .11, .17, .07, g, YEL); disc(B, Pb, 0, 1.065, .117, .028, 6, GALV); });
       }
       // controller cabinet a few metres back from one corner
-      const p = at(1, -1) || at(-1, 1) || at(1, 1); if (p && J.t !== 2) { const q = [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [5, 0], [0, 5], [0, -5], [-5, 0]].map(o => spot(p.x + o[0], p.z + o[1], .95, .5, 0)).find(Boolean); if (q) { const B = buf('plain', q.x, q.z), c = H('#7c8a80'), P = frame(q.x, q.y, q.z, q.yaw + Math.PI); box(B, q.x, q.y, q.z, 1.16, .14, .76, q.yaw, CONC); box(B, q.x, q.y + .14, q.z, 1.05, 1.55, .66, q.yaw, c, shade(c, 1.1)); plate(B, P, -.46, .46, .24, 1.6, .345, shade(c, .9)); plate(B, P, .3, .36, .8, .98, .36, DARK); claim('cabinet', q, .5, 1.7, .55); } }
+      const p = at(1, -1) || at(-1, 1) || at(1, 1); if (p && J.t !== 2) { const q = [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [5, 0], [0, 5], [0, -5], [-5, 0]].map(o => spot(p.x + o[0], p.z + o[1], .95, .5, 0)).find(Boolean); if (q) { const B = buf('plain', q.x, q.z), c = H('#66716a'), P = frame(q.x, q.y, q.z, q.yaw + Math.PI); box(B, q.x, q.y, q.z, 1.16, .14, .76, q.yaw, CONC); box(B, q.x, q.y + .14, q.z, 1.05, 1.55, .66, q.yaw, c, shade(c, 1.1)); plate(B, P, -.46, .46, .24, 1.6, .345, shade(c, .9)); plate(B, P, .3, .36, .8, .98, .36, DARK); claim('cabinet', q, .5, 1.7, .55); } }
     }
 
     // ---------- rail geometry used by lamps, wires and track
@@ -328,8 +328,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const poles = [], PG = cells(12), stand = (x, z, y, top) => { const p = { x, z, y, top }; poles.push(p); PG.add(x - 10, z - 10, x + 10, z + 10, p); return p; };
     const cobra = (p, H0, arm, col) => { const B = buf('plain', p.x, p.z), a = p.nx, b = p.nz, { x, y, z } = p; lathe(B, x, y, z, [[.112, 0], [.102, .6], [.055, H0]], 7, col); if (!arm) return; pipe(B, [[x, y + H0 - .75, z], [x + a * arm * .45, y + H0 + .02, z + b * arm * .45], [x + a * arm, y + H0 + .28, z + b * arm]], .042, .03, 3, col); const yaw = Math.atan2(a, b), P = frame(x + a * (arm + .25), y + H0 + .2, z + b * (arm + .25), yaw), g = H('#a9adaf'); box(B, ...P(0, .02, 0), .27, .09, .6, yaw, g, shade(g, 1.08)); B.quad(P(-.12, .018, -.26), P(.12, .018, -.26), P(.12, .018, .24), P(-.12, .018, .24), H('#f3e6c8')); };
     // Embarcadero and King St standard: fluted blue pole, scrolled cross arm, two hanging bell lanterns
-    const lantern = (B, x, y, z) => lathe(B, x, y, z, [[0, -.42, H('#ded9c8')], [.15, -.3, H('#ded9c8')], [.19, -.06, blue(x)], [.17, .1, blue(x)], [.05, .22, blue(x)], [.02, .32]], 6, blue(x));
-    const twin = (x, y, z, ax, az, H0 = 9) => { const B = buf('plain', x, z); lathe(B, x, y, z, [[.36, 0], [.34, .18], [.21, .34], [.18, 1.0], [.12, 1.12], [.085, H0 - .2], [.16, H0 - .12], [.16, H0 + .1], [.05, H0 + .24], [0, H0 + .5]], 7, blue(x)); for (const s of [1, -1]) { pipe(B, [[x, y + H0 - .3, z], [x + ax * s * .55, y + H0 - .06, z + az * s * .55], [x + ax * s * 1.0, y + H0 + .3, z + az * s * 1.0], [x + ax * s * 1.22, y + H0 + .16, z + az * s * 1.22]], .042, .03, 3, blue(x)); lantern(B, x + ax * s * 1.22, y + H0 - .12, z + az * s * 1.22); } };
+    const lantern = (B, x, y, z) => lathe(B, x, y, z, [[0, -.42, H('#ded9c8')], [.15, -.3, H('#ded9c8')], [.19, -.06, blue(x)], [.17, .1, blue(x)], [.05, .22, blue(x)], [.02, .32]], 9, blue(x));
+    const twin = (x, y, z, ax, az, H0 = 9) => { const B = buf('plain', x, z); lathe(B, x, y, z, [[.36, 0], [.34, .18], [.21, .34], [.18, 1.0], [.12, 1.12], [.085, H0 - .2], [.16, H0 - .12], [.16, H0 + .1], [.05, H0 + .24], [0, H0 + .5]], 7, blue(x)); for (const s of [1, -1]) { pipe(B, [[x, y + H0 - .3, z], [x + ax * s * .55, y + H0 - .06, z + az * s * .55], [x + ax * s * 1.0, y + H0 + .3, z + az * s * 1.0], [x + ax * s * 1.22, y + H0 + .16, z + az * s * 1.22]], .042, .03, 5, blue(x)); lantern(B, x + ax * s * 1.22, y + H0 - .12, z + az * s * 1.22); } };
     const postTop = (p, H0, col) => { const B = buf('plain', p.x, p.z); lathe(B, p.x, p.y, p.z, [[.27, 0], [.27, .1], [.2, .16], [.17, .62], [.1, .78], [.07, H0 - .12], [.12, H0 - .06], [.1, H0 + .02, H('#d8d3c3')], [.19, H0 + .36], [.21, H0 + .4], [.1, H0 + .56], [.03, H0 + .62], [0, H0 + .82]], 7, col); };
     const major = (x, z) => [276, -1, -277].some(v => Math.abs(x - v) < 17) || [-256, -63, 129].some(v => Math.abs(z - v) < 14) && x < 1000 || railD(x, z) < 34, PK = twoD(d.park[0] || []), parkD = (x, z) => { let m = 1e9; for (let i = 0; i + 1 < PK.length; i++) m = Math.min(m, near([PK[i], PK[i + 1]], x, z)[0]); return m; };
     let pb = [1e9, -1e9, 1e9, -1e9]; for (const [x, z] of PK) pb = [Math.min(pb[0], x), Math.max(pb[1], x), Math.min(pb[2], z), Math.max(pb[3], z)]; const inPark = (x, z) => x > pb[0] && x < pb[1] && z > pb[2] && z < pb[3] || parkD(x, z) < 3;
@@ -360,7 +360,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     }
     // Wires are ribbons that turn to the eye (Street.wire): two corners a point. For each point the way the wire runs is in the normal; in the colour are its grey, how brown it is,
     // its half thickness (255 = 51 mm) and the side. COPPER is the wire the cars run on, STEEL what carries it, ALU bare power lines, SHEATH telephone cable, bleached by the sun
-    const COPPER = [58, 200], STEEL = [112, 40], ALU = [128, 20], SHEATH = [52, 40], PALE = [205, 12];
+    const COPPER = [46, 160], STEEL = [74, 40], ALU = [84, 20], SHEATH = [42, 40], PALE = [190, 12];
     const strand = (pts, r = .006, [grey, brown] = STEEL) => {
       const n = pts.length, thick = max(1, round(r * 5000)); let B = null, from = 0;
       for (let i = 0; i < n; i++) {
@@ -409,8 +409,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     yield; { const W = H('#6d5a46'), U = []; for (const [X, Z] of pr.pole || []) { const p = stay(C(X), C(Z), .55, .2); if (p && !U.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 8)) { leaning(p, .024); claim('utility', p, .2, 12.4); U.push(p); } }
       const link = []; U.forEach((p, i) => { for (const [ax, s] of [[0, 1], [1, 1]]) { let b = null, bd = 48; U.forEach((q, j) => { if (i === j) return; const dx = q.x - p.x, dz = q.z - p.z, a = (ax ? dz : dx) * s, o = Math.abs(ax ? dx : dz); if (a > 6 && a < bd && o < 3) { bd = a; b = q; } }); if (b) { link.push([p, b]); const yaw = ax ? 0 : Math.PI / 2; p.yaw2 = p.yaw2 ?? yaw; b.yaw2 = b.yaw2 ?? yaw; } } });
       // As they stand on Brannan (street photos of 17 July 2026): some twelve metres of grey weathered wood, the arms reaching out over the street only, braced from below, cans of transformers, and the thick bundle of telephone cable hung lowest
-      const GREY = H('#8f8576'), side = p => { const x = p.yaw2 ? 0 : 1, z = 1 - x, g = City.surf(p.x + x * 3, p.z + z * 3) && !City.surf(p.x - x * 3, p.z - z * 3) ? -1 : 1; return [x * g, z * g]; }, ARMS = [[12, [.3, 1, 1.7]], [9.7, [.45, 1.45]]];
-      const ARM_WOOD = H('#6e5741'), GLAZE = [H('#6a4a3c'), H('#8f9290'), H('#5d5148')];
+      const GREY = H('#766d61'), side = p => { const x = p.yaw2 ? 0 : 1, z = 1 - x, g = City.surf(p.x + x * 3, p.z + z * 3) && !City.surf(p.x - x * 3, p.z - z * 3) ? -1 : 1; return [x * g, z * g]; }, ARMS = [[12, [.3, 1, 1.7]], [9.7, [.45, 1.45]]];
+      const ARM_WOOD = H('#5f4c3a'), GLAZE = [H('#6a4a3c'), H('#8f9290'), H('#5d5148')];
       U.forEach((p, i) => tilted(buf('plain', p.x, p.z), p, B => {
         const yaw = p.yaw2 ?? 0, [ax, az] = p.arm = side(p), glaze = GLAZE[Math.floor(chance(p.x, p.z) * 3)];
         lathe(B, p.x, p.y, p.z, [[.182, 0], [.170, 1.6], [.148, 6], [.11, 12.4]], 7, GREY);
@@ -459,7 +459,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       // Each sign has its own age (alpha: how bleached; the surface is Street.sheet), and hands, lorries and ladders have bent one in three: a corner folded or the whole of it bowed
       const age = chance(S.x, S.z, S.u), odd = chance(S.z, S.x, S.u), bow = (odd - .5) * .012 / w, fold = odd > .72 && !/stop|ped|hump/.test(n) ? (chance(S.x, S.z, 5) - .3) * .10 : 0, cu = odd > .86 ? 0 : 1, ca = frac(odd * 57) > .5 ? 1 : -1;
       const bent = (a, u) => { const i = a / (w / 2), v = u / t, corner = max(0, i * ca + (cu ? v : 1 - v) - 1.25) / .75; return bow * i * i * w + fold * corner * w; }, tone = 255 - 26 * chance(S.x, S.u, 3), paint = [tone, tone, tone * (1 - .05 * age), round(age * 255)], nx = fold ? 5 : 1, ny = fold ? 5 : 1;
-      const bk = H('#a2a7a9'), sheet = (B, side, col, inset) => {
+      const bk = H('#868a8b'), sheet = (B, side, col, inset) => {
         const n = B.p.length / 3, f = [sin(yaw0) * side, 0, cos(yaw0) * side];
         for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const a = (i / nx - .5) * w * inset, u = t / 2 + (j / ny - .5) * t * inset, e = .01, da = (bent(a + e, u) - bent(a - e, u)) / (2 * e) * side, c = cos(yaw0), k = sin(yaw0), N = [f[0] - c * da, -(bent(a, u + e) - bent(a, u - e)) / (2 * e) * side, f[2] + k * da], l = hypot(...N); B.v(...F(a, u, o + bent(a, u) - (side < 0 ? .003 : 0)), N[0] / l, N[1] / l, N[2] / l, q[0] + (q[2] - q[0]) * i / nx, q[1] + (q[3] - q[1]) * j / ny, col); }
         for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = n + j * (nx + 1) + i, m = k + nx + 1; side > 0 ? B.i.push(k, k + 1, m + 1, k, m + 1, m) : B.i.push(k + 1, k, m, k + 1, m, m + 1); }
@@ -522,7 +522,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     // keep platform edges 1.40 m from the track centre so the cars clear them (the two sources disagree by up to 0.5 m)
     const clear = (x, z) => { const m = railAt(x, z); if (m >= 1.4 || m < .05) return [x, z]; let b = [x, z]; for (let i = 0; i < 24; i++) { const g = i / 24 * TAU, q = [x + Math.cos(g) * (1.41 - m), z + Math.sin(g) * (1.41 - m)]; if (railAt(...q) > railAt(...b)) b = q; } return b; };
     const inset = V => { const n = V.length / 2 - 1, P = []; for (let i = 0; i < n; i++) P.push(clear(C(V[i * 2]), C(V[i * 2 + 1]))); let ar = 0; P.forEach((p, i) => { const q = P[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; }); if (ar < 0) P.reverse(); return P; };
-    const rail4 = (a, b, y0, y1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .5) return; const B = buf('plain', ...a), n = Math.max(1, Math.round(l / 1.9)); for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, y = y0 + (y1 - y0) * t; cyl(B, [x, y, z], [x, y + 1.05, z], .03, .03, 5, RAIL, false); } for (const u of [.3, .55, .8, 1.06]) cyl(B, [a[0], y0 + u, a[1]], [b[0], y1 + u, b[1]], u > 1 ? .035 : .019, u > 1 ? .035 : .019, u > 1 ? 6 : 4, RAIL, false); addSeg(...a, ...b, 4); note('railing', (a[0] + b[0]) / 2, (y0 + y1) / 2, (a[1] + b[1]) / 2, .1, 1.1); };
+    const rail4 = (a, b, y0, y1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .5) return; const B = buf('plain', ...a), n = Math.max(1, Math.round(l / 1.9)); for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, y = y0 + (y1 - y0) * t; cyl(B, [x, y, z], [x, y + 1.05, z], .036, .036, 7, RAIL, false); } for (const u of [.3, .55, .8, 1.06]) cyl(B, [a[0], y0 + u, a[1]], [b[0], y1 + u, b[1]], u > 1 ? .042 : .021, u > 1 ? .042 : .021, u > 1 ? 8 : 5, RAIL, false); addSeg(...a, ...b, 4); note('railing', (a[0] + b[0]) / 2, (y0 + y1) / 2, (a[1] + b[1]) / 2, .1, 1.1); };
     yield; for (const [ring, t, hgt] of d.plat) {
       const V = t[0], I = t[1], u = hgt / 100, P = inset(ring), n = P.length; let base = -1e9; for (const p of P) base = Math.max(base, h(...p)); const top = base + u, cal = hgt < 50;
       for (let i = 0; i < I.length; i += 3) { const v = [I[i], I[i + 1], I[i + 2]].map(k => clear(C(V[k * 2]), C(V[k * 2 + 1]))), B = buf('walk', ...v[0]), s = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]); if (s > 0) v.reverse(); for (const q of v) B.i.push(B.v(q[0], top, q[1], 0, 1, 0, q[0] / 3.66, q[1] / 3.66, H('#9f9d97'))); }
@@ -530,8 +530,11 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       for (const { a, b, l, nx, nz } of E) {
         const S = buf('two', ...a), y0 = Math.min(h(...a), h(...b)) - .15; S.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], top - .1, b[1]], [a[0], top - .1, a[1]], H('#5f5d58'), undefined, undefined, [nx, 0, nz]); S.quad([a[0], top - .1, a[1]], [b[0], top - .1, b[1]], [b[0], top + .004, b[1]], [a[0], top + .004, a[1]], cal ? H('#c9c5ba') : H('#a8a294'), undefined, undefined, [nx, 0, nz]); if (!cal) addSeg(...a, ...b);
         if (l < 6 || n < 4) continue; const mx = (a[0] + b[0]) / 2 + nx * 2, mz = (a[1] + b[1]) / 2 + nz * 2; if (!cal && railAt(mx, mz) > 2.2) { continue; }
-        const cut = .0, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, strip = (o0, o1, c, y) => { const q = (e, s, o) => [e[0] + ux * s * cut - nx * o, y, e[1] + uz * s * cut - nz * o]; const Q = [q(a, 1, o0), q(b, -1, o0), q(b, -1, o1), q(a, 1, o1)]; const k = buf('paint', ...a), s = (Q[1][0] - Q[0][0]) * (Q[2][2] - Q[0][2]) - (Q[1][2] - Q[0][2]) * (Q[2][0] - Q[0][0]); k.quad(...(s > 0 ? Q.reverse() : Q), c, undefined, c, [0, 1, 0]); };
-        strip(.03, .64, H('#a5905f'), top + .008);
+        const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+        for (let i = 0, m = max(1, round(l / 1.22)); i < m; i++) { // rubber plates with their joints, each faded in its own way
+          const from = i / m * l + .006, to = (i + 1) / m * l - .006, t = chance(a[0], a[1], i), tone = shade(H('#8f7a4a'), .84 + .30 * t), at = (s, o) => [a[0] + ux * s - nx * o, top + .008, a[1] + uz * s - nz * o], Q = [at(from, .03), at(to, .03), at(to, .64), at(from, .64)];
+          const turn = (Q[1][0] - Q[0][0]) * (Q[2][2] - Q[0][2]) - (Q[1][2] - Q[0][2]) * (Q[2][0] - Q[0][0]); buf('paint', ...a).quad(...(turn > 0 ? Q.reverse() : Q), tone, undefined, tone, [0, 1, 0]);
+        }
       }
       if (cal) continue; const xs = P.map(p => p[0]), zs = P.map(p => p[1]), cx = xs.reduce((a, b) => a + b) / n, cz = zs.reduce((a, b) => a + b) / n, E2 = [...E].sort((a, b) => b.l - a.l), M = E2[0], ax = (M.b[0] - M.a[0]) / M.l, az = (M.b[1] - M.a[1]) / M.l; let lo = 1e9, hi = -1e9, w0 = 1e9, w1 = -1e9; for (const p of P) { const s = (p[0] - cx) * ax + (p[1] - cz) * az, w = -(p[0] - cx) * az + (p[1] - cz) * ax; lo = Math.min(lo, s); hi = Math.max(hi, s); w0 = Math.min(w0, w); w1 = Math.max(w1, w); } const at = (s, w) => [cx + ax * s - az * w, cz + az * s + ax * w], len = hi - lo, W = w1 - w0;
       // ramps down at both ends where the median continues, with blue pipe railings
@@ -547,16 +550,16 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       if (len < 40) { if (len > 12) { const p = G(0, 0, 0); cyl(buf('plain', p[0], p[2]), p, [p[0], p[1] + 2.6, p[2]], .05, .05, 6, BLUE, false); } continue; }
       // canopies: glass laid in a wave along the platform, on steel trees with wide flat arms; bins, a bench and a glass screen below. SOURCED: street views of both stops, 2024 and 2025. One at
       // Brannan, 6.5 m long near the south end, the rest of that platform is bare; three of 11 m at 2nd and King (places from the lidar survey). The other two stops: GUESS, like King
-      const hw2 = Math.min(1.9, W / 2 - .05), wm = (w0 + w1) / 2, GL = [150, 172, 150], ST = H('#7d8586'), K = cx > 100 && cx < 300 ? 5.6 : 3.4, south = ax * -.75 + az * .66 > 0 ? 1 : -1, spots = cx > 600 ? [south > 0 ? len - 9.8 : 9.8] : cx > 100 ? [186.4, 208.5, 225].map(x => (x - cx) * ax - lo) : [len * .27, len * .66];
+      const hw2 = Math.min(1.9, W / 2 - .05), wm = (w0 + w1) / 2, GL = [150, 172, 150], ST = H('#666f70'), K = cx > 100 && cx < 300 ? 5.6 : 3.4, south = ax * -.75 + az * .66 > 0 ? 1 : -1, spots = cx > 600 ? [south > 0 ? len - 9.8 : 9.8] : cx > 100 ? [186.4, 208.5, 225].map(x => (x - cx) * ax - lo) : [len * .27, len * .66];
       for (const f of spots) { const s0 = lo + f, p = G(s0, 0, wm), T = buf('two', p[0], p[2]), B = buf('plain', p[0], p[2]), N = K > 4 ? 14 : 10, wy = t => 2.92 + .34 * Math.sin((t * 1.35 + .1) * TAU) + .22 * t, tilt = .16;
-        for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, S0 = s0 - K + 2 * K * a, S1 = s0 - K + 2 * K * b, c = shade(H('#84967f'), .9 + .2 * ((i * 7) % 3) / 2); T.quad(G(S0, wy(a) - tilt, wm - hw2), G(S1, wy(b) - tilt, wm - hw2), G(S1, wy(b) + tilt, wm + hw2), G(S0, wy(a) + tilt, wm + hw2), c); if (i % 2 === 0) cyl(B, G(S0, wy(a) - tilt - .06, wm - hw2), G(S0, wy(a) + tilt - .06, wm + hw2), .035, .035, 3, ST, false); }
+        for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, S0 = s0 - K + 2 * K * a, S1 = s0 - K + 2 * K * b, c = shade(H('#5f7266'), .9 + .2 * ((i * 7) % 3) / 2); T.quad(G(S0, wy(a) - tilt, wm - hw2), G(S1, wy(b) - tilt, wm - hw2), G(S1, wy(b) + tilt, wm + hw2), G(S0, wy(a) + tilt, wm + hw2), c); if (i % 2 === 0) cyl(B, G(S0, wy(a) - tilt - .06, wm - hw2), G(S0, wy(a) + tilt - .06, wm + hw2), .035, .035, 3, ST, false); }
         for (const w of [-hw2 * .55, hw2 * .55]) for (let i = 0; i < N; i += 1) { const a = i / N, b = (i + 1) / N, o = tilt * w / hw2 - .14; cyl(B, G(s0 - K + 2 * K * a, wy(a) + o, wm + w), G(s0 - K + 2 * K * b, wy(b) + o, wm + w), .05, .05, 3, ST, false); }
         for (const q of [-K * .515, K * .515]) { const t = (q + K) / (2 * K), top2 = wy(t) - .2; for (const e of [-.16, .16]) box(B, ...G(s0 + q + e, 0, wm), .1, top2 - .5, .2, yaw, ST); for (const w of [-1, 1]) pipe(B, [G(s0 + q, top2 - .62, wm), G(s0 + q, top2 - .3, wm + w * hw2 * .3), G(s0 + q, top2 + w * tilt, wm + w * hw2 * .92)], .11, .05, 4, ST); const c = G(s0 + q, 0, wm); addPost(c[0], c[2], .2); }
         T.quad(G(s0 - 1.55, .15, wm), G(s0 + 1.55, .15, wm), G(s0 + 1.55, 2.1, wm), G(s0 - 1.55, 2.1, wm), H('#9fb2b0')); box(B, ...G(s0 + .2, .42, wm + .42), 1.7, .06, .42, yaw, H('#3f4a4a')); for (const q of [-.4, .8]) box(B, ...G(s0 + q, 0, wm + .42), .06, .42, .3, yaw, ST); lathe(B, ...G(s0 + (cx > 600 ? 6.2 : 5.6), 0, wm), [[.2, 0], [.2, .05], [.27, .08], [.27, .8], [.29, .84], [.2, .95], [0, .96]], 8, H('#3c4446')); note('canopy', ...p, 1, 3.4); }
     }
     // the hoops that keep people on the low streetcar platforms: round-cornered, one after the other along the kerb
     yield; for (const [, t] of d.low || []) { const P = inset(t[0]), n = P.length; let best = null; P.forEach((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = railAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (l > 8 && (!best || m > best.m + .8 || Math.abs(m - best.m) <= .8 && l > best.l)) best = { a, b, l, m }; }); if (!best) continue;
-      const { a, b, l } = best, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], nx = u[1], nz = -u[0], inn = railAt(a[0] + nx, a[1] + nz) < railAt(a[0] - nx, a[1] - nz) ? .25 : -.25, m = Math.round(l / 2.75), c = RAIL; for (let i = 0; i < m; i++) { const s0 = (i + .5) * l / m - 1.2, y = gy(a[0] + u[0] * s0, a[1] + u[1] * s0), p = (s, v) => [a[0] + u[0] * (s0 + s) + nx * inn, y + v, a[1] + u[1] * (s0 + s) + nz * inn], B = buf('plain', ...a); pipe(B, [p(0, -.05), p(0, .92), p(.14, 1.06), p(2.26, 1.06), p(2.4, .92), p(2.4, -.05)], .034, .034, 4, c); cyl(B, p(.02, .56), p(2.38, .56), .026, .026, 3, c, false); const q = p(0, 0), r = p(2.4, 0); addSeg(q[0], q[2], r[0], r[2], 4); } }
+      const { a, b, l } = best, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], nx = u[1], nz = -u[0], inn = railAt(a[0] + nx, a[1] + nz) < railAt(a[0] - nx, a[1] - nz) ? .25 : -.25, m = Math.round(l / 2.75), c = RAIL; for (let i = 0; i < m; i++) { const s0 = (i + .5) * l / m - 1.2, y = gy(a[0] + u[0] * s0, a[1] + u[1] * s0), p = (s, v) => [a[0] + u[0] * (s0 + s) + nx * inn, y + v, a[1] + u[1] * (s0 + s) + nz * inn], B = buf('plain', ...a); pipe(B, [p(0, -.05), p(0, .90), p(.022, .982), p(.082, 1.042), p(.164, 1.064), p(2.236, 1.064), p(2.318, 1.042), p(2.378, .982), p(2.4, .90), p(2.4, -.05)], .040, .040, 7, c); for (const u of [.28, .54, .80]) cyl(B, p(.02, u), p(2.38, u), .021, .021, 5, c, false); const q = p(0, 0), r = p(2.4, 0); addSeg(q[0], q[2], r[0], r[2], 4); } }
 
     Street.ramps = ramps;
     // young street trees tied between two lodgepole stakes
