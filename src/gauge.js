@@ -23,7 +23,8 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
   let begun = null, off = 0, before = 0, worst = 0, slow = 0, made = 0;
 
   function lines() { // bytes over the line and bytes the browser had kept
-    const all = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].filter(e => !/^(blob|data):/.test(e.name));
+    const seen = new Set(); // each address once: the workers read the scripts a second time, and then the browser has them
+    const all = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].filter(e => !/^(blob|data):/.test(e.name) && !seen.has(e.name) && seen.add(e.name));
     let net = 0, kept = 0, came = 0, last = 0;
     for (const e of all) {
       const size = e.encodedBodySize || 0;
