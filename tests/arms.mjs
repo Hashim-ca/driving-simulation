@@ -33,4 +33,14 @@ for (let i = 0; i < 1800; i++) { // half a minute: bends both ways to full lock,
     widest = Math.max(widest, off); if (off > .07) fail(`hand ${a} is ${(off * 1000).toFixed(0)} mm off the rim at ${t.toFixed(2)} s`);
   }
 }
+// Driving straight on while the gears change every moment: the head gives by one degree at most, softly, and never swings back and forth
+{
+  let most = 0, jerk = 0, last = null, speed = 0; car.speed = 10; car.steer = 0; car.o[1] = 0; car.gLat = 0; car.accel = 0; car.v = [0, 0, -10]; T.turn(0); for (let i = 0; i < 300; i++) { Cabin.view(1 / 60, car, .46, false); T.place(1 / 60, C); }
+  for (let i = 0; i < 1200; i++) {
+    car.soon = i % 23 < 9; if (i % 71 === 0) { car.shift++; car.cog = 2 + i / 71 % 5; } T.turn(0); T.place(1 / 60, C); Cabin.view(1 / 60, car, .46, false); const y = Cabin.V.yaw * 57.3;
+    if (last !== null) { jerk = Math.max(jerk, Math.abs(y - last - speed)); speed = y - last; } last = y; most = Math.max(most, Math.abs(y));
+  }
+  if (most > 1 || jerk > .02) fail(`the head turns ${most.toFixed(2)} degrees at the selector, its speed changes by ${jerk.toFixed(3)} degrees a picture`);
+  console.log('     ', `at the selector the head turns ${most.toFixed(2)} degrees, its speed changes by at most ${jerk.toFixed(3)} degrees a picture`);
+}
 console.log(bad ? 'FAIL' : 'ok  ', `arms, legs and eye over 30 s; the palms at most ${(widest * 1000).toFixed(0)} mm from the rim`); process.exit(bad ? 1 : 0);

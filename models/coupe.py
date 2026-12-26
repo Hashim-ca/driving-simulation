@@ -476,4 +476,4 @@ def main():
         W = Mesh(); W.p['wheels'] = [(P + [0, 0, 9.], N, C) for P, N, C in m.p['wheels']]; bake(W, .75, rays=40, reach=.10, even=True); bake(m, .7, rays=40, reach=.55, skip=('glass', 'wheels', 'caliper', 'lamps', 'brake', 'third', 'needle0', 'needle1', 'needle2')); m.p['wheels'] = [(P - [0, 0, 9.], N, C) for P, N, C in W.p['wheels']]
     dust(m); m.p['blade'] = [(P, N, C * [1, 1, 1, 0] + [0, 0, 0, 51 / 255]) for P, N, C in m.p['blade']]; m.p['blade'].extend((P, N, C * [1, 1, 1, 0] + [0, 0, 0, 26 / 255]) for P, N, C in m.p.pop('third')); os.makedirs(cars.OUT, exist_ok=True)      # the wing in satin: lacquered it was a white bar of sky across the black car
     write(m, os.path.join(cars.OUT, 'coupe.glb'), order=('gloss', 'matte', 'wheels', 'glass', 'lamps', 'brake', 'caliper', 'blade', 'neck', 'steer', 'arm0', 'arm1', 'needle0', 'needle1', 'needle2'), fine=('gloss', 'blade', 'neck'), grain=8192)      # the player's paint is looked at closely: full normals
-if __name__ == '__main__': main()
+if __name__ == '__main__': main()      # then: node models/seams.js (thin lines that crawled)
