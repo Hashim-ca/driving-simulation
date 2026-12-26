@@ -271,7 +271,7 @@ const Light = {}; window.Light = Light;
         vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.16 + (a.b - 0.5) * 0.18, up = max(n.y, 0.0), top = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b)); vec2 t = (a.gb - 0.5) * 0.12 * side;
         ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= 1.0 + 0.6 * t.y; // no strip of wood or plaster is quite plane
         dAlbedo *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, top)); // the whitest paint out of doors sends back three quarters of the light
-        dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.30 * up * a.g); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
+        dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.09 * up); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
         ${glazed ? `{ float px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec4 at = vec4(abs(dFdx(vVertexColor.rg)) + abs(dFdy(vVertexColor.rg)), abs(dFdx(ut)) + abs(dFdy(ut)), abs(dFdx(p.y)) + abs(dFdy(p.y)));
         if (vVertexColor.a > 0.82 && vVertexColor.a < 0.88) ltPane = 0.8; // flat black and dark green castings: street.js, MATT
           if (vVertexColor.a < 0.8 && side > 0.5) { // glass, see Face.glass in buildings.js: where in the window, how large it is, what hangs in it, how many lights
