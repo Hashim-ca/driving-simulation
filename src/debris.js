@@ -8,13 +8,10 @@
 //
 // Everything small is one mesh in one draw, a lump with twelve faces that is stretched to a crumb, a shard or a flake. What flies is reckoned here, one small body at a time: it keeps the speed
 // that the car had, falls, bounces a little, slides with the friction of its material and turns until it lies on its flat side. What lies costs nothing but its triangles.
-// Where a crash was, its traces stay for the visit: shards, water, tyre marks, paint on the wall or the post. Ten such places; when an eleventh comes, the oldest that nobody sees is swept.
-// The cover of a steel wheel springs off when the wheel is struck; it rolls away on its edge, leans over, whirls down and lies there.
 // Fluids, scratches, sparks and steam are drawn by smoke.js, in the draws that exist for rubber and smoke. How far things fly, how much falls: docs/lived_roads.md, "After a collision".
 const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
 {
-  const N = 1800; // small bodies at most; when all are in use the oldest that lies far away or out of sight makes room
-  const PLACES = 10, STAY = 110, SEEN = 130; // places that keep their traces; pieces that stay at each; how far off a piece is drawn, metres
+  const N = 1000; // small bodies at most; when all are in use the oldest that lies far away or out of sight makes room
   const { min, max, abs, hypot, sin, cos, sqrt, floor, exp } = Math;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
   let seed = 11; const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647, between = (a, b) => a + (b - a) * rand(), either = () => rand() < .5 ? -1 : 1;
@@ -24,7 +21,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   const RUB = [.50, .42, .70, .45, .85, .95], BOUNCE = [.28, .30, .05, .32, .04, .40], AIR = [.25, .35, 3.2, .7, .5, .5];
 
   const P = new Float32Array(N * 3), V = new Float32Array(N * 3), Q = new Float32Array(N * 4), W = new Float32Array(N * 3), HALF = new Float32Array(N * 3), TAPER = new Float32Array(N), KIND = new Uint8Array(N), HUE = new Uint16Array(N);
-  const AGE = new Float32Array(N), LIES = new Uint8Array(N), SITE = new Uint8Array(N), WALL = new Int8Array(N).fill(-1);
+  const AGE = new Float32Array(N), LIES = new Uint8Array(N), WALL = new Int8Array(N).fill(-1);
   let count = 0, moving = 0, next = 0, changed = false;
   const data = new Float32Array(N * 12);
 
@@ -32,34 +29,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   const walls = Array.from({ length: 4 }, () => ({ x: 0, z: 0, nx: 0, nz: 1 })); let wallAt = 0;
 
   const pack = (r, g, b) => (Math.round(sqrt(clamp(r, 0, 1)) * 31) << 10) | (Math.round(sqrt(clamp(g, 0, 1)) * 31) << 5) | Math.round(sqrt(clamp(b, 0, 1)) * 31);
-  const COLOUR = { clear: pack(.70, .80, .76), tail: pack(.42, .012, .010), amber: pack(.60, .20, .01), black: pack(.030, .030, .032), mud: pack(.17, .135, .10), dust: pack(.27, .23, .18), primer: pack(.40, .40, .39), silver: pack(.55, .56, .57), cover: pack(.36, .37, .38), rubber: pack(.018, .018, .019) };
-
-  // ---------- the places. SITE of a piece: 0 nowhere in particular, else 1 + the number of its place
-  const places = Array.from({ length: PLACES }, () => ({ on: false, x: 0, z: 0, t: 0, last: 0, thin: false, laid: 0 })); let here = 0, clock = 0, tidyAt = 0;
-  function place(x, z, near = 9) { // the place of what happens at x z
-    let best = null; for (const p of places) if (p.on && hypot(p.x - x, p.z - z) < near) { best = p; break; }
-    if (!best) {
-      best = places.find(p => !p.on); if (!best) { let v = -1; for (const p of places) { const far = hypot(p.x - eye_.x, p.z - eye_.z), k = clock - p.t + (far > 70 ? 1e6 : far * 1e3); if (k > v) { v = k; best = p; } } sweep(best); }
-      best.on = true; best.x = x; best.z = z; best.t = clock; best.laid = 0;
-    }
-    best.last = clock; best.thin = false; return here = places.indexOf(best) + 1;
-  }
-  function sweep(p) { const k = places.indexOf(p) + 1; for (let i = count - 1; i >= 0; i--) if (SITE[i] === k) remove(i); p.on = false; if (window.Smoke && Smoke.drop) Smoke.drop(k - 1); }
-  function remove(i) { // the last piece takes its number
-    const j = --count; changed = true; if (i === j) return;
-    P.copyWithin(i * 3, j * 3, j * 3 + 3); V.copyWithin(i * 3, j * 3, j * 3 + 3); W.copyWithin(i * 3, j * 3, j * 3 + 3); HALF.copyWithin(i * 3, j * 3, j * 3 + 3); Q.copyWithin(i * 4, j * 4, j * 4 + 4);
-    TAPER[i] = TAPER[j]; KIND[i] = KIND[j]; HUE[i] = HUE[j]; AGE[i] = AGE[j]; LIES[i] = LIES[j]; WALL[i] = WALL[j]; SITE[i] = SITE[j];
-  }
-  // twice a second: when all is quiet at a place, its marks move out of the row that forgets; when nobody is near, the smallest of its pieces go
-  function tidy() {
-    for (let k = 0; k < PLACES; k++) {
-      const p = places[k]; if (!p.on) continue; const far = hypot(p.x - eye_.x, p.z - eye_.z);
-      if (clock - p.last > 4 && p.laid < p.last && window.Smoke && Smoke.keep) { let runs = false; for (const [D, o] of broken) if ((o.pool[0] || o.pool[1]) && hypot(D.at.x - p.x, D.at.z - p.z) < 14 && far < 60) runs = true; if (!runs) { Smoke.keep(k, p.x, p.z, 12); p.laid = clock; } }
-      if (p.thin || far < 45 || clock - p.last < 15) continue; p.thin = true;
-      const L = []; for (let i = 0; i < count; i++) if (SITE[i] === k + 1) L.push(HALF[i * 3] * HALF[i * 3 + 2] * (KIND[i] === DIRT ? .3 : 1)); if (L.length <= STAY) continue;
-      L.sort((a, b) => b - a); const least = L[STAY]; for (let i = count - 1; i >= 0; i--) if (SITE[i] === k + 1 && LIES[i] && HALF[i * 3] * HALF[i * 3 + 2] * (KIND[i] === DIRT ? .3 : 1) <= least) remove(i);
-    }
-  }
+  const COLOUR = { clear: pack(.70, .80, .76), tail: pack(.42, .012, .010), amber: pack(.60, .20, .01), black: pack(.030, .030, .032), mud: pack(.17, .135, .10), dust: pack(.27, .23, .18), primer: pack(.40, .40, .39), silver: pack(.55, .56, .57), rubber: pack(.018, .018, .019) };
 
   const eye_ = { x: 0, z: 0 };
   function slot() {
@@ -73,7 +43,7 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     P[a] = x; P[a + 1] = y; P[a + 2] = z; V[a] = vx; V[a + 1] = vy; V[a + 2] = vz; HALF[a] = hx; HALF[a + 1] = hy; HALF[a + 2] = hz;
     let l = 0; for (let k = 0; k < 4; k++) { Q[q + k] = rand() - .5; l += Q[q + k] ** 2; } l = sqrt(l) || 1; for (let k = 0; k < 4; k++) Q[q + k] /= l;
     const spin = min(40, .16 / max(hx, hz)); for (let k = 0; k < 3; k++) W[a + k] = (rand() - .5) * 2 * spin;
-    KIND[i] = kind; TAPER[i] = kind === GLASS ? rand() * .4 : kind === DIRT ? 0 : rand() * .95; HUE[i] = hue; AGE[i] = 0; LIES[i] = 0; WALL[i] = wall; SITE[i] = here; moving++;
+    KIND[i] = kind; TAPER[i] = kind === GLASS ? rand() * .4 : kind === DIRT ? 0 : rand() * .95; HUE[i] = hue; AGE[i] = 0; LIES[i] = 0; WALL[i] = wall; moving++;
   }
 
   // ---------- one step of whatever still moves
@@ -167,27 +137,20 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14].map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 }))), N, { usage: pc.BUFFER_DYNAMIC, data });
     mi = new pc.MeshInstance(mesh, m); mi.setInstancing(vb); mi.instancingCount = 0; mi.visible = false; mi.cull = false;
     const e = new pc.Entity('debris'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); Debris.mi = mi;
-    { const [p, q] = lidMesh(), mesh2 = new pc.Mesh(dev); mesh2.setPositions(p); mesh2.setNormals(q); mesh2.update(); lidVb = new pc.VertexBuffer(dev, vb.getFormat(), LIDS, { usage: pc.BUFFER_DYNAMIC, data: lidData }); lidMi = new pc.MeshInstance(mesh2, m); lidMi.setInstancing(lidVb); lidMi.instancingCount = 0; lidMi.visible = false; lidMi.cull = false; const e2 = new pc.Entity('covers'); e2.addComponent('render', { meshInstances: [lidMi], castShadows: false, receiveShadows: false }); app.root.addChild(e2); }
   };
-  const drawn = { x: 0, z: 0 };
   function draw() {
     changed = false;
-    let n = 0; drawn.x = eye_.x; drawn.z = eye_.z;
-    for (let i = 0; i < count; i++) { const o = n * 12, a = i * 3, q = i * 4; if (abs(P[a] - eye_.x) > SEEN || abs(P[a + 2] - eye_.z) > SEEN) continue; n++; data[o] = P[a]; data[o + 1] = P[a + 1]; data[o + 2] = P[a + 2]; data[o + 3] = KIND[i] * 32768 + HUE[i]; data[o + 4] = Q[q]; data[o + 5] = Q[q + 1]; data[o + 6] = Q[q + 2]; data[o + 7] = Q[q + 3]; data[o + 8] = HALF[a]; data[o + 9] = HALF[a + 1]; data[o + 10] = HALF[a + 2]; data[o + 11] = TAPER[i]; }
-    if (!mi) return; mi.instancingCount = n; mi.visible = n > 0; if (n) vb.unlock(0, n * 48);
+    for (let i = 0; i < count; i++) { const o = i * 12, a = i * 3, q = i * 4; data[o] = P[a]; data[o + 1] = P[a + 1]; data[o + 2] = P[a + 2]; data[o + 3] = KIND[i] * 32768 + HUE[i]; data[o + 4] = Q[q]; data[o + 5] = Q[q + 1]; data[o + 6] = Q[q + 2]; data[o + 7] = Q[q + 3]; data[o + 8] = HALF[a]; data[o + 9] = HALF[a + 1]; data[o + 10] = HALF[a + 2]; data[o + 11] = TAPER[i]; }
+    if (!mi) return; mi.instancingCount = count; mi.visible = count > 0; vb.unlock(0, count * 48);
   }
 
   // ---------- what happened, and what it throws about
   const at = [0, 0, 0], go = [0, 0], where = (D, x, y, z) => { const A = D.at, c = cos(A.yaw), s = sin(A.yaw); at[0] = A.x + x * c + z * s; at[1] = (A.y || 0) + y; at[2] = A.z - x * s + z * c; return at; }; // from the car's frame into the world
   const aim = (D, x, z) => { const c = cos(D.at.yaw), s = sin(D.at.yaw); go[0] = x * c + z * s; go[1] = -x * s + z * c; return go; };
   // the paint of a wreck: its owner is looked for once
-  let mine_ = null; const owner = D => {
-    const o = debt(D); if (D.car || o.owner) return D.car || o.owner;
-    if (typeof Sim !== 'undefined') for (const L of [Sim.cars, Sim.standing]) if (L) for (const s of L) if (s.dmg === D) return o.owner = s;
-    return null;
-  };
-  const tint = D => {
-    const o = debt(D); if (o.paint !== undefined) return o.paint; const s = mine_ && mine_.D === D ? mine_ : owner(D), t = s && s.tint;
+  let mine_ = null; const tint = D => {
+    const o = debt(D); if (o.paint !== undefined) return o.paint; let t = mine_ && mine_.D === D ? mine_.tint : null;
+    if (!t && typeof Sim !== 'undefined') for (const L of [Sim.cars, Sim.standing]) if (L) for (const s of L) if (s.dmg === D) t = s.tint;
     return o.paint = t ? pack(t[0], t[1], t[2]) : COLOUR.silver;
   };
   const broken = new Map(); // wrecks that leak, steam or drag something: D -> what is still owed
@@ -213,7 +176,6 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     const much = Math.round(95 * ramp(sqrt(kJ), 1.2, 11) ** 1.5); if (much) shower(D, much, DIRT, clamp(e.x, -s.w, s.w), .22, clamp(e.z, -s.l, s.l), end ? 1.5 : 1.1, .16, ox, oz, .5 + sqrt(kJ) * .10, clod, mud, wall, .5);
     // paint springs off along the folds, a flake or two at a touch
     const own = tint(D), chips = Math.round(1 + 44 * ramp(sqrt(kJ), 1.8, 11)); if (kJ > .7) shower(D, chips, FLAKE, e.x, e.y + .1, e.z, .5 + .8 * ramp(kJ, 5, 80), .25, ox, oz, .8 + sqrt(kJ) * .16, flake, () => rand() < .16 ? COLOUR.primer : own, wall);
-    capsOff(D, e, kJ);
     if (end && kJ > 9) shower(D, Math.round(5 + 27 * ramp(kJ, 9, 90)), PLASTIC, e.x, .40, e.z, 1.2, .22, ox, oz, 1 + sqrt(kJ) * .20, splinter, () => rand() < .75 ? COLOUR.black : own, wall);
   }
   function glass(D, e) {
@@ -259,7 +221,6 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
   function debt(D) { let o = broken.get(D); if (!o) broken.set(D, o = { lines: new Map(), sparks: 0, steam: 0, smoke: 0, pool: [null, null], trail: [0, 0], paint: undefined }); return o; }
   const DO = { crunch, glass, drop, burst, steam: splash };
   Debris.tell = (kind, D, e) => {
-    here = 0; if (D && e.what !== 'part' && D.at.set && (kind === 'crunch' && e.energy > 2000 || kind === 'glass' || kind === 'drop' || kind === 'steam')) { const p = where(D, e.x, 0, e.z); place(p[0], p[2]); }
     if (D && e.what !== 'part') { debt(D); if (D.at.set && hypot(D.at.x - eye_.x, D.at.z - eye_.z) < 90 && DO[kind]) DO[kind](D, e); }
     if (Debris.hear) { if (e.what === 'part') Debris.hear(kind, D, e, e.x, e.z); else if (D.at.set) { const p = where(D, e.x, e.y, e.z); Debris.hear(kind, D, e, p[0], p[2]); } }
   };
@@ -290,108 +251,15 @@ const Debris = {}; if (typeof window !== 'undefined') window.Debris = Debris;
     if (hot > .03 && (o.smoke += dt * (3 + 10 * hot) * Smoke.level) > 1) { o.smoke %= 1; const p = where(D, (rand() - .5) * s.w, rear ? s.deck : s.hood + .1, (rear ? 1 : -1) * s.l * between(.62, .85)); Smoke.vapour(p[0], p[1], p[2], (A.vx || 0) * .75, between(.4, .9), (A.vz || 0) * .75, hot * between(.7, 1.3), 1); }
   }
 
-  // ---------- what the player's car leaves on walls and posts, read off its book of contacts (car.knocks)
-  const pens = Array.from({ length: 8 }, () => ({ id: 0, on: false, x: 0, z: 0, s: 0, seg: null })), foot = [0, 0];
-  function onto(car, x, z, seg) { // the nearest wall that was drawn there, and the place on it
-    let b = seg, m = .5; const S = car.close && car.close.seg || [];
-    if (!b) for (const s of S) { if (s[4]) continue; const ex = s[2] - s[0], ez = s[3] - s[1], l = hypot(ex, ez); if (l < .3) continue; const t = clamp(((x - s[0]) * ex + (z - s[1]) * ez) / l, 0, l), e = hypot(x - s[0] - ex / l * t, z - s[1] - ez / l * t); if (e < m) { m = e; b = s; } }
-    if (!b) return null; const ex = b[2] - b[0], ez = b[3] - b[1], l = hypot(ex, ez), t = ((x - b[0]) * ex + (z - b[1]) * ez) / l; foot[0] = clamp(t, 0, l); foot[1] = l; return b;
-  }
-  function traces(car) {
-    const K = car.knocks; if (!K || !window.Smoke || !Smoke.wall) return; const colour = car.tint ? pack(car.tint[0], car.tint[1], car.tint[2]) : COLOUR.black;
-    for (let i = 0; i < 8; i++) {
-      const k = K[i], e = pens[i]; if (!k.id) continue; const fresh = k.id !== e.id, wall = k.what === 'wall', post = k.what === 'pole';
-      if (fresh) { e.id = k.id; e.on = false; e.seg = null; e.s = 0; }
-      if (k.what === 'kerb') { if (fresh && car.time - k.t < .4 && (k.v > 2 || k.slide > 1)) edge(car, k); continue; }
-      if (!wall && !post || k.v < .9 && !(k.on && k.slide > .8 && k.press > .1)) continue; const y = k.y - .5;
-      if (post) { // the band goes round the side that was struck: a few flat pieces, each a little turned
-        if (!fresh || k.v < 1.2 || car.time - k.t > .4) continue; let o = null, m = .7; for (const p of car.close && car.close.post || []) { const d = hypot(p[0] - k.x, p[1] - k.z) - p[2]; if (d < m && p[2] < .4) { m = d; o = p; } } if (!o) continue;
-        place(k.x, k.z); const a = Math.atan2(k.nx, k.nz), R = o[2] + .004, much = ramp(k.v, .5, 7) * .6 + .3; for (let q = -3; q < 3; q++) { const u = a + q * .36, v = u + .36, c = u + .18; Smoke.wall(o[0] + sin(u) * R, o[1] + cos(u) * R, o[0] + sin(v) * R, o[1] + cos(v) * R, y + .45, sin(c), cos(c), .15, colour, 12, much * (1 - abs(q + .5) * .2), e.id * 3.7 + q * .36 * R); }
-        continue;
-      }
-      const s = onto(car, k.x, k.z, e.seg); if (!s) continue; e.seg = s; const l = foot[1], ux = (s[2] - s[0]) / l, uz = (s[3] - s[1]) / l, at = foot[0], X = s[0] + ux * at, Z = s[1] + uz * at;
-      const side = (car.p[0] - s[0]) * -uz + (car.p[2] - s[1]) * ux > 0 ? 1 : -1, nx = -uz * side, nz = ux * side; // towards the car
-      if (fresh && k.v > 1.2 && car.time - k.t < .4) { // the blow: as wide as what met the wall
-        place(X, Z); const f = car.turn(0, 0, 1, spot), square = abs(f[0] * nx + f[2] * nz), end = k.side === 'front' || k.side === 'rear', flat = end ? square > .985 : square < .17, half = flat ? end ? .80 : 1.5 : .22 + .02 * min(8, k.v), c = flat ? ((car.p[0] - s[0]) * ux + (car.p[2] - s[1]) * uz) : at, a = clamp(c - half, 0, l), b = clamp(c + half, 0, l);
-        if (b - a > .1) Smoke.wall(s[0] + ux * a, s[1] + uz * a, s[0] + ux * b, s[1] + uz * b, y + (end ? .46 : .60), nx, nz, end ? .15 : .20, colour, 12, .25 + .7 * ramp(k.v, 1, 9), e.id * 5.3 + a);
-      }
-      if (!e.on) { e.on = k.on; e.x = X; e.z = Z; continue; }
-      const d = hypot(X - e.x, Z - e.z); if (d < .22 && k.on || d < .04) continue; if (d < 2 && k.slide > .5 && k.press > .05) { if (!here || clock - tidied > .3) { place(X, Z, 20); tidied = clock; } Smoke.wall(e.x, e.z, X, Z, y + (k.side === 'left' || k.side === 'right' ? .58 : .46), nx, nz, .17, colour, 11, .30 + .6 * ramp(k.press, .1, 3) * ramp(k.slide, .5, 6), e.s); e.s += d; }
-      e.x = X; e.z = Z; if (!k.on) e.on = false;
-    }
-  }
-  let tidied = 0;
-  function edge(car, k) { // a wheel against the kerb: rubber on the edge of the stone, and a bright line where the rim ran along it
-    const tx = -k.nz, tz = k.nx, along = min(1.4, .22 + k.slide * .10), ground = car.w.ground, y = k.y - .5; let u = 0; for (let q = -.25; q <= .25; q += .05) if (ground(k.x - k.nx * q, k.z - k.nz * q) > min(ground(k.x + k.nx * .35, k.z + k.nz * .35), ground(k.x - k.nx * .35, k.z - k.nz * .35)) + .06) { u = q; break; }
-    const x = k.x - k.nx * (u + .05), z = k.z - k.nz * (u + .05); if (!Smoke.line) return; const pen = Smoke.pen(); Smoke.line(pen, x - tx * along / 2, z - tz * along / 2, .05, 0, 0); Smoke.line(pen, x + tx * along / 2, z + tz * along / 2, .05, 0, .25 + .5 * ramp(k.v, 2, 9)); void y;
-    if (k.v > 5 || k.slide > 2.5) { const p = Smoke.pen(); Smoke.line(p, x - tx * along * .3, z - tz * along * .3, .014, 3, .5); Smoke.line(p, x + tx * along * .3, z + tz * along * .3, .014, 3, .7); }
-  }
-
-  // ---------- the covers of steel wheels (wear.js: bareFL and so on). One springs off when its wheel is struck or the wing beside it. It rolls on its edge as a hoop does: the way it leans is the way it
-  // turns, below a brisk walk it cannot hold itself up, and then it whirls down on the road, faster and faster, like a coin
-  const LIDS = 8, STEEL = /^old(sedan|hatch|pickup|van|estate)$/, lids = Array.from({ length: LIDS }, () => ({ on: false, rest: true, t: 0, x: 0, y: 0, z: 0, vy: 0, h: 0, v: 0, lean: 0, dl: 0, roll: 0, spin: 0, whirl: -1, T: 1, R: .19 }));
-  const lidData = new Float32Array(LIDS * 12); let lidMi = null, lidVb = null, lidNews = false;
-  function capsOff(D, e, kJ) {
-    if (kJ < 3 || !STEEL.test(D.type)) return; const s = owner(D), w = s && s.wear, S = D.shape; if (!w) return;
-    for (let i = 0; i < 4; i++) {
-      const x = i & 1 ? S.w : -S.w, z = i < 2 ? S.fa : S.ra, bit = 1 << i, has = !(floor(w[3] / bit) & 1); if (!has) continue;
-      const near = hypot(e.x - x, e.z - z), way = abs(e.nz) > .6 && kJ > 25 && (e.z < 0) === (z < 0); if (near > .8 && !(way && rand() < .35) || near <= .8 && rand() < .2) continue;
-      w[3] += bit; cap(D, x, z, S.r * .6, e);
-    }
-  }
-  function cap(D, x, z, R, e) {
-    let o = lids.find(q => !q.on); if (!o) { let m = -1; for (const q of lids) { const k = q.t + (hypot(q.x - eye_.x, q.z - eye_.z) > 60 ? 1e5 : 0); if (k > m) { m = k; o = q; } } }
-    const A = D.at, p = where(D, x * 1.12, D.shape.r, z), push = e && e.v ? min(6, 1.6 + e.v * .28) : 3, way = abs(A.vx) + abs(A.vz) > 1.5 ? -1 : e && e.nz < 0 ? -1 : 1, own = -(A.vx * sin(A.yaw) + A.vz * cos(A.yaw)); // it goes on along the car
-    const h = A.yaw + (way < 0 ? Math.PI : 0) + (x < 0 ? 1 : -1) * way * between(.10, .45); // and a little away from it
-    Object.assign(o, { on: true, rest: false, t: 0, x: p[0], y: p[1], z: p[2], vy: between(.2, 1.1), h, v: max(push, abs(own) * .9), lean: (rand() - .5) * .3, dl: 0, roll: rand() * 6, spin: 0, whirl: -1, R });
-  }
-  function caps(dt, car, ground) {
-    let any = false;
-    for (const o of lids) {
-      if (!o.on) continue; if (o.rest) { if (car && !o.under) for (const w of car.wheels) { if (!w.on || hypot(car.v[0], car.v[2]) < 1) continue; const T = car.turn(w.x, 0, w.z, spot); if (hypot(car.p[0] + T[0] - o.x, car.p[2] + T[2] - o.z) < .22) { o.rest = false; o.whirl = 0; o.T = .5; o.low = .25; o.x += car.v[0] * .03; o.z += car.v[2] * .03; o.vy = 0; say('whirl', o, .4); break; } } if (o.rest) continue; }
-      any = true; o.t += dt; const n = Math.ceil(dt / .009), h = dt / n; for (let i = 0; i < n && !o.rest; i++) roll(o, h, car, ground);
-    }
-    if (any || lidNews) { lidNews = any; drawLids(); }
-  }
-  const say = (kind, o, much) => { if (Debris.hear) { TOLD.much = much; Debris.hear(kind, null, TOLD, o.x, o.z); } }, TOLD = { much: 0, what: 'cap', part: -1, slide: 0, energy: 0 };
-  function roll(o, h, car, ground) {
-    const R = o.R, g = ground(o.x, o.z);
-    if (o.whirl >= 0) { // a whirling coin: the flatter, the faster it runs round, and then it lies
-      o.whirl += h; const k = 1 - o.whirl / o.T; if (k <= 0) { o.rest = true; o.lean = o.lean < 0 ? -Math.PI / 2 : Math.PI / 2; o.y = ground(o.x, o.z) + .012; return; }
-      const a = o.low * Math.pow(k, .45), rate = min(55, sqrt(4 * 9.81 / (R * sin(a)))); o.lean = (o.lean < 0 ? -1 : 1) * (Math.PI / 2 - a); o.h += rate * h; o.roll -= rate * (1 - cos(a)) * h; o.y = g + .012 + R * sin(a); o.x += sin(o.h) * .10 * k * h; o.z += cos(o.h) * .10 * k * h; return;
-    }
-    const fx = sin(o.h), fz = cos(o.h), floor_ = g + R * cos(o.lean) + .004; o.vy -= 9.81 * h; o.y += o.vy * h; const lands = o.y <= floor_;
-    if (lands) { o.y = floor_; if (o.vy < -.5) { say('tap', o, min(1, -o.vy / 3)); o.vy *= -.38; o.dl += (rand() - .5) * 1.6; o.h += (rand() - .5) * .14; } else o.vy = 0; }
-    if (lands) o.v -= (.30 + .10 * o.v) * h; o.roll += o.v / R * h;
-    const hold = (o.v / 1.15) ** 2, sway = sin(o.lean); if (lands) { o.dl += (9.81 / R * .42 * sway * (1 - hold) - o.dl * (hold > 1 ? 1.1 : .2)) * h + (rand() - .5) * .5 * sqrt(h) * min(1, o.v); o.h -= 9.81 * sway * .75 / max(o.v, .7) * h; } o.lean += o.dl * h;
-    const x = o.x + fx * o.v * h, z = o.z + fz * o.v * h, ahead = ground(o.x + fx * (R * .5 + o.v * h), o.z + fz * (R * .5 + o.v * h));
-    if (ahead > g + .06 && o.y - R * .7 < ahead) { const t = .35; o.v *= t; o.h += Math.PI + (rand() - .5) * 1.4; o.dl += (rand() - .5) * 3; say('tap', o, .7); } // a kerb sends it back
-    else { let stop = false; if (car && car.w.near) car.w.near(o.x, o.z, s => { const ex = s[2] - s[0], ez = s[3] - s[1], a = (o.x - s[0]) * ez - (o.z - s[1]) * ex, b = (x + fx * R - s[0]) * ez - (z + fz * R - s[1]) * ex; if (a * b > 0) return; const t = ((x - s[0]) * ex + (z - s[1]) * ez) / (ex * ex + ez * ez || 1); if (t > 0 && t < 1) stop = true; }); if (stop) { o.v *= .4; o.h += Math.PI + (rand() - .5); say('tap', o, .7); } else { o.x = x; o.z = z; } }
-    if (abs(o.lean) > .95 || o.v < .12 && lands) { if (abs(o.lean) < .3) { o.dl += (o.lean < 0 ? -1 : 1) * 2 * h * 30; if (abs(o.lean) < .1) o.lean += o.lean < 0 ? -.02 : .02; } else if (abs(o.lean) > .95) { o.whirl = 0; o.low = Math.PI / 2 - .95; o.T = between(1.2, 1.7); say('whirl', o, 1); } } if (o.v < 0) o.v = 0;
-  }
-  function drawLids() {
-    if (!lidMi) return; let n = 0;
-    for (const o of lids) { if (!o.on) continue; const a = n++ * 12, L = (o.lean - Math.PI / 2) / 2, y = o.h / 2, f = o.roll / 2, sL = sin(L), cL = cos(L), sy = sin(y), cy = cos(y), sf = sin(f), cf = cos(f); // about the road's normal by h, over by the lean, round its own axis by roll
-      const x1 = sy * sL, y1 = sy * cL, z1 = cy * sL, w1 = cy * cL; lidData[a] = o.x; lidData[a + 1] = o.y; lidData[a + 2] = o.z; lidData[a + 3] = PLASTIC * 32768 + COLOUR.cover; lidData[a + 4] = x1 * cf - z1 * sf; lidData[a + 5] = w1 * sf + y1 * cf; lidData[a + 6] = z1 * cf + x1 * sf; lidData[a + 7] = w1 * cf - y1 * sf; lidData[a + 8] = lidData[a + 10] = o.R; lidData[a + 9] = .010; lidData[a + 11] = 0; }
-    lidMi.instancingCount = n; lidMi.visible = n > 0; if (n) lidVb.unlock(0, n * 48);
-  }
-  function lidMesh() { // a pressed disc: rim, seven spokes with holes between, middle. Seen from both sides
-    const pos = [], nor = [], S = 28, at = (r, k) => [r * sin(k / S * 6.28318), 1 - 1.3 * r * r, r * cos(k / S * 6.28318)];
-    const quad = (r0, r1, a, b, c0 = 0, c1 = 0) => { const q = [at(r0, a + c0), at(r1, a + c1), at(r1, b - c1), at(r0, b - c0)], m = (a + b) / 2 / S * 6.28318, r = (r0 + r1) / 2; for (const up of [1, -1]) for (const i of up > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[i]); nor.push(up * r * 2.6 * sin(m), up, up * r * 2.6 * cos(m)); } };
-    for (let k = 0; k < S; k++) { quad(.86, 1, k, k + 1); quad(.02, .44, k, k + 1); } for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) quad(.44, .86, i * 4 + j * 1.2, i * 4 + j * 1.2 + 1.2);
-    return [pos, nor];
-  }
-
   let whole = 0;
   Debris.step = (dt, car, body, eye) => {
     if (!dt) return; mine_ = car; eye_.x = eye.x; eye_.z = eye.z; if (window.Damage && Damage.on !== Debris.tell) Damage.on = Debris.tell; if (car.D && car.D.whole && broken.has(car.D)) broken.delete(car.D); // mended
     const ground = car.w.ground; if (moving) fly(dt, ground); if (count > moving) swept(car, ground);
     let mine = 0; for (const [D, o] of broken) { if (D.whole || !D.at.set || hypot(D.at.x - eye.x, D.at.z - eye.z) > 160) { broken.delete(D); continue; } if (window.Smoke && Smoke.blot) { leaks(dt, D, o); rubs(dt, D, o); } if (D === car.D) mine = o.steaming; }
     if (window.Smoke) Smoke.boil = mine; // the hiss, for the sound
-    clock += dt; if ((tidyAt -= dt) < 0) { tidyAt = .5; tidy(); } traces(car); caps(dt, car, ground);
-    if (changed || count !== whole || count && hypot(drawn.x - eye.x, drawn.z - eye.z) > 20) { whole = count; draw(); }
+    if (changed || count !== whole) { whole = count; draw(); }
   };
   Debris.clear = () => broken.clear();
-  Debris.state = () => ({ count, moving, broken: broken.size, places, lids, SITE, P, KIND, LIES, HALF, Q, V }); // for tests
+  Debris.state = () => ({ count, moving, broken: broken.size, P, KIND, LIES, HALF, Q, V }); // for tests
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = Debris;

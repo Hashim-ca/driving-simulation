@@ -214,17 +214,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     *rod() { const a = L2(1); for (let k = 0; k < 8; k++) { const t = k / 8 + .004 + r01() * .003, g = .75 + r01() * .25; ding(a, t, 212, .010, g, 176, true, S2); for (const [f, w] of [[690, .7], [1240, .5], [2180, .28]]) ding(a, t, f * (1 + rn() * .02), .006, g * w, f, true, S2); ding(a, t + .019, 640, .005, g * .35, 610, true, S2); } yield; return [rate2(peak(a, .9))]; },
     // a loose cover taps against what it hung on
     ...many('rattle', 3, function* (v) { const a = L2(.17); for (let k = 0; k < 2 + v % 2; k++) { const t = k * (.030 + v * .006), g = 1 - k * .35; ring(a, t, 330 + v * 45, 4, g, .0008); ring(a, t, 790 + v * 90, 5, g * .7, .0005); burst(a, t, 1700, 1, .003, g * .5, .0004); } yield; return done(a, 300); }),
-    *drip() { const a = L2(.12); let p = 0; for (let i = 0; i < a.length; i++) { const t = i / S2, f = 720 + 900 * Math.min(1, t / .030); p += TAU * f / S2; a[i] = Math.sin(p) * Math.exp(-t / .014) * Math.min(1, t / .001); } burst(a, 0, 2600, 1, .002, .2, .0002); yield; return done(a, 200); },
-    // the cover of a wheel whirls down on the road like a coin: thin plastic, a tap for every turn, ever faster and flatter, until it lies
-    *whirl() {
-      const a = L2(1.6); let t = .01;
-      while (t < 1.45) {
-        const u = t / 1.45, g = (1 - .55 * u) * (.6 + r01() * .4), low = 1 - .25 * u;
-        for (const [f, n, w] of [[415, 3.5, .8], [980, 5, 1], [1730, 6, .7], [2900, 6, .4]]) ring(a, t, f * low * (1 + rn() * .05), n, g * w * (.5 + r01() * .5), .0005);
-        burst(a, t, 2100, .7, .004, g * .8, .0003); t += .13 * Math.pow(1 - u, .62) * (1 + rn() * .10) + .017; yield;
-      }
-      return done(a, 300, 1.4);
-    }
+    *drip() { const a = L2(.12); let p = 0; for (let i = 0; i < a.length; i++) { const t = i / S2, f = 720 + 900 * Math.min(1, t / .030); p += TAU * f / S2; a[i] = Math.sin(p) * Math.exp(-t / .014) * Math.min(1, t / .001); } burst(a, 0, 2600, 1, .002, .2, .0002); yield; return done(a, 200); }
   };
   const raw = {}, B = {}; let job = null, todo = Object.keys(BANK); // most needed first, as written above
   let W = null, heard = 0; // the worker: null not asked yet, false not to be had
@@ -376,7 +366,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function knock(r) {
     const e = Math.min(22, Math.max(r.dv || 0, .55 * (r.v || 0))), w = r.what, kerb = w === 'kerb'; if (kerb) H.kerb = now; if (e < .06) return; const since = now - H.t; if (since < .10 && e < H.e * .8) return; // what comes on the heels of a harder one is part of it
     H.e = since < .5 ? Math.max(e, H.e * .5) : e; H.t = now;
-    const In = E.inside, bum = r.side === 'front' || r.side === 'rear', pan = side(r.x, r.z, In ? .75 : .8), A_ = .44 * Math.pow(Math.min(e, 16), .68) * /* a tap is quiet, a crash is not: from 5 mph to 30 some twelve decibels, half of what they are in the street, for a phone cannot do more */ (.94 + Math.random() * .12) * (In ? .92 : 1), hard = mix(e, .2, 6);
+    const In = E.inside, bum = r.side === 'front' || r.side === 'rear', pan = side(r.x, r.z, In ? .75 : .8), A_ = .585 * Math.pow(Math.min(e, 16), .55) * /* a tap is quiet, a crash is not: from 5 mph to 30 some nine decibels, less than half of what they are in the street, for a phone cannot do more */ (.94 + Math.random() * .12) * (In ? .92 : 1), hard = mix(e, .2, 6);
     const lp = (In ? 1500 + 2600 * hard : 3200 + 9000 * Math.sqrt(hard)) * (w === 'edge' ? .5 : 1), m = (k, a, f, rate, at) => lay(pick(k), A_ * a, Math.min(11500, f), rate * (.95 + Math.random() * .10), pan, at);
     if (kerb) m('rim', .95, lp * 1.3, 1, 0); else m('knock', (bum ? 1 : .55) * (1 - .45 * mix(e, 4, 9)), lp, bum ? 1 : 1.12, 0); // first of all the first touch
     if (w === 'pole') m('post', .75 * mix(e, .15, 1.2), lp * 1.4, 1, 0); else if (w === 'rail') m('rails', .60, lp * 1.3, 1, 0); else if (w === 'tree') m('trunk', .75, lp, 1, 0); else if (w === 'glass') m('pane', .75, lp, 1, 0); else if (w === 'wall') m('grit', .42 * mix(e, .5, 4), lp * 1.5, 1, .002);
@@ -429,8 +419,6 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     else if (kind === 'drop') { const n = Damage.PARTS[e.part] || '', big = /^(bumper|bonnet|lid|door|spoiler|exhaust|wing)/.test(n); if (spaced(big ? 'big' : 'bits', .12)) shot(big ? 'tumble' : pickOf('bits', 2), P(big ? .42 : .24, { at: o.d / 340 + (big ? .14 : .10), rate: (big ? .9 : 1) + Math.random() * .2 })); }
     else if (kind === 'burst') { if (e.much > .2 && spaced('burst', .1)) shot('blowout', P(.80, { keep: 1 })); else if (spaced('strip', .15)) shot(pickOf('slap', 3), P(.30, { rate: .8 })); }
     else if (kind === 'crunch' && e.what === 'part' && spaced('over', .1)) { shot('clack', P(.30)); shot(pickOf('bits', 2), P(.12)); } // a wheel over something that lay there
-    else if (kind === 'tap' && spaced('tap', .05)) shot(pickOf('bits', 2), P(.10 + .22 * e.much, { rate: .62 + Math.random() * .1, dur: .16 })); // a wheel cover on the road
-    else if (kind === 'whirl') shot('whirl', P(.16 + .12 * e.much));
     else if (kind === 'drag') { K_.drag = .30; K_.dragV = Math.abs(e.slide); K_.steel = Damage.PARTS[e.part] === 'exhaust' ? 1 : 0; K_.dragX = x; K_.dragZ = z; } // other people's; the player's own is read off its state
   }
   function ailing(dt, car, state) {

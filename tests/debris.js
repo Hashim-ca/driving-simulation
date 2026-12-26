@@ -44,10 +44,10 @@ ok('the harder the blow, the farther it flies', reach[45] > reach[30] && reach[3
   const s = Debris.state(), out = []; for (let i = from; i < s.count; i++) out.push(s.P[i * 3] - D.shape.w); ok('crumbs of a side window lie below it', out.length > 200 && median(out) > -.1 && median(out) < .6, `${out.length}, ${median(out).toFixed(2)} m from the door`);
 }
 { // the store is full: the oldest make room, nothing grows
-  const { D, car } = wreck(5); for (let k = 0; k < 12; k++) { Damage.on('glass', D, { pane: 1, much: 1, x: 0, y: 1, z: 1, what: 'car' }); Debris.step(dt, car, null, eye); } ok('never more than 1800 pieces', Debris.state().count <= 1800, Debris.state().count);
+  const { D, car } = wreck(5); for (let k = 0; k < 12; k++) { Damage.on('glass', D, { pane: 1, much: 1, x: 0, y: 1, z: 1, what: 'car' }); Debris.step(dt, car, null, eye); } ok('never more than 1000 pieces', Debris.state().count <= 1000, Debris.state().count);
   // the quickest of several rounds: other programs may be at work on this machine
   const quickest = (rounds, n) => { let best = 1e9; for (let r = 0; r < rounds; r++) { const t = process.hrtime.bigint(); for (let i = 0; i < n; i++) Debris.step(dt, car, null, eye); best = Math.min(best, Number(process.hrtime.bigint() - t) / 1e6 / n); } return best; };
-  const busy = quickest(6, 5); ok('a step with all of them in the air is short', busy < 4, busy.toFixed(2) + ' ms');
+  const busy = quickest(6, 5); ok('a step with 1000 pieces in the air is short', busy < 4, busy.toFixed(2) + ' ms');
   for (let i = 0; i < 900; i++) Debris.step(dt, car, null, eye);
   const idle = quickest(20, 100); ok('once they lie they cost next to nothing', idle < .05, idle.toFixed(4) + ' ms');
 }
