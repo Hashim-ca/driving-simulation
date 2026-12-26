@@ -25,14 +25,18 @@ MARKS = [
     dict(name='shade 9', at=r'(?<=else )s = clamp\(\(m \* 49\.0', wrap=True, cut=(r'else s = clamp\(\(m \* 49\.0[^;]*;', 'else s = 0.3 * m;')),
     dict(name='shade 4', at=r'else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{', cut=(r'(else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{)[^}]*\}', r'\1 s = 0.4 * m; }')),
     dict(name='broken', at=FUNCTION % 'broken'),
+    dict(name='sun', at=r'if \(C > 0\.70\) \{', body=True),
+    dict(name='horizon', at=r'if \(d\.y < 0\.03\) \{', body=True),
+    dict(name='car on the road', at=r'if \(d < 0\.80\) \{', body=True),
+    dict(name='its shadow', at=r'if \(lit > 0\.0\) \{', body=True, inside='car on the road'),
     dict(name='pane', at=FUNCTION % 'ltWindow'),
     dict(name='room', at=FUNCTION % 'ltRoom', inside='pane'),
     dict(name='mirror', at=FUNCTION % 'ltMirror', inside='pane'),
     dict(name='car paint', at=FUNCTION % 'wrAge'),
-    dict(name='car pane', at=FUNCTION % 'wrPane'),
+    dict(name='car pane', at=r'(?<=belt - 0\.10\) return;)', body=True),
     dict(name='car hurt', at=FUNCTION % 'huPaint'),
-    dict(name='tyre', at=FUNCTION % 'wrTyre'),
-    dict(name='plate', at=FUNCTION % 'wrPlate'),
+    dict(name='tyre', at=FUNCTION % 'wrTyre', inside='car paint'),
+    dict(name='plate', at=r'(?<=abs\(q\.y\) > 1\.0\) return;)', body=True),
 ]
 EMPTY = {'float': 'return 0.31;', 'vec2': 'return vec2(0.31, 0.2);', 'vec3': 'return vec3(0.31, 0.2, 0.7);', 'vec4': 'return vec4(0.31, 0.2, 0.7, 0.4);', 'void': ''}
 HEAVY = {'Sin': 8, 'Cos': 8, 'Tan': 12, 'Asin': 14, 'Acos': 14, 'Atan': 14, 'Atan2': 18, 'Pow': 8, 'Exp': 4, 'Exp2': 4, 'Log': 4, 'Log2': 4, 'Sqrt': 3, 'InverseSqrt': 2}
