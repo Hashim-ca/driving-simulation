@@ -103,7 +103,7 @@ const Light = {}; window.Light = Light;
     // every brick its own colour and its own lean, rounded edges, mortar set back and of its own colour. Counts the bricks of the picture underneath, so both agree
     brick: `if (side > 0.5 && !own) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.008, 0.028, px), tone = 1.0 - smoothstep(0.016, 0.070, px);
-          vec2 tilt = (a.rg - 0.5) * 0.12;
+          vec2 tilt = (a.rg - 0.5) * 0.07;
           float row = (1.0 - vUv0.y) * lt_B.y, c = floor(row), hd = step(abs(mod(c, 6.0) - 2.0), 0.5), bx = vUv0.x * lt_B.x * (1.0 + hd) + mod(c, 2.0) * 0.5;
           vec2 id = vec2(floor(bx) + hd * 900.0, c + age * 61.0), f = vec2(bx - floor(bx), row - c);
           // a piece that was laid anew, toothed into the old work brick by brick
@@ -119,18 +119,18 @@ const Light = {}; window.Light = Light;
               vec3 lime = mix(vec3(0.105, 0.090, 0.075), vec3(0.20, 0.184, 0.157), max(mend, smoothstep(0.45, 0.62, a.b * 0.5 + a.g * 0.5))); // pointed at different times
               wall = mix(wall, lime * (0.85 + 0.3 * s.b), (1.0 - face) * near * 0.65);
             #else
-              { float t = max(wall.r, max(wall.g, wall.b)), bare = smoothstep(0.22, 0.42, (t - min(wall.r, min(wall.g, wall.b))) / max(t, 0.01)) * step(wall.b, wall.g); wall *= 1.0 + tone * mix((k2 - 0.5) * 0.10, (k2 - 0.5) * 0.42 - 0.25 * step(k, 0.10), bare); m *= 1.0 - 0.22 * bare * (1.0 - face) * near; } // buff brick is not painted: its bricks differ
+              { float t = max(wall.r, max(wall.g, wall.b)), bare = smoothstep(0.22, 0.42, (t - min(wall.r, min(wall.g, wall.b))) / max(t, 0.01)) * step(wall.b, wall.g); wall *= 1.0 + tone * mix((k2 - 0.5) * 0.10, (k2 - 0.5) * 0.42 - 0.25 * step(k, 0.10), bare); wall = mix(wall, vec3(0.15, 0.135, 0.112), 0.6 * bare * (1.0 - face) * near); } // buff brick is not painted: its bricks differ
             #endif
             m *= 1.0 - near * (1.0 - face) * (f.y > 0.70 ? 0.08 : 0.30); // under every brick a line of shade
             float e = 0.011;
-            tilt += near * (vec2(jx < e ? (f.x < 0.5 ? -1.0 : 1.0) * (1.0 - max(jx, 0.0) / e) : 0.0, jy < e ? (f.y < 0.37 ? 1.0 : -1.0) * (1.0 - max(jy, 0.0) / e) : 0.0) * 0.55 * (LT_KIND == 1 ? 1.0 : 0.45) * smoothstep(-0.004, 0.0, min(jx, jy)) + (vec2(k, k2) - 0.5) * 0.13);
+            tilt += near * (vec2(jx < e ? (f.x < 0.5 ? -1.0 : 1.0) * (1.0 - max(jx, 0.0) / e) : 0.0, jy < e ? (f.y < 0.37 ? 1.0 : -1.0) * (1.0 - max(jy, 0.0) / e) : 0.0) * 0.55 * (LT_KIND == 1 ? 1.0 : 0.28) * smoothstep(-0.004, 0.0, min(jx, jy)) + (vec2(k, k2) - 0.5) * (LT_KIND == 1 ? 0.13 : 0.06));
           }
           LT_LEAN(tilt)
         }`,
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
-          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = mix(0.18, 0.75, smoothstep(0.40, 0.95, fract(age * 7.3)));
-          vec2 tilt = (a.gb - 0.5) * vec2(0.20, 0.16);
+          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3)));
+          vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
             tilt += (e.rg - 0.5) * lump * (1.0 - smoothstep(0.03, 0.06, px)) + (vec2(g.b, g.a) - 0.5) * 0.30 * near;
@@ -142,7 +142,7 @@ const Light = {}; window.Light = Light;
     // concrete poured against boards: each board a little prouder, darker, rougher than the next, its grain along it. The boards are those of the picture, 15 cm
     conc: `if (side > 0.5) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), mid = 1.0 - smoothstep(0.012, 0.045, px);
-          vec2 tilt = (a.gb - 0.5) * vec2(0.18, 0.14);
+          vec2 tilt = (a.gb - 0.5) * vec2(0.09, 0.08);
           if (px < 0.06) {
             float b = (1.0 - vUv0.y) * 96.0, id = floor(b), f = b - id, k = ltHash(vec2(id, floor(u / 3.7 + ltHash(vec2(id, 2.0)) * 5.0) + age * 31.0));
             vec4 e = textureLod(gd_noise, q * vec2(0.45, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, vec2(q.x * 0.55 + k * 7.0, q.y * 4.1), max(0.0, log2(px * 500.0)));
@@ -166,7 +166,7 @@ const Light = {}; window.Light = Light;
   };
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
   const LEAN = `
-    #define LT_LEAN(t) ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + 1.1 * t.y + 0.35 * t.x, 0.6, 1.4); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
+    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + 1.1 * t.y + 0.35 * t.x, 0.6, 1.4); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
     #define LT_FLAKE { float d = e.b * 0.62 + g.b * 0.38 + 0.10 * a.r - (0.98 - 0.26 * smoothstep(0.62, 1.0, old) - 0.16 * exp(-1.6 * max(h, 0.0)) * old), off = smoothstep(0.0, 0.012 + px, d) * side; wall = mix(wall, LT_UNDER * (0.8 + 0.4 * g.r), off * 0.85); m *= 1.0 - 0.25 * smoothstep(-0.02, 0.0, d) * (1.0 - smoothstep(0.0, 0.03, d)) * near; }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
   const WEATHER = (kind, glazed, pane, bay, blank, rough) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them' : ''}${rough === 'brick' ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
@@ -216,8 +216,8 @@ const Light = {}; window.Light = Light;
           vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.88, 0.89, 0.91) : vec3(1.07, 1.06, 1.045), in_ * step(0.45, fract(k * 37.0)));
         }` : ''}
         // tags that the city painted over, never quite in the right colour
-        if (h < 3.0 && side > 0.5) { float id = floor(u / 4.3), r = ltHash(vec2(id, floor(dot(p.xz, n.xz) * 0.25) + 5.0)); if (r > 1.0 - 0.78 * smoothstep(0.12, 0.9, lived)) { r = 0.6 + 0.4 * fract(r * 13.7); float r2 = fract(r * 71.3), r3 = fract(r * 317.7); vec2 c = vec2((id + 0.3 + 0.4 * r2) * 4.3, 1.0 + 0.45 * r3), b = vec2(0.45 + 0.8 * r3, 0.28 + 0.40 * r2), o = abs(vec2(u, h) - c) - b + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05; float in_ = 1.0 - smoothstep(-0.02, 0.03, max(o.x, o.y)); vec3 coat = LT_KIND == 1 ? vec3(0.155, 0.085, 0.066) * (0.75 + 0.7 * r2) : wall * mix(vec3(0.74, 0.76, 0.80), vec3(1.16, 1.14, 1.08), r2); wall = mix(wall, coat, in_ * (LT_KIND == 1 ? 0.86 : 0.9)); m = mix(m, 1.0, in_ * 0.5); } }
-        wall *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, max(wall.r, max(wall.g, wall.b)))); { float l = dot(wall, vec3(0.33)); wall = mix(wall, l < 0.10 ? wall * 1.5 + 0.045 : south < 0.0 ? vec3(0.050, 0.052, 0.040) : vec3(0.062, 0.056, 0.048), soot * (1.0 - 0.8 * smoothstep(0.05, 0.10, l) * (1.0 - smoothstep(0.10, 0.17, l)))); } /* runs are dark on a light wall and pale on a dark one, chalk washed out of the paint */ wall = mix(wall, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * s.b), dust * (LT_KIND == 1 ? 0.6 : 1.0)); // dirt has a colour of its own: it darkens a white wall and greys a dark one
+        if (h < 3.0 && side > 0.5) { float id = floor(u / 4.3), r = ltHash(vec2(id, floor(dot(p.xz, n.xz) * 0.25 + 0.0131) + 5.0)); if (r > 1.0 - 0.78 * smoothstep(0.12, 0.9, lived)) { r = 0.6 + 0.4 * fract(r * 13.7); float r2 = fract(r * 71.3), r3 = fract(r * 317.7); vec2 c = vec2((id + 0.3 + 0.4 * r2) * 4.3, 1.0 + 0.45 * r3), b = vec2(0.45 + 0.8 * r3, 0.28 + 0.40 * r2), o = abs(vec2(u, h) - c) - b + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05; float in_ = 1.0 - smoothstep(-0.02, 0.03, max(o.x, o.y)); vec3 coat = LT_KIND == 1 ? vec3(0.155, 0.085, 0.066) * (0.75 + 0.7 * r2) : wall * mix(vec3(0.74, 0.76, 0.80), vec3(1.16, 1.14, 1.08), r2); wall = mix(wall, coat, in_ * (LT_KIND == 1 ? 0.86 : 0.9)); m = mix(m, 1.0, in_ * 0.5); } }
+        wall *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, max(wall.r, max(wall.g, wall.b)))); { float l = dot(wall, vec3(0.33)); wall = mix(wall, l < 0.10 ? wall * 1.35 + 0.016 : south < 0.0 ? vec3(0.050, 0.052, 0.040) : vec3(0.062, 0.056, 0.048), soot * (1.0 - 0.8 * smoothstep(0.05, 0.10, l) * (1.0 - smoothstep(0.10, 0.17, l)))); } /* runs are dark on a light wall and pale on a dark one, chalk washed out of the paint */ wall = mix(wall, vec3(0.125, 0.115, 0.100) * (0.8 + 0.4 * s.b), dust * (LT_KIND == 1 ? 0.6 : 1.0)); // dirt has a colour of its own: it darkens a white wall and greys a dark one
         ${glazed ? `glass = smoothstep(0.30, 0.55, ycMask);
         #if ${pane ? 1 : 0}
           // every window has its own story: blinds at their own height, someone's lamp, glass that never hangs quite true
@@ -228,7 +228,7 @@ const Light = {}; window.Light = Light;
         #else
           ${kind === 6 ? 'glass *= step(0.596, vUv0.y);' : ''} float clear = smoothstep(0.60, 0.80, ycMask); if (glass > 0.01 && side > 0.5) ltFree(p, n, h, glass, clear);
           dAlbedo = mix(wall, dAlbedo * (1.0 - clear * ltPane), glass);
-        #endif` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 2.4 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
+        #endif` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 1.5 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
       #endif
     }`;
   Light.surfaces = (mats, dev) => {
