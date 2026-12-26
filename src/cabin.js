@@ -77,9 +77,9 @@ const Cabin = {}; window.Cabin = Cabin;
   // ---------- shaders. Everything is reckoned in the car model's own frame; cb_car takes it to the world
   // number: [detail tile or -1, strength of its relief, roughness, metal], [brightness of its reflections, how much the tile's height colours it, velvet, special]
   const MAT = [
-    [0, .95, .50, 0, 1.0, .20, .02, 0], [1, 1, .50, 0, .95, .3, .02, 1], [2, .34, .94, 0, .25, .24, .8, 0], [3, .50, .52, 0, .95, .10, 0, 0], // leather, pierced leather, suede, hard plastic
+    [0, .95, .50, 0, 1.0, .09, .02, 0], [1, 1, .50, 0, .95, .3, .02, 1], [2, .34, .94, 0, .25, .24, .8, 0], [3, .50, .52, 0, .95, .10, 0, 0], // leather, pierced leather, suede, hard plastic
     [-1, 0, .07, 0, 1, 0, 0, 0], [4, .15, .40, 1, 1, .08, 0, 0], [5, 1, .30, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .74, 0, .6, .1, 0, 0], [7, 1, .58, 0, .9, 0, 0, 2], // black gloss, brushed metal, knurling, carpet, rubber, seam
-    [8, .28, .95, 0, .2, .2, .5, 0], [9, .8, .47, 0, .80, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .8, 0, .2, 0, 0, 0], // roof lining, skin, sign, light, cloth, dark gap
+    [8, .60, .95, 0, .2, .34, .5, 0], [9, .8, .47, 0, .80, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .8, 0, .2, 0, 0, 0], // roof lining, skin, sign, light, cloth, dark gap
     [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .16, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .58, 0, .9, 0, 0, 8], // webbing, nail, chrome, slots, mirror, seam in tan
     [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0], [-1, 0, .02, 1, 1, 0, 0, 11], // pierced metal, thread, hem, lens, door mirror
   ];
@@ -149,7 +149,7 @@ const Cabin = {}; window.Cabin = Cabin;
       float bend = min(length(fwidth(g)) / max(length(fwidth(vP)), 1e-5), 900.0);
       if (id == 0 || id == 1 || id == 3 || id == 9 || id == 21) {
         float cloud = texture(cb_detail, vec3(vU * 0.21, 2.0)).a - 0.5, plastic = id == 3 ? 1.0 : 0.0, edge = smoothstep(90.0, 420.0, bend) * (0.35 + 0.65 * plastic);
-        al *= 1.0 + cloud * 0.30; rough += cloud * 0.34 - edge * 0.12 - vWorn * (0.13 + 0.20 * cloud);
+        al *= 1.0 + cloud * 0.08; rough += cloud * 0.24 - edge * 0.12 - vWorn * (0.13 + 0.20 * cloud);
         n = normalize(mix(n, g, vWorn * 0.45)); k.x *= 1.0 + 0.25 * edge;
         rough = clamp(rough, 0.24, 0.95);
       }
@@ -170,7 +170,7 @@ const Cabin = {}; window.Cabin = Cabin;
       vec3 dif = al * (1.0 - metal) * cave, c;
 #ifdef SKIN
       if (sp == 3) { // light goes into skin and comes out redder a little further on; where it is thin some comes through from behind
-        dif *= vec3(0.92, 0.89, 0.86); vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
+        dif *= vec3(0.42, 0.402, 0.390); /* measured against the lit road outside: skin under a roof is darker than that */ vec3 w = vec3(0.24, 0.11, 0.07); float gl = dot(g, cb_sun), thin = vThin * vThin; float lit = cb_shade > 0.0 && vOut > 0.01 ? (gl > 0.0 ? sh : cbShadow(vP + cb_sun * (0.006 + 0.020 * thin), 0.002)) : 0.0;
         c = dif * (amb * (1.0 + 0.25 * vec3(1.0, 0.25, 0.1) * (1.0 - nv)) + sun * 0.5 * lit * (max(vec3(0.0), (nl + w) / (1.0 + w)) * smoothstep(-0.05, 0.30, gl) + thin * vec3(0.11, 0.034, 0.016) * smoothstep(0.35, -0.55, gl))); }
       else
       #endif
@@ -217,14 +217,14 @@ const Cabin = {}; window.Cabin = Cabin;
     ${NOISE} ${Look.CRACK}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
-      float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004);
-      float frit = max(solid, 0.9 * (1.0 - smoothstep(0.010, 0.022, d)) * step(side, 0.5)); a = 0.035; // a soft printed edge: the dots of a real one flicker on a phone
+      float solid = 1.0 - smoothstep(0.0085 - w, 0.0085 + w, d + side * 0.0015);
+      float frit = solid; a = 0.0; // a clean printed edge: a wide soft one looked like a black smear along the pillar
       if (side < 0.5) {
         // the shade band: a hand's breadth along the top edge and nearly grey. A wider one turned the trees and half the sky teal
         float band = smoothstep(1.165, 1.200, vP.y) * (1.0 - smoothstep(0.022, 0.085, d));
         c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
-        c += in_ * F * 1.8 * vec3(0.036, 0.037, 0.039) * (cb_a0 * 0.22 + cb_sunC * vOut * cb_sun.y * mix(0.25, 1.0, smoothstep(0.0, 0.7, -cb_sun.z))); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
+        c += in_ * F * 1.8 * vec3(0.036, 0.037, 0.039) * (cb_a0 * 0.55 * smoothstep(-0.55, -0.92, vP.z) + cb_sunC * vOut * cb_sun.y * mix(0.25, 1.0, smoothstep(0.0, 0.7, -cb_sun.z))); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
         // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
         float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0));
         if (glare > 0.002) {

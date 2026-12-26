@@ -717,7 +717,7 @@ def heal(a):
 def quiet(a):
     for q in CH:                # quieten the grain inside each rectangle
         x, y, w, h = q['r']; r = a[y:y + h, x:x + w]
-        for c in range(3): z = r[..., c]; z = cv2.medianBlur(np.ascontiguousarray(z, 'f4'), 3) if min(z.shape) > 4 else z; r[..., c] = gaussian_filter(z, 1.0 if min(z.shape) > 6 else .5, mode='nearest')
+        for c in range(3): z = r[..., c]; z = cv2.medianBlur(np.ascontiguousarray(z, 'f4'), 3) if min(z.shape) > 4 else z; r[..., c] = gaussian_filter(z, 1.7 if min(z.shape) > 28 else 1.0 if min(z.shape) > 6 else .5, mode='nearest')
         a[y - 1:y + h + 1, x - 1:x + w + 1] = np.pad(r, ((1, 1), (1, 1), (0, 0)), mode='edge')
     return a
 import time as _t; t0_ = _t.time(); 
