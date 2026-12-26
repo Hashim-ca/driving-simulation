@@ -19,7 +19,7 @@ CAST=[
  J(n='p1',alt=[('#b9a88c', '#3b4252'), ('#3b4454', '#8d8571')],sex='female',h=1.66,years=28,eth={'asian':1},age={'young':1},skin='#cfa384',hair='#17110f',iris='#2e1c13',style='long',part=.10,hairline=8.0,blush=.35,liner=.25,lip='#b0625c',lipdef=.6,
    face={'head/head-oval':.5,'chin/chin-triangle':.4,'nose/nose-width1-decr':.3,'nose/nose-scale-horiz-decr':.3,'cheek/*-cheek-bones-incr':.3,'mouth/mouth-scale-horiz-decr':.25,'mouth/mouth-lowerlip-volume-incr':.3,'asym/asym-mouth-1-l':.3,'asym/asym-eye-2-r':.25,'eyes/*-eye-corner2-up':.3},
    expr={'mouth-corner-puller':.14,'eye-*-opened-up':.10},brow=J(w=.028,arch=.030,y=7.465,den=1.),
-   layers=[TEE(c='#e2ddd1',ease=.008,cloth_look='knit',hem=.10,neck=5.58),SHACK(c='#7c8570',cloth_look='wool',inside='#565e4c',buttons='#3a3f33',hem=-.55)],
+   layers=[TEE(c='#e2ddd1',ease=.008,cloth_look='knit',hem=.10,neck=5.58),SHACK(c='#7c8570',cloth_look='wool',inside='#565e4c',buttons='#3a3f33',hem=-.28,cflare=.02,hempin=.35)],
    bottom=WIDE(c='#1b1c20'),shoe=J(c='#bdb8ad',laces='#d6d2c8',sole='#ddd9ce'),grip={'L':'cup'},buds='#f2f2ef',move=J(stride=.745,sway=.024,list=4,arm=14,ab=3,hip=-1.3,pocket='R')),
  J(n='p2',alt=[('#7d8a94', '#24262b'), ('#a4795a', '#33363d')],sex='male',h=1.77,years=25,eth={'african':1},age={'young':1},skin='#6e4631',hair='#1b1411',iris='#24150e',style='coils',hairline=7.96,fade=.75,beard=.62,beard_style='goatee',beardlen=.0015,blush=.3,
    face={'head/head-rectangular':.35,'nose/nose-width2-decr':.2,'chin/chin-jaw-drop-incr':.25,'cheek/*-cheek-bones-incr':.35,'mouth/mouth-lowerlip-volume-incr':.2,'eyes/*-eye-scale-decr':.15,'asym/asym-jaw-1-l':.35,'asym/asym-eye-1-r':.3,'neck/neck-scale-vert-incr':.35},

@@ -62,7 +62,7 @@ def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16,pole=None):
     Q=coo_matrix((np.r_[-w,w,np.full(n,1e-3)],(np.r_[np.arange(m),np.arange(m),m+np.arange(n)],np.r_[E[:,0],E[:,1],np.arange(n)])),shape=(m+n,n)).tocsr();fit=lambda T:lsqr(Q,np.r_[w*(d*(T[E[:,0]]+T[E[:,1]])).sum(1)*.5,np.zeros(n)],iter_lim=400)[0];u,v=fit(S) if pole is None else whorl(P,pole),fit(D)
     b0,b1=BAND['curl' if curl else 'hair'];rg=max(span,np.percentile(v,98)-np.percentile(v,2));vt=.17+.61*np.clip((v-np.percentile(v,2))/rg,0,1);ge=np.zeros(n);cnt=np.zeros(n)
     for a,b,s in((E[:,0],E[:,1],1),(E[:,1],E[:,0],1)):np.add.at(ge,a,(e[b]-e[a])*((P[b]-P[a])*D[a]).sum(1));np.add.at(cnt,a,1)
-    end=(ge<0) if ends is None else np.full(n,ends);k=np.clip(e/(.16 if not curl else .12),0,1);vt=np.where(end,np.maximum(vt,1-.24*k),np.minimum(vt,.015+.17*k)) if ends!=9 else vt
+    end=(ge<0) if ends is None else np.full(n,ends);k=np.clip(e/((.30 if pole is not None else .16) if not curl else .22),0,1)**.8;vt=np.where(end,np.maximum(vt,1-.24*k),np.minimum(vt,.015+.17*k if pole is None else np.interp(k,[0,.6,1],[.003,.042,.19]))) if ends!=9 else vt          # at the hairline single hairs, then more of them
     if curl:vt=.2+.6*(np.sin(v/.011*0+0)*0+np.abs(np.mod(v/.034+seed*.37,2)-1));vt=np.where(k<1,np.minimum(vt,.02+.2*k),vt)
     L=np.zeros((len(Fq),3,2));T=TURN*(1.5 if curl else 1)
     for i,t in enumerate(Fq):
