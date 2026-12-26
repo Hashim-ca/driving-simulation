@@ -1,6 +1,6 @@
 // The far world without a browser: node tests/far.js   (part of npm test)
 // Towers: sound numbers, as high as the map says, within their budget. Shaders of far.js and water.js: no word the shader language keeps for itself, and if glslangValidator is
-// installed, every text goes through it. Clouds: the made pictures are there and fit the list of places.
+// installed, every text goes through it.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -33,6 +33,7 @@ vm.createContext(world);
 world.Buildings = { list: map.b.map((b, i) => ({ b, i })), beyond: vm.runInContext(rule, world) };
 const giving = (file, names) => read(file).replace(/\n\}\s*$/, `\n  window.TEXTS = Object.assign(window.TEXTS || {}, { ${names} });\n}\n`);
 vm.runInContext(read('far.js'), world);
+vm.runInContext(read('ownshade.js'), world);
 vm.runInContext(giving('sky.js', 'HAZEFN, GRAIN, DOMEVS: VS, DOMEFS: FS'), world);
 vm.runInContext(giving('water.js', 'WATER_VS, WATER_FS, SOLID_VS, SOLID_FS, LINE_VS, LINE_FS, RUN_VS'), world);
 const { Far, TEXTS } = world;
@@ -52,7 +53,6 @@ ok('nothing higher than the highest there is', highest.toFixed(0) + ' m', highes
 const texts = {
   dome: [TEXTS.DOMEVS, TEXTS.DOMEFS],
   tower: [Far.VS, Far.FS(TEXTS.HAZEFN, TEXTS.GRAIN)],
-  cloud: [Far.CLOUDVS, Far.CLOUDFS(TEXTS.HAZEFN, TEXTS.GRAIN)],
   water: [TEXTS.WATER_VS, TEXTS.WATER_FS],
   solid: [TEXTS.SOLID_VS, TEXTS.SOLID_FS],
   line: [TEXTS.LINE_VS, TEXTS.LINE_FS],
@@ -80,10 +80,6 @@ for (const [name, pair] of Object.entries(texts)) {
 }
 fs.rmSync(own, { recursive: true });
 
-const places = JSON.parse(read('far.js').match(/const PLACES = (\[\[[^]*?\]\]);/)[1]);
-ok('places of clouds', places.length, places.length === 16 && places.every(([x, z]) => Math.hypot(x, z) > 9000));
-for (const f of ['clouds.jpg', 'cirrus.jpg']) {
-  const size = fs.statSync(path.join(__dirname, '../media', f)).size;
-  ok('media/' + f, size + ' bytes', size > 20000 && size < 90000);
-}
+const size = fs.statSync(path.join(__dirname, '../media/cirrus.jpg')).size;
+ok('media/cirrus.jpg', size + ' bytes', size > 20000 && size < 60000);
 process.exit(failed ? 1 : 0);

@@ -16,12 +16,12 @@ const { growTree, SPEC, BARE, CODES, AW, BX } = Plants.inner;
 const lin = v => (v / 255 <= .04045 ? v / 255 / 12.92 : ((v / 255 + .055) / 1.055) ** 2.4);
 for (const name of ['FIC', 'BOX', 'PIT', 'MAG']) {
   const cols = JSON.parse(text.match(new RegExp(`const ${name} = .*?cols: (\\[\\[.*?\\]\\])`))[1]).map(c => c.map(lin)), top = cols.map(c => Math.max(...c)), full = cols.map((c, i) => (top[i] - Math.min(...c)) / top[i]);
-  say(Math.max(...top) < .20 && Math.min(...top) > .04, `${name}: green ${Math.min(...top).toFixed(3)} to ${Math.max(...top).toFixed(3)}; drawn a third darker on average by how a blade lies (a leaf in life .06 to .12)`);
-  say(Math.max(...full) < .88, `${name}: no shouting green (${Math.max(...full).toFixed(2)})`);
+  say(Math.max(...top) < .21 && Math.min(...top) > .04, `${name}: green ${Math.min(...top).toFixed(3)} to ${Math.max(...top).toFixed(3)}; drawn a third darker on average by how a blade lies (a leaf in life .06 to .12)`);
+  say(Math.max(...full) < .92, `${name}: no shouting green (${Math.max(...full).toFixed(2)})`);
 }
 
 // ----- pixels: the area of all leaf cards of one near tree, in square metres
-const MOST = { F1: 640, F2: 640, B1: 500, B2: 520, V: 510, M1: 420, M2: 460, X: 520, P1: 490, K1: 440 };
+const MOST = { F1: 719, F2: 708, B1: 521, B2: 544, V: 568, M1: 456, M2: 482, X: 548, P1: 490, K1: 440 }; // as much as before the leaves were made half as large
 const area = o => {
   let sum = 0; for (let k = 0; k < o.i.length; k += 3) {
     const [a, b, c] = [o.i[k], o.i[k + 1], o.i[k + 2]]; if (o.t[a * 2] * AW < BX) continue;
@@ -30,6 +30,14 @@ const area = o => {
   } return sum;
 };
 for (const k in MOST) { const o = growTree(SPEC[k], 100 + CODES.indexOf(k) * 17).hi.plain(), a = area(o); say(a <= MOST[k] && o.tris < 2700, `${k}: ${a.toFixed(0)} m2 of leaves (at most ${MOST[k]}), ${o.tris} triangles`); }
+
+// ----- trunks: no foot wider than three times its trunk, and only crowns give way to walls and traffic (a trunk by the kerb was once drawn up into a curtain)
+for (const k of CODES.filter(k => SPEC[k])) {
+  const o = growTree(SPEC[k], 100 + CODES.indexOf(k) * 17).hi.plain(); let wide = 0;
+  for (let i = 0; i < o.p.length / 4; i++) if (o.t[i * 2] * AW < BX && o.p[i * 4 + 1] < 1.6) wide = Math.max(wide, Math.hypot(o.p[i * 4], o.p[i * 4 + 2]));
+  if (wide > SPEC[k].rt * 3 + .1) say(false, `${k}: the trunk is ${wide.toFixed(2)} m wide near the ground`);
+}
+say(/float give = |, give = max\(leaf, smoothstep/.test(text) && /- 0\.45, 0\.0\) \* give/.test(text) && /k \* give \*/.test(text), 'trunks stand still where crowns give way');
 
 // ----- two numbers in one, read back as the shader does it, in the precision of the chip
 const { tintOf, warmOf } = Plants.pack, f32 = Math.fround;

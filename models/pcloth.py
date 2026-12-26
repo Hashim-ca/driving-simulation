@@ -338,7 +338,7 @@ def fabric(S,o,c):
     if k=='denim':tw=vnoise(np.c_[P[:,0]*1.,P[:,1]*.18,P[:,2]],900);lum+=.13*tw+.05*fine
     elif k=='knit':lum+=.06*np.sin(P[:,1]*2*math.pi/.0085)+.06*vnoise(P,300)
     elif k=='fleece':lum+=.08*vnoise(P,210)+.07*vnoise(P,480)
-    elif k=='wool':lum+=.10*vnoise(P,330)+.05*big;C=C*(1-.18*(vnoise(P+5,430)>.5)[:,None])
+    elif k=='wool':lum+=.05*vnoise(P,330)+.05*big;C=C*(1-.08*(vnoise(P+5,430)>.5)[:,None])
     elif k=='heather':lum+=.13*vnoise(P*np.array([1,.35,1]),420)
     elif k=='nylon':lum+=.02*big
     elif k=='leather':lum+=.05*vnoise(P,240)+.06*big
@@ -469,7 +469,7 @@ def shoes(c,VP,J,sole):
             lz=o.get('laces')
             if lz:
                 m=up&(np.abs(r)<.021)&(t>.44)&(t<.74)&(i<11.2);C[m]*=.72;q=np.mod(t,.052)<.021;C[m&q&(np.abs(r)<.019)]=dull(lz)*.9
-            C[up]*=(1-.35*np.exp(-((i[up]-4.)/.35)**2))[:,None]
+            C[up]*=(1-.62*np.exp(-((i[up]-3.95)/.40)**2))[:,None]
             if not boot:C[up]*=(1-.3*np.exp(-((t[up]-.80)/.008)**2)*(np.abs(r[up])<.05))[:,None]
             C[up]*=(1-(.10+.20*smooth(-.1,.5,fbm(S['P'][up],45,2)))*smooth(7.5,3.6,i[up]))[:,None]*np.array([1.,.985,.95]);C[so]=dull(o.get('sole','#e6e3da'))*.80*(1-.30*smooth(-.1,.7,fbm(S['P'][so],55,2)))[:,None]*np.array([1.,.97,.91])
             m=so&(i<1.1);C[m]=rgb(o.get('tread','#4a4744'));m=so&(i>1.8)&(i<2.2)&bool(o.get('line'));C[m]=rgb(o.get('line','#000000'))
