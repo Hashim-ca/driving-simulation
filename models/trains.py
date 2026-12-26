@@ -139,7 +139,7 @@ WIN = [(.78, 2.02), (4.06, 5.32), (5.44, 6.70)]; WH = (1.70, 2.68)
 s01 = lambda t: min(1., max(0., t))
 def hw(f, h): return W - .055 * s01((h - 1.6) / 1.4) ** 2 - .035 * s01((.8 - h) / .44) ** 2 - .15 * s01((f - 9.4) / 1.5) ** 2
 CURVE, FOOT = .62, .17                         # how far the front falls back towards its corners; the skirt ends this high above the rail
-F0 = lambda h: np.interp(h, [FOOT, .36, .7, 1.1, 1.5, 1.62, 2.80, 3.02, 3.16, 3.27, 3.34], [10.86, 10.98, 11.10, 11.15, 11.12, 11.09, 10.80, 10.70, 10.52, 10.22, 9.80])
+F0 = lambda h: np.interp(h, [FOOT, .36, .7, 1.1, 1.5, 1.62, 2.80, 3.02, 3.16, 3.27, 3.34], [10.86, 10.98, 11.10, 11.15, 11.12, 11.09, 10.80, 10.70, 10.52, 10.22, 9.80]) + .045 * math.sin(math.pi * s01((h - 1.55) / 1.15))     # the windscreen bulges a little: the sun then makes a spot on it, not a bar from top to bottom
 def side(sg, off=0.): return lambda f, h: np.array([sg * (hw(f, h) - off), f, h])
 def nose(b, h): f = F0(h) - CURVE * abs(b) ** 2.4; top = 1 - .55 * s01((h - 3.0) / .34) ** 2; return np.array([b * hw(f, min(h, 3.0)) * top, f, h])
 def dust(c, f, h):
@@ -160,7 +160,7 @@ def section():
     dors = [sbox(a, FL - .03, b, 2.86) for a, b in DOORS]; cut = unary_union(dors + [sbox(6.2, 0, 9.2, .66), sbox(0, 0, 1.55, .66)])
     wins = [rr(a, b, *WH) for a, b in WIN] + [rr(8.74, 9.30, *WH, .08)]; cabw = Polygon([(9.62, 1.60), (10.44, 1.60), (10.30, 2.66), (9.62, 2.66)]).buffer(.05); glass = unary_union(wins + [cabw]); all_ = unary_union([outl(.36, 2.98), outl(FOOT, .60, 9.25)]); low = sbox(9.2, 0, 12, .60)
     band = unary_union([sbox(END, 1.62, 9.42, 2.76), Polygon([(9.42, 1.50), (12, 1.50), (12, 2.76), (9.42, 2.76)])]); red = unary_union([Polygon([(12, .3), (12, 1.50), (9.95, 1.50), (9.35, 1.18), (8.95, .95), (8.62, .3)]), sbox(END, 1.00, 9.2, 1.13)])
-    us, vs = (9.4, 9.8, 10.15), (.36, .62, .9, 1.3, 1.62, 2.2, 2.76)
+    us, vs = (9.4, 9.8, 10.15), (.36, .62, .9, 1.3, 1.62, 1.95, 2.2, 2.45, 2.76)
     for sg in (1, -1):
         S = side(sg); fl = sg > 0; k = lambda reg, c, w=dust: skin(m, 'shell', S, reg, c, us, vs, not fl, w); f_ = lambda off: side(sg, off)
         body = all_.difference(cut).difference(glass); k(body.intersection(band), RUB, None); k(body.difference(band).intersection(red).difference(low), RED); k(body.difference(band).difference(red).difference(low), SIL); k(body.intersection(low), DARK)
@@ -175,7 +175,7 @@ def section():
     # rounded front of the roof, down to the top of the nose, and the nose itself
     prof = [(-1.27, 2.98), (-1.235, 3.09), (-1.12, 3.20), (-.86, 3.285), (-.45, 3.33), (0, 3.34), (.45, 3.33), (.86, 3.285), (1.12, 3.20), (1.235, 3.09), (1.27, 2.98)]; R0 = np.array([(a, 9.8, h) for a, h in prof]); bs = np.interp([a for a, _ in prof], [-1.27, 1.27], [-1, 1]); R1 = np.array([nose(b, 2.98) for b in bs]); rows = [R0 * [1, 0, 0] + 0]
     rows = [np.stack([R0[:, 0] * (1 - t) + R1[:, 0] * t, R0[:, 1] * (1 - t) + R1[:, 1] * t, 2.98 + (R0[:, 2] - 2.98) * math.sqrt(1 - t * t)], 1) for t in (0, .45, .75, .93, 1)]; m.quads('shell', [[A[i], A[i + 1], B[i + 1], B[i]] for A, B in zip(rows, rows[1:]) for i in range(10)], dim(SIL, .92), 60)
-    N = Polygon([(-1, FOOT), (1, FOOT), (1, 2.98), (-1, 2.98)]); scr = Polygon([(-.93, 1.62), (.93, 1.62), (.91, 2.62), (-.91, 2.62)]).buffer(.03); led = sbox(-.62, 2.72, .62, 2.98); gb, gh = (-.94, -.84, -.70, -.5, -.25, 0, .25, .5, .70, .84, .94), (.36, .62, .9, 1.3, 1.5, 2.1, 2.72, 2.98); mask = Polygon([(-1, 1.50), (1, 1.50), (1, 3.4), (-1, 3.4)])
+    N = Polygon([(-1, FOOT), (1, FOOT), (1, 2.98), (-1, 2.98)]); scr = Polygon([(-.93, 1.62), (.93, 1.62), (.91, 2.62), (-.91, 2.62)]).buffer(.03); led = sbox(-.62, 2.72, .62, 2.98); gb, gh = (-.94, -.84, -.70, -.5, -.25, 0, .25, .5, .70, .84, .94), (.36, .62, .9, 1.3, 1.5, 1.72, 1.95, 2.2, 2.45, 2.72, 2.98); mask = Polygon([(-1, 1.50), (1, 1.50), (1, 3.4), (-1, 3.4)])
     lamps = [Polygon([(s * .56, 1.16), (s * .90, 1.22), (s * .90, 1.40), (s * .56, 1.32)]).buffer(0) for s in (1, -1)]; L = unary_union(lamps); wr = lambda c, b, h: dust(c, b * 1.3, h)
     skin(m, 'shell', nose, N.intersection(mask).difference(scr), RUB, gb, gh, True); skin(m, 'shell', nose, N.difference(mask).difference(L).difference(sbox(-1, .1, 1, .60)), RED, gb, gh, True, wr); skin(m, 'shell', nose, N.intersection(sbox(-1, .1, 1, .60)), DARK, gb, gh, True, wr); deep = lambda d: lambda b, h: nose(b, h) - np.array([0, d, 0])
     for q in lamps: skin(m, 'shell', deep(.045), q, lin('#0c0d0f'), gb, (), True); ring(m, 'shell', deep, q, .045, lin('#17191c'), True)      # the lamps sit in a hollow
