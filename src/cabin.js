@@ -149,7 +149,9 @@ const Cabin = {}; window.Cabin = Cabin;
       float bend = min(length(fwidth(g)) / max(length(fwidth(vP)), 1e-5), 900.0);
       if (id == 0 || id == 1 || id == 3 || id == 9 || id == 21) {
         float cloud = texture(cb_detail, vec3(vU * 0.21, 2.0)).a - 0.5, plastic = id == 3 ? 1.0 : 0.0, edge = smoothstep(90.0, 420.0, bend) * (0.35 + 0.65 * plastic);
-        al *= 1.0 + cloud * 0.08; rough += cloud * 0.24 - edge * 0.12 - vWorn * (0.13 + 0.20 * cloud);
+        // dust on what lies flat, most of it under the windscreen, where no cloth gets
+        float dust = smoothstep(0.35, 0.95, g.y) * smoothstep(0.66, 0.84, vP.y) * mix(0.35, 1.0, smoothstep(-0.50, -0.80, vP.z)) * (0.5 + cloud);
+        al *= 1.0 + cloud * 0.08; al += vec3(0.0052, 0.0050, 0.0045) * dust; rough += dust * 0.10 + cloud * 0.24 - edge * 0.12 - vWorn * (0.13 + 0.20 * cloud);
         n = normalize(mix(n, g, vWorn * 0.45)); k.x *= 1.0 + 0.25 * edge;
         rough = clamp(rough, 0.24, 0.95);
       }
@@ -157,15 +159,11 @@ const Cabin = {}; window.Cabin = Cabin;
       vec3 amb = cb_a0 * lm.r + cb_a1 * lm.g + cb_a2 * lm.b, dir = normalize(lm.r * vec3(0.0, 0.5, -1.0) + lm.g * vec3(-1.0, 0.5, 0.0) + lm.b * vec3(1.0, 0.5, 0.0) + g * (open * 0.4 + 1e-4)); amb *= (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(n, dir))) / (0.22 + 0.78 * max(0.0, 0.35 + 0.65 * dot(g, dir)));
       if (vP.y < 0.62) { vec3 l = vec3(-0.40, 0.56, -0.60) - vP; float d = dot(l, l); amb += vec3(0.040, 0.037, 0.032) * max(0.0, dot(n, l) + 0.10) / (0.02 + d * (0.35 + 3.0 * d)) * smoothstep(0.62, 0.48, vP.y) * smoothstep(-0.05, -0.34, vP.z) * smoothstep(0.38, 0.26, abs(vP.x + 0.40)); } // a soft lamp under the dashboard lights the feet
       amb *= mix(0.50, 1.25, smoothstep(0.03, 0.60, open)); // what the windows do not reach stays dark in a photo
-      if (g.y > 0.45 && vP.y > 0.69 && (id == 0 || id == 3 || id == 8 || id == 9 || id == 4)) { // dust on what lies flat, most of it under the windscreen, where no cloth gets
-        float d = texture(cb_detail, vec3(vP.xz * 7.0, 1.0)).a, lies = smoothstep(0.35, 0.95, g.y) * mix(0.35, 1.0, smoothstep(-0.50, -0.80, vP.z)) * smoothstep(0.66, 0.84, vP.y);
-        al += vec3(0.30, 0.285, 0.26) * lies * d * d * 0.075; rough = mix(rough, 0.9, lies * d * 0.35);
-      }
       if (sp == 4) { a = smoothstep(0.30, 0.70, texture(cb_signs, vU).r); em = al * 0.10; }
       if (id == 23) al *= mix(1.0, 0.55, smoothstep(0.00035, 0.0009, length(dx))); // a stitch only a few points wide would twinkle: it sinks into the hide
       if (sp == 5) { em = al * cb_glow * 0.30; /* a thread of light hardly shows by day */ al = vec3(0.25); }
       if (sp == 6) { float s = abs(fract(vU.x) - 0.5) * 2.0, w = fwidth(vU.x) * 2.0; al *= mix(0.35, 2.4, smoothstep(0.45 - w, 0.45 + w, s)); }
-      vec3 h0 = vP - cb_hand[0].xyz, h1 = vP - cb_hand[1].xyz; amb *= (1.0 - cb_hand[0].w * exp(-dot(h0, h0) * 420.0)) * (1.0 - cb_hand[1].w * exp(-dot(h1, h1) * 420.0)); // a hand darkens what it lies on
+      vec3 h0 = vP - cb_hand[0].xyz, h1 = vP - cb_hand[1].xyz; float d0 = dot(h0, h0), d1 = dot(h1, h1); if (min(d0, d1) < 0.012) amb *= (1.0 - cb_hand[0].w * exp(-d0 * 420.0)) * (1.0 - cb_hand[1].w * exp(-d1 * 420.0)); // a hand darkens what it lies on
       float nl = dot(n, cb_sun), nv = clamp(dot(n, V), 1e-3, 1.0), sh = 0.0; vec3 sun = cb_sunC * vOut;
       float ng = dot(g, cb_sun); if (ng > 0.02 && cb_shade > 0.0 && vOut > 0.01) sh = sp == 3 ? cbShadow(vP + g * 0.004 + cb_sun * 0.004, 0.0015) : cbShadow(vP + g * 0.0035, 0.0012) * smoothstep(0.02, 0.36, ng); /* where the sun only brushes along a panel the edge of a shadow came out as teeth: there it fades */ // light creeps round skin, so its edge is soft
       vec3 dif = al * (1.0 - metal) * cave, c;
@@ -180,7 +178,8 @@ const Cabin = {}; window.Cabin = Cabin;
       if (k.x > 0.35) { // cloth, lining, carpet and dark gaps mirror nothing worth reckoning, and they fill a third of the picture
       vec3 F0 = mix(vec3(0.04) * k.x, al, metal), r = reflect(-V, normalize(mix(n, g, 0.65 * smoothstep(0.3, 0.6, rough)))); /* dull things mirror the street with their shape, not with every grain: that sparkled */ vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; vec3 F = F0 * ab.x + ab.y * k.x;
       float see = cbWindow(vP, r, 0.02 + rough * rough * 0.9), occ = clamp(open * (3.0 + 9.0 * (1.0 - rough)), 0.0, 1.0);
-      vec3 env = cbStreet(r, 0.12 + rough); env = mix(vec3(dot(env, vec3(0.2126, 0.7152, 0.0722))), env, 0.62) * see * occ + (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
+      vec3 env = vec3(0.0); if (see * occ > 0.004) { env = cbStreet(r, 0.12 + rough); env = mix(vec3(dot(env, vec3(0.2126, 0.7152, 0.0722))), env, 0.62) * see * occ; }
+      env += (cb_a0 + cb_a1 + cb_a2) * 0.018 * (0.6 + 0.4 * r.y) * (0.3 + occ); c += env * F * cave;
       if (sh > 0.0 && nl > 0.0) { vec3 h = normalize(V + cb_sun); float nh = max(dot(n, h), 0.0), A = max(rough * rough, 0.012), d = nh * nh * (A * A - 1.0) + 1.0, D = A * A / (d * d), G = 0.25 / mix(nv * nl, 1.0, A * 0.6 + 0.05); c += min(D * G, 60.0) * nl * F * sun * sh * 0.32 * cave; }
       }
       if (sp == 7) { vec3 w = reflect(normalize(vP - cb_eye), g); w.xy = w.xy * vec2(2.4, 2.0) + vec2(0.0, 0.135); w.z = 1.0; c = texture(cb_back, w.xy * vec2(${(.5 / Look.BACK.x).toFixed(4)}, ${(.5 / Look.BACK.y).toFixed(4)}) + 0.5).rgb; c = c * c * 8.0; c *= vec3(0.66, 0.70, 0.72) / (1.0 + 0.35 * max(c.g - 0.6, 0.0)); w /= length(w); if (cb_smoke.w > 0.0) { vec2 u = vec2(w.x * 7.0, w.y * 11.0 - cb_smoke.y), v = u * 2.3 + 7.0; float n = 0.65 * cbNoise(u) + 0.35 * cbNoise(v), sk = 1.0 - exp(-cb_smoke.w * (0.35 + 1.5 * n) * smoothstep(0.09, -0.05, w.y + (0.5 - n) * 0.20) * exp(-pow((w.x - cb_smoke.z) * 1.6, 2.0))); /* the smoke behind the car, as lumps with a torn upper edge */ c = mix(c, cb_smoke.x * (0.50 + 0.85 * n) * vec3(0.97, 0.985, 1.0), sk); } c /= cb_gain; } // Look.behind: a little wider than a flat mirror would show it
@@ -226,10 +225,10 @@ const Cabin = {}; window.Cabin = Cabin;
         // the shade band: a hand's breadth along the top edge and nearly grey. A wider one turned the trees and half the sky teal
         float band = smoothstep(1.165, 1.200, vP.y) * (1.0 - smoothstep(0.022, 0.085, d));
         c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
-        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
+        vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float e = 1.0 - min(1.0, abs(dot(v, n))), F = 0.05 + 0.95 * e * e * e * e * e, in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
         c += in_ * F * 1.8 * vec3(0.036, 0.037, 0.039) * (cb_a0 * 0.55 * smoothstep(-0.55, -0.92, vP.z) + cb_sunC * vOut * cb_sun.y * mix(0.25, 1.0, smoothstep(0.0, 0.7, -cb_sun.z))); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
         // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
-        float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0)) - 0.005;
+        float to = max(dot(v, cb_sun), 0.0), glare = to * to; glare *= glare; glare *= glare; glare = vOut * (0.5 * glare * glare - 0.05); // the sixteenth power; nothing is reckoned farther than 30 degrees from the sun
         if (glare > 0.0) {
           vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
           float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0), 2.5).a, /* blurred: single grains twinkled in the sky like snow */ swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
@@ -313,11 +312,20 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // Changing gear: when the next one is near, the right hand goes from the rim to the selector on the console, pushes it as the gear goes in, stays while more are to come and returns.
   // In a bend and in a slide both hands stay on the wheel, and a finger pulls the paddle instead.
-  const STICK = { k: 0, on: 0, push: 0, dir: 1, was: null, cog: 1, pop: 0, pull: [0, 0] }, qC = new pc.Quat(), qD = new pc.Quat(), NEAR = new Float32Array(8);
+  const STICK = { k: 0, v: 0, way: 0, glance: 0, vg: 0, on: 0, push: 0, dir: 1, was: null, cog: 1, pop: 0, pull: [0, 0] }, qC = new pc.Quat(), qD = new pc.Quat(), NEAR = new Float32Array(8);
   function stick(dt, car) {
     const S = STICK, calm = Math.abs(swing) < .42 && !(car.play > .15) && HANDS[1].t >= 1 && car.speed > .5; if (S.was === null) { S.was = car.shift; S.cog = car.cog; }
     if (car.shift !== S.was) { S.dir = car.cog > S.cog ? 1 : -1; S.was = car.shift; S.cog = car.cog; S.pop = .45; if (calm) { S.on = Math.max(S.on, .95); S.push = S.k > .5 ? 1 : 1.35; } else S.pull[S.dir > 0 ? 1 : 0] = 1; } else if (car.soon && calm) S.on = Math.max(S.on, .5);
-    if (!calm) S.on = 0; S.on -= dt; const go = S.on > 0 ? 1 : 0; S.k = clamp(S.k + (go ? dt / .34 : -dt / .40), 0, 1); S.push = Math.max(0, S.push - dt / .26); S.pop = Math.max(0, S.pop - dt); for (const i of [0, 1]) S.pull[i] = Math.max(0, S.pull[i] - dt / .30);
+    if (!calm) S.on = 0;
+    S.on -= dt;
+    // On its way the hand does not change its mind, unless the wheel needs it; and it gathers and loses speed like a hand
+    if (S.k <= 0 || S.k >= 1 || !calm) S.way = S.on > 0 ? 1 : 0;
+    S.v += ((S.way ? 1 / .34 : -1 / .40) - S.v) * Math.min(1, dt * 16);
+    S.k = clamp(S.k + S.v * dt, 0, 1);
+    if (S.k <= 0 && S.v < 0 || S.k >= 1 && S.v > 0) S.v = 0;
+    // The eyes stay on the road. The head only gives by less than a degree, once, however often the gears change
+    const n = Math.ceil(dt * 120 - .01); for (let i = 0; i < n; i++) { S.vg += (((S.way ? 1 : 0) - S.glance) * 12 - 7 * S.vg) * dt / n; S.glance += S.vg * dt / n; }
+    S.push = Math.max(0, S.push - dt / .26); S.pop = Math.max(0, S.pop - dt); for (const i of [0, 1]) S.pull[i] = Math.max(0, S.pull[i] - dt / .30);
   }
   // The joints: the file holds the hand closed on the rim, and for its other poses (open, a finger at the paddle, over the selector) how each finger bone turns against the one before it.
   // Fingers do not move as one: the forefinger lands first, the little finger last. k: way to the selector, open: hand let go of the rim, pull: at the paddle
@@ -422,7 +430,7 @@ const Cabin = {}; window.Cabin = Cabin;
         const lead = clamp(sp * Math.tan(car.steer) / 2.45, -1.6, 1.6), w = car.o[1] + (lead - car.o[1]) * .7 * (1 - Math.min(1, car.play * 2)), goal = clamp((w * .39 - car.angle / 57.3) * clamp((sp - 1) / 3, 0, 1), -.42, .42), n = Math.ceil(dt * 120 - .01), q = dt / n; for (let i = 0; i < n; i++) { hd.vyaw = clamp(hd.vyaw + ((goal - hd.yaw) * 36 - 12 * hd.vyaw) * q, -.6, .6); hd.yaw += hd.vyaw * q; } } }
     // in a knock the head goes on against the belt: centimetres and a few degrees, then back past the middle once. It swings about the hips, so forwards it also sinks a little
     if (dt > 0) { if (still) belt.clear(car); else belt.step(dt, car); } const go = clamp(belt.ahead, -.06, .165), si = clamp(belt.right, -.09, .09);
-    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt, yaw: hd.yaw - ss(0, 1, STICK.k) * (port ? .075 : .035), pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
+    const at = still ? 0 : 1; eye[0] = EYE[0] + neck.x * at + si; eye[1] = EYE[1] + neck.y * at - Math.abs(go) * .22 - Math.abs(si) * .12; eye[2] = EYE[2] + neck.z * at - go; Cabin.V = { p: eye, roll: neck.roll - belt.tilt, yaw: hd.yaw - STICK.glance * .013, pitch: (port ? -.125 : -.07) + neck.pitch + belt.nod + belt.fine + (still ? 0 : (car.tremor || 0) * .6), fov: port ? 78 : clamp(62 - (wide - 1.6) * 9, 50, 64) }; return Cabin.V;
   };
 
   // ---------- the two screens
