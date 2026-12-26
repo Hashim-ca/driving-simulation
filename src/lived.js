@@ -177,11 +177,10 @@ const MARKS = () => {
       g.save(); g.translate(x, y); g.rotate(rr(0, TAU));
       if (k < .46) { const l = rr(3, 4.2); g.fillStyle = ink(.05); g.fillRect(-l, -1.1, l * 1.3, 2.4); g.fillStyle = ink(.62); g.fillRect(l * .3, -1.1, l * .7, 2.4); } // the end of a cigarette
       else if (k < .60) { blob(0, 0, 2.5, ink(.5)); blob(-.4, -.4, 1.5, ink(.1)); } // bottle top
-      else if (k < .78) { // paper, folded
-        const a = rr(5, 11), b = a * rr(.4, .8); g.fillStyle = ink(rr(0, .3)); g.beginPath();
-        for (let q = 0; q < 7; q++) { const e = q / 7 * TAU; g.lineTo(cos(e) * a * rr(.7, 1.1), sin(e) * b * rr(.7, 1.1)); }
-        g.fill(); line([[-a * .6, 0], [a * .5, b * .3]], .8, ink(.6));
-      } else if (k < .90) { const a = rr(8, 14); g.fillStyle = ink(.85); g.fillRect(-a, -3, a * 2, 6); g.fillStyle = ink(.2); g.fillRect(-a * .7, -1, a * 1.1, 2); } // a wrapper
+      else if (k < .90) { // paper or a wrapper, crushed: a ragged piece whose folds are lit differently. No outline: nobody has drawn it
+        const film = k > .78, a = film ? rr(4, 8) : rr(3, 8), b = a * rr(.45, .9), n = 9, P = Array.from({ length: n }, (_, q) => { const e = q / n * TAU, d = rr(.55, 1.12); return [cos(e) * a * d, sin(e) * b * d]; }), mid = [rr(-.3, .3) * a, rr(-.3, .3) * b], base = film ? rr(.35, .7) : rr(0, .22);
+        for (let q = 0; q < n; q++) { g.fillStyle = ink(min(1, base + rr(0, .34))); g.beginPath(); for (const p of [mid, P[q], P[(q + 1) % n]]) g.lineTo(p[0], p[1]); g.fill(); }
+      }
       else blob(0, 0, rr(1.5, 3.4), ink(rr(.6, 1)), rr(.5, 1));
       g.restore();
     }
@@ -228,13 +227,19 @@ const MARKS = () => {
         g.restore();
       }
     },
-    grease(w, h) { // years of buckets and mats before a kitchen door: at the top, where the door is, nearly black
-      for (let i = 0; i < 26; i++) { const v = rnd() ** 1.6; soft(w / 2 + rr(-.32, .32) * w * (1 - v * .3), 58 + v * h * .5, rr(18, 56), rr(0, .4), rr(.12, .34) * (1 - v * .6)); }
-      for (let i = 0; i < 70; i++) { const v = rnd() ** 1.3; patch(w / 2 + rr(-.44, .44) * w, 10 + v * h * .86, rr(1.2, 7) * (1.2 - v), rr(.2, 1), rr(.25, .6), .5); }
+    grease(w, h) { // years of buckets and mats: darkest at the top, by the wall; from there ragged tongues run the way the ground falls, each with a darker rim where it dried
+      for (let i = 0; i < 16; i++) patch(w / 2 + rr(-.30, .30) * w, 34 + 46 * rnd() ** 1.5, rr(16, 44), rr(0, .35), rr(.10, .20), .75, rr(.5, .9));
+      for (let i = 0; i < 6; i++) {
+        let x = w * rr(.22, .78), y = rr(30, 60); const l = h * rr(.35, .85), P = []; let k = rr(3, 11); const wide = [];
+        for (let d = 0; d < l && y < h - 16; d += 7) { x += rr(-3.6, 3.6); y += 7; k = max(1.2, k + rr(-1.5, 1.2) - .04 * d / 7); P.push([x, y]); wide.push(k); }
+        for (let e = 0; e + 1 < P.length; e++) { line([P[e], P[e + 1]], wide[e] * 2 + 2.2, ink(.15, .16)); line([P[e], P[e + 1]], wide[e] * 1.5, ink(.35, .14)); }
+        if (P.length) patch(...P[P.length - 1], k * 1.8, .1, .25, .8, .8);
+      }
+      for (let i = 0; i < 34; i++) { const v = rnd() ** 1.5; patch(w / 2 + rr(-.42, .42) * w, 12 + v * h * .8, rr(.8, 4) * (1.2 - v), rr(.2, 1), rr(.2, .5), 1.1, rr(.4, 1)); }
     },
     splash() { // a coffee that fell, seen a week later: a rim, runs, drops
       const x = 104, y = 112, L = [], n = 40;
-      patch(x, y, 46, .1, .30, .5);
+      patch(x, y, 44, .1, .24, .7, .9); patch(x + 9, y - 6, 30, .1, .12, .9, .8);
       for (let i = 0; i <= n; i++) { const t = i / n * TAU; L.push([x + cos(t) * 45 * (1 + .16 * sin(t * 3 + 1) + .07 * sin(t * 7)), y + sin(t) * 43 * (1 + .14 * sin(t * 2))]); }
       line(L, 3, ink(.7, .45));
       for (let i = 0; i < 9; i++) { const t = rr(-.4, 1.5); line(curve([40, rr(60, 80), rr(90, 130)].map((d, k) => [x + cos(t + k * .05) * d, y + sin(t + k * .05) * d])), rr(2, 6), ink(.4, .32)); }
@@ -242,10 +247,10 @@ const MARKS = () => {
     },
     leaves(w, h) { for (let i = 0; i < 64; i++) leaf(rr(14, w - 14), rr(14, h - 14), rr(5, 9.5), rr(0, TAU), rnd()); },
     leaves2(w, h) { for (let i = 0; i < 150; i++) { const d = rnd() ** .8 * 112, t = rr(0, TAU); leaf(w / 2 + cos(t) * d, h / 2 + sin(t) * d, rr(4.5, 9), rr(0, TAU), rnd()); } },
-    litter(w, h) { scraps(34, () => [rr(16, w - 16), rr(16, h - 16)]); },
+    litter(w, h) { scraps(15, () => [rr(16, w - 16), rr(16, h - 16)]); },
     litter2(w, h) {
-      scraps(58, () => { const d = 104 * rnd() ** 1.4, t = rr(0, TAU); return [w / 2 + cos(t) * d, h / 2 + sin(t) * d]; });
-      for (let i = 0; i < 90; i++) blob(rr(20, w - 20), rr(20, h - 20), rr(.5, 1.6), ink(rr(.5, 1), .8));
+      scraps(19, () => { const d = 108 * rnd() ** .8, t = rr(0, TAU); return [w / 2 + cos(t) * d, h / 2 + sin(t) * d]; });
+      for (let i = 0; i < 120; i++) blob(rr(20, w - 20), rr(20, h - 20), rr(.4, 1.2), ink(rr(.5, 1), rr(.3, .8)), rr(.4, 1), rr(0, 3));
     },
     roots(w, h) { // the slabs round an old tree: lifted, split from the trunk outwards
       for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + rr(-.3, .3); fissure(w / 2 + cos(t) * 26, h / 2 + sin(t) * 26, t, rr(50, 92), rr(2, 4.2), 2); soft(w / 2 + cos(t) * 60, h / 2 + sin(t) * 60, 44, .4, .16); }
@@ -558,7 +563,7 @@ MARKS();
       if (what === 'wait') { turned(x, z, 1.4, r() < .5 ? 'litter2' : 'litter', PAPER, rr(.7, 1), CRISP); lay(x, z, ...n, 1.1, 1.1, 'splash', COFFEE, rr(.5, .9)); continue; }
       if (what === 'fuel') { for (const a of [-1.5, 1.5]) turned(...at(a, rr(-.6, .6)), rr(1.6, 2.2), 'grease', OIL, rr(.6, .95), { yard: true }); lay(...at(1.5), nz, -nx, 4.6, 2.0, 'tyres', DIRT, .8, { yard: true }); continue; }
       const wet = /kitchen|bakery|bulk|carts/.test(what); lay(...at(1.0), ...n, min(w, 2.6), 1.8, 'grease', OIL, wet ? rr(.6, .95) : rr(.25, .5)); if (wet) for (let i = 0; i < 2; i++) lay(...at(1.15, rr(-.4, .4) * w), ...n, .7, 2.0, 'foot', OIL, rr(.5, .9));
-      turned(...at(rr(.9, 1.4), rr(-.5, .5) * w), 1.5, 'litter2', PAPER, rr(.7, 1), CRISP);
+      if (r() < .5) turned(...at(rr(.6, 1.6), rr(-.6, .6) * w), rr(1.3, 1.8), r() < .5 ? 'litter2' : 'litter', PAPER, rr(.7, 1), { crisp: true, flip: r() < .5 });
     }
     yield;
     // children on South Park
