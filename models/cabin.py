@@ -395,7 +395,7 @@ Zp = np.r_[np.linspace(-.805, -.445, 14), -.4335, -.4255, np.linspace(-.405, .02
 for z in Zp:
     zc = min(z, .0292); x = ws_x(zc); A = S.top(x + .0045, zc)[0]; open_ = zc >= -.43; y1 = sw_top(max(zc, -.424)) - .003 if open_ else .858; h = S.out(0, y1, zc, -1); B = h[0] if h is not None else v3(-.752, y1, zc); B = B if B[0] > -.80 else v3(-.77, y1, zc)
     q, n, a, b = across(zc, A, B, (0, .0006, .0022, .0050, .0090, .0140), (0, .0010, .0030, .0070, .0120), 7); d = np.minimum(round_(a, .013, .003, lap(z)), round_(b, .011, .004, lap(z)) if open_ else 9.); PP.append(q); PN.append(n); PO.append(d); PA.append(a)
-PP, PN, PO = np.array(PP), np.array(PN), np.array(PO); PN = unit(sm(PN, 1.2)); PO[-2] = np.minimum(PO[-2], .0270); PO[-1] = np.minimum(PO[-1], .0150); PO[-3:] = np.minimum(PO[-3:], np.array([round_(a, .020, .003, .0237) + k * .003 for a, k in zip(PA[-3:], (2, 1, 0))]) + 9 * (np.array(PA[-3:]) > .020)); # its end does not stand out over the glass like a horn
+PP, PN, PO = np.array(PP), np.array(PN), np.array(PO); PN = unit(sm(PN, 1.2)); PO[-2] = np.minimum(PO[-2], .0270); PO[-1] = np.minimum(PO[-1], .0150); PO[-3:] = np.minimum(PO[-3:], np.array([round_(a, .020, .003, .0237) + k * .003 for a, k in zip(PA[-3:], (1, -.35, -.9))]) + 9 * (np.array(PA[-3:]) > .020)); # its end does not stand out over the glass like a horn
 PIL = PP - PN * PO[..., None]; PIL[:-3] = sm(PIL[:-3], .7); PIL[-3:, :4] = PIL[-3:, 4:5]
 for s in (-1, 1): grid('static', PIL * [-s, 1, 1], 'knit', SUEDE, out=lambda P: v3(-s, .1, .15) + 0 * P, w=.75)
 # The roof lining: one woven sheet, stretched from the head of the windscreen to behind the driver and from door to door. It rolls in at the glass and at the doors; its front corners lie under the pillars' panels
@@ -414,7 +414,7 @@ def lining(z_corner=-.030, z_end=.64):
     rim = lambda z: angle(S.out(0, sw_top(z) - .003, z, -1)[0] * [-1, 1, 1]); side_z = np.r_[np.full(8, z_corner), np.linspace(z_corner, z_end, 40)[1:]]
     side_a = np.r_[np.linspace(ha[-1], rim(z_corner), 8), [rim(z) for z in np.linspace(z_corner, z_end, 40)[1:]]]; side_a[8:] = gaussian_filter1d(side_a[8:], 1.5, mode='nearest')
     pts = [on_shell(a, z)[0] for a, z in zip(side_a, side_z)]; sv = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]; sv /= sv[-1]
-    near_ = np.array([0, .0010, .0030, .0070, .0120, .0190]); v_ = np.r_[near_ / .60, np.linspace(.019 / .60, 1, 17)[1:]]; u_ = np.r_[1 - near_ / .62, np.linspace(1 - .019 / .62, 0, 13)[1:]]; u_ = np.r_[-u_, u_[::-1][1:]]
+    near_ = np.array([0, .0010, .0030, .0070, .0120, .0190]); v_ = np.r_[near_ / .60, np.linspace(.019 / .60, 1, 17)[1:]]; u_ = np.r_[1 - near_ / .62, np.linspace(1 - .019 / .62, 0, 25)[1:]]; u_ = np.r_[-u_, u_[::-1][1:]]
     P, N = [], []
     for v in v_:
         az, zz, row, rn = np.interp(v, sv, side_a), np.interp(v, sv, side_z), [], []
@@ -443,7 +443,8 @@ for s in (-1, 1):
     Q = (SP - n_ * .0120 + o_ * .0030)[kp] * [-s, 1, 1]; tube('static', Q, .0068, 'rubber', RUBBER * .55, 10, w=.8); Q = (SP - n_ * .0150 - o_ * .0045)[kp] * [-s, 1, 1]; tube('static', Q, .0028, 'rubber', RUBBER * .55, 6, w=.5)
 # the glass of the door mirrors, over the plain one of the body (which keeps it for all other views). Slightly bulged; the game puts the picture of what lies behind in
 for s in (-1, 1):
-    c = v3(s * .9373, .9429, -.4205); O = resamp(fil([(.0520, -.0236), (.0508, .0236), (-.0325, .0236), (-.0520, .0070), (-.0480, -.0236)], [.010, .010, .016, .016, .010], 6, True), 40, True) * [s * 1.045, 1.05]; R_ = np.array([(0, 0)] + [(k * a, k * b) for k in (.5, 1.) for a, b in O]); n = len(O); F = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]; F += [f for i in range(n) for f in ((1 + i, 1 + n + i, 1 + n + (i + 1) % n), (1 + i, 1 + n + (i + 1) % n, 1 + (i + 1) % n))]; F = np.array(F); F = F if s > 0 else F[:, ::-1]
+    c = v3(s * .9373, .9429, -.4205); O = resamp([(-.0512, .0092), (-.0534, -.0091), (-.0533, -.0159), (-.0508, -.0209), (-.0462, -.0237), (-.0394, -.0246), (.0347, -.0232), (.0418, -.0221), (.0471, -.0189), (.0505, -.0139), (.0521, -.0070), (.0533, .0062), (.0529, .0132), (.0504, .0183), (.0456, .0213), (.0387, .0226), (-.0332, .0246), (-.0404, .0239), (-.0458, .0210), (-.0494, .0161)], 40, True) * [s * 1.02, 1.03];          # the outline of the body's own glass, a hair larger
+    R_ = np.array([(0, 0)] + [(k * a, k * b) for k in (.5, 1.) for a, b in O]); n = len(O); F = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]; F += [f for i in range(n) for f in ((1 + i, 1 + n + i, 1 + n + (i + 1) % n), (1 + i, 1 + n + (i + 1) % n, 1 + (i + 1) % n))]; F = np.array(F); F = F if s > 0 else F[:, ::-1]
     P = c + np.c_[R_, np.zeros(len(R_))]; N0 = unit(unit(EYE - c) + unit(v3(s * .145, .012, 1))); N = unit(N0 + np.c_[R_[:, 0] * .42, R_[:, 1] * .42, np.zeros(len(R_))]); C.add('static', P, F, N, R_, R_, (1, 1, 1), 'mirror2', .2)['keep'] = True
 Zr = np.concatenate([np.arange(-.93, .30, .031), np.arange(.33, 1.4, .09)]); A = np.linspace(deg(4), deg(176), 47)
 def skin(z, a):

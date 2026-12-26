@@ -155,9 +155,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
     g.putImageData(im, 0, 0); City.free(D);
-    const S = (n, o) => spray(g, CELL[n], o), tan = [[118, 88, 54], [100, 74, 47], [130, 101, 62], [86, 64, 45]];
+    const S = (n, o) => spray(g, CELL[n], o), tan = [[108, 85, 59], [92, 73, 52], [118, 95, 64], [80, 63, 48]];
     S('twPlane', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 7, len: 212, min: 1.7, balls: 7 });
-    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [106, 94, 52]], L: 22, w: 1, per: 6, clump: .42, droop: 1 });
+    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [98, 90, 54]], L: 18, w: 1, per: 7, clump: .46, droop: 1 });
     S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
     yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
@@ -177,8 +177,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     yield; T('lfOlive', { twig: [92, 82, 66], tw: 3, n: 14, L: 24, w: .23, open: [.30, 1.0], span: .95, step: 4.2, fork: 1.3, bare: .16, droop: .35, shine: .1, arm: 118, cols: [[82, 90, 52], [96, 102, 62], [69, 77, 43], [116, 120, 83]], young: [116, 120, 82] });
     yield; T('lfMetro', { ...MET, tw: 4, n: 14, L: 13, arm: 118, step: 3.3 }); yield; T('sfMetro', { ...MET, tw: 5, n: 10, L: 19, step: 4.6, arm: 108 });
     yield; S('lfGinkgo', { twig: [128, 116, 96], tw: 5, dep: 1, kids: 8, len: 215, min: 2.2, kind: 'fan', L: 24, w: 1, per: 5, keep: .1, cols: [[186, 158, 70], [170, 140, 62]] });
-    yield; S('lfGum', { twig: [98, 84, 70], tw: 4, dep: 2, kids: 5, kind: 'star', w: 1, L: 25, per: 6, clump: .7, droop: .8, cols: [[104, 48, 38], [118, 66, 42], [88, 40, 36], [124, 90, 50], [98, 58, 42], [94, 90, 50]] });
-    yield; S('lfPear', { twig: [92, 78, 66], tw: 4, dep: 2, kids: 6, kind: 'oval', w: .56, L: 20, per: 8, clump: .72, droop: .5, cols: [[106, 46, 36], [122, 64, 40], [90, 40, 36], [126, 90, 48], [92, 86, 46], [76, 80, 42]] });
+    yield; S('lfGum', { twig: [98, 84, 70], tw: 4, dep: 2, kids: 5, kind: 'star', w: 1, L: 25, per: 6, clump: .7, droop: .8, cols: [[94, 52, 42], [106, 67, 47], [80, 44, 39], [114, 88, 55], [90, 60, 46], [90, 87, 53]] });
+    yield; S('lfPear', { twig: [92, 78, 66], tw: 4, dep: 2, kids: 6, kind: 'oval', w: .56, L: 20, per: 8, clump: .72, droop: .5, cols: [[95, 50, 41], [109, 65, 46], [81, 44, 40], [115, 87, 53], [88, 84, 50], [74, 79, 45]] });
     { // date palm frond, base at the left, two cells long
       const [X, Y] = cellXY(CELL.frond), N = 74, cols = [[68, 80, 48], [80, 91, 56], [57, 68, 43], [92, 97, 62]]; seed(77);
       for (const back of [1, 0]) for (let i = 0; i < N; i++) for (const s of [-1, 1]) {
@@ -223,7 +223,19 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     return c;
   }
   // canvas -> texture, with mip levels that keep each cell's coverage so thin twigs and blades do not vanish with distance
-  function cutout(c, x0, cs, name) {
+  // One cell of a smaller level of a dense spray. Single holes would blink with the bright sky behind them, single points would float before the rim: a hole in the thick of it closes, a
+  // point that stands alone goes. And its lights and darks, which each halving evens out, are drawn apart again, so that from afar it still looks like leaves and not like cut paper
+  const knit = (px, w, X, Y, s) => {
+    const a = new Float32Array(s * s), mean = [0, 0, 0]; let full = 0;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const k = ((Y + y) * w + X + x) * 4, t = a[y * s + x] = px[k + 3] / 255; full += t; for (let q = 0; q < 3; q++) mean[q] += px[k + q] * t; }
+    if (!full) return; for (let q = 0; q < 3; q++) mean[q] /= full;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      let sum = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if ((i || j) && x + i >= 0 && x + i < s && y + j >= 0 && y + j < s) sum += a[(y + j) * s + x + i];
+      const k = ((Y + y) * w + X + x) * 4, t = a[y * s + x], near = sum / 8; px[k + 3] = 255 * clamp(mix(t, max(t, .95), smooth(.52, .75, near)) * smooth(.04, .22, near + t * .12), 0, 1);
+      for (let q = 0; q < 3; q++) px[k + q] = clamp(mean[q] + (px[k + q] - mean[q]) * 1.4, 0, 255);
+    }
+  };
+  function cutout(c, x0, cs, name, dense) { // dense: the cells that knit() is for
     const W = c.width, HH = c.height, src = c.px || new Uint8Array(c.getContext('2d').getImageData(0, 0, W, HH).data.buffer), nx = (W - x0) / cs, ny = HH / cs, cov = new Float32Array(nx * ny); c.width = c.height = 0;
     for (let q = 0; q < nx * ny; q++) { const X = x0 + (q % nx) * cs, Y = (q / nx | 0) * cs; let n = 0, r = 0, g = 0, b = 0; for (let y = Y; y < Y + cs; y++) for (let k = (y * W + X) * 4, e = k + cs * 4; k < e; k += 4) if (src[k + 3] > 127) { n++; r += src[k]; g += src[k + 1]; b += src[k + 2]; } cov[q] = n / (cs * cs); if (!n) continue; r = r / n; g = g / n; b = b / n; for (let y = Y; y < Y + cs; y++) for (let k = (y * W + X) * 4, e = k + cs * 4; k < e; k += 4) { const a = src[k + 3]; if (a < 250) { const t = a / 255; src[k] = src[k] * t + r * (1 - t); src[k + 1] = src[k + 1] * t + g * (1 - t); src[k + 2] = src[k + 2] * t + b * (1 - t); } } }
     const levels = [src]; let p = src, w = W, h = HH, l = 0;
@@ -231,6 +243,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const w1 = max(1, w >> 1), h1 = max(1, h >> 1), o = new Uint8Array(w1 * h1 * 4), sx = w > 1 ? 4 : 0, sy = h > 1 ? w * 4 : 0; l++;
       for (let y = 0; y < h1; y++) for (let x = 0; x < w1; x++) { const i = (y * 2 * w + x * 2) * 4, k = (y * w1 + x) * 4; for (let q = 0; q < 4; q++) o[k + q] = (p[i + q] + p[i + sx + q] + p[i + sy + q] + p[i + sx + sy + q] + 2) >> 2; }
       const s = cs >> l, out = s >= 2 ? o.slice() : o; if (s >= 2) for (let q = 0; q < nx * ny; q++) { if (!cov[q] || cov[q] > .995) continue; const X = (x0 >> l) + (q % nx) * s, Y = (q / nx | 0) * s, hi = new Uint32Array(256); for (let y = Y; y < Y + s; y++) for (let x = X; x < X + s; x++) hi[o[(y * w1 + x) * 4 + 3]]++; let want = cov[q] * s * s, t = 255; for (; t > 28; t--) if ((want -= hi[t]) <= 0) break; const m = min(cov[q] > .22 ? 1.15 : 4, 128 / t); /* bare twigs are kept whole; dense sprays may fray, or whole branches turn into one lobed leaf from afar */ if (m > 1) for (let y = Y; y < Y + s; y++) for (let x = X; x < X + s; x++) { const k = (y * w1 + x) * 4 + 3; out[k] = min(255, o[k] * m); } }
+      if (l > 1 && s >= 8) for (let q = 0; q < nx * ny; q++) if (cov[q] > .2 && dense(q)) knit(out, w1, (x0 >> l) + (q % nx) * s, (q / nx | 0) * s, s);
       levels.push(out); p = o; w = w1; h = h1;
     }
     return Tex.sent(new pc.Texture(City.app.graphicsDevice, { name, width: W, height: HH, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels }));;
@@ -342,7 +355,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     // the middle of each bough: two broad dark sprays, through which hardly any sky comes. First in the list, so that the simple trees have them too
     if (s.core) for (const c of N.lobes) for (let i = 0; i < 2; i++) {
       const a = R() * 3.14 + i * 1.57, d = norm([cos(a) * .6 + c.ax[0], .5 + R() * .5, sin(a) * .6 + c.ax[2]]), L = c.r * 1.75, b = [c.x, c.y, c.z].map((v, q) => v - d[q] * L * .34);
-      place(b, d, L, s.cells[i % s.cells.length], 1, 0); const q = cards[cards.length - 1]; q.k = q.k.map(v => v * .55); q.dark = true;
+      place(b, d, L, s.cells[i % s.cells.length], 1, 0); const q = cards[cards.length - 1]; q.k = q.k.map(v => v * .72); q.dark = true;
     }
     for (let i = 0, g = 0; cards.length < s.n && g < 4000; i++, g++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; if (leafy && near(p)[0] < .55 && R() < .7) continue; /* hardly a leaf grows in the dark middle */ let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]); place(p, e, s.size * (leafy ? 1.13 : 1) * (.78 + R() * .44), s.cells[i % s.cells.length], leafy ? .98 : .92, m); }
     const nl = leafy ? s.n : 170, ns = leafy ? 84 : 64;
@@ -354,7 +367,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       cards.length = 0; cards.push(...core, ...mixed);
     }
     const light = crownLight(cards, s.r + 1.6, s.h + 1.5, leafy ? .22 * (s.thin || 1) : .07);
-    for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); if (c.dark) { c.l0 = c.l0.map(v => v * .4); c.l1 = c.l1.map(v => v * .4); } }
+    for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); if (c.dark) { c.l0 = c.l0.map(v => v * .6); c.l1 = c.l1.map(v => v * .6); } }
     // chains of nodes along the thickest child
     const chains = [], walk = (k, from) => { const c = from >= 0 ? [from, k] : [k]; for (; ;) { const n = N[k]; if (!n.c.length) break; let b = n.c[0]; for (const q of n.c) if (N[q].r > N[b].r) b = q; for (const q of n.c) if (q !== b) walk(q, k); c.push(k = b); } chains.push(c); }; walk(0, -1);
     for (const c of chains) {
@@ -454,7 +467,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       }
       const X = (q % 5) * CS, Y = floor(q / 5) * CS; for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) { let r = 0, g = 0, b = 0, n = 0; for (const k of [0, 1, N, N + 1]) { const o = (y * 2 * N + x * 2 + k) * 4; if (cb[o + 3]) { n++; r += cb[o]; g += cb[o + 1]; b += cb[o + 2]; } } if (n) { const o = ((Y + y) * CS * 5 + X + x) * 4; out.px[o] = r / n; out.px[o + 1] = g / n; out.px[o + 2] = b / n; out.px[o + 3] = n * 63.75; } } yield;
     }
-    return cutout(out, 0, CS, 'plants-far');
+    return cutout(out, 0, CS, 'plants-far', () => true);
   }
 
   // metres. Between NEAR the fine tree turns card by card into the simple one, between MID the simple one into the sparse one; each pair is swapped at the
@@ -578,13 +591,19 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale; vec4 plTap; vec3 plDx; vec3 plDy;
     void getOpacity() {
-      plTap = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + 0.45); dAlpha = plTap.{STD_OPACITY_TEXTURE_CHANNEL}; // the same reading gives the brightness, see one()
+      #ifdef SHADOW_PASS
+        const float level = -1.0; // finer than its points ask for: in the coarse levels the holes are closed (knit), and it is through them that the sun dapples the road
+      #else
+        const float level = 0.45;
+      #endif
+      plTap = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS} + level); dAlpha = plTap.{STD_OPACITY_TEXTURE_CHANNEL}; // the same reading gives the brightness, see one()
       #ifndef SHADOW_PASS
         plDx = dFdx(vPositionW); plDy = dFdy(vPositionW);
         // Sharp edges one pixel wide, softened by coverage. How steep follows from how many points of the picture a pixel holds; measured by the difference between
         // neighbouring pixels it would jump with every centimetre the car moves, and the crowns would sparkle
         vec2 plTx = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0)), plTu = dFdx(plTx), plTv = dFdy(plTx);
         dAlpha = clamp((dAlpha - 1.10 + 0.70 * vDust.y) * max(1.5, 0.9 * inversesqrt(max(dot(plTu, plTu), dot(plTv, plTv)) + 1e-6)) + 0.5, 0.0, 1.0);
+        ${fade === 2 ? `{ vec2 cell = vec2((vUv0.x - ${(BX / AW).toFixed(6)}) * ${((AW) / 256).toFixed(1)}, vUv0.y * ${(AH / 256).toFixed(1)}), to = 0.5 - abs(fract(cell) - 0.5); if (abs(cell.x - 7.0) < 1.0 && abs(cell.y - 1.5) < 0.5) to.x = 0.5; if (cell.x > 0.0 && cell.y < 3.0) dAlpha *= smoothstep(0.2, 1.0, min(to.x, to.y) * 256.0 * inversesqrt(max(dot(plTu, plTu), dot(plTv, plTv)) + 1e-6)); } // a pixel that a card only grazes reads beyond its edge, where the next picture lies: that drew dotted lines (the palm's frond is two cells long)` : ''}
         ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.15, 0.36, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= clamp(vPl.w + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.25, 0.0, 1.0); // coverage has four steps: a little noise fills in between them, so a tree turns glassy instead of dotted' : ''}
       #endif
@@ -602,7 +621,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   let SUN = [-.80, .45, .40]; // toward the sun; finish() takes it from sky.js. Not here: the worker that builds the city has no sky
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U J'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .84, -.06], F: [['F1', 'F2'], 1, 1.52, -.10], M: [['M1', 'M2'], 1, 1.42, -.06], B: [['B1', 'B2'], 1, 1.10, -.08], T: [['B1', 'B2'], .85, .92, -.06], V: [['V'], 1, 1.18, -.06], X: [['X'], 1, .98, -.03], O: [['O'], .9, .94, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, .86, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, .86, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .84, -.02], J: [['J'], 1, .92, -.02] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .84, -.06], F: [['F1', 'F2'], 1, 1.52, -.10], M: [['M1', 'M2'], 1, 1.22, -.06], B: [['B1', 'B2'], 1, 1.10, -.08], T: [['B1', 'B2'], .85, .92, -.06], V: [['V'], 1, 1.18, -.06], X: [['X'], 1, .98, -.03], O: [['O'], .9, .94, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, .86, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, .86, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .84, -.02], J: [['J'], 1, .92, -.02] };
   // how bare a tree of each kind can be, least and most (share of its sprays that are missing), and how much street dust lies on it
   const BARE = { P: [.05, .45], E: [0, .3], Q: [.05, .4], C: [.25, .6], F: [0, .10], M: [.02, .24], B: [.02, .26], T: [.04, .30], V: [.02, .24], X: [0, .16], O: [.1, .4], G: [0, .4], R: [.2, .55], L: [0, .3], K: [.12, .5], H: [0, .3], W: [0, .25] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
@@ -624,7 +643,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   };
 
   const grow = function* (models) { for (let i = 0; i < CODES.length; i++) { const k = CODES[i]; models.push(k === 'J' ? clump() : /[DNU]/.test(k) ? palm(k) : growTree(SPEC[k], 100 + i * 17)); yield; } };
-  const pictures = function* (models) { const c = yield* paintAtlas(); yield; const far = yield* paintFar(c, models); yield; return [cutout(c, BX, 256, 'plants'), far]; }; Plants.pictures = function* () { const models = []; yield* grow(models); return yield* pictures(models); }; // for paint.js, which grows its own trees
+  const pictures = function* (models) { const c = yield* paintAtlas(); yield; const far = yield* paintFar(c, models); yield; const sprays = new Set(Object.keys(CELL).filter(n => /^[ls]f|^shrub$/.test(n)).map(n => { const [x, y] = cellXY(CELL[n]); return y / 256 * (AW - BX) / 256 + (x - BX) / 256; })); return [cutout(c, BX, 256, 'plants', q => sprays.has(q)), far]; }; Plants.pictures = function* () { const models = []; yield* grow(models); return yield* pictures(models); }; // for paint.js, which grows its own trees
   Plants.build = function* (d, kit) {
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf;
     // ----- models
@@ -738,7 +757,10 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const lawn = material('lawn', atlas, { gloss: .22, vec: 1, inst: GRASS_INST, pos: GRASS_POS, leaf: '1.0', vc: 1, uv: `vec2 getUv0() { return plUv + vec2(vertex_texCoord0.x * plPart.x + plPart.y * (1.0 - plPart.x), vertex_texCoord0.y) * pl_cell.z * vec2(1.0, ${(AW / AH).toFixed(1)}); }`, normal: nv('normalize(vec3(vertex_normal.x * 0.3, 1.0, vertex_normal.z * 0.3))') });
     lawn.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('diffusePS', DIFFUSE('0.15').replace(/dAlbedo = mix.*/, '').replace('dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);', 'dAlbedo *= vPl.z > 0.5 ? mix(vec3(0.60, 0.57, 0.54), vec3(1.10, 1.06, 1.00), vPl.x) : mix(vec3(0.62, 0.86, 0.40), vec3(1.16, 1.06, 0.82), vPl.x); // fallen leaves, blades')); lawn.update(); Tex.slim(atlas, [mat, lawn], 'cut'); Tex.slim(farTex, [far], 'cut'); for (const m of [mat, far, lawn]) one(m);
     const root = new pc.Entity('plants'), layer = City.app.scene.layers.getLayerById(pc.LAYERID_WORLD), fmt = n => new pc.VertexFormat(dev, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14].slice(0, n).map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
-    const inst = (mesh, m, n, vec, lod, o = {}) => { const data = o.data || new Float32Array(n * vec * 4), vb = new pc.VertexBuffer(dev, fmt(vec), n, { usage: pc.BUFFER_DYNAMIC, data }), mi = new pc.MeshInstance(mesh, m, root); mi.setInstancing(vb); mi.instancingCount = o.data ? n : 0; mi.castShadows = false; mi.receiveShadows = !o.far; mi.setParameter('pl_lod', lod); mi.setParameter('pl_near', o.near || OFF); if (o.cell) mi.setParameter('pl_cell', o.cell); mi.visible = !!o.data; const G = { mi, vb, data, n: 0, cap: n, vec, tris: mesh.primitive[0].count / 3 }; if (o.shadow) { mi.castShadows = true; G.shadow = true; } return G; };
+    // The engine takes the box of the one mesh, at the middle of the map, for the place of all the trees, and leaves it out of the shadow map if that lies too far down the light: west of 3rd Street no
+    // tree threw a shadow. The same wide box as cars and people have
+    const wide = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000)), everywhere = mi => mi.setCustomAabb(wide);
+    const inst = (mesh, m, n, vec, lod, o = {}) => { const data = o.data || new Float32Array(n * vec * 4), vb = new pc.VertexBuffer(dev, fmt(vec), n, { usage: pc.BUFFER_DYNAMIC, data }), mi = new pc.MeshInstance(mesh, m, root); mi.setInstancing(vb); mi.instancingCount = o.data ? n : 0; mi.castShadows = false; mi.receiveShadows = !o.far; mi.setParameter('pl_lod', lod); mi.setParameter('pl_near', o.near || OFF); if (o.cell) mi.setParameter('pl_cell', o.cell); mi.visible = !!o.data; const G = { mi, vb, data, n: 0, cap: n, vec, tris: mesh.primitive[0].count / 3 }; if (o.shadow) { mi.castShadows = true; G.shadow = true; everywhere(mi); } return G; };
     const near = models.map(m => inst(stand(m.hi), mat, 40, 3, [-2, -1, ...OFF], { near: NEAR.slice(0, 2) })), lom = models.map(m => stand(m.lo)), midG = lom.map((m, i) => inst(m, mat, 180, 3, [-2, -1, ...OFF], { near: MID.slice(0, 2) })), lowG = models.map((m, i) => inst(m.low ? stand(m.low) : lom[i], mat, 240, 3, [-2, -1, ...OFF])), cast = lom.map(m => inst(m, mat, 90, 3, [-2, -1, ...OFF], { shadow: 1 }));
     const quad = new Geo(), GX = 5; for (let j = 0; j <= GX; j++) for (let i = 0; i <= GX; i++) { quad.v([i / GX - .5, j / GX, 0], [0, 0, 1], i / GX, 1 - j / GX, 1, 0); if (i < GX && j < GX) { const a = j * (GX + 1) + i, b = a + GX + 1; quad.i.push(a, a + 1, b + 1, a, b + 1, b); } } /* a net, so that the far picture can have the same holes as the tree */ const farData = new Float32Array(trees.length * 8); trees.forEach((t, i) => { t.i = i; t.out = true; t.at = 0; const m = models[t.m]; farData.set([t.x, t.y, t.z, m.far * t.sy, (t.r > .5 ? 1 : -1) * t.sx / t.sy, tintOf(t), warmOf(t), t.m], i * 8); });
     const farG = inst(quad.mesh(), far, trees.length, 2, [0, 0, 0, 0], { data: farData, far: 1 });
@@ -748,7 +770,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const tuft = new Geo(); for (const a of [0, 2.2]) { const c = cos(a) * .5, s = sin(a) * .5, n = [-s * 2, 0, c * 2], ox = -s * .34, oz = c * .34, k = tuft.v([-c - ox * .3, 0, -s - oz * .3], n, .03, .93, .82, 0); tuft.v([c - ox * .3, 0, s - oz * .3], n, .97, .93, .82, 0); tuft.v([c + ox, 1, s + oz], n, .97, .03, 1, 0); tuft.v([-c + ox, 1, -s + oz], n, .03, .03, 1, 0); tuft.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
     const dry = new Geo(); for (const [x, z, y] of [[-.08, .08, .022], [0, .09, .004], [0, -.09, .012], [-.08, -.08, .034], [.08, .08, .03], [.08, -.08, .018]]) dry.v([x, y, z], [x * 5, 1, 0], x / .16 * .96 + .5, z / .18 * .96 + .5, 1, 0); dry.i = [0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2]; const cellP = n => { const [X, Y] = cellXY(CELL[n]); return [X / AW, Y / AH, 128 / AW, /litter/.test(n) ? 1 : 0]; };
     const tm = tuft.mesh(), dm = dry.mesh(), grassG = inst(tm, lawn, 14000, 1, [GR, .55, 0, 0], { cell: cellP('tuft') }), longG = inst(tm, lawn, 2200, 1, [GR, .3, 0, 0], { cell: cellP('tuftLong') }), clovG = inst(dm, lawn, 700, 1, [GR, .2, 0, 0], { cell: cellP('clover') }), litA = inst(dm, lawn, 3600, 1, [LR, .3, 0, 0], { cell: cellP('litterA') }), litB = inst(dm, lawn, 1800, 1, [LR, .3, 0, 0], { cell: cellP('litterB') });
-    const all = [...near, ...midG, ...lowG, ...bushG, farG, grassG, longG, clovG, litA, litB]; for (const [L, k] of [[near, 70], [bushG, 66], [[grassG, longG, clovG, litA, litB], 64], [midG, 60], [lowG, 50], [[farG], 40]]) for (const g of L) g.mi.drawBucket = k; /* efficiency: leaves after all solid things (main.js, order), near ones first, so that what is hidden is never shaded */ layer.addMeshInstances(all.map(g => g.mi), true); layer.addShadowCasters(cast.map(g => g.mi)); for (const g of bushG) if (/hedge|shrub/.test(g.list[0].kind)) { g.mi.castShadows = true; layer.addShadowCasters([g.mi]); } City.app.root.addChild(root);
+    const all = [...near, ...midG, ...lowG, ...bushG, farG, grassG, longG, clovG, litA, litB]; for (const [L, k] of [[near, 70], [bushG, 66], [[grassG, longG, clovG, litA, litB], 64], [midG, 60], [lowG, 50], [[farG], 40]]) for (const g of L) g.mi.drawBucket = k; /* efficiency: leaves after all solid things (main.js, order), near ones first, so that what is hidden is never shaded */ layer.addMeshInstances(all.map(g => g.mi), true); layer.addShadowCasters(cast.map(g => g.mi)); for (const g of bushG) if (/hedge|shrub/.test(g.list[0].kind)) { g.mi.castShadows = true; everywhere(g.mi); layer.addShadowCasters([g.mi]); } City.app.root.addChild(root);
     const TG = new Map(); trees.forEach(t => { const k = floor(t.x / 16) + ',' + floor(t.z / 16); TG.has(k) ? TG.get(k).push(t) : TG.set(k, [t]); });
     S = { models, trees, farG, near, midG, lowG, cast, bushG, grassG, longG, clovG, litA, litB, LG, lawnY, edgeD, tiles: new Map(), litter: new Map(), isFwy, queue: [], cam: null, t: 0, dev, all, TG, nigh: [] };
     Plants.trees = trees; const set = (n, v) => dev.scope.resolve(n).setValue(v); if (window.Sky && Sky.sunDir) SUN = Sky.sunDir; set('pl_sun', SUN); set('pl_cam', [0, 0, 0]); set('pl_wind', [.2, .1, 0, 0]);
