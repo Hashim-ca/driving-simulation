@@ -47,7 +47,7 @@ def strandtex(fn):
     from PIL import Image
     Image.merge('LA',(Image.fromarray((im*255+.5).astype('u1')),Image.fromarray((a*255+.5).astype('u1')))).save(fn,optimize=True)
 def rgb1(x):return np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4)
-def hue(c,k='hair'):return rgb(c[k])*.92+.004                 # even black hair throws a little light back
+def hue(c,k='hair'):return rgb(c[k])*.84+.0022                 # even black hair throws a little light back
 ROUND=6          # times the picture goes round the head
 def whorl(P,pole):
     """how far round the head, in metres, for strands that all come from one spot (the crown), from a parting, or run together to where the hair is tied: the only way to lay them on a
@@ -62,7 +62,7 @@ def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16,pole=None):
     Q=coo_matrix((np.r_[-w,w,np.full(n,1e-3)],(np.r_[np.arange(m),np.arange(m),m+np.arange(n)],np.r_[E[:,0],E[:,1],np.arange(n)])),shape=(m+n,n)).tocsr();fit=lambda T:lsqr(Q,np.r_[w*(d*(T[E[:,0]]+T[E[:,1]])).sum(1)*.5,np.zeros(n)],iter_lim=400)[0];u,v=fit(S) if pole is None else whorl(P,pole),fit(D)
     b0,b1=BAND['curl' if curl else 'hair'];rg=max(span,np.percentile(v,98)-np.percentile(v,2));vt=.17+.61*np.clip((v-np.percentile(v,2))/rg,0,1);ge=np.zeros(n);cnt=np.zeros(n)
     for a,b,s in((E[:,0],E[:,1],1),(E[:,1],E[:,0],1)):np.add.at(ge,a,(e[b]-e[a])*((P[b]-P[a])*D[a]).sum(1));np.add.at(cnt,a,1)
-    end=(ge<0) if ends is None else np.full(n,ends);k=np.clip(e/(.16 if not curl else .12),0,1);vt=np.where(end,np.maximum(vt,1-.24*k),np.minimum(vt,.015+.17*k)) if ends!=9 else vt
+    end=(ge<0) if ends is None else np.full(n,ends);k=np.clip(e/((.30 if pole is not None else .16) if not curl else .22),0,1)**.8;vt=np.where(end,np.maximum(vt,1-.24*k),np.minimum(vt,.015+.17*k if pole is None else np.interp(k,[0,.6,1],[.003,.042,.19]))) if ends!=9 else vt          # at the hairline single hairs, then more of them
     if curl:vt=.2+.6*(np.sin(v/.011*0+0)*0+np.abs(np.mod(v/.034+seed*.37,2)-1));vt=np.where(k<1,np.minimum(vt,.02+.2*k),vt)
     L=np.zeros((len(Fq),3,2));T=TURN*(1.5 if curl else 1)
     for i,t in enumerate(Fq):
@@ -102,7 +102,7 @@ def lashes(c,H):
     """upper lashes: a thin alpha strip that follows the lid edge"""
     R=[];st=c.get('lash',.6 if c['sex']=='female' else .3)
     for sg in(1,-1):
-        rt=np.array([H.at((sg*x,y,1.45)) for x,y in((.215,7.285),(.26,7.325),(.32,7.335),(.38,7.325),(.43,7.300),(.455,7.285))]);rt=smoothpath(rt,1);L=.0030+.0030*st;P=[];
+        rt=np.array([H.at((sg*x,y,1.45)) for x,y in((.215,7.285),(.26,7.325),(.32,7.335),(.38,7.325),(.43,7.300),(.455,7.285))]);rt=smoothpath(rt,1);L=.0016+.0040*st;P=[];
         out=np.array([[sg*(-.25+.9*t),.75+.25*t,1.] for t in np.linspace(0,1,6)]);out/=np.linalg.norm(out,axis=1)[:,None];R.append((rt-out*.0006,rt+out*(L*np.array([.5,.8,1,1.05,1.1,.9]))[:,None]))
     P=[];Fc=[];U=[];N=[]
     for a,b in R:
@@ -133,7 +133,7 @@ STY={ # comb, volume in mm: top, front, side, back; edge = distance over which i
  'buzz':None,'bald':None,
  'long':dict(comb='part',top=12,front=8,side=11,back=14,edge=.45,card='dense',n=44,len=.06,sheet=dict(len=.30,phi=66,clear=.013,th=.013,tuck=.10)),
  'wavy':dict(comb='part',top=15,front=11,side=15,back=17,edge=.45,card='wisp',n=44,len=.06,sheet=dict(len=.20,phi=66,clear=.018,th=.016,tuck=.12,wave=.006)),
- 'curly':dict(comb='part',top=24,front=18,side=26,back=28,edge=.5,card='curl',n=60,len=.05,curl=1,sheet=dict(len=.19,phi=62,clear=.034,th=.022,tuck=.10,wave=.010)),
+ 'curly':dict(comb='part',top=22,front=17,side=22,back=24,edge=.5,card='wisp',n=60,len=.06,sheet=dict(len=.19,phi=62,clear=.026,th=.020,tuck=.10,wave=.013)),
  'bob':dict(comb='part',top=15,front=12,side=15,back=18,edge=.45,card='dense',n=44,len=.06,sheet=dict(len=.115,phi=60,clear=.014,th=.013,tuck=.32)),
  'pony':dict(comb='tie',top=7,front=5,side=5,back=7,edge=.5,card='dense',n=26,len=.045),
  'bun':dict(comb='tie',top=8,front=6,side=6,back=8,edge=.5,card='wisp',n=44,len=.04)}
@@ -288,7 +288,7 @@ def hijab(c,H,parts):
     def pt(S):P=S['P'];return np.tile(rgb(o['c']),(len(P),1))*(1+.05*vnoise(P,420)+.07*fbm(P*np.array([1,3,1]),24,2)-.45*S['inn'])[:,None]
     p=Part('hijab',PP,m.F,w,pt,{'inn':m.A['inn']},None,None,.8);p.fold=1.;return [p]
 def hats(c,H,o):
-    kd=o['kind'];k=H.k;out=[];col=rgb(o['c']);yb={'cap':7.64,'beanie':7.60,'helmet':7.70,'bike':7.63,'skull':7.66}[kd];m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});X=m.A['X'];ln=yb+({'cap':.10,'beanie':.10,'helmet':.02,'bike':.11,'skull':.12}[kd])*(X[:,2]-.5);m.clip(X[:,1]-ln)
+    kd=o['kind'];k=H.k;out=[];col=rgb(o['c']);yb={'cap':7.64,'beanie':7.60,'helmet':7.61,'bike':7.63,'skull':7.66}[kd];m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});X=m.A['X'];ln=yb+({'cap':.10,'beanie':.10,'helmet':.05,'bike':.11,'skull':.12}[kd])*(X[:,2]-.5);m.clip(X[:,1]-ln)
     fs=[f for f in m.F if (m.A['P'][f].mean(0)-H.cen)@np.cross(m.A['P'][f[1]]-m.A['P'][f[0]],m.A['P'][f[2]]-m.A['P'][f[0]])>0];m.F=fs;m.compact();m.subdivide();X=m.A['X'];P=lap(m.A['P'],m.F,6);N=normals(P,m.F);e=X[:,1]-(yb+.05);cen=H.cen
     if kd=='bike':
         d=P-cen;d=d/np.linalg.norm(d,axis=1)[:,None];rx,ry,rz=.100*k,.120*k,.136*k;Q=cen+np.array([0,.006,-.002])+d/np.sqrt((d/np.array([rx,ry,rz]))**2@np.ones(3))[:,None];Q=Q+N*0
@@ -329,6 +329,7 @@ def hats(c,H,o):
             C*=(1-.25*smooth(.2,.8,vnoise(P,45)))[:,None];q=np.maximum(np.abs(X[:,0])-.20,np.abs(X[:,1]-8.12)-.13);C[(q<0)&(X[:,2]>.7)]=rgb(o.get('patch','#2d6fb0'));C*=(1-.4*np.exp(-((np.abs(X[:,0])-.20)/.02)**2)*(X[:,1]>8.2))[:,None]
         C[S['inn']>.4]*=.35;return C
     out.append(Part('hat',m.A['P'],m.F,one(m.n,'head'),paint,{k_:m.A[k_] for k_ in('X','pid','inn','rb') if k_ in m.A},None,{'cap':300,'beanie':600,'helmet':460,'bike':560,'skull':260}[kd],.9))
+    out[-1].hem={'helmet':.026,'bike':.018}.get(kd,.007)          # the lining closes the gap to the head: one looks up under a helmet
     if kd=='bike':                  # straps to the chin
         for sg in(1,-1):
             for z in(1.02,.42):
@@ -336,7 +337,7 @@ def hats(c,H,o):
                 for a,b in zip(pts,pts[1:]):PP+=[a,(a+b)/2]
                 PP=smoothpath(np.array(PP+[pts[-1]]),2);Ns=unit_rows(PP-H.at((0,7.0,.6)));P_,F_,U_=ribbon(PP,Ns,.013,.0025);out.append(Part('chin',P_,F_,one(len(P_),'head'),lambda S:np.tile(rgb('#1d1e21'),(len(S['P']),1)),{'U':U_},None,None,.4))
     if kd in('cap','helmet'):       # brim: curved plate with thickness
-        base=np.array([p for p in m.A['P'][m.A['inn']<.2]]);P=[];U=[];n=13;A=1.22 if kd=='cap' else 1.45;yr=H.at((0,yb+.10*.9 if kd=='cap' else yb,1.4))[1]+(.005 if kd=='cap' else 0)
+        base=np.array([p for p in m.A['P'][m.A['inn']<.2]]);P=[];U=[];n=13;A=1.22 if kd=='cap' else 1.12;yr=H.at((0,yb+.10*.9 if kd=='cap' else yb,1.4))[1]+(.005 if kd=='cap' else 0)
         if kd=='helmet':yr=base[base[:,2]>cen[2]+.05][:,1].min()
         zf=base[:,2].max();xw=np.abs(base[:,0]).max()
         for t,rk in((0,0),(.5,.5),(1,1)):

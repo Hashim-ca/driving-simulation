@@ -45,7 +45,7 @@ def assemble(c,parts,work):
         if p.name=='head':p.sheen=.845+.088*pface.sheen(p.A['X'][cKDTree(p.P).query(p.lP)[1]])
     # a strap is a chain of flat pieces over a rounded back: every joint and every middle clear of the simplified coat
     ot=[p for p in m0 if p.name.startswith('top')]
-    if ot:
+    if ot and c.get('bag'):
         t=pcloth.bvh(ot[-1].lP,ot[-1].lF)
         for p in m0:
             if p.name not in('strap','lan','scarf2'):continue
@@ -143,7 +143,8 @@ def lodmesh(m0,im,hair=(),total=1800):
         if p.name in('hair','sheet'):q.lP=q.lP+q.lN*.0035
         if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
-        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.0035          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
+        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.009          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
+        else:q.lP=q.lP-q.lN*(.0045 if p.name in('head','laptop','bag','pack','pack2') or p.name[:4]=='shoe' else .0015 if p.name in('badge','lan','strap','phone','glasses','lash') or p.name[:3]=='eye' else .0025)
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
     # the hair from afar: the same shape in a plain colour, no strands to look through. Without it everybody beyond 16 m was bald
@@ -152,6 +153,22 @@ def lodmesh(m0,im,hair=(),total=1800):
         if len(p.lF)>n:m=o.modifiers.new('d','DECIMATE');m.ratio=n/len(p.lF)
         o.modifiers.new('t','TRIANGULATE');applymod(o);P,Fq=frommesh(o);bpy.data.objects.remove(o);Fq=np.array([t for t in Fq if len(set(t))==3]);i=cKDTree(p.lP).query(P)[1];q=Part(p.name,P,Fq.tolist(),None);q.lP=P;q.lF=Fq;q.luv=np.full((len(Fq),3,2),4.);q.lN=p.lN[i];q.lw=p.lw[i];q.lc=p.lc[i]*phair.GREY*(.86+.22*vnoise(P,55))[:,None];q.tint=1.;q.plain=len(Fq);out.append(q)
     print('  lod',[(q.name,len(q.lF),q.plain) for q in out]);ob=joinparts('lod',out);return ob
+def nohole(F,kept):
+    """what a collar covers may go, but not a lone patch of a neck that shows as a black spot from the side"""
+    k=set(map(tuple,kept));gone=[f for f in F if tuple(f) not in k];by={}
+    for i,f in enumerate(gone):
+        for v in f:by.setdefault(v,[]).append(i)
+    seen=set()
+    for i in range(len(gone)):
+        if i in seen:continue
+        st=[i];seen.add(i);c=[]
+        while st:
+            a=st.pop();c.append(a)
+            for v in gone[a]:
+                for b in by[v]:
+                    if b not in seen:seen.add(b);st.append(b)
+        if len(c)<60:k.update(tuple(gone[a]) for a in c)
+    return [f for f in F if tuple(f) in k]
 def bary(l,t):
     a,b,c=t;v0,v1,v2=b-a,c-a,l-a;d00=v0@v0;d01=v0@v1;d11=v1@v1;d20=v2@v0;d21=v2@v1;dn=d00*d11-d01*d01
     if abs(dn)<1e-18:return np.array([1.,0,0])
@@ -245,7 +262,7 @@ def settle(c,parts,J,CL):
             if len(ix):o[ix]+=w[ix,None]*((p.P[ix]-J[n])@D[n].T+W_[n]);R[ix]+=w[ix,None,None]*D[n]
         return o/np.maximum(p.w.sum(1),1e-6)[:,None],R
     tops=sorted(k for k in by if k.startswith('top'));order=[('pants',['shoeL','shoeR','legs'],.003,.03)]+[(t,(['pants'] if 1 else [])+tops[:i]+(['head'] if i==0 else []),.0045,.06 if c['layers'][i].get('coat') else .035) for i,t in enumerate(tops)]
-    order+=[(k,[tops[-1]],.007 if k=='strap' else .003,.03) for k in('strap','scarf2','lan') if k in by]+([('hijab',[tops[-1],'strap'],.003,.03)] if 'hijab' in by else [])
+    order+=[(k,[tops[-1]],.007 if k=='strap' and c.get('bag') else .003 if k!='strap' else .002,.03) for k in('strap','scarf2','lan') if k in by]+([('hijab',[tops[-1],'strap'],.003,.03)] if 'hijab' in by else [])
     log={}
     for name,inn,gap,lim in order:
         ins=[q for k in inn for q in by.get(k,[])]
@@ -284,7 +301,14 @@ def settle(c,parts,J,CL):
                 p.P=p.P+s_
     # what a top always covers sits a little deeper than it was draped, so the simplified meshes cannot cross
     for p in by.get('pants',[])+by.get('head',[]):
-        k=smooth(p.waist-.055,p.waist+.03,p.P[:,1])*.018 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
+        k=smooth(p.waist-.075,p.waist+.02,p.P[:,1])*.027 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
+    ct=c['layers'][-1].get('coat',0)
+    if tops and ct<.1:          # what comes out from under a hem is no wider than the hem: hips stood out below it like ears
+        o_=by[tops[-1]][0];hy=np.percentile(o_.P[o_.A['arm']<.3][:,1],4) if 'arm' in o_.A else o_.P[:,1].min()
+        for p in by.get('pants',[]):k=smooth(hy-.13,hy+.01,p.P[:,1])*.020*smooth(.05,.12,np.abs(p.P[:,0]));p.P=p.P-normals(p.P,p.F)*k[:,None]
+    if ct>.1:          # a long coat or apron: the legs swing under it, so the trousers are narrower there
+        hy=by[tops[-1]][0].P[:,1].min()
+        for p in by.get('pants',[]):k=smooth(hy-.03,hy+.06,p.P[:,1])*.014;p.P=p.P-normals(p.P,p.F)*k[:,None]
     print('  settle',log)
 def oneview(path):
     """all animation tracks in one buffer view, and no field that only repeats a default: some 15 KB less text in each file"""
@@ -337,7 +361,7 @@ def build(c,outdir,work):
         for m in c['_all']:
             if m.name!='pants' and m.F:
                 t=pcloth.bvh(m.A['P'],m.F)
-                for p in skin:p.sub(pcloth.hide(p.P,p.F,t,.055 if p.name=='head' else .09,7 if p.name=='head' else 1))
+                for p in skin:p.sub(nohole(p.F,pcloth.hide(p.P,p.F,t,.055 if p.name=='head' else .09,7 if p.name=='head' else 1)))
     hd=skin[0];X=hd.A['X'];e=X[:,1]-pface.hairline(c)(X)
     if any(q.name=='hair' for q in parts) and c['style'] not in('coils','buzz','bald'):hd.sub([f for f in hd.F if e[f].min()<.22])
     parts=skin+pface.eyeparts(c,VP)+parts

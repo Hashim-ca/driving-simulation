@@ -947,7 +947,7 @@ def av_robotaxi(L=2, leaf=0):
     dlo = [(.95, 1.062), (.38, 1.350), (.10, 1.424), (-.30, 1.450), (-1.0, 1.428), (-1.52, 1.356), (-1.84, 1.200), (-1.78, 1.134), (-.5, 1.100), (.4, 1.080)]; av_glass(b, dlo, L, [.02, .1, .1, .1, .1, .1, .05, .04, .1, .1], cuts=[(-.17, .055), (-1.20, .045)])
     # --- the rear door on the kerb side opens: hinged in front
     H = Polygon([(-.200, .385), (-.206, .78), (-.190, 1.08), (-.186, 1.462), (-.50, 1.462), (-1.0, 1.446), (-1.235, 1.416), (-1.232, 1.06), (-1.226, .98), (-1.16, .85), (-1.050, .68), (-.990, .52), (-.975, .400)]); H = shapely.segmentize(H, .10) if hi else H; band = Polygon(rnd(dlo, [.02, .1, .1, .1, .1, .1, .05, .04, .1, .1], 5))
-    if leaf: x = -1.03; dk = lin('#0e1013'); return av_door(b, H.buffer(-.0042), band, gc, [(rnd([(x + .10, .950), (x + .10, .980), (x - .10, .980), (x - .10, .950)], .013, 3), dk, dict(depth=.010)), (rnd([(x + .095, .955), (x + .095, .975), (x - .095, .975), (x - .095, .955)], .010, 3), PAINT, dict(depth=.002))], None, inner=lin('#3a3c40'), thick=.06)
+    if leaf: x = -1.03; dk = lin('#0e1013'); return av_door(b, shapely.segmentize(H.buffer(-.0042), .10), band, gc, [(rnd([(x + .10, .950), (x + .10, .980), (x - .10, .980), (x - .10, .950)], .013, 3), dk, dict(depth=.010)), (rnd([(x + .095, .955), (x + .095, .975), (x - .095, .975), (x - .095, .955)], .010, 3), PAINT, dict(depth=.002))], None, inner=lin('#3a3c40'), thick=.06)
     if L:
         w = .0055; sl = lambda a, z, k=8: [(x, rk + .165 * (float(b.belt(x)) - rk)) for x in np.linspace(a, z, k)]; b.Sgap(spl([(.96, 1.06), (1.02, .95), (1.045, .78), (1.02, .55), (.98, .36)], 12 if hi else 4), w); b.Sgap([(-.195, 1.08), (-.21, .78), (-.205, .36)], w); b.Sgap(spl([(-1.215, 1.10), (-1.235, 1.00), (-1.16, .85), (-1.045, .68), (-.985, .50), (-.97, .36)], 14 if hi else 4), w); b.Sgap(sl(.99, -.97), w)
         K.handle(-.06, .945); K.handle(-1.03, .965)
@@ -968,7 +968,7 @@ def av_robotaxi(L=2, leaf=0):
     b.P(K.tq(.918, .998, -1, 1), g, PIANO, 0, lo=True, depth=.012 if hi else 0); K.wrap(.925, .990, .30, 'T', rise=.012, taper=.5); br = 'lamps' if L else g
     b.P(K.tq(.963, .975, -.60, .60), br, LEDR, 0, lo=not L, depth=.006 if hi else 0); b.P(K.tq(.934, .981, .66, 1), br, LEDR if L else RED, .004, mir=True, lo=True, depth=-.002 if hi else 0); K.wrap(.950, .976, .22, 'T', br, LEDR, rise=.010, taper=.7, lo_=False)
     if L:
-        [b.P(K.tq(.940, .960, v, v + .035), g, PIANO, 0, mir=True) for v in (.74, .83, .92) if hi]; w = .0055; ld = [(U('su', .03), .97), (K.T(1.01), .93), (K.T(.90), .83), (K.T(.60), .76)]; [b.Pgap([(u, s * v) for u, v in ld], w) for s in (1, -1)]; b.Pgap([(ld[-1][0], -.76), (ld[-1][0], .76)], w)
+        [b.P(K.tq(.940, .960, v, v + .035), g, PIANO, 0, mir=True) for v in (.74, .83, .92) if hi]; w = .0055; ld = [(U('su', .03), .97), (K.T(1.01), .93), (K.T(.90), .83), (K.T(.60), .76)]; av_hatch(b, ld, K.T(.998), K.T(.918), w); b.Pgap([(ld[-1][0], -.76), (ld[-1][0], .76)], w)
         b.P(K.tq(.665, .830, -.26, .26), g, dim(PIANO, 1.5), .02, depth=.014); hi and [b.P(circle((K.T(h), v * b.Wr), .012, 9) / [1, b.Wr], g, dim(PAINT, .22), 0, mir=True, depth=.002) for v, h in ((.34, .585), (.80, .585))]
     uz = K.T(.475); b.P([(uz, -.70), (uz, .70), (uz + .05, .86), (uz + .05, 1), (U('re'), 1), (U('re'), -1), (uz + .05, -1), (uz + .05, -.86)], mt, TRIM, .015, lo=True)
     if L: [b.P([(uz + .035, v), (uz + .035, v + .16), (uz + .055, v + .17), (uz + .055, v + .01)], g, REDLO, .004, mir=True) for v in (.60,)]
@@ -1040,6 +1040,12 @@ def av_door(b, G, band, gc, words=(), pull=None, inner=lin('#4d5056'), thick=.04
     X = b.side(dens(P, .3)); Y = np.roll(X, -1, 0); d = np.array([thick, 0, 0]); Q = np.stack([X - d, Y - d, Y, X], 1); ccw = Polygon(P).exterior.is_ccw; m.quads('gloss', Q if ccw else Q[:, ::-1], MATT(GAP), 30)
     if pull: m.merge(pull)
     return m
+def av_hatch(b, ld, u0, u1, w=.0055):
+    """The upright joints of a hatch, both sides; between u0 and u1 they cross the dark tail lamps and are black there, not paint."""
+    P = LineString([(u, v) for u, v in ld]); lo, hi = sorted((u0, u1)); Q = shapely.box(lo, -9, hi, 9)
+    for g, c in ((P.difference(Q), None), (P.intersection(Q), PIANO)):
+        for l in getattr(g, 'geoms', [g]):
+            if l.length > .004: [b.Pgap([(u, s * v) for u, v in l.coords], w, col=c) for s in (1, -1)]
 def av_seam(b, G, where=0, w=.0055, band=None):
     """A shut line all round an outline, drawn in two halves (one closed line would fill the inside). Where it crosses the dark window band it is black glass, not paint."""
     P = av_poly(G); k = len(P) // 2
@@ -1104,7 +1110,7 @@ def av_robovan(L=2, leaf=0):
     # --- doorway, and the two leaves cut from it
     R2 = b.R + .055; arc = [(R_ + R2 * math.cos(t), ha + R2 * math.sin(t)) for t in np.linspace(.03, 1.02, (2, 4, 9)[L])]
     H = Polygon([(.95, .335), (.95, 1.445), (.80, 1.590), (.40, 1.665), (.10, 1.686), (-1.215, 1.676), *arc[::-1], (arc[0][0] + .01, .335)]).buffer(-.03).buffer(.03, quad_segs=(1, 2, 4)[L]); seam = -.150; H = shapely.segmentize(H, .10) if hi else H; cut = H.buffer(-.0042)
-    A = cut.intersection(shapely.box(seam + .003, 0, 3, 3)); Z = cut.intersection(shapely.box(-3, 0, seam - .003, 3))
+    A = cut.intersection(shapely.box(seam + .003, 0, 3, 3)); Z = cut.intersection(shapely.box(-3, 0, seam - .003, 3)); A, Z = (shapely.segmentize(q, .10) if hi else q for q in (A, Z))      # the leaf bends where the body beside it bends
     pads = lambda w=0: [(q, c, dict(depth=d)) for s in (1, -1) for q, c, d in ((rnd([(seam + s * .055, .945), (seam + s * .215, .945), (seam + s * .215, .977), (seam + s * .055, .977)], .012, 3), DK, .010), (rnd([(seam + s * .062, .951), (seam + s * .208, .951), (seam + s * .208, .971), (seam + s * .062, .971)], .008, 3), PAINT, .004))]
     if leaf:
         t = [q for q in pads() if (q[0][:, 0].mean() > seam) == (leaf == 1)]
@@ -1139,7 +1145,7 @@ def av_robovan(L=2, leaf=0):
     ul, ur = U('su', .12), U('rg', .10); ur = K.T(.976); b.P([(ul, .885), (ul, .955), (ur, .955), (ur, .885)], g, PIANO, .012 if L else 0, mir=True, lo=True); b.P([(ul + .015, .908), (ul + .015, .932), (K.T(.991), .932), (K.T(.991), .908)], lm, LEDR, 0, mir=True, lo=True)
     b.P(K.tq(.975, 1.018, -.955, .955), g, PIANO, 0, lo=True); b.P(K.tq(.991, 1.003, -.932, .932), lm, LEDR, 0, lo=not L)
     if L:
-        w = .0055; ld = [(U('su', .03), .97), (K.T(1.03), .965), (K.T(.88), .90), (K.T(.55), .86)]; [b.Pgap([(u, s * v) for u, v in ld], w) for s in (1, -1)]; b.Pgap([(ld[-1][0], -.86), (ld[-1][0], .86)], w); b.P(K.tq(.655, .820, -.25, .25), g, DK, .02, depth=.014)
+        w = .0055; ld = [(U('su', .03), .97), (K.T(1.03), .965), (K.T(.88), .90), (K.T(.55), .86)]; av_hatch(b, ld, K.T(1.018), K.T(.975), w); b.Pgap([(ld[-1][0], -.86), (ld[-1][0], .86)], w); b.P(K.tq(.655, .820, -.25, .25), g, DK, .02, depth=.014)
     uz = K.T(.45); b.P([(uz, -.72), (uz, .72), (uz + .05, .86), (uz + .05, 1), (U('re'), 1), (U('re'), -1), (uz + .05, -1), (uz + .05, -.86)], mt, TRIM, .015, lo=True)
     if L: b.P([(uz + .035, .62), (uz + .035, .78), (uz + .055, .79), (uz + .055, .63)], g, REDLO, .004, mir=True)
     WH = lin('#f6f8fa')
