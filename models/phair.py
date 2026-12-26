@@ -288,7 +288,7 @@ def hijab(c,H,parts):
     def pt(S):P=S['P'];return np.tile(rgb(o['c']),(len(P),1))*(1+.05*vnoise(P,420)+.07*fbm(P*np.array([1,3,1]),24,2)-.45*S['inn'])[:,None]
     p=Part('hijab',PP,m.F,w,pt,{'inn':m.A['inn']},None,None,.8);p.fold=1.;return [p]
 def hats(c,H,o):
-    kd=o['kind'];k=H.k;out=[];col=rgb(o['c']);yb={'cap':7.64,'beanie':7.60,'helmet':7.64,'bike':7.63,'skull':7.66}[kd];m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});X=m.A['X'];ln=yb+({'cap':.10,'beanie':.10,'helmet':.13,'bike':.11,'skull':.12}[kd])*(X[:,2]-.5);m.clip(X[:,1]-ln)
+    kd=o['kind'];k=H.k;out=[];col=rgb(o['c']);yb={'cap':7.64,'beanie':7.60,'helmet':7.61,'bike':7.63,'skull':7.66}[kd];m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});X=m.A['X'];ln=yb+({'cap':.10,'beanie':.10,'helmet':.05,'bike':.11,'skull':.12}[kd])*(X[:,2]-.5);m.clip(X[:,1]-ln)
     fs=[f for f in m.F if (m.A['P'][f].mean(0)-H.cen)@np.cross(m.A['P'][f[1]]-m.A['P'][f[0]],m.A['P'][f[2]]-m.A['P'][f[0]])>0];m.F=fs;m.compact();m.subdivide();X=m.A['X'];P=lap(m.A['P'],m.F,6);N=normals(P,m.F);e=X[:,1]-(yb+.05);cen=H.cen
     if kd=='bike':
         d=P-cen;d=d/np.linalg.norm(d,axis=1)[:,None];rx,ry,rz=.100*k,.120*k,.136*k;Q=cen+np.array([0,.006,-.002])+d/np.sqrt((d/np.array([rx,ry,rz]))**2@np.ones(3))[:,None];Q=Q+N*0
@@ -329,6 +329,7 @@ def hats(c,H,o):
             C*=(1-.25*smooth(.2,.8,vnoise(P,45)))[:,None];q=np.maximum(np.abs(X[:,0])-.20,np.abs(X[:,1]-8.12)-.13);C[(q<0)&(X[:,2]>.7)]=rgb(o.get('patch','#2d6fb0'));C*=(1-.4*np.exp(-((np.abs(X[:,0])-.20)/.02)**2)*(X[:,1]>8.2))[:,None]
         C[S['inn']>.4]*=.35;return C
     out.append(Part('hat',m.A['P'],m.F,one(m.n,'head'),paint,{k_:m.A[k_] for k_ in('X','pid','inn','rb') if k_ in m.A},None,{'cap':300,'beanie':600,'helmet':460,'bike':560,'skull':260}[kd],.9))
+    out[-1].hem={'helmet':.026,'bike':.018}.get(kd,.007)          # the lining closes the gap to the head: one looks up under a helmet
     if kd=='bike':                  # straps to the chin
         for sg in(1,-1):
             for z in(1.02,.42):

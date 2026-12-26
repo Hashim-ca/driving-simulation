@@ -296,7 +296,7 @@ def lowpoly(p,unwrap=True):
         e=sum(len(L) for L in loops(p.lF.tolist()) if np.median(cKDTree(Q).query(p.lP[L])[0])<.02)
         if len(p.lF)+2*e>want or len(p.lF)+2*e<want*.93:p.tris=max(60,want-2*e);p.uv=None;_lowpoly(p)
         p.tris=want
-    turnhems(p,Q);return p
+    turnhems(p,Q,getattr(p,'hem',.007));return p
 def finenormals(p):
     """the shading of the fine mesh on the simple one, a little softened: cheeks, jaws, fingers and sleeves are round although their triangles are not"""
     k={'head':3,'hand':2,'tops':5,'pant':4}.get(p.name[:4] if not p.name.startswith('top') else 'tops')

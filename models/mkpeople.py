@@ -144,6 +144,7 @@ def lodmesh(m0,im,hair=(),total=1800):
         if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
         if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.009          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
+        else:q.lP=q.lP-q.lN*(.0045 if p.name in('head','laptop','bag','pack','pack2') or p.name[:4]=='shoe' else .0015 if p.name in('badge','lan','strap','phone','glasses','lash') or p.name[:3]=='eye' else .0025)
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
     # the hair from afar: the same shape in a plain colour, no strands to look through. Without it everybody beyond 16 m was bald
@@ -302,10 +303,10 @@ def settle(c,parts,J,CL):
     for p in by.get('pants',[])+by.get('head',[]):
         k=smooth(p.waist-.075,p.waist+.02,p.P[:,1])*.027 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
     ct=c['layers'][-1].get('coat',0)
-    if tops and ct<.2:          # what comes out from under a hem is no wider than the hem: hips stood out below it like ears
+    if tops and ct<.1:          # what comes out from under a hem is no wider than the hem: hips stood out below it like ears
         o_=by[tops[-1]][0];hy=np.percentile(o_.P[o_.A['arm']<.3][:,1],4) if 'arm' in o_.A else o_.P[:,1].min()
         for p in by.get('pants',[]):k=smooth(hy-.13,hy+.01,p.P[:,1])*.020*smooth(.05,.12,np.abs(p.P[:,0]));p.P=p.P-normals(p.P,p.F)*k[:,None]
-    if ct>.2:          # a long coat or apron: the legs swing under it, so the trousers are narrower there
+    if ct>.1:          # a long coat or apron: the legs swing under it, so the trousers are narrower there
         hy=by[tops[-1]][0].P[:,1].min()
         for p in by.get('pants',[]):k=smooth(hy-.03,hy+.06,p.P[:,1])*.014;p.P=p.P-normals(p.P,p.F)*k[:,None]
     print('  settle',log)
