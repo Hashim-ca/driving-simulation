@@ -951,17 +951,28 @@ const Sim = {};
     meet(q, dt, cx, cz);
     if (W.go > 0) roundCars(q, dt, P, r);
     q.stuck = max(0, q.stuck - dt);
+    // Nobody dithers: who has stopped stands for a moment, who is held up waits, looks for a free side and only then goes on. In danger none of this holds
+    const calm = !(q.haz > 0) && !(q.rush > 0) && q.mode !== 'cross'; let waits = false; q.same = (q.same ?? 9) + dt; q.hold = max(0, (q.hold || 0) - dt);
+    if (calm && W.go > 0) {
+      if (W.go < .22 && q.hold === 0) q.hold = .8 + (q.i * 7 % 10) * .05;
+      if (q.hold === 0 && q.v === 0 && !(q.st !== 'walk' && q.same < .7)) { const h = freeSide(q, atan2(q.x - W.tx, q.z - W.tz)); if (h === null) q.hold = .7 + (q.i * 3 % 10) * .05; else if (h !== 0) { const y = atan2(q.x - W.tx, q.z - W.tz) + h; W.tx = q.x - sin(y) * .8; W.tz = q.z - cos(y) * .8; } }
+      if (q.hold > 0 || q.st !== 'walk' && q.same < .7) { waits = true; q.jam += dt; W.go = 0; W.face = NaN; }
+    }
 
     // ---- the player's car
     if (wary(q, dt, P, r, base)) { if (r < 6) shove(q, P, fx, fz, dirP); return; } if (q.fear > 0) q.fear -= dt;
 
     // ---- turn, then move the way the body faces
-    const go = W.go, turn = W.turn, ex = W.tx - q.x, ez = W.tz - q.z, el = hypot(ex, ez), h = go > 0 && el > .05 ? atan2(-ex, -ez) : W.face; let off = 0; if (h === h) { off = wrap(h - q.yaw); q.yaw = wrap(q.yaw + clamp(off, -turn * dt, turn * dt) * min(1, .35 + abs(off))); }
+    const go = W.go, turn = W.turn, ex = W.tx - q.x, ez = W.tz - q.z, el = hypot(ex, ez), h = go > 0 && el > .05 ? atan2(-ex, -ez) : W.face; let off = 0, spin = 0; if (h === h) { off = wrap(h - q.yaw); const most = calm ? min(turn, 2) : turn; if (go > 0 || abs(off) > .1) spin = clamp(off * 4.2, -most, most); }
+    q.spin = (q.spin || 0) + (spin - (q.spin || 0)) * min(1, dt * (calm ? 9 : 20)); q.yaw = wrap(q.yaw + q.spin * dt); // a body turns at up to 115 degrees a second, and not at once
     const v = go * (abs(off) > 1.2 ? .0 : max(.25, cos(off))); q.v += clamp(v - q.v, -4 * dt, 2.2 * dt); if (go === 0 && q.v < .2) q.v = 0;
-    if (go > 0 && q.v < .12) q.jam += dt; if (q.jam > 2.4 && q.mode === 'loop') { q.dir *= -1; q.side = 0; q.jam = -3; if (q.mate) q.mate.jam = 0; } else if (q.v > .3 || go === 0) q.jam = q.jam > 0 ? max(0, q.jam - dt) : min(0, q.jam + dt);
-    if (q.v > .3) Sim.walked += dt; if (q.v > 0 && !advance(q, dt)) { if (q.v > .3) { Sim.rubbed += dt; if (Sim.onrub) Sim.onrub(q, 9, dt); } q.v = 0; q.stuck += dt * 2; }
+    if (go > 0 && q.v < .12) q.jam += dt; if (q.jam > 2.4 && q.mode === 'loop') { q.dir *= -1; q.side = 0; q.jam = -3; if (q.mate) q.mate.jam = 0; } else if (!waits && (q.v > .3 || go === 0)) q.jam = q.jam > 0 ? max(0, q.jam - dt) : min(0, q.jam + dt);
+    if (q.v > .3) Sim.walked += dt; if (q.v > 0 && !advance(q, dt)) { if (q.v > .3) { Sim.rubbed += dt; if (Sim.onrub) Sim.onrub(q, 9, dt); } q.v = 0; q.stuck += dt * 2; if (calm) q.hold = max(q.hold, .7 + (q.i * 3 % 10) * .05); }
     if (r < 6) shove(q, P, fx, fz, dirP);
-    const walking = q.v > (q.st === 'walk' ? .06 : .12); q.st = walking ? 'walk' : 'idle'; q.k = walking ? clamp(q.v / base, .2, 2.2) : 1; q.dodge = 0;
+    const walking = q.v > (q.st === 'walk' ? .06 : .12), st = walking ? 'walk' : 'idle'; if (st !== q.st) q.same = 0; q.st = st;
+    if (CHAT[q.mode]) { // nor does anybody begin to talk and leave off again in the same breath
+      q.said = (q.said ?? 9) + dt; if (walking) q.clip = null; if (q.clip !== q.worn) { if (!walking && q.same > .3 && q.said < 1.5) q.clip = q.worn; else { q.worn = q.clip; q.said = 0; } } } else { q.worn = q.clip; q.said = 9; }
+    q.k = walking ? clamp(q.v / base, .2, 2.2) : 1; q.dodge = 0;
   }
   function round(q, dt, base) { // along the pavement round the block
     let lo = -9, hi = 9, l2 = -9, h2 = 9, blocked = false; for (let i = 0; i <= 6; i++) { if (i === 3) { l2 = lo; h2 = hi; } const b = band(q.L, Math.round(q.d + q.dir * i)); if (!b) { blocked = i > 0 && i < 4; if (blocked || i > 3) break; continue; } if (max(lo, b[0]) > min(hi, b[1])) { if (i < 2) { lo = b[0]; hi = b[1]; } else { if (i < 4) blocked = b[0] - hi > 1 || lo - b[1] > 1; /* over to that side in good time */ if (!blocked) { if (b[0] > hi) lo = hi; else hi = lo; } break; } } else { lo = max(lo, b[0]); hi = min(hi, b[1]); } }
@@ -975,7 +986,7 @@ const Sim = {};
   }
   function beside(q, base) { // next to the other one, or a step behind where it is narrow
     const o = q.lead; if (!o || !o.on || o.held) { part(q); join(q); return; } const fx = -sin(o.yaw), fz = -cos(o.yaw), s = q.flank, wide = o.mode === 'cross' || abreast(q, o, fx, fz, s), a = wide ? (q.back ? .36 : .74 + own(q, 3) * .16) * s : 0, /* side by side, but never level */ late = (own(q, 4) + .25 * Math.sin(Sim.t * .23 + q.i)) * .5, b = q.back ? wide ? o.v * .5 - 1.0 : -1.8 : wide ? o.v * .5 + late : -.95; W.tx = o.x - fz * a + fx * b; W.tz = o.z + fx * a + fz * b;
-    const e = hypot(W.tx - q.x, W.tz - q.z), al = (W.tx - o.v * .5 * fx - q.x) * fx + (W.tz - o.v * .5 * fz - q.z) * fz; if (o.v > .15) { W.go = clamp(o.v + al * .9, 0, base * 1.6); if (e < .12) W.go = o.v; q.clip = null; } else if (e > .45) { W.go = min(base * .7, e); q.clip = null; } else { W.face = o.mode === 'loop' ? atan2(q.x - o.x, q.z - o.z) : o.yaw; q.clip = q.v === 0 && o.mode === 'loop' && !(o.idle * .25 & 1) ? 'talk' : q.v === 0 && o.mode === 'kerb' ? 'wait' : null; }
+    const e = hypot(W.tx - q.x, W.tz - q.z), al = (W.tx - o.v * .5 * fx - q.x) * fx + (W.tz - o.v * .5 * fz - q.z) * fz; if (o.v > .15) { W.go = clamp(o.v + al * .9, 0, base * 1.6); if (e < .12) W.go = o.v; q.clip = null; } else if (e > (q.v > 0 ? .2 : .6)) { W.go = min(base * .7, max(e, .3)); q.clip = null; } else { W.face = o.mode === 'loop' ? atan2(q.x - o.x, q.z - o.z) : o.yaw; q.clip = q.v === 0 && o.mode === 'loop' && !(o.idle * .25 & 1) ? 'talk' : q.v === 0 && o.mode === 'kerb' ? 'wait' : null; }
   }
   function kerb(q, dt, base, P) { // waiting to cross
     const w = q.w, s = q.e ? -1 : 1, rx = -w.uz * s, rz = w.ux * s; // to the walker's right
@@ -1000,9 +1011,15 @@ const Sim = {};
       if (best) { W.tx = best[1]; W.tz = best[2]; } else { W.go = 0; if (q.mode === 'loop' && (q.stuck += dt * 2) > 2.5) { q.dir *= -1; q.stuck = 1.5; } }
     }
   }
+  const CHAT = { loop: 1, with: 1, line: 1, pick: 1, kerb: 1 };
+  function freeSide(q, y) { // from a stand: is there room for a step towards y, or else a little to one side? The turn away from y, or null
+    const need = q.jam > .6 ? .40 : .52, w = q.i & 1 ? 1 : -1;
+    for (const t of SLIP) { const x = q.x - sin(y + t * w) * .3, z = q.z - cos(y + t * w) * .3; if (gapFor(q, x, z) < BODY - .05 || !City.open(x, z) && City.open(q.x, q.z)) continue; let ok = true; for (const o of Sim.peds) if (o !== q && o.on && abs(o.x - x) < need && abs(o.z - z) < need) { const a = hypot(o.x - x, o.z - z); if (a < (o === q.mate || o === q.lead || o === q.third || q.lead && o.lead === q.lead ? .34 : need) && a < hypot(o.x - q.x, o.z - q.z)) { ok = false; break; } } if (ok) return t * w; }
+    return null;
+  }
   function advance(q, dt) { // one step; when a wall is in the way, slip along it
     const tight = min(BODY - .05, gapFor(q, q.x, q.z) + 1e-4), w = q.i & 1 ? 1 : -1, need = q.jam > .6 ? .40 : .52, keeps = q.lost === 0 && q.fear <= 0 && (q.mode === 'loop' || q.mode === 'with' && !(q.lead && q.lead.mode === 'cross')); // where it is narrow one squeezes past
-    for (const t of SLIP) { const y = q.yaw + t * w, nx = q.x - sin(y) * q.v * dt * (t ? .8 : 1), nz = q.z - cos(y) * q.v * dt * (t ? .8 : 1); if (gapFor(q, nx, nz) < tight || keeps && !kerbed(nx, nz) || q.mode !== 'in' && q.mode !== 'out' && !City.open(nx, nz) && City.open(q.x, q.z)) continue; let ok = true; for (const o of Sim.peds) if (o !== q && o.on && abs(o.x - nx) < need && abs(o.z - nz) < need) { const a = hypot(o.x - nx, o.z - nz); if (a < (o === q.mate || o === q.lead || o === q.third || q.lead && o.lead === q.lead ? .34 : need) && a < hypot(o.x - q.x, o.z - q.z)) { ok = false; break; } } if (!ok) continue; q.x = nx; q.z = nz; if (t && q.v > .3) { Sim.rubbed += dt; if (Sim.onrub) Sim.onrub(q, t, dt); } if (t) q.yaw = wrap(q.yaw + clamp(t * w, -9 * dt, 9 * dt)); return true; }
+    for (const t of SLIP) { const y = q.yaw + t * w, nx = q.x - sin(y) * q.v * dt * (t ? .8 : 1), nz = q.z - cos(y) * q.v * dt * (t ? .8 : 1); if (gapFor(q, nx, nz) < tight || keeps && !kerbed(nx, nz) || q.mode !== 'in' && q.mode !== 'out' && !City.open(nx, nz) && City.open(q.x, q.z)) continue; let ok = true; for (const o of Sim.peds) if (o !== q && o.on && abs(o.x - nx) < need && abs(o.z - nz) < need) { const a = hypot(o.x - nx, o.z - nz); if (a < (o === q.mate || o === q.lead || o === q.third || q.lead && o.lead === q.lead ? .34 : need) && a < hypot(o.x - q.x, o.z - q.z)) { ok = false; break; } } if (!ok) continue; q.x = nx; q.z = nz; if (t && q.v > .3) { Sim.rubbed += dt; if (Sim.onrub) Sim.onrub(q, t, dt); } if (t) q.yaw = wrap(q.yaw + clamp(t * w, -2 * dt, 2 * dt)); return true; }
     return false;
   }
   function shove(q, P, fx, fz, dirP) { // never inside the player's car
