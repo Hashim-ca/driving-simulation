@@ -91,7 +91,7 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
   }
   // sloping cloth awning with a loose valance
   function awning(F, a, b, y, drop, out, c, edge) {
-    const B = F.b('two'), at = (...q) => F.at(...q); drape(B, at, a, b, y, .05, y - drop, out, .24, [c], Math.floor(F.x + a * 7)); F.rect(P, a, b, y - drop - .245, y - drop - .215, out + .012, edge);
+    const B = F.b('two'), at = (...q) => F.at(...q); drape(B, at, a, b, y, .05, y - drop, out, .24, [c], Math.floor(F.x + a * 7)); F.rect(P, a, b, y - drop - .245, y - drop - .215, out + .003, edge);
     for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); }
   }
   Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, drape, faces, uvOf, hexc, sh });
