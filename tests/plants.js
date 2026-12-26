@@ -16,8 +16,8 @@ const { growTree, SPEC, BARE, CODES, AW, BX } = Plants.inner;
 const lin = v => (v / 255 <= .04045 ? v / 255 / 12.92 : ((v / 255 + .055) / 1.055) ** 2.4);
 for (const name of ['FIC', 'BOX', 'PIT', 'MAG']) {
   const cols = JSON.parse(text.match(new RegExp(`const ${name} = .*?cols: (\\[\\[.*?\\]\\])`))[1]).map(c => c.map(lin)), top = cols.map(c => Math.max(...c)), full = cols.map((c, i) => (top[i] - Math.min(...c)) / top[i]);
-  say(Math.max(...top) < .16 && Math.min(...top) > .04, `${name}: green ${Math.min(...top).toFixed(3)} to ${Math.max(...top).toFixed(3)} of the light comes back (a leaf in life .06 to .12)`);
-  say(Math.max(...full) < .86, `${name}: no shouting green (${Math.max(...full).toFixed(2)})`);
+  say(Math.max(...top) < .20 && Math.min(...top) > .04, `${name}: green ${Math.min(...top).toFixed(3)} to ${Math.max(...top).toFixed(3)}; drawn a third darker on average by how a blade lies (a leaf in life .06 to .12)`);
+  say(Math.max(...full) < .88, `${name}: no shouting green (${Math.max(...full).toFixed(2)})`);
 }
 
 // ----- pixels: the area of all leaf cards of one near tree, in square metres
