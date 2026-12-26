@@ -104,6 +104,18 @@ def threads(pids):
     return out
 
 
+def peak(pids):
+    """The most memory the page's process ever held, MB. A phone closes a page that asks for too much."""
+    most = 0
+    for pid in pids:
+        try:
+            if '--type=renderer' in open(f'/proc/{pid}/cmdline').read():
+                most = max(most, int(open(f'/proc/{pid}/status').read().split('VmHWM:')[1].split()[0]) / 1024)
+        except (OSError, IndexError):
+            pass
+    return round(most)
+
+
 def visit(browser_context, address, line):
     page = browser_context.new_page()
     page.set_default_timeout(300000)
@@ -134,6 +146,7 @@ def visit(browser_context, address, line):
         time.sleep(1)
         log = page.evaluate("""() => ({ ...LINE, origin: performance.timeOrigin, keep: window.Keep && Keep.visit, builder: window.Builder && { ms: Builder.ms, waited: Builder.waited, why: Builder.why }, shaders: window.Shaders && { made: Shaders.made, taken: Shaders.taken, shared: Shaders.shared, drawn: Shaders.drawn, left: Shaders.left },
           files: performance.getEntriesByType('resource').map(e => [e.name.split('/').slice(3).join('/'), Math.round(e.startTime), Math.round(e.responseEnd), e.transferSize, e.encodedBodySize]) })""")
+        log['peak'] = peak(common.family())
     finally:
         done.set()
         w.join()
@@ -173,7 +186,7 @@ def main():
                     log = visit(b, f'http://127.0.0.1:{server.server_port}/', line)
                     result.setdefault(name, []).append(log)
                     log['visit'] = n + 1
-                    print(name, 'run', run + 1, 'visit', n + 1, 'drive %.1f s' % (log['drive'] / 1000), 'menu %.1f' % (log.get('menu', 0) / 1000), 'cpu', log['cpu'], 'files', len(log['files']), 'MB over the line %.2f' % (sum(f[3] for f in log['files']) / 1e6),
+                    print(name, 'run', run + 1, 'visit', n + 1, 'drive %.1f s' % (log['drive'] / 1000), 'menu %.1f' % (log.get('menu', 0) / 1000), 'peak MB', log['peak'], 'cpu', log['cpu'], 'files', len(log['files']), 'MB over the line %.2f' % (sum(f[3] for f in log['files']) / 1e6),
                           'programs', len(log['programs']), 'letters', sum(q[1] for q in log['programs']), log['shaders'], log['builder'], log['errors'], flush=True)
                     json.dump(result, open(OUT, 'w'))
                 b.close()
