@@ -158,7 +158,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const S = (n, o) => spray(g, CELL[n], o), tan = [[108, 85, 59], [92, 73, 52], [118, 95, 64], [80, 63, 48]];
     S('twPlane', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 7, len: 212, min: 1.7, balls: 7 });
     S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [98, 90, 54]], L: 18, w: 1, per: 7, clump: .46, droop: 1 });
-    S('lfPlane', { twig: [84, 76, 62], tw: 5, dep: 2, kids: 7, len: 208, min: 1.7, kind: 'plane', cols: [[62, 82, 42], [76, 98, 50], [50, 68, 36], [88, 108, 58], [68, 88, 46], [60, 78, 41], [102, 98, 58]], L: 26, w: 1, per: 1, clump: .80, droop: .9, behind: .45, deep: .34 });
+    S('lfPlane', { twig: [84, 76, 62], tw: 5, dep: 2, kids: 7, len: 208, min: 1.7, kind: 'plane', cols: [[62, 82, 42], [76, 98, 50], [50, 68, 36], [88, 108, 58], [68, 88, 46], [60, 78, 41], [82, 84, 46]], L: 26, w: 1, per: 1, clump: .80, droop: .9, behind: .45, deep: .34 });
     S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
     yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
@@ -612,7 +612,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         // neighbouring pixels it would jump with every centimetre the car moves, and the crowns would sparkle
         dAlpha = clamp((dAlpha - 1.10 + 0.70 * vDust.y) * max(1.5, 0.9 * inversesqrt(plLong)) + 0.5, 0.0, 1.0);
         ${fade === 2 ? `{ vec2 to = 0.5 - abs(fract(plCell) - 0.5); if (frond) to.x = 0.5; if (plCell.x > 0.0 && plCell.y < 3.0) dAlpha *= smoothstep(0.2, 1.0, min(to.x, to.y) * 256.0 * inversesqrt(plLong)); } // a pixel that a card only grazes reads beyond its edge, where the next picture lies: that drew dotted lines (the palm's frond is two cells long)` : ''}
-        ${fade === 2 ? 'if (!frond && plCell.x > 0.0 && plCell.y < 3.0) { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.22, 0.40, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out. Not the lowest row (hedge, old leaf bases: solid bodies, which became glass at their rim) and not the frond of a palm: it is a narrow strip, and faded it stood in the sky as a flat grey ghost with its tip hanging loose' : ''}
+        ${fade === 2 ? 'if (!frond && plCell.x > 0.0 && plCell.y < 3.0) { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.28, 0.40, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out. Not the lowest row (hedge, old leaf bases: solid bodies, which became glass at their rim) and not the frond of a palm: it is a narrow strip, and faded it stood in the sky as a flat grey ghost with its tip hanging loose' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= vPl.w;' : ''}
         dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // coverage knows only quarters: for a value between two of them the chip lays both in a chequer over the crown
       #endif
