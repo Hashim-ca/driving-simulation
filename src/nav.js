@@ -1546,7 +1546,7 @@ window.Nav = Nav;
       drawCard();
       wake();
       if (p && move) see([[p.x, p.z]], max(V.k, 2));
-      if (p && shownWay && move) see(shownWay.pts, 3);
+      if (p && shownWay && move) see([...shownWay.pts, [p.x, p.z]], 3);
     }
     function frameOf(pts, most, below = 0) {
       // the view in which all these points lie in the free part of the screen: [x, z, k]
@@ -1751,7 +1751,13 @@ window.Nav = Nav;
       shownWay = null;
       showList();
     });
-    find.addEventListener('input', showList);
+    find.addEventListener('input', () => {
+      if (find.value.trim() && group) { // whoever types looks everywhere
+        group = '';
+        for (const o of kinds.children) o.setAttribute('aria-pressed', 'false');
+      }
+      showList();
+    });
     find.addEventListener('blur', () => scrollTo(0, 0));
     wipe.onclick = () => {
       find.value = '';
@@ -2026,7 +2032,7 @@ window.Nav = Nav;
 #atlas svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;display:block;flex:none}
 #atlas .side,#atlas .card,#atlas .here,#atlas .thanks{opacity:var(--in)}
 #atlas .side{position:absolute;left:var(--l);right:var(--r);top:var(--t);display:flex;flex-direction:column;pointer-events:none}#atlas .side>*{pointer-events:auto}
-#atlas .bar{display:flex;gap:8px}#atlas .find{flex:1;min-width:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 4px 0 15px;border-radius:24px;background:#12171af2;box-shadow:0 2px 14px #0005}
+#atlas .bar,#atlas .kinds{flex:none}#atlas .bar{display:flex;gap:8px}#atlas .find{flex:1;min-width:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 4px 0 15px;border-radius:24px;background:#12171af2;box-shadow:0 2px 14px #0005}
 #atlas input{flex:1;min-width:0;height:48px;border:0;padding:0;background:none;color:#fff;font:500 18px/1 Barlow,system-ui,sans-serif;outline:none;-webkit-user-select:text;user-select:text;touch-action:manipulation}#atlas input::placeholder{color:#c3ccd2;opacity:1}#atlas .find:focus-within{box-shadow:0 0 0 2px #fff,0 2px 14px #0005}
 #atlas .wipe{width:44px;height:44px;display:grid;place-items:center}#atlas .wipe[hidden]{display:none}#atlas .wipe svg{width:18px;height:18px}
 #atlas .shut,#atlas .here{width:48px;height:48px;border-radius:24px;background:#12171af2;display:grid;place-items:center;box-shadow:0 2px 14px #0005;flex:none}#atlas .shut:active,#atlas .here:active{background:#fff;color:${INK}}
