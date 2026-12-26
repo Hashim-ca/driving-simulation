@@ -108,6 +108,7 @@ const Sky = {}; window.Sky = Sky;
   // Five will do, the middle and the four corners, if they agree, no tree throws its shadow here (a single leaf between them would show as a square), and either this is deep in the
   // shade of a house or some way off, where a point of the shadow map is only a few pixels large. ltC, the city map at this spot, knows of houses and trees; addAmbient has read it before the sun is worked out.
   const PCF = `${MAP}${Light.DECL}
+    uniform vec3 sky_me; // the middle of the shadow of the player's car, x and z, and the square of its reach
     float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
@@ -123,7 +124,9 @@ const Sky = {}; window.Sky = Sky;
       vec4 q = vec4(SKY_TAP(ox.x, oy.x), SKY_TAP(ox.z, oy.x), SKY_TAP(ox.x, oy.z), SKY_TAP(ox.z, oy.z)); float m = SKY_TAP(ox.y, oy.y), t = m + q.x + q.y + q.z + q.w, s; bool off = dot(dx.xy, dx.xy) + dot(dy.xy, dy.xy) > 0.08 * px * px, bare = ltC.g < vPositionW.y - 1.0;
       if (bare && t < 0.001 && (off || ltC.r - vPositionW.y > 2.5)) s = 0.0;
       else if (bare && off && t > 4.999) s = 1.0;
-      else if (bare && ltC.r < vPositionW.y - 3.0) { // no roof throws its shadow here, so it is a pole, a car, a person close by: a narrow edge, four reads. Roofs and crowns are far from their shadow, and its edge is wide
+      // No roof throws its shadow here, so it is a pole, a parked car, a railing close by: a narrow edge, four reads. Roofs and crowns are far from their shadow, and its edge is wide. Wide also
+      // round the player's car: it moves over the points of the shadow map, and with a narrow edge its pillars and windows would jump from one point to the next in every picture
+      else if (bare && ltC.r < vPositionW.y - 3.0 && dot(vPositionW.xz - sky_me.xy, vPositionW.xz - sky_me.xy) > sky_me.z) {
         vec2 lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f, p0 = (2.0 - f) / lo - 1.0, p1 = f / hi + 1.0;
         s = (lo.x * lo.y * SKY_TAP(p0.x, p0.y) + hi.x * lo.y * SKY_TAP(p1.x, p0.y) + lo.x * hi.y * SKY_TAP(p0.x, p1.y) + hi.x * hi.y * SKY_TAP(p1.x, p1.y)) / 16.0;
       }
@@ -218,7 +221,7 @@ const Sky = {}; window.Sky = Sky;
       spot(Shade.POLE, q.x, y, q.z, c, s, 0, 0, .13, .13, 1.3, 1, sun);
       if (q.rest > .04) for (const e of [-.10, .10]) spot(Shade.BOX, q.x, y, q.z, c, s, e, -.04, .045, .13, .10, q.rest, sun);
     };
-    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]]; let fleet, player, body = null, plan = null;
+    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]], me = [0, 0, 0]; let fleet, player, body = null, plan = null; dev.scope.resolve('sky_me').setValue(me);
     const F = { x: 0.1, z: 0.1, rx: 0.1, rz: 0.1, sx: 0.1, sz: 0.1, lit: 0.1 }, HT = new Float32Array(70), HU = new Float32Array(70);
     const lay = (cx, cz, hx, hz, g, nx, nz, foot) => { // a sheet of nx by nz pieces under the player's car, each corner on the ground where it lies
       const X = hx + g, Z = hz + g, { x, z, rx, rz } = F; for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const p = cx - X + 2 * X * i / nx, q = cz - Z + 2 * Z * j / nz; HT[k++] = City.ground(x + rx * p - rz * q, z + rz * p + rx * q) + .012; }
@@ -232,7 +235,7 @@ const Sky = {}; window.Sky = Sky;
       if (player && !body) { const b = player.findByName('body'); if (b && b.render && b.render.meshInstances[0]) { body = b; plan = planOf(b.render.meshInstances.slice(0, 1)); } }
       if (body) { // laid on the road point by point, not on the body: a squatting car would push one end of it into the road, and at a kerb one flat sheet would hang in the air
         const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * SUN[0] + rz * SUN[2]) / SUN[1], sz = (-rz * SUN[0] + rx * SUN[2]) / SUN[1];
-        F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
+        F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); me[0] = x - SUN[0] / SUN[1] * .65; me[1] = z - SUN[2] / SUN[1] * .65; me[2] = 20; dev.scope.resolve('sky_me').setValue(me); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
       }
       if (fleet) for (const g of fleet.children) { const a = g.enabled && g.render && g.render.meshInstances[0]; if (!a || !a.instancingData) continue; const B = g.plan || (g.plan = planOf(g.render.meshInstances)); if (B[0] === B[1]) continue; const M = a.instancingData.vertexBuffer.storage, k = a.instancingCount * Wear.ROW; for (let m = 0; m < k; m += Wear.ROW) if (M[m + 3] >= 0 && (M[m + 12] - c.x) ** 2 + (M[m + 14] - c.z) ** 2 < 12100) quad(M, m, B[0], B[1], B[2], B[3], .03); }
       Shade.look(c.x);
