@@ -161,11 +161,11 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   const worn = (c, upright, dice) => { const s = Math.sin(dice * 12.9898) * 43758.5453, k = (upright ? .84 : .90) + .09 * (s - Math.floor(s)), hi = Math.max(c[0], c[1], c[2]); return c.map((v, i) => i < 3 ? v * k * (hi > 200 ? 1 - (hi - 200) / 460 - i * .012 : 1) : v); };
   // Which shop a pane belongs to: the one whose front it stands in, or, round the corner of a house, the nearest within 8 m. 0 = nobody knows
   const KIND = { bar: 1, restaurant: 1, club: 1, cafe: 2, shop: 3, market: 4, gym: 5, office: 6, salon: 6, bank: 6, hotel: 6, gallery: 6, other: 6, garage: 7, vacant: 7 };
-  let fronts = [];
+  Buildings.fronts = [];
   // Asked for each of 18 000 panes: so the fronts lie in squares of 8 m, each in all that it can reach, in their order (of two that are equally near the first one counts)
   let laid = null, count = 0, cells = null; const REACH = 8;
   const kindAt = ([x, , z], nx, nz) => {
-    const L = fronts;
+    const L = Buildings.fronts;
     if (L !== laid || L.length !== count) {
       laid = L; count = L.length; cells = new Map();
       for (const f of L) { const r = Math.max(8, Math.hypot(3.5, (f[4] || 0) / 2 + 1.2)) + .01; for (let i = Math.floor((f[0] - r) / REACH); i <= (f[0] + r) / REACH; i++) for (let j = Math.floor((f[1] - r) / REACH); j <= (f[1] + r) / REACH; j++) { const k = i * 4096 + j, l = cells.get(k); l ? l.push(f) : cells.set(k, [f]); } }
@@ -717,7 +717,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
-    fronts = (d.shops || []).map(([x, z, yaw, w, , kind]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind]);
+    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind]);
     Buildings.doors = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
