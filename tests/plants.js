@@ -21,7 +21,7 @@ for (const name of ['FIC', 'BOX', 'PIT', 'MAG']) {
 }
 
 // ----- pixels: the area of all leaf cards of one near tree, in square metres
-const MOST = { F1: 719, F2: 708, B1: 521, B2: 544, V: 568, M1: 456, M2: 482, X: 548, P1: 490, K1: 440, A: 450 }; // as much as before the leaves were made half as large
+const MOST = { F1: 719, F2: 708, B1: 521, B2: 544, V: 568, M1: 456, M2: 482, X: 548, P1: 490, K1: 440 }; // as much as before the leaves were made half as large
 const area = o => {
   let sum = 0; for (let k = 0; k < o.i.length; k += 3) {
     const [a, b, c] = [o.i[k], o.i[k + 1], o.i[k + 2]]; if (o.t[a * 2] * AW < BX) continue;
