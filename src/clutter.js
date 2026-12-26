@@ -126,9 +126,9 @@ if (window.Detail) {
   };
   // a rolling cart: walls that narrow downwards and bow in a little, a rolled rim, two ribs, a lid that no longer lies flat
   const cartBody = (M, lid) => {
-    const walls = ([x, y, z]) => { const t = y / .80, k = .78 + .22 * t, in_ = .007 * sin(PI * t); return [x * k - Math.sign(x) * in_ * (Math.abs(x) > .2 ? 1 : 0), y, z * (.80 + .20 * t) - .035 * (1 - t)]; };
-    soft(M, 0, .10, 0, .555, .81, .66, .050, [4, 5, 4], WHITE, 'plastic', walls); soft(M, 0, .885, 0, .60, .050, .705, .021, [3, 1, 3], WHITE, 'plastic');
-    for (const k of [-1, 1]) { soft(M, k * .17, .16, .268, .045, .56, .05, .018, [1, 2, 1], WHITE, 'plastic', ([x, y, z]) => [x, y, z + y * .078]); wheel(M, k * .262, .125, -.275, .125, .052); }
+    const walls = ([x, y, z]) => { const t = y / .885, k = .78 + .22 * t, in_ = .007 * sin(PI * t); return [x * k - Math.sign(x) * in_ * (Math.abs(x) > .2 ? 1 : 0), y, z * (.80 + .20 * t) - .035 * (1 - t)]; };
+    soft(M, 0, .015, 0, .555, .895, .66, .050, [4, 5, 4], WHITE, 'plastic', walls); soft(M, 0, .885, 0, .60, .050, .705, .021, [3, 1, 3], WHITE, 'plastic');
+    for (const k of [-1, 1]) { soft(M, k * .17, .075, .262, .045, .64, .05, .018, [1, 2, 1], WHITE, 'plastic', ([x, y, z]) => [x, y, z + y * .078]); wheel(M, k * .262, .125, -.275, .125, .052); }
     M.bar([[-.26, .125, -.275], [.26, .125, -.275]], .010, 7, GREY, 'steel'); M.bar([[-.15, .70, .335], [.15, .70, .335]], .011, 7, mul(GREY, .8), 'steel'); for (const k of [-.16, .16]) soft(M, k, .665, .318, .035, .07, .045, .012, [1, 1, 1], WHITE, 'plastic');
     M.bar([[-.23, .905, -.335], [-.235, .965, -.405], [.235, .965, -.405], [.23, .905, -.335]], .015, 9, WHITE, 'plastic');
     M.tip('a', -lid, 0, .940, -.345, m => soft(m, 0, 0, .362, .615, .042, .745, .018, [5, 1, 5], WHITE, 'plastic', ([x, y, z]) => {
@@ -254,9 +254,9 @@ if (window.Detail) {
     paintjob(M) { // step ladder, dust sheet, tins: somebody is painting, or went for lunch
       for (const [o, s] of [[.62, -1], [1.30, 1]]) for (const a of [-1, 1]) M.bar([[a * .24, 0, o], [a * .16, 1.72, .96 + s * -.03]], .017, 6, hex('#b9bcbc'), 'steel', true); for (let i = 1; i < 6; i++) M.box(0, i * .29, 1.30 - i * .058, .44 - i * .024, .025, .08, .004, hex('#c9cccb'), 'steel'); M.box(0, 1.70, .96, .36, .03, .20, .008, hex('#c8572a'), 'plastic');
       skin(M, 34, 26, (s, t) => { // the dust sheet lies on the ground, in long folds from being spread by hand
-        const x = (s - .5) * 1.5, z = (.5 - t) * 1.15, rim = Math.min(1, 9 * Math.min(s, 1 - s, t, 1 - t)), fold = Math.abs(sin(x * 5.2 + z * 3.1 + .8 * sin(z * 4))) ** 6 * .032 + Math.abs(sin(x * 2.3 - z * 6.4 + 1.1)) ** 9 * .026;
+        const x = (s - .5) * 1.5, z = (.5 - t) * 1.15, rim = Math.min(1, 9 * Math.min(s, 1 - s, t, 1 - t)), fold = Math.abs(sin(x * 5.2 + z * 3.1 + .8 * sin(z * 4))) ** 14 * .020 + Math.abs(sin(x * 2.3 - z * 6.4 + 1.1)) ** 22 * .017;
         return [x - .06 + .05 * sin(z * 5 + 1), .006 + fold * (.25 + .75 * rim), z + .86 + .05 * sin(x * 4)];
-      }, hex('#bfb9a9'), 'cloth'); for (const [a, o, c] of [[.55, .60, '#7f97a0'], [.72, .86, '#d8d3c4']]) { M.turn([[0, .004], [.085, .004], [.085, .185], [.09, .19], [.075, .19], [.072, .15], [0, .15]], 20, hex(c), 'paint', { a, o }); M.turn([[.0862, .05], [.0862, .15]], 20, hex('#e4e0d4'), 'card', { a, o }); } M.at(.42, 0, .92, .5, m => { m.box(0, 0, 0, .27, .05, .36, .01, BLACK, 'plastic'); m.bar([[-.1, .07, .1], [.12, .07, .1]], .028, 10, hex('#7f97a0'), 'cloth', true); });
+      }, hex('#8e8879'), 'cloth'); for (const [a, o, c] of [[.55, .60, '#7f97a0'], [.72, .86, '#d8d3c4']]) { M.turn([[0, .004], [.085, .004], [.085, .185], [.09, .19], [.075, .19], [.072, .15], [0, .15]], 20, hex(c), 'paint', { a, o }); M.turn([[.0862, .05], [.0862, .15]], 20, hex('#e4e0d4'), 'card', { a, o }); } M.at(.42, 0, .92, .5, m => { m.box(0, 0, 0, .27, .05, .36, .01, BLACK, 'plastic'); m.bar([[-.1, .07, .1], [.12, .07, .1]], .028, 10, hex('#7f97a0'), 'cloth', true); });
     },
     planter(M) { // knocked over last week, half its soil on the pavement
       M.tip('o', 1.35, .30, .20, .42, m => { m.turn([[0, .01], [.15, .01], [.20, .36], [.215, .365], [.215, .40], [.19, .40], [.18, .34]], 24, hex('#86593f'), 'plastic'); m.turn([[.18, .335], [0, .33]], 16, hex('#2c2018'), 'iron'); for (let i = 0; i < 9; i++) { const g = i * .7; m.bar([[0, .33, 0], [cos(g) * .10, .50 + .02 * (i % 3), sin(g) * .10], [cos(g) * .24, .52 + .06 * (i % 2), sin(g) * .24]], [.006, .004, .002], 4, hex(i % 3 ? '#6c6a3a' : '#7f8a4a'), 'plastic'); } });
@@ -296,7 +296,7 @@ if (window.Detail) {
     B.quad(P(-1, 1, 1), P(1, 1, 1), P(1, -1, 1), P(-1, -1, 1), kit.shade(c, 1.08));
   };
   const SOFT = /^(sacks|sacksFew|cartons|cardboard|mattress|crates|planter)$/; // no two of these are quite the same size
-  Clutter.CART = [[.34, .16, .40, 0], [.48, .92, .58, 0]];
+  Clutter.CART = [[.34, .06, .38, -.03], [.48, .92, .58, 0]];
   // each thing: w along the wall, d out from it (what must be free), o where its middle goes if it does not have the wall at its back, box: its plain shape, foot and top, c its colour
   const THING = {
     cart: { w: .70, d: .90, o: .47, box: Clutter.CART, c: 'tint' }, cartFull: { w: .72, d: .92, o: .47, box: Clutter.CART, c: 'tint' },
@@ -304,6 +304,17 @@ if (window.Detail) {
     cardboard: { w: 1.75, d: .75, box: [[.56, .03, .04, .13], [.56, .62, .03, 0]], c: [138, 115, 86] }, cartons: { w: 1.3, d: .58, box: [[.44, .02, .32, .28], [.44, .37, .32, .28]], c: [140, 118, 90] }, sacks: { w: 1.55, d: 1.0, box: [[.30, .05, .14, .36], [.30, .28, .14, .36]], c: [26, 27, 29] }, sacksFew: { w: 1.0, d: .75 },
     mattress: { w: 1.55, d: .62, box: [[1.02, .14, .08, .265], [1.02, 1.56, .06, -.02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, seat: { w: .55, d: .75, o: .30, size: [.9, .9] }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
     ewaste: { w: 1.25, d: .72 }, lampset: { w: 1.0, d: .75 }, shelf: { w: .95, d: .45, box: [[.60, .03, .01, .012], [.60, 1.10, .01, .012]], c: [150, 128, 98] }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
+  };
+  // where each thing meets the ground, or how close it comes, for the contact shade (shade.js): [along, out, half width, half depth, clear height below (0: it stands), height].
+  // A little inside the real edge; frame of the model, with its wall at 0 or, where T.o is given, its middle
+  const BIN = [[0, -.02, .20, .25, 0, .9]];
+  const FOOT = {
+    cart: BIN, cartFull: BIN, dumpster: [[0, .55, .90, .47, .15, 0]], pallets: [[0, .58, .57, .47, 0, .6]], palletLean: [[0, .44, .56, .05, 0, .6]], crates: [[-.20, .20, .155, .155, 0, .8], [.22, .24, .155, .155, 0, .27]],
+    cardboard: [[0, .32, .44, .08, 0, .7], [.74, .40, .27, .19, 0, .35]], cartons: [[0, .28, .23, .19, 0, .8], [.48, .30, .17, .16, 0, .5], [-.46, .34, .15, .15, 0, .44]],
+    sacks: [[-.36, .34, .20, .20, 0, .4], [.20, .32, .23, .22, 0, .4], [-.08, .74, .17, .17, 0, .3], [.62, .52, .15, .15, 0, .3]], sacksFew: [[-.22, .30, .18, .18, 0, .4], [.24, .38, .14, .14, 0, .3]],
+    mattress: [[0, .34, .62, .08, 0, .9]], sofa: [[0, .47, .80, .38, .10, 0]], officechair: [[0, .40, .22, .21, .33, 0], [0, .40, .06, .06, 0, .3]], seat: [[0, 0, .14, .14, 0, .45]],
+    mopbucket: [[0, .42, .16, .12, .08, 0], [.46, .30, .10, .10, 0, .37], [.60, .56, .10, .10, 0, .37]], oiltank: [[0, .38, .49, .29, .09, 0]], ewaste: [[-.22, .36, .25, .14, 0, .4], [.36, .36, .19, .15, 0, .2]],
+    shelf: [[-.10, .16, .41, .12, 0, .8]], lampset: [[-.22, .22, .10, .10, 0, .03], [.18, .42, .23, .17, 0, .15]], paintjob: [[.55, .60, .07, .07, 0, .18], [.72, .86, .07, .07, 0, .18]], planter: [[.13, .42, .14, .11, 0, .28]],
   };
   const CART = [[38, 74, 122], [48, 92, 60], [50, 52, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[98, 90, 90], [90, 98, 86], [122, 102, 80], [84, 90, 102], [106, 68, 60]], COOK = [12], LOADERS = [8, 14, 11, 10, 4], CRATES = [[62, 82, 114], [128, 60, 50], [62, 63, 66], [150, 126, 66]];
   // what happened here. The first thing is always there, of the others two or three, by chance and in any order; MOST: no more groups of a kind than this
@@ -341,7 +352,10 @@ if (window.Detail) {
       const age = hash(x * 3.1 + z), grey = paint[0] * .3 + paint[1] * .55 + paint[2] * .15, tint = paint.map(v => round((v + (grey * 1.12 + 8 - v) * .38 * age) * (.86 + .26 * hash(z * 2.3 - x)))); // no two bleached alike
       City.stand(kind, x, y, z, P.yaw + turn, tint, T.size || (SOFT.test(kind) ? [.95 + .12 * hash(x - z), .93 + .13 * hash(x + z * 1.7)] : undefined)); add(kind);
       if (T.box) { const c = cos(turn), n = sin(turn); Clutter.plain(kit, (i, k) => T.o ? P(a + i * c + k * n, o - i * n + k * c) : P(a + i, o + k), y, ...T.box, T.c === 'tint' ? tint : T.c); }
-      const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40, 0, T.box ? T.box[1][1] : .45]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
+      for (const [i, k, hw, hd, gap, high] of FOOT[kind]) { // turned with the thing
+        const c = cos(turn), n = sin(turn), q = T.o ? P(a + i * c + k * n, o - i * n + k * c) : P(a + i, o + k); Life.shade.push([q[0], q[1], P.yaw + turn, hw, hd, gap, high]);
+      }
+      const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
     };
     const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: [cast[spots.length % cast.length], cast[(spots.length + 1) % cast.length]] }; }; // two of those who fit, others at the next place: sim.js takes the first of them it finds, so a longer list would mean the same face everywhere
     // a tarpaulin over a stack: flat on top, its skirt flaps
