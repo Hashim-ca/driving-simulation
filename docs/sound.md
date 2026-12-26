@@ -112,6 +112,10 @@ How to read this honestly:
 - 59 laws are those that somebody could be found to have measured, or that follow from geometry; they are not all that makes a sound real.
 - Where the key is own, or the law says "our reading", the limit is ours. Laws were sharpened and faults of the test were mended while it was written: the length of a crash is counted from the touch and is the mean of four, which showed that it had been right before; the live version was measured again with the final test.
 - The bus is still 3.7 dB, wide streets 2 dB short of their targets, and streets die away in .9 to 1 s where the reckoning says 1.4 to 1.6. All within the tolerance, none at its middle.
+Does the engine still stand out, now that buses and lorries are as loud as they should be? `tests/mix.js`, 2nd Street, from behind, engine minus everything else above 350 Hz, live > now: idling 11.7 > 11.4, 25 mph 6.2 > 8.1, half pedal 13.0 > 14.5, full gas 23.9 > 24.8, lifting off -2.5 > -1.7 dB. The city with the engine out: +.2 dB. One place, one drive.
+
+Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The time in a browser's sound thread was not measured.
+
 ## All sounds, and what is known of each
 
 | Sound | State |
