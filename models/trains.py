@@ -138,9 +138,10 @@ DOORS = [(2.35, 3.75), (7.00, 8.40)]; TRUCK = 7.70
 WIN = [(.78, 2.02), (4.06, 5.32), (5.44, 6.70)]; WH = (1.70, 2.68)
 s01 = lambda t: min(1., max(0., t))
 def hw(f, h): return W - .055 * s01((h - 1.6) / 1.4) ** 2 - .035 * s01((.8 - h) / .44) ** 2 - .15 * s01((f - 9.4) / 1.5) ** 2
-F0 = lambda h: np.interp(h, [.36, .7, 1.1, 1.5, 1.62, 2.80, 3.02, 3.16, 3.27, 3.34], [10.98, 11.10, 11.15, 11.12, 11.09, 10.80, 10.70, 10.52, 10.22, 9.80])
+CURVE, FOOT = .62, .17                         # how far the front falls back towards its corners; the skirt ends this high above the rail
+F0 = lambda h: np.interp(h, [FOOT, .36, .7, 1.1, 1.5, 1.62, 2.80, 3.02, 3.16, 3.27, 3.34], [10.86, 10.98, 11.10, 11.15, 11.12, 11.09, 10.80, 10.70, 10.52, 10.22, 9.80])
 def side(sg, off=0.): return lambda f, h: np.array([sg * (hw(f, h) - off), f, h])
-def nose(b, h): f = F0(h) - .50 * abs(b) ** 2.8; top = 1 - .55 * s01((h - 3.0) / .34) ** 2; return np.array([b * hw(f, min(h, 3.0)) * top, f, h])
+def nose(b, h): f = F0(h) - CURVE * abs(b) ** 2.4; top = 1 - .55 * s01((h - 3.0) / .34) ** 2; return np.array([b * hw(f, min(h, 3.0)) * top, f, h])
 def dust(c, f, h):
     """Road dust low on the body, thinning out by the floor line."""
     k = s01((1.05 - h) / .7) ** 1.4 * (.42 + .1 * math.sin(f * 2.3) + .06 * math.sin(f * 5.1)); d = lin('#6f675b'); return np.array([*(c[:3] * (1 - k) + d[:3] * k), c[3]])
@@ -155,14 +156,14 @@ def seat(m, x, f, yaw, col, w=.43):
     n = len(prof); L = [R(-w / 2, *p) for p in prof]; K = [R(w / 2, *p) for p in prof]; m.quads('inside', [[K[i], K[(i + 1) % n], L[(i + 1) % n], L[i]][::-1] for i in range(n)], col, 50)
     for q, r in ((L, 1), (K, -1)): T = cdt(Polygon(prof)); g = -w / 2 if r > 0 else w / 2; m.tris('inside', [[R(g, *p) for p in (t if r < 0 else t[::-1])] for t in T], dim(col, .8), 0)
 def section():
-    m = Mesh(); outl = lambda h0, h1, f0=END: Polygon([(f0, h0)] + [(F0(h) - .5, h) for h in np.linspace(h0, h1, 9)] + [(f0, h1)])
+    m = Mesh(); outl = lambda h0, h1, f0=END: Polygon([(f0, h0)] + [(F0(h) - CURVE, h) for h in np.linspace(h0, h1, 9)] + [(f0, h1)])
     dors = [sbox(a, FL - .03, b, 2.86) for a, b in DOORS]; cut = unary_union(dors + [sbox(6.2, 0, 9.2, .66), sbox(0, 0, 1.55, .66)])
-    wins = [rr(a, b, *WH) for a, b in WIN] + [rr(8.74, 9.30, *WH, .08)]; cabw = Polygon([(9.62, 1.60), (10.44, 1.60), (10.30, 2.66), (9.62, 2.66)]).buffer(.05); glass = unary_union(wins + [cabw]); all_ = outl(.36, 2.98)
+    wins = [rr(a, b, *WH) for a, b in WIN] + [rr(8.74, 9.30, *WH, .08)]; cabw = Polygon([(9.62, 1.60), (10.44, 1.60), (10.30, 2.66), (9.62, 2.66)]).buffer(.05); glass = unary_union(wins + [cabw]); all_ = unary_union([outl(.36, 2.98), outl(FOOT, .60, 9.25)]); low = sbox(9.2, 0, 12, .60)
     band = unary_union([sbox(END, 1.62, 9.42, 2.76), Polygon([(9.42, 1.50), (12, 1.50), (12, 2.76), (9.42, 2.76)])]); red = unary_union([Polygon([(12, .3), (12, 1.50), (9.95, 1.50), (9.35, 1.18), (8.95, .95), (8.62, .3)]), sbox(END, 1.00, 9.2, 1.13)])
-    us, vs = (9.4, 9.9, 10.4), (.62, .9, 1.3, 1.62, 2.2, 2.76)
+    us, vs = (9.4, 9.8, 10.15), (.36, .62, .9, 1.3, 1.62, 2.2, 2.76)
     for sg in (1, -1):
         S = side(sg); fl = sg > 0; k = lambda reg, c, w=dust: skin(m, 'shell', S, reg, c, us, vs, not fl, w); f_ = lambda off: side(sg, off)
-        body = all_.difference(cut).difference(glass); k(body.intersection(band), RUB, None); k(body.difference(band).intersection(red), RED); k(body.difference(band).difference(red), SIL)
+        body = all_.difference(cut).difference(glass); k(body.intersection(band), RUB, None); k(body.difference(band).intersection(red).difference(low), RED); k(body.difference(band).difference(red).difference(low), SIL); k(body.intersection(low), DARK)
         for a, b in ((4.02, 4.045), (6.75, 6.775), (2.18, 2.2)): skin(m, 'shell', side(sg, -.002), sbox(a, .66, b, 1.0), dim(SIL, .35), (), vs, not fl)     # panel joints
         for w in wins + [cabw]: ring(m, 'shell', f_, w, .075, RUB, not fl); skin(m, 'glass', side(sg, .022), w, np.array([.045, .06, .06, .30 if w is not cabw else .55]), us, (), not fl)
         for a, b in DOORS:
@@ -174,15 +175,23 @@ def section():
     # rounded front of the roof, down to the top of the nose, and the nose itself
     prof = [(-1.27, 2.98), (-1.235, 3.09), (-1.12, 3.20), (-.86, 3.285), (-.45, 3.33), (0, 3.34), (.45, 3.33), (.86, 3.285), (1.12, 3.20), (1.235, 3.09), (1.27, 2.98)]; R0 = np.array([(a, 9.8, h) for a, h in prof]); bs = np.interp([a for a, _ in prof], [-1.27, 1.27], [-1, 1]); R1 = np.array([nose(b, 2.98) for b in bs]); rows = [R0 * [1, 0, 0] + 0]
     rows = [np.stack([R0[:, 0] * (1 - t) + R1[:, 0] * t, R0[:, 1] * (1 - t) + R1[:, 1] * t, 2.98 + (R0[:, 2] - 2.98) * math.sqrt(1 - t * t)], 1) for t in (0, .45, .75, .93, 1)]; m.quads('shell', [[A[i], A[i + 1], B[i + 1], B[i]] for A, B in zip(rows, rows[1:]) for i in range(10)], dim(SIL, .92), 60)
-    N = Polygon([(-1, .36), (1, .36), (1, 2.98), (-1, 2.98)]); scr = Polygon([(-.93, 1.62), (.93, 1.62), (.91, 2.62), (-.91, 2.62)]).buffer(.03); led = sbox(-.62, 2.72, .62, 2.98); gb, gh = (-.86, -.6, -.3, 0, .3, .6, .86), (.62, .9, 1.3, 1.5, 2.1, 2.72, 2.98); mask = Polygon([(-1, 1.50), (1, 1.50), (1, 3.4), (-1, 3.4)])
+    N = Polygon([(-1, FOOT), (1, FOOT), (1, 2.98), (-1, 2.98)]); scr = Polygon([(-.93, 1.62), (.93, 1.62), (.91, 2.62), (-.91, 2.62)]).buffer(.03); led = sbox(-.62, 2.72, .62, 2.98); gb, gh = (-.94, -.84, -.70, -.5, -.25, 0, .25, .5, .70, .84, .94), (.36, .62, .9, 1.3, 1.5, 2.1, 2.72, 2.98); mask = Polygon([(-1, 1.50), (1, 1.50), (1, 3.4), (-1, 3.4)])
     lamps = [Polygon([(s * .56, 1.16), (s * .90, 1.22), (s * .90, 1.40), (s * .56, 1.32)]).buffer(0) for s in (1, -1)]; L = unary_union(lamps); wr = lambda c, b, h: dust(c, b * 1.3, h)
-    skin(m, 'shell', nose, N.intersection(mask).difference(scr), RUB, gb, gh, True); skin(m, 'shell', nose, N.difference(mask).difference(L).difference(sbox(-1, .3, 1, .60)), RED, gb, gh, True, wr); skin(m, 'shell', nose, N.intersection(sbox(-1, .3, 1, .60)), DARK, gb, gh, True, wr); skin(m, 'shell', nose, L, lin('#1b1e22'), gb, gh, True)
+    skin(m, 'shell', nose, N.intersection(mask).difference(scr), RUB, gb, gh, True); skin(m, 'shell', nose, N.difference(mask).difference(L).difference(sbox(-1, .1, 1, .60)), RED, gb, gh, True, wr); skin(m, 'shell', nose, N.intersection(sbox(-1, .1, 1, .60)), DARK, gb, gh, True, wr); deep = lambda d: lambda b, h: nose(b, h) - np.array([0, d, 0])
+    for q in lamps: skin(m, 'shell', deep(.045), q, lin('#0c0d0f'), gb, (), True); ring(m, 'shell', deep, q, .045, lin('#17191c'), True)      # the lamps sit in a hollow
     skin(m, 'glass', nose, scr, np.array([.03, .04, .045, .55]), gb, gh, True); off = lambda d: lambda b, h: nose(b, h) + np.array([0, d, 0])
+    glow = lambda at, rad: lambda c, b, h: np.array([*(c[:3] * max(.16, 1 - .84 * (math.hypot((b - at[0]) * W, h - at[1]) / rad) ** 2)), c[3]])                                  # bright in the middle, dull at the rim
     for s in (1, -1):
-        for part, reg, c in (('head', sbox(min(s * .60, s * .72), 1.195, max(s * .60, s * .72), 1.30), lin('#fff6e4')), ('head', sbox(min(s * .76, s * .87), 1.225, max(s * .76, s * .87), 1.33), lin('#fff6e4')), ('head', sbox(min(s * .58, s * .88), 1.345, max(s * .58, s * .88), 1.365), lin('#ffffff')), ('tail', sbox(min(s * .60, s * .72), 1.195, max(s * .60, s * .72), 1.30), lin('#ff1c12')), ('tail', sbox(min(s * .76, s * .87), 1.225, max(s * .76, s * .87), 1.33), lin('#7a0c08'))): skin(m, part, off(.006), reg, c, (), (), True)
+        for x, h, rad, lit, rear in ((.655, 1.262, .052, '#fff6e4', '#ff1c12'), (.800, 1.300, .052, '#fff6e4', '#7a0c08')):
+            for part, c in (('head', lit), ('tail', rear)):
+                g = glow((s * x, h), rad); P = [(s * x + rad / W * math.cos(a), h + rad * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)[:-1]]; c0 = lin(c)
+                m.tris(part, [[deep(.03)(s * x, h), deep(.03)(*P[i]), deep(.03)(*P[(i + 1) % 12])][::-1] for i in range(12)], np.array([[g(c0, s * x, h), g(c0, *P[i]), g(c0, *P[(i + 1) % 12])][::-1] for i in range(12)]), 0)
+        skin(m, 'head', deep(.012), sbox(min(s * .60, s * .87), 1.352, max(s * .60, s * .87), 1.368), lin('#ffffff'), (), (), True)
         for x0, x1, a in ((.10, .52, 1),): tube(m, 'shell', [nose(s * .12, 1.60) + [0, .03, 0], nose(s * .50, 2.30) + [0, .035, 0]], .012, RUB, 4); skin(m, 'shell', off(.03), Polygon([(s * .47, 1.86), (s * .49, 1.86), (s * .53, 2.50), (s * .51, 2.50)][::s]), RUB, (), (), True)
         tube(m, 'shell', [(s * 1.20, 10.35, 2.62), (s * 1.42, 10.50, 2.60)], .014, RUB, 4); cbox(m, 'shell', (s * 1.46, 10.50, 2.44), (.13, .06, .30), RUB)           # camera or mirror arm
-    cbox(m, 'shell', (0, 11.12, .56), (.30, .60, .20), DARK); cbox(m, 'shell', (0, 11.38, .56), (.42, .10, .26), IRON); m.quads('shell', [[(-.8, 10.95, .20), (.8, 10.95, .20), (.8, 11.0, .42), (-.8, 11.0, .42)]], DARK); cbox(m, 'shell', (0, 10.3, .43), (2.1, 1.3, .16), DARK)
+    cbox(m, 'shell', (0, 11.10, .40), (.34, .56, .17), dim(DARK, .8), .05)                                                                                           # the coupler, folded in under its cover
+    for b in (-.30, .30): skin(m, 'shell', off(.003), sbox(b - .006, .24, b + .006, .60), lin('#0a0b0c'), (), (.36,), True)                                         # joints of the hatch round it
+    m.quads('shell', [[(1.22, 9.30, .05), (-1.22, 9.30, .05), (-1.22, 9.30, .62), (1.22, 9.30, .62)], [(1.22, 9.30, .30), (-1.22, 9.30, .30), (-.80, 10.60, .30), (.80, 10.60, .30)]], lin('#08090a'), 0)   # guard before the wheels and a floor: no daylight under the front
     # end wall at the joint, underside gear, roof equipment behind side fairings
     way = sbox(-.80, FL, .80, 2.92); E = Polygon([(-1.32, .66), (1.32, .66), *[(a, h) for a, h in prof[::-1]]]); E = Polygon([(-1.32, .66), (1.32, .66), (1.27, 2.98), (1.12, 3.20), (.45, 3.33), (-.45, 3.33), (-1.12, 3.20), (-1.27, 2.98)]); skin(m, 'shell', lambda a, h: np.array([a, END, h]), E.difference(way), RUB)
     for f, l, h in ((2.0, .8, .40), (3.0, 1.1, .44), (4.6, 1.6, .38), (5.7, .6, .46)): cbox(m, 'shell', (0, f, .82 - h / 2), (2.1, l, h), dim(DARK, .8), skip='H')
@@ -215,8 +224,8 @@ def section():
     for f in (4.06, 5.04, 6.52): tube(m, I, [(-.72, f, FL + .43), (-.70, f, FL + 1.0), (-.70, f, 2.96)], .015, INOX, 6)
     seat(m, .97, 8.98, -90, BLUE); seat(m, -.97, 8.98, 90, SEATR)
     P = sbox(-1.25, FL, 1.25, 2.98); dr = sbox(-.40, FL + .02, .40, 2.72); pane = rr(-.28, .28, 1.75, 2.5, .05); back = lambda a, h: np.array([a, 9.5, h]); skin(m, I, back, P.difference(dr), PANEL2); skin(m, I, back, dr.difference(pane), dim(PANEL2, .82)); skin(m, I, back, pane, lin('#15191c')); cbox(m, I, (.33, 9.48, 1.75), (.03, .04, .14), INOX)
-    cbox(m, I, (0, 10.35, 1.42), (1.9, .55, .30), DARK); m.quads(I, [[(-.95, 10.08, 1.57), (.95, 10.08, 1.57), (.9, 10.75, 1.74), (-.9, 10.75, 1.74)]], lin('#33383c'), 0); m.quads(I, [[(-.30, 10.28, 1.64), (.30, 10.28, 1.64), (.30, 10.50, 1.80), (-.30, 10.50, 1.80)]], lin('#2d6f8f'), 0); cbox(m, I, (0, 9.62, 1.62), (.46, .10, .66), DARK); cbox(m, I, (0, 9.85, 1.32), (.46, .46, .10), DARK)
-    m.quads(I, [[(-1.2, 9.5, FL), (1.2, 9.5, FL), (1.05, 10.9, FL), (-1.05, 10.9, FL)]], DARK, 0); m.quads(I, [[(-1.2, 10.7, 2.80), (1.2, 10.7, 2.80), (1.2, 9.5, 2.80), (-1.2, 9.5, 2.80)]], DARK, 0)
+    cbox(m, I, (0, 10.35, 1.42), (1.9, .55, .30), DARK); m.quads(I, [[(-.95, 10.08, 1.57), (.95, 10.08, 1.57), (.80, 10.62, 1.72), (-.80, 10.62, 1.72)]], lin('#33383c'), 0); m.quads(I, [[(-.30, 10.28, 1.64), (.30, 10.28, 1.64), (.30, 10.50, 1.80), (-.30, 10.50, 1.80)]], lin('#2d6f8f'), 0); cbox(m, I, (0, 9.62, 1.62), (.46, .10, .66), DARK); cbox(m, I, (0, 9.85, 1.32), (.46, .46, .10), DARK)
+    m.quads(I, [[(-1.2, 9.5, FL), (1.2, 9.5, FL), (.95, 10.35, FL), (-.95, 10.35, FL)]], DARK, 0); m.quads(I, [[(-1.2, 10.7, 2.80), (1.2, 10.7, 2.80), (1.2, 9.5, 2.80), (-1.2, 9.5, 2.80)]], DARK, 0)
     m.quads(I, [[(1.2, 9.52, FL), (-1.2, 9.52, FL), (-1.2, 9.52, 2.9), (1.2, 9.52, 2.9)]], DARK, 0)
     bake(m, ['shell'], .62, .7, 18); bake(m, ['inside'], .55, .55, 18, False); return m
 def moving():
@@ -248,14 +257,14 @@ def far():
     for sg in (1, -1):
         S = side(sg); T = side(sg, -.012); q = lambda fn, a, b, c, d, col: m.quads(p, [[fn(a, c), fn(b, c), fn(b, d), fn(a, d)][::sg]], col, 0)
         for (c, d), col in zip(zip(hs, hs[1:]), (dust(SIL, 3, .6), SIL, SIL, RUB, SIL)):
-            q(S, END, 9.0, c, d, col); q(S, 9.0, 9.9, c, d, RUB if col is RUB else RED if c < 1.6 else SIL); q(S, 9.9, F0(c) - .5, c, d, RUB if c > 1.6 else RED)
-        q(T, END, 9.1, 1.00, 1.13, RED)
+            q(S, END, 9.0, c, d, col); q(S, 9.0, 9.9, c, d, RUB if col is RUB else RED if c < 1.6 else SIL); q(S, 9.9, F0(c) - CURVE, c, d, RUB if c > 1.6 else RED)
+        q(S, 9.25, F0(.36) - CURVE, FOOT, .60, DARK); q(T, END, 9.1, 1.00, 1.13, RED)
         for i, (a, b) in enumerate(WIN + [(8.74, 9.3)]): q(T, a, b, *WH, wc[i % 3])
         for a, b in DOORS: [q(T, a, b, c, d, RED) for c, d in ((.86, 1.14), (1.14, 1.62), (1.62, 2.76), (2.76, 2.86))]; [q(side(sg, -.024), u, u + .52, c, d, wc[1]) for u in (a + .10, a + .78) for c, d in ((1.43, 1.62), (1.62, 2.68))]
         prof = [(1.27, 2.98), (1.12, 3.20), (.45, 3.33), (0, 3.34)]; m.quads(p, [[(sg * a, END, k), (sg * a, 10.0, k), (sg * b, 10.0, l), (sg * b, END, l)][::sg] for (a, k), (b, l) in zip(prof, prof[1:])], dim(SIL, .9), 60)
         for f in (6.75, 8.65, .95): lathe(m, p, [(-.05, 0), (-.05, .355), (.05, .355), (.05, 0)], 8, IRON, (sg * .75, f, .355))
-    bs = np.linspace(-1, 1, 7); hh = [.42, 1.12, 1.50, 2.72, 2.98, 3.16]
-    for (c, d), col in zip(zip(hh, hh[1:]), (dust(RED, 1, .7), RED, RUB, RUB, SIL)): m.quads(p, [[nose(a, c), nose(b, c), nose(b, d), nose(a, d)][::-1] for a, b in zip(bs, bs[1:])], col, 50)
+    bs = np.linspace(-1, 1, 9); hh = [FOOT, .60, 1.12, 1.50, 2.72, 2.98, 3.16]
+    for (c, d), col in zip(zip(hh, hh[1:]), (DARK, dust(RED, 1, .7), RED, RUB, RUB, SIL)): m.quads(p, [[nose(a, c), nose(b, c), nose(b, d), nose(a, d)][::-1] for a, b in zip(bs, bs[1:])], col, 50)
     m.quads(p, [[nose(a, 3.16), nose(b, 3.16), (b * 1.0, 10.0, 3.33), (a * 1.0, 10.0, 3.33)][::-1] for a, b in zip(bs, bs[1:])], SIL, 0)
     cbox(m, p, (0, 5.4, .62), (2.2, 9.6, .36), dim(DARK, .6), skip='H'); [cbox(m, p, (0, f, 3.42), (1.9, l, .2), dim(SIL2, .85), skip='h') for f, l in ((8.0, 2.5), (3.1, 2.3))]; cbox(m, p, (0, 0, 2.0), (2.3, .95, 2.2), RUB, skip='h'); return m
 

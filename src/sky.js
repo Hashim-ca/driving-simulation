@@ -238,6 +238,7 @@ const Sky = {}; window.Sky = Sky;
         F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); me[0] = x - SUN[0] / SUN[1] * .65; me[1] = z - SUN[2] / SUN[1] * .65; me[2] = 20; dev.scope.resolve('sky_me').setValue(me); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
       }
       if (fleet) for (const g of fleet.children) { const a = g.enabled && g.render && g.render.meshInstances[0]; if (!a || !a.instancingData) continue; const B = g.plan || (g.plan = planOf(g.render.meshInstances)); if (B[0] === B[1]) continue; const M = a.instancingData.vertexBuffer.storage, k = a.instancingCount * Wear.ROW; for (let m = 0; m < k; m += Wear.ROW) if (M[m + 3] >= 0 && (M[m + 12] - c.x) ** 2 + (M[m + 14] - c.z) ** 2 < 12100) quad(M, m, B[0], B[1], B[2], B[3], .03); }
+      if (window.Trains && Trains.ready) for (let i = 0; i < Trains.under.n; i++) quad(Trains.under[i], 0, -1.24, 1.24, -10.9, 0, .03); // a tram's section, from the joint to its front
       Shade.look(c.x);
       if (typeof Sim !== 'undefined' && Sim.peds) for (const q of Sim.peds) if (q.on && (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 3400) person(q);
       mesh.primitive[0].count = n * 6; if (n) vb.unlock(0, n * 160); e.enabled = n > 0;
