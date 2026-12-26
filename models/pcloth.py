@@ -732,7 +732,7 @@ def dress(c,V,VP,J,R,H,H0,pose):
             coat=q.o.get('coat',0)>.08;op=q.o.get('open') is not None or q.o.get('vneck');X=m.A['X'];t=bvh(P,Fo);al_=m.A['al'];sl_=q.o.get('sleeve',2.)
             k=set(map(tuple,hide(m.A['P'],m.F,t,.07,4 if op else 3)))
             # what an open or swinging garment may uncover stays: the front between the edges, the legs under a skirt, the last bit of sleeve
-            m.F=[f for f in m.F if tuple(f) in k or (coat and m.name=='pants' and X[f][:,1].mean()<.3) or (op and m.name!='pants' and X[f][:,2].max()>.1 and np.abs(X[f][:,0]).min()<1.0 and m.A['arm'][f].max()<.3) or (m.name!='pants' and X[f][:,1].min()<m.o.get('hem',-.3)+.5 and m.A['arm'][f].max()<.3) or (m.name!='pants' and al_[f].max()>1.8 and m.A['arm'][f].min()>.5)]
+            m.F=[f for f in m.F if tuple(f) in k or (coat and m.name=='pants' and X[f][:,1].mean()<.3) or (op and m.name!='pants' and X[f][:,2].max()>.1 and np.abs(X[f][:,0]).min()<1.0 and m.A['arm'][f].max()<.3) or (m.name!='pants' and m.o.get('hem',-.3)<q.o.get('hem',-.3)+.12 and X[f][:,1].min()<m.o.get('hem',-.3)+.5 and m.A['arm'][f].max()<.3) or (m.name!='pants' and al_[f].max()>1.8 and m.A['arm'][f].min()>.5)]
         m.compact();fin.append(m)
     tb=c.get('budget',{})
     for m in fin:
@@ -756,7 +756,7 @@ def dress(c,V,VP,J,R,H,H0,pose):
             P,FF,U=ribbon(smoothpath(q),np.array(nn),.011,.002);parts.append(Part('lan',P,FF,near(P,fin[-1]),lambda S:np.tile(rgb(c['lanyard']),(len(S['P']),1)),{'U':U},None,None,.7));e=q[-1]
         P,FF,U=blob(e*np.array([0,1,1])+np.array([0,-.050,.004]),(.056,.088,.004),np.eye(3),8,4,.2)
         def pl(S):
-            u=S['U'];C=np.tile(rgb('#eceef0'),(len(u),1));C[u[:,1]>.45]=rgb(c['lanyard']);C[(np.abs(u[:,0]+.35)<.38)&(np.abs(u[:,1]+.05)<.32)]=rgb('#8d7a6c');C[(u[:,1]<-.5)&(u[:,1]>-.62)&(np.abs(u[:,0])<.6)]=.05;return C
+            u=S['U'];C=np.tile(rgb('#eceef0'),(len(u),1));C[u[:,1]>.45]=rgb(c['lanyard']);C[(np.abs(u[:,0]+.35)<.38)&(np.abs(u[:,1]+.05)<.32)]=rgb('#8d7a6c');C[(u[:,1]<-.5)&(u[:,1]>-.62)&(np.abs(u[:,0])<.6)]=.42;return C
         parts.append(Part('badge',P,FF,one(len(P),'chest'),pl,{'U':U},None,None,1.2))
     c['_pocket']=pockets(c,fin[-1],J);hp,hold=held(c,V,VP,R,H,J);parts+=hp
     if c.get('barelegs'):

@@ -43,6 +43,24 @@ def assemble(c,parts,work):
     for p in m0:
         lowpoly(p);p.buv=p.luv.copy()
         if p.name=='head':p.sheen=.845+.088*pface.sheen(p.A['X'][cKDTree(p.P).query(p.lP)[1]])
+    # a strap is a chain of flat pieces over a rounded back: every joint and every middle clear of the simplified coat
+    ot=[p for p in m0 if p.name.startswith('top')]
+    if ot:
+        t=pcloth.bvh(ot[-1].lP,ot[-1].lF)
+        for p in m0:
+            if p.name not in('strap','lan','scarf2'):continue
+            E=edges(p.lF.tolist())
+            for _ in range(4):
+                add=np.zeros_like(p.lP);top=np.zeros(len(p.lP));Q=np.r_[p.lP,p.lP[E].mean(1)];own=[(i,) for i in range(len(p.lP))]+[tuple(e) for e in E]
+                for q,o in zip(Q,own):
+                    l,n,_,d=t.find_nearest(tuple(q),.03)
+                    if l is None:continue
+                    h=(Vector(q)-l).dot(n)
+                    if h<.004:
+                        for i in o:
+                            if .0045-h>top[i]:top[i]=.0045-h;add[i]=np.array(n)*(.0045-h)
+                p.lP=p.lP+add
+            p.lN=normals(p.lP,p.lF.tolist())
     sh={p.name:p for p in m0};twin=[]
     if 'shoeL' in sh and len(sh['shoeL'].lP)==len(sh['shoeR'].lP):
         a,b=sh['shoeL'],sh['shoeR'];nA=a.nA;M=np.arange(len(a.lP));M=(M//nA)*nA+(nA-M%nA)%nA;b.lF=M[a.lF][:,[0,2,1]];b.flat=a.flat.copy();b.lN=normals(b.lP,b.lF.tolist());twin=[b]
@@ -125,6 +143,7 @@ def lodmesh(m0,im,hair=(),total=1800):
         if p.name in('hair','sheet'):q.lP=q.lP+q.lN*.0035
         if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
+        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.0035          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
     # the hair from afar: the same shape in a plain colour, no strands to look through. Without it everybody beyond 16 m was bald
@@ -226,7 +245,7 @@ def settle(c,parts,J,CL):
             if len(ix):o[ix]+=w[ix,None]*((p.P[ix]-J[n])@D[n].T+W_[n]);R[ix]+=w[ix,None,None]*D[n]
         return o/np.maximum(p.w.sum(1),1e-6)[:,None],R
     tops=sorted(k for k in by if k.startswith('top'));order=[('pants',['shoeL','shoeR','legs'],.003,.03)]+[(t,(['pants'] if 1 else [])+tops[:i]+(['head'] if i==0 else []),.0045,.06 if c['layers'][i].get('coat') else .035) for i,t in enumerate(tops)]
-    order+=[(k,[tops[-1]],.002,.03) for k in('strap','scarf2','lan') if k in by]+([('hijab',[tops[-1],'strap'],.003,.03)] if 'hijab' in by else [])
+    order+=[(k,[tops[-1]],.007 if k=='strap' else .003,.03) for k in('strap','scarf2','lan') if k in by]+([('hijab',[tops[-1],'strap'],.003,.03)] if 'hijab' in by else [])
     log={}
     for name,inn,gap,lim in order:
         ins=[q for k in inn for q in by.get(k,[])]
@@ -265,7 +284,7 @@ def settle(c,parts,J,CL):
                 p.P=p.P+s_
     # what a top always covers sits a little deeper than it was draped, so the simplified meshes cannot cross
     for p in by.get('pants',[])+by.get('head',[]):
-        k=smooth(p.waist-.01,p.waist+.05,p.P[:,1])*.010 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
+        k=smooth(p.waist-.055,p.waist+.03,p.P[:,1])*.018 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
     print('  settle',log)
 def oneview(path):
     """all animation tracks in one buffer view, and no field that only repeats a default: some 15 KB less text in each file"""

@@ -117,7 +117,7 @@ def clips(c,J,sole,hold):
                 free=(s=='R')==(k>0);wd=.078*c['h']/1.72;
                 if not free:lf[s]=(np.array([sg*wd*.72,an[s][1],-.045]),0.,0.);tov[s]=m.get('toeout',5)
                 elif m.get('stance')=='back':          # the other foot rests a little behind
-                        lf[s]=(np.array([sg*(wd+.040),an[s][1],-.105]),0.,0.);tov[s]=16
+                        lf[s]=(np.array([sg*(wd+.040),an[s][1],-.080]),0.,0.);tov[s]=16
                 elif m.get('stance')=='wide':lf[s]=(np.array([sg*(wd+.062),an[s][1],-.010]),0.,0.);tov[s]=17
                 else:lf[s]=(np.array([sg*(wd+.030),an[s][1],.085+.02*(abs(k)-1)]),0.,0.);tov[s]=24
             y=9

@@ -239,10 +239,10 @@
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
     if (ppSkin + ppEye < 0.5) { // folds stand out from the cloth round them (the same picture, softer), or the light of the whole sky would iron them flat
-      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 0.8), 0.70, 1.26);
+      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 1.0), 0.64, 1.28);
     }
     ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
-    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.016; // the edge of a brow or a beard is a change of colour, not a step
+    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.021; // the edge of a brow or a beard is a change of colour, not a step
   }
   #endif
 }`,
@@ -264,7 +264,7 @@
         vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
         dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
         float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);
-        dDiffuseLight += sun * through * vec3(0.42, 0.08, 0.03);
+        dDiffuseLight += sun * through * vec3(0.22, 0.05, 0.02);
       } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv;
     }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
