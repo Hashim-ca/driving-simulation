@@ -115,7 +115,7 @@ def headpaint(S,c):
         if c.get('fringe'):dens=dens*smooth(7.72,7.56,y+.10*s+.16*(z>.9))*(1-.5*c.get('thin',0))
         mix(np.clip(dens*(.93+.12*s),0,.97),hc*(.62+.25*s[:,None]))
     if 'up' in S:          # shade that the features throw on each other
-        u_=1-S['up'];k_=1-S['cav'];C=C*np.clip(1-.62*u_-.50*np.clip(k_-.10,0,1),.22,1)[:,None]**np.array([.86,1.04,1.08])
+        u_=1-S['up'];k_=1-S['cav'];C=C*(1.05+.16*dark)*np.clip(1-.56*u_-.48*np.clip(k_-.10,0,1),.24,1)[:,None]**np.array([.86,1.04,1.08])
     # --- occlusion the geometry is too coarse for
     mul(smooth(6.30,6.00,y+.12*(ax-.3).clip(0)-.10*(1.0-z).clip(0))*smooth(.05,.40,z)*(z<1.45)*(1-.35*smooth(5.75,5.45,y))*.45,(.50,.44,.44));mul(gauss(y,6.16,.07)*gauss(ax,.30,.30)*(z>.6)*.35,(.75,.70,.70));mul(gauss(ax,0,.13)*gauss(y,6.80,.035)*(z>1.3)*.45,(.62,.56,.57))
     return C
@@ -195,7 +195,7 @@ def bodyskin(S,c):
     if kn is not None:
         C=C*(1+kn[:,None]*np.array([.0,-.22,-.24]));n=S['nail'];C=C*(1-n[:,None]*.65)+(rgb(c['nails']) if c.get('nails') else rgb(c['skin'])*np.array([1.14,.92,.90])+.06)*n[:,None]*.65
         dk=np.clip((.32-L)/.25,0,1);pl=np.clip(S['palm'],0,1)[:,None];C=C*(1-pl*.7)+(rgb(c['skin'])*(1+.9*dk)+np.array([.05,.01,.01])*(1-.5*dk))*pl*.7
-        if 'cav' in S:C=C*np.clip(1-.85*np.clip(.92-S['cav'],0,1),.25,1)[:,None]**np.array([.80,1.05,1.08])
+        if 'cav' in S:C=C*(1.03+.16*np.clip((.32-L)/.25,0,1))*np.clip(1-.85*np.clip(.92-S['cav'],0,1),.25,1)[:,None]**np.array([.80,1.05,1.08])
     return C
 def handparts(c,V,VP,Wr,Rh,sleeve=1.):
     o=[]

@@ -78,7 +78,7 @@ CAST=[
    bottom=CHINO(c='#8f9195',c2='#2a2c30',cloth_look='check',crease=0,ease=.018),shoe=J(c='#1b1b1d',laces='#1b1b1d',sole='#242426',tread='#141416'),grip={'R':'phone'},case='#23262c',move=J(stance='wide',arm=15,sway=.024)),
  J(n='p13',alt=[('#a0583a','#17181c'),('#4b6a86','#1f2530')],sex='female',h=1.71,years=35,eth={'caucasian':1},age={'young':.85,'old':.15},wt={'averageweight':.6,'minweight':.4},skin='#cc9f83',hair='#6b4a2e',hair2='#94703f',mix2=.35,iris='#56707a',style='pony',tail=.17,hairline=8.0,blush=.9,freckles=.35,
    face={'head/head-oval':.4,'nose/nose-scale-vert-incr':.2,'nose/nose-point-up':.15,'chin/chin-prominent-incr':.2,'cheek/*-cheek-bones-incr':.2,'asym/asym-eye-3-l':.3,'asym/asym-mouth-2-r':.25},
-   expr={'mouth-corner-puller':.12,'eye-*-slit':0.06},brow=J(w=.030,arch=.034,y=7.465,den=.85),hat=J(kind='bike',c='#565c63',c2='#24282d'),
+   expr={'mouth-corner-puller':.12,'eye-*-slit':0.16},brow=J(w=.030,arch=.034,y=7.465,den=.85),hat=J(kind='bike',c='#565c63',c2='#24282d'),
    layers=[J(c='#7f8440',ease=.012,cloth_look='nylon',collar='stand',ch=.040,zip='#2c2f33',hem=.0,cuffpin=.9,hempin=.5,pockets='slant',block=(9,'#2f3a44',.0),fold=1.2,cloth=J(shrink=-.05,bend=.2))],
    bottom=J(type='leggings',len=-7.52,c='#1a1b20',ease=.0035,cloth_look='nylon',drape=0,hang=1,post=0),shoe=J(c='#34383f',c2='#5d6167',laces='#dfe2e4',sole='#e3e1da'),bag=J(c='#33475a',side=1,size=(.36,.27,.11),sw=.040),move=J(stride=.755,arm=16)),
  J(n='p14',alt=[('#8d6f4c', '#30333a'), ('#4a5348', '#5b5548')],sex='male',h=1.76,years=33,eth={'caucasian':.75,'asian':.25},age={'young':.95,'old':.05},skin='#9a6540',hair='#120e0d',iris='#28170f',style='short',hairset=J(top=21,front=30,side=6),hairline=7.98,beard=.95,beardlen=.005,blush=.35,

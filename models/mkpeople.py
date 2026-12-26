@@ -85,6 +85,23 @@ def assemble(c,parts,work):
     return m0,hair,im,sc
 HAIRT=dict(hair=190,sheet=130,bun=40,tail=44)          # triangles of the hair from afar
 LODT=dict(bud=4,head=430,eye=18,hand=96,hair=230,sheet=170,hat=250,brim=26,helmet=120,pants=330,shoe=66,pack=70,pack2=34,bag=44,cup=44,phone=14,tail=60,bun=70,lining=70,strap=44,scarf=90,scarf2=20,glasses=96,lan=8,badge=6,band=36,tote=70,laptop=12,apron=80,stroller=420,hijab=260)
+def within(P,Fq,P0,F0,gap,far=.03):
+    """the simple figure throws the fine one's shadow, so it must lie inside it everywhere, not only at its points: middles of faces and edges too. Where it stands out it draws patches and
+    specks on the sunny side"""
+    t=pcloth.bvh(P0,[list(map(int,f)) for f in F0]);P=P.copy();Fq=np.asarray(Fq);W=np.array([[1,0,0],[0,1,0],[0,0,1],[.5,.5,0],[0,.5,.5],[.5,0,.5],[1/3,1/3,1/3]])
+    for _ in range(5):
+        add=np.zeros_like(P);top=np.zeros(len(P))
+        for f in Fq:
+            for w in W:
+                l,n,_,d=t.find_nearest(tuple(w@P[f]),far)
+                if l is None:continue
+                h=(Vector(w@P[f])-l).dot(n)
+                if h>-gap*.8 and abs(h)>.5*d-1e-4:
+                    for i,q in zip(f,w):
+                        if q>0 and h+gap>top[i]:top[i]=h+gap;add[i]=-np.array(n)*(h+gap)
+        if top.max()<=0:break
+        P+=add*.8
+    return P
 def lodmesh(m0,im,hair=(),total=1800):
     """the mid-distance mesh: every part simplified on its own (so nothing tears), then the same picture put back on it. Each triangle takes the uv island under its
     middle; where that would run over an island edge the triangle gets plain vertex colours instead"""
@@ -138,20 +155,21 @@ def lodmesh(m0,im,hair=(),total=1800):
                 g=smp(np.array(b)@uv);hh=T.find_nearest(tuple(np.array(b)@q));r=smp(bary(np.array(hh[0]),p.lP[p.lF[hh[2]]])@p.luv[hh[2]]);er+=np.abs(srgb(g)-srgb(r)).mean()
             if er/len(S)>(.10 if p.name!='head' else .13):L.append(np.full((3,2),4.));C.append(vc[t]);nb+=1
             else:L.append(uv);C.append(None)
+        if not(p.name in('badge','lan','strap','phone','glasses','lash','laptop','brim','chin','band','scarf2') or p.name[:3]=='eye'):P=within(P,Fq,p.lP,p.lF,.006 if p.name in('pants',) or p.name.startswith('top') else .0035)
         # corners with plain colours need their own vertices
         P2=P[Fq].reshape(-1,3);q=Part(p.name,P2,[[3*a,3*a+1,3*a+2] for a in range(len(Fq))],None);q.lP=P2;q.lF=np.arange(len(P2)).reshape(-1,3);q.luv=np.array(L);q.lN=N[Fq].reshape(-1,3);q.lw=w[Fq].reshape(-1,w.shape[1]);q.lc=np.concatenate([np.ones((3,3)) if c is None else c for c in C]);q.tint=getattr(p,'tint',1.);q.plain=nb
         if p.name in('hair','sheet'):q.lP=q.lP+q.lN*.0035
         if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
-        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.009          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
-        else:q.lP=q.lP-q.lN*(.0045 if p.name in('head','laptop','bag','pack','pack2') or p.name[:4]=='shoe' else .0015 if p.name in('badge','lan','strap','phone','glasses','lash') or p.name[:3]=='eye' else .0025)
+        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.003          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
+        else:q.lP=q.lP-q.lN*(.0030 if p.name=='laptop' else .0015 if p.name in('badge','lan','strap','phone','glasses','lash') or p.name[:3]=='eye' else .0025)
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
     # the hair from afar: the same shape in a plain colour, no strands to look through. Without it everybody beyond 16 m was bald
     for p,n in crown:
         o=tomesh('d',p.lP,[list(map(int,t)) for t in p.lF])
         if len(p.lF)>n:m=o.modifiers.new('d','DECIMATE');m.ratio=n/len(p.lF)
-        o.modifiers.new('t','TRIANGULATE');applymod(o);P,Fq=frommesh(o);bpy.data.objects.remove(o);Fq=np.array([t for t in Fq if len(set(t))==3]);i=cKDTree(p.lP).query(P)[1];q=Part(p.name,P,Fq.tolist(),None);q.lP=P-p.lN[i]*.004;q.lF=Fq;q.luv=np.full((len(Fq),3,2),4.);q.lN=p.lN[i];q.lw=p.lw[i];q.lc=p.lc[i]*phair.GREY*(.86+.22*vnoise(P,55))[:,None];q.tint=1.;q.plain=len(Fq);out.append(q)
+        o.modifiers.new('t','TRIANGULATE');applymod(o);P,Fq=frommesh(o);bpy.data.objects.remove(o);Fq=np.array([t for t in Fq if len(set(t))==3]);i=cKDTree(p.lP).query(P)[1];q=Part(p.name,P,Fq.tolist(),None);q.lP=within(P-p.lN[i]*.002,Fq,p.lP,p.lF,.004);q.lF=Fq;q.luv=np.full((len(Fq),3,2),4.);q.lN=p.lN[i];q.lw=p.lw[i];q.lc=p.lc[i]*phair.GREY*(.86+.22*vnoise(P,55))[:,None];q.tint=1.;q.plain=len(Fq);out.append(q)
     print('  lod',[(q.name,len(q.lF),q.plain) for q in out]);ob=joinparts('lod',out);return ob
 def nohole(F,kept):
     """what a collar covers may go, but not a lone patch of a neck that shows as a black spot from the side"""
@@ -302,6 +320,9 @@ def settle(c,parts,J,CL):
     # what a top always covers sits a little deeper than it was draped, so the simplified meshes cannot cross
     for p in by.get('pants',[])+by.get('head',[]):
         k=smooth(p.waist-.075,p.waist+.02,p.P[:,1])*.027 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
+    for t in tops[:-1]:          # and a shirt keeps well behind the vest or jacket over it
+        for p in by[t]:
+            if 'arm' in p.A:k=smooth(p.neck_-.05,p.neck_-.16,p.P[:,1])*smooth(.35,.15,p.A['arm'])*.009;p.P=p.P-normals(p.P,p.F)*k[:,None]
     ct=c['layers'][-1].get('coat',0)
     if tops and ct<.1:          # what comes out from under a hem is no wider than the hem: hips stood out below it like ears
         o_=by[tops[-1]][0];hy=np.percentile(o_.P[o_.A['arm']<.3][:,1],4) if 'arm' in o_.A else o_.P[:,1].min()

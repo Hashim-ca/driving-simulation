@@ -158,7 +158,7 @@ def hairparts(c,VP,parts):
         m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});m.clip(m.A['X'][:,1]-7.0+.75*(m.A['X'][:,2]<.35));m.subdivide();X=m.A['X'];ear=(np.abs(X[:,0])>.70)&(X[:,1]<7.36)&(X[:,2]>.25)&(X[:,2]<.72);e=X[:,1]-hl(X);e=np.minimum(e,(np.sqrt(((X[:,1]-7.09)/.30)**2+((X[:,2]-.485)/.255)**2)-1)*.26+1.4*smooth(.70,.64,np.abs(X[:,0])));m.A['e']=e;m.clip(e-.0+.02*vnoise(X,8))
         fs=[f for f in m.F if (m.A['P'][f].mean(0)-H.cen)@np.cross(m.A['P'][f[1]]-m.A['P'][f[0]],m.A['P'][f[2]]-m.A['P'][f[0]])>0];m.F=fs;m.compact();X=m.A['X'];P=m.A['P'];N=normals(P,m.F);N=lap(N,m.F,3);N/=np.linalg.norm(N,axis=1)[:,None];e=np.clip(m.A['e'],0,9)
         z=X[:,2];tp=smooth(7.75,8.12,X[:,1]);fr=smooth(.75,1.25,z)*tp;bk=smooth(.35,-.1,z)*(1-tp);v=Y['side']*(1-tp)*(1-bk)+Y['back']*bk+Y['top']*tp*(1-fr)+Y['front']*fr;v=v*(.55+.45*smooth(.0,1.,e)) if 0 else v
-        fade=smooth(0,Y['edge'],e)**.75;D=flow(Y['comb'],H,P,X,N);cl=strands(P,D,95,.05,7) if not curl else 1.2*vnoise(P,75)+.7*vnoise(P,170);disp=(v*fade*(1+(.20 if not curl else .17)*cl)*c.get('vol',.82 if not curl else 1.)+.8*np.minimum(1,e*12)-.6)*1e-3
+        fade=smooth(0,Y['edge'],e)**.75;D=flow(Y['comb'],H,P,X,N);cl=strands(P,D,95,.05,7) if not curl else 1.2*vnoise(P,75)+.7*vnoise(P,170);disp=(v*fade*(1+(.20 if not curl else .24)*cl)*c.get('vol',.82 if not curl else 1.)+.8*np.minimum(1,e*12)-.6)*1e-3
         pt=np.zeros(len(P))
         if Y['comb']=='part':pt=np.exp(-((X[:,0]-H.part)/.028)**2)*smooth(7.9,8.05,X[:,1])*smooth(-.1,.3,z);disp-=pt*.006
         if Y['comb']=='side' and st=='short':pt=np.exp(-((X[:,0]-.30)/.022)**2)*smooth(7.95,8.1,X[:,1])*smooth(.4,.7,z)*.8;disp-=pt*.005
@@ -168,10 +168,10 @@ def hairparts(c,VP,parts):
         A={'X':X,'D':D,'e':e,'pt':pt,'rt':smooth(.9,.1,e)*0+pt}
         p=Part('hair',Q,m.F,one(len(Q),'head'),None,A,None,(760 if not sheet else 560),1.5)
         pole=(H.cen,H.tie-H.cen,0.) if H.tie is not None else (H.cen,np.array([0,-.4,-1.]),0.) if Y['comb']=='back' else (H.cen+np.array([H.at((H.part if Y['comb']=='part' else .12,8.2,.7))[0],0,0]),np.array([0,1.,-.22]),.040*k if Y['comb']=='part' else .012*k)
-        if m.F:out.append(strandy(c,p,D,e,pt,curl,pole=pole))
+        if m.F:out.append(strandy(c,p,D,e,pt,curl,pole=None if curl else pole))
         SN=normals(Q,m.F)
         # cards on the shell and at the hairline
-        cand=np.nonzero((e>.03)&((X[:,1]<hatY-.12) if hatY else True))[0];n=int(Y['n']*(0.8 if hatY else 1.5 if not sheet else 1.0)*(1.4 if curl else 1));front=cand[(e[cand]<.45)&(z[cand]>.55)]
+        cand=np.nonzero((e>.03)&((X[:,1]<hatY-.12) if hatY else True))[0];n=0 if curl and Y['top']>30 else int(Y['n']*(0.8 if hatY else 1.5 if not sheet else 1.0)*(1.4 if curl else 1));front=cand[(e[cand]<.45)&(z[cand]>.55)]
         pick=[]
         if len(cand):
             pick=list(rng.choice(cand,min(n,len(cand)),replace=False))
@@ -329,7 +329,7 @@ def hats(c,H,o):
             C*=(1-.25*smooth(.2,.8,vnoise(P,45)))[:,None];q=np.maximum(np.abs(X[:,0])-.20,np.abs(X[:,1]-8.12)-.13);C[(q<0)&(X[:,2]>.7)]=rgb(o.get('patch','#2d6fb0'));C*=(1-.4*np.exp(-((np.abs(X[:,0])-.20)/.02)**2)*(X[:,1]>8.2))[:,None]
         C[S['inn']>.4]*=.35;return C
     out.append(Part('hat',m.A['P'],m.F,one(m.n,'head'),paint,{k_:m.A[k_] for k_ in('X','pid','inn','rb') if k_ in m.A},None,{'cap':300,'beanie':600,'helmet':460,'bike':560,'skull':260}[kd],.9))
-    out[-1].hem={'helmet':.026,'bike':.018}.get(kd,.007)          # the lining closes the gap to the head: one looks up under a helmet
+    out[-1].hem={'helmet':.026,'bike':.009}.get(kd,.007)          # the lining closes the gap to the head: one looks up under a helmet
     if kd=='bike':                  # straps to the chin
         for sg in(1,-1):
             for z in(1.02,.42):

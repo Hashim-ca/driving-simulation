@@ -737,7 +737,7 @@ def dress(c,V,VP,J,R,H,H0,pose):
     tb=c.get('budget',{})
     for m in fin:
         if not m.F:continue
-        inner=m.name.startswith('top') and m is not fin[-1];bare=inner and fin[-1].o.get('sleeve',2.)<0;m.o['_inner']=inner and not bare;n=tb.get(m.name,{'pants':960}.get(m.name,850 if bare else 640 if inner else 1520));parts.append(clothpart(m.name,m,c,n,1. if m.name!='pants' else .85,m.o.get('fold',1.1)))
+        inner=m.name.startswith('top') and m is not fin[-1];bare=inner and fin[-1].o.get('sleeve',2.)<0;m.o['_inner']=inner and not bare;n=tb.get(m.name,{'pants':960}.get(m.name,850 if bare else 640 if inner else 1640));parts.append(clothpart(m.name,m,c,n,1. if m.name!='pants' else .85,m.o.get('fold',1.1)))
     c['_outer']=fin[-1];c['_all']=fin
     parts+=shoes(c,VP,J,sole)
     fin[-1].torso=torso(c)
