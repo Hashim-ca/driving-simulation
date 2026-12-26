@@ -45,11 +45,11 @@ const Keep = {}; if (typeof window !== 'undefined') window.Keep = Keep;
   // or `put(message)` for each new one and `close()` at the end. A message is copied by put() before it returns, so its memory may be handed over right after.
   function keeper(ticket) {
     const LIMIT = 16e6; // bytes on their way to the disk before room() makes the worker wait
-    let base = null, n = 0, under = 0, wake = null;
+    let base = null, n = 0, under = 0, wake = null, left = 0, dry = null; // left: pieces that are not safe on the disk yet; dry: called when there are none
     const asked = request => new Promise((yes, no) => { request.onsuccess = () => yes(request.result); request.onerror = () => no(request.error); });
     const store = (name, mode) => base.transaction(name, mode, { durability: 'relaxed' }).objectStore(name);
     const part = i => [ticket.shelf, i];
-    const giveUp = () => { if (base) base.close(); base = null; if (wake) wake(); };
+    const giveUp = () => { if (base) base.close(); base = null; if (wake) wake(); if (dry) dry(); };
 
     const weigh = (v, depth = 0) => {
       if (!v || typeof v !== 'object' || depth > 3) return 8;
@@ -81,8 +81,8 @@ const Keep = {}; if (typeof window !== 'undefined') window.Keep = Keep;
         const size = weigh(message);
         try {
           const request = store('parts', 'readwrite').put(message, part(n++));
-          under += size;
-          request.transaction.oncomplete = () => { under -= size; if (wake && under < LIMIT) { wake(); wake = null; } };
+          under += size; left++;
+          request.transaction.oncomplete = () => { under -= size; if (wake && under < LIMIT) { wake(); wake = null; } if (!--left && dry) dry(); };
           request.transaction.onabort = request.transaction.onerror = giveUp;
         } catch { giveUp(); }
       },
@@ -91,8 +91,10 @@ const Keep = {}; if (typeof window !== 'undefined') window.Keep = Keep;
       // a promise if the disk is behind, else nothing
       room: () => base && under > LIMIT ? new Promise(r => { wake = r; }) : null,
       async close() {
+        // The mark says that all is there, so it comes when all is there: the page ends the worker right after this, and what was still on its way is lost then
+        if (base && left) await new Promise(r => { dry = r; });
         if (!base) return;
-        try { await asked(store('marks', 'readwrite').put({ key: ticket.key, n }, ticket.shelf)); } catch { }
+        try { const t = base.transaction('marks', 'readwrite'); await new Promise((yes, no) => { t.oncomplete = yes; t.onabort = t.onerror = no; t.objectStore('marks').put({ key: ticket.key, n }, ticket.shelf); }); } catch { }
         giveUp();
       },
     };

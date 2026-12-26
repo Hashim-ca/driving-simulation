@@ -261,7 +261,10 @@ const City = {};
   };
   const FORM = { bare: () => DESC(true)(), buf: () => DESC(false)(), ground: () => Ground.form(false), wear: () => Ground.form(true) }, DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
   City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
-  const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
+  // City.hand (builder.js): the numbers of a mesh go to the other worker as they are, and it packs them (City.cookRaw). What stays is a ticket, as after City.ship
+  City.hand = null; City.raw_ = B => { const o = { fine: B.k === 1, bare: B.bare }; for (const k of 'pntci') o[k] = [B[k].a, B[k].length]; return o; };
+  City.cookRaw = (o, keep, bare) => { const B = new Buf(o.fine, o.bare); for (const k of 'pntci') { B[k].a = o[k][0]; B[k].length = o[k][1]; } const t = cook(B, keep, bare); City.freeBuf(B); return t; };
+  const cook = City.cookBuf = (B, keep, bare) => { if (!B || !B.i.length) return null; if (City.hand) return City.hand(B, keep, bare); const [data, n, P] = woven(B, bare); return City.cook(bare ? 'bare' : 'buf', data, n, P, B.i, keep); };
 
   // Map tiles of one material that together stay below 65,000 corners become one mesh, neighbours first: a third of the draws. What is out of sight in it is still left out, square by square.
   City.packs = function* (bufs, W = 2) { // W: numbers of the picture's place a corner
