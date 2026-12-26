@@ -133,7 +133,7 @@ STY={ # comb, volume in mm: top, front, side, back; edge = distance over which i
  'buzz':None,'bald':None,
  'long':dict(comb='part',top=12,front=8,side=11,back=14,edge=.45,card='dense',n=44,len=.06,sheet=dict(len=.30,phi=66,clear=.013,th=.013,tuck=.10)),
  'wavy':dict(comb='part',top=15,front=11,side=15,back=17,edge=.45,card='wisp',n=44,len=.06,sheet=dict(len=.20,phi=66,clear=.018,th=.016,tuck=.12,wave=.006)),
- 'curly':dict(comb='part',top=24,front=18,side=26,back=28,edge=.5,card='curl',n=60,len=.05,curl=1,sheet=dict(len=.19,phi=62,clear=.034,th=.022,tuck=.10,wave=.010)),
+ 'curly':dict(comb='part',top=22,front=17,side=22,back=24,edge=.5,card='wisp',n=60,len=.06,sheet=dict(len=.19,phi=62,clear=.026,th=.020,tuck=.10,wave=.013)),
  'bob':dict(comb='part',top=15,front=12,side=15,back=18,edge=.45,card='dense',n=44,len=.06,sheet=dict(len=.115,phi=60,clear=.014,th=.013,tuck=.32)),
  'pony':dict(comb='tie',top=7,front=5,side=5,back=7,edge=.5,card='dense',n=26,len=.045),
  'bun':dict(comb='tie',top=8,front=6,side=6,back=8,edge=.5,card='wisp',n=44,len=.04)}
@@ -204,7 +204,7 @@ def hairparts(c,VP,parts):
             P,FF,U=blob(t+np.array([0,.004,-.008]),(.030,.026,.024),np.eye(3),8,5,1.);out.append(Part('tie',P,FF,one(len(P),'head'),lambda S:np.tile(rgb(c.get('tiec','#202024')),(len(S['P']),1)),{'U':U},None,None,.5))
     if c.get('hijab'):out+=hijab(c,H,parts)
     out.append(lashes(c,H))
-    cap=c.get('maxcards',160 if Y and Y.get('sheet') else 124)
+    cap=c.get('maxcards',156 if Y and Y.get('sheet') else 118)
     if len(recs)>cap:recs=[recs[i] for i in sorted(rng.choice(len(recs),cap,replace=False))]
     if recs:
         nk=H.at((0,6.3,-.1))[1]
@@ -288,7 +288,7 @@ def hijab(c,H,parts):
     def pt(S):P=S['P'];return np.tile(rgb(o['c']),(len(P),1))*(1+.05*vnoise(P,420)+.07*fbm(P*np.array([1,3,1]),24,2)-.45*S['inn'])[:,None]
     p=Part('hijab',PP,m.F,w,pt,{'inn':m.A['inn']},None,None,.8);p.fold=1.;return [p]
 def hats(c,H,o):
-    kd=o['kind'];k=H.k;out=[];col=rgb(o['c']);yb={'cap':7.64,'beanie':7.60,'helmet':7.70,'bike':7.63,'skull':7.66}[kd];m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});X=m.A['X'];ln=yb+({'cap':.10,'beanie':.10,'helmet':.02,'bike':.11,'skull':.12}[kd])*(X[:,2]-.5);m.clip(X[:,1]-ln)
+    kd=o['kind'];k=H.k;out=[];col=rgb(o['c']);yb={'cap':7.64,'beanie':7.60,'helmet':7.64,'bike':7.63,'skull':7.66}[kd];m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});X=m.A['X'];ln=yb+({'cap':.10,'beanie':.10,'helmet':.13,'bike':.11,'skull':.12}[kd])*(X[:,2]-.5);m.clip(X[:,1]-ln)
     fs=[f for f in m.F if (m.A['P'][f].mean(0)-H.cen)@np.cross(m.A['P'][f[1]]-m.A['P'][f[0]],m.A['P'][f[2]]-m.A['P'][f[0]])>0];m.F=fs;m.compact();m.subdivide();X=m.A['X'];P=lap(m.A['P'],m.F,6);N=normals(P,m.F);e=X[:,1]-(yb+.05);cen=H.cen
     if kd=='bike':
         d=P-cen;d=d/np.linalg.norm(d,axis=1)[:,None];rx,ry,rz=.100*k,.120*k,.136*k;Q=cen+np.array([0,.006,-.002])+d/np.sqrt((d/np.array([rx,ry,rz]))**2@np.ones(3))[:,None];Q=Q+N*0
@@ -336,7 +336,7 @@ def hats(c,H,o):
                 for a,b in zip(pts,pts[1:]):PP+=[a,(a+b)/2]
                 PP=smoothpath(np.array(PP+[pts[-1]]),2);Ns=unit_rows(PP-H.at((0,7.0,.6)));P_,F_,U_=ribbon(PP,Ns,.013,.0025);out.append(Part('chin',P_,F_,one(len(P_),'head'),lambda S:np.tile(rgb('#1d1e21'),(len(S['P']),1)),{'U':U_},None,None,.4))
     if kd in('cap','helmet'):       # brim: curved plate with thickness
-        base=np.array([p for p in m.A['P'][m.A['inn']<.2]]);P=[];U=[];n=13;A=1.22 if kd=='cap' else 1.45;yr=H.at((0,yb+.10*.9 if kd=='cap' else yb,1.4))[1]+(.005 if kd=='cap' else 0)
+        base=np.array([p for p in m.A['P'][m.A['inn']<.2]]);P=[];U=[];n=13;A=1.22 if kd=='cap' else 1.12;yr=H.at((0,yb+.10*.9 if kd=='cap' else yb,1.4))[1]+(.005 if kd=='cap' else 0)
         if kd=='helmet':yr=base[base[:,2]>cen[2]+.05][:,1].min()
         zf=base[:,2].max();xw=np.abs(base[:,0]).max()
         for t,rk in((0,0),(.5,.5),(1,1)):

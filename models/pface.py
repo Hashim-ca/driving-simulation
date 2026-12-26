@@ -52,7 +52,7 @@ def headpaint(S,c):
     red=np.array([1.06,.80,.82])*(1-dark)+np.array([1.05,.88,.86])*dark;bl=.22+c.get('blush',.5)*.8
     mul(gauss(ax,.40,.17)*gauss(y,6.98,.16)*fr*bl,red)                                     # cheeks
     mul(gauss(ax,0,.13)*gauss(y,6.93,.11)*(z>1.42)*(.55+.55*bl),red);mul(gauss(ax,0,.2)*gauss(y,6.28,.09)*fr*.3,red)
-    mul((ax>.70)*(y>6.8)*(y<7.45)*(z<.7)*(z>.25)*.35,red)                                    # ears
+    mul((ax>.70)*(y>6.8)*(y<7.45)*(z<.7)*(z>.25)*.12,red)                                    # ears
     mul(gauss(y,7.75,.25)*gauss(ax,0,.4)*fr*.35,(1.05,1.05,1.0));mul(gauss(ax,.33,.13)*gauss(y,7.12,.05)*fr*.25,(1.06,1.05,1.03)) # light forehead, under-eye triangle
     if male:mul(beardmask(X,N,dict(c,beard_style='full'))*(.55 if not c.get('shaved') else .35)*(1-.5*dark),(.76,.81,.88)) # shaved-skin tone
     # no face is one colour: yellowish on the brow, red in the middle, greyer round mouth and jaw; and it turns away to the temples and under the cheekbones
@@ -126,6 +126,7 @@ def headpart(c,V,Wr):
     def inside(i):
         q=V0[F[i]].mean(0);return abs(q[0])<.30 and 6.2<q[1]<7.05 and q[2]<np.interp(abs(q[0]),[0,.1,.2,.3],[1.44,1.42,1.36,1.28]) and q[2]>.3 and q[1]>6.45 and q[2]>.3
     fb=[i for i in fb if not inside(i) and not(VT[FT[i]][:,0].min()>.75 and VT[FT[i]][:,1].max()<.145)]
+    if c.get('hijab'):fb=[i for i in fb if not(abs(V0[F[i]][:,0]).min()>.69 and 6.75<V0[F[i]][:,1].mean()<7.5 and V0[F[i]][:,2].mean()<.80)]          # the ears lie flat under the scarf
     fs=[F[i] for i in fb];ids,f2=sub(V,fs);X=V0[ids];P=V[ids];uv=[VT[FT[i]] for i in fb]
     # more texels for the face: pull uv outwards around the nose bridge
     cen=np.array([.840,1-.516])
@@ -134,7 +135,7 @@ def headpart(c,V,Wr):
     if c.get('beard',0)>.55:
         m=beardmask(X,None,c);Q=normals(P,f2);P=P+Q*(m*c.get('beardlen',.006)*(1+.35*vnoise(X,14)))[:,None]
     ax=np.abs(X[:,0]);keep=.25+.75*np.maximum.reduce([gauss(ax,.32,.20)*gauss(X[:,1],7.29,.12)*(X[:,2]>1.05),gauss(ax,0,.24)*gauss(X[:,1],6.90,.14)*(X[:,2]>1.2),gauss(ax,0,.32)*gauss(X[:,1],6.61,.13)*(X[:,2]>1.2)]);keep[(ax>.68)&(X[:,1]>6.8)&(X[:,1]<7.4)&(X[:,2]<.75)]=.22;keep[X[:,1]<6.1]=.1
-    p=Part('head',P,f2,Wr[ids],lambda S:headpaint(S,c),{'X':X},uv,c.get('headtris',2150),2.5,keep=np.clip(keep,.02,1));p.idens=lambda ix:1. if np.ptp(p.lP[p.lF[ix].ravel()][:,1])>.19*c['h']/1.72 and p.lP[p.lF[ix].ravel()][:,1].max()>c['h']*.96 else .5;return p
+    p=Part('head',P,f2,Wr[ids],lambda S:headpaint(S,c),{'X':X},uv,c.get('headtris',2080),2.5,keep=np.clip(keep,.02,1));p.idens=lambda ix:1. if np.ptp(p.lP[p.lF[ix].ravel()][:,1])>.19*c['h']/1.72 and p.lP[p.lF[ix].ravel()][:,1].max()>c['h']*.96 else .5;return p
 def eyepaint(S,c):
     u,v=S['E'][:,0],S['E'][:,1];r=np.hypot(u,v);a=np.arctan2(v,u);iris=rgb(c['iris']);ri=.50;d=np.clip((.32-rgb(c['skin']).mean())/.25,0,1)
     C=np.tile(np.array([.47,.42,.395])*(1-.12*d),(len(u),1));C*=(1-.30*smooth(.55,1.0,np.abs(u))[:,None]*np.array([.4,1,1]));C*=1-.03*smooth(.4,.8,vnoise(np.c_[a*3,r*2,r*0],3))[:,None]*np.array([0,1,1])

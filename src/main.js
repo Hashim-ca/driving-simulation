@@ -248,10 +248,10 @@
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
     if (ppSkin + ppEye < 0.5) { // folds stand out from the cloth round them (the same picture, softer), or the light of the whole sky would iron them flat
-      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 1.0), 0.64, 1.28);
+      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 0.8), 0.72, 1.20);
     }
     ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
-    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.021; // the edge of a brow or a beard is a change of colour, not a step
+    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.027; // the edge of a brow or a beard is a change of colour, not a step
   }
   #endif
 }`,
@@ -262,18 +262,18 @@
     }`,
     // skin is dry (gloss .30, a wide weak sheen) and shines a little more on forehead, nose and lip: the vertex alpha says where
     SHINE = 'void getGlossiness() { float sheen = clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0); dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.24 * sheen + 0.04 * sin(vUv0.x * 1900.0) * sin(vUv0.y * 1700.0) : 0.10; }',
-    WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.40 + 0.40 * clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0) : 0.4; }',
+    WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.40 + 0.40 * clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0) : 0.16; }',
     // Sunlight goes into skin and comes out again a little farther on: 3.7 mm for red, 1.4 for green, 0.7 for blue. On a flat cheek that is nothing, round a nose, a lip or a finger it carries the light well past
     // the edge of the shade, red farthest (after Penner's skin that depends on the curvature). Thin ears and fingers let the sun through from behind. Cloth has a nap that catches light along its edge
     FLESH = `{
       float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0);
       if (ppSkin > 0.5) {
         vec3 sun = lt_sun * skySunAt(ltC, vPositionW.y);
-        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 36.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
-        vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
-        dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
+        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 32.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
+        vec3 w = vec3(0.0034, 0.0015, 0.0009) * bend, soft = max((l + w) / (1.0 + w), 0.0);
+        dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.70;
         float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);
-        dDiffuseLight += sun * through * vec3(0.22, 0.05, 0.02);
+        dDiffuseLight += sun * through * vec3(0.13, 0.035, 0.015);
       } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv;
     }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
@@ -286,10 +286,10 @@
     STRANDS = `
 #ifdef STD_DIFFUSE_TEXTURE
   {
-    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.60 + 0.40 * lift;
+    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.48 + 0.52 * lift;
     vec2 uv = {STD_DIFFUSE_TEXTURE_UV}, px = dFdx(uv), py = dFdy(uv); float far = smoothstep(2.0, 5.0, max(length(px * vec2(512.0, 640.0)), length(py * vec2(512.0, 640.0))));
     float hx = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + px)).g, hy = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + py)).g;
-    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0016 * (1.0 - far);
+    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0024 * (1.0 - far);
   }
 #endif
 `;

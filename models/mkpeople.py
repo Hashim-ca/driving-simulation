@@ -45,7 +45,7 @@ def assemble(c,parts,work):
         if p.name=='head':p.sheen=.845+.088*pface.sheen(p.A['X'][cKDTree(p.P).query(p.lP)[1]])
     # a strap is a chain of flat pieces over a rounded back: every joint and every middle clear of the simplified coat
     ot=[p for p in m0 if p.name.startswith('top')]
-    if ot:
+    if ot and c.get('bag'):
         t=pcloth.bvh(ot[-1].lP,ot[-1].lF)
         for p in m0:
             if p.name not in('strap','lan','scarf2'):continue
@@ -143,7 +143,7 @@ def lodmesh(m0,im,hair=(),total=1800):
         if p.name in('hair','sheet'):q.lP=q.lP+q.lN*.0035
         if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
-        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.0035          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
+        if p.name=='pants' or p.name.startswith('top'):q.lP=q.lP-q.lN*.009          # the simple figure throws the shadow of the fine one: where it stood out a little it speckled its sunny side
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
     # the hair from afar: the same shape in a plain colour, no strands to look through. Without it everybody beyond 16 m was bald
@@ -261,7 +261,7 @@ def settle(c,parts,J,CL):
             if len(ix):o[ix]+=w[ix,None]*((p.P[ix]-J[n])@D[n].T+W_[n]);R[ix]+=w[ix,None,None]*D[n]
         return o/np.maximum(p.w.sum(1),1e-6)[:,None],R
     tops=sorted(k for k in by if k.startswith('top'));order=[('pants',['shoeL','shoeR','legs'],.003,.03)]+[(t,(['pants'] if 1 else [])+tops[:i]+(['head'] if i==0 else []),.0045,.06 if c['layers'][i].get('coat') else .035) for i,t in enumerate(tops)]
-    order+=[(k,[tops[-1]],.007 if k=='strap' else .003,.03) for k in('strap','scarf2','lan') if k in by]+([('hijab',[tops[-1],'strap'],.003,.03)] if 'hijab' in by else [])
+    order+=[(k,[tops[-1]],.007 if k=='strap' and c.get('bag') else .003 if k!='strap' else .002,.03) for k in('strap','scarf2','lan') if k in by]+([('hijab',[tops[-1],'strap'],.003,.03)] if 'hijab' in by else [])
     log={}
     for name,inn,gap,lim in order:
         ins=[q for k in inn for q in by.get(k,[])]
@@ -301,6 +301,10 @@ def settle(c,parts,J,CL):
     # what a top always covers sits a little deeper than it was draped, so the simplified meshes cannot cross
     for p in by.get('pants',[])+by.get('head',[]):
         k=smooth(p.waist-.075,p.waist+.02,p.P[:,1])*.027 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
+    ct=c['layers'][-1].get('coat',0)
+    if ct>.2:          # a long coat or apron: the legs swing under it, so the trousers are narrower there
+        hy=by[tops[-1]][0].P[:,1].min()
+        for p in by.get('pants',[]):k=smooth(hy-.03,hy+.06,p.P[:,1])*.014;p.P=p.P-normals(p.P,p.F)*k[:,None]
     print('  settle',log)
 def oneview(path):
     """all animation tracks in one buffer view, and no field that only repeats a default: some 15 KB less text in each file"""

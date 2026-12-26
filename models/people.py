@@ -62,7 +62,7 @@ def unlab(L):
 def skintone(h):
     """the colour of real skin (linear) at the lightness of h. Measured faces lie at Lab hue 45 to 57 degrees with chroma 14 (very dark) to 22; painted ones are always too yellow and
     too strong, and the camera's curve adds a fifth in the shade"""
-    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[14.,17.8,21.,21.5,18.5]));L=min(L,52+(L-52)*.42);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
+    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[12.6,15.8,18.2,18.2,16.]));L=min(L,52+(L-52)*.42);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
 def dull(h,k=.66):
     """the colour of cloth that has been washed and worn: less pure than the word for it, never white as paper"""
     c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.42*smooth(.30,.80,y))*(1-.22*smooth(.12,.35,y))*(1-.24*smooth(.02,.10,y))
@@ -255,9 +255,9 @@ def evenhems(p):
     """The solver leaves a hem with ripples finer than cloth can have, and the simplifier made them into torn paper. The turned-in strips come off (lowpoly puts them back), the line of each hem
     is smoothed along itself, and the cloth beside it goes along. Returns the points the strips hung on"""
     if 'pid' not in p.A:return None
-    pid=np.asarray(p.A['pid']);st=[f for f in p.F if pid[f].max()>1.5]
+    pid=np.abs(np.asarray(p.A['pid'])-2)<.4;st=[f for f in p.F if pid[f].any()]
     Q=np.zeros((0,3))
-    if st:on=np.unique([i for f in st for i in f if pid[i]<1.5]);Q=p.P[on].copy();p.sub([f for f in p.F if pid[f].max()<=1.5])
+    if st:on=np.unique([i for f in st for i in f if not pid[i]]);Q=p.P[on].copy();p.sub([f for f in p.F if not pid[f].any()])
     D=np.zeros_like(p.P);B_=np.zeros(len(p.P))
     for L in loops(p.F):
         L=np.array(L)
