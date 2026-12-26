@@ -387,7 +387,7 @@ const Look = {}; window.Look = Look;
   const FS = () => `
     ${Sky.glsl.HAZEFN} ${Sky.glsl.SKYCOL} ${Sky.glsl.MAP}
     varying vec3 vP; varying vec4 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
-    uniform float mir_rear; // 1 for the picture in the car's own mirrors, which is looked at straight; 0 for what bends over its paint
+    uniform float mir_rear; // 1 or more (how far the shade is lifted) for the picture in the car's own mirrors, which is looked at straight; 0 for what bends over its paint
     float mirHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
     float mirNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
       return mix(mix(mix(mirHash(i), mirHash(i + e.yxx), f.x), mix(mirHash(i + e.xyx), mirHash(i + e.yyx), f.x), f.y), mix(mix(mirHash(i + e.xxy), mirHash(i + e.yxy), f.x), mix(mirHash(i + e.xyy), mirHash(i + e.yyy), f.x), f.y), f.z); }
@@ -402,7 +402,7 @@ const Look = {}; window.Look = Look;
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
           al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
           if (mir_rear > 0.5) { vec2 id = floor(g); float q = mirHash(vec3(id, floor(vP.x * 0.02 + vP.z * 0.03))); al = mix(al, mix(vec3(0.012, 0.015, 0.018), vec3(0.30, 0.29, 0.26), step(0.80, q) * 0.7), glass * 0.85); al *= 1.0 - 0.45 * k.x * smoothstep(0.03, 0.0, abs(fract(g.y) - 1.0 + b.y)) * step(4.4, h); al *= 0.90 + 0.20 * mirNoise(vP * vec3(0.5, 0.12, 0.5)); }
-           refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+           refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y)); if (mir_rear > 0.5) refl *= 0.25 + 0.75 * smoothstep(0.25, 0.65, r.y); // low down a pane shows the houses over the way, not the sky
         }
         else if (kind < 3.5 && mir_rear > 0.5) { // a crown: clumps of leaves with sky between them at its edge, light above and nearly black within
           float palm = step(0.17, vC.a * 6.375 - 3.0), near_ = 1.0 - smoothstep(45.0, 130.0, l), big = mirNoise(vP * mix(vec3(1.3), vec3(3.0, 0.7, 3.0), palm)), fine = mix(0.5, 0.6 * mirNoise(vP * mix(vec3(5.3), vec3(8.0, 1.2, 8.0), palm)) + 0.4 * mirNoise(vP * 11.0), near_), edge = abs(dot(d, n)); // a palm's fronds hang down in strips
@@ -411,11 +411,11 @@ const Look = {}; window.Look = Look;
         }
         else if (kind < 3.5) { al *= 0.65 + 0.7 * fract(sin(dot(floor(vP * 1.6), vec3(12.99, 78.23, 37.72))) * 43758.5); lit = max(lit, 0.35 * step(city.r, vP.y)); }
         float sun = kind > 2.5 && kind < 3.5 ? 0.35 + 0.45 * max(0.0, dot(n, sky_sun.xyz)) : max(0.0, dot(n, sky_sun.xyz));
-        if (kind > 3.5 && mir_rear > 0.5) { al *= smoothstep(0.10, 0.34, h); vec3 r = reflect(d, n); refl = skyHaze(vec3(r.x, abs(r.y), r.z)) * (0.03 + 0.45 * pow(1.0 - abs(dot(d, n)), 5.0)); } // cars: dark below the sills, a breath of sky on the sides
+        if (kind > 3.5 && mir_rear > 0.5) { al *= smoothstep(0.10, 0.34, h); vec3 r = reflect(d, n); refl = skyHaze(vec3(r.x, abs(r.y), r.z)) * (0.02 + 0.12 * pow(1.0 - abs(dot(d, n)), 5.0)); } // cars: dark below the sills, a breath of sky on the sides
         vec2 e = ltAt(vP, n, h - 0.15); float open = min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); // skyOpen() of light.js, without reading the city map once more
-        c = al * (sky_sunRGB * sun * lit + sky_amb * open * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
+        c = al * (sky_sunRGB * sun * lit + sky_amb * max(mir_rear, 1.0) * open * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
-      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.66, 1.0, mir_rear)); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
+      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.66, 1.0, min(mir_rear, 1.0))); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
     }`;
 
   Look.init = (a, small) => {
@@ -544,7 +544,7 @@ const Look = {}; window.Look = Look;
     rear = { pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
     pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
     pass.execute = () => {
-      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); set.mir_rear.setValue(1); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
+      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); set.mir_rear.setValue(Math.max(1, Look.lift || 1)); /* the shade in the mirrors is lifted as much as the shade outside */ dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
       if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, cars.dib); }
       dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib); set.mir_rear.setValue(0);
     };
