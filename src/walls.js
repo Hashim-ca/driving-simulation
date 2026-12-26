@@ -28,22 +28,38 @@ const Walls = {}; window.Walls = Walls;
 
   // ---------- the scan
   let nu = 0, ny = 0, yb = 0, D = new Float32Array(0), M = new Uint8Array(0), C = new Uint32Array(0), cov = new Uint8Array(0), VU, VY, VN, LU, LY, NU, NY_; // out from the line, what is there (0 nothing, 1 bare wall, 2 wall in a picture, 3 glass, 4 something else), its colour, something hangs before it
+  // rounding without Math.floor, which is slow: the first whole number from v on, the last one up to v, both from 0; and a row's ends moved in to v
+  const first = v => { if (v <= 0) return 0; const t = v | 0; return t < v ? t + 1 : t; }, last = v => v < 0 ? -1 : v | 0;
+  const later = (l, h, v) => v <= l ? l : v > h ? h + 1 : v | 0, sooner = (l, h, v) => v >= h ? h : v < l ? l - 1 : v | 0;
+  const outside = (a, b) => a < -1e-4 || b < -1e-4 || a + b > 1.0001; // the shares of two corners of a triangle: does the point lie beside it?
   function scan(L, top) {
     nu = Math.max(1, Math.floor(F.L / CE)); ny = Math.max(1, Math.ceil((top - yb) / CE)); const n = nu * ny; if (D.length < n) { D = new Float32Array(n); M = new Uint8Array(n); C = new Uint32Array(n); cov = new Uint8Array(n); } D.fill(NONE, 0, n); M.fill(0, 0, n); cov.fill(0, 0, n); VN = 0; if (!VU) { VU = new Float32Array(6000); VY = new Float32Array(6000); NU = new Int16Array(6000); NY_ = new Int16Array(6000); LU = new Int16Array(4000); LY = new Int16Array(400); } LU.fill(-1); LY.fill(-1);
-    const x0 = F.x, z0 = F.z, { tx, tz, nx, nz } = F, q = new Float64Array(9);
-    for (let k = 0; k < L.length; k += 2) { const S = L[k], t = L[k + 1], p = S.P; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let e = 0; e < 3; e++) { const i = (t + e) * 3, x = p[i] - x0, z = p[i + 2] - z0, u = x * tx + z * tz, y = p[i + 1]; q[e * 3] = u; q[e * 3 + 1] = y; q[e * 3 + 2] = x * nx + z * nz; if (u < u0) u0 = u; if (u > u1) u1 = u; if (y < v0) v0 = y; if (y > v1) v1 = y; }
-      const det = (q[3] - q[0]) * (q[7] - q[1]) - (q[6] - q[0]) * (q[4] - q[1]); if (Math.abs(det) < 1e-5) continue; const i0 = Math.max(0, Math.ceil(u0 / CE - .5)), i1 = Math.min(nu - 1, Math.floor(u1 / CE - .5)), j0 = Math.max(0, Math.ceil((v0 - yb) / CE - .5)), j1 = Math.min(ny - 1, Math.floor((v1 - yb) / CE - .5)); if (i1 < i0 || j1 < j0) continue;
-      const col = S.C[t], kind = S.kind(t, col, S); if (kind === 1 && VN < 5990) for (let e = 0; e < 3; e++) { const u = q[e * 3], y = q[e * 3 + 1], i = Math.floor(u / CE) + 2, j = Math.floor((y - yb) / CE) + 2; if (i < 0 || j < 0 || i > 3999 || j > 399) continue; VU[VN] = u; VY[VN] = y; NU[VN] = LU[i]; LU[i] = VN; NY_[VN] = LY[j]; LY[j] = VN++; }
+    const x0 = F.x, z0 = F.z, { tx, tz, nx, nz } = F, deep = D, what = M, tone = C, over = cov; // names of its own: far quicker in the loop below
+    const ceiling = yb + (ny - .5) * CE; // the middle of the highest row
+    for (let k = 0; k < L.length; k += 2) {
+      const S = L[k], t = L[k + 1], p = S.P, t3 = t * 3, ya = p[t3 + 1], yb_ = p[t3 + 4], yc = p[t3 + 7]; if (ya > ceiling && yb_ > ceiling && yc > ceiling) continue;
+      const xa = p[t3] - x0, za = p[t3 + 2] - z0, xb = p[t3 + 3] - x0, zb = p[t3 + 5] - z0, xc = p[t3 + 6] - x0, zc = p[t3 + 8] - z0;
+      const ua = xa * tx + za * tz, ub = xb * tx + zb * tz, uc = xc * tx + zc * tz, det = (ub - ua) * (yc - ya) - (uc - ua) * (yb_ - ya); if (det < 1e-5 && det > -1e-5) continue;
+      const u0 = ua < ub ? ua < uc ? ua : uc : ub < uc ? ub : uc, u1 = ua > ub ? ua > uc ? ua : uc : ub > uc ? ub : uc, v0 = ya < yb_ ? ya < yc ? ya : yc : yb_ < yc ? yb_ : yc, v1 = ya > yb_ ? ya > yc ? ya : yc : yb_ > yc ? yb_ : yc;
+      const i0 = first(u0 / CE - .5), i1 = Math.min(nu - 1, last(u1 / CE - .5)), j0 = first((v0 - yb) / CE - .5), j1 = Math.min(ny - 1, last((v1 - yb) / CE - .5)); if (i1 < i0 || j1 < j0) continue;
+      const oa = xa * nx + za * nz, ob = xb * nx + zb * nz, oc = xc * nx + zc * nz;
+      const col = S.C[t], kind = S.kind(t, col, S); if (kind === 1 && VN < 5990) for (let e = 0; e < 3; e++) { const u = e ? e > 1 ? uc : ub : ua, y = e ? e > 1 ? yc : yb_ : ya, i = Math.floor(u / CE) + 2, j = Math.floor((y - yb) / CE) + 2; if (i < 0 || j < 0 || i > 3999 || j > 399) continue; VU[VN] = u; VY[VN] = y; NU[VN] = LU[i]; LU[i] = VN; NY_[VN] = LY[j]; LY[j] = VN++; }
       // across a row the shares of the corners change by fixed steps
-      const [ua, ya, oa, ub, yb_, ob, uc, yc, oc] = q, da = (yc - ya) / det, ea = (uc - ua) / det, db = (yb_ - ya) / det, eb = (ub - ua) / det, sb = ob - oa, sc = oc - oa;
+      const da = (yc - ya) / det, ea = (uc - ua) / det, db = (yb_ - ya) / det, eb = (ub - ua) / det, sb = ob - oa, sc = oc - oa, m = da - db, ia = 1 / da, ib = 1 / db, im = 1 / m;
       for (let j = j0; j <= j1; j++) {
         const dy = yb + (j + .5) * CE - ya, a0 = -ea * dy, b0 = eb * dy; let l = i0, h = i1; // the part of the row that can lie inside, a cell more on each side
-        if (h - l > 15) { const w0 = 1.0001 - a0 - b0, m = da - db; if (da > 1e-9) l = Math.max(l, Math.floor(((-1e-4 - a0) / da + ua) / CE - 1.5)); else if (da < -1e-9) h = Math.min(h, Math.ceil(((-1e-4 - a0) / da + ua) / CE + .5)); if (db < -1e-9) l = Math.max(l, Math.floor(((b0 + 1e-4) / db + ua) / CE - 1.5)); else if (db > 1e-9) h = Math.min(h, Math.ceil(((b0 + 1e-4) / db + ua) / CE + .5)); if (m < -1e-9) l = Math.max(l, Math.floor((w0 / m + ua) / CE - 1.5)); else if (m > 1e-9) h = Math.min(h, Math.ceil((w0 / m + ua) / CE + .5)); }
+        if (h - l > 15) {
+          const w0 = 1.0001 - a0 - b0;
+          if (da > 1e-9) l = later(l, h, ((-1e-4 - a0) * ia + ua) / CE - 1.5); else if (da < -1e-9) h = sooner(l, h, ((-1e-4 - a0) * ia + ua) / CE + 1.5);
+          if (db < -1e-9) l = later(l, h, ((b0 + 1e-4) * ib + ua) / CE - 1.5); else if (db > 1e-9) h = sooner(l, h, ((b0 + 1e-4) * ib + ua) / CE + 1.5);
+          if (m < -1e-9) l = later(l, h, (w0 * im + ua) / CE - 1.5); else if (m > 1e-9) h = sooner(l, h, (w0 * im + ua) / CE + 1.5);
+        }
+        // the exact ends: a row of a triangle has no gaps, so what lies between them needs no test
+        while (l <= h && outside(((l + .5) * CE - ua) * da + a0, b0 - ((l + .5) * CE - ua) * db)) l++;
+        while (h >= l && outside(((h + .5) * CE - ua) * da + a0, b0 - ((h + .5) * CE - ua) * db)) h--;
         for (let i = l, c = j * nu + l; i <= h; i++, c++) {
-          const du = (i + .5) * CE - ua, a = du * da + a0, b = b0 - du * db;
-          if (a < -1e-4 || b < -1e-4 || a + b > 1.0001) continue;
-          const o = oa + sb * a + sc * b;
-          if (o > .6) cov[c] = 1; else if (o > D[c]) { D[c] = o; M[c] = kind; C[c] = col; }
+          const du = (i + .5) * CE - ua, o = oa + sb * (du * da + a0) + sc * (b0 - du * db);
+          if (o > .6) over[c] = 1; else if (o > deep[c]) { deep[c] = o; what[c] = kind; tone[c] = col; }
         }
       }
     }
@@ -51,7 +67,16 @@ const Walls = {}; window.Walls = Walls;
   const snap = (up, v, lo, hi) => { let b = v, d = CE * 1.02; const A = up ? VY : VU, W = up ? VU : VY, L = up ? LY : LU, N = up ? NY_ : NU, k = Math.floor((up ? v - yb : v) / CE + .01) + 2; for (let q = k - 1; q <= k + 1; q++) for (let i = q >= 0 && q < L.length ? L[q] : -1; i >= 0; i = N[i]) { const e = Math.abs(A[i] - v); if (e < d && W[i] > lo && W[i] < hi) { d = e; b = A[i]; } } return b; };
   // is this piece of wall bare and in one plane? Gives how far out it stands, or null
   const at = (u, y) => { const i = Math.floor(u / CE), j = Math.floor((y - yb) / CE); return i < 0 || j < 0 || i >= nu || j >= ny ? -1 : j * nu + i; };
-  function bare(u0, u1, y0, y1, slack = .006, any) { const i0 = Math.floor(u0 / CE), i1 = Math.floor(u1 / CE), j0 = Math.floor((y0 - yb) / CE), j1 = Math.floor((y1 - yb) / CE); if (i0 < 0 || j0 < 0 || i1 >= nu || j1 >= ny) return null; let lo = 9, hi = -9; for (let j = j0; j <= j1; j++) for (let i = i0, c = j * nu + i0; i <= i1; i++, c++) { if (cov[c] || M[c] !== 1 && !(any && M[c] === 4 && D[c] < .4)) return null; const v = D[c]; if (v < lo) lo = v; if (v > hi) hi = v; if (hi - lo > slack) return null; } return hi; }
+  function bare(u0, u1, y0, y1, slack = .006, any) {
+    if (u0 < 0 || y0 < yb) return null; const i0 = u0 / CE | 0, i1 = u1 / CE | 0, j0 = (y0 - yb) / CE | 0, j1 = (y1 - yb) / CE | 0; if (i1 >= nu || j1 >= ny) return null; // | 0: several times quicker than Math.floor, and called by the million
+    const deep = D, what = M, over = cov, wide = nu; let lo = 9, hi = -9;
+    for (let i = i0; i <= i1; i += Math.max(1, i1 - i0)) for (let c = j0 * wide + i, e = j1 * wide + i; c <= e; c += wide) if (over[c] || what[c] !== 1 && !any) return null; // most places fail at an edge
+    for (let j = j0; j <= j1; j++) for (let c = j * wide + i0, e = j * wide + i1; c <= e; c++) {
+      const v = deep[c]; if (over[c] || what[c] !== 1 && !(any && what[c] === 4 && v < .4)) return null;
+      if (v < lo) lo = v; if (v > hi) hi = v; if (hi - lo > slack) return null;
+    }
+    return hi;
+  }
   const take = (u0, u1, y0, y1) => { const i0 = Math.max(0, Math.floor(u0 / CE)), i1 = Math.min(nu - 1, Math.floor(u1 / CE)), j0 = Math.max(0, Math.floor((y0 - yb) / CE)), j1 = Math.min(ny - 1, Math.floor((y1 - yb) / CE)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cov[j * nu + i] = 1; };
   // a free place w wide and h high whose middle lies near u, foot between ya and yb
   const place = (u, w, h, y0, m = .06) => { const lim = Math.min(4, F.L * .3); for (let k = 0; k * .25 < lim; k++) for (const s of k ? [1, -1] : [1]) { const c = u + s * k * .25, o = bare(c - w / 2 - m, c + w / 2 + m, y0 - m, y0 + h + m); if (o !== null) return [c, o]; } return null; };
@@ -60,11 +85,20 @@ const Walls = {}; window.Walls = Walls;
   // openings: patches that lie deeper than the wall round them. [left, right, foot, head, plane of the wall round it, round top, reaches the ground]
   const BIN = new Int32Array(200); let mark = new Uint8Array(0), Q = new Int32Array(0);
   function openings() {
-    const n = nu * ny, O = [], w1 = nu - 1, w2 = n - nu; if (mark.length < n) { mark = new Uint8Array(D.length); Q = new Int32Array(D.length); } BIN.fill(0); let m = 0, base = 0; for (let c = 0; c < n; c++) if (M[c] === 1) BIN[(D[c] + 2) * 50 + .5 | 0]++; for (let k = 0; k < 200; k++) if (BIN[k] > m) { m = BIN[k]; base = k / 50 - 2; }
-    const lim = base - .05; for (let c = 0; c < n; c++) mark[c] = D[c] < lim ? 1 : 0; // 1: deeper than the wall and not looked at yet
-    for (let s = 0; s < n; s++) { if (!mark[s]) continue; let i0 = 1e9, i1 = -1, lo = s, hi = s, edge = false, qn = 1; Q[0] = s; mark[s] = 0;
-      for (let k = 0; k < qn; k++) { const c = Q[k], i = c % nu; if (i < i0) i0 = i; if (i > i1) i1 = i; if (c < lo) lo = c; if (c > hi) hi = c; if (i === 0 || i === w1 || c >= w2) edge = true; if (i && mark[c - 1]) { mark[c - 1] = 0; Q[qn++] = c - 1; } if (i < w1 && mark[c + 1]) { mark[c + 1] = 0; Q[qn++] = c + 1; } if (c >= nu && mark[c - nu]) { mark[c - nu] = 0; Q[qn++] = c - nu; } if (c < w2 && mark[c + nu]) { mark[c + nu] = 0; Q[qn++] = c + nu; } } const j0 = lo / nu | 0, j1 = hi / nu | 0;
-      const a = qn;
+    const n = nu * ny, O = [], w1 = nu - 1, w2 = n - nu; if (mark.length < n) { mark = new Uint8Array(D.length); Q = new Int32Array(D.length); } BIN.fill(0); let m = 0, base = 0; { const deep = D, what = M; for (let c = 0; c < n; c++) if (what[c] === 1) BIN[(deep[c] + 2) * 50 + .5 | 0]++; } for (let k = 0; k < 200; k++) if (BIN[k] > m) { m = BIN[k]; base = k / 50 - 2; }
+    const lim = base - .05, deep = D, fresh = mark; for (let c = 0; c < n; c++) fresh[c] = deep[c] < lim ? 1 : 0; // 1: deeper than the wall and not looked at yet
+    for (let s = 0; s < n; s++) {
+      if (!mark[s]) continue;
+      // fills the patch row by row: Q holds a cell of every stretch still to be looked at
+      let i0 = 1e9, i1 = -1, j0 = 1e9, j1 = -1, edge = false, a = 0, q = 1; Q[0] = s;
+      while (q) {
+        const c = Q[--q]; if (!mark[c]) continue;
+        const j = c / nu | 0, row = j * nu; let l = c, h = c; while (l > row && mark[l - 1]) l--; while (h < row + w1 && mark[h + 1]) h++;
+        mark.fill(0, l, h + 1); a += h - l + 1; if (l - row < i0) i0 = l - row; if (h - row > i1) i1 = h - row; if (j < j0) j0 = j; if (j > j1) j1 = j;
+        if (l === row || h === row + w1 || l >= w2) edge = true;
+        if (j) for (let k = l - nu; k <= h - nu; k++) if (mark[k] && (k === l - nu || !mark[k - 1])) Q[q++] = k;
+        if (l < w2) for (let k = l + nu; k <= h + nu; k++) if (mark[k] && (k === l + nu || !mark[k - 1])) Q[q++] = k;
+      }
       const w = (i1 - i0 + 1) * CE, h = (j1 - j0 + 1) * CE; if (edge || a * CE * CE / w / h < .78 || w < .45 || h < .4 || w > 8 || h > 7) continue; const g = F.ground((i0 + i1 + 1) / 2 * CE), foot = yb + j0 * CE < g + .3; let top = 0; for (let i = i0; i <= i1; i++) if (D[j1 * nu + i] < lim) top++;
       let u0 = i0 * CE, u1 = (i1 + 1) * CE, y0 = yb + j0 * CE, y1 = yb + (j1 + 1) * CE; const e0 = u0, f0 = u1; u0 = snap(0, u0, y0 - .3, y1 + .3); u1 = snap(0, u1, y0 - .3, y1 + .3); y0 = foot ? g : snap(1, y0, e0 - .3, f0 + .3); y1 = snap(1, y1, e0 - .3, f0 + .3); O.push({ u0, u1, y0, y1, w: u1 - u0, h: y1 - y0, foot, round: top * CE < w * .72 }); }
     return O;
@@ -132,7 +166,7 @@ const Walls = {}; window.Walls = Walls;
 
   let todo = null; // the walls and their triangles, between the two halves
   Walls.gather = function* (d, kit, bufs) {
-    K = kit; const t0 = performance.now(), S = Walls.stats = { faces: 0, tris: 0 }, facts = Buildings.facts || {}, none = {}, list = [], CX = 64, CZ = 64, CN = 128, cells = new Array(256 * CN).fill(null), square = (x, z) => { const i = Math.floor(x / G8) + CX, j = Math.floor(z / G8) + CZ; return i < 0 || j < 0 || i > 255 || j >= CN ? -1 : i * CN + j; }; // squares of 8 m, -512 to 1536 by -512 to 512
+    K = kit; const t0 = performance.now(), S = Walls.stats = { faces: 0, tris: 0 }, facts = Buildings.facts || {}, none = {}, list = [], CX = 64, CZ = 64, CN = 128, cells = new Array(256 * CN).fill(null), square = (x, z) => { const a = x / G8 + CX, b = z / G8 + CZ; return a < 0 || b < 0 || a >= 256 || b >= CN ? -1 : (a | 0) * CN + (b | 0); }; // squares of 8 m, -512 to 1536 by -512 to 512
     // the streets as points, by squares of 8 m
     const road = new Array(256 * CN).fill(null), ways = d.lanes.map(L => L.slice(2)), main = ways.length; for (const [, L] of d.names) ways.push(...L); // the lanes traffic uses, and every alley
     for (const [w, L] of ways.entries()) for (let i = 0; i + 3 < L.length; i += 2) { const a = [L[i] / 100, L[i + 1] / 100], b = [L[i + 2] / 100, L[i + 3] / 100], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 5)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, c = square(x, z); if (c >= 0) (road[c] || (road[c] = [])).push([x, z, w < main ? 1 : 0]); } }
@@ -141,7 +175,7 @@ const Walls = {}; window.Walls = Walls;
     // every triangle that stands on, in or before one of these walls
     const all = [...bufs].filter(([k]) => !/^(road|walk|paint|grass|leaf|wire|wear|roof|fine)/.test(k)).map(([k, b]) => [k.split('|')[0], b]); for (const b of [window.Tech && Tech.buf, window.Posters && Posters.buf, window.Art && Art.buf, window.Ads && Ads.buf, window.Ads && Ads.bufR, window.Lots && Lots.sg, window.Lots && Lots.dc]) if (b) all.push(['sign', b]);
     const four = () => 4, KIND = n => /^f_.*_blank$/.test(n) ? () => 1 : /^(f_|groundb?$)/.test(n) ? () => 2 : n === 'plain' ? (i, c) => (c >>> 24) < 200 ? 3 : 1 : n === 'hero' ? (i, c, S) => { const u = S.t[i * 2], v = S.t[i * 2 + 1]; return u < .5 && v > .344 && v < .594 ? 1 : 3; } : four; let since = performance.now();
-    for (const [n, b] of all) { const I = b.i.a, p = b.p.a, nn = b.n.a, one = b.k || 127, N = b.i.length, C = new Uint32Array(b.c.a.buffer, 0, b.p.length / 3), uv = n === 'hero' ? b.t.a : null, src = { P: new City.Col(Float32Array, 288), C: new City.Col(Uint32Array), t: uv && new City.Col(), kind: KIND(n), n }; let k0 = -1, l = null; // a copy: the buffers are gone when the walls are dressed
+    for (const [n, b] of all) { const I = b.i.a, p = b.p.a, nn = b.n.a, one = b.k || 127, N = b.i.length, C = new Uint32Array(b.c.a.buffer, 0, b.p.length / 3), uv = n === 'hero' ? b.t.a : null, src = { P: new City.Col(Float32Array, 288), C: new City.Col(Uint32Array), t: uv && new City.Col(), kind: KIND(n), n, wall: /^f_|^ground|^plain|^hero/.test(n) }; let k0 = -1, l = null; // a copy: the buffers are gone when the walls are dressed
       for (let t = 0; t < N; t += 3) { const a = I[t] * 3, e = I[t + 1] * 3, c = I[t + 2] * 3, x = (p[a] + p[e] + p[c]) / 3, z = (p[a + 2] + p[e + 2] + p[c + 2]) / 3, k = square(x, z); if (k !== k0) { k0 = k; l = k < 0 ? null : cells[k]; } if (!l) continue; let to = -1; for (let i = 0; i < l.length; i++) { const G = l[i], X = x - G.x, Z = z - G.z, o = X * G.nx + Z * G.nz; if (o < -1.9 || o > 2.6) continue; const u = X * G.tx + Z * G.tz; if (u < -.5 || u > G.L + .5 || Math.abs(nn[a] * G.nx + nn[a + 2] * G.nz) < .25 * one) continue; if (to < 0) { to = src.C.length; for (const v of [I[t], I[t + 1], I[t + 2]]) { src.P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); src.C.push(C[v]); if (uv) src.t.push(uv[v * 2], uv[v * 2 + 1]); } } G.T.push(src, to); } if (!(t & 16383) && performance.now() - since > 8) { yield; since = performance.now(); } } }
     for (const G of list) for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i]; if (s.P instanceof City.Col) { s.P = s.P.a; s.C = s.C.a; if (s.t) s.t = s.t.a; } }
     S.sort = Math.round(performance.now() - t0); todo = { kit, list, facts };
@@ -170,8 +204,8 @@ const Walls = {}; window.Walls = Walls;
   Walls.dress = function* () {
     if (!todo) return; const { kit, list, facts } = todo, S = Walls.stats, t0 = performance.now(); let since = t0; todo = null; K = kit;
     for (const G of list) {
-      if (G.T.length < 4) continue; F = G; g0 = Math.max(F.ground(0), F.ground(F.L)); const low = Math.min(F.ground(0), F.ground(F.L), F.ground(F.L / 2)); yb = low - .3; const e = K.H; void e; const f = facts[G.q.id] ? Object.assign({ }, facts[G.q.id], G.q.wf) : G.q.wf || {}; G.q.wf = f; r = stream(G.x * 3.7 + G.z * 9.1 + G.L); { const m = new Map(); for (let i = 0; i < G.T.length; i += 2) { const n = G.T[i].n; if (/^f_|^ground/.test(n)) m.set(n, (m.get(n) || 0) + 1); } let b = 0; F.skin = 'plain'; for (const [n, v] of m) if (v > b) { b = v; F.skin = n; } }
-      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (/^f_|^ground|^plain|^hero/.test(s.n)) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + (G.low ? 6 : HIGH))); /* a wall that only an alley sees is looked at as far as one sees it there */ const O = dress(G.q, f, G.near); if (window.Lived) marks(G, O, Math.min(F.top, yb + ny * CE)); S.faces++; S.tris += out; G.T = G.near3 = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
+      if (G.T.length < 4) continue; F = G; g0 = Math.max(F.ground(0), F.ground(F.L)); const low = Math.min(F.ground(0), F.ground(F.L), F.ground(F.L / 2)); yb = low - .3; const e = K.H; void e; const f = facts[G.q.id] ? Object.assign({ }, facts[G.q.id], G.q.wf) : G.q.wf || {}; G.q.wf = f; r = stream(G.x * 3.7 + G.z * 9.1 + G.L); { const m = new Map(); for (let i = 0; i < G.T.length; i += 2) { const S = G.T[i]; let n = 1; while (G.T[i + 2] === S) { i += 2; n++; } if (/^f_|^ground/.test(S.n)) m.set(S.n, (m.get(S.n) || 0) + n); } let b = 0; F.skin = 'plain'; for (const [n, v] of m) if (v > b) { b = v; F.skin = n; } }
+      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (s.wall) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + (G.low ? 6 : HIGH))); /* a wall that only an alley sees is looked at as far as one sees it there */ const O = dress(G.q, f, G.near); if (window.Lived) marks(G, O, Math.min(F.top, yb + ny * CE)); S.faces++; S.tris += out; G.T = G.near3 = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
     }
     S.ms = Math.round(performance.now() - t0); D = new Float32Array(0); M = cov = mark = new Uint8Array(0); C = new Uint32Array(0); Q = new Int32Array(0); VU = VY = doors = null;
   };

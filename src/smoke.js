@@ -243,7 +243,7 @@ const Smoke = {}; window.Smoke = Smoke;
     if (steam > 0) { steam -= dt; const a = Smoke.steam = (1 - step(6.2, 7.2, steam)) * step(0, 4.5, steam), th = a * Math.max(0, 1 - Math.hypot(vx, vz) / 9); if ((ahead += dt * 15 * Smoke.level) > 1) { ahead--; if (th > .02) { place(B, (rand() < .7 ? 1 : -1) * (.50 + rand() * .22), .34 + rand() * .10, -2.20, W); const f = .2 + rand() * .3; puff(W[0], W[1], W[2], vx * .8 - B[8] * f + (rand() - .5) * .2, .35 + rand() * .5, vz * .8 - B[10] * f + (rand() - .5) * .2, 1 + rand() * 1.1, .09 + rand() * .05, .016 * th * (.6 + rand() * .8) / Smoke.level, 1, .10 + rand() * .12, 0); } } } else Smoke.steam = 0;
   }
 
-  // ---------- the vapour that a kitchen or a laundry blows out into a cool afternoon: Clutter.vents, [x, y, z, out x, out z]. Only the nearest one, and only near by
+  // ---------- the vapour that a kitchen or a laundry blows out into a cool afternoon: and what rises from a cover in the road (no way out to a side): Clutter.vents, [x, y, z, out x, out z]. Only the nearest one, and only near by
   let breath = 0;
   function vents(dt, eye) {
     let q = null, least = 34; for (const v of window.Clutter && Clutter.vents || []) { const d = Math.hypot(v[0] - eye.x, v[2] - eye.z); if (d < least) { least = d; q = v; } }

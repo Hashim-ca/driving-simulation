@@ -125,9 +125,11 @@ const Animals = {}; window.Animals = Animals;
 
   // ---------- pigeons
   const flocks = [];
-  function flockSpot(f, P, near, far, hidden) { // sidewalk or park spot with room for the birds
+  const FED = /spilt|bulk|kitchen|bakery|pause/;
+  function flockSpot(f, P, near, far, hidden) { // sidewalk or park spot with room for the birds, first of all where something to eat was dropped (clutter.js)
+    const fed = (window.Clutter && Clutter.spots || []).filter(s => FED.test(s[4]) && Math.abs(s[0] - P.x) < far && Math.abs(s[1] - P.z) < far);
     for (let t = 0; t < 40; t++) {
-      let x, z; if (rnd() < .3 && Math.hypot(P.x - 150, P.z + 160) < 120) { x = rng(60, 240); z = rng(-178, -146); } else { const a = rnd() * TAU, r = rng(near, far); x = P.x + Math.cos(a) * r; z = P.z + Math.sin(a) * r; }
+      let x, z; if (t < 6 && fed.length) { const s = fed[Math.floor(rnd() * fed.length)], o = rng(1.3, 2.2); x = s[0] + s[2] * o; z = s[1] + s[3] * o; } else if (rnd() < .3 && Math.hypot(P.x - 150, P.z + 160) < 120) { x = rng(60, 240); z = rng(-178, -146); } else { const a = rnd() * TAU, r = rng(near, far); x = P.x + Math.cos(a) * r; z = P.z + Math.sin(a) * r; }
       const r = Math.hypot(x - P.x, z - P.z); if (r < near || r > far + 25 || !standable(x, z, .9) || !standable(x + 1, z, .3) || !standable(x - 1, z, .3)) continue; if (hidden && r < 45 && seen(x, z, 2)) continue; if (flocks.some(o => o !== f && Math.hypot(o.x - x, o.z - z) < 14)) continue; return { x, z };
     } return null;
   }
