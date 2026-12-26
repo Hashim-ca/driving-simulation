@@ -135,14 +135,14 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
 
   // ---------- one wall seen from outside: u runs left to right in metres, y is height, o is distance out from the wall line
   const lift = o => o > .001 && o < .3 ? .016 + o * .947 : o;
-  // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 6 mm away it goes 12 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
+  // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 13 mm away it goes 18 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
   let flats = new Map(), many = 0;
   // the earliest surface of one plane that this one covers: r holds five numbers each, bins which of them lie in every two metres along the wall
-  const BIN = 2, clash = (r, i, d, a0, a1, y0, y1) => { const e = d - r[i]; return e < .006 && e > -.006 && (a1 < r[i + 2] ? a1 : r[i + 2]) - (a0 > r[i + 1] ? a0 : r[i + 1]) > .012 && (y1 < r[i + 4] ? y1 : r[i + 4]) - (y0 > r[i + 3] ? y0 : r[i + 3]) > .012; };
+  const BIN = 2, clash = (r, i, d, a0, a1, y0, y1) => { const e = d - r[i]; return e < .013 && e > -.013 && (a1 < r[i + 2] ? a1 : r[i + 2]) - (a0 > r[i + 1] ? a0 : r[i + 1]) > .012 && (y1 < r[i + 4] ? y1 : r[i + 4]) - (y0 > r[i + 3] ? y0 : r[i + 3]) > .012; };
   const under = ({ r, bins }, d, a0, a1, y0, y1) => { let best = -1; const b0 = Math.floor(a0 / BIN), b1 = Math.floor(a1 / BIN); if (b1 - b0 > 5) { for (let i = 0; i < r.length; i += 5) if (clash(r, i, d, a0, a1, y0, y1)) return i; return -1; } for (let b = b0; b <= b1; b++) { const l = bins.get(b); if (l) for (let k = 0; k < l.length; k++) { const i = l[k]; if (best >= 0 && i >= best) break; if (clash(r, i, d, a0, a1, y0, y1)) { best = i; break; } } } return best; };
   const settle = (o, nx, nz, base, a0, w, y0, y1) => {
     const g = Math.round((nz > 0 ? nx : 2.5 - nx) * 300), a1 = a0 + w; let d = base + o; if (many > 24000) { flats = new Map(); many = 0; }
-    for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .012 : -.012); hit = 1; break; } } if (!hit) break; }
+    for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .018 : -.018); hit = 1; break; } } if (!hit) break; }
     const k = Math.floor(d * 50) * 4096 + g; let L = flats.get(k); if (!L) flats.set(k, L = { r: [], bins: new Map() }); const at = L.r.length; L.r.push(d, a0, a1, y0, y1); for (let b = Math.floor(a0 / BIN), e = Math.floor(a1 / BIN); b <= e; b++) { const l = L.bins.get(b); l ? l.push(at) : L.bins.set(b, [at]); } many++; return d - base;
   };
   // dirt gathers under whatever sheds rain: the alpha of a wall's colour says how far down it is from the parapet, or from the window sill right above (255 = 25 m or more). light.js draws the runs
