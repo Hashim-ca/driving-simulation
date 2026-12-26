@@ -45,7 +45,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `ground.js` | Roads, paint, kerbs, sidewalks, tracks, seawall |
 | `buildings.js` | Ordinary buildings, from footprint, height and material |
 | `heroes*.js` | Buildings modelled by hand, one entry each, by building id |
-| `shops.js` | Shopfronts, signs, awnings, lit rooms |
+| `shops.js` | Shopfronts, signs, awnings, lit rooms. What one sees through the glass of all other houses: `docs/windows.md` |
 | `tech.js`, `tech_list.js` | Signs of tech offices. The list is generated from `data/out_tech.json` |
 | `posters.js` | Posters, banners, window lettering |
 | `ads.js` | Billboards, platform and shelter panels, pasted rows, ads on buses and trucks. Real companies: name and one plain line, sources in `data/out_ads.md`. The rest is satire about invented ones |
