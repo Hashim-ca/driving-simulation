@@ -260,7 +260,11 @@ if (window.Detail) {
     },
     planter(M) { // knocked over last week, half its soil on the pavement
       M.tip('o', 1.35, .30, .20, .42, m => { m.turn([[0, .01], [.15, .01], [.20, .36], [.215, .365], [.215, .40], [.19, .40], [.18, .34]], 24, hex('#86593f'), 'plastic'); m.turn([[.18, .335], [0, .33]], 16, hex('#2c2018'), 'iron'); for (let i = 0; i < 9; i++) { const g = i * .7; m.bar([[0, .33, 0], [cos(g) * .10, .50 + .02 * (i % 3), sin(g) * .10], [cos(g) * .24, .52 + .06 * (i % 2), sin(g) * .24]], [.006, .004, .002], 4, hex(i % 3 ? '#6c6a3a' : '#7f8a4a'), 'plastic'); } });
-      skin(M, 30, 14, (s, t) => { const x = (s - .5) * .64, z = (.5 - t) * .56, r = Math.hypot(x / .30, z / .26), k = Math.max(0, 1 - r - .22 * sin(6 * Math.atan2(z, x) + 1)); return [x - .22, .012 + .10 * k * k + .005 * sin(x * 47 + z * 23) * sin(z * 53 - x * 9) * Math.min(1, k * 4) - .03 * (k ? 0 : 1), z + .42]; }, hex('#3a2f27'), 'cloth');
+      const soil = (x, z) => { // a heap that slid out: steep where it left the pot, thin and ragged at its rim
+        const g = Math.atan2(z, x), far = Math.hypot(x / .30, z / .25) + .16 * sin(3 * g + 1) + .10 * sin(7 * g) + .06 * sin(13 * g + 2) + .05 * sin(x * 130) * sin(z * 117); return .075 * Math.max(0, 1 - far) ** 1.4 + .006 * sin(x * 61 + 2) * sin(z * 57) * clamp(1.2 - far, 0, 1) + clamp((1.04 - far) * .05, -.012, .004);
+      };
+      skin(M, 46, 34, (s, t) => { const x = (s - .5) * .74, z = (.5 - t) * .62; return [x - .22, soil(x, z), z + .42]; }, hex('#3b3129'), 'cloth');
+      for (let i = 0; i < 14; i++) { const g = i * 2.4, r = .30 + .11 * Math.abs(sin(i * 5.1)), k = .006 + .010 * Math.abs(sin(i * 3.7)); soft(M, cos(g) * r - .22, -.002, sin(g) * r * .85 + .42, k * 2.2, k * 1.3, k * 1.8, k * .6, [1, 1, 1], hex('#352b24'), 'cloth'); }
     },
     scaffold(M) { // one bay, 2.1 m wide, 1.05 deep, two lifts of 2 m: frames, braces, planks above the heads of the people, netting
       const t = hex('#8f9597'), P = (a, b, r = .021) => M.bar([a, b], r, 8, t, 'galv', true); for (const a of [-1.05]) for (const o of [.18, 1.23]) { M.box(a, 0, o, .15, .035, .15, .004, PINE[1], 'plank'); M.box(a, .035, o, .12, .01, .12, .002, t, 'galv'); P([a, .04, o], [a, 4.55, o]); } for (const u of [2.18, 4.18]) { P([-1.05, u, .18], [-1.05, u, 1.23]); for (const o of [.18, 1.23]) P([-1.05, u, o], [1.05, u, o]); for (let i = 0; i < 4; i++) M.box(0, u + .022, .30 + i * .262, 2.16, .042, .245, .005, PINE[i % 3], 'plank'); }
