@@ -116,8 +116,8 @@ def clips(c,J,sole,hold):
             for s,sg in(('L',1),('R',-1)):
                 free=(s=='R')==(k>0);wd=.078*c['h']/1.72;
                 if not free:lf[s]=(np.array([sg*wd*.72,an[s][1],-.045]),0.,0.);tov[s]=m.get('toeout',5)
-                elif m.get('stance')=='back':          # the other foot rests behind on its ball
-                    p_=24;pv=np.array([0,-an[s][1],ball[s][2]+.01]);o_=pv-Rx(p_)@pv;lf[s]=(np.array([sg*(wd+.022),an[s][1]+o_[1],-.185+o_[2]]),float(p_),-p_*.8);tov[s]=16
+                elif m.get('stance')=='back':          # the other foot rests a little behind
+                        lf[s]=(np.array([sg*(wd+.040),an[s][1],-.080]),0.,0.);tov[s]=16
                 elif m.get('stance')=='wide':lf[s]=(np.array([sg*(wd+.062),an[s][1],-.010]),0.,0.);tov[s]=17
                 else:lf[s]=(np.array([sg*(wd+.030),an[s][1],.085+.02*(abs(k)-1)]),0.,0.);tov[s]=24
             y=9
@@ -181,7 +181,7 @@ def clips(c,J,sole,hold):
                     D[f'arm.{s}']=D[f'shoulder.{s}']@Ry(sg*0)@Rz(ab)@Rx(-fl);D[f'forearm.{s}']=D[f'arm.{s}']@Ry(inn)@Rx(-eb);D[f'hand.{s}']=D[f'forearm.{s}']@Rx(-3-5*math.cos(w*(a-.16)))
                 else:
                     q=m.get('pose','down');lag=.6*math.sin(w*t-.5+sg)
-                    fl,eb,inn,ab=(3+lag,(11 if (s=='R')==(k>0) else 17)+lag,-sg*7,sg*(-2.2+.5*m.get('ab',0)))
+                    fl,eb,inn,ab=(1+lag,(3 if (s=='R')==(k>0) else 8)+lag,-sg*4,sg*(-2.2+.5*m.get('ab',0)))
                     if kind=='talk' and not(h and h['kind']=='side') and not(c.get('tote') and h):
                         e=cyc(t,[(0,0),(.06,.7),(.12,1),(.18,.72),(.24,1.),(.31,.55),(.38,.08),(.50,.0),(.60,.25),(.68,.75),(.74,.5),(.80,.7),(.88,.1)] if s=='R' else [(0,.1),(.10,.35),(.2,.42),(.32,.1),(.5,.0),(.62,.8),(.70,1.),(.76,.75),(.82,.95),(.90,.3)]);e=max(e,0)*(.8 if h else 1);fl,eb,inn,ab=fl+14*e,eb+70*e,-sg*(4+16*e+8*math.sin(6*math.pi*t)*e),sg*(2.5+m.get('ab',0)+7*e)
                     if h and h['kind']=='side':ab+=sg*3.5;fl,eb,ab=(fl+4,eb+15,ab+sg*5) if h.get('lap') else (fl,eb,ab)

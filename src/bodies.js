@@ -14,14 +14,14 @@ const smithing = Dented => {
   const CODE = { 1: P.bonnet, 2: P.lid, 4: P.bumperF, 5: P.bumperR, 6: P.wingFL, 7: P.wingFR, 8: P.doorL, 9: P.doorR };
 
   // Which part of the car a triangle belongs to: painted panels carry their number (models/cars.py), the rest goes by its place. K: { S: Damage.shape, wheel, plates }
-  function parter({ S, wheel: W, plates: h }, parts) {
+  function parter({ S, wheel: W, twin, plates: h }, parts) {
     const box = [[9, -9, 9, -9], [9, -9, 9, -9]]; // the lamps, by their colours: from and to, by |x| and y, in front and behind
     for (const { name, vp: q, vc: c } of parts) if (name !== 'glass') for (let i = 0; i < q.length / 3; i++) {
       const X = abs(q[i * 3]), y = q[i * 3 + 1], z = q[i * 3 + 2], a = c[i * 4 + 3], hi = max(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]), lo = min(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]); if (a !== 0 && a !== 26 || X < .30 || y < .5 || abs(z) < S.l - .45 || hi < 60 || hi - lo < 40 && lo < 200) continue;
       const b = box[z < 0 ? 0 : 1]; b[0] = min(b[0], X - .015); b[1] = max(b[1], X + .03); b[2] = min(b[2], y - .015); b[3] = max(b[3], y + .015);
     }
     return (alpha, x, y, z) => {
-      const X = abs(x), R = x < 0 ? 0 : 1; if (X > W[3] - .02 && hypot(y - W[2], z - (z < 0 ? W[0] : W[1])) < W[2] * 1.02) return WHEEL; if (alpha === 45 || alpha === 54 || alpha === 56 || alpha === 58 || alpha === 53) return ON_ROAD;
+      const X = abs(x), R = x < 0 ? 0 : 1, axle = z < 0 ? W[0] : twin && z > W[1] + twin / 2 ? W[1] + twin : W[1]; if (X > W[3] - .02 && hypot(y - W[2], z - axle) < W[2] * 1.02) return WHEEL; if (alpha === 45 || alpha === 54 || alpha === 56 || alpha === 58 || alpha === 53) return ON_ROAD;
       if (alpha > 229 && CODE[255 - alpha] !== undefined) return CODE[255 - alpha];
       { const b = box[z < 0 ? 0 : 1]; if (alpha < 229 && alpha !== 51 && abs(z) > S.l - .55 && X > b[0] && X < b[1] && y > b[2] && y < b[3]) return (z < 0 ? P.lampFL : P.lampRL) + R; }
       if (X > S.w - .03 && y > S.hood - .02 && y < S.roof * .85 && z < -.2 && z > S.fa) return P.mirrorL + R; if (X < .17 && z < -S.l + .16 && abs(y - h[0]) < .09) return P.plateF; if (X < .17 && z > S.l - .22 && abs(y - h[1]) < .09) return P.plateR;
@@ -137,14 +137,14 @@ const Bodies = (() => {
   }
   function teach(type) { // the bench gets to know a type
     const src = SRC[type], parts = src.parts.map(({ mesh, name }) => ({ name, ...fetch(mesh) })), S = Damage.shape(type); known.set(type, 1); if (known.size > KEEP) { const old = known.keys().next().value; known.delete(old); bench({ forget: old }); }
-    bench({ type, parts, K: { S: { ...S, at: null, fa: src.wheel[0], ra: src.wheel[1], r: src.wheel[2] }, wheel: src.wheel, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
+    bench({ type, parts, K: { S: { ...S, at: null, fa: src.wheel[0], ra: src.wheel[1], r: src.wheel[2] }, wheel: src.wheel, twin: Wear.TWIN[type] || 0, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
   }
 
   const colour = (L, k) => { const r = [L[k * 3], L[k * 3 + 1], L[k * 3 + 2]]; return r[0] + r[1] + r[2] > 0 ? r.map(v => Math.round(sqrt(min(1, v)) * 255)) : null; }; // the shader squares it again
   // How far things gape on these cars. Their panels are simpler than the player's: a wing stays where it is held, a bonnet that has folded rises some centimetres, or a hand's breadth when its lock has gone
   function held(D) {
     const part = Array.from(D.part), open = Array.from(D.open), P = Damage.P, most = (i, state, k, top) => { if (part[i]) { part[i] = min(part[i], state); open[i] = min(top, open[i] * k); } };
-    most(P.bonnet, 1, part[P.bonnet] > 1 ? .5 : .30, .30); most(P.lid, 1, part[P.lid] > 1 ? .9 : .35, .50); most(P.doorL, 1, part[P.doorL] > 1 ? 1.5 : .8, .9); most(P.doorR, 1, part[P.doorR] > 1 ? 1.5 : .8, .9); most(P.wingFL, 1, .4, .2); most(P.wingFR, 1, .4, .2); part[P.wingRL] = part[P.wingRR] = 0;
+    most(P.bonnet, 1, part[P.bonnet] > 1 ? .5 : .30, .30); most(P.lid, 1, part[P.lid] > 1 ? .9 : .35, .50); most(P.doorL, 1, part[P.doorL] > 1 ? 1.5 : .8, .9); most(P.doorR, 1, part[P.doorR] > 1 ? 1.5 : .8, .9); for (const [w, e] of [[P.doorL, -1], [P.doorR, 1]]) if (part[w]) open[w] = Damage.room(D, e * (D.shape.w - .05), D.shape.fa + D.shape.r + .20, 1.15, e, open[w]); most(P.wingFL, 1, .4, .2); most(P.wingFR, 1, .4, .2); part[P.wingRL] = part[P.wingRR] = 0;
     return { part, open };
   }
   // Where something struck, damage.js leaves a mark as wide as the thing. On a car it is a level band at the height of the bumper; a touch that broke nothing leaves only scuffs in the lacquer

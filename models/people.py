@@ -62,10 +62,10 @@ def unlab(L):
 def skintone(h):
     """the colour of real skin (linear) at the lightness of h. Measured faces lie at Lab hue 45 to 57 degrees with chroma 14 (very dark) to 22; painted ones are always too yellow and
     too strong, and the camera's curve adds a fifth in the shade"""
-    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[14.,17.8,21.,21.5,18.5]));L=min(L,53+(L-53)*.50);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
+    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[14.,17.8,21.,21.5,18.5]));L=min(L,52+(L-52)*.42);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
 def dull(h,k=.66):
     """the colour of cloth that has been washed and worn: less pure than the word for it, never white as paper"""
-    c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.42*smooth(.30,.80,y))*(1-.22*smooth(.12,.35,y))
+    c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.42*smooth(.30,.80,y))*(1-.22*smooth(.12,.35,y))*(1-.24*smooth(.02,.10,y))
 def smooth(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def gauss(x,m,s):return np.exp(-((x-m)/s)**2)
 def shape(c):
@@ -103,7 +103,7 @@ def stand(c,V):
             d0=H0[f'lowerarm01.{s}']-H0[f'upperarm01.{s}'];d1=unit(d0);t1=unit((sg*c.get('armout',.095),-1,-.03));u=unit(d1*(1-k)+t1*k);A=between(d1,u)
             e0=H0[f'wrist.{s}']-H0[f'lowerarm01.{s}'];e1=unit(A@e0);t2=unit((sg*.05,-1,.24));v=unit(e1*(1-k)+t2*k);B=between(e1,v)@A
             f=unit(H0[f'finger3-1.{s}']-H0[f'wrist.{s}']);th=H0[f'finger2-1.{s}']-H0[f'finger5-1.{s}'];n=unit(np.cross(f,th))*sg;f1=B@f;n1=B@n
-            want=unit((-sg*.92,0,-.38));n2=unit(n1-v*(n1@v));w2=unit(want-v*(want@v));ang=math.degrees(math.atan2(np.cross(n2,w2)@v,n2@w2))*k
+            want=unit((-sg*.84,0,-.54));n2=unit(n1-v*(n1@v));w2=unit(want-v*(want@v));ang=math.degrees(math.atan2(np.cross(n2,w2)@v,n2@w2))*k
             add[f'shoulder01.{s}']=rot((0,0,1),-sg*4.5*k)
             R[f'upperarm01.{s}']=A;R[f'upperarm02.{s}']=rot(u,ang*.12)@A
             R[f'lowerarm01.{s}']=rot(v,ang*.35)@B;R[f'lowerarm02.{s}']=rot(v,ang*.8)@B
@@ -114,12 +114,14 @@ def stand(c,V):
                 fd=unit(H0[ch[1]]-H0[ch[0]]);par_=Hd
                 if i>1:
                     fl=fd-n*(fd@n);want_=unit(unit(fl)*(.25)+unit(m-n*(m@n))*.75) if grip not in('cup','strap','bar') else unit(unit(fl)*.4+unit(m-n*(m@n))*.6);S=between(unit(fl),want_);axc=np.cross(want_,n)
-                    cur={None:[(16,24,14),(22,28,17),(27,31,18),(32,33,18)],'phone':[(20,34,26),(24,40,30),(24,44,32),(26,46,34)],'cup':[(24,46,30),(26,50,32),(28,50,32),(32,48,30)],'strap':[(34,60,40),(38,64,42),(40,66,42),(42,64,40)],'bar':[(34,62,40),(36,64,42),(38,66,42),(40,64,40)],'laptop':[(12,30,46),(14,32,48),(14,32,48),(14,30,44)]}[grip][i-2];a=0
+                    cur={None:[(13,20,11),(19,26,14),(25,30,16),(31,33,18)],'phone':[(20,34,26),(24,40,30),(24,44,32),(26,46,34)],'cup':[(24,46,30),(26,50,32),(28,50,32),(32,48,30)],'strap':[(34,60,40),(38,64,42),(40,66,42),(42,64,40)],'bar':[(34,62,40),(36,64,42),(38,66,42),(40,64,40)],'laptop':[(12,30,46),(14,32,48),(14,32,48),(14,30,44)]}[grip][i-2];a=0
                     for j,b in enumerate(ch):a+=cur[j]*k;R[b]=Hd@rot(axc,a)@(S if k>0 else ax)
                 else:
                     a={None:(6,10,14),'phone':(4,18,22),'cup':(-6,16,24),'strap':(0,22,30),'bar':(-4,22,30),'laptop':(2,8,10)}[grip];q=0
+                    S_=ax
+                    if grip is None:fdn=unit(m*.90+unit(th)*.34+n*.30);S_=between(fd,unit(fd*(1-k)+fdn*k));fd=S_@fd
                     axc=np.cross(fd,unit(n*.55+(m)*.45*(1 if grip is None else .2)));axc=unit(axc)
-                    for j,b in enumerate(ch):q+=a[j]*k;R[b]=Hd@rot(axc,q)
+                    for j,b in enumerate(ch):q+=a[j]*k;R[b]=Hd@rot(axc,q)@S_
         for b in MB:
             if b in R:continue
             R[b]=add.get(b,ax)@par(b)
@@ -249,8 +251,53 @@ def charts(p,o):
             if l:v,n_=np.unique(l,return_counts=True);ids[c]=v[n_.argmax()]
     for ed in o.data.edges:l=e.get((min(ed.vertices),max(ed.vertices)),[]);ed.use_seam=bool(len(l)!=2 or ids[l[0]]!=ids[l[1]])
     return ids
+def evenhems(p):
+    """The solver leaves a hem with ripples finer than cloth can have, and the simplifier made them into torn paper. The turned-in strips come off (lowpoly puts them back), the line of each hem
+    is smoothed along itself, and the cloth beside it goes along. Returns the points the strips hung on"""
+    if 'pid' not in p.A:return None
+    pid=np.asarray(p.A['pid']);st=[f for f in p.F if pid[f].max()>1.5]
+    Q=np.zeros((0,3))
+    if st:on=np.unique([i for f in st for i in f if pid[i]<1.5]);Q=p.P[on].copy();p.sub([f for f in p.F if pid[f].max()<=1.5])
+    D=np.zeros_like(p.P);B_=np.zeros(len(p.P))
+    for L in loops(p.F):
+        L=np.array(L)
+        if len(L)<13:continue
+        q=p.P[L].copy();nxt=np.roll(L,-1);gap=np.linalg.norm(p.P[L]-p.P[nxt],axis=1);ds=np.median(gap);k=int(np.clip((.030/ds)**2,4,60))
+        m_=int(np.clip(.06/ds,3,len(L)//6));e2=np.roll(q,-m_,0)-q;e3=q-np.roll(q,m_,0);far=(e2*e3).sum(1)/(np.linalg.norm(e2,axis=1)*np.linalg.norm(e3,axis=1)+1e-9);soft=smooth(.1,.5,far)          # the corners of an open front stay corners
+        for _ in range(k):q=q+(np.roll(q,1,0)+np.roll(q,-1,0)-2*q)*.25*soft[:,None]
+        D[L]=q-p.P[L];B_[L]=1
+    E=edges(p.F);d=np.maximum(np.bincount(E.ravel(),minlength=len(p.P)),1)
+    for _ in range(10):
+        Z=np.zeros_like(D);np.add.at(Z,E[:,0],D[E[:,1]]);np.add.at(Z,E[:,1],D[E[:,0]]);D=np.where(B_[:,None]>0,D,Z/d[:,None]*.9)
+    p.P=p.P+D;return Q
+def turnhems(p,Q,t=.007):
+    """the thickness of the cloth, along every edge of the simplified mesh that had it"""
+    kd=cKDTree(Q);nb={}
+    F_=p.lF.tolist();N=normals(p.lP,F_);P2=[];Fn=[];W2=[];N2=[];n0=len(p.lP)
+    for f in F_:
+        for i in f:nb.setdefault(i,set()).update(f)
+    for L in loops(F_):
+        if len(L)<5 or np.median(kd.query(p.lP[L])[0])>.02:continue
+        S=set(L);k=len(L);n=n0+len(P2)
+        for i in L:
+            j=[x for x in nb[i] if x not in S];v=p.lP[j].mean(0)-p.lP[i] if j else np.array([0,.01,0]);v=v-N[i]*(v@N[i]);v/=np.linalg.norm(v)+1e-9;P2.append(p.lP[i]-N[i]*t+v*.002);W2.append(p.lw[i]);N2.append(unit(N[i]*.25-v))
+        for j in range(k):q=(j+1)%k;Fn+=[[L[q],L[j],n+j],[L[q],n+j,n+q]]
+    p.lN=N
+    if not P2:return
+    p.lP=np.r_[p.lP,P2];p.lw=np.r_[p.lw,W2];p.lN=np.r_[N,N2];p.lF=np.r_[p.lF,np.array(Fn)];p.luv=np.r_[p.luv,np.zeros((len(Fn),3,2))];p.flat=np.r_[p.flat,np.ones(len(Fn),bool)]
 def lowpoly(p,unwrap=True):
     """decimate the hi mesh to p.tris; weights come along by nearest point. Sets p.lP,p.lF (tris),p.luv (n,3,2),p.lw"""
+    Q=evenhems(p) if not p.name.startswith('shoe') else None
+    if Q is None or not len(Q):return _lowpoly(p)
+    want=p.tris
+    if want:p.tris=int(want*.90)
+    _lowpoly(p)
+    if want:
+        e=sum(len(L) for L in loops(p.lF.tolist()) if np.median(cKDTree(Q).query(p.lP[L])[0])<.02)
+        if len(p.lF)+2*e>want or len(p.lF)+2*e<want*.93:p.tris=max(60,want-2*e);p.uv=None;_lowpoly(p)
+        p.tris=want
+    turnhems(p,Q);return p
+def _lowpoly(p):
     o=tomesh(p.name,p.P,p.F,p.uv);me=o.data;nt=sum(len(f)-2 for f in p.F)
     if p.tris and nt>p.tris:
         gw=[(j,o.vertex_groups.new(name='w%d'%j)) for j in range(len(NAMES)) if p.w[:,j].max()>1e-3]      # weights travel with the surface: a sleeve beside a coat must not borrow the coat's
@@ -288,7 +335,7 @@ def lowpoly(p,unwrap=True):
     p.lN=normals(p.lP,[list(f) for f in p.lF]);bpy.data.objects.remove(o);return p
 
 # ---------- uv islands packed by pixel mask into a W x H atlas
-TW,TH=640,560
+TW,TH=640,560;SS=2          # the atlas, and how many samples across a texel it is painted with: a zip, a stripe or a check has clean edges only so
 def islands(F,uv):
     par=list(range(len(F)))
     def fd(a):
@@ -313,12 +360,14 @@ def pack(parts):
             ix=use[ix]
             u=p.luv[ix];a3=np.linalg.norm(np.cross(p.lP[p.lF[ix,1]]-p.lP[p.lF[ix,0]],p.lP[p.lF[ix,2]]-p.lP[p.lF[ix,0]]),axis=1).sum()/2
             e1=u[:,1]-u[:,0];e2=u[:,2]-u[:,0];a2=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]).sum()/2
-            if a2<1e-12 or (a3<1.6e-4 and p.name.startswith(('top','pants','hair','sheet','hijab'))):p.luv[ix]=0;continue
+            if a2<1e-12 or (a3<.02 and np.ptp(u.reshape(-1,2),0).max()*math.sqrt(a3/a2)>.9) or (a3<1.6e-4 and p.name.startswith(('top','pants','hair','sheet','hijab'))):p.luv[ix]=0;continue
             u=u*math.sqrt(a3/a2)*p.dens*(p.idens(ix) if getattr(p,'idens',None) else 1)          # metres x density
             r=cv2.minAreaRect(u.reshape(-1,2).astype('f4'));an=math.radians(r[2]);R=np.array([[math.cos(an),-math.sin(an)],[math.sin(an),math.cos(an)]]);u=u@R
             q=u.reshape(-1,2);lo=q.min(0);sz=q.max(0)-lo;u=u-lo
             if sz[1]>sz[0]:u=np.stack([u[...,1],sz[0]-u[...,0]],-1);sz=sz[::-1]
             isl.append([p,ix,u,sz])
+    for t in isl:
+        if max(t[3])>1.5:print('  loose island',t[0].name,len(t[1]),t[3])
     isl.sort(key=lambda t:-(t[3][0]*t[3][1]));area=sum(t[3][0]*t[3][1] for t in isl)
     gs=2;GW,GH=TW//gs,TH//gs
     def attempt(sc):
@@ -339,8 +388,8 @@ def pack(parts):
             if best is None:return None
             _,x,y,v,m=best;occ[y:y+m.shape[0],x:x+m.shape[1]]|=m;out.append((p,ix,v+np.array([x*gs+gs*1.5,y*gs+gs*1.5])))
         return out
-    lo,hi=.55*math.sqrt(TW*TH/area),1.25*math.sqrt(TW*TH/area);best=None
-    for _ in range(7):
+    lo,hi=.35*math.sqrt(TW*TH/area),1.25*math.sqrt(TW*TH/area);best=None
+    for _ in range(9):
         m=(lo+hi)/2;r=attempt(m)
         if r:best=r;lo=m;sc=m
         else:hi=m
@@ -352,17 +401,18 @@ def pack(parts):
 def raster(p):
     """texels covered by a low mesh (padded by one pixel): pixel ids, triangle index, barycentrics"""
     pid,ti,bc=[],[],[]
-    for i,t in enumerate(p.luv):
+    W_,H_=TW*SS,TH*SS
+    for i,t in enumerate(p.luv*SS):
         if p.flat[i]:continue
-        x0,y0=np.floor(t.min(0)-1.2).astype(int);x1,y1=np.ceil(t.max(0)+1.2).astype(int)
-        X,Y=np.meshgrid(np.arange(max(x0,0),min(x1,TW)),np.arange(max(y0,0),min(y1,TH)));X=X.ravel();Y=Y.ravel()
+        x0,y0=np.floor(t.min(0)-1.2*SS).astype(int);x1,y1=np.ceil(t.max(0)+1.2*SS).astype(int)
+        X,Y=np.meshgrid(np.arange(max(x0,0),min(x1,W_)),np.arange(max(y0,0),min(y1,H_)));X=X.ravel();Y=Y.ravel()
         a,b,c=t;d=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])
         if abs(d)<1e-9 or not len(X):continue
         px,py=X+.5-a[0],Y+.5-a[1];v=(px*(c[1]-a[1])-(c[0]-a[0])*py)/d;w=((b[0]-a[0])*py-px*(b[1]-a[1]))/d;u=1-v-w
-        E=[np.linalg.norm(c-b),np.linalg.norm(a-c),np.linalg.norm(b-a)];pad=1.3*np.array(E)/abs(d)
+        E=[np.linalg.norm(c-b),np.linalg.norm(a-c),np.linalg.norm(b-a)];pad=1.3*SS*np.array(E)/abs(d)
         m=(u>-pad[0])&(v>-pad[1])&(w>-pad[2]);out=np.minimum(np.minimum(u,v),w)[m]
-        q=np.clip(np.c_[u,v,w][m],0,1);q/=q.sum(1)[:,None];pid.append(np.c_[Y[m]*TW+X[m],out]);ti.append(np.full(m.sum(),i));bc.append(q)
-    pid=np.concatenate(pid);ti=np.concatenate(ti);bc=np.concatenate(bc);o=np.lexsort((-pid[:,1],pid[:,0]));u,f=np.unique(pid[o,0],return_index=True);o=o[f];return pid[o,0].astype(int),ti[o],bc[o]
+        q=np.clip(np.c_[u,v,w][m],0,1);q/=q.sum(1)[:,None];pid.append(np.c_[Y[m]*W_+X[m],out]);ti.append(np.full(m.sum(),i));bc.append(q)
+    pid=np.concatenate(pid);ti=np.concatenate(ti);bc=np.concatenate(bc);o=np.lexsort((-pid[:,1],pid[:,0]));u,f=np.unique(pid[o,0],return_index=True);o=o[f];p._in=pid[o,1]>=-1e-6;return pid[o,0].astype(int),ti[o],bc[o]
 def texels(p):
     """texel samples of a part: dict with P,N (low surface), hN (hi normal), px, and every attribute of p.A"""
     px,ti,bc=raster(p);f=p.lF[ti];S={'px':px,'P':(p.lP[f]*bc[:,:,None]).sum(1),'lN':(p.lN[f]*bc[:,:,None]).sum(1)}
