@@ -128,7 +128,7 @@ const Light = {}; window.Light = Light;
           float line = S.y * (1.0 - drop) + (fract(y.x / L.x / many) - 0.5) * (kq - 0.5) * 0.03; cover = smoothstep(line - soft, line + soft, y.y);
           if (hang > 2.5 && hang < 3.5 || use > 1.5 && r3 > 0.6) { float a = fract(y.y / 0.05), b = fwidth(y.y / 0.05); cloth = vec3(0.56, 0.55, 0.52) * mix(0.74, mix(0.40, 1.0, smoothstep(0.02, 0.30, a)) * (1.0 - 0.45 * smoothstep(0.82, 0.95, a)), 1.0 - smoothstep(0.25, 0.6, b)); }
           else { cloth = r2 < 0.45 ? vec3(0.58, 0.57, 0.545) : r2 < 0.75 ? vec3(0.50, 0.46, 0.38) : vec3(0.27, 0.275, 0.28); cloth *= 1.0 - 0.45 * (1.0 - smoothstep(0.018, 0.022 + px, y.y - line)) - 0.04 * noise.b;
-            if (hang > 3.5 && N.x * N.y > 3.5) { // a sash of many lights is papered or whitewashed from inside: sheets of unequal age that overlap, creases, a pane done twice, one left out
+            if (hang > 3.5 && h < 4.8 && N.x * N.y > 3.5) { // a sash of many lights is papered or whitewashed from inside: sheets of unequal age that overlap, creases, a pane done twice, one left out
               float e = y.x / 0.93 + 0.05 * sin(y.y * 1.3 + r * 9.0), q = floor(e), z = ltHash(vec2(q, r * 90.0)), seam = (fract(e) - 0.03 - 0.04 * z) * 0.93; cloth = mix(vec3(0.50, 0.49, 0.45), vec3(0.40, 0.35, 0.27), z * z) * (0.62 + 0.30 * z + 0.34 * k * k2 + 0.10 * noise.r);
               cloth *= 1.0 - 0.35 * near * smoothstep(0.012, 0.0, abs(seam)) - 0.16 * smoothstep(0.10, 0.0, seam) * step(0.0, seam); cloth *= 1.0 - 0.12 * near * smoothstep(0.02, 0.0, abs(fract(y.y * 0.9 + z * 3.0 + y.x * 0.13 * (z - 0.5)) - 0.5)); cover *= 1.0 - 0.85 * step(0.955, fract(k * 171.7));
             } }
