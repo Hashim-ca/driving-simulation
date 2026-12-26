@@ -53,7 +53,6 @@ Groups of things, each an answer to "what happened here?":
 | flat | a mattress and what came down with it: four on the map, each with other things | rough streets |
 | works | ladder, dust sheet, somebody at the wall; a scaffold | lanes; a front without shops |
 | pause | a cook on two crates with a phone | by a back door, within 60 m of a place that cooks |
-| unload | boxes by the kerb, one person at them, one reaching into the van | yellow meters where sim.js parks a van (`VANS`, checked by tests/stand.js) |
 | carts, spilt | the three carts; a planter knocked over | between the others |
 | fuel | hoses, squeegee tub, full bin, stains | the two fuel stations |
 | wait | bicycles, people who wait | Townsend by the station |
@@ -73,5 +72,4 @@ Groups of things, each an answer to "what happened here?":
 - Droppings in pure white with sharp edges: they read as torn paper.
 - Torn paper as single shreds: they read as clouds. A sheet has straight edges and keeps its print.
 - Things placed at the walls of the map data: some walls are drawn elsewhere. `Walls.stands` asks where a wall really is.
-- A person reaching towards the kerb at every yellow meter: at half of them no van stood. Now only where one does.
 - One plain upright box for the far shape: it came through things that lean or taper. `Clutter.plain` leans and tapers with them.

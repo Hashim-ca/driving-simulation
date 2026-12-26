@@ -295,22 +295,6 @@ if (window.Detail) {
         last = g.x; k++; spots.push([P.x, P.z, g.nx, g.nz, 'wait', 1.6]); }
     } yield;
 
-    // ---------- unloading: at those yellow meters where sim.js parks a van or a truck (tests/stand.js counts them). The goods stand by the kerb, somebody reaches into the van, somebody else sorts the boxes
-    const VANS = [[36, -264], [9, -15], [-10, 62], [248, -72], [129, -53], [-135, -190], [89, 121], [45, 142], [211, 231]], vans = [];
-    for (const m of d.pr && d.pr.meter || []) {
-      if (m[2] !== 1 && m[2] !== 3) continue;
-      const x = m[0] / 100, z = m[1] / 100, g = Street.kerbAt(x, z); if (!g || g.d > 2 || !inPlay(x, z) || !VANS.some(q => hypot(q[0] - x, q[1] - z) < 5) || vans.some(q => hypot(q[0] - x, q[1] - z) < 45)) continue;
-      const side = City.surf(g.x + g.nx, g.z + g.nz) === 1 ? 1 : -1, nx = g.nx * side, nz = g.nz * side;
-      for (const along of [1.9, -1.9, 2.6, -2.6]) {
-        const ox = g.x + nz * along + nx * .4, oz = g.z - nx * along + nz * .4;
-        const P = Object.assign((a, o) => [ox + nz * a + nx * o, oz - nx * a + nz * o], { x: ox, z: oz, nx, nz, tx: nz, tz: -nx, yaw: atan2(nx, nz) });
-        if (!free(P, 2.3, .9)) continue;
-        thing(P, vans.length % 2 ? 'cartons' : 'crates', -.5); vans.push([x, z]); add('unloading a van');
-        Life.scenes.push({ x: ox, z: oz, need: 2, van: true, parts: [who(P, .7, .12, 0, -1, 'reach', LOADERS), who(P, -.5, .95, 0, -1, 'kneel', [...LOADERS.slice(2), 8, 14])] });
-        spots.push([ox, oz, nx, nz, 'unload', 2.3]); break;
-      }
-    } yield;
-
     // ---------- warm water in the sewer: a few covers in the road give off a little vapour, a street apart
     const steam = []; for (const [x, z, size] of Ground.lids || []) {
       if (size < .3 || !inPlay(x, z) || steam.length >= 9 || steam.some(q => hypot(q[0] - x, q[2] - z) < 150)) continue;
