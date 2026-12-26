@@ -15,7 +15,8 @@
 const Look = {}; window.Look = Look;
 {
   const RANGE = 8, EYE = 1.0, NEAR = 2.5; // brightest value the cube can hold (stored as a square root); its height above the road; the nearest distance it can tell
-  const AHEAD = [4, 7, 10, 13, 17]; /* the eye is about 4 m behind the car's middle */ let app, dev, cubes, set, S = null, now = 0, mean = 0, turning = false;
+  const SEEN = [[4, 0, .10], [8, 0, .12], [13, -4, .09], [13, 4, .09], [19, 0, .12], [24, -8, .08], [24, 8, .08], [31, 0, .12], [38, -11, .10], [38, 11, .10]]; // metres ahead and to the side, and how much each counts
+  let app, dev, cubes, set, S = null, now = 0, mean = 0, turning = false;
 
   // ---------- vehicle materials. vObj: the place on the car, in the car's own frame, ground at 0
   const VARY = 'varying vec3 vObj;', OBJ = '\n  vObj = vertex_position.xyz + vec3(0.0, LKY, 0.0);\n';
@@ -212,7 +213,7 @@ const Look = {}; window.Look = Look;
           ccGlossiness = lkSoft(0.92);
         #endif
         #ifdef LKWEAR
-          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) ccGlossiness = min(ccGlossiness, 0.80); // a pane is bent a little everywhere: the sun in it is a soft patch, not a flash
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) ccGlossiness = min(ccGlossiness, 0.90); // a pane is bent a little everywhere
         #endif
       #endif
     }`;
@@ -271,10 +272,14 @@ const Look = {}; window.Look = Look;
     #if LK == 0
       vec3 lkUnder;
       vec3 calcReflection(vec3 r, float gloss) { // the lacquer, asked for first
-        vec3 o = lkFrom(), q = dReflDirW, w; float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
-        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, lkLod(r, gloss)).rgb, r);
+        vec3 o = lkFrom(), q = dReflDirW, w; float soft = 0.0;
         #ifdef LKWEAR
-          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp);
+          { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 1.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
+        #endif
+        float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
+        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)).rgb, r);
+        #ifdef LKWEAR
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp); else sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, 0.70);
         #endif
         return sharp;
       }
@@ -362,6 +367,9 @@ const Look = {}; window.Look = Look;
     if (o.hurt || o.inst) { m.setAttribute('aNew', pc.SEMANTIC_ATTR7); m.setAttribute('aHurt', pc.SEMANTIC_ATTR8); m.setAttribute('aWay', pc.SEMANTIC_ATTR9); m.setAttribute('aTint', pc.SEMANTIC_ATTR10); Look.hurtTile(); }
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
+    { // The sun is half a degree wide. The common highlight (sky.js) spreads it over eight, which suits asphalt; in lacquer and glass it was a white cloud a metre across. Here it is a small hard light
+      const t = src.get('lightSpecularBlinnPS'), wide = 'float p = exp2(gloss * 11.0)', u = t.replace(wide, 'float p = exp2(gloss * 11.0 + 4.0 * smoothstep(0.80, 0.92, gloss))').replace('return pow(nh, p)', 'return min(60.0, pow(nh, p)').replace(', 0.01);\n', ', 0.01));\n');
+      if (u === t || !t.includes(wide)) throw new Error('look.js: the highlight of sky.js reads otherwise'); c.set('lightSpecularBlinnPS', u); }
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
     if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' { vec3 n = normalize(vNormalW); dAlpha = 1.0 - (vVertexColor.a > 0.9 ? 0.9 : wrLets(n)) * (1.0 - wrMirrors(n, normalize(view_position - vPositionW))); } wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
@@ -569,12 +577,18 @@ const Look = {}; window.Look = Look;
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
     span = dt;
-    // light on the street from the car to 15 m ahead of it, sun and sky together: 1 in the open sun
-    let L = 0;
-    for (const a of AHEAD) { const x = eye.x + f.x * a, z = eye.z + f.z * a; L += (Sky.sunny(x, z) * .70 + Light.open(x, z) * .30) / AHEAD.length; }
-    const D = Sky.sunDir, flat = (Math.hypot(f.x, f.z) || 1) * Math.hypot(D[0], D[2]), into = Math.max(0, (f.x * D[0] + f.z * D[2]) / flat) ** 6; // 1: straight towards the low sun
-    // in stops: up to 1.6 open in the shade; the glare before the lens closes it by up to four tenths of a stop
-    const q = Math.log2(Math.min(3.1, Math.max(1, 1 / Math.sqrt(Math.max(.05, L))))) - .4 * into * Sky.sunny(eye.x, eye.z);
+    // What fills the picture: the ground from 4 to 40 m ahead, straight on and to both sides. How much of it lies in the sun, and how open the rest is to the sky
+    const D = Sky.sunDir, l = Math.hypot(f.x, f.z) || 1, X = f.x / l, Z = f.z / l;
+    let lit = 0, open = 0;
+    for (const [ahead, side, weight] of SEEN) {
+      const x = eye.x + X * ahead - Z * side, z = eye.z + Z * ahead + X * side;
+      lit += Sky.sunny(x, z) * weight;
+      open += Math.min(1, Light.open(x, z)) * weight;
+    }
+    // In stops. As long as a third of the ground is in the sun nothing opens: the shade is as dark as it is. Only where hardly any sun is left it gets lighter, by up to 1.75 stops, the more the
+    // narrower the street. The glare of the low sun before the lens closes the eye by up to four tenths
+    const dim = 1 - Math.min(1, Math.max(0, (lit - .06) / .27)), dark = Math.min(1.75, Math.max(0, -.62 * Math.log2(.30 * Math.max(.1, open) + .02)));
+    const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, q = dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z);
     if (cut) now = mean = q;
     mean += (q - mean) * (1 - Math.exp(-dt / 2)); // the light of the last two seconds
     // As a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
@@ -582,8 +596,8 @@ const Look = {}; window.Look = Look;
     if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false;
     now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
     // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
-    const open = now > 0 ? now * .2 : now;
-    app.scene.exposure = Math.pow(2, open);
-    Light.lift(Look.lift = Math.pow(2, now - open));
+    const whole = now > 0 ? now * .2 : now;
+    app.scene.exposure = Math.pow(2, whole);
+    Light.lift(Look.lift = Math.pow(2, now - whole));
   };
 }

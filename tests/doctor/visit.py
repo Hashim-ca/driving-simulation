@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""visit.py BUILD HOME part...: the browser parts one after the other in one place of the queue. Parts: start, webkit, look, look-quick."""
+"""visit.py BUILD HOME part...: the browser parts one after the other in one place of the queue. Parts: start, webkit, look, look-quick, look-cost."""
 import os
 import subprocess
 import sys
@@ -11,6 +11,7 @@ PARTS = {
     'webkit': ['start.py', BUILD, HOME + '/webkit.json', '--webkit'],
     'look': ['look.py', BUILD, HOME + '/look_full'],
     'look-quick': ['look.py', BUILD, HOME + '/look_quick', '--quick'],
+    'look-cost': ['look.py', BUILD, HOME + '/look_cost', '--cost'],
 }
 for part in sys.argv[3:]:
     script, *rest = PARTS[part]

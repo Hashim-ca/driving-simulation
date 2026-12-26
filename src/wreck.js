@@ -1,7 +1,8 @@
 // Wreck: shows on the player's car what car.D (damage.js) says has happened to it. The bending itself is dented.js, done in a worker, so that a crash costs the page no more than handing the
 // new points to the graphics chip. A whole car is drawn from its own model as ever and costs nothing here.
-// The worker takes a few tenths of a second. So that the blow shows at once, the page keeps the whole car laid out like a broken one (rest), pushes its points in without folds in the very
-// picture of the blow (Dented.push), and takes parts off by leaving out their triangles (detach). The good body from the worker goes to the graphics chip a part a picture, then takes over.
+// The worker takes a few tenths of a second, the metal only one. So the page keeps the whole car laid out like a broken one (rest) and folds that one itself, coarser (Dented.push): as far in every
+// picture as the car has moved into what it struck (folding), so that bumper, lid and wings go with the blow, not at once and not after it. Parts come off when half of it is done, by leaving
+// out their triangles (detach). The good body from the worker goes to the graphics chip a part a picture and takes over when the metal is at rest.
 //
 //   Wreck.init({ app, body, player, kinds, blade, neck, shade, coloured })   kinds: the MeshInstances of the car by name; shade: the one that throws the shadow; coloured: () => the paint
 //   Wreck.hull(parts)             the simple closed hull that throws the car's shadow: { p, n, i }
@@ -147,23 +148,38 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     if (!given) Wreck.settle(); Wreck.on = true;
     if (rest || coming && coming.rest) { while (coming && coming.rest) on(D); if (rest) { const S = rest; rest = null; change(S, D); } } // the first blow
     if (D.n !== seen.n && sent) {
-      seen.n = D.n; const w = news(D); if (w) { at_once(w.jobs, D); if (waiting) { waiting.jobs.push(...w.jobs); waiting.glass = w.glass || waiting.glass; } else waiting = w; }
+      seen.n = D.n; const w = news(D); if (w) { begin(w.jobs, D); if (waiting) { waiting.jobs.push(...w.jobs); waiting.glass = w.glass || waiting.glass; } else waiting = w; }
     }
+    if (shown) fold(D, dt);
     if (waiting && !busy) {
       const w = waiting; waiting = null; busy = true;
       bench({ ...w, turn, state: { part: Array.from(D.part), open: Array.from(D.open), lean: Array.from(D.lean || []), glass: Array.from(D.glass), place: D.place && Array.from({ length: 20 }, (_, i) => D.place(i)) } });
     }
-    if (coming) on(D); swing(dt, car); lying(); fin(D); if (seat) inside(D);
+    if (coming) on(D); swing(dt, car); lying(); if (!slack) fin(D); if (seat) inside(D);
     for (const w of [P.doorL, P.doorR]) if (hung.has(w)) hung.get(w).e.enabled = !seat; // the driver sees the lining of the cabin there; the pushed-in skin would come out through it
   };
 
-  // ---------- in the very picture of the blow: the points pushed in, the parts that let go taken off
+  // ---------- with the blow: the metal folds, the parts let go
   const gone = new Uint8Array(32); // parts that lie on the road: no blow to the car moves them
-  function at_once(jobs, D) {
-    if (!shown) return;
-    for (const { dent } of jobs) if (dent) for (const S of [shown, coming && coming.S]) if (S) Dented.push(S.r.points, S.r.of, S.r.count, dent, gone).forEach((v, i) => { if (v) S.dirty[i] = 1; });
-    for (let w = P.lampFL; w <= P.lampRR; w++) if (D.part[w] > 1) unlit(shown, w); refresh(shown);
-    for (let w = 0; w < 20; w++) if (D.part[w] > 1) detach(w, D); if (Wreck.changed) Wreck.changed();
+  const folding = [], FOLD = .18, LEAST = .035; let slack = false, share = 1; // blows whose metal is still on its way; how long it takes where nothing moves in, and at least, s; parts have let go and still hang on the car
+  // The outline that others touch follows the car's way into the thing (damage.js: give). How much of the last bend it still lacks, in metres
+  const lacks = D => { if (!D.soft) return 0; let m = 0; for (let i = 0; i < D.ux.length; i++) m = Math.max(m, Math.hypot(D.ux[i] - D.ex[i], D.uz[i] - D.ez[i])); return m; };
+  // which part of the way that is left the metal has gone in the last picture: wheels and wing lean along (main.js: stand)
+  Wreck.follow = D => shown && D.n !== seen.n ? 0 : share;
+  function begin(jobs, D) {
+    if (!shown) return; slack = true;
+    for (const { dent } of jobs) if (dent) folding.push({ rec: Dented.push(shown.r, dent, gone), at: 0, t: 0, idle: 0, left: 9, from: Math.max(.01, lacks(D)) });
+  }
+  function fold(D, dt) {
+    let least = 1, was = 1; const left = folding.length ? lacks(D) : 0;
+    for (let i = 0; i < folding.length; i++) {
+      const q = folding[i]; if (!q.rec.m) { Dented.lean(shown.r, q.rec); least = was = 0; continue; } // the picture after the blow: now it begins to move
+      q.t += dt; q.idle = left < q.left - 1e-5 ? 0 : q.idle + dt; q.left = left; // the car moves in, and the metal with it; where nothing moves in, it goes by itself
+      const to = Math.max(q.at, Math.min(1, q.t / LEAST, Math.max(1 - left / q.from, q.idle > .03 ? q.at + dt / FOLD : 0))), b = to > .985 ? 1 : to; Dented.move(shown.r, q.rec, q.at, b, shown.dirty); was = Math.min(was, q.at); q.at = b; least = Math.min(least, b);
+    }
+    share = was < 1 ? (least - was) / (1 - was) : 1; for (let i = folding.length - 1; i >= 0; i--) if (folding[i].at >= 1) folding.splice(i, 1);
+    if (slack && least > .45) { slack = false; for (let w = P.lampFL; w <= P.lampRR; w++) if (D.part[w] > 1) unlit(shown, w); for (let w = 0; w < 20; w++) if (D.part[w] > 1) detach(w, D); if (Wreck.changed) Wreck.changed(); }
+    refresh(shown);
   }
   function unlit(S, w) { // a lamp goes out in the same instant
     const u = new Uint8Array(S.r.points), c = w < P.lampRL ? [70, 72, 74] : [38, 5, 6];
@@ -194,12 +210,16 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   // ---------- what comes back from the bench goes to the graphics chip, a step a picture, and then takes over
   function take(r) {
     if (r.turn !== turn) return; if (r.rest && (Wreck.on || rest)) return;
-    if (!r.rest && waiting) for (const { dent } of waiting.jobs) if (dent) Dented.push(r.points, r.of, r.count, dent, gone); // struck again meanwhile
-    coming = { rest: !!r.rest, S: null, go: null }; coming.go = build(r); if (r.rest) rehearse(r);
+        coming = { rest: !!r.rest, S: null, go: null }; coming.go = build(r); if (r.rest) rehearse(r);
   }
-  function on(D) { const q = coming.go.next(); if (!q.done) return; const S = q.value, first = coming.rest; coming = null; if (first) { rest = S; return; } busy = false; change(S, D); }
+  function on(D) {
+    if (!coming.done) { const q = coming.go.next(); if (!q.done) return; coming.done = q.value; } if (folding.length && !coming.rest) return; // the metal comes to rest first
+    const S = coming.done, first = coming.rest; coming = null; if (first) { rest = S; return; } busy = false;
+    if (waiting) for (const { dent } of waiting.jobs) if (dent) { const q = Dented.push(S.r, dent, gone); Dented.move(S.r, q, 0, 1, S.dirty); } // struck again meanwhile: the worker does not know of it yet
+    change(S, D);
+  }
   // the quick push on a small part of the car, a few times, a picture each: the machine learns it before it is needed
-  function rehearse(r) { const p = r.points.slice(0, 5000 * Dented.STRIDE), of = r.of.slice(0, 5000), none = new Uint8Array(32); let n = 0; const go = () => { if (n++ > 11 || Wreck.on) return; for (const kind of [1, 2, 0]) Dented.push(p, of, 5000, { x: .2, y: .45, z: -2.28, nx: 0, nz: 1, radius: .5, depth: .02, kind }, none); setTimeout(go, 40); }; go(); }
+  function rehearse(r) { const m = 5000, R = { points: r.points.slice(0, m * Dented.STRIDE), of: r.of.slice(0, m), hem: r.hem.slice(0, m), count: m, lists: r.lists.slice(0, 2).map(L => ({ index: L.index.filter((_, i) => { const t = i - i % 3; return L.index[t] < m && L.index[t + 1] < m && L.index[t + 2] < m; }) })) }, none = new Uint8Array(32), dirty = new Uint8Array(9); let n = 0; const go = () => { if (n++ > 11 || Wreck.on) return; for (const kind of [1, 2, 0]) { const q = Dented.push(R, { x: .2, y: .45, z: -2.28, nx: 0, nz: 1, radius: .5, depth: .12, kind }, none); Dented.lean(R, q); Dented.move(R, q, 0, .5, dirty); Dented.move(R, q, .5, 0, dirty); } setTimeout(go, 40); }; go(); }
   function change(S, D) {
     const { r } = S, old = shown; shown = S;
     for (const k of KINDS) {
@@ -209,7 +229,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     if (r.crack) { mats.glass.setParameter('hu_much', 1); Cabin.crack(true); }
     if (S.shade) { if (!kin.shade) kin.shade = { mesh: o.shade.mesh }; else o.shade.mesh.destroy(); o.shade.mesh = S.shade; }
     for (const q of r.pieces) q.state === 3 ? loosen(q) : D.part[q.part] === 2 ? hang(q) : q.mesh.destroy(); // one that hung when the worker began may lie on the road by now
-    for (let w = 0; w < 20; w++) if (D.part[w] > 1) { if (hung.has(w) || gone[w]) cut(S, whose(w, D)); else detach(w, D); }
+    for (let w = 0; w < 20; w++) if (D.part[w] > 1 && !slack) { if (hung.has(w) || gone[w]) cut(S, whose(w, D)); else detach(w, D); }
     refresh(S); r.pieces = []; r.crack = r.shade = null; if (old) letGo(old); Wreck.ms = r.ms; if (Wreck.changed) Wreck.changed();
   }
   const thing = (q, parent) => { const e = new pc.Entity('part ' + Dented.PARTS[q.part]), mi = new pc.MeshInstance(q.mesh, mats.gloss); e.addComponent('render', { meshInstances: [mi], castShadows: false }); mi.drawBucket = 200; parent.addChild(e); return e; };
@@ -225,7 +245,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   function swing(dt, car) {
     const D = car.D, v = Math.abs(car.speed || 0), jolt = car.wheels ? Math.max(car.wheels[0].jolt || 0, car.wheels[1].jolt || 0) : 0, h_ = Math.min(dt, .033);
     for (const [w, h] of hung) {
-      if (D.part[w] !== 2) { drop(h); hung.delete(w); continue; }
+      if (D.part[w] !== 2) { if (slack) continue; /* torn off by the blow that is just happening: detach() takes it over */ drop(h); hung.delete(w); continue; }
       const open = Math.max(.08, D.open[w]), t = performance.now() / 1000; let want = open, k = 160, c = 9, push = 0;
       if (w === P.bonnet) { want = open * Dented.LID * (.8 + .2 * Math.sin(t * 1.3)) + Math.min(.55, v * v * .0011); k = 70; push = Math.sin(t * 31) * v * .10 + jolt * 9; } // the wind gets under it
       else if (w === P.lid) { k = 90; push = Math.sin(t * 27) * v * .04 + jolt * 9; }
@@ -276,7 +296,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   // ---------- whole again
   const scrap = S => { if (S.shade) S.shade.destroy(); for (const q of S.r.pieces) if (q.mesh) q.mesh.destroy(); letGo(S); };
   function fresh() {
-    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
+    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); folding.length = 0; slack = false; share = 1; Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
     for (const k of KINDS) if (kin[k]) { const mi = o.kinds[k]; mi.mesh = kin[k].mesh; mi.material = kin[k].material; Cabin.swap(kin[k].mesh, null); }
     if (shown) letGo(shown); shown = null; if (kin.shade) { const m = o.shade.mesh; o.shade.mesh = kin.shade.mesh; m.destroy(); kin.shade = null; }
     for (const L of [hung, off]) { for (const h of L.values()) drop(h); L.clear(); } leant = -1; o.fin.enabled = true; o.fin.setLocalEulerAngles(0, 0, 0); o.fin.setLocalPosition(0, 0, 0);
@@ -286,5 +306,5 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   // a lamp burns as long as it sits in its place or only stands askew
   Wreck.burns = (x, front) => !Wreck.on || seen.part[(front ? P.lampFL : P.lampRL) + (x < 0 ? 0 : 1)] < 2;
   Wreck.lamps = list => list.filter(q => Math.abs(q.p[0]) < .02 || Wreck.burns(q.p[0], !q.red));
-  Wreck.debug = () => ({ seen, hung, road, off, kin, get busy() { return busy || !!coming; }, get shown() { return shown; }, get rest() { return rest; }, mats, bench });
+  Wreck.debug = () => ({ folding, slack, seen, hung, road, off, kin, get busy() { return busy || !!coming; }, get shown() { return shown; }, get rest() { return rest; }, mats, bench });
 }

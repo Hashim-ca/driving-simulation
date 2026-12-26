@@ -43,7 +43,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
           vec3 s = cross(t, e); s = s / max(length(s), 0.02); float R = aKind.b * 0.051 / px * 1.15, wide = R + 1.0; vR = R;
           vec3 paint = aKind.r * aKind.r * mix(vec3(1.0), vec3(1.06, 0.80, 0.62), aKind.g);
           vec3 l = sky_L - t * dot(sky_L, t), v = -e + t * dot(e, t); float up = length(l), turn = acos(clamp(dot(l, v) / max(up * length(v), 0.001), -1.0, 1.0));
-          float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.27, aKind.r) * step(aKind.g, 0.3);
+          float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.17, aKind.r) * step(aKind.g, 0.3) * step(aKind.b, 0.17); // along a wire, not on its beads and clamps
           vLit = paint * (lt_sun * sun + lt_sky * 0.62 + lt_sun * 0.10) + lt_sun * glint * 0.16;
           vLit = mix(skyHaze(e), vLit, exp(-d * sky_sun.w)); vSee = smoothstep(0.7, 3.5, d); // one that passes close by the camera would be a beam across the picture
           vAcross = vec3(side * wide, dot(s, sky_L), s.y); gl_Position = matrix_viewProjection * vec4(aPosition + s * (side * wide * px), 1.0);
@@ -63,7 +63,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
   // Rails that lie in the street. Seen across the rail (red of the corner's colour, 34 cm wide, dark towards the other rail): the groove for the flange, the head with its rusty edges and the band that the
   // wheels keep bright, a line of dirt beyond. Each is laid over the paving by the share of the pixel it covers, so nothing breaks into dashes; seen edge on it fades away. Lit like the street, shadows too
   Street.rails = () => {
-    const m = new pc.StandardMaterial(), c = m.shaderChunks.glsl; m.name = 'rails'; m.useMetalness = true; m.diffuseVertexColor = true; m.vertexColorGamma = false; m.opacity = .99; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.depthBias = -3; m.slopeDepthBias = -3;
+    const m = new pc.StandardMaterial(), c = m.shaderChunks.glsl; m.name = 'rails'; m.useMetalness = true; m.diffuseVertexColor = true; m.vertexColorGamma = false; m.opacity = .99; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.depthBias = -1; m.slopeDepthBias = -1; // no more: a steep offset draws them over what stands before them
     c.set('litUserDeclarationPS', `
       #ifndef LT_NOISE
       #define LT_NOISE
@@ -95,6 +95,23 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
           dAlbedo = vec3(0.98, 1.0, 1.01) * g; vec2 q = f - vec2(0.24 + 0.4 * fract(age * 17.0), 0.22 + 0.2 * fract(age * 41.0)); float in_ = step(max(abs(q.x) / 0.085, abs(q.y) / 0.06), 1.0) * step(0.30, fract(age * 23.0)); vec3 label = age > 0.5 ? vec3(0.42, 0.40, 0.36) : vec3(0.36, 0.31, 0.10); label *= 1.0 - 0.6 * step(0.5, fract(q.y * 48.0)) * step(abs(q.x), 0.065);
           dAlbedo = mix(dAlbedo, label, in_ * step(w.r, 0.56)); } }
       ` + was.slice(end)); m.shaderChunksVersion = '2.24'; return m;
+  };
+  // The yellow edge of a platform, on the material for paint (a corner's alpha 209, uv in metres along and across): rubber plates with domes 23 mm wide, 60 mm apart, dark in between, worn pale on top,
+  // grey with dirt where people walk on; from some ten metres on only their mean is left
+  Street.domes = m => {
+    const c = m.shaderChunks.glsl, was = c.get('diffusePS') || pc.ShaderChunks.get(City.app.graphicsDevice, pc.SHADERLANGUAGE_GLSL).get('diffusePS'), end = was.lastIndexOf('}'); m.setAttribute('dm_uv', pc.SEMANTIC_TEXCOORD0);
+    c.set('litUserDeclarationVS', 'attribute vec2 dm_uv; varying vec2 dmUv;'); c.set('litUserMainEndVS', '\n  dmUv = dm_uv;\n');
+    c.set('normalMapPS', 'void getNormal() { dNormalW = dmNormal; }');
+    c.set('diffusePS', 'varying vec2 dmUv; vec3 dmNormal = vec3(0.0); // the normal is asked for after the colour\n#ifndef LT_NOISE\n#define LT_NOISE\nuniform sampler2D gd_noise;\n#endif\n' + was.slice(0, end) + `
+      dmNormal = dVertexNormalW;
+      if (vVertexColor.a > 0.80 && vVertexColor.a < 0.84) {
+        vec2 q = dmUv / 0.0603, f = fract(q) - 0.5; vec4 a = texture2D(gd_noise, vPositionW.xz * 0.41), b = texture2D(gd_noise, vPositionW.xz * 3.1); float px = length(fwidth(q)), near = 1.0 - smoothstep(0.22, 0.65, px), r = length(f) / 0.20;
+        float up = max(0.0, 1.0 - r * r), foot = smoothstep(1.7, 1.0, r) * step(1.0, r), dirt = clamp(smoothstep(0.10, 0.61, dmUv.y) * 0.45 + (a.g - 0.5) * 0.9 + (b.r - 0.5) * 0.35, 0.0, 0.75);
+        dAlbedo *= 0.90 + 0.20 * a.r; dAlbedo = mix(dAlbedo, vec3(0.10, 0.092, 0.080), dirt); dAlbedo = mix(dAlbedo, dAlbedo * 1.25 + 0.02, near * smoothstep(0.35, 0.8, up)); dAlbedo *= mix(0.93, 1.0 - 0.38 * foot, near);
+        float joint = abs(fract(dmUv.x / 1.22 + 0.5) - 0.5) * 1.22, jw = 0.004 + 0.7 * fwidth(dmUv.x); dAlbedo *= 1.0 - 0.55 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, joint)) * min(1.0, 0.006 / jw);
+        float h = up * 0.0045 * near; vec3 x = dFdx(vPositionW), y = dFdy(vPositionW), n = dVertexNormalW, s = cross(y, n), t = cross(n, x); float d = dot(x, s); if (near > 0.0) dmNormal = normalize(abs(d) * n - sign(d) * (dFdx(h) * s + dFdy(h) * t));
+      }
+      ` + was.slice(end)); m.shaderChunksVersion = '2.24'; m.update(); return m;
   };
   // Lamps of the signals. A lens (its place in uv, 4 is the middle) is a disc of small diodes: single points from close by, an even disc farther off, a little darker to the rim. It shines straight on; from the side it is dull
   Street.lens = () => {
@@ -363,7 +380,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     }
     // Wires are ribbons that turn to the eye (Street.wire): two corners a point. For each point the way the wire runs is in the normal; in the colour are its grey, how brown it is,
     // its half thickness (255 = 51 mm) and the side. COPPER is the wire the cars run on, STEEL what carries it, ALU bare power lines, SHEATH telephone cable, bleached by the sun
-    const COPPER = [46, 160], STEEL = [74, 40], ALU = [84, 20], SHEATH = [42, 40], PALE = [190, 12];
+    const COPPER = [30, 120], STEEL = [46, 40], ALU = [50, 20], SHEATH = [28, 40], PALE = [122, 30]; // dark against the sky, as in every photograph
     const strand = (pts, r = .006, [grey, brown] = STEEL) => {
       const n = pts.length, thick = max(1, round(r * 5000)); let B = null, from = 0;
       for (let i = 0; i < n; i++) {
@@ -398,7 +415,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     yield; for (const [st, only, zdir, mid, lo, hi] of TW) {
       const all = d.lanes.map((l, i) => [l[0], lanes[i]]).filter(l => l[0] === st).map(l => l[1]), use = only ? [all[only]].filter(Boolean) : all, V = p => zdir ? p[1] : p[0], W = p => zdir ? p[0] : p[1];
       const lat = (p, v) => { for (let i = 0; i + 1 < p.length; i++) { const a = V(p[i]), b = V(p[i + 1]); if ((a - v) * (b - v) <= 0 && a !== b) return W(p[i]) + (W(p[i + 1]) - W(p[i])) * (v - a) / (b - a); } return null; }, pt = (v, w) => zdir ? [w, v] : [v, w];
-      const smooth = (p, v) => { let s = 0, n = 0; for (let q = -16; q <= 16; q += 8) { const w = lat(p, v + q); if (w !== null) { s += w; n++; } } return n ? s / n : null; };
+      const mean = (p, v) => { let s = 0, n = 0; for (let q = -48; q <= 48; q += 8) { const w = lat(p, v + q), k = 1 + Math.cos(q / 56 * Math.PI); if (w !== null) { s += w * k; n += k; } } return n && lat(p, v) !== null ? s / n : null; };
+      const smooth = (p, v) => { const t = ((v - lo - 8) / 32 % 1 + 1) % 1, a = mean(p, v - t * 32), b = t ? mean(p, v + (1 - t) * 32) : a; return a === null || b === null ? mean(p, v) : a + (b - a) * t; }; // a taut wire runs straight from one support to the next and bends only there
       for (const p of use) for (const o of [-.3, .3]) { let run = []; const end = () => { if (run.length > 1) strand(run, .006, COPPER); run = []; };
         for (let v = lo - 24; v <= hi; v += 8) { const w = smooth(p, v); if (w === null) { end(); continue; } const [x, z] = pt(v, w + o), t = ((v - lo - 8) / 32 % 1 + 1) % 1; run.push([x, h(x, z) + 5.62 - .11 * 4 * t * (1 - t), z]); } end(); } // held every 32 m, a hand's breadth lower between
       for (let v = lo + 8; v < hi; v += 32) {
@@ -533,10 +551,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         const S = buf('two', ...a), y0 = Math.min(h(...a), h(...b)) - .15; S.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], top - .1, b[1]], [a[0], top - .1, a[1]], H('#5f5d58'), undefined, undefined, [nx, 0, nz]); S.quad([a[0], top - .1, a[1]], [b[0], top - .1, b[1]], [b[0], top + .004, b[1]], [a[0], top + .004, a[1]], cal ? H('#c9c5ba') : H('#a8a294'), undefined, undefined, [nx, 0, nz]); if (!cal) addSeg(...a, ...b);
         if (l < 6 || n < 4) continue; const mx = (a[0] + b[0]) / 2 + nx * 2, mz = (a[1] + b[1]) / 2 + nz * 2; if (!cal && railAt(mx, mz) > 2.2) { continue; }
         const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
-        for (let i = 0, m = max(1, round(l / 1.22)); i < m; i++) { // rubber plates with their joints, each faded in its own way
-          const from = i / m * l + .006, to = (i + 1) / m * l - .006, t = chance(a[0], a[1], i), tone = shade(H('#8a7b55'), .84 + .30 * t), at = (s, o) => [a[0] + ux * s - nx * o, top + .008, a[1] + uz * s - nz * o], Q = [at(from, .03), at(to, .03), at(to, .64), at(from, .64)];
-          const turn = (Q[1][0] - Q[0][0]) * (Q[2][2] - Q[0][2]) - (Q[1][2] - Q[0][2]) * (Q[2][0] - Q[0][0]); buf('paint', ...a).quad(...(turn > 0 ? Q.reverse() : Q), tone, undefined, tone, [0, 1, 0]);
-        }
+        const at = (s, o) => [a[0] + ux * s - nx * o, top + .008, a[1] + uz * s - nz * o], Q = [at(0, .03), at(l, .03), at(l, .64), at(0, .64)], turn = (Q[1][0] - Q[0][0]) * (Q[2][2] - Q[0][2]) - (Q[1][2] - Q[0][2]) * (Q[2][0] - Q[0][0]), tone = [...H('#8a7b55'), 209]; // Street.domes
+        turn > 0 ? buf('paint', ...a).quad(...Q.reverse(), tone, [0, .61, l, 0], tone, [0, 1, 0]) : buf('paint', ...a).quad(...Q, tone, [0, 0, l, .61], tone, [0, 1, 0]);
       }
       if (cal) continue; const xs = P.map(p => p[0]), zs = P.map(p => p[1]), cx = xs.reduce((a, b) => a + b) / n, cz = zs.reduce((a, b) => a + b) / n, E2 = [...E].sort((a, b) => b.l - a.l), M = E2[0], ax = (M.b[0] - M.a[0]) / M.l, az = (M.b[1] - M.a[1]) / M.l; let lo = 1e9, hi = -1e9, w0 = 1e9, w1 = -1e9; for (const p of P) { const s = (p[0] - cx) * ax + (p[1] - cz) * az, w = -(p[0] - cx) * az + (p[1] - cz) * ax; lo = Math.min(lo, s); hi = Math.max(hi, s); w0 = Math.min(w0, w); w1 = Math.max(w1, w); } const at = (s, w) => [cx + ax * s - az * w, cz + az * s + ax * w], len = hi - lo, W = w1 - w0;
       // ramps down at both ends where the median continues, with blue pipe railings
