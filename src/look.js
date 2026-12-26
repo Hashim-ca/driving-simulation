@@ -26,7 +26,7 @@ const Look = {}; window.Look = Look;
       uniform vec4 lk_size;
       float lkRub;
     #endif
-    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust; `;
+    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); `;
   // what a spot is: the paint, a fixed colour under lacquer, or something dull. Meshes that hold several parts say so in the vertex alpha: 1 paint, .2 matte, .1 lamp, 0 the rest
   const ALBEDO = `
     uniform vec3 material_diffuse;
@@ -77,7 +77,7 @@ const Look = {}; window.Look = Look;
         #if LK == 2
           dAlbedo = mix(dAlbedo, vec3(0.25, 0.225, 0.19), smoothstep(0.0, 0.5, wrGlass));
         #else
-          wrWords(); wrPlate(); wrAge();
+          wrWords(); wrPlate(); wrAge(); wrPane();
         #endif
       #endif
       #ifdef LKCRACK
@@ -224,11 +224,14 @@ const Look = {}; window.Look = Look;
     uniform vec3 material_emissive; uniform float material_emissiveIntensity;
     void getEmission() {
       dEmission = vec3(0.0);
+      #if defined(LKWEAR) && LK != 2
+        dEmission = wrSeen;
+      #endif
       #if LK == 0 || LK == 3
         vec3 c = clamp(vVertexColor.rgb, 0.0, 1.0); float lo = min(c.g, c.b), white = step(0.93, min(c.r, lo)), red = step(0.6, c.r) * step(c.g, 0.4), dim = step(0.3, c.r) * step(c.r, 0.6) * step(c.g, 0.1);
         float f = saturate(dot(dNormalW, dViewDirW)); f = 0.45 + 1.1 * f * f; // brightest seen straight on
         vec2 q = vObj.xy * 130.0, w = fwidth(q); q = cos(q * 6.2832); f *= 1.0 + 0.28 * q.x * q.y * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); // a row of diodes under the lens
-        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + mix(vec3(1.0, 0.012, 0.010), vec3(1.0, 0.020, 0.010), smoothstep(6.0, 16.0, LKREAR)) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
+        dEmission += lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + mix(vec3(1.0, 0.012, 0.010), vec3(1.0, 0.020, 0.010), smoothstep(6.0, 16.0, LKREAR)) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
       #endif
     }`;
   const FRESNEL = `
@@ -268,7 +271,11 @@ const Look = {}; window.Look = Look;
         #if LK == 2
           vec3 w = r * t + o; t = min(lkRoad(r), lkFar(w, t, textureLod(mir_map, w, max(lod, 2.5)).a));
         #endif
-        return lkShown(textureLod(mir_map, r * t + o, lod).rgb, r);
+        vec3 seen = lkShown(textureLod(mir_map, r * t + o, lod).rgb, r);
+        #if LK == 2 && defined(LKWEAR)
+          seen /= max(dAlpha, 0.08); // what a pane mirrors lies over what one sees through it, however clear it is
+        #endif
+        return seen;
       }
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }
     #endif`;
@@ -342,7 +349,7 @@ const Look = {}; window.Look = Look;
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
-    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
+    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' { vec3 n = normalize(vNormalW); dAlpha = 1.0 - (vVertexColor.a > 0.9 ? 0.9 : wrLets(n)) * (1.0 - wrMirrors(n, normalize(view_position - vPositionW))); } wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
