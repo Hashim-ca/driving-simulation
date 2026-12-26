@@ -10,7 +10,7 @@
 // A body is drawn with the same material, the same program and the same row of numbers as before, with the flag OWN on top (wear.js): so the unhurt parts look exactly as they did.
 // Its points carry four things more: where each was when the car was new (all patterns, plates and lettering are laid on by that), what happened to it, which way, and whose paint sticks to it.
 const smithing = Dented => {
-  const { abs, max, min, sin, cos, hypot, floor, round } = Math, { P, SHELL, INNER, PARTS, STRIDE, now } = Dented, [GLOSS, MATTE, LAMPS, WHEELS, GLASS] = [0, 1, 2, 3, 4], ON_ROAD = 28, WHEEL = 29;
+  const { abs, max, min, sin, cos, hypot, floor, round } = Math, { P, SHELL, INNER, PARTS, STRIDE, now } = Dented, [GLOSS, MATTE, LAMPS, WHEELS, GLASS] = [0, 1, 2, 3, 4], ON_ROAD = 28, WHEEL = 27; // 29 is dented.js's own
   const CODE = { 1: P.bonnet, 2: P.lid, 4: P.bumperF, 5: P.bumperR, 6: P.wingFL, 7: P.wingFR, 8: P.doorL, 9: P.doorR };
 
   // Which part of the car a triangle belongs to: painted panels carry their number (models/cars.py), the rest goes by its place. K: { S: Damage.shape, wheel, plates }
@@ -71,7 +71,7 @@ const smithing = Dented => {
     for (let i = 1; i < 10; i++) { if (skin[0][i] > 8) skin[0][i] = skin[0][i - 1]; if (skin[1][i] < -8) skin[1][i] = skin[1][i - 1]; } const at = k => x => skin[k][min(9, floor(x * 10))];
     if (!K.box) { const g = insides(S, under, at(0), at(1)); sources.push(g); for (let i = 0; i < g.ix.length; i += 3) { owner.push(INNER); kinds.push(MATTE); } }
     let k = 0; const plan = {
-      seats: { x: S.w * .60, z0: S.fa + S.r + .16, z1: S.ra - .12 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, sits: { [P.plateF]: P.bumperF, ...(K.plates[1] < S.high + .1 ? { [P.plateR]: P.bumperR } : {}) }, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
+      seats: { x: S.w * .60, z0: S.fa - .16, z1: S.ra + .21 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, sits: { [P.plateF]: P.bumperF, ...(K.plates[1] < S.high + .1 ? { [P.plateR]: P.bumperR } : {}) }, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
       hinge(w, lean) {
         const s = lean > 0 ? -1 : 1, L = w & 1 ? 1 : -1; switch (w) { // s: the side that holds
           case P.bonnet: return { at: [0, under(h1), h1], axis: [1, 0, 0] }; case P.lid: return { at: [0, lid[1], lid[0]], axis: [-1, 0, 0] };
@@ -103,7 +103,7 @@ const smithing = Dented => {
     return d => {
       if (d.parts) { const B = template(d.K, d.parts.map(plain)); types.set(d.type, { B, K: d.K }); say({ type: d.type }); return; } if (d.forget) { types.delete(d.forget); return; }
       const T = types.get(d.type), t0 = Date.now(); let B = d.fresh ? null : bodies.get(d.slot); if (!B) bodies.set(d.slot, B = copy(T.B)); const G = B.gone; G[WHEEL] = G[ON_ROAD] = 1;
-      for (const j of d.jobs) if (j.dent) now(Dented.dent(B, j.dent, 42000)); else now(Dented.scrape(B, j.scrape, j.tint, j.stick, 42000)); G[WHEEL] = G[ON_ROAD] = 0; for (let k = P.lampFL; k <= P.lampRR; k++) if (d.state.part[k] === 3 || d.state.part[k] === 2 && d.state.open[k] > .48) G[k] = 1; // a lamp that is broken out leaves a hole
+      for (const j of d.jobs) if (j.dent) now(Dented.dent(B, j.dent, max(42000, min(52000, B.t + 3000)))); else now(Dented.scrape(B, j.scrape, j.tint, j.stick, 42000)); G[WHEEL] = G[ON_ROAD] = 0; for (let k = P.lampFL; k <= P.lampRR; k++) if (d.state.part[k] === 3 || d.state.part[k] === 2 && d.state.open[k] > .48) G[k] = 1; // a lamp that is broken out leaves a hole
       const r = Dented.pack(B, d.state), hung = r.pieces.filter(q => q.state !== 3), loose = r.pieces.filter(q => q.state === 3); for (const q of loose) G[q.part] = 1;
       const all = new Uint8Array((r.count + hung.reduce((a, q) => a + q.count, 0)) * STRIDE), index = []; all.set(new Uint8Array(r.points)); for (const k of [0, 1, 2, 3]) for (const i of r.lists[k].index) index.push(i); let n = r.count; for (const q of hung) n = hang(q, T.K.S, d.state, all, n, index);
       { const F = new Float32Array(all.buffer); for (let i = 0; i < n; i++) { if (F[i * 12 + 1] < .012 && F[i * 12 + 7] > .012) F[i * 12 + 1] = .012; const u = i * STRIDE + 20; if (all[u] === 150 && all[u + 1] === 176 && all[u + 2] === 166) { all[u] = 58; all[u + 1] = 70; all[u + 2] = 66; } /* crumbs in a seal, seen from the street */ } } // nothing goes into the road
