@@ -575,7 +575,7 @@ const Sim = {};
   function calm(c) { if ((c.skd || c.scrub) && Sim.onSkid) Sim.onSkid(c, 0); c.scrub = false; c.skd = 0; c.live = 0; c.off = c.yo = c.want = c.lv = c.ps = c.lw = c.sr = c.srv = c.sp = c.spv = 0; c.call = c.aside = c.bad = c.wreck = c.badT = c.hurt = c.brk = c.see = c.rt = c.scare = c.blind = c.bide = c.rev = c.jam = 0; c.pass = null; c.lame = c.when = 0; c.seek = null; if (c.dmg) HURT ? Broken.forget(c.dmg) : c.dmg = null; }
   // A pushed car slides on its tyres: G_[0] ahead, G_[1] to its right (m/s), G_[2] turning left (rad/s). The grip is shared between sliding and turning, so whoever is struck at a corner spins as long as he slides.
   // go(a, r, w) moves it and tells whether there is room; hold: how hard the wheels hold lengthways. Along a kerb it slides on, tilting; into another car it hands the push over, as billiard balls do
-  const SLIP_ = 7.2, REACH = 1.35, G_ = [0, 0, 0], K2 = l => l * l * .083 + .3; let tilt_ = 0;
+  const SLIP_ = 7.2, REACH = 1.35, REST_ = v => .08 + .26 * Math.exp(-v / 3.5), /* how much of the speed comes back, as in car.js: a third at a walk, a tenth from 20 mph */ G_ = [0, 0, 0], K2 = l => l * l * .083 + .3; let tilt_ = 0;
   function glide(c, a, r, w, dt, hold, mass, yaw, go) {
     const u = hypot(a, r, w * REACH) || 1, less = (v, d) => sign(v) * max(0, abs(v) - d * dt * abs(v) / u); let na = less(a, hold), nr = less(r, SLIP_), nw = sign(w) * max(0, abs(w) - SLIP_ * REACH / K2(c.len || TYPES[c.type] || 4.6) * dt * min(1, abs(w) * REACH / u + .12)); tilt_ = 0;
     TRUE_ = true; if (!go(na * dt, nr * dt, nw * dt)) {
@@ -583,8 +583,8 @@ const Sim = {};
       if (along_ ? go(na * dt, 0, nw * dt) || go(na * dt, 0, 0) && (lw = -nw * .25, true) : go(0, nr * dt, nw * dt) || go(0, nr * dt, 0) && (lw = -nw * .25, true)) { if (along_) la = 0; else lr = 0; }
       else if (along_ ? go(0, nr * dt, 0) : go(na * dt, 0, 0)) { if (along_) lr = 0; else la = 0; lw = 0; } else lw = 0;
       const e0 = hypot(la, lr); if (e0 > .02) { // la, lr: what cannot go on
-        const f = -sin(yaw), g = -cos(yaw), hx = (f * la - g * lr) / e0, hz = (g * la + f * lr) / e0, M = who ? MASS[who.type] || 1900 : 0, e = max(0, e0 - (who ? (who.vx || 0) * hx + (who.vz || 0) * hz : 0)) /* it may be moving away already */, back = who ? 1 - 1.15 * M / (mass + M) * e / e0 : -.15; if (la === na) na *= back; else if (la) na = 0; if (lr === nr) nr *= back; else if (lr) nr = 0;
-        const L = (c.len || TYPES[c.type]) / 2 * abs(hx * f + hz * g) + halfW(c.type) * abs(hx * g - hz * f), x = c.x + hx * L, z = c.z + hz * L; if (why === 1) tilt_ = lr; if (HURT && !c.bike && e > .3 && why !== 1 && who !== c) Broken.clash(c, who, e, hx, hz, x, z, why === 2 ? 'pole' : 'wall'); if (who && e > .15 && who !== c) Sim.struck(who, 1.15 * e * mass / (mass + M), -hx, -hz, x, z); if (e > .5 && Sim.onBump) Sim.onBump(x, z, e, why === 1 ? 'kerb' : why === 2 ? 'pole' : 'car');
+        const f = -sin(yaw), g = -cos(yaw), hx = (f * la - g * lr) / e0, hz = (g * la + f * lr) / e0, M = who ? MASS[who.type] || 1900 : 0, e = max(0, e0 - (who ? (who.vx || 0) * hx + (who.vz || 0) * hz : 0)) /* it may be moving away already */, re = REST_(e), back = who ? 1 - (1 + re) * M / (mass + M) * e / e0 : -re; if (la === na) na *= back; else if (la) na = 0; if (lr === nr) nr *= back; else if (lr) nr = 0;
+        const L = (c.len || TYPES[c.type]) / 2 * abs(hx * f + hz * g) + halfW(c.type) * abs(hx * g - hz * f), x = c.x + hx * L, z = c.z + hz * L; if (why === 1) tilt_ = lr; if (HURT && !c.bike && e > .3 && why !== 1 && who !== c) Broken.clash(c, who, e, hx, hz, x, z, why === 2 ? 'pole' : 'wall'); if (who && e > .15 && who !== c) Sim.struck(who, (1 + re) * e * mass / (mass + M), -hx, -hz, x, z); if (e > .5 && Sim.onBump) Sim.onBump(x, z, e, why === 1 ? 'kerb' : why === 2 ? 'pole' : 'car');
       }
       nw = lw;
     } TRUE_ = false;

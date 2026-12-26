@@ -38,6 +38,7 @@ const Damage = (() => {
   const COUNT = PARTS.length, RING = 32, STATIONS = 96, MOST = 1.6;
 
   // ---------- the cars. m kg; l, w half length and width; fa, ra axles (z); r tyre radius; low, high: band of the bumper beam over the road; hood, deck, roof: heights at nose, tail, roof.
+  // flank: from where to where its side stands in the way of a bumper, if it is no car (.18 to .80): under the floor of a lorry there is nothing.
   // front, side, rear: [b0, b1]: the speed against a flat wall that leaves no mark (m/s), and how much more speed each metre of crush takes (1/s). engine: -1 in the nose, 1 in the tail, 0 electric
   const CAR = { m: 1850, l: 2.35, w: .93, fa: -1.40, ra: 1.40, r: .34, low: .41, high: .56, hood: .78, deck: .95, roof: 1.45, front: [2.2, 24], side: [1.2, 27], rear: [2.2, 21], engine: -1 };
   const TRUCK = { low: .48, high: .72, hood: 1.2, deck: 2.6, roof: 2.9, r: .40, front: [2.4, 32], side: [1.4, 38], rear: [2.4, 32] };
@@ -52,9 +53,9 @@ const Damage = (() => {
     oldsedan: { m: 1420, front: [1.9, 21], side: [.9, 24], rear: [1.8, 18] }, oldhatch: { m: 1180, l: 2.03, w: .88, fa: -1.25, ra: 1.22, front: [1.9, 22], side: [.9, 24], rear: [1.8, 19] },
     oldsuv: { m: 1540, l: 2.21, w: .92, roof: 1.70, hood: .98, low: .46, high: .62, front: [1.9, 23] }, oldpickup: { m: 1450, l: 2.49, w: .88, roof: 1.65, hood: .98, deck: .95, low: .48, high: .64 },
     oldvan: { m: 2150, l: 2.70, w: 1.02, roof: 2.0, hood: 1.05, deck: 1.9, low: .47, high: .64 }, oldestate: { m: 1380, l: 2.40, w: .88, front: [1.8, 20], side: [.9, 23], rear: [1.8, 18] },
-    bus: { ...TRUCK, m: 13500, l: 6.1, w: 1.3, fa: -3.4, ra: 3.0, r: .48, high: .85, roof: 3.2, engine: 1 }, coach: { ...TRUCK, m: 15500, l: 6.3, w: 1.28, fa: -3.6, ra: 3.1, r: .50, high: .85, roof: 3.5, engine: 1 },
+    bus: { ...TRUCK, m: 13500, l: 6.1, w: 1.3, fa: -3.4, ra: 3.0, r: .48, high: .85, roof: 3.2, engine: 1, flank: [.35, .90] }, coach: { ...TRUCK, m: 15500, l: 6.3, w: 1.28, fa: -3.6, ra: 3.1, r: .50, high: .85, roof: 3.5, engine: 1, flank: [.35, .90] },
     stepvan: { ...TRUCK, m: 5200, l: 3.52, w: 1.06, fa: -2.3, ra: 2.0 }, foodtruck: { ...TRUCK, m: 6200, l: 3.52, w: 1.08, fa: -2.3, ra: 2.0 },
-    boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4 }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5 },
+    boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4, flank: [.85, 1.30] }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5, flank: [.80, 1.30] },
     cart: { m: 480, l: 1.49, w: .66, fa: -.85, ra: .85, r: .23, low: .28, high: .45, hood: .75, deck: .85, roof: 1.85, front: [1.2, 20], side: [.8, 24], rear: [1.2, 20], engine: 0 },
   };
   const shapes = {};
@@ -414,13 +415,13 @@ const Damage = (() => {
     ev.y = LIE.y; ev.over = LIE.over; ev.slide = hypot(sx, sz); ev.along = abs(ev.sz) > .1 ? (ev.sz > 0 ? 1 : -1) : 0; ev.v = c.v; ev.energy = energy; ev.half = half; ev.what = what; ev.tint = tint || null;
     A.x = X.x; A.y = X.y || 0; A.z = X.z; A.yaw = X.yaw; A.vx = X.vx || 0; A.vz = X.vz || 0; A.w = X.w || 0; A.set = true; return ev;
   }
-  const band = (s, end) => end > .7 ? [s.low, s.high] : [.18, .80]; // the beam of a bumper; sill to waist of a side
+  const band = (s, end) => end > .7 ? [s.low, s.high] : s.flank || [.18, .80]; // the beam of a bumper; sill to waist of a side
   function lay(c) { // how they lie against each other: O1 = what they share sideways, LIE = height, overlap of the bumpers, how squarely each is struck
     const { a, b, A, B, nx, nz } = c, tx = -nz, tz = nx, ea = ends(A, nx, nz), ha = band(a.shape, ea); reach(a.shape, A, c.x, c.z, tx, tz, O1);
     if (!b) { LIE.y = (ha[0] + ha[1]) / 2 + (ea > .7 ? .05 : 0); LIE.over = LIE.qa = LIE.qb = 1; return; }
     const eb = ends(B, nx, nz), hb = band(b.shape, eb), lo = max(ha[0], hb[0]), hi = min(ha[1], hb[1]); reach(b.shape, B, c.x, c.z, tx, tz, O2);
     O1[0] = max(O1[0], O2[0]); O1[1] = min(O1[1], O2[1]);
-    LIE.y = (lo + hi) / 2; LIE.over = clamp((hi - lo) / min(ha[1] - ha[0], hb[1] - hb[0]), 0, 1); LIE.qa = max(ea, sqrt(max(0, 1 - ea * ea))); LIE.qb = max(eb, sqrt(max(0, 1 - eb * eb)));
+    LIE.y = (lo + hi) / 2; LIE.over = clamp((hi - lo) / min(ha[1] - ha[0], hb[1] - hb[0]), 0, 1); if (LIE.over === 0) LIE.y = max(ha[0], hb[0]) + .03; /* one goes over the other: its lower edge meets lamps, lid and screen */ LIE.qa = max(ea, sqrt(max(0, 1 - ea * ea))); LIE.qb = max(eb, sqrt(max(0, 1 - eb * eb)));
   }
   // what stands in the way of whatever falls off during this blow: the face of the other one, and how that moves
   function stop(D, c, sign, O, M = 1) { // M: how much of the common weight the other one is
