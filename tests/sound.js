@@ -11,8 +11,8 @@ globalThis.window = globalThis.self = globalThis; globalThis.document = {}; glob
 (0, eval)(FAKE); (0, eval)(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound');
 // ---- contacts, rendered with tests/webaudio.js: heard at once, over the idling engine, harder is louder, never the same twice, no click, never past the limiter, everything ready beforehand
 async function contacts() {
-  const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, sb = { performance, console, Math: Object.create(Math), setTimeout, addEventListener() {}, document: {} }; for (const k of Object.getOwnPropertyNames(Math)) sb.Math[k] = Math[k]; let sd = 7; sb.Math.random = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
-  const S = sb.Sound, own = /^(knock|body|sheet|crush|wreck|glass|pane|post|trunk|rails|grit|rim|cabin|creak|cool|rasp|shriek|groan|hey)\d?$/, bank = S._bank(); let mb = 0, odd = 0; for (const k in bank) if (own.test(k)) for (const c of bank[k]) { mb += c.length * 4 / 1e6; for (const v of c) if (!(Math.abs(v) < 2)) odd++; } ok('contact sounds without a broken number', odd, 0); ok(`contact sounds under 3.45 MB (${mb.toFixed(2)})`, mb < 3.45, true);
+  const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, sb = { performance, console, Math: Object.create(Math), setTimeout, addEventListener() {}, document: {} }; for (const k of Object.getOwnPropertyNames(Math)) sb.Math[k] = Math[k]; let sd = 7; sb.Math.random = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; sb.Smoke = { steam: 0, boil: 0 }; /* a radiator that holds: here the hush of the engine is measured, the hiss has a test of its own in crash() */ sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
+  const S = sb.Sound, own = /^(knock|body|sheet|crush|wreck|thud|split|flop|plate|plink|glass|pane|post|trunk|twigs|rails|grit|rim|cabin|creak|cool|rasp|shriek|groan|hey)\d?$/, bank = S._bank(); let mb = 0, odd = 0; for (const k in bank) if (own.test(k)) for (const c of bank[k]) { mb += c.length * 4 / 1e6; for (const v of c) if (!(Math.abs(v) < 2)) odd++; } ok('contact sounds without a broken number', odd, 0); ok(`contact sounds under 3.45 MB (${mb.toFixed(2)})`, mb < 3.45, true);
   const T = [[3, .22], [4.2, 1.3], [5.6, 2.6], [7.2, 6], [10.2, 12]], END = 17, ctx = new Offline(2, END * SR, SR), rec = () => ({ t: 0, x: 0, y: 0, z: -2.2, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'car', who: null, side: 'front', id: 0 });
   const car = { p: [0, 0, 0], yaw: 0, speed: 0, rpm: 780, cog: 1, load: 0, shift: 0, on: 4, o: [0, 0, 0], knock: 0, knocks: Array.from({ length: 8 }, rec) }, eye = { x: 0, y: 1.6, z: 6 }, ahead = { x: 0, y: 0, z: -1 }, cam = { getPosition: () => eye, forward: ahead }; S.start(false, ctx); S._nodes().t.siren = 1e9; let k = 0, nodes = 0, most = 0;
   for (const m of ['createBufferSource', 'createGain', 'createBiquadFilter', 'createStereoPanner', 'createBuffer']) { const f = ctx[m]; ctx[m] = function (...a) { nodes++; return f.apply(this, a); }; }
@@ -23,6 +23,32 @@ async function contacts() {
   let calm = 0; for (let t = 10.6; t < 11.8; t += .05) calm = Math.min(calm, level(t, t + .1)); const back = level(13.2, 13.9); ok(`after a heavy one it is quiet, then the engine comes back (${(calm - idle).toFixed(1)}, ${(back - idle).toFixed(1)} dB)`, calm < idle - 4 && Math.abs(back - idle) < 2, true);
   const step = (a, b) => { let m = 0; for (let i = Math.round(a * SR); i < b * SR; i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; }, mid = step(14.3, 15.3), ends = Math.max(step(13.95, 14.08), step(15.45, 15.7)); ok(`scraping begins and ends without a click (${ends.toFixed(3)} against ${mid.toFixed(3)})`, ends <= mid * 1.05 && level(14.4, 15.4) > idle + 10 && Math.abs(level(16.2, 16.9) - idle) < 2, true);
   const seen = []; for (let i = 0; i < 60; i++) seen.push(S._pick('knock')); ok('never the same knock twice in a row, all four used', seen.every((v, i) => !i || v !== seen[i - 1]) && new Set(seen).size, 4);
+}
+// ---- a crash is a course of events: a fast one goes on for longer, what came off is heard when it lands and not before, a burst radiator hisses. The engine is out, so that nothing hides them
+async function crash() {
+  const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, END = 13;
+  const sb = { performance, console, Math: Object.create(Math), setTimeout, addEventListener() {}, document: {}, Smoke: { steam: 0, boil: 0 } };
+  for (const k of Object.getOwnPropertyNames(Math)) sb.Math[k] = Math[k];
+  let seed = 7; sb.Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const part = { on: false, id: 0, part: 0, m: 5, p: [0, 1, -3], v: [0, 0, 0], rest: false }; sb.Damage = { PARTS: ['bumperF'], loose: [part] };
+  sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
+  const ctx = new Offline(2, END * SR, SR), rec = () => ({ x: 0, y: 0, z: -2.2, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 });
+  const car = { p: [0, 0, 0], yaw: 0, speed: 0, rpm: 0, cog: 1, load: 0, shift: 0, run: 0, out: 30, on: 4, o: [0, 0, 0], knock: 0, knocks: Array.from({ length: 8 }, rec) };
+  const cam = { getPosition: () => ({ x: 0, y: 1.6, z: 6 }), forward: { x: 0, y: 0, z: -1 } }, HITS = [[2, 6.7, .16, .1], [5.5, 22, .8, .11]]; let next = 0, landed = 0;
+  sb.Sound.start(false, ctx); sb.Sound._nodes().t.siren = 1e9;
+  for (let f = 0; f < END * 60; f++) {
+    const t = f / 60; ctx.until(t);
+    if (next < 2 && t >= HITS[next][0]) { const [, v, give, pulse] = HITS[next]; Object.assign(car.knocks[car.knock % 8], { v, dv: v * 1.05, give, pulse, dur: 0, id: ++car.knock }); HITS[next++][4] = ctx.currentTime; }
+    if (t >= 9 && !part.on) { part.on = true; part.id = 1; }
+    if (part.on && !part.rest) { part.v[1] -= 9.81 / 60; part.p[1] += part.v[1] / 60; if (part.p[1] < 0) { part.p[1] = 0; if (landed) { part.v[1] = 0; part.rest = true; } else { part.v[1] *= -.2; landed = ctx.currentTime; } } }
+    sb.Smoke.boil = t >= 11 ? .8 : 0;
+    sb.Sound.update(1 / 60, { car, input: {}, P: { x: 0, z: 0, yaw: 0, speed: 0 }, state: 'drive', cam });
+  }
+  ctx.until(END); const x = ctx.res[0], level = (a, b) => { let s = 0; const i = Math.round(a * SR), n = Math.round(b * SR); for (let j = i; j < n; j++) s += x[j] * x[j]; return 10 * Math.log10(s / (n - i) + 1e-12); };
+  const lasts = t0 => { let top = -99, end = 0; for (let t = 0; t < 2; t += .02) { const l = level(t0 + t, t0 + t + .04); top = Math.max(top, l); if (l > top - 20) end = t; } return end; }, slow = lasts(HITS[0][4]), fast = lasts(HITS[1][4]);
+  ok(`50 mph goes on for longer than 15 (${slow.toFixed(2)} and ${fast.toFixed(2)} s until 20 dB down)`, fast > slow * 1.3 && slow > .06 && fast < 1.2, true);
+  const before = level(landed - .1, landed - .005), after = level(landed, landed + .07); ok(`what falls is heard when it lands (${(after - before).toFixed(1)} dB over the moment before)`, after - before > 8, true);
+  const calm = level(10.4, 10.9), hiss = level(11.2, 11.8); ok(`a burst radiator hisses (${(hiss - calm).toFixed(1)} dB over the quiet street)`, hiss - calm > 6, true);
 }
 // ---- the city makes room for the engine (audio.js: LEVEL, room): softly, without a jump, and it does not pump when the pedal is tapped. Read from the settings of the three groups as the sound engine follows them
 async function room() {
@@ -40,6 +66,6 @@ async function room() {
   CTX.state = 'interrupted'; CTX.onstatechange(); touch(); await wait(100); ok('touched after a phone call', CTX.state, 'running');
   Sound.mute(true); await wait(450); ok('switched off', CTX.state, 'suspended'); Sound.pause(true); Sound.pause(false); touch(); await wait(200); ok('switched off, left and back', CTX.state, 'suspended');
   Sound.mute(false); await wait(100); ok('switched on', CTX.state, 'running'); Sound.mute(true); await wait(270); Sound.mute(false); await wait(200); ok('off and on again at once', CTX.state, 'running');
-  await contacts(); await room();
+  await contacts(); await crash(); await room();
   console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
