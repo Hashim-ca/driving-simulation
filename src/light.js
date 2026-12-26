@@ -272,7 +272,7 @@ const Light = {}; window.Light = Light;
         #ifdef VARYING_VVERTEXCOLOR
           if (vVertexColor.a > 0.8) dAlbedo = clamp(vSafe.rgb, 0.0, 1.0); // read inside the triangle, resolve.js
         #endif` : ''}
-        vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.16 + (a.b - 0.5) * 0.18, up = max(n.y, 0.0), top = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b)); vec2 t = (a.gb - 0.5) * 0.12 * side;
+        vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.09 + (a.b - 0.5) * 0.10, up = max(n.y, 0.0), top = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b)); vec2 t = (a.gb - 0.5) * 0.12 * side;
         ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= 1.0 + 0.6 * t.y; // no strip of wood or plaster is quite plane
         dAlbedo *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, top)); // the whitest paint out of doors sends back three quarters of the light
         dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.09 * up); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
