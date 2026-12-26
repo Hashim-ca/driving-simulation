@@ -70,9 +70,31 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
       if (j < rows - 1) { const s = j % 2 ? -1 : 1, p = u - s * w * .3, q = u + s * w * .3, Y = y + fh, rail = (z) => X.K.cyl(F.b(P), F.at(p, y, z), F.at(q, Y + .1, z), .022, .022, 4, dk, false); rail(d - .15); rail(d - .55); for (let i = 1; i < 11; i++) { const t = i / 11; X.K.cyl(F.b(P), F.at(p + (q - p) * t, y + (fh + .1) * t, d - .15), F.at(p + (q - p) * t, y + (fh + .1) * t, d - .55), .012, .012, 3, dk, false); } } }
     for (const e of [.18, .52]) X.K.cyl(F.b(P), F.at(a + e, y0 - 2.1, d + .05), F.at(a + e, y0 + .9, d + .05), .016, .016, 4, dk, false); for (let i = 0; i < 9; i++) X.K.cyl(F.b(P), F.at(a + .18, y0 - 2 + i * .32, d + .05), F.at(a + .52, y0 - 2 + i * .32, d + .05), .01, .01, 3, dk, false);
     for (const e of [b - .05]) X.K.cyl(F.b(P), F.at(e, y0, d - .02), F.at(e, y0 + rows * fh + .4, d - .02), .03, .03, 5, c, false); }
+  // Cloth stretched over a frame: from the wall (height yw, ow out) down to the front pipe (yf, of), and a loose valance v high below it. Between two ribs it sags a little, and its folds
+  // and seams catch the light differently: that is all the difference between canvas and a board. at(u, y, o) gives a place; cols: one colour, or two for stripes
+  function drape(B, at, a, b, yw, ow, yf, of, v, cols, dice = 1) {
+    const L = b - a, ribs = Math.max(1, Math.round(L / 1.25)), w = L / ribs, M = cols.length > 1 ? 3 : 4, n = ribs * M, rows = 3, dy = yf - yw, dn = of - ow, l = Math.hypot(dy, dn), deep = .034 * w;
+    const chance = i => { const s = Math.sin((i + 1) * 12.9898 + dice * 78.233) * 43758.5453; return s - Math.floor(s); }, p0 = at(a, yw, ow), p1 = at(a + 1, yw, ow), p2 = at(a, yw, ow + 1), T = p1.map((q, i) => q - p0[i]), N = p2.map((q, i) => q - p0[i]);
+    const point = (u, y, o, nu, ny, no, c) => { const m = Math.hypot(nu, ny, no); return B.v(...at(u, y, o), (T[0] * nu + N[0] * no) / m, ny / m, (T[2] * nu + N[2] * no) / m, 0, 0, c); }, quads = (g, h, k) => { for (let i = 0; i < k; i++) for (let j = 0; j < h; j++) { const q = g[j][i], r = g[j][i + 1], s = g[j + 1][i + 1], t = g[j + 1][i]; B.i.push(t, s, r, t, r, q); } };
+    const worn = (c, r, i, m) => { const grey = (c[0] + c[1] + c[2]) / 3, f = .10 + .16 * Math.sin(Math.PI * Math.min(1, r * .75 + .1)) + .06 * chance(Math.floor(i / M)); return c.map(q => Math.max(4, Math.min(255, (q + (grey * 1.12 + 14 - q) * f) * m))); }; // sun has taken colour out of the middle, dust lies in the fold at the wall
+    const stripe = i => cols[(cols.length > 1 ? i : 0) % cols.length], grid = [], hem = [], cells = cols.length > 1 ? n : 1;
+    for (let part = 0; part < cells; part++) { // stripes share no points, one colour does
+      const i0 = cells > 1 ? part : 0, i1 = cells > 1 ? part + 1 : n, c = stripe(part); grid.length = hem.length = 0;
+      for (let j = 0; j <= rows; j++) { const r = j / rows, row = []; for (let i = i0; i <= i1; i++) {
+        const t = (i % M) / M, own = deep * (.7 + .6 * chance(Math.min(ribs - 1, Math.floor(i / M)) + 40)), s = own * 4 * t * (1 - t) * Math.sin(Math.PI * Math.min(1, r * .9 + .05)), su = own * 4 * (1 - 2 * t) / w * Math.sin(Math.PI * r) * (t ? 1 : 0), sr = own * 4 * t * (1 - t) * Math.PI * Math.cos(Math.PI * r) / l;
+        const ny = dn / l, no = -dy / l; row.push(point(a + L * i / n, yw + dy * r - s * ny, ow + dn * r - s * no, su, ny + sr * dy / l, no + sr * dn / l, worn(c, r, i, j ? 1 - .10 * (t ? 0 : 1) : .74)));
+      } grid.push(row); }
+      quads(grid, rows, i1 - i0); if (!v) continue;
+      for (let j = 0; j < 2; j++) { const row = []; for (let i = i0; i <= i1; i++) { const f = 2.1 * i + 3 * chance(Math.floor(i / 3)), z = j * .016 * Math.sin(f); row.push(point(a + L * i / n, yf - v * j - .006 * j * (1 + Math.sin(f * .7)), of + .008 + z, -.16 * Math.cos(f) * (.4 + .6 * j), .04, 1, worn(c, .5, i, j ? .86 : .93))); } hem.push(row); }
+      quads(hem, 1, i1 - i0);
+    }
+  }
   // sloping cloth awning with a loose valance
-  function awning(F, a, b, y, drop, out, c, edge) { const B = F.b('two'), q = (p1, p2, p3, p4, col) => B.quad(F.at(...p1), F.at(...p2), F.at(...p3), F.at(...p4), col); q([a, y - drop, out], [b, y - drop, out], [b, y, .05], [a, y, .05], c); q([a, y - drop - .24, out], [b, y - drop - .24, out], [b, y - drop, out], [a, y - drop, out], sh(c, .82)); F.rect(P, a, b, y - drop - .24, y - drop - .2, out + .004, edge); for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); } }
-  Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, faces, uvOf, hexc, sh });
+  function awning(F, a, b, y, drop, out, c, edge) {
+    const B = F.b('two'), at = (...q) => F.at(...q); drape(B, at, a, b, y, .05, y - drop, out, .24, [c], Math.floor(F.x + a * 7)); F.rect(P, a, b, y - drop - .245, y - drop - .215, out + .03, edge);
+    for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); }
+  }
+  Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, drape, faces, uvOf, hexc, sh });
   Heroes.at = (x, z) => { F0 = [x, z]; }; // for pieces drawn outside a building's own turn: which square of the map they belong to
   // a roof over the whole outline means that the house is solid up to there and hides what stands behind it (main.js, what can be seen)
   Heroes.draw = (q, x) => { X = x; F0 = q.c; const lid = x.lidOf; x.lidOf = (m, b, y, c, up = 1) => { if (b === q.b && up > 0) q.hide = Math.max(q.hide || -9, y); lid(m, b, y, c, up); }; Heroes.list[q.id](q, x); };

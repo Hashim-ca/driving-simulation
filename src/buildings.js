@@ -146,6 +146,16 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     const k = Math.floor(d * 50) * 4096 + g; let L = flats.get(k); if (!L) flats.set(k, L = { r: [], bins: new Map() }); const at = L.r.length; L.r.push(d, a0, a1, y0, y1); for (let b = Math.floor(a0 / BIN), e = Math.floor(a1 / BIN); b <= e; b++) { const l = L.bins.get(b); l ? l.push(at) : L.bins.set(b, [at]); } many++; return d - base;
   };
   // dirt gathers under whatever sheds rain: the alpha of a wall's colour says how far down it is from the parapet, or from the window sill right above (255 = 25 m or more). light.js draws the runs
+  // ---------- glass of the hand-made buildings. light.js works out what one sees in it, and needs to know the window for that: the colours of the four corners tell. Red and green: where in the
+  // window (0 to 1), blue: what hangs behind it (3 bits), how light the bars are (2), a number that keeps the window's own dice from lying on an edge (3); alpha: lights across and up, 8 by 8, below 200
+  const HANG = { dark: 0, curtain: 1, shade: 2, slats: 3, drawn: 4, lit: 5, home: 6, store: 7 };
+  Buildings.use = 0; // what a room is for where nothing hangs in the window: HANG.dark (an office), home or store. Set for each building
+  // which pane of the picture in heroes.js was meant, by its place there: eight across, two rows, [0..3] % 4 = curtain, shade, slats, curtain. Of the shades often only the dark part or the cloth
+  const hangs = (uv, c) => {
+    const x = Math.floor((uv[0] + uv[2]) * 4), row = uv[3] > .797 ? 0 : 1, i = row * 8 + x, from = ((1 - uv[3]) * 1024 - row * 208) / 208, to = ((1 - uv[1]) * 1024 - row * 208) / 208;
+    if (i % 4 === 1) return from > .5 ? HANG.dark : to < .3 ? c[0] + c[1] + c[2] < 480 ? HANG.dark : HANG.drawn : HANG.shade;
+    return i % 5 === 2 ? HANG.lit : i % 4 === 2 ? HANG.slats : HANG.curtain;
+  };
   let TOP = 1e9; Buildings.sill = 0; const damp = (c, y, top) => [c[0], c[1], c[2], Math.max(0, Math.min(255, (top - y) * 10))];
   class Face {
     constructor(x1, z1, x2, z2) { this.L = Math.hypot(x2 - x1, z2 - z1) || .001; this.x = x2; this.z = z2; this.tx = (x1 - x2) / this.L; this.tz = (z1 - z2) / this.L; this.nx = -this.tz; this.nz = this.tx; this.mx = (x1 + x2) / 2; this.mz = (z1 + z2) / 2; }
@@ -154,7 +164,34 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     put(u, y, o) { return [this.x + this.tx * u + this.nx * o, y, this.z + this.tz * u + this.nz * o]; }
     ground(u, o = .6) { return City.h(this.x + this.tx * u + this.nx * o, this.z + this.tz * u + this.nz * o) + .15; }
     b(mat) { return buf(mat, this.mx, this.mz); }
-    rect(mat, u0, u1, y0, y1, o, c, uv, c2) { if (u1 - u0 < .004 || y1 - y0 < .004) return; if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) { c = [c[0], c[1], c[2], 120]; c2 = [c2[0], c2[1], c2[2], 120]; } /* dark below, sky-coloured above: how the hand-made buildings paint a pane. light.js makes a real one of it */ if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
+    rect(mat, u0, u1, y0, y1, o, c, uv, c2) {
+      if (u1 - u0 < .004 || y1 - y0 < .004) return;
+      if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) return this.glass(u0, u1, y0, y1, o, HANG.dark); // dark below, sky-coloured above: how the hand-made buildings paint a pane
+      if (mat === 'hero' && uv && uv[1] > .593) return this.glass(u0, u1, y0, y1, o, hangs(uv, c)); // or they take one of the panes of the picture in heroes.js
+      if (this.pane && mat === 'plain') this.bar(u0, u1, y0, y1, o, c);
+      if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
+    // One pane. Panes side by side in one plane, with no more than a post between them, are one window: the same room lies behind them
+    glass(u0, u1, y0, y1, o, hang) {
+      const q = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1), B = this.b('plain'), at = B.c.length;
+      B.quad(this.put(u0, y0, q), this.put(u1, y0, q), this.put(u1, y1, q), this.put(u0, y1, q), [0, 0, 0, 1], undefined, undefined, [this.nx, 0, this.nz]);
+      let w = this.pane; if (!hang) hang = Buildings.use; const one = { B, at, u0, u1, y0, y1, hang };
+      if (w && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
+      else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1 };
+      this.tell(w);
+    }
+    // A bar, a post or a rail in front of the glass that was laid last
+    bar(u0, u1, y0, y1, o, c) {
+      const w = this.pane, W = w.u1 - w.u0, H = w.y1 - w.y0; if (o - w.o > .13 || o <= w.o) return; const high = y1 - y0 > H * .45 && u1 - u0 < .16, wide = u1 - u0 > (w.all[0].u1 - w.all[0].u0) * .6 && y1 - y0 < .16; if (high === wide) return;
+      const m = high ? (u0 + u1) / 2 : (y0 + y1) / 2, a = high ? w.u0 : w.y0, L = high ? w.across : w.up; if (m < a + .11 || m > (high ? w.u1 : w.y1) - .11 || (high ? y0 > w.y1 || y1 < w.y0 : u0 > w.u1 || u1 < w.u0)) return;
+      if (!L.some(v => Math.abs(v - m) < .06)) L.push(m); w.tone = (c[0] + c[1] + c[2]) / 3; w.tone = w.tone < 55 ? 0 : w.tone < 115 ? 1 : w.tone < 185 ? 2 : 3; this.tell(w);
+    }
+    tell(w) {
+      const W = w.u1 - w.u0, H = w.y1 - w.y0, m = (w.u0 + w.u1) / 2, x = this.x + this.tx * m, z = this.z + this.tz * m, off = v => Math.abs(v - Math.floor(v) - .5);
+      const lights = (L, a, l) => { const n = L.length + 1, s = [...L].sort((p, q) => p - q); if (n > 8 || s.some((v, i) => Math.abs((v - a) / l * n - i - 1) > .16)) return 1; return n; }, code = 1 + 3 * ((lights(w.across, w.u0, W) - 1) * 8 + lights(w.up, w.y0, H) - 1);
+      let dice = 0, best = 9; for (let i = 0; i < 8; i++) { const e = Math.max(off((x * this.nz - z * this.nx) / 1.7 + i / 8), off((w.y0 + w.y1) / 2 / 1.3 + i / 8)); if (e < best) { best = e; dice = i; } }
+      const byte = v => Math.round(255 * Math.max(0, Math.min(1, v)) ** (1 / 2.2)); // the engine takes colours for sRGB
+      for (const { B, at, u0, u1, hang } of w.all) { const a = B.c.a, r0 = byte((u0 - w.u0) / W), r1 = byte((u1 - w.u0) / W); for (let i = 0; i < 4; i++) { const k = at + i * 4; a[k] = i === 1 || i === 2 ? r1 : r0; a[k + 1] = i > 1 ? 255 : 0; a[k + 2] = hang * 32 + w.tone * 8 + dice; a[k + 3] = code; } }
+    }
     // The dark in a joint: where one surface meets another, less of the sky gets in. The baked light knows nothing finer than 2 m, so the corner that lies deeper gets it here, in the colour
     // of its two points: k0 at the wall, nothing k1 metres out. Not on what shines by itself (rooms behind shop glass) and not on glass
     joint(mat, k, inner, d) { if (/^text/.test(mat) || mat === 'shop' || d < .015) return; const B = this.b(mat), a = B.c.a, n = B.p.length / 3 - 4; for (const i of inner) for (let q = (n + i) * 4, e = q + 3; q < e; q++) a[q] *= k; }
@@ -856,7 +893,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     }
     // Microcosmic, the kinetic sculpture on the 4th and Brannan platform: 40 ft pole, moving part about 14 x 17 ft. SOURCED size, simplified form
     { const x = -279, z = -99, y = h(x, z) + .86, B = buf('plain', x, z), s = H('#c4c9cc'); cyl(B, [x, y, z], [x, y + 11.2, z], .16, .08, 8, s, false); for (let i = 0; i < 9; i++) { const a = i * .7, r = 1.2 + (i % 3) * .5, yy = y + 10.4 + Math.sin(i * 1.9) * 1.6; cyl(B, [x, y + 11, z], [x + Math.cos(a) * r, yy, z + Math.sin(a) * r], .03, .03, 4, s, false); for (let k = 0; k < 10; k++) { const p = v => [x + Math.cos(a) * r + Math.cos(v) * .5 * Math.cos(a), yy + Math.sin(v) * .5, z + Math.sin(a) * r + Math.cos(v) * .5 * Math.sin(a)]; cyl(B, p(k * .628), p(k * .628 + .628), .035, .035, 4, s, false); } } }
-    yield; ballpark(d); yield; caltrain(d); yield; piers(); for (const q of Buildings.list) { if (q.drop) continue; if (q.special) yield; if (q.special === 'clock') clockTower(q); if (q.special === 'fuel') fuel(q); if (q.special === 'quincy') quincy(q); if (q.special === 'hero') { TOP = q.b[3] / 100; Heroes.draw(q, { Face, buf, K, rowUv, lidOf, lid, ring, plainWall, fixtures, tint, PROFILE }); TOP = 1e9; } if (q.special === 'tent') { const p = (q.rec.roof || [])[0]; if (p) { const P = clean(p.p), g = City.h(...q.c); roofForm('barrel', P, g + .1, [236, 239, 242], +p.top); } } if (q.special === 'open') { const r = q.rec, p = (r.roof || [])[0], P = p && p.p ? clean(p.p) : clean(q.b[8].map(v => [v[0] / 100, v[1] / 100])); openRoof(P, City.h(...q.c) + .15, p ? +p.top : 3.8, /platform/i.test(r.id) && p.kind !== 'barrel' ? 'platform' : p ? p.kind : 'flat', p && hexOk(p.c) ? hexc(p.c) : [176, 208, 204]); } }
+    yield; ballpark(d); yield; caltrain(d); yield; piers(); for (const q of Buildings.list) { if (q.drop) continue; if (q.special) yield; { const u = (facts[q.id] || {}).use; Buildings.use = /[MSH]/.test(u) ? HANG.home : u === 'I' ? HANG.store : HANG.dark; } if (q.special === 'clock') clockTower(q); if (q.special === 'fuel') fuel(q); if (q.special === 'quincy') quincy(q); if (q.special === 'hero') { TOP = q.b[3] / 100; Heroes.draw(q, { Face, buf, K, rowUv, lidOf, lid, ring, plainWall, fixtures, tint, PROFILE }); TOP = 1e9; } if (q.special === 'tent') { const p = (q.rec.roof || [])[0]; if (p) { const P = clean(p.p), g = City.h(...q.c); roofForm('barrel', P, g + .1, [236, 239, 242], +p.top); } } if (q.special === 'open') { const r = q.rec, p = (r.roof || [])[0], P = p && p.p ? clean(p.p) : clean(q.b[8].map(v => [v[0] / 100, v[1] / 100])); openRoof(P, City.h(...q.c) + .15, p ? +p.top : 3.8, /platform/i.test(r.id) && p.kind !== 'barrel' ? 'platform' : p ? p.kind : 'flat', p && hexOk(p.c) ? hexc(p.c) : [176, 208, 204]); } }
     tally('landmarks'); Buildings.bents = freeway(d); tally('freeway');
   };
 }
