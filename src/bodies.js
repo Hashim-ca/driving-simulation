@@ -71,7 +71,7 @@ const smithing = Dented => {
     for (let i = 1; i < 10; i++) { if (skin[0][i] > 8) skin[0][i] = skin[0][i - 1]; if (skin[1][i] < -8) skin[1][i] = skin[1][i - 1]; } const at = k => x => skin[k][min(9, floor(x * 10))];
     if (!K.box) { const g = insides(S, under, at(0), at(1)); sources.push(g); for (let i = 0; i < g.ix.length; i += 3) { owner.push(INNER); kinds.push(MATTE); } }
     let k = 0; const plan = {
-      seats: { x: S.w * .60, z0: S.fa - .16, z1: S.ra + .21 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, sits: { [P.plateF]: P.bumperF, ...(K.plates[1] < S.high + .1 ? { [P.plateR]: P.bumperR } : {}) }, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
+      seats: { x: S.w * .60, z0: S.fa - S.r * .55, z1: S.ra + S.r * .60 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, sits: { [P.plateF]: P.bumperF, ...(K.plates[1] < S.high + .1 ? { [P.plateR]: P.bumperR } : {}) }, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
       hinge(w, lean) {
         const s = lean > 0 ? -1 : 1, L = w & 1 ? 1 : -1; switch (w) { // s: the side that holds
           case P.bonnet: return { at: [0, under(h1), h1], axis: [1, 0, 0] }; case P.lid: return { at: [0, lid[1], lid[0]], axis: [-1, 0, 0] };
@@ -137,7 +137,7 @@ const Bodies = (() => {
   }
   function teach(type) { // the bench gets to know a type
     const src = SRC[type], parts = src.parts.map(({ mesh, name }) => ({ name, ...fetch(mesh) })), S = Damage.shape(type); known.set(type, 1); if (known.size > KEEP) { const old = known.keys().next().value; known.delete(old); bench({ forget: old }); }
-    bench({ type, parts, K: { S: { ...S, at: null }, wheel: src.wheel, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
+    bench({ type, parts, K: { S: { ...S, at: null, fa: src.wheel[0], ra: src.wheel[1], r: src.wheel[2] }, wheel: src.wheel, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
   }
 
   const colour = (L, k) => { const r = [L[k * 3], L[k * 3 + 1], L[k * 3 + 2]]; return r[0] + r[1] + r[2] > 0 ? r.map(v => Math.round(sqrt(min(1, v)) * 255)) : null; }; // the shader squares it again
@@ -158,7 +158,8 @@ const Bodies = (() => {
     drop() { this.D = null; this.ready = this.busy = false; this.turn = 0; }
     news() { // what has changed since the last time
       const D = this.D, jobs = [], E = D.dents, S = D.scrapes; let other = false;
-      for (let j = max(0, D.nd - 32); j < D.nd; j++) { const k = j % 32, a = k * 8; if (this.dents[k] > E[a + 7] + 1e-6) this.dents[k] = 0; const d = E[a + 7] - this.dents[k]; if (d < .002) continue; this.dents[k] = E[a + 7]; jobs.push({ dent: { x: E[a], y: E[a + 1], z: E[a + 2], nx: E[a + 3], nz: E[a + 5], radius: E[a + 6], depth: d, kind: D.kind[k] } }); }
+      const W = SRC[D.type].wheel, l = D.shape.l, most = nz => abs(nz) < .7 ? 9 : nz > 0 ? l + W[0] - W[2] + .07 : l - W[1] - W[2] + .07; // the nose gives way as far as the wheels, not over them
+      for (let j = max(0, D.nd - 32); j < D.nd; j++) { const k = j % 32, a = k * 8; if (this.dents[k] > E[a + 7] + 1e-6) this.dents[k] = 0; const deep = min(E[a + 7], most(E[a + 5])), d = deep - this.dents[k]; if (d < .002) continue; this.dents[k] = deep; jobs.push({ dent: { x: E[a], y: E[a + 1], z: E[a + 2], nx: E[a + 3], nz: E[a + 5], radius: E[a + 6], depth: d, kind: D.kind[k] } }); }
       for (let j = max(0, D.ns - 32); j < D.ns; j++) { const k = j % 32, a = k * 8; let d = 0; for (let q = 0; q < 8; q++) d = max(d, abs(S[a + q] - this.ends[a + q]) * (q > 5 ? 2 : 1)); if (d < .08) continue; for (let q = 0; q < 8; q++) this.ends[a + q] = S[a + q]; const c = colour(D.tint, k); jobs.push({ scrape: mark(D, S, a), tint: c || [150, 145, 136], stick: c ? .55 : .35 }); }
       for (let i = 0; i < 20; i++) if (D.part[i] !== this.part[i] || D.part[i] && abs(D.open[i] - this.open[i]) > .04) { this.part[i] = D.part[i]; this.open[i] = D.open[i]; other = true; } for (let i = 1; i < 4; i++) if (D.glass[i] >= 1 && this.glass[i] < 1) { this.glass[i] = 1; other = true; }
       return jobs.length || other || this.fresh ? jobs : null;
