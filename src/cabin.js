@@ -105,7 +105,7 @@ const Cabin = {}; window.Cabin = Cabin;
       if (abs(vP.x) > 0.80 && aCol.a * 255.0 > ${MIRROR - .5} && aCol.a * 255.0 < ${MIRROR + .5}) { // the glass of a door mirror hangs with its broken housing (wreck.js); past 8: it is gone
         float s = sign(vP.x), t = s < 0.0 ? cb_hang.x : cb_hang.y; if (t > 8.0) vP = vec3(0.0); else if (t > 0.0) { vec2 h = vec2(s * 0.785, 0.868), d = vP.xy - h; float c = cos(t), k = -s * sin(t); vP.xy = h + vec2(c * d.x - k * d.y, k * d.x + c * d.y); vN.xy = vec2(c * vN.x - k * vN.y, k * vN.x + c * vN.y); }
       }`}
-      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); vWorn = cb_worn * smoothstep(0.105, 0.165, abs(aPosition.x * cb_q.w + cb_q.x)); gl_Position = matrix_viewProjection * W; }`;
+      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); vWorn = cb_worn * smoothstep(0.105, 0.165, abs(aPosition.x * cb_q.w + cb_q.x)); gl_Position = matrix_viewProjection * W; gl_Position.z = 0.5 * (gl_Position.z - gl_Position.w); }`; // the cabin has the near half of the depth to itself: grass, kerbs and posts that a parked car stands in never come up through its floor
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
     float cbWindow(vec3 p, vec3 r, float s) {

@@ -28,7 +28,7 @@ def shoe():
     S = np.array([0, .003, .010, .022, .040, .060, .080, .100, .112, .126, .142, .160, .180, .200, .220, .240, .258, .272, .284, .292, .295]); X = np.linspace(0, .295, 60)
     out = lambda s: np.interp(s, (0, .003, .012, .05, .10, .16, .20, .24, .27, .287, .295), (0, .012, .024, .034, .036, .0455, .049, .0445, .031, .017, 0)); inn = lambda s: -np.interp(s, (0, .003, .012, .05, .10, .15, .20, .24, .27, .287, .295), (0, .012, .024, .032, .029, .036, .0455, .0450, .034, .020, 0)) - .0
     top = lambda s: np.interp(s, (0, .004, .02, .05, .08, .098, .110, .13, .16, .20, .24, .265, .285, .295), (.040, .072, .082, .077, .079, .092, .098, .086, .070, .0565, .050, .044, .035, .026)); B = .024; a = np.linspace(0, math.pi, 19); R, C = [], []
-    WHITE, GREY, DARK, TONG = np.array([.60, .59, .56]), np.array([.30, .31, .32]), np.array([.018, .019, .022]), np.array([.46, .46, .44])
+    WHITE, GREY, DARK, TONG = np.array([.205, .200, .190]), np.array([.110, .112, .116]), np.array([.018, .019, .022]), np.array([.150, .148, .142])  # grey suede, worn: white leather burnt out in the sun that falls between the knees
     for s in S:
         o, i, hh = out(s), inn(s), top(s); mid = (o + i) / 2; w = (o - i) / 2; e = np.interp(s, (0, .09, .13, .22, .295), (.40, .45, .70, .80, .9)); ca, sa = np.cos(a), np.sin(a); t = mid + np.sign(ca) * np.abs(ca) ** e * w * np.interp(sa, (0, 1), (1, .96)); h = B + (hh - B) * sa ** .85; R.append(np.stack([t, h, np.full(19, -s)], 1)); u = np.abs(t - mid) / max(w, 1e-4)
         c = np.tile(WHITE, (19, 1)); c[(s < .10) & (u < .70) & (h > hh - .012)] = DARK if .012 < s < .10 else WHITE; tg = (.10 <= s <= .185) & (u < .42); c[tg] = TONG
@@ -41,7 +41,7 @@ def shoe():
     for k, s in enumerate(np.linspace(.116, .176, 5)):          # laces: flat bands over the tongue
         w = .0195 - .0008 * k; m = (out(s) + inn(s)) / 2; sl = -math.atan2(top(s + .01) - top(s - .01), .02); rows = []
         for z, h in ((-.0034, -.001), (-.0030, .0022), (0, .0031), (.0030, .0022), (.0034, -.001)): x = np.linspace(-1, 1, 7); sk = .004 * x * (1 if k % 2 else -1); hh = top(s + z + sk) - .0105 * np.abs(x) ** 2.2 + h; rows.append(np.stack([m + x * w, hh, -(s + z + sk)], 1))
-        L.append((np.stack(rows), 'web', np.array([.62, .61, .58]), .8))
+        L.append((np.stack(rows), 'web', np.array([.36, .355, .34]), .8))
     a = np.linspace(0, 2 * math.pi, 15); L.append((np.stack([np.stack([.0025 + r * np.cos(a) * .82, np.full(15, h), -(.056 + x) + r * np.sin(a)], 1) for h, r, x in ((.066, .033, 0), (.080, .034, .002), (.105, .034, .004), (.135, .036, .006), (.17, .038, .008))]), 'knit', np.array([.028, .030, .034]), .5))          # the sock
     return L
 def trousers(side, F):
