@@ -412,7 +412,7 @@ MARKS();
 
   // ---------- on the pavement. (x, z): the middle; (dx, dz): the way the picture's lower edge points; w, l: size across and along that way.
   // False where any part of it would leave the pavement, climb a ramp or go into a house. touch: its lower edge may touch a wall
-  const ramp = (x, z, r) => (Street.ramps || []).some(q => hypot(q.x - x, q.z - z) < r), level = (x, z) => City.surf(x, z) === 1 && City.kerbed(x, z) && !Street.inBld(x, z);
+  const ramp = (x, z, r) => { for (const q of Street.ramps || []) { const a = q.x - x, b = q.z - z; if (a < r && a > -r && a * a + b * b < r * r) return true; } return false; }, level = (x, z) => City.surf(x, z) === 1 && City.kerbed(x, z) && !Street.inBld(x, z);
   const lay = (x, z, dx, dz, w, l, name, c, k, { crisp = false, flip = false, touch = false, yard = false } = {}) => { // yard: on asphalt off the street
     if (ramp(x, z, 1.3 + hypot(w, l) / 2)) return false;
     const nu = max(1, ceil(w / 1.5)), nv = max(1, ceil(l / 1.5)), n = nu + 1, P = [], [u0, v0, u1, v1] = Lived.uv(name, flip), U = t => u0 + (u1 - u0) * t, V = t => v0 + (v1 - v0) * t;
