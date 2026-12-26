@@ -300,7 +300,7 @@ if (window.Detail) {
     mattress: { w: 1.55, d: .62, box: [[1.02, .14, .08, .265], [1.02, 1.56, .06, -.02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, seat: { w: .55, d: .75, o: .30, size: [.9, .9] }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
     ewaste: { w: 1.25, d: .72 }, lampset: { w: 1.0, d: .75 }, shelf: { w: .95, d: .45, box: [[.60, .03, .01, .012], [.60, 1.10, .01, .012]], c: [150, 128, 98] }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
   };
-  const CART = [[38, 74, 122], [48, 92, 60], [50, 52, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], COOK = [12], LOADERS = [8, 14, 11, 10, 4], CRATES = [[62, 82, 114], [128, 60, 50], [62, 63, 66], [150, 126, 66]];
+  const CART = [[38, 74, 122], [48, 92, 60], [50, 52, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[98, 90, 90], [90, 98, 86], [122, 102, 80], [84, 90, 102], [106, 68, 60]], COOK = [12], LOADERS = [8, 14, 11, 10, 4], CRATES = [[62, 82, 114], [128, 60, 50], [62, 63, 66], [150, 126, 66]];
   // what happened here. The first thing is always there, of the others two or three, by chance and in any order; MOST: no more groups of a kind than this
   const GROUP = {
     kitchen: ['cart', 'cartFull', 'oiltank', 'crates', 'mopbucket', 'cart'], bakery: ['cart', 'crates', 'cardboard', 'sacksFew', 'mopbucket'],
@@ -341,7 +341,7 @@ if (window.Detail) {
     const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: [cast[spots.length % cast.length], cast[(spots.length + 1) % cast.length]] }; }; // two of those who fit, others at the next place: sim.js takes the first of them it finds, so a longer list would mean the same face everywhere
     // a tarpaulin over a stack: flat on top, its skirt flaps
     let tarps = 0; const tarp = (P, a) => {
-      const c = tarps % 4 < 2 ? [38, 84, 148] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .72, W = 1.36, D = 1.14; add('tarp');
+      const c = tarps % 4 < 2 ? [42, 82, 134] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .765, W = 1.36, D = 1.14; add('tarp');
       Clutter.sheet(kit, x, z, 16, 6, (u, v) => { // round the stack: v from the middle of the top (0) over the edge (.5) down to the hem (1)
         const g = u * 4, side = min(3, floor(g)), t = (g - side) * 2 - 1, k = min(1, v * 2), [i, o] = [[t, -1], [1, t], [-t, 1], [-1, -t]][side], drop = max(0, v - .5) * 2, puff = 1 + .10 * drop * (1 + sin(u * 38) * .8), p = P(a + i * W / 2 * k * puff, .58 + o * D / 2 * k * puff);
         return [p[0], y + top + .02 - drop * (.42 + .10 * sin(u * 23)) - .03 * sin(v * 6), p[1]];
