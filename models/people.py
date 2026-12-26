@@ -62,7 +62,10 @@ def unlab(L):
 def skintone(h):
     """the colour of real skin (linear) at the lightness of h. Measured faces lie at Lab hue 45 to 57 degrees with chroma 14 (very dark) to 22; painted ones are always too yellow and
     too strong, and the camera's curve adds a fifth in the shade"""
-    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[13.,16.5,19.5,20.,17.5]));return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))
+    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[13.,16.5,19.5,20.,17.5]));L=min(L,56+(L-56)*.55);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
+def dull(h,k=.66):
+    """the colour of cloth that has been washed and worn: less pure than the word for it, never white as paper"""
+    c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.22*smooth(.35,.85,y))
 def smooth(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def gauss(x,m,s):return np.exp(-((x-m)/s)**2)
 def shape(c):
@@ -95,7 +98,7 @@ def stand(c,V):
         def par(b):p=SK['bones'][b]['parent'];return R[p] if p else ax
         tw={};add={}
         for s,sg in(('L',1),('R',-1)):
-            d0=H0[f'lowerarm01.{s}']-H0[f'upperarm01.{s}'];d1=unit(d0);t1=unit((sg*c.get('armout',.125),-1,-.03));u=unit(d1*(1-k)+t1*k);A=between(d1,u)
+            d0=H0[f'lowerarm01.{s}']-H0[f'upperarm01.{s}'];d1=unit(d0);t1=unit((sg*c.get('armout',.095),-1,-.03));u=unit(d1*(1-k)+t1*k);A=between(d1,u)
             e0=H0[f'wrist.{s}']-H0[f'lowerarm01.{s}'];e1=unit(A@e0);t2=unit((sg*.05,-1,.24));v=unit(e1*(1-k)+t2*k);B=between(e1,v)@A
             f=unit(H0[f'finger3-1.{s}']-H0[f'wrist.{s}']);th=H0[f'finger2-1.{s}']-H0[f'finger5-1.{s}'];n=unit(np.cross(f,th))*sg;f1=B@f;n1=B@n
             want=unit((-sg*.92,0,-.38));n2=unit(n1-v*(n1@v));w2=unit(want-v*(want@v));ang=math.degrees(math.atan2(np.cross(n2,w2)@v,n2@w2))*k

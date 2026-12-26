@@ -224,10 +224,33 @@
   // ---------- people
   let speeds = [];
   // A person's material. The vertex alpha says what a point is: jacket (.66) and trousers (.33), which take the other colours that the material carries in its name; skin (.92), eyes (.96)
-  const DYE = `\n  float dye = vVertexColor.a; if (dye < 0.83) { dAlbedo *= dye > 0.5 ? ppl_a : ppl_b; vec2 w = vUv0 * vec2(3072.0, 2688.0); vec2 e = fwidth(w); dAlbedo *= 1.0 + 0.10 * (1.0 - smoothstep(0.7, 2.0, max(e.x, e.y))) * sin(w.x) * sin(w.y); } else if (dye < 0.94) ppSkin = 1.0; else if (dye < 0.98) ppEye = 1.0;\n}`, // and a weave that fades out before it could shimmer
-    SHINE = 'void getGlossiness() { dGlossiness = ppEye > 0.5 ? 0.90 : ppSkin > 0.5 ? 0.47 : 0.10; }', WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.75 : 0.5; }',
+  // The picture of a person is also its relief: folds, seams, stubble and lids are darker where they lie deep. Two more looks at it, one pixel to the right and one down (at least most of a texel), give the slope
+  const DYE = `
+  float dye = vVertexColor.a;
+  if (dye < 0.83) {
+    dAlbedo *= dye > 0.5 ? ppl_a : ppl_b;
+    vec2 w = vUv0 * vec2(3072.0, 2688.0), e = fwidth(w);
+    dAlbedo *= 1.0 + 0.12 * (1.0 - smoothstep(0.7, 2.0, max(e.x, e.y))) * sin(w.x) * sin(w.y); // a weave that fades out before it could shimmer
+  } else if (dye < 0.94) ppSkin = 1.0; else if (dye < 0.98) ppEye = 1.0;
+  #ifdef STD_DIFFUSE_TEXTURE
+  {
+    vec2 px = dFdx(vUv0), py = dFdy(vUv0), size = vec2(640.0, 560.0);
+    float lx = length(px * size), ly = length(py * size), kx = max(1.0, 0.9 / (lx + 1e-4)), ky = max(1.0, 0.9 / (ly + 1e-4));
+    const vec3 Y = vec3(0.3, 0.59, 0.11);
+    float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
+    hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
+    ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 : 0.016) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
+  }
+  #endif
+}`,
+    RELIEF = `void getNormal() {
+      vec3 n = dVertexNormalW, a = dFdx(vPositionW), b = dFdy(vPositionW), r = cross(b, n), q = cross(n, a);
+      float d = dot(a, r); vec3 g = (r * ppSlope.x + q * ppSlope.y) * sign(d) / max(abs(d), 1e-9); g *= min(1.0, 0.85 / (length(g) + 1e-4));
+      dNormalW = normalize(n - g);
+    }`,
+    SHINE = 'void getGlossiness() { dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.30 * sqrt(dAlbedo.g) + 0.05 * sin(vUv0.x * 1900.0) * sin(vUv0.y * 1700.0) : 0.10; }', WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.62 : 0.4; }',
     // sunlight goes into skin and comes out again a little farther on, red: a narrow warm seam where the sun just stops reaching. Cloth has a nap that catches light along its edge
-    FLESH = `{ float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0); if (ppSkin > 0.5) { float d = (dot(litArgs_worldNormal, sky_L) - 0.02) * 5.0; dDiffuseLight += lt_sun * skySunAt(ltC, vPositionW.y) * exp(-d * d) * vec3(0.050, 0.014, 0.008); } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.45 * nv * nv * nv; }\n`,
+    FLESH = `{ float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0); if (ppSkin > 0.5) { float d = (dot(dVertexNormalW, sky_L) - 0.02) * 5.0; dDiffuseLight += lt_sun * skySunAt(ltC, vPositionW.y) * exp(-d * d) * vec3(0.050, 0.014, 0.008); } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv; }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
     LOCKS = `{ vec3 a = dFdx(vPositionW), b = dFdy(vPositionW); vec2 c = dFdx(ppUV), d = dFdy(ppUV); vec3 T = b * c.x - a * d.x; float l = dot(T, T); T = l > 1e-20 ? T * inversesqrt(l) : vec3(0.0, 1.0, 0.0); T *= T.y < 0.0 ? -1.0 : 1.0; vec3 n = litArgs_worldNormal; T = normalize(T - n * dot(T, n));
       float g = ppGrey - 0.42; vec3 h = normalize(sky_L + dViewDirW), u = normalize(vec3(0.0, 1.0, 0.0) + dViewDirW); float p = dot(normalize(T + n * (0.10 + 0.55 * g)), h), q = dot(normalize(T + n * (0.55 * g - 0.12)), h), r = dot(normalize(T + n * (0.05 + 0.50 * g)), u); p = max(0.0, 1.0 - p * p); q = max(0.0, 1.0 - q * q); r = max(0.0, 1.0 - r * r);
@@ -238,7 +261,7 @@
       if (/^hair/.test(m.name)) { // the picture's alpha is made as steep as one pixel, so the edge of a lock is a line and no pattern of dots
         c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppUV = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), '\n#ifdef STD_DIFFUSE_TEXTURE\n  ppGrey = albedoTexture.g; ppUV = {STD_DIFFUSE_TEXTURE_UV};\n#endif\n')); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
       if (!/^person/.test(m.name)) continue; pram = /#pram/.test(m.name); for (const l of m.name.split('|').slice(1)) looks.push(l.split(';').map(c => c.split(',').map(Number)));
-      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0;\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.update(); }
+      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.update(); }
     return { looks, pram };
   }
   // needs only the models and how many people there are, so it may run long before Sim knows them. Who pushes a pram is told to Sim afterwards: prams()
@@ -257,11 +280,15 @@
   const LOD1 = 14, LOD2 = 18, GONE1 = 70, GONE2 = 81; // simple model from here on, dissolved by there. Sim puts new people beyond GONE2 or out of sight
   function pose(o, q, dt, cut) { // whoever is out of the picture or behind a building, and throws no shadow into it, need not be moved or animated
     if (q.on) { if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) > 3) o.a = cut ? 1 : 0; o.x = q.x; o.z = q.z; } o.a = q.on ? cut ? 1 : Math.min(1, o.a + dt * 3) : Math.max(0, o.a - dt * 3); if (!o.a && q.leave) q.held = q.leave = false; // comes and goes in a third of a second
-    const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) return; // what they have with them shows with them
+    const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) { o.ran = false; return; } // what they have with them shows with them
     o.spin += ((dt > 0 ? Math.abs(Math.atan2(Math.sin(q.yaw - o.yaw), Math.cos(q.yaw - o.yaw))) / dt : 0) - o.spin) * Math.min(1, dt * 7); o.yaw = q.yaw; const busy = o.rig && Folk.busy(q, o.rig), round = q.st !== 'walk' && !q.act && !q.clip && o.spin > (o.round ? .25 : .6), /* nobody turns on the spot like a chessman: little steps */ walk = q.st === 'walk' || q.dodge > 0 || round, want = q.act && !q.pram ? q.phone && o.anims.phone ? 'phone' : 'idle' : q.clip && o.anims[q.clip] ? q.clip : walk ? (q.phone && o.anims.walkphone ? 'walkphone' : 'walk') : q.talk && q.mode === 'loop' && o.anims.talk ? 'talk' : q.phone && o.anims.phone ? 'phone' : q.mode === 'kerb' && o.anims.wait ? 'wait' : 'idle', a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, .25); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
-    const every = busy ? 1 : d * zoom > 46 ? 3 : d * zoom > 22 ? 2 : 1; const go = round ? .35 : q.k, near = o.rig && walk && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1; o.round = round; o.amp += (amp - o.amp) * Math.min(1, dt * 6); a.speed = (walk ? (q.dodge > 0 ? 2.2 : go / o.amp) : 1) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // a figure this small gets a new pose every second or third frame
+    const every = busy ? 1 : d * zoom > 46 ? 3 : d * zoom > 22 ? 2 : 1; const go = round ? .35 : q.k, near = o.rig && walk && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1; o.round = round; o.amp += (amp - o.amp) * Math.min(1, dt * 6); a.speed = (walk ? (q.dodge > 0 ? 2.2 : go / o.amp) : .72 + .06 * (o.i * 7 % 11)) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // a figure this small gets a new pose every second or third frame
     const far = d * zoom > (o.far ? LOD1 : LOD2); if (o.far === undefined || cut) o.ft = +far; o.far = far; o.ft = far ? Math.min(1, o.ft + dt * 4) : Math.max(0, o.ft - dt * 4); const t = o.ft, v = o.a * (1 - Fade.band(d, GONE1, GONE2)), hi = t < 1, lo = t > 0, kh = t > 0 ? -t : v < 1 ? v || .001 : 0, kl = t < 1 ? t : v < 1 ? v || .001 : 0; if (hi !== o.lh) { o.lh = hi; for (const r of o.hi) r.enabled = hi; } const cs = d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9), on = lo || cs, ks = lo ? kl : 0; o.show = lo; if (on !== o.ll) { o.ll = on; for (const r of o.lo) r.enabled = on; } if (hi && kh !== o.kh) Fade.set(o.mh, o.kh = kh); if (on && ks !== o.kl) Fade.set(o.ml, o.kl = ks);
     if (cs !== o.cs) { o.cs = cs; for (const r of o.lo) r.castShadows = cs; } // as far as the shadow map reaches, and into the picture
+    if (o.ran && o.rig && !q.clip) { // the clip has written the bones since the last picture
+      Folk.self(o.rig, o.i % PEOPLE, o.i, o.t = (o.t || o.i * 7.3) + dt * every, walk, q.pram || q.phone);
+    }
+    o.ran = a.playing;
     if (near && o.amp < .97) Folk.stride(o.rig, o.amp, !q.pram && !q.phone);
     e.setPosition(o.x, busy ? Folk.pose(o.rig, q, dt, y, City.ground) : y, o.z); e.setEulerAngles(0, q.yaw * R2D + 180, 0);
   }
