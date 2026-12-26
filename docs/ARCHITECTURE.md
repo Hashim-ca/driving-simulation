@@ -82,6 +82,12 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 
 Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
 
+## What a picture costs
+
+`python3 tests/work.py dist out.json`, then `python3 tests/work.py --table out.json group` counts the work of one picture, draw by draw, without a clock: corners times arithmetic, pixels times arithmetic and texture reads. Give two builds with a comma between them to compare. It counts from the texts the game really sends; `MARKS` in it names the parts of a shader that only some pixels go through.
+
+Rules that came out of it: on a phone pixels cost some thirty times what corners do. Solid things count once, where they are seen; whatever has holes, coverage or lets light through counts as often as it is painted, and that is above all leaves. So the leaf shader takes haze and the light of the open place from the corners of each card (`CORNERS` in `plants.js`). A part of a shader that most pixels do not need stands in an `if`. And nothing is sent that a house hides: `Seen.hidden` for things, `Seen.shades` for their shadows.
+
 ## Poking at it
 
 Open `http://localhost:8080/test.html?test`. `SOMA` in the browser console has the car, the simulation and `SOMA.tp(x, z, heading)` to jump anywhere. `?test` also stops the game from lowering its picture quality on slow machines. `SOMA` is there on the normal page too.
