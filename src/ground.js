@@ -916,7 +916,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         if (k < 0.5) { // lawn: lush and pale in soft clouds, coarse dark tussocks, straw where it is trodden, earth where it is trodden through, a few daisies
           float lush = smoothstep(0.34, 0.66, a.g * 0.5 + b.r * 0.35 + f.g * 0.15), wornE = b.g * 0.55 + a.b * 0.30 + f.b * 0.15, dry = smoothstep(0.53, 0.66, wornE), bare = smoothstep(0.66, 0.74, wornE + (g.b - 0.5) * 0.10);
           c = c * mix(vec3(0.72, 0.68, 0.40), vec3(0.45, 0.60, 0.20), lush); c *= mix(vec3(1.0), vec3(0.66, 0.78, 0.86), smoothstep(0.56, 0.72, f.r)); c = mix(c, vec3(0.170, 0.135, 0.066), dry * (0.35 + 0.45 * g.r)); c = mix(c, vec3(0.105, 0.080, 0.052), bare * 0.85);
-          m = 0.62 + 0.34 * g.b + 0.24 * g.a + 0.20 * f.a; vec2 q = p * 11.0, h = gHash(floor(q)); float px = max(fwidth(q.x), fwidth(q.y)), dot_ = 1.0 - smoothstep(0.10, 0.16 + px, length(fract(q) - 0.3 - 0.4 * h.yx)); c = mix(c, vec3(0.62, 0.62, 0.55), dot_ * step(0.90, h.x) * smoothstep(0.55, 0.68, b.a * 0.6 + a.r * 0.4) * (1.0 - dry) * min(1.0, 0.5 / max(px, 0.5)));
+          m = 0.70 + 0.36 * g.b + 0.24 * g.a + 0.20 * f.a; vec2 q = p * 11.0, h = gHash(floor(q)); float px = max(fwidth(q.x), fwidth(q.y)), dot_ = 1.0 - smoothstep(0.06 + 0.05 * h.y, 0.14 + px, length(fract(q) - 0.3 - 0.4 * h.yx)); c = mix(c, vec3(0.62, 0.62, 0.55), dot_ * step(0.93, h.x) * smoothstep(0.55, 0.68, b.a * 0.6 + a.r * 0.4) * (1.0 - dry) * min(1.0, 0.5 / max(px, 0.5)));
         } else { s = mix(vec3(1.0), vec3(s.g), 0.8); m *= 0.70 + 0.6 * f.b; }
         c *= s;
       } else {
