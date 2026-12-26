@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""film.py BUILD OUT [spots.json] [--only=0,2] [--old=OUT_OF_ANOTHER_BUILD] [--ratio=2] [--fast]: back-to-back pictures of a slow drive, and what is wrong between them.
+"""film.py BUILD OUT [spots.json] [--only=0,2] [--old=OUT_OF_ANOTHER_BUILD] [--ratio=2] [--fast] [--all]: back-to-back pictures of a slow drive, and what is wrong between them.
 
-Without spots.json: four streets, two places each, 16 pictures a place, 4 cm and 1/60 s apart, from behind the car and from the seat, upright and across.
+Without spots.json: four streets, one place each (--all: two), 16 pictures a place, 4 cm and 1/60 s apart, from behind the car and from the seat, upright and across.
 With spots.json (the list of spots.py: [name, x, y, z, target x, y, z, field of view]): your own places, the camera creeps forward by 4 cm a picture and the world runs.
 --fast: 20 cm a picture (27 mph) and twice as many: for things that change over a distance.
 
@@ -155,7 +155,7 @@ if SPOTS:
     clips = [(spot[0], ('CREEPING', spot[1:8]), (585, 380)) for spot in SPOTS]
 else:
     for name, x, z, view, size in STREETS:
-        clips += [(f'{name}{i}', ('FILM', [x, z, i * (20 if FAST else 45), view]), size) for i in range(2)]
+        clips += [(f'{name}{i}', ('FILM', [x, z, i * (20 if FAST else 45), view]), size) for i in ((0, 1) if 'all' in flags or flags.get('only') else (1,))]
 if flags.get('only'):
     clips = [c for i, c in enumerate(clips) if str(i) in flags['only'].split(',') or c[0] in flags['only'].split(',')]
 old = json.load(open(flags['old'] + '/film.json')) if flags.get('old') else {}
