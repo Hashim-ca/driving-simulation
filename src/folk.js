@@ -88,6 +88,28 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     n[0].setLocalPosition(h.x * k, h.y + y - low(r, h.y), h.z * k); for (let i = LEG; i < N; i++) n[i].setLocalRotation(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]); if (arms) for (const i of [ARM, ARM + 4]) n[i].setLocalRotation(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]);
   };
 
+  // Nobody carries themselves like the next one. A clip is shared by every copy of a figure and is the same on both sides; this lays the person over it: how they hold back and head, the shoulder
+  // with the strap a little higher, one arm that swings less than the other, elbows of different bend, a head that is never quite still. i: which person, t: their own clock in seconds.
+  // Call once after the clip has been played, before stride and pose
+  const LOAD = { 0: 0, 1: 0, 2: 0, 4: 0, 5: 1, 8: 0, 10: -1, 11: -1, 13: -1, 14: 1, 15: -1 }, // the side of the lower shoulder: +1 their left. Two straps: none
+    HELD = { 1: 0, 2: 1, 3: 1, 8: 0, 10: 0, 11: 1, 12: 1, 14: 0, 16: 1 }, // the hand that holds something: 0 left, 1 right
+    any = (i, k) => { const a = sin(i * 127.1 + k * 311.7) * 43758.5453; return a - floor(a); }, drift = (t, i, k) => sin(t * (.31 + .23 * any(i, k)) + 6.28 * any(i, k + 1)) * .6 + sin(t * (.83 + .4 * any(i, k + 2)) + 6.28 * any(i, k + 3)) * .4;
+  Folk.self = function (r, who, i, t, walk, still) {
+    const n = r.n, get = b => { const a = n[b].localRotation, k = b * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; }, put = b => n[b].setLocalRotation(Q[b * 4], Q[b * 4 + 1], Q[b * 4 + 2], Q[b * 4 + 3]);
+    for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) get(b);
+    const load = LOAD[who] || (any(i, 1) - .5) * .9, bow = -1 + 5.5 * any(i, 2), poke = 1 + 6 * any(i, 3), lean = load * 1.5 + drift(t, i, 10) * (walk ? .5 : 1.6), turn = drift(t, i, 20) * (walk ? 1.2 : 4.5);
+    more(SPINE, turn * .4, lean * .5, bow * .4 + drift(t, i, 30) * .8); more(CHEST, turn * .6, lean * .5, bow * .6);
+    more(SHO, 0, 1.5 - 2.4 * load - 3 * any(i, 4), 0); more(SHO + 4, 0, -1.5 - 2.4 * load + 3 * any(i, 5), 0);
+    const look = still ? 0 : drift(t * .8, i, 40) * (walk ? 13 : 16), down = still ? 0 : walk ? 5 + 5 * drift(t * .7, i, 50) : 3 * drift(t, i, 50);
+    more(NECK, look * .35, -lean * .4, poke * .7 + down * .3); more(HEAD, look * .65, -lean * .6 + 3 * (any(i, 6) - .5), down * .7 - (bow + poke) * .55);
+    for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) put(b);
+    if (!walk || still) return;
+    for (let s = 0; s < 2; s++) { if (HELD[who] === s) continue;
+      const B = ARM + s * 4, g = s ? -1 : 1, k = (any(i, 7) < .5 ? 1 - s : s) ? 1.05 + .25 * any(i, 8) : .45 + .4 * any(i, 9); get(B); get(B + 1); get(B + 2);
+      eul(T0, 0, g * (2 + 3 * any(i, 11 + s)), 1); if (k < 1) mix(B, T0, B, k); else { inv(T1, T0); mul(T1, T1, B); eul(T2, 0, 0, 0); mix(T1, T2, T1, k); mul(B, T0, T1); }
+      eul(T0, -g * 6 * any(i, 13 + s), 0, -10 * any(i, 15 + s)); mul(B + 1, B + 1, T0); eul(T0, -g * (4 + 10 * any(i, 17 + s)), 0, -4 * any(i, 19 + s)); mul(B + 2, B + 2, T0); put(B); put(B + 1); put(B + 2); }
+  };
+
   const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
   // Bends the figure for this picture. yaw as the game has it, y the height the figure stands at; returns that height, which changes in a jump from a kerb
   Folk.pose = function (r, q, dt, y, ground) {

@@ -1,4 +1,4 @@
-// The end of the map: a wall of glowing purple squares along the edge of the playable blocks. It fades in as you come near, veils the streets behind it
+// The end of the map: a wall of glowing purple squares along the edge of the playable blocks. It fades in from 40 m, no longer from 125, so that no street view shows it, veils the streets behind it
 // and ripples where the car is. The car itself is held by the bounds in car.js.
 const Edge = {}; window.Edge = Edge;
 {
@@ -14,7 +14,7 @@ const Edge = {}; window.Edge = Edge;
       fragmentGLSL: `varying vec3 vP; varying vec3 vN; varying vec2 vU; uniform vec3 view_position; uniform vec4 ed_car; uniform float ed_flash;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       void main(void) {
-        vec3 v = vP - view_position; float t = ed_car.w, d = length(v), c = distance(vP, ed_car.xyz), near = 1.0 - smoothstep(16.0, 125.0, d); if (near <= 0.0) discard;
+        vec3 v = vP - view_position; float t = ed_car.w, d = length(v), c = distance(vP, ed_car.xyz), near = 1.0 - smoothstep(12.0, 40.0, d); if (near <= 0.0) discard;
         float behind = dot(-v, vN) < 0.0 ? 0.0 : 1.0;                                            // the camera is outside, looking in: only a hint
         vec2 g = vU / 1.25, cell = floor(g), f = abs(fract(g) - 0.5), w = fwidth(g) * 0.75; vec2 l2 = smoothstep(vec2(0.462) - w, vec2(0.485) + w, f); float line = max(l2.x, l2.y) * mix(1.0, 0.35, clamp(max(w.x, w.y) * 5.0, 0.0, 1.0));
         float r = hash(cell), on = pow(0.5 + 0.5 * sin(t * (0.6 + r * 1.7) + r * 40.0), 6.0), wave = exp(-pow((c - mod(t * 7.0, 26.0)) * 0.55, 2.0)) * (1.0 - smoothstep(8.0, 26.0, c)), touch = (1.0 - smoothstep(1.0, 7.5, c));
@@ -28,7 +28,7 @@ const Edge = {}; window.Edge = Edge;
     const B = play, CAR = new Float32Array(4); let time = 0, flash = 0, held = 0, said = 0;
     // p: middle of the car, c: camera. Returns true once, when the car runs into the wall
     Edge.step = (dt, p, c, speed) => {
-      time += dt; flash = Math.max(0, flash - dt * 1.6); said -= dt; const gap = Math.min(p[0] - B[0], B[1] - p[0], p[2] - B[2], B[3] - p[2]), eye = Math.min(c.x - B[0], B[1] - c.x, c.z - B[2], B[3] - c.z); e.enabled = eye < 125; if (!e.enabled) return false;
+      time += dt; flash = Math.max(0, flash - dt * 1.6); said -= dt; const gap = Math.min(p[0] - B[0], B[1] - p[0], p[2] - B[2], B[3] - p[2]), eye = Math.min(c.x - B[0], B[1] - c.x, c.z - B[2], B[3] - c.z); e.enabled = eye < 42; if (!e.enabled) return false;
       CAR[0] = p[0]; CAR[1] = p[1]; CAR[2] = p[2]; CAR[3] = time; m.setParameter('ed_car', CAR); m.setParameter('ed_flash', flash); const hit = gap < 5.06; if (hit && !held) flash = 1; held = hit; if (hit && said <= 0) { said = 7; return true; } return false;
     };
   };
