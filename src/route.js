@@ -125,7 +125,7 @@ if (typeof window !== 'undefined') window.Route = Route;
       if (v.done) return v.value;
     }
   };
-  Route.steps = function* ({ Sim, d, names }) {
+  Route.steps = function* ({ Sim, d, names, City }) {
     // the same in small steps, so that the map can be moved meanwhile
     const Path = Sim.Path,
       ways = [],
@@ -210,6 +210,7 @@ if (typeof window !== 'undefined') window.Route = Route;
     pockets(
       of,
       (d.arr || []).filter(a => a[0]).map(a => ({ x: d2(a[1]), z: d2(a[2]) })),
+      room(City, Sim),
     );
     alleys(Path, d, play, add);
     yield* joints(ways, Sim.rails || []);
@@ -223,8 +224,34 @@ if (typeof window !== 'undefined') window.Route = Route;
     return net;
   };
 
-  // Right turns from a lane of their own beyond the bus lane, where right arrows are painted (3rd at Brannan and at Bryant): early, with an easy curve, or late and dearer
-  function pockets(of, arrows) {
+  // Is there room for the car at this spot? Posts, racks of scooters and parked cars stand at the kerb, and here and there in a turning lane
+  const WIDTH = 1.2;
+  const room = (City, Sim) => (x, z) => {
+    let free = true;
+    if (City && City.nearPosts) City.nearPosts(x, z, p => (free = free && hypot(p[0] - x, p[1] - z) > WIDTH + p[2]));
+    for (const s of (free && Sim.standing) || []) {
+      const dx = x - s.x,
+        dz = z - s.z;
+      if (abs(dx) + abs(dz) > 9) continue;
+      const along = abs(dx * sin(s.yaw) + dz * cos(s.yaw)),
+        across = abs(dx * cos(s.yaw) - dz * sin(s.yaw));
+      if (along < Sim.TYPES[s.type] / 2 + 0.4 && across < Sim.halfW(s.type) + WIDTH - 0.1) return false;
+    }
+    return free;
+  };
+  const clear = (pts, free) =>
+    // every metre of a line
+    pts.every((p, i) => {
+      if (!i) return free(...p);
+      const q = pts[i - 1],
+        n = max(1, round(hypot(p[0] - q[0], p[1] - q[1])));
+      for (let k = 1; k <= n; k++) if (!free(q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n)) return false;
+      return true;
+    });
+
+  // Right turns from a lane of their own beyond the bus lane, where right arrows are painted (3rd at Brannan and at Bryant): early, with an easy curve, or late and dearer.
+  // At Brannan a rack of scooters stands in that lane: there one moves over behind it
+  function pockets(of, arrows, free) {
     for (const w of of.values()) {
       const bus = w.sides.find(o => o.right && o.to.bus);
       if (w.bus || w.rim || !bus) continue;
@@ -235,21 +262,23 @@ if (typeof window !== 'undefined') window.Route = Route;
         ahead = a => (a.x - end[0]) * -sin(end[2]) + (a.z - end[1]) * -cos(end[2]),
         arrow = arrows.find(a => off(a) > 4.5 && off(a) < 14 && ahead(a) > -40 && ahead(a) < 12);
       if (!arrow) continue;
-      const side = off(arrow),
-        stop = [end[0] + cos(end[2]) * side, end[1] - sin(end[2]) * side, end[2]];
-      for (const [from, over, more] of [
-        [54, 30, 0],
-        [29, 17, 9],
+      const side = off(arrow);
+      for (const [from, over, more, part] of [
+        [54, 30, 0, 1],
+        [29, 17, 4, 1],
+        [16, 15, 7, 0.8], // part: not all the way over
       ]) {
         if (w.len < from + 4) continue;
         const pts = [];
         for (let i = 0; i <= 10; i++) {
           const t = i / 10,
             p = w.path.at(w.len - from + over * t, [0, 0, 0]),
-            q = side * t * t * (3 - 2 * t);
+            q = side * part * t * t * (3 - 2 * t);
           pts.push([p[0] + cos(end[2]) * q, p[1] - sin(end[2]) * q]);
         }
+        const stop = [end[0] + cos(end[2]) * side * part, end[1] - sin(end[2]) * side * part, end[2]];
         pts.push(...curve(stop, turn.to.path.at(0, [0, 0, 0])));
+        if (!clear(pts, free)) continue;
         w.exits.push({ at: w.len - from, to: turn.to, in: 0, turn: 'R', pts, time: WAIT.R + more, lead: from, pocket: true });
       }
     }

@@ -153,7 +153,7 @@ window.Nav = Nav;
             }
           }
         };
-        net = await run(Route.steps({ Sim: O.Sim, d: D, names: O.names }));
+        net = await run(Route.steps({ Sim: O.Sim, d: D, names: O.names, City: window.City || (typeof City === 'object' && City) }));
         list = await run(Places.steps({ shops: D.shops, offices: O.offices || [], names: O.names, play: D.play }));
         D.shops = D.arr = D.signs = null;
       })());
@@ -1752,11 +1752,13 @@ window.Nav = Nav;
       showList();
     });
     find.addEventListener('input', () => {
-      if (find.value.trim() && group) { // whoever types looks everywhere
+      if (find.value.trim() && group) {
+        // whoever types looks everywhere
         group = '';
         for (const o of kinds.children) o.setAttribute('aria-pressed', 'false');
       }
       showList();
+      wake();
     });
     find.addEventListener('blur', () => scrollTo(0, 0));
     wipe.onclick = () => {
