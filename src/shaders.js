@@ -21,6 +21,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
     try { proto = Object.getPrototypeOf(o.call(dev, { device: { gl: { isContextLost: () => true } }, definition: { vshader: '', fshader: '' } })); if (!['link', 'finalize', 'destroy', 'loseContext', '_compileShaderSource'].every(k => typeof proto[k] === 'function')) proto = null; } catch { proto = null; }
     if (proto) sharing(); none = !proto || !data; if (!none) data.then(d => { if (d.mark === window.SHADERMARK) D = d; else none = true; }).catch(() => { none = true; });
   };
+  const tidy = t => t && t.replace(/\n\s*\n+/g, '\n'); // two of the shadow programs differed by one empty line
   const forget = () => { L.clear(); vid.clear(); fid.clear(); targets.clear(); D = null; };
 
   // The engine's own steps, run against a stand-in for the chip that listens or answers from the file
@@ -29,7 +30,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
     const { link, finalize, destroy, loseContext, _compileShaderSource: compile } = proto;
     proto._compileShaderSource = function () { return null; }; // the texts are kept (_vsource, _fsource) and looked at in link
     proto.link = function (device, shader) {
-      if (this.glProgram || gl.isContextLost()) return; const say = names(); if (!shader.definition.useTransformFeedback) link.call(this, { gl: say.gl, _shaderStats: {} }, shader); const real = () => { this.glProgram = null; this.glVertexShader = compile.call(this, device, this._vsource, true); this.glFragmentShader = compile.call(this, device, this._fsource, false); link.call(this, device, shader); Shaders.made++; };
+      if (this.glProgram || gl.isContextLost()) return; this._vsource = tidy(this._vsource); this._fsource = tidy(this._fsource); const say = names(); if (!shader.definition.useTransformFeedback) link.call(this, { gl: say.gl, _shaderStats: {} }, shader); const real = () => { this.glProgram = null; this.glVertexShader = compile.call(this, device, this._vsource, true); this.glFragmentShader = compile.call(this, device, this._fsource, false); link.call(this, device, shader); Shaders.made++; };
       if (shader.definition.useTransformFeedback || free) return real(); lost = false;
       const k = key(id(vid, this._vsource), id(fid, this._fsource), say.places); let r = L.get(k); if (r) { this.glProgram = r.program; if (r.n) Shaders.shared++; else Shaders.taken++; } else { real(); L.set(k, r = { program: this.glProgram, n: 0, k }); }
       r.n++; this.rec = r;

@@ -74,17 +74,19 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
   Tex.cut = (m, limit = .5) => {
     m.shaderChunks.glsl.set('opacityPS', `
       uniform float material_opacity;
+      uniform float cut_at; // a number of the material, not of the text: one program for all limits
       void getOpacity() {
         float cut = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};
         #ifdef SHADOW_PASS
-          dAlpha = step(${limit.toFixed(2)}, cut);
+          dAlpha = step(cut_at, cut);
         #else
           vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
           float cutHolds = max(length(dFdx(cutAt)), length(dFdy(cutAt)));
-          dAlpha = mix(clamp((cut - ${limit.toFixed(2)}) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
+          dAlpha = mix(clamp((cut - cut_at) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
           dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer
         #endif
       }`);
+    m.setParameter('cut_at', limit);
     if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
     m.alphaTest = .1;
     m.alphaToCoverage = true;
