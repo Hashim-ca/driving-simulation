@@ -5,8 +5,10 @@
 //   Dented.dent(B, blow)                  one blow: { x, y, z, nx, nz, radius, depth, kind } as in damage.js
 //   Dented.scrape(B, line, tint, stick)   one scrape: { x0, y0, z0, x1, y1, z1, width, deep }; tint: colour of the other thing (0..255), stick: how much of it stays, 0..1
 //   Dented.pack(B, S)                     what goes to the graphics chip: { points: ArrayBuffer, of: the part of each, lists: by kind { index, seen, runs }, pieces: [{ part, points, index, at, axis }] }
-//   Dented.push(points, of, n, blow, off)  the same blow in a hurry, on what pack gave: pushed in, without folds. off: 1 for a part that lies on the road. Gives a list of pages (PAGE points each) that changed
-//   All but add, pack and push are generators: run them in slices, Dented.now(generator) runs one through and gives its value
+//   Dented.push(pack, blow, off)          the same blow in a hurry, on what pack gave: a record of how far each point will go. off: 1 for a part that lies on the road
+//   Dented.lean(pack, record)             and how its normal turns
+//   Dented.move(pack, record, a, b, dirty)  does it from the share a to the share b; dirty: a list of the pages (PAGE points each) that changed
+//   All but add, pack, push, lean and move are generators: run them in slices, Dented.now(generator) runs one through and gives its value
 //
 // Frame as in models/: metres, x right, y up from the road, z backwards.
 //
@@ -433,32 +435,62 @@ const denting = () => {
     turn(B, hit, () => { for (let i = 0; i < N; i++) if (hit[i]) { const o = i * 3; p[o] += move[o]; p[o + 1] = max(.03, p[o + 1] + move[o + 1]); p[o + 2] += move[o + 2]; } });
     return true;
   }
-  // The blow in a hurry, for the pictures until the bench has done it well: the points of pack are moved as dent would move them, but nothing is cut or folded. In one go on the page
+  // The blow in a hurry, for the pictures until the bench has done it well: how far each point of what pack gave will go, with the wide folds, but nothing is cut. In one go on the page.
+  // Nothing moves yet: metal takes a tenth of a second to fold, move() does it bit by bit. rec: { n, i: which points, d: their way, m: how their normals change, far: the longest way in }
   const PAGE = 2048, WHOLE = Uint8Array.from({ length: 32 }, (_, w) => STIFF.has(w) ? 1 : 0);
-  function push(points, of, n, e, off, plan = COUPE) {
-    const f = new Float32Array(points), h = new Int16Array(points), c = new Int8Array(points), F = crush(e, plan), { touch, field, ux, uz } = F, { nx, nz } = e, { bonnet } = plan, dirty = new Uint8Array(Math.ceil(n / PAGE)), sum = new Float64Array(80), way = [];
+  function push(pack_, e, off, plan = COUPE) {
+    const { points, of, hem, count: n } = pack_, f = new Float32Array(points), h = new Int16Array(points), c = new Int8Array(points), F = crush(e, plan), { touch, field, ux, uz } = F, { nx, nz } = e, { bonnet } = plan, sum = new Float64Array(80), way = [];
     const hood = nz > .5 && !off[P.bonnet], long = bonnet.hinge - bonnet.lock, tentAt = (x, z) => { const u = clamp((bonnet.hinge - z) / long, 0, 1), r = middle(x, e); return u < r ? u / r : (1 - u) / (1 - r); }; let crest = 0;
+    const turnK = round(Math.atan2(nx, nz) / .7854) * .7854, dx = Math.sin(turnK), dz = Math.cos(turnK), rec = { n: 0, i: new Int32Array(n), d: new Float32Array(n * 3), m: null, far: 0, lid: P.bonnet }, soft = i => of[i] >= SKINS ? .75 : .22 + .78 * ease(0, 150, hem[i]);
+    const go = (i, x, y, z) => { if (abs(x) + abs(y) + abs(z) < 2e-4) return; const k = rec.n++ * 3; rec.i[rec.n - 1] = i; rec.d[k] = x; rec.d[k + 1] = y; rec.d[k + 2] = z; const l = x * nx + z * nz; if (l > rec.far) rec.far = l; };
     for (let i = 0; i < n; i++) {
       const w = of[i], o = i * 12; if (w === INNER || off[w]) continue; const x = f[o], y = f[o + 1], z = f[o + 2];
       if (WHOLE[w]) { const k = w * 4; sum[k] += x; sum[k + 1] += y; sum[k + 2] += z; sum[k + 3]++; } else if (hood && w === P.bonnet && y > crest && tentAt(f[o + 6], f[o + 8]) > .8) crest = y;
       if (h[i * 24 + 6] * nx + h[i * 24 + 8] * nz < 11400) touch(x, y, z);
     }
-    if (F.t0 > 8) return dirty; F.fill();
+    if (F.t0 > 8) return rec; F.fill(); hard = .42 + .58 * ease(.10, .38, e.depth);
     let lock = 0; if (hood) for (let s = -.3; s < .31; s += .1) { field(s, bonnet.y, bonnet.lock); lock += F.along / 7; }
-    const top = rise(long, lock), lean = Math.atan(top / long * 2);
+    const top = rise(long, lock);
     for (let w = 0; w < 20; w++) if (sum[w * 4 + 3]) { const m = sum[w * 4 + 3], x = sum[w * 4] / m, y = sum[w * 4 + 1] / m, z = sum[w * 4 + 2] / m; field(x, y, z); way[w] = [nx * F.along + ux * F.side, nz * F.along + uz * F.side]; }
+    const was = i => max(0, c[i * 48 + 43]) / 317, more = (i, by) => { const o = i * 48 + 43; c[o] = min(127, max(c[o], 0) + by * 317); }; // how far it has been squeezed before, as Out.put writes it
     for (let i = 0; i < n; i++) {
       const w = of[i], o = i * 12; if (off[w]) continue; const x = f[o], y = f[o + 1], z = f[o + 2];
-      if (WHOLE[w]) { const [a, b] = way[w]; if (abs(a) + abs(b) < 1e-4) continue; f[o] = x + a; f[o + 2] = z + b; dirty[i / PAGE | 0] = 1; continue; }
+      if (WHOLE[w]) { go(i, way[w][0], 0, way[w][1]); continue; }
       if (w === P.bonnet && lock > .004) {
-        const q = f[o + 6], u = clamp((bonnet.hinge - f[o + 8]) / long, 0, 1), tent = tentAt(q, f[o + 8]); field(x, y, z); const a = lock * u * (1 - u * u) + max(F.along, lock * u) * u * u;
-        f[o] = x + nx * a * .8; f[o + 1] = y + top * (e.kind === 2 ? tent * (1.15 - 1.1 * min(1, abs(q - e.x) / .6)) : tent) + (e.kind === 2 ? 0 : (crest - y) * tent * tent * ease(.05, .3, lock)); f[o + 2] = z + nz * a;
-        const g = u < middle(q, e) ? lean : -lean, k = i * 24 + 6, s = Math.sin(g), v = Math.cos(g), b = h[k + 1], d = h[k + 2]; h[k + 1] = b * v - d * s; h[k + 2] = d * v + b * s; dirty[i / PAGE | 0] = 1; continue; // each half looks its own way
+        const q = f[o + 6], u = clamp((bonnet.hinge - f[o + 8]) / long, 0, 1), tent = tentAt(q, f[o + 8]); field(x, y, z); const a = lock * u * (1 - u * u) + max(F.along, lock * u) * u * u, sh = min(.5, F.short + lock * .25), e0 = was(i); phases(q, f[o + 7], f[o + 8], dx, dz);
+        go(i, nx * a * .8, top * (e.kind === 2 ? tent * (1.15 - 1.1 * min(1, abs(q - e.x) / .6)) : tent) + (e.kind === 2 ? 0 : (crest - y) * tent * tent * ease(.05, .3, lock)) + (stand(min(.7, e0 + sh), .5) - stand(e0, .5)) * (.3 + .7 * u) * max(.6, soft(i)), nz * a); more(i, sh); continue;
       }
       const lining = f[o + 6] * nx < -.35 && (w === P.doorL || w === P.doorR) && c[i * 48 + 23] >= 0; /* its alpha is below 128 */ if (!field(x, y, z, lining ? .14 : 0)) continue;
-      f[o] = x + nx * F.along + ux * F.side; f[o + 2] = z + nz * F.along + uz * F.side; if (F.short > .02) c[i * 48 + 43] = max(c[i * 48 + 43], min(127, F.short * 190)); dirty[i / PAGE | 0] = 1;
+      let lift = 0; const a = h[i * 24 + 6] / 32767, b = h[i * 24 + 7] / 32767, g = h[i * 24 + 8] / 32767;
+      if (F.short > .02 && !lining) { const e0 = was(i), K = max(.015, 1 - (a * nx + g * nz) ** 2); phases(f[o + 6], f[o + 7], f[o + 8], dx, dz); lift = (stand(min(.75, e0 + F.short), K) - stand(e0, K)) * (w === INNER ? .30 : PLASTIC.has(w) ? .7 : 1) * soft(i); more(i, F.short); }
+      go(i, nx * F.along + ux * F.side + a * lift, b * lift, nz * F.along + uz * F.side + g * lift);
     }
-    return dirty;
+    return rec;
+  }
+  // How the normals of these points turn: by as much as the triangles round them will. Before anything has moved
+  function lean(pack_, rec) {
+    const f = new Float32Array(pack_.points), h = new Int16Array(pack_.points), at = new Int32Array(pack_.count), A = new Float32Array(rec.n * 3), B = new Float32Array(rec.n * 3), { d } = rec, p = [0, 0, 0], q = new Float64Array(18); rec.m = new Float32Array(rec.n * 3);
+    for (let k = 0; k < rec.n; k++) at[rec.i[k]] = k + 1;
+    for (let L = 0; L < 2; L++) { const I = pack_.lists[L].index; for (let t = 0; t < I.length; t += 3) {
+      p[0] = at[I[t]]; p[1] = at[I[t + 1]]; p[2] = at[I[t + 2]]; if (!(p[0] | p[1] | p[2])) continue;
+      for (let e = 0; e < 3; e++) { const o = I[t + e] * 12, k = (p[e] - 1) * 3; for (let s = 0; s < 3; s++) { q[e * 3 + s] = f[o + s]; q[9 + e * 3 + s] = f[o + s] + (k < 0 ? 0 : d[k + s]); } }
+      for (let w = 0; w < 18; w += 9) { const x0 = q[w + 3] - q[w], y0 = q[w + 4] - q[w + 1], z0 = q[w + 5] - q[w + 2], x1 = q[w + 6] - q[w], y1 = q[w + 7] - q[w + 1], z1 = q[w + 8] - q[w + 2], X = y0 * z1 - z0 * y1, Y = z0 * x1 - x0 * z1, Z = x0 * y1 - y0 * x1, T = w ? B : A; for (let e = 0; e < 3; e++) if (p[e]) { const k = (p[e] - 1) * 3; T[k] += X; T[k + 1] += Y; T[k + 2] += Z; } }
+    } }
+    for (let k = 0; k < rec.n; k++) {
+      const o = k * 3, u = rec.i[k] * 24 + 6; let ax = A[o], ay = A[o + 1], az = A[o + 2], bx = B[o], by = B[o + 1], bz = B[o + 2]; const la = hypot(ax, ay, az), lb = hypot(bx, by, bz); if (la < 1e-10 || lb < 1e-10) continue; ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb;
+      const D = ax * bx + ay * by + az * bz; if (D < -.9) continue; const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx, x = h[u], y = h[u + 1], z = h[u + 2], s = (cx * x + cy * y + cz * z) / (1 + D);
+      rec.m[o] = x * D + cy * z - cz * y + cx * s - x; rec.m[o + 1] = y * D + cz * x - cx * z + cy * s - y; rec.m[o + 2] = z * D + cx * y - cy * x + cz * s - z;
+    }
+  }
+  // From the share a of the blow to the share b. What is struck goes in front first: a point waits until the thing has come as far as it. The lid holds until a quarter is done, then it buckles
+  const share = (p, long, far) => p >= 1 ? 1 : long < 1e-4 ? p : max(0, min(1, (long - (1 - p) * far) / long)), late = p => p >= 1 ? 1 : ease(.22, 1, p);
+  function move(pack_, rec, a, b, dirty) {
+    const f = new Float32Array(pack_.points), h = new Int16Array(pack_.points), { of } = pack_, { i: I, d, m, far } = rec;
+    for (let k = 0; k < rec.n; k++) {
+      const i = I[k], o = k * 3, long = hypot(d[o], d[o + 2]), lid = of[i] === rec.lid, s = lid ? late(b) - late(a) : share(b, long, far) - share(a, long, far); if (s <= 0) continue; const u = i * 12, v = i * 24 + 6;
+      f[u] += d[o] * s; f[u + 1] = max(.03, f[u + 1] + d[o + 1] * s); f[u + 2] += d[o + 2] * s; dirty[i / PAGE | 0] = 1;
+      if (m) for (let q = 0; q < 3; q++) h[v + q] = clamp(h[v + q] + m[o + q] * s, -32767, 32767);
+    }
   }
   // where the lid folds, as a share of its length, and how high the fold stands when the lock comes nearer
   const middle = (x, e) => .52 + (noise(x * 1.5 + 9, 3.3, 1.7) - .5) * .12 - (e.kind === 2 ? abs(x - e.x) * .24 : 0);
@@ -615,8 +647,8 @@ const denting = () => {
       if (kind === GLOSS && s === 1 && w < SKINS && !B.rim[t]) { if (flip[a] < 0) flip[a] = point(out, a, w, 1, kind); if (flip[b] < 0) flip[b] = point(out, b, w, 1, kind); if (flip[c] < 0) flip[c] = point(out, c, w, 1, kind); row(lists[MATTE][0], w).push3(flip[a], flip[c], flip[b]); } // one sees behind it now
     }
     for (let g = 1; g < 4; g++) if (panes[g].length) fringe(B, panes[g], g, out, row(lists[MATTE][1], SHELL));
-    const of = new Uint8Array(out.n).fill(SHELL); for (let i = 0; i < N; i++) { if (at[i] >= 0) of[at[i]] = B.of[i]; if (flip[i] >= 0) of[flip[i]] = B.of[i]; }
-    return { points: out.done(), count: out.n, of, lists: lists.map(join), pieces: [...pieces.values()].map(q => ({ part: q.part, state: q.state, at: q.at, axis: q.axis, points: q.out.done(), count: q.out.n, index: q.index.done() })) };
+    const of = new Uint8Array(out.n).fill(SHELL), hem = new Uint8Array(out.n).fill(255); for (let i = 0; i < N; i++) for (const L of [at, flip]) if (L[i] >= 0) { of[L[i]] = B.of[i]; hem[L[i]] = B.hem[i]; }
+    return { points: out.done(), count: out.n, of, hem, lists: lists.map(join), pieces: [...pieces.values()].map(q => ({ part: q.part, state: q.state, at: q.at, axis: q.axis, points: q.out.done(), count: q.out.n, index: q.index.done() })) };
   }
   // Hardened glass is gone in one instant. In the seal round the window a fringe of crumbs stays
   function fringe(B, L, g, out, list) {
@@ -678,7 +710,7 @@ const denting = () => {
     let given = {}, B = null, dark = null, inside = false;
     const ready = () => { if (B) return; B = now(body(given.sources)); dark = given.shade && now(body([given.shade], { ...COUPE, cuts: [] }, true)); inside = false; };
     const furnish = () => { if (inside || !given.inner) return; for (const s of given.inner) B.add(s, s.part ?? INNER); inside = true; };
-    const load = r => [r.points, r.of.buffer, ...r.lists.map(l => l.index.buffer), ...r.pieces.flatMap(q => [q.points, q.index.buffer]), ...r.crack ? [r.crack.buffer] : []]; // what is handed over without a copy
+    const load = r => [r.points, r.of.buffer, r.hem.buffer, ...r.lists.map(l => l.index.buffer), ...r.pieces.flatMap(q => [q.points, q.index.buffer]), ...r.crack ? [r.crack.buffer] : []]; // what is handed over without a copy
     return d => {
       if (d.sources) given = { sources: d.sources, shade: d.shade, inner: d.inner || given.inner };
       if (d.inner) given.inner = d.inner;
@@ -701,7 +733,7 @@ const denting = () => {
     };
   }
 
-  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, LID, PAGE, body, dent, push, scrape, pack, cracks, PANE, bench, now, noise, Body };
+  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, LID, PAGE, body, dent, push, lean, move, scrape, pack, cracks, PANE, bench, now, noise, Body };
 };
 const Dented = denting();
 if (typeof window !== 'undefined') window.Dented = Dented;
