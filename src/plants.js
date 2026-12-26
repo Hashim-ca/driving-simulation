@@ -113,32 +113,41 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const c = document.createElement('canvas'); c.width = AW; c.height = AH; const g = c.getContext('2d', { willReadFrequently: true });
     // bark, one 1024 px tile per strip
     // Every strip meets itself after PAD pixels less than its width, so it runs round a trunk without a seam or a mirror; the edges carry on a little for the coarser levels
-    const im = g.createImageData(BX, 1024), D = im.data, NET = [], tn = (x, nx, y, sy, s) => { // value noise that repeats after 1024 rows and nx cells across the strip (x: 0..1 across it); its net of random numbers is worked out once, not four numbers for every point
-      const u = x * nx, v = y / sy, py = 1024 / sy, key = s * 256 + nx;
-      let N = NET[key];
-      if (!N) { N = NET[key] = new Float64Array(nx * py); for (let j = 0; j < py; j++) for (let i = 0; i < nx; i++) N[j * nx + i] = hash2(i, j + s * 97); }
-      const i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), k0 = j % py * nx, k1 = (j + 1) % py * nx, i0 = i % nx, i1 = (i + 1) % nx;
-      return mix(mix(N[k0 + i0], N[k0 + i1], p), mix(N[k1 + i0], N[k1 + i1], p), q);
+    // Value noise that repeats after 1024 rows and nx cells across the strip. All strips are equally wide: a row of a net is worked out once, at its first use, and then looked up (column `col`)
+    const im = g.createImageData(BX, 1024), D = im.data, WIDE = 128 - 2 * PAD, NET = []; let col = 0;
+    const tn = (nx, y, sy, s) => {
+      const key = s * 256 + nx; let N = NET[key];
+      if (!N) {
+        const rows = 1024 / sy, dots = new Float64Array(nx * rows), left = new Int32Array(WIDE), share = new Float64Array(WIDE);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < nx; i++) dots[j * nx + i] = hash2(i, j + s * 97);
+        for (let c = 0; c < WIDE; c++) { const u = c / WIDE * nx, a = u - floor(u); left[c] = floor(u); share[c] = a * a * (3 - 2 * a); }
+        N = NET[key] = { rows, dots, left, share, at: -1, row: new Float64Array(WIDE) };
+      }
+      if (N.at !== y) {
+        N.at = y; const j = floor(y / sy), b = y / sy - j, q = b * b * (3 - 2 * b), k0 = j % N.rows * nx, k1 = (j + 1) % N.rows * nx, G = N.dots;
+        for (let c = 0; c < WIDE; c++) { const i = N.left[c], n = (i + 1) % nx, p = N.share[c]; N.row[c] = mix(mix(G[k0 + i], G[k0 + n], p), mix(G[k1 + i], G[k1 + n], p), q); }
+      }
+      return N.row[col];
     };
     for (let y = 0; y < 1024; y++) for (let x = 0; x < BX; x++) { if (!x && !(y & 63)) yield;
-      const x0 = x & ~127, W = 128 - 2 * PAD, X = ((x - x0 - PAD + W) % W) / W, f = tn(X, W >> 2, y, 4, 9), f2 = tn(X, W >> 1, y, 2, 3); let r, gg, b, k;
+      const x0 = x & ~127, W = WIDE; col = (x - x0 - PAD + W) % W; const X = col / W, f = tn(W >> 2, y, 4, 9), f2 = tn(W >> 1, y, 2, 3); let r, gg, b, k;
       if (x < 128) { // London plane: cream, olive and grey-brown flakes, old plates that fall and leave paler ones
-        const m = tn(X, 5, y, 64, 1) * .50 + tn(X, 11, y, 32, 2) * .3 + tn(X, 23, y, 16, 6) * .20, e = tn(X, 3, y, 128, 4) * .6 + tn(X, 11, y, 32, 5) * .4, q = smooth(.46, .54, m), v = smooth(.42, .62, e);
-        [r, gg, b] = [mix(mix(118, 132, v), mix(154, 168, v), q), mix(mix(111, 124, v), mix(146, 159, v), q), mix(mix(96, 104, v), mix(124, 139, v), q)]; k = .88 + f2 * .10 + (f - .5) * .18 - (1 - smooth(0, .022, abs(m - .5))) * .08 - smooth(.62, .8, tn(X, 7, y, 32, 17)) * .10;
+        const m = tn(5, y, 64, 1) * .50 + tn(11, y, 32, 2) * .3 + tn(23, y, 16, 6) * .20, e = tn(3, y, 128, 4) * .6 + tn(11, y, 32, 5) * .4, q = smooth(.46, .54, m), v = smooth(.42, .62, e);
+        [r, gg, b] = [mix(mix(118, 132, v), mix(154, 168, v), q), mix(mix(111, 124, v), mix(146, 159, v), q), mix(mix(96, 104, v), mix(124, 139, v), q)]; k = .88 + f2 * .10 + (f - .5) * .18 - (1 - smooth(0, .022, abs(m - .5))) * .08 - smooth(.62, .8, tn(7, y, 32, 17)) * .10;
       } else if (x < 256) { // Mexican fan palm: old leaf scars run round the trunk every two or three centimetres, never quite level, and the grey rind has split along its length
-        const wave = (tn(X, 3, y, 128, 20) - .5) * 1.1 + (tn(X, 9, y, 32, 21) - .5) * .7, ring = y / 1024 * 74 + wave, a = ring - floor(ring), id = hash2(floor(ring) % 74 + 74, 5), split = tn(X, 15, y, 128, 22) * .6 + tn(X, 29, y, 64, 23) * .4, crack = 1 - smooth(.0, .045, abs(split - .47));
-        k = (.78 + id * .10 + (tn(X, 5, y, 64, 34) - .5) * .16) * (1 - .15 * (1 - smooth(0, .30, a)) * (.3 + 1.2 * tn(X, 7, y, 32, 35))) * (1 - .34 * crack) * (1 + (f - .5) * .26 + (f2 - .5) * .16); const moss = smooth(.55, .8, tn(X, 3, y, 128, 24)); [r, gg, b] = [mix(134, 122, moss), mix(126, 119, moss), mix(113, 106, moss)];
+        const wave = (tn(3, y, 128, 20) - .5) * 1.1 + (tn(9, y, 32, 21) - .5) * .7, ring = y / 1024 * 74 + wave, a = ring - floor(ring), id = hash2(floor(ring) % 74 + 74, 5), split = tn(15, y, 128, 22) * .6 + tn(29, y, 64, 23) * .4, crack = 1 - smooth(.0, .045, abs(split - .47));
+        k = (.78 + id * .10 + (tn(5, y, 64, 34) - .5) * .16) * (1 - .15 * (1 - smooth(0, .30, a)) * (.3 + 1.2 * tn(7, y, 32, 35))) * (1 - .34 * crack) * (1 + (f - .5) * .26 + (f2 - .5) * .16); const moss = smooth(.55, .8, tn(3, y, 128, 24)); [r, gg, b] = [mix(134, 122, moss), mix(126, 119, moss), mix(113, 106, moss)];
       } else if (x < 384) { // Canary palm: diamond leaf scars
         // each is the foot of a leaf that was sawn off: a pale fibrous cut, a shadow under its upper edge, dirt and lichen in the seams. No two alike, and the seams wander
-        const u = X * 4 + (tn(X, 8, y, 16, 13) - .5) * .5, v = y / 32 + (tn(X, 12, y, 16, 14) - .5) * .6, s = (u + v) / 2, t = (u - v) / 2, i = floor(s), j = floor(t), a = s - i - .5, q = t - j - .5, e = max(abs(a), abs(q)) * 2, up = a - q, id = (((i - j) % 32 + 32) % 32) * 4 + ((i + j) % 4 + 4) % 4, h = abs(sin(id * 12.9898 + 4.1) * 43758.5453) % 1, h2 = h * 57.3 % 1;
-        const seam = smooth(.50 + h * .24, 1, e), fibre = tn(X, W >> 1, y, 16, 15) - .5, moss = smooth(.56, .74, tn(X, 5, y, 64, 16)); k = (.62 + h2 * .20) * (1 + up * .26 + fibre * .46 + (f - .5) * .30) * (1 - seam * (.34 + f2 * .20)) * (1 - .18 * smooth(.25, .62, -up)); [r, gg, b] = [mix(mix(132, 120, h), 110, moss * .6), mix(mix(121, 112, h), 109, moss * .6), mix(mix(106, 101, h), 92, moss * .6)];
+        const u = X * 4 + (tn(8, y, 16, 13) - .5) * .5, v = y / 32 + (tn(12, y, 16, 14) - .5) * .6, s = (u + v) / 2, t = (u - v) / 2, i = floor(s), j = floor(t), a = s - i - .5, q = t - j - .5, e = max(abs(a), abs(q)) * 2, up = a - q, id = (((i - j) % 32 + 32) % 32) * 4 + ((i + j) % 4 + 4) % 4, h = abs(sin(id * 12.9898 + 4.1) * 43758.5453) % 1, h2 = h * 57.3 % 1;
+        const seam = smooth(.50 + h * .24, 1, e), fibre = tn(W >> 1, y, 16, 15) - .5, moss = smooth(.56, .74, tn(5, y, 64, 16)); k = (.62 + h2 * .20) * (1 + up * .26 + fibre * .46 + (f - .5) * .30) * (1 - seam * (.34 + f2 * .20)) * (1 - .18 * smooth(.25, .62, -up)); [r, gg, b] = [mix(mix(132, 120, h), 110, moss * .6), mix(mix(121, 112, h), 109, moss * .6), mix(mix(106, 101, h), 92, moss * .6)];
       } else if (x < 512) { // furrowed grey-brown: long ridges that part and meet again, with narrow dark clefts between them
-        const m = tn(X, 9, y, 128, 6) * .62 + tn(X, 19, y, 64, 7) * .38, n = tn(X, 14, y, 64, 25) * .6 + tn(X, 29, y, 32, 26) * .4, c = min(abs(m - .5), abs(n - .5) * 1.5), cleft = 1 - smooth(.01, .085, c); k = (1.02 - .50 * cleft) * (1 + (f - .5) * .30 + (f2 - .5) * .20) * (.92 + .16 * tn(X, 4, y, 32, 27)); [r, gg, b] = [118, 109, 98];
+        const m = tn(9, y, 128, 6) * .62 + tn(19, y, 64, 7) * .38, n = tn(14, y, 64, 25) * .6 + tn(29, y, 32, 26) * .4, c = min(abs(m - .5), abs(n - .5) * 1.5), cleft = 1 - smooth(.01, .085, c); k = (1.02 - .50 * cleft) * (1 + (f - .5) * .30 + (f2 - .5) * .20) * (.92 + .16 * tn(4, y, 32, 27)); [r, gg, b] = [118, 109, 98];
       } else if (x < 640) { // smooth grey: faint folds, blotches of lichen, tiny pores
-        const m = tn(X, 3, y, 128, 8), fold = tn(X, 7, y, 256, 28), l = tn(X, 24, y, 2, 10), lich = smooth(.60, .74, tn(X, 7, y, 32, 29) * .7 + tn(X, 21, y, 16, 30) * .3); k = .80 + (m - .5) * .20 + (fold - .5) * .22 + (f - .5) * .12 + (f2 - .5) * .10 - (l > .84 ? .12 : 0) + lich * .08; [r, gg, b] = [mix(134, 142, lich), mix(129, 142, lich), mix(119, 128, lich)];
+        const m = tn(3, y, 128, 8), fold = tn(7, y, 256, 28), l = tn(24, y, 2, 10), lich = smooth(.60, .74, tn(7, y, 32, 29) * .7 + tn(21, y, 16, 30) * .3); k = .80 + (m - .5) * .20 + (fold - .5) * .22 + (f - .5) * .12 + (f2 - .5) * .10 - (l > .84 ? .12 : 0) + lich * .08; [r, gg, b] = [mix(134, 142, lich), mix(129, 142, lich), mix(119, 128, lich)];
       } else { // Brisbane box, tristania: rough grey-brown rind that comes off in strips and leaves smooth fawn wood
-        const m = tn(X, 7, y, 256, 11) * .45 + tn(X, 13, y, 64, 12) * .33 + tn(X, 27, y, 32, 31) * .22, q = smooth(.49, .55, m), rough = tn(X, 27, y, 16, 32) - .5, lip = smooth(.44, .50, m) * (1 - smooth(.50, .53, m));
-        [r, gg, b] = [mix(116, 148, q), mix(103, 130, q), mix(90, 111, q)]; k = (.82 + (tn(X, 4, y, 64, 33) - .5) * .16) * (1 + (f - .5) * .20 + (f2 - .5) * .14 + rough * .34 * (1 - q)) * (1 - .24 * lip);
+        const m = tn(7, y, 256, 11) * .45 + tn(13, y, 64, 12) * .33 + tn(27, y, 32, 31) * .22, q = smooth(.49, .55, m), rough = tn(27, y, 16, 32) - .5, lip = smooth(.44, .50, m) * (1 - smooth(.50, .53, m));
+        [r, gg, b] = [mix(116, 148, q), mix(103, 130, q), mix(90, 111, q)]; k = (.82 + (tn(4, y, 64, 33) - .5) * .16) * (1 + (f - .5) * .20 + (f2 - .5) * .14 + rough * .34 * (1 - q)) * (1 - .24 * lip);
       }
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
@@ -160,8 +169,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const MET = { twig: [104, 96, 84], w: .50, open: [.35, 1.4], span: .85, step: 4.6, fork: 1.3, cols: [[60, 74, 44], [71, 84, 52], [51, 64, 38], [88, 96, 74]] };
     yield; T('lfFicus', { ...FIC, tw: 4, n: 14, L: 13, step: 3.6, arm: 122, droop: .3 }); yield; T('lfFicus2', { ...FIC, tw: 3.5, n: 12, L: 14, step: 3.7, arm: 126, ang: .8, droop: .5 }); yield; T('sfFicus', { ...FIC, tw: 4, n: 10, L: 18, step: 4.8, arm: 116, droop: .25, ang: .85 });
     yield; T('lfMagnolia', { ...MAG, tw: 5.5, n: 13, L: 22, step: 3.8, arm: 108 }); yield; T('sfMagnolia', { ...MAG, odd: 0, tw: 7, n: 9, L: 32, step: 5.4, arm: 98 });
-    yield; T('lfBox', { ...BOX, tw: 4.5, n: 14, L: 15, step: 2.7, arm: 116 }); yield; T('lfBox2', { ...BOX, tw: 4, n: 12, L: 16, step: 2.8, arm: 120, ang: .72 }); yield; T('sfBox', { ...BOX, odd: 0, tw: 5, n: 10, L: 21, step: 3.5, arm: 108 });
-    yield; T('lfPitto', { ...PIT, tw: 4, n: 14, L: 14, step: 2.6, arm: 118, droop: .15 }); yield; T('lfPitto2', { ...PIT, tw: 3.5, n: 12, L: 15, step: 2.7, arm: 122, ang: .82, droop: .25 }); yield; T('sfPitto', { ...PIT, tw: 4.5, n: 10, L: 19, step: 3.3, arm: 110, droop: .2 });
+    yield; T('lfBox', { ...BOX, tw: 4.5, n: 14, L: 15, step: 2.7, arm: 116 }); yield; T('sfBox', { ...BOX, odd: 0, tw: 5, n: 10, L: 21, step: 3.5, arm: 108 });
+    yield; T('lfPitto', { ...PIT, tw: 4, n: 14, L: 14, step: 2.6, arm: 118, droop: .15 }); yield; T('sfPitto', { ...PIT, tw: 4.5, n: 10, L: 19, step: 3.3, arm: 110, droop: .2 });
     yield; T('lfOlive', { twig: [104, 98, 86], tw: 3.5, n: 14, L: 25, w: .20, open: [.35, 1.1], span: .95, step: 3.6, fork: .6, arm: 118, cols: [[66, 76, 48], [78, 87, 58], [55, 65, 40], [98, 104, 82]] });
     yield; T('lfMetro', { ...MET, tw: 4, n: 14, L: 13, arm: 118, step: 3.3 }); yield; T('sfMetro', { ...MET, tw: 5, n: 10, L: 19, step: 4.6, arm: 108 });
     yield; S('lfGinkgo', { twig: [128, 116, 96], tw: 5, dep: 1, kids: 8, len: 215, min: 2.2, kind: 'fan', L: 24, w: 1, per: 5, keep: .1, cols: [[186, 158, 70], [170, 140, 62]] });
@@ -278,9 +287,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     F2: { h: 8, y0: 2.5, r: 3.1, shape: 'broad', lead: .2, pts: 300, rt: .2, bark: 'smooth', root: 1.5, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 196, ns: 428, boughs: 15, wide: [.40, .60], long: 1.12 },
     M1: { h: 8.2, y0: 2.4, r: 2.3, shape: 'cone', lead: .92, pts: 280, rt: .14, bark: 'smooth', cells: ['lfMagnolia'], core: 1, sprig: 'sfMagnolia', size: 1.05, n: 162, ns: 300, boughs: 14, wide: [.34, .56], long: 1.3 },
     M2: { h: 8.2, y0: 2.5, r: 2.6, shape: 'oval', lead: .8, pts: 280, rt: .15, bark: 'smooth', cells: ['lfMagnolia'], core: 1, sprig: 'sfMagnolia', size: 1.05, n: 170, ns: 310, boughs: 13, wide: [.36, .57], long: 1.25 },
-    B1: { h: 9, y0: 2.7, r: 2.3, shape: 'oval', lead: .8, pts: 280, rt: .14, bark: 'peel', cells: ['lfBox', 'lfBox2'], core: 1, sprig: 'sfBox', size: 1.08, n: 166, ns: 350, boughs: 15, wide: [.33, .56], long: 1.4, lift: .7, up: .3 },
-    B2: { h: 9, y0: 2.6, r: 2.6, shape: 'round', lead: .6, pts: 280, rt: .15, bark: 'peel', cells: ['lfBox', 'lfBox2'], core: 1, sprig: 'sfBox', size: 1.08, n: 176, ns: 325, boughs: 14, wide: [.35, .57], long: 1.35, lift: .6, up: .2 },
-    V: { h: 7, y0: 2.3, r: 2.6, shape: 'round', lead: .3, pts: 280, rt: .14, bark: 'furrow', cells: ['lfPitto', 'lfPitto2'], core: 1, sprig: 'sfPitto', size: 1.02, n: 190, ns: 400, boughs: 13, wide: [.38, .60], long: 1.2 },
+    B1: { h: 9, y0: 2.7, r: 2.3, shape: 'oval', lead: .8, pts: 280, rt: .14, bark: 'peel', cells: ['lfBox'], core: 1, sprig: 'sfBox', size: 1.08, n: 166, ns: 350, boughs: 15, wide: [.33, .56], long: 1.4, lift: .7, up: .3 },
+    B2: { h: 9, y0: 2.6, r: 2.6, shape: 'round', lead: .6, pts: 280, rt: .15, bark: 'peel', cells: ['lfBox'], core: 1, sprig: 'sfBox', size: 1.08, n: 176, ns: 325, boughs: 14, wide: [.35, .57], long: 1.35, lift: .6, up: .2 },
+    V: { h: 7, y0: 2.3, r: 2.6, shape: 'round', lead: .3, pts: 280, rt: .14, bark: 'furrow', cells: ['lfPitto'], core: 1, sprig: 'sfPitto', size: 1.02, n: 190, ns: 400, boughs: 13, wide: [.38, .60], long: 1.2 },
     X: { h: 7.5, y0: 2.1, r: 3, shape: 'broad', lead: .1, pts: 300, rt: .22, bark: 'furrow', cells: ['lfMetro'], core: 1, sprig: 'sfMetro', size: 1.05, n: 190, ns: 310, boughs: 13, wide: [.36, .58], long: 1.2, lift: .3 },
     O: { h: 6, y0: 2, r: 2.3, shape: 'broad', lead: .2, pts: 260, rt: .13, bark: 'furrow', cells: ['lfOlive'], sprig: 'lfOlive', size: 1, n: 180, ns: 260, boughs: 11, wide: [.32, .52], long: 1.3, droop: .2, thin: .7 },
     G: { h: 9, y0: 2.8, r: 2.4, shape: 'oval', lead: .95, pts: 170, rt: .13, bark: 'furrow', cells: ['lfGinkgo'], size: 1.05, n: 260, ao: .85, up: .35 },
