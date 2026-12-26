@@ -1,4 +1,4 @@
-// The low clouds of the game: sixteen small fair-weather cumulus, worked out as bodies of droplets with the sun of 22 December, 14:30 shining through them.
+// The low clouds of the game: sixteen small fair-weather cumulus, worked out as bodies of droplets with the sun shining through them from where src/sky.js has it.
 //   cc -O3 -march=native -o clouds clouds.c -lm -lpthread && ./clouds out.ppm        (scripts/sky/clouds.py does it and makes the picture)
 // Cells of 192 x 96, four by four. Red: light of the sun, green: light of the sky and the ground, blue: how much the cloud hides. Each cell is made for the direction in which far.js
 // puts that cloud: AT below and PLACES there must agree. Own work, no photographs.
@@ -16,6 +16,7 @@ typedef struct { float x, y, z; } V;
 static const float AT[N][4] = {
 #include "clouds.inc"
 };
+#include "sun.inc"
 static float hash(int x, int y, int z, int s) {
   unsigned h = x * 374761393u + y * 668265263u + z * 2147483647u + s * 1274126177u;
   h = (h ^ (h >> 13)) * 1274126177u;
@@ -108,7 +109,7 @@ static const float SIGMA = .055f; // per metre: some 200 droplets of 7 micrometr
 static void cell(int id) {
   Cloud q;
   grow(&q, id);
-  float az = AT[id][0] * .0174533f, alt = 20.4f * .0174533f;
+  float az = AT[id][0] * .0174533f, alt = HEIGHT * .0174533f;
   V sun = { sinf(az) * cosf(alt), sinf(alt), cosf(az) * cosf(alt) }; // x right, y up, z away from the eye
   float up = .085f; // the eye looks up at it a little: some of the base shows
   V dir = { 0, sinf(up), cosf(up) };
