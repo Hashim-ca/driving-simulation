@@ -185,7 +185,10 @@ const Light = {}; window.Light = Light;
       #if LT_KIND == 7
         { float ut = dot(p.xz, vec2(n.z, -n.x)), px = max(length(dFdx(p)), length(dFdy(p))); vec2 k = floor(vec2(ut / 1.75, 1.0)); ltTilt = (vec2(ltHash(k), ltHash(k + 5.0)) - 0.5) * 0.010; vec3 v = normalize(p - view_position), m = normalize(n + vec3(n.z * ltTilt.x, ltTilt.y, -n.x * ltTilt.x)); ltGlow = ltMirror(p, h, ut, reflect(v, m), n, px) * ltShare / dAlpha; ltPane = 1.0; dAlbedo = vec3(0.02); }
       #elif LT_KIND == 0
-        vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.20 + (a.b - 0.5) * 0.10; m *= 1.0 - side * 0.30 * (1.0 - smoothstep(0.0, 0.10 + 0.5 * a.g, h)); dAlbedo *= m; ltRough = 0.75 + 0.5 * a.b;
+        vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.36 + (a.b - 0.5) * 0.24, up = max(n.y, 0.0), top = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b)); vec2 t = (a.gb - 0.5) * 0.12 * side;
+        dNormalW = normalize(dNormalW + vec3(n.z * t.x, t.y, -n.x * t.x)); m *= 1.0 + 1.1 * t.y; // no strip of wood or plaster is quite plane
+        dAlbedo *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, top)); // the whitest paint out of doors sends back three quarters of the light
+        dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.30 * up * a.g); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
         ${glazed ? `if (vVertexColor.a < 0.8 && side > 0.5) { ltFree(p, n, h, 1.0, 1.0); dAlbedo = vec3(0.0); }` : ''}
       #else
         vec4 a = texture2D(gd_noise, q * vec2(0.037, 0.045) + n.xz * 0.37), s = texture2D(gd_noise, vec2(q.x * 0.29 + 0.11 * sin(q.x * 0.37 + n.x * 2.0) + 0.05 * sin(q.x * 0.83 + 1.7), q.y * 0.017 + 0.3)); vec3 wall = dAlbedo; // blotches of 20 cm to 7 m; runs of water, bent so that they never repeat
@@ -214,7 +217,7 @@ const Light = {}; window.Light = Light;
         }` : ''}
         // tags that the city painted over, never quite in the right colour
         if (h < 3.0 && side > 0.5) { float id = floor(u / 4.3), r = ltHash(vec2(id, floor(dot(p.xz, n.xz) * 0.25) + 5.0)); if (r > 1.0 - 0.78 * smoothstep(0.12, 0.9, lived)) { r = 0.6 + 0.4 * fract(r * 13.7); float r2 = fract(r * 71.3), r3 = fract(r * 317.7); vec2 c = vec2((id + 0.3 + 0.4 * r2) * 4.3, 1.0 + 0.45 * r3), b = vec2(0.45 + 0.8 * r3, 0.28 + 0.40 * r2), o = abs(vec2(u, h) - c) - b + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05; float in_ = 1.0 - smoothstep(-0.02, 0.03, max(o.x, o.y)); vec3 coat = LT_KIND == 1 ? vec3(0.155, 0.085, 0.066) * (0.75 + 0.7 * r2) : wall * mix(vec3(0.74, 0.76, 0.80), vec3(1.16, 1.14, 1.08), r2); wall = mix(wall, coat, in_ * (LT_KIND == 1 ? 0.86 : 0.9)); m = mix(m, 1.0, in_ * 0.5); } }
-        wall *= m; { float l = dot(wall, vec3(0.33)); wall = mix(wall, l < 0.10 ? wall * 1.5 + 0.045 : south < 0.0 ? vec3(0.050, 0.052, 0.040) : vec3(0.062, 0.056, 0.048), soot * (1.0 - 0.8 * smoothstep(0.05, 0.10, l) * (1.0 - smoothstep(0.10, 0.17, l)))); } /* runs are dark on a light wall and pale on a dark one, chalk washed out of the paint */ wall = mix(wall, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * s.b), dust * (LT_KIND == 1 ? 0.6 : 1.0)); // dirt has a colour of its own: it darkens a white wall and greys a dark one
+        wall *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, max(wall.r, max(wall.g, wall.b)))); { float l = dot(wall, vec3(0.33)); wall = mix(wall, l < 0.10 ? wall * 1.5 + 0.045 : south < 0.0 ? vec3(0.050, 0.052, 0.040) : vec3(0.062, 0.056, 0.048), soot * (1.0 - 0.8 * smoothstep(0.05, 0.10, l) * (1.0 - smoothstep(0.10, 0.17, l)))); } /* runs are dark on a light wall and pale on a dark one, chalk washed out of the paint */ wall = mix(wall, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * s.b), dust * (LT_KIND == 1 ? 0.6 : 1.0)); // dirt has a colour of its own: it darkens a white wall and greys a dark one
         ${glazed ? `glass = smoothstep(0.30, 0.55, ycMask);
         #if ${pane ? 1 : 0}
           // every window has its own story: blinds at their own height, someone's lamp, glass that never hangs quite true

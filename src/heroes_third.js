@@ -43,7 +43,7 @@
   }
   // door leaf in a recess with a step; leaf: painted panel door, glass: shop door
   function door(F, u, w, g, h, c, { d = .35, glass = 0, fr = c, leaves = 1, tr = 0, rv = fr } = {}) { const a = u - w / 2, b = u + w / 2; F.side(P, a, g - .4, g + h, -d, 0, 1, sh(rv, .75)); F.side(P, b, g - .4, g + h, -d, 0, -1, sh(rv, .75)); F.down(P, a, b, g + h, -d, 0, sh(rv, .5)); F.up(P, a, b, g + .02, -d, .04, [126, 121, 112]); const dh = h - tr; for (let i = 0; i < leaves; i++) { const p = a + w * i / leaves, q = a + w * (i + 1) / leaves; if (glass) { pane(F, p, q, g, g + dh, -d); for (const [m, n, e, f] of [[p, p + .09, g, g + dh], [q - .09, q, g, g + dh], [p, q, g, g + .22], [p, q, g + dh - .1, g + dh]]) F.rect(P, m, n, e, f, -d + .03, fr); } else F.rect('hero', p, q, g, g + dh, -d, c, uvOf(...DOOR)); } if (tr) { pane(F, a, b, g + dh, g + h, -d); F.rect(P, a, b, g + dh - .04, g + dh + .05, -d + .04, fr); } }
-  const iron = (F, r, a, b, y0, y1, o, c) => { const R = X.rowUv(r, 0, b - a); F.rect('iron', a, b, y0, y1, o, c, R); };
+  const iron = (F, r, a, b, y0, y1, o, c) => { if (r === 'slat') { Buildings.shutter(F, a, b, y0, y1, o, c); return; } const R = X.rowUv(r, 0, b - a); F.rect('iron', a, b, y0, y1, o, c, R); };
   // folding gate or roll shutter in an opening
   const shut = (F, u, w, g, h, r, c, d = .25) => { reveal(F, u, w, g - .4, h + .4, d, c); F.rect(P, u - w / 2, u + w / 2, g - .4, g + h, -d - .01, sh(c, .5)); iron(F, r, u - w / 2, u + w / 2, g, g + h, -d + .02, c); };
   // every outline wall that is not a front, up to T, and the flat roof

@@ -31,7 +31,7 @@
   // a raised strip that follows the same curve (brick arch, moulding)
   function hood(F, a, b, ys, rise, t, o, c, N = 8, flat) { const pt = (i, g) => { if (flat) { const x = i / N * 2 - 1; return [a - g + (b - a + 2 * g) * i / N, ys + g + rise * (1 - x * x)]; } const A = Math.PI * i / N; return [(a + b) / 2 - Math.cos(A) * ((b - a) / 2 + g), ys + Math.sin(A) * (rise + g)]; }; const B = F.b(P), at = (p, d) => F.at(p[0], p[1], d); for (let i = 0; i < N; i++) { const p = pt(i, 0), r = pt(i + 1, 0), s = pt(i + 1, t), q = pt(i, t); B.quad(at(p, o), at(r, o), at(s, o), at(q, o), c); B.quad(at(q, o), at(s, o), at(s, 0), at(q, 0), sh(c, 1.05)); } }
   const R = (r, L) => X.rowUv(r, 0, L);
-  const slats = (F, a, b, y0, y1, o, c, step = 1.1, row = 'slat') => { const n = Math.max(1, Math.round((y1 - y0) / step)); for (let i = 0; i < n; i++) F.rect('iron', a, b, y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n, o, c, R(row, b - a)); };
+  const slats = (F, a, b, y0, y1, o, c, step = 1.1, row = 'slat') => { if (row === 'slat') { Buildings.shutter(F, a, b, y0, y1, o, c); return; } const n = Math.max(1, Math.round((y1 - y0) / step)); for (let i = 0; i < n; i++) F.rect('iron', a, b, y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n, o, c, R(row, b - a)); };
   // open recess: sides, head, floor and a back wall
   const recess = (F, a, b, y0, y1, D, c, back = c, floor = [120, 116, 108]) => { F.side(P, a, y0, y1, -D, 0, 1, sh(c, .8)); F.side(P, b, y0, y1, -D, 0, -1, sh(c, .8)); F.down(P, a, b, y1, -D, 0, sh(c, .5)); F.up(P, a, b, y0 + .02, -D, .02, floor); F.rect(P, a, b, y0, y1, -D, back); };
   // glazed door leaves in a frame

@@ -218,6 +218,11 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     if (pat === 'flat' && (u1 - u0 < .3 || y1 - y0 < .3)) { F.rect('plain', u0, u1, y0, y1, o, wall); return; }
     const c = tint(pat, wall); F.rect('f_' + pat + '_blank', u0, u1, y0, y1, o, c, [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4], c);
   };
+  // a rolling shutter: slats of 7.5 cm, eight to a strip of the picture; the last strip is cut, not squeezed
+  Buildings.shutter = (F, a, b, y0, y1, o, c) => {
+    const [u0, v0, u1, v1] = rowUv('slat', 0, b - a);
+    for (let y = y1; y > y0 + .01; y -= .6) { const low = Math.max(y0, y - .6); F.rect('iron', a, b, low, y, o, c, [u0, v1 - (v1 - v0) * (y - low) / .6, u1, v1]); }
+  };
   // what hangs on a big bare wall: a downpipe, a meter box with its conduit, a lamp, a camera, a louvre. Kept to the ends and off the shopfronts. GUESS, all of it
   function fixtures(F, u0, u1, y0, y1, o, wall, force) {
     const w = u1 - u0; if (!force && (w < 5 || o > .1 || !prime(F))) return; const m = (u0 + u1) / 2, g = F.ground(m); if (y0 > g + .6 || y1 - g < 4.6) return; const r = stream(F.mx * 3.1 + F.mz * 7.7 + u0 * 11), B = F.b('plain'), s = force || r() < .5 ? 1 : -1, end = s > 0 ? u0 : u1, U = d => end + s * d, top = Math.min(y1 - .15, g + 14), pc = r() < .6 ? shade(wall, .86) : [128, 130, 130], line = (a, b, rr, c, n = 5) => K.cyl(B, F.at(a[0], a[1], o + a[2]), F.at(b[0], b[1], o + b[2]), rr, rr, n, c, false);
