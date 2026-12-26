@@ -526,7 +526,9 @@ def pane(R, f, inn, flip=1):
     for r in P: bad = np.isnan(r[:, 0]); r[bad] = r[~bad][0] if (~bad).any() else 0
     P[:2] = P[:2] * 0 + sm(P[:2].transpose(1, 0, 2), 1.5, True).transpose(1, 0, 2); P = np.concatenate([P, P[:, :1]], 1); D = np.array(D); D = np.concatenate([D, D[:, :1]], 1); al = np.concatenate([np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))])[None]] * len(P)); return P, np.stack([D, al], -1)
 P, D = pane(WS, S.top, 1); p = grid('glass', P, 'lens', (0, 0, 0), out=lambda q: v3(0, .9, .6) - q, uvs=D, cv=True, w=.1)
-for s in (-1, 1): P, D = pane(SW, lambda z, y: S.out(0, y, z, -1), 1); grid('glass', P * [-s, 1, 1], 'lens', (0, 0, 1), out=lambda q: v3(0, 1, 0) - q, uvs=D, cv=True, w=.1)
+def door_glass(z, y):          # in its front corner a ray from the side meets the stem of the mirror: there the pane goes on as it would
+    h = S.out(0, y, z, -1); return h if h is not None and h[0][0] > -.785 else (v3(-np.interp(y, [.89, .96, .975, 1.03], [.7720, .7360, .7260, .700]), y, z), unit(v3(-1, .45, 0)), True)
+for s in (-1, 1): P, D = pane(SW, door_glass, 1); grid('glass', P * [-s, 1, 1], 'lens', (0, 0, 1), out=lambda q: v3(0, 1, 0) - q, uvs=D, cv=True, w=.1)
 
 # ---------------------------------------------------------------- arms: posed and shaped in hand.py; a T-shirt's sleeves; a fitness band on the left wrist
 import hand as hd
