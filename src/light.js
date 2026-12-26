@@ -210,12 +210,17 @@ const Light = {}; window.Light = Light;
         }`,
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
-          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.40 * black);
-          vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
+          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.34 * black);
+          float trowel = black * step(1.4 * wall.r, wall.b); vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
             tilt += (e.rg - 0.5) * lump * (1.0 - smoothstep(0.03, 0.06, px)) + (vec2(g.b, g.a) - 0.5) * 0.30 * near;
             m *= 1.0 + ((g.b - 0.5) * 0.18 + (g.a - 0.5) * 0.12) * near + (e.b - 0.5) * 0.20 * (1.0 - smoothstep(0.02, 0.06, px));
+            if (trowel > 0.0) { // plaster laid on by hand under blue-black paint (Marlowe, 500 Brannan): the edge where the trowel was lifted, a line that catches light with its shade below
+              vec4 r = textureLod(gd_noise, q * vec2(0.41, 0.83) + vec2(q.y * 0.13, 0.4), max(3.0, log2(px * 210.0)));
+              vec2 w = (r.rg - 0.5) * 11.0 + (e.b - 0.5) * 1.1; vec2 up = exp(-w * w * 9.0), low = exp(-(w + 0.55) * (w + 0.55) * 7.0);
+              m *= 1.0 + trowel * (1.0 - smoothstep(0.02, 0.05, px)) * (0.2 + 0.9 * e.g) * (0.68 * (up.x + up.y) - 0.42 * (low.x + low.y));
+            }
             LT_FLAKE
           }
           LT_LEAN(tilt)
@@ -299,7 +304,7 @@ const Light = {}; window.Light = Light;
           #if LT_KIND == 3
             vec2 f = vec2(u / 2.44 + st, h / 1.22), d = abs(fract(f) - 0.5); d = (0.5 - d) * vec2(2.44, 1.22); vec2 b = abs(abs(fract(f) - 0.5) - vec2(0.28, 0.22)) * vec2(2.44, 1.22); m *= 1.0 + (ltHash(floor(f)) - 0.5) * 0.10; m *= 1.0 - 0.18 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, min(d.x, d.y))) * min(1.0, 0.020 / jw); m *= 1.0 - (0.10 + 0.30 * step(0.8, ltHash(floor(f * 2.0) + 9.0))) * step(0.45, st) * (1.0 - smoothstep(0.012, 0.024 + px, length(b))) * (1.0 - smoothstep(0.01, 0.03, px)); { float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.5; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.004, 0.020, d)) * step(0.004, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
           #elif LT_KIND == 2
-            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) { m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.026 / jw); float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.6; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.006, 0.024, d)) * step(0.006, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
+            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) { m *= 1.0 - 0.28 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.026 / jw); float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.6; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.006, 0.024, d)) * step(0.006, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
           #endif
           vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.88, 0.89, 0.91) : vec3(1.07, 1.06, 1.045), in_ * step(0.36, fract(k * 37.0)));
         }` : ''}
