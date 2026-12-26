@@ -59,7 +59,7 @@ def measure(d):
         rs = [1500, 2500, 3500, 4500, 5500, 6500, 7200]; f3 = [note(G[r, 1][3], r / 20, .08) for r in rs]; e = (np.array(f3) / (np.array(rs) / 20) - 1) * 100; CV['order3'] = dict(x=rs, want=[r / 20 for r in rs], got=f3, who='own engine', law='3rd order'); R.append(('own engine, full load, 1,500 to 7,200 rpm', 'firing note f = 3 rpm / 60', 'rms under 1 %', float(np.sqrt((e**2).mean())), 0, 1, '%', f'{e[np.argmax(np.abs(e))]:+.2f} % at {rs[int(np.argmax(np.abs(e)))]}', 'order'))
         main = O % 3 == 0; half = O % 3 == 1.5; other = ~(main | half); share = lambda r, l, k: db((10**(G[r, l][1][k & (O < 25)] / 10)).sum()) - db((10**(G[r, l][1][O < 25] / 10)).sum()); CV['orders'] = {str(r): (O.tolist(), G[r, 1][1].tolist(), G[r, 0][1].tolist()) for r in (2500, 4500, 7200)}
         def clear(r, l): fr, _, _, _, f, P = G[r, l]; n = 0; return sum(1 for o in np.arange(.5, 12.5, .5) if P[np.abs(f - o * fr) < 2.5].max(initial=0) > 4 * np.median(P[np.abs(f - o * fr) < fr * .45]))   # orders 6 dB or more over the floor
-        q = [clear(r, 1) / max(1, clear(r, 0)) for r in (1500, 2500)]; X['orders 6 dB over the floor, full / off'] = [(r, clear(r, 1), clear(r, 0)) for r in (1500, 2500, 4500)]; row('own engine, 1,500 to 3,000 rpm', 'more orders clear the noise at full load than on the overrun (6 dB, up to the 12th)', '1.3 to 1.8 times', np.mean(q), 1.15, 2, 'x', 'sonodyno')
+        q = [clear(r, 1) / max(1, clear(r, 0)) for r in (1500, 2500)]; X['orders 6 dB over the floor, full / off'] = [(r, clear(r, 1), clear(r, 0)) for r in (1500, 2500, 4500)]; row('own engine, 1,500 to 3,000 rpm', 'more orders clear the noise at full load than on the overrun (6 dB, up to the 12th)', '1.3 to 1.8 times', np.mean(q), 1.3, 1.8, 'x', 'sonodyno')
         for r in (2500, 4500): row(f'own engine, full load, {r} rpm', 'half orders 1.5, 4.5, 7.5 of unlike headers', '-12 to -2 dB of all orders', share(r, 1, half), -12, -2, 'dB', 'osu')
         up = lambda r: [db(G[r, l][5][(G[r, l][4] > a) & (G[r, l][4] < b)].sum()) for a, b in ((1000, 5000), (60, 400)) for l in (1, 0)]
         for r in (2500, 4500): u = up(r); row(f'own engine, {r} rpm', 'load lifts the top most: 1-5 kHz against 60-400 Hz', '3 to 15 dB more', u[0] - u[1] - u[2] + u[3], 3, 15, 'dB', 'sonodyno')
@@ -110,7 +110,7 @@ def measure(d):
         a, _ = load(d, 'bed'); m = a.mean(1); s = cut(m, 3, 60); curve('city', 'the city far off', 'octaves 125 Hz to 4 kHz: traffic noise of EN 1793-3 behind 300 m of air', list(TRAFFIC), list(TRAFFIC.values()), octaves(s)[1:7], 3, 'dB', 'en1793'); e = fast(s, 1)[SR:]; X['city L10-L90'] = np.percentile(e, 90) - np.percentile(e, 10); q = repeats(s, 2, 40, (80, 2000)); row('the city far off', 'no loop comes round (likeness)', 'under .3', q[0], 0, .3, '', 'own')
         if car30 is not None: X['city against a car passing at 30 mph, dB(A)'] = pw(s) - car30
     if have('cabin'):
-        a, j = load(d, 'cabin'); m = a.mean(1); o, i = [octaves(cut(m, t, t + 5.5), OCT[1:7]) for t in (2, 10)]; X['cabin keeps out dB, octaves 125 to 4k'] = (o - i).round(1).tolist(); row('cabin, windows shut', 'keeps out above 1 kHz', 'over 30 dB', (o - i)[4:].mean(), 28, 45, 'dB', 'howard'); row('cabin, windows shut', 'keeps out at 125 Hz', 'moderate: 5 to 15 dB', (o - i)[0], 5, 15, 'dB', 'howard')
+        a, j = load(d, 'cabin'); m = a.mean(1); o, i = [octaves(cut(m, t, t + 5.5), OCT[1:7]) for t in (2, 10)]; X['cabin keeps out dB, octaves 125 to 4k'] = (o - i).round(1).tolist(); row('cabin, windows shut', 'keeps out above 1 kHz', 'over 30 dB', (o - i)[4:].mean(), 30, 45, 'dB', 'howard'); row('cabin, windows shut', 'keeps out at 125 Hz', 'moderate: 5 to 15 dB', (o - i)[0], 5, 15, 'dB', 'howard')
     if have('squeal'):
         a, j = load(d, 'squeal'); m = a.mean(1)
         for who, t, lo, hi in (('front tyres sliding', 5, 830, 1100), ('rear tyres sliding', 12, 700, 980)): f, P = psd(cut(m, t, t + 1.6)); k = (f > 500) & (f < 2000); row(who, 'note of the squeal on dry road', f'{lo} to {hi} Hz', f[k][np.argmax(np.convolve(P, np.ones(9) / 9, 'same')[k])], lo, hi, 'Hz', 'squeal')
@@ -133,8 +133,9 @@ if __name__ == '__main__':
     old, oldX, oldC = {}, {}, {}
     if len(args) > 1: r, oldX = measure(args[1]); oldC = measure.curves; old = {q[:2]: q for q in r}
     R, X = measure(args[0]); CV = measure.curves; ok = lambda q: q[4] - 1e-9 <= q[3] <= q[5] + 1e-9; f = lambda v: f'{v:.2g}' if abs(v) < 1 else f'{v:.3g}' if abs(v) < 1000 else f'{v:.0f}'; cell = lambda q: f'{f(q[3])} {q[6]}' + (f' (most {q[7]})' if q[7] and q[6] != '%' or q[7] else '')
-    print('| Sound | Law | Target |' + (' Before | |' if old else '') + (' After' if old else ' Measured') + ' | | Source |\n|---|---|---|' + ('---|---|' if old else '') + '---|---|---|')
-    for q in R: o = old.get(q[:2]); print(f'| {q[0]} | {q[1]} | {q[2]} |' + (f' {cell(o)} | {"ok" if ok(o) else "OUT"} |' if o else ' | |' if old else '') + f' {cell(q)} | {"ok" if ok(q) else "OUT"} | {q[8]} |')
+    def err(q): v, lo, hi, w = q[3], q[4], q[5], q[2]; return f(v) if w.startswith(('rms', 'within')) else f'{v - (lo + hi) / 2:+.2g}' if '(+-' in w or w[0].isdigit() and ' to ' not in w and 'times' not in w else 'inside' if ok(q) else f'{v - (lo if v < lo else hi):+.2g}'
+    print('| Sound | Law | Target |' + (' Live | |' if old else '') + (' Now' if old else ' Measured') + ' | | Error now | Source |\n|---|---|---|' + ('---|---|' if old else '') + '---|---|---|---|')
+    for q in R: o = old.get(q[:2]); print(f'| {q[0]} | {q[1]} | {q[2]} |' + (f' {cell(o)} | {"ok" if ok(o) else "OUT"} |' if o else ' | |' if old else '') + f' {cell(q)} | {"ok" if ok(q) else "OUT"} | {err(q)} | {q[8]} |')
     print(f'\n{len(R)} laws, {sum(not ok(q) for q in R)} not kept' + (f'; before {sum(not ok(q) for q in old.values())} of {len(old)}' if old else ''))
     if '--more' in sys.argv:
         for k in X: print(' ', k, '|', X[k], *(['| before', oldX.get(k)] if old else []))
