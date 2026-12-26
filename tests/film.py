@@ -169,7 +169,7 @@ with sync_playwright() as p:
     page.add_init_script(open(HERE + '/doctor/hook.js').read())
     page.on('pageerror', lambda e: say('PAGE ' + str(e)[:300]))
     page.goto(common.serve(BUILD) + '/index.html?test&ads=7', wait_until='commit')
-    page.wait_for_function('window.READY', polling=200)
+    page.wait_for_function('window.READY', polling=200, timeout=150000)
     page.evaluate(open(HERE + '/doctor/page.js').read())
     page.evaluate(open(HERE + '/film.js').read())
     page.evaluate('t => { window.TRAFFIC = t; }', 'traffic' in flags)

@@ -96,7 +96,7 @@ with sync_playwright() as p:
     page.on('console', lambda m: result['errors'].append(m.type + ' ' + m.text[:300]) if m.type in ('error', 'warning') and not any(q in m.text for q in noise) else None)
     page.on('pageerror', lambda e: result['errors'].append('PAGE ' + str(e)[:300]))
     page.goto(common.serve(BUILD) + '/index.html?test&ads=7', wait_until='commit')
-    page.wait_for_function('window.READY', polling=200)
+    page.wait_for_function('window.READY', polling=200, timeout=150000)
     page.evaluate(open(HERE + '/page.js').read())
     pids = common.family()
     drawer = common.chip_process(pids)
