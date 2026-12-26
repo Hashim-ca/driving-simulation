@@ -1,0 +1,86 @@
+# How cars break
+
+The laws are in `src/damage.js`, what they do to the drive is in `src/car.js` (`ail`, `meet_`), and `node tests/damage.js` checks both.
+
+## How sure this is
+The web search of this round (25 December 2026) gave titles and addresses only, and no page was opened. So **no number here was read from a source on that day.** Each one is marked:
+
+- **K** general knowledge of crash tests, reconstruction and repair, from memory. Right in kind, good to about a third.
+- **J** judgement: chosen so that the result looks and drives right, or because a drive in the game lasts minutes and not hours.
+
+Whoever wants to replace a K by a fact can start with these. They were found, not read:
+
+| For | Title |
+|---|---|
+| Stiffness of fronts | [Vehicle Frontal Crush Stiffness Coefficients Trends](https://jsheld.com/uploads/Vehicle-Frontal-Crush-Stiffness-Coefficients-Trends.pdf); [NHTSA crash test data against CRASH3, SAE 900101](https://saemobilus.sae.org/content/900101); [Stiffness Parameters for Vehicle Collision Analysis, SAE 910119](https://saemobilus.sae.org/papers/stiffness-parameters-vehicle-collision-analysis-910119) |
+| Poles | [NHTSA crash database applied to pole impacts, SAE 920605](https://saemobilus.sae.org/content/920605); [Pole impact speeds, body on frame, SAE 2004-01-1615](https://saemobilus.sae.org/content/2004-01-1615) |
+| Bumpers | [49 CFR Part 581](https://www.ecfr.gov/current/title-49/subtitle-B/chapter-V/part-581) |
+| Pole into the side | [FMVSS 214P test procedure](https://www.nhtsa.gov/document/laboratory-test-procedure-fmvss-214p-rigid-pole-side-impact) |
+| Tyres without air | [Steering and handling when a tire loses its air, SAE 2013-01-0748](https://saemobilus.sae.org/content/2013-01-0748); [Drag and steering effects from disablements of run flat tires, SAE 2000-01-1316](https://saemobilus.sae.org/content/2000-01-1316) |
+| Sliding | [Friction applications in accident reconstruction, SAE 830612](https://saemobilus.sae.org/content/830612) |
+
+## Crush
+**The rule** (K) is the straight line of crash reconstruction. Below a speed b0 a car springs back. Above it, each metre of lasting crush C takes b1 more speed: v = b0 + b1 C. In forces per metre of width that is A + B C, with A = m b0 b1 / w and B = m b1² / w. The outline of a car is cut into 96 stations. Each one follows this line, and the thing that was struck is pushed in until the energy of the blow is used up.
+
+| | b0, m/s | b1, 1/s | |
+|---|---|---|---|
+| Our car, front, side, rear | 2.2, 1.2, 2.2 | 25, 30, 27 | front K, side and rear J: the engine sits right behind the rear bumper |
+| Usual car | 2.2, 1.2, 2.2 | 24, 27, 21 | K |
+| Old car | 1.8 to 1.9, .9, 1.8 | 20 to 23, 23 to 24, 18 to 19 | J: softer than new ones |
+| Truck, bus | 2.4, 1.4, 2.4 | 32, 38, 32 | J |
+
+- The line ends where a car stops folding: past 78 cm at our nose and tail and 36 cm at the side the force climbs steeply (J).
+- **Added hits** (K): energies add, not depths. Ten hits at 15 mph are like one at 47.
+- **Two vehicles** (K): the force is the same on both, so the work goes to each in proportion to 1 / B. Where the bumpers do not meet in height, only sheet metal holds, down to half the stiffness (J): a van rides over our low nose.
+- **A pole** has the same energy on a narrow strip. The sheet beside it is dragged along in a V (its slope is J, set to about 1.6 to 2 times the depth of a wall).
+- **A shop window** takes about two thirds of the work itself (J).
+- Marks on both vehicles lie at the same height, where their bumpers overlap.
+- The stop takes as long as the folding: about 60 ms from 30 mph into a wall. What others touch is the crushed outline, so the nose ends up at the wall and a pole stands in its groove.
+
+What comes out, in metres (`tests/damage.js` holds these within bands; the pictures are made from the same laws):
+
+| mph | wall | pole, middle | wall, tail first |
+|---|---|---|---|
+| 5 | .01 | .06 | .01 |
+| 15 | .19 | .39 | .18 |
+| 30 | .45 | .73 | .42 |
+| 45 | .70 | 1.00 | |
+
+A pole into the door at 20 mph: .59.
+
+In the game a hit is a little softer than the table, because a part of the speed comes back: 39 cm at 30 mph.
+
+## What gives way
+Every part looks at how deep the outline is pushed in where it is held. Strain .2 is loose, .6 hanging, 1 off. The thresholds are J, set to a judge's table of what 5, 15, 30 and 45 mph do.
+
+| Part | loose | hanging | off |
+|---|---|---|---|
+| Bumper cover | 3 cm | 18 cm | about half a metre, sooner if struck at one end |
+| Lamp | 4 cm | 13 cm | 21 cm |
+| Plate | 6 cm | 17 cm | 28 cm |
+| Lids, wings, doors | 9 to 17 cm | 27 to 50 cm | never |
+| Mirror | a touch | brushed at 17 mph | brushed at 25 mph |
+
+What hangs is shaken off while driving: a bumper after roughly half a minute at town speed (J).
+
+- **Windscreen** (K): laminated, it cracks when the frame bends (from 42 cm in front) or when something high reaches it. It never falls out.
+- **Side and rear glass** (K): tempered, whole or in crumbs. The side goes at 13 cm (J).
+- **Our car** (K for the layout): radiators in the front corners, engine behind the rear axle. A hit in front loses water, a hit in the tail oil. Other cars have both in the nose. An electric one cuts its battery off after a heavy hit.
+- **Heat** (K that it happens, J how fast): without water the engine boils after one to four minutes of driving. Without oil the bearings go within a minute or two under load. Our car then drives on its electric motor.
+
+## Wheels
+- **Kerb and pothole** (J): the speed at right angles to the edge counts. From 9 mph the rim is marked, from 13 it leaks slowly, from 26 the tyre bursts. At an angle, a part of the speed along the kerb is added. A dropped kerb does nothing.
+- **Bent** (K in kind): pushed back, a front wheel turns its front edge out. Struck at the side, the top leans in.
+- **Without air** (K in kind, J in size): the wheel stands 6 cm lower and holds about 40 % less, a rim on the road about 60 % less. It drags with a tenth of its load, more at speed. The rubber comes off within half a kilometre.
+- **Pull**: a flat front tyre or a bent wheel makes the car run to one side. The driver holds four fifths of it with the wheel askew, the rest is felt.
+- **It always limps on**: four bare rims, bent wheels and a dead engine still give about 20 mph.
+
+## What lies on the road
+Boxes with the size and weight of the part, thrown off with the speed the car had. Friction .55 (K: about .5 to .7 for things that slide on asphalt). They come to rest after about 5 m from 15 mph and 14 m from 30. What is caught between car and wall falls back on this side. At most 24, asleep at rest, cleared away after a minute when the car is more than 90 m away.
+
+## What is left out
+- The dent has no height of its own: the outline is seen from above, and a dent carries one height.
+- A pole never bends or breaks.
+- The car cannot be crushed from above.
+- Traffic plans its way with the uncrushed length.
+- Heat from scraping is not reckoned in the energy sum.
