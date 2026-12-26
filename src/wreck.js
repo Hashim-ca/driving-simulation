@@ -161,7 +161,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
 
   // ---------- with the blow: the metal folds, the parts let go
   const gone = new Uint8Array(32); // parts that lie on the road: no blow to the car moves them
-  const folding = [], FOLD = .18, LEAST = .035; let slack = false, share = 1; // blows whose metal is still on its way; how long it takes where nothing moves in, and at least, s; parts have let go and still hang on the car
+  const folding = [], FOLD = .18, LEAST = .035, DEEP = 1.19; let slack = false, share = 1; // blows whose metal is still on its way; how long it takes where nothing moves in, and at least, s; at the deepest moment, before it springs back, the outline has done .84 of its way, and there the metal is done; parts have let go and still hang on the car
   // The outline that others touch follows the car's way into the thing (damage.js: give). How much of the last bend it still lacks, in metres
   const lacks = D => { if (!D.soft) return 0; let m = 0; for (let i = 0; i < D.ux.length; i++) m = Math.max(m, Math.hypot(D.ux[i] - D.ex[i], D.uz[i] - D.ez[i])); return m; };
   // which part of the way that is left the metal has gone in the last picture: wheels and wing lean along (main.js: stand)
@@ -175,7 +175,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
     for (let i = 0; i < folding.length; i++) {
       const q = folding[i]; if (!q.rec.m) { Dented.lean(shown.r, q.rec); least = was = 0; continue; } // the picture after the blow: now it begins to move
       q.t += dt; q.idle = left < q.left - 1e-5 ? 0 : q.idle + dt; q.left = left; // the car moves in, and the metal with it; where nothing moves in, it goes by itself
-      const to = Math.max(q.at, Math.min(1, q.t / LEAST, Math.max(1 - left / q.from, q.idle > .03 ? q.at + dt / FOLD : 0))), b = to > .985 ? 1 : to; Dented.move(shown.r, q.rec, q.at, b, shown.dirty); was = Math.min(was, q.at); q.at = b; least = Math.min(least, b);
+      const to = Math.max(q.at, Math.min(1, q.t / LEAST, Math.max((1 - left / q.from) * DEEP, q.idle > .03 ? q.at + dt / FOLD : 0))), b = to > .985 ? 1 : to; Dented.move(shown.r, q.rec, q.at, b, shown.dirty); was = Math.min(was, q.at); q.at = b; least = Math.min(least, b);
     }
     share = was < 1 ? (least - was) / (1 - was) : 1; for (let i = folding.length - 1; i >= 0; i--) if (folding[i].at >= 1) folding.splice(i, 1);
     if (slack && least > .45) { slack = false; for (let w = P.lampFL; w <= P.lampRR; w++) if (D.part[w] > 1) unlit(shown, w); for (let w = 0; w < 20; w++) if (D.part[w] > 1) detach(w, D); if (Wreck.changed) Wreck.changed(); }
