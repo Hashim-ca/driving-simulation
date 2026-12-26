@@ -45,6 +45,7 @@ const Look = {}; window.Look = Look;
       #endif
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
       #ifdef LKWEAR
+        { float thin = 1.0 - clamp(0.0055 / (1.5 * max(length(fwidth(vObj)), 1e-5)), 0.0, 1.0); if (c.a > 0.9 && hi < 0.20) c.rgb = mix(c.rgb, vec3(0.80), thin); } // a joint between panels, half a centimetre of dark: where that is less than a pixel it gives way to the paint beside it, or it breaks up into dots that crawl
         #if LK != 2
           wrLook();
         #endif
@@ -375,7 +376,12 @@ const Look = {}; window.Look = Look;
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     { // The sun is half a degree wide. The common highlight (sky.js) spreads it over eight, which suits asphalt; in lacquer and glass it was a white cloud a metre across. Here it is a small hard light
       const t = src.get('lightSpecularBlinnPS'), wide = 'float p = exp2(gloss * 11.0)', u = t.replace(wide, 'float p = exp2(gloss * 11.0 + 4.0 * smoothstep(0.80, 0.92, gloss))').replace('return pow(nh, p)', 'return min(60.0, pow(nh, p)').replace(', 0.01);\n', ', 0.01));\n');
-      if (u === t || !t.includes(wide)) throw new Error('look.js: the highlight of sky.js reads otherwise'); c.set('lightSpecularBlinnPS', u); }
+      if (u === t || !t.includes(wide)) throw new Error('look.js: the highlight of sky.js reads otherwise'); c.set('lightSpecularBlinnPS', o.inst ? u.replace('gloss))', 'gloss) + (LKHARD ? 1.5 : 0.0))') : u); }
+    if (o.inst) { // The glint of the sun in a pane is so bright that a twentieth of it is still white: read at one place under a tree it was there, gone for one picture and there again, as single leaves
+      // passed over it. The light is therefore the mean of a patch half a metre wide, read a hand's breadth nearer to the sun, so that the car's own roof does not count twice. Then it wanders and fades
+      const t = src.get('shadowPCF5PS'), one = 'float s = cityShade(SHADOWMAP_PASS(shadowMap), sc, shadowParams);', u = t.replace(one, one + `
+      if (LKHARD) { vec2 r = vec2(7.5, 3.1) / shadowParams.x; float z = sc.z - 0.002; vec2 e = abs(sc.xy - 0.5); if (max(e.x, e.y) < 0.48) s = 0.2 * (s + textureShadow(shadowMap, vec3(sc.xy + r, z)) + textureShadow(shadowMap, vec3(sc.xy - r, z)) + textureShadow(shadowMap, vec3(sc.xy + vec2(-r.y, r.x), z)) + textureShadow(shadowMap, vec3(sc.xy + vec2(r.y, -r.x), z))); }`);
+      if (u === t) throw new Error('look.js: the shade of sky.js reads otherwise'); c.set('shadowPCF5PS', u); }
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
     if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' { vec3 n = normalize(vNormalW); dAlpha = 1.0 - (vVertexColor.a > 0.9 ? 0.9 : wrLets(n)) * (1.0 - wrMirrors(n, normalize(view_position - vPositionW))); } wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;

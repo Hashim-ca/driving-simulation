@@ -127,4 +127,13 @@ const hold = c => ({ steer: max(-1, min(1, -c.yaw * 3 + c.p[0] * .05)), gas: 1 }
   const t0 = process.hrtime.bigint(); for (let i = 0; i < 6000; i++) Damage.move(1 / 60, W); const us = Number(process.hrtime.bigint() - t0) / 6e6; ok('24 of them at rest cost next to nothing', us < 60 && Damage.loose.every(o => o.rest && Number.isFinite(o.p[0])), `${us.toFixed(1)} us a picture`); ok('none behind the wall', Damage.loose.every(o => o.p[2] > -60.05));
   Damage.clear(); const D = Damage.make('coupe'); Object.assign(D.at, { x: -.8, z: -25, yaw: 0, vx: 0, vz: 0, set: true }); D.strained(16, 1); for (let i = 0; i < 300; i++) Damage.move(1 / 60, W); const o = Damage.loose.find(o => o.on), z = o.p[2]; const c = drive(Damage.make('coupe'), 7, { gas: .3 }, W); ok('a plate on the road is run over and kicked on', c.p[2] < z - 3 && abs(o.p[2] - z) > .05 && o.on, `moved ${(z - o.p[2]).toFixed(2)} m, the car is ${(z - c.p[2]).toFixed(0)} m on`);
 }
+{ // nothing torn stands in another vehicle: parts are pushed out of one that stands, and a door opens only as far as the car beside it lets it
+  const other = { type: 'sedan', x: 0, z: 0, y: 0, yaw: .3, dmg: null }, W = WORLD(); W.others = (x, z, f) => f(0, 0, 1, 0, 0, other);
+  const worst = () => { let deep = 0; for (const o of Damage.loose) if (o.on && o.p[1] > .25) deep = max(deep, Damage.within(other, o.p[0], o.p[2], [0, 0])); return deep; };
+  Damage.clear(); for (const [i, x, z] of [[4, -.9, .2], [6, 1.6, -1], [0, .2, 1.6], [2, 0, 4.2]]) { const D = Damage.make('coupe'); Object.assign(D.at, { x, y: 0, z, yaw: 0, vx: 0, vz: 0, w: 0, set: true }); D.strained(i, 1); }
+  for (let i = 0; i < 90; i++) Damage.move(1 / 60, W); const parts = Damage.loose.filter(o => o.on).length, deep = worst(); for (let i = 0; i < 1200; i++) Damage.move(1 / 60, W);
+  ok('a part that falls into a standing car is outside of it a second and a half later, and comes to rest', parts === 4 && deep < .05 && worst() < .05 && Damage.loose.every(o => !o.on || o.rest), `${parts} parts, ${deep.toFixed(2)} m deep, then ${worst().toFixed(2)}`);
+  const D = Damage.make('coupe'); Object.assign(D.at, { x: 2.3, y: 0, z: 0, yaw: 0, set: true }); other.yaw = 0; const near = Damage.room(D, -.79, -.62, 1.25, -1, 1.2), free = Damage.room(D, .79, -.62, 1.25, 1, 1.2);
+  ok('a torn door rests against the car beside it', near > .1 && near < .6 && free === 1.2, `${near.toFixed(2)} rad there, ${free.toFixed(2)} on the free side`); Damage.clear();
+}
 console.log(bad ? `${bad} BAD` : 'all ok: the damage'); process.exit(bad ? 1 : 0);
