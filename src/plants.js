@@ -605,7 +605,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         dAlpha = clamp((dAlpha - 1.10 + 0.70 * vDust.y) * max(1.5, 0.9 * inversesqrt(max(dot(plTu, plTu), dot(plTv, plTv)) + 1e-6)) + 0.5, 0.0, 1.0);
         ${fade === 2 ? `{ vec2 cell = vec2((vUv0.x - ${(BX / AW).toFixed(6)}) * ${((AW) / 256).toFixed(1)}, vUv0.y * ${(AH / 256).toFixed(1)}), to = 0.5 - abs(fract(cell) - 0.5); if (abs(cell.x - 7.0) < 1.0 && abs(cell.y - 1.5) < 0.5) to.x = 0.5; if (cell.x > 0.0 && cell.y < 3.0) dAlpha *= smoothstep(0.2, 1.0, min(to.x, to.y) * 256.0 * inversesqrt(max(dot(plTu, plTu), dot(plTv, plTv)) + 1e-6)); } // a pixel that a card only grazes reads beyond its edge, where the next picture lies: that drew dotted lines (the palm's frond is two cells long)` : ''}
         ${fade === 2 ? 'if (vUv0.x > ' + (BX / AW).toFixed(4) + ') { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.15, 0.36, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out' : ''}
-        ${fade ? 'if (vPl.w < 1.0) dAlpha *= clamp(vPl.w + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.25, 0.0, 1.0); // coverage has four steps: a little noise fills in between them, so a tree turns glassy instead of dotted' : ''}
+        ${fade ? 'if (vPl.w < 1.0) dAlpha *= vPl.w;' : ''}
+        dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // coverage knows only quarters: for a value between two of them the chip lays both in a chequer over the crown
       #endif
     }`;
   function material(name, tex, o) {
