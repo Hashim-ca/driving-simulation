@@ -250,30 +250,7 @@ const City = {};
     if (B.plain) B.plain(); const one = B.n.a instanceof Int8Array ? 1 : 127;
     const n = B.p.length / 3, W = bare ? 5 : 7, data = new ArrayBuffer(n * W * 4), f = new Float32Array(data), s = new Int8Array(data), u = new Uint32Array(data), P = B.p.a, N = B.n.a, T = B.t.a, K = new Uint32Array(B.c.a.buffer, 0, n);
     for (let i = 0, o = 0; i < n; i++, o += W) { const a = i * 3, h = o * 4 + 12; f[o] = P[a]; f[o + 1] = P[a + 1]; f[o + 2] = P[a + 2]; s[h] = Math.round(N[a] * one); s[h + 1] = Math.round(N[a + 1] * one); s[h + 2] = Math.round(N[a + 2] * one); if (!bare) { f[o + 4] = T[i * 2] || 0; f[o + 5] = T[i * 2 + 1] || 0; } u[o + W - 1] = K[i]; }
-    if (bare) slender(B, s, W * 4, one);
     return [data, n, P];
-  };
-  // Thin things: window bars, rails, wands, small ledges. Farther away than a pixel is wide they would break up into dots that dance with every movement. The fourth byte
-  // of the normal says how thin a thing is and which way it is thin; THIN (below) keeps it a pixel wide on the screen and lets it pale instead.
-  // 1..42: half the width in steps of 1.5 mm, across an upright wall; 43..84: the same, up and down it; 85..126: the radius of a tube. The sign: which side the point is on
-  const STEP_THIN = .0015, slender = (B, out, bytes, one) => {
-    const P = B.p.a, N = B.n.a, I = B.i.a, count = B.i.length, code = (v, k) => { out[v * bytes + 15] = k; }, steps = half => Math.max(1, Math.min(42, Math.round(half / STEP_THIN)));
-    for (let f = 0; f + 5 < count; f += 6) {
-      const k = I[f];
-      if (I[f + 3] !== k) continue;
-      const a = k * 3, second = I[f + 1] - k, nx = N[a] * one / 127, ny = N[a + 1] * one / 127, nz = N[a + 2] * one / 127;
-      if (second === 2 && I[f + 2] === k + 3 && I[f + 4] === k + 3 && I[f + 5] === k + 1) { // a side of a tube, as cyl makes it
-        const b = a + 6, turn = Math.hypot(N[b] * one / 127 - nx, N[b + 1] * one / 127 - ny, N[b + 2] * one / 127 - nz); if (turn < .05) continue;
-        for (let e = 0; e < 2; e++) { const p = a + e * 3, r = Math.hypot(P[p + 6] - P[p], P[p + 7] - P[p + 1], P[p + 8] - P[p + 2]) / turn; if (r > .002 && r < .063) { code(k + e, 84 + steps(r)); code(k + e + 2, 84 + steps(r)); } }
-        continue;
-      }
-      if (second !== 1 || I[f + 2] !== k + 2 || I[f + 4] !== k + 2 || I[f + 5] !== k + 3 || Math.abs(ny) > .5) continue;
-      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 9] - P[a], vy = P[a + 10] - P[a + 1], vz = P[a + 11] - P[a + 2], lu = Math.hypot(ux, uy, uz), lv = Math.hypot(vx, vy, vz), first = lu < lv, w = first ? lu : lv;
-      if (w > .126 || w < .004 || (first ? lv : lu) < w * 3) continue;
-      const sx = (first ? ux : vx) / w, sy = (first ? uy : vy) / w, sz = (first ? uz : vz) / w, l = Math.hypot(nx, nz), along = (sx * nz - sz * nx) / l, up = Math.abs(sy) > .97; if (!up && Math.abs(along) < .97) continue; // slanting ones stay as they are
-      const way = up ? Math.sign(sy) : Math.sign(along), n = steps(w / 2) + (up ? 42 : 0);
-      for (let e = 0; e < 4; e++) code(k + e, (first ? e === 1 || e === 2 : e > 1) ? way * n : -way * n);
-    }
   };
   const FORM = { bare: () => DESC(true)(), buf: () => DESC(false)(), ground: () => Ground.form(false), wear: () => Ground.form(true) }, DESC = bare => () => [[pc.SEMANTIC_POSITION, 3, pc.TYPE_FLOAT32], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT8, 1], ...bare ? [] : [[pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_FLOAT32]], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1]];
   City.meshFrom = (B, mat, keep, bare) => { if (B.cooked) return new pc.MeshInstance(City.serve(B), mat); const [data, n, P] = woven(B, bare); return new pc.MeshInstance(City.raw(bare ? 'bare' : 'buf', DESC(bare), data, n, P, B.i, keep), mat); };
@@ -287,32 +264,6 @@ const City = {};
       const o = A.p.length / 3; if (!A.bare) { A.t.room((o + m) * W); A.t.length = o * W; } for (const [q, w] of [['p', 3], ['n', 3], ['t', W], ['c', 4]]) { if (q === 't' && A.bare) continue; const a = A[q], b = B[q]; a.room((o + m) * w); a.a.set(b.a.subarray(0, Math.min(b.length, m * w)), o * w); a.length = (o + m) * w; } const I = A.i, J = B.i, e = I.length; I.room(e + J.length); for (let q = 0; q < J.length; q++) I.a[e + q] = J.a[q] + o; I.length = e + J.length; City.freeBuf(B); }
       if (A) yield [n, A]; }
   };
-  // How a material draws what slender() has marked: at least a pixel wide, and the less of that pixel it fills, the nearer to a middle grey, which is what the eye makes of a bar before a pane.
-  // Beyond the distance where it would fill a tenth of a pixel it is left to vanish. w_px: size of a pixel at one metre (main.js, camera)
-  const THIN = {
-    transformVS: was => `
-      attribute vec4 vertex_normal;
-      uniform vec3 view_position;
-      uniform float w_px;
-      float thFill = 1.0;
-      ${was.replace('vec4 posW = evalWorldPosition(vertex_position.xyz, dModelMatrix);', `vec4 posW = evalWorldPosition(vertex_position.xyz, dModelMatrix);
-      #ifndef SHADOW_PASS
-        float thCode = floor(abs(vertex_normal.w) * 127.0 + 0.5);
-        if (thCode > 0.5) {
-          float thKind = floor((thCode - 1.0) / 42.0), thHalf = (thCode - thKind * 42.0) * ${STEP_THIN};
-          vec3 thEye = posW.xyz - view_position, thWay = thKind > 1.5 ? normalize(vertex_normal.xyz) : thKind > 0.5 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(vertex_normal.z, 0.0, -vertex_normal.x));
-          float thFar = length(thEye), thSeen = thKind > 1.5 ? 1.0 : max(length(cross(thWay, thEye)) / thFar, 0.2), thPixel = 0.55 * w_px * thFar;
-          thFill = min(1.0, thHalf * thSeen / thPixel);
-          posW.xyz += thWay * (vertex_normal.w < 0.0 ? -1.0 : 1.0) * max(0.0, thPixel / thSeen - thHalf) * smoothstep(0.10, 0.30, thFill);
-        }
-      #endif`)}`,
-    normalCoreVS: was => was.replace('attribute vec3 vertex_normal;', '').replace('vec3 localNormal = vertex_normal;', 'vec3 localNormal = vertexNormal;'),
-    normalVS: was => was.replace('getLocalNormal(vertex_normal)', 'getLocalNormal(vertex_normal.xyz)'),
-    litUserMainEndVS: () => `
-      #if defined(VERTEX_COLOR) && !defined(SHADOW_PASS)
-        vVertexColor.rgb = mix(vec3(0.18), vVertexColor.rgb, 0.25 + 0.75 * thFill);
-      #endif`,
-  };
   function* finish(app, d) {
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
@@ -322,14 +273,13 @@ const City = {};
     yield .82;
     if (window.Lived) Lived.start(dev);
     const std = (f) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; f && f(m); m.update(); return m; };
-    const thin = m => { const c = m.shaderChunks.glsl; for (const k in THIN) { const was = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).get(k) || '', now = THIN[k](was); if (now.includes('vertex_normal;') !== (k === 'transformVS')) console.error('thin: engine chunk has changed', k); c.set(k, now); } m.shaderChunksVersion = '2.24'; };
     const masked = t => std(m => { m.diffuseMap = t; m.diffuseMapChannel = 'rgb'; m.metalnessMap = t; m.metalnessMapChannel = 'a'; m.metalness = 1; m.glossMap = t; m.glossMapChannel = 'a'; m.gloss = 1.12; }), glazed = t => { const m = masked(t); Tex.slim(t, [m], 'glass'); return m; };
     mats.road = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.road) || roadTex(); m.gloss = .28; }); mats.walk = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.walk) || walkTex(); m.gloss = .18; }); mats.grass = std(m => { m.diffuseMap = (Ground.tex && Ground.tex.grass) || grassTex(); m.gloss = .1; }); mats.roof = std(m => { m.diffuseMap = mats.road.diffuseMap; m.gloss = .1; });
     { // overhead wires: never thinner than about a pixel, and paler instead. Otherwise they break up into dashes. w_px: size of a pixel at one metre (main.js, camera)
       const w = mats.wire = new pc.ShaderMaterial({ uniqueName: 'overheadWire', attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR },
         vertexGLSL: 'attribute vec3 aPosition; attribute vec3 aNormal; attribute vec4 aCol; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float w_px; varying vec4 vC; void main(void) { float d = distance(aPosition, view_position), r = 0.009, k = max(r, 0.55 * w_px * d); vC = vec4(aCol.rgb * aCol.rgb * 0.7, r / k * smoothstep(0.7, 3.5, d)); /* one that passes close by the camera would be a black beam across the picture */ gl_Position = matrix_viewProjection * vec4(aPosition + normalize(aNormal) * (k - r), 1.0); }',
         fragmentGLSL: '#include "gammaPS"\nvarying vec4 vC; void main(void) { gl_FragColor = vec4(gammaCorrectOutput(vC.rgb), vC.a); }' }); w.blendType = pc.BLEND_NORMAL; w.depthWrite = false; w.setParameter('w_px', .0014); w.update(); }
-    yield; mats.plain = std(m => { m.gloss = .38; thin(m); }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
+    yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut'); Tex.cut(mats.sign);
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
