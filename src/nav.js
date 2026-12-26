@@ -1752,11 +1752,13 @@ window.Nav = Nav;
       showList();
     });
     find.addEventListener('input', () => {
-      if (find.value.trim() && group) { // whoever types looks everywhere
+      if (find.value.trim() && group) {
+        // whoever types looks everywhere
         group = '';
         for (const o of kinds.children) o.setAttribute('aria-pressed', 'false');
       }
       showList();
+      wake();
     });
     find.addEventListener('blur', () => scrollTo(0, 0));
     wipe.onclick = () => {
