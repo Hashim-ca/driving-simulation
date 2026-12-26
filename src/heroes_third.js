@@ -17,7 +17,7 @@
   const pane = (F, a, b, y0, y1, o, v = nv()) => { const k = .9 + (v % 5) * .05; F.rect(P, a, b, y0, y1, o, [30 * k, 36 * k, 40 * k], undefined, [104 * k, 126 * k, 143 * k]); };
   const barUv = (a, b) => { const [x, y, w, h] = BAR; return [(x + 2 + a * (w - 4)) / S, 1 - (y + h - 2) / S, (x + 2 + b * (w - 4)) / S, 1 - (y + 2) / S]; };
   const Fc = (a, b) => faces([a, b])[0]; // wall between two points; outside is on the left hand going from a to b as in the outlines, u runs from b to a
-  const W = (F, m, a, b, y0, y1, c, o = 0) => { if (b - a < .01 || y1 - y0 < .01) return; if (m === 'clad') clad(F, a, b, y0, y1, c, o); else if (m === P) F.rect(P, a, b, y0, y1, o, c); else X.plainWall(F, m, a, b, y0, y1, o, c); };
+  const W = (F, m, a, b, y0, y1, c, o = 0) => { if (b - a < .01 || y1 - y0 < .01) return; if (m === 'clad') clad(F, a, b, y0, y1, c, o); else if (m === P) Buildings.coat(F, 'flat', a, b, y0, y1, o, c); else X.plainWall(F, m, a, b, y0, y1, o, c); };
   // wall with openings [centre, width, foot, height]; strips with the same openings are joined, so no needless pieces
   function holed(F, m, a, b, y0, y1, holes, c, o = 0) {
     const cut = [a, b]; for (const [u, w] of holes) cut.push(u - w / 2, u + w / 2); const us = [...new Set(cut.map(v => +Math.min(b, Math.max(a, v)).toFixed(3)))].sort((p, q) => p - q); let run0 = null;
