@@ -411,7 +411,7 @@ for i, (z, y) in enumerate(q_):
     h = S.out(0, y, z, -1) if y > .97 else None; SP.append(h[0] if h is not None and -.80 < h[0][0] else v3(np.interp(y, [.89, .96, .975], [-.7720, -.7360, -.7260]) + (0 if z < 0 else .02), y, z))
 SP = sm(np.array(SP), 2.2, True); t_ = unit(np.roll(SP, -1, 0) - np.roll(SP, 1, 0)); n_ = unit(np.stack([SP[:, 0], (SP[:, 1] - .80) * 1.2, 0 * SP[:, 0]], 1)); o_ = unit(np.cross(t_, n_)); o_ = o_ * np.sign((o_ * (SP - SP.mean(0))).sum(1, keepdims=True)); kp = [i for i in range(len(SP)) if SP[i, 1] > .905]; br = [k for k in range(len(kp)) if (kp[k] - kp[k - 1]) % len(SP) != 1]; kp = kp[br[0]:] + kp[:br[0]] if br else kp
 # below the glass goes down into the door: between it and the leather lies the scraper, a dark lip of flocked rubber
-low = sorted((i for i in range(len(SP)) if SP[i, 1] <= .915), key=lambda i: SP[i, 2]); door_y = lambda z: max(.862, min(belt_low(z) + .002, .885)) if z > -.62 else .872
+low = sorted((i for i in range(len(SP)) if SP[i, 1] <= .932 and SP[i, 2] > -.405 and SP[i, 2] < .60), key=lambda i: SP[i, 2]); door_y = lambda z: max(.862, min(belt_low(z) + .002, .885)) if z > -.62 else .872
 belt_low = lambda z: float(np.interp(z, *(lambda q: (q[:, 0], q[:, 1]))(np.array(sorted([(a, b) for a, b in SW if b < .93])))))
 sill = []
 for i in low:
@@ -647,7 +647,7 @@ def pack():
         for p in q['p']: L = (p.get('Lraw', p['L']) - q['a']) / np.maximum(q['b'] - q['a'], 1e-9); L = L[:, ::-1] if r else L; p['LM'] = (np.array([x, y]) + .5 + L * np.array([w - 1, h - 1])) / SIZE
     return ch
 CH = pack()
-def bake(seed=0):
+def bake(seed=0, part=None):
     sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.samples = 20 if FAST else 48; cy.seed = seed; cy.max_bounces = 5; cy.diffuse_bounces = 5; cy.use_denoising = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; cy.sample_clamp_indirect = 3
     # the light outside: what comes from ahead is red, from the left green, from the right blue; together white. The road gives a third of the sky's light
     w, h = 128, 64; u = (np.arange(w) + .5) / w * 2 * np.pi - np.pi; v = (np.arange(h) + .5) / h * np.pi - np.pi / 2; dx, dy, dz = np.cos(v)[:, None] * np.sin(u), np.cos(v)[:, None] * np.cos(u), np.sin(v)[:, None] * np.ones(w)                 # Blender's axes: x right, y ahead, z up
@@ -668,10 +668,16 @@ def bake(seed=0):
     def run(sel): bpy.ops.object.select_all(action='DESELECT'); [O[g].select_set(True) for g in sel]; bpy.context.view_layer.objects.active = O[sel[0]]; sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False; bpy.ops.object.bake(type='DIFFUSE', margin=3, use_clear=False)
     free = [a for a in LITG if a not in ('static', 'wheel')]
     for a in free + ['icons']: O[a].hide_render = True          # the hands move, so they leave no shade on the car
-    run(['static', 'wheel']); O['icons'].hide_render = False; run(['icons']); O['icons'].hide_render = True; 
-    for a in free: O[a].hide_render = False
-    run(free + ['legs'])          # the legs hardly move: they do shade the floor
-    a = np.zeros(SIZE * SIZE * 4, 'f4'); img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
+    a = np.zeros(SIZE * SIZE * 4, 'f4'); done = 0
+    if part and os.path.exists(part): z = np.load(part); a, done = z['a'], int(z['k']); img.pixels.foreach_set(a)
+    def stage(k, sel):          # what is ready is kept on the disk: a stopped run goes on from there
+        if done >= k: return
+        run(sel); img.pixels.foreach_get(a); part and np.savez(part, a=a, k=k); print('baked', *sel, flush=True)
+    stage(1, ['wheel']); stage(2, ['static']); O['icons'].hide_render = False; stage(3, ['icons']); O['icons'].hide_render = True
+    for q in free: O[q].hide_render = False
+    stage(4, free + ['legs'])          # the legs hardly move: they do shade the floor
+    if part and os.path.exists(part): os.remove(part)
+    img.pixels.foreach_get(a); a = a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
     return a
 def heal(a):
     """The two sheets of a hand's skin meet with the same light"""
@@ -697,7 +703,7 @@ def passes():
     import hashlib, tempfile; h = hashlib.md5(b''.join(np.round(p[k] * 1e4).astype('i4').tobytes() for g in LITG for p in C.g[g] for k in ('P', 'LM'))).hexdigest()[:12]; f = os.path.join(tempfile.gettempdir(), 'cabin_light_%s.npz' % h); a, n = np.zeros((SIZE, SIZE, 3), 'f4'), 0
     if os.path.exists(f): z = np.load(f); a, n = z['a'], int(z['n'])
     lim = int(os.environ.get('PASSES', 1))
-    while n < lim: a = a + bake(n); n += 1; np.savez(f, a=a, n=n); print('pass', n, 'after %.0f s' % (_t.time() - t0_), flush=True)
+    while n < lim: a = a + bake(n, f + '.part.npz'); n += 1; np.savez(f, a=a, n=n); print('pass', n, 'after %.0f s' % (_t.time() - t0_), flush=True)
     return heal(quiet(a / n)).astype('f4')
 LM = np.full((SIZE, SIZE, 3), .12, 'f4') if NOBAKE else passes(); print('bake %.0f s, mean %.3f max %.2f' % (_t.time() - t0_, LM.mean(), LM.max()), flush=True)
 

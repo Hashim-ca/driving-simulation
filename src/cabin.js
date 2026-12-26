@@ -224,7 +224,7 @@ const Cabin = {}; window.Cabin = Cabin;
         float band = smoothstep(1.165, 1.200, vP.y) * (1.0 - smoothstep(0.022, 0.085, d));
         c += vec3(0.010, 0.020, 0.026) * band * 0.5; a = mix(a, 0.40, band);
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
-        c += in_ * F * 1.8 * vec3(0.056, 0.057, 0.060) * (cb_a0 + cb_sunC * vOut * cb_sun.y); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
+        c += in_ * F * 1.8 * vec3(0.036, 0.037, 0.039) * (cb_a0 + cb_sunC * vOut * cb_sun.y); // two faces of the pane mirror // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
         // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
         float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0));
         if (glare > 0.002) {
