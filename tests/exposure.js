@@ -15,7 +15,7 @@ ok('in the sun', Math.abs(sun - 1) < .05, sun);
 ok('with half the street in the sun it opens a little', half > 1 && half < 1.5, half);
 ok('with a third of it in the sun it opens about two thirds of the way', third > 1.6 && third < 2.4, third);
 ok('towards the sun it closes a little', into < sun * .85 && into > sun * .65, into);
-ok('in a shaded street the shade gets lighter', shade > 2.6 && shade < 3.5, shade);
+ok('in a shaded street the shade gets lighter', shade > 2.1 && shade < 3.2, shade);
 ok('but the whole picture opens by less than half a stop, or the sky would bleach', app.scene.exposure < 1.4, +app.scene.exposure.toFixed(2));
 
 settled(1, 1, AWAY);

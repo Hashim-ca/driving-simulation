@@ -124,6 +124,11 @@ const Sky = {}; window.Sky = Sky;
       float px = 1.0 / shadowParams.x, det = dx.x * dy.y - dx.y * dy.x;
       vec2 g = abs(det) > 1e-14 ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : vec2(0.0); g = clamp(g * px, -0.0016, 0.0016);
       float z = sc.z - 0.00004 - (abs(g.x) + abs(g.y)) * 0.45;
+      // Down the street one pixel covers metres of road and much less across: the shadow of a pole, read at one point of it, came in dashes. Five reads along that stretch: it fades instead, as it does for the eye
+      vec3 lay = dot(dx.xy, dx.xy) > dot(dy.xy, dy.xy) ? dx : dy;
+      if (dot(lay.xy, lay.xy) > 16.0 * px * px) { lay *= min(1.0, 0.012 / length(lay.xy)) * 0.2;
+        #define SKY_LAY(K) textureShadow(shadowMap, vec3(sc.xy + lay.xy * (K), z + lay.z * (K)))
+        return mix(far, (SKY_LAY(-2.0) + SKY_LAY(-1.0) + SKY_LAY(0.0) + SKY_LAY(1.0) + SKY_LAY(2.0)) * 0.2, w); }
       vec2 uv = sc.xy * shadowParams.x, b = floor(uv + 0.5), f = uv + 0.5 - b; b -= 0.5; vec2 fr = uv - b;
       vec3 wx = vec3(4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x), wy = vec3(4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y);
       vec3 ox = vec3((3.0 - 2.0 * f.x) / wx.x - 2.0, (3.0 + f.x) / wx.y, f.x / wx.z + 2.0), oy = vec3((3.0 - 2.0 * f.y) / wy.x - 2.0, (3.0 + f.y) / wy.y, f.y / wy.z + 2.0);
@@ -153,6 +158,9 @@ const Sky = {}; window.Sky = Sky;
     vec3 toneMap(vec3 color) {
       if (!(color.r + color.g + color.b >= 0.0)) color = vec3(0.30) / max(getExposure(), 0.1); // at the rim of a thing thinner than a pixel a value is sometimes no number: a black dash that jumps along the pipe. A middle grey is not seen there
       vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (0.8820 * x + 0.3000) / (x * (0.8020 * x + 0.4900) + 1.0), vec3(1.0));
+      #ifndef TONE_CABIN
+      x *= x / (x + 0.005) * (0.97 + 0.09 * x); // gaps under cars, doorways and the hearts of crowns fall to 5 to 15 as in the photos (17 to 27 before), white cars and paint in the sun come to 240 and more
+      #endif
       return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.04), 0.0, 1.0);
     }`;
   const VS = `
@@ -349,7 +357,7 @@ const Sky = {}; window.Sky = Sky;
         #if LIT_AMBIENT_SOURCE == ENVALATLAS
           // the shade is lifted (light.js), but black paint, tyres and doorways stay black in it
           float ltTone = max(litArgs_albedo.r, max(litArgs_albedo.g, litArgs_albedo.b));
-          dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal)) * mix(lt_dark, 1.0, smoothstep(0.02, 0.08, ltTone));
+          dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal)) * vec3(0.93, 1.0, 1.11) * mix(lt_dark, 1.0, smoothstep(0.02, 0.08, ltTone));
         #else
           dDiffuseLight += light_globalAmbient;
         #endif

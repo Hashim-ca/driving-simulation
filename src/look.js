@@ -593,7 +593,7 @@ const Look = {}; window.Look = Look;
     }
     // In stops. A street wholly in the shade gets lighter by up to 1.75 stops, the more the narrower it is; one two thirds in the shade by about two thirds of that; with most of the ground in the
     // sun nothing opens, and the shade is as dark as it is. The glare of the low sun before the lens closes the eye by up to four tenths
-    const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.75, Math.max(0, -.62 * Math.log2(.30 * Math.max(.1, open) + .02)));
+    const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.45, Math.max(0, -.54 * Math.log2(.30 * Math.max(.1, open) + .02)));
     Look.lit = lit;
     const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, q = dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z);
     if (cut) now = mean = q;
