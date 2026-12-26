@@ -36,6 +36,12 @@ function drive(car, input, seconds, frames, watch) {
 }
 const at60 = () => 1 / 60;
 
+{ // the page reads all scripts into one room: a name made twice stops the second script whole
+  const fs = require('fs'), dir = __dirname + '/../src/', files = [...fs.readFileSync(dir + 'index.html', 'utf8').matchAll(/<script src="([\w]+\.js)"/g)].map(m => m[1]);
+  let twice = '';
+  try { new (require('vm').Script)(files.map(f => fs.readFileSync(dir + f, 'utf8')).join('\n;')); } catch (e) { twice = e.message; }
+  check('no name is made twice by the scripts of the page', !twice, twice || files.length + ' scripts');
+}
 { // dropped on its springs: how fast the body swings
   const c = rolling(0), Z = [];
   c.p[1] += .02;
