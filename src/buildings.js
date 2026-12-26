@@ -116,7 +116,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   // called once the engine materials exist; safe to call twice
   Buildings.materials = mats => {
-    if (mats.iron) return; if (window.Heroes && !mats.hero) { Heroes.materials(mats); Tex.slim(mats.hero.diffuseMap, [mats.hero], 'glass'); } const t = ironTex(), m = mats.iron = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .35; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.alphaTest = .4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update(); Tex.slim(t, [m], 'cut');
+    if (mats.iron) return; if (window.Heroes && !mats.hero) { Heroes.materials(mats); Tex.slim(mats.hero.diffuseMap, [mats.hero], 'glass'); } const t = ironTex(), m = mats.iron = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .35; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.alphaTest = .4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update(); Tex.slim(t, [m], 'cut'); Tex.cut(m, .4);
   };
 
   let K, d0, USED, H, shade; // kit, data, set of facade materials

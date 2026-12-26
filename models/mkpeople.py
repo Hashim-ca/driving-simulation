@@ -65,7 +65,7 @@ def assemble(c,parts,work):
     return m0,hair,im,sc
 HAIRT=dict(hair=190,sheet=130,bun=40,tail=44)          # triangles of the hair from afar
 LODT=dict(bud=4,head=430,eye=18,hand=96,hair=230,sheet=170,hat=250,brim=26,helmet=120,pants=330,shoe=66,pack=70,pack2=34,bag=44,cup=44,phone=14,tail=60,bun=70,lining=70,strap=44,scarf=90,scarf2=20,glasses=96,lan=8,badge=6,band=36,tote=70,laptop=12,apron=80,stroller=420,hijab=260)
-def lodmesh(m0,im,hair=(),total=1640):
+def lodmesh(m0,im,hair=(),total=1800):
     """the mid-distance mesh: every part simplified on its own (so nothing tears), then the same picture put back on it. Each triangle takes the uv island under its
     middle; where that would run over an island edge the triangle gets plain vertex colours instead"""
     bl=np.stack([gaussian_filter(im[:,:,i],1.2) for i in range(3)],-1);smp=lambda uv:bl[np.clip(uv[...,1].astype(int),0,TH-1),np.clip(uv[...,0].astype(int),0,TW-1)]
@@ -121,7 +121,7 @@ def lodmesh(m0,im,hair=(),total=1640):
         # corners with plain colours need their own vertices
         P2=P[Fq].reshape(-1,3);q=Part(p.name,P2,[[3*a,3*a+1,3*a+2] for a in range(len(Fq))],None);q.lP=P2;q.lF=np.arange(len(P2)).reshape(-1,3);q.luv=np.array(L);q.lN=N[Fq].reshape(-1,3);q.lw=w[Fq].reshape(-1,w.shape[1]);q.lc=np.concatenate([np.ones((3,3)) if c is None else c for c in C]);q.tint=getattr(p,'tint',1.);q.plain=nb
         if p.name in('hair','sheet'):q.lP=q.lP+q.lN*.0035
-        if p.name in outer[:-1] and want[i]<300:q.lP=q.lP-q.lN*.002
+        if p.name in outer[:-1] and want[i]<330:q.lP=q.lP-q.lN*.007*smooth(p.neck_+.01,p.neck_-.06,q.lP[:,1])[:,None]          # an inner layer keeps clear of the coarse outer one, except at its collar
         if p.name=='pants':q.lP=q.lP-q.lN*(.006*smooth(p.waist-.02,p.waist+.05,q.lP[:,1]))[:,None]
         if p.name=='head':q.lP=q.lP-q.lN*(.007*smooth(p.neck,p.neck-.03,q.lP[:,1]))[:,None]
         out.append(q)
@@ -325,6 +325,7 @@ def build(c,outdir,work):
         if isinstance(h,dict):h['eye']=hold['eye']
     CL,sp,_=pmove.clips(c,J,sole,{k:v for k,v in hold.items() if k in 'LR'})
     parts[0].neck=J['neck'][1]+.01
+    for q in parts:q.neck_=J['neck'][1]
     for q in parts:q.waist=(J['thigh.L'][1]+J['thigh.R'][1])/2-.01
     settle(c,parts,J,CL)
     al=c.get('alt',[]);tn=max([q.name for q in parts if q.name.startswith('top')],default='')
@@ -332,6 +333,7 @@ def build(c,outdir,work):
         if q.name[:4] in('hand','legs'):q.tint=.86          # .84 to .935 is skin, from dry to where it shines a little
         if q.name=='head':q.tint=.89
         if q.name[:3]=='eye':q.tint=.96
+        if q.name[:4]=='shoe' and rgb(c['shoe']['c']).mean()>.12:q.tint=.15          # light shoes get one of six colours in the game (main.js)
         if al and q.name==tn:q.tint=.66
         if al and q.name=='pants':q.tint=.33
     m0,hair,im,sc=assemble(c,parts,work);im[:9,:9]=1;cv2.imwrite(work+'/%s_atlas.png'%c['n'],(srgb(im)[:,:,::-1]*255+.5).astype('u1'))

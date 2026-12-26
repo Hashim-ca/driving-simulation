@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""look.py BUILD OUTDIR [--quick]: the game with its clock stopped, at fixed places (20, or 8 with --quick), from behind the car and from the seat.
+"""look.py BUILD OUTDIR [--quick | --cost]: the game with its clock stopped, at fixed places (20, or 8 with --quick), from behind the car and from the seat.
 Draws and triangles as WebGL gets them, shadows and mirror included. Pixel cost: processor milliseconds of the software graphics process for one picture at 390x844,
 less those for the same picture at a quarter of the width and height; so it is fragment work alone, with every texture read, discard and overlapping leaf in it.
 Blinking: the world stands still, the camera creeps forward 3 mm a picture; pixels that change direction three times or more by more than 12 of 255 (z-fighting, shimmer).
@@ -18,7 +18,8 @@ import common
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD, OUT = sys.argv[1:3]
-QUICK = '--quick' in sys.argv
+COST = '--cost' in sys.argv  # only what a picture costs: five places, no blinking
+QUICK = '--quick' in sys.argv or COST
 LIMIT = 500  # seconds; the queue stops a job after 560. What is missing then is done by the next call: see 'missing' in look.json
 BEGAN = time.time()
 os.makedirs(OUT, exist_ok=True)
@@ -95,7 +96,7 @@ with sync_playwright() as p:
     page.on('console', lambda m: result['errors'].append(m.type + ' ' + m.text[:300]) if m.type in ('error', 'warning') and not any(q in m.text for q in noise) else None)
     page.on('pageerror', lambda e: result['errors'].append('PAGE ' + str(e)[:300]))
     page.goto(common.serve(BUILD) + '/index.html?test&ads=7', wait_until='commit')
-    page.wait_for_function('window.READY', polling=200)
+    page.wait_for_function('window.READY', polling=200, timeout=150000)
     page.evaluate(open(HERE + '/page.js').read())
     pids = common.family()
     drawer = common.chip_process(pids)
@@ -126,7 +127,7 @@ with sync_playwright() as p:
         print('script ms', result['script'], flush=True)
         save()
 
-    places = [0, 3, 6, 10, 12, 15, 17, 19] if QUICK else range(page.evaluate('PLACES.length'))
+    places = [0, 6, 10, 12, 19] if COST else [0, 3, 6, 10, 12, 15, 17, 19] if QUICK else range(page.evaluate('PLACES.length'))
     programs = page.evaluate('TALLY.programs')
     for i in places:
         for view in (0, 2):
@@ -150,7 +151,7 @@ with sync_playwright() as p:
     page.set_viewport_size({'width': 640, 'height': 400})
     time.sleep(.3)
     page.evaluate('SHARP(1)')
-    for i in places:
+    for i in [] if COST else places:
         if not time_for('creep', str(i)):
             continue
         side = .5 if i % 2 else -.5  # half the places look a little to the left, half to the right: walls and pavement, not only road
