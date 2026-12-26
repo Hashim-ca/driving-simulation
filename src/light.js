@@ -116,7 +116,7 @@ const Light = {}; window.Light = Light;
     uniform sampler2D lt_shelfH;
     vec3 ltPainted(float i, vec2 q, float px) {
       vec2 at = vec2((mod(i, 4.0) + clamp(q.x, 0.006, 0.994)) * 0.25, 1.0 - (floor(i * 0.25) + 1.0 - clamp(q.y, 0.012, 0.988)) * 0.125);
-      float lod = log2(max(1.0, px * 88.0)), y = textureLod(lt_shelf, at, lod).r;
+      float lod = log2(max(1.0, px * 120.0)), y = textureLod(lt_shelf, at, lod).r;
       vec2 k = textureLod(lt_shelfH, at, max(0.0, lod - 1.0)).rg - 0.5019608;
       vec3 c = clamp(vec3(y - k.y + k.x, y + k.y, y - k.y - k.x), 0.0, 1.0);
       return c * c;
@@ -152,7 +152,7 @@ const Light = {}; window.Light = Light;
         else if (kind < 5.5) { there = max(max(ltBox(vec2(a - 0.52, q.y - 1.05), vec2(0.035, 1.05), soft), ltBox(vec2(f, q.y - 1.22), vec2(0.95, 0.014), soft)), max(ltBox(vec2(a - 0.76, q.y - 1.22), vec2(0.045, 0.225), soft), ltBox(vec2(f, q.y - 0.44), vec2(0.17, 0.05), soft))); d = mix(vec3(0.035), vec3(0.20, 0.04, 0.035), step(0.6, n2) * step(0.7, a)); }
         else if (kind < 6.5) { float i = ltBox(vec2(a - 0.32, q.y - 1.06), vec2(0.27, 0.165), soft); there = max(max(ltBox(vec2(f, q.y - 0.72), vec2(0.82, 0.02), soft), ltBox(vec2(f, q.y - 0.50), vec2(0.78, 0.20), soft) * step(0.4, n)), max(max(i, ltBox(vec2(a - 0.32, q.y - 0.82), vec2(0.03, 0.09), soft)), ltBox(vec2(f - 0.1, q.y - 0.76), vec2(0.23, 0.27), soft) * step(0.5, n2))); d = mix(mix(vec3(0.42, 0.40, 0.37), vec3(0.05), step(0.75, q.y)), vec3(0.03, 0.032, 0.036), i); }
         else { there = ltBox(vec2(f, q.y - 0.28 * n2), vec2(0.32, 0.28 * n2), soft) * step(0.45, n); d = vec3(0.30, 0.215, 0.13); }
-        there *= step(0.18, n) * (1.0 - smoothstep(0.05, 0.10, px)); lit = mix(lit, d * (day * 0.42 + fill * 1.2), there); sunlit = mix(sunlit, d * LT_IN(b), there);
+        there *= step(0.18, n) * (1.0 - smoothstep(0.035, 0.075, px)); lit = mix(lit, d * (day * 0.42 + fill * 1.2), there); sunlit = mix(sunlit, d * LT_IN(b), there);
       }
       // what is put on show right behind the glass
       b = 0.42; q = o + k * b; float foot = max(h - x.y, 0.12) + 0.03, many = kind < 2.5 ? 0.45 : kind < 4.5 ? 0.80 : kind < 5.5 ? 0.0 : kind < 6.5 ? 0.30 : 0.0;
@@ -162,7 +162,7 @@ const Light = {}; window.Light = Light;
           if (kind < 2.5 && n3 < 0.5 || kind > 4.5) { float big = kind > 4.5 ? 1.9 : 1.0; tall = 0.16 * big; there = ltBox(vec2(f, y - tall * 0.5), vec2(0.075 * big, tall * 0.5), soft); d = mix(vec3(0.42, 0.40, 0.36), vec3(0.30, 0.13, 0.07), step(0.5, n2)); // a plant in its pot
             vec2 g = vec2(f, y - tall * 1.9) / big, v = g * vec2(1.0, 0.8); float leaf = 0.15 + 0.035 * sin(atan(v.y, v.x) * 9.0 + n * 40.0) + 0.025 * sin(atan(v.y, v.x) * 17.0 + n2 * 9.0), a = clamp((leaf - length(v)) / (soft / big) + 0.5, 0.0, 1.0); d = mix(d, vec3(0.035, 0.065, 0.022) * (0.7 + 1.1 * fract(sin(dot(floor(g * 28.0), vec2(12.9, 78.2))) * 43758.5)), a); there = max(there, a); }
           else { tall = 0.10 + 0.42 * n2 * (kind < 2.5 ? 0.6 : 1.0); half_ = (kind < 2.5 ? 0.035 : 0.06 + 0.10 * n3); if (n3 > 0.45) half_ *= 1.0 - 0.6 * smoothstep(0.62, 0.74, y / tall); there = ltBox(vec2(f, y - tall * 0.5), vec2(half_, tall * 0.5), soft); d = ltGoods(n2 + 0.37) * (0.75 + 0.25 * smoothstep(1.0, 0.2, abs(f) / half_)); d = mix(d, vec3(0.55, 0.53, 0.48), 0.7 * step(abs(y / tall - 0.42), 0.13) * step(0.4, n3)); }
-          there *= 1.0 - smoothstep(0.05, 0.10, px); lit = mix(lit, d * (day * 0.80 + fill), there); sunlit = mix(sunlit, d * LT_IN(b), there); }
+          there *= 1.0 - smoothstep(0.035, 0.075, px); lit = mix(lit, d * (day * 0.80 + fill), there); sunlit = mix(sunlit, d * LT_IN(b), there); }
       }
       // lamps: on wires at a bar, in rows under the ceiling elsewhere; not all of them on
       if (on > 0.5) for (float i = 0.0; i < 2.0; i++) {
@@ -172,7 +172,7 @@ const Light = {}; window.Light = Light;
         lit += step(0.25, n) * (0.4 + 0.6 * fract(n * 91.0)) * glow * (5.0 * min(1.0, 0.0022 / (s * s)) * smoothstep(s, s * 0.45, a) + 0.05 * exp(-a * 9.0));
       }
       ltSunny = 0.42 * sunlit;
-      return mix(lit, calm, smoothstep(0.08, 0.12, px));
+      return mix(lit, calm, smoothstep(0.05, 0.12, px));
     }
     // The other side of the street: houses 13 m wide, each with its own windows, storeys and colour, a cornice against the sky, shops at the bottom, parked cars and here and there a tree in front
     vec3 ltMirror(vec3 p, float h, float u, vec3 r, vec3 n, float px) {
@@ -186,7 +186,7 @@ const Light = {}; window.Light = Light;
       vec3 pane = mix(lt_hor * 0.07, lt_hor * 0.42, smoothstep(0.25, 1.0, one * 0.7 + 0.45 * y / top)) * (0.72 + 0.5 * (f.y + 0.5)); if (one > 0.72 && shop < 0.5) pane = mix(pane, vec3(0.42, 0.40, 0.35) * lt_sky, step(0.5 - fract(one * 23.0) * 0.6, f.y + 0.1)); if (shop > 0.5) pane = lt_hor * 0.05 + vec3(0.30, 0.19, 0.09) * step(0.5, fract(one * 7.0)) * (0.6 + 0.4 * f.y); // blinds; shops with their lamps on
       vec3 o = mix(wall, pane, glass * 0.62); // no trees: whatever has a shape of its own over there gives the repeat away
       if (y < 1.9 && fp < 0.4) { // the cars parked before those houses, no more than blocks: a body, dark glass, a roof that catches the sky
-        float ca = (u + dot(r.xz, t) * s * 0.86) / 5.9, cy = h + r.y * s * 0.86, ck = ltHash(vec2(floor(ca), 9.0)), cf = abs(fract(ca) - 0.5) * 5.9, tall = 1.42 + 0.35 * step(0.7, fract(ck * 7.0)), e = 0.05 + fp * 0.6;
+        float ca = (u + dot(r.xz, t) * s * 0.86) / 5.9, cy = h + r.y * s * 0.86, ck = ltHash(vec2(floor(ca), 9.0)), cf = abs(fract(ca) - 0.5) * 5.9, tall = 1.42 + 0.35 * step(0.7, fract(ck * 7.0)), e = 0.07 + fp;
         vec3 paint = ck < 0.35 ? vec3(0.50) : ck < 0.6 ? vec3(0.035, 0.037, 0.04) : ck < 0.8 ? vec3(0.22, 0.225, 0.23) : ck < 0.9 ? vec3(0.15, 0.03, 0.025) : vec3(0.04, 0.06, 0.12); float up = smoothstep(0.86 - e, 0.86 + e, cy), body = smoothstep(2.25 + e, 2.25 - e, cf + 0.75 * up * smoothstep(0.86, tall, cy) + 0.2 * up) * smoothstep(tall + e, tall - e, cy) * step(0.22, fract(ck * 13.0));
         vec3 car = mix(paint * (lt_sky * 0.45 + lt_sun * (0.05 + 0.50 * sun)), lt_hor * 0.16, up); car = mix(car, lt_hor * 0.55, smoothstep(0.10 + e, 0.0, tall - cy) * up); car *= smoothstep(0.05, 0.38, cy); o = mix(o, car, body);
       }
@@ -208,7 +208,7 @@ const Light = {}; window.Light = Light;
       }
       // no two lights hang quite alike, putty or gasket holds each its own way; sealed double panes bulge or sink a little; old glass is wavy
       float loose = 1.0 + 2.5 * step(0.80, fract(k * 311.7)) * old; // a vent not quite shut, a pane set anew
-      ltTilt = ((vec2(k, k2) - 0.5) * max(mix(0.006, 0.022, old), 0.017 * step(3.5, use)) * loose + (f - 0.5) * (1.0 - old) * 0.010 * (k2 - 0.3) + (noise.rg - 0.5) * (use > 3.5 ? 0.012 * (1.0 - smoothstep(0.03, 0.07, px)) : mix(0.0015, 0.016, old) * near)) * calm; // a large pane bends what it mirrors by a few minutes of arc
+      ltTilt = ((vec2(k, k2) - 0.5) * max(mix(0.006, 0.022, old), 0.017 * step(3.5, use)) * loose + (f - 0.5) * (1.0 - old) * 0.010 * (k2 - 0.3) + (noise.rg - 0.5) * (use > 3.5 ? 0.012 * (1.0 - smoothstep(0.010, 0.035, px)) : mix(0.0015, 0.016, old) * near)) * calm; // a large pane bends what it mirrors by a few minutes of arc
       vec3 m = normalize(n + vec3(t.x * ltTilt.x, ltTilt.y, t.y * ltTilt.x)); float F = 1.0 - max(-dot(v, m), 0.0); F = f0 * (0.74 + 0.52 * k2) + (1.0 - f0) * F * F * F * F * F;
       // what hangs a hand's breadth behind the glass
       vec2 y = x + w.xy / w.z * 0.07; float many = S.x > 2.47 ? max(1.0, floor(1.43 / L.x + 0.5)) : 99.0, part = floor(clamp(y.x / L.x, 0.0, N.x - 0.01) / many), kp = ltHash(id + part * 7.3 + 2.0), kq = fract(kp * 47.0), cover = 0.0, soft = px + 0.002; vec3 cloth = vec3(0.0);
