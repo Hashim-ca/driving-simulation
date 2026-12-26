@@ -495,7 +495,8 @@ const Look = {}; window.Look = Look;
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
     span = dt;     let L = 0; for (let i = 0; i < 5; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .70 + Light.open(x, z) * .30) * .2; } // light on the street from the car to 15 m ahead of it, sun and sky together: 1 in the open sun
-    const q = Math.log2(Math.min(2.45, Math.max(1.05, 1.05 / Math.sqrt(Math.max(.05, L))))); if (cut) now = mean = q; mean += (q - mean) * (1 - Math.exp(-dt / 2)); // in stops, 1.3 at most, from the light of the last two seconds
+    const S_ = Sky.sunDir, into = Math.max(0, (f.x * S_[0] + f.z * S_[2]) / ((Math.hypot(f.x, f.z) || 1) * Math.hypot(S_[0], S_[2]))) ** 6; // 1 = straight towards the low sun
+    const q = Math.log2(Math.min(2.45, Math.max(1.05, 1.05 / Math.sqrt(Math.max(.05, L))))) - .4 * into * Sky.sunny(eye.x, eye.z); // the glare before the lens closes it by up to four tenths of a stop if (cut) now = mean = q; mean += (q - mean) * (1 - Math.exp(-dt / 2)); // in stops, 1.3 at most, from the light of the last two seconds
     const e = mean - now; if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false; now += e * (1 - Math.exp(-dt / (turning ? 1 : 12))); app.scene.exposure = Math.pow(2, now); // as a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
   };
 }
