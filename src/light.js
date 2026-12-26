@@ -121,7 +121,7 @@ const Light = {}; window.Light = Light;
               vec3 lime = mix(vec3(0.105, 0.090, 0.075), vec3(0.20, 0.184, 0.157), max(mend, smoothstep(0.45, 0.62, a.b * 0.5 + a.g * 0.5))); // pointed at different times
               wall = mix(wall, lime * (0.85 + 0.3 * s.b), (1.0 - face) * near * 0.65);
             #else
-              { float t = max(wall.r, max(wall.g, wall.b)), bare = smoothstep(0.22, 0.42, (t - min(wall.r, min(wall.g, wall.b))) / max(t, 0.01)) * step(wall.b, wall.g); wall *= 1.0 + tone * mix((k2 - 0.5) * 0.10, (k2 - 0.5) * 0.42 - 0.25 * step(k, 0.10), bare); wall = mix(wall, vec3(0.15, 0.135, 0.112), 0.6 * bare * (1.0 - face) * near); } // buff brick is not painted: its bricks differ
+              { float t = max(wall.r, max(wall.g, wall.b)), bare = smoothstep(0.22, 0.42, (t - min(wall.r, min(wall.g, wall.b))) / max(t, 0.01)) * step(wall.b, wall.g); wall *= 1.0 + tone * mix((k2 - 0.5) * 0.15, (k2 - 0.5) * 0.42 - 0.25 * step(k, 0.10), bare); wall = mix(wall, vec3(0.15, 0.135, 0.112), 0.6 * bare * (1.0 - face) * near); } // buff brick is not painted: its bricks differ
             #endif
             m *= 1.0 - near * (1.0 - face) * (f.y > 0.70 ? 0.08 : 0.30); // under every brick a line of shade
             float e = 0.011;
@@ -136,7 +136,7 @@ const Light = {}; window.Light = Light;
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
             tilt += (e.rg - 0.5) * lump * (1.0 - smoothstep(0.03, 0.06, px)) + (vec2(g.b, g.a) - 0.5) * 0.30 * near;
-            m *= 1.0 + ((g.b - 0.5) * 0.16 + (g.a - 0.5) * 0.10) * near + (e.b - 0.5) * 0.10 * (1.0 - smoothstep(0.02, 0.06, px));
+            m *= 1.0 + ((g.b - 0.5) * 0.18 + (g.a - 0.5) * 0.12) * near + (e.b - 0.5) * 0.20 * (1.0 - smoothstep(0.02, 0.06, px));
             LT_FLAKE
           }
           LT_LEAN(tilt)
@@ -148,7 +148,7 @@ const Light = {}; window.Light = Light;
           if (px < 0.06) {
             float b = (1.0 - vUv0.y) * 96.0, id = floor(b), f = b - id, k = ltHash(vec2(id, floor(u / 3.7 + ltHash(vec2(id, 2.0)) * 5.0) + age * 31.0));
             vec4 e = textureLod(gd_noise, q * vec2(0.45, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, vec2(q.x * 0.55 + k * 7.0, q.y * 4.1), max(0.0, log2(px * 500.0)));
-            m *= 1.0 + (k - 0.5) * 0.055 * mid + ((g.r - 0.5) * 0.10 + (g.a - 0.5) * 0.12) * near + (e.b - 0.5) * 0.12 * mid;
+            m *= 1.0 + (k - 0.5) * 0.055 * mid + ((g.r - 0.5) * 0.10 + (g.a - 0.5) * 0.14) * near + (e.b - 0.5) * 0.18 * mid;
             m *= 1.0 - 0.45 * near * smoothstep(0.80, 0.86, g.b) * step(0.5, a.b); // pores where the air could not get out
             tilt += (e.rg - 0.5) * 0.34 * mid + vec2(g.a - 0.5, g.b - 0.5) * 0.18 * near;
             tilt.y += mid * ((k - 0.5) * 0.10 + (f < 0.5 ? 1.0 : -1.0) * 0.14 * step(0.62, k) * (1.0 - smoothstep(0.03, 0.10, min(f, 1.0 - f))));
@@ -168,7 +168,7 @@ const Light = {}; window.Light = Light;
   };
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
   const LEAN = `
-    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + 1.1 * t.y + 0.35 * t.x, 0.6, 1.4); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
+    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 1.0 : 1.7) * (t.y + 0.35 * t.x), 0.6, 1.4); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
     #define LT_FLAKE { float d = e.b * 0.62 + g.b * 0.38 + 0.10 * a.r - (0.98 - 0.26 * smoothstep(0.62, 1.0, old) - 0.16 * exp(-1.6 * max(h, 0.0)) * old), off = smoothstep(0.0, 0.012 + px, d) * side; wall = mix(wall, LT_UNDER * (0.8 + 0.4 * g.r), off * 0.85); m *= 1.0 - 0.25 * smoothstep(-0.02, 0.0, d) * (1.0 - smoothstep(0.0, 0.03, d)) * near; }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
   const WEATHER = (kind, glazed, pane, bay, blank, rough) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them' : ''}${rough === 'brick' ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
@@ -195,8 +195,8 @@ const Light = {}; window.Light = Light;
       #else
         vec4 a = texture2D(gd_noise, q * vec2(0.037, 0.045) + n.xz * 0.37), s = texture2D(gd_noise, vec2(q.x * 0.29 + 0.11 * sin(q.x * 0.37 + n.x * 2.0) + 0.05 * sin(q.x * 0.83 + 1.7), q.y * 0.017 + 0.3)); vec3 wall = dAlbedo; // blotches of 20 cm to 7 m; runs of water, bent so that they never repeat
         float age = ltHash(vec2(floor(dot(p.xz, n.xz) * 0.2 + 0.0131) + 31.0, floor(n.z * 3.0 + 0.013) + 9.0)), lived = lvPlace(p.xz + n.xz * 2.0).r, old = LT_KIND == 1 || LT_KIND >= 4 ? 0.7 + 0.45 * lived : mix(0.25 + 0.75 * age * age, 1.0, 0.7 * lived * lived); // most painted fronts are kept clean, a few are not
-        float m = 1.0 + (a.r - 0.5) * (0.24 + 0.34 * old) + (a.b - 0.5) * 0.16 + (s.r - 0.5) * 0.22 * side * old, south = dot(n.xz, vec2(-0.705, 0.709)), led = vVertexColor.a * 25.5; m *= 1.0 - 0.15 * side * (1.0 - smoothstep(0.08, 0.80, led)); // led: how far below the parapet or a sill (Face.rect in buildings.js)
-        { float l = dot(wall, vec3(0.30, 0.55, 0.15)); wall = mix(wall, vec3(l * 1.06 + 0.008), side * (0.05 + 0.16 * max(south, 0.0) * (0.6 + 0.8 * a.g))); } // forty years of sun take the colour out of paint and brick, most on the south side
+        float m = 1.0 + (a.r - 0.5) * (0.24 + 0.34 * old) + (a.b - 0.5) * 0.18 + (s.b - 0.5) * 0.09 * side + (s.r - 0.5) * 0.22 * side * old, south = dot(n.xz, vec2(-0.705, 0.709)), led = vVertexColor.a * 25.5; m *= 1.0 - 0.15 * side * (1.0 - smoothstep(0.08, 0.80, led)); // led: how far below the parapet or a sill (Face.rect in buildings.js)
+        { float l = dot(wall, vec3(0.30, 0.55, 0.15)); wall = mix(wall, vec3(l * 1.06 + 0.008), side * (0.05 + 0.16 * max(south, 0.0) * (0.6 + 0.8 * a.g) + 0.20 * smoothstep(0.45, 0.90, 1.0 - min(wall.r, min(wall.g, wall.b)) / max(0.01, max(wall.r, max(wall.g, wall.b)))))); } // forty years of sun take the colour out of paint and brick, most on the south side
         float soot = side * old * (0.50 * (1.0 - smoothstep(0.0, 0.12 + 2.8 * s.b * s.b, led)) * smoothstep(0.36, 0.72, s.r) + 0.24 * smoothstep(0.52, 0.80, s.b) * smoothstep(0.35, 0.65, a.g));
         float dust = side * ((0.22 + 0.34 * lived) * (1.0 - smoothstep(0.0, 0.10 + 0.75 * a.g * a.g + 0.45 * s.b * s.b, h)) + 0.20 * (1.0 - smoothstep(0.0, 0.05 + 0.10 * a.b, h))); // what rain splashes up from the pavement
         ${rough === 'brick' ? 'bool own = lt_B.y < 100.0 && min(vVertexColor.r, min(vVertexColor.g, vVertexColor.b)) > 0.9; // the doors and shutters of the ground floor picture stand untinted behind the wall: they are not made of brick' : ''}
