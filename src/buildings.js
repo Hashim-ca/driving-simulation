@@ -221,6 +221,25 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   Buildings.Face = Face;
   const between = (A, B) => new Face(B[0], B[2], A[0], A[2]); // the wall from A (left) to B (right)
+  // Two houses that stand wall to wall have a hand's breadth to a pace between them on the map, and the sky shines through from top to bottom. In truth a joint of sheet metal covers it, set back a little
+  function closeSlits() {
+    const ends = new Map(), key = (x, z) => Math.floor(x) * 4096 + Math.floor(z), DEEP = .12;
+    for (const q of Buildings.list) {
+      if (q.drop || q.gone || /^(tent|open|fuel|cal|park)$/.test(q.special || '')) continue;
+      for (const e of q.b[8]) {
+        const F = new Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (!e[4] || F.L < .4) continue;
+        for (const [x, z, s] of [[e[0] / 100, e[1] / 100, 1], [e[2] / 100, e[3] / 100, -1]]) { // s: the way out of the wall at this end, along it
+          const P = { q, x, z, F, s }, k = key(x, z); ends.has(k) ? ends.get(k).push(P) : ends.set(k, [P]);
+        }
+      }
+    }
+    for (const L of ends.values()) for (const A of L) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const B of ends.get(key(A.x + i, A.z + j)) || []) {
+      if (A.s < 0 || B.s > 0 || A.q === B.q || A.F.nx * B.F.nx + A.F.nz * B.F.nz < .8) continue; // each pair once: one wall ends here, the other begins
+      const dx = B.x - A.x, dz = B.z - A.z, off = Math.abs(dx * A.F.nx + dz * A.F.nz), out = dx * A.F.tx + dz * A.F.tz, back = dx * B.F.tx + dz * B.F.tz; if (out < .04 || back < .04 || off > .8 || out > 1) continue;
+      const nx = (A.F.nx + B.F.nx) * DEEP / 2, nz = (A.F.nz + B.F.nz) * DEEP / 2, G = new Face(B.x - nx, B.z - nz, A.x - nx, A.z - nz), g = City.h(A.x, A.z), top = Math.min(A.q.b[3], B.q.b[3]) / 100 - .1; if (G.nx * nx + G.nz * nz < 0 || top - g < 2) continue;
+      G.rect('two', -.06, G.L + .06, g - .4, top, 0, [104, 102, 97]);
+    }
+  }
 
   // ---------- a run of windows with real reveals. key = pattern_window; rows storeys of height fh from y0; returns the bay layout
   function relief(F, key, u0, u1, y0, rows, fh, wall, o = {}) {
@@ -916,6 +935,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     // Microcosmic, the kinetic sculpture on the 4th and Brannan platform: 40 ft pole, moving part about 14 x 17 ft. SOURCED size, simplified form
     { const x = -279, z = -99, y = h(x, z) + .86, B = buf('plain', x, z), s = H('#c4c9cc'); cyl(B, [x, y, z], [x, y + 11.2, z], .16, .08, 8, s, false); for (let i = 0; i < 9; i++) { const a = i * .7, r = 1.2 + (i % 3) * .5, yy = y + 10.4 + Math.sin(i * 1.9) * 1.6; cyl(B, [x, y + 11, z], [x + Math.cos(a) * r, yy, z + Math.sin(a) * r], .03, .03, 4, s, false); for (let k = 0; k < 10; k++) { const p = v => [x + Math.cos(a) * r + Math.cos(v) * .5 * Math.cos(a), yy + Math.sin(v) * .5, z + Math.sin(a) * r + Math.cos(v) * .5 * Math.sin(a)]; cyl(B, p(k * .628), p(k * .628 + .628), .035, .035, 4, s, false); } } }
     yield; ballpark(d); yield; caltrain(d); yield; piers(); for (const q of Buildings.list) { if (q.drop) continue; if (q.special) yield; { const u = (facts[q.id] || {}).use; Buildings.use = /[MSH]/.test(u) ? HANG.home : u === 'I' ? HANG.store : HANG.dark; } if (q.special === 'clock') clockTower(q); if (q.special === 'fuel') fuel(q); if (q.special === 'quincy') quincy(q); if (q.special === 'hero') { TOP = q.b[3] / 100; Heroes.draw(q, { Face, buf, K, rowUv, lidOf, lid, ring, plainWall, fixtures, tint, PROFILE }); TOP = 1e9; } if (q.special === 'tent') { const p = (q.rec.roof || [])[0]; if (p) { const P = clean(p.p), g = City.h(...q.c); roofForm('barrel', P, g + .1, [236, 239, 242], +p.top); } } if (q.special === 'open') { const r = q.rec, p = (r.roof || [])[0], P = p && p.p ? clean(p.p) : clean(q.b[8].map(v => [v[0] / 100, v[1] / 100])); openRoof(P, City.h(...q.c) + .15, p ? +p.top : 3.8, /platform/i.test(r.id) && p.kind !== 'barrel' ? 'platform' : p ? p.kind : 'flat', p && hexOk(p.c) ? hexc(p.c) : [176, 208, 204]); } }
+    closeSlits();
     tally('landmarks'); Buildings.bents = freeway(d); tally('freeway');
   };
 }
