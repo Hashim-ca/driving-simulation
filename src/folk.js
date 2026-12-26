@@ -59,7 +59,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   // Which clip a person plays. sim.js knows what they do this instant; a body needs longer: who stops takes the last short steps out, who stands has stood for a moment before the feet go
   // again, and nobody starts to talk and leaves off in one breath. A leap or a step out of a car's way waits for nothing (Folk.pose bends the figure then, whatever the clip).
   // o: { spin, yaw, round, does, held, due }, kept by the caller; has: the clips of this figure. Returns the clip's name; o.round: the feet tread on the spot
-  const FEET = { walk: 1, walkphone: 1 }, LAST = { stop: .34 /* so long the wish to stand must hold */, steps: .7, stand: .7, set: .16 /* off on a walk after that */, chat: 1.4 };
+  const FEET = { walk: 1, walkphone: 1 }, LAST = { stop: .08 /* so long the wish to stand must hold */, steps: .7, stand: .7, set: .16 /* off on a walk after that */, chat: 1.4 };
   Folk.does = function (o, q, dt, has) {
     if (dt > 0) o.spin += (abs(wrap(q.yaw - o.yaw)) / dt - o.spin) * min(1, dt * 7); o.yaw = q.yaw;
     const goes = q.st === 'walk' || q.dodge > 0, turns = !goes && !q.act && !q.clip && o.spin > (FEET[o.does] ? .25 : .6); // nobody turns on the spot like a chessman: little steps
@@ -108,6 +108,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
 
   // Nobody carries themselves like the next one. A clip is shared by every copy of a figure and is the same on both sides; this lays the person over it: how they hold back and head, the shoulder
   // with the strap a little higher, one arm that swings less than the other, elbows of different bend, a head that is never quite still. i: which person, t: their own clock in seconds.
+  // walk, still: how far they are walking or held still by what they do (a phone, a pram), 0 to 1, moving with the blend of the clips, or arms and head would leap when the clip changes.
   // Call once after the clip has been played, before stride and pose
   const COAT = { 5: 6, 9: 8, 16: 10 }; // degrees
   const LOAD = { 0: 0, 1: 0, 2: 0, 4: 0, 5: 1, 8: 0, 10: -1, 11: -1, 13: -1, 14: 1, 15: -1 }, // the side of the lower shoulder: +1 their left. Two straps: none
@@ -116,24 +117,55 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   Folk.self = function (r, who, i, t, walk, still) {
     const n = r.n, get = b => { const a = n[b].localRotation, k = b * 4; Q[k] = a.x; Q[k + 1] = a.y; Q[k + 2] = a.z; Q[k + 3] = a.w; }, put = b => n[b].setLocalRotation(Q[b * 4], Q[b * 4 + 1], Q[b * 4 + 2], Q[b * 4 + 3]);
     for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) get(b);
-    const load = LOAD[who] || (any(i, 1) - .5) * .9, bow = -1 + 5.5 * any(i, 2), poke = 1 + 6 * any(i, 3), lean = load * 1.5 + drift(t, i, 10) * (walk ? .5 : 1.6), turn = drift(t, i, 20) * (walk ? 1.2 : 4.5);
+    const load = LOAD[who] || (any(i, 1) - .5) * .9, bow = -1 + 5.5 * any(i, 2), poke = 1 + 6 * any(i, 3), part = (a, b) => a + (b - a) * walk, free = 1 - still, lean = load * 1.5 + drift(t, i, 10) * part(1.6, .5), turn = drift(t, i, 20) * part(4.5, 1.2);
     more(SPINE, turn * .4, lean * .5, bow * .4 + drift(t, i, 30) * .8); more(CHEST, turn * .6, lean * .5, bow * .6);
     more(SHO, 0, 1.5 - 2.4 * load - 3 * any(i, 4), 0); more(SHO + 4, 0, -1.5 - 2.4 * load + 3 * any(i, 5), 0);
-    const look = still ? 0 : drift(t * .8, i, 40) * (walk ? 13 : 16), down = still ? 0 : walk ? 5 + 5 * drift(t * .7, i, 50) : 3 * drift(t, i, 50);
+    const wide = part(16, 13), look = free * drift(t * .8, i, 40) * wide, down = free * part(3 * drift(t, i, 50), 5 + 5 * drift(t * .7, i, 50));
     more(NECK, look * .35, -lean * .4, poke * .7 + down * .3); more(HEAD, look * .65, -lean * .6 + 3 * (any(i, 6) - .5), down * .7 - (bow + poke) * .55);
     for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) put(b);
     // The eyes hold a point while the head drifts, and leap to the next one ahead of it: a look every one to three seconds. Who walks blinks too (the clips of standing do it themselves)
-    r.ex = 0; r.ey = still ? 11 : 0; if (r.eyes && !still) {
-      const every = 1.1 + 1.6 * any(i, 51), at = t / every, n0 = floor(at), wide = walk ? 13 : 16, aim = n => [drift((n + .7) * every * .8, i, 40) * wide + (any(i * 31 + n, 52) - .5) * 16, (any(i * 17 + n, 53) - .4) * 9], a = aim(n0 - 1), b = aim(n0), u = ss((at - n0) * every / .05);
-      r.ex = clamp(a[0] + (b[0] - a[0]) * u - look, -22, 22); r.ey = a[1] + (b[1] - a[1]) * u; eul(T0, r.ex, 0, r.ey); r.eyes.setLocalRotation(Q[T0 * 4], Q[T0 * 4 + 1], Q[T0 * 4 + 2], Q[T0 * 4 + 3]);
-      const shut = (t + 9 * any(i, 54)) % (2.8 + 2.6 * any(i, 55)) / .17; if (walk && shut < 1) { get(LIDS); eul(T0, 0, 0, 33 * sin(PI * shut)); mul(LIDS, LIDS, T0); put(LIDS); }
+    r.ex = 0; r.ey = 11 * still; if (r.eyes && free > 0) {
+      const every = 1.1 + 1.6 * any(i, 51), at = t / every, n0 = floor(at), aim = n => [drift((n + .7) * every * .8, i, 40) * wide + (any(i * 31 + n, 52) - .5) * 16, (any(i * 17 + n, 53) - .4) * 9], a = aim(n0 - 1), b = aim(n0), u = ss((at - n0) * every / .05);
+      r.ex = clamp((a[0] + (b[0] - a[0]) * u) * free - look, -22, 22); r.ey += (a[1] + (b[1] - a[1]) * u) * free; eul(T0, r.ex, 0, r.ey); r.eyes.setLocalRotation(Q[T0 * 4], Q[T0 * 4 + 1], Q[T0 * 4 + 2], Q[T0 * 4 + 3]);
+      const shut = (t + 9 * any(i, 54)) % (2.8 + 2.6 * any(i, 55)) / .17; if (walk > .5 && shut < 1) { get(LIDS); eul(T0, 0, 0, 33 * sin(PI * shut)); mul(LIDS, LIDS, T0); put(LIDS); }
     }
-    if (!walk && !still && COAT[who]) for (let s = who === 16 ? 1 : 0; s < 2; s++) { const B = ARM + s * 4; get(B); eul(T0, 0, (s ? -1 : 1) * COAT[who], -7); mul(B, T0, B); put(B); } // a wide coat: the hands stay outside it
-    if (!walk || still) return;
+    if (walk < 1 && free > 0 && COAT[who]) for (let s = who === 16 ? 1 : 0; s < 2; s++) { const B = ARM + s * 4; get(B); eul(T0, 0, (s ? -1 : 1) * COAT[who] * (1 - walk) * free, -7 * (1 - walk) * free); mul(B, T0, B); put(B); } // a wide coat: the hands stay outside it
+    const much = walk * free; if (much <= 0) return;
     for (let s = 0; s < 2; s++) { if (HELD[who] === s) continue;
-      const B = ARM + s * 4, g = s ? -1 : 1, k = (any(i, 7) < .5 ? 1 - s : s) ? .82 + .25 * any(i, 8) : .35 + .35 * any(i, 9); get(B); get(B + 1); get(B + 2);
-      eul(T0, 0, g * (2 + 3 * any(i, 11 + s)), 1); if (k < 1) mix(B, T0, B, k); else { inv(T1, T0); mul(T1, T1, B); eul(T2, 0, 0, 0); mix(T1, T2, T1, k); mul(B, T0, T1); }
-      eul(T0, -g * 6 * any(i, 13 + s), 0, -10 * any(i, 15 + s)); mul(B + 1, B + 1, T0); eul(T0, -g * (4 + 10 * any(i, 17 + s)), 0, -4 * any(i, 19 + s)); mul(B + 2, B + 2, T0); put(B); put(B + 1); put(B + 2); }
+      const B = ARM + s * 4, g = s ? -1 : 1, k = 1 + ((any(i, 7) < .5 ? 1 - s : s) ? .25 * any(i, 8) - .18 : .35 * any(i, 9) - .65) * much; get(B); get(B + 1); get(B + 2);
+      eul(T0, 0, g * (2 + 3 * any(i, 11 + s)) * (k < 1 ? 1 : much), k < 1 ? 1 : much); if (k < 1) mix(B, T0, B, k); else { inv(T1, T0); mul(T1, T1, B); eul(T2, 0, 0, 0); mix(T1, T2, T1, k); mul(B, T0, T1); }
+      eul(T0, -g * 6 * any(i, 13 + s) * much, 0, -10 * any(i, 15 + s) * much); mul(B + 1, B + 1, T0); eul(T0, -g * (4 + 10 * any(i, 17 + s)) * much, 0, -4 * any(i, 19 + s) * much); mul(B + 2, B + 2, T0); put(B); put(B + 1); put(B + 2); }
+  };
+
+  // ---------- feet that stay where they stand. The clip knows one pace only and nothing of starting, stopping and turning: then the soles slid along the pavement, up to half a metre a second.
+  // Here a foot on the ground keeps its spot (heel first, then the ball) and its direction, the leg is bent to reach it, and the hip comes down where a leg is too short. In the air it finds its way back
+  // to the clip. Who has stopped with a foot far from where it would stand sets it right with one small step. weight: 0 leaves the clip as it is. Call last, before pose
+  const REACH = .20, hypot2 = (a, b) => sqrt(a * a + b * b), arc = (o, ax, ay, az, bx, by, bz) => { // the shortest turn from a to b
+    const l = 1 / sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)), w = 1 + (ax * bx + ay * by + az * bz) * l, x = (ay * bz - az * by) * l, y = (az * bx - ax * bz) * l, z = (ax * by - ay * bx) * l, n = 1 / sqrt(x * x + y * y + z * z + w * w); o *= 4; Q[o] = x * n; Q[o + 1] = y * n; Q[o + 2] = z * n; Q[o + 3] = w * n; };
+  const foot = () => ({ ex: 0, ez: 0, a: 0, bx: 0, bz: 0, hx: 0, hz: 0, mz: 0, on: false, ball: true, step: 0, sx: 0, sz: 0, sa: 0, wait: 0, free: 0, ax: 0, ay: 0, az: 0, jx: 0, jz: 0, jy: 0, kx: 0, ky: 0, kz: 0, lift: 0, gx: 0, gy: 0, gz: 0 });
+  Folk.plant = function (r, q, dt, weight, still) {
+    const n = r.n, o = r.o, P = r.P || (r.P = [foot(), foot()]), c = cos(q.yaw), d = sin(q.yaw), jump = !(r.fresh > 0) || abs(q.x - r.qx) + abs(q.z - r.qz) > .4, turned = jump ? 0 : wrap(q.yaw - r.qy); r.fresh = 1; r.qx = q.x; r.qz = q.z; r.qy = q.yaw;
+    for (let i = 0; i < N; i++) if (i === HIPS || i >= LEG) { const a = n[i].localRotation, b = i * 4; Q[b] = a.x; Q[b + 1] = a.y; Q[b + 2] = a.z; Q[b + 3] = a.w; }
+    const h = n[0].localPosition; let drop = 0;
+    for (let s = 0; s < 2; s++) { const f = P[s], B = LEG + s * 4; turn(HIPS, o[B * 3], o[B * 3 + 1], o[B * 3 + 2]); f.jx = h.x + V.x; f.jy = h.y + V.y; f.jz = h.z + V.z; mul(T1, HIPS, B); turn(T1, o[B * 3 + 3], o[B * 3 + 4], o[B * 3 + 5]); f.kx = f.jx + V.x; f.ky = f.jy + V.y; f.kz = f.jz + V.z; mul(T2, T1, B + 1); turn(T2, o[B * 3 + 6], o[B * 3 + 7], o[B * 3 + 8]); f.ax = f.kx + V.x; f.ay = f.ky + V.y; f.az = f.kz + V.z; mul(T1, T2, B + 2);
+      turn(T1, o[B * 3 + 9], -r.A, o[B * 3 + 11]); const bx = f.ax + V.x, by = f.ay + V.y, bz = f.az + V.z; turn(T1, 0, -r.A, -.05); const hx = f.ax + V.x, hy = f.ay + V.y, hz = f.az + V.z, ball = by <= hy + .004, mz = ball ? bz : hz;
+      const BX = q.x - c * bx - d * bz, BZ = q.z + d * bx - c * bz, HX = q.x - c * hx - d * hz, HZ = q.z + d * hx - c * hz, back = jump || ball !== f.ball ? f.on ? 0 : 1 : (mz - f.mz) / max(dt, .004); // how fast it goes ahead of the body
+      const on = min(by, hy) < (f.on ? .024 : .015) && (still || back < .15) && !(f.step > 0); if (f.step > 0 && !still) { f.step = 0; f.free = .14; } /* off again before the step is done */ f.lift = f.lift < .001 ? 0 : f.lift * Math.exp(-dt * 14); f.free = on ? 0 : f.free + dt;
+      if (jump) { f.ex = f.ez = f.a = f.step = f.wait = 0; } else if (f.step > 0) { f.step = max(0, f.step - dt / .36); const u = ss(1 - f.step); f.ex = f.sx * (1 - u); f.ez = f.sz * (1 - u); f.a = f.sa * (1 - u); f.lift = .045 * sin(PI * (1 - f.step)); }
+      else if (on && f.on) { f.ex += ball ? f.bx - BX : f.hx - HX; f.ez += ball ? f.bz - BZ : f.hz - HZ; f.a -= turned; const l = hypot2(f.ex, f.ez), k = min(1, REACH / max(l, 1e-6)); f.ex *= k; f.ez *= k; f.a = clamp(wrap(f.a), -.6, .6);
+        f.wait = still && (l > .05 || abs(f.a) > .22) ? f.wait + dt : 0; if (f.wait > .22 && !(P[1 - s].step > 0) && P[1 - s].on) { f.step = 1; f.wait = 0; f.sx = f.ex; f.sz = f.ez; f.sa = f.a; } }
+      else if (!on) { const k = Math.exp(-dt * 12 * min(1, f.free / .14)); /* not at once, or the knee would jerk */ f.ex *= k; f.ez *= k; f.a *= k; }
+      f.on = on; f.ball = ball; f.mz = mz; f.bx = BX; f.bz = BZ; f.hx = HX; f.hz = HZ;
+      f.gx = f.ax + (-f.ex * c + f.ez * d) * weight; f.gz = f.az + (-f.ex * d - f.ez * c) * weight; f.gy = f.ay + f.lift * weight; // where the ankle goes
+      if (f.a) { const x = ball ? bx - f.ax : hx - f.ax, z = ball ? bz - f.az : hz - f.az, C = cos(f.a * weight), S = sin(f.a * weight); f.gx += x - (x * C + z * S); f.gz += z - (z * C - x * S); } // turned about the point it stands on
+      const m = (r.l1 + r.l2) * .9992, ex = f.gx - f.jx, ez = f.gz - f.jz, top = f.gy + sqrt(max(m * m * .6, m * m - ex * ex - ez * ez)); drop = max(drop, f.jy - top); }
+    drop = r.sunk = jump ? drop : max(drop, (r.sunk || 0) - dt * .22); if (drop < 1e-4 || q.pram) drop = 0; /* the pram hangs on those bones */ // up again no faster than a body rises
+    for (let s = 0; s < 2; s++) { const f = P[s], B = LEG + s * 4; if (!drop && !f.lift && !f.a && abs(f.ex) + abs(f.ez) < 1e-4) continue;
+      const jx = f.jx, jy = f.jy - drop, jz = f.jz, ex = f.gx - jx, ey = f.gy - jy, ez = f.gz - jz, L = min(sqrt(ex * ex + ey * ey + ez * ez), (r.l1 + r.l2) * .9995), a = (r.l1 * r.l1 - r.l2 * r.l2 + L * L) / (2 * L), high = sqrt(max(0, r.l1 * r.l1 - a * a)), l = 1 / sqrt(ex * ex + ey * ey + ez * ez), ux = ex * l, uy = ey * l, uz = ez * l;
+      const cx = f.ax - f.jx, cy = f.ay - f.jy, cz = f.az - f.jz; let kx = f.kx - f.jx, ky = f.ky - f.jy, kz = f.kz - f.jz; const e = (kx * cx + ky * cy + kz * cz) / (cx * cx + cy * cy + cz * cz); kx -= cx * e; ky -= cy * e; kz += .006 - cz * e; /* how far the knee stands off the line from hip to ankle in the clip */ const p = kx * ux + ky * uy + kz * uz; kx -= ux * p; ky -= uy * p; kz -= uz * p; const g = 1 / max(1e-6, sqrt(kx * kx + ky * ky + kz * kz)); kx = ux * a + kx * g * high; ky = uy * a + ky * g * high; kz = uz * a + kz * g * high; // the knee stays in the plane the clip has it in
+      mul(GT, HIPS, B); mul(GS, GT, B + 1); mul(GF, GS, B + 2); arc(T0, f.kx - f.jx, f.ky - f.jy, f.kz - f.jz, kx, ky, kz); mul(GT, T0, GT); arc(T0, f.ax - f.kx, f.ay - f.ky, f.az - f.kz, ux * L - kx, uy * L - ky, uz * L - kz); mul(GS, T0, GS); if (f.a) { eul(T0, f.a * weight / R, 0, 0); mul(GF, T0, GF); }
+      inv(T0, HIPS); mul(B, T0, GT); inv(T0, GT); mul(B + 1, T0, GS); inv(T0, GS); mul(B + 2, T0, GF); for (let i = B; i < B + 3; i++) n[i].setLocalRotation(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]); }
+    if (drop) n[0].setLocalPosition(h.x, h.y - drop, h.z);
   };
 
   const FREE = { 1: 1, 2: 0, 3: 0, 8: 1, 10: 1, 11: 0, 12: 0, 14: 1, 15: 1, 16: 0 }; // who holds a cup, a phone or a laptop has this hand free (models/cast.py)
