@@ -313,7 +313,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     R: { h: 9, y0: 2.6, r: 2.1, shape: 'cone', lead: .95, pts: 260, rt: .13, bark: 'furrow', cells: ['lfGum'], sprig: 'lfGum', size: 1.05, n: 220, ns: 280, boughs: 13, wide: [.32, .52], long: 1.3, up: .15, thin: .55 },
     L: { h: 8, y0: 2.6, r: 2.5, shape: 'oval', lead: .6, pts: 260, rt: .12, bark: 'smooth', cells: ['twFine'], size: 1.15, n: 330, ao: .8, up: .3 },
     K1: { h: 7.5, y0: 2.4, r: 2.1, shape: 'oval', lead: .6, pts: 260, rt: .12, bark: 'furrow', cells: ['lfPear', 'lfPear', 'twUp'], sprig: 'lfPear', size: .98, n: 240, ns: 280, boughs: 13, wide: [.32, .54], long: 1.5, lift: .8, up: .5, thin: .6 },
-    A: { h: 9.5, y0: 2.9, r: 4.2, shape: 'broad', lead: .34, pts: 330, rt: .15, bark: 'plane', cells: ['lfPlane'], sprig: 'lfPlane', size: 1.22, n: 160, ns: 225, boughs: 13, wide: [.30, .48], long: 1.4, lift: .5, thin: .6, tie: .45 },
+    A: { h: 9.5, y0: 2.9, r: 4.2, shape: 'broad', lead: .34, pts: 330, rt: .15, bark: 'plane', cells: ['lfPlane'], sprig: 'lfPlane', size: 1.22, n: 160, ns: 200, boughs: 13, wide: [.30, .48], long: 1.4, lift: .5, thin: .6, tie: .62, fine: .0085 },
     H: { h: 5.8, y0: 2, r: 2.6, shape: 'vase', lead: .1, pts: 260, rt: .12, bark: 'smooth', cells: ['twFine'], size: 1.05, n: 330, ao: .8, up: .3 },
   };
   function skeleton(s) {
@@ -375,7 +375,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const rad = L => i => (i === 0 && !trunk ? min(N[c[1]].r * 1.12, N[L[0]].r) : N[L[i]].r);
       const thin = (L, keep) => L.filter((_, i) => i < 2 || i === L.length - 1 || i % keep === 0);
       if (trunk) { const t = thin(c, 2), roots = s.root || .9, three = s.bark === 'plane'; tube(hi, ...rooted(pts, rad(c), [.04, .26]), 12, s.bark, wood, flex, roots, 0, light); tube(lo, ...rooted(t.map(P), rad(t), [.26]), three ? 6 : 8, s.bark, wood, flex, roots, 0, light); tube(low, t.map(P), rad(t), three ? 3 : 4, s.bark, wood, flex, roots, 0, light); }
-      else { if (r1 > .011) { const t = thin(c, r1 > .03 ? 1 : 2); tube(hi, t.map((k, i) => i ? P(k) : pts[0]), rad(t), r1 > .055 ? 6 : r1 > .025 ? 4 : 3, s.bark, wood, flex, 0, r1 > .032 ? 0 : clamp((r1 - .011) / .021, .02, .9), light); } if (r1 > .032) { const t = thin(c, 2); tube(lo, t.map((k, i) => i ? P(k) : pts[0]), rad(t), 3, s.bark, wood, flex, 0, clamp((r1 - .03) / .1, .05, .9), light); } }
+      else { if (r1 > (s.fine || .011)) { const t = thin(c, r1 > .03 ? 1 : 2); tube(hi, t.map((k, i) => i ? P(k) : pts[0]), rad(t), r1 > .055 ? 6 : r1 > .025 ? 4 : 3, s.bark, wood, flex, 0, r1 > .032 ? 0 : clamp((r1 - .011) / .021, .02, .9), light); } if (r1 > .032) { const t = thin(c, 2); tube(lo, t.map((k, i) => i ? P(k) : pts[0]), rad(t), 3, s.bark, wood, flex, 0, clamp((r1 - .03) / .1, .05, .9), light); } }
     }
     const sum = (a, z) => { let v = 0; for (let i = a; i < z; i++) v += cards[i].L * cards[i].L; return v; }, nc = cards.length, grown = pow(sum(0, nc) / sum(0, nl), leafy ? .52 : .42), mored = pow(nl / ns, leafy ? .44 : .36), splay = leafy ? .55 : 0;
     cards.forEach(({ b, e, side, L, wide, cell, k, n, f, f1, mid, l0, l1, dark }, i) => {
