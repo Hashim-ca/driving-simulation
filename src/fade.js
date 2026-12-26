@@ -15,6 +15,11 @@ const Fade = {};
   Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
   // small things that lie still: whole up to a metres from the eye, gone at b
   Fade.near = (m, a, b) => { add(m, 'uniform vec2 fd_n;', 'max(0.001, (fd_n.y - distance(vPositionW, view_position)) * fd_n.x)'); m.setParameter('fd_n', [1 / (b - a), b]); m.update(); return m; };
+  // the same without the pattern, for things only a pixel or two wide out there (pipes, cables, sills): on them it would show as dots. They lie on a wall that is drawn before them
+  Fade.soft = (m, a, b) => {
+    m.setDefine('LT_FREE', ''); m.blendType = pc.BLEND_NORMAL; m.depthWrite = true; m.setParameter('fd_n', [1 / (b - a), b]); m.shaderChunksVersion = '2.24';
+    m.shaderChunks.glsl.set('opacityPS', 'uniform vec2 fd_n;\nvoid getOpacity() { dAlpha = clamp((fd_n.y - distance(vPositionW, view_position)) * fd_n.x, 0.0, 1.0); }'); m.update(); return m;
+  };
   Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
   Fade.band = (d, a, b) => d <= a ? 0 : d >= b ? 1 : (d - a) / (b - a);
 
