@@ -15,6 +15,7 @@ const Shade = { stands: null };
 if (typeof window !== 'undefined') window.Shade = Shade;
 {
   const POLE = 1, BOX = 2, SLAB = 3, NEAR = 84, STRIP = 48;
+  const ROUGHLY = .6; // of these only the room they take up is known, not their true foot: a soft shade and no dark line, or it would show as a black plate beside a chair's five thin feet
   Shade.POLE = POLE; Shade.BOX = BOX; Shade.SLAB = SLAB;
 
   // What the kinds of street things look like from below: [shape, along, out, half width or radius, half depth, height (of a slab: the clear height)], in metres
@@ -107,7 +108,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const t of taken.get(key(x + 2 * i, z + 2 * j)) || []) if (Math.hypot(t[0] - x, t[1] - z) < t[2]) return false;
       return true;
     };
-    const put = (shape, x, z, yaw, hx, hz, h) => all.push({ shape, x, z, yaw, hx, hz, h });
+    const put = (shape, x, z, yaw, hx, hz, h, strong = 1) => all.push({ shape, x, z, yaw, hx, hz, h, strong });
     for (const s of Shade.stands || []) {
       const K = KINDS[s[0]];
       if (!K) continue;
@@ -116,12 +117,12 @@ if (typeof window !== 'undefined') window.Shade = Shade;
       take(x, z, .45);
     }
     for (const [x, z, yaw, hx, hz, clear = 0, high = .7] of boxes) {
-      if (clear) put(SLAB, x, z, yaw, hx, hz, clear); else put(BOX, x, z, yaw, hx, hz, high);
+      if (clear) put(SLAB, x, z, yaw, hx, hz, clear); else put(BOX, x, z, yaw, hx, hz, high, ROUGHLY);
       take(x, z, Math.max(.3, Math.min(hx, hz)));
     }
     // poles and trunks. A post of a third of a metre or more is no pole but the room something else takes up; its shape is not known here
     City.everyPost(([x, z, r, what]) => {
-      if (what === 3) put(POLE, x, z, 0, r * .85, r * .85, 3); else if (r < .37 && free(x, z)) put(POLE, x, z, 0, r, r, r < .12 ? 1.2 : 3);
+      if (what === 3) put(POLE, x, z, 0, r * .85, r * .85, 3); else if (r < .37 && free(x, z)) put(POLE, x, z, 0, r, r, r < .12 ? 1.2 : 3, ROUGHLY);
     });
     return all;
   };
@@ -134,13 +135,13 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     yield;
     const n = all.length, D = new Float32Array(n * 40), I = new Uint16Array(n * 6), S = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (let i = 0; i < n; i++) {
-      const { shape, x, z, yaw, hx, hz, h } = all[i], g = reach(shape, hx, h), c = Math.cos(yaw), s = Math.sin(yaw), y = City.ground(x, z), lit = Sky.sunny ? Math.min(1, Sky.sunny(x, z)) : 1;
+      const { shape, x, z, yaw, hx, hz, h, strong } = all[i], g = reach(shape, hx, h), c = Math.cos(yaw), s = Math.sin(yaw), y = City.ground(x, z), lit = Sky.sunny ? Math.min(1, Sky.sunny(x, z)) : 1;
       for (let k = 0; k < 4; k++) {
         const a = S[k][0] * (hx + g), b = S[k][1] * (hz + g), X = x + a * c + b * s, Z = z - a * s + b * c, Y = City.ground(X, Z), o = (i * 4 + k) * 10;
         D[o] = X;
         D[o + 1] = (Math.abs(Y - y) > .09 ? y : Y) + .012; // beyond a kerb it goes on at the height of the pavement
         D[o + 2] = Z;
-        D.set([a, b, hx, hz, h, 1, 10 * shape + lit * .99], o + 3);
+        D.set([a, b, hx, hz, h, strong, 10 * shape + lit * .99], o + 3);
       }
       I.set([0, 1, 2, 0, 2, 3].map(k => i * 4 + k), i * 6);
       if ((i & 511) === 511) yield;
