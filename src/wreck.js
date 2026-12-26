@@ -4,6 +4,7 @@
 // picture of the blow (Dented.push), and takes parts off by leaving out their triangles (detach). The good body from the worker goes to the graphics chip a part a picture, then takes over.
 //
 //   Wreck.init({ app, body, player, kinds, blade, neck, shade, coloured })   kinds: the MeshInstances of the car by name; shade: the one that throws the shadow; coloured: () => the paint
+//   Wreck.hull(parts)             the simple closed hull that throws the car's shadow: { p, n, i }
 //   Wreck.settle()                a quiet moment: the worker gets the car, so that the first crash finds everything ready
 //   Wreck.step(dt, car, seat)     every picture
 //   Wreck.mend(car)               the car from before
@@ -16,6 +17,55 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   let o = null, dev, fmt, mats, kin = {}, first = null, given = false, busy = false, turn = 0, shown = null, rest = null, coming = null, waiting = null, inner = null;
   const seen = { n: -1, dents: new Float32Array(32), ends: new Float32Array(32 * 8), part: new Uint8Array(20), open: new Float32Array(20), glass: new Float32Array(4) };
   const hung = new Map(), road = new Map(), off = new Map(); // parts that hang on the car, bodies on the road by number, parts that came off and wait for their body
+
+  // What throws the car's shadow: one closed, simple hull. A rough copy of the shell had gaps of a hand's breadth between its pieces, and spots of sun jumped about in the shadow while the car
+  // rolled. parts: { name: { vp, ix } } as Fade.read gives them. Cuts across the car every few centimetres, each from its widest place over the top and back along the bottom, joined to a tube
+  Wreck.hull = parts => {
+    const { min, max, abs, sin, cos, hypot, PI } = Math, V = [], I = [], RING = 7, CUTS = 30;
+    const tube = (rings, closed = true) => { // rings of equal length, one behind the other, seen from outside anticlockwise
+      const k = V.length / 3, m = rings[0].length; for (const r of rings) for (const q of r) V.push(q[0], q[1], q[2]);
+      for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < m; i++) { const u = k + j * m + i, v = k + j * m + (i + 1) % m; I.push(u, v, u + m, v, v + m, u + m); }
+      if (closed) for (const [j, turn] of [[0, 0], [rings.length - 1, 1]]) for (let i = 1; i + 1 < m; i++) { const u = k + j * m; turn ? I.push(u, u + i, u + i + 1) : I.push(u, u + i + 1, u + i); }
+    };
+    // the body
+    const shell = ['gloss', 'matte', 'glass'].map(n => parts[n]).filter(Boolean), side = (x, y, z) => abs(x) > .80 && y > .80 && abs(z + .5) < .28; let z0 = 9, z1 = -9; // side: the mirrors, which get boxes of their own
+    const M = [[9, -9, 9, -9, 9, -9], [9, -9, 9, -9, 9, -9]];
+    for (const { vp } of shell) for (let i = 0; i < vp.length; i += 3) { z0 = min(z0, vp[i + 2]); z1 = max(z1, vp[i + 2]); if (side(vp[i], vp[i + 1], vp[i + 2])) { const b = M[vp[i] < 0 ? 0 : 1]; for (let k = 0; k < 3; k++) { b[k * 2] = min(b[k * 2], vp[i + k]); b[k * 2 + 1] = max(b[k * 2 + 1], vp[i + k]); } } }
+    const at = Array.from({ length: CUTS }, (_, j) => { const t = j / (CUTS - 1); return z0 + .004 + (z1 - z0 - .008) * (.45 * t + .55 * (1 - cos(PI * t)) / 2); }), cut = at.map(() => []), per = 255 / (z1 - z0), first = Uint8Array.from({ length: 256 }, (_, i) => { let j = 0; while (j < CUTS && at[j] <= z0 + (i - 1) / per) j++; return j; }); // closer together at nose and tail; first: with which cut to begin at a place
+    for (const { vp, ix } of shell) for (let t = 0; t < ix.length; t += 3) {
+      const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3, A = vp[a + 2], B = vp[b + 2], C = vp[c + 2], lo = min(A, B, C), hi = max(A, B, C); let j = first[max(0, (lo - z0) * per | 0)]; while (j < CUTS && at[j] <= lo) j++;
+      if (j === CUTS || at[j] >= hi || side(vp[a], vp[a + 1], A)) continue; // most lie between two cuts
+      for (; j < CUTS && at[j] < hi; j++) {
+        const z = at[j], q = []; for (const [u, v] of [[a, b], [b, c], [c, a]]) { const d = vp[u + 2] - z, e = vp[v + 2] - z; if (d < 0 === e < 0) continue; const f = d / (d - e); q.push(vp[u] + (vp[v] - vp[u]) * f, vp[u + 1] + (vp[v + 1] - vp[u + 1]) * f); }
+        if (q.length === 4) cut[j].push(q);
+      }
+    }
+    const rings = cut.map((L, j) => {
+      let w = .05; for (const q of L) w = max(w, abs(q[0]), abs(q[2])); w = min(w, 1.02);
+      const over = [], under = []; for (let i = 0; i <= RING; i++) { // both sides of the car are alike: the right half, mirrored
+        const x = w * .996 * sin(i / RING * PI / 2); let up = -9, low = 9;
+        for (const [a, b, c, d] of L) { const u = min(abs(a), abs(c)), v = max(abs(a), abs(c)); if (a * c < 0 ? x > v : x < u || x > v) continue; const f = v - u < 1e-6 ? 0 : (x - abs(a)) / (abs(c) - abs(a)), y = a * c < 0 ? (b + d) / 2 : b + (d - b) * f; up = max(up, y); low = min(low, y); }
+        over.push([x, up]); under.push([x, low]);
+      }
+      for (const [N, bad] of [[over, -9], [under, 9]]) for (let i = 0; i <= RING; i++) if (N[i][1] === bad) { const near = N.filter(q => q[1] !== bad).sort((p, q) => abs(p[0] - N[i][0]) - abs(q[0] - N[i][0]))[0]; N[i][1] = near ? near[1] : .4; }
+      for (let i = 0; i <= RING; i++) if (over[i][1] - under[i][1] < .02) over[i][1] = under[i][1] + .02;
+      const R = []; for (let i = RING; i > 0; i--) R.push([over[i][0], over[i][1], at[j]]); for (let i = 0; i <= RING; i++) R.push([-over[i][0], over[i][1], at[j]]); for (let i = RING; i > 0; i--) R.push([-under[i][0], under[i][1], at[j]]); for (let i = 0; i <= RING; i++) R.push([under[i][0], under[i][1], at[j]]); return R;
+    });
+    tube(rings);
+    const box = (x0, x1, y0, y1, za, zb) => tube([za, zb].map(z => [[x1, y0, z], [x1, y1, z], [x0, y1, z], [x0, y0, z]])); for (const b of M) if (b[0] < 8) box(b[0] + .005, b[1] - .005, b[2] + .01, b[3] - .01, b[4] + .01, b[5] - .01);
+    // the wheels: closed cylinders, measured on the model
+    { const { vp } = parts.wheels, W = [0, 1, 2, 3].map(() => [9, -9, 9, -9, 9, -9]); for (let i = 0; i < vp.length; i += 3) { const b = W[(vp[i] < 0 ? 0 : 1) + (vp[i + 2] < 0 ? 0 : 2)]; for (let k = 0; k < 3; k++) { b[k * 2] = min(b[k * 2], vp[i + k]); b[k * 2 + 1] = max(b[k * 2 + 1], vp[i + k]); } }
+      for (const b of W) { const r = (b[3] - b[2]) / 2, y = (b[2] + b[3]) / 2, z = (b[4] + b[5]) / 2; tube([b[0], b[1]].map(x => Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 2 * PI; return [x, y + r * cos(a), z + r * sin(a)]; }))); } }
+    // the wing: cuts along its length, never thinner than the shadow map can hold; its two necks as posts
+    const slab = (vp, axis, n, pick) => { let lo = 9, hi = -9; for (let i = 0; i < vp.length; i += 3) if (pick(vp[i])) { lo = min(lo, vp[i + axis]); hi = max(hi, vp[i + axis]); } const step = (hi - lo) / n, B = Array.from({ length: n + 1 }, () => [9, -9, 9, -9, 9, -9]);
+      for (let i = 0; i < vp.length; i += 3) if (pick(vp[i])) for (const j of [Math.floor((vp[i + axis] - lo) / step), Math.ceil((vp[i + axis] - lo) / step)]) { const b = B[max(0, min(n, j))]; for (let k = 0; k < 3; k++) { b[k * 2] = min(b[k * 2], vp[i + k]); b[k * 2 + 1] = max(b[k * 2 + 1], vp[i + k]); } }
+      const wide = b => { for (let k = 0; k < 6; k += 2) if (b[k + 1] - b[k] < .032) { const m = (b[k] + b[k + 1]) / 2; b[k] = m - .016; b[k + 1] = m + .016; } return b; };
+      tube(B.filter(b => b[0] < 8).map(wide).map((b, j) => { const v = lo + step * j; return axis ? [[b[1], v, b[4]], [b[1], v, b[5]], [b[0], v, b[5]], [b[0], v, b[4]]].reverse() : [[v, b[2], (b[4] + b[5]) / 2], [v, (b[2] + b[3]) / 2, b[5]], [v, b[3], (b[4] + b[5]) / 2], [v, (b[2] + b[3]) / 2, b[4]]].reverse(); })); };
+    if (parts.blade) slab(parts.blade.vp, 0, 12, () => true); if (parts.neck) for (const s of [-1, 1]) slab(parts.neck.vp, 1, 3, x => x * s > 0);
+    const N = new Float32Array(V.length); for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], e = [0, 1, 2].map(k => V[b + k] - V[a + k]), f = [0, 1, 2].map(k => V[c + k] - V[a + k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; for (const v of [a, b, c]) for (let k = 0; k < 3; k++) N[v + k] += n[k]; }
+    for (let i = 0; i < N.length; i += 3) { const l = 1 / (hypot(N[i], N[i + 1], N[i + 2]) || 1); N[i] *= l; N[i + 1] *= l; N[i + 2] *= l; }
+    return { p: Float32Array.from(V), n: N, i: I };
+  };
 
   Wreck.init = given_ => {
     o = given_; dev = o.app.graphicsDevice;
