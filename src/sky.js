@@ -1,4 +1,4 @@
-// Sky, sun, haze and image-based light for 22 December, 14:30 PST, San Francisco. Everything here comes from one
+// Sky, sun, haze and image-based light for 22 December, 13:20 PST, San Francisco. Everything here comes from one
 // Rayleigh + Mie + ozone model, so the dome, the fog, the ambient light and the reflections always agree.
 //
 //   Sky.build(app, {small})  -> {sun, dome, sunDir (unit vector toward the sun), update(camPos, dt, P)}
@@ -11,8 +11,9 @@ const Sky = {}; window.Sky = Sky;
   const RAD = Math.PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
   // ---------- where the sun is
-  // Azimuth 214.5 deg, altitude 20.3 deg (+0.05 refraction). geo.py's axes: +x points to azimuth 45.19, +z to 135.19.
-  const ALT = 20.38 * RAD, AZ = 214.54, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
+  // 13:20: azimuth 198.4 deg, altitude 26.55 deg, refraction in it. geo.py's axes: +x points to azimuth 45.19, +z to 135.19. A house 12 m high throws 24 m of shade: 21 m
+  // across the numbered streets, 11 m across the named ones, so that nearly every street has a sunlit side. The baked light (scripts/light) and mirror.json belong to this direction
+  const ALT = 26.55 * RAD, AZ = 198.38, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
 
   // ---------- atmosphere (red, green, blue at 680, 550, 440 nm); clear winter air with a light haze
   const RG = 6371e3, RT = 6451e3, HR = 8000, HM = 1200, AOD = .07, G = .76, BR = [5.8e-6, 13.5e-6, 33.1e-6], BO = [.65e-6, 1.88e-6, .085e-6], BM = [680, 550, 440].map(l => AOD * Math.pow(l / 550, -1.2) / HM);
@@ -381,13 +382,13 @@ const Sky = {}; window.Sky = Sky;
     chunks.set('reflectionEnvPS', MAP + Light.DECL + `
       uniform samplerCube sky_env;
       uniform float material_reflectivity;
-      vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return processEnvironment(c * c) * ltOpen + ltBack; }
+      vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return (processEnvironment(c * c) * ltOpen + ltBack) * mix(0.25, 1.0, smoothstep(0.15, 0.55, gloss)); } // what a matt thing mirrors is in its colour already: counted twice, black paint in the shade is grey
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`);
     // At a flat angle everything turns shiny: a road ahead under a low sun glares, painted steel catches the sky. The engine leaves both out: whatever is no metal mirrors no more there
     // than seen straight on, and its sun (Blinn's) forgets that at a flat angle fewer of the small facets hide each other. Straight on nothing changes
     chunks.set('fresnelSchlickPS', `
       float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
-      vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { return specularity + (max(vec3(0.8 * gloss), specularity) - specularity) * pow5(1.0 - saturate(cosTheta)); }`);
+      vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { return specularity + (max(0.8 * gloss * min(vec3(1.0), specularity * 25.0), specularity) - specularity) * pow5(1.0 - saturate(cosTheta)); }`);
     chunks.set('lightSpecularBlinnPS', `
       float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) {
         float p = exp2(gloss * 11.0), a = 2.0 / (p + 2.0), nh = max(dot(worldNormal, h), 0.0), nv = max(dot(worldNormal, viewDir), 0.0), nl = max(dot(worldNormal, -lightDirNorm), 0.0);
@@ -401,7 +402,7 @@ const Sky = {}; window.Sky = Sky;
     if (begun === app) return; begun = app; Sky.texts(app); const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), fit = fogFit();
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', window.Paint && (yield* Paint.ready('cloud')) || cloudTex(app)); yield; yield* environment(app); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; set('lt_sun', SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', window.Paint && (yield* Paint.ready('cloud')) || cloudTex(app)); yield; yield* environment(app); yield; yield* Light.build(app); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; Light.shade(dev, shadeTint(skyLight), SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
   };
 
   Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
