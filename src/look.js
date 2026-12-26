@@ -54,6 +54,13 @@ const Look = {}; window.Look = Look;
         p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.42) * 8.0;
       #endif
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
+      #ifdef LKFLAKE
+        { // road dust: a dulling a hand's breadth or two up from the sill, more behind the wheels, uneven. Nobody sees dirt, only that the lacquer is not wet there
+          vec3 q = vObj; float n = 0.5 + 0.25 * sin(q.z * 5.1 + 2.0 * sin(q.y * 9.0 + q.z * 2.3)) + 0.25 * sin(q.z * 13.7 + q.y * 21.0 + 1.7 * sin(q.z * 7.0));
+          float arch = max(1.0 - smoothstep(0.0, 0.55, abs(q.z + 0.72)), 1.0 - smoothstep(0.0, 0.60, abs(q.z - 1.80)));
+          lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.26;
+        }
+      #endif
       #ifdef LKOWN
         if (lkLamp > 0.5) dAlbedo *= 1.0 - 0.88 * step(0.3, c.r) * step(c.g, 0.4 * c.r); // a red lamp that is off is dark glass: with the low sun on it, it looked lit
       #endif
