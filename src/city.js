@@ -153,6 +153,8 @@ const City = {};
   City.posts = []; const postG = new Map(); const addPost = (x, z, r, what = r < .35 ? 2 : 0) => { const k = Math.floor(x / CS) * 4096 + Math.floor(z / CS), s = [x, z, r, what]; postG.has(k) ? postG.get(k).push(s) : postG.set(k, [s]); };
   City.nearPosts = (x, z, f) => { const a = Math.floor(x / CS), b = Math.floor(z / CS); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = postG.get((a + i) * 4096 + b + j); if (l) for (let k = 0; k < l.length; k++) f(l[k]); } };
 
+  City.everyPost = f => { for (const l of postG.values()) l.forEach(f); };
+
   // ---------- main build
   // City.steps builds in small steps so the page can breathe in between (a number is the share done so far, a promise is something to wait for); City.build does it all at once.
   // Two halves: plan() works out every triangle, wall and place, finish() makes pictures, materials and meshes of them on the graphics chip. Where the browser can,
