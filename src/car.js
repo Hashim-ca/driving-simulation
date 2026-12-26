@@ -72,8 +72,8 @@ class Car {
     this.S = { mw: 42, kt: 240000, ct: 700, stop: 170000, travel: .080, droop: -.09 };
     for (const w of this.wheels) { const f = w.front, load = this.m * this.g / 2 * (f ? RZ : -FZ) / WB; w.k = SUS[f ? 0 : 1]; w.bump = SUS[f ? 2 : 3]; w.reb = SUS[f ? 4 : 5]; w.arb = SUS[f ? 6 : 7]; w.mu = f ? 1.235 : 1.207; w.n0 = f ? 4300 : 6000; w.best = f ? .112 : .104; w.len = f ? .32 : .36; w.rest = w.r - this.ride; w.pre = load / w.k; w.flat = load / this.S.kt; }
     this.time = 0; this.man = this.ask = 0; this.pulled = false; this.vivid = this.vividly = 0; this.psm = 1; /* 0: stability control does not brake a nose that runs wide, for tests on the skidpad */ this.care = 0; this.knock = 0; this.knocks = Array.from({ length: 8 }, () => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, nz: 1, v: 0, dv: 0, slide: 0, dur: 9, press: 0, give: 0, pulse: 0, energy: 0, on: false, what: 'wall', who: null, side: 'front', id: 0 })); this.bodies = Array.from({ length: 4 }, () => ({ who: null, t: -9, x: 0, z: 0, iW: 0, iI: 0, w: 0, dx: 0, dz: 0, dw: 0 })); this.shove = [0, 0, 0];
-    this.D = null; this.mir = 0; this.sick = false; this.crab = this.askew = this.shake = this.tick = this.beats = this.misfires = 0; this.vim = 1; this.dead = false; this.wind = 1; this.press_ = 1; this.how = { speed: 0, load: 0, hop: 0 }; this.C = { a: null, b: null, A: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, B: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, x: 0, z: 0, nx: 0, nz: 1, v: 0, energy: 0, sx: 0, sz: 0, what: '', lo: -9, hi: 9 };
-    this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, vx: .1, vz: .1, ran: .1, give: 0, trav: 0, T: 0, t: 0, e: 0, way: 0, gone: 0, qx: 0, qz: 0, ax: 0, az: 0, hx: 0, hz: 0, held: false, hu: 0, hw: 0, au: 0, aw: 0, px: 0, pz: 0, b: null, sum: .1, rec: null })); // things the car is in touch with
+    this.D = null; this.mir = this.lip = 0; this.sick = false; this.crab = this.askew = this.shake = this.tick = this.beats = this.misfires = 0; this.top = 99; this.vim = 1; this.dead = false; this.wind = 1; this.press_ = 1; this.how = { speed: 0, load: 0, hop: 0 }; this.C = { a: null, b: null, A: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, B: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, tint: null }, x: 0, z: 0, nx: 0, nz: 1, v: 0, energy: 0, sx: 0, sz: 0, what: '', lo: -9, hi: 9 };
+    this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, vx: .1, vz: .1, ran: .1, give: 0, trav: 0, T: 0, t: 0, e: 0, dep: 0, was: 0, way: 0, gone: 0, qx: 0, qz: 0, ax: 0, az: 0, hx: 0, hz: 0, held: false, hu: 0, hw: 0, au: 0, aw: 0, px: 0, pz: 0, b: null, sum: .1, rec: null })); // things the car is in touch with
     this.released = false; this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {
@@ -193,7 +193,7 @@ class Car {
     const om = Math.hypot(o[0], o[1], o[2]); if (om > 7) for (let i = 0; i < 3; i++) o[i] *= 7 / om;
     const ox = this.p[0], oz = this.p[2]; for (let i = 0; i < 3; i++) this.p[i] += v[i] * dt;
     { const Q = this.q, x = Q[0], y = Q[1], z = Q[2], w = Q[3], h = dt / 2, a = x + h * (o[0] * w + o[1] * z - o[2] * y), b = y + h * (o[1] * w + o[2] * x - o[0] * z), c = z + h * (o[2] * w + o[0] * y - o[1] * x), d = w - h * (o[0] * x + o[1] * y + o[2] * z), l = 1 / Math.hypot(a, b, c, d); this.q[0] = a * l; this.q[1] = b * l; this.q[2] = c * l; this.q[3] = d * l; }
-    this.belly(dt); this.flip = up[1] < .35 ? this.flip + dt : 0;
+    this.belly(dt); if (this.D && as > .9 && this.time > this.lip) this.chin(); this.flip = up[1] < .35 ? this.flip + dt : 0;
     this.walls(ox, oz, dt);
     { // what the road does to whoever watches: heave, m/s2 up, without the buzz; tremor, rad: what the front wheels run over, and an edge as one short nod
       const W = this.wheels, hit = Math.max(W[0].jolt, W[1].jolt), rough = on > 1 ? Math.max(-.3, Math.min(.3, (W[0].vy + W[1].vy) * .5)) * .0045 : 0;
@@ -216,14 +216,15 @@ class Car {
   // aim (bent toe, + to the left), tilt (side force of a bent camber, share of the load, + to the left), out (runout of a bent rim, m). The car always limps on: grip never under a third, drag never over a tenth of a g
   ail(as, dt) {
     const D = this.D, W = this.wheels; if (this.tick = this.tick + 1 & 3) { if (!this.sick) return; } else { const H = this.how, A = D.at; H.speed = as; H.load = this.load; H.hop = 0; for (const w of W) H.hop = Math.max(H.hop, w.jolt); if (!D.whole) this.stand(A); D.step(dt * 4, H); }
-    if (D.whole) { if (this.sick) { this.sick = this.dead = false; for (const w of W) { w.sag = w.lag = w.aim = w.tilt = w.out = 0; w.hold = w.limp = 1; } this.crab = this.askew = this.shake = 0; this.vim = this.wind = this.press_ = 1; } return; }
+    if (D.whole) { if (this.sick) { this.sick = this.dead = false; for (const w of W) { w.sag = w.lag = w.aim = w.tilt = w.out = 0; w.hold = w.limp = 1; } this.crab = this.askew = this.shake = 0; this.vim = this.wind = this.press_ = 1; this.top = 99; } return; }
     this.sick = true; let front = 0, rear = 0, cf = 0, cr = 0, turn = 0, shake = 0, all = 0, pull = 0;
     for (let i = 0; i < 2; i++) pull -= .016 * (1 - D.wheel[i].air) * (W[i].x > 0 ? 1 : -1); // a front tyre without air drags its side back and takes the steering along
     for (let i = 0; i < 4; i++) {
       const w = W[i], b = D.wheel[i], a = b.air, gone = 1 - a, s = w.x > 0 ? 1 : -1, high = w.front ? .058 : .066;
       const sag = Math.min(high, 3800 / 240000 * (1 / (.06 + .94 * a) - 1)) + .025 * b.shred; w.sag += (sag - w.sag) * Math.min(1, dt * 6);
       w.hold = 1 - .42 * gone * Math.sqrt(gone) - .18 * b.shred - .06 * b.rim; w.limp = 1 + 1.1 * gone * gone; w.lag = .10 * gone * gone + .015 * b.rim + .9 * Math.max(0, Math.abs(b.back) - .08) + .08 * b.shred; all += w.lag * w.load;
-      w.aim += ((w.front ? pull : 0) + b.toe * s * (w.front ? 1 : .7) - w.aim) * .56; w.tilt += (-.7 * b.camber * s - w.tilt) * .56; /* they bend while the metal folds, some 40 ms */ w.out = Math.min(.0034, .0026 * b.rim + .0016 * gone);
+      w.aim += ((w.front ? pull + D.skew : 0) + b.toe * s * (w.front ? 1 : .7) - w.aim) * .56; w.tilt += (-.7 * b.camber * s - w.tilt) * .56; /* they bend while the metal folds, some 40 ms */ w.out = Math.min(.0034, .0026 * b.rim + .0016 * gone);
+      if (w.front) w.lag += .02 * D.limp; /* the wing rubs on it */
       const c = 27 * Math.max(500, w.load) * w.hold / w.limp; if (w.front) { front += c * w.aim + w.tilt * w.load; cf += c; } else { rear += c * w.aim + w.tilt * w.load; cr += c; } turn += w.x * w.lag * w.load; shake += .5 * b.rim + .6 * gone;
     }
     { const k = Math.min(1, 1400 / Math.max(all, 1)) * (1 + as * as / 200); for (const w of W) w.lag = Math.min(.45, w.lag * k); }
@@ -231,6 +232,7 @@ class Car {
     { const need = Math.max(-.11, Math.min(.11, rear / cr - front / cf + turn / WB * (1 / cf + 1 / cr))); this.askew += ((as > 1 ? .8 : .5) * need - this.askew) * Math.min(1, dt * 2.5); this.crab += (rear / cr - this.crab) * Math.min(1, dt * 5); } // crab: the angle at which it runs straight, seen from the rear axle; that is no slide
     this.shake = Math.min(1, shake) * Math.min(1, as / 14);
     const E = D.engine; this.dead = E.dead; this.beats -= dt; if (this.beats <= 0) { this.beats = .06 + .05 * ((D.time * 7.3) % 1); const r = Math.abs(Math.sin(D.time * 91.7 + 3)) * 1.4; this.miss = this.run && r < E.miss * .55; if (this.miss && this.load > .1) this.misfires++; }
+    this.top = D.limp > 0 ? 24 - 12.8 * Math.min(1, D.limp * 4) - 4.5 * D.limp : 99; // with a nose that is gone it only limps: 25 mph, less the deeper it is
     this.vim = E.dead ? 0 : Math.max(.35, E.power) * (this.miss ? .4 : 1);
     { const P = D.part, o = D.strain; this.wind = 1 + .10 * o[0] + .05 * o[1] + .08 * o[2]; this.press_ = 1 - .25 * (P[0] === 3 ? 1 : .5 * o[0]) - .35 * (P[18] === 3 ? 1 : .5 * o[18]); } // front bumper with its lip, tail bumper, front lid; the wing
   }
@@ -272,7 +274,7 @@ class Car {
     { const e = Math.min(1, as / 2.2), hard = Math.max(0, Math.min(1, this.br * 1.5 - .5)), least = .16 + .56 * hard; B += this.br * m * 14.0 * (sp > 0 && !back ? least + (1 - least) * e * (2 - e) : 1); }
     // Standing, the brakes close by themselves and hold the car, also on a hill. They come in over a quarter of a second at a crawl, so that the very last bit of a gentle stop is no jerk
     { const still = as < (this.grab > 0 ? .3 : .12) && (lift > 0 || this.br > .05 && !back); this.grab = still ? Math.min(1, this.grab + dt * 4) : 0; B += 13000 * this.grab * this.grab * (this.br > .05 && !back ? 1 : lift); }
-    B += (this.deep > .1 && !back ? DAB * m * this.deep * Math.abs(this.sn) * Math.max(0, Math.min(1, (this.aim - Math.abs(this.slid)) / .25)) * Math.max(0, Math.min(1, (sp - 9) / 5)) : 0); /* at speed the Drift button starts with a dab of the brake, so that the slide fits into a crossing */ F *= (1 - .9 * this.jar) * (1 - .5 * this.against) * (back && this.time - this.bump < 4 ? 1.4 : 1); /* backing off after a knock: a little more push, one wants to get away */ { const c = this.care; if (as > .15) this.going = Math.sign(sp); if (c > 0 && (as > 1 || F * this.going > 0)) { F *= 1 - c; B = Math.max(B, c * m * 14); } } this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
+    B += (this.deep > .1 && !back ? DAB * m * this.deep * Math.abs(this.sn) * Math.max(0, Math.min(1, (this.aim - Math.abs(this.slid)) / .25)) * Math.max(0, Math.min(1, (sp - 9) / 5)) : 0); /* at speed the Drift button starts with a dab of the brake, so that the slide fits into a crossing */ F *= (1 - .9 * this.jar) * (1 - .5 * this.against) * (back && this.time - this.bump < 4 ? 1.4 : 1); /* backing off after a knock: a little more push, one wants to get away */ { const c = this.care; if (as > .15) this.going = Math.sign(sp); if (c > 0 && (as > 1 || F * this.going > 0)) { F *= 1 - c; B = Math.max(B, c * m * 14); } } if (this.sick && F > 0) F *= Math.max(0, Math.min(1, (this.top - sp) / 1.5)); this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
     this.braking = this.br > .05 || as > 1 && this.care > .05 || (back && B > 4000) || (sp < -.5 && go > 0) || (as < .22 && lift > .5);
   }
 
@@ -342,10 +344,31 @@ class Car {
     }
   }
 
+  // The nose hangs twelve centimetres over the road, a kerb is fifteen high: it is struck before the wheel is
+  chin() {
+    const D = this.D, { p, v } = this; let on = 0, x = 0, best = 0; if (D.part[0] === 3 || this.speed < .9) return;
+    for (const s of [-.55, .55]) {
+      const r = this.turn(s, .12 - this.ride, -2.46, RB), a = p[0] + r[0], b = p[2] + r[2]; if (this.gh(a, b) - p[1] - r[1] < .01) continue;
+      const gx = this.gh(a + .3, b) - this.gh(a - .3, b), gz = this.gh(a, b + .3) - this.gh(a, b - .3), l = Math.hypot(gx, gz); if (l < .07) continue; // a ramp is no edge
+      on++; x += s; best = Math.max(best, Math.abs(v[0] * gx + v[2] * gz) / l);
+    }
+    if (on) { this.lip = this.time + .5; D.chin(x, best); }
+  }
+
   // contacts of the body outline, in its own frame: u to the right, w ahead
   touch(u, w, nu, nw, dep, vx, vz, who, what) {
     const { fx, fz, R } = G, v = this.v, o = this.o, nx = -fz * nu + fx * nw, nz = fx * nu + fz * nw, pu = u - nu * R, pw = w - nw * R + AFT, rx = -fz * pu + fx * pw, rz = fx * pu + fz * pw, vn = (v[0] + o[1] * rz - vx) * nx + (v[2] - o[1] * rx - vz) * nz; this.hit = Math.max(this.hit, -vn);
     const c = G.C[G.n] || (G.C[G.n] = this.blank()); G.n++; c.rx = rx; c.rz = rz; c.nx = nx; c.nz = nz; c.nu = nu; c.nw = nw; c.dep = dep; c.vx = vx; c.vz = vz; c.vn = vn; c.go = 0; c.j = 0; c.k = 0; c.who = who; c.what = what; c.g = null; c.px = G.px; c.pz = G.pz;
+  }
+  // A bent body against a straight face: whichever of its places reaches in deepest, one on each side of the middle of the touch
+  dented(u1, w1, eu, ew, ee, pr, vx, vz) {
+    const D = this.D, { at } = D.shape, n = at.length / 7, l = Math.sqrt(ee); let nu = -ew / l, nw = eu / l, off = -(u1 * nu + w1 * nw); if (off < 0) { nu = -nu; nw = -nw; off = -off; } // the normal looks at the car's middle
+    const other = G.who && G.who.dmg && G.who.dmg.bent; let a = -1, b = -1, da = 1e-5, db = 1e-5; const s_ = D.shape, tip = i => { const z = i < 2 ? -s_.l : s_.l; return D.along(i & 1 ? .7 : -.7, z, D.ex, D.ez, RECESS)[1]; }, F0 = tip(0), F1 = tip(1), B0 = tip(2), B1 = tip(3); // how far each corner has gone in
+    for (let i = 0; i < n; i++) {
+      const u = at[i * 7] + D.ex[i], w = -at[i * 7 + 1] - D.ez[i], t = ((u - u1) * eu + (w - w1) * ew) / ee; if (t < 0 || t > 1) continue; if (Math.abs(at[i * 7 + 2]) > .9 && (w > s_.l - (u < 0 ? F0 : F1) || -w > s_.l + (u < 0 ? B0 : B1))) continue; // what is left of a side ahead of a nose that is gone is crumpled sheet, no edge
+      let d = pr - (u * nu + w * nw + off); if (d < -.7) continue; if (other) { const O = this.theirs(G.who, u, w); d -= -(O[0] * nu + O[1] * nw); } const s = -u * nw + w * nu; if (s < 0 ? d > da : d > db) { if (s < 0) { a = i; da = d; } else { b = i; db = d; } }
+    }
+    for (const [i, d] of [[a, da], [b, db]]) if (i >= 0) { const { R } = G, u = at[i * 7] + D.ex[i], w = -at[i * 7 + 1] - D.ez[i]; this.touch(u + nu * R, w + nw * R, nu, nw, d, vx, vz, G.who, G.what); }
   }
   blank() { return { rx: .5, rz: .5, nx: .5, nz: .5, nu: .5, nw: .5, dep: .5, vx: .5, vz: .5, vn: .5, go: .5, j: .5, k: .5, who: null, what: 0, g: null, px: undefined, pz: undefined }; }
   point(px, pz, pr, vx, vz, soft) { // a round thing against the box
@@ -363,7 +386,8 @@ class Car {
   line(a, b, c, d, pr, vx, vz, ends) { // the box's corners against a line, then the line's ends against the box
     const { fx, fz, R, hx, hz, X, Z, best } = G, x1 = a - X, z1 = b - Z, x2 = c - X, z2 = d - Z; if (Math.min(x1, x2) > 3.4 + pr || Math.max(x1, x2) < -3.4 - pr || Math.min(z1, z2) > 3.4 + pr || Math.max(z1, z2) < -3.4 - pr) return;
     const u1 = -fz * x1 + fx * z1, w1 = fx * x1 + fz * z1, eu = -fz * (x2 - x1) + fx * (z2 - z1), ew = fx * (x2 - x1) + fz * (z2 - z1), ee = eu * eu + ew * ew; if (ee < 1e-6) return;
-    const mine = this.D && this.D.bent, other = G.who && G.who.dmg && G.who.dmg.bent;
+    if (this.D && this.D.bent) { this.dented(u1, w1, eu, ew, ee, pr, vx, vz); if (ends) { this.point(a, b, pr, vx, vz, true); this.point(c, d, pr, vx, vz, true); } return; }
+    const mine = false, other = G.who && G.who.dmg && G.who.dmg.bent;
     for (let i = 0; i < 4; i++) { let u = i & 1 ? hx : -hx, w = i & 2 ? hz : -hz; if (mine) { const O = this.D.recess(u + Math.sign(u) * R * .7, -w - Math.sign(w) * R * .7, RECESS); u += O[0]; w -= O[1]; }
       const t = ((u - u1) * eu + (w - w1) * ew) / ee; if (t < 0 || t > 1) continue; let du = u - u1 - eu * t, dw = w - w1 - ew * t; if (other) { const l = Math.hypot(du, dw) || 1, O = this.theirs(G.who, u1 + eu * t + du / l * pr, w1 + ew * t + dw / l * pr); du -= O[0]; dw -= O[1]; } const q = Math.hypot(du, dw); if (q < best[i]) best[i] = q; if (q < R + pr && q > 1e-5) this.touch(u, w, du / q, dw / q, R + pr - q, vx, vz, G.who, G.what); }
     if (ends) { this.point(a, b, pr, vx, vz, true); this.point(c, d, pr, vx, vz, true); }
@@ -383,7 +407,7 @@ class Car {
   kerb(w, up, x, y, z, nx, nz, vx, vz, rx, ry, rz) {
     const l = Math.hypot(nx, nz); if (l < .02 || this.time - (w.kerbed || -9) < .2) return; nx /= l; nz /= l; const vn = Math.abs(vx * nx + vz * nz), v = up ? vn : vn * .4; if (v < .5) return; w.kerbed = this.time;
     const dv = up ? Math.min(.35, .03 * vn) : 0; if (up) { const j = this.m * dv; this.imp(nx * j, 0, nz * j, rx, ry, rz); if (w.front) this.pull_(-Math.sign(w.x), vn / 12); }
-    if (this.D) { const high = Math.abs(this.gh(x + nx * .55, z + nz * .55) - this.gh(x - nx * .55, z - nz * .55)), k = Math.max(0, Math.min(1, (high - .02) / .10)), s = Math.abs(vz * nx - vx * nz); this.D.kerb(this.wheels.indexOf(w), up ? (v + .15 * s) * k : v * k, k > .8 && s > 4 && vn < .35 * s ? s : 0); } // a dropped kerb is no blow
+    if (this.D) { const high = Math.abs(this.gh(x + nx * .55, z + nz * .55) - this.gh(x - nx * .55, z - nz * .55)), k = Math.max(0, Math.min(1, (high - .02) / .10)), s = Math.abs(vz * nx - vx * nz); this.D.kerb(this.wheels.indexOf(w), (up ? v + .15 * s : v) * k * (w.front === this.speed > 0 ? 1 : .75) /* the second pair comes to it unloaded */, k > .8 && s > 4 && vn < .35 * s ? s : 0); } // a dropped kerb is no blow
     this.note(WHAT[9], null, x, y, z, nx, nz, v, dv, Math.abs(vz * nx - vx * nz), w.x < 0 ? 'left' : 'right').on = false;
   }
 
@@ -405,7 +429,7 @@ class Car {
       const c = C[q], wx = this.p[0] + c.rx, wz = this.p[2] + c.rz; let g = null, free = null; for (const h of M) if (h.on && h.T && h.who === c.who && (c.who || Math.hypot(wx - h.hx, wz - h.hz) < 1.3)) g = h; if (g) { g.seen = 0; c.g = g; continue; } // still the same blow
       for (const h of M) { if (h.on) { if (h.who === c.who && h.nx * c.nx + h.nz * c.nz > .7) { g = h; break; } } else if (!free) free = h; }
       if (!g) { g = free; if (!g) { g = M[0]; for (const h of M) if (!h.T && (g.T || h.seen > g.seen)) g = h; } g.on = true; g.T = 0; g.who = c.who; g.what = c.what; g.age = 0; g.phase = g.turn = 0; g.give = 0; g.vin = 0; g.back = 0; g.max = 0; g.sum = 0; g.rec = g.b = null; g.deep = .03; g.nx = c.nx; g.nz = c.nz; }
-      g.seen = 0; c.g = g; if (-c.vn >= g.max) { g.max = -c.vn; g.rx = c.rx; g.rz = c.rz; g.nx = c.nx; g.nz = c.nz; g.nu = c.nu; g.nw = c.nw; g.vx = c.vx; g.vz = c.vz; g.what = c.what; g.px = c.px; g.pz = c.pz; }
+      g.seen = 0; c.g = g; if (-c.vn >= g.max) { g.max = -c.vn; g.rx = c.rx; g.rz = c.rz; g.nx = c.nx; g.nz = c.nz; g.nu = c.nu; g.nw = c.nw; g.vx = c.vx; g.vz = c.vz; g.what = c.what; g.px = c.px; g.pz = c.pz; g.dep = c.dep; }
     }
     for (const g of M) {
       if (!g.on) continue; if (g.T) { g.seen = 1e-9; continue; } if (g.seen > .15) { g.on = false; if (g.rec) g.rec.on = false; g.rec = g.who = null; continue; } if (g.seen > 0) { g.seen += dt; continue; } g.seen = 1e-9;
@@ -417,12 +441,14 @@ class Car {
       const rn = qz * g.nx - qx * g.nz, own = 1 / (1 / m + rn * rn / I), small = g.who && SMALL.test(g.who.type) && g.who.type !== 'moped' /* nobody sits on that one: it is knocked away by its weight */, W = small || !g.who ? 0 : this.w.mass && this.w.mass(g.who.type) || MASS[g.what], e = g.back / v, long = W ? (g.who.len || (this.w.long && this.w.long(g.who.type)) || 4.7) ** 2 * .083 + .3 : 1, arm = W ? (this.p[2] + qz - g.who.z) * g.nx - (this.p[0] + qx - g.who.x) * g.nz : 0, T = W ? 1 / (1 / W + arm * arm / (W * long)) : 0 /* struck at a corner it turns away, and so weighs less */, me = W ? own * T / (own + T) : own, dv = (1 + e) * v * me / m, sx = this.v[0] + this.o[1] * g.rz, sz = this.v[2] - this.o[1] * g.rx;
       if (g.rec) g.rec.on = false; g.age = 0; g.ran = 0; if (g.what === 0 && this.w.glass && this.w.glass(wx, wz)) g.what = 1;
       g.rec = this.note(WHAT[g.what], g.who, wx, this.p[1] - this.ride + .5, wz, g.nx, g.nz, v, dv, Math.abs(sz * g.nx - sx * g.nz), Math.abs(g.nw) > Math.abs(g.nu) ? g.nw < 0 ? 'front' : 'rear' : g.nu > 0 ? 'left' : 'right');
-      if (L) { const C = this.C, s = small ? (this.w.mass && this.w.mass(g.who.type) || 100) : 0; { C.v = v; g.rec.energy = C.energy = .5 * me * v * v * (1 - e * e) * (small ? s / (s + own) : 1); L.clash(C); const x = this.p[0] + qx, z = this.p[2] + qz; g.rec.give = g.give = Math.min(1.2, this.room(C.a, C.A, x, z, g.nx, g.nz) + (C.b ? this.room(C.b, C.B, x, z, -g.nx, -g.nz) : 0)); } } // before the speeds change
-      g.T = Math.max(.05, Math.min(.18, FOLD * (g.deep + g.give) / (v * (1 + e)))); g.t = 0; g.e = e; g.phase = 0; g.qx = qx; g.qz = qz; g.hx = this.p[0] + qx; g.hz = this.p[2] + qz; g.rec.pulse = g.T; if (W && this.w.shoved && !g.who.bike) { g.b = this.body(g.who, W, long); g.ax = g.hx - g.who.x; g.az = g.hz - g.who.z; }
+      if (L) { const C = this.C, s = small ? (this.w.mass && this.w.mass(g.who.type) || 100) : 0; { C.v = v; g.rec.energy = C.energy = .5 * me * v * v * (1 - e * e) * (small ? s / (s + own) : 1); L.clash(C); const x = this.p[0] + qx, z = this.p[2] + qz; g.rec.give = g.give = Math.min(2, this.room(C.a, C.A, x, z, g.nx, g.nz) + (C.b ? this.room(C.b, C.B, x, z, -g.nx, -g.nz) : 0)); } } // before the speeds change
+      g.T = Math.max(g.give > .03 ? .05 : .016, Math.min(.18, FOLD * (g.deep + g.give) / (v * (1 + e)))); g.t = 0; g.e = e; g.phase = 0; g.qx = qx; g.qz = qz; g.hx = this.p[0] + qx; g.hz = this.p[2] + qz; g.rec.pulse = g.T; if (W && this.w.shoved && !g.who.bike) { g.b = this.body(g.who, W, long); g.ax = g.hx - g.who.x; g.az = g.hz - g.who.z; }
+      { const k = Math.min(g.dep, v * dt); this.p[0] += g.nx * k; this.p[2] += g.nz * k; } // it touched some moment within this step: back to there, or it would begin its fold a hand's breadth inside the wall
       if (g.give > .03 && !g.who && (g.what === 2 || g.what === 3) && g.px !== undefined) { const x = g.px - G.X, z = g.pz - G.Z; g.held = true; g.hu = -fz * x + fx * z; g.hw = fx * x + fz * z; g.au = g.nu; g.aw = g.nw; } // a post digs its groove straight in and is held by it: it does not slip round the corner of the bumper
       this.jar = Math.max(this.jar, Math.min(1, (dv - .3) / 2.5)); if (g.nw < -.3) this.pull_(-(g.rz * -fx - g.rx * -fz) / .9, dv / 4); if (g.nw * this.gear < -.3) this.bump = this.time; if (g.nw < -.3 && this.gear > 0 && dv > 1) this.smash = this.time;
       if (g.who && this.w.struck) { const q = g.who, ax = q.vx, az = q.vz; this.w.struck(q, W ? (1 + e) * v * me / W : 0, g.nx, g.nz, wx, wz, !!g.b); void ax; void az; }
     }
+    for (const g of M) if (g.on && !g.b && g.who) for (const b of this.bodies) if (b.who === g.who && this.time - b.t < 1) g.b = b; // struck a moment ago, now touched elsewhere
     // what the outlines say counts for all but the blows, and each blow is one contact of its own
     let n = 0; for (let q = 0; q < NC; q++) { const c = C[q]; if (c.g.T) continue; c.go = 0; C[q] = C[n]; C[n++] = c; }
     for (const g of M) {
@@ -461,9 +487,9 @@ class Car {
     for (let i = 0; i < G.nl; i++) { const q = G.late[i]; if (G.best[q.c] > q.d + .02) this.touch(q.u, q.w, q.nu, q.nw, q.dep, q.vx, q.vz, q.who, q.what); } // skip joints of a wall that the corner is already sliding along
     const C = G.C, NC = this.meetings(G.n, dt); let rub = 0, ram = false; const ease = (1 - this.slim) * (1 - .75 * Math.max(0, 1 - Math.hypot(v[0], v[2]) / 3) * Math.min(1, Math.abs(this.motor) / 2500)); /* getting away again: whoever is on the gas at a crawl does not stay stuck to a wall by friction */
     if (NC) {
-      const m = this.m, I = this.I[1], v0 = v[0], v1 = v[2], o1 = o[1]; let px = 0, pz = 0;
+      const m = this.m, I = this.I[1], v0 = v[0], v1 = v[2], o1 = o[1], quick = v0 * v0 + v1 * v1 > 2; let px = 0, pz = 0; // quick: after a blow the two go on rubbing and pushing each other, by the same law; at a crawl leant() sees to it
       for (let n = 0; n < 8; n++) for (let q = 0; q < NC; q++) {
-        const c = C[q], b = c.g.T ? c.g.b : null, tx = -c.nz, tz = c.nx, ax = c.g.ax, az = c.g.az, w = b ? b.w + b.dw : 0, ux = v[0] + o[1] * c.rz - c.vx - (b ? b.dx + w * az : 0), uz = v[2] - o[1] * c.rx - c.vz - (b ? b.dz - w * ax : 0);
+        const c = C[q], b = c.g.T || quick && c.g.b && c.g.b.who === c.who ? c.g.b : null, tx = -c.nz, tz = c.nx, ax = c.g.T || !b ? c.g.ax : this.p[0] + c.rx - b.x, az = c.g.T || !b ? c.g.az : this.p[2] + c.rz - b.z, w = b ? b.w + b.dw : 0, ux = v[0] + o[1] * c.rz - c.vx - (b ? b.dx + w * az : 0), uz = v[2] - o[1] * c.rx - c.vz - (b ? b.dz - w * ax : 0);
         const rn = c.rz * c.nx - c.rx * c.nz, rt = c.rz * tx - c.rx * tz, an = az * c.nx - ax * c.nz, at = az * tx - ax * tz, kn = 1 / (1 / m + rn * rn / I + (b ? b.iW + an * an * b.iI : 0)), kt = 1 / (1 / m + rt * rt / I + (b ? b.iW + at * at * b.iI : 0));
         let j = (c.go - ux * c.nx - uz * c.nz) * kn; j = Math.max(c.j + j, 0) - c.j; c.j += j; let k = -(ux * tx + uz * tz) * kt; const lim = (c.g.held && c.g.T ? 1 : c.g.b ? .4 : RUB[c.what] * ease) * c.j; /* metal that folds into metal holds more than paint on paint */ k = Math.max(-lim, Math.min(lim, c.k + k)) - c.k; c.k += k;
         const jx = c.nx * j + tx * k, jz = c.nz * j + tz * k; v[0] += jx / m; v[2] += jz / m; o[1] += (c.rz * jx - c.rx * jz) / I; if (b) { b.dx -= jx * b.iW; b.dz -= jz * b.iW; b.dw -= (az * jx - ax * jz) * b.iI; }
@@ -480,9 +506,9 @@ class Car {
       const dx = v[0] - v0, dz = v[2] - v1, ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx; if (blow) { this.shove[0] += right; this.shove[1] += ahead; this.shove[2] += o[1] - o1; }
       // The blow comes low, the weight wants to go on: the nose dips when it is stopped, the roof leans towards what the side runs into. After that it swings out on its own springs.
       // The first metre per second counts most: a parking tap nods by half a degree, 30 mph by four
-      const big = Math.hypot(dx, dz), soft = Math.exp(-this.blow / 4.5) * (big > .01 ? 4.5 * (1 - Math.exp(-big / 4.5)) / big : 1), P = ahead * .22 * soft, Q = right * .75 * soft; o[0] += -fz * P - fx * Q; o[2] += fx * P - fz * Q; this.blow += big;
+      const big = Math.hypot(dx, dz), soft = Math.exp(-this.blow / 4.5) * (big > .01 ? 4.5 * (1 - Math.exp(-big / 4.5)) / big : 1), hard = Math.max(0, Math.min(1, this.blow / 2 - 1.5)), P = ahead * .22 * (soft + .30 * hard), Q = right * .75 * (soft + .10 * hard); /* and a hard one lifts the tail */ o[0] += -fz * P - fx * Q; o[2] += fx * P - fz * Q; this.blow += big;
     }
-    for (const g of this.meet) { const k = g.rec; if (!g.on) continue; if (g.seen > 1e-6) { if (k) k.press = 0; continue; } g.seen = 1e-6; const wx = this.p[0] + g.rx, wz = this.p[2] + g.rz, sx = v[0] + o[1] * g.rz, sz = v[2] - o[1] * g.rx, sl = Math.abs(sz * g.nx - sx * g.nz); if (k) { k.dur = this.time - k.t; k.x = wx; k.z = wz; k.y = this.p[1] - this.ride + .5; k.nx = g.nx; k.nz = g.nz; k.slide = sl; k.press += (g.sum - k.press) * Math.min(1, dt * 40); } if (g.who && g.phase === 2 && g.sum > 1 && this.w.leant) { const W = this.w.mass && this.w.mass(g.who.type) || MASS[g.what] || 1900; this.w.leant(g.who, Math.min(14000, g.sum * this.m) / W, g.nx, g.nz, wx, wz, dt); } if (!k && sl > .5 && g.sum > .1) { g.rec = this.note(WHAT[g.what], g.who, wx, this.p[1] - this.ride + .5, wz, g.nx, g.nz, g.max, 0, sl, Math.abs(g.nw) > Math.abs(g.nu) ? g.nw < 0 ? 'front' : 'rear' : g.nu > 0 ? 'left' : 'right'); } rub = Math.max(rub, Math.min(1, sl / 6) * Math.min(1, g.sum / 2 + .25)); if (this.D && sl > .4 && g.sum > .2) { g.ran += sl * dt; if (g.ran > .05 + sl * .04) { const L = this.meet_(g, wx, wz); if (L) L.graze(this.C, g.ran, Math.min(20, g.sum)); g.ran = 0; } } }
+    for (const g of this.meet) { const k = g.rec; if (!g.on) continue; if (g.seen > 1e-6) { if (k) k.press = 0; continue; } g.seen = 1e-6; const wx = this.p[0] + g.rx, wz = this.p[2] + g.rz, sx = v[0] + o[1] * g.rz, sz = v[2] - o[1] * g.rx, sl = Math.abs(sz * g.nx - sx * g.nz); if (k) { k.dur = this.time - k.t; k.x = wx; k.z = wz; k.y = this.p[1] - this.ride + .5; k.nx = g.nx; k.nz = g.nz; k.slide = sl; k.press += (g.sum - k.press) * Math.min(1, dt * 40); } if (g.who && g.phase === 2 && g.sum > 1 && this.w.leant && !(g.b && g.b.who === g.who && v[0] * v[0] + v[2] * v[2] > 2)) { const W = this.w.mass && this.w.mass(g.who.type) || MASS[g.what] || 1900; this.w.leant(g.who, Math.min(14000, g.sum * this.m) / W, g.nx, g.nz, wx, wz, dt); } if (!k && sl > .5 && g.sum > .1) { g.rec = this.note(WHAT[g.what], g.who, wx, this.p[1] - this.ride + .5, wz, g.nx, g.nz, g.max, 0, sl, Math.abs(g.nw) > Math.abs(g.nu) ? g.nw < 0 ? 'front' : 'rear' : g.nu > 0 ? 'left' : 'right'); } rub = Math.max(rub, Math.min(1, sl / 6) * Math.min(1, g.sum / 2 + .25)); if (this.D && sl > .4 && g.sum > .2) { g.ran += sl * dt; if (g.ran > .05 + sl * .04) { const L = this.meet_(g, wx, wz); if (L) L.graze(this.C, g.ran, Math.min(20, g.sum)); g.ran = 0; } } }
     this.blow *= 1 - Math.min(1, dt * 6); this.jar = Math.max(0, this.jar - dt * 2.4); this.tugV += (-900 * this.tug - 21 * this.tugV) * dt; this.tug += this.tugV * dt; this.against += ((ram && Math.hypot(v[0], v[2]) < 1 ? 1 : 0) - this.against) * Math.min(1, dt * 9);
     this.scrape += (rub - this.scrape) * Math.min(1, dt * (rub > this.scrape ? 40 : 14));
     if (ox !== undefined && N.seg.length) { // last resort: the middle of the car may never cross a wall

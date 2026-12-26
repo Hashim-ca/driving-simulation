@@ -111,7 +111,7 @@ const Sky = {}; window.Sky = Sky;
     float cityShade(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
-      vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.41, 0.495, max(e.x, e.y))) * (1.0 - smoothstep(0.93, 0.9995, sc.z));
+      vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.41, 0.495, max(e.x, e.y))) * (1.0 - step(0.9995, sc.z));
       float far = w < 1.0 ? skySunAt(ltC, vPositionW.y) : 1.0; if (w <= 0.0) return far;
       float px = 1.0 / shadowParams.x, det = dx.x * dy.y - dx.y * dy.x;
       vec2 g = abs(det) > 1e-14 ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : vec2(0.0); g = clamp(g * px, -0.0016, 0.0016);
@@ -143,6 +143,7 @@ const Sky = {}; window.Sky = Sky;
   // main.js selects. Numbers: data/out_real3_light.md
   const TONE = `
     vec3 toneMap(vec3 color) {
+      if (!(color.r + color.g + color.b >= 0.0)) color = vec3(0.30) / max(getExposure(), 0.1); // at the rim of a thing thinner than a pixel a value is sometimes no number: a black dash that jumps along the pipe. A middle grey is not seen there
       vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (0.8820 * x + 0.3000) / (x * (0.8020 * x + 0.4900) + 1.0), vec3(1.0));
       return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.04), 0.0, 1.0);
     }`;

@@ -2,22 +2,71 @@
 // Fed by car.shove (only blows, not leaning on something) and car.scrape. Two of them: the camera behind the car hangs on a long soft spring, the driver's head on neck and belt.
 //   const L = new Lurch(o); L.step(dt, car)   once per picture
 //   L.ahead, L.right   metres in the car's frame     L.nod   radians, + looks up     L.tilt   radians, + leans to the right     L.fine   radians, the tremble of a scrape
+//   L.turn   radians, + to the left: a car struck at a corner spins round under a head that still looks where it looked     L.quake, L.quakeR   radians up and sideways: the shiver after a blow
 // o: top    most speed it gets, m/s, reached softly: near = how many m/s of blow fill two thirds of it: 15, 30 and 50 mph must still feel different
 //    w, z   spring (rad/s) and damping     nod, nw, nz   the same for the nod: radians per second at most, spring, damping     tilt   radians of lean per metre sideways     fine   radians
+//    turn   share of the car's spin that the look keeps back     quake   radians, the strongest shiver
 class Lurch {
   constructor(o) { this.o = o; this.was = [0, 0, 0]; this.clear(); }
-  clear(car) { this.ahead = this.right = this.nod = this.tilt = this.fine = this.va = this.vr = this.vn = this.sum = this.t = 0; if (car) for (let i = 0; i < 3; i++) this.was[i] = car.shove[i]; }
+
+  clear(car) {
+    this.ahead = this.right = this.nod = this.tilt = this.fine = this.turn = this.quake = this.quakeR = 0;
+    this.va = this.vr = this.vn = this.vt = 0;
+    this.sum = this.t = this.rear = this.shiver = 0;
+    this.since = 9;
+    if (car) for (let i = 0; i < 3; i++) this.was[i] = car.shove[i];
+  }
+
+  // what the car's speed has changed by since the last picture: right, ahead, m/s; turn, rad/s
+  blow(right, ahead, turn) {
+    const o = this.o, big = Math.hypot(right, ahead);
+    if (big > 1e-4) { // a blow spread over several pictures counts like one that comes all at once
+      const k = Math.exp(-this.sum / o.near) * (1 - Math.exp(-big / o.near)) / big;
+      this.va -= ahead * k * o.top;
+      this.vr -= right * k * o.top;
+      this.vn += ahead * k * o.nod;
+      this.sum += big;
+      if (ahead > Math.abs(right)) this.rear = Math.max(this.rear, Math.min(1, this.sum / 3)); // struck from behind: the seat throws the head back, then it comes forward about as far, into the belt
+      if (this.shiver < .02 * o.quake) this.since = 0;
+      this.shiver = Math.min(o.quake, this.shiver + Math.max(0, this.sum - 1.2) * k * o.quake * 1.6);
+    }
+    this.vt -= Math.max(-5, Math.min(5, turn)) * o.turn;
+  }
+
   step(dt, car) {
-    const o = this.o, S = car.shove, W = this.was, r = S[0] - W[0], a = S[1] - W[1], big = Math.hypot(r, a); W[0] = S[0]; W[1] = S[1]; W[2] = S[2];
-    if (big > 1e-4) { const k = Math.exp(-this.sum / o.near) * (1 - Math.exp(-big / o.near)) / big; this.va -= a * k * o.top; this.vr -= r * k * o.top; this.vn += a * k * o.nod; this.sum += big; } // a blow spread over several pictures counts like one that comes all at once
-    this.sum *= Math.exp(-dt * 3); const n = Math.max(1, Math.ceil(dt * 240 - .01)), h = dt / n, kk = o.w * o.w, c = 2 * o.z * o.w, kn = o.nw * o.nw, cn = 2 * o.nz * o.nw;
-    for (let i = 0; i < n; i++) { this.va -= (kk * this.ahead + c * this.va) * h; this.ahead += this.va * h; this.vr -= (kk * this.right + c * this.vr) * h; this.right += this.vr * h; this.vn -= (kn * this.nod + cn * this.vn) * h; this.nod += this.vn * h; }
-    this.tilt = this.right * o.tilt; const v = Math.hypot(car.v[0], car.v[2]); this.t += dt * 6.2832 * Math.min(19, 7 + v * .9); // the faster it slides, the quicker and stronger it trembles
+    const o = this.o, S = car.shove, W = this.was;
+    this.blow(S[0] - W[0], S[1] - W[1], S[2] - W[2]);
+    W[0] = S[0];
+    W[1] = S[1];
+    W[2] = S[2];
+    this.sum *= Math.exp(-dt * 3);
+    this.rear *= Math.exp(-dt * 1.5);
+    const n = Math.max(1, Math.ceil(dt * 240 - .01)), h = dt / n, kk = o.w * o.w, c = 2 * o.z * o.w, kn = o.nw * o.nw, cn = 2 * o.nz * o.nw;
+    for (let i = 0; i < n; i++) {
+      const thrown = this.rear > 0 && this.ahead < 0 && this.va > 0 ? c - (c + 1.1 * o.w) * this.rear : c; // the seat gives back what it took
+      this.va -= (kk * this.ahead + thrown * this.va) * h;
+      this.ahead += this.va * h;
+      this.vr -= (kk * this.right + c * this.vr) * h;
+      this.right += this.vr * h;
+      this.vn -= (kn * this.nod + cn * this.vn) * h;
+      this.nod += this.vn * h;
+      this.vt -= (100 * this.turn + 17 * this.vt) * h;
+      this.turn = Math.max(-.26, Math.min(.26, this.turn + this.vt * h));
+    }
+    this.tilt = this.right * o.tilt;
+    // 12.5 times a second up and down, 9.5 sideways: as slow as such a shiver can be and still be seen as one at 30 pictures a second
+    this.since += dt;
+    this.shiver *= Math.exp(-dt / .11);
+    this.quake = this.shiver * Math.sin(this.since * 78.5);
+    this.quakeR = this.shiver * .6 * Math.sin(this.since * 59.7 + .6);
+    const v = Math.hypot(car.v[0], car.v[2]);
+    this.t += dt * 6.2832 * Math.min(19, 7 + v * .9); // the faster it slides, the quicker and stronger it trembles
     this.fine = car.scrape > .01 ? o.fine * car.scrape * Math.min(1, .25 + v / 12) * (.65 * Math.sin(this.t) + .35 * Math.sin(this.t * .618 + 1)) : 0;
   }
 }
-Lurch.CHASE = { top: 10.5, near: 18, w: 6.4, z: .70, nod: .80, nw: 11, nz: .5, tilt: .05, fine: .0011 };
-Lurch.HEAD = { top: 5.6, near: 21, w: 12, z: .50, nod: 4.4, nw: 12, nz: .50, tilt: .75, fine: .0013 };
+// the camera behind the car is not in the crash: no shiver there, and the turn of the car it follows late by itself (Chase.turn)
+Lurch.CHASE = { top: 10.5, near: 18, w: 6.4, z: .70, nod: .80, nw: 11, nz: .5, tilt: .05, fine: .0011, turn: 0, quake: 0 };
+Lurch.HEAD = { top: 5.6, near: 21, w: 12, z: .50, nod: 4.4, nw: 12, nz: .50, tilt: .75, fine: .0013, turn: .8, quake: .030 };
 
 { // names of this block stay in it: all scripts of the page share one room
   // A spring that never swings past its goal, solved exactly: the same path at 30, 60 and uneven frames. S = [place, speed], w in rad/s; it follows a steady movement 2 / w seconds late
