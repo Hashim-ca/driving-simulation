@@ -90,8 +90,8 @@ def drape(m,col,w):
     o=keyed('cloth',m.A['K'],m.F);vg=o.vertex_groups.new(name='pin')
     for i,k in enumerate(m.A['pin']):
         if k>.01:vg.add([i],float(k),'REPLACE')
-    cl=o.modifiers.new('cl','CLOTH');s=cl.settings;s.quality=w.get('q',5);s.mass=w.get('mass',.25);s.tension_stiffness=s.compression_stiffness=w.get('ten',14.);s.shear_stiffness=w.get('shear',3.);s.bending_stiffness=w.get('bend',.10);s.tension_damping=s.compression_damping=8;s.shear_damping=8;s.bending_damping=.3;s.air_damping=2.
-    s.shrink_min=w.get('shrink',-.07);s.vertex_group_mass='pin';s.pin_stiffness=w.get('pin',1.)
+    cl=o.modifiers.new('cl','CLOTH');s=cl.settings;s.quality=w.get('q',5);s.mass=w.get('mass',.25);s.tension_stiffness=s.compression_stiffness=w.get('ten',14.);s.shear_stiffness=w.get('shear',3.);s.bending_stiffness=w.get('bend',.10)*.6;s.tension_damping=s.compression_damping=8;s.shear_damping=8;s.bending_damping=.3;s.air_damping=2.
+    s.shrink_min=w.get('shrink',-.07)*.6;s.vertex_group_mass='pin';s.pin_stiffness=w.get('pin',1.)
     if w.get('press'):s.use_pressure=True;s.uniform_pressure_force=w['press']
     k=cl.collision_settings;k.distance_min=.003;k.collision_quality=2;k.use_self_collision=False;cl.point_cache.frame_start=1;cl.point_cache.frame_end=end
     for f in range(1,end+1):sc.frame_set(f)
@@ -195,11 +195,11 @@ def garment(o,V,VP,col,pose,H0,steps):
     ids,f2=base();X=V0[ids];al=along(X);arm=W[ids][:,ARMI].sum(1);T=V[ids];TN=normals(T,f2);kind=o['kind'];ease=np.full(len(ids),o.get('ease',.012))
     a01=np.clip(arm*2,0,1)*(al>-.1)
     if kind=='top':
-        ease=ease*(1-.35*a01)+o.get('waist',.010)*gauss(X[:,1],1.9,1.2)*(1-a01)+.006*gauss(X[:,1],-.2,.9)*(1-a01)
+        ease=ease*(.74 if not o.get('quilt') else .85)*(1-.35*a01)+o.get('waist',.010)*.7*gauss(X[:,1],1.9,1.2)*(1-a01)+.006*gauss(X[:,1],-.2,.9)*(1-a01)
         ease*=1-.55*np.exp(-((al-.02)/.22)**2)*(X[:,1]>4.6)            # flat shoulders
         ease+=o.get('sleeveease',.004)*a01*smooth(.2,1.2,al)
     else:
-        leg=smooth(.2,-1.2,X[:,1]);ease=ease*(.45+.55*leg)+o.get('flare',.007 if o.get('type')!='leggings' else 0)*smooth(-3.4,-7.4,X[:,1])+o.get('knee',.0)*gauss(X[:,1],-3.6,1.2)
+        leg=smooth(.2,-1.2,X[:,1]);ease=ease*.9*(.45+.55*leg)+o.get('flare',.007 if o.get('type')!='leggings' else 0)*smooth(-3.4,-7.4,X[:,1])+o.get('knee',.0)*gauss(X[:,1],-3.6,1.2)
     if kind=='top':T=hull(T,X,arm,o.get('hully',2.3));TN=normals(T,f2)
     m=Mesh(f2,{'X':X,'P0':T+TN*ease[:,None],'al':al,'arm':arm,'w':W[ids].copy(),'wf':WF[ids].copy(),'ease':ease})
     # soften anatomy under cloth (breasts, buttocks cleft, navel)
@@ -238,7 +238,7 @@ def garment(o,V,VP,col,pose,H0,steps):
     else:pin=np.maximum(smooth(.55,1.1,X[:,1]),o.get('pinall',0.))
     if o.get('cuffpin') and kind=='top':pin=np.maximum(pin,smooth(o.get('sleeve',2.)-.16,o.get('sleeve',2.)-.05,m.A['al'])*o['cuffpin'])
     if o.get('hempin'):pin=np.maximum(pin,smooth(o['hem']+.35,o['hem']+.1,X[:,1])*o['hempin']*(m.A['arm']<.4))
-    if kind=='bottom' and o.get('hemhold',.8):pin=np.maximum(pin,smooth(b+.5,b+.12,X[:,1])*o.get('hemhold',.8))
+    if kind=='bottom' and o.get('hemhold',.25):pin=np.maximum(pin,smooth(b+.5,b+.12,X[:,1])*o.get('hemhold',.25))
     m.A['pin']=np.clip(pin,0,1)
     sd=np.stack([vnoise(X+k*9.1,1.5) for k in range(3)],-1)*.0035*(1-m.A['pin'])[:,None]*o.get('seed',1.);K=[k+sd for k in K]
     if o.get('drape',1):
@@ -248,7 +248,9 @@ def garment(o,V,VP,col,pose,H0,steps):
     if kind=='top' and o.get('sleeve',2.)>0:
         z=np.exp(-((m.A['al']-.10)/.26)**2)*(m.A['X'][:,1]>4.2);m.A['P']=lap(m.A['P'],m.F,o.get('shsm',14),.5,mask=z)
     m.A['pid']=np.zeros(m.n);m.A['inn']=np.zeros(m.n);m.A['rib']=np.zeros(m.n);m.A['rv']=np.zeros(m.n);m.o=o
+    m.A['pinned']=smooth(4.6,5.4,m.A['X'][:,1]) if kind=='top' else np.zeros(m.n)
     for k in('wf','P0','pin','nkv'):m.A.pop(k,None)
+    if not o.get('quilt'):m.A['P']=m.A['P']+normals(m.A['P'],m.F)*(folds(m.A['X'],m.A['arm'],o,o.get('seed_',0.))*(1-.7*m.A['pinned']))[:,None]
     if o.get('quilt'):
         q=o['quilt'];X=m.A['X'];u=np.where((m.A['al']>.12)&(m.A['arm']>.5),m.A['al']*2.45/q*10*.105,(X[:,1]-.1)*.105/q*1.);b=np.abs(np.sin(np.pi*u))**.6;m.A['qb']=b;m.A['P']=m.A['P']+normals(m.A['P'],m.F)*((b-.55)*o.get('qh',.011))[:,None]
     return m
@@ -284,15 +286,59 @@ def finish(m):
             turnin(m,N,L2,closed=False)
         else:turnin(m,N,L)
     m.A['P']=np.asarray(m.A['P']);return m
+# ---------- folds. The solver finds how cloth hangs, but not the small creases that stay where it has been bent all day: inside the elbow, above the cuff, behind the knee, over the shoe, across
+# the lap, above a tight hem. They are written down here, in canonical body space, as a height in metres: the fine mesh is pushed out by it and the picture is shaded by its slope
+HIP={s:V0[SK['joints'][f'upperleg01.{s}____head']].mean(0) for s in 'LR'};KNE={s:V0[SK['joints'][f'lowerleg01.{s}____head']].mean(0) for s in 'LR'};ANK={s:V0[SK['joints'][f'foot.{s}____head']].mean(0) for s in 'LR'}
+# how a cloth creases: height, how close the creases lie, how sharp they are, how much the long soft ones show
+CREASE={'denim':(2.1,1.0,.75,.8),'cotton':(2.0,1.05,.6,1.1),'check':(2.0,1.05,.6,1.),'plaid':(1.8,1.05,.55,1.1),'nylon':(1.5,1.35,.85,.9),'wool':(1.4,.72,.25,1.2),'fleece':(1.3,.70,.15,1.2),'heather':(2.0,.88,.35,1.2),'knit':(1.2,.85,.2,1.1)}
+def limb(X,ja,jb,jc):
+    """along a limb from joint a over b to c (0, 1, 2) and round it: cos = its front, sin = its outer side"""
+    t=np.full(len(X),-1.);co=np.zeros(len(X));si=np.zeros(len(X))
+    for s,sg in(('L',1),('R',-1)):
+        m=X[:,0]*sg>=0;a,b,c=ja[s],jb[s],jc[s]
+        for p,q,k in((a,b,0),(b,c,1)):
+            d=q-p;L=d@d;u=(X-p)@d/L;ax=d/math.sqrt(L);fr=unit(np.array([0,0,1.])-ax*ax[2]);ou=np.cross(ax,fr)*-sg;w=m&((u>0) if k else np.ones(len(X),bool));r=X-p-np.clip(u,-.3,1.3)[:,None]*d;f=r@fr;o=r@ou;n=np.hypot(f,o)+1e-6
+            t=np.where(w,k+(u if k else np.minimum(u,1)),t);co=np.where(w,f/n,co);si=np.where(w,o/n,si)
+    return t,co,si
+def folds(X,arm,o,seed=0.,du=0.):
+    """height of the creases at canonical points X. du: the same a little (dm) farther down the limb"""
+    look=o.get('cloth_look','cotton');A,F,SH,BIG=CREASE.get(look,CREASE['cotton']);A*=o.get('folds',1.);sd=np.sign(X[:,0])*3.7+seed*1.37;h=np.zeros(len(X))
+    def crease(u,co,si,f,g,k,q):
+        """creases across a limb: u along it (dm), f how many to the dm, g how short they are round it, k how steeply they climb"""
+        n=vnoise(np.c_[(u+k*si*.55+.25*k*co)*f+q,co*g+sd,si*g-q],1.);n2=vnoise(np.c_[(u-k*si*.45)*f*1.9-q,co*g*1.6-sd,si*g*1.6+q],1.);r=1-np.abs(n)/.42;return np.clip(n*1.5,-1,1)*(1-SH)+np.clip(r,-.55,1)*SH*.9+.30*np.clip(1-np.abs(n2)/.4,-.4,1)
+    if o['kind']=='top':
+        on=np.clip((arm-.25)/.4,0,1);t,co,si=limb(X,SHO,ELB,WRI);u=t*2.45+du;t=u/2.45;sl=o.get('sleeve',2.)
+        if sl>0:
+            inner=.35+.65*smooth(-.5,.6,co);z=.0050*np.exp(-((t-1.02)/.24)**2)*inner+.0036*smooth(sl-.62,sl-.22,t)*(1-.75*smooth(sl-.10,sl-.02,t))+.0022*np.exp(-((t-.42)/.3)**2)*(.4+.6*smooth(.4,-.6,si))
+            h=h+on*A*z*crease(u,co,si,3.1*F,.9,.55,1.);h=h+on*A*BIG*.0030*smooth(.15,.5,t)*crease(u,co,si,1.25*F,.8,1.1,7.)
+        y=X[:,1]-du;x=X[:,0];ax=np.abs(x);th=np.arctan2(x,X[:,2]-.25);c_,s_=np.cos(th),np.sin(th);off=1-on;hem=o.get('hem',-.3);tight=o.get('hempin',0)
+        # the cloth sags over the hem or the belt; from the armpit to the breast it is drawn tight; an open front and a loose shirt hang in long soft pipes
+        h=h+off*A*(.0046 if tight else .0028)*np.exp(-((y-hem-.75)/.75)**2)*crease(-y,c_,s_,2.0*F,1.5,.35,11.)
+        h=h+off*A*.0028*np.exp(-((ax-1.0)/.42)**2-((y-3.7-.5*(ax-1.0))/.75)**2)*crease(-(y-1.1*ax),c_,s_,2.6*F,.7,0.,17.)
+        n=vnoise(np.c_[th*2.6+.25*vnoise(np.c_[th,y*.5,y*0],1.)+seed,y*.16,np.full(len(y),2.2+seed)],1.);h=h+off*A*BIG*.0052*smooth(4.4,2.6,y)*np.clip(n*1.5,-1,1)*(.5 if tight else 1.)
+    else:
+        if o.get('type')=='leggings':
+            t,co,si=limb(X,HIP,KNE,ANK);u=t*4+du;return .0010*np.exp(-((t-1.02)/.10)**2)*smooth(.3,-.5,co)*crease(u,co,si,3.4,.8,.2,3.)
+        t,co,si=limb(X,HIP,KNE,ANK);l1=np.linalg.norm(KNE['L']-HIP['L']);u=t*l1+du;t=u/l1;y=X[:,1]-du;leg=smooth(.15,.45,t);ln=o.get('len',-7.55)
+        # behind the knee and slanting to its sides; over the shoe; under the seat; across the lap from the fork outwards
+        h=h+leg*A*.0056*np.exp(-((t-1.03)/.17)**2)*(.35+.65*smooth(.55,-.5,co))*crease(u,co,si,2.3*F,.8,.7,3.)
+        h=h+leg*A*(.0068 if o.get('hemhold',.25) else .0056)*np.exp(-((y-ln-1.0)/.62)**2)*smooth(.05,.45,y-ln)*crease(u,co,si,2.1*F,.9,.45,5.)
+        h=h+leg*A*.0030*crease(u,co,si,.85*F,.7,1.3,9.)*BIG
+        fork=np.hypot(X[:,0],(y+.55)*1.0);an=np.arctan2(y+.55,np.abs(X[:,0])+.15);fr=X[:,2]>.15
+        h=h+A*.0044*np.exp(-((fork-.95)/.55)**2)*np.where(fr,1.,.75)*np.clip(vnoise(np.c_[an*3.6*F+sd,fork*.35,fr*4.],1.)*1.7,-1,1)*smooth(-2.6,-1.2,y)
+        th=np.arctan2(si,co);h=h+leg*A*BIG*.0036*smooth(.25,.7,t)*np.clip(vnoise(np.c_[co*1.9+sd,si*1.9,u*.13],1.)*1.6,-1,1)          # long pipes down the leg
+    return h
 # ---------- fabric paint. S: X canonical, al along arm, arm, pid, P posed
 def fabric(S,o,c):
-    X=S['X'];P=S['P'];al=S['al'];n=len(P);col=rgb(o['c']);k=o.get('cloth_look','cotton');C=np.tile(col,(n,1));onarm=(S['arm']>.5)&(al>.1);x,y,z=X.T;ax=np.abs(x);front=S['N'][:,2]>-.1;seam=np.zeros(n);lum=np.ones(n)
+    X=S['X'];P=S['P'];al=S['al'];n=len(P);col=dull(o['c']);k=o.get('cloth_look','cotton');C=np.tile(col,(n,1));onarm=(S['arm']>.5)&(al>.1);x,y,z=X.T;ax=np.abs(x);front=S['N'][:,2]>-.1;seam=np.zeros(n);lum=np.ones(n)
     big=fbm(P,9,3);fine=vnoise(P,520);lum+=.05*big+.04*fine
+    if not o.get('quilt'):          # the light of the sky on the creases: their upper side is light, below them it is dark, on their backs the cloth is worn
+        q=o.get('seed_',0.);fh=folds(X,S['arm'],o,q);sl_=(folds(X,S['arm'],o,q,.055)-folds(X,S['arm'],o,q,-.055))/.011;lum*=(1+np.clip(.95*sl_,-.50,.34))*(1+np.clip(fh/.010,-1,1)*(.15 if k!='denim' else .20))
     u=np.where(onarm,al*2.45,y)                       # length coordinate in decimetres
     if k=='denim':tw=vnoise(np.c_[P[:,0]*1.,P[:,1]*.18,P[:,2]],900);lum+=.13*tw+.05*fine
-    elif k=='knit':lum+=.10*np.sin((P[:,1] if not 0 else 0)*2*math.pi/.0085)*(1-.0)+.06*vnoise(P,300)
-    elif k=='fleece':lum+=.16*vnoise(P,210)+.10*vnoise(P,480)
-    elif k=='wool':lum+=.10*vnoise(P,330)+.05*big;C=C*(1-.18*(vnoise(P+5,430)>.5)[:,None])
+    elif k=='knit':lum+=.06*np.sin(P[:,1]*2*math.pi/.0085)+.06*vnoise(P,300)
+    elif k=='fleece':lum+=.08*vnoise(P,210)+.07*vnoise(P,480)
+    elif k=='wool':lum+=.05*vnoise(P,330)+.05*big;C=C*(1-.08*(vnoise(P+5,430)>.5)[:,None])
     elif k=='heather':lum+=.13*vnoise(P*np.array([1,.35,1]),420)
     elif k=='nylon':lum+=.02*big
     elif k=='leather':lum+=.05*vnoise(P,240)+.06*big
@@ -345,7 +391,7 @@ def fabric(S,o,c):
             for yc in(2.35,.75):b|=np.abs(y-yc)<.25;e|=np.abs(y-yc)<.40
             b|=(np.abs(ax-.82)<.24)&(y>2.35);e|=(np.abs(ax-.82)<.38)&(y>2.35);C[e]=ye;C[b]=sv*(.92+.10*vnoise(P[b],700))[:,None]
         if o.get('collar')=='hood' and not o.get('nostring'):
-            m=front&(np.abs(ax-.30-.03*np.sin(y*3))<.030)&(y<5.3)&(y>3.75+.25*np.sign(x))&(S['pid']<.5);C[m]=col*.35+.42
+            m=front&(np.abs(ax-.30-.03*np.sin(y*3))<.030)&(y<5.3)&(y>3.95+.25*np.sign(x))&(S['pid']<.5);C[m]=col*.6+.13
         if o.get('logo'):q=np.maximum(np.abs(x-.62)-.13,np.abs(y-4.0)-.08);C[(q<0)&front&(S['pid']<.5)]=rgb(o['logo'])
         if o.get('inside'):
             m=S['inn']>.35;C[m]=rgb(o['inside'])
@@ -362,7 +408,7 @@ def fabric(S,o,c):
         if dn:
             fd=o.get('fade',.35)*(np.exp(-((ax-1.15)/.55)**2)*front*(.75*gauss(y,-1.6,1.5)+.8*gauss(y,-3.75,.7))+.4*gauss(y,-.2,.6)*(S['N'][:,2]<-.4));C=C*(1+fd*1.5*(1+.35*vnoise(P*np.array([.5,3,.5]),28)))[:,None]+fd[:,None]*.03;hc=(y-o.get('len',-7.55))*.105;C=C*(1+.35*np.exp(-(hc/.012)**2))[:,None]
         if o.get('crease'):lum+=.10*np.exp(-((ax-1.45-.10*(y+3)/4)/.05)**2)*front*(y<-.5)
-        if o.get('dirt'):C=C*(1-.3*o['dirt']*smooth(-.1,.6,fbm(P,14,3))[:,None])+rgb('#a59a86')*(.25*o['dirt']*smooth(.1,.7,fbm(P+4,11,3)))[:,None]
+        if o.get('dirt'):C=C*(1-.3*o['dirt']*smooth(-.1,.6,fbm(P,14,3))[:,None])+rgb('#8f8674')*(.25*o['dirt']*smooth(.1,.7,fbm(P+4,11,3)))[:,None]
         if o.get('stripe2'):m=np.abs(z-.25)<.07;C[m&(ax>1.2)]=rgb(o['stripe2'])
         if o.get('ribs'):m=(y-o.get('len',-7.55))*.105<o['ribs'];lum[m]*=.88
     st=rgb(o['stitch']) if o.get('stitch') else None
@@ -416,16 +462,16 @@ def shoes(c,VP,J,sole):
         if ((PP[q4].mean(1)-cc_)*nn_).sum()<0:FF=[f[::-1] for f in FF]
         tw=smooth(.66,.76,At[:,0])*(At[:,2]<10);w=one(len(PP),f'foot.{s}')*(1-tw)[:,None]+one(len(PP),f'toe.{s}')*tw[:,None]
         def paint(S,sg=sg):
-            t,r,i=S['at'].T;C=np.tile(rgb(o['c']),(len(t),1))*(1+.05*fbm(S['P'],60,2))[:,None];so=i<3.55;up=~so
-            if o.get('c2'):m=up&((t>.86)|((t<.16)&(i<9))|(i<4.6));C[m]=rgb(o['c2'])
+            t,r,i=S['at'].T;C=np.tile(dull(o['c'])*.86,(len(t),1))*(1+.07*fbm(S['P'],60,2))[:,None];so=i<3.55;up=~so
+            if o.get('c2'):m=up&((t>.86)|((t<.16)&(i<9))|(i<4.6));C[m]=dull(o['c2'])*.9
             if o.get('swoop'):m=up&(np.abs(i-6.1-2.0*(t-.45))<.42)&(t>.18)&(t<.74);C[m]=rgb(o['swoop'])
             if boot and o.get('elastic'):m=up&(np.abs(t-.26)<.09)&(i>6);C[m]=C[m]*.45*(1+.25*np.sin(S['P'][m,0]*3000))[:,None]
             lz=o.get('laces')
             if lz:
-                m=up&(np.abs(r)<.021)&(t>.44)&(t<.74)&(i<11.2);C[m]*=.72;q=np.mod(t,.052)<.021;C[m&q&(np.abs(r)<.019)]=rgb(lz)
-            C[up]*=(1-.35*np.exp(-((i[up]-4.)/.35)**2))[:,None]
+                m=up&(np.abs(r)<.021)&(t>.44)&(t<.74)&(i<11.2);C[m]*=.72;q=np.mod(t,.052)<.021;C[m&q&(np.abs(r)<.019)]=dull(lz)*.9
+            C[up]*=(1-.62*np.exp(-((i[up]-3.95)/.40)**2))[:,None]
             if not boot:C[up]*=(1-.3*np.exp(-((t[up]-.80)/.008)**2)*(np.abs(r[up])<.05))[:,None]
-            C[so]=rgb(o.get('sole','#e6e3da'))*(1-.12*smooth(.2,.8,vnoise(S['P'][so],70)))[:,None]
+            C[up]*=(1-(.10+.20*smooth(-.1,.5,fbm(S['P'][up],45,2)))*smooth(7.5,3.6,i[up]))[:,None]*np.array([1.,.985,.95]);C[so]=dull(o.get('sole','#e6e3da'))*.80*(1-.30*smooth(-.1,.7,fbm(S['P'][so],55,2)))[:,None]*np.array([1.,.97,.91])
             m=so&(i<1.1);C[m]=rgb(o.get('tread','#4a4744'));m=so&(i>1.8)&(i<2.2)&bool(o.get('line'));C[m]=rgb(o.get('line','#000000'))
             C[i>n-1.9]=rgb('#1a1a1c');return C
         p=Part('shoe'+s,PP,FF,w,paint,{'at':At},None,None,1.15);p.ao=.6;p.nA=nA;out.append(p)
@@ -476,11 +522,11 @@ def backpack(c,m,J,H):
         def f(S):
             u=S['U'];C=np.tile(rgb(o['c']),(len(u),1))*(1+.07*vnoise(S['P'],420)+.05*fbm(S['P'],12,2))[:,None];d=np.zeros(len(u))
             if kind==0:
-                bk=u[:,2]<.3;d=np.exp(-((u[:,2]+.10)/.035)**2)*(u[:,1]>-.7);C=C*(1-.8*d[:,None]);C[(np.abs(u[:,2]+.10)<.018)&(u[:,1]>-.7)]=rgb(o.get('zip','#8c8f94'));C[(np.abs(u[:,2]-.55)<.05)]*=.7
+                bk=u[:,2]<.3;d=np.exp(-((u[:,2]+.10)/.035)**2)*(u[:,1]>-.7);C=C*(1-.8*d[:,None]);C[(np.abs(u[:,2]+.10)<.018)&(u[:,1]>-.7)]=rgb(o.get('zip','#8c8f94'))*.35+.004;C[(np.abs(u[:,2]-.55)<.05)]*=.7
                 if o.get('base'):C[u[:,1]<-.62]=rgb(o['base'])
                 m_=(np.abs(u[:,0])<.09)&(u[:,1]>.80);C[m_]*=.5
             else:
-                d=np.exp(-((u[:,1]-.62)/.05)**2);C=C*(1-.75*d[:,None]);C[np.abs(u[:,1]-.62)<.03]=rgb(o.get('zip','#8c8f94'))
+                d=np.exp(-((u[:,1]-.62)/.05)**2);C=C*(1-.75*d[:,None]);C[np.abs(u[:,1]-.62)<.03]=rgb(o.get('zip','#8c8f94'))*.35+.004
                 q=np.maximum(np.abs(u[:,0])-.16,np.abs(u[:,1]-.05)-.13);C[(q<0)&(u[:,2]<-.4)]=rgb(o.get('tag',o['c']))
             return C
         return f
@@ -670,9 +716,9 @@ def dress(c,V,VP,J,R,H,H0,pose):
     cf0=cf;cf=[f for f in cf if not hand[f].all()]
     cfh=cf0
     def collider(hands=False):P0=V[ids]+bn*(off+(hand*.012 if hands else 0))[:,None];return [lbs(P0,WF[ids],*pose(k),H0) for k in steps],(cfh if hands else cf)
-    b=dict(c['bottom'],kind='bottom');mb=garment(b,V,VP,collider(),pose,H0,steps);mb.name='pants';off=off+np.where(cx[:,1]<b.get('top',1.35)+.1,b.get('ease',.012)*.55+.003,0);ms.append(mb)
+    sd_=float(int(c['n'][1:]))*2.3;b=dict(c['bottom'],kind='bottom',seed_=sd_);mb=garment(b,V,VP,collider(),pose,H0,steps);mb.name='pants';off=off+np.where(cx[:,1]<b.get('top',1.35)+.1,b.get('ease',.012)*.55+.003,0);ms.append(mb)
     for i,o in enumerate(c['layers']):
-        o=dict(o,kind='top')
+        o=dict(o,kind='top',seed_=sd_+.7*i)
         if o.get('hem',-.3)<.25:o['coat']=o.get('coat',0)+(.25-o.get('hem',-.3))*.105;o['hem']=.25;o.setdefault('cflare',.04)     # below the hip a top is a tube of its own, not the seat of the tights
         m=garment(o,V,VP,collider(),pose,H0,steps);m.name=f'top{i}';ms.append(m);cov=(cx[:,1]>o.get('hem',-.3))&(cx[:,1]<5.6)&((al<o.get('sleeve',2.)) if o.get('sleeve',2.)>0 else (np.abs(cx[:,0])<1.5));off=off+np.where(cov,o.get('ease',.012)*.6+.004,0)
     outer=ms[-1];fin=[]

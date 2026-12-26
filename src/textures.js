@@ -69,6 +69,26 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       m[map] = r.light; const S = n => `texture2DBias(${n}, {${N}_UV}, {STD_TEXTURE_BIAS})`, a = `{${N}_DECODE}(${S(`{${N}_NAME}`)}).{${N}_CHANNEL}`, s = m.shaderChunks.glsl.get(chunk) || src.get(chunk), g = mask === 'glass' && map === 'diffuseMap', o = s.replace(a, g ? `ycJoin(ycTap(${S(`{${N}_NAME}`)}.rg), ${S('yc_hue')}.rg)` : `ycJoin(${S(`{${N}_NAME}`)}.r, ${S('yc_hue')}.rg)`); if (o === s) console.error('slim: engine chunk has changed', chunk); m.shaderChunks.glsl.set(chunk, JOIN + (g ? TAP : '') + o); if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24'; }
       if (mask === 'cut') { m.opacityMap = r.light; m.opacityMapChannel = 'g'; } else if (mask) { m.metalnessMap = m.glossMap = null; m.shaderChunks.glsl.set('metalnessPS', `void getMetalness() { dMetalness = ycMask * ${m.metalness.toFixed(3)}; }`); m.shaderChunks.glsl.set('glossPS', `void getGlossiness() { dGlossiness = ycMask * ${m.gloss.toFixed(3)} + 0.0000001;\n}`); } /* the glass mask came with the picture: no second and third look at it */ m.setParameter('yc_hue', r.hue); m.update(); }
   };
+  // Something cut out of its picture: rails, letters, signs, murals. A plain limit leaves stairs along every edge, and thin bars go wholly once they are smaller than a pixel. So close by the
+  // edge is one pixel wide, and from where a pixel holds more than a point of the picture the share of the pixel that is filled counts itself; coverage makes a soft edge of either
+  Tex.cut = (m, limit = .5) => {
+    m.shaderChunks.glsl.set('opacityPS', `
+      uniform float material_opacity;
+      void getOpacity() {
+        float cut = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};
+        #ifdef SHADOW_PASS
+          dAlpha = step(${limit.toFixed(2)}, cut);
+        #else
+          vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
+          float cutHolds = min(length(dFdx(cutAt)), length(dFdy(cutAt)));
+          dAlpha = mix(clamp((cut - ${limit.toFixed(2)}) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
+        #endif
+      }`);
+    if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
+    m.alphaTest = .1;
+    m.alphaToCoverage = true;
+    m.update();
+  };
   Tex.part = (t, mask) => { t.parts = split(t, mask); }; // ahead of Tex.slim, as soon as the picture is there (paint.js)
   Tex.state = s => { if (!s) return { seed, fields: { ...fields }, whiteN }; seed = s.seed; Object.assign(fields, s.fields); if (s.whiteN) whiteN = s.whiteN; }; // where the row of random numbers stands
   Tex.free = () => { for (const k in fields) delete fields[k]; whiteN = null; }; // noise tables, only needed while painting
@@ -300,13 +320,13 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
 
   // ---------- road and sidewalk, four things in one picture so that one look gives them all: r = brightness (1/2 on average), g, b = slope of the surface, a = shine
   const pack = (n, l, h, k, gl, name) => { let m = 0; for (let i = 0; i < l.length; i += 7) m += l[i]; m = 127 / (m / Math.ceil(l.length / 7)); const d = new Uint8Array(n * n * 4), c = v => v < 0 ? 0 : v > 255 ? 255 : v, M = n - 1; for (let y = 0, p = 0; y < n; y++) { const u = (y + M & M) * n, v = (y + 1 & M) * n, r = y * n; for (let x = 0; x < n; x++, p += 4) { d[p] = c(l[r + x] * m); d[p + 1] = c(127.5 + (h[r + (x + M & M)] - h[r + (x + 1 & M)]) * k); d[p + 2] = c(127.5 + (h[v + x] - h[u + x]) * k); d[p + 3] = gl[r + x]; } } City.free(l); City.free(h); City.free(gl); return upload(d, n, n, { name, linear: 1, aniso: 12 }); };
-  // asphalt, 6 m a tile, 6 mm a point: crushed stone packed shoulder to shoulder, 5 to 25 mm, in black binder with sand. Traffic has bared the stones: most are grey, one in fifteen pale, one in ten nearly black.
+  // asphalt, 3.5 m a tile, 3.4 mm a point: crushed stone packed shoulder to shoulder, 3 to 13 mm, in black binder with sand. Traffic has bared the stones: most are grey, one in fifteen paler, one in ten nearly black.
   // Here and there a stone is gone, and drops of oil and trodden gum have left round dark spots
   const roadTex = () => {
     const n = 1024, M = n - 1, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), mid = field(256, 32, 3, .6), w = white();
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = .60 + m * .05 + q * .14; h[i] = q * .25; gl[i] = 66 + m * 16; }
     const stone = (X, Y, r, v, top) => { const R = Math.ceil(r + .5), x0 = Math.floor(X), y0 = Math.floor(Y), e = 1 / (r * r), g = rr(.7, 1.3); for (let y = y0 - R; y <= y0 + R; y++) for (let x = x0 - R; x <= x0 + R; x++) { const dx = x + .5 - X, dy = y + .5 - Y, q = (dx * dx * g + dy * dy / g) * e; if (q > 1.2) continue; const k = (y & M) * n + (x & M), t = q < .6 ? 1 : (1.2 - q) / .6; if (top - q * .5 < h[k] - .3) continue; l[k] += (v - l[k]) * t; h[k] = top - q * .55; gl[k] = 84 + 22 * v; } };
-    const shade = () => { const t = rand(); return t < .045 ? rr(1.7, 2.4) : t < .16 ? rr(.45, .62) : t < .60 ? rr(.78, 1.02) : rr(1.02, 1.36); };
+    const shade = () => { const t = rand(); return t < .045 ? rr(1.40, 1.85) : t < .16 ? rr(.52, .68) : t < .60 ? rr(.82, 1.02) : rr(1.02, 1.28); };
     for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (rand() < .62) stone(i + rand() * 2, j + rand() * 2, rr(.55, 1.05), shade(), .7);
     for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) if (rand() < .26) stone(i + rand() * 4, j + rand() * 4, rr(1, 1.75), shade(), 1);
     for (let s = 0; s < 900; s++) stone(rand() * n, rand() * n, rr(.8, 1.9), .34, -.4); // holes
@@ -352,7 +372,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
     at(14, () => { for (let q = 0; q < 5; q++) { const x = rr(60, 190); g.fillStyle = `rgba(70,46,30,${rr(.12, .3)})`; g.fillRect(x, 0, rr(4, 16), rr(90, 250)); } }); at(15, () => { g.fillStyle = 'rgba(176,172,164,.75)'; g.fillRect(40, 60, 130, 116); g.strokeStyle = 'rgba(36,34,32,.8)'; g.lineWidth = 1.6; g.strokeRect(40, 60, 130, 116); });
     const T = g.getImageData(0, 0, n, n).data; drop(c); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, a = x & F - 1, b = y & F - 1, q = Math.min(a, F - a, b, F - b), id = (y >> 8) * 4 + (x >> 8), st = big[(y >> 2) * 256 + (x >> 2)], s2 = big[((y * 3 >> 1) & 255) * 256 + ((x * 3 >> 1) + 50 & 255)], sp = w[((y & 255) << 8) + (x + (y >> 8) * 53 & 255)], br = w[((id & 1 ? y : x) + id * 37 & 255) * 256 + ((id & 1 ? x : y) >> 5) + id * 11 & 65535], t = T[i * 4] / 128, bare = id === 12 && q > 5 ? 1 : 0;
-      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .52 : q < 3 ? .80 : q < 11 ? 1.035 : 1); h[i] = (q < 1.5 ? -5 : q < 4 ? -1.2 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
+      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .60 : q < 3 ? .90 : q < 11 ? 1.045 : 1); h[i] = (q < 1.5 ? -1.6 : q < 4 ? -.7 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
     City.free(T); return pack(n, l, h, 17, gl, 'walk');
   };
   // small plain copies for roofs and the few things that want an ordinary picture
