@@ -83,7 +83,7 @@ const denting = () => {
     panel(kind, x, y, z, c) {
       const X = abs(x), f = -z, side = x < 0 ? 0 : 1, small = c.t < 4000;
       if (kind === MATTE && small && (y > .5 && f > 1.12 && f < 2.06 && from(HOOD, X, f) < .009 || X > .74 && y > .2 && y < .92 && (from(FORE, y, f) < .009 || from(AFT, y, f) < .009))) return SEAM; // the dark line in a joint: not there once the joint gapes
-      if (kind === LAMPS || kind === BRAKE) return z > 1.5 ? P.lampRL + side : X > .80 && y > .85 ? P.mirrorL + side : z < -1.5 ? P.lampFL + side : SHELL;
+      if (kind === LAMPS || kind === BRAKE) return z > 1.5 ? P.lampRL + side : X > .80 && y > .85 ? P.mirrorL + side : z < -1.5 ? P.lampFL + side : X > .72 && y > .60 && y < .80 && abs(z) < .6 ? P.doorL + side : SHELL; // the last: a line of light in the lining of the door
       if (z < -1.85) { // the headlamp: a tube in the front wing
         const a = X - EYE[0], b = y - EYE[1], d = z - EYE[2], t = a * AXIS[0] + b * AXIS[1] + d * AXIS[2];
         if (t > -.10 && t < .04 && hypot(a - t * AXIS[0], b - t * AXIS[1], d - t * AXIS[2]) < .1095) return P.lampFL + side;
@@ -261,7 +261,7 @@ const denting = () => {
     settle(B, places(B)); yield;
     { // the lining of a door is a board with corners only: cut small, or it would stay straight where the skin before it is pushed in
       const near = { list: [] }, long = (a, b) => (B.q[a * 3] - B.q[b * 3]) ** 2 + (B.q[a * 3 + 1] - B.q[b * 3 + 1]) ** 2 + (B.q[a * 3 + 2] - B.q[b * 3 + 2]) ** 2 > .017 ? .5 : 0; B.twins = 1;
-      for (let t = 0; t < B.t; t++) if (B.kind[t] === MATTE && (B.part[t] === P.doorL || B.part[t] === P.doorR)) near.list.push(t);
+      for (let t = 0; t < B.t; t++) if ((B.kind[t] === MATTE || B.kind[t] === LAMPS) && (B.part[t] === P.doorL || B.part[t] === P.doorR)) near.list.push(t);
       let more = near.list; for (let k = 0; k < 5 && more.length; k++) more = cutEdges(B, near, long, 1e9, more, near.list);
       B.twins = 0;
     }
@@ -329,7 +329,7 @@ const denting = () => {
     let fAlong = 0, fSide = 0, fShort = 0, fWave = 0; const reach = 2 * D + .22, side = half < 5 ? half + D / slope + .02 : 9;
     const field = (x, y, z, together = false) => { // together: what sits right behind a door's skin goes with it, or it would come out through it
       const a = x - e.x, b = z - e.z, s = a * ux + b * uz, h = y - e.y, t = a * nx + b * nz; fAlong = fSide = fShort = fWave = 0; if (t > t0 + reach + 1.2 || abs(s) > side + .45 || !tall && abs(h) > high + D / 1.3 + .4) return false;
-      const k = min(8, at(skin, s, h)), d = at(back, s, h), into = together ? 0 : max(0, t - k); let hit = false;
+      const k = min(8, at(skin, s, h)), d = at(back, s, h), into = max(0, t - k - (together ? .14 : 0)); let hit = false;
       if (d > .0005) { const Z = min(2 * d + .16, max(free - (k - t0), d * 1.45)), g = clamp(1 - into / Z, 0, 1), r = sqrt(g); fAlong = d * g * r; fShort = min(.62, 1.5 * d / Z * r) * ease(0, .02, g); hit = g > 0; }
       if (side < 5) { // beside the dent the sheet is drawn towards it and stands out in a wave
         const w = max(0, abs(s) - half), l = D / slope; fWave = ease(l * .75, l, w) * (1 - ease(l, l + .10 + D * .9, w)) * min(.022, D * .13);
@@ -391,7 +391,7 @@ const denting = () => {
           + (e.kind === 2 ? 0 : (crest - y) * tent * tent * ease(.05, .3, lock)) + (stand(B.squeeze[i], .5) - was) * (.3 + .7 * f) * max(.6, hemmed(B, i)) + lock * .09 * (fold(wavy(q[o])) + .2) * ease(.70, 1, f); // its front edge buckles too
         move[o + 2] = nz * a; hit[i] = 1; continue;
       }
-      const lining = abs(nx) > .5 && (w === P.doorL || w === P.doorR) && !sheet(i); /* a blow from ahead leaves it where it is */ if (!field(x, y, z, lining)) continue; hit[i] = 1;
+      const lining = q[o] * nx < -.35 && (w === P.doorL || w === P.doorR) && !sheet(i); /* of the door that is struck: a blow from ahead or on the other side leaves it where it is */ if (!field(x, y, z, lining)) continue; hit[i] = 1;
       const a = m[o], b = m[o + 1], c = m[o + 2], plane = 1 - (a * nx + c * nz) ** 2, soft = lining ? 0 : w === INNER ? .30 : B.c[i * 4 + 3] < 200 && w >= SKINS && abs(q[o]) < .80 ? .35 : PLASTIC.has(w) ? .7 : 1; let lift = 0;
       if (fShort > .004) { ph(i); const was = B.squeeze[i], e1 = min(.75, was + fShort), K = max(.015, plane); lift = (stand(e1, K) - stand(was, K)) * soft * hemmed(B, i); B.squeeze[i] = e1; }
       if (fWave) lift += fWave * soft * (.4 + 1.2 * noise(q[o] * 6, q[o + 1] * 6, q[o + 2] * 6)) * (1 - plane * .6);
