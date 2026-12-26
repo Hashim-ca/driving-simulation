@@ -58,7 +58,7 @@ const Sky = {}; window.Sky = Sky;
   };
   const FAR = [.20, .195, .18]; // distant rooftops and streets, average colour
   const skyLight = [0, 0, 0]; { const o = [0, 0, 0]; for (let i = 0; i < 10; i++) for (let j = 0; j < 20; j++) { const el = (i + .5) / 10 * Math.PI / 2, az = j / 20 * 2 * Math.PI, w = Math.sin(el) * Math.cos(el) * Math.PI / 20 * Math.PI / 10; clear(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), o); for (let c = 0; c < 3; c++) skyLight[c] += o[c] * w / Math.PI; } }
-    const shadeTint = (o, k = 1.55, hue = .52) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue is left there. In photos of these streets concrete goes from 165 165 158 in the sun to 64 81 103 (Canon) or 97 108 121 in the shade
+    const shadeTint = (o, k = 1.2, hue = .52) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue is left there. In photos of these streets concrete goes from 165 165 158 in the sun to 64 81 103 (Canon) or 97 108 121 in the shade
   const farGround = FAR.map((a, c) => a * (skyLight[c] + SUNLIGHT[c] * SUN[1] * .5));
   Sky.radiance = (x, y, z) => { const l = Math.hypot(x, y, z) || 1, o = [0, 0, 0]; x /= l; y /= l; z /= l; if (y >= 0) return clear(x, y, z, o); const h = Math.hypot(x, z) || 1e-6; clear(x / h, .012, z / h, o); const t = Math.exp(HAZE * 14 / y); return o.map((v, c) => mix(v, farGround[c], t)); };
   Sky.seen = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return y > 0 ? clear(x / l, y / l, z / l, [0, 0, 0], seenAs(y / l), seenAs(y / l, 1)) : Sky.radiance(x, y, z); }; // the same as the dome shows it
@@ -111,7 +111,7 @@ const Sky = {}; window.Sky = Sky;
     float cityShade(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
-      vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.30, 0.495, max(e.x, e.y))) * (1.0 - step(0.9995, sc.z));
+      vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.41, 0.495, max(e.x, e.y))) * (1.0 - smoothstep(0.93, 0.9995, sc.z));
       float far = w < 1.0 ? skySunAt(ltC, vPositionW.y) : 1.0; if (w <= 0.0) return far;
       float px = 1.0 / shadowParams.x, det = dx.x * dy.y - dx.y * dy.x;
       vec2 g = abs(det) > 1e-14 ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : vec2(0.0); g = clamp(g * px, -0.0016, 0.0016);
@@ -132,14 +132,18 @@ const Sky = {}; window.Sky = Sky;
       else s = clamp((m * 49.0 + dot(q, vec4(wx.x * wy.x, wx.z * wy.x, wx.x * wy.z, wx.z * wy.z)) + 7.0 * (SKY_TAP(ox.y, oy.x) * wy.x + SKY_TAP(ox.x, oy.y) * wx.x + SKY_TAP(ox.z, oy.y) * wx.z + SKY_TAP(ox.y, oy.z) * wy.z)) / 144.0, 0.0, 1.0);
       return mix(far, s, w);
     }
-    float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { float s = cityShade(SHADOWMAP_PASS(shadowMap), sc, shadowParams); return s > 0.001 ? min(s, ownShade(vPositionW, dVertexNormalW)) : s; }
+    float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { 
+      float s = cityShade(SHADOWMAP_PASS(shadowMap), sc, shadowParams);
+      if (material_twoSidedLighting < 0.5) s *= smoothstep(0.02, 0.15, dot(dVertexNormalW, sky_L)); // where the light only grazes a surface, the points of the map show as teeth
+      return s > 0.001 ? min(s, ownShade(vPositionW, dVertexNormalW)) : s;
+    }
     float getShadowSpotPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { return getShadowPCF5x5(SHADOWMAP_PASS(shadowMap), sc, shadowParams); }`;
   // Tone curve of a phone's camera, fitted to things measured in photos of the same streets: concrete in the sun 165, in the shade 80, dark things in the shade 15 to 25, white
   // paint in the sun just under white, then a shoulder. Per channel, so sun, sky and lamps bleach as they do in a picture. It stands in for the engine's ACES2 option, which
   // main.js selects. Numbers: data/out_real3_light.md
   const TONE = `
     vec3 toneMap(vec3 color) {
-      vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (0.7445 * x + 0.3600) / (x * (0.6768 * x + 0.4793) + 1.0), vec3(1.0));
+      vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (0.8820 * x + 0.3000) / (x * (0.8020 * x + 0.4900) + 1.0), vec3(1.0));
       return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.04), 0.0, 1.0);
     }`;
   const VS = `
@@ -218,7 +222,7 @@ const Sky = {}; window.Sky = Sky;
     const person = q => { // two legs that hide some of the sky, and the shoes while the person stands; on the move the feet are elsewhere at every moment
       const y = City.ground(q.x, q.z) + .013, sun = lit(q.x, q.z), c = Math.cos(q.yaw), s = Math.sin(q.yaw), still = q.st !== 'walk' && Math.abs(q.v || 0) < .05;
       q.rest = (q.rest || 0) + ((still ? 1 : 0) - (q.rest || 0)) * .12;
-      spot(Shade.POLE, q.x, y, q.z, c, s, 0, 0, .13, .13, 1.3, 1, sun);
+      spot(Shade.POLE, q.x, y, q.z, c, s, 0, 0, .13, .13, 1.3, .7, sun);
       if (q.rest > .04) for (const e of [-.10, .10]) spot(Shade.BOX, q.x, y, q.z, c, s, e, -.04, .045, .13, .10, q.rest, sun);
     };
     const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]]; let fleet, player, body = null, plan = null;
@@ -363,7 +367,7 @@ const Sky = {}; window.Sky = Sky;
     if (begun === app) return; begun = app; Sky.texts(app); const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), fit = fogFit();
     set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM, 1)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; Far.cirrus(app, set); yield; yield* environment(app); yield; yield* Light.build(app); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; Light.shade(dev, shadeTint(skyLight), SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o, seenAs(Math.sin(el)), seenAs(Math.sin(el), 1)); for (let c = 0; c < 3; c++) s[c] += Math.min(2.2, o[c]) / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; Far.cirrus(app, set); yield; yield* environment(app); yield; yield* Light.build(app); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; Light.shade(dev, shadeTint(skyLight), SUNLIGHT.map(v => mix(l, v, .85) * 1.5)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o, seenAs(Math.sin(el)), seenAs(Math.sin(el), 1)); for (let c = 0; c < 3; c++) s[c] += Math.min(2.2, o[c]) / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
   };
 
   Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
@@ -383,8 +387,16 @@ const Sky = {}; window.Sky = Sky;
     // Shadow map: a box fixed in size and snapped to whole texels, laid ahead of the camera, so edges never crawl. It is long
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.
     const ground = contacts(app), bounds = new pc.BoundingBox(), hx = -SUN[0] / SUNH, hz = -SUN[2] / SUNH; let far = 0; app.on('framerender', () => {
-      const cam = app.systems.camera.cameras[0]; if (!cam) return; const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, r = sun.light.shadowDistance * .54, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l, u = a * r * 1.5, v = b * r * .74, y = City.h(c.x, c.z) + r * .24;
-      bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); OwnShade.draw(); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
+      const cam = app.systems.camera.cameras[0]; if (!cam) return;
+      const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, H = sun.light.shadowDistance * .50, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l;
+      const u = a * H * 1.55, v = b * H * .64, y = City.h(c.x, c.z) + H * .22, m = bounds.center;
+      m.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v);
+      { const z = -(m.x * SUN[0] + m.y * SUN[1] + m.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; m.x -= SUN[0] * k; m.y -= SUN[1] * k; m.z -= SUN[2] * k; } // the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl
+      // The engine asks for a box along the axes of the world and makes the map as wide as that box looks from the sun. This one looks 2 H wide and high whatever the direction, and is as deep as it can be:
+      // on the ground 2 H across the light and more than twice that along it
+      const ex = H / Math.abs(hz);
+      bounds.halfExtents.set(ex, Math.max(0, (H - Math.abs(hx) * SUN[1] * ex) / SUNH), 0);
+      sun.light.shadowBounds = bounds; app.fire('look', bounds); OwnShade.draw(); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
     });
     let time = 0; const wind = [0, 0]; return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
   };
