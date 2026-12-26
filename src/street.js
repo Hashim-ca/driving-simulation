@@ -60,28 +60,26 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     });
     m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('w_px', .0014); m.update(); return m;
   };
-  // Rails that lie in the street. Seen across the rail (u, metres from its middle, minus towards the other rail): the groove for the flange, the head with its rusty edges and the band that the wheels
-  // keep bright, which mirrors the sky low over the street, and a line of dirt beyond. Each is laid over the paving by the share of the pixel it covers, so nothing breaks into dashes; seen edge on it fades away
+  // Rails that lie in the street. Seen across the rail (red of the corner's colour, 34 cm wide, dark towards the other rail): the groove for the flange, the head with its rusty edges and the band that the
+  // wheels keep bright, a line of dirt beyond. Each is laid over the paving by the share of the pixel it covers, so nothing breaks into dashes; seen edge on it fades away. Lit like the street, shadows too
   Street.rails = () => {
-    const m = new pc.ShaderMaterial({
-      uniqueName: 'rails', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0 },
-      vertexGLSL: 'attribute vec3 aPosition; attribute vec2 aUv; uniform mat4 matrix_viewProjection; varying vec3 vP; varying vec2 vU; void main(void) { vP = aPosition; vU = aUv; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }',
-      fragmentGLSL: `
-        #include "gammaPS"
-        #include "tonemappingPS"
-        uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform sampler2D gd_noise; varying vec3 vP; varying vec2 vU;
-        ${Sky.glsl.HAZEFN} ${Sky.glsl.MAP}
-        float share(float a, float b, float px) { return max(0.0, clamp((b - vU.x) / px + 0.5, 0.0, 1.0) - clamp((a - vU.x) / px + 0.5, 0.0, 1.0)); }
-        void main(void) {
-          float px = max(fwidth(vU.x) * 1.3, 0.001), gone = 1.0 - smoothstep(0.12, 0.50, px); if (gone <= 0.0) discard;
-          vec4 n = texture2D(gd_noise, vU * vec2(1.7, 0.31)); vec3 e = vP - view_position; float d = length(e); e /= d; vec3 up = vec3(0.0, 1.0, 0.0);
-          float wide = 0.006 * (n.r - 0.5), groove = share(-0.080, -0.036, px), head = share(-0.036, 0.036, px), bright = min(head, share(-0.022, 0.006 + wide, px)), dirt = share(0.036, 0.058, px) * (0.3 + 0.7 * n.g), all = groove + head + dirt;
-          vec3 light = cityLight(vP, up) + sky_sunRGB * sky_L.y * skyFarSun(vP + vec3(0.0, 0.05, 0.0), vec3(0.0)); float grazing = pow(1.0 - max(-e.y, 0.0), 4.0);
-          vec3 c = light * (groove * vec3(0.034, 0.032, 0.030) + (head - bright) * mix(vec3(0.115, 0.090, 0.072), vec3(0.16, 0.145, 0.13), n.b) + dirt * vec3(0.060, 0.056, 0.050)) + bright * (light * 0.16 + skyHaze(vec3(e.x, abs(e.y), e.z)) * ltOpen * (0.05 + 0.24 * grazing));
-          c /= max(all, 0.001); c = mix(skyHaze(e), c, exp(-d * sky_sun.w)); gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)), min(all, 1.0) * gone);
-        }`,
-    });
-    m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.depthBias = -3; m.slopeDepthBias = -3; m.update(); return m;
+    const m = new pc.StandardMaterial(), c = m.shaderChunks.glsl; m.name = 'rails'; m.useMetalness = true; m.diffuseVertexColor = true; m.vertexColorGamma = false; m.opacity = .99; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.depthBias = -3; m.slopeDepthBias = -3;
+    c.set('litUserDeclarationPS', `
+      #ifndef LT_NOISE
+      #define LT_NOISE
+      uniform sampler2D gd_noise;
+      #endif
+      vec3 rlColour = vec3(0.0); float rlShine = 0.0;
+      float rlShare(float u, float a, float b, float px) { return max(0.0, clamp((b - u) / px + 0.5, 0.0, 1.0) - clamp((a - u) / px + 0.5, 0.0, 1.0)); }`);
+    c.set('opacityPS', ` // the engine asks for this first: everything is worked out here
+      void getOpacity() {
+        float u = vVertexColor.r * 0.34 - 0.17, px = max(fwidth(u) * 1.3, 0.001); vec4 n = texture2D(gd_noise, vPositionW.xz * 0.37);
+        float groove = rlShare(u, -0.078, -0.036, px), head = rlShare(u, -0.036, 0.036, px), bright = min(head, rlShare(u, -0.024, 0.008 + 0.006 * (n.r - 0.5), px)), dirt = rlShare(u, 0.036, 0.058, px) * (0.3 + 0.7 * n.g), all = groove + head + dirt;
+        rlColour = (groove * vec3(0.045, 0.042, 0.039) + (head - bright) * mix(vec3(0.085, 0.068, 0.056), vec3(0.125, 0.115, 0.105), n.b) + bright * vec3(0.30, 0.295, 0.285) + dirt * vec3(0.060, 0.056, 0.050)) / max(all, 0.001);
+        rlShine = bright / max(all, 0.001); dAlpha = min(all, 1.0) * (1.0 - smoothstep(0.12, 0.50, px));
+      }`);
+    c.set('diffusePS', 'void getAlbedo() { dAlbedo = rlColour; }'); c.set('metalnessPS', 'void getMetalness() { dMetalness = 0.75 * rlShine; }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = 0.22 + 0.34 * rlShine; }');
+    m.shaderChunksVersion = '2.24'; m.update(); return m;
   };
   // The faces of the signs after years in the sun. Alpha of a corner: how old. Red and yellow bleach first, dust settles towards the lower edge, rain draws rust down from the bolts
   Street.sheeting = m => {
@@ -127,7 +125,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const h = City.h, surf = City.surf, pr = d.pr;
     const gy = (x, z) => { // sidewalk surface as drawn. The map of what is kerbed is half a metre coarse: right at a kerb the pavement counts, a post well out on the carriageway stands on the road
       if (City.kerbed(x, z)) return City.ground(x, z); const k = Street.kerbAt && Street.kerbAt(x, z); return Ground.height(x, z) + (k ? k.d < 1 && (x - k.x) * k.nx + (z - k.z) * k.nz <= .06 : surf(x, z)) * .15; };
-    const GALV = H('#8b8f8e'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#516872'), POWDER = H('#5e737a'), SLATE = H('#43565f'), RAIL = H('#29526a'), HEAD = H('#313d38'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#213233'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
+    const GALV = H('#8b8f8e'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#617982'), POWDER = H('#6c8389'), SLATE = H('#43565f'), RAIL = H('#29526a'), HEAD = H('#313d38'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#213233'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
       YEL = H('#94752a'), WHITE = H('#ecebe6'), CONC = H('#b9b5ab');
     const hw = City.hw = [], note = (k, x, y, z, r, top, o) => { hw.push([k, x, y, z, r, top, o]); }; // register, used by the checker script
 
@@ -358,7 +356,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         const E = [k / n, (k + 1) / n].map(t => { const x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t, a = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]; return { x, z, a, y: h(x, z) }; }), mid = lift((E[0].x + E[1].x) / 2, (E[0].z + E[1].z) / 2), up = max(lift(E[0].x, E[0].z), lift(E[1].x, E[1].z), mid), R = buf('rails', E[0].x, E[0].z);
         for (const s of [-1, 1]) {
           const at = (e, o) => [e.x + e.a[0] * s * o, e.z + e.a[1] * s * o], high = .034 + (up ? up : max(...E.map(e => lift(...at(e, .7525))))), b = R.p.length / 3;
-          E.forEach((e, j) => { for (const o of [-.17, .17]) { const [x, z] = at(e, .7525 + o); R.v(x, e.y + high, z, 0, 1, 0, o, (k + j) * l / n, [255, 255, 255]); } });
+          E.forEach((e, j) => { for (const o of [-.17, .17]) { const [x, z] = at(e, .7525 + o); R.v(x, e.y + high, z, 0, 1, 0, 0, 0, [o < 0 ? 0 : 255, 0, 0]); } });
           s > 0 ? R.i.push(b, b + 1, b + 3, b, b + 3, b + 2) : R.i.push(b + 1, b, b + 2, b + 1, b + 2, b + 3);
         }
       }
@@ -536,7 +534,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         if (l < 6 || n < 4) continue; const mx = (a[0] + b[0]) / 2 + nx * 2, mz = (a[1] + b[1]) / 2 + nz * 2; if (!cal && railAt(mx, mz) > 2.2) { continue; }
         const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
         for (let i = 0, m = max(1, round(l / 1.22)); i < m; i++) { // rubber plates with their joints, each faded in its own way
-          const from = i / m * l + .006, to = (i + 1) / m * l - .006, t = chance(a[0], a[1], i), tone = shade(H('#8f7a4a'), .84 + .30 * t), at = (s, o) => [a[0] + ux * s - nx * o, top + .008, a[1] + uz * s - nz * o], Q = [at(from, .03), at(to, .03), at(to, .64), at(from, .64)];
+          const from = i / m * l + .006, to = (i + 1) / m * l - .006, t = chance(a[0], a[1], i), tone = shade(H('#8a7b55'), .84 + .30 * t), at = (s, o) => [a[0] + ux * s - nx * o, top + .008, a[1] + uz * s - nz * o], Q = [at(from, .03), at(to, .03), at(to, .64), at(from, .64)];
           const turn = (Q[1][0] - Q[0][0]) * (Q[2][2] - Q[0][2]) - (Q[1][2] - Q[0][2]) * (Q[2][0] - Q[0][0]); buf('paint', ...a).quad(...(turn > 0 ? Q.reverse() : Q), tone, undefined, tone, [0, 1, 0]);
         }
       }
