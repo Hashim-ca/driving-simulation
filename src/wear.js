@@ -36,7 +36,7 @@ const Wear = { NUM: 4, ROW: 20 };
     let fade = mix(f0, f1, Math.pow(dice(), 1.9 - rough)), dirt = mix(d0, d1, Math.pow(dice(), 2.0 - rough));
     let dust = stands ? Math.pow(dice(), 2.8 - 1.5 * rough) * mix(.55, 1, rough) : .25 * dice() * dirt;
     let odd = 0, tint = 0, dent = 0, rim = 0, flat = 0, rust = 0, parts = 0; const seldom = p => dice() < p;
-    if (how === 'clean') { fade = 0; dirt = .06 + .08 * dice(); dust = 0; }
+    if (how === 'clean') { fade = 0; const fleet = /^(robo|shuttle)/.test(type); dirt = fleet ? .18 + .22 * dice() : .06 + .08 * dice(); dust = fleet ? .04 + .10 * dice() : 0; } // washed at the depot every other night: a film of the road low down, no more
     else {
       const hurt = (old ? .30 : .13) + .22 * rough; if (seldom(hurt)) dent = seldom(.62) ? 1 : seldom(.8) || !old ? 2 : 3;
       if (old) {
@@ -269,8 +269,9 @@ const Wear = { NUM: 4, ROW: 20 };
       float a = atan(at.y, at.x), px = fwidth(vObj.y) + fwidth(vObj.z) + 0.0004, near = 1.0 - smoothstep(0.004, 0.011, px), t = abs(vObj.x) - wr_type.w, wx = fwidth(vObj.x) + 0.0006, tread = smoothstep(0.955, 0.972, q);
       float cut = min(min(abs(t - 0.055), abs(t - 0.105)), abs(t - 0.155)), groove = (1.0 - smoothstep(0.0045 - wx, 0.0045 + wx, cut)) * min(1.0, 0.007 / wx), s = abs(fract(a * 10.5 + t * 3.0) - 0.5), sipe = (1.0 - smoothstep(0.03, 0.06, s)) * near;
       float n = a * 21.0, word = step(0.25, fract(sin(floor(n) * 12.9898) * 43758.5453)) * step(0.18, fract(n)) * smoothstep(0.35, 0.45, abs(sin(a))) * smoothstep(0.838, 0.844, q) * (1.0 - smoothstep(0.878, 0.884, q));
+      float side_ = 1.0 - smoothstep(0.007, 0.017, px), blocks = smoothstep(0.30, 0.42, abs(fract(a * 9.5493) - 0.5)) * smoothstep(0.925, 0.935, q) * (1.0 - smoothstep(0.985, 0.995, q)) * side_; // the shoulder is cut into blocks
       float ridge = smoothstep(0.765, 0.775, q) * (1.0 - smoothstep(0.790, 0.802, q)), ribs = sin(a * 190.0) * smoothstep(0.905, 0.915, q) * (1.0 - smoothstep(0.940, 0.950, q));
-      vec3 wall = vec3(0.0235, 0.0230, 0.0225) * (1.0 + near * (0.55 * word + 0.28 * ribs) + 0.40 * ridge) * (0.92 + 0.16 * wrFine.g), face = vec3(0.0265, 0.0255, 0.0245) * (1.0 - 0.80 * max(groove, 0.75 * sipe));
+      vec3 wall = vec3(0.0235, 0.0230, 0.0225) * (1.0 + near * (0.55 * word + 0.28 * ribs) + 0.55 * ridge * side_ + 0.10 * ridge) * (1.0 - 0.62 * blocks) * (0.92 + 0.16 * wrFine.g), face = vec3(0.0265, 0.0255, 0.0245) * (1.0 - 0.80 * max(max(groove, 0.75 * sipe), 0.7 * blocks));
       float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 72.0, 0.25, 1.0) * mix(0.40, 1.0, smoothstep(0.0, 0.075, vAlong.w));
       dAlbedo = mix(mix(wall, face, tread) * 0.95, vec3(0.050, 0.048, 0.046), clamp((0.02 + 0.20 * dirt * (0.2 + 0.9 * wrBig.g)) * mix(0.8, 1.25, tread), 0.0, 0.24)) * shade; // dust of the road, and dark where the foot meets it
     }
