@@ -6,7 +6,7 @@ const fs = require('fs'),
   SRC = process.env.SRC || path.join(__dirname, '../src');
 const Route = require(SRC + '/route.js'),
   Places = require(SRC + '/places.js');
-const { Sim, d } = process.env.NET ? require(process.env.NET)() : require('./town.js')(SRC, 10, 0);
+const { Sim, City, d } = process.env.NET ? require(process.env.NET)() : require('./town.js')(SRC, 10, 0);
 const { abs, atan2, cos, hypot, max, min, sin, PI } = Math,
   wrap = Route.wrap,
   TRIPS = +process.argv[2] || 1000;
@@ -26,7 +26,7 @@ for (const [n, L] of d.names)
 const W = {};
 new Function('window', fs.readFileSync(SRC + '/tech_list.js', 'utf8'))(W);
 const t0 = process.cpuUsage(),
-  net = Route.build({ Sim, d, names }),
+  net = Route.build({ Sim, d, names, City }),
   t1 = process.cpuUsage(t0),
   list = Places.build({ shops: d.shops, offices: W.TECH, names, play: d.play });
 console.log(
@@ -148,6 +148,27 @@ function turns(found) {
     Object.entries(f)
       .map(([k, v]) => `${v.length} ${k}: ${some(v)}`)
       .join('; '),
+  );
+}
+
+{
+  // the right turns off 3rd run through the turning lane at the kerb: nothing may stand in the way there, and both corners need one
+  const L = net.ways.flatMap(w => w.exits.filter(e => e.pocket).map(e => ({ w, e }))),
+    hits = [];
+  for (const { w, e } of L)
+    for (let i = 0; i + 1 < e.pts.length; i++)
+      for (let k = 0; k < 5; k++) {
+        const x = e.pts[i][0] + ((e.pts[i + 1][0] - e.pts[i][0]) * k) / 5,
+          z = e.pts[i][1] + ((e.pts[i + 1][1] - e.pts[i][1]) * k) / 5;
+        City.nearPosts(x, z, p => {
+          if (hypot(p[0] - x, p[1] - z) < 1.05 + p[2]) hits.push(`${w.name} to ${e.to.name} at ${x.toFixed(1)},${z.toFixed(1)}`);
+        });
+      }
+  const to = [...new Set(L.map(q => q.e.to.name))].sort().join(' and ');
+  ok(
+    'right turns off 3rd have room',
+    !hits.length && to === 'Brannan St and Bryant St',
+    `${L.length} ways, to ${to}${hits.length ? '; ' + some(hits) : ''}`,
   );
 }
 

@@ -153,7 +153,7 @@ window.Nav = Nav;
             }
           }
         };
-        net = await run(Route.steps({ Sim: O.Sim, d: D, names: O.names }));
+        net = await run(Route.steps({ Sim: O.Sim, d: D, names: O.names, City: window.City || (typeof City === 'object' && City) }));
         list = await run(Places.steps({ shops: D.shops, offices: O.offices || [], names: O.names, play: D.play }));
         D.shops = D.arr = D.signs = null;
       })());
