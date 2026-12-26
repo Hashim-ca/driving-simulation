@@ -122,6 +122,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const NOISE = `float cbHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float cbNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cbHash(i), cbHash(i + vec2(1, 0)), f.x), mix(cbHash(i + vec2(0, 1)), cbHash(i + vec2(1, 1)), f.x), f.y); }`;
   const FRAG = `
     #include "gammaPS"
+    #define TONE_CABIN
     #include "tonemappingPS"
     ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform vec4 cb_smoke; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform sampler2D cb_back; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain; uniform vec4 cb_hand[2];
     #ifdef SKIN
@@ -189,6 +190,7 @@ const Cabin = {}; window.Cabin = Cabin;
     }`;
   const SCREEN = `
     #include "gammaPS"
+    #define TONE_CABIN
     #include "tonemappingPS"
     ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform sampler2D cb_pic; uniform highp sampler2DArray cb_detail; uniform vec4 cb_rev; uniform float cb_lum; uniform float cb_gain;
     varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
@@ -214,6 +216,7 @@ const Cabin = {}; window.Cabin = Cabin;
   // the glass seen from inside: a printed edge that breaks up into dots, a darker band at the top, the dashboard mirrored in it, a breath of dust in the sun
   const GLASS = `
     #include "gammaPS"
+    #define TONE_CABIN
     #include "tonemappingPS"
     ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${NOISE} ${Look.CRACK}

@@ -444,7 +444,7 @@ const Look = {}; window.Look = Look;
     for (const q of Buildings.list || []) { if (q.drop || q.gone || !q.b[8] || /^(open|park|fuel)$/.test(q.special || '')) continue; const y0 = q.b[2] / 100 - 1, y1 = q.b[3] / 100, col = lin(q.b[7] || 0x9a9488).map(w => Math.max(.05, Math.min(.6, w))); for (const e of q.b[8]) { const x0 = e[0] / 100, z0 = e[1] / 100, x1 = e[2] / 100, z1 = e[3] / 100, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1.2) continue; const nx = (z1 - z0) / L, nz = -(x1 - x0) / L; // the same side as class Face in buildings.js
         const cell = at((x0 + x1) / 2, (z0 + z1) / 2); high = y1 - y0 > 24 ? 127 : 0; const k = v(x0, y0, z0, nx, 0, nz, col, WALL); v(x1, y0, z1, nx, 0, nz, col, WALL); v(x1, y1, z1, nx, 0, nz, col, WALL); v(x0, y1, z0, nx, 0, nz, col, WALL); if (high) tall.push(into = { i: [], high }); high = 0; tri(k, k + 1, k + 2, k, k + 2, k + 3); into = cell; } } yield;
     // crowns
-    for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : t.warm > .35 ? [.20, .11, .04] : [.055, .075, .028], KIND = palm ? CROWN + .25 : CROWN, k = v(t.x, y + h * 1.05, t.z, 0, 1, 0, col, KIND); v(t.x, palm ? y - .9 : y - h * .90, t.z, 0, -1, 0, col, KIND);
+    for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : /[PQEKR]/.test(t.code) || t.warm > .35 ? [.145, .088, .036] : t.code === 'C' ? [.062, .088, .026] : [.042, .062, .024], KIND = palm ? CROWN + .25 : CROWN, k = v(t.x, y + h * 1.05, t.z, 0, 1, 0, col, KIND); v(t.x, palm ? y - .9 : y - h * .90, t.z, 0, -1, 0, col, KIND);
       for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { // two rings make it round enough; a palm's lower one hangs far down round the trunk
         const a = (i + j * .5) * 1.0472 + t.yaw, c = Math.cos(a), s = Math.sin(a), w = r * (j ? .92 : 1) * (.86 + .28 * ((i * 7 + j * 5 + t.r * 13) % 1));
         v(t.x + c * w, y + (palm ? (j ? -1.5 : .25) : h * (j ? -.42 : .42)) + h * .10 * (i % 2 ? 1 : -1), t.z + s * w, c * .85, j ? -.35 : .5, s * .85, col, KIND);
@@ -593,7 +593,7 @@ const Look = {}; window.Look = Look;
     }
     // In stops. A street wholly in the shade gets lighter by up to 1.75 stops, the more the narrower it is; one two thirds in the shade by about two thirds of that; with most of the ground in the
     // sun nothing opens, and the shade is as dark as it is. The glare of the low sun before the lens closes the eye by up to four tenths
-    const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.75, Math.max(0, -.62 * Math.log2(.30 * Math.max(.1, open) + .02)));
+    const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.45, Math.max(0, -.54 * Math.log2(.30 * Math.max(.1, open) + .02)));
     Look.lit = lit;
     const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, q = dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z);
     if (cut) now = mean = q;
