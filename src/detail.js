@@ -408,7 +408,7 @@ const Detail = {}; window.Detail = Detail;
     const mi = g.mi = new pc.MeshInstance(M.mesh(dev), City.mats.detail), e = new pc.Entity('detail ' + k); mi.setInstancing(g.vb); mi.instancingCount = 0; mi.cull = false; e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: true }); home.addChild(e);
   };
   Detail.start = function* (root) {
-    const S = City.stands || []; City.stands = null; grid = new Map(); groups = {}; asked = []; eye = null; home = new pc.Entity('detail'); root.addChild(home);
+    const S = City.stands || []; City.stands = null; Shade.stands = S; grid = new Map(); groups = {}; asked = []; eye = null; home = new pc.Entity('detail'); root.addChild(home);
     for (const s of S) { if (!models[s[0]]) continue; (groups[s[0]] || (groups[s[0]] = { many: 0, n: 0, mi: null, tris: 0 })).many++; const k = cellOf(s[1], s[3]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
     rest = Object.keys(groups); yield; if (rest.length) make(rest.shift()); // one, so that the program for all of them is made while loading
   };
