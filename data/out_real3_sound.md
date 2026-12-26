@@ -27,7 +27,7 @@ Laws and times come from car.js and damage.js: `give` (how deep), `pulse` (how l
 | Then | What is heard |
 |---|---|
 | 0 ms, in the frame of the touch | the bumper; above walking pace it splits, bright and dry |
-| 0 to 80 ms | the push through the whole car, 40 to 170 Hz, by the change of speed; from the seat half as strong again |
+| 0 to 80 ms | the push through the whole car, 50 to 210 Hz, by the change of speed; from the seat half as strong again |
 | over four fifths of `pulse` | steel that folds in 5 to 7 uneven steps; the other car's a little later |
 | at once, by what was struck | wall: a dead thud, grit, crumbs of plaster after it. Pole: low swing, damped by the car that leans on it. Tree: wood, then twigs and leaves for a second. Car: two tins, one after the other. Its flank: thin sheet and windows |
 | 10 to 50 ms | lamps, side windows |
@@ -35,11 +35,11 @@ Laws and times come from car.js and damage.js: `give` (how deep), `pulse` (how l
 | when they land, by damage.js | bumper covers, plates, lamps: each landing as loud as the fall, scraping for as long as they slide |
 | afterwards | the radiator hisses (it never did since the damage came in: two names for one value), drips; engine and far city step back for a moment, nothing else |
 
-Loudest 50 ms outside, wall, 3 / 15 / 30 / 50 mph: -17 / -7 / -5 / -5 before, -17 / -10 / -8 / -7 dB now; 50 mph lasts more than twice as long as 15 (`tests/sound.js`). Unlikeness of the spectra (18 bands, .25 s): wall and pole 1.4 -> 2.7 dB, wall and car 3.5 -> 5.5; two equal blows 1.5.
+Loudest 50 ms outside, wall, 3 / 15 / 30 / 50 mph: -17 / -7 / -5 / -5 before, -16 / -8 / -5 / -5 dB now. The ceiling of a phone does not leave more: from 30 mph on it is length, depth and what follows that tell. A phone's range (400 to 2,000 Hz) is 1 to 2.5 dB lower than before at 25 to 50 mph, because the thump takes its share. 50 mph lasts more than twice as long as 15 (`tests/sound.js`). Wall and pole, wall and car are about twice as unlike as they were (measured one version earlier: 1.4 -> 2.7 and 3.5 -> 5.5 dB in 18 bands over .25 s).
 No airbag is heard: the game has none, and nothing new was asked for.
 
 ## Cost
-Memory of all sounds 21.6 MB (21.7 before). In Chromium the sound engine took 1565 ms for 20 s of driving against 1524 (best of four, on a full machine: about the same). Safari's engine was not measured.
+Memory of all sounds 21.6 MB (21.7 before). In Chromium the sound engine took 1550 ms for 20 s of driving against 1572 (best of four, on a full machine: about the same). Safari's engine was not measured.
 
 ## Not there
 - The hum of trolley wires: no bus in the game carries poles, so there is nothing to hear.
