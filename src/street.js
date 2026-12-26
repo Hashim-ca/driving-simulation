@@ -90,7 +90,12 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       { vec2 f = fract(vUv0 * vec2(8.0, 4.0)); float age = vVertexColor.a, old = age * age; vec4 a = texture2D(gd_noise, f * 0.31 + age * 7.0), s = texture2D(gd_noise, vec2(f.x * 1.7 + age * 3.0, f.y * 0.12));
         float lum = dot(dAlbedo, vec3(0.3, 0.55, 0.15)); dAlbedo = mix(dAlbedo, vec3(lum) + 0.06, 0.42 * old + 0.10 * a.b) * (0.92 + 0.14 * a.r);
         float run = smoothstep(0.55, 0.85, s.r) * (0.10 + 0.35 * old), foot = 0.22 * age * smoothstep(0.35 + 0.3 * a.g, 0.0, f.y); dAlbedo *= 1.0 - max(run, foot) * vec3(0.8, 0.9, 1.0);
-        float rust = smoothstep(0.045 * (0.4 + a.g), 0.0, abs(f.x - 0.5 + (a.r - 0.5) * 0.03)) * smoothstep(0.55 - 0.35 * old, 0.93, f.y) * step(f.y, 0.92) * step(0.45, age); dAlbedo = mix(dAlbedo, vec3(0.20, 0.085, 0.035), rust * 0.5 * old); }
+        float rust = smoothstep(0.045 * (0.4 + a.g), 0.0, abs(f.x - 0.5 + (a.r - 0.5) * 0.03)) * smoothstep(0.55 - 0.35 * old, 0.93, f.y) * step(f.y, 0.92) * step(0.45, age); dAlbedo = mix(dAlbedo, vec3(0.20, 0.085, 0.035), rust * 0.5 * old);
+        if (!gl_FrontFacing) { // bare aluminium: brushed, gone dull, water marks from the upper edge and round the bolts, the maker's label, scratches where stickers were torn off
+          vec4 b = texture2D(gd_noise, vec2(f.x * 5.0 + age * 3.0, f.y * 0.35)), w = texture2D(gd_noise, f * 0.9 + age * 11.0); float g = 0.155 * (0.80 + 0.34 * a.r + 0.22 * (b.g - 0.5));
+          g *= 1.0 - 0.30 * smoothstep(0.55, 0.72, b.r) * (0.4 + 0.6 * f.y); g = mix(g, 0.23, 0.55 * smoothstep(0.024, 0.0, abs(w.g - 0.55)) + 0.35 * smoothstep(0.60, 0.80, w.b)); g *= 1.0 - 0.45 * smoothstep(0.022, 0.012, abs(abs(f.y - 0.5) - 0.41)) * step(abs(f.x - 0.5), 0.17);
+          dAlbedo = vec3(0.98, 1.0, 1.01) * g; vec2 q = f - vec2(0.24 + 0.4 * fract(age * 17.0), 0.22 + 0.2 * fract(age * 41.0)); float in_ = step(max(abs(q.x) / 0.085, abs(q.y) / 0.06), 1.0) * step(0.30, fract(age * 23.0)); vec3 label = age > 0.5 ? vec3(0.42, 0.40, 0.36) : vec3(0.36, 0.31, 0.10); label *= 1.0 - 0.6 * step(0.5, fract(q.y * 48.0)) * step(abs(q.x), 0.065);
+          dAlbedo = mix(dAlbedo, label, in_ * step(w.r, 0.56)); } }
       ` + was.slice(end)); m.shaderChunksVersion = '2.24'; return m;
   };
   // Lamps of the signals. A lens (its place in uv, 4 is the middle) is a disc of small diodes: single points from close by, an even disc farther off, a little darker to the rim. It shines straight on; from the side it is dull
@@ -123,7 +128,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const gy = (x, z) => { // sidewalk surface as drawn. The map of what is kerbed is half a metre coarse: right at a kerb the pavement counts, a post well out on the carriageway stands on the road
       if (City.kerbed(x, z)) return City.ground(x, z); const k = Street.kerbAt && Street.kerbAt(x, z); return Ground.height(x, z) + (k ? k.d < 1 && (x - k.x) * k.nx + (z - k.z) * k.nz <= .06 : surf(x, z)) * .15; };
     const GALV = H('#8b8f8e'), DARK = H('#3c4144'), BLACK = H('#2e3031'), BLUE = H('#516872'), POWDER = H('#5e737a'), SLATE = H('#43565f'), RAIL = H('#29526a'), HEAD = H('#313d38'), INSIDE = H('#272a29'), FRAME = H('#b0b4b2'), FOREST = H('#213233'), fourth = (x, z) => Math.abs(x + 277) < 24 && z > -285 && z < 236, /* since the subway was built the posts of 4th Street are dark green, nearly black (photographs, 2024) */ blue = x => x > 480 ? POWDER : BLUE, // steel blue; paler in the Embarcadero median, darker on the promenade's lamps (street view, 2025)
-      YEL = H('#e3b32c'), WHITE = H('#ecebe6'), CONC = H('#b9b5ab');
+      YEL = H('#94752a'), WHITE = H('#ecebe6'), CONC = H('#b9b5ab');
     const hw = City.hw = [], note = (k, x, y, z, r, top, o) => { hw.push([k, x, y, z, r, top, o]); }; // register, used by the checker script
 
     // ---------- small shapes
@@ -311,7 +316,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         // pedestrian heads look across the road; the crossing runs with the traffic beside it
         const cross = J.t === 2 ? [['z', V, b, 1]] : [['x', U, a, J.legs[b > 0 ? 'V' : '-V']], ['z', V, b, J.legs[a > 0 ? 'U' : '-U']]];
         cross.forEach(([ax, D, s, ok], q) => { if (!ok) return; const f = [-D[0] * s, -D[1] * s], yaw = yawOf(f), e = [f[1], -f[0]], m = q ? -1 : 1; phead(x + f[0] * .2 + e[0] * m * .0, y + 2.28 + (q ? 0 : 0), z + f[1] * .2 + e[1] * m * .0, yaw, J.ph + ax);
-          const g = yaw + Math.PI, Pb = frame(x, y, z, g); { const o = PC === FOREST ? .15 : p.arm ? .17 : .09, e = Pb(0, 0, o); box(B, ...Pb(0, .98, o), .11, .17, .06, g, YEL); disc(B, Pb, 0, 1.055, o + .032, .028, 6, GALV); City.stand('button', e[0], y + .98, e[2], g); } });
+          const g = yaw + Math.PI, Pb = frame(x, y, z, g); { const o = PC === FOREST ? .15 : p.arm ? .17 : .09, e = Pb(0, 0, o); box(B, ...Pb(0, .99, o), .088, .132, .05, g, YEL); disc(B, Pb, 0, 1.050, o + .027, .021, 8, GALV); City.stand('button', e[0], y + .99, e[2], g, null, [.8, .79]); } });
       }
       // controller cabinet a few metres back from one corner
       const p = at(1, -1) || at(-1, 1) || at(1, 1); if (p && J.t !== 2) { const q = [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [5, 0], [0, 5], [0, -5], [-5, 0]].map(o => spot(p.x + o[0], p.z + o[1], .95, .5, 0)).find(Boolean); if (q) { const B = buf('plain', q.x, q.z), c = H('#66716a'), P = frame(q.x, q.y, q.z, q.yaw + Math.PI); box(B, q.x, q.y, q.z, 1.16, .14, .76, q.yaw, CONC); box(B, q.x, q.y + .14, q.z, 1.05, 1.55, .66, q.yaw, c, shade(c, 1.1)); plate(B, P, -.46, .46, .24, 1.6, .345, shade(c, .9)); plate(B, P, .3, .36, .8, .98, .36, DARK); claim('cabinet', q, .5, 1.7, .55); } }
@@ -454,18 +459,17 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         if (m && !park && t < .8) { m.used = 1; S = { x: m.x, y: m.y, z: m.z, u: 4.26, max: 5.08, r: m.r, g }; } else if (l) { l.signs = 1; S = { x: l.x, y: l.y, z: l.z, u: 2.2, max: 4.2, r: .1, g }; } else if (o) S = o; else { const p = spot(x, z, .55, .12, 1, .3); if (p) { leaning(p, .045); S = { x: p.x, y: p.y, z: p.z, u: 2.15, max: 3.9, r: .035, g, own: 1, off: p.off, lean: p.lean }; own.push(S); claim('sign', p, .12, 3, .06); } }
         posts[key] = S;
       }
-      if (!S) continue; const y = S.y + S.u, F = frame(S.x, y, S.z, yaw0), B = buf('plain', S.x, S.z), o = S.r + .012, q = [(k % 8) / 8 + .001, 1 - ((k >> 3) + 1) / 4 + .002, (k % 8 + 1) / 8 - .001, 1 - (k >> 3) / 4 - .002]; S.u += t + .03;
+      if (!S) continue; const y = S.y + S.u, F = frame(S.x, y, S.z, yaw0), o = S.r + .012, q = [(k % 8) / 8 + .001, 1 - ((k >> 3) + 1) / 4 + .002, (k % 8 + 1) / 8 - .001, 1 - (k >> 3) / 4 - .002]; S.u += t + .03;
       if (/oneway/.test(n)) { const m = (q[1] + q[3]) / 2, r = (q[3] - q[1]) * .29; q[1] = m - r; q[3] = m + r; }
       // Each sign has its own age (alpha: how bleached; the surface is Street.sheet), and hands, lorries and ladders have bent one in three: a corner folded or the whole of it bowed
       const age = chance(S.x, S.z, S.u), odd = chance(S.z, S.x, S.u), bow = (odd - .5) * .012 / w, fold = odd > .72 && !/stop|ped|hump/.test(n) ? (chance(S.x, S.z, 5) - .3) * .10 : 0, cu = odd > .86 ? 0 : 1, ca = frac(odd * 57) > .5 ? 1 : -1;
       const bent = (a, u) => { const i = a / (w / 2), v = u / t, corner = max(0, i * ca + (cu ? v : 1 - v) - 1.25) / .75; return bow * i * i * w + fold * corner * w; }, tone = 255 - 26 * chance(S.x, S.u, 3), paint = [tone, tone, tone * (1 - .05 * age), round(age * 255)], nx = fold ? 5 : 1, ny = fold ? 5 : 1;
-      const bk = H('#868a8b'), sheet = (B, side, col, inset) => {
+      const sheet = (B, side, col, inset) => {
         const n = B.p.length / 3, f = [sin(yaw0) * side, 0, cos(yaw0) * side];
         for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const a = (i / nx - .5) * w * inset, u = t / 2 + (j / ny - .5) * t * inset, e = .01, da = (bent(a + e, u) - bent(a - e, u)) / (2 * e) * side, c = cos(yaw0), k = sin(yaw0), N = [f[0] - c * da, -(bent(a, u + e) - bent(a, u - e)) / (2 * e) * side, f[2] + k * da], l = hypot(...N); B.v(...F(a, u, o + bent(a, u) - (side < 0 ? .003 : 0)), N[0] / l, N[1] / l, N[2] / l, q[0] + (q[2] - q[0]) * i / nx, q[1] + (q[3] - q[1]) * j / ny, col); }
         for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = n + j * (nx + 1) + i, m = k + nx + 1; side > 0 ? B.i.push(k, k + 1, m + 1, k, m + 1, m) : B.i.push(k + 1, k, m, k + 1, m, m + 1); }
       };
-      tilted(buf('sign', S.x, S.z), S, B => sheet(B, 1, paint, 1));
-      tilted(B, S, () => { const G = frame(S.x, y, S.z, yaw0 + Math.PI); if (n === 'stop') disc(B, G, 0, t / 2, -o + .003, w / 2 * 1.04, 8, bk); else if (n === 'ped') { const kk = B.p.length / 3; for (const [a, u] of [[0, 0], [w / 2, t / 2], [0, t], [-w / 2, t / 2]]) B.v(...G(a, u, -o + .003), -sin(yaw0), 0, -cos(yaw0), 0, 0, bk); B.i.push(kk, kk + 1, kk + 2, kk, kk + 2, kk + 3); } else sheet(B, -1, bk, 1); });
+      tilted(buf('sign', S.x, S.z), S, B => sheet(B, 1, paint, 1)); // one sheet of aluminium: its back is Street.sheeting's as well
       for (const v of [.045, t - .045]) { const e = F(0, v, o), k = S.off ? S.u - t - .03 + v : 0; City.stand('bracket', e[0] + (S.off ? S.off[0] * k : 0), e[1], e[2] + (S.off ? S.off[1] * k : 0), yaw0); }
       note('face', ...F(0, 0, o), w / 2, y + t, { yaw: yaw0, n });
     }
