@@ -135,14 +135,14 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
 
   // ---------- one wall seen from outside: u runs left to right in metres, y is height, o is distance out from the wall line
   const lift = o => o > .001 && o < .3 ? .016 + o * .947 : o;
-  // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 6 mm away it goes 12 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
+  // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 13 mm away it goes 18 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
   let flats = new Map(), many = 0;
   // the earliest surface of one plane that this one covers: r holds five numbers each, bins which of them lie in every two metres along the wall
-  const BIN = 2, clash = (r, i, d, a0, a1, y0, y1) => { const e = d - r[i]; return e < .006 && e > -.006 && (a1 < r[i + 2] ? a1 : r[i + 2]) - (a0 > r[i + 1] ? a0 : r[i + 1]) > .012 && (y1 < r[i + 4] ? y1 : r[i + 4]) - (y0 > r[i + 3] ? y0 : r[i + 3]) > .012; };
+  const BIN = 2, clash = (r, i, d, a0, a1, y0, y1) => { const e = d - r[i]; return e < .013 && e > -.013 && (a1 < r[i + 2] ? a1 : r[i + 2]) - (a0 > r[i + 1] ? a0 : r[i + 1]) > .012 && (y1 < r[i + 4] ? y1 : r[i + 4]) - (y0 > r[i + 3] ? y0 : r[i + 3]) > .012; };
   const under = ({ r, bins }, d, a0, a1, y0, y1) => { let best = -1; const b0 = Math.floor(a0 / BIN), b1 = Math.floor(a1 / BIN); if (b1 - b0 > 5) { for (let i = 0; i < r.length; i += 5) if (clash(r, i, d, a0, a1, y0, y1)) return i; return -1; } for (let b = b0; b <= b1; b++) { const l = bins.get(b); if (l) for (let k = 0; k < l.length; k++) { const i = l[k]; if (best >= 0 && i >= best) break; if (clash(r, i, d, a0, a1, y0, y1)) { best = i; break; } } } return best; };
   const settle = (o, nx, nz, base, a0, w, y0, y1) => {
     const g = Math.round((nz > 0 ? nx : 2.5 - nx) * 300), a1 = a0 + w; let d = base + o; if (many > 24000) { flats = new Map(); many = 0; }
-    for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .012 : -.012); hit = 1; break; } } if (!hit) break; }
+    for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .018 : -.018); hit = 1; break; } } if (!hit) break; }
     const k = Math.floor(d * 50) * 4096 + g; let L = flats.get(k); if (!L) flats.set(k, L = { r: [], bins: new Map() }); const at = L.r.length; L.r.push(d, a0, a1, y0, y1); for (let b = Math.floor(a0 / BIN), e = Math.floor(a1 / BIN); b <= e; b++) { const l = L.bins.get(b); l ? l.push(at) : L.bins.set(b, [at]); } many++; return d - base;
   };
   // dirt gathers under whatever sheds rain: the alpha of a wall's colour says how far down it is from the parapet, or from the window sill right above (255 = 25 m or more). light.js draws the runs
@@ -172,7 +172,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       if (mat === 'hero' && uv && uv[1] > .593) return this.glass(u0, u1, y0, y1, o, hangs(uv, c)); // or they take one of the panes of the picture in heroes.js
       if (this.pane && mat === 'plain' && this.bar(u0, u1, y0, y1, o, c)) c = worn(c, y1 - y0 > u1 - u0, u0 + u1 + y0);
       // a plain piece as large as a wall is a wall: plaster, with all that belongs to it
-      if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 5) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
+      if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 14) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
       if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
     // One pane. Panes side by side in one plane, with no more than a post between them, are one window: the same room lies behind them
     // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow

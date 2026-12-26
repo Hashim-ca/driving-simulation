@@ -201,14 +201,14 @@ const Light = {}; window.Light = Light;
             #endif
             m *= 1.0 - near * (1.0 - face) * (f.y > 0.70 ? 0.08 : 0.30); // under every brick a line of shade
             float e = 0.011;
-            tilt += near * (vec2(jx < e ? (f.x < 0.5 ? -1.0 : 1.0) * (1.0 - max(jx, 0.0) / e) : 0.0, jy < e ? (f.y < 0.37 ? 1.0 : -1.0) * (1.0 - max(jy, 0.0) / e) : 0.0) * 0.55 * (LT_KIND == 1 ? 1.0 : 0.28) * smoothstep(-0.004, 0.0, min(jx, jy)) + (vec2(k, k2) - 0.5) * (LT_KIND == 1 ? 0.13 : 0.06));
+            tilt += near * (vec2(jx < e ? (f.x < 0.5 ? -1.0 : 1.0) * (1.0 - max(jx, 0.0) / e) : 0.0, jy < e ? (f.y < 0.37 ? 1.0 : -1.0) * (1.0 - max(jy, 0.0) / e) : 0.0) * 0.55 * (LT_KIND == 1 ? 1.0 : 0.28) * smoothstep(-0.004, 0.0, min(jx, jy)) + (vec2(k, k2) - 0.5) * (LT_KIND == 1 ? 0.09 : 0.05));
           }
           LT_LEAN(tilt)
         }`,
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
-          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.34 * black);
-          float trowel = black * step(1.4 * wall.r, wall.b); vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
+          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.04, 0.18, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.16 * black);
+          float trowel = black * step(1.4 * wall.r, wall.b); vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.05);
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
             tilt += (e.rg - 0.5) * lump * (1.0 - smoothstep(0.03, 0.06, px)) + (vec2(g.b, g.a) - 0.5) * 0.30 * near;
@@ -225,13 +225,13 @@ const Light = {}; window.Light = Light;
     // concrete poured against boards: each board a little prouder, darker, rougher than the next, its grain along it. The boards are those of the picture, 15 cm
     conc: `if (side > 0.5) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), mid = 1.0 - smoothstep(0.012, 0.045, px);
-          vec2 tilt = (a.gb - 0.5) * vec2(0.09, 0.08);
+          vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.04);
           if (px < 0.06) {
             float b = (1.0 - vUv0.y) * 96.0, id = floor(b), f = b - id, k = ltHash(vec2(id, floor(u / 3.7 + ltHash(vec2(id, 2.0)) * 5.0) + age * 31.0));
             vec4 e = textureLod(gd_noise, q * vec2(0.45, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, vec2(q.x * 0.55 + k * 7.0, q.y * 4.1), max(0.0, log2(px * 500.0)));
             m *= 1.0 + (k - 0.5) * 0.055 * mid + ((g.r - 0.5) * 0.10 + (g.a - 0.5) * 0.14) * near + (e.b - 0.5) * 0.18 * mid;
             m *= 1.0 - 0.45 * near * smoothstep(0.80, 0.86, g.b) * step(0.5, a.b); // pores where the air could not get out
-            tilt += (e.rg - 0.5) * 0.34 * mid + vec2(g.a - 0.5, g.b - 0.5) * 0.18 * near;
+            tilt += (e.rg - 0.5) * 0.14 * mid + vec2(g.a - 0.5, g.b - 0.5) * 0.18 * near;
             tilt.y += mid * ((k - 0.5) * 0.10 + (f < 0.5 ? 1.0 : -1.0) * 0.14 * step(0.62, k) * (1.0 - smoothstep(0.03, 0.10, min(f, 1.0 - f))));
             LT_FLAKE
           }
@@ -271,7 +271,7 @@ const Light = {}; window.Light = Light;
         vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.16 + (a.b - 0.5) * 0.18, up = max(n.y, 0.0), top = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b)); vec2 t = (a.gb - 0.5) * 0.12 * side;
         ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= 1.0 + 0.6 * t.y; // no strip of wood or plaster is quite plane
         dAlbedo *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, top)); // the whitest paint out of doors sends back three quarters of the light
-        dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.30 * up * a.g); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
+        dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.09 * up); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
         ${glazed ? `{ float px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec4 at = vec4(abs(dFdx(vVertexColor.rg)) + abs(dFdy(vVertexColor.rg)), abs(dFdx(ut)) + abs(dFdy(ut)), abs(dFdx(p.y)) + abs(dFdy(p.y)));
         if (vVertexColor.a > 0.82 && vVertexColor.a < 0.88) ltPane = 0.8; // flat black and dark green castings: street.js, MATT
           if (vVertexColor.a < 0.8 && side > 0.5) { // glass, see Face.glass in buildings.js: where in the window, how large it is, what hangs in it, how many lights
