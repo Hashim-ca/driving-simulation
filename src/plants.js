@@ -786,7 +786,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const tm = tuft.mesh(), dm = dry.mesh(), grassG = inst(tm, lawn, 14000, 1, [GR, .55, 0, 0], { cell: cellP('tuft') }), longG = inst(tm, lawn, 2200, 1, [GR, .3, 0, 0], { cell: cellP('tuftLong') }), clovG = inst(dm, lawn, 700, 1, [GR, .2, 0, 0], { cell: cellP('clover') }), litA = inst(dm, lawn, 3600, 1, [LR, .3, 0, 0], { cell: cellP('litterA') }), litB = inst(dm, lawn, 1800, 1, [LR, .3, 0, 0], { cell: cellP('litterB') });
     const all = [...near, ...midG, ...lowG, ...bushG, farG, grassG, longG, clovG, litA, litB]; for (const [L, k] of [[near, 70], [bushG, 66], [[grassG, longG, clovG, litA, litB], 64], [midG, 60], [lowG, 50], [[farG], 40]]) for (const g of L) g.mi.drawBucket = k; /* efficiency: leaves after all solid things (main.js, order), near ones first, so that what is hidden is never shaded */ layer.addMeshInstances(all.map(g => g.mi), true); layer.addShadowCasters(cast.map(g => g.mi)); for (const g of bushG) if (/hedge|shrub/.test(g.list[0].kind)) { g.mi.castShadows = true; everywhere(g.mi); layer.addShadowCasters([g.mi]); } City.app.root.addChild(root);
     const TG = new Map(); trees.forEach(t => { const k = floor(t.x / 16) + ',' + floor(t.z / 16); TG.has(k) ? TG.get(k).push(t) : TG.set(k, [t]); });
-    S = { models, trees, farG, near, midG, lowG, cast, bushG, grassG, longG, clovG, litA, litB, LG, lawnY, edgeD, tiles: new Map(), litter: new Map(), isFwy, queue: [], cam: null, t: 0, dev, all, TG, nigh: [] };
+    S = { models, trees, farG, near, midG, lowG, cast, bushG, grassG, longG, clovG, litA, litB, LG, lawnY, edgeD, tiles: new Map(), litter: new Map(), isFwy, queue: [], cam: null, t: 0, dev, all, TG, nigh: [], outs: [], round: -1 };
     Plants.trees = trees; const set = (n, v) => dev.scope.resolve(n).setValue(v); if (window.Sky && Sky.sunDir) SUN = Sky.sunDir; set('pl_sun', SUN); set('pl_cam', [0, 0, 0]); set('pl_wind', [.2, .1, 0, 0]);
     Plants.stats = { ...plan.stats, near: models.map(m => m.hi.tris), mid: models.map(m => m.lo.tris), low: models.map(m => (m.low || m.lo).tris), bush: bushG.map((g, i) => kinds[i] + ' ' + g.tris + ' x' + g.list.length), ms: [tA - t0, ...plan.ms, performance.now() - tA].map(Math.round) }; plan = null;
   };
@@ -838,12 +838,12 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const cx = c.x, cz = c.z, ang = Math.atan(tan), sn = sin(ang), cs = cos(ang), see = (x, z, r) => { const dx = x - cx, dz = z - cz, a = dx * f[0] + dz * f[1], b = abs(dx * hx[0] + dz * hx[1]); return b * cs - a * sn < r; }; // inside the wedge of view, widened by r
     if (part & 1) { for (const g of S.bushG) g.n = 0; const sx = SUN[0] / SUN[1], sz = SUN[2] / SUN[1]; // how far a shadow reaches for each metre of height
     // efficiency: nearest trees first, so that a crown hides those behind it before they are shaded
-    const N = S.nigh; N.length = 0; const tick = swapTick(), jump = !S.last || hypot(cx - S.last[0], cz - S.last[1]) > 30; S.last = [cx, cz]; S.pending = false; S.farG.n = 0;
+    const N = S.nigh; N.length = 0; const tick = swapTick(), jump = !S.last || hypot(cx - S.last[0], cz - S.last[1]) > 30; S.last = [cx, cz]; S.pending = false; S.outs.length = 0;
     for (const t of S.trees) {
       const dx = t.x - cx, dz = t.z - cz, off = dx > 138 || dx < -138 || dz > 138 || dz < -138, q = t.q = off ? 1e9 : dx * dx + dz * dz, out = q > (t.out ? FAR[0] : FAR[1]) ** 2;
       if (out !== t.out) swap(t, out, jump || off ? 0 : 1 + tick + (out ? 0 : SWAP[1])); else if (t.at && (jump || (tick - (t.at - 1) % SWAP[1] + SWAP[1]) % SWAP[1] > SWAP[0] * .6)) swap(t, out, 0);
       if (t.at) S.pending = true; if (!off) N.push(t);
-      if ((t.out || t.at) && see(t.x, t.z, S.models[t.m].r * t.sx + 5)) pushFar(t); // pictures: only of trees in view
+      if ((t.out || t.at) && see(t.x, t.z, S.models[t.m].r * t.sx + 5)) S.outs.push(t); // pictures: only of trees in view
     } N.sort(nearer);
     for (const t of N) {
       const q = t.q, r = S.models[t.m].r * t.sx + 3; let k = 0; // 1: in the wedge of view, 2: its shadow may be
@@ -853,7 +853,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     }
     S.sorted = true;
     { const bx = floor(cx / 16), bz = floor(cz / 16); for (const [i, j] of RING) { const x = (bx + i) * 16 + 8, z = (bz + j) * 16 + 8; if (!see(x, z, 14)) continue; const k = (bx + i) + ',' + (bz + j); for (const g of S.bushG) { const l = g.grid.get(k); if (l) for (const b of l) { const dx = b.x - cx, dz = b.z - cz; if (dx * dx + dz * dz < 2800 && see(b.x, b.z, 2.5)) push(g, b); } } } }
-    for (const L of [S.bushG, [S.farG]]) for (const g of L) flush(g); }
+    for (const g of S.bushG) flush(g); }
     if (!(part & 2)) return;
     const G = [S.grassG, S.longG, S.clovG, S.litA, S.litB]; for (const g of G) g.n = 0; let made = 0; S.queue.length = 0; const i0 = floor((cx - GR) / 4), i1 = floor((cx + GR) / 4), j0 = floor((cz - GR) / 4), j1 = floor((cz + GR) / 4), T = [];
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; if (!S.LG.has(k)) continue; const x = i * 4 + 2, z = j * 4 + 2, q = hypot(x - cx, z - cz); if (q < GR + 2 && see(x, z, 4)) T.push([q, k, i, j]); } T.sort((a, b) => a[0] - b[0]);
@@ -867,6 +867,11 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   Plants.pick = () => {
     if (!S) return;
     const E = City.seen, N = S.nigh; let news = S.sorted; S.sorted = false;
+    if (news || E && E.round !== S.round) { // four out of five of the far pictures stand behind houses
+      let sent = false; if (E) S.round = E.round;
+      for (const t of S.outs) { const on = !E || !E.hidden(t.x, t.z, S.models[t.m].r * t.sx + 1, t.y + t.h + 1); if (on !== t.far) { t.far = on; sent = true; } }
+      if (news || sent) { S.farG.n = 0; for (const t of S.outs) if (t.far) pushFar(t); flush(S.farG); }
+    }
     for (const t of N) {
       let k = t.may;
       if (k && E) {
@@ -878,8 +883,14 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     }
     if (!news) return;
     const lists = [S.near, S.midG, S.lowG, S.cast]; for (const L of lists) for (const g of L) g.n = 0;
+    // The kind whose nearest tree is nearest goes first: then its crown hides the others before they are shaded, not only those of its own kind
+    const next = [88, 63, 50], last = [71, 52, 41];
     for (const t of N) {
-      if (t.on & 1) push((t.q < NEAR[2] * NEAR[2] ? S.near : t.q < MID[2] * MID[2] ? S.midG : S.lowG)[t.m], t);
+      if (t.on & 1) {
+        const k = t.q < NEAR[2] * NEAR[2] ? 0 : t.q < MID[2] * MID[2] ? 1 : 2, g = lists[k][t.m];
+        if (!g.n) { if (g.mi.drawBucket !== next[k]) g.mi.drawBucket = next[k]; if (next[k] > last[k]) next[k]--; }
+        push(g, t);
+      }
       if (t.on & 2) push(S.cast[t.m], t);
     }
     for (const L of lists) for (const g of L) flush(g);
