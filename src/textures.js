@@ -357,13 +357,14 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
   };
   // small plain copies for roofs and the few things that want an ordinary picture
   const greyTex = (name, v, flags) => { const n = flags ? 512 : 256, b = field(256, 4, 6, .6), w = white(), d = new Uint8ClampedArray(n * n * 4), h = n >> 8; for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { let q = v * (1 + b[(y >> h) * 256 + (x >> h)] * .06 + w[(y & 255) * 256 + (x * 5 + (y >> 8) * 77 & 255)] * .05); if (flags) { const e = Math.min(x & 127, 127 - (x & 127), y & 127, 127 - (y & 127)); q *= (e < 1 ? .55 : e < 2 ? .85 : e < 6 ? 1.03 : 1) * (.93 + .12 * hash(x >> 7, (y >> 7) + 40)); } d[i] = q; d[i + 1] = q * .997; d[i + 2] = q * .985; d[i + 3] = 255; } return upload(d, n, n, { name }); };
-  // mown lawn seen from standing height: short blades as fine streaks, soft clumps, a little clover and dry thatch
+  // mown lawn seen from standing height: short blades that cross each other, light ones over dark ones, soft clumps, a little dry thatch
   const grassTex = () => {
     const n = 512, w = white(), big = field(256, 4, 5, .55), clump = field(256, 32, 3, .6), d = new Uint8ClampedArray(n * n * 4);
+    const at = (a, b) => w[((b & 255) << 8) + (((a & 511) + ((b & 511) >> 8) * 97) & 255)], smear = (x, y, i, j) => at(x, y) + at(x + i, y + j) + at(x + 2 * i, y + 2 * j) + at(x + 3 * i, y + 3 * j); // white noise drawn out along a direction
     for (let y = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, p += 4) {
-      const dir = clump[(y >> 1) * 256 + (x >> 1)], sl = (dir * 3 | 0), at = (a, b) => w[((b & 255) << 8) + ((a + ((b & 511) >> 8) * 97) & 255)]; // smear white noise along a direction that wanders
-      const s = (at(x, y) + at((x + sl) & 511, (y + 1) & 511) + at((x + 2 * sl) & 511, (y + 2) & 511) + at((x + 3 * sl) & 511, (y + 3) & 511)) * .5, b = big[(y >> 1) * 256 + (x >> 1)], c = clump[((y >> 1) + 90 & 255) * 256 + ((x >> 1) + 40 & 255)], dry = Math.max(0, c - .45) * 60;
-      const v = 188 + s * 38 + b * 13 + dir * 9; d[p] = v * .94 + dry; d[p + 1] = v + dry * .5; d[p + 2] = v * .82; d[p + 3] = 255;
+      const dir = clump[(y >> 1) * 256 + (x >> 1)], turn = (dir * 3 | 0), s = Math.max(smear(x, y, turn, 1), smear(x + 71, y + 38, -1 - turn, 2), smear(x + 190, y + 123, 2, -turn)) * .5 - .45;
+      const b = big[(y >> 1) * 256 + (x >> 1)], c = clump[((y >> 1) + 90 & 255) * 256 + ((x >> 1) + 40 & 255)], dry = Math.max(0, c - .45) * 40, v = 186 + s * 52 + b * 11 + dir * 7;
+      d[p] = v * .94 + dry; d[p + 1] = v + dry * .5; d[p + 2] = v * .82; d[p + 3] = 255;
     }
     return upload(d, n, n, { name: 'grass' });
   };

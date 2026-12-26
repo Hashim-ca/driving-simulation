@@ -26,13 +26,13 @@ const Look = {}; window.Look = Look;
       uniform vec4 lk_size;
       float lkRub;
     #endif
-    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim; `;
+    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); `;
   // what a spot is: the paint, a fixed colour under lacquer, or something dull. Meshes that hold several parts say so in the vertex alpha: 1 paint, .2 matte, .1 lamp, 0 the rest
   const ALBEDO = `
     uniform vec3 material_diffuse;
     void getAlbedo() {
       vec4 c = clamp(vVertexColor, 0.0, 1.0); float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
-      lkPaint = smoothstep(0.35, 0.9, c.a); lkMetal = 0.0; lkLamp = 0.0; lkMatte = 0.0;
+      lkPaint = smoothstep(0.35, 0.9, c.a); lkMetal = 0.0; lkLamp = 0.0; lkMatte = 0.0; lkDust = 0.0;
       #if LK == 0
         lkMatte = smoothstep(0.15, 0.17, c.a) * (1.0 - smoothstep(0.23, 0.35, c.a)); lkLamp = smoothstep(0.05, 0.08, c.a) * (1.0 - smoothstep(0.12, 0.15, c.a));
       #elif LK == 1
@@ -48,12 +48,28 @@ const Look = {}; window.Look = Look;
         p = wrPaint(p);
       #endif
       lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
+      #ifdef LKFLAKE
+        // Black lacquer with fine metal in it: nearly all one sees is the street in the clear coat. The flakes below, a tenth of a millimetre and never seen singly, add a dull broad sheen:
+        // 8 times the game's paint colour, nearly without a tint. With 22 times the flank was grey metal in the sun, with none the roof and lid were a black hole
+        p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.42) * 8.0;
+      #endif
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       #ifdef LKFLAKE
-        { vec3 q = vObj * 620.0, w = fwidth(q); float near = 1.0 - smoothstep(0.35, 1.1, max(w.x, max(w.y, w.z))); if (near > 0.0) { float k = fract(sin(dot(floor(q), vec3(12.9898, 78.233, 37.719))) * 43758.5453); dAlbedo *= 1.0 + near * lkPaint * (6.0 * smoothstep(0.90, 1.0, k) - 0.3); } } // flakes under the lacquer, a millimetre and a half: only from close by
+        { // road dust: a dulling a hand's breadth or two up from the sill, more behind the wheels, uneven. Nobody sees dirt, only that the lacquer is not wet there
+          vec3 q = vObj; float n = 0.5 + 0.25 * sin(q.z * 5.1 + 2.0 * sin(q.y * 9.0 + q.z * 2.3)) + 0.25 * sin(q.z * 13.7 + q.y * 21.0 + 1.7 * sin(q.z * 7.0));
+          float arch = max(1.0 - smoothstep(0.0, 0.55, abs(q.z + 0.72)), 1.0 - smoothstep(0.0, 0.60, abs(q.z - 1.80)));
+          lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.26;
+        }
       #endif
       #ifdef LKOWN
         if (lkLamp > 0.5) dAlbedo *= 1.0 - 0.88 * step(0.3, c.r) * step(c.g, 0.4 * c.r); // a red lamp that is off is dark glass: with the low sun on it, it looked lit
+      #endif
+      #ifdef LKFLAKE
+        dAlbedo = mix(dAlbedo, vec3(0.17, 0.158, 0.14), lkDust);
+      #endif
+      #if LK == 1
+        dAlbedo *= 1.0 - 0.85 * LKIN * step(0.66, abs(vObj.x)) * step(vObj.y, 0.62) * step(0.2, c.r) * step(c.b, 0.3 * c.r); // the brake's clamp: deep in the wheel, and brown with dust from the pads
+        dAlbedo *= 1.0 - 0.40 * step(1.95, vObj.z) * step(abs(vObj.x), 0.17) * step(abs(vObj.y - 0.45), 0.10) * step(0.4, lo); // the plate is old sheet metal, not paper: it was the brightest thing in the shade
       #endif
       dAlbedo *= mix(1.0 - 0.94 * step(0.05, c.r) * step(c.g, 0.4 * c.r), 1.0, LKLINE); // the part of the tail's line that is not lit yet is dark glass
       dAlbedo = mix(dAlbedo, max(dAlbedo, vec3(0.012, 0.0122, 0.0128)), lkMatte); // rubber and plastic are never black
@@ -61,7 +77,7 @@ const Look = {}; window.Look = Look;
         #if LK == 2
           dAlbedo = mix(dAlbedo, vec3(0.25, 0.225, 0.19), smoothstep(0.0, 0.5, wrGlass));
         #else
-          wrWords(); wrPlate(); wrAge();
+          wrWords(); wrPlate(); wrAge(); wrPane();
         #endif
       #endif
       #ifdef LKCRACK
@@ -109,10 +125,15 @@ const Look = {}; window.Look = Look;
       float fine = min(1.0, 0.004 / px), m = a * 27.0, k = fract(sin(floor(m) * 12.9898) * 43758.5453), arc = smoothstep(0.35, 0.45, abs(sin(a)));
       float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * (1.0 - smoothstep(1.0 - 7.0 * px, 1.0, fract(m))) * smoothstep(0.856, 0.860, q) * (1.0 - smoothstep(0.894, 0.898, q)) * arc;
       float ribs = sin(a * 240.0) * smoothstep(0.915, 0.920, q) * (1.0 - smoothstep(0.945, 0.950, q)) * (1.0 - smoothstep(0.003, 0.010, px));
-      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.30, 1.24, 1.14), smoothstep(0.90, 0.97, q));
+      vec3 wall = vec3(0.0205, 0.0202, 0.0198) * (1.0 + (1.0 - b) * (0.34 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.16, 1.12, 1.05), smoothstep(0.90, 0.97, q));
       dAlbedo = mix(dAlbedo, mix(wall, tread, smoothstep(0.955, 0.970, q)) * ao, lkRub);
       float turn = b * 0.88 * step(q, 0.768); dAlbedo = mix(dAlbedo, material_diffuse * mix(0.70, 0.46, q) + 0.004, turn); lkPaint = mix(lkPaint, 0.55, turn); lkMetal = mix(lkMetal, 0.55, turn); lkMatte = mix(lkMatte, 0.30, turn); lkRim *= 1.0 - turn;
       dAlbedo *= mix(1.0, mix(0.42, 1.0, smoothstep(0.18, 0.66, q)), lkPaint * (1.0 - lkRub)); // deep in the bowl less light gets to the lacquer
+      { // the brake disc, turned on a lathe: rings too fine to count, so the light lies on it as two opposite fans, up to the sky and down to the road; a dull band inside where no pad runs
+        vec2 e = vObj.yz - vec2(lk_size.x, 0.0); float f = abs(e.x) / max(length(e), 1e-3), disc = lkMatte * (1.0 - lkRub) * step(q, 0.66) * step(0.2, q), swept = smoothstep(0.335, 0.350, q);
+        float ring = 1.0 + 0.16 * sin(r * 2600.0) * (1.0 - smoothstep(0.0006, 0.0020, px)) + 0.10 * sin(r * 310.0 + 2.0 * sin(r * 97.0));
+        dAlbedo *= mix(1.0, mix(0.45, (0.42 + 0.80 * f * f * f * f * f * f) * ring, swept), disc);
+      }
     }`;
   const NORMAL = `
     void getNormal() {
@@ -138,7 +159,7 @@ const Look = {}; window.Look = Look;
       #if LK == 2
         float g = 0.93;
       #else
-        float g = mix(0.60, mix(0.45, 0.64, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp);
+        float g = mix(0.60, mix(0.45, LKBASE, lkMetal), lkPaint); g = mix(g, mix(0.30, 0.72, lkRim), lkMatte); g = mix(g, 0.86, lkLamp);
         #ifdef LKWEAR
           g = mix(min(g, 0.30), g, wrCoat);
         #endif
@@ -152,6 +173,12 @@ const Look = {}; window.Look = Look;
       dGlossiness = lkSoft(g);
     }`;
   const METAL = `void getMetalness() { dMetalness = max(lkMetal * 0.55, lkRim * 0.92);
+      #ifdef LKFLAKE
+        dMetalness = lkMetal * 0.95 * (1.0 - lkDust);
+        #ifdef LKHURT
+          dMetalness *= 1.0 - 0.95 * max(huOff, huStick);
+        #endif
+      #endif
       #ifdef LKWEAR
         dMetalness = max(lkMetal * 0.55 * wrCoat, lkRim * 0.92);
       #endif
@@ -163,6 +190,9 @@ const Look = {}; window.Look = Look;
       #endif
     }`;
   const COAT = `void getClearCoat() { ccSpecularity = 1.0 - lkMatte;
+      #ifdef LKFLAKE
+        ccSpecularity *= 1.0 - 0.8 * lkDust;
+      #endif
       #ifdef LKWEAR
         ccSpecularity *= wrCoat;
       #endif
@@ -181,19 +211,36 @@ const Look = {}; window.Look = Look;
         #else
           ccGlossiness = lkSoft(0.92);
         #endif
+        #ifdef LKWEAR
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) ccGlossiness = min(ccGlossiness, 0.80); // a pane is bent a little everywhere: the sun in it is a soft patch, not a flash
+        #endif
       #endif
     }`;
-  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
+  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)));
+      #ifdef LKFLAKE
+        { vec3 k = fwidth(vObj); float fine = 1.0 - smoothstep(0.0010, 0.0030, max(k.x, max(k.y, k.z))); // sprayed lacquer has a skin like an orange, waves of a centimetre: they show from a few steps away
+          if (fine > 0.0) { q = vObj * 560.0; q += 1.4 * sin(q.yzx * 0.37); ccNormalW += 0.0034 * fine * vec3(sin(q.y) + sin(q.z * 0.83), sin(q.z) + sin(q.x * 0.79), sin(q.x) + sin(q.y * 0.87)); } }
+      #endif
+      ccNormalW = normalize(ccNormalW); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
   // light sources burn, reflectors and housings do not
   const EMIT = `
     uniform vec3 material_emissive; uniform float material_emissiveIntensity;
     void getEmission() {
       dEmission = vec3(0.0);
+      #if defined(LKWEAR) && LK != 2
+        dEmission = wrSeen;
+      #endif
       #if LK == 0 || LK == 3
         vec3 c = clamp(vVertexColor.rgb, 0.0, 1.0); float lo = min(c.g, c.b), white = step(0.93, min(c.r, lo)), red = step(0.6, c.r) * step(c.g, 0.4), dim = step(0.3, c.r) * step(c.r, 0.6) * step(c.g, 0.1);
         float f = saturate(dot(dNormalW, dViewDirW)); f = 0.45 + 1.1 * f * f; // brightest seen straight on
         vec2 q = vObj.xy * 130.0, w = fwidth(q); q = cos(q * 6.2832); f *= 1.0 + 0.28 * q.x * q.y * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y))); // a row of diodes under the lens
-        dEmission = lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + mix(vec3(1.0, 0.012, 0.010), vec3(1.0, 0.020, 0.010), smoothstep(6.0, 16.0, LKREAR)) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
+        #ifdef LKOWN
+          if (vObj.z > 1.0) { // the tail: cells of three centimetres behind the glass with darker webs between, weaker where the line runs out round the haunches
+            float u = vObj.x * 31.0, wide = fwidth(u), cell = smoothstep(0.02, 0.24, 0.5 - abs(fract(u) - 0.5));
+            f *= mix(mix(0.30, 1.12, cell), 0.90, smoothstep(0.25, 0.8, wide)) * (1.0 - 0.62 * smoothstep(0.60, 0.92, abs(vObj.x)));
+          }
+        #endif
+        dEmission += lkLamp * f * (vec3(1.0, 0.98, 0.94) * white * LKFRONT + mix(vec3(1.0, 0.012, 0.010), vec3(1.0, 0.020, 0.010), smoothstep(6.0, 16.0, LKREAR)) * red * (0.4 + 0.6 * step(c.g, 0.12)) * LKREAR * LKLINE + c * dim * 0.25 * LKREAR);
       #endif
     }`;
   const FRESNEL = `
@@ -202,7 +249,11 @@ const Look = {}; window.Look = Look;
       #if LK == 2
         float once = 0.043 + 0.957 * f; return vec3(2.0 * once / (1.0 + once)); // a pane mirrors twice, at its outer and its inner face
       #endif
-      return specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f; }
+      vec3 all_ = specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f;
+      #if LK < 2 && defined(LKOWN)
+        all_ *= 1.0 - 0.65 * lkMatte * (1.0 - lkRim); // rubber and grained plastic are full of pores: with the sun behind the eye they mirrored as much as they are light, and looked brown
+      #endif
+      return all_; }
     float getFresnelCC(float cosTheta) { return 0.052 + 0.948 * pow5(1.0 - saturate(cosTheta)); }`;
   // The cube was taken from one spot, a car is metres long: walk along the mirrored ray to the road or to where the house fronts stand, and look there from
   // the cube's own middle. What is seen there says how far away it really is (alpha, NEAR / depth, exact on flat walls), and the second look goes to that point. So a picture that is a
@@ -216,6 +267,8 @@ const Look = {}; window.Look = Look;
     float lkGuess(vec3 r) { return min(min(lkRoad(r), 13.0 / max(length(r.xz), 0.05)), 40.0); }
     float lkFar(vec3 w, float t, float a) { vec3 m = abs(w); return t * ${NEAR.toFixed(1)} / (max(a, 0.002) * max(m.x, max(m.y, m.z))); }
     float lkLod(vec3 r, float gloss) { vec3 dx = dFdx(r), dy = dFdy(r); return clamp(max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7), 1.0, LKSIZE - 1.0); } // never the first copy: it is drawn without smooth edges, and a flat door enlarges its steps. The second one is the mean of four
+    // What stands opposite is in truth broken up by windows, sky and shade: less of one colour and less of one brightness than the simple city, so a pane does not turn red or white all over
+    vec3 lkPane(vec3 c) { float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.55) / (1.0 + 0.55 * l); }
     vec3 lkShown(vec3 c, vec3 r) {
       float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, lkRoad(r))) : 1.0; // the car shades the road beside it
       return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45) * (1.0 - lk_dim));
@@ -224,7 +277,11 @@ const Look = {}; window.Look = Look;
       vec3 lkUnder;
       vec3 calcReflection(vec3 r, float gloss) { // the lacquer, asked for first
         vec3 o = lkFrom(), q = dReflDirW, w; float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
-        return lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, lkLod(r, gloss)).rgb, r);
+        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, lkLod(r, gloss)).rgb, r);
+        #ifdef LKWEAR
+          if (vVertexColor.a > 0.0137 && vVertexColor.a < 0.0275) sharp = lkPane(sharp);
+        #endif
+        return sharp;
       }
       void addReflection(vec3 r, float gloss) { dReflection += vec4(lkUnder, material_reflectivity); }
     #else
@@ -233,7 +290,11 @@ const Look = {}; window.Look = Look;
         #if LK == 2
           vec3 w = r * t + o; t = min(lkRoad(r), lkFar(w, t, textureLod(mir_map, w, max(lod, 2.5)).a));
         #endif
-        return lkShown(textureLod(mir_map, r * t + o, lod).rgb, r);
+        vec3 seen = lkShown(textureLod(mir_map, r * t + o, lod).rgb, r);
+        #if LK == 2 && defined(LKWEAR)
+          seen = lkPane(seen) / max(dAlpha, 0.08); // what a pane mirrors lies over what one sees through it, however clear it is
+        #endif
+        return seen;
       }
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }
     #endif`;
@@ -297,7 +358,7 @@ const Look = {}; window.Look = Look;
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
     if (o.crack) { m.setParameter('hu_much', 0); Look.crackPicture(null); }
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n' : '') + (o.hurt ? '#define LKHURT\n' : '') + (o.crack ? '#define LKCRACK\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : o.hurt ? '#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n#define LKBASE 0.60\n' : '#define LKBASE 0.64\n') + (o.hurt ? '#define LKHURT\n' : '') + (o.crack ? '#define LKCRACK\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : o.hurt ? '#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);
@@ -307,7 +368,7 @@ const Look = {}; window.Look = Look;
     if (o.wheel) { const t = src.get('transformCoreVS'), k = t.lastIndexOf('return localPos;'); c.set('transformCoreVS', t.slice(0, k) + PRESS + t.slice(k + 16)); }
     for (const [k, v] of [['diffusePS', o.inst ? (LK === 2 ? Wear.FS.replace(Wear.LOOK, '') : Wear.FS) + ALBEDO : o.wheel ? ALBEDO.replace('void getAlbedo', WHEEL + '\n    void getAlbedo') : ALBEDO], ['normalMapPS', NORMAL], ['glossPS', GLOSS], ['metalnessPS', METAL], ['emissivePS', EMIT], ['fresnelSchlickPS', FRESNEL], ['reflectionEnvPS', REFLECT], ['ambientPS', shade(src.get('ambientPS'))]]) c.set(k, v);
     if (kind === 'gloss') { m.clearCoat = 1; m.clearCoatGloss = .92; c.set('clearCoatPS', COAT); c.set('clearCoatGlossPS', COATG); c.set('clearCoatNormalPS', COATN); }
-    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
+    if (kind === 'glass') { m.opacity = o.opacity || .8; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.opacityFadesSpecular = false; c.set('opacityPS', (o.inst ? Wear.GLASS : '') + '\nuniform float material_opacity;\n void getOpacity() { dAlpha = material_opacity * mix(1.0, 0.12, step(0.9, vVertexColor.a));' + (o.inst ? ' { vec3 n = normalize(vNormalW); dAlpha = 1.0 - (vVertexColor.a > 0.9 ? 0.9 : wrLets(n)) * (1.0 - wrMirrors(n, normalize(view_position - vPositionW))); } wrGlass = wrFilm(); dAlpha = mix(dAlpha, 0.96, wrGlass);' : '') + (o.crack ? ' huCrack = huGlass(); dAlpha = mix(dAlpha, 0.94, max(huCrack.x * 0.85, huCrack.y)); ' : '') + ' }'); /* alpha 1: a clear cover over a lamp */ }
     m.setParameter('lk_dim', 0); /* efficiency round: a material without a value of its own took over whatever the one drawn before it had */ if (o.inst) { Wear.fit(m, dev); Fade.inst(m); } else m.setDefine('LT_FREE', ''); m.update(); return m;
   };
   // several parts in one mesh, each marked with what it is made of (see ALBEDO)
@@ -323,30 +384,41 @@ const Look = {}; window.Look = Look;
   const FS = () => `
     ${Sky.glsl.HAZEFN} ${Sky.glsl.SKYCOL} ${Sky.glsl.MAP}
     varying vec3 vP; varying vec4 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
+    uniform float mir_rear; // 1 for the picture in the car's own mirrors, which is looked at straight; 0 for what bends over its paint
+    float mirHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+    float mirNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
+      return mix(mix(mix(mirHash(i), mirHash(i + e.yxx), f.x), mix(mirHash(i + e.xyx), mirHash(i + e.yyx), f.x), f.y), mix(mix(mirHash(i + e.xxy), mirHash(i + e.yxy), f.x), mix(mirHash(i + e.xyy), mirHash(i + e.yyy), f.x), f.y), f.z); }
     void main(void) {
-      vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN.xyz), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
+      vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN.xyz), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.3), cl;
       if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
         vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skySunAt(city, vP.y), h = vP.y - city.a;
-        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); }
+        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); if (mir_rear > 0.5) al *= 0.82 + 0.36 * mirNoise(vec3(vP.xz * vec2(0.35, 0.9), 3.0)); }
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
-          float shop = 1.0 - smoothstep(3.9, 4.1, h); vec2 g = vec2(dot(vP.xz, vec2(-n.z, n.x)) / mix(3.1, 4.6, shop), h / 3.9), w = fwidth(g) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
+          float shop = 1.0 - smoothstep(3.9, 4.1, h); float along = dot(vP.xz, vec2(-n.z, n.x)); vec2 g = vec2(along / mix(3.1, 4.6, shop), h / 3.9), w = vec2(fwidth(along) / 3.8, fwidth(h) / 3.9) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
-          al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */ refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+          al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
+          if (mir_rear > 0.5) { vec2 id = floor(g); float q = mirHash(vec3(id, floor(vP.x * 0.02 + vP.z * 0.03))); al = mix(al, mix(vec3(0.012, 0.015, 0.018), vec3(0.30, 0.29, 0.26), step(0.80, q) * 0.7), glass * 0.85); al *= 1.0 - 0.45 * k.x * smoothstep(0.03, 0.0, abs(fract(g.y) - 1.0 + b.y)) * step(4.4, h); al *= 0.90 + 0.20 * mirNoise(vP * vec3(0.5, 0.12, 0.5)); }
+           refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+        }
+        else if (kind < 3.5 && mir_rear > 0.5) { // a crown: clumps of leaves with sky between them at its edge, light above and nearly black within
+          float palm = step(0.17, vC.a * 6.375 - 3.0), near_ = 1.0 - smoothstep(45.0, 130.0, l), big = mirNoise(vP * mix(vec3(1.3), vec3(3.0, 0.7, 3.0), palm)), fine = mix(0.5, 0.6 * mirNoise(vP * mix(vec3(5.3), vec3(8.0, 1.2, 8.0), palm)) + 0.4 * mirNoise(vP * 11.0), near_), edge = abs(dot(d, n)); // a palm's fronds hang down in strips
+          if (edge * 1.25 + (big - 0.5) * 1.9 + (fine - 0.5) * 1.7 < 0.50 + 0.12 * palm) discard;
+          al *= 0.25 + 2.1 * smoothstep(0.30, 0.78, 0.45 * big + 0.55 * fine); n = normalize(n + (vec3(big, fine, 1.0 - big) - 0.5) * 0.9); lit = max(lit, 0.35 * step(city.r, vP.y));
         }
         else if (kind < 3.5) { al *= 0.65 + 0.7 * fract(sin(dot(floor(vP * 1.6), vec3(12.99, 78.23, 37.72))) * 43758.5); lit = max(lit, 0.35 * step(city.r, vP.y)); }
         float sun = kind > 2.5 && kind < 3.5 ? 0.35 + 0.45 * max(0.0, dot(n, sky_sun.xyz)) : max(0.0, dot(n, sky_sun.xyz));
         vec2 e = ltAt(vP, n, h - 0.15); float open = min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); // skyOpen() of light.js, without reading the city map once more
         c = al * (sky_sunRGB * sun * lit + sky_amb * open * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
-      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.66); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
+      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.66, 0.85, mir_rear)); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
     }`;
 
   Look.init = (a, small) => {
     app = a; dev = app.graphicsDevice; Look.size = 256; const N = Look.size;
     cubes = [0, 1].map(() => { const cube = new pc.Texture(dev, { name: 'street mirror', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); cube.keep = true; return cube; });
-    Look.rear = new pc.Texture(dev, { name: 'inside mirror', width: 512, height: 192, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); Look.rear.keep = true; dev.scope.resolve('cb_back').setValue(Look.rear);
-    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); dev.scope.resolve('hu_much').setValue(0); set.mir_now.setValue(now3); set.mir_off.setValue(off);
+    Look.rear = new pc.Texture(dev, { name: 'inside mirror', width: 768, height: 256, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); Look.rear.keep = true; dev.scope.resolve('cb_back').setValue(Look.rear);
+    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r', 'mir_rear'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); dev.scope.resolve('hu_much').setValue(0); set.mir_now.setValue(now3); set.mir_off.setValue(off); set.mir_rear.setValue(0);
   };
 
   Look.build = function* (cars, colour) {
@@ -362,7 +434,13 @@ const Look = {}; window.Look = Look;
     for (const q of Buildings.list || []) { if (q.drop || q.gone || !q.b[8] || /^(open|park|fuel)$/.test(q.special || '')) continue; const y0 = q.b[2] / 100 - 1, y1 = q.b[3] / 100, col = lin(q.b[7] || 0x9a9488).map(w => Math.max(.05, Math.min(.6, w))); for (const e of q.b[8]) { const x0 = e[0] / 100, z0 = e[1] / 100, x1 = e[2] / 100, z1 = e[3] / 100, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1.2) continue; const nx = (z1 - z0) / L, nz = -(x1 - x0) / L; // the same side as class Face in buildings.js
         const cell = at((x0 + x1) / 2, (z0 + z1) / 2); high = y1 - y0 > 24 ? 127 : 0; const k = v(x0, y0, z0, nx, 0, nz, col, WALL); v(x1, y0, z1, nx, 0, nz, col, WALL); v(x1, y1, z1, nx, 0, nz, col, WALL); v(x0, y1, z0, nx, 0, nz, col, WALL); if (high) tall.push(into = { i: [], high }); high = 0; tri(k, k + 1, k + 2, k, k + 2, k + 3); into = cell; } } yield;
     // crowns
-    for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : t.warm > .35 ? [.20, .11, .04] : [.055, .075, .028], k = v(t.x, y + h, t.z, 0, 1, 0, col, CROWN); v(t.x, y - h, t.z, 0, -1, 0, col, CROWN); for (let i = 0; i < 6; i++) { const a = i * 1.0472 + t.yaw, c = Math.cos(a), s = Math.sin(a), w = r * (.86 + .28 * ((i * 7 + t.r * 13) % 1)); v(t.x + c * w, y + h * .12 * (i % 2 ? 1 : -1), t.z + s * w, c * .9, .35, s * .9, col, CROWN); } for (let i = 0; i < 6; i++) tri(k, k + 2 + i, k + 2 + (i + 1) % 6, k + 1, k + 2 + i, k + 2 + (i + 1) % 6); if (!palm && t.h > 4) { const w = .16, b = v(t.x - w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x + w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, t.y, t.z - w, 1, 0, 0, [.10, .085, .07], SHELL); v(t.x, t.y, t.z + w, 1, 0, 0, [.10, .085, .07], SHELL); tri(b, b + 1, b + 2, b + 3, b + 4, b + 2); } } yield;
+    for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : t.warm > .35 ? [.20, .11, .04] : [.055, .075, .028], KIND = palm ? CROWN + .25 : CROWN, k = v(t.x, y + h * 1.05, t.z, 0, 1, 0, col, KIND); v(t.x, palm ? y - .9 : y - h * .90, t.z, 0, -1, 0, col, KIND);
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { // two rings make it round enough; a palm's lower one hangs far down round the trunk
+        const a = (i + j * .5) * 1.0472 + t.yaw, c = Math.cos(a), s = Math.sin(a), w = r * (j ? .92 : 1) * (.86 + .28 * ((i * 7 + j * 5 + t.r * 13) % 1));
+        v(t.x + c * w, y + (palm ? (j ? -1.5 : .25) : h * (j ? -.42 : .42)) + h * .10 * (i % 2 ? 1 : -1), t.z + s * w, c * .85, j ? -.35 : .5, s * .85, col, KIND);
+      }
+      for (let i = 0; i < 6; i++) { const u = k + 2 + i, u1 = k + 2 + (i + 1) % 6, l = u + 6, l1 = u1 + 6; tri(k, u, u1, u, l, l1, u, l1, u1, k + 1, l, l1); }
+      if (t.h > 4) { const w = palm ? .24 : .16, b = v(t.x - w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x + w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, t.y, t.z - w, 1, 0, 0, [.10, .085, .07], SHELL); v(t.x, t.y, t.z + w, 1, 0, 0, [.10, .085, .07], SHELL); tri(b, b + 1, b + 2, b + 3, b + 4, b + 2); } } yield;
     for (const s of cars) { at(s.x, s.z); const k = V.length / 3; shell(s.x, s.y, s.z, s, colour(s), 1, v); for (const i of SHELLI) into.i.push(k + i); s.lk = { k, into }; } yield;
     const n = V.length / 3, D = new ArrayBuffer(n * 20), f = new Float32Array(D), b = new Int8Array(D), u = new Uint8Array(D); { const P = V.a, Q = N.a, K = C.a; for (let i = 0; i < n; i++) { for (let q = 0; q < 3; q++) f[i * 5 + q] = P[i * 3 + q]; for (let q = 0; q < 4; q++) { b[i * 20 + 12 + q] = Q[i * 4 + q]; u[i * 20 + 16 + q] = K[i * 4 + q]; } } V.free(); N.free(); C.free(); } yield; // a box round every cell, to pick what a side can see
     const list = [...cells.values(), ...tall].map(c => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of c.i) for (let q = 0; q < 3; q++) { const w = f[i * 5 + q]; if (w < lo[q]) lo[q] = w; if (w > hi[q]) hi[q] = w; } return { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2, r: c.high ? REACH2 : REACH, d: 0, i: Uint32Array.from(c.i) }; }); for (const s of cars) if (s.lk && s.lk.into) { const o = s.lk.into; if (!o.at) { o.at = list.find((q, i) => i < cells.size && q.i.length === o.i.length && q.i[q.i.length - 1] === o.i[o.i.length - 1]); } s.lk.at = o.at; s.lk.into = null; } yield;
@@ -462,9 +540,9 @@ const Look = {}; window.Look = Look;
     rear = { pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
     pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
     pass.execute = () => {
-      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
+      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); set.mir_rear.setValue(1); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
       if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, cars.dib); }
-      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib);
+      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib); set.mir_rear.setValue(0);
     };
   }
   Look.behind = m => {
@@ -494,9 +572,22 @@ const Look = {}; window.Look = Look;
 
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
-    span = dt;     let L = 0; for (let i = 0; i < 5; i++) { const x = eye.x + f.x * AHEAD[i], z = eye.z + f.z * AHEAD[i]; L += (Sky.sunny(x, z) * .70 + Light.open(x, z) * .30) * .2; } // light on the street from the car to 15 m ahead of it, sun and sky together: 1 in the open sun
-    const S_ = Sky.sunDir, into = Math.max(0, (f.x * S_[0] + f.z * S_[2]) / ((Math.hypot(f.x, f.z) || 1) * Math.hypot(S_[0], S_[2]))) ** 6; // 1 = straight towards the low sun
-    const q = Math.log2(Math.min(3.1, Math.max(1, 1 / Math.sqrt(Math.max(.05, L))))) - .4 * into * Sky.sunny(eye.x, eye.z); // the glare before the lens closes it by up to four tenths of a stop if (cut) now = mean = q; mean += (q - mean) * (1 - Math.exp(-dt / 2)); // in stops, 1.6 at most, from the light of the last two seconds
-    const e = mean - now; if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false; now += e * (1 - Math.exp(-dt / (turning ? 1 : 12))); app.scene.exposure = Math.pow(2, now); // as a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
+    span = dt;
+    // light on the street from the car to 15 m ahead of it, sun and sky together: 1 in the open sun
+    let L = 0;
+    for (const a of AHEAD) { const x = eye.x + f.x * a, z = eye.z + f.z * a; L += (Sky.sunny(x, z) * .70 + Light.open(x, z) * .30) / AHEAD.length; }
+    const D = Sky.sunDir, flat = (Math.hypot(f.x, f.z) || 1) * Math.hypot(D[0], D[2]), into = Math.max(0, (f.x * D[0] + f.z * D[2]) / flat) ** 6; // 1: straight towards the low sun
+    // in stops: up to 1.6 open in the shade; the glare before the lens closes it by up to four tenths of a stop
+    const q = Math.log2(Math.min(3.1, Math.max(1, 1 / Math.sqrt(Math.max(.05, L))))) - .4 * into * Sky.sunny(eye.x, eye.z);
+    if (cut) now = mean = q;
+    mean += (q - mean) * (1 - Math.exp(-dt / 2)); // the light of the last two seconds
+    // As a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
+    const e = mean - now;
+    if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false;
+    now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
+    // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
+    const open = now > 0 ? now * .2 : now;
+    app.scene.exposure = Math.pow(2, open);
+    Light.lift(Look.lift = Math.pow(2, now - open));
   };
 }

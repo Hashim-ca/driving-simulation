@@ -19,7 +19,7 @@ PANEL = dict(bonnet=1, boot=2, front=4, rear=5, wingL=6, wingR=7, doorFL=8, door
 PART = dict(hub=44, boot=45, bag=46, rack=47, load=48, ticket=49, front=50, stickers=52, cover=53, leaves=54, camper=55, jack=56, notice=57, crumbs=58)
 G, M = 'gloss', 'matte'
 LENS, DULL, AMBER, REDL, REDD, CLEAR = lin('#c3cacd'), lin('#8b9195'), lin('#c9720f'), lin('#8e1512'), lin('#5c0c0d'), lin('#cfd2cf')
-CHROME, PLASTIC, GREY, STEEL, HUBCAP, PANE = lin('#b4b8bb'), lin('#26282a'), lin('#55585a'), lin('#4c4f52'), lin('#a4a8ab'), lin('#20272b')
+CHROME, PLASTIC, GREY, STEEL, HUBCAP, PANE = lin('#b4b8bb'), lin('#26282a'), lin('#55585a'), lin('#4c4f52'), lin('#a4a8ab'), lin('#20272b', 5 / 255)
 RES = dict(nr=2, tol=.0032, mx=.42, nb=.36, nA=22, sg=.38, dh=.24, nT=9, rl=(0, .42), nc=9, bs=.05, bp=.03, ang=24.)
 
 # The profile of each body: knots as in cars.py, (name, centre line (f, h), edge line (f, h), cut, rho, crown, bulge)

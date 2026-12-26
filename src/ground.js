@@ -506,6 +506,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
           const a = P[i], b = P[i + 1], l = span(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const n = Math.max(1, Math.round(l / (t === 'bollards' ? 1.5 : t === 'guardrail' ? 1.9 : 2.4))), at = u => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; if (t !== 'bollards') kit.addSeg(a[0], a[1], b[0], b[1], t === 'wall' || t === 'hedge' ? 0 : 4);
           if (t === 'wall') { if (/seat wall/i.test(q.note) && a[0] > 640) q.c = '#96928a'; const m = Math.max(1, Math.ceil(l / 8)); for (let k = 0; k < m; k++) { through('walk', i, k / m, (k + 1) / m, -.05, hgt - .07, .10, rgb(q.c, '#b7b0a2'), 24); through('walk', i, k / m, (k + 1) / m, hgt - .07, hgt, .14, tint(rgb(q.c, '#b7b0a2'), 1.08), 24); } continue; }
           if (t === 'hedge') { const m = Math.max(1, Math.ceil(l / 6)); for (let k = 0; k < m; k++) through('grass', i, k / m, (k + 1) / m, 0, hgt, .38, rgb(q.c, '#4d6336'), 2); continue; }
+          if (/five horizontal bars/.test(q.note)) continue; // the one on the sea wall, drawn there: shoreline()
           const kerbside = /ballpark kerb/.test(q.note), c = kerbside ? H('#2f463c') : rgb(q.c, t === 'guardrail' ? '#a5a9aa' : '#2c2f31'), K = kit.buf('plain', ...a), T = kit.buf('two', ...a);
           for (let k = 0; k <= n; k++) { if (k === n && i + 2 < P.length) break; const p = at(k / n), y = gy(...p); if (t === 'bollards') { if (kerbside && p[0] > 150) continue; City.stand('bollardPost', p[0], y, p[1], 0, c, [1, hgt / .9]); kit.cyl(K, [p[0], y, p[1]], [p[0], y + hgt, p[1]], .09, .085, 8, c); kit.addPost(p[0], p[1], .1); } else kit.cyl(K, [p[0], y, p[1]], [p[0], y + (t === 'guardrail' ? .72 : hgt + .06), p[1]], .035, .035, 4, c, false); }
           if (t === 'bollards') continue; const rail = (y0, y1) => { for (let k = 0; k < n; k++) { const p = at(k / n), r = at((k + 1) / n), y = gy(...p), w = gy(...r); T.quad([p[0], y + y0, p[1]], [r[0], w + y0, r[1]], [r[0], w + y1, r[1]], [p[0], y + y1, p[1]], c); } };
@@ -692,6 +693,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     const { cyl, shade, H, addSeg } = kit; if (!d.shore) return;
     const h = City.h, wl = (window.Water && Water.level !== undefined ? Water.level : -.4), cope = [178, 173, 163], face = [132, 127, 117], rl = H('#4b5357');
     const quad = (B, P, n, uv, c, k) => { const id = P.map((p, i) => B.v(...p, n, uv[i], c, k)); B.i.push(id[0], id[1], id[2], id[0], id[2], id[3]); count('seawall', 2); };
+    // from the ferry side of the ballpark to the bridge the rail is pale steel with five bars, elsewhere dark with four
+    const pale = (d.site.lines || []).filter(q => /five horizontal bars/.test(q.note)).flatMap(q => q.p.slice(1).map((b, i) => [...q.p[i], ...b])), isPale = (x, z) => pale.some(([ax, az, bx, bz]) => { const X = bx - ax, Z = bz - az, t = clamp(((x - ax) * X + (z - az) * Z) / (X * X + Z * Z), 0, 1); return span(x - ax - X * t, z - az - Z * t) < 2; });
     for (const L of d.shore) { let s = 0; for (let i = 0; i + 3 < L.length; i += 2) {
       const x1 = C(L[i]), z1 = C(L[i + 1]), x2 = C(L[i + 2]), z2 = C(L[i + 3]), l = span(x2 - x1, z2 - z1); if (l < .05) continue; let nx = (z2 - z1) / l, nz = -(x2 - x1) / l; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; if (City.surf(mx + nx * .8, mz + nz * .8)) { nx = -nx; nz = -nz; } const n = Math.max(1, Math.round(l / 12)); // n points to the water
       for (let k = 0; k < n; k++) {
@@ -699,7 +702,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         const ya = ht(...a) + .15, yb = ht(...b) + .15, B = buf('walk', ...a), P = (p, y, o) => [p[0] + nx * o, y, p[1] + nz * o], W = .36, T = .26; // coping: 0.45 m wide, 0.26 m high, over a stained concrete wall
         quad(buf('grass', ...a), [P(b, wl - 1.2, 0), P(a, wl - 1.2, 0), P(a, ya, 0), P(b, yb, 0)], [nx, 0, nz], [[u1, wl - 1.2 - yb, 0, 0], [u0, wl - 1.2 - ya, 0, 0], [u0, 0, 0, 0], [u1, 0, 0, 0]], face, 27);
         quad(B, [P(b, yb - .1, .09), P(a, ya - .1, .09), P(a, ya + T, .09), P(b, yb + T, .09)], [nx, .1, nz], [[u1, .1, .1, 0], [u0, .1, .1, 0], [u0, 1, 1, 0], [u1, 1, 1, 0]], cope, 24); quad(B, [P(b, yb + T, .09), P(a, ya + T, .09), P(a, ya + T, -W), P(b, yb + T, -W)], [0, 1, 0], [[u1, 1.1, 1.1, 0], [u0, 1.1, 1.1, 0], [u0, 1.3, 1.3, 0], [u1, 1.3, 1.3, 0]], cope, 24); quad(B, [P(a, ya - .02, -W), P(b, yb - .02, -W), P(b, yb + T, -W), P(a, ya + T, -W)], [-nx, .1, -nz], [[u0, .1, .1, 0], [u1, .1, .1, 0], [u1, 1, 1, 0], [u0, 1, 1, 0]], cope, 24);
-        if (a[0] > 1040 || a[1] < -320 || a[1] > 330) continue; const K = kit.buf('plain', ...a), o = -.12, p = P(a, ya + T, o), q = P(b, yb + T, o); cyl(K, p, [p[0], p[1] + .86, p[2]], .034, .034, 6, rl, false); for (const u of [.22, .42, .62, .84]) cyl(K, [p[0], p[1] + u, p[2]], [q[0], q[1] + u, q[2]], u > .8 ? .03 : .012, u > .8 ? .03 : .012, u > .8 ? 5 : 3, rl, false);
+        if (a[0] > 1040 || a[1] < -320 || a[1] > 330) continue; const K = kit.buf('plain', ...a), o = -.12, p = P(a, ya + T, o), q = P(b, yb + T, o); light = isPale(...mid([a, b])), c = light ? H('#868d8f') : rl; cyl(K, p, [p[0], p[1] + .86, p[2]], .034, .034, 6, c, false); for (const u of light ? [.12, .30, .48, .66, .84] : [.22, .42, .62, .84]) cyl(K, [p[0], p[1] + u, p[2]], [q[0], q[1] + u, q[2]], u > .8 ? .03 : .014, u > .8 ? .03 : .014, u > .8 ? 6 : 4, c, false);
       }
       addSeg(x1, z1, x2, z2, 4); s += l;
     } }
@@ -925,7 +928,11 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       if (hedge) { c *= (0.35 + 2.1 * f.b * g.b) * (0.7 + 0.6 * g.a); gN = vec3(f.b - 0.5, g.b - 0.5, g.r - 0.5) * 1.6; gG = 0.2; }
       else if (k < 1.5) { // clover and moss dark, thatch pale, bare where people cut across
         vec2 n = texture2D(gd_road, p / 1.7).gb - 0.5; vec3 s = texture2D(gd_map, b.r > 0.5 ? p / 1.9 : p.yx / 2.6).rgb; s *= s * vec3(4.45, 3.50, 8.50); m = 0.42 + a.r * 0.7 + b.b * 0.45; gN = vec3(n.x, 0.0, n.y) * 1.6; gG = 0.12;
-        if (k < 0.5) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86) * mix(vec3(0.66, 0.80, 0.72), vec3(1.20, 1.04, 0.80), smoothstep(0.30, 0.70, b.r * 0.55 + a.g * 0.45)); c = mix(c, vec3(0.20, 0.165, 0.085), 0.42 * smoothstep(0.52, 0.74, f.b * 0.5 + b.g * 0.5)); m *= 0.66 + 0.42 * g.b + 0.28 * g.a; c = mix(c, vec3(0.120, 0.092, 0.062), 0.75 * smoothstep(0.66, 0.76, b.g * 0.6 + a.b * 0.4 + (f.b - 0.5) * 0.16)); } else { s = mix(vec3(1.0), vec3(s.g), 0.8); m *= 0.70 + 0.6 * f.b; }
+        if (k < 0.5) { // lawn: lush and pale in soft clouds, coarse dark tussocks, straw where it is trodden, earth where it is trodden through, a few daisies
+          float lush = smoothstep(0.34, 0.66, a.g * 0.5 + b.r * 0.35 + f.g * 0.15), wornE = b.g * 0.55 + a.b * 0.30 + f.b * 0.15, dry = smoothstep(0.53, 0.66, wornE), bare = smoothstep(0.66, 0.74, wornE + (g.b - 0.5) * 0.10);
+          c = c * mix(vec3(0.72, 0.68, 0.40), vec3(0.45, 0.60, 0.20), lush); c *= mix(vec3(1.0), vec3(0.66, 0.78, 0.86), smoothstep(0.56, 0.72, f.r)); c = mix(c, vec3(0.170, 0.135, 0.066), dry * (0.35 + 0.45 * g.r)); c = mix(c, vec3(0.105, 0.080, 0.052), bare * 0.85);
+          m = 0.70 + 0.36 * g.b + 0.24 * g.a + 0.20 * f.a; vec2 q = p * 11.0, h = gHash(floor(q)); float px = max(fwidth(q.x), fwidth(q.y)), dot_ = 1.0 - smoothstep(0.06 + 0.05 * h.y, 0.14 + px, length(fract(q) - 0.3 - 0.4 * h.yx)); c = mix(c, vec3(0.62, 0.62, 0.55), dot_ * step(0.93, h.x) * smoothstep(0.55, 0.68, b.a * 0.6 + a.r * 0.4) * (1.0 - dry) * min(1.0, 0.5 / max(px, 0.5)));
+        } else { s = mix(vec3(1.0), vec3(s.g), 0.8); m *= 0.70 + 0.6 * f.b; }
         c *= s;
       } else {
         m = 0.70 + a.r * 0.24 + b.g * 0.22 + f.b * 0.14;
