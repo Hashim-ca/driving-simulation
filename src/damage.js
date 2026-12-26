@@ -346,11 +346,11 @@ const Damage = (() => {
       speak('burst', this, i & 1 ? s.w : -s.w, .2, i < 2 ? s.fa : s.ra, rate, { wheel: i });
     }
 
-    // the lip under the nose strikes a kerb at v m/s, x: which side of it. It scrapes at a walk, at 15 mph the cover cracks and hangs, at 25 it is torn along the bottom
+    // the lip under the nose strikes a kerb at v m/s, x: which side of it. It scrapes at a walk, at 15 mph the lip cracks, at 25 the cover is torn along the bottom and hangs on one side; a kerb alone never takes it off
     chin(x, v) {
       if (!(v > .8) || !isFinite(x + v)) return; const s = this.shape, w = s.w * .7, a = x < 0 ? -w : x > 0 ? .1 : -w, b = x > 0 ? w : x < 0 ? -.1 : w; this.whole = false; this.n++;
       this.scratch(a, .13, -s.l, b, .13, -s.l, .05, .45 + .5 * ramp(v, 1, 5)); if (x) this.lean[P.bumperF] = x < 0 ? -1 : 1;
-      this.strained(P.bumperF, .18 * ramp(v, 1, 3) + .45 * ramp(v, 3.5, 6.5) + .27 * ramp(v, 6.5, 12)); speak(v > 3.5 ? 'crunch' : 'scrape', this, x, .13, -s.l, min(.05, v * .006), { what: 'kerb', nz: 1, v, part: P.bumperF });
+      this.strained(P.bumperF, .18 * ramp(v, 1, 3) + .30 * ramp(v, 3.5, 6.5) + .24 * ramp(v, 8, 12)); speak(v > 3.5 ? 'crunch' : 'scrape', this, x, .13, -s.l, min(.05, v * .006), { what: 'kerb', nz: 1, v, part: P.bumperF });
     }
     kerb(i, v, slide = 0) {
       if (!(v > 4) && !(slide > 2) || !isFinite(v + slide)) return;
