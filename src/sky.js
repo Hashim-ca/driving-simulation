@@ -136,14 +136,13 @@ const Sky = {}; window.Sky = Sky;
       float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
       col = mix(col, max(vec3(0.0), sky_f0) * 1.08, (0.46 + 0.22 * bay * bay) * exp(-up * (7.5 - 2.0 * bay)));
-      // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere
+      // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere. One sheet (media/cirrus.jpg); the same again, finer and turned, tears its threads
       cl = 0.0;
       if (d.y > 0.01) {
         vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
-        vec4 a = texture2D(sky_cloud, p * 0.075 + vec2(0.31, 0.12) + sky_wind), b = texture2D(sky_cloud, p * vec2(0.23, 0.29) + vec2(0.1, 0.6) + sky_wind * 1.7);
-        float cover = smoothstep(0.06, 0.72, a.g + 0.18 * (1.0 - smoothstep(0.05, 0.30, d.y)) + 0.14 * dot(d.xz, vec2(0.42, 0.29))); // more of it seen edge on near the horizon
-        cl = cover * (0.30 + 0.70 * smoothstep(0.10, 0.85, a.r * 0.75 + b.b * 0.35)) * (0.60 + 0.40 * b.r) * smoothstep(0.01, 0.12, d.y);
-        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.06, 1.27, 1.45); col = mix(col, max(lit, col * 1.03), cl * 0.9);
+        float a = texture2D(sky_cloud, p * 0.111 + vec2(0.31, 0.12) + sky_wind).r, b = texture2D(sky_cloud, p * vec2(0.31, 0.47) + vec2(0.1, 0.6) + sky_wind * 1.6).r;
+        cl = a * (0.62 + 0.75 * b) * smoothstep(0.01, 0.13, d.y) * 0.62;
+        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.06, 1.20, 1.32); col = mix(col, max(lit, col * 1.03), cl);
       }
       return col;
     }`;
@@ -217,18 +216,6 @@ const Sky = {}; window.Sky = Sky;
         for (const q of posts) { I[12] = q[1]; I[13] = City.ground(q[1], q[2]); I[14] = q[2]; const r = Math.min(.6, q[3] + .03); quad(I, 0, -r, r, -r, r, .012, 2); } }
       mesh.primitive[0].count = n * 6; if (n) vb.unlock(0, n * 160); e.enabled = n > 0;
     };
-  }
-
-  // ---------- cloud texture: r = ice threads drawn out by the wind, g = where there is cloud, b = finer threads. Tiles, made once
-  Sky.cloudTex = cloudTex; function cloudTex(app) { // needs nothing from outside but Tex.sent: paint.js takes its text into a worker
-    const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-    const S = 256, H = new Float32Array(65536); let seed = 3; for (let i = 0; i < 65536; i++) { seed = seed * 16807 % 2147483647; H[i] = seed / 2147483647; }
-    const n = (x, y, px, py, s) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * a * (a * (a * 6 - 15) + 10), w = b * b * b * (b * (b * 6 - 15) + 10), h = (i, j) => H[(((i % px) + px) % px * 73 + ((j % py) + py) % py * 1117 + s * 4099) & 65535]; return mix(mix(h(i, j), h(i + 1, j), u), mix(h(i, j + 1), h(i + 1, j + 1), u), w); };
-    const fbm = (x, y, p, q, s, o, g = .55) => { let v = 0, a = .5, t = 0; for (let k = 0; k < o; k++) { v += a * n(x * p, y * q, p, q, s + k); t += a; a *= g; p *= 2; q *= 2; } return v / t; }, D = new Uint8Array(S * S * 4);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i / S, y = j / S, w1 = fbm(x, y, 2, 2, 11, 2, .3) - .5, w2 = fbm(x, y, 2, 3, 23, 2, .3) - .5, k = (j * S + i) * 4, Y = y + w1 * .34 + w2 * .10, X = x + w2 * .16;
-      const f = fbm(X, Y, 2, 13, 37, 5, .66), g = fbm(X, Y, 5, 40, 91, 3, .6); // hair-fine ice threads drawn out by the wind, in bundles
-      D[k] = 255 * clamp((f * .72 + g * .28) * 2.3 - .68, 0, 1); D[k + 1] = 255 * clamp(fbm(x + w2 * .25, y + w1 * .25, 3, 4, 51, 5) * 2.4 - .78, 0, 1); D[k + 2] = 255 * clamp(g * 2.2 - .6, 0, 1); D[k + 3] = 255; }
-    return Tex.sent(new pc.Texture(app && app.graphicsDevice, { name: 'cloud', width: S, height: S, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [D] }));
   }
 
   // ---------- city map: the sun does not move, so the shadow of every roof can be swept once and then read at any distance
@@ -335,9 +322,9 @@ const Sky = {}; window.Sky = Sky;
   // What the sky is on its own: its colours, tables and pictures, what shiny things mirror of it, and the baked light. main.js runs this while the city is worked out; Sky.build does it if nobody has
   let begun = null; Sky.early = function* (app) {
     if (begun === app) return; begun = app; Sky.texts(app); const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), fit = fogFit();
-    set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
+    set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]); set('far_drift', [0, 0]);
     const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; set('sky_cloud', window.Paint && (yield* Paint.ready('cloud')) || cloudTex(app)); yield; yield* environment(app); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; set('lt_sun', SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; Far.pictures(app, set); yield; yield* environment(app); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; set('lt_sun', SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
   };
 
   Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
@@ -353,6 +340,7 @@ const Sky = {}; window.Sky = Sky;
     const box = new pc.Mesh(dev), s = 10; box.setPositions([-s, -s, -s, s, -s, -s, s, s, -s, -s, s, -s, -s, -s, s, s, -s, s, s, s, s, -s, s, s]); box.setIndices([0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0]); box.update();
     const dome = add('dome', box, mat('skyDome', VS, FS, { aPosition: pc.SEMANTIC_POSITION }), 0), line = mat('farTower', Far.VS, Far.FS(HAZEFN, GRAIN), { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aColor: pc.SEMANTIC_COLOR, aFront: pc.SEMANTIC_TEXCOORD0, aKind: pc.SEMANTIC_TEXCOORD1, aGlass: pc.SEMANTIC_TEXCOORD2 });
     line.cull = pc.CULLFACE_BACK; line.depthWrite = true; line.setParameter('far_high', Sky.seen(-.2, .55, .8)); line.setParameter('far_fronts', yield* Far.fronts(app)); line.update(); yield; add('skyline', Far.towers(app), line, 1); yield;
+    const low = mat('farCloud', Far.CLOUDVS, Far.CLOUDFS(HAZEFN, GRAIN), { aPlace: pc.SEMANTIC_POSITION, aCorner: pc.SEMANTIC_TEXCOORD0 }); low.blendType = pc.BLEND_NORMAL; low.update(); add('clouds', Far.clouds(app), low, .5);
 
     // Shadow map: a box fixed in size and snapped to whole texels, laid ahead of the camera, so edges never crawl. It is long
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.
@@ -360,6 +348,6 @@ const Sky = {}; window.Sky = Sky;
       const cam = app.systems.camera.cameras[0]; if (!cam) return; const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, r = sun.light.shadowDistance * .54, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l, u = a * r * 1.5, v = b * r * .74, y = City.h(c.x, c.z) + r * .24;
       bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
     });
-    let time = 0; const wind = [0, 0]; return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
+    let time = 0; const wind = [0, 0], drift = [0, 0]; set('far_drift', drift); return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); drift[0] = time * 5.2; drift[1] = time * 2.4; set('far_drift', drift); } };
   };
 }
