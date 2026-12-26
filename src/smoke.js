@@ -7,6 +7,8 @@
 //   Smoke.dirt(x, y, z, vx, vy, vz)       one puff of road dust
 //   Smoke.line(pen, x, z, half, kind, strength, far)   a line on the road drawn on from where the pen was; pen = Smoke.pen(). kind 1 water, 2 oil, 3 a pale scratch
 //   Smoke.splash(x, z, dx, dz, size, strength)        water thrown out from x z towards dx dz (length 1)
+//   Smoke.wall(x0, z0, x1, z1, y, nx, nz, half, colour, kind, strength, s)   paint left on something upright, y over the sea, n its normal, s metres along the scrape. kind 11 scraped along, 12 struck
+//   Smoke.keep(place, x, z, r)     what lies within r of x z moves out of the row into one of the PLACES that stay; Smoke.drop(place) wipes it
 //   Smoke.blot(x, z, radius, kind, strength, slot)     a drop or a pool: kind 5 water, 6 oil. Gives its place in the row; hand it in again to let the pool grow
 //   Smoke.boil                            0..1, set by debris.js: how much steam comes from the player's car, for the hiss
 //   Smoke.level                           1, or less on a phone that has trouble (main.js): fewer and larger puffs, never more pixels
@@ -96,19 +98,27 @@ const Smoke = {}; window.Smoke = Smoke;
   // ---------- rubber on the road: one short piece of ribbon for each hand's breadth that a tyre slides, all in one draw. How dark it is follows from the energy lost on each
   // metre, how wide from the tyre and the angle it slides at. The dark lies on the road's stones like a thin coat, so it only takes light away: sun, shade and paint stay what they are.
   // When all pieces are used the oldest are taken again, and fade out before their turn comes.
-  const Q = 1500, RUB = new Float32Array(Q * 16), last4 = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, nx: 0, nz: 0, a: 0, w: 0, s: 0, q: -1 })); let rubV, rubMi, rubber, head = 0;
+  const Q = 1500, PLACES = 10, ROOM = 100, RUB = new Float32Array((Q + PLACES * ROOM) * 16), last4 = [0, 1, 2, 3].map(() => ({ on: false, x: 0, y: 0, z: 0, nx: 0, nz: 0, a: 0, w: 0, s: 0, q: -1 })); let rubV, rubMi, rubber, head = 0;
   const RVS = () => `
     ${Sky.glsl.HAZEFN} ${Sky.glsl.MAP.replace(/texture2DLod/g, 'textureLod')}
-    uniform vec3 sky_sunRGB; flat varying vec3 vPale; // the light on fresh stone, for scratches
-    attribute vec3 aPosition; attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float rb_head; varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; flat varying float vK0; // vK: 0 rubber, 1 water, 2 oil, 3 scratch, 5 and 6 pools, 9 a splash of water. vK0: another number for each piece. It is the whole part of a strength below zero
-    void main(void) { bool b = aPosition.x > 0.5; vec4 e = b ? aB : aA; vec2 n = b ? aC.zw : aC.xy; float w = b ? aD.y : aD.x, age = mod(rb_head - float(gl_InstanceID) - 1.0 + ${Q}.0, ${Q}.0) / ${Q}.0; vec3 P = vec3(e.x + n.x * aPosition.y * w * 1.12, e.y + 0.012, e.z + n.y * aPosition.y * w * 1.12), v = P - view_position; float d = length(v), much = b ? aD.w : aD.z; vV = v; vK = much < 0.0 ? floor(-aD.z) : 0.0; if (much < 0.0) much = fract(-much); vK0 = fract(aA.x * 0.37 + aA.z * 0.61);
+    uniform vec3 sky_sunRGB; uniform vec3 sky_L; flat varying vec3 vPale; flat varying vec3 vDye; // the light on fresh stone, for scratches; the colour of paint on a wall
+    attribute vec3 aPosition; attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD; uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float rb_head; varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; flat varying float vK0; // vK: 0 rubber, 1 water, 2 oil, 3 scratch, 5 and 6 pools, 9 a splash of water, 11 and 12 paint on a wall. vK0: another number for each piece. It is the whole part of a strength below zero
+    void main(void) { bool b = aPosition.x > 0.5; vec4 e = b ? aB : aA; vec2 n = b ? aC.zw : aC.xy; float w = b ? aD.y : aD.x, age = gl_InstanceID >= ${Q} ? 0.0 : mod(rb_head - float(gl_InstanceID) - 1.0 + ${Q}.0, ${Q}.0) / ${Q}.0; vec3 P = vec3(e.x + n.x * aPosition.y * w * 1.12, e.y + 0.012, e.z + n.y * aPosition.y * w * 1.12), v = P - view_position; float d = length(v), much = b ? aD.w : aD.z; vV = v; vK = much < 0.0 ? floor(-aD.z) : 0.0; if (vK > 10.5) { P = e.xyz + vec3(aC.x * 0.012, aPosition.y * w * 1.12, aC.y * 0.012); v = P - view_position; d = length(v); vV = v; } if (much < 0.0) much = fract(-much); vK0 = fract(aA.x * 0.37 + aA.z * 0.61);
       vPale = vK > 2.5 && vK < 3.5 ? 0.62 * (sky_sunRGB * skyFarSun(e.xyz + vec3(0.0, 0.1, 0.0), vec3(0.0)) * 0.55 + cityLight(e.xyz, vec3(0.0, 1.0, 0.0))) : vec3(0.0);
-      vR = vec4(aPosition.y * 1.12, e.w, much * (1.0 - smoothstep(0.85, 1.0, age)) * (1.0 - smoothstep(70.0, 110.0, d)), w); vG = P.xz; gl_Position = matrix_viewProjection * vec4(view_position + v * 0.996, 1.0); }`; // a little nearer to the eye than the road, so the two never fight
+      if (vK > 10.5) { vec3 m = vec3(aC.x, 0.0, aC.y); float k = aC.z, r = floor(k / 1024.0), g = floor(k / 32.0) - r * 32.0; vDye = vec3(r, g, k - floor(k / 32.0) * 32.0) / 31.0; vDye *= vDye; vPale = sky_sunRGB * skyFarSun(P + m * 0.1, vec3(0.0)) * max(0.0, dot(m, sky_L)) + cityLight(P + m * 0.1, m); } else vDye = vec3(0.0);
+      vR = vec4(aPosition.y * 1.12, e.w, much * (1.0 - smoothstep(0.85, 1.0, age)) * (1.0 - smoothstep(70.0, 110.0, d)), w); vG = vK > 10.5 ? vec2(e.w, P.y) : P.xz; gl_Position = matrix_viewProjection * vec4(view_position + v * 0.996, 1.0); }`; // a little nearer to the eye than the road, so the two never fight
   const RFS = `
     #include "gammaPS"
     #include "tonemappingPS"
-    flat varying vec3 vPale; flat varying float vK0; varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; uniform sampler2D gd_noise;
+    flat varying vec3 vPale; flat varying vec3 vDye; flat varying float vK0; varying vec4 vR; varying vec2 vG; varying vec3 vV; flat varying float vK; uniform sampler2D gd_noise;
     void main(void) {
+      if (vK > 10.5) { // on a wall: the car's paint and the black of its bumper, drawn out in level lines; or, where it was struck, blots, and the wall's own stone laid bare
+        float u = vR.x, w = vR.w, hit = step(11.5, vK), a = vR.z * (1.0 - smoothstep(0.55, 1.06, abs(u) + (texture2D(gd_noise, vec2(vR.y * 0.5, 0.3)).b - 0.5) * 0.7));
+        vec4 lines = texture2D(gd_noise, vec2(vR.y * 0.045, vG.y * 5.0)), blots = texture2D(gd_noise, vG * vec2(1.1, 2.6)), grain = texture2D(gd_noise, vG * 4.0);
+        float much = mix(smoothstep(0.47, 0.60, lines.b * 0.75 + grain.a * 0.25), smoothstep(0.50, 0.62, blots.b * 0.5 + lines.b * 0.3 + grain.a * 0.2), hit); a *= much; if (a < 0.012) discard;
+        float bare = smoothstep(0.56, 0.64, mix(lines.r, blots.r * 0.6 + grain.g * 0.4, hit)); vec3 c = mix(mix(vDye, vec3(0.035), step(0.55, lines.a) * 0.7), vec3(0.42, 0.40, 0.37), bare * 0.75);
+        gl_FragColor = vec4(gammaCorrectOutput(toneMap(c * vPale)) * a, a); return;
+      }
       if (vK > 2.5 && vK < 3.5) { // a scratch: many fine lines side by side, broken where the road is low
         float u = vR.x, n = texture2D(gd_noise, vec2(u * vR.w * 7.0 + 0.2, vR.y * 0.03)).a, stone = texture2D(gd_noise, vG * 1.9).a, a = vR.z * (1.0 - smoothstep(0.6, 1.05, abs(u))) * smoothstep(0.40, 0.58, n * 0.7 + stone * 0.45);
         if (a < 0.01) discard; gl_FragColor = vec4(gammaCorrectOutput(toneMap(vPale)) * a, a); return;
@@ -133,10 +143,10 @@ const Smoke = {}; window.Smoke = Smoke;
     }`;
   function marks(tag) {
     const dev = app.graphicsDevice, m = new pc.ShaderMaterial({ uniqueName: 'rubber' + tag, attributes: { aPosition: pc.SEMANTIC_POSITION, aA: pc.SEMANTIC_ATTR11, aB: pc.SEMANTIC_ATTR12, aC: pc.SEMANTIC_ATTR14, aD: pc.SEMANTIC_ATTR15 }, vertexGLSL: RVS(), fragmentGLSL: RFS }); m.blendType = pc.BLEND_PREMULTIPLIED; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('gd_noise', Ground.tex.noise); m.setParameter('rb_head', 0); m.depthBias = m.slopeDepthBias = -4; m.update(); rubber = m; /* the paint on the road has -2 */
-    const mesh = new pc.Mesh(dev); mesh.setPositions([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]); mesh.setIndices([0, 1, 2, 0, 2, 3]); mesh.update(); rubV = new pc.VertexBuffer(dev, pc.VertexFormat.getDefaultInstancingFormat(dev), Q, { usage: pc.BUFFER_DYNAMIC, data: RUB }); rubMi = new pc.MeshInstance(mesh, m); rubMi.setInstancing(rubV); rubMi.instancingCount = 0; rubMi.visible = false; rubMi.cull = false; rubMi.drawBucket = 126; /* after the painted lines, before the smoke */
+    const mesh = new pc.Mesh(dev); mesh.setPositions([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]); mesh.setIndices([0, 1, 2, 0, 2, 3]); mesh.update(); rubV = new pc.VertexBuffer(dev, pc.VertexFormat.getDefaultInstancingFormat(dev), Q + PLACES * ROOM, { usage: pc.BUFFER_DYNAMIC, data: RUB }); rubMi = new pc.MeshInstance(mesh, m); rubMi.setInstancing(rubV); rubMi.instancingCount = 0; rubMi.visible = false; rubMi.cull = false; rubMi.drawBucket = 126; /* after the painted lines, before the smoke */
     const e = new pc.Entity('tracks'); e.addComponent('render', { meshInstances: [rubMi], castShadows: false, receiveShadows: false }); app.root.addChild(e); Smoke.rub = e;
   }
-  let used = 0; const O3 = [0, 0, 0], H3 = [0, 0, 0], V3 = [0, 0, 0];
+  let used = 0, top = 0; const O3 = [0, 0, 0], H3 = [0, 0, 0], V3 = [0, 0, 0];
   function send(q) { rubV.unlock(q * 64, 64); }
   function tracks(car) {
     let any = false; for (let k = 0; k < 4; k++) {
@@ -150,12 +160,12 @@ const Smoke = {}; window.Smoke = Smoke;
       const o = e.q * 16, y = car.w.ground(x, z); RUB[o] = e.x; RUB[o + 1] = e.y; RUB[o + 2] = e.z; RUB[o + 3] = e.s; RUB[o + 4] = x; RUB[o + 5] = y; RUB[o + 6] = z; RUB[o + 7] = e.s + d; RUB[o + 8] = e.nx; RUB[o + 9] = e.nz; RUB[o + 10] = nx; RUB[o + 11] = nz; RUB[o + 12] = e.w; RUB[o + 13] = half; RUB[o + 14] = e.a; RUB[o + 15] = a; send(e.q); any = true;
       if (d > .24) { e.x = x; e.y = y; e.z = z; e.nx = nx; e.nz = nz; e.a = a; e.w = half; e.s += d; e.q = -1; if (a < .012 && !(E > 700)) e.on = false; }
     }
-    if (any) { rubMi.instancingCount = used; rubMi.visible = true; rubber.setParameter('rb_head', head); }
+    if (any) { rubMi.instancingCount = top || used; rubMi.visible = true; rubber.setParameter('rb_head', head); }
   }
 
   // ---------- lines and blots for debris.js: pieces of the same row
   const ROUND = Math.fround(-1.12); // as the row of 32-bit numbers gives it back
-  const grip = () => { const k = head; head = (head + 1) % Q; used = Math.min(Q, used + 1); return k; }, laid = k => { send(k); rubMi.instancingCount = used; rubMi.visible = true; rubber.setParameter('rb_head', head); };
+  const grip = () => { const k = head; head = (head + 1) % Q; used = Math.min(Q, used + 1); return k; }, laid = k => { send(k); rubMi.instancingCount = top || used; rubMi.visible = true; rubber.setParameter('rb_head', head); };
   Smoke.pen = () => ({ on: false, x: 0, y: 0, z: 0, nx: 0, nz: 0, s: 0, q: -1 });
   Smoke.line = (e, x, z, half, kind, much, far = 3) => {
     const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), y = City.ground(x, z); if (!rubMi) return;
@@ -176,6 +186,20 @@ const Smoke = {}; window.Smoke = Smoke;
     if (!rubMi) return; const k = grip(), o = k * 16, bx = x + dx * r * 2, bz = z + dz * r * 2, y = City.ground(x, z), h = City.ground(bx, bz), a = -(9 + clamp(much, .01, .98));
     RUB.set([x, y, z, ROUND, bx, Math.abs(h - y) > .06 ? y : h, bz, 1.12, -dz, dx, -dz, dx, r, r, a, a], o); laid(k);
   };
+  Smoke.wall = (x0, z0, x1, z1, y, nx, nz, half, colour, kind, much, s) => {
+    if (!rubMi) return; const k = grip(), l = Math.hypot(x1 - x0, z1 - z0), a = -(kind + clamp(much, .01, .98)); RUB.set([x0, y, z0, s, x1, y, z1, s + l, nx, nz, colour, 0, half, half, a, a], k * 16); laid(k);
+  };
+  // The row forgets: its oldest pieces are used again. What belongs to a crash is taken out of it and stays. The nearest pieces come first, and what is not rubber before the rubber
+  const kept = new Uint16Array(PLACES);
+  Smoke.keep = (place, x, z, r = 12) => {
+    const found = [];
+    for (let k = 0; k < Q; k++) { const o = k * 16; if (!RUB[o + 14] && !RUB[o + 15]) continue; const d = Math.hypot((RUB[o] + RUB[o + 4]) / 2 - x, (RUB[o + 2] + RUB[o + 6]) / 2 - z); if (d < r) found.push([d + (RUB[o + 14] < 0 ? 0 : 100), k]); }
+    if (!found.length || !rubMi) return; found.sort((a, b) => a[0] - b[0]); const first = Q + place * ROOM;
+    for (const [, k] of found.slice(0, ROOM - kept[place])) { RUB.copyWithin((first + kept[place]++) * 16, k * 16, k * 16 + 16); RUB.fill(0, k * 16, k * 16 + 16); }
+    top = Math.max(top, first + ROOM); rubV.unlock(0, Q * 64); rubV.unlock(first * 64, ROOM * 64); rubMi.instancingCount = top; rubMi.visible = true;
+  };
+  Smoke.drop = place => { const a = Q + place * ROOM; kept[place] = 0; RUB.fill(0, a * 16, (a + ROOM) * 16); if (rubMi) rubV.unlock(a * 64, ROOM * 64); };
+  Smoke.PLACES = PLACES; Smoke.kept = kept;
   Smoke.spark = (x, y, z, vx, vy, vz, g) => bit(x, y, z, vx, vy, vz, .16 + rand() * rand() * .55, 0, .0030 + rand() * .0026, 3, g);
   Smoke.vapour = (x, y, z, vx, vy, vz, much, grey) => { const o = puff(x, y, z, vx + (rand() - .5) * .3, vy, vz + (rand() - .5) * .3, grey ? 2 + rand() * 1.6 : 1.1 + rand() * 1.2, .10 + rand() * .07, (grey ? .026 : .034) * much / Smoke.level, 1, .11 + rand() * .13, 0); if (grey) p[o + LOOK] += 16 * SOOT; };
   Smoke.dirt = (x, y, z, vx, vy, vz) => dust(x, y, z, vx, vy, vz, 0, .7 + rand() * .7, .07, .02, .1, .25, DUST);

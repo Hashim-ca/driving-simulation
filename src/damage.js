@@ -499,7 +499,7 @@ const Damage = (() => {
     for (let k = 0; k < loose.length; k++) {
       const o = loose[k]; if (!o.on) continue;
       o.age += dt; if (o.ran > 0) o.ran -= dt;
-      if (o.age > 60 && o.rest && (round + k) % 30 === 0) {
+      if (o.age > 60 && o.rest && loose.length > 18 && (round + k) % 30 === 0) { // it stays for the visit, unless room is getting short
         const me = W.me, far = me ? hypot(o.p[0] - me.p[0], o.p[2] - me.p[2]) : 99; if (W.hidden ? W.hidden(o.p[0], o.p[2]) : far > 90) { o.on = false; continue; }
       }
       cars(o, W, dt, !o.rest || (round + k) % 3 === 0); if (o.rest) continue;
