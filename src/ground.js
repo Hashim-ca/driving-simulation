@@ -913,7 +913,11 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       if (hedge) { c *= (0.35 + 2.1 * f.b * g.b) * (0.7 + 0.6 * g.a); gN = vec3(f.b - 0.5, g.b - 0.5, g.r - 0.5) * 1.6; gG = 0.2; }
       else if (k < 1.5) { // clover and moss dark, thatch pale, bare where people cut across
         vec2 n = texture2D(gd_road, p / 1.7).gb - 0.5; vec3 s = texture2D(gd_map, b.r > 0.5 ? p / 1.9 : p.yx / 2.6).rgb; s *= s * vec3(4.45, 3.50, 8.50); m = 0.42 + a.r * 0.7 + b.b * 0.45; gN = vec3(n.x, 0.0, n.y) * 1.6; gG = 0.12;
-        if (k < 0.5) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86) * mix(vec3(0.66, 0.80, 0.72), vec3(1.20, 1.04, 0.80), smoothstep(0.30, 0.70, b.r * 0.55 + a.g * 0.45)); c = mix(c, vec3(0.20, 0.165, 0.085), 0.42 * smoothstep(0.52, 0.74, f.b * 0.5 + b.g * 0.5)); m *= 0.66 + 0.42 * g.b + 0.28 * g.a; c = mix(c, vec3(0.120, 0.092, 0.062), 0.75 * smoothstep(0.66, 0.76, b.g * 0.6 + a.b * 0.4 + (f.b - 0.5) * 0.16)); } else { s = mix(vec3(1.0), vec3(s.g), 0.8); m *= 0.70 + 0.6 * f.b; }
+        if (k < 0.5) { // lawn: lush and pale in soft clouds, coarse dark tussocks, straw where it is trodden, earth where it is trodden through, a few daisies
+          float lush = smoothstep(0.34, 0.66, a.g * 0.5 + b.r * 0.35 + f.g * 0.15), wornE = b.g * 0.55 + a.b * 0.30 + f.b * 0.15, dry = smoothstep(0.53, 0.66, wornE), bare = smoothstep(0.66, 0.74, wornE + (g.b - 0.5) * 0.10);
+          c = c * mix(vec3(0.72, 0.68, 0.40), vec3(0.45, 0.60, 0.20), lush); c *= mix(vec3(1.0), vec3(0.66, 0.78, 0.86), smoothstep(0.56, 0.72, f.r)); c = mix(c, vec3(0.170, 0.135, 0.066), dry * (0.35 + 0.45 * g.r)); c = mix(c, vec3(0.105, 0.080, 0.052), bare * 0.85);
+          m = 0.62 + 0.34 * g.b + 0.24 * g.a + 0.20 * f.a; vec2 q = p * 11.0, h = gHash(floor(q)); float px = max(fwidth(q.x), fwidth(q.y)), dot_ = 1.0 - smoothstep(0.10, 0.16 + px, length(fract(q) - 0.3 - 0.4 * h.yx)); c = mix(c, vec3(0.62, 0.62, 0.55), dot_ * step(0.90, h.x) * smoothstep(0.55, 0.68, b.a * 0.6 + a.r * 0.4) * (1.0 - dry) * min(1.0, 0.5 / max(px, 0.5)));
+        } else { s = mix(vec3(1.0), vec3(s.g), 0.8); m *= 0.70 + 0.6 * f.b; }
         c *= s;
       } else {
         m = 0.70 + a.r * 0.24 + b.g * 0.22 + f.b * 0.14;
