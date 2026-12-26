@@ -1,7 +1,7 @@
 // Load: the big files on their way from the line into the game.
 //
 //   await Load.json(name)          map.json: city.json read, parsed and put back together
-//   await Load.light               the baked light as unpack.js gives it, or null (light.js)
+//   (await Load.light).pop()       the baked light as unpack.js gives it, or undefined (light.js). Whoever comes first takes it along: a promise would hold its ten megabytes for good
 //   Load.hire()                    starts the worker that unpacks models, so that it stands ready when the first bytes are there
 //   Load.models(give)              give(name, glb) for each model as soon as it is unpacked, one after the other; what give returns is waited for. Gives back a promise for each bundle
 //                                  (cars, cabin, people, rest): all of it has been given and taken
@@ -50,8 +50,8 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
   };
   Load.models = give => {
     Load.hire(); const got = new Set(); let turn = Promise.resolve(); // one model at a time, whichever file it is from
-    const mine = (name, glb) => { const p = turn.then(async () => { if (got.has(name)) return; await (name === 'light' ? lit(glb) : give(name, glb)); got.add(name); }); turn = p.catch(() => { }); return p; };
-    const all = Object.fromEntries(PACKS.filter(p => !p.late).map(p => [p.f.match(/(\w+)\.\w+\.\w+$/)[1], tries(async n => { await unpack(box(p.f, n), mine); await turn; /* the worker is done up to two models before the page is */ const miss = p.m.find(n => !got.has(n)); if (miss) throw new Error('no model ' + miss); }).catch(e => { if (p.m[0] === 'light') return lit(null); if (p.m[0] !== 'cabin') throw e; return give('cabin', null); })])); for (const k in all) all[k].catch(() => { }); Promise.allSettled(Object.values(all)).then(() => { if (man) { man.w.terminate(); man = false; } }); return all; // without the cabin the game still runs
+    const mine = (name, glb) => { const p = turn.then(async () => { if (got.has(name)) return; await (name === 'light' ? lit([glb]) : give(name, glb)); got.add(name); }); turn = p.catch(() => { }); return p; };
+    const all = Object.fromEntries(PACKS.filter(p => !p.late).map(p => [p.f.match(/(\w+)\.\w+\.\w+$/)[1], tries(async n => { await unpack(box(p.f, n), mine); await turn; /* the worker is done up to two models before the page is */ const miss = p.m.find(n => !got.has(n)); if (miss) throw new Error('no model ' + miss); }).catch(e => { if (p.m[0] === 'light') return lit([]); if (p.m[0] !== 'cabin') throw e; return give('cabin', null); })])); for (const k in all) all[k].catch(() => { }); Promise.allSettled(Object.values(all)).then(() => { if (man) { man.w.terminate(); man = false; } }); return all; // without the cabin the game still runs
   };
   Load.model = name => tries(async () => { let v = null; const p = PACKS.find(p => p.m.includes(name)); await Unpack.pack({ getReader: () => pieces(box(p.f, true)) }, async (n, glb) => { if (n === name) v = glb; }); if (!v) throw new Error('no model ' + name); return v; });
 }
