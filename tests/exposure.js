@@ -1,0 +1,27 @@
+// Does the eye open in the shade and close in the sun? Runs Look.step (src/look.js) against a made-up street. Run: node tests/exposure.js
+'use strict';
+const fs = require('fs'), text = fs.readFileSync(__dirname + '/../src/look.js', 'utf8');
+const body = text.match(/Look\.step = \(dt, eye, f, cut\) => \{[^]*?\n {2}\};/)[0], ahead = text.match(/const SEEN = \[.*?\]\];/)[0];
+let lift = 1;
+const app = { scene: { exposure: 0 } }, Look = {}, place = { sun: 1, open: 1 };
+new Function('app', 'Look', 'Sky', 'Light', `let now = 0, mean = 0, turning = false, span = 0; ${ahead} ${body}`)(app, Look, { sunDir: [-.8, .45, .4], sunny: () => place.sun }, { open: () => place.open, lift: k => { lift = k; } });
+
+let bad = 0;
+const ok = (what, good, value) => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', what, value); };
+const AWAY = { x: .89, z: -.45 }, INTO = { x: -.89, z: .45 }, eye = { x: 0, z: 0 };
+const settled = (sun, open, f) => { Object.assign(place, { sun, open }); Look.step(0, eye, f, true); return +(app.scene.exposure * lift).toFixed(2); };
+const half = settled(.5, 1, AWAY), third = settled(.33, .6, AWAY), sun = settled(1, 1, AWAY), into = settled(1, 1, INTO), shade = settled(0, .5, AWAY);
+ok('in the sun', Math.abs(sun - 1) < .05, sun);
+ok('with half the street in the sun it opens a little', half > 1 && half < 1.5, half);
+ok('with a third of it in the sun it opens about two thirds of the way', third > 1.6 && third < 2.4, third);
+ok('towards the sun it closes a little', into < sun * .85 && into > sun * .65, into);
+ok('in a shaded street the shade gets lighter', shade > 2.6 && shade < 3.5, shade);
+ok('but the whole picture opens by less than half a stop, or the sky would bleach', app.scene.exposure < 1.4, +app.scene.exposure.toFixed(2));
+
+settled(1, 1, AWAY);
+Object.assign(place, { sun: 0, open: .5 });
+let last = app.scene.exposure * lift, fastest = 0;
+for (let i = 0; i < 600; i++) { Look.step(1 / 60, eye, AWAY, false); const seen = app.scene.exposure * lift; fastest = Math.max(fastest, Math.log2(seen / last) * 60); last = seen; }
+ok('driving into the shade it gets there within ten seconds', last > shade * .9, +last.toFixed(2));
+ok('never faster than a stop a second', fastest < 1, fastest.toFixed(2) + ' stops a second');
+process.exit(bad ? 1 : 0);

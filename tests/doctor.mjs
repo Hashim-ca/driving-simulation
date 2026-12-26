@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// The one check for everything: node tests/doctor.mjs <build> [base build] [--quick] [--no-tests] [--only=start,look] [--fresh]
+// The one check for everything: node tests/doctor.mjs <build> [base build] [--quick | --cost] [--no-tests] [--only=start,look] [--fresh]
 // A build is a folder made by scripts/build.mjs. With a base every value is held against the base's own, measured the same way; without one only against the fixed limits.
 // Quick, about five minutes: bytes, node tests, one start, 8 places. Full: 20 places, streets, the long tests, Safari's engine too.
+// Cost, about four minutes and as many for the base the first time: bytes, one start, memory, script, draws, triangles and pixel cost at 5 places. A build whose src/shaders.json
+// is old starts slower for that reason alone: it is held against a copy of the base without its file.
 // Results are kept by the build's fingerprint in $DOCTOR_HOME (default /tmp/doctor), so a base is measured once. Pictures lie beside the numbers. Exit code 1 if anything is BAD.
 import { spawnSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -14,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(H
 const HOME = process.env.DOCTOR_HOME || '/tmp/doctor';
 const QUEUE = process.env.DOCTOR_QUEUE || '/tmp/gate/run.sh'; // on a shared machine browsers wait their turn
 const args = process.argv.slice(2), options = args.filter(a => a.startsWith('--')), folders = args.filter(a => !a.startsWith('--'));
-const quick = options.includes('--quick'), fresh = options.includes('--fresh');
+const cost = options.includes('--cost'), quick = options.includes('--quick') || cost, fresh = options.includes('--fresh');
 const only = (options.find(o => o.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const wanted = part => !only.length || only.includes(part);
 
@@ -74,7 +76,8 @@ function examine(dir, how) {
   known.bytes = weigh(dir);
   const PARTS = [ // name for --only, name in the results, part of visit.py, its file
     ['start', 'start', 'start', 'start.json'],
-    ['look', 'look quick', 'look-quick', 'look_quick/look.json', quick && !known['look full']],
+    ['look', 'look quick', 'look-quick', 'look_quick/look.json', quick && !cost && !known['look full']],
+    ['look', 'look cost', 'look-cost', 'look_cost/look.json', cost],
     ['webkit', 'webkit', 'webkit', 'webkit.json', !quick],
     ['look', 'look full', 'look', 'look_full/look.json', !quick],
   ];
@@ -137,7 +140,7 @@ function judge(now, old) {
     row(`${engine}: made after the start`, a.late.length, b?.late.length, from(b?.late.length, v => v, undefined), 0);
     row(`${engine}: errors`, a.errors.length, b?.errors.length, 0, 0);
   }
-  const look = r => r && (quick ? r['look quick'] || r['look full'] : r['look full']), a = look(now), b = look(old);
+  const look = r => r && (cost ? r['look cost'] : quick ? r['look quick'] || r['look full'] : r['look full']), a = look(now), b = look(old);
   if (a) {
     const m = a.memory, n = b?.memory, both = b ? Object.keys(a.places).filter(k => b.places[k]) : [];
     row('textures, MB', m.textures / MB, n?.textures / MB, from(n?.textures / MB, v => v + 24));
@@ -169,10 +172,22 @@ function judge(now, old) {
 
 if (!folders.length) fail('node tests/doctor.mjs <build> [base build] [--quick] [--no-tests] [--only=start,look,webkit] [--fresh]');
 for (const f of folders) if (!existsSync(path.join(f, 'index.html'))) fail(`${f} is not a build`);
-const began = Date.now(), testing = options.includes('--no-tests') || only.length ? Promise.resolve([]) : nodeTests();
+const began = Date.now(), testing = options.includes('--no-tests') || cost || only.length ? Promise.resolve([]) : nodeTests();
 // spawnSync would hold up the tests beside it, so each build is examined in a process of its own
 if (options.includes('--examine')) { examine(folders[0], options.includes('--base') ? 'base' : 'build'); process.exit(0); }
-const pass = options.filter(o => /^--(quick|fresh|only)/.test(o));
+const pass = options.filter(o => /^--(quick|cost|fresh|only)/.test(o));
+// the finished shader texts belong to the code they were made from; like is compared with like
+const has = dir => existsSync(path.join(dir, 'shaders.json'));
+if (cost && folders[1] && !has(folders[0]) && has(folders[1])) {
+  const bare = path.join(HOME, 'bare_' + fingerprint(folders[1]));
+  if (!existsSync(bare)) {
+    cpSync(folders[1], bare, { recursive: true });
+    rmSync(path.join(bare, 'shaders.json'));
+    for (const page of ['index.html', 'test.html']) writeFileSync(path.join(bare, page), readFileSync(path.join(bare, page), 'utf8').replace(/window\.SHADERS = \d+/, 'window.SHADERS = 0'));
+  }
+  folders[1] = bare;
+  console.log('The build has no finished shader texts: held against the base without them.');
+}
 const look = (dir, ...more) => new Promise(done => spawn(process.execPath, [fileURLToPath(import.meta.url), dir, '--examine', ...pass, ...more], { stdio: 'inherit' }).on('close', done));
 if (folders[1]) await look(folders[1], '--base');
 await look(folders[0]);
@@ -188,6 +203,6 @@ const head = ['', 'build', 'base', 'limit', ''], wide = head.map((h, i) => Math.
 const line = r => r.map((c, i) => i ? c.padStart(wide[i]) : c.padEnd(wide[i])).join('  ');
 console.log('\n' + line(head) + '\n' + rows.map(line).join('\n'));
 const bad = rows.filter(r => r[4] === 'BAD');
-writeFileSync(path.join(HOME, now.mark, `table_${quick ? 'quick' : 'full'}.json`), JSON.stringify({ when: new Date().toISOString(), base: old?.mark, rows, tests: tests.map(({ text, ...t }) => t) }, null, 1));
+writeFileSync(path.join(HOME, now.mark, `table_${cost ? 'cost' : quick ? 'quick' : 'full'}.json`), JSON.stringify({ when: new Date().toISOString(), base: old?.mark, rows, tests: tests.map(({ text, ...t }) => t) }, null, 1));
 console.log(`\n${bad.length ? 'BAD: ' + bad.map(r => r[0].trim()).join('; ') : 'All well.'}  ${Math.round((Date.now() - began) / 1000)} s, numbers and pictures in ${path.join(HOME, now.mark)}`);
 process.exit(bad.length ? 1 : 0);

@@ -61,7 +61,10 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `route.js` | The way from the car to any place: a network of lanes out of `Sim.links` and the alleys, the quickest way (A*), what to say at each turn, following the car along it. No page and no pictures in it. `node tests/route.js` |
 | `places.js` | Where one can go: shops and offices of the city map, sights and parks by hand; forgiving search |
 | `nav.js` | The big map (it opens out of the small one and the game stands still meanwhile), choosing a goal, and the guidance on the drive. Made when it is first opened, nothing of it runs before |
+| `ownshade.js` | The shadow of the player's car, in a small shadow map that travels with it: in the city's map, which lies still on the ground, its edge jumped by up to 3 cm in every picture |
+| `shade.js` | Contact shade: how much of the sky a pole, a box or a slab hides from the ground round its foot, for all that stands still, and the material for what moves (`sky.js`). Measured against photos: `data/out_real3_light.md` |
 | `fade.js` | Dissolves between levels of detail, so nothing pops |
+| `far.js` | What stands beyond the streets: the towers of Rincon Hill, downtown and Mission Rock (one mesh, one draw, fronts from one small picture with mip levels, shade of the neighbours worked out once), the hills behind the city. The high cloud is a picture, `media/cirrus.jpg`, made by `scripts/sky/cirrus.py` |
 | `textures.js` | Every surface texture, drawn in code |
 
 ## Models

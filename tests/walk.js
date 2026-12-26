@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs'), args = process.argv.slice(2), verbose = args.includes('-v'), write = args.includes('--write'), src = args.find(a => a[0] !== '-');
 const { meshes, Sim, City, d } = require('./world.js')(src);
-const S = require('./rays.js')(meshes, m => !m.local && !/^(lamps|wire|leaf|walk|road|marks|ground)$/.test(m.name)), B = d.play, tmp = [0, 0, 0], HIGH = [.3, .6, 1, 1.5];
+const S = require('./rays.js')(meshes, m => !m.local && !/^(lamps|wire|rails|leaf|walk|road|marks|ground)$/.test(m.name)), B = d.play, tmp = [0, 0, 0], HIGH = [.3, .6, 1, 1.5];
 const LIMIT = .5, RUB = 9; // looks in a thousand that may meet something; seconds in a thousand that may be spent rubbing along something
 
 function ways(learn) {

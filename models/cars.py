@@ -24,7 +24,7 @@ def lin(h, a=0):
     return np.array([((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c] + [a], float)
 def dim(c, k): return np.array([c[0] * k, c[1] * k, c[2] * k, c[3]])
 PAINT = np.array([1, 1, 1, 1.])
-GLASS, GLASS2, GASKET = lin('#1b2126'), lin('#262d33'), lin('#101113')
+GLASS, GLASS2, GASKET = lin('#1b2126', 5 / 255), lin('#262d33', 5 / 255), lin('#101113')      # alpha 5: a pane (wear.js: wrPane)
 BLACK, TRIM, GAP, TYRE = lin('#141517'), lin('#222427'), lin('#0c0c0d'), lin('#1f1f21')
 SILVER, DARKRIM, DISC = lin('#d3d6d9'), lin('#33363a'), lin('#7d8084')
 LAMP, DRL, BUCKET, LENS = lin('#dfe7ee'), lin('#ffffff'), lin('#20242a'), lin('#aab6c2')
@@ -768,7 +768,7 @@ def sensors(m, b, q, z0=1.61, rf=-.25):
 # Two invented operators: LIRRO (white cars with a cobalt and saffron sweep) and PELLOO (burgundy city pods with sand trim). Nothing here follows a real maker's car, livery or mark.
 # av_robotaxi / av_robovan / av_shuttle (L): L = 2 near (glass you can see through, cabin, lettering), 1 middle, 0 far (one part).
 SKY, SKYD, LINE, INKB, SAND, SNOW = lin('#93cdea'), lin('#5fadd8'), lin('#2f7fb5'), lin('#1f5f93'), lin('#6db4dc'), lin('#f3f6f7')      # light blue and white; the van's light blue is its tint, PAINT.robovan
-AVGL, PIANO, SEATC, SEATD, LEDW, LEDR = lin('#12161a'), lin('#0d0e10'), lin('#8c8f96'), lin('#4a4d55'), lin('#ffffff'), lin('#ff2418')
+AVGL, PIANO, SEATC, SEATD, LEDW, LEDR = lin('#12161a', 5 / 255), lin('#0d0e10'), lin('#8c8f96'), lin('#4a4d55'), lin('#ffffff'), lin('#ff2418')
 def _rp(P, r, n=3):
     """Open line with rounded corners."""
     P = [np.array(p, float) for p in P]; out = [P[0]]
@@ -1360,8 +1360,8 @@ def cyclist():
 # Everyday cars of the 2024-2026 kind, all our own designs. modern(name, q): q 2 = near (see-through glass, cabin), 1 = middle, 0 = far. All three are cut
 # from the same drawing, only with fewer points, so lamps, windows, wheels and outline stay put when the game changes from one to the next.
 import shapely.affinity
-INK, SMOKE, PIANO, CLAD, BRIGHT, GUN = lin('#0b0d10'), lin('#12171c'), lin('#0d0e10'), lin('#1c1d1f'), lin('#c9ccd0'), lin('#4a4d52')
-SEAM, HOUSE, OPTIC, REDGL, REDDK = PAINT * [.10, .10, .105, 1], lin('#14171b'), lin('#59636d'), lin('#7c1016'), lin('#24070a')      # joint in the paint, lamp housing, unlit lens, unlit red glass, tail lamp housing
+INK, SMOKE, PIANO, CLAD, BRIGHT, GUN = lin('#0b0d10'), lin('#12171c', 5 / 255), lin('#0d0e10'), lin('#1c1d1f'), lin('#c9ccd0'), lin('#4a4d52')
+SEAM, HOUSE, OPTIC, REDGL, REDDK = PAINT * [.15, .15, .155, 1], lin('#14171b'), lin('#59636d'), lin('#7c1016'), lin('#24070a')      # joint in the paint, lamp housing, unlit lens, unlit red glass, tail lamp housing
 MRES = {2: dict(nr=3, tol=.0022, mx=.30, nb=.24, nA=30, sg=.26, dh=.16, nT=13, rl=(0, .3, .62), nc=15, bs=.03, bp=.018, ang=18.),
         1: dict(nr=1, tol=.007, mx=.75, nb=.7, nA=18, sg=.60, dh=.40, nT=8, rl=(0, .5), nc=7, bs=.09, bp=.05, ang=36.),
         0: dict(nr=0, tol=.018, mx=1.3, nb=1.2, nA=12, sg=1.1, dh=.7, nT=6, rl=(.3,), nc=3, bs=.16, bp=.14, ang=0)}
@@ -1453,7 +1453,7 @@ WHEELS = dict(      # openings and machined faces for one spoke, as (fraction of
     steel=dict(n=8, dish=.045, crown=0, holes=[[(.58, .22), (.82, .20), (.82, .80), (.58, .78)]], faces=[], far=[]))
 def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', tyre='matte'):
     """Large alloy, outside facing +x: a tyre whose wall bulges past the rim, a rim lip, a face with real openings and the brake behind them."""
-    m = Mesh(); hw = w / 2; n = (9, 16, 32)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; base = face if plain else dark
+    m = Mesh(); hw = w / 2; n = (9, 16, 32)[q]; R = r * (k - (.022 if q else 0)); T2, z = dim(TYRE, .8), WHEELS[style]; ns = z['n']; plain = not z['faces']; mild = lambda A, B, t: np.array(A) * (1 - t) + np.array(B) * t; face, dark = (mild(face, dark, .25), mild(dark, face, .22)) if q == 1 else (mild(face, dark, .40), mild(dark, face, .35)) if q == 0 else (face, dark); base = face if plain else dark
     if q == 2:
         d = r * (1 - k); lathe(m, tyre, [(-hw + .010, r * .955), (-hw + .034, r), (hw - .040, r), (hw - .012, r - d * .14), (hw + .001, r - d * .46), (hw - .003, r - d * .78), (hw - .012, r * k)], n, [T2, TYRE, TYRE, dim(TYRE, 1.12), dim(TYRE, 1.05), dim(TYRE, .9)], smooth=50)
         lathe(m, rim, [(hw - .012, r * k), (hw - .006, r * (k - .008)), (hw - .016, R)], n, [face, dim(face, .75)], smooth=40)
@@ -1463,7 +1463,7 @@ def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', t
     p = 2 * math.pi / ns
     def fn(P):
         e = np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1); an = np.arctan2(P[:, 0], P[:, 1]); return np.stack([hw - .016 - z['dish'] * (1 - e * e) + .012 * np.exp(-(e / .19) ** 4) + z['crown'] * np.cos(an * ns) * np.sin(np.pi * np.clip((e - .2) / .75, 0, 1)), P[:, 0], P[:, 1]], 1)
-    regs = [Reg(circle((0, 0), R, n), rim, base)]; dp = .045 if q == 2 else 0; well, brk = lin('#08090a'), dim(DISC, .60); shade = dim(base, .55)
+    regs = [Reg(circle((0, 0), R, n), rim, base)]; dp = .045 if q == 2 else 0; well, brk = lin('#08090a'), dim(DISC, 1.25); shade = dim(base, .55)
     for i in range(ns):
         a = i * p
         for H in z['holes'][:2 if q == 2 else 1]:
@@ -1530,7 +1530,7 @@ def mdriver():
     return m
 MOD = dict(
     # electric crossover, the car seen most: closed nose, long cabin, roof that falls to a short lip
-    cross=dict(ax=(1.545, -1.425), r=.375, w=.245, xw=.830, k=.725, rock=.225, tum=.40, curv=.10, arch=.023, clad=.036, pano=1, seat=(.58, .00), dash=.90, sx=.39, trimcol=lin('#a39d94'), wheel=('aero', BRIGHT, PIANO), plate='8SFJ204',
+    cross=dict(ax=(1.545, -1.425), r=.375, w=.245, xw=0.810, k=.725, rock=.225, tum=.40, curv=.10, arch=.023, clad=.036, pano=1, seat=(.58, .00), dash=.90, sx=.39, trimcol=lin('#a39d94'), wheel=('aero', BRIGHT, PIANO), plate='8SFJ204',
         prof=[('fb', (2.17, .215), (2.03, .215), 0, .27, .4, 0), ('fl', (2.318, .265), (2.050, .265), .025, .27, .36, 0), ('fc', (2.345, .380), (2.058, .380), .030, .26, .34, 0), ('fm', (2.332, .575), (2.058, .575), .07, .25, .32, 0), ('fe', (2.374, .742), (2.068, .735), .016, .24, .32, 0), ('fn', (2.318, .885), (2.036, .868), .022, .22, .34, .006), ('hm', (1.76, 1.030), (1.70, .985), .30, .085, .5, .012), ('cw', (1.20, 1.115), (1.10, 1.060), .10, .05, .6, .008),
               ('wt', (.27, 1.535), (.18, 1.470), .30, .07, .6, .008), ('rm', (-.42, 1.618), (-.44, 1.550), .45, .07, .6, .004), ('rr', (-1.32, 1.545), (-1.29, 1.472), .36, .07, .6, .010), ('rg', (-2.10, 1.265), (-1.94, 1.205), .06, .09, .6, .002), ('dk', (-2.335, 1.235), (-2.07, 1.150), .012, .20, .45, 0),
               ('ds', (-2.285, 1.165), (-2.060, 1.100), .018, .24, .40, 0), ('tb', (-2.335, .94), (-2.085, .94), .04, .25, .36, 0), ('rb', (-2.385, .66), (-2.095, .66), .045, .26, .36, .003), ('rd', (-2.345, .38), (-2.065, .38), .04, .27, .4, 0), ('re', (-2.18, .245), (-2.01, .245), 0, .27, .4, 0)],
@@ -1539,7 +1539,7 @@ MOD = dict(
         ku=[(2.3, .50), (1.5, .62), (.9, .74), (-.3, .74), (-1.45, 1.05), (-2.2, .95)], low=[(1.05, .41), (.3, .435), (-.5, .490), (-.95, .560)], cheek=(.60, .54, .015, .30, .775), tcheek=(.86, .70, .012, .40, 1.05),
         qtr=(-1.50, -1.80), pil=[(-.27, .055, .02), (-1.18, .040, .04)], doors=(.92, -.30, -1.21), han=(-.17, -1.04), hh=.880, mir=(.80, 1.098), sill=.085, fin=1, plates=(.475, .68)),
     # long low sedan with a fast roof
-    sedan=dict(ax=(1.545, -1.420), r=.345, w=.225, xw=.800, k=.735, rock=.170, tum=.42, curv=.10, arch=.021, flare=.014, pano=1, seat=(.43, .02), dash=.88, sx=.37, wheel=('twin', BRIGHT, PIANO), plate='9HLE563', under=(.05, .16), dome=(.009, .50),
+    sedan=dict(ax=(1.545, -1.420), r=.345, w=.225, xw=0.788, k=.735, rock=.170, tum=.42, curv=.10, arch=.021, flare=.014, pano=1, seat=(.43, .02), dash=.88, sx=.37, wheel=('twin', BRIGHT, PIANO), plate='9HLE563', under=(.05, .16), dome=(.009, .50),
         prof=[('fb', (2.20, .155), (1.985, .155), 0, .28, .4, 0), ('fl', (2.330, .200), (2.005, .200), .022, .28, .4, 0), ('fc', (2.345, .330), (2.010, .330), .030, .27, .38, 0), ('fm', (2.325, .455), (2.008, .455), .05, .26, .36, 0), ('fe', (2.366, .552), (2.018, .545), .014, .25, .36, 0), ('fn', (2.296, .705), (1.988, .693), .020, .23, .38, .005), ('hm', (1.72, .862), (1.66, .815), .34, .085, .5, .010), ('cw', (1.12, .960), (1.02, .910), .10, .05, .6, .008),
               ('wt', (.16, 1.350), (.07, 1.287), .32, .07, .6, .008), ('rm', (-.45, 1.430), (-.47, 1.364), .45, .07, .6, .004), ('rr', (-1.18, 1.352), (-1.16, 1.284), .42, .07, .6, .012), ('rg', (-2.00, 1.085), (-1.85, 1.020), .10, .09, .6, .002), ('dk', (-2.330, 1.050), (-2.055, .962), .012, .20, .45, 0),
               ('ds', (-2.285, .985), (-2.045, .915), .018, .25, .42, 0), ('tb', (-2.330, .78), (-2.075, .78), .045, .27, .38, 0), ('rb', (-2.375, .55), (-2.080, .55), .05, .27, .38, .003), ('rd', (-2.340, .32), (-2.050, .32), .04, .28, .4, 0), ('re', (-2.19, .185), (-1.98, .185), 0, .28, .4, 0)],
@@ -1548,7 +1548,7 @@ MOD = dict(
         ku=[(2.3, .50), (1.5, .60), (.9, .70), (-.3, .70), (-1.42, 1.00), (-2.2, .90)], low=[(1.05, .325), (.3, .345), (-.5, .390), (-.95, .445)], lowh=.095, cheek=(.60, .50, .013, .25, .64), tcheek=(.86, .72, .010, .30, .86),
         qtr=(-1.62, -1.46), pil=[(-.27, .050, .02), (-1.15, .036, .10)], doors=(.86, -.30, -1.20), han=(-.17, -1.03), hh=.765, mir=(.72, .965), ms=(.185, .10, .10), sill=.060, sillh=.085, plates=(.435, .545)),
     # family SUV: upright nose, flat bonnet, square shoulders, rails on the roof
-    suv=dict(ax=(1.500, -1.400), r=.378, w=.245, xw=.822, k=.700, rock=.255, tum=.25, curv=.10, arch=.026, clad=.048, spoil=1, rails=1, seat=(.62, -.02), dash=.92, sx=.39, trimcol=lin('#77726b'), wheel=('split', BRIGHT, PIANO), plate='7CJP918', edge=.012, dome=(.012, .54),
+    suv=dict(ax=(1.500, -1.400), r=.378, w=.245, xw=0.800, k=.700, rock=.255, tum=.25, curv=.10, arch=.026, clad=.048, spoil=1, rails=1, seat=(.62, -.02), dash=.92, sx=.39, trimcol=lin('#77726b'), wheel=('split', BRIGHT, PIANO), plate='7CJP918', edge=.012, dome=(.012, .54),
         prof=[('fb', (2.17, .255), (2.005, .255), 0, .25, .36, 0), ('fl', (2.280, .310), (2.020, .310), .035, .25, .36, 0), ('fm', (2.325, .66), (2.035, .66), .07, .24, .32, .003), ('fn', (2.285, .985), (2.010, .965), .035, .21, .32, .006), ('hm', (1.74, 1.100), (1.68, 1.055), .24, .08, .5, .008), ('cw', (1.24, 1.160), (1.14, 1.105), .09, .05, .6, .006),
               ('wt', (.44, 1.625), (.36, 1.560), .24, .07, .6, .006), ('rm', (-.24, 1.708), (-.27, 1.640), .38, .07, .6, .003), ('rr', (-1.70, 1.672), (-1.67, 1.600), .20, .07, .6, .003), ('sp', (-2.12, 1.625), (-1.96, 1.556), .012, .09, .6, 0), ('su', (-2.050, 1.585), (-1.955, 1.525), .018, .09, .6, 0), ('rg', (-2.235, 1.205), (-2.035, 1.195), .045, .18, .45, .006),
               ('tb', (-2.280, 1.03), (-2.055, 1.03), .045, .24, .38, 0), ('rb', (-2.335, .73), (-2.060, .73), .045, .25, .36, .003), ('rd', (-2.300, .42), (-2.040, .42), .04, .25, .38, 0), ('re', (-2.15, .285), (-1.985, .285), 0, .25, .38, 0)],
@@ -1557,7 +1557,7 @@ MOD = dict(
         ku=[(2.3, .50), (1.5, .60), (.9, .62), (-.3, .62), (-1.40, .82), (-2.2, .75)], low=[(1.0, .455), (.3, .470), (-.5, .505), (-.95, .560)], cheek=(.68, .66, .014, .38, .90), tcheek=(.84, .74, .011, .44, 1.02),
         qtr=(-1.80, -1.72), pil=[(-.24, .060, .02), (-1.14, .060, .03)], doors=(.90, -.27, -1.18), han=(-.14, -1.01), hh=.925, mir=(.78, 1.135), ms=(.19, .11, .125), sill=.100, sillh=.120, plates=(.545, .80)),
     # small electric hatchback that stands a little tall: short nose, black roof posts
-    hatch=dict(ax=(1.390, -1.300), r=.350, w=.215, xw=.782, k=.720, rock=.205, tum=.30, curv=.11, arch=.023, clad=.038, spoil=1, pano=1, dark_c=1, seat=(.55, .00), rear=-.80, dash=.90, sx=.36, trimcol=lin('#8b8a86'), wheel=('turbine', BRIGHT, PIANO), fincol=INK, plate='8UAS437', dome=(.010, .52),
+    hatch=dict(ax=(1.390, -1.300), r=.350, w=.215, xw=0.762, k=.720, rock=.205, tum=.30, curv=.11, arch=.023, clad=.038, spoil=1, pano=1, dark_c=1, seat=(.55, .00), rear=-.80, dash=.90, sx=.36, trimcol=lin('#8b8a86'), wheel=('turbine', BRIGHT, PIANO), fincol=INK, plate='8UAS437', dome=(.010, .52),
         prof=[('fb', (1.95, .195), (1.845, .195), 0, .27, .42, 0), ('fl', (2.055, .245), (1.865, .245), .035, .27, .42, 0), ('fm', (2.105, .56), (1.880, .56), .09, .27, .38, .004), ('fn', (2.060, .835), (1.850, .825), .040, .24, .38, .010), ('hm', (1.66, .968), (1.61, .925), .26, .085, .5, .010), ('cw', (1.24, 1.040), (1.14, .985), .10, .05, .6, .008),
               ('wt', (.38, 1.478), (.30, 1.414), .28, .07, .6, .008), ('rm', (-.32, 1.553), (-.34, 1.487), .4, .07, .6, .004), ('rr', (-1.45, 1.497), (-1.42, 1.427), .20, .07, .6, .006), ('sp', (-1.890, 1.440), (-1.735, 1.372), .012, .09, .6, 0), ('su', (-1.820, 1.400), (-1.735, 1.342), .018, .09, .6, 0), ('rg', (-2.005, 1.085), (-1.845, 1.075), .045, .20, .45, .008),
               ('tb', (-2.050, .93), (-1.860, .93), .05, .25, .40, 0), ('rb', (-2.105, .63), (-1.870, .63), .05, .26, .38, .003), ('rd', (-2.070, .35), (-1.850, .35), .04, .27, .4, 0), ('re', (-1.94, .220), (-1.795, .220), 0, .27, .4, 0)],
@@ -1566,7 +1566,7 @@ MOD = dict(
         ku=[(2.0, .50), (1.4, .60), (.8, .70), (-.3, .70), (-1.30, 1.00), (-2.0, .90)], low=[(.92, .385), (.2, .410), (-.45, .460), (-.85, .520)], cheek=(.62, .56, .013, .30, .74), tcheek=(.84, .72, .011, .34, .92),
         qtr=(-1.30, -1.52), pil=[(-.20, .050, .02), (-1.06, .040, .06)], doors=(.94, -.23, -1.09), han=(-.10, -.92), hh=.825, mir=(.82, 1.020), ms=(.185, .105, .11), sill=.085, sillh=.105, plates=(.455, .68)),
     # upright off-road style wagon
-    boxy=dict(ax=(1.450, -1.420), r=.408, w=.260, xw=.850, k=.640, rock=.345, tum=.105, curv=.05, arch=.034, clad=.074, spoil=1, seat=(.74, -.06), rear=-.96, dash=.76, sx=.42, wheel=('rough', GUN, PIANO), fincol=INK, finu=.10, plate='8PHC260', seatp=0, edge=.010, under=(.02, .03), dome=(.020, .62), kl=.20,
+    boxy=dict(ax=(1.450, -1.420), r=.408, w=.260, xw=0.816, k=.640, rock=.345, tum=.105, curv=.05, arch=.034, clad=.074, spoil=1, seat=(.74, -.06), rear=-.96, dash=.76, sx=.42, wheel=('rough', GUN, PIANO), fincol=INK, finu=.10, plate='8PHC260', seatp=0, edge=.010, under=(.02, .03), dome=(.020, .62), kl=.20,
         prof=[('fb', (2.13, .365), (2.030, .365), 0, .17, .30, 0), ('fl', (2.245, .430), (2.045, .430), .03, .17, .28, 0), ('fm', (2.275, .70), (2.055, .70), .05, .16, .26, 0), ('fn', (2.255, 1.075), (2.035, 1.055), .032, .15, .26, 0), ('hm', (1.72, 1.150), (1.67, 1.110), .18, .06, .45, .003), ('cw', (1.14, 1.190), (1.06, 1.140), .06, .045, .5, .003),
               ('wt', (.66, 1.740), (.59, 1.680), .12, .06, .55, .003), ('rm', (.08, 1.846), (.06, 1.785), .22, .06, .55, .002), ('rr', (-1.80, 1.850), (-1.78, 1.785), .10, .06, .55, 0), ('sp', (-2.10, 1.835), (-2.00, 1.772), .014, .08, .5, 0), ('su', (-2.080, 1.790), (-2.00, 1.745), .018, .08, .5, 0), ('rg', (-2.165, 1.180), (-2.055, 1.175), .035, .12, .35, .002),
               ('tb', (-2.185, 1.02), (-2.060, 1.02), .035, .16, .3, 0), ('rb', (-2.265, .72), (-2.070, .72), .04, .18, .3, 0), ('rd', (-2.235, .47), (-2.050, .47), .035, .18, .3, 0), ('re', (-2.12, .36), (-1.985, .36), 0, .18, .3, 0)],
@@ -1574,14 +1574,14 @@ MOD = dict(
         ku=[(2.3, .40), (1, .42), (-2.2, .42)], low=[(.95, .560), (-.95, .575)], lowh=.07, cheek=None,
         qtr=(-1.88, -1.88), pil=[(-.22, .080, 0), (-1.13, .090, 0)], doors=(.96, -.26, -1.17), han=(-.13, -1.00), hh=.965, mir=(.86, 1.175), ms=(.20, .105, .150), mcol=PIANO, sill=.115, sillh=.140, plates=(.590, .86)),
     # crew-cab truck
-    pickup=dict(ax=(1.900, -1.760), r=.420, w=.270, xw=.858, k=.640, rock=.40, tum=.23, curv=.08, arch=.038, clad=.048, bed=1, dend='rr', cabend=-.80, seat=(.80, .22), rear=-.32, dash=1.16, sx=.42, wheel=('rough', BRIGHT, PIANO), finu=-.25, fincol=INK, plate='6E40281', seatp=0, edge=.011, under=(.03, .06), dome=(.022, .58), kl=.24,
+    pickup=dict(ax=(1.900, -1.760), r=.420, w=.270, xw=0.838, k=.640, rock=.40, tum=.23, curv=.08, arch=.038, clad=.048, bed=1, dend='rr', cabend=-.80, seat=(.80, .22), rear=-.32, dash=1.16, sx=.42, wheel=('rough', BRIGHT, PIANO), finu=-.25, fincol=INK, plate='6E40281', seatp=0, edge=.011, under=(.03, .06), dome=(.022, .58), kl=.24,
         prof=[('fb', (2.75, .42), (2.480, .42), 0, .20, .32, 0), ('fl', (2.850, .49), (2.500, .49), .035, .20, .30, 0), ('fm', (2.885, .82), (2.515, .82), .06, .19, .28, 0), ('fn', (2.855, 1.180), (2.490, 1.155), .035, .17, .28, 0), ('hm', (2.12, 1.262), (2.07, 1.215), .22, .07, .5, .003), ('cw', (1.46, 1.300), (1.37, 1.245), .09, .05, .6, .004),
               ('wt', (.72, 1.805), (.64, 1.742), .20, .065, .6, .005), ('rm', (.10, 1.896), (.07, 1.828), .32, .07, .6, .002), ('rr', (-.80, 1.850), (-.78, 1.785), .05, .07, .6, .003), ('rg', (-.895, 1.345), (-.87, 1.305), .03, .06, .3, .004), ('bf', (-.97, 1.298), (-.97, 1.268), .02, .05, .3, 0), ('dk', (-2.79, 1.298), (-2.71, 1.268), .022, .05, .3, 0),
               ('tb', (-2.830, 1.06), (-2.745, 1.06), .03, .09, .26, 0), ('rb', (-2.825, .76), (-2.735, .76), .01, .09, .26, 0), ('rd', (-2.910, .71), (-2.72, .71), .018, .13, .26, 0), ('re', (-2.87, .50), (-2.63, .50), 0, .13, .26, 0)],
         W=[(2.9, .925), (2.5, .965), (1.9, .988), (.6, .980), (-1.76, .988), (-2.8, .970)], sh=[(2.9, 1.040), (2.4, 1.090), (1.9, 1.120), (1.2, 1.135), (0, 1.145), (-2.8, 1.155)], belt=[(2.9, 1.145), (2.4, 1.195), (1.9, 1.228), (1.3, 1.248), (0, 1.264), (-1.0, 1.272), (-2.8, 1.276)],
         ku=[(2.7, .42), (1.5, .48), (-1, .48), (-1.8, .60), (-2.8, .50)], low=[(1.3, .625), (-1.2, .660)], lowh=.08, qtr=(-.72, -.70), pil=[(.10, .070, 0)], doors=(1.22, .06, -.80), han=(.20, -.62), hh=1.045, mir=(1.02, 1.275), ms=(.22, .12, .20), mcol=PIANO, sill=.095, sillh=.120, plates=(.625, .605), pr=-2.900),
     # high-roof electric delivery van
-    van=dict(ax=(2.040, -1.700), r=.360, w=.235, xw=.868, k=.655, rock=.27, tum=.050, curv=.050, arch=.030, van=1, dend='rr', cabend=.66, dtop=1.985, rail=.05, seat=(.92, 1.02), rear=None, dash=1.76, sx=.42, wheel=('steel', lin('#9ea2a6'), GUN), fin=0, plate='7L93604', seatp=0, edge=.014, under=(.012, .02), dome=(.004, .5), flare=.012,
+    van=dict(ax=(2.040, -1.700), r=.360, w=.235, xw=0.849, k=.655, rock=.27, tum=.050, curv=.050, arch=.030, van=1, dend='rr', cabend=.66, dtop=1.985, rail=.05, seat=(.92, 1.02), rear=None, dash=1.76, sx=.42, wheel=('steel', lin('#9ea2a6'), GUN), fin=0, plate='7L93604', seatp=0, edge=.014, under=(.012, .02), dome=(.004, .5), flare=.012,
         prof=[('fb', (2.68, .255), (2.450, .255), 0, .26, .42, 0), ('fl', (2.800, .320), (2.475, .320), .045, .26, .40, 0), ('fm', (2.845, .64), (2.490, .64), .10, .26, .38, .005), ('fn', (2.790, .950), (2.450, .945), .07, .24, .38, .010), ('hm', (2.60, 1.110), (2.370, 1.085), .14, .12, .5, .006), ('cw', (2.38, 1.215), (2.210, 1.170), .09, .065, .6, .005),
               ('wt', (1.46, 2.205), (1.35, 2.122), .24, .10, .6, .012), ('rm', (.96, 2.450), (.91, 2.345), .32, .14, .6, .006), ('rt', (.2, 2.510), (.2, 2.395), .4, .14, .6, 0), ('rr', (-2.71, 2.490), (-2.69, 2.375), .06, .14, .5, 0), ('tb', (-2.815, 2.300), (-2.755, 2.270), .07, .10, .36, .006), ('rb', (-2.855, .62), (-2.78, .62), .02, .10, .34, 0), ('rc', (-2.89, .58), (-2.78, .58), .01, .12, .34, 0), ('rd', (-2.89, .42), (-2.77, .42), .03, .12, .34, 0), ('re', (-2.79, .30), (-2.69, .30), 0, .12, .34, 0)],
         W=[(2.9, .870), (2.5, .935), (2.04, .974), (1.2, .985), (-2.0, .985), (-2.85, .972)], sh=[(2.9, .850), (2.5, .955), (2.04, 1.060), (1.5, 1.100), (0, 1.105), (-2.8, 1.105)], belt=[(2.9, .960), (2.5, 1.070), (2.1, 1.170), (1.6, 1.215), (0, 1.220), (-2.8, 1.220)],
@@ -1634,7 +1634,7 @@ def mpanels(d, c, lines):
     L = getattr(d, 'lid', None)
     if L: L = [(L[0][0], 0)] * (L[0][1] > 0) + list(L) + [(L[-1][0], 0)] * (L[-1][1] > 0); d.P(0, [*L, *[(u, -v) for u, v in L[::-1] if v > 0]], 'gloss', pid('boot'))
     for R, n in ((b.sregs, ns), (b.pregs, np_)): new = R[n:]; del R[n:]; R[:0] = new      # under everything else
-def shut(r): r.shut = True         # rear windows: clear from outside, closed on the inside, so no daylight shines through the car and the cabin reads dark
+def shut(r): pass         # rear windows were closed on the inside; now one sees the street through the far ones, as one does
 def modern(name, q=2):
     c = MOD[name]; hi = q == 2; g, mt = 'gloss', 'matte'; amp, hv0 = c.get('dome', (.010, .56)); r = c['r']
     ck, tk_ = c.get('cheek'), c.get('tcheek')
