@@ -516,6 +516,12 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
       float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.62 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0); plThin = T / (R + T); return R + T;
     }`;
+  // The far pictures of trees get no cast shadows. Without this every tree beyond 120 m stood in full sun, also in the shade of a row of houses: the same height of the shade as in SEEP, and the
+  // side of the crown that is turned away (vPl.z). Their light from the sky is that of the middle of a crown
+  const FARLIT = c => {
+    const a = c.get('lightDiffuseLambertPS'), b = a.replace('return R + T;', 'return (R + T) * smoothstep(-0.5, 0.5, vPositionW.y + 0.35 - ltC.r) * mix(0.10, 1.0, vPl.z);'), d = c.get('diffusePS'), e = d.replace('plOpen = 1.0;', 'plOpen = 0.70;');
+    if (a === b || d === e) console.error('plants: FARLIT finds nothing to change'); c.set('lightDiffuseLambertPS', b); c.set('diffusePS', e);
+  };
   // Leaves need no fine filter: four reads of the shadow picture in place of five to nine. Where a leaf lies in its own crown's shade, a little of the sun still seeps through, as much as was
   // worked out for this spot of the crown (vPl.z); beyond the shadow picture that alone tells the lit side from the dark one. A house in the way stops all of it
   const SEEP = MAP => `${MAP}
@@ -699,6 +705,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const mat = material('foliage', atlas, { gloss: .34, vc: 1, vec: 3, inst: TREE_INST, pos: TREE_POS, leaf: `step(${(BX / AW).toFixed(4)}, vUv0.x)`, fade: 2 });
     const uv = 'vec2 getUv0() { return plUv; }', nv = n => `mat3 dNormalMatrix; vec3 getNormal() { dNormalMatrix = mat3(1.0); return ${n}; }`;
     const far = material('trees-far', farTex, { gloss: .2, vec: 2, inst: FAR_INST, pos: FAR_POS, leaf: '1.0', fade: 1, uv, normal: nv('plN') });
+    FARLIT(far.getShaderChunks(pc.SHADERLANGUAGE_GLSL)); far.update();
     const lawn = material('lawn', atlas, { gloss: .22, vec: 1, inst: GRASS_INST, pos: GRASS_POS, leaf: '1.0', vc: 1, uv: `vec2 getUv0() { return plUv + vec2(vertex_texCoord0.x * plPart.x + plPart.y * (1.0 - plPart.x), vertex_texCoord0.y) * pl_cell.z * vec2(1.0, ${(AW / AH).toFixed(1)}); }`, normal: nv('normalize(vec3(vertex_normal.x * 0.3, 1.0, vertex_normal.z * 0.3))') });
     lawn.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('diffusePS', DIFFUSE('0.15').replace(/dAlbedo = mix.*/, '').replace('dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);', 'dAlbedo *= vPl.z > 0.5 ? mix(vec3(0.60, 0.57, 0.54), vec3(1.10, 1.06, 1.00), vPl.x) : mix(vec3(0.62, 0.86, 0.40), vec3(1.16, 1.06, 0.82), vPl.x); // fallen leaves, blades')); lawn.update(); Tex.slim(atlas, [mat, lawn], 'cut'); Tex.slim(farTex, [far], 'cut'); for (const m of [mat, far, lawn]) one(m);
     const root = new pc.Entity('plants'), layer = City.app.scene.layers.getLayerById(pc.LAYERID_WORLD), fmt = n => new pc.VertexFormat(dev, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14].slice(0, n).map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
