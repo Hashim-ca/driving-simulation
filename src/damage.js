@@ -55,7 +55,7 @@ const Damage = (() => {
     oldvan: { m: 2150, l: 2.70, w: 1.02, roof: 2.0, hood: 1.05, deck: 1.9, low: .47, high: .64 }, oldestate: { m: 1380, l: 2.40, w: .88, front: [1.8, 20], side: [.9, 23], rear: [1.8, 18] },
     bus: { ...TRUCK, m: 13500, l: 6.1, w: 1.3, fa: -3.4, ra: 3.0, r: .48, high: .85, roof: 3.2, engine: 1, flank: [.35, .90] }, coach: { ...TRUCK, m: 15500, l: 6.3, w: 1.28, fa: -3.6, ra: 3.1, r: .50, high: .85, roof: 3.5, engine: 1, flank: [.35, .90] },
     stepvan: { ...TRUCK, m: 5200, l: 3.52, w: 1.06, fa: -2.3, ra: 2.0 }, foodtruck: { ...TRUCK, m: 6200, l: 3.52, w: 1.08, fa: -2.3, ra: 2.0 },
-    boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4, flank: [.85, 1.30] }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5, flank: [.80, 1.30] },
+    boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4, flank: [.95, 1.35] }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5, flank: [.90, 1.35] },
     cart: { m: 480, l: 1.49, w: .66, fa: -.85, ra: .85, r: .23, low: .28, high: .45, hood: .75, deck: .85, roof: 1.85, front: [1.2, 20], side: [.8, 24], rear: [1.2, 20], engine: 0 },
   };
   const shapes = {};
@@ -262,7 +262,7 @@ const Damage = (() => {
 
     wear(i, much) { this.strained(i, this.strain[i] + much); }
     strained(i, v) {
-      if (!(v > this.strain[i])) return;
+      if (!(v > this.strain[i]) || this.wait.includes(i)) return; // what waits to fall is as good as gone
       this.strain[i] = min(1, v); this.open[i] = ramp(v, .2, 1) * .6; this.whole = false;
       const now = v >= 1 ? 3 : v >= .6 ? 2 : v >= .2 ? 1 : 0; if (now <= this.part[i]) return;
       if (now > 1 && abs(this.lean[i]) < .3) this.lean[i] = this.id & 1 ? .5 : -.5; // pushed in evenly, yet one row of clips goes first
