@@ -13,7 +13,14 @@ Lit leaves have about twice as much green as blue. The inside of a crown is near
 ## One model, many trees
 Each tree has its own brightness, warmth, dust and gaps, packed two to a number (`tintOf`, `warmOf`). `plHoles` takes sprays away in patches, `plLean` bends the trunk. How bare a kind can be stands in `BARE` (a judgement for late December).
 
+## Leaves on the twig
+Evergreens carry their leaves in whorls at the twig ends (`span` in `shoots`), at the size of life: Victorian box 8 to 13 cm, magnolia 14 to 20 cm with rust-brown felt below (`felt`). Small leaves strung along the whole twig, as before, made every crown a fir. The young trees round the oval of South Park are planes in leaf (`A`): the city's list says Victorian box, the photo of 2025 shows lobed leaves, wide crowns and bare limbs.
+
 ## Traps
+- A picture seen aslant is squeezed one way only, and the chip reads the level that fits the other way: palm leaflets, thinner than a pixel, then blink against the sky. `OPACITY` adds the squeezed way to the level. That took three quarters of the flicker from the palms of the Embarcadero.
+- Far pictures against the sun need light in them (`FAR_POS`, `vPl.z`), or they stand before the sky like black card. Compare them with the sparse model at the distance where the two change places.
+- A hedge is a row of metres: blunt noses, few differences of brightness from one to the next (`even` in `bush`), or one sees the boxes.
+- The far sheet holds 25 trees. A 26th was once drawn from outside it, as a plane tree.
 - Only crowns give way to walls and traffic (`give` in `TREE_POS`). When trunks did, one by the kerb was drawn up into a curtain.
 - `plants.js` also runs in the worker that builds the city. There is no `Sky` there: read the sun in `finish`, not when the file loads.
 - Casters need a wide box (`setCustomAabb`). The engine takes the box of the one mesh, at the middle of the map, for all the trees.
