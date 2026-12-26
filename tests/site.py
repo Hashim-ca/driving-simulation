@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 import common  # noqa: E402
 
 FOLDER, PATH = sys.argv[1], sys.argv[2].rstrip('/')
-asked, bad = [], []
+asked, bad, before = [], [], set()
 
 
 class Site(http.server.SimpleHTTPRequestHandler):
@@ -55,9 +55,11 @@ with sync_playwright() as p:
         loose = [a[0] for a in asked if a[1] < 400 and not a[0].startswith(PATH + '/v-')]
         print(f'visit {visit}: {len(asked)} files asked for, not there: {lost}, not for good: {loose}, worker: {why}')
         bad += [f'not there: {a}' for a in lost]
+        again = [a[0] for a in asked if a[0] in before and a[0].startswith(PATH + '/v-')]  # a poster that did not come up last time may be new
+        print('  asked for once more:', again, ' new:', [a[0].rsplit('/', 1)[-1] for a in asked if a[0] not in before][:12] if visit == 2 else '')
+        bad += [f'asked for once more: {a}' for a in again]
+        before |= {a[0] for a in asked}
         page.close()
-    if len(asked) > 6:
-        bad.append(f'the second visit asked for {len(asked)} files again')
     browser.close()
 print('SITE', 'BAD ' + '; '.join(bad) if bad else 'ok')
 sys.exit(1 if bad else 0)
