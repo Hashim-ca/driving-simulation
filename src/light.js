@@ -304,8 +304,8 @@ const Light = {}; window.Light = Light;
         #if LT_KIND == 1
           if (!own) { wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.96); wall *= mix(vec3(1.06, 0.97, 0.93), vec3(0.96, 1.0, 1.02), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.08, 0.13 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); } // salts bloom white on old brick
         #elif LT_KIND == 2
-          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = (fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.16, cw = 0.0022 / max(length(fwidth(q)), 0.0005); // hair cracks, 4 mm, measured across in pixels: where the noise is slack they must not swell
-          m *= 1.0 - 0.55 * (1.0 - smoothstep(cw - 0.2, cw + 0.8, abs(cr) / max(fwidth(cr), 0.0001))) * min(1.0, 0.3 + cw) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r);
+          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = (fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.16, cw = 0.0022 / max(length(fwidth(q)), 0.0005), cs = max(fwidth(cr), 0.0001); // hair cracks, 4 mm, measured across in pixels: where the noise is slack they must not swell
+          if (cid >= 0.62 && a.r > 0.42) { m *= 1.0 - 0.55 * (1.0 - smoothstep(cw - 0.2, cw + 0.8, abs(cr) / cs)) * min(1.0, 0.3 + cw) * smoothstep(0.42, 0.5, a.r) * side; } wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r);
         #elif LT_KIND == 4
           wall = mix(wall, wall * vec3(1.05, 0.62, 0.40), 0.8 * smoothstep(0.62, 0.95, age) * smoothstep(0.55, 0.80, s.b * 0.6 + a.b * 0.5)); // rust
         #endif

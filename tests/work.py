@@ -22,6 +22,7 @@ MARKS = [
     dict(name='not air', at=r'(?<=if \(dAlpha < 0\.125\) discard;)', body=True, first=True),
     dict(name='own shade', at=r'if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;', cut=(r'(if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='cracks', at=r'if \(split\.x \+ split\.y > 0\.0\) \{', body=True),
+    dict(name='crack here', at=r'if \(split != vec2\(0\.0\)\) \{', body=True, inside='cracks'),
     dict(name='glint', at=r'if \(dAtten <= 0\.0\) return 0\.0;', cut=(r'(if \(dAtten <= 0\.0\) return 0\.0;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='shade 9', at=r'(?<=else )s = clamp\(\(m \* 49\.0', wrap=True, cut=(r'else s = clamp\(\(m \* 49\.0[^;]*;', 'else s = 0.3 * m;')),
     dict(name='shade 4', at=r'else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{', cut=(r'(else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{)[^}]*\}', r'\1 s = 0.4 * m; }')),
@@ -34,7 +35,17 @@ MARKS = [
     dict(name='inner mirror', at=r'if \(sp == 7\) \{', body=True),
     dict(name='outer mirror', at=r'if \(sp == 11\) \{', body=True),
     dict(name='cabin gloss', at=r'if \(k\.x > 0\.35\) \{', body=True),
-    dict(name='broken', at=FUNCTION % 'broken'),
+    dict(name='hair crack', at=r'if \(cid >= 0\.62 && a\.r > 0\.42\) \{', body=True),
+    dict(name='wall close by', at=r'if \(px < 0\.06\) \{', body=True),
+    dict(name='trowel', at=r'if \(trowel > 0\.0\) \{', body=True, inside='wall close by'),
+    dict(name='patch on a wall', at=r'if \(h < 3\.0 && side > 0\.5\) \{', body=True),
+    dict(name='curtain', at=r'if \(hang > 0\.5 && hang < 1\.5\) \{', body=True, inside='pane'),
+    dict(name='blind', at=r'if \(drop > 0\.0\) \{', body=True, inside='pane'),
+    dict(name='sun in the room', at=r'if \(l\.z > 0\.04\) \{', body=True, inside='room'),
+    dict(name='lamps of a shop', at=r'if \(shop > 0\.5 && on < 0\.5 && r4 > 0\.16\) \{', body=True, inside='room'),
+    dict(name='patch of asphalt', at=r'if \(what < 4\.5\) \{(?=\s*vec2 a = hs)', body=True),
+    dict(name='cut', at=r'if \(cut\) \{(?=\s*vec2 qg)', body=True),
+    dict(name='broken', at=FUNCTION % 'broken', inside='cut'),
     dict(name='sun', at=r'if \(C > 0\.70\) \{', body=True),
     dict(name='horizon', at=r'if \(d\.y < 0\.03\) \{', body=True),
     dict(name='car on the road', at=r'if \(d < 0\.80\) \{', body=True),
@@ -139,7 +150,11 @@ def branches(text):
     base = price(set())
     out = {}
     for m in here:
-        up = set() if 'first' in m else {m.get('inside'), 'kept', 'not air'} & names - {m['name']}
+        up, n = {'kept', 'not air'}, m
+        while 'inside' in n:  # and what that lies in
+            up.add(n['inside'])
+            n = next(q for q in MARKS if q['name'] == n['inside'])
+        up = set() if 'first' in m else up & names - {m['name']}
         a, b = price(up | {m['name']}), price(up)
         out[m['name']] = (a[0] - b[0], a[1] - b[1])
     return base[:2], out
