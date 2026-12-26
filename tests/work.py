@@ -20,6 +20,8 @@ FUNCTION = r'(?:float|vec[234]|void) %s\([^;{}]*\)\s*\{'
 MARKS = [
     dict(name='kept', at=r'(?=evaluateBackend\(\);)', needs=r'\bdiscard\b', cut=(r'evaluateBackend\(\);', '')),
     dict(name='not air', at=r'(?<=if \(dAlpha < 0\.125\) discard;)', body=True, first=True),
+    dict(name='not a number', at=r'(?=color = vec3\(0\.30\) / max\(getExposure\(\), 0\.1\);)', wrap=True, cut=(r'color = vec3\(0\.30\) / max\(getExposure\(\), 0\.1\);', ';')),
+    dict(name='road dust', at=r'if \(q\.y < 0\.68\) \{', body=True),
     dict(name='own shade', at=r'if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;', cut=(r'(if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='cracks', at=r'if \(split\.x \+ split\.y > 0\.0\) \{', body=True),
     dict(name='edge of a strip', at=r'if \(beside > 0\.0 && beside < 1\.0\) \{', body=True),
