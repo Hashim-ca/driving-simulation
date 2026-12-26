@@ -29,7 +29,7 @@ for (const type in WHEEL) {
 }
 // The simpler models say where their windows are (alpha 5, wear.js: wrPane). Without that mark a window is dull plastic, white all over under the low sun
 for (const type of only ? [] : [...Object.keys(WHEEL), 'cart']) for (const level of ['_mid', '_lo']) {
-  let panes = 0; for (const g of glb(path.join(CARS, type + level + '.glb'))) for (let i = 3; i < g.vc.length; i += 4) if (Math.round(g.vc[i]) === 5) panes++;
+  let panes = 0; for (const g of glb(path.join(CARS, type + level + '.glb'))) for (let i = 3, C = g.mesh.vc; i < C.length; i += 4) if (C[i] === 5) panes++;
   if (panes < 8) fail(`${type}${level}: windows without their mark (${panes} points)`);
 }
 { // a mistake in one body does not stop the picture

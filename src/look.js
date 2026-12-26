@@ -285,7 +285,7 @@ const Look = {}; window.Look = Look;
         float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
         vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)).rgb, r);
         #ifdef LKWEAR
-          if (LKHARD) { sharp = lkPane(sharp); lkUnder = lkPane(lkUnder); } else { float k = mix(0.36, 0.30, smoothstep(0.55, 0.95, dNormalW.y)); sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, k); lkUnder = mix(vec3(dot(lkUnder, vec3(0.3, 0.55, 0.15))), lkUnder, k); } // a roof mirrors the sky pale and greyish
+          if (LKHARD) { float two = wr_pane.w > 9.0 ? 1.45 : 1.0; /* a bus has double panes: four faces mirror */ sharp = lkPane(sharp) * two; lkUnder = lkPane(lkUnder) * two; } else { float k = mix(0.36, 0.30, smoothstep(0.55, 0.95, dNormalW.y)); sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, k); lkUnder = mix(vec3(dot(lkUnder, vec3(0.3, 0.55, 0.15))), lkUnder, k); } // a roof mirrors the sky pale and greyish
         #endif
         return sharp;
       }
