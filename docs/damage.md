@@ -97,3 +97,10 @@ Boxes with the size and weight of the part, thrown off with the speed the car ha
 - The car cannot be crushed from above.
 - Traffic plans its way with the uncrushed length.
 - Heat from scraping is not reckoned in the energy sum.
+
+## Two vehicles never stand in one another (26 Dec, 04:40)
+Found in the last crash film: offset hit on a parked SUV, half a second later its tail came through our windscreen. Two causes. Our car reckoned the other's turning by its own pushes only; one that is held (by a kerb, its tyres, a neighbour)
+turned on in the books and gave way there for ever: now its turning is read from how it really stands (`bodies`, car.js). And the outlines met as circles against a box with a dent: now they meet as they are drawn, station by station
+(`hull`, `clear`, `apart`): the way out is the shortest along the sides of either body, read at 33 places across what they share. During a blow the metal folds as far as the two come closer, a corner that swings in folds what it meets, and
+`FULL` (8 cm) is the room beyond that. The blow lasts as long as the way the metal gives allows: (ROOM + give) / (.47 v), 50 to 110 ms over 1.5 g; longer would mean drawing one in the other. J.
+Held by tests/blows.js: 282 crashes, overlap of the drawn outlines in every step. Not counted: sheet of a side that stands ahead of a nose that is gone.
