@@ -808,7 +808,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       #endif
       float old = smoothstep(0.075, 0.165, tone.g), l = (1.0 + (s.r * 2.0 - 1.0) * (0.55 + 0.45 * old)) * (0.77 + c.a * 0.30 + c.b * 0.16) * (1.0 + (grit.r - 0.5) * fine * (0.75 + 0.40 * old));
       // wheels rub the binder off the stones and polish them; between them engines drip
-      float o = abs(uv.x) - 0.84, tr = exp(-o * o * 9.5) * min(1.0, uv.y), oil = exp(-uv.x * uv.x * 5.5) * uv.y * (0.45 + 0.55 * old), m = 0.79 + b.r * 0.22 + b.b * 0.20 + bad * (b.r - 0.45) * 0.22 + tr * (0.05 + 0.09 * b.r) * old - oil * (0.07 + 0.30 * b.b * (0.45 + 0.55 * b.a)) * (1.0 + 0.5 * bad) - max(0.0, uv.y - 1.0) * (oil + tr) * (0.03 + 0.12 * b.a), n = 1.05 - 0.35 * tr;
+      float o = abs(uv.x) - 0.84, tr = exp(-o * o * 9.5) * min(1.0, uv.y), oil = exp(-uv.x * uv.x * 5.5) * uv.y * (0.45 + 0.55 * old), m = 0.79 + b.r * 0.22 + b.b * 0.20 + bad * (b.r - 0.45) * 0.22 + tr * (0.01 + 0.17 * b.r * c.b + 0.05 * b.a) * old - oil * (0.07 + 0.30 * b.b * (0.45 + 0.55 * b.a)) * (1.0 + 0.5 * bad) - max(0.0, uv.y - 1.0) * (oil + tr) * (0.03 + 0.12 * b.a), n = 1.05 - 0.12 * tr;
+      float rub = tr * smoothstep(0.40, 0.60, b.g * 0.42 + b.a * 0.28 + c.g * 0.30 + (grit.r - 0.5) * 0.30 * fine) * (1.0 - 0.45 * smoothstep(0.012, 0.06, px)); // only the tops of the stones are polished, here and there: against the sun the track glitters in pieces; far off the stones scatter it
       // every pass of the paver left a strip of its own and a seam, which opens first; age and buses do the cracks across. Some were run full of tar
       // Tar was poured by hand: blue-black, now a finger wide and now a hand, and it stops where the crack did
       vec2 st = vec2(q.x * 0.27 + 0.18, q.y * 0.213), id = floor(st), h = gHash(vec2(floor(id.x * 0.5), id.y)), h2 = gHash(id + 9.0); float era = gHash(vec2(id.x + 31.0, floor(q.y * 0.0217 + fract(id.x * 0.618)))).x; float on = fract(id.x * 0.618 + floor(q.y * 0.0435) * 0.7548), sx = fract(st.x);
@@ -817,7 +818,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       vec2 k = vec2(step(on, 0.15 + bad * 0.95) * step(0.02, run_), step(h.x, bad * 0.80)) * smoothstep(0.0, 0.003, w) * (1.0 - in_);
       float pw = 0.9 * px; k *= clamp((w + pw + 0.002 - abs(e)) / (pw + 0.002), 0.0, 1.0) * min(vec2(1.0), w / pw); vec2 sl2 = k * tar * (1.0 - 0.62 * tr * smoothstep(0.30, 0.62, c.b * 0.6 + b.r * 0.4)) * smoothstep(0.24, 0.40, c.r * 0.55 + b.b * 0.45); float ck = max(k.x, k.y), sl = max(sl2.x, sl2.y);
       m *= (1.0 - ck * 0.62 * (1.0 - sl)) * (1.0 + (era - 0.42) * (0.20 + 0.56 * bad)); tone *= mix(vec3(1.045, 1.0, 0.930), vec3(1.0), smoothstep(0.35, 0.75, era)); tone = mix(tone, vec3(0.046, 0.048, 0.053), sl * 0.86); l = mix(l, 1.0, sl * 0.6); m = mix(m, 1.0, sl * 0.7);
-      gG = mix(s.a * 0.60 + 0.15 * tr + 0.05 * (1.0 - old), 0.34, sl); w = max(w, vec2(0.001)); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = ((s.gb - 0.5) * n + (grit.bg - 0.5) * 0.7 * fine) * (1.0 - 0.75 * sl) + (sq ? k : k.yx);
+      gG = mix(s.a * 0.56 + 0.13 * rub + (grit.g - 0.5) * 0.16 * fine + 0.05 * (1.0 - old), 0.34, sl); w = max(w, vec2(0.001)); k *= clamp(e / w, -1.0, 1.0) * 0.12 * clamp(1.5 - px / w, 0.0, 1.0); vec2 g = ((s.gb - 0.5) * n + (grit.bg - 0.5) * 0.7 * fine) * (1.0 - 0.75 * sl) + (sq ? k : k.yx);
       #ifndef GD_PAINT
       if (cut) {
         vec2 qg = gTurn(g, way);
