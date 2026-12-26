@@ -323,30 +323,40 @@ const Look = {}; window.Look = Look;
   const FS = () => `
     ${Sky.glsl.HAZEFN} ${Sky.glsl.SKYCOL} ${Sky.glsl.MAP}
     varying vec3 vP; varying vec4 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
+    uniform float mir_rear; // 1 for the picture in the car's own mirrors, which is looked at straight; 0 for what bends over its paint
+    float mirHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+    float mirNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
+      return mix(mix(mix(mirHash(i), mirHash(i + e.yxx), f.x), mix(mirHash(i + e.xyx), mirHash(i + e.yyx), f.x), f.y), mix(mix(mirHash(i + e.xxy), mirHash(i + e.yxy), f.x), mix(mirHash(i + e.xyy), mirHash(i + e.yyy), f.x), f.y), f.z); }
     void main(void) {
       vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN.xyz), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.5), cl;
       if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
         vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skySunAt(city, vP.y), h = vP.y - city.a;
-        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); }
+        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); if (mir_rear > 0.5) al *= 0.82 + 0.36 * mirNoise(vec3(vP.xz * vec2(0.35, 0.9), 3.0)); }
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
           float shop = 1.0 - smoothstep(3.9, 4.1, h); vec2 g = vec2(dot(vP.xz, vec2(-n.z, n.x)) / mix(3.1, 4.6, shop), h / 3.9), w = fwidth(g) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
-          al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */ refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+          al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
+          if (mir_rear > 0.5) { vec2 id = floor(g); float q = mirHash(vec3(id, floor(vP.x * 0.02 + vP.z * 0.03))); al = mix(al, mix(vec3(0.012, 0.015, 0.018), vec3(0.30, 0.29, 0.26), step(0.80, q) * 0.7), glass * 0.85); al *= 1.0 - 0.45 * k.x * smoothstep(0.03, 0.0, abs(fract(g.y) - 1.0 + b.y)) * (1.0 - shop); al *= 0.90 + 0.20 * mirNoise(vP * vec3(0.5, 0.12, 0.5)); }
+           refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y));
+        }
+        else if (kind < 3.5 && mir_rear > 0.5) { // a crown: clumps of leaves with sky between them at its edge, light above and nearly black within
+          float big = mirNoise(vP * 1.15), fine = mirNoise(vP * 4.3), near_ = 1.0 - smoothstep(35.0, 90.0, l), edge = abs(dot(d, n)); if (edge * 1.5 + big * 0.55 + fine * 0.5 * near_ < 0.62) discard;
+          al *= 0.35 + 1.5 * smoothstep(0.25, 0.85, 0.55 * big + 0.45 * mix(0.5, fine, near_)); n = normalize(n + (vec3(big, fine, 1.0 - big) - 0.5) * 0.9); lit = max(lit, 0.35 * step(city.r, vP.y));
         }
         else if (kind < 3.5) { al *= 0.65 + 0.7 * fract(sin(dot(floor(vP * 1.6), vec3(12.99, 78.23, 37.72))) * 43758.5); lit = max(lit, 0.35 * step(city.r, vP.y)); }
         float sun = kind > 2.5 && kind < 3.5 ? 0.35 + 0.45 * max(0.0, dot(n, sky_sun.xyz)) : max(0.0, dot(n, sky_sun.xyz));
         vec2 e = ltAt(vP, n, h - 0.15); float open = min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); // skyOpen() of light.js, without reading the city map once more
         c = al * (sky_sunRGB * sun * lit + sky_amb * open * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
-      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.66); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
+      c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.66, 0.85, mir_rear)); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
     }`;
 
   Look.init = (a, small) => {
     app = a; dev = app.graphicsDevice; Look.size = 256; const N = Look.size;
     cubes = [0, 1].map(() => { const cube = new pc.Texture(dev, { name: 'street mirror', cubemap: true, width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); cube.keep = true; return cube; });
-    Look.rear = new pc.Texture(dev, { name: 'inside mirror', width: 512, height: 192, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); Look.rear.keep = true; dev.scope.resolve('cb_back').setValue(Look.rear);
-    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); dev.scope.resolve('hu_much').setValue(0); set.mir_now.setValue(now3); set.mir_off.setValue(off);
+    Look.rear = new pc.Texture(dev, { name: 'inside mirror', width: 768, height: 256, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); Look.rear.keep = true; dev.scope.resolve('cb_back').setValue(Look.rear);
+    set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r', 'mir_rear'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); dev.scope.resolve('hu_much').setValue(0); set.mir_now.setValue(now3); set.mir_off.setValue(off); set.mir_rear.setValue(0);
   };
 
   Look.build = function* (cars, colour) {
@@ -362,7 +372,10 @@ const Look = {}; window.Look = Look;
     for (const q of Buildings.list || []) { if (q.drop || q.gone || !q.b[8] || /^(open|park|fuel)$/.test(q.special || '')) continue; const y0 = q.b[2] / 100 - 1, y1 = q.b[3] / 100, col = lin(q.b[7] || 0x9a9488).map(w => Math.max(.05, Math.min(.6, w))); for (const e of q.b[8]) { const x0 = e[0] / 100, z0 = e[1] / 100, x1 = e[2] / 100, z1 = e[3] / 100, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1.2) continue; const nx = (z1 - z0) / L, nz = -(x1 - x0) / L; // the same side as class Face in buildings.js
         const cell = at((x0 + x1) / 2, (z0 + z1) / 2); high = y1 - y0 > 24 ? 127 : 0; const k = v(x0, y0, z0, nx, 0, nz, col, WALL); v(x1, y0, z1, nx, 0, nz, col, WALL); v(x1, y1, z1, nx, 0, nz, col, WALL); v(x0, y1, z0, nx, 0, nz, col, WALL); if (high) tall.push(into = { i: [], high }); high = 0; tri(k, k + 1, k + 2, k, k + 2, k + 3); into = cell; } } yield;
     // crowns
-    for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : t.warm > .35 ? [.20, .11, .04] : [.055, .075, .028], k = v(t.x, y + h, t.z, 0, 1, 0, col, CROWN); v(t.x, y - h, t.z, 0, -1, 0, col, CROWN); for (let i = 0; i < 6; i++) { const a = i * 1.0472 + t.yaw, c = Math.cos(a), s = Math.sin(a), w = r * (.86 + .28 * ((i * 7 + t.r * 13) % 1)); v(t.x + c * w, y + h * .12 * (i % 2 ? 1 : -1), t.z + s * w, c * .9, .35, s * .9, col, CROWN); } for (let i = 0; i < 6; i++) tri(k, k + 2 + i, k + 2 + (i + 1) % 6, k + 1, k + 2 + i, k + 2 + (i + 1) % 6); if (!palm && t.h > 4) { const w = .16, b = v(t.x - w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x + w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, t.y, t.z - w, 1, 0, 0, [.10, .085, .07], SHELL); v(t.x, t.y, t.z + w, 1, 0, 0, [.10, .085, .07], SHELL); tri(b, b + 1, b + 2, b + 3, b + 4, b + 2); } } yield;
+    for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : t.warm > .35 ? [.20, .11, .04] : [.055, .075, .028], k = v(t.x, y + h, t.z, 0, 1, 0, col, CROWN); v(t.x, y - h * .86, t.z, 0, -1, 0, col, CROWN);
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { const a = (i + j * .5) * 1.0472 + t.yaw, c = Math.cos(a), s = Math.sin(a), w = r * (j ? .80 : .88) * (.86 + .28 * ((i * 7 + j * 5 + t.r * 13) % 1)); v(t.x + c * w, y + h * (j ? -.42 : .42) + h * .10 * (i % 2 ? 1 : -1), t.z + s * w, c * .85, j ? -.35 : .5, s * .85, col, CROWN); } // two rings make it round enough
+      for (let i = 0; i < 6; i++) { const u = k + 2 + i, u1 = k + 2 + (i + 1) % 6, l = u + 6, l1 = u1 + 6; tri(k, u, u1, u, l, l1, u, l1, u1, k + 1, l, l1); }
+      if (!palm && t.h > 4) { const w = .16, b = v(t.x - w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x + w, t.y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, y, t.z, 0, 0, 1, [.10, .085, .07], SHELL); v(t.x, t.y, t.z - w, 1, 0, 0, [.10, .085, .07], SHELL); v(t.x, t.y, t.z + w, 1, 0, 0, [.10, .085, .07], SHELL); tri(b, b + 1, b + 2, b + 3, b + 4, b + 2); } } yield;
     for (const s of cars) { at(s.x, s.z); const k = V.length / 3; shell(s.x, s.y, s.z, s, colour(s), 1, v); for (const i of SHELLI) into.i.push(k + i); s.lk = { k, into }; } yield;
     const n = V.length / 3, D = new ArrayBuffer(n * 20), f = new Float32Array(D), b = new Int8Array(D), u = new Uint8Array(D); { const P = V.a, Q = N.a, K = C.a; for (let i = 0; i < n; i++) { for (let q = 0; q < 3; q++) f[i * 5 + q] = P[i * 3 + q]; for (let q = 0; q < 4; q++) { b[i * 20 + 12 + q] = Q[i * 4 + q]; u[i * 20 + 16 + q] = K[i * 4 + q]; } } V.free(); N.free(); C.free(); } yield; // a box round every cell, to pick what a side can see
     const list = [...cells.values(), ...tall].map(c => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of c.i) for (let q = 0; q < 3; q++) { const w = f[i * 5 + q]; if (w < lo[q]) lo[q] = w; if (w > hi[q]) hi[q] = w; } return { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2, r: c.high ? REACH2 : REACH, d: 0, i: Uint32Array.from(c.i) }; }); for (const s of cars) if (s.lk && s.lk.into) { const o = s.lk.into; if (!o.at) { o.at = list.find((q, i) => i < cells.size && q.i.length === o.i.length && q.i[q.i.length - 1] === o.i[o.i.length - 1]); } s.lk.at = o.at; s.lk.into = null; } yield;
@@ -462,9 +475,9 @@ const Look = {}; window.Look = Look;
     rear = { pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
     pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
     pass.execute = () => {
-      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
+      set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); set.mir_rear.setValue(1); dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
       if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, cars.dib); }
-      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib);
+      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib); set.mir_rear.setValue(0);
     };
   }
   Look.behind = m => {

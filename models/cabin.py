@@ -20,8 +20,8 @@ EYE = np.array([-.37, 1.07, .38])
 MATS = dict(leather=(0, .075), perf=(1, .040), suede=(2, .060), soft=(3, .050), piano=(4, 1), brushed=(5, .055), knurl=(6, .016), carpet=(7, .070), rubber=(8, .050), stitch=(9, 1), knit=(10, .036), skin=(11, .024),
             icon=(12, 1), glow=(13, 1), cloth=(14, .040), black=(15, 1), web=(16, .024), nail=(17, 1), chrome=(18, 1), vent=(19, 1), mirror=(20, 1), stitchd=(21, 1), mesh=(22, .012), thread=(23, 1), hem=(24, 1), lens=(25, 1), mirror2=(26, 1))
 def lin(h, k=1.): c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return np.array([((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c]) * k
-CHAR, TAN, TAND = lin('#2b2a2a'), lin('#87573b'), lin('#64402c'); SOFT, INKY, DARK = lin('#2a2b2e'), lin('#0d0e10'), lin('#17181a')
-ALU, BRONZE, GUN = lin('#b4b2ad'), lin('#7d7468'), lin('#55575b'); SUEDE, ROOF = lin('#434142'), lin('#8d8880'); RUBBER, CARPET = lin('#1c1d1f'), lin('#2a2a2d'); THREAD = lin('#c9a27c')
+CHAR, TAN, TAND = lin('#2b2a2a'), lin('#775340'), lin('#563c2e'); SOFT, INKY, DARK = lin('#2a2b2e'), lin('#0d0e10'), lin('#17181a')
+ALU, BRONZE, GUN = lin('#b4b2ad'), lin('#7d7468'), lin('#55575b'); SUEDE, ROOF = lin('#434142'), lin('#8d8880'); RUBBER, CARPET = lin('#1c1d1f'), lin('#2a2a2d'); THREAD = lin('#b0926f')
 
 def v3(*a): return np.array(a, float)
 def unit(v): v = np.asarray(v, float); return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
@@ -215,8 +215,10 @@ def dash_line(z0, x0, x1, n=60):
     return np.array(P), unit(np.array(N))
 P, N = dash_line(-.034, -.72, .72, 90); ribbon('static', P, N, .013, 'stitch', CHAR, w=1.6)
 # defroster: a long slot with ribs under the glass; light sensor; the speaker in the middle
+def on_dash(x, z):          # a point of the dashboard's skin right under (x, z)
+    i = np.interp(x, X, np.arange(len(X))); a = int(min(i, len(X) - 2)); row = mix(q[a], q[a + 1], i - a); k = int(np.argmax(row[:, 2])) + 1; return v3(x, np.interp(z, row[:k, 2], row[:k, 1]), z)
 for x0, x1 in ((-.52, -.02), (.02, .52)):
-    P, N = dash_line(0, x0, x1, 20); xs = np.linspace(x0, x1, 20); P = np.array([(x, min(.850, ws_y(x, ws_front(x) + .075) - .014) + .006, ws_front(x) + .075) for x in xs]); ribbon('static', P, np.tile(v3(0, 1, .06), (20, 1)), .030, 'black', INKY, .0004); ribbon('static', P, np.tile(v3(0, 1, .06), (20, 1)), .024, 'vent', DARK, .0012, pitch=.012)
+    xs = np.linspace(x0, x1, 28); L_ = [np.array([on_dash(x, ws_front(x) + .078 + d) for x in xs]) for d in (-.010, 0, .010)]; N = unit(np.cross(L_[2] - L_[0], np.gradient(L_[1], axis=0))); N *= np.sign(N[:, 1:2]); ribbon('static', L_[1], N, .026, 'black', INKY, .0012); ribbon('static', L_[1], N, .019, 'vent', DARK, .0020, pitch=.012)
 f = Fr((0, .873, -.555), (1, 0, 0), (0, .02, -1)); plate('static', f, circ(.052, 32), .010, .004, 'soft', SOFT, crown=.002); plate('static', f.at(0, 0, .0005), circ(.045, 32), .004, .001, 'mesh', GUN * .7, crown=.003); lathe('static', f, [(.0475, .0010), (.0468, .0028), (.0452, .0028), (.0446, .0010)], 'chrome', ALU, 32)
 f = Fr((0, .853, -.80), (1, 0, 0), (0, .1, -1)); lathe('static', f, [(.012, -.004), (.0115, .002), (.008, .0055), (.004, .0068), (0, .007)], 'piano', INKY, 16)
 # the band under the nose: brushed metal, a thread of light along its top edge
@@ -367,6 +369,7 @@ for s in (-1, 1):
     f = Fr((s * .716, .898, -.605), (.55 * s * s, 0, s * .84), (0, 1, .1)); f = face(v3(s * -.2, 1.05, .3), v3(s * .703, .896, -.598), k=.9); plate('static', f, circ(.0265, 24), .02, .003, 'soft', SOFT, 2); lathe('static', f, [(.0235, .0002), (.0230, .0022), (.0216, .0026), (.0210, .0012)], 'chrome', ALU * .8, 28); plate('static', f.at(0, 0, .0010), circ(.0210, 24), .001, .0003, 'mesh', GUN, 1, crown=.003)
 
 # ---------------------------------------------------------------- roof lining, pillars and the soft edge round each window
+def round2(P): from scipy.interpolate import CubicSpline; n = len(P); return CubicSpline(np.arange(n), P, axis=0)(np.linspace(0, n - 1, 2 * n - 1))
 def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5, e_=None):
     """A padded trim that runs along a window's rim R (points in a plan, f gives the skin there). wd: its width over the roof"""
     t = unit(np.roll(R, -1, 0) - np.roll(R, 1, 0)); o = np.stack([t[:, 1], -t[:, 0]], 1); rows = []; e_ = e_ or [(-.0045, .003), (-.0050, .0100), (-.0035, .0160), (.0010, .0215), (.0080, .0255), (.0180, .0275), (wd * .7, .0275), (wd * .95, .0268), (wd * 1.03, .0120)]; pr = []
@@ -375,7 +378,9 @@ def edge(grp, R, f, inn, wd, col, keep, mat='suede', w=.5, e_=None):
         h = B0[i] or B0[i - 1]; p0, n0 = h[0], unit(h[1]); g = f(*(r + q * .022)); nn = unit(n0 + (unit(g[1]) if g is not None else n0)); a3 = inn(q); a3 = unit(a3 - nn * (a3 @ nn)); pr.append((p0, nn, a3))
     p0, nn, a3 = map(lambda k: sm(np.array([q[k] for q in pr]), 3.0, True), range(3)); nn, a3 = unit(nn), unit(a3); slim = 1 - .60 * (1 - ss(-.32, -.08, p0[:, 2]))[:, None] if mat == 'suede' and wd > .078 else 1.; sink = 1 - .50 * (1 - ss(-.375, -.30, p0[:, 2]))[:, None] if wd > .078 else 1.; P = np.stack([p0 + a3 * a * (slim if a > .02 else 1.) - nn * d * sink for a, d in e_], 1); idx = [i for i in range(len(R)) if keep(P[i, 0])]; brk = [k for k in range(len(idx)) if (idx[k] - idx[k - 1]) % len(R) != 1]; idx = idx if not brk else idx[brk[0]:] + idx[:brk[0]]; P = P[idx]
     if not brk: P = np.concatenate([P, P[:1]])
-    cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02; return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
+    cen = P.mean(1, keepdims=True) - nn[idx + ([] if brk else idx[:1])][:, None] * -.02
+    if brk: P, cen = round2(P), round2(cen)          # its edge stands against the sky: half as long pieces, bent
+    return grid(grp, P, mat, col, out=lambda q: q - cen, cu=not brk, w=w), P
 # the head of the windscreen: the roof lining ends in a firm rounded lip over the glass
 edge('static', WS, S.top, lambda q: v3(q[0], 0, q[1]), .079, ROOF, lambda p: p[1] > 1.17 and p[2] > -.045, 'knit', .5, [(-.0045, .003), (-.0042, .0095), (-.0020, .0155), (.0025, .0200), (.0090, .0228), (.0190, .0238), (.0400, .0240), (.0600, .0240), (.0740, .0232), (.0770, .0130)])
 sw_t = np.array(sorted([(a, b) for a, b in SW if b > .955 and a > -.427 and a < .64])); ws_l = np.array(sorted([(b, a) for a, b in WS if a < -.44 and b > -.80])); sw_top = lambda z: float(np.interp(z, sw_t[:, 0], sw_t[:, 1])); ws_x = lambda z: float(np.interp(z, ws_l[:, 0], ws_l[:, 1]))
@@ -405,6 +410,14 @@ q_ = [tuple(q) for q in resamp(SW, 150, True)]; SP, SN = [], []
 for i, (z, y) in enumerate(q_):
     h = S.out(0, y, z, -1) if y > .97 else None; SP.append(h[0] if h is not None and -.80 < h[0][0] else v3(np.interp(y, [.89, .96, .975], [-.7720, -.7360, -.7260]) + (0 if z < 0 else .02), y, z))
 SP = sm(np.array(SP), 2.2, True); t_ = unit(np.roll(SP, -1, 0) - np.roll(SP, 1, 0)); n_ = unit(np.stack([SP[:, 0], (SP[:, 1] - .80) * 1.2, 0 * SP[:, 0]], 1)); o_ = unit(np.cross(t_, n_)); o_ = o_ * np.sign((o_ * (SP - SP.mean(0))).sum(1, keepdims=True)); kp = [i for i in range(len(SP)) if SP[i, 1] > .905]; br = [k for k in range(len(kp)) if (kp[k] - kp[k - 1]) % len(SP) != 1]; kp = kp[br[0]:] + kp[:br[0]] if br else kp
+# below the glass goes down into the door: between it and the leather lies the scraper, a dark lip of flocked rubber
+low = sorted((i for i in range(len(SP)) if SP[i, 1] <= .915), key=lambda i: SP[i, 2]); door_y = lambda z: max(.862, min(belt_low(z) + .002, .885)) if z > -.62 else .872
+belt_low = lambda z: float(np.interp(z, *(lambda q: (q[:, 0], q[:, 1]))(np.array(sorted([(a, b) for a, b in SW if b < .93])))))
+sill = []
+for i in low:
+    a = SP[i] - n_[i] * .0070 + v3(0, .0015, 0); b = v3(.7480, door_y(SP[i, 2]) + .0008, SP[i, 2]); sill.append([mix(a, b, t) + v3(0, h, 0) for t, h in ((0, -.0050), (.02, .0010), (.16, .0040), (.34, .0030), (.42, .0002), (.70, .0010), (1, -.0030))])
+sill = sm(np.array(sill), 1.2)
+for s in (-1, 1): grid('static', sill * [-s, 1, 1], 'rubber', RUBBER * .8, out=lambda P: v3(0, 1, 0) + 0 * P, w=.9)
 for s in (-1, 1):
     Q = (SP - n_ * .0120 + o_ * .0030)[kp] * [-s, 1, 1]; tube('static', Q, .0068, 'rubber', RUBBER * .55, 10, w=.8); Q = (SP - n_ * .0150 - o_ * .0045)[kp] * [-s, 1, 1]; tube('static', Q, .0028, 'rubber', RUBBER * .55, 6, w=.5)
 # the glass of the door mirrors, over the plain one of the body (which keeps it for all other views). Slightly bulged; the game puts the picture of what lies behind in
@@ -505,7 +518,7 @@ def hand(s):
     k = 'right' if s == 'R' else 'left'; g, A = GR[k], ARMS[k]; G, T = g['G'], g['T']; lv = GR['lever']
     def seen(P, N, W, X):
         a = (N * unit(EYE - P)).sum(1); k = ss(-.25, .35, a); d = X @ HD.arm; fg = W[:, 1:16].sum(1) > .5; back = -(N @ (G @ HD.n)); k = np.maximum(k, .62 * ss(-.2, .5, back) * (d < 0)); k = np.maximum(k, .85 * np.exp(-(a / .20) ** 2)); th = W[:, 1:4].sum(1) > .5; k = np.where(th, np.maximum(k, .85 * ss(-.5, -.2, a)), k); return np.clip(.06 + .94 * k * np.where(fg & ~th, .72, 1.) * np.where(fg, 1., np.interp(d, (-.03, .03, .16, .22), (.80, .55, .45, .12))), 0, 1)
-    M, fine = hd.build(HD, UVH, WIDE, g['a'], A, 6050 if s == 'R' else 5350, seen)
+    M, fine = hd.build(HD, UVH, WIDE, g['a'], A, 8000 if s == 'R' else 7300, seen)
     if HANDPIC is None: HANDPIC = hd.picture(HD, fine, WIDE)
     other = [hd.OPEN, GR['pullr' if s == 'R' else 'pulll']] + ([lv['a']] if s == 'R' else []); qs = [hd.joints(HD, g['a'], o, G, T) for o in other]; P, N, F = M['P'], M['N'], M['F']; piv = qs[0][1]; qs = [q for q, _ in qs]; mid = T + G @ (HD.J['finger3-1'] * .95 + HD.n * .022); top3 = np.argsort(-M['W'][:, 1:16], 1)[:, :3]; w3 = np.take_along_axis(M['W'][:, 1:16], top3, 1); w3 = w3 * (M['W'][:, 1:16].sum(1) / np.maximum(w3.sum(1), 1e-9))[:, None]; m = (lambda P: P * FLIP + MID) if s == 'L' else (lambda P: P); v = FLIP if s == 'L' else 1
     if s == 'L': P, N, F, qs = m(P), N * FLIP, F[:, ::-1], [q * [1, -1, -1, 1] for q in qs]
