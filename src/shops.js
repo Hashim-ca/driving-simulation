@@ -108,7 +108,7 @@ const Shops = {}; window.Shops = Shops;
     { vec3 n = normalize(vNormalW); float u = dot(vPositionW.xz, vec2(n.z, -n.x)), sun = max(0.0, dot(n, sky_L)), grey = dot(dAlbedo, vec3(0.30, 0.55, 0.15));
       vec3 w = texture2D(gd_noise, vec2(u * 0.23, vPositionW.y * 0.31)).rgb, d = texture2D(gd_noise, vec2(u * 1.1, vPositionW.y * 0.05 + 0.3)).rgb;
       dAlbedo = mix(dAlbedo, vec3(grey * 0.90 + 0.035), clamp(0.06 + 0.12 * w.r + 0.26 * sun * (0.6 + 0.8 * w.g), 0.0, 0.5));
-      dAlbedo *= 0.84 + 0.16 * w.g; dAlbedo = mix(dAlbedo, vec3(0.095, 0.088, 0.076), 0.30 * smoothstep(0.50, 0.78, d.b * 0.8 + d.r * 0.2)); }
+      dAlbedo *= 0.84 + 0.16 * w.g; dAlbedo = mix(dAlbedo, vec3(0.095, 0.088, 0.076), 0.22 * smoothstep(0.50, 0.80, d.b * 0.8 + d.r * 0.2)); }
 }
 `;
   // for whatever carries lettering out of doors: also the house signs of city.js
