@@ -268,7 +268,8 @@ const Damage = (() => {
 
     place(i) { // where a part sits: the middle of the box that falls off
       const s = this.shape, n = PARTS[i], x = /L$/.test(n) ? -1 : 1;
-      if (/^bumper|^plate/.test(n)) return [0, .43, /F$/.test(n) ? -s.l : s.l];
+      if (/^bumper/.test(n)) return [0, .43, n === 'bumperF' ? -s.l : s.l];
+      if (/^plate/.test(n)) return [0, .43, n === 'plateF' ? -s.l - .04 : s.l + .04];
       if (/^lamp/.test(n)) return [x * s.w * .72, .65, n[4] === 'F' ? -s.l : s.l];
       if (/^wing/.test(n)) return [x * s.w, .65, n[4] === 'F' ? s.fa : s.ra];
       return {
@@ -467,7 +468,7 @@ const Damage = (() => {
     o.on = true; o.id = ++news; o.part = i; o.of = D; o.type = D.type; o.m = s[3]; o.half[0] = s[0]; o.half[1] = s[1]; o.half[2] = s[2];
     o.p[0] = A.x + rx; o.p[1] = A.y + p[1]; o.p[2] = A.z + rz; o.q[0] = o.q[2] = 0; o.q[1] = sin(A.yaw / 2); o.q[3] = cos(A.yaw / 2);
     o.v[0] = A.vx + A.w * rz + (side * c + out * n) * .5; o.v[1] = .4 + .04 * sp; o.v[2] = A.vz - A.w * rx + (-side * n + out * c) * .5; // it is flung a little away from the car
-    o.w[0] = (k - .5) * (1 + sp * .25); o.w[1] = (.5 - k) * (1 + sp * .15) + A.w; o.w[2] = (k * 3 % 1 - .5) * (1 + sp * .2); o.rest = o.flat = false; o.age = o.quiet = o.ran = 0;
+    o.w[0] = (k - .5) * (1 + sp * .25); o.w[1] = (.5 - k) * (1 + sp * .15) + A.w + (/^bumper/.test(PARTS[i]) ? -D.lean[i] * (out || 1) * min(4, sp * .28) : 0); /* one end lets go first and drags: it swings round */ o.w[2] = (k * 3 % 1 - .5) * (1 + sp * .2); o.rest = o.flat = false; o.age = o.quiet = o.ran = 0;
     if (!A.wall) return; // caught between the car and what it struck: it stays on this side and springs back a little
     const room = min(s[0], .2) + .08 - ((o.p[0] - A.wx) * A.nx + (o.p[2] - A.wz) * A.nz); if (room > 0) { o.p[0] += A.nx * room; o.p[2] += A.nz * room; }
     const into = (o.v[0] - A.ux) * A.nx + (o.v[2] - A.uz) * A.nz; if (into < 0) { o.v[0] -= (1.1 + .15 * k) * into * A.nx; o.v[2] -= (1.1 + .15 * k) * into * A.nz; o.v[1] += min(1.5, -into * .06); }
