@@ -299,13 +299,13 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     E: { h: 14, y0: 3.6, r: 5.8, shape: 'broad', lead: .25, pts: 420, rt: .36, bark: 'furrow', cells: ['twElm'], size: 1.75, n: 400, ao: .78, up: .25, droop: .25 },
     Q: { h: 14, y0: 4.2, r: 5.2, shape: 'broad', lead: .4, pts: 420, rt: .36, bark: 'plane', cells: ['twPlane', 'twPlane', 'twPlaneLf'], size: 1.75, n: 400, ao: .76, up: .2 },
     C: { h: 8.5, y0: 2.6, r: 3.3, shape: 'broad', lead: .2, pts: 300, rt: .15, bark: 'peel', cells: ['lfElm'], size: 1.15, n: 230, ns: 230, sprig: 'lfElm', boughs: 11, wide: [.34, .54], long: 1.35, droop: .5, thin: .5 },
-    F1: { h: 8, y0: 2.6, r: 2.9, shape: 'round', lead: .3, pts: 300, rt: .19, bark: 'smooth', root: 1, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 192, ns: 418, boughs: 16, wide: [.40, .62], long: 1.08, glow: 0.32 },
-    F2: { h: 8, y0: 2.5, r: 3.1, shape: 'broad', lead: .2, pts: 300, rt: .2, bark: 'smooth', root: 1, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 192, ns: 406, boughs: 15, wide: [.40, .60], long: 1.12, glow: 0.32 },
+    F1: { h: 8, y0: 2.6, r: 2.9, shape: 'round', lead: .3, pts: 300, rt: .19, bark: 'smooth', root: 1, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 186, ns: 396, boughs: 16, wide: [.40, .62], long: 1.08, glow: 0.32 },
+    F2: { h: 8, y0: 2.5, r: 3.1, shape: 'broad', lead: .2, pts: 300, rt: .2, bark: 'smooth', root: 1, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 186, ns: 384, boughs: 15, wide: [.40, .60], long: 1.12, glow: 0.32 },
     M1: { h: 8.2, y0: 2.4, r: 2.3, shape: 'oval', lead: .92, pts: 280, rt: .14, bark: 'smooth', cells: ['lfMagnolia'], core: 1, sprig: 'sfMagnolia', size: 1.05, n: 162, ns: 300, boughs: 14, wide: [.38, .58], long: 1.3, glow: 0.3 },
     M2: { h: 8.2, y0: 2.5, r: 2.6, shape: 'oval', lead: .8, pts: 280, rt: .15, bark: 'smooth', cells: ['lfMagnolia'], core: 1, sprig: 'sfMagnolia', size: 1.05, n: 170, ns: 300, boughs: 13, wide: [.40, .58], long: 1.25, glow: 0.3 },
     B1: { h: 9, y0: 2.7, r: 2.3, shape: 'oval', lead: .8, pts: 280, rt: .14, bark: 'peel', cells: ['lfBox'], core: 1, sprig: 'sfBox', size: 1.08, n: 166, ns: 350, boughs: 15, wide: [.33, .56], long: 1.4, lift: .7, up: .3, glow: 0.34 },
     B2: { h: 9, y0: 2.6, r: 2.6, shape: 'round', lead: .6, pts: 280, rt: .15, bark: 'peel', cells: ['lfBox'], core: 1, sprig: 'sfBox', size: 1.08, n: 176, ns: 325, boughs: 14, wide: [.35, .57], long: 1.35, lift: .6, up: .2, glow: 0.34 },
-    V: { h: 7, y0: 2.2, r: 2.95, shape: 'broad', lead: .18, pts: 280, rt: .14, bark: 'furrow', cells: ['lfPitto'], core: 1, sprig: 'sfPitto', size: 1.02, n: 158, ns: 330, boughs: 13, wide: [.38, .60], long: 1.2, glow: 0.42 },
+    V: { h: 7, y0: 2.2, r: 2.95, shape: 'broad', lead: .18, pts: 280, rt: .14, bark: 'furrow', cells: ['lfPitto'], core: 1, sprig: 'sfPitto', size: 1.02, n: 150, ns: 292, boughs: 13, wide: [.38, .60], long: 1.2, glow: 0.42 },
     X: { h: 7.5, y0: 2.1, r: 3, shape: 'broad', lead: .1, pts: 300, rt: .22, bark: 'furrow', cells: ['lfMetro'], core: 1, sprig: 'sfMetro', size: 1.05, n: 190, ns: 290, boughs: 13, wide: [.36, .58], long: 1.2, lift: .3 },
     O: { h: 6, y0: 2, r: 2.3, shape: 'broad', lead: .2, pts: 260, rt: .13, bark: 'furrow', cells: ['lfOlive', 'lfOlive', 'twFine'], sprig: 'lfOlive', size: 1, n: 180, ns: 260, boughs: 11, wide: [.32, .52], long: 1.3, droop: .2, thin: .7 },
     G: { h: 9, y0: 2.8, r: 2.4, shape: 'oval', lead: .95, pts: 170, rt: .13, bark: 'furrow', cells: ['lfGinkgo'], size: 1.05, n: 260, ao: .85, up: .35 },
@@ -336,7 +336,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   function crownLight(cards, r, h, stop) {
     const Q = .4, gx = Math.ceil(r / Q), gw = gx * 2, gh = Math.ceil(h / Q), D = new Float32Array(gw * gw * gh); for (const c of cards) for (const t of [.2, .5, .8]) for (const w of [-.25, .25]) { const p = add(add(c.b, c.e, c.L * t), c.side, w * c.L), i = floor(p[0] / Q) + gx, j = floor(p[1] / Q), k = floor(p[2] / Q) + gx; if (i >= 0 && k >= 0 && j >= 0 && i < gw && k < gw && j < gh) D[(j * gw + k) * gw + i] += c.L * c.L * stop / 6 / (Q * Q * Q); }
     const through = (p, d) => { let v = 0; for (let t = .3; t < 7; t += Q) { const i = floor((p[0] + d[0] * t) / Q) + gx, j = floor((p[1] + d[1] * t) / Q), k = floor((p[2] + d[2] * t) / Q) + gx; if (i < 0 || k < 0 || i >= gw || k >= gw || j >= gh) break; if (j >= 0) v += D[(j * gw + k) * gw + i]; } return Math.exp(-v * Q); }, UP = [[0, 1, 0, .28], ...[0, 1, 2, 3, 4].map(i => [cos(i * 1.257) * .8, .6, sin(i * 1.257) * .8, .108]), ...[0, 1, 2].map(i => [cos(i * 2.094 + .5) * .85, -.5, sin(i * 2.094 + .5) * .85, .06])], LOW = [[.895, .446, 0], [0, .446, .895], [-.895, .446, 0], [0, .446, -.895]];
-    return p => { let a = 0; for (const u of UP) a += through(p, u) * u[3]; return [mix(.20, 1, a), through(p, LOW[0]), through(p, LOW[1]), through(p, LOW[2]), through(p, LOW[3])]; };
+    return p => { let a = 0; for (const u of UP) a += through(p, u) * u[3]; return [mix(.24, 1, a), through(p, LOW[0]), through(p, LOW[1]), through(p, LOW[2]), through(p, LOW[3])]; };
   }
   // the square that a model fills in its far picture, in metres
   const span = (B, h) => { const P = B.p.view; let y = h, x = 0; for (let i = 0; i < P.length; i += 4) { y = max(y, P[i + 1]); x = max(x, abs(P[i])); } return max(y, x * 2) * 1.045; };
@@ -354,7 +354,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     // the middle of each bough: two broad dark sprays, through which hardly any sky comes. First in the list, so that the simple trees have them too
     if (s.core) for (const c of N.lobes) for (let i = 0; i < 2; i++) {
       const a = R() * 3.14 + i * 1.57, d = norm([cos(a) * .6 + c.ax[0], .5 + R() * .5, sin(a) * .6 + c.ax[2]]), L = c.r * 1.75, b = [c.x, c.y, c.z].map((v, q) => v - d[q] * L * .34);
-      place(b, d, L, s.cells[i % s.cells.length], 1, 0); const q = cards[cards.length - 1]; q.k = q.k.map(v => v * .62); q.dark = true;
+      place(b, d, L, i ? 'lfFicus2' : 'lfFicus', 1, 0); /* always the picture with the smallest leaves: these sprays are twice as large as the others, and with their own the leaves were a foot long */ const q = cards[cards.length - 1]; q.k = q.k.map(v => v * .72); q.dark = true;
     }
     for (let i = 0, g = 0; cards.length < s.n && g < 4000; i++, g++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; if (leafy && near(p)[0] < .55 && R() < .7) continue; /* hardly a leaf grows in the dark middle */ let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]); place(p, e, s.size * (leafy ? 1.13 : 1) * (.78 + R() * .44), s.cells[i % s.cells.length], leafy ? .98 : .92, m); }
     const nl = leafy ? s.n : 170, ns = leafy ? 84 : 64;
@@ -366,7 +366,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       cards.length = 0; cards.push(...core, ...mixed);
     }
     const light = crownLight(cards, s.r + 1.6, s.h + 1.5, leafy ? .22 * (s.thin || 1) : .07);
-    for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); if (c.dark) { c.l0 = c.l0.map(v => v * .48); c.l1 = c.l1.map(v => v * .48); } }
+    for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); if (c.dark) { c.l0 = c.l0.map(v => v * .62); c.l1 = c.l1.map(v => v * .62); } }
     // chains of nodes along the thickest child
     const chains = [], walk = (k, from) => { const c = from >= 0 ? [from, k] : [k]; for (; ;) { const n = N[k]; if (!n.c.length) break; let b = n.c[0]; for (const q of n.c) if (N[q].r > N[b].r) b = q; for (const q of n.c) if (q !== b) walk(q, k); c.push(k = b); } chains.push(c); }; walk(0, -1);
     for (const c of chains) {
@@ -710,7 +710,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       if (onCar(x, z, .1) && surf(x, z) === 0) { out.dropped++; return; } const w = wall(x, z, 4), hs = w && inHouse(x, z); if (hs) { /* the mapped point lies in a house: out through the nearest wall, and on to where street trees stand, a metre from the kerb */ x += w[0] * (w[2] + .6); z += w[1] * (w[2] + .6); const q = kerb(x, z, 7); if (q && q[2] > 1.7) { x += q[0] * (q[2] - 1.05); z += q[1] * (q[2] - 1.05); } if (inHouse(x, z)) { out.dropped++; return; } out.moved++; } else if (w && w[2] < .5) { x -= w[0] * (.55 - w[2]); z -= w[1] * (.55 - w[2]); }
       for (const q of City.shops || []) { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz, u = dx * q.nz - dz * q.nx; if (o > -.2 && o < 2.2 && abs(u) < .95) { const m = (u < 0 ? -1 : 1) * 1.05 - u; x += q.nz * m; z -= q.nx * m; } } // nobody plants a tree before a shop door
       for (let i = 0; i < lampAt.length; i += 2) { const a = lampAt[i], b = lampAt[i + 1]; if (a - x > .75 || x - a > .75 || b - z > .75 || z - b > .75) continue; const q = hypot(a - x, b - z); if (q < .75) { const n = q || 1; x += (x - a) / n * (.85 - q); z += (z - b) / n * (.85 - q); } }
-      if (code === 'S') { wells.push([x, z, well, kerb(x, z, 6), 'S', r]); out.empty++; return; } plant(x, z, code, well, oval ? 7.8 + r * 2.2 : H0, r, well === 'y' && known && crown > 0, oval ? 6.8 + r * 1.4 : crown, oval ? .26 + .12 * r : 0);
+      if (code === 'S') { wells.push([x, z, well, kerb(x, z, 6), 'S', r]); out.empty++; return; } plant(x, z, code, well, oval ? 7.6 + r * 2.0 : H0, r, well === 'y' && known && crown > 0, oval ? 6.5 + r * 1.3 : crown, oval ? .26 + .12 * r : 0);
     }; for (let i = 0; i < d.trees.length; i++) { setTree(d.trees[i]); if (!(i & 31)) yield; }
     // ----- lawns: triangles in 4 m tiles, their open edges, and shrubs along the buildings
     const LG = new Map(), lawnT = []; const site = d.site && d.site.ground || {}, cover = new Map(), trisOf = S => { const o = []; if (S) for (let k = 0; k < S[1].length; k += 3) o.push([0, 1, 2].flatMap(i => [C(S[0][S[1][k + i] * 2]), C(S[0][S[1][k + i] * 2 + 1])])); return o; };
