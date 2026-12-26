@@ -49,18 +49,17 @@ const Look = {}; window.Look = Look;
       #endif
       lkRim = lkMatte * smoothstep(0.16, 0.34, lo) * (1.0 - smoothstep(0.66, 0.8, lo)) * step(vObj.y, 0.9) * step(0.5, abs(vObj.x) + LKWHEEL); // bright metal among the dull parts: wheels
       #ifdef LKFLAKE
-        // Black metallic: what shows is not a colour that scatters but flakes that mirror, dull and broad, under a clear coat. They give every face that looks up a pale sheen of the sky,
-        // and leave the flanks dark. The game's paint colour is what is left between the flakes; 15 times that is how much they mirror, nearly without a tint
-        p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.42) * 15.0;
+        // Black lacquer with fine metal in it: nearly all one sees is the street in the clear coat. The flakes below, a tenth of a millimetre and never seen singly, add a dull broad sheen:
+        // 8 times the game's paint colour, nearly without a tint. With 22 times the flank was grey metal in the sun, with none the roof and lid were a black hole
+        p = mix(vec3(dot(p, vec3(0.2126, 0.7152, 0.0722))), p, 0.42) * 8.0;
       #endif
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       #ifdef LKFLAKE
         { // road dust: a dulling a hand's breadth or two up from the sill, more behind the wheels, uneven. Nobody sees dirt, only that the lacquer is not wet there
           vec3 q = vObj; float n = 0.5 + 0.25 * sin(q.z * 5.1 + 2.0 * sin(q.y * 9.0 + q.z * 2.3)) + 0.25 * sin(q.z * 13.7 + q.y * 21.0 + 1.7 * sin(q.z * 7.0));
           float arch = max(1.0 - smoothstep(0.0, 0.55, abs(q.z + 0.72)), 1.0 - smoothstep(0.0, 0.60, abs(q.z - 1.80)));
-          lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.34;
+          lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.26;
         }
-        { vec3 q = vObj * 620.0, w = fwidth(q); float near = 1.0 - smoothstep(0.35, 1.1, max(w.x, max(w.y, w.z))); if (near > 0.0) { float k = fract(sin(dot(floor(q), vec3(12.9898, 78.233, 37.719))) * 43758.5453); dAlbedo *= 1.0 + near * lkPaint * (1.3 * smoothstep(0.80, 1.0, k) - 0.13); } } // flakes under the lacquer, a millimetre and a half: only from close by
       #endif
       #ifdef LKOWN
         if (lkLamp > 0.5) dAlbedo *= 1.0 - 0.88 * step(0.3, c.r) * step(c.g, 0.4 * c.r); // a red lamp that is off is dark glass: with the low sun on it, it looked lit
@@ -126,7 +125,7 @@ const Look = {}; window.Look = Look;
       float fine = min(1.0, 0.004 / px), m = a * 27.0, k = fract(sin(floor(m) * 12.9898) * 43758.5453), arc = smoothstep(0.35, 0.45, abs(sin(a)));
       float mark = step(0.3, k) * smoothstep(0.10, 0.10 + 7.0 * px, fract(m)) * (1.0 - smoothstep(1.0 - 7.0 * px, 1.0, fract(m))) * smoothstep(0.856, 0.860, q) * (1.0 - smoothstep(0.894, 0.898, q)) * arc;
       float ribs = sin(a * 240.0) * smoothstep(0.915, 0.920, q) * (1.0 - smoothstep(0.945, 0.950, q)) * (1.0 - smoothstep(0.003, 0.010, px));
-      vec3 wall = vec3(0.0245, 0.0240, 0.0235) * (1.0 + (1.0 - b) * (0.75 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.16, 1.12, 1.05), smoothstep(0.90, 0.97, q));
+      vec3 wall = vec3(0.0205, 0.0202, 0.0198) * (1.0 + (1.0 - b) * (0.34 * mark * fine + 0.30 * ribs) + 0.35 * (1.0 - smoothstep(0.820, 0.828, q))) * mix(vec3(1.0), vec3(1.16, 1.12, 1.05), smoothstep(0.90, 0.97, q));
       dAlbedo = mix(dAlbedo, mix(wall, tread, smoothstep(0.955, 0.970, q)) * ao, lkRub);
       float turn = b * 0.88 * step(q, 0.768); dAlbedo = mix(dAlbedo, material_diffuse * mix(0.70, 0.46, q) + 0.004, turn); lkPaint = mix(lkPaint, 0.55, turn); lkMetal = mix(lkMetal, 0.55, turn); lkMatte = mix(lkMatte, 0.30, turn); lkRim *= 1.0 - turn;
       dAlbedo *= mix(1.0, mix(0.42, 1.0, smoothstep(0.18, 0.66, q)), lkPaint * (1.0 - lkRub)); // deep in the bowl less light gets to the lacquer
@@ -217,12 +216,7 @@ const Look = {}; window.Look = Look;
         #endif
       #endif
     }`;
-  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)));
-      #ifdef LKFLAKE
-        { vec3 k = fwidth(vObj); float fine = 1.0 - smoothstep(0.0010, 0.0030, max(k.x, max(k.y, k.z))); // sprayed lacquer has a skin like an orange, waves of a centimetre: they show from a few steps away
-          if (fine > 0.0) { q = vObj * 560.0; q += 1.4 * sin(q.yzx * 0.37); ccNormalW += 0.0034 * fine * vec3(sin(q.y) + sin(q.z * 0.83), sin(q.z) + sin(q.x * 0.79), sin(q.x) + sin(q.y * 0.87)); } }
-      #endif
-      ccNormalW = normalize(ccNormalW); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
+  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
   // light sources burn, reflectors and housings do not
   const EMIT = `
     uniform vec3 material_emissive; uniform float material_emissiveIntensity;
@@ -359,7 +353,7 @@ const Look = {}; window.Look = Look;
   Look.material = (kind, o = {}) => {
     const m = new pc.StandardMaterial(), src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), c = m.shaderChunks.glsl, LK = { gloss: 0, matte: 1, glass: 2, lamps: 3 }[kind] ?? 0, F = v => Number(v).toFixed(3);
     if (o.crack) { m.setParameter('hu_much', 0); Look.crackPicture(null); }
-    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n#define LKBASE 0.57\n' : '#define LKBASE 0.64\n') + (o.hurt ? '#define LKHURT\n' : '') + (o.crack ? '#define LKCRACK\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : o.hurt ? '#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
+    const def = `\n#define LK ${LK}\n#define LKSIZE ${F(Math.log2(Look.size))}\n#define LKIN ${F(o.inside ? 1 : 0)}\n#define LKWHEEL ${F(o.wheel ? 1 : 0)}\n` + (o.wheel ? '#define LKTYRE\n' : '') + (o.inst ? '' : '#define LKOWN\n') + (o.flake ? '#define LKFLAKE\n#define LKBASE 0.60\n' : '#define LKBASE 0.64\n') + (o.hurt ? '#define LKHURT\n' : '') + (o.crack ? '#define LKCRACK\n' : '') + (o.inst ? '#define LKWEAR\n#define LKSKIN dNormalW\n' : o.hurt ? '#define LKSKIN dNormalW\n' : '#define LKSKIN dVertexNormalW\n') + (o.inst ? '#define LKPAINT abs(vInst.rgb)\n#define LKMETAL step(vInst.r, -0.00001)\n#define LKFRONT (vInst.b < 0.0 ? 0.0 : 2.6)\n#define LKREAR (vInst.b < 0.0 ? 0.04 : vInst.g < 0.0 ? 5.0 : 0.7)\n' : `#define LKPAINT material_diffuse\n#define LKMETAL ${F(o.metal ? 1 : 0)}\n#define LKFRONT material_emissiveIntensity\n#define LKREAR material_emissiveIntensity\n`);
     // fill: the red line of the player's tail burns only this far from the middle, in metres (main.js: ignite)
     const sweep = o.fill ? '\nuniform float lk_fill;\n#define LKLINE clamp((lk_fill - abs(vObj.x)) * 14.0, 0.0, 1.0)\n' : '\n#define LKLINE 1.0\n';
     if (o.fill) m.setParameter('lk_fill', 0);

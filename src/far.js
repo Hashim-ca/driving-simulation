@@ -166,7 +166,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     silver: ['sheet', 3.2, 4.0, [.28, .30, .30], [.06, .09, .10], .20],
     bronze: ['sheet', 3.2, 3.9, [.22, .18, .14], [.09, .07, .05], .18],
     rincon: ['piers', 4.6, 3.1, [.30, .30, .285], [.05, .09, .105], .13],
-    sail: ['piers', 2.7, 4.5, [.33, .34, .34], [.07, .09, .11], .20],
+    sail: ['piers', 2.7, 4.5, [.35, .355, .35], [.045, .06, .075], .15],
     plant: ['none', 8, 8, [.21, .21, .205], [0, 0, 0], 0],
     crown: ['none', 8, 8, [.42, .43, .43], [0, 0, 0], 0],
     white: ['none', 8, 8, [.35, .35, .335], [0, 0, 0], 0],
@@ -629,7 +629,8 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         c += glass * (0.66 + 0.75 * some) * (vG * (light * 0.26 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
       }
       // the air between: it takes contrast away, blue first, and puts its own light in
-      vec3 clear = exp(-l * sky_sun.w * 0.55 * vec3(0.80, 1.0, 1.32));
-      gl_FragColor = vec4(gammaCorrectOutput(toneMap(mix(skyHaze(v), c, clear))) + grain(), 1.0);
+      vec3 clear = exp(-l * sky_sun.w * 0.32 * vec3(0.80, 1.0, 1.32));
+      c = mix(skyHaze(v), c, clear) * mix(1.0, pow(getExposure(), -0.8), smoothstep(0.0, 0.30, d.y)); // when the eye opens for a shaded street, the towers in the sun must not bleach: as the sky above them (sky.js)
+      gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)) + grain(), 1.0);
     }`;
 }

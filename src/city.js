@@ -76,10 +76,12 @@ const City = {};
   // ---------- lettering atlas: 4 x 48 cells of 512 x 64 px (the street names fill about 30)
   const textCell = {};
   const TH = 3072; let textN = 0, tg, tc;
-  const addText = (s, bg, fg, font = '700 40px Overpass,Arial,sans-serif', border) => {
+  // cloth: printed on canvas; otherwise the letters stand a finger's breadth proud of their board and throw a little shade on it
+  const addText = (s, bg, fg, font = '700 40px Overpass,Arial,sans-serif', border, cloth) => {
     const key = s + bg + fg; if (textCell[key]) return textCell[key]; if (textN >= TH / 16) { console.warn('lettering atlas full, raise TH:', s); return null; } const x = (textN % 4) * 512, y = (textN >> 2) * 64; textN++;
     if (s.paint) { tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; s.paint(tg, x, y); return textCell[key] = [x / 2048, 1 - (y + 64) / TH, (x + 512) / 2048, 1 - y / TH]; }
-    const [f, px] = Type.legacy(s, font), cap = Math.min(46, px * Type.cap(f)); tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); tg.fillStyle = fg; Type.line(tg, f, cap, s, x + 256, y + 32 + cap / 2 - (/[gjpqy]/.test(s) ? cap * .14 : 0), { w: 484, min: .86, tr: f === 'jo' || f === 'ci' ? .05 : 0 });
+    const [f, px] = Type.legacy(s, font), cap = Math.min(46, px * Type.cap(f)); tg.fillStyle = bg; tg.fillRect(x, y, 512, 64); const line = (dx, dy) => Type.line(tg, f, cap, s, x + 256 + dx, y + 32 + cap / 2 - (/[gjpqy]/.test(s) ? cap * .14 : 0) + dy, { w: 484, min: .86, tr: f === 'jo' || f === 'ci' ? .05 : 0 });
+    if (!cloth) { tg.fillStyle = 'rgba(0,0,0,.22)'; line(1.2, 2.6); line(.8, 1.6); line(.4, .8); } tg.fillStyle = fg; line(0, 0);
     if (border) { tg.strokeStyle = fg; tg.lineWidth = 3; tg.strokeRect(x + 4, y + 4, 504, 56); }
     return textCell[key] = [x / 2048 + .0008, 1 - (y + 63) / TH, (x + 512) / 2048 - .0008, 1 - (y + 1) / TH];
   };
@@ -280,7 +282,7 @@ const City = {};
     mats.wire = Street.wire(); mats.rails = Street.rails(); // overhead wires, rails in the street
     yield; mats.plain = std(m => { m.gloss = .38; }); if (window.Walls) mats.fine = Fade.near(std(m => { m.gloss = .3; }), ...Walls.FAR); if (window.Detail) mats.detail = Detail.material(); mats.two = std(m => { m.gloss = .2; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }); if (window.Clutter) mats.cloth = Clutter.cloth(std);
     mats.paint0 = std(m => { m.depthBias = -1; m.slopeDepthBias = -1; m.gloss = .25; }); mats.paint = std(m => { m.depthBias = -2; m.slopeDepthBias = -2; m.gloss = .3; });
-    const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut'); Street.sheeting(mats.sign);
+    const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }; mats.ground = glazed(yield* pic('groundTex')); mats.groundb = glazed(yield* pic('groundTex', 'brick')); mats.shop = glazed(yield* pic('shopTex')); yield; mats.text = std(m => { m.diffuseMap = tex(tc, null, { clamp: 1, name: 'names' }); m.gloss = .35; }); Tex.slim(mats.text.diffuseMap, [mats.text]); Shops.aged(mats.text); yield; mats.sign = std(m => { m.diffuseMap = signTex(d.sgn); m.gloss = .4; m.alphaTest = .5; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.opacityMap = m.diffuseMap; m.opacityMapChannel = 'a'; }); Tex.slim(mats.sign.diffuseMap, [mats.sign], 'cut'); Street.sheeting(mats.sign);
     yield; mats.leaf = std(); Tex.skipLeaf(); // only marks crowns for the shadow sweep in sky.js, never seen: needs no picture
     for (const k of City.used) if (k.startsWith('f_')) { yield; const [, p, w] = k.split('_'), m = mats[k] = glazed(yield* pic('facade', p, w)), n = yield* pic('facadeNrm', p, w); if (n) { m.normalMap = n; m.normalMapTiling = new pc.Vec2(4, 4); m.bumpiness = .8; m.update(); } }
     yield .97; if (Plants.materials) Plants.materials(mats); yield; if (Shops.materials) Shops.materials(mats, std); Tex.free(); City.mats = mats; yield .99;

@@ -469,7 +469,7 @@ def shoes(c,VP,J,sole):
             lz=o.get('laces')
             if lz:
                 m=up&(np.abs(r)<.021)&(t>.44)&(t<.74)&(i<11.2);C[m]*=.72;q=np.mod(t,.052)<.021;C[m&q&(np.abs(r)<.019)]=dull(lz)*.9
-            C[up]*=(1-.35*np.exp(-((i[up]-4.)/.35)**2))[:,None]
+            C[up]*=(1-.62*np.exp(-((i[up]-3.95)/.40)**2))[:,None]
             if not boot:C[up]*=(1-.3*np.exp(-((t[up]-.80)/.008)**2)*(np.abs(r[up])<.05))[:,None]
             C[up]*=(1-(.10+.20*smooth(-.1,.5,fbm(S['P'][up],45,2)))*smooth(7.5,3.6,i[up]))[:,None]*np.array([1.,.985,.95]);C[so]=dull(o.get('sole','#e6e3da'))*.80*(1-.30*smooth(-.1,.7,fbm(S['P'][so],55,2)))[:,None]*np.array([1.,.97,.91])
             m=so&(i<1.1);C[m]=rgb(o.get('tread','#4a4744'));m=so&(i>1.8)&(i<2.2)&bool(o.get('line'));C[m]=rgb(o.get('line','#000000'))
