@@ -1,0 +1,120 @@
+// In the page, before everything else: counts what one picture asks of the graphics chip, draw by draw, so that two builds can be held against each other without a clock.
+//   WORK.count()   draws the picture that stands now twice and gives one row for every draw:
+//     pass, thing, the two texts of its program (numbers into WORK.texts), corners after the chip's reuse, triangles, pixels painted at their turn, pixels still in front at the end, see-through or pierced
+(() => {
+  // Parts of a shader that only some pixels go through: MARKS says where such a part begins (work.py fills it in). A second twin writes down who came by, four parts to a draw
+  const proto = WebGL2RenderingContext.prototype, real = {}, texts = [], numbers = new Map(), sources = new WeakMap(), parts = new WeakMap(), W = window.WORK = { texts };
+  const number = t => { let n = numbers.get(t); if (n === undefined) { numbers.set(t, n = texts.length); texts.push(t); } return n; };
+  const wrap = (name, f) => { const o = real[name] = proto[name]; proto[name] = function (...a) { return f.call(this, o, a); }; };
+  const context = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) { return context.call(this, kind, kind === 'webgl2' ? { ...o, antialias: false } : o); }; // one sample a pixel can be counted
+  wrap('shaderSource', function (o, a) { sources.set(a[0], a[1]); return o.apply(this, a); });
+  wrap('attachShader', function (o, a) { const p = parts.get(a[0]) || {}; p[this.getShaderParameter(a[1], 0x8B4F) === 0x8B31 ? 'v' : 'f'] = sources.get(a[1]); parts.set(a[0], p); return o.apply(this, a); });
+  let rows = null, mode = 0, thing = '?', pixels = null;
+  wrap('clear', function (o, a) { return o.call(this, mode === 2 && !this.getParameter(0x8CA6) ? a[0] & ~0x100 : a[0]); });
+  wrap('invalidateFramebuffer', function (o, a) { if (!mode) return o.apply(this, a); });
+
+  // the same corners, every pixel the same small number
+  const twins = new Map(), PLAIN = '#version 300 es\nprecision highp float; out vec4 one; void main() { one = vec4(1.0 / 255.0); }';
+  function twin(gl, p) {
+    let t = twins.get(p);
+    if (t === undefined) twins.set(p, t = link(gl, p, parts.get(p).v, PLAIN));
+    return t;
+  }
+  function link(gl, p, vert, frag) { // a program with the same places, uniforms and blocks as p
+    const make = (kind, text) => { const s = gl.createShader(kind); real.shaderSource.call(gl, s, text); gl.compileShader(s); return s; }, q = gl.createProgram();
+    real.attachShader.call(gl, q, make(0x8B31, vert)); real.attachShader.call(gl, q, make(0x8B30, frag));
+    for (let i = 0, n = gl.getProgramParameter(p, 0x8B89); i < n; i++) { const a = gl.getActiveAttrib(p, i), at = gl.getAttribLocation(p, a.name); if (at >= 0) gl.bindAttribLocation(q, at, a.name); }
+    gl.linkProgram(q);
+    if (!gl.getProgramParameter(q, 0x8B82)) { console.log('WORK twin: ' + gl.getProgramInfoLog(q) + gl.getAttachedShaders(q).map(x => gl.getShaderInfoLog(x)).join().slice(0, 300)); return null; }
+    const t = { q, u: [] };
+    for (let i = 0, n = gl.getProgramParameter(q, 0x8B86); i < n; i++) {
+      const u = gl.getActiveUniform(q, i), base = u.name.replace(/\[0\]$/, '');
+      for (let k = 0; k < u.size; k++) { const name = u.size > 1 ? `${base}[${k}]` : u.name, from = gl.getUniformLocation(p, name), to = gl.getUniformLocation(q, name); if (from && to) t.u.push([from, to, u.type]); }
+    }
+    for (let i = 0, n = gl.getProgramParameter(q, 0x8A36); i < n; i++) { const name = gl.getActiveUniformBlockName(q, i), k = gl.getUniformBlockIndex(p, name); gl.uniformBlockBinding(q, i, gl.getActiveUniformBlockParameter(p, k, 0x8A3F)); }
+    return t;
+  }
+  const markTwins = new Map();
+  function spots(text) { // the parts this text has, in groups of four
+    const found = (window.MARKS || []).filter(m => new RegExp(m.at).test(text) && (!m.needs || new RegExp(m.needs).test(text))), out = [];
+    for (let i = 0; i < found.length; i += 4) out.push(found.slice(i, i + 4));
+    return out;
+  }
+  function marked(gl, p) {
+    let L = markTwins.get(p);
+    if (L) return L;
+    const f = parts.get(p).f; L = [];
+    for (const group of spots(f)) {
+      let t = f; group.forEach((m, i) => { const set = ` wkHit.${'xyzw'[i]} = 1.0; `; t = m.wrap ? t.replace(new RegExp(m.at + '[^;]*;'), hit => `{${set}${hit}}`) : t.replace(new RegExp(m.at), hit => hit + set); });
+      t = t.replace(/void main\s*\((void)?\)/, 'void wkMain()') + `\nvoid main() { wkMain(); ${/pcFragColor0/.test(t) ? 'pcFragColor0' : 'gl_FragColor'} = wkHit / 255.0; }`;
+      const at = t.lastIndexOf('layout(location = 0) out'), end = at < 0 ? 0 : t.indexOf('\n', at); t = t.slice(0, end) + '\nhighp vec4 wkHit = vec4(0.0);\n' + t.slice(end);
+      const q = link(gl, p, parts.get(p).v, t); if (q) L.push({ ...q, names: group.map(m => m.name) });
+    }
+    markTwins.set(p, L); return L;
+  }
+  const SET = { 0x1406: '1f', 0x8B50: '2fv', 0x8B51: '3fv', 0x8B52: '4fv', 0x1404: '1i', 0x8B53: '2iv', 0x8B54: '3iv', 0x8B55: '4iv', 0x8B56: '1i', 0x1405: '1ui', 0x8B5A: 'Matrix2fv', 0x8B5B: 'Matrix3fv', 0x8B5C: 'Matrix4fv' };
+  function tell(gl, p, t) { for (const [from, to, type] of t.u) { const v = gl.getUniform(p, from), s = SET[type] || '1i'; if (s[0] === 'M') gl['uniform' + s](to, false, v); else gl['uniform' + s](to, v); } }
+
+  function painted(gl, p, draw, least, t = parts.get(p) && twin(gl, p)) { // how many pixels this draw paints now; with a marked twin how many came by each of its parts
+    const box = gl.getParameter(0x0BA2);
+    if (!t) return -1;
+    const was = [gl.isEnabled(0x0BE2), gl.getParameter(0x0B72), gl.getParameter(0x0C23), gl.getParameter(0x0C22), [0x80C9, 0x80C8, 0x80CB, 0x80CA].map(k => gl.getParameter(k)), gl.getParameter(0x8009), gl.getParameter(0x883D), gl.getParameter(0x0B74), gl.isEnabled(0x8037), gl.getParameter(0x8038), gl.getParameter(0x2A00), gl.isEnabled(0x0C11)];
+    gl.useProgram(t.q); tell(gl, p, t); gl.colorMask(true, true, true, true); gl.disable(0x0C11); gl.clearColor(0, 0, 0, 0); real.clear.call(gl, 0x4000); if (was[11]) gl.enable(0x0C11);
+    gl.enable(0x0BE2); gl.blendEquation(0x8006); gl.blendFunc(1, 1); gl.depthMask(false);
+    if (least) { gl.depthFunc(0x0203); gl.enable(0x8037); gl.polygonOffset(-1, -2); }
+    draw();
+    const w = box[2], h = box[3]; if (!pixels || pixels.length < w * h * 4) pixels = new Uint8Array(w * h * 4);
+    while (gl.getError()); gl.readPixels(box[0], box[1], w, h, 0x1908, 0x1401, pixels); let sum = 0; const each = [0, 0, 0, 0];
+    if (gl.getError()) sum = -1; else if (t.names) for (let i = 0, n = w * h * 4; i < n; i++) each[i & 3] += pixels[i]; else for (let i = 0, n = w * h * 4; i < n; i += 4) sum += pixels[i];
+    gl.useProgram(p); if (!was[0]) gl.disable(0x0BE2); gl.depthMask(was[1]); gl.colorMask(...was[2]); gl.clearColor(...was[3]); gl.blendFuncSeparate(was[4][0] === undefined ? 1 : gl.getParameter(0x80C9) && was[4][1], was[4][0], was[4][3], was[4][2]); gl.blendEquationSeparate(was[5], was[6]); gl.depthFunc(was[7]);
+    if (!was[8]) gl.disable(0x8037); gl.polygonOffset(was[9], was[10]);
+    return t.names ? each : sum;
+  }
+
+  function ways(gl, p, draw, least) { const out = {}; for (const t of marked(gl, p)) painted(gl, p, draw, least, t).forEach((n, i) => { if (t.names[i]) out[t.names[i]] = n; }); return out; }
+
+  // corners the chip works out: a small memory of the last 32, as in every phone
+  const reuse = new WeakMap();
+  function corners(gl, type, at, count) {
+    const b = gl.getParameter(0x8895); if (!b) return count; let M = reuse.get(b); if (!M) reuse.set(b, M = new Map()); const key = at + ':' + count; let n = M.get(key); if (n !== undefined) return n;
+    const T = type === 0x1405 ? Uint32Array : type === 0x1403 ? Uint16Array : Uint8Array, I = new T(count), was = gl.getParameter(0x8F36); gl.bindBuffer(0x8F36, b); gl.getBufferSubData(0x8F36, at, I); gl.bindBuffer(0x8F36, was);
+    const last = new Map(); n = 0; for (let i = 0; i < count; i++) { const v = I[i], s = last.get(v); if (s === undefined || n - s >= 32) { last.set(v, n); n++; } } M.set(key, n); return n;
+  }
+  const three = (m, n) => m === 4 ? n / 3 : m === 5 || m === 6 ? Math.max(0, n - 2) : 0;
+
+  function draw(gl, go, count, triangles) {
+    if (!mode) return go();
+    const fb = gl.getParameter(0x8CA6), p = gl.getParameter(0x8B8D), t = parts.get(p), dev = SOMA.app.graphicsDevice, pass = fb ? dev.renderTarget && dev.renderTarget.name || 'other' : 'picture', depthOnly = fb && gl.checkFramebufferStatus(0x8D40) === 0x8CD5 && !gl.getFramebufferAttachmentParameter(0x8D40, 0x8CE0, 0x8CD0);
+    if (mode === 1) rows.push({ pass, thing, v: number(t.v), f: number(t.f), corners: count(), triangles, painted: depthOnly ? -2 : painted(gl, p, go, false), blend: gl.isEnabled(0x0BE2), cover: dev.alphaToCoverage, front: -1 });
+    if (mode === 1 && !depthOnly) { const r = rows[rows.length - 1]; if (r.painted > 0) { const now = r.blend || r.cover || /\bdiscard\b/.test(t.f); if (now) r.ways = ways(gl, p, go, false); } }
+    if (mode === 2) { const r = rows[W.at++]; if (r && r.v === number(t.v) && r.thing === thing && r.pass === pass) { if (!fb) { r.front = painted(gl, p, go, true); if (!r.ways && r.front > 0) r.ways = ways(gl, p, go, true); } } else W.lost++; return; }
+    return go();
+  }
+  wrap('drawElements', function (o, a) { return draw(this, () => o.apply(this, a), () => corners(this, a[2], a[3], a[1]), three(a[0], a[1])); });
+  wrap('drawArrays', function (o, a) { return draw(this, () => o.apply(this, a), () => a[2], three(a[0], a[2])); });
+  wrap('drawElementsInstanced', function (o, a) { return draw(this, () => o.apply(this, a), () => corners(this, a[2], a[3], a[1]) * a[4], three(a[0], a[1]) * a[4]); });
+  wrap('drawArraysInstanced', function (o, a) { return draw(this, () => o.apply(this, a), () => a[2] * a[3], three(a[0], a[2]) * a[3]); });
+  const many = new WeakSet();
+  wrap('getExtension', function (o, a) {
+    const e = o.apply(this, a), gl = this;
+    if (e && /multi_draw$/.test(a[0]) && !many.has(e)) {
+      many.add(e); const E = e.multiDrawElementsWEBGL.bind(e), A = e.multiDrawArraysWEBGL.bind(e), I = e.multiDrawElementsInstancedWEBGL.bind(e);
+      e.multiDrawElementsWEBGL = (...a) => draw(gl, () => E(...a), () => { let n = 0; for (let i = 0; i < a[6]; i++) n += corners(gl, a[3], a[4][a[5] + i], a[1][a[2] + i]); return n; }, (() => { let n = 0; for (let i = 0; i < a[6]; i++) n += a[1][a[2] + i] / 3; return n; })());
+      e.multiDrawArraysWEBGL = (...a) => draw(gl, () => A(...a), () => 0, 0);
+      e.multiDrawElementsInstancedWEBGL = (...a) => draw(gl, () => I(...a), () => { let n = 0; for (let i = 0; i < a[8]; i++) n += corners(gl, a[3], a[4][a[5] + i], a[1][a[2] + i]) * a[6][a[7] + i]; return n; }, (() => { let n = 0; for (let i = 0; i < a[8]; i++) n += a[1][a[2] + i] / 3 * a[6][a[7] + i]; return n; })());
+    }
+    return e;
+  });
+
+  W.count = () => {
+    const app = SOMA.app, dev = app.graphicsDevice, set = dev.setVertexBuffer, own = new Map(), list = [];
+    for (const l of app.scene.layers.layerList) for (const m of [...l.meshInstances, ...l.shadowCasters]) list.push(m);
+    const name = m => { const k = Object.keys(City.mats).find(k => City.mats[k] === m.material), n = []; for (let e = m.node; e && n.length < 2; e = e.parent) if (e.name && !/^(Untitled|root)/i.test(e.name)) n.push(e.name); return ((k ? k.replace(/^f_.*/, 'f_*') : m.material && m.material.name !== 'Untitled' && m.material.name || '') + '@' + n.join('<')).replace(/person[^@<]*/, 'person').replace(/^@?p\d+/, 'person').replace(/\d+/g, '#'); };
+    for (const m of new Set(list)) if (m.mesh && m.mesh.vertexBuffer) own.set(m.mesh.vertexBuffer, name(m));
+    dev.setVertexBuffer = function (v) { const n = own.get(v); if (n) thing = n; else if (!(v && v.format && v.format.instancing)) thing = 'other'; return set.call(this, v); };
+    rows = []; W.at = W.lost = 0;
+    try { mode = 1; app.render(); mode = 2; app.render(); } finally { mode = 0; delete dev.setVertexBuffer; }
+    return { rows, lost: W.lost + rows.length - W.at };
+  };
+})();

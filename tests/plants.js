@@ -52,5 +52,5 @@ say(Object.values(BARE).every(([a, b]) => a >= 0 && b < .75 && a < b), 'no tree 
 const chunk = n => { const i = text.indexOf(`const ${n} = \``); return text.slice(i, text.indexOf('`;', i)); };
 say(/uniform vec4 pl_wind/.test(chunk('WIND')) && ['SWAPS', 'TREE_INST', 'FAR_INST', 'GRASS_INST'].every(n => !/uniform vec4 pl_wind/.test(chunk(n))), 'the wind is declared once, where the engine reads it first');
 // ----- far trees: 2,000 of them stand in the map, so their picture is a small net, and only those in view are sent to the chip
-say(+text.match(/GX = (\d+);/)[1] <= 3 && /see\(t\.x, t\.z, .*\) pushFar\(t\)/.test(text), 'a far tree has at most 18 triangles, and only those in view are drawn');
+say(+text.match(/GX = (\d+);/)[1] <= 3 && /see\(t\.x, t\.z, .*\) S\.outs\.push\(t\)/.test(text) && /if \(t\.far\) pushFar\(t\)/.test(text), 'a far tree has at most 18 triangles, and only those in view that no house hides are drawn');
 if (bad) process.exit(1);

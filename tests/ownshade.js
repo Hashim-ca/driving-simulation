@@ -12,7 +12,7 @@ world.pc = {
   RenderPass: class { init() { } setClearDepth() { } render() { this.execute(); } },
 };
 const yaw = .7, at = [612.3, 2.1, 48.7], c = Math.cos(yaw), s = Math.sin(yaw), M = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, ...at, 1];
-const car = { visible: true, mesh: { vertexBuffer: 1, primitive: [0], indexBuffer: [0] }, node: { enabled: true, getWorldTransform: () => ({ data: M }) } };
+const car = { visible: true, mesh: { vertexBuffer: 1, primitive: [0], indexBuffer: [0], aabb: { center: { x: 0, y: .65, z: 0 }, halfExtents: { x: .95, y: .65, z: 2.25 } } }, node: { enabled: true, getWorldTransform: () => ({ data: M }) } };
 Own.init({ scope, setDrawStates() { }, setVertexBuffer() { }, setShader() { }, draw() { } }, sun, car);
 Own.on = true;
 Own.draw();
@@ -25,6 +25,7 @@ for (const p of [[0, 0, 0], [.9, .1, 2.2], [-.9, 1.2, -2.2], [0, 1.3, 1.9]]) {
   const read = [dot(d, X) * across + .5, dot(d, Y) * across + .5, .5 - dot(d, Z) * deep];
   worst = Math.max(worst, ...read.map((v, i) => Math.abs(v - drawn[i])));
   if (read.slice(0, 2).some(v => v < .02 || v > .98)) worst = 9; // the car must fit
+  if (read.slice(0, 2).some((v, k) => v < values.os_r[k] || v > values.os_r[k + 2])) worst = 9; // and lie in the part that is read
 }
 const good = worst < 2e-4 && car.visible === false;
 console.log(good ? 'ok  ' : 'WRONG', `what is drawn and what is read are the same place, to ${(worst * 6400).toFixed(3)} mm; the car has left the city's map: ${!car.visible}`);

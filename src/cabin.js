@@ -239,7 +239,7 @@ const Cabin = {}; window.Cabin = Cabin;
         vec2 k = huPane(vP, v * 2.0); float sunny = cb_sun.y > 0.0 ? vOut * pow(max(0.0, dot(v, cb_sun)) * 0.5 + 0.5, 3.0) : 0.0; vec3 sky = cb_a0 * 0.9 + cb_sunC * sunny * 0.30;
         c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
       }
-      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); 
+      vec3 col = vec3(0.0); if (solid > 0.0 || a > 0.0 || c.r + c.g + c.b > 0.0) { col = mix(gammaCorrectOutput(toneMap(c * cb_gain)), vec3(0.012), frit); a = mix(a, 1.0, frit); } // most of the pane is clear: nothing to work out 
       if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) { // the window is out: crumbs of a few millimetres stay in its seal, here more, there none
         vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * vP.yz * 260.0, i = floor(q); float k = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), m = fract(k * 57.31), more = smoothstep(-0.5, 0.9, sin(vP.z * 23.0 + vP.y * 31.0) + 0.5 * sin(vP.z * 61.0));
         float in_ = 1.0 - smoothstep(-w, w, d - 0.009 - 0.011 * k * k * more); vec3 crumb = (cb_a0 * 0.22 + cb_sunC * vOut * max(0.0, cb_sun.y) * 0.10 * m * m) * vec3(0.72, 0.86, 0.80) * (0.15 + 0.85 * m * m);

@@ -103,7 +103,14 @@ const Shops = {}; window.Shops = Shops;
     g.restore(); return cells[key] = { uv: uvOf(x + 1, y + 1, w - 2, h - 2), w: W, h: H0, shape };
   }
   // text2 shows the sheet lit, text2in unlit. The alpha of the vertex colour says how: 1 solid, 0 cut out along the letters, 1/2 cut out and filled with the vertex colour alone (film, returns, gold)
-  const CUT = '\nvoid getOpacity() {\n    float cutA = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};\n    dAlpha = vVertexColor.a > 0.75 ? 1.0 : clamp((cutA - (vVertexColor.a > 0.25 ? 0.24 : 0.5)) / max(fwidth(cutA), 0.02) + 0.5, 0.0, 1.0);\n}\n';
+  // From where a pixel holds more than a point of the sheet the share of it that is painted counts itself (as in Tex.cut): with a sharp limit thin strokes came and went with every step of the eye
+  const CUT = `
+void getOpacity() {
+    float cutA = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL}; vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
+    float edge = clamp((cutA - (vVertexColor.a > 0.25 ? 0.24 : 0.5)) / max(fwidth(cutA), 0.02) + 0.5, 0.0, 1.0), holds = max(length(dFdx(cutAt)), length(dFdy(cutAt)));
+    dAlpha = vVertexColor.a > 0.75 ? 1.0 : mix(edge, min(1.0, cutA * 1.15), smoothstep(0.6, 1.5, holds));
+}
+`;
   // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to a quarter
   const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.24, 1.0, smoothstep(0.70, 1.0, shine));\n}\n';
   // Print and paint that have hung in the sun and the rain: the colours a little paler, in one place more than in another, and dust that has run down
