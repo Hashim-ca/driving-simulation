@@ -65,8 +65,9 @@
       const S = list(lo, tiny ? 90 : few || 90, root, kind); for (const mi of S.mis) mi.castShadows = true; app.scene.layers.getLayerById(pc.LAYERID_WORLD).addShadowCasters(S.mis); L[0][0].S = S; // drawn and shadow casting vehicles are two lists: few are in both. The simple model, a few centimetres smaller so that it never speckles the finer ones, throws the shadow for all
       const b = [1e9, -1e9, 1e9, -1e9]; for (const p of H) { const q = p.mesh.aabb, c = q.center, h = q.halfExtents; b[0] = Math.min(b[0], c.x - h.x); b[1] = Math.max(b[1], c.x + h.x); b[2] = Math.min(b[2], c.z - h.z); b[3] = Math.max(b[3], c.z + h.z); } if (/^old/.test(t)) b.splice(0, 4, .03 - Sim.halfW(t), Sim.halfW(t) - .03, -len / 2, len / 2); /* ladders and leaves do not count */ for (const l of L) l[0].e.plan = b; if (WHEEL[t]) for (const l of L.slice(0, mid ? 2 : 1)) for (const mi of l[0].mis) mi.setParameter('fd_wheel', WHEEL[t]); for (const l of L) for (const mi of l[0].mis) { mi.setParameter('wr_pane', Wear.pane(t, l === L[0] && !!SEAT[t])); mi.setParameter('wr_cab', Wear.cab(t)); if (WHEEL[t]) mi.setParameter('wr_type', WHEEL[t]); if (Wear.TWIN[t]) mi.setParameter('wr_twin', Wear.TWIN[t]); mi.setParameter('wr_plate', Wear.plate(t)); mi.setParameter('wr_side', Wear.side(t)); } // floor plan for the shade underneath
       KIT[t] = { L, S, end: L[L.length - 1][2], col: PAINT[t].map(h => { const c = rgb(h).map(v => v + 1e-4); if (mid && !SOLID.test(h)) c[0] = -c[0]; return [c, [c[0], -c[1], c[2]], [c[0], c[1], -c[2]]]; }) /* lamps on, braking, lamps off */, glow: Look.lampsOf((mid0 || H).map(p => p.mesh)) /* read off the simpler model: the lamps are the same */, wheel: WHEEL[t], seat: mid && models.driver && SEAT[t], r: long ? len * .6 : tiny ? 1.7 : 3.8, h: long ? 3.7 : tiny ? 1.9 : 2.4 }; for (const p of [...(own || H), ...(mid0 || [])]) City.drop(p.mesh); if (mid && mid0.length > 1) for (const p of mid0) p.mesh.destroy(); }
+    const LEAVES = { robotaxi: ['leaf_e'], robovan: ['leaf_c', 'leaf_d'], shuttle: ['leaf_a', 'leaf_b'] }; // the doors that open are meshes of their own
     { // the nearest broken cars: the same materials and rows, meshes of their own (bodies.js)
-      for (const t in KIT) if (KIT[t].wheel && Damage.TYPES[t]) Bodies.type(t, models[t].parts, KIT[t].glow, KIT[t].wheel, KIT[t].L[0][0].e.plan);
+      for (const t in KIT) if (KIT[t].wheel && Damage.TYPES[t]) Bodies.type(t, models.pax && LEAVES[t] ? models[t].parts.concat(...LEAVES[t].map(k => models[k].parts.flatMap(p => t === 'shuttle' ? [{ mesh: p.mesh, name: p.name }, { mesh: p.mesh, name: p.name, turn: true }] : [{ mesh: p.mesh, name: p.name }]))) /* a broken one has its doors shut and dented with the rest */ : models[t].parts, KIT[t].glow, KIT[t].wheel, KIT[t].L[0][0].e.plan);
       Bodies.init(dev, (i, bit) => { const f = Bodies.format, vb = new pc.VertexBuffer(dev, f, 3, { data: new ArrayBuffer(3 * f.size) }), kinds = bit ? ['gloss'] : ['gloss', 'glass'], parts = kinds.map(name => { const mesh = new pc.Mesh(dev); mesh.vertexBuffer = vb; mesh.indexBuffer = [new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, 3, pc.BUFFER_STATIC, new Uint16Array(3).buffer)]; mesh.primitive = [{ type: pc.PRIMITIVE_TRIANGLES, base: 0, count: 3, indexed: true }]; mesh.aabb = new pc.BoundingBox(new pc.Vec3(0, 1, 0), new pc.Vec3(4, 2, 4)); return { mesh, name }; }), g = mk((bit ? 'bit' : 'broken') + i, parts, 1, 'cab'), S = g.S = list(parts.slice(0, 1), 1, root, 'cab'); /* glass throws no shadow */ for (const mi of S.mis) mi.castShadows = true; app.scene.layers.getLayerById(pc.LAYERID_WORLD).addShadowCasters(S.mis); g.e.plan = [0, 0, 0, 0];
         g.set = (slot, runs) => { const t = slot.D.type, D = slot.D; for (const L of [g.mis, S.mis]) L.forEach((mi, k) => { const u = runs[kinds[k]], m = mi.mesh; mi.off = !u || !u[1]; if (mi.off) return; m.vertexBuffer = slot.vb; m.indexBuffer[0] = slot.ib; m.primitive[0].base = u[0]; m.primitive[0].count = u[1]; mi.setParameter('fd_wheel', WHEEL[t]); mi.setParameter('wr_type', WHEEL[t]); mi.setParameter('wr_twin', Wear.TWIN[t] || 0); mi.setParameter('wr_plate', Wear.plate(t)); mi.setParameter('wr_side', Wear.side(t)); mi.setParameter('wr_pane', Wear.pane(t, true)); mi.setParameter('wr_cab', Wear.cab(t)); mi.setParameter('bk_wheel[0]', slot.wheel); if (kinds[k] === 'glass') mi.material = coat(RIDE[t] ? 'clear' : 'glass'); mi.setParameter('bk_glass', [D.glass[0], D.crack[0], .35, D.crack[0] * 7.3]); }); }; return g; }); }
     if (models.pax) { const one = (k, name, n) => { const g = mk(k, models[k].parts.map(p => ({ mesh: p.mesh, name: name || p.name })), n, 'cab'); g.e.plan = [0, 0, 0, 0]; return g; }; KIT.av = { pax: one('pax', 'matte', 40), steer: one('steer', 'matte', 16), a: one('leaf_a', 0, 24), b: one('leaf_b', 0, 24), c: one('leaf_c', 0, 24), d: one('leaf_d', 0, 24), e: one('leaf_e', 0, 30), col: ['#4a5049', '#3a434d', '#8f8a80', '#26282b', '#5a4643', '#777a7e'].map(rgb) }; }
@@ -165,10 +166,10 @@
   // ---------- inside a driverless car, near by: passengers, the steering wheel turning by itself, the pod's doors. Seats: x, y, z, 1 = facing back
   const RIDE = { robotaxi: { seats: [[.36, .60, .90, 0], [-.36, .60, .90, 0]], wheel: [-.36, .945, -.715], hinge: [.915, .19, 1.08] }, robovan: { seats: [[.5, .765, 1.13, 0], [-.5, .765, 1.13, 0]], wheel: [-.39, 1.0, -.84], doors: ['c', 'd'], slide: [.62, .86], sides: 1, out: .078 }, shuttle: { seats: [[.34, .79, .96, 0], [-.34, .79, -.96, 1]], doors: ['a', 'b'], slide: [.42, .42], sides: 2, out: .062 } }, WHITE = [1, 1, 1];
   const inside = (g, m, code, c, x, y, z, turn) => { const o = seatM, t = turn ? -1 : 1; for (let i = 0; i < 3; i++) { o[i] = m[i] * t; o[4 + i] = m[4 + i]; o[8 + i] = m[8 + i] * t; o[12 + i] = m[12 + i] + (m[i] * x + m[8 + i] * z) * t + m[4 + i] * y; } o[3] = o[7] = o[11] = 0; o[15] = 1; put(g, o, code, c); };
-  function riders(s, m, code, c) {
+  function riders(s, m, code, c, shut) { // shut: a broken body, whose doors are part of it (LEAVES)
     const R = RIDE[s.type], K = KIT.av; if (!R || !K) return; if (s.pax) R.seats.forEach((q, i) => { if (s.pax >> i & 1) inside(K.pax, m, code, K.col[(s.col + i * 2 + s.pax) % 6], q[3] ? -q[0] : q[0], q[1], q[3] ? -q[2] : q[2], q[3]); });
-    if (R.hinge) { const [X, Z, w] = R.hinge, d = s.door || 0, a = w * d * d * (3 - 2 * d), C = Math.cos(a), S = Math.sin(a), tx = X - C * X - S * Z, tz = Z + S * X - C * Z, o = seatM; for (let i = 0; i < 3; i++) { o[i] = m[i] * C - m[8 + i] * S; o[4 + i] = m[4 + i]; o[8 + i] = m[i] * S + m[8 + i] * C; o[12 + i] = m[12 + i] + m[i] * tx + m[8 + i] * tz; } o[3] = o[7] = o[11] = 0; o[15] = 1; put(K.e, o, code, c); } // the older car's rear door, on hinges
-    if (R.doors) { const d = s.door || 0, e = d * d * (3 - 2 * d), w = R.out * Math.min(1, d * 6); for (let t = 0; t < R.sides; t++) for (let i = 0; i < 2; i++) inside(K[R.doors[i]], m, code, c, t ? 0 : w, 0, t ? 0 : R.slide[i] * (i ? e : -e), t); /* first a hand's breadth out, then along the body; only the kerb side opens */
+    if (R.hinge && !shut) { const [X, Z, w] = R.hinge, d = s.door || 0, a = w * d * d * (3 - 2 * d), C = Math.cos(a), S = Math.sin(a), tx = X - C * X - S * Z, tz = Z + S * X - C * Z, o = seatM; for (let i = 0; i < 3; i++) { o[i] = m[i] * C - m[8 + i] * S; o[4 + i] = m[4 + i]; o[8 + i] = m[i] * S + m[8 + i] * C; o[12 + i] = m[12 + i] + m[i] * tx + m[8 + i] * tz; } o[3] = o[7] = o[11] = 0; o[15] = 1; put(K.e, o, code, c); } // the older car's rear door, on hinges
+    if (R.doors && !shut) { const d = s.door || 0, e = d * d * (3 - 2 * d), w = R.out * Math.min(1, d * 6); for (let t = 0; t < R.sides; t++) for (let i = 0; i < 2; i++) inside(K[R.doors[i]], m, code, c, t ? 0 : w, 0, t ? 0 : R.slide[i] * (i ? e : -e), t); /* first a hand's breadth out, then along the body; only the kerb side opens */
       if (d > 0) { const x = .62, y = 1.62, V = Seen.V; Look.lamp(m[0] * x + m[4] * y + m[12], m[1] * x + m[5] * y + m[13], m[2] * x + m[6] * y + m[14], .85 * d, .10, .30 * d, .29 * d, .26 * d, m[8], m[10], V.x, V.y, V.z); } }
     if (R.wheel) { const [x, y, z] = R.wheel, a = s.steer || 0, ca = Math.cos(a), sa = Math.sin(a), ct = .91, st = -.415, o = seatM; for (let i = 0; i < 3; i++) { const X = m[i], Y = m[4 + i], Z = m[8 + i]; o[i] = X * ca + Y * ct * sa + Z * st * sa; o[4 + i] = -X * sa + Y * ct * ca + Z * st * ca; o[8 + i] = -Y * st + Z * ct; o[12 + i] = m[12 + i] + X * x + Y * y + Z * z; } o[3] = o[7] = o[11] = 0; o[15] = 1; put(K.steer, o, code, WHITE); }
   }
@@ -216,7 +217,7 @@
     const L = T.L, n = L.length - 1, shows = d < 70 && (s.door > 0 || !!s.pick && s.pick.t >= 0); /* only the near model has doors that open */ let k = s.lod; if (s.fr !== tick - 1 || k === undefined) { for (k = 0; k < n && d >= (L[k][1] + L[k][2]) / 2;) k++; s.lf = 1; } else { if (s.lf < 1) s.lf = Math.min(1, s.lf + step * 4); else if (!shows && k < n && d > L[k][2]) { s.lo = k++; s.lf = 0.01; } else if (k > 0 && (shows || d < L[k - 1][1])) { s.lo = k; k = shows ? 0 : k - 1; s.lf = 0.01; } } s.lod = k; s.fr = tick;
     if (T.wheel && d < 70) { if (s.v !== undefined) s.spin = ((s.spin || 0) + s.v * step / T.wheel[2]) % 6.2831853; else if (s.steer === undefined) { const q = Math.abs(Math.round(s.x * 7 + s.z * 3)) % 10; s.steer = q < 7 ? 0 : (q - 8) * 3.4 || 1.6; } c = Fade.wheels(c, s.steer / 14 || 0, s.spin || 0); } // whoever parks leaves the wheels turned now and then
     const e = k === n && d > L[n][1] ? 1 - (d - L[n][1]) / (L[n][2] - L[n][1]) : 1, w = s.thin < 1 ? Math.min(s.thin, e) : e, near = bent ? Math.min(1, Math.max(0, (92 - Math.sqrt(q)) / 8)) : 0; if (near > 0) { const old = worn; worn = Wear.own(s.wear); const age = bent.age = Math.min(1, (bent.age || .02) + step / .13); if (age < 1 && near === 1) { put(bent.g, m, age, c); worn = old; put(L[k][0], m, -age, c); } else put(bent.g, m, near < 1 ? near : 0, c); /* the broken body takes the place of the whole one within an eighth of a second, not from one picture to the next */ worn = old; if (near < 1) { worn = Wear.hurt(s.wear, s.dmg); put(L[k][0], m, -near, c); } } else if (w < 1) put(L[k][0], m, w, c); else if (s.lf < 1) { put(L[s.lo][0], m, -s.lf, c); put(L[k][0], m, s.lf, c); } else put(L[k][0], m, 0, c);
-    if ((!k || s.lf < 1 && !s.lo) && RIDE[s.type]) riders(s, m, s.lf < 1 ? k ? -s.lf : s.lf : w < 1 ? w : 0, own);
+    if ((!k || s.lf < 1 && !s.lo) && RIDE[s.type]) riders(s, m, s.lf < 1 ? k ? -s.lf : s.lf : w < 1 ? w : 0, own, near > 0);
     if ((!k || s.lf < 1 && !s.lo) && s.v !== undefined && T.seat) { const D = KIT.driver, o = T.seat; seatM.set(m); for (let i = 0; i < 3; i++) seatM[12 + i] += m[i] * o[0] + m[4 + i] * o[1] + m[8 + i] * o[2]; worn = NEW; put(D.g, seatM, s.lf < 1 ? k ? -s.lf : s.lf : 0, D.col[s.col % 3]); } // someone at the wheel of what moves
   }
   function fleet() { // which vehicles to draw, and which throw a shadow
@@ -248,10 +249,10 @@
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
     if (ppSkin + ppEye < 0.5) { // folds stand out from the cloth round them (the same picture, softer), or the light of the whole sky would iron them flat
-      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 1.0), 0.64, 1.28);
+      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 0.8), 0.72, 1.20);
     }
     ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
-    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.021; // the edge of a brow or a beard is a change of colour, not a step
+    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.027; // the edge of a brow or a beard is a change of colour, not a step
   }
   #endif
 }`,
@@ -262,18 +263,18 @@
     }`,
     // skin is dry (gloss .30, a wide weak sheen) and shines a little more on forehead, nose and lip: the vertex alpha says where
     SHINE = 'void getGlossiness() { float sheen = clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0); dGlossiness = ppEye > 0.5 ? 0.92 : ppSkin > 0.5 ? 0.30 + 0.24 * sheen + 0.04 * sin(vUv0.x * 1900.0) * sin(vUv0.y * 1700.0) : 0.10; }',
-    WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.40 + 0.40 * clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0) : 0.4; }',
+    WET = 'void getSpecularityFactor() { dSpecularityFactor = ppEye > 0.5 ? 1.0 : ppSkin > 0.5 ? 0.40 + 0.40 * clamp((vVertexColor.a - 0.845) / 0.088, 0.0, 1.0) : 0.16; }',
     // Sunlight goes into skin and comes out again a little farther on: 3.7 mm for red, 1.4 for green, 0.7 for blue. On a flat cheek that is nothing, round a nose, a lip or a finger it carries the light well past
     // the edge of the shade, red farthest (after Penner's skin that depends on the curvature). Thin ears and fingers let the sun through from behind. Cloth has a nap that catches light along its edge
     FLESH = `{
       float nv = 1.0 - max(dot(litArgs_worldNormal, dViewDirW), 0.0);
       if (ppSkin > 0.5) {
         vec3 sun = lt_sun * skySunAt(ltC, vPositionW.y);
-        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 22.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
-        vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
-        dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
+        float bend = clamp(length(fwidth(dVertexNormalW)) / (length(fwidth(vPositionW)) + 1e-6), 32.0, 110.0), l = dot(dVertexNormalW, sky_L), sharp = max(dot(litArgs_worldNormal, sky_L), 0.0);
+        vec3 w = vec3(0.0034, 0.0015, 0.0009) * bend, soft = max((l + w) / (1.0 + w), 0.0);
+        dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.70;
         float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);
-        dDiffuseLight += sun * through * vec3(0.22, 0.05, 0.02);
+        dDiffuseLight += sun * through * vec3(0.13, 0.035, 0.015);
       } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv;
     }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
@@ -286,10 +287,10 @@
     STRANDS = `
 #ifdef STD_DIFFUSE_TEXTURE
   {
-    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.60 + 0.40 * lift;
+    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.48 + 0.52 * lift;
     vec2 uv = {STD_DIFFUSE_TEXTURE_UV}, px = dFdx(uv), py = dFdy(uv); float far = smoothstep(2.0, 5.0, max(length(px * vec2(512.0, 640.0)), length(py * vec2(512.0, 640.0))));
     float hx = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + px)).g, hy = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + py)).g;
-    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0016 * (1.0 - far);
+    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0024 * (1.0 - far);
   }
 #endif
 `;
@@ -439,7 +440,7 @@
     spoiler(dt); ignite(dt); if (state !== 'drive') { menuT += dt * (reduce ? 0 : 1); const g = 2.55 + Math.sin(menuT * .07) * .5, r = port ? 8.2 : 6.9; cam.setPosition(x + Math.sin(g) * r, y + 1.10, z + Math.cos(g) * r); cam.lookAt(x, y + (port ? 0 : .45), z); cam.camera.fov = port ? 54 : 40; chase.clear(y); return; }
     roam(dt); cockpit(dt); { const w = 2 * Math.tan(cam.camera.fov / 2 / R2D) / app.graphicsDevice.height; app.graphicsDevice.scope.resolve('w_px').setValue(w); if (City.mats.wire) City.mats.wire.setParameter('w_px', w); } /* what a pixel covers a metre away, for wires and whatever else must not get thinner than one */
     { const dim = camMode === 2 ? .78 : 0; if (player.paint && player.dim !== dim) { player.paint.setParameter('lk_dim', player.dim = dim); Wreck.paint.setParameter('lk_dim', dim); } } // from the seat a hood full of bare sky looks like a hole in the car
-    { const near = camMode === 2 ? .3 : .45; if (cam.camera.nearClip !== near) { cam.camera.nearClip = near; Ground.near(near); } } // depth is spent close to the lens: starting at 12 cm, two panes 2 cm apart took turns 200 m down the street. In the seat 30 cm: the cabin, which comes nearer, keeps a depth of its own (cabin.js)
+    { const near = camMode === 2 ? .2 : .45; if (cam.camera.nearClip !== near) { cam.camera.nearClip = near; Ground.near(near); } } // depth is spent close to the lens: starting at 12 cm, two panes 2 cm apart took turns 200 m down the street. In the seat 20 cm, for what stands beside the door is 35 cm deep at the edge of the picture, less when the head sways: the cabin, which comes nearer, keeps a depth of its own (cabin.js)
     if (camMode === 2) { const v = Cabin.view(dt, car, wide, reduce); cp.set(v.p[0], v.p[1], v.p[2]); player.children[0].getWorldTransform().transformPoint(cp, cp); cam.setPosition(cp); qa.setFromEulerAngles((v.pitch + orb.p) * R2D, (v.yaw + orb.y) * R2D, (v.roll || 0) * R2D); cam.setRotation(EU.copy(player.getRotation()).mul(qa)); cam.camera.fov = v.fov; return; }
     if (snap || reduce) late.clear(car); else late.step(dt, car); // a knock: the car stops or is thrown aside, the camera comes up behind with its weight, nods once and falls back
     const vx = car.v[0], vz = car.v[2], sp = Math.hypot(vx, vz), back = P.speed < -1.5 && input.brake; let want = car.yaw; if (sp > 5 && P.speed > 0) { let d = Math.atan2(-vx, -vz) - want; d = Math.atan2(Math.sin(d), Math.cos(d)); want += d * (.35 + .33 * car.play); } if (!reduce) { const lead = Math.max(-1.6, Math.min(1.6, P.speed * Math.tan(car.steer) / 2.45)), w = car.o[1] + (lead - car.o[1]) * .6; bend += (w - bend) * (1 - Math.exp(-dt * 9)); want += Math.max(-.35, Math.min(.35, bend * .38)) * (1 - Math.min(1, car.play * 2)) * Math.min(1, sp / 6) * (P.speed > 0 ? 1 : 0); } /* the lens swings to the outside of a bend and looks into it, so the street one turns into is in the picture before the car is */ cy = chase.turn(dt, want, snap);
@@ -607,7 +608,7 @@
   // The garage: the camera, every kind of car, the player's and its cabin, trains, birds and people before they are given a place. Needs the models but nothing of the city, so it runs beside the builders
   async function garage() {
     const res = {}, come = loadModels(res); Look.init(app); await come.cars;
-    cam = new pc.Entity('cam'); cam.addComponent('camera', { clearColor: new pc.Color(.76, .82, .87), farClip: 950, nearClip: .3, fov: 60, toneMapping: pc.TONEMAP_ACES2, gammaCorrection: pc.GAMMA_SRGB }); app.root.addChild(cam);
+    cam = new pc.Entity('cam'); cam.addComponent('camera', { clearColor: new pc.Color(.76, .82, .87), farClip: 950, nearClip: .2, fov: 60, toneMapping: pc.TONEMAP_ACES2, gammaCorrection: pc.GAMMA_SRGB }); app.root.addChild(cam);
     for (const n in res) if (!/^p\d+$/.test(n) && !/^(train|bird|dog|gull|pigeon|pelican|corm|seal|sealion)/.test(n)) models[n] = flatten(res[n]); await pause(); await steps(instanced(), 'garage'); await pause();
     // player: the black coupe; body, glass, lamps and four turning wheels
     player = new pc.Entity('player'); const pm = models.coupe, body = new pc.Entity('body'), probe = new Car({ ground: () => 0, surf: () => 0 }); for (let i = 0; i < 360; i++) probe.step({ steer: 0, gas: 0, brake: 1, hand: 0 }, 1 / 120); body.setLocalPosition(0, -probe.p[1], -probe.aft);

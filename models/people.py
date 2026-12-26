@@ -62,7 +62,7 @@ def unlab(L):
 def skintone(h):
     """the colour of real skin (linear) at the lightness of h. Measured faces lie at Lab hue 45 to 57 degrees with chroma 14 (very dark) to 22; painted ones are always too yellow and
     too strong, and the camera's curve adds a fifth in the shade"""
-    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[14.,17.8,21.,21.5,18.5]));L=min(L,52+(L-52)*.42);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
+    L,a,b=lab(rgb(h));t=np.clip(math.degrees(math.atan2(b,a)),45,72);t=math.radians(49+(t-45)*.33);C=min(math.hypot(a,b),np.interp(L,[25,38,52,66,80],[12.6,15.8,18.2,18.2,16.]));L=min(L,52+(L-52)*.42);return unlab(np.array([L,C*math.cos(t),C*math.sin(t)]))          # sunlit faces are never as light as paper: L 64 is a pale one
 def dull(h,k=.66):
     """the colour of cloth that has been washed and worn: less pure than the word for it, never white as paper"""
     c=rgb(h);y=float(c@np.array([.2126,.7152,.0722]));c=y+(c-y)*k;return c*(1-.42*smooth(.30,.80,y))*(1-.22*smooth(.12,.35,y))*(1-.24*smooth(.02,.10,y))
@@ -255,9 +255,9 @@ def evenhems(p):
     """The solver leaves a hem with ripples finer than cloth can have, and the simplifier made them into torn paper. The turned-in strips come off (lowpoly puts them back), the line of each hem
     is smoothed along itself, and the cloth beside it goes along. Returns the points the strips hung on"""
     if 'pid' not in p.A:return None
-    pid=np.asarray(p.A['pid']);st=[f for f in p.F if pid[f].max()>1.5]
+    pid=np.abs(np.asarray(p.A['pid'])-2)<.4;st=[f for f in p.F if pid[f].any()]
     Q=np.zeros((0,3))
-    if st:on=np.unique([i for f in st for i in f if pid[i]<1.5]);Q=p.P[on].copy();p.sub([f for f in p.F if pid[f].max()<=1.5])
+    if st:on=np.unique([i for f in st for i in f if not pid[i]]);Q=p.P[on].copy();p.sub([f for f in p.F if not pid[f].any()])
     D=np.zeros_like(p.P);B_=np.zeros(len(p.P))
     for L in loops(p.F):
         L=np.array(L)
@@ -273,7 +273,7 @@ def evenhems(p):
 def turnhems(p,Q,t=.007):
     """the thickness of the cloth, along every edge of the simplified mesh that had it"""
     kd=cKDTree(Q);nb={}
-    F_=p.lF.tolist();N=normals(p.lP,F_);P2=[];Fn=[];W2=[];N2=[];n0=len(p.lP)
+    F_=p.lF.tolist();N=p.lN;P2=[];Fn=[];W2=[];N2=[];n0=len(p.lP)
     for f in F_:
         for i in f:nb.setdefault(i,set()).update(f)
     for L in loops(F_):
@@ -296,7 +296,15 @@ def lowpoly(p,unwrap=True):
         e=sum(len(L) for L in loops(p.lF.tolist()) if np.median(cKDTree(Q).query(p.lP[L])[0])<.02)
         if len(p.lF)+2*e>want or len(p.lF)+2*e<want*.93:p.tris=max(60,want-2*e);p.uv=None;_lowpoly(p)
         p.tris=want
-    turnhems(p,Q);return p
+    turnhems(p,Q,getattr(p,'hem',.007));return p
+def finenormals(p):
+    """the shading of the fine mesh on the simple one, a little softened: cheeks, jaws, fingers and sleeves are round although their triangles are not"""
+    k={'head':3,'hand':2,'tops':5,'pant':4}.get(p.name[:4] if not p.name.startswith('top') else 'tops')
+    if not k:return
+    N=lap(normals(p.P,p.F),p.F,k,.5,None if p.keep is None else 1-np.clip((p.keep-.45)/.4,0,1)*.7);T=tri(p.F);t=BVHTree.FromPolygons([tuple(a) for a in p.P],[tuple(map(int,a)) for a in T]);Q=np.zeros_like(p.lP)
+    for i,q in enumerate(p.lP):
+        l,_,j,_=t.find_nearest(tuple(q));v=T[j];w=1/(np.linalg.norm(p.P[v]-np.array(l),axis=1)+1e-5);Q[i]=(N[v]*w[:,None]).sum(0)
+    Q/=np.linalg.norm(Q,axis=1)[:,None]+1e-9;Q+=p.lN*.2;Q/=np.linalg.norm(Q,axis=1)[:,None]+1e-9;bad=(Q*p.lN).sum(1)<.25;Q[bad]=p.lN[bad];p.lN=Q
 def _lowpoly(p):
     o=tomesh(p.name,p.P,p.F,p.uv);me=o.data;nt=sum(len(f)-2 for f in p.F)
     if p.tris and nt>p.tris:
@@ -332,7 +340,7 @@ def _lowpoly(p):
         p.lw/=p.lw.sum(1)[:,None]
     p.flat=np.zeros(len(p.lF),bool)
     if 'pid' in p.A:q=np.asarray(p.A['pid'])[cKDTree(p.P).query(p.lP)[1]];p.flat=(np.abs(q[p.lF]-2)<.01).sum(1)>=2      # turned-in edges: one plain colour, no texels
-    p.lN=normals(p.lP,[list(f) for f in p.lF]);bpy.data.objects.remove(o);return p
+    p.lN=normals(p.lP,[list(f) for f in p.lF]);bpy.data.objects.remove(o);finenormals(p);return p
 
 # ---------- uv islands packed by pixel mask into a W x H atlas
 TW,TH=640,560;SS=2          # the atlas, and how many samples across a texel it is painted with: a zip, a stripe or a check has clean edges only so

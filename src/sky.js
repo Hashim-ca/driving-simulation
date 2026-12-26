@@ -159,7 +159,7 @@ const Sky = {}; window.Sky = Sky;
       if (!(color.r + color.g + color.b >= 0.0)) color = vec3(0.30) / max(getExposure(), 0.1); // at the rim of a thing thinner than a pixel a value is sometimes no number: a black dash that jumps along the pipe. A middle grey is not seen there
       vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (0.8820 * x + 0.3000) / (x * (0.8020 * x + 0.4900) + 1.0), vec3(1.0));
       #ifndef TONE_CABIN
-      x *= x / (x + 0.005) * (0.97 + 0.09 * x); // gaps under cars, doorways and the hearts of crowns fall to 5 to 15 as in the photos (17 to 27 before), white cars and paint in the sun come to 240 and more
+      x *= x / (x + 0.0032) * (0.98 + 0.08 * x); // gaps under cars, doorways and the hearts of crowns fall to 5 to 15 as in the photos (17 to 27 before), white cars and paint in the sun come to 240 and more
       #endif
       return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.04), 0.0, 1.0);
     }`;
@@ -175,7 +175,7 @@ const Sky = {}; window.Sky = Sky;
       float u = acos(clamp(dot(d.xz, s.xz) / max(1e-5, length(d.xz) * length(s.xz)), -1.0, 1.0)) / 3.14159265, v = sqrt(asin(min(up, 1.0)) / 1.5707963);
       vec2 q = vec2(u * ${(NA - 1)}.0 + 0.5, v * ${(NE - 1)}.0 + 0.5) / vec2(${NA}.0, ${NE * 2}.0);
       vec3 ray = texture2DLod(sky_lut, q, 0.0).rgb, mie = texture2DLod(sky_lut, q + vec2(0.0, 0.5), 0.0).rgb;
-      float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
+      float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), k = 1.0 + g * g - 2.0 * g * C, pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * k * sqrt(k));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
       col = mix(col, max(vec3(0.0), sky_f0) * 1.08, (0.55 + 0.20 * bay * bay) * exp(-up * (15.0 - 3.0 * bay)));
       // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere. One sheet (media/cirrus.jpg); the same again, finer and turned, tears its threads
@@ -184,7 +184,7 @@ const Sky = {}; window.Sky = Sky;
         vec2 p = d.xz / (d.y + 0.12); p = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56); // the wind up there blows across the streets
         float a = texture2D(sky_cloud, p * 0.111 + vec2(0.31, 0.12) + sky_wind).r, b = texture2D(sky_cloud, p * vec2(0.31, 0.47) + vec2(0.1, 0.6) + sky_wind * 1.6).r;
         cl = a * (0.62 + 0.75 * b) * smoothstep(0.01, 0.13, d.y) * 0.52;
-        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; vec3 lit = (sky_sunRGB * (0.30 + 0.32 * h2 * h2 + 0.6 * pow(max(0.0, C), 60.0)) + sky_amb * 0.8) * vec3(1.06, 1.20, 1.32); col = mix(col, max(lit, col * 1.03), cl);
+        float h2 = 0.5 + 0.5 * C; h2 *= h2; h2 *= h2; h2 = 0.30 + 0.32 * h2 * h2; if (C > 0.80) { h2 += 0.6 * pow(C, 60.0); } vec3 lit = (sky_sunRGB * h2 + sky_amb * 0.8) * vec3(1.06, 1.20, 1.32); col = mix(col, max(lit, col * 1.03), cl);
       }
       return col;
     }`;
