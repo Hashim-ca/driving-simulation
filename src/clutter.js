@@ -180,7 +180,7 @@ if (window.Detail) {
     mattress: { w: 1.55, d: .62, box: [[1.06, .14, .10, .30], [1.06, 1.60, .10, .02]], c: [205, 200, 188] }, sofa: { w: 1.9, d: 1.0, box: [[1.50, .13, .62, .46], [1.50, .32, .62, .46]], c: 'tint' }, seat: { w: .55, d: .75, o: .30, size: [.9, .9] }, officechair: { w: .75, d: .8 }, mopbucket: { w: 1.35, d: .72 }, oiltank: { w: 1.15, d: .8, box: [[.96, .13, .56, .38], [.96, .86, .56, .38]], c: [70, 74, 70] },
     ewaste: { w: 1.25, d: .72 }, lampset: { w: 1.0, d: .75 }, shelf: { w: .95, d: .45, box: [[.80, .03, .22, .12], [.80, 1.10, .22, .12]], c: [150, 128, 98] }, paintjob: { w: 1.5, d: 1.45 }, planter: { w: 1.1, d: .8 },
   };
-  const CART = [[29, 86, 160], [39, 113, 63], [48, 51, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], COOKS = [8, 1, 10, 3, 9, 2, 14], CRATES = [[52, 86, 140], [168, 58, 44], [60, 62, 66], [186, 146, 52]];
+  const CART = [[29, 86, 160], [39, 113, 63], [48, 51, 55]], STEELS = [[52, 92, 66], [44, 74, 110], [96, 74, 52], [70, 76, 78]], CLOTH = [[108, 92, 118], [92, 104, 88], [132, 104, 74], [84, 92, 108], [122, 66, 56]], COOK = [12], LOADERS = [8, 14, 11, 10, 4], CRATES = [[52, 86, 140], [168, 58, 44], [60, 62, 66], [186, 146, 52]];
   // what happened here. The first thing is always there, of the others two or three, by chance and in any order; MOST: no more groups of a kind than this
   const GROUP = {
     kitchen: ['cart', 'cartFull', 'oiltank', 'crates', 'mopbucket', 'cart'], bakery: ['cart', 'crates', 'cardboard', 'sacksFew', 'mopbucket'],
@@ -233,7 +233,7 @@ if (window.Detail) {
       for (const k of [first, ...rest]) { const q = THING[k].w + .10; if (w + q > room || L.length >= many) continue; L.push(k); w += q; }
       if (L.length < 2 || name === 'flat' && L.length < 3) return 0;
       const deep = max(...L.map(k => THING[k].d)); if (!free(P, w, deep)) return 0; if (/works|parcels/.test(name) || r() < .5) L.reverse(); // whoever works there stands behind the last one
-      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); if (k === 'seat') Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [who(P, a + q / 2, .70, rr(-.3, .3), 1, 'sit', COOKS)] }); if (k === 'pallets' && tarps++ % 2) tarp(P, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
+      let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); if (k === 'seat') Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [who(P, a + q / 2, .70, rr(-.3, .3), 1, 'sit', COOK)] }); if (k === 'pallets' && tarps++ % 2) tarp(P, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
     };
 
     // ---------- fuel stations: hoses and screens on the pumps (their bodies: buildings.js, fuel()), a tub with the squeegee, a full bin at the end of an island
@@ -306,7 +306,7 @@ if (window.Detail) {
         const P = Object.assign((a, o) => [ox + nz * a + nx * o, oz - nx * a + nz * o], { x: ox, z: oz, nx, nz, tx: nz, tz: -nx, yaw: atan2(nx, nz) });
         if (!free(P, 2.3, .9)) continue;
         thing(P, vans.length % 2 ? 'cartons' : 'crates', -.5); vans.push([x, z]); add('unloading a van');
-        Life.scenes.push({ x: ox, z: oz, need: 2, van: true, parts: [who(P, .7, .12, 0, -1, 'reach', [13, 8, 11]), who(P, -.5, .95, 0, -1, 'kneel', [8, 11, 13])] });
+        Life.scenes.push({ x: ox, z: oz, need: 2, van: true, parts: [who(P, .7, .12, 0, -1, 'reach', LOADERS), who(P, -.5, .95, 0, -1, 'kneel', [...LOADERS.slice(2), 8, 14])] });
         spots.push([ox, oz, nx, nz, 'unload', 2.3]); break;
       }
     } yield;
@@ -335,7 +335,7 @@ if (window.Detail) {
         // somebody only where they have work to do: a painter at the wall, somebody bringing parcels (and the cook on a break, see 'seat'). Nobody lingers by things that were thrown out
         const name = spots[spots.length - 1][4], a = w / 2 + .5;
         if (!/works|parcels/.test(name) || City.surf(...P(a, .6)) !== 1 || !free(frame(F, min(F.L - .4, u - w / 2 + .5), out), .5, .7)) continue;
-        Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, a, .72, 0, -1, 'reach', [6]) : who(P, a, .8, -1, 0, 'kneel', [13, 8, 11])] });
+        Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [name === 'works' ? who(P, a, .72, 0, -1, 'reach', [6]) : who(P, a, .8, -1, 0, 'kneel', LOADERS)] });
       }
     }
   };
