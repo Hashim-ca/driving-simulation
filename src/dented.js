@@ -248,8 +248,8 @@ const denting = () => {
       B.hem[i] = min(255, sqrt(d) * 2000);
     }
     const turned = [new Map(), new Map()], rim = (i, deep) => {
-      const M = turned[deep]; let j = M.get(i); if (j !== undefined) return j; j = B.copy(i); M.set(i, j); const d = deep ? .012 : .0004;
-      for (let s = 0; s < 3; s++) { B.p[j * 3 + s] = B.q[j * 3 + s] -= B.m[i * 3 + s] * d; if (B.c[i * 4 + 3] > 200) B.c[j * 4 + s] = 9; } B.c[j * 4 + 3] = 51; return j;
+      const M = turned[deep]; let j = M.get(i); if (j !== undefined) return j; j = B.copy(i); M.set(i, j); const d = deep ? B.plan.thick || .012 : .0004;
+      for (let s = 0; s < 3; s++) { B.p[j * 3 + s] = B.q[j * 3 + s] -= B.m[i * 3 + s] * d; if (B.c[i * 4 + 3] > 200) B.c[j * 4 + s] = B.plan.thick && !deep ? 58 : 9; } B.c[j * 4 + 3] = 51; return j;
     };
     for (let k = 0; k < rims.length; k += 3) { const u = rim(rims[k], 0), v = rim(rims[k + 1], 0), U = rim(rims[k], 1), V = rim(rims[k + 1], 1); B.triangle(u, U, V, MATTE, rims[k + 2], 1); B.triangle(u, V, v, MATTE, rims[k + 2], 1); }
   }
@@ -527,7 +527,7 @@ const denting = () => {
     const N = B.n, T = B.t, { p, m, i: I, plan } = B, near = w => { const k = plan.sits && plan.sits[w]; return k !== undefined && state(k) > 1 && state(w) < 2 ? k : w; }, out = new Out(N + 12000), at = new Int32Array(N).fill(-1), lists = KINDS.map(() => [new Row(), new Row()]), v = [0, 0, 0], pieces = new Map(), moved = [], state = w => w < 20 ? S.part[w] : 0;
     for (let w = 0; w < 20; w++) if (state(w) === 1 && S.open[w] > .003) moved[w] = turnAbout(plan.hinge(w, S.lean ? S.lean[w] : 0), S.open[w] * (w === P.bonnet ? LID : w === P.lid ? 1 : w < P.bonnet ? .22 : w < SKINS ? .30 : .5));
     const point = (O, i, w, back, kind, lone) => {
-      const o = i * 3, turned = !lone && moved[w], d = back ? -.0025 : 0; let x = p[o] + m[o] * d, y = p[o + 1] + m[o + 1] * d, z = p[o + 2] + m[o + 2] * d, a = m[o], b = m[o + 1], c = m[o + 2];
+      const o = i * 3, turned = !lone && moved[w], d = back ? -(plan.thick || .0025) : 0; let x = p[o] + m[o] * d, y = p[o + 1] + m[o + 1] * d, z = p[o + 2] + m[o + 2] * d, a = m[o], b = m[o + 1], c = m[o + 2];
       if (turned) { turned(x, y, z, v, 1); x = v[0]; y = v[1]; z = v[2]; turned(a, b, c, v, 0); a = v[0]; b = v[1]; c = v[2]; }
       if (lone) { x -= lone[0]; y -= lone[1]; z -= lone[2]; } if (back) { a = -a; b = -b; c = -c; }
       const dark = kind > MATTE && w < 20 && state(w) > 1 && w !== P.doorL && w !== P.doorR; // a lamp that has gone out: glass without light
