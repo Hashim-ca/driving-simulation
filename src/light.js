@@ -63,9 +63,17 @@ const Light = {}; window.Light = Light;
         ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 l = lt_sun * e.y * ltHue(ltProbe(p.xz, 2.0).ba); ltBack = l * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + l;
       }
       // the same for leaves, by the vertex: light of the open place at the height of a crown, no tree counted
-      vec3 cityCrown(vec3 p, vec3 n) { vec4 d = ltProbe(p.xz, 3.0); d = mix(d, d * d, 0.85) * vec4(1.197, 1.19, 0.46, 0.46); float u = max(n.y, 0.0), v = max(-n.y, 0.0); return lt_sky * mix(d.y, d.x, u) * (1.0 - 0.9 * v) + lt_sun * mix(mix(d.z, d.w, v), d.z * 0.6, u) * ltHue(ltProbe(p.xz, 2.0).ba); }
+      vec3 crownLight(vec4 d, vec2 hue, vec3 n) { float u = max(n.y, 0.0), v = max(-n.y, 0.0); return lt_sky * mix(d.y, d.x, u) * (1.0 - 0.9 * v) + lt_sun * mix(mix(d.z, d.w, v), d.z * 0.6, u) * vec3(hue.x, 1.0, hue.y); }
+      vec3 cityCrown(vec3 p, vec3 n) { vec4 d = ltProbe(p.xz, 3.0); return crownLight(mix(d, d * d, 0.85) * vec4(1.197, 1.19, 0.46, 0.46), ltHue(ltProbe(p.xz, 2.0).ba).rb, n); }
       vec3 cityLight(vec3 p, vec3 n) { ltC = skyCity(p, n); return cityLightAt(p, n); }
     #endif`;
+  // The reads of cityCrown and of the city map alone, for a vertex shader: the pixel then only has crownLight to do
+  Light.CROWN = `
+    uniform sampler2D sky_city; uniform vec4 sky_cityR; uniform mediump sampler2DArray lt_p; uniform vec4 lt_pr;
+    vec4 crownAt(vec3 p, float k) { return textureLod(lt_p, vec3((p.xz - lt_pr.xy) * lt_pr.zw, k), 0.0); }
+    vec4 crownCity(vec3 p, vec3 n) { return textureLod(sky_city, (p.xz + n.xz * 1.4 - sky_cityR.xy) * sky_cityR.zw, 0.0); }
+    vec4 crownSky(vec3 p) { vec4 d = crownAt(p, 3.0); return mix(d, d * d, 0.85) * vec4(1.197, 1.19, 0.46, 0.46); }
+    vec2 crownHue(vec3 p) { vec2 k = crownAt(p, 2.0).ba * vec2(1.8, 1.5); k *= k; return vec2(mix(1.0, k.x, k.x > 1.0 ? 0.38 : 0.85), min(1.0, mix(1.0, k.y, 0.85))); }`;
 
   // ---------- weather. Runs at the end of getAlbedo, so it can be added to any material
   // A window, worked out from the direction one looks in: what hangs behind the glass, the room behind that, the sides of the bars, dust, and in front of it all the street it mirrors:

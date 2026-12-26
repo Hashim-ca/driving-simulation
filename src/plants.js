@@ -481,13 +481,15 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const WIND = `
     uniform vec4 pl_wind; uniform vec3 pl_cam; uniform vec4 pl_lod; varying vec4 vPl; varying vec2 vDust; // vDust: dust, and how much of a far picture is there
     float plHoles(vec3 p, vec2 o, float bare) { // how much of a spray in the middle of p is there
+      if (bare <= 0.0) return 1.0;
       vec3 h = p * vec3(1.25, 1.55, 1.25) + o.xyx * vec3(0.71, 0.53, 0.37); float n = 0.5 + 0.10 * (sin(h.x + 1.7 * sin(h.z * 0.8)) + sin(h.y + 1.9 * sin(h.x * 0.7 + h.z * 0.6))) + 0.18 * (sin(h.x * 3.3 + 2.1 * sin(h.z * 2.6)) + sin(h.y * 3.1 + 2.3 * sin(h.x * 2.2 + h.z * 2.9))) + dot(p.xz, vec2(sin(o.x * 3.1), cos(o.y * 2.7))) * 0.06; // many small gaps, few large
-      float k = bare > 0.0 ? smoothstep(bare - 0.03, bare + 0.05, n) : 1.0; return k * step(0.25, k);
+      float k = smoothstep(bare - 0.03, bare + 0.05, n); return k * step(0.25, k);
     }
     vec2 plLean(vec2 o, float y) { return vec2(sin(o.x * 1.9 + o.y), cos(o.y * 2.3 - o.x)) * 0.0042 * y * y; }
     vec3 plSway(vec3 q, vec2 o, float f) { // q: metres from the foot, f: freedom 0..1
-      float ph = o.x * 0.11 + o.y * 0.07, t = pl_wind.w, g = 0.55 + 0.45 * sin(t * 0.31 + ph * 0.5) * sin(t * 0.13 + ph); f *= f;
-      return vec3(pl_wind.x, 0.0, pl_wind.y) * (0.40 + 0.35 * sin(t * 0.95 + ph * 3.0) + 0.25 * sin(t * 1.7 + q.x * 0.9 + q.z * 0.7 + ph)) * g * f + vec3(-pl_wind.y, 0.15, pl_wind.x) * 0.30 * sin(t * 1.3 + ph * 5.0 + q.y * 0.5 + q.z * 0.8) * g * f;
+      float ph = o.x * 0.11 + o.y * 0.07, t = pl_wind.w, g = (0.55 + 0.45 * sin(t * 0.31 + ph * 0.5) * sin(t * 0.13 + ph)) * f * f;
+      float a = (0.40 + 0.35 * sin(t * 0.95 + ph * 3.0) + 0.25 * sin(t * 1.7 + q.x * 0.9 + q.z * 0.7 + ph)) * g, b = 0.30 * sin(t * 1.3 + ph * 5.0 + q.y * 0.5 + q.z * 0.8) * g; // with the wind and across it
+      return vec3(pl_wind.x * a - pl_wind.y * b, 0.15 * b, pl_wind.y * a + pl_wind.x * b);
     }
     vec3 plTwig(vec3 d, vec3 m, vec2 o) { // d: from the middle of the spray, m: that middle from the foot
       float t = pl_wind.w, g = 0.35 + 0.65 * smoothstep(-0.3, 1.0, sin(t * 0.8 - dot(o + m.xz, pl_wind.xy) * 1.6)); vec2 a = vec2(sin(t * 5.1 + m.x * 2.9 + m.y * 1.7), sin(t * 4.3 + m.z * 3.1 + m.y * 1.3)) * 0.075 * g;
@@ -499,20 +501,31 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       if (code < 0.5) return vec2(1.0); float back = step(${SWAP[1] + 0.5}, code), e = mod(mod(pl_wind.w * ${SWAP[0]}.0, ${SWAP[1]}.0) - (code - 1.0 - back * ${SWAP[1]}.0), ${SWAP[1]}.0) / ${SWAP[0]}.0;
       float a = clamp(e * 4.0, 0.0, 1.0), b = clamp(e * 4.0 - 1.0, 0.0, 1.0); return back > 0.5 ? vec2(a, 1.0 - b) : vec2(1.0 - b, a);
     }`;
+  // What of the light changes only over metres is worked out at the corners of a card, not at every point of it: the haze, the map of the houses' shade, the light of the open place (light.js).
+  // The leaves of a street are painted three times over, and on a phone each card has a hundred points for every corner. In: the point and its normal in the world
+  const FROM_CORNERS = 'varying vec4 vHaze; varying vec4 vCity; varying vec4 vCrown; varying vec2 vHue;';
+  const CORNERS = () => `${FROM_CORNERS} ${Sky.HAZE}
+    #ifndef SHADOW_PASS
+      ${Light.CROWN}
+      void plLight(vec3 p, vec3 n) { vHaze = skyHazeAt(p); vCity = crownCity(p, n); vCrown = crownSky(p); vHue = crownHue(p); }
+    #endif`;
   const TREE_INST = `
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; ${SWAPS}
-    mat4 getModelMatrix() { float c = cos(mod(instance_line1.w, 8.0)), s = sin(mod(instance_line1.w, 8.0)); vec2 k = instance_line2.xy; return mat4(c * k.x, 0.0, -s * k.x, 0.0, 0.0, k.y, 0.0, 0.0, s * k.x, 0.0, c * k.x, 0.0, instance_line1.xyz, 1.0); }`;
+    vec2 plTurn; // cosine and sine of the heading
+    vec3 plRot(vec3 v) { vec2 k = plTurn * instance_line2.x; return vec3(k.x * v.x + k.y * v.z, instance_line2.y * v.y, k.x * v.z - k.y * v.x); } // from the model's frame to the street's: turned, wide and high as this tree is
+    mat4 getModelMatrix() { return mat4(1.0); }`;
   // line2: width, height, tint, warmth. line3: xy pushes the crown back from a wall, zw lifts it clear of traffic beyond the kerb
   const TREE_POS = `
     vec3 getWorldPosition() { return dPositionW; }
     attribute vec4 pl_card; attribute vec4 pl_lit; uniform vec3 pl_sun; uniform vec2 pl_near; // to the middle of the card (2 m = 1) and what becomes of it far away: see Geo.v
     vec4 getPosition() {
-      dModelMatrix = getModelMatrix(); vec3 o = instance_line1.xyz; float near = smoothstep(pl_near.x, pl_near.y, distance(pl_cam.xz, o.xz)), cw = pl_card.w, go = cw < 0.0 || cw > 0.95 ? cw * near : cw > 0.0 ? smoothstep(cw * 0.7, cw * 0.7 + 0.35, near) : 0.0;
-      vec3 q = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0 * go, 1.0)).xyz - o; vec3 mq = (dModelMatrix * vec4(vertex_position.xyz + pl_card.xyz * 2.0, 1.0)).xyz - o; vec4 e = instance_line3; float leaf = step(${(BX / AW).toFixed(4)}, vertex_texCoord0.x), bare = floor(instance_line2.z * 0.125);
-      if (leaf > 0.5 && cw != 0.0) { q = mix(mq, q, plHoles(vertex_position.xyz + pl_card.xyz * 2.0, o.xz, bare / 32.0)); q += plTwig(q - mq, mq, o.xz); } float m = dot(e.xy, e.xy), give = max(leaf, smoothstep(2.0, 3.2, mq.y)); /* only the crown gives way to walls and traffic: a trunk with wide roots by the kerb was once drawn up into a curtain */ // mq: the middle of the spray. It is moved as a whole, or its leaves are drawn out into streaks
+      float yaw = mod(instance_line1.w, 8.0); plTurn = vec2(cos(yaw), sin(yaw)); dModelMatrix = mat4(1.0);
+      vec3 o = instance_line1.xyz, to = pl_card.xyz * 2.0, mid = vertex_position.xyz + to; float d = distance(pl_cam.xz, o.xz), near = smoothstep(pl_near.x, pl_near.y, d), cw = pl_card.w, go = cw < 0.0 || cw > 0.95 ? cw * near : cw > 0.0 ? smoothstep(cw * 0.7, cw * 0.7 + 0.35, near) : 0.0;
+      vec3 mq = plRot(mid), arm = plRot(to * (go - 1.0)); vec4 e = instance_line3; float leaf = step(${(BX / AW).toFixed(4)}, vertex_texCoord0.x), bare = floor(instance_line2.z * 0.125); // mq: the middle of the spray. It is moved as a whole, or its leaves are drawn out into streaks. arm: from there to this corner
+      if (leaf > 0.5 && cw != 0.0) { arm *= plHoles(mid, o.xz, bare / 32.0); arm += plTwig(arm, mq, o.xz); } vec3 q = mq + arm; float m = dot(e.xy, e.xy), give = max(leaf, smoothstep(2.0, 3.2, mq.y)); // only the crown gives way to walls and traffic: a trunk with wide roots by the kerb was once drawn up into a curtain
       if (m > 0.0) { float u = max(dot(mq.xz, e.xy) - 0.45, 0.0) * give; q.xz += e.xy / m * (0.5 * (1.0 - exp(-u / 0.5)) - u); }
       float k = smoothstep(0.7, 1.3, dot(mq.xz, e.zw)); q.y += k * give * max(0.0, 4.5 - mq.y) * 0.9;
-      q.xz += plLean(o.xz, q.y); q += plSway(q, o.xz, vertex_position.w); vDust = vec2(leaf * floor((instance_line2.w + 1.0) * 0.5) / 16.0, 1.0); float d = distance(pl_cam.xz, o.xz); vec2 l = pl_sun.xz / length(pl_sun.xz), c = vec2(cos(mod(instance_line1.w, 8.0)), sin(mod(instance_line1.w, 8.0))); l = vec2(c.x * l.x - c.y * l.y, c.y * l.x + c.x * l.y); vec4 w4 = max(vec4(l, -l), 0.0); /* where the sun stands for this tree as it is turned */ vPl = vec4(instance_line2.z - 8.0 * bare, mod(instance_line2.w + 1.0, 2.0) - 1.0, dot(pl_lit, w4 * w4), plSwap(floor(instance_line1.w * 0.125)).x);
+      q.xz += plLean(o.xz, q.y); q += plSway(q, o.xz, vertex_position.w); vDust = vec2(leaf * floor((instance_line2.w + 1.0) * 0.5) / 16.0, 1.0); vec2 l = pl_sun.xz / length(pl_sun.xz), c = plTurn; l = vec2(c.x * l.x - c.y * l.y, c.y * l.x + c.x * l.y); vec4 w4 = max(vec4(l, -l), 0.0); /* where the sun stands for this tree as it is turned */ vPl = vec4(instance_line2.z - 8.0 * bare, mod(instance_line2.w + 1.0, 2.0) - 1.0, dot(pl_lit, w4 * w4), plSwap(floor(instance_line1.w * 0.125)).x);
       q *= 1.0 - smoothstep(pl_lod.z, pl_lod.w, d + 8.0 * fract(o.x * 7.3 + o.z * 3.1)); /* bushes shrink away, each at its own distance */ dPositionW = o + q; return matrix_viewProjection * vec4(dPositionW, 1.0);
     }`;
   const FAR_INST = `
@@ -539,7 +552,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       vec2 g = pl_wind.xy * (0.5 + 0.5 * sin(pl_wind.w * 2.1 + o.x * 0.9 + o.z * 0.6)) * 0.55 * vertex_position.y * h * (1.0 - flat_); p.xz += g; p *= max(k, 0.0); vPl = vec4(tint, rank, flat_, 1.0); vDust = vec2(0.0, 1.0);
       plUv = pl_cell.xy + vec2(mod(pic, 2.0), floor(pic * 0.5)) * pl_cell.z * vec2(1.0, ${(AW / AH).toFixed(1)}); plPart = vec2(mix(0.45, 1.0, max(flat_, step(0.5, hh))), fract(rank * 5.3 + tint * 3.7)); dPositionW = o + p; return matrix_viewProjection * vec4(dPositionW, 1.0);
     }`;
-  const FRAG_DECL = 'varying vec4 vPl; varying vec2 vDust; uniform vec3 pl_sun;';
+  const FRAG_DECL = o => (o.corners ? FROM_CORNERS : '') + 'varying vec4 vPl; varying vec2 vDust; uniform vec3 pl_sun;';
   const DIFFUSE = leafX => `
     uniform vec3 material_diffuse; float plLeaf; float plOpen; float plThin = 0.0; vec3 plShade = vec3(0.0);
     void getAlbedo() {
@@ -612,8 +625,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   function material(name, tex, o) {
     const m = new pc.StandardMaterial(); m.name = name; m.useMetalness = true; m.metalness = 0; m.gloss = o.gloss; m.specularityFactor = .12; m.useMetalnessSpecularColor = true; m.diffuseMap = tex; m.opacityMap = tex; m.opacityMapChannel = 'a'; m.alphaTest = o.test || .25; m.alphaToCoverage = true; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.diffuseVertexColor = !!o.vc; m.vertexColorGamma = true;
     m.shaderChunksVersion = '2.23'; if (o.pos === TREE_POS) { m.setAttribute('pl_card', pc.SEMANTIC_ATTR13); m.setAttribute('pl_lit', pc.SEMANTIC_ATTR15); } ['instance_line1', 'instance_line2', 'instance_line3'].slice(0, o.vec).forEach((n, i) => m.setAttribute(n, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14][i]));
-    const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('litUserDeclarationVS', WIND); c.set('transformInstancingVS', o.inst); c.set('transformVS', o.pos); c.set('litUserDeclarationPS', FRAG_DECL); c.set('diffusePS', DIFFUSE(o.leaf)); c.set('lightDiffuseLambertPS', LAMBERT); c.set('combinePS', COMBINE); c.set('opacityPS', OPACITY(o.fade)); c.set('lightSpecularBlinnPS', 'float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) { return 0.0; }'); c.set('reflectionEnvPS', 'vec3 calcReflection(vec3 r, float gloss) { return vec3(0.0); } void addReflection(vec3 r, float gloss) {}'); c.set('twoSidedLightingPS', 'uniform float material_twoSidedLighting; void handleTwoSidedLighting() {}');
-    if (o.pos === TREE_POS) c.set('normalMapPS', BARKED); if (o.uv) c.set('uv0VS', o.uv); if (o.normal) c.set('normalVS', o.normal); m.update(); return m;
+    const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('litUserDeclarationVS', WIND + (o.corners ? CORNERS() : '')); if (o.corners) m.setDefine('SKY_FOGV', ''); c.set('transformInstancingVS', o.inst); c.set('transformVS', o.pos); c.set('litUserDeclarationPS', FRAG_DECL(o)); c.set('diffusePS', DIFFUSE(o.leaf)); c.set('lightDiffuseLambertPS', LAMBERT); c.set('combinePS', COMBINE); c.set('opacityPS', OPACITY(o.fade)); c.set('lightSpecularBlinnPS', 'float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) { return 0.0; }'); c.set('reflectionEnvPS', 'vec3 calcReflection(vec3 r, float gloss) { return vec3(0.0); } void addReflection(vec3 r, float gloss) {}'); c.set('twoSidedLightingPS', 'uniform float material_twoSidedLighting; void handleTwoSidedLighting() {}');
+    m.corners = !!o.corners; if (o.pos === TREE_POS) c.set('normalMapPS', BARKED); if (o.uv) c.set('uv0VS', o.uv); if (o.normal) c.set('normalVS', o.normal); m.update(); return m;
   }
 
   // ---------- planting plan
@@ -751,9 +764,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   Plants.finish = function* (app) {
     const { models, trees, shrubs, LG, cover, PLANK, up } = plan, dev = app.graphicsDevice, { lawnY, edgeD } = lawns(plan), t0 = performance.now(), [atlas, farTex] = window.Paint && (yield* Paint.ready('plants')) || (yield* pictures(models)), tA = performance.now(); yield;
     // ----- materials and instanced meshes
-    const mat = material('foliage', atlas, { gloss: .34, vc: 1, vec: 3, inst: TREE_INST, pos: TREE_POS, leaf: `step(${(BX / AW).toFixed(4)}, vUv0.x)`, fade: 2 });
+    const mat = material('foliage', atlas, { gloss: .34, vc: 1, vec: 3, inst: TREE_INST, pos: TREE_POS, leaf: `step(${(BX / AW).toFixed(4)}, vUv0.x)`, fade: 2, corners: 1, normal: 'mat3 dNormalMatrix; vec3 getNormal() { dNormalMatrix = mat3(1.0); vec3 n = normalize(plRot(vertex_normal)); plLight(dPositionW, n); return n; }' });
     const uv = 'vec2 getUv0() { return plUv; }', nv = n => `mat3 dNormalMatrix; vec3 getNormal() { dNormalMatrix = mat3(1.0); return ${n}; }`;
-    const far = material('trees-far', farTex, { gloss: .2, vec: 2, inst: FAR_INST, pos: FAR_POS, leaf: '1.0', fade: 1, uv, normal: nv('plN') });
+    const far = material('trees-far', farTex, { gloss: .2, vec: 2, inst: FAR_INST, pos: FAR_POS, leaf: '1.0', fade: 1, corners: 1, uv, normal: nv('plN').replace('return', 'plLight(dPositionW, plN); return') });
     FARLIT(far.getShaderChunks(pc.SHADERLANGUAGE_GLSL)); far.update();
     const lawn = material('lawn', atlas, { gloss: .22, vec: 1, inst: GRASS_INST, pos: GRASS_POS, leaf: '1.0', vc: 1, uv: `vec2 getUv0() { return plUv + vec2(vertex_texCoord0.x * plPart.x + plPart.y * (1.0 - plPart.x), vertex_texCoord0.y) * pl_cell.z * vec2(1.0, ${(AW / AH).toFixed(1)}); }`, normal: nv('normalize(vec3(vertex_normal.x * 0.3, 1.0, vertex_normal.z * 0.3))') });
     lawn.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('diffusePS', DIFFUSE('0.15').replace(/dAlbedo = mix.*/, '').replace('dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);', 'dAlbedo *= vPl.z > 0.5 ? mix(vec3(0.60, 0.57, 0.54), vec3(1.10, 1.06, 1.00), vPl.x) : mix(vec3(0.62, 0.86, 0.40), vec3(1.16, 1.06, 0.82), vPl.x); // fallen leaves, blades')); lawn.update(); Tex.slim(atlas, [mat, lawn], 'cut'); Tex.slim(farTex, [far], 'cut'); for (const m of [mat, far, lawn]) one(m);
@@ -780,12 +793,12 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // All light on plants that is not the sun itself, in one place; sky.js calls this once its own is ready. The crown lets plOpen of it through (baked, see growTree), and what has passed other
   // leaves is green: so the inside of a crown is dark green and never black. From below comes what the pavement throws back
   Plants.lit = chunks => {
-    const probe = Light.DECL.includes('cityCrown('), AMB = Light.MAP + Light.DECL + `
+    const probe = Light.DECL.includes('cityCrown('), AMB = corners => Light.MAP + Light.DECL + `
       void addAmbient(vec3 worldNormal) {
-        ltC = skyCity(vPositionW, dVertexNormalW); vec3 a; if (plLeaf > 0.5) { a = ${probe ? 'cityCrown(vPositionW, worldNormal) * 1.25' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
+        ltC = ${corners ? 'vCity' : 'skyCity(vPositionW, dVertexNormalW)'}; vec3 a; if (plLeaf > 0.5) { a = ${corners ? 'crownLight(vCrown, vHue, worldNormal) * 1.25' : probe ? 'cityCrown(vPositionW, worldNormal) * 1.25' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
         dDiffuseLight += processEnvironment(a); plShade = dDiffuseLight;
       }`, seep = SEEP(Light.MAP);
-    for (const m of new Set(S.all.map(g => g.mi.material))) { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('ambientPS', AMB); c.set('shadowPCF5PS', seep); m.update(); }
+    for (const m of new Set(S.all.map(g => g.mi.material))) { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('ambientPS', AMB(m.corners)); c.set('shadowPCF5PS', seep); m.update(); }
   };
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
@@ -823,7 +836,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const flush = g => { if (!g.n && !g.mi.visible) return; g.mi.instancingCount = g.n; g.mi.visible = g.n > 0; if (g.n) g.vb.unlock(0, g.n * g.vec * 16); }; // only the part in use is sent
   function refresh(c, f, hx, tan, part) { // part 1: trees and shrubs, part 2: grass and litter // c camera, f heading, tan half-width of the view
     const cx = c.x, cz = c.z, ang = Math.atan(tan), sn = sin(ang), cs = cos(ang), see = (x, z, r) => { const dx = x - cx, dz = z - cz, a = dx * f[0] + dz * f[1], b = abs(dx * hx[0] + dz * hx[1]); return b * cs - a * sn < r; }; // inside the wedge of view, widened by r
-    if (part & 1) { for (const L of [S.near, S.midG, S.lowG, S.cast, S.bushG]) for (const g of L) g.n = 0; const sx = SUN[0] / SUN[1], sz = SUN[2] / SUN[1]; // how far a shadow reaches for each metre of height
+    if (part & 1) { for (const g of S.bushG) g.n = 0; const sx = SUN[0] / SUN[1], sz = SUN[2] / SUN[1]; // how far a shadow reaches for each metre of height
     // efficiency: nearest trees first, so that a crown hides those behind it before they are shaded
     const N = S.nigh; N.length = 0; const tick = swapTick(), jump = !S.last || hypot(cx - S.last[0], cz - S.last[1]) > 30; S.last = [cx, cz]; S.pending = false; S.farG.n = 0;
     for (const t of S.trees) {
@@ -833,11 +846,14 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       if ((t.out || t.at) && see(t.x, t.z, S.models[t.m].r * t.sx + 5)) pushFar(t); // pictures: only of trees in view
     } N.sort(nearer);
     for (const t of N) {
-      const q = t.q, r = S.models[t.m].r * t.sx + 3; if ((!t.out || t.at) && see(t.x, t.z, r + 2)) { push((q < NEAR[2] * NEAR[2] ? S.near : q < MID[2] * MID[2] ? S.midG : S.lowG)[t.m], t); }
-      if (q < 10000) { let on = see(t.x, t.z, r + 2); for (let k = 1; k < 4 && !on; k++) on = see(t.x - sx * t.h * k / 3, t.z - sz * t.h * k / 3, r + 2); if (on) push(S.cast[t.m], t); }
+      const q = t.q, r = S.models[t.m].r * t.sx + 3; let k = 0; // 1: in the wedge of view, 2: its shadow may be
+      if ((!t.out || t.at) && see(t.x, t.z, r + 2)) k = 1;
+      if (q < 10000) { let on = see(t.x, t.z, r + 2); for (let n = 1; n < 4 && !on; n++) on = see(t.x - sx * t.h * n / 3, t.z - sz * t.h * n / 3, r + 2); if (on) k |= 2; }
+      t.may = k;
     }
+    S.sorted = true;
     { const bx = floor(cx / 16), bz = floor(cz / 16); for (const [i, j] of RING) { const x = (bx + i) * 16 + 8, z = (bz + j) * 16 + 8; if (!see(x, z, 14)) continue; const k = (bx + i) + ',' + (bz + j); for (const g of S.bushG) { const l = g.grid.get(k); if (l) for (const b of l) { const dx = b.x - cx, dz = b.z - cz; if (dx * dx + dz * dz < 2800 && see(b.x, b.z, 2.5)) push(g, b); } } } }
-    for (const L of [S.near, S.midG, S.lowG, S.cast, S.bushG, [S.farG]]) for (const g of L) flush(g); }
+    for (const L of [S.bushG, [S.farG]]) for (const g of L) flush(g); }
     if (!(part & 2)) return;
     const G = [S.grassG, S.longG, S.clovG, S.litA, S.litB]; for (const g of G) g.n = 0; let made = 0; S.queue.length = 0; const i0 = floor((cx - GR) / 4), i1 = floor((cx + GR) / 4), j0 = floor((cz - GR) / 4), j1 = floor((cz + GR) / 4), T = [];
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; if (!S.LG.has(k)) continue; const x = i * 4 + 2, z = j * 4 + 2, q = hypot(x - cx, z - cz); if (q < GR + 2 && see(x, z, 4)) T.push([q, k, i, j]); } T.sort((a, b) => a[0] - b[0]);
@@ -846,6 +862,28 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const a = floor(cx / 16), b = floor(cz / 16); for (let p = -2; p <= 2; p++) for (let q = -2; q <= 2; q++) for (const t of S.TG.get((a + p) + ',' + (b + q)) || []) { if (hypot(t.x - cx, t.z - cz) > LR + 2 || !see(t.x, t.z, 5)) continue; let l = S.litter.get(t); if (l === undefined) { l = litterOf(t); S.litter.set(t, l); } if (l) bulk(LITTER[t.code][3] === 'A' ? S.litA : S.litB, l); }
     for (const g of G) flush(g);
   }
+  // Of the trees near by only those are sent that no house hides, and of the shadows only those that fall on the shadow map and on something one can see. Asked for every picture (main.js, once the
+  // camera and the shadow box stand), sent only when the answer has changed
+  Plants.pick = () => {
+    if (!S) return;
+    const E = City.seen, N = S.nigh; let news = S.sorted; S.sorted = false;
+    for (const t of N) {
+      let k = t.may;
+      if (k && E) {
+        const r = S.models[t.m].r * t.sx + 1, top = t.y + t.h + 1;
+        if (k & 1 && E.hidden(t.x, t.z, r, top)) k &= 2;
+        if (k & 2 && !E.shades(t.x, t.y, t.z, r, t.h + 1)) k &= 1;
+      }
+      if (k !== t.on) { t.on = k; news = true; }
+    }
+    if (!news) return;
+    const lists = [S.near, S.midG, S.lowG, S.cast]; for (const L of lists) for (const g of L) g.n = 0;
+    for (const t of N) {
+      if (t.on & 1) push((t.q < NEAR[2] * NEAR[2] ? S.near : t.q < MID[2] * MID[2] ? S.midG : S.lowG)[t.m], t);
+      if (t.on & 2) push(S.cast[t.m], t);
+    }
+    for (const L of lists) for (const g of L) flush(g);
+  };
   const windV = [0, 0, 0, 0], camV = [0, 0, 0]; let first = true;
   Plants.update = function (dt, c, P) {
     if (!S) return; if (first) { first = false; S.budget = 999; const yes = City.app.root.findByName('yes'); if (yes) for (const mi of yes.render.meshInstances) if (mi.material === City.mats.leaf) { mi.visible = false; mi.castShadows = false; } } // the shadow markers have done their work

@@ -125,6 +125,15 @@
     const inView = (x, y, z, r) => { if (all) return true; const dx = x - V.x, dy = y - V.y, dz = z - V.z, a = dx * V.fx + dy * V.fy + dz * V.fz, b = dx * V.rx + dy * V.ry + dz * V.rz; return a > -r && (b < 0 ? -b : b) * V.ch - a * V.sh < r; };
     // does something from the ground up to h metres throw a shadow that lands in the shadow map and in view?
     const casts = (x, y, z, r, h) => { const S = sun_; if (S.hs < 0 || all) return true; const a = x * S.ax + y * S.ay + z * S.az - S.ca, b = x * S.bx + y * S.by + z * S.bz - S.cb, q = S.hs + r + h; if (a > q || a < -q || b > q || b < -q) return false; const l = h * S.k * .5; return inView(x + S.x * l, y, z + S.z * l, r + l); };
+    // the same for what stands high or in rows (trees, parked cars), more closely: it must reach the square of the shadow map, and no house may hide the whole way of its shadow, from its foot (y) to the
+    // spot where the shadow of its top (h) falls. Three pieces of that way, each as high as the light still is there
+    const shades = (x, y, z, r, h) => {
+      const S = sun_; if (S.hs < 0 || all) return true;
+      const a = x * S.ax + y * S.ay + z * S.az - S.ca, b = x * S.bx + y * S.by + z * S.bz - S.cb, da = h * S.ay, db = h * S.by, e = S.hs + r;
+      if (Math.min(a, a + da) > e || Math.max(a, a + da) < -e || Math.min(b, b + db) > e || Math.max(b, b + db) < -e) return false;
+      const l = h * S.k / 3; for (let i = 0; i < 3; i++) { const px = x + S.x * l * (i + .5), pz = z + S.z * l * (i + .5), top = y + h * (1 - i / 3), R = r + l / 2; if (inView(px, y + h * (1 - i / 3) / 2, pz, R + top / 2 - y / 2) && !hidden(px, pz, R, top)) return true; }
+      return false;
+    };
     function eye() { // once the camera stands
       const C = cam.camera, p = cam.getPosition(), f = cam.forward, q = cam.right, g = app.graphicsDevice; view = C.camera; V.x = p.x; V.y = p.y; V.z = p.z; V.fx = f.x; V.fy = f.y; V.fz = f.z; V.rx = q.x; V.ry = q.y; V.rz = q.z; const t = Math.tan(C.fov * Math.PI / 360) * g.width / g.height * 1.02, l = Math.hypot(f.x, f.z) || 1, k = Math.hypot(1, t); V.ch = 1 / k; V.sh = t / k; V.hx = f.x / l; V.hz = f.z / l;
       const ty = Math.tan(C.fov * Math.PI / 360) * 1.02, low = Math.max(.05, l - ty * Math.abs(f.y)); V.half = Math.min(1.25, Math.atan(t / low)); // sideways reach of the corners when the camera looks down
@@ -136,7 +145,7 @@
       { const S = sun_, c = bounds.center, e = bounds.halfExtents, m = (x, y, z) => Math.abs(x) * e.x + Math.abs(y) * e.y + Math.abs(z) * e.z; S.ca = c.x * S.ax + c.y * S.ay + c.z * S.az; S.cb = c.x * S.bx + c.y * S.by + c.z * S.bz; S.hs = Math.max(m(S.ax, S.ay, S.az), m(S.bx, S.by, S.bz)) * 1.01; }
       const S = sun_; if (all) { fresh = true; return; } if (!fresh && Math.abs(S.ca - S.pa) < .9 && Math.abs(S.cb - S.pb) < .9) return; if (shade) fresh = false; S.pa = S.ca; S.pb = S.cb; for (const s of still) if (s.mi.castShadows) { s.cast = lands(s) && (!solid || shown(s)); if (s.cells && s.cast && shade) s.cast = pick(s, shade, falls); }
     }
-    return { init, eye, look, inView, hidden, casts, V, still, get solid() { return solid; }, set all(v) { all = v; } }; // all = true draws everything, for tests
+    return { init, eye, look, inView, hidden, casts, shades, V, still, get solid() { return solid; }, set all(v) { all = v; } }; // all = true draws everything, for tests
   })();
 
   Sim.onDoor = (c, open) => Sound.play('chime', open, { x: c.x, z: c.z }); // a driverless car's doors begin to open or to close
@@ -197,7 +206,7 @@
   }
   function vehicle(s, m) {
     const T = KIT[s.type], V = Seen.V, dx = s.x - V.x, dz = s.z - V.z, q = dx * dx + dz * dz, d = Math.sqrt(q) * zoom; if (d >= T.end && q > 14400) return;
-    const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = q < 14400 && Seen.casts(s.x, s.y + 1, s.z, T.r * .9, T.h); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
+    const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = q < 14400 && Seen.shades(s.x, s.y - .3, s.z, T.r, T.h + .3); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
     if (s.v !== undefined && step > 0) { const a = (s.v - (s.v0 ?? s.v)) / step; s.v0 = s.v; s.br = a < -.9 || Math.abs(s.v) < .3 ? .3 : Math.max(0, (s.br || 0) - step); } const on = s.v === undefined ? 2 : s.br > 0 ? 1 : 0; let c = T.col[s.col % T.col.length][on]; const own = c, bent = s.dmg ? Bodies.of(s) : null; dead = s.dmg || null; // standing cars are dark, slowing ones brake
     if (see && on < 2 && d < 90) glow(m, T.glow, on ? .62 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : .30, V.x, V.y, V.z); // flash: full beam, twice
     if (see && s.sig && d < 110) s.alarm ? blink(m, T.glow, 3, V.x, V.y, V.z, Sim.t > s.since && (Sim.t - s.since) % .9 < .45, 1.2) : blink(m, T.glow, s.sig, V.x, V.y, V.z);
@@ -637,7 +646,7 @@
       Road.rails(Sim.rails); Road.sort(); car = new Car({ road: Road, ground: City.ground, surf: City.surf, near: City.near, nearPosts: City.nearPosts, bounds: d.play, others: (x, z, f) => { const a = Math.floor(x / 14), b = Math.floor(z / 14); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = PG.get((a + i) * 4096 + b + j); if (l) for (const s of l) if (Math.abs(s.x - x) + Math.abs(s.z - z) < 11) three(s, f, s.vx || 0, s.vz || 0); } Trains.near(x, z, f); for (const s of Sim.cars) if (s.type !== 'lrv' && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) s.vx === undefined ? three(s, f, -Math.sin(s.yaw) * s.v, -Math.cos(s.yaw) * s.v) : three(s, f, s.vx, s.vz); },
         glass: City.glass, mass: Sim.mass, long: t => Sim.TYPES[t], leant: Sim.leant, shoved: Sim.shoved, struck: (s, dv, nx, nz, x, z, told) => { if (Sim.struck) Sim.struck(s, dv, nx, nz, x, z, told); else if (s.link || s.s !== undefined) { s.wait = 2.2; s.v = 0; } } }); if (window.Damage) { car.D = Damage.make('coupe'); if (!car.tint && player.paint) { const c = player.paint.diffuse; car.tint = [c.r, c.g, c.b]; } car.w.me = car; car.w.cars = Sim.cars; } /* the car can break (damage.js); what falls off is run over by all */
       await pause(); await steps(Sim.steps(d, small ? 26 : 34, FOLK), 'folk', 0, .5); await pause(); let turn = 0; for (const s of Sim.standing.map(({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough }) => ({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough, vx: 0, vz: 0, alarm: 0, since: 0 }))) { if (!(++turn & 127)) await pause(); if (Sim.blocks(s.x, s.z, s.yaw, s.type)) continue; parked.push(s); if (s.box) s.box.who = s; const k = K(s.x, s.z); PG.has(k) ? PG.get(k).push(s) : PG.set(k, [s]); }
-      prams(); await pause(); await steps(Trains.init(app, d, res, { small }), 'folk', .5, .8); for (const k in res) if (res[k]) res[k].flat = null; await pause(); makeMap(d); await pause(); await steps(City.last(), 'folk', .8, .8); Seen.init(); await pause(); app.on('look', b => { if (state !== 'load') { Seen.look(b); fleet(); } }); await pause(); await steps(Look.build(parked, s => { const c = KIT[s.type]; return c ? c.col[s.col % c.col.length][0].map(Math.abs) : [.3, .3, .3]; }), 'folk', .8, 1); await pause();
+      prams(); await pause(); await steps(Trains.init(app, d, res, { small }), 'folk', .5, .8); for (const k in res) if (res[k]) res[k].flat = null; await pause(); makeMap(d); await pause(); await steps(City.last(), 'folk', .8, .8); Seen.init(); await pause(); app.on('look', b => { if (state !== 'load') { Seen.look(b); fleet(); Plants.pick(); } }); await pause(); await steps(Look.build(parked, s => { const c = KIT[s.type]; return c ? c.col[s.col % c.col.length][0].map(Math.abs) : [.3, .3, .3]; }), 'folk', .8, 1); await pause();
       Edge.init(app, app.root, d.play); Smoke.outlets = OUTLETS; Smoke.init(app); Debris.init(app);
       P.x = 650; P.z = 26; unstick(); { // open on the Embarcadero by Bayside Village, heading for the bridge
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }

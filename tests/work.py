@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""work.py BUILD[,BUILD...] OUT.json [place:view,...]: what a picture asks of the graphics chip, counted, not timed. Then `work.py --table OUT.json [group|program|pass]`.
+
+For every draw: corners worked out x arithmetic a corner, pixels painted x arithmetic and texture reads a pixel. Arithmetic is counted in single numbers from the optimised SPIR-V of the
+very texts the game sends. The parts named in MARKS count for the pixels that go through them; of any other branch both sides are counted. Pixels of solid things count once, where they are still in front at the end: a phone's chip skips what is hidden.
+What is pierced, covered or see-through counts as often as it is painted. 390 x 844, one sample a pixel."""
+import collections
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STORE = '/tmp/work_shaders'
+# Parts that only some of the pixels go through: where each begins, and what stands there when it is left out. `inside`: a part within that part
+FUNCTION = r'(?:float|vec[234]|void) %s\([^;{}]*\)\s*\{'
+MARKS = [
+    dict(name='kept', at=r'(?=evaluateBackend\(\);)', needs=r'\bdiscard\b', cut=(r'evaluateBackend\(\);', '')),
+    dict(name='own shade', at=r'if \(dot\(d, d\) > 42\.0\) return 1\.0;', cut=(r'if \(dot\(d, d\) > 42\.0\) return 1\.0;', 'return dot(d, d) > 42.0 ? 1.0 : 0.5;')),
+    dict(name='shade 9', at=r'(?<=else )s = clamp\(\(m \* 49\.0', wrap=True, cut=(r'else s = clamp\(\(m \* 49\.0[^;]*;', 'else s = 0.3 * m;')),
+    dict(name='shade 4', at=r'else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{', cut=(r'(else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{)[^}]*\}', r'\1 s = 0.4 * m; }')),
+    dict(name='broken', at=FUNCTION % 'broken'),
+    dict(name='pane', at=FUNCTION % 'ltWindow'),
+    dict(name='room', at=FUNCTION % 'ltRoom', inside='pane'),
+    dict(name='mirror', at=FUNCTION % 'ltMirror', inside='pane'),
+    dict(name='car paint', at=FUNCTION % 'wrAge'),
+    dict(name='car pane', at=FUNCTION % 'wrPane'),
+    dict(name='car hurt', at=FUNCTION % 'huPaint'),
+    dict(name='tyre', at=FUNCTION % 'wrTyre'),
+    dict(name='plate', at=FUNCTION % 'wrPlate'),
+]
+EMPTY = {'float': 'return 0.31;', 'vec2': 'return vec2(0.31, 0.2);', 'vec3': 'return vec3(0.31, 0.2, 0.7);', 'vec4': 'return vec4(0.31, 0.2, 0.7, 0.4);', 'void': ''}
+HEAVY = {'Sin': 8, 'Cos': 8, 'Tan': 12, 'Asin': 14, 'Acos': 14, 'Atan': 14, 'Atan2': 18, 'Pow': 8, 'Exp': 4, 'Exp2': 4, 'Log': 4, 'Log2': 4, 'Sqrt': 3, 'InverseSqrt': 2}
+
+
+def weigh(text, kind):
+    """(arithmetic in single numbers, texture reads, loops that stay)"""
+    os.makedirs(STORE, exist_ok=True)
+    mark = hashlib.sha1(text.encode()).hexdigest()[:16]
+    kept = f'{STORE}/{mark}.json'
+    if os.path.exists(kept):
+        return json.load(open(kept))
+    base = f'{STORE}/{mark}'
+    open(f'{base}.{kind}', 'w').write(text.replace('#version 300 es', '#version 310 es', 1))
+    r = subprocess.run(f'glslangValidator -G --aml --amb -o {base}.a {base}.{kind} && spirv-opt -O --loop-unroll --ccp --cfg-cleanup -O {base}.a -o {base}.b && spirv-dis {base}.b', shell=True, capture_output=True, text=True)
+    if r.returncode:
+        print('cannot read', base, r.stdout[-400:], r.stderr[-300:])
+        return [0, 0, 0]
+    wide = {}
+    for name, n in re.findall(r'(%\w+) = OpTypeVector %\w+ (\d)', r.stdout):
+        wide[name] = int(n)
+    for name, col, n in re.findall(r'(%\w+) = OpTypeMatrix (%\w+) (\d)', r.stdout):
+        wide[name] = wide.get(col, 4) * int(n)
+    kinds = {}
+    ops = reads = loops = 0
+    for line in r.stdout.splitlines():
+        m = re.match(r'\s*(%\w+) = (Op\w+) (%\w+)(.*)', line)
+        if 'OpLoopMerge' in line:
+            loops += 1
+        if not m:
+            continue
+        name, op, type_, rest = m.groups()
+        kinds[name] = wide.get(type_, 1)
+        n = wide.get(type_, 1)
+        if 'ImageSample' in op or 'ImageFetch' in op:
+            reads += 1
+        elif op in ('OpDot',):
+            ops += kinds.get(rest.split()[0], 3)
+        elif op == 'OpMatrixTimesVector':
+            ops += n * kinds.get(rest.split()[1], 4)
+        elif op == 'OpVectorTimesMatrix':
+            ops += n * kinds.get(rest.split()[0], 4)
+        elif op == 'OpMatrixTimesMatrix':
+            ops += n * 4
+        elif op == 'OpExtInst':
+            f = rest.split()[1]
+            a = kinds.get(rest.split()[2], n)
+            ops += {'Length': a + 3, 'Distance': 2 * a + 3, 'Normalize': 2 * a + 2, 'Cross': 6, 'Reflect': 2 * a + 1, 'FMix': 2 * n, 'SmoothStep': 5 * n, 'FClamp': n, 'NClamp': n}.get(f, HEAVY.get(f, 1) * n)
+        elif re.match(r'Op(F(Add|Sub|Mul|Div|Mod|Negate|Ord|Unord)|VectorTimes|MatrixTimesS|I(Add|Sub|Mul|Equal|Not)|S(Div|Less|Greater|Rem|Mod|Neg)|U(Div|Mod|Less|Greater)|Bit|Shift|Select|Convert|DPd|Fwidth|Logical)', op):
+            ops += n
+    out = [ops, reads, loops]
+    json.dump(out, open(kept, 'w'))
+    return out
+
+
+def without(text, mark):
+    if 'cut' in mark:
+        return re.sub(mark['cut'][0], mark['cut'][1], text, count=1)
+    m = re.search(mark['at'], text)
+    i, depth = m.end(), 1
+    while depth:
+        depth += (text[i] == '{') - (text[i] == '}')
+        i += 1
+    return text[:m.end()] + EMPTY[m.group(0).split()[0]] + '}' + text[i:]
+
+
+def has(text, mark):
+    return re.search(mark['at'], text) and ('needs' not in mark or re.search(mark['needs'], text))
+
+
+def branches(text):
+    """What the pixels pay that go through none of the marked parts, and what each part adds: (arithmetic, reads), {name: (arithmetic, reads)}"""
+    here = [m for m in MARKS if has(text, m)]
+    names = {m['name'] for m in here}
+
+    def price(on):
+        t = text
+        for m in here:
+            if m['name'] not in on:
+                t = without(t, m)
+        return weigh(t, 'frag')
+    base = price(set())
+    out = {}
+    for m in here:
+        up = {m.get('inside'), 'kept'} & names - {m['name']}
+        a, b = price(up | {m['name']}), price(up)
+        out[m['name']] = (a[0] - b[0], a[1] - b[1])
+    return base[:2], out
+
+
+def measure(builds, out, places):
+    sys.path.insert(0, HERE + '/doctor')
+    import common
+    from playwright.sync_api import sync_playwright
+    result = {}
+    for build in builds:
+        began = time.time()
+        with sync_playwright() as p:
+            browser = common.launch(p)
+            page = browser.new_context(viewport={'width': 390, 'height': 844}).new_page()
+            page.set_default_timeout(400000)
+            page.add_init_script(open(HERE + '/doctor/hook.js').read())
+            page.add_init_script('window.MARKS = ' + json.dumps([dict(name=m['name'], at=m['at'], needs=m.get('needs'), wrap=m.get('wrap', False)) for m in MARKS]))
+            page.add_init_script(open(HERE + '/work.js').read())
+            page.on('pageerror', lambda e: print('PAGE', str(e)[:300], flush=True))
+            page.on('console', lambda m: print(m.text[:300], flush=True) if 'WORK' in m.text else None)
+            page.goto(common.serve(build) + '/index.html?test&ads=7', wait_until='commit')
+            page.wait_for_function('window.READY', polling=200, timeout=200000)
+            page.evaluate(open(HERE + '/doctor/page.js').read())
+            page.evaluate('() => { const d = SOMA.app.graphicsDevice; d.samples = 1; d._defaultFramebufferChanged = true; }')  # one sample a pixel can be counted
+            got = {}
+            for q in places:
+                i, v = map(int, q.split(':'))
+                got[q] = page.evaluate('([i, v]) => { AT(i, v); DRAW(); GO(1); return WORK.count(); }', [i, v])
+                print(build, q, len(got[q]['rows']), 'draws', 'lost', got[q]['lost'], round(time.time() - began), 's', flush=True)
+            result[build] = {'places': got, 'texts': page.evaluate('WORK.texts')}
+            browser.close()
+        json.dump(result, open(out, 'w'))
+
+
+def cost(row, texts, cache):
+    v, f = (cache.setdefault(row[k], weigh(texts[row[k]], 'vert' if k == 'v' else 'frag')) for k in 'vf')
+    holes = re.search(r'\bdiscard\b', texts[row['f']]) or row['cover'] or row['blend']
+    px = max(0, row['painted'] if holes or row['front'] < 0 else min(row['painted'], row['front']))
+    ways = row.get('ways')
+    if ways is None or not px:
+        ops, reads = px * f[0], px * f[1]
+    else:
+        base, more = cache.setdefault(('b', row['f']), branches(texts[row['f']]))
+        ops, reads = px * base[0], px * base[1]
+        for name, n in ways.items():
+            if name in more:
+                ops += n * more[name][0]
+                reads += n * more[name][1]
+    return dict(corners=row['corners'], triangles=row['triangles'], vwork=row['corners'] * v[0], px=px, painted=max(0, row['painted']), pwork=ops, reads=reads, most=px * f[0], v=v[0], f=f[0], t=f[1], holes=bool(holes))
+
+
+def table(file, by='group', only=None):
+    data = json.load(open(file))
+    builds = list(data)
+    sums = {}
+    for b in builds:
+        cache = {}
+        texts = data[b]['texts']
+        for place, got in data[b]['places'].items():
+            if only and place not in only.split(','):
+                continue
+            for row in got['rows']:
+                c = cost(row, texts, cache)
+                key = {'group': f"{row['pass']} {row['thing']}", 'pass': row['pass'], 'place': place, 'program': f"{row['pass']} v{c['v']} f{c['f']} t{c['t']} {row['thing']}"}[by]
+                s = sums.setdefault(key, {}).setdefault(b, collections.Counter())
+                for k in ('corners', 'triangles', 'vwork', 'px', 'painted', 'pwork', 'reads'):
+                    s[k] += c[k] / (1 if by == 'place' else len(data[b]['places']))
+                s['draws'] += 1 / (1 if by == 'place' else len(data[b]['places']))
+    total = {b: collections.Counter() for b in builds}
+    for s in sums.values():
+        for b, c in s.items():
+            total[b].update(c)
+    line = lambda c: f"{c['draws']:6.1f} {c['triangles'] / 1e3:7.1f} {c['corners'] / 1e3:7.1f} {c['vwork'] / 1e6:7.2f} | {c['px'] / 1e3:7.1f} {c['painted'] / 1e3:7.1f} {c['pwork'] / 1e6:8.2f} {c['reads'] / 1e6:6.3f}"
+    print('                    draws  kTri  kCorner  Mvert |  kPixel kPaint     Mpix  Mread')
+    for b in builds:
+        print(f'{os.path.basename(b)[-16:]:17s}', line(total[b]))
+    for part in ('vwork', 'pwork'):
+        print(f'--- by {part}')
+        whole = max(total[b][part] for b in builds)
+        for key in sorted(sums, key=lambda k: -max(sums[k].get(b, {}).get(part, 0) for b in builds))[:45 if by != 'place' else 99]:
+            if max(sums[key].get(b, {}).get(part, 0) for b in builds) < whole * .004 and by != 'place':
+                break
+            print(key[:100])
+            for b in builds:
+                if b in sums[key]:
+                    print(f'  {os.path.basename(b)[-15:]:15s}', line(sums[key][b]))
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == '--table':
+        table(*sys.argv[2:])
+    else:
+        measure(sys.argv[1].split(','), sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else '0:0,0:2,6:0,6:2,10:0,10:2,12:0,12:2,19:0,19:2').split(','))

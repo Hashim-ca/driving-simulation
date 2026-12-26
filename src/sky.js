@@ -78,14 +78,22 @@ const Sky = {}; window.Sky = Sky;
     vec3 skyKnee(vec3 c) { float l = max(c.r, max(c.g, c.b)), t = max(0.0, l - 1.2); return l > 1.2 ? c * (1.2 + t / (1.0 + 0.45 * t)) / l : c; } // the glare round the sun keeps its colour, as a phone's camera makes it do
     vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; return skyKnee(max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2)); }
     `;
+  // the same by the corner, for small things that are painted many times over (leaves): a material with SKY_FOGV
+  Sky.HAZE = `
+    #ifndef SHADOW_PASS
+      ${HAZEFN}
+      vec4 skyHazeAt(vec3 p) { vec3 v = p - view_position; float l = length(v); return vec4(skyHaze(v), 1.0 - exp(-l * sky_sun.w) * (1.0 - smoothstep(0.86, 1.0, l / sky_far))); }
+    #endif`;
   const FOG = `
     float dBlendModeFogFactor = 1.0;
-    #if (FOG != NONE)
+    #if (FOG != NONE) && !defined(SKY_FOGV)
       ${HAZEFN}
       uniform vec3 view_position;
     #endif
     vec3 addFog(vec3 color) {
-      #if (FOG != NONE) && defined(LIT_NONE_SLICE_MODE)
+      #if (FOG != NONE) && defined(SKY_FOGV)
+        return mix(color, vHaze.rgb, vHaze.a);
+      #elif (FOG != NONE) && defined(LIT_NONE_SLICE_MODE)
         vec3 v = vPositionW - view_position; float l = length(v);
         float a = 1.0 - exp(-l * sky_sun.w) * (1.0 - smoothstep(0.86, 1.0, l / sky_far));
         return mix(color, skyHaze(v) * dBlendModeFogFactor, a);
