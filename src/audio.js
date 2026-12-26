@@ -195,7 +195,26 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // the robotaxi's doors: two soft notes, up when they open, down when they close
     ...Object.fromEntries([['chime0', [[0, 784], [.19, 587.3]]], ['chime1', [[0, 587.3], [.19, 784]]]].map(([n, N]) => [n, function* () { const a = len(1); for (const [t, f] of N) { ding(a, t, f, .13, 1); ding(a, t, f * 2, .06, .16); ding(a, t, f * 3, .03, .05); } yield; return [peak(fade(a, 1500), .6)]; }])),
     *tick() { const a = len(.05); puff(a, 0, 'bp', 2600, 1.2, .0022, 1, .0003); ding(a, 0, 1900, .003, .35); ding(a, .002, 760, .006, .4); yield; return [peak(fade(a), .6)]; },
-    *c_tap() { const a = len(.08); ding(a, 0, 1500, .007, 1); ding(a, 0, 620, .008, .5); yield; return [peak(fade(a), .6)]; }
+    *c_tap() { const a = len(.08); ding(a, 0, 1500, .007, 1); ding(a, 0, 620, .008, .5); yield; return [peak(fade(a), .6)]; },
+    // ---------- a car that breaks (24 kHz; damage.js says when). At the end of the list: they are needed last, and the ones above keep their random numbers
+    // a side window: hardened glass is wound up like a spring and goes all at once, a dull crack with a hiss in it, then a handful of crumbs on sill and road, fewer and fewer
+    ...many('crumbs', 2, function* (v) { const a = L2(1.25); burst(a, 0, 1150, .5, .010, 1.2, .0004); burst(a, 0, 5200, .5, .030, 1, .0004); ring(a, 0, 205 - v * 18, 3, .6, .001); yield;
+      for (let k = 0; k < 260; k++) { const t = .012 - Math.log(1 - r01() * .985) * (.16 + .04 * v); if (t > 1.15) continue; const f = 3300 + r01() * 6400; ring(a, t, f, 7 + r01() * 14, (.05 + .30 * Math.pow(r01(), 4)) * Math.exp(-t * 1.1), .0002); if (k % 3 === 0) burst(a, t, f * .7, 1.5, .0012, .10 * r01(), .0002); if (k % 64 === 63) yield; } return done(a, 480, 1.8); }),
+    // the pieces of a lamp or a grille: hard plastic, no ring to it, hopping to a stop
+    ...many('bits', 2, function* (v) { const a = L2(1.0); for (let k = 0; k < 7; k++) { let t = .02 + r01() * .16, gap = .10 + r01() * .09, g = .5 + r01() * .5; const f = 850 + r01() * 1900; while (t < .92 && gap > .012) { burst(a, t, f, 2.2, .0022, g, .0003); ring(a, t, f * 1.32, 5, g * .6, .0003); ring(a, t, f * .47, 4, g * .35, .0006); t += gap; gap *= .62 + r01() * .12; g *= .66; } if (k & 1) yield; } return done(a, 480, 1.2); }),
+    // something large comes off and tumbles along the road: the hollow slap of a bumper cover, edges scraping between two blows
+    *tumble() { const a = L2(1.3); let t = .01, gap = .24, g = 1; while (t < 1.1) { for (const [f, w] of [[148, .5], [236, .8], [381, 1], [560, .8], [905, .5]]) ring(a, t, f * (1 + rn() * .06), 4, g * w * (.6 + r01() * .5), .001); burst(a, t, 1400, .7, .006, g * .7, .0006); burst(a, t + .03, 2100, .8, .045, g * .16, .02); t += gap; gap *= .80 + r01() * .16; g *= .72; yield; } return done(a, 960, 1.4); },
+    // a tyre lets go: the crack of the wall, the thud of the car coming down on the rim, and two bars of air leaving through a slit
+    *blowout() { const a = L2(1.1), N1 = bq('bp', 2400, .5, S2), N2 = bq('hp', 900, .6, S2); burst(a, 0, 420, .5, .014, 2.2, .0004); burst(a, 0, 1900, .5, .008, 1.4, .0003); ding(a, 0, 88, .05, 1, 58, false, S2); yield; for (let i = 0; i < a.length; i++) { const t = i / S2; a[i] += (N1(rn()) * .5 + N2(rn()) * .22) * Math.exp(-t / .17) * Math.min(1, t / .004); } ding(a, .11, 104, .035, .55, 76, false, S2); burst(a, .11, 760, .8, .010, .4, .001); return done(a, 1200, 1.5); },
+    // without air: the loose wall is folded under the rim and slaps the road once a turn
+    ...many('slap', 3, function* (v) { const a = L2(.16), f = [1, .93, 1.08][v]; ding(a, 0, 122 * f, .020, 1, 92, false, S2); burst(a, 0, 480 * f, .8, .011, .9, .0014); burst(a, .006, 1500, .7, .010, .28, .004); burst(a, .030 + v * .004, 900, .9, .008, .25, .002); yield; return done(a, 300); }),
+    // the bare rim: aluminium ground away on stone. Many short bites, over the notes of the wheel
+    *grind() { const a = L2(1.9), T = [[715, 1], [1305, .95], [2130, .8], [3260, .5]], H = bq('hp', 420, .6, S2), F = bq('lp', 5200, .6, S2); for (let k = 0; k < 420; k++) { const t = r01() * 1.86, g = .10 + .90 * Math.pow(r01(), 4); burst(a, t, 1100 + 2600 * r01() * r01(), 1.1, .004, g * .8, .0006); if (k % 2 === 0) { const [f, w] = T[Math.floor(r01() * 4)]; ring(a, t, f * (1 + rn() * .015), 22, g * w, .0008); } if (k % 60 === 59) yield; } for (let i = 0; i < a.length; i++) a[i] = 1.6 * Math.tanh(F(H(a[i] + rn() * .012)) / 1.6); return [rms(seam(a, 2400), .2)].map(rate2); },
+    // a bearing without oil: a hard double knock from deep in the engine, eight to a loop
+    *rod() { const a = L2(1); for (let k = 0; k < 8; k++) { const t = k / 8 + .004 + r01() * .003, g = .75 + r01() * .25; ding(a, t, 212, .010, g, 176, true, S2); for (const [f, w] of [[690, .7], [1240, .5], [2180, .28]]) ding(a, t, f * (1 + rn() * .02), .006, g * w, f, true, S2); ding(a, t + .019, 640, .005, g * .35, 610, true, S2); } yield; return [rate2(peak(a, .9))]; },
+    // a loose cover taps against what it hung on
+    ...many('rattle', 3, function* (v) { const a = L2(.17); for (let k = 0; k < 2 + v % 2; k++) { const t = k * (.030 + v * .006), g = 1 - k * .35; ring(a, t, 330 + v * 45, 4, g, .0008); ring(a, t, 790 + v * 90, 5, g * .7, .0005); burst(a, t, 1700, 1, .003, g * .5, .0004); } yield; return done(a, 300); }),
+    *drip() { const a = L2(.12); let p = 0; for (let i = 0; i < a.length; i++) { const t = i / S2, f = 720 + 900 * Math.min(1, t / .030); p += TAU * f / S2; a[i] = Math.sin(p) * Math.exp(-t / .014) * Math.min(1, t / .001); } burst(a, 0, 2600, 1, .002, .2, .0002); yield; return done(a, 200); }
   };
   const raw = {}, B = {}; let job = null, todo = Object.keys(BANK); // most needed first, as written above
   let W = null, heard = 0; // the worker: null not asked yet, false not to be had
@@ -336,6 +355,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // scraping: surface -> what the body makes of it (two resonances that stay where they are) -> brightness, which goes with speed and pressure
     const p = n.scP = panner(n.hit), lp = filt('lowpass', 3000, .5), m = gain(1, lp), thin = gain(.35, m), a = filt('bandpass', 430, 1.1, m), b = filt('bandpass', 1280, 1.3, m), ga = gain(1.5, a), gb = gain(1.6, b), e = gain(.6, n.hx); n.scIn = gain(1); for (const x of [thin, ga, gb]) n.scIn.connect(x); lp.connect(p.n); lp.connect(e);
     n.scF = par(lp.frequency, 3000); n.rasp = new Loop('rasp', n.scIn); n.groan = new Loop('groan', lp); n.shriek = new Loop('shriek', lp);
+    n.drP = panner(n.hit); { const f = filt('lowpass', 2100, .6, n.drP.n); n.drag = new Loop('rasp', f); n.dragS = new Loop('shriek', filt('lowpass', 5200, .5, n.drP.n)); } n.rim = new Loop('grind', n.car); n.rod = new Loop('rod', filt('lowpass', 2600, .6, n.car));
   }
   function plug(q) { if (q.s) { q.s.onended = null; q.s.disconnect(); } const s = q.s = A.createBufferSource(); s.connect(q.f); s.onended = q.done; q.used = false; q.end = 0; }
   function lay(name, g, lp, rate, pan, at) { // one layer. It starts with the next block of 128 samples, or `at` seconds later
@@ -382,6 +402,45 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // coolant: as much hiss as smoke.js shows steam at the bumper; without it, by the clock
     const steam = typeof Smoke !== 'undefined' ? Smoke.steam : undefined; let hs = 0; if (steam !== undefined) hs = steam; else if (H.hiss > 0) { H.hiss = still ? H.hiss - dt : 0; const t = 6.5 - H.hiss; hs = mix(t, .3, 1.3) * Math.exp(-Math.max(0, t - 1.3) / 2.1) * mix(H.hiss, 0, .5); }
     set(n.leak.g, hs > .004 ? .040 * hs * (In ? .5 : 1) * (.92 + .08 * Math.sin(now * 23)) : 0, .06);
+  }
+
+  // ============================================================ a car that breaks
+  // debris.js hands over whatever Damage.on tells, with its place: hear(). What goes on for longer (a flat tyre, a rim on the road, something dragged, a loose cover, a sick engine, an open
+  // window) is read off the damage of the player's car once a picture: ailing(). The first blow itself is made above, from car.knocks: here comes only what breaks and falls after it.
+  const K_ = { drag: 0, dragV: 0, steel: 0, dragX: 0, dragZ: 0, late: {}, turn: [0, 0, 0, 0], rattle: 0, drip: 2, miss: -1, cut: 0 };
+  const spaced = (k, s) => { if (now - (K_.late[k] ?? -9) < s) return false; K_.late[k] = now; return true; };
+  const pickOf = (name, n) => name + (K_[name] = ((K_[name] || 0) + 1 + Math.floor(Math.random() * (n - 1 || 1))) % n);
+  function hear(kind, D, e, x, z) {
+    if (!awake()) return; now = A.currentTime; const o = place(x, z), far = 6 / Math.max(6, o.d); if (o.d > 90) return;
+    const In = E.inside && o.d < 4, tin = In ? .72 : E.inside ? .45 : 1, lp = Math.min(In ? 6500 : 15000, airF(o.d, o.back, 0)), P = (g, more) => ({ g: g * far * tin, pan: o.pan, lp, bus: N.hit, rev: .22, at: o.d / 340, rate: .94 + Math.random() * .12, ...more });
+    if (kind === 'glass' && e.pane > 0 && spaced('glass', .08)) shot(pickOf('crumbs', 2), P(.62, { keep: 1 }));
+    else if (kind === 'glass' && spaced('screen', .3)) shot('clack', P(.20 * Math.min(1, .4 + e.much), { rate: 1.7 })); // the windscreen gives one dull crack, it does not fall
+    else if (kind === 'drop') { const n = Damage.PARTS[e.part] || '', big = /^(bumper|bonnet|lid|door|spoiler|exhaust|wing)/.test(n); if (spaced(big ? 'big' : 'bits', .12)) shot(big ? 'tumble' : pickOf('bits', 2), P(big ? .42 : .24, { at: o.d / 340 + (big ? .14 : .10), rate: (big ? .9 : 1) + Math.random() * .2 })); }
+    else if (kind === 'burst') { if (e.much > .2 && spaced('burst', .1)) shot('blowout', P(.80, { keep: 1 })); else if (spaced('strip', .15)) shot(pickOf('slap', 3), P(.30, { rate: .8 })); }
+    else if (kind === 'crunch' && e.what === 'part' && spaced('over', .1)) { shot('clack', P(.30)); shot(pickOf('bits', 2), P(.12)); } // a wheel over something that lay there
+    else if (kind === 'drag') { K_.drag = .30; K_.dragV = Math.abs(e.slide); K_.steel = Damage.PARTS[e.part] === 'exhaust' ? 1 : 0; K_.dragX = x; K_.dragZ = z; } // other people's; the player's own is read off its state
+  }
+  function ailing(dt, car, state) {
+    const n = N, D = car && car.D, on = !!D && !D.whole && state !== 'menu', In = E.inside ? .75 : 1, v = car ? Math.abs(car.speed) : 0; if (typeof Debris !== 'undefined' && Debris.hear !== hear) Debris.hear = hear;
+    // what hangs down and is dragged: plastic hums and scrapes low, steel sings
+    if (on && v > .5) { const Q = Damage.P, tail = D.part[Q.exhaust] === 2; if (tail || D.part[Q.bumperF] === 2 || D.part[Q.bumperR] === 2) { K_.drag = .1; K_.dragV = v; K_.steel = tail ? 1 : 0; const f = D.part[Q.bumperF] === 2 && !tail ? 2 : -2; K_.dragX = car.p[0] - Math.sin(car.yaw) * f; K_.dragZ = car.p[2] - Math.cos(car.yaw) * f; } }
+    K_.drag -= dt; const d = K_.drag > 0 ? mix(K_.dragV, .5, 14) : 0; let near = 0; if (d) { const o = place(K_.dragX, K_.dragZ); near = 6 / Math.max(6, o.d); if (n.drP.pan) set(n.drP.pan, o.pan, .05); }
+    n.drag.set(d ? near * In * (K_.steel ? .10 : .30) * Math.pow(d, .6) : 0, .55 + .5 * d, .05); n.dragS.set(d && K_.steel ? near * In * .26 * Math.pow(d, .7) : 0, .9 + .3 * d, .05);
+    if (!on) { n.rim.set(0, 1, .05); n.rod.set(0, 1, .05); K_.miss = -1; K_.open = 0; return; }
+    let rim = 0; for (let i = 0; i < 4; i++) {
+      const w = car.wheels[i], b = D.wheel[i], t = Math.floor(w.spin / TAU * (v > 9 ? .5 : 1)); if (t === K_.turn[i]) { if (b.shred >= 1 && w.on) rim = 1; continue; } K_.turn[i] = t; if (b.shred >= 1 && w.on) rim = 1;
+      if (b.air < .35 && b.shred < 1 && w.on && v > .5) shot(pickOf('slap', 3), { g: .30 * (1 - b.air / .35) * (.35 + .65 * mix(v, 1, 9)) * In * (w.front ? 1 : .8), rate: .86 + .02 * v + Math.random() * .06, pan: Math.sign(w.x) * .4, bus: n.car, lp: E.inside ? 1500 : 6000 }); // once a turn, fast ones every other time: more would only be noise
+    }
+    n.rim.set(rim ? .34 * In * Math.pow(mix(v, .4, 14), .6) : 0, .62 + .5 * mix(v, 0, 16), .04);
+    // what has come loose taps at every bump
+    let loose = 0; for (let i = 0; i < D.part.length; i++) if (D.part[i] === 1 || D.part[i] === 2) loose += D.part[i]; let hop = 0; for (const w of car.wheels) hop = Math.max(hop, w.jolt || 0); K_.rattle -= dt * (1 + 5 * hop + v * .10);
+    if (loose && v > 1 && K_.rattle < 0) { K_.rattle = .25 + Math.random() * 1.5; shot(pickOf('rattle', 3), { g: Math.min(.22, .06 + .02 * loose) * (.5 + hop) * In, rate: .85 + Math.random() * .35, pan: rn() * .5, bus: n.car, lp: 5200 }); }
+    // the engine: a beat left out (player() cuts it, see K_.cut) with a soft bang in the pipe, and bearings that knock
+    if (car.misfires !== undefined) { if (K_.miss >= 0 && car.misfires > K_.miss) { K_.cut = .055; if (Math.random() < .35) shot('pop', { g: .10 * In, rate: .6 + Math.random() * .2, at: .05, bus: n.car, rev: .2 }); } K_.miss = car.misfires; }
+    const kn = car.run ? D.engine.knock || 0 : 0; n.rod.set(kn > .03 ? .26 * Math.sqrt(kn) * In : 0, clamp((car.rpm || 780) / 960, .7, 3.2), .06);
+    // water drips from the front once the car stands and all is quiet
+    if (v < .5 && D.leak.water > 0 && D.engine.water > .02 && (K_.drip -= dt) < 0) { K_.drip = .25 + Math.random() * .9; shot('drip', { g: .030 * In, rate: .8 + Math.random() * .5, pan: rn() * .2, bus: n.car }); }
+    K_.open = (D.glass[1] >= 1 ? .5 : 0) + (D.glass[2] >= 1 ? 1 : 0) + (D.glass[3] >= 1 ? 1 : 0); // open windows: the wind is in the car
   }
 
   // Others, at their place. Sim calls these, if they are there: a horn ('tap', 'two', 'long', 'panic', 'chirp'), an alarm (horn in pulses while Sim.t - who.since runs), locked wheels (0..1, 0 at the end)
@@ -436,7 +495,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       const bark = car && car.flare ? clamp((car.flare - 250) / 1300, 0, 1) * (me.start < 1.2 ? 1 : 0) : 0;
       const ld0 = me.lq || 0, shifted = drv && car && car.shift !== me.sh && me.sh !== undefined, down = car && car.cog < me.cg; const hard = car && car.hard !== undefined ? car.hard : ld0; if (shifted && v > 2) { if (down) { me.blip = .17; me.blow = clamp(Math.max(hard, brk ? .35 + .5 * (car.br || 0) : 0, .15), 0, 1); } else if (hard > .25) me.snap = .16; } /* a light shift slides over without a sound of its own; a hard one takes the spark away, a downshift gets its burst of gas */ me.blip = Math.max(0, (me.blip || 0) - dt); me.snap = Math.max(0, (me.snap || 0) - dt);
       const n0 = car && car.rpm !== undefined ? car.rpm : 780, blip = me.blip > 0 ? Math.sin(Math.PI * me.blip / .17) * me.blow : 0; me.wob = (me.wob || 0) + dt; const hunt = Math.sin(me.wob * 5.3) * .6 + Math.sin(me.wob * 2.1 + 1) + Math.sin(me.wob * 9.7) * .3; // never quite steady
-      const rpm = Math.max(runs ? 700 : 60, n0) + blip * (300 + n0 * .09) + hunt * (n0 < 950 ? 13 : n0 * .0016), ld = car ? runs ? Math.max(car.load || 0, bark * .85, blip * .85, .10 * (car.cold || 0)) : 0 : 0, T_ = me.wob * 13 % 1, cut = me.snap > .09 || (car && car.limit && T_ < .42) || (car && car.launch > .9 && T_ * 1.7 % 1 < .3) ? 1 : 0, /* the clutches change hands; the limiter and the launch control take the spark away in between */ hi = mix(rpm, 1000, 7000);
+      const rpm = Math.max(runs ? 700 : 60, n0) + blip * (300 + n0 * .09) + hunt * (n0 < 950 ? 13 : n0 * .0016), ld = car ? runs ? Math.max(car.load || 0, bark * .85, blip * .85, .10 * (car.cold || 0)) : 0 : 0, T_ = me.wob * 13 % 1, cut = me.snap > .09 || (car && car.limit && T_ < .42) || (car && car.launch > .9 && T_ * 1.7 % 1 < .3) || (K_.cut -= dt) > 0 ? 1 : 0, /* the clutches change hands; the limiter and the launch control take the spark away in between */ hi = mix(rpm, 1000, 7000);
       me.lq = (me.lq || 0) + (ld - (me.lq || 0)) * Math.min(1, dt * 16); const lq = me.lq, idle = 1 - mix(rpm, 950, 1500), pull = Math.max(Math.pow(lq, .6), idle * .8); // idling is a light load, not a closed throttle on the move
       if (!runs && car.out > 1 && !car.crank) { set(n.exV, 0, .02); set(n.inV, 0, .02); n.six.stop(); /* out: nothing to work out either */ } else if (drv && n.six.run(rpm)) {
         const sharp = rpm * (.72 + .56 * Math.pow(lq, .7)); /* the same revs pushed harder: steeper pulses, so the loop of a faster engine joins in */ const share = (list, k0, amt, at) => { let i = 0; while (i < list.length - 2 && at > list[i + 1]) i++; const x = clamp(Math.log(at / list[i]) / Math.log(list[i + 1] / list[i]), 0, 1); for (let k = 0; k < list.length; k++) set(n.six.v[k0 + k].w, amt * (k === i ? 1 - x : k === i + 1 ? x : 0), .025); };
@@ -472,7 +531,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     set(n.hiss.g, low * tin * air * (E.inside ? .4 : 1) * .145 * Math.pow(u, 1.45) * (grass ? .8 : sf ? .85 : 1) * (lay ? .6 : 1) / (1 + .15 * u), .07); set(n.hiss.f, grass ? 2700 : lay ? 1500 : sf === 3 ? 1250 : sf ? 760 : 930 + v * 5, .05);
     n.setts.set(stone && v > .6 ? tin * air * .14 * (1 - .3 * me.bow) * Math.pow(clamp(v / 10, 0, 1.6), .8) : 0, Math.max(.1, v / 10), .06);
     me.gt -= dt; if (me.gt < 0) { me.gt = .5 + Math.random() * 1.6; me.gust = Math.random(); }
-    set(n.wind.g, low * tin * .12 * Math.pow(v / 20, 2.3) * (.85 + .3 * me.gust), .15); set(n.wind.f, 330 + v * 16, .2);
+    set(n.wind.g, low * tin * .12 * Math.pow(v / 20, 2.3) * (.85 + .3 * me.gust) * (E.inside && K_.open ? 1 + 2.6 * Math.min(1.6, K_.open) * (1 + .35 * Math.sin(now * 71)) : 1), K_.open ? .03 : .15); // an open window beats like a drum, eleven times a second
+    set(n.wind.f, 330 + v * 16, .2);
     { // What each tyre does: q is its slip against the slip where it holds best, both ways together. From two thirds of that on it sings, quietly and higher the nearer the limit is, so that the thumb knows; past it the tread blocks catch and let go, and it howls: narrow front tyres near 900 Hz,
       // the wide rear ones near 750, lower the harder they are pressed on the road. Each axle is heard from the side that carries the load
       const go = air < 1 ? 0 : mix(v + Math.abs(car && car.over || 0), 2.5, 6), A2 = me.ax = me.ax || [{ s: 0, l: 1, p: 0 }, { s: 0, l: 1, p: 0 }]; let most = 0;
@@ -586,7 +646,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     const t0 = performance.now(); now = A.currentTime; if (now === lastT) { if ((stall += dt) < .5) return; } else stall = 0; lastT = now; dt = clamp(dt || .016, .001, .1);
     try {
       if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) { const k = o.car, dx = c.x - k.p[0], dz = c.z - k.p[2]; E.inside = Math.hypot(dx, c.y - k.p[1], dz) < 1.5 ? 1 : 0; E.front = !E.inside && -dx * Math.sin(k.yaw || 0) - dz * Math.cos(k.yaw || 0) > 1.5 ? 1 : 0; } }
-      set(N.wf, E.inside ? 1500 : 18000, .08); N.noise.set(1, 1, .3); turn++; contacts(dt, o.car, o.state); set(N.wl, (E.inside ? .5 : 1) * H.city, H.stun ? .03 : .08);
+      set(N.wf, E.inside ? 1500 : 18000, .08); N.noise.set(1, 1, .3); turn++; contacts(dt, o.car, o.state); ailing(dt, o.car, o.state); set(N.wl, (E.inside ? .5 : 1) * H.city, H.stun ? .03 : .08);
       player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); bad = 0;
     } catch (e) { if (++bad === 1) console.warn('Sound: ' + (e.stack || e)); if (bad > 30) { muted = true; N.master.gain.value = 0; } }
     liveMax = Math.max(liveMax, live); const ms = performance.now() - t0; cost += (ms - cost) * .03; seen = Math.max(seen, ms);
