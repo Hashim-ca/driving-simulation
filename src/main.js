@@ -378,7 +378,7 @@
   // Mending: the picture closes for a blink, and the car is whole
   const mended = () => { document.body.classList.remove('hurt'); Smoke.clear(); if (window.Debris) Debris.clear(); }; /* nor does its steam hang before the new car */ let mending = 0; function repair() { if (mending || !Wreck.on) return; const b = $('blink'); b.classList.add('on'); Sound.play('tick', 1); mending = setTimeout(() => { Wreck.mend(car); mended(); requestAnimationFrame(() => { b.classList.remove('on'); mending = 0; }); }, reduce ? 0 : 170); }
   function wreck(dt) {
-    Wreck.car = car; Wreck.step(dt, car, camMode === 2); if (Wreck.on !== !!was.hurt) { was.hurt = Wreck.on; document.body.classList.toggle('hurt', Wreck.on); }
+    Wreck.car = car; Wreck.step(dt, car, camMode === 2); if (Wreck.on !== !!was.hurt) { if (was.hurt) mended(); was.hurt = Wreck.on; document.body.classList.toggle('hurt', Wreck.on); }
   }
   function unstick() { // nearest traffic lane, facing the right way
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true; tick++; /* seen afresh: no vehicle is half way between two levels of detail */
