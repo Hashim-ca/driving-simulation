@@ -167,13 +167,13 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     // Colours after photos of these streets: a ficus on Brannan in the sun has red : green : blue = 78 : 100 : 47 in the middle, 157 : 181 : 113 where it glints, 22 : 34 : 15 in its gaps
     const T = (n, o) => shoots(g, CELL[n], o);
     const FIC = { twig: [94, 85, 71], w: .60, open: [.35, 1.30], span: .92, step: 5.2, fork: 1.5, shine: .3, cols: [[63, 92, 39], [74, 106, 46], [53, 79, 34], [87, 116, 53], [68, 98, 43]], young: [116, 134, 70], old: [150, 142, 74] };
-    const BOX = { twig: [104, 80, 63], w: .46, open: [.45, 1.40], span: .72, step: 4.6, fork: 1.3, up: .3, shine: .25, cols: [[70, 99, 43], [82, 110, 50], [60, 87, 37], [93, 119, 56], [75, 103, 46]], young: [120, 122, 72], old: [134, 92, 58], odd: .02 };
+    const BOX = { twig: [104, 80, 63], w: .43, open: [.50, 1.42], span: .46, step: 4.6, fork: 1.3, up: .3, shine: .25, cols: [[70, 99, 43], [82, 110, 50], [60, 87, 37], [93, 119, 56], [75, 103, 46]], young: [120, 122, 72], old: [134, 92, 58], odd: .02 };
     const PIT = { twig: [84, 75, 62], w: .40, open: [.55, 1.45], span: .42, step: 4.4, fork: 1.4, shine: .22, fold: .22, cols: [[72, 98, 42], [86, 112, 50], [62, 86, 36], [98, 122, 56], [78, 104, 46]], young: [122, 134, 72], old: [150, 138, 72] };
     const MAG = { twig: [104, 88, 70], w: .42, open: [.5, 1.35], span: .40, step: 7, fork: .5, shine: .7, gleam: .15, rib: .05, felt: [118, 84, 54], cols: [[58, 84, 40], [72, 100, 48], [50, 74, 36], [84, 112, 55]], old: [122, 96, 64], odd: .02 };
     const MET = { twig: [104, 96, 84], w: .50, open: [.35, 1.4], span: .85, step: 4.6, fork: 1.3, cols: [[61, 75, 37], [72, 86, 44], [52, 65, 32], [90, 98, 62]] };
     yield; T('lfFicus', { ...FIC, tw: 4, n: 14, L: 13, step: 3.6, arm: 122, droop: .3 }); yield; T('lfFicus2', { ...FIC, tw: 3.5, n: 12, L: 14, step: 3.7, arm: 126, ang: .8, droop: .5 }); yield; T('sfFicus', { ...FIC, tw: 4, n: 10, L: 18, step: 4.8, arm: 116, droop: .25, ang: .85 });
     yield; T('lfMagnolia', { ...MAG, tw: 5.5, n: 11, L: 34, step: 6, arm: 104 }); yield; T('sfMagnolia', { ...MAG, odd: 0, tw: 7, n: 7, L: 52, step: 8, arm: 84 });
-    yield; T('lfBox', { ...BOX, tw: 4.5, n: 14, L: 15, step: 2.7, arm: 116 }); yield; T('sfBox', { ...BOX, odd: 0, tw: 5, n: 10, L: 21, step: 3.5, arm: 108 });
+    yield; T('lfBox', { ...BOX, tw: 4.5, n: 13, L: 22, step: 4.4, arm: 112 }); yield; T('sfBox', { ...BOX, odd: 0, tw: 5, n: 9, L: 31, step: 5.6, arm: 100 });
     yield; T('lfPitto', { ...PIT, tw: 4, n: 12, L: 25, step: 5, arm: 112, droop: .15 }); yield; T('sfPitto', { ...PIT, tw: 4.5, n: 8, L: 36, step: 6.5, arm: 98, droop: .2 });
     yield; T('lfOlive', { twig: [92, 82, 66], tw: 3, n: 14, L: 24, w: .23, open: [.30, 1.0], span: .95, step: 4.2, fork: 1.3, bare: .16, droop: .35, shine: .1, arm: 118, cols: [[82, 90, 52], [96, 102, 62], [69, 77, 43], [116, 120, 83]], young: [116, 120, 82] });
     yield; T('lfMetro', { ...MET, tw: 4, n: 14, L: 13, arm: 118, step: 3.3 }); yield; T('sfMetro', { ...MET, tw: 5, n: 10, L: 19, step: 4.6, arm: 108 });
