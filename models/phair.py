@@ -52,7 +52,7 @@ def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16):
     """lays the strands on a piece of hair: u goes round the head and v along the flow D, as evenly as the shape allows (least squares over the edges). e: distance to the hairline in
     decimetres, there the strands begin or end and the skin shows between them. Sets p.luv, for the picture above"""
     from scipy.sparse import coo_matrix;from scipy.sparse.linalg import lsqr
-    P,Fq=p.lP,np.asarray(p.lF);n=len(P);FL=[list(f) for f in Fq];N=unit_rows(lap(p.lN,FL,6));D=lap(D,FL,5);D=D-N*(D*N).sum(1)[:,None];D/=np.linalg.norm(D,axis=1)[:,None]+1e-9;S=np.cross(N,D);key=np.unique(np.round(P,6),axis=0,return_inverse=True)[1].ravel();E=np.unique(np.sort(np.concatenate([Fq[:,[0,1]],Fq[:,[1,2]],Fq[:,[2,0]]]),1),axis=0);m=len(E);d=P[E[:,1]]-P[E[:,0]];ag=(D[E[:,0]]*D[E[:,1]]).sum(1);w=np.clip(ag,.02,1)**2/(np.linalg.norm(d,axis=1)+1e-4)
+    P,Fq=p.lP,np.asarray(p.lF);n=len(P);FL=[list(f) for f in Fq];N=unit_rows(lap(p.lN,FL,6));D=lap(D,FL,30);D=D-N*(D*N).sum(1)[:,None];D/=np.linalg.norm(D,axis=1)[:,None]+1e-9;S=np.cross(N,D);key=np.unique(np.round(P,6),axis=0,return_inverse=True)[1].ravel();E=np.unique(np.sort(np.concatenate([Fq[:,[0,1]],Fq[:,[1,2]],Fq[:,[2,0]]]),1),axis=0);m=len(E);d=P[E[:,1]]-P[E[:,0]];ag=(D[E[:,0]]*D[E[:,1]]).sum(1);w=np.clip(ag,.02,1)**2/(np.linalg.norm(d,axis=1)+1e-4)
     Q=coo_matrix((np.r_[-w,w,np.full(n,1e-3)],(np.r_[np.arange(m),np.arange(m),m+np.arange(n)],np.r_[E[:,0],E[:,1],np.arange(n)])),shape=(m+n,n)).tocsr();fit=lambda T:lsqr(Q,np.r_[w*(d*(T[E[:,0]]+T[E[:,1]])).sum(1)*.5,np.zeros(n)],iter_lim=400)[0];u,v=fit(S),fit(D)
     b0,b1=BAND['curl' if curl else 'hair'];rg=max(span,np.percentile(v,98)-np.percentile(v,2));vt=.17+.61*np.clip((v-np.percentile(v,2))/rg,0,1);ge=np.zeros(n);cnt=np.zeros(n)
     for a,b,s in((E[:,0],E[:,1],1),(E[:,1],E[:,0],1)):np.add.at(ge,a,(e[b]-e[a])*((P[b]-P[a])*D[a]).sum(1));np.add.at(cnt,a,1)
@@ -61,7 +61,7 @@ def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16):
     L=np.zeros((len(Fq),3,2));T=TURN*(1.5 if curl else 1)
     for i,t in enumerate(Fq):
         c=P[t].mean(0);j=np.argmin(((P[t]-c)**2).sum(1));q=u[t];ex=u[t[j]]+((P[t]-P[t[j]])*S[t[j]]).sum(1)
-        if np.abs(q-ex).max()>.012+.6*np.ptp(ex):q=ex          # where two flows meet the picture is cut, not smeared
+        if np.abs(q-ex).max()>.045+2.*np.ptp(ex):q=ex          # where two flows meet the picture is cut, not smeared
         L[i,:,0]=q
     L[:,:,0]=L[:,:,0]/T;L[:,:,0]-=np.floor(L[:,:,0].min()) if len(L) else 0;mx=L[:,:,0].max()
     if mx>REP:L[:,:,0]-=np.maximum(0,np.floor(L[:,:,0].min(1)-(REP-3)))[:,None]*1.;L[:,:,0]=np.clip(L[:,:,0],0,REP)

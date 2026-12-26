@@ -195,7 +195,7 @@ def garment(o,V,VP,col,pose,H0,steps):
     ids,f2=base();X=V0[ids];al=along(X);arm=W[ids][:,ARMI].sum(1);T=V[ids];TN=normals(T,f2);kind=o['kind'];ease=np.full(len(ids),o.get('ease',.012))
     a01=np.clip(arm*2,0,1)*(al>-.1)
     if kind=='top':
-        ease=ease*(.74 if not o.get('quilt') else .85)*(1-.35*a01)+o.get('waist',.010)*.7*gauss(X[:,1],1.9,1.2)*(1-a01)+.006*gauss(X[:,1],-.2,.9)*(1-a01)
+        ease=ease*(.74 if not o.get('quilt') else .85)*(1-.52*a01)+o.get('waist',.010)*.7*gauss(X[:,1],1.9,1.2)*(1-a01)+.006*gauss(X[:,1],-.2,.9)*(1-a01)
         ease*=1-.55*np.exp(-((al-.02)/.22)**2)*(X[:,1]>4.6)            # flat shoulders
         ease+=o.get('sleeveease',.004)*a01*smooth(.2,1.2,al)
     else:

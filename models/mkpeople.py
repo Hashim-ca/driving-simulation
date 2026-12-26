@@ -47,14 +47,16 @@ def assemble(c,parts,work):
     if 'shoeL' in sh and len(sh['shoeL'].lP)==len(sh['shoeR'].lP):
         a,b=sh['shoeL'],sh['shoeR'];nA=a.nA;M=np.arange(len(a.lP));M=(M//nA)*nA+(nA-M%nA)%nA;b.lF=M[a.lF][:,[0,2,1]];b.flat=a.flat.copy();b.lN=normals(b.lP,b.lF.tolist());twin=[b]
     sc=pack([p for p in m0 if p not in twin])
-    for b in twin:b.luv=sh['shoeL'].luv[:,[0,2,1]].copy();b.buv=b.luv.copy();img=np.zeros((TH*TW,3));cov=np.zeros(TH*TW,bool);aw=np.ones(TH*TW);af=np.full(TH*TW,.3);sk=np.zeros(TH*TW,bool)
+    for b in twin:b.luv=sh['shoeL'].luv[:,[0,2,1]].copy();b.buv=b.luv.copy()
+    img=np.zeros((TH*TW,3));cov=np.zeros(TH*TW,bool);aw=np.ones(TH*TW);af=np.full(TH*TW,.3);sk=np.zeros(TH*TW,bool)
     for p in m0:
         if p in twin:p._px=np.zeros(0,int);continue
-        S=texels(p);C=np.clip(p.paint(S),0,1);k=S['px'];p._px=k;img[k]=C;cov[k]=True;aw[k]=getattr(p,'ao',.35 if p.name[:4]=='hand' else 1.);af[k]=getattr(p,'aof',.3 if p.name[:4]!='hand' else .62);sk[k]=p.name[:4] in('head','hand','legs')
+        S=texels(p);C=np.clip(p.paint(S),0,1);d=getattr(p,'fold',0)
+        if d:n=S['N'];l=S['lN'];q=((n-l)@np.array([.10,.62,.42]))*d;C=C*np.clip(1+q,.55,1.4)[:,None]
+        big=S['px'];k_=(big//(TW*SS)//SS)*TW+big%(TW*SS)//SS;g_=np.where(p._in,1.,.02);k,iv=np.unique(k_,return_inverse=True);iv=iv.ravel();g=np.bincount(iv,g_);C=np.stack([np.bincount(iv,g_*C[:,j]) for j in range(3)],-1)/g[:,None]
+        p._px=k;img[k]=C;cov[k]=True;aw[k]=getattr(p,'ao',.35 if p.name[:4]=='hand' else 1.);af[k]=getattr(p,'aof',.3 if p.name[:4]!='hand' else .62);sk[k]=p.name[:4] in('head','hand','legs')
         if p.flat.any():
             q=(np.arange(8)[:,None]*TW+np.arange(8)[None]+p.patch).ravel();o=getattr(p,'o',{});img[q]=rgb(o.get('c','#333333'))*.55;cov[q]=True;aw[q]=0
-        d=getattr(p,'fold',0)
-        if d:n=S['N'];l=S['lN'];q=((n-l)@np.array([.10,.62,.42]))*d;img[k]*=np.clip(1+q,.55,1.4)[:,None]
     # hands and what they hold move a lot, so they must not leave a baked shadow on the clothes, nor the clothes on them
     loose=[p for p in m0 if p.name[:4]=='hand' or p.name in('phone','cup','laptop')];a=np.ones((TH,TW),'f4')
     for grp in([p for p in m0 if p not in loose],loose):
