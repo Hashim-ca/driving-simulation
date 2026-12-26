@@ -143,9 +143,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
     g.putImageData(im, 0, 0); City.free(D);
-    const S = (n, o) => spray(g, CELL[n], o), tan = [[116, 94, 68], [102, 82, 60], [126, 106, 80], [88, 72, 54]];
+    const S = (n, o) => spray(g, CELL[n], o), tan = [[98, 78, 58], [86, 69, 53], [106, 88, 66], [76, 62, 48]];
     S('twPlane', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 7, len: 212, min: 1.7, balls: 7 });
-    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [108, 100, 66]], L: 27, w: 1, per: 4, keep: .20, droop: 1 });
+    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [92, 87, 56]], L: 27, w: 1, per: 4, keep: .20, droop: 1 });
     S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
     yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
@@ -153,10 +153,10 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     // Leaf sizes are those of the trees: ficus 6 to 9 cm, Brisbane box 9 to 14 in whorls at the twig ends, Victorian box 8 to 13 with a wavy edge, magnolia 14 to 22, New Zealand Christmas tree 4 to 6. A branch is a metre long, a sprig (sf) six tenths
     // Colours after photos of these streets: a ficus on Brannan in the sun has red : green : blue = 78 : 100 : 47 in the middle, 157 : 181 : 113 where it glints, 22 : 34 : 15 in its gaps
     const T = (n, o) => shoots(g, CELL[n], o);
-    const FIC = { twig: [118, 110, 98], w: .54, open: [.35, 1.35], span: .92, step: 5.2, fork: .9, shine: .3, cols: [[64, 85, 42], [76, 98, 49], [53, 73, 37], [87, 108, 56], [69, 91, 46]], young: [116, 134, 70], old: [150, 142, 74] };
-    const BOX = { twig: [122, 98, 80], w: .40, open: [.45, 1.45], span: .52, step: 4.6, fork: .7, up: .3, shine: .25, cols: [[72, 93, 48], [84, 104, 56], [61, 81, 43], [95, 112, 64], [78, 97, 54]], young: [120, 122, 72], old: [134, 92, 58], odd: .02 };
-    const PIT = { twig: [100, 92, 80], w: .38, open: [.40, 1.5], span: .62, step: 4.4, fork: .8, shine: .22, fold: .22, cols: [[70, 91, 42], [83, 104, 49], [59, 79, 37], [96, 115, 57], [76, 96, 49]], young: [122, 134, 68], old: [150, 138, 72] };
-    const MAG = { twig: [104, 88, 70], w: .46, open: [.4, 1.4], span: .55, step: 7, fork: .4, shine: .5, rib: .05, cols: [[52, 72, 37], [62, 83, 44], [45, 63, 33], [73, 93, 51]], old: [122, 96, 64], odd: .03 };
+    const FIC = { twig: [118, 110, 98], w: .54, open: [.35, 1.35], span: .92, step: 5.2, fork: .9, shine: .3, cols: [[61, 90, 34], [72, 104, 40], [50, 77, 30], [83, 114, 46], [66, 96, 38]], young: [116, 134, 70], old: [150, 142, 74] };
+    const BOX = { twig: [122, 98, 80], w: .40, open: [.45, 1.45], span: .52, step: 4.6, fork: .7, up: .3, shine: .25, cols: [[68, 99, 39], [80, 110, 46], [58, 86, 35], [90, 119, 52], [74, 103, 44]], young: [120, 122, 72], old: [134, 92, 58], odd: .02 };
+    const PIT = { twig: [100, 92, 80], w: .38, open: [.40, 1.5], span: .62, step: 4.4, fork: .8, shine: .22, fold: .22, cols: [[66, 96, 34], [79, 110, 40], [56, 84, 30], [91, 122, 47], [72, 102, 40]], young: [122, 134, 68], old: [150, 138, 72] };
+    const MAG = { twig: [104, 88, 70], w: .46, open: [.4, 1.4], span: .55, step: 7, fork: .4, shine: .5, rib: .05, cols: [[49, 76, 30], [59, 88, 36], [43, 67, 27], [69, 99, 42]], old: [122, 96, 64], odd: .03 };
     const MET = { twig: [104, 96, 84], w: .50, open: [.35, 1.4], span: .85, step: 4.6, fork: .8, cols: [[76, 87, 62], [88, 99, 71], [66, 77, 55], [112, 118, 98]] };
     yield; T('lfFicus', { ...FIC, tw: 4, n: 13, L: 19, arm: 122, droop: .3 }); yield; T('lfFicus2', { ...FIC, tw: 3.5, n: 11, L: 20, arm: 126, ang: .8, droop: .5 }); yield; T('sfFicus', { ...FIC, tw: 4, n: 9, L: 24, step: 6.4, arm: 116, droop: .25, ang: .85 });
     yield; T('lfMagnolia', { ...MAG, tw: 5.5, n: 10, L: 42, arm: 104 }); yield; T('sfMagnolia', { ...MAG, odd: 0, tw: 7, n: 5, L: 66, step: 11, arm: 88 });
@@ -195,7 +195,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     yield; B('rush', { n: 130, w: 4, fan: .42, base: .2, arch: .2, cols: [[82, 92, 60], [98, 106, 68], [70, 78, 52], [138, 124, 86], [124, 110, 76]], head: .08, headCol: [110, 82, 50] });
     yield; B('sedge', { n: 170, w: 3.6, fan: 1.15, base: .12, arch: .8, cols: [[134, 130, 88], [114, 118, 74], [156, 144, 106], [100, 108, 66]] });
     yield; B('strap', { n: 34, w: 15, fan: .85, base: .14, arch: .7, cols: [[80, 94, 58], [94, 106, 66], [68, 80, 50], [118, 112, 72]] });
-    yield; T('shrub', { twig: [100, 90, 74], w: .46, open: [.35, 1.4], span: .9, step: 5, fork: .8, shine: .2, tw: 3.5, n: 12, L: 22, arm: 108, len: .9, cols: [[62, 81, 41], [74, 93, 48], [53, 70, 37], [87, 103, 56]], young: [112, 118, 70], old: [128, 104, 62], odd: .02 });
+    yield; T('shrub', { twig: [100, 90, 74], w: .46, open: [.35, 1.4], span: .9, step: 5, fork: .8, shine: .2, tw: 3.5, n: 12, L: 22, arm: 108, len: .9, cols: [[59, 86, 34], [70, 99, 39], [50, 74, 30], [83, 109, 46]], young: [112, 118, 70], old: [128, 104, 62], odd: .02 });
     yield; spray(g, CELL.rosemary, { twig: [110, 98, 82], tw: 3, dep: 1, kids: 10, len: 215, ang: .4, kind: 'oval', w: .16, L: 17, per: 18, cols: [[92, 106, 80], [112, 124, 98], [76, 90, 66]] });
     yield; spray(g, CELL.ivy, { twig: [92, 82, 60], tw: 3, dep: 1, kids: 8, kind: 'plane', w: 1, L: 34, per: 6, behind: 1, cols: [[54, 65, 42], [64, 76, 48], [46, 56, 37], [80, 88, 56]] });
     yield; { const [X, Y] = cellXY(CELL.hedge); seed(41); g.save(); g.beginPath(); g.rect(X, Y, 256, 256); g.clip(); g.fillStyle = '#0c110a'; g.fillRect(X, Y, 256, 256); for (let i = 0; i < 2300; i++) { const x = R() * 256, y = R() * 256, q = noise2(x / 21 + 7, y / 21); if (q < .30 && i > 900) continue; leaf(g, 'oval', X + x, Y + y, R() * 6.28, 9 + R() * 6, .56, [[60, 78, 40], [73, 92, 47], [50, 66, 35], [90, 104, 56]][i & 3], (.34 + i / 2300 * .72) * (.62 + q * .62), 0, .4 + .6 * R()); } g.restore(); }
@@ -565,7 +565,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   let S = null; // everything update() needs
   const CODES = 'P1 P2 P3 E Q C F1 F2 M1 M2 B1 B2 V X O G R L K1 K2 H W D N U J'.split(' ');
   // species code -> [models, height factor, tint, warmth]
-  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .84, -.06], F: [['F1', 'F2'], 1, 1.12, -.10], M: [['M1', 'M2'], 1, 1.0, -.06], B: [['B1', 'B2'], 1, 1.06, -.08], T: [['B1', 'B2'], .85, .92, -.06], V: [['V'], 1, 1, -.06], X: [['X'], 1, .98, -.03], O: [['O'], .9, .94, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .84, -.02], J: [['J'], 1, .92, -.02] };
+  const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .84, -.06], F: [['F1', 'F2'], 1, 1.18, -.10], M: [['M1', 'M2'], 1, 1.0, -.06], B: [['B1', 'B2'], 1, 1.06, -.08], T: [['B1', 'B2'], .85, .92, -.06], V: [['V'], 1, 1, -.06], X: [['X'], 1, .98, -.03], O: [['O'], .9, .94, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .84, -.02], J: [['J'], 1, .92, -.02] };
   // how bare a tree of each kind can be, least and most (share of its sprays that are missing), and how much street dust lies on it
   const BARE = { P: [.05, .45], E: [0, .3], Q: [.05, .4], C: [.25, .6], F: [0, .12], M: [.06, .3], B: [.08, .38], T: [.1, .4], V: [.05, .38], X: [.02, .24], O: [.1, .4], G: [0, .4], R: [.2, .55], L: [0, .3], K: [.12, .5], H: [0, .3], W: [0, .25] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
