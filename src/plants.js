@@ -336,7 +336,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   function crownLight(cards, r, h, stop) {
     const Q = .4, gx = Math.ceil(r / Q), gw = gx * 2, gh = Math.ceil(h / Q), D = new Float32Array(gw * gw * gh); for (const c of cards) for (const t of [.2, .5, .8]) for (const w of [-.25, .25]) { const p = add(add(c.b, c.e, c.L * t), c.side, w * c.L), i = floor(p[0] / Q) + gx, j = floor(p[1] / Q), k = floor(p[2] / Q) + gx; if (i >= 0 && k >= 0 && j >= 0 && i < gw && k < gw && j < gh) D[(j * gw + k) * gw + i] += c.L * c.L * stop / 6 / (Q * Q * Q); }
     const through = (p, d) => { let v = 0; for (let t = .3; t < 7; t += Q) { const i = floor((p[0] + d[0] * t) / Q) + gx, j = floor((p[1] + d[1] * t) / Q), k = floor((p[2] + d[2] * t) / Q) + gx; if (i < 0 || k < 0 || i >= gw || k >= gw || j >= gh) break; if (j >= 0) v += D[(j * gw + k) * gw + i]; } return Math.exp(-v * Q); }, UP = [[0, 1, 0, .28], ...[0, 1, 2, 3, 4].map(i => [cos(i * 1.257) * .8, .6, sin(i * 1.257) * .8, .108]), ...[0, 1, 2].map(i => [cos(i * 2.094 + .5) * .85, -.5, sin(i * 2.094 + .5) * .85, .06])], LOW = [[.895, .446, 0], [0, .446, .895], [-.895, .446, 0], [0, .446, -.895]];
-    return p => { let a = 0; for (const u of UP) a += through(p, u) * u[3]; return [mix(.24, 1, a), through(p, LOW[0]), through(p, LOW[1]), through(p, LOW[2]), through(p, LOW[3])]; };
+    return p => { let a = 0; for (const u of UP) a += through(p, u) * u[3]; return [mix(.32, 1, a), through(p, LOW[0]), through(p, LOW[1]), through(p, LOW[2]), through(p, LOW[3])]; };
   }
   // the square that a model fills in its far picture, in metres
   const span = (B, h) => { const P = B.p.view; let y = h, x = 0; for (let i = 0; i < P.length; i += 4) { y = max(y, P[i + 1]); x = max(x, abs(P[i])); } return max(y, x * 2) * 1.045; };
@@ -366,7 +366,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       cards.length = 0; cards.push(...core, ...mixed);
     }
     const light = crownLight(cards, s.r + 1.6, s.h + 1.5, leafy ? .22 * (s.thin || 1) : .07);
-    for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); if (c.dark) { c.l0 = c.l0.map(v => v * .62); c.l1 = c.l1.map(v => v * .62); } }
+    for (const c of cards) { c.l0 = light(add(c.b, c.e, c.L * .15)); c.l1 = light(add(c.tip, c.n, .1)); if (c.dark) { c.l0 = c.l0.map(v => v * .78); c.l1 = c.l1.map(v => v * .78); } }
     // chains of nodes along the thickest child
     const chains = [], walk = (k, from) => { const c = from >= 0 ? [from, k] : [k]; for (; ;) { const n = N[k]; if (!n.c.length) break; let b = n.c[0]; for (const q of n.c) if (N[q].r > N[b].r) b = q; for (const q of n.c) if (q !== b) walk(q, k); c.push(k = b); } chains.push(c); }; walk(0, -1);
     for (const c of chains) {
@@ -564,7 +564,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       #ifdef STD_DIFFUSE_VERTEX
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL}); plOpen = vVertexColor.a;
       #endif
-      plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w);
+      plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w); dAlbedo.b *= 1.0 + 0.34 * plLeaf * smoothstep(0.95, 1.20, dAlbedo.g / (dAlbedo.r + 0.001)); // the tone curve (sky.js) deepens colours: without this green leaves come out yellow, 2.5 times as much green as blue on screen where photos have 2
       dAlbedo = mix(dAlbedo, dot(dAlbedo, vec3(0.36, 0.48, 0.16)) * vec3(1.16, 1.04, 0.86), vDust.x); // dust
     }`;
   // How a leaf takes the sun. A blade sends back about as much as it lets through, and what comes through is yellower. Leaves lie every way, so with the sun behind the eye one sees blades lit
@@ -805,7 +805,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   Plants.lit = chunks => {
     const probe = Light.DECL.includes('cityCrown('), AMB = corners => Light.MAP + Light.DECL + `
       void addAmbient(vec3 worldNormal) {
-        ltC = ${corners ? 'vCity' : 'skyCity(vPositionW, dVertexNormalW)'}; vec3 a; if (plLeaf > 0.5) { a = ${corners ? 'crownLight(vCrown, vHue, worldNormal) * 1.25' : probe ? 'cityCrown(vPositionW, worldNormal) * 1.25' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
+        ltC = ${corners ? 'vCity' : 'skyCity(vPositionW, dVertexNormalW)'}; vec3 a; if (plLeaf > 0.5) { a = ${corners ? 'crownLight(vCrown, vHue, worldNormal) * 1.55' : probe ? 'cityCrown(vPositionW, worldNormal) * 1.55' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
         dDiffuseLight += processEnvironment(a); plShade = dDiffuseLight;
       }`, seep = SEEP(Light.MAP);
     for (const m of new Set(S.all.map(g => g.mi.material))) { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('ambientPS', AMB(m.corners)); c.set('shadowPCF5PS', seep); m.update(); }
