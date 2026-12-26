@@ -47,7 +47,7 @@ def strandtex(fn):
     from PIL import Image
     Image.merge('LA',(Image.fromarray((im*255+.5).astype('u1')),Image.fromarray((a*255+.5).astype('u1')))).save(fn,optimize=True)
 def rgb1(x):return np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4)
-def hue(c,k='hair'):return rgb(c[k])*.92+.007                 # even black hair throws a little light back
+def hue(c,k='hair'):return rgb(c[k])*.92+.004                 # even black hair throws a little light back
 def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16):
     """lays the strands on a piece of hair: u goes round the head and v along the flow D, as evenly as the shape allows (least squares over the edges). e: distance to the hairline in
     decimetres, there the strands begin or end and the skin shows between them. Sets p.luv, for the picture above"""
@@ -68,7 +68,7 @@ def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16):
     L[:,:,0]/=REP;L[:,:,1]=b0+.004+(b1-b0-.008)*vt[Fq];p.luv=L;p.vt=vt;return p
 def strandy(c,p,D,e,pt=0,curl=0,ends=None,span=.16,shade=None):
     """turns a painted piece of hair into one that wears the strands"""
-    lowpoly(p);q,ix=cKDTree(p.P).query(p.lP,k=3);w=1/(q+1e-4)**2;w/=w.sum(1)[:,None];at=lambda x:(np.asarray(x,float)[ix]*(w if np.ndim(x)==1 else w[:,:,None])).sum(1);e_=at(e);comb(p,at(D),e_,curl=curl,ends=ends,seed=int(c['n'][1:]),span=span);hc=hue(c);m=1+.10*vnoise(p.lP,60)+.10*vnoise(p.lP+3,24)
+    lowpoly(p);q,ix=cKDTree(p.P).query(p.lP,k=3);w=1/(q+1e-4)**2;w/=w.sum(1)[:,None];at=lambda x:(np.asarray(x,float)[ix]*(w if np.ndim(x)==1 else w[:,:,None])).sum(1);e_=at(e);p.lN=unit_rows(p.lN*.25+unit_rows(lap(p.lN,p.lF.tolist(),10))) if curl else p.lN;comb(p,at(D),e_,curl=curl,ends=ends,seed=int(c['n'][1:]),span=span);hc=hue(c);m=1+.10*vnoise(p.lP,60)+.10*vnoise(p.lP+3,24)
     C=np.tile(hc,(len(p.lP),1))
     if c.get('hair2'):k=np.clip(c.get('mix2',.5)*(1+.9*vnoise(p.lP*np.array([1,.3,1]),70)),0,1)[:,None];C=C*(1-k)+hue(c,'hair2')*k
     if c.get('roots') and 'rt' in p.A:k=at(p.A['rt'])[:,None];C=C*(1-k)+hue(c,'roots')*k
@@ -151,7 +151,7 @@ def hairparts(c,VP,parts):
         m=Mesh([list(f) for f in H.F],{'X':H.X.copy(),'P':H.P.copy()});m.clip(m.A['X'][:,1]-7.0+.75*(m.A['X'][:,2]<.35));m.subdivide();X=m.A['X'];ear=(np.abs(X[:,0])>.70)&(X[:,1]<7.36)&(X[:,2]>.25)&(X[:,2]<.72);e=X[:,1]-hl(X);e=np.where(ear,-1,e);m.A['e']=e;m.clip(e-.0+.02*vnoise(X,8))
         fs=[f for f in m.F if (m.A['P'][f].mean(0)-H.cen)@np.cross(m.A['P'][f[1]]-m.A['P'][f[0]],m.A['P'][f[2]]-m.A['P'][f[0]])>0];m.F=fs;m.compact();X=m.A['X'];P=m.A['P'];N=normals(P,m.F);N=lap(N,m.F,3);N/=np.linalg.norm(N,axis=1)[:,None];e=np.clip(m.A['e'],0,9)
         z=X[:,2];tp=smooth(7.75,8.12,X[:,1]);fr=smooth(.75,1.25,z)*tp;bk=smooth(.35,-.1,z)*(1-tp);v=Y['side']*(1-tp)*(1-bk)+Y['back']*bk+Y['top']*tp*(1-fr)+Y['front']*fr;v=v*(.55+.45*smooth(.0,1.,e)) if 0 else v
-        fade=smooth(0,Y['edge'],e)**.75;D=flow(Y['comb'],H,P,X,N);cl=strands(P,D,95,.05,7) if not curl else 1.2*vnoise(P,75)+.7*vnoise(P,170);disp=(v*fade*(1+(.20 if not curl else .30)*cl)*c.get('vol',1.)+.8*np.minimum(1,e*12)-.6)*1e-3
+        fade=smooth(0,Y['edge'],e)**.75;D=flow(Y['comb'],H,P,X,N);cl=strands(P,D,95,.05,7) if not curl else 1.2*vnoise(P,75)+.7*vnoise(P,170);disp=(v*fade*(1+(.20 if not curl else .17)*cl)*c.get('vol',1.)+.8*np.minimum(1,e*12)-.6)*1e-3
         pt=np.zeros(len(P))
         if Y['comb']=='part':pt=np.exp(-((X[:,0]-H.part)/.028)**2)*smooth(7.9,8.05,X[:,1])*smooth(-.1,.3,z);disp-=pt*.006
         if Y['comb']=='side' and st=='short':pt=np.exp(-((X[:,0]-.30)/.022)**2)*smooth(7.95,8.1,X[:,1])*smooth(.4,.7,z)*.8;disp-=pt*.005
@@ -221,7 +221,7 @@ def sheetparts(c,H,SP,SF,o,parts,recs,rng,curl):
         if p.name.startswith(('top','scarf','strap')):P.append(p.P);Fc.append([[i+n for i in f] for f in p.F]);n+=len(p.P)
     P=np.concatenate(P);Fc=[f for q in Fc for f in q];t=bvh(P,Fc);y0=H.at((.72,7.62,.45))[1];yb=H.at((0,6.95,1.4))[1]-o['len']*k+c.get('hairlen',0);ph=math.radians(o['phi']);nc,nr=25,9;grid=np.zeros((nr,nc,3));ND=np.zeros((nc,3));cz=H.cen[2]
     for j in range(nc):
-        a=-1+2*j/(nc-1);an=math.pi+a*(math.pi-ph);d=np.array([math.sin(an),0,math.cos(an)]);ND[j]=d;fr=smooth(.55,1.,abs(a));r=None;yb_=yb+.02*fr+.012*math.sin(j*2.1);y1=y0+.0*fr
+        a=-1+2*j/(nc-1);an=math.pi+a*(math.pi-ph);d=np.array([math.sin(an),0,math.cos(an)]);ND[j]=d;fr=smooth(.55,1.,abs(a));r=None;yb_=yb+.02*fr+.012*math.sin(j*2.1)+.020*math.sin(j*5.3+1.)*math.sin(j*1.7);y1=y0+.0*fr
         for i in range(nr):
             y=y1+(yb_-y1)*i/(nr-1);h=t.ray_cast(tuple(np.array([0,y,cz])+d*.5),tuple(-d),.5);rs=(np.array(h[0])-np.array([0,y,cz]))@d if h[0] is not None else .05
             nx=rs+(o['clear']*k*(.35+.65*smooth(0,.25,i/(nr-1))) if i else -.002)

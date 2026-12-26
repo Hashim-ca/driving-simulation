@@ -4,26 +4,15 @@
 // SOURCED = seen in a photo or a survey, GUESS = plausible, not confirmed.
 const Heroes = { list: {} }; window.Heroes = Heroes;
 {
-  // ---------- one picture for all of them: window panes with curtains and blinds, lap siding, lettering. alpha = how much it shines
+  // ---------- one picture for all of them: lap siding, a bar room, lettering. alpha = how much it shines
   const S = 1024, PANE = [128, 208], SID = [0, 416, 512, 256], BAR = [512, 416, 512, 256], SIGN = [0, 672, 1024, 160], DOOR = [0, 832, 128, 192], uvOf = (x, y, w, h, p = 1.5) => [(x + p) / S, 1 - (y + h - p) / S, (x + w - p) / S, 1 - (y + p) / S];
   function picture() {
     const c = Tex.canvas(S), k = Tex.canvas(S), g = c.getContext('2d', { willReadFrequently: true }), m = k.getContext('2d', { willReadFrequently: true }); let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     g.fillStyle = '#888'; g.fillRect(0, 0, S, S); m.fillStyle = 'rgb(28,28,28)'; m.fillRect(0, 0, S, S);
     const grad = (x, y, w, h, a, b, side) => { const q = side ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(x, y, w, h); };
-    for (let i = 0; i < 16; i++) { // panes: 0-15, each with its own room behind
-      const x = (i % 8) * PANE[0], y = (i >> 3) * PANE[1], [w, h] = PANE; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); grad(x, y, w, h, '#23282b', '#121416'); m.fillStyle = 'rgb(214,214,214)'; m.fillRect(x, y, w, h);
-      if (i % 5 === 2) { grad(x, y, w, h, '#4a3a26', '#1c1712'); const q = g.createRadialGradient(x + 80, y + 50, 2, x + 80, y + 50, 60); q.addColorStop(0, 'rgba(255,214,150,.9)'); q.addColorStop(.12, 'rgba(255,190,110,.45)'); q.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = q; g.fillRect(x, y, w, h); }
-      const kind = i % 4, soft = (a, b) => { m.fillStyle = 'rgb(150,150,150)'; m.fillRect(x, a, w, b - a); };
-      if (kind === 0 || kind === 3) { // net curtains in folds, parted a little
-        const gap = kind ? 26 + rnd() * 30 : 0, top = y; for (let u = 0; u < w; u += 2) { const d = Math.abs(u - w / 2); if (d < gap * (.3 + .7 * .5)) continue; const v = 150 + 44 * Math.sin(u * .42 + i) + 22 * Math.sin(u * .19 + i * 2) + rnd() * 10; g.fillStyle = `rgba(${v + 18},${v + 14},${v + 2},.93)`; g.fillRect(x + u, top, 2, h); } grad(x, y, w, 26, 'rgba(20,22,24,.55)', 'rgba(20,22,24,0)'); soft(y, y + h);
-      } else if (kind === 1) { // roller shade part way down
-        const e = y + h * (.22 + rnd() * .42); grad(x, y, w, e - y, '#c9c1ab', '#b7ad94'); g.fillStyle = '#8d846e'; g.fillRect(x, e - 5, w, 5); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x, e, w, 5); g.fillStyle = '#ddd5c0'; g.beginPath(); g.arc(x + w / 2, e + 12, 3.4, 0, 7); g.fill(); soft(y, e);
-      } else { // slatted blind, tilted
-        const e = y + h * (.5 + rnd() * .5); for (let v = y; v < e; v += 5) { g.fillStyle = `rgb(${182 + rnd() * 12 | 0},${178 + rnd() * 10 | 0},168)`; g.fillRect(x, v, w, 3.1); g.fillStyle = 'rgba(30,30,30,.65)'; g.fillRect(x, v + 3.1, w, 1.9); } soft(y, e);
-      }
-      { const q = g.createLinearGradient(x, y, x + w, y + h); q.addColorStop(0, 'rgba(178,204,226,.42)'); q.addColorStop(.42, 'rgba(150,176,200,.14)'); q.addColorStop(.5, 'rgba(190,212,230,.26)'); q.addColorStop(.62, 'rgba(90,104,116,.05)'); q.addColorStop(1, 'rgba(30,36,40,.2)'); g.fillStyle = q; g.fillRect(x, y, w, h); }
-      grad(x, y, w, 9, 'rgba(0,0,0,.6)', 'rgba(0,0,0,0)'); grad(x, y, 7, h, 'rgba(0,0,0,.4)', 'rgba(0,0,0,0)', 1); g.restore();
-    }
+    // Sixteen fields that once held painted panes. Upright glass has no picture any more, light.js works it out; whoever asks for a field here tells by its place what hangs in the window (hangs() in
+    // buildings.js). Only sloping glass, on roofs and canopies, still shows them: dark, with a little sky
+    grad(0, 0, S, PANE[1] * 2, '#23282b', '#121416'); m.fillStyle = 'rgb(214,214,214)'; m.fillRect(0, 0, S, PANE[1] * 2); for (let i = 0; i < 8; i++) grad(i * PANE[0], 0, PANE[0] * .6, PANE[1] * 2, 'rgba(178,204,226,.16)', 'rgba(150,176,200,0)', 1);
     { const [x, y, w, h] = SID, n = 16, rh = h / n; for (let r = 0; r < n; r++) { const v = 226 + rnd() * 16; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y + r * rh, w, rh); grad(x, y + r * rh, w, rh * .45, 'rgba(0,0,0,.1)', 'rgba(0,0,0,0)'); g.fillStyle = 'rgba(0,0,0,.17)'; g.fillRect(x, y + r * rh, w, 1.4); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, y + r * rh + rh - 1.4, w, 1.2); if (rnd() < .7) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + rnd() * w, y + r * rh, 1.2, rh); } } for (let i = 0; i < 60; i++) { const a = x + rnd() * w, b = y + rnd() * h * .7, l = 20 + rnd() * 70; grad(a, b, 3 + rnd() * 9, Math.min(l, y + h - b), 'rgba(40,34,24,.09)', 'rgba(40,34,24,0)'); } }
     { // a warm bar seen from the pavement: back bar with bottles, globes, stools
       const [x, y, w, h] = BAR; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); grad(x, y, w, h, '#3a2416', '#150d08'); m.fillStyle = 'rgb(196,196,196)'; m.fillRect(x, y, w, h);
@@ -70,9 +59,31 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
       if (j < rows - 1) { const s = j % 2 ? -1 : 1, p = u - s * w * .3, q = u + s * w * .3, Y = y + fh, rail = (z) => X.K.cyl(F.b(P), F.at(p, y, z), F.at(q, Y + .1, z), .022, .022, 4, dk, false); rail(d - .15); rail(d - .55); for (let i = 1; i < 11; i++) { const t = i / 11; X.K.cyl(F.b(P), F.at(p + (q - p) * t, y + (fh + .1) * t, d - .15), F.at(p + (q - p) * t, y + (fh + .1) * t, d - .55), .012, .012, 3, dk, false); } } }
     for (const e of [.18, .52]) X.K.cyl(F.b(P), F.at(a + e, y0 - 2.1, d + .05), F.at(a + e, y0 + .9, d + .05), .016, .016, 4, dk, false); for (let i = 0; i < 9; i++) X.K.cyl(F.b(P), F.at(a + .18, y0 - 2 + i * .32, d + .05), F.at(a + .52, y0 - 2 + i * .32, d + .05), .01, .01, 3, dk, false);
     for (const e of [b - .05]) X.K.cyl(F.b(P), F.at(e, y0, d - .02), F.at(e, y0 + rows * fh + .4, d - .02), .03, .03, 5, c, false); }
+  // Cloth stretched over a frame: from the wall (height yw, ow out) down to the front pipe (yf, of), and a loose valance v high below it. Between two ribs it sags a little, and its folds
+  // and seams catch the light differently: that is all the difference between canvas and a board. at(u, y, o) gives a place; cols: one colour, or two for stripes
+  function drape(B, at, a, b, yw, ow, yf, of, v, cols, dice = 1) {
+    const L = b - a, ribs = Math.max(1, Math.round(L / 1.25)), w = L / ribs, M = cols.length > 1 ? 3 : 4, n = ribs * M, rows = 3, dy = yf - yw, dn = of - ow, l = Math.hypot(dy, dn), deep = .034 * w;
+    const chance = i => { const s = Math.sin((i + 1) * 12.9898 + dice * 78.233) * 43758.5453; return s - Math.floor(s); }, p0 = at(a, yw, ow), p1 = at(a + 1, yw, ow), p2 = at(a, yw, ow + 1), T = p1.map((q, i) => q - p0[i]), N = p2.map((q, i) => q - p0[i]);
+    const point = (u, y, o, nu, ny, no, c) => { const m = Math.hypot(nu, ny, no); return B.v(...at(u, y, o), (T[0] * nu + N[0] * no) / m, ny / m, (T[2] * nu + N[2] * no) / m, 0, 0, c); }, quads = (g, h, k) => { for (let i = 0; i < k; i++) for (let j = 0; j < h; j++) { const q = g[j][i], r = g[j][i + 1], s = g[j + 1][i + 1], t = g[j + 1][i]; B.i.push(t, s, r, t, r, q); } };
+    const worn = (c, r, i, m) => { const grey = (c[0] + c[1] + c[2]) / 3, f = .10 + .16 * Math.sin(Math.PI * Math.min(1, r * .75 + .1)) + .06 * chance(Math.floor(i / M)); return c.map(q => Math.max(4, Math.min(255, (q + (grey * 1.12 + 14 - q) * f) * m))); }; // sun has taken colour out of the middle, dust lies in the fold at the wall
+    const stripe = i => cols[(cols.length > 1 ? i : 0) % cols.length], grid = [], hem = [], cells = cols.length > 1 ? n : 1;
+    for (let part = 0; part < cells; part++) { // stripes share no points, one colour does
+      const i0 = cells > 1 ? part : 0, i1 = cells > 1 ? part + 1 : n, c = stripe(part); grid.length = hem.length = 0;
+      for (let j = 0; j <= rows; j++) { const r = j / rows, row = []; for (let i = i0; i <= i1; i++) {
+        const t = (i % M) / M, own = deep * (.7 + .6 * chance(Math.min(ribs - 1, Math.floor(i / M)) + 40)), s = own * 4 * t * (1 - t) * Math.sin(Math.PI * Math.min(1, r * .9 + .05)), su = own * 4 * (1 - 2 * t) / w * Math.sin(Math.PI * r) * (t ? 1 : 0), sr = own * 4 * t * (1 - t) * Math.PI * Math.cos(Math.PI * r) / l;
+        const ny = dn / l, no = -dy / l; row.push(point(a + L * i / n, yw + dy * r - s * ny, ow + dn * r - s * no, su, ny + sr * dy / l, no + sr * dn / l, worn(c, r, i, j ? 1 - .10 * (t ? 0 : 1) : .74)));
+      } grid.push(row); }
+      quads(grid, rows, i1 - i0); if (!v) continue;
+      for (let j = 0; j < 2; j++) { const row = []; for (let i = i0; i <= i1; i++) { const f = 2.1 * i + 3 * chance(Math.floor(i / 3)), z = j * .014 * (Math.sin(f) - 1); /* inwards only: names stand on it */ row.push(point(a + L * i / n, yf - v * j - .006 * j * (1 + Math.sin(f * .7)), of + z, -.14 * Math.cos(f) * (.4 + .6 * j), .04, 1, worn(c, .5, i, j ? .86 : .93))); } hem.push(row); }
+      quads(hem, 1, i1 - i0);
+    }
+  }
   // sloping cloth awning with a loose valance
-  function awning(F, a, b, y, drop, out, c, edge) { const B = F.b('two'), q = (p1, p2, p3, p4, col) => B.quad(F.at(...p1), F.at(...p2), F.at(...p3), F.at(...p4), col); q([a, y - drop, out], [b, y - drop, out], [b, y, .05], [a, y, .05], c); q([a, y - drop - .24, out], [b, y - drop - .24, out], [b, y - drop, out], [a, y - drop, out], sh(c, .82)); F.rect(P, a, b, y - drop - .24, y - drop - .2, out + .004, edge); for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); } }
-  Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, faces, uvOf, hexc, sh });
+  function awning(F, a, b, y, drop, out, c, edge) {
+    const B = F.b('two'), at = (...q) => F.at(...q); drape(B, at, a, b, y, .05, y - drop, out, .24, [c], Math.floor(F.x + a * 7)); F.rect(P, a, b, y - drop - .245, y - drop - .215, out + .003, edge);
+    for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); }
+  }
+  Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, drape, faces, uvOf, hexc, sh });
   Heroes.at = (x, z) => { F0 = [x, z]; }; // for pieces drawn outside a building's own turn: which square of the map they belong to
   // a roof over the whole outline means that the house is solid up to there and hides what stands behind it (main.js, what can be seen)
   Heroes.draw = (q, x) => { X = x; F0 = q.c; const lid = x.lidOf; x.lidOf = (m, b, y, c, up = 1) => { if (b === q.b && up > 0) q.hide = Math.max(q.hide || -9, y); lid(m, b, y, c, up); }; Heroes.list[q.id](q, x); };
