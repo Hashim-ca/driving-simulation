@@ -615,6 +615,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     if (!Buildings.hook || Plants.materials !== Buildings.hook) { const pm = Plants.materials; Buildings.hook = Plants.materials = m => { if (pm) pm.call(Plants, m); Buildings.materials(m); }; } // until city.js calls Buildings.materials itself
   };
   // handing over from the other processor, see City.save. Of each house only what the game asks for later; lists that are the map's own are not sent, but looked up again
+  // Parts of the map behind the last street that are 50 m high and more: seen from far below only, so far.js draws them with the other towers
+  Buildings.beyond = q => q.b[3] - q.b[2] > 5000 && Math.max(...q.b[8].map(e => e[1])) + Math.min(...q.b[8].map(e => e[1])) < -74000;
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
@@ -644,7 +646,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     Buildings.list = list; Buildings.sill = 0; const none = { id: '', year: 0, use: '-', feat: '', trim: -1 };
     yield; for (const q of live) {
       yield;
-      if (q.special) continue; const w = q.parent, f = { ...none, ...(facts[w && w.id || q.id || q.sid] || {}), rec: q.rec }; if (q.trim >= 0) f.trim = q.trim; let b = q.b;
+      if (q.special || Buildings.beyond(q)) continue; const w = q.parent, f = { ...none, ...(facts[w && w.id || q.id || q.sid] || {}), rec: q.rec }; if (q.trim >= 0) f.trim = q.trim; let b = q.b;
       if (w) { b = b.slice(); b.src = q.b; b[5] = w.b[5]; b[6] = w.b[6]; b[7] = w.b[7]; } // parts take the material and colour of their complex
       building(b, f, { topAt, shops: d.shops, parts: !!w || q.split, form: q.pitched, group: q.group || w && w.i + 1, roofC: q.roofC, terrace: q.terrace, on: q.on, surveyed: !!q.rec });
       for (const p of q.forms || []) if (!(q.id === 'W012' && p.form.kind === 'shed')) roofForm(p.form.kind, p.P, p.y + .02, /^#/.test(p.form.c || '') ? hexc(p.form.c) : [150, 148, 142]);
