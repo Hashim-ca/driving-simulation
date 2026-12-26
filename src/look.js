@@ -216,12 +216,7 @@ const Look = {}; window.Look = Look;
         #endif
       #endif
     }`;
-  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)));
-      #ifdef LKFLAKE
-        { vec3 k = fwidth(vObj); float fine = 1.0 - smoothstep(0.0010, 0.0030, max(k.x, max(k.y, k.z))); // sprayed lacquer has a skin like an orange, waves of a centimetre: they show from a few steps away
-          if (fine > 0.0) { q = vObj * 560.0; q += 1.4 * sin(q.yzx * 0.37); ccNormalW += 0.0034 * fine * vec3(sin(q.y) + sin(q.z * 0.83), sin(q.z) + sin(q.x * 0.79), sin(q.x) + sin(q.y * 0.87)); } }
-      #endif
-      ccNormalW = normalize(ccNormalW); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
+  const COATN = `void getClearCoatNormal() { vec3 q = vObj * 58.0; ccNormalW = normalize(LKSKIN + 0.0022 * min(1.0, 2.2 / distance(vPositionW, view_position)) * vec3(sin(q.y + 1.7 * sin(q.z * 0.6)), sin(q.x + 1.3 * sin(q.y * 0.7)), sin(q.z + 1.9 * sin(q.x * 0.5)))); }`; // lacquer is never quite flat. On a flat door ten metres away the same wave moves the picture by centimetres, so it dies down with the distance: edges in it had teeth
   // light sources burn, reflectors and housings do not
   const EMIT = `
     uniform vec3 material_emissive; uniform float material_emissiveIntensity;
