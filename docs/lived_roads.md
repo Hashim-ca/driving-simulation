@@ -8,6 +8,9 @@ What wear lies in the roadway of the game, where, how often, and why there. Buil
 - **Kinds of damage**: the usual names of the road trade (cracks in the wheel tracks, patches, potholes, joints), as in the FHWA "Distress Identification Manual". This round's web search gave titles only, not the texts, so sizes and shares below are from general knowledge and are [assumed].
 - **The sewer works** on Bryant and Federal: excavation permit, see `src/art.js`.
 
+- **How pale**: asphalt gives back .086 of the light when new and at most .145 when old (`bleach`, `tone`). Paler than that, King Street against the sun looked like concrete. Paver strips differ from their neighbours and run into each other over about 25 cm. The spread of brightness inside 8 x 8 pixels was 2 to 4 before and is 3 to 5 now; in photos of these streets it is 3 to 8.
+- **Embarcadero trackway**: dark oval stones set apart in grey sandy mortar, as in the photo of the station at Brannan.
+
 ## What, where, how often
 | What | Where | How often |
 |---|---|---|
