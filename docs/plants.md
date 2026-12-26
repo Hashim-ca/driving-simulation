@@ -14,7 +14,7 @@ Lit leaves have about twice as much green as blue. The inside of a crown is near
 Each tree has its own brightness, warmth, dust and gaps, packed two to a number (`tintOf`, `warmOf`). `plHoles` takes sprays away in patches, `plLean` bends the trunk. How bare a kind can be stands in `BARE` (a judgement for late December).
 
 ## Leaves on the twig
-Evergreens carry their leaves in whorls at the twig ends (`span` in `shoots`), at the size of life: Victorian box 8 to 13 cm, magnolia 14 to 20 cm with rust-brown felt below (`felt`). Small leaves strung along the whole twig, as before, made every crown a fir. The young trees round the oval of South Park are planes in leaf (`A`): the city's list says Victorian box, the photo of 2025 shows lobed leaves, wide crowns and bare limbs.
+Evergreens carry their leaves in whorls at the twig ends (`span` in `shoots`), at the size of life: Victorian box 8 to 13 cm, magnolia 14 to 20 cm with rust-brown felt below (`felt`). Small leaves strung along the whole twig, as before, made every crown a fir. The row round the oval of South Park stands as Victorian box, as the city's list has it, wide and with sky between the boughs. The photo of summer 2025 shows lobed leaves there: plane trees in green were tried and thrown out, because on 22 December, beside the brown old planes, they looked like two kinds in one tree.
 
 ## Traps
 - A picture seen aslant is squeezed one way only, and the chip reads the level that fits the other way: palm leaflets, thinner than a pixel, then blink against the sky. `OPACITY` adds the squeezed way to the level. That took three quarters of the flicker from the palms of the Embarcadero.

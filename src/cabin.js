@@ -105,7 +105,7 @@ const Cabin = {}; window.Cabin = Cabin;
       if (abs(vP.x) > 0.80 && aCol.a * 255.0 > ${MIRROR - .5} && aCol.a * 255.0 < ${MIRROR + .5}) { // the glass of a door mirror hangs with its broken housing (wreck.js); past 8: it is gone
         float s = sign(vP.x), t = s < 0.0 ? cb_hang.x : cb_hang.y; if (t > 8.0) vP = vec3(0.0); else if (t > 0.0) { vec2 h = vec2(s * 0.785, 0.868), d = vP.xy - h; float c = cos(t), k = -s * sin(t); vP.xy = h + vec2(c * d.x - k * d.y, k * d.x + c * d.y); vN.xy = vec2(c * vN.x - k * vN.y, k * vN.x + c * vN.y); }
       }`}
-      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); vWorn = cb_worn * smoothstep(0.105, 0.165, abs(aPosition.x * cb_q.w + cb_q.x)); gl_Position = matrix_viewProjection * W; gl_Position.z = 0.5 * (gl_Position.z - gl_Position.w); }`; // the cabin has the near half of the depth to itself: grass, kerbs and posts that a parked car stands in never come up through its floor
+      vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); vWorn = cb_worn * smoothstep(0.105, 0.165, abs(aPosition.x * cb_q.w + cb_q.x)); gl_Position = matrix_viewProjection * W; gl_Position.z = -0.9 * gl_Position.w - 0.012; }`; // the cabin has the nearest twentieth of the depth to itself, from 12 cm on wherever the camera's near plane lies: grass, kerbs and posts that a parked car stands in never come up through its floor
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
     float cbWindow(vec3 p, vec3 r, float s) {
@@ -122,6 +122,7 @@ const Cabin = {}; window.Cabin = Cabin;
   const NOISE = `float cbHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float cbNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cbHash(i), cbHash(i + vec2(1, 0)), f.x), mix(cbHash(i + vec2(0, 1)), cbHash(i + vec2(1, 1)), f.x), f.y); }`;
   const FRAG = `
     #include "gammaPS"
+    #define TONE_CABIN
     #include "tonemappingPS"
     ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform vec4 cb_smoke; uniform sampler2D cb_light; uniform highp sampler2DArray cb_detail; uniform sampler2D cb_signs; uniform sampler2D cb_back; uniform vec4 cb_m[${MAT.length}]; uniform vec4 cb_k[${MAT.length}]; uniform vec3 cb_glow; uniform float cb_gain; uniform vec4 cb_hand[2];
     #ifdef SKIN
@@ -189,6 +190,7 @@ const Cabin = {}; window.Cabin = Cabin;
     }`;
   const SCREEN = `
     #include "gammaPS"
+    #define TONE_CABIN
     #include "tonemappingPS"
     ${GLOB} uniform samplerCube mir_map; uniform vec3 mir_off; uniform sampler2D cb_pic; uniform highp sampler2DArray cb_detail; uniform vec4 cb_rev; uniform float cb_lum; uniform float cb_gain;
     varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
@@ -214,6 +216,7 @@ const Cabin = {}; window.Cabin = Cabin;
   // the glass seen from inside: a printed edge that breaks up into dots, a darker band at the top, the dashboard mirrored in it, a breath of dust in the sun
   const GLASS = `
     #include "gammaPS"
+    #define TONE_CABIN
     #include "tonemappingPS"
     ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${NOISE} ${Look.CRACK}
