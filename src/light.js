@@ -41,12 +41,12 @@ const Light = {}; window.Light = Light;
       float skyOpen(vec3 p, vec3 n) { vec2 e = ltAt(p, n, p.y - skyCity(p, n).a - 0.15); return min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); }
       vec3 cityLightAt(vec3 p, vec3 n) { // ltC, the city map at this spot, has been read
         vec4 c = ltC; float h = p.y - c.a - 0.15; vec2 e = ltAt(p, n, h); e *= 1.0 - 0.45 * (1.0 - abs(n.y)) * exp(-6.0 * max(h, 0.0)); // the last hand's breadth above the pavement
-        ltOpen = mix(0.22, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 k = vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4)); if (n.y < 0.996) k = mix(ltHue(ltProbe(p.xz + n.xz * 1.5, 2.0).rg), k, max(n.y, 0.0)); vec3 b = lt_sun * e.y * k; ltBack = b * 1.25 * (1.0 - ltOpen); ltOpen *= 1.0 - ltPane; ltBack *= 1.0 - ltPane; /* a window pane brings its own mirror image, see ltWindow */ return lt_sky * e.x + b; // ltBack: what a pane sees instead of the sky, the walls across the street
+        ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 k = vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4)); if (n.y < 0.996) k = mix(ltHue(ltProbe(p.xz + n.xz * 1.5, 2.0).rg), k, max(n.y, 0.0)); vec3 b = lt_sun * e.y * k; ltBack = b * 1.25 * (1.0 - ltOpen); ltOpen *= 1.0 - ltPane; ltBack *= 1.0 - ltPane; /* a window pane brings its own mirror image, see ltWindow */ return lt_sky * e.x + b; // ltBack: what a pane sees instead of the sky, the walls across the street
       }
       // whatever moves or stands free: light from all sides at that place, so that the side turned to a sunlit wall or away from the sky tells
       vec3 cityFree(vec3 p, vec3 n) {
         vec4 a = ltProbe(p.xz, 0.0), b = ltProbe(p.xz, 1.0); vec2 e = vec2(mix(a.x, a.x * a.x, 0.75) * 1.126, mix(b.x, b.x * b.x, 0.75) * 0.39); float s = dot(a.yzw - 0.5, n) * 2.5, t = dot(b.yzw - 0.5, n) * 2.5; e *= max(vec2(0.06), 1.0 + vec2(s, t));
-        ltOpen = mix(0.22, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 l = lt_sun * e.y * ltHue(ltProbe(p.xz, 2.0).ba); ltBack = l * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + l;
+        ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 l = lt_sun * e.y * ltHue(ltProbe(p.xz, 2.0).ba); ltBack = l * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + l;
       }
       // the same for leaves, by the vertex: light of the open place at the height of a crown, no tree counted
       vec3 cityCrown(vec3 p, vec3 n) { vec4 d = ltProbe(p.xz, 3.0); d = mix(d, d * d, 0.75) * vec4(1.18, 1.126, 0.39, 0.39); float u = max(n.y, 0.0), v = max(-n.y, 0.0); return lt_sky * mix(d.y, d.x, u) * (1.0 - 0.9 * v) + lt_sun * mix(mix(d.z, d.w, v), d.z * 0.6, u) * ltHue(ltProbe(p.xz, 2.0).ba); }
