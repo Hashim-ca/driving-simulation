@@ -5,7 +5,7 @@ import sys, os, math, inspect, numpy as np
 import cars as K
 from cars import Mesh, Body, lin, dim, rot, shift, MIRX, PAINT, GLASS, GASKET, BLACK, TRIM, SILVER, DARKRIM, LAMP, DRL, BUCKET, LENS, RED, AMBER, PLATE, CHROME, rnd, circle
 g, mt = 'gloss', 'matte'; Q = 2                                   # Q: 2 near, 1 middle, 0 far
-WHITE, GREY, ALU, STEEL = lin('#eef0ef'), lin('#8b9095'), lin('#c3c7ca'), lin('#5b6065'); PANE = lin('#2b3740'); INK, RUB = lin('#1d2023'), lin('#1b1b1c')
+WHITE, GREY, ALU, STEEL = lin('#eef0ef'), lin('#8b9095'), lin('#c3c7ca'), lin('#5b6065'); PANE = lin('#2b3740', 5 / 255); INK, RUB = lin('#1d2023'), lin('#1b1b1c')
 hi = lambda: Q == 2
 def cb(m, c, s, col, b=.012, part=g, xf=None): K.cbox(m, part, c, s, col, b if Q == 2 or (Q and b > .035) else 0, xf)
 def tb(m, pts, r, col, n=8, part=mt, caps=True, ell=1.):

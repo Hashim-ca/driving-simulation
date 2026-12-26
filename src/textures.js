@@ -320,13 +320,13 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
 
   // ---------- road and sidewalk, four things in one picture so that one look gives them all: r = brightness (1/2 on average), g, b = slope of the surface, a = shine
   const pack = (n, l, h, k, gl, name) => { let m = 0; for (let i = 0; i < l.length; i += 7) m += l[i]; m = 127 / (m / Math.ceil(l.length / 7)); const d = new Uint8Array(n * n * 4), c = v => v < 0 ? 0 : v > 255 ? 255 : v, M = n - 1; for (let y = 0, p = 0; y < n; y++) { const u = (y + M & M) * n, v = (y + 1 & M) * n, r = y * n; for (let x = 0; x < n; x++, p += 4) { d[p] = c(l[r + x] * m); d[p + 1] = c(127.5 + (h[r + (x + M & M)] - h[r + (x + 1 & M)]) * k); d[p + 2] = c(127.5 + (h[v + x] - h[u + x]) * k); d[p + 3] = gl[r + x]; } } City.free(l); City.free(h); City.free(gl); return upload(d, n, n, { name, linear: 1, aniso: 12 }); };
-  // asphalt, 6 m a tile, 6 mm a point: crushed stone packed shoulder to shoulder, 5 to 25 mm, in black binder with sand. Traffic has bared the stones: most are grey, one in fifteen pale, one in ten nearly black.
+  // asphalt, 3.5 m a tile, 3.4 mm a point: crushed stone packed shoulder to shoulder, 3 to 13 mm, in black binder with sand. Traffic has bared the stones: most are grey, one in fifteen paler, one in ten nearly black.
   // Here and there a stone is gone, and drops of oil and trodden gum have left round dark spots
   const roadTex = () => {
     const n = 1024, M = n - 1, l = new Float32Array(n * n), h = new Float32Array(n * n), gl = new Uint8Array(n * n), mid = field(256, 32, 3, .6), w = white();
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, m = mid[(y >> 2) * 256 + (x >> 2)], q = w[((y & 255) << 8) + (x + (y >> 8) * 53 + (x >> 8) * 91 & 255)]; l[i] = .60 + m * .05 + q * .14; h[i] = q * .25; gl[i] = 66 + m * 16; }
     const stone = (X, Y, r, v, top) => { const R = Math.ceil(r + .5), x0 = Math.floor(X), y0 = Math.floor(Y), e = 1 / (r * r), g = rr(.7, 1.3); for (let y = y0 - R; y <= y0 + R; y++) for (let x = x0 - R; x <= x0 + R; x++) { const dx = x + .5 - X, dy = y + .5 - Y, q = (dx * dx * g + dy * dy / g) * e; if (q > 1.2) continue; const k = (y & M) * n + (x & M), t = q < .6 ? 1 : (1.2 - q) / .6; if (top - q * .5 < h[k] - .3) continue; l[k] += (v - l[k]) * t; h[k] = top - q * .55; gl[k] = 84 + 22 * v; } };
-    const shade = () => { const t = rand(); return t < .045 ? rr(1.7, 2.4) : t < .16 ? rr(.45, .62) : t < .60 ? rr(.78, 1.02) : rr(1.02, 1.36); };
+    const shade = () => { const t = rand(); return t < .045 ? rr(1.40, 1.85) : t < .16 ? rr(.52, .68) : t < .60 ? rr(.82, 1.02) : rr(1.02, 1.28); };
     for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (rand() < .62) stone(i + rand() * 2, j + rand() * 2, rr(.55, 1.05), shade(), .7);
     for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) if (rand() < .26) stone(i + rand() * 4, j + rand() * 4, rr(1, 1.75), shade(), 1);
     for (let s = 0; s < 900; s++) stone(rand() * n, rand() * n, rr(.8, 1.9), .34, -.4); // holes
@@ -372,18 +372,19 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
     at(14, () => { for (let q = 0; q < 5; q++) { const x = rr(60, 190); g.fillStyle = `rgba(70,46,30,${rr(.12, .3)})`; g.fillRect(x, 0, rr(4, 16), rr(90, 250)); } }); at(15, () => { g.fillStyle = 'rgba(176,172,164,.75)'; g.fillRect(40, 60, 130, 116); g.strokeStyle = 'rgba(36,34,32,.8)'; g.lineWidth = 1.6; g.strokeRect(40, 60, 130, 116); });
     const T = g.getImageData(0, 0, n, n).data; drop(c); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, a = x & F - 1, b = y & F - 1, q = Math.min(a, F - a, b, F - b), id = (y >> 8) * 4 + (x >> 8), st = big[(y >> 2) * 256 + (x >> 2)], s2 = big[((y * 3 >> 1) & 255) * 256 + ((x * 3 >> 1) + 50 & 255)], sp = w[((y & 255) << 8) + (x + (y >> 8) * 53 & 255)], br = w[((id & 1 ? y : x) + id * 37 & 255) * 256 + ((id & 1 ? x : y) >> 5) + id * 11 & 65535], t = T[i * 4] / 128, bare = id === 12 && q > 5 ? 1 : 0;
-      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .52 : q < 3 ? .80 : q < 11 ? 1.035 : 1); h[i] = (q < 1.5 ? -5 : q < 4 ? -1.2 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
+      l[i] = (1 + st * .055 + s2 * .03 + sp * (.03 + .16 * bare) + br * .018) * t * (q < 1.5 ? .60 : q < 3 ? .90 : q < 11 ? 1.045 : 1); h[i] = (q < 1.5 ? -1.6 : q < 4 ? -.7 : 0) + sp * (.2 + bare) + br * (q > 12 ? .5 : .05) + st * .7 + (t < .75 ? -1 : 0); gl[i] = 52 + st * 14 + (t < .8 ? 26 : 0); }
     City.free(T); return pack(n, l, h, 17, gl, 'walk');
   };
   // small plain copies for roofs and the few things that want an ordinary picture
   const greyTex = (name, v, flags) => { const n = flags ? 512 : 256, b = field(256, 4, 6, .6), w = white(), d = new Uint8ClampedArray(n * n * 4), h = n >> 8; for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { let q = v * (1 + b[(y >> h) * 256 + (x >> h)] * .06 + w[(y & 255) * 256 + (x * 5 + (y >> 8) * 77 & 255)] * .05); if (flags) { const e = Math.min(x & 127, 127 - (x & 127), y & 127, 127 - (y & 127)); q *= (e < 1 ? .55 : e < 2 ? .85 : e < 6 ? 1.03 : 1) * (.93 + .12 * hash(x >> 7, (y >> 7) + 40)); } d[i] = q; d[i + 1] = q * .997; d[i + 2] = q * .985; d[i + 3] = 255; } return upload(d, n, n, { name }); };
-  // mown lawn seen from standing height: short blades as fine streaks, soft clumps, a little clover and dry thatch
+  // mown lawn seen from standing height: short blades that cross each other, light ones over dark ones, soft clumps, a little dry thatch
   const grassTex = () => {
     const n = 512, w = white(), big = field(256, 4, 5, .55), clump = field(256, 32, 3, .6), d = new Uint8ClampedArray(n * n * 4);
+    const at = (a, b) => w[((b & 255) << 8) + (((a & 511) + ((b & 511) >> 8) * 97) & 255)], smear = (x, y, i, j) => at(x, y) + at(x + i, y + j) + at(x + 2 * i, y + 2 * j) + at(x + 3 * i, y + 3 * j); // white noise drawn out along a direction
     for (let y = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, p += 4) {
-      const dir = clump[(y >> 1) * 256 + (x >> 1)], sl = (dir * 3 | 0), at = (a, b) => w[((b & 255) << 8) + ((a + ((b & 511) >> 8) * 97) & 255)]; // smear white noise along a direction that wanders
-      const s = (at(x, y) + at((x + sl) & 511, (y + 1) & 511) + at((x + 2 * sl) & 511, (y + 2) & 511) + at((x + 3 * sl) & 511, (y + 3) & 511)) * .5, b = big[(y >> 1) * 256 + (x >> 1)], c = clump[((y >> 1) + 90 & 255) * 256 + ((x >> 1) + 40 & 255)], dry = Math.max(0, c - .45) * 60;
-      const v = 188 + s * 38 + b * 13 + dir * 9; d[p] = v * .94 + dry; d[p + 1] = v + dry * .5; d[p + 2] = v * .82; d[p + 3] = 255;
+      const dir = clump[(y >> 1) * 256 + (x >> 1)], turn = (dir * 3 | 0), s = Math.max(smear(x, y, turn, 1), smear(x + 71, y + 38, -1 - turn, 2), smear(x + 190, y + 123, 2, -turn)) * .5 - .45;
+      const b = big[(y >> 1) * 256 + (x >> 1)], c = clump[((y >> 1) + 90 & 255) * 256 + ((x >> 1) + 40 & 255)], dry = Math.max(0, c - .45) * 40, v = 186 + s * 52 + b * 11 + dir * 7;
+      d[p] = v * .94 + dry; d[p + 1] = v + dry * .5; d[p + 2] = v * .82; d[p + 3] = 255;
     }
     return upload(d, n, n, { name: 'grass' });
   };

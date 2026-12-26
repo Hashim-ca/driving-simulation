@@ -55,8 +55,15 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 ## The road under each wheel (src/road.js)
 Asphalt: noise with waves from 8 m to half a metre, each half as long one lower by the root of two, as the road standard ISO 8608 describes roads; its strength lies about where a worn city street does (E). On top the patches, covers, seams, concrete slabs, setts and rails that ground.js draws, at the same spots, with heights that are assumed: patches 2 to 13 mm sunk or up to 8 mm proud, covers up to 20 mm sunk, plates 16 mm proud, rail grooves 9 mm. Steel has a fifth less grip.
 
-## The camera
-It hangs on three springs: distance (follows the push, so the car first runs away from it), height (a kerb lifts the car, not the picture) and a small nod (what the front wheels run over: about one pixel at 30 mph, five at a sharp edge). It looks a little further into a bend and sits 13 cm lower at speed. All of it is off for people who asked their phone for less movement.
+## The camera and the driver's eyes (25 December 2026)
+`src/lurch.js`, held by `node tests/feel.js`. The rule: the car moves, the street stands still.
+- **Behind the car** it is a second car that follows with a steadied head. It falls back when the player pulls away and closes up when he brakes, a moment late and without swinging past. Hills it climbs with the car; it goes by the street under the four wheels, not by the body on its springs. On the map's hills its height over the street changes by 4 to 5 cm. It leans by a third of what it did, and the lens widens by 5 degrees at 30 mph instead of 8.
+- **From the seat** the head goes forward 4 cm for each g of braking, and the eyes hold on to the street: two thirds of every dive, lean and shiver of the car are taken out of the picture. The cabin moves round the street, not the street round the cabin.
+- `car.heave` and `car.tremor` are worked out in the car's own steps, so that a phone at 30 pictures a second sees the same road as one at 60.
+- With "reduce motion" the eyes take out nine tenths, and the camera behind neither falls back nor leans.
+
+## The last yard of a stop, and standing
+A light stop used to end with a jerk of .25 g, twice as hard as the braking just before it: the hold for standing came in at once. It now comes in over a quarter of a second at a crawl and holds on hills of 16 percent. A light foot presses the brake in over a tenth of a second, a full one is as quick as before (60 to 0 unchanged). While the engine idles the body shivers by a sixtieth of a degree in step with the crank.
 
 ## Not physical on purpose
 - In a slide that was asked for, the thumb sets the angle; the front wheels steer against it by themselves, at most 5.5 rad/s. The Drift button also gives a tenth more grip and, above 20 mph, starts with a dab of the brake, so that the slide fits into a crossing.
