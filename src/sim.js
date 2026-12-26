@@ -604,15 +604,23 @@ const Sim = {};
     if (!c.bad && !c.pass && !c.brk && !(c.see > 0) && !c.lv && !c.ps && !c.lw && c.off === 0 && c.want === 0 && c.yo === 0 && abs(c.sr) + abs(c.sp) < 4e-4 && abs(c.srv) + abs(c.spv) < 3e-3) { c.sr = c.sp = c.srv = c.spv = 0; c.live = 0; }
   }
   // crash calls this for every new contact. dv: change of speed of the struck one; the normal points from it to the player's car; x, z: where (left out: guessed)
-  Sim.struck = (s, dv, nx, nz, x, z) => { // what it does to the body: damage.js, called by car.js, or by glide() for one car against another
+  // told: the push itself comes by shoved, step by step
+  Sim.struck = (s, dv, nx, nz, x, z, told) => { // what it does to the body: damage.js, called by car.js, or by glide() for one car against another
     if (!s || s.type === 'lrv' || !(dv > .04) || !(nx * nx + nz * nz > .1)) return; dv = min(dv, 14); const a = -sin(s.yaw), b = -cos(s.yaw), px = -nx * dv, pz = -nz * dv, al = px * a + pz * b, la = pz * a - px * b, len = s.len || TYPES[s.type] || 4.6, hw = halfW(s.type); // la: to its right
-    if (x === undefined) { const dx = you.x - s.x, dz = you.z - s.z, u = clamp(dx * a + dz * b, -len / 2, len / 2), w = clamp(dz * a - dx * b, -hw, hw); x = s.x + a * u - b * w; z = s.z + b * u + a * w; } if (HURT && s.dmg) Broken.watch(s); const tw = clamp(((z - s.z) * px - (x - s.x) * pz) / K2(len), -3.6, 3.6);
-    if (!s.bike) { s.vx = (s.vx || 0) + px; s.vz = (s.vz || 0) + pz; } /* it gives way at once: the player's car keeps its share of the speed */ if (s.link === undefined) { knockParked(s, dv, al, la, tw); return; } if (!s.link || s.bike) return; s.live = 1;
-    const soft = LONG[s.type] ? .5 : 1; s.srv += la * .34 * soft / (1 + abs(la) * .22); s.spv += al * .14 * soft / (1 + abs(al) * .2); { const C = cos(s.yo), S = sin(s.yo); s.lv += la * C; s.ps -= la * S; s.lw += tw; if (s.v > .5) { const v = s.v + al; s.v = max(0, v); if (v < 0) s.ps += v; } else { s.ps += al * C; s.lv += al * S; } } s.a = min(s.a, 0); if (dv < .15 && !s.bad) return;
+    if (x === undefined) { const dx = you.x - s.x, dz = you.z - s.z, u = clamp(dx * a + dz * b, -len / 2, len / 2), w = clamp(dz * a - dx * b, -hw, hw); x = s.x + a * u - b * w; z = s.z + b * u + a * w; } if (HURT && s.dmg) Broken.watch(s); const tw = told ? 0 : clamp(((z - s.z) * px - (x - s.x) * pz) / K2(len), -3.6, 3.6);
+    if (!s.bike && !told) { s.vx = (s.vx || 0) + px; s.vz = (s.vz || 0) + pz; } /* it gives way at once: the player's car keeps its share of the speed */ if (s.link === undefined) { knockParked(s, dv, al, la, tw, told); return; } if (!s.link || s.bike) return; s.live = 1;
+    const soft = LONG[s.type] ? .5 : 1; s.srv += la * .34 * soft / (1 + abs(la) * .22); s.spv += al * .14 * soft / (1 + abs(al) * .2); if (!told) push_(s, al, la, tw); s.a = min(s.a, 0); if (dv < .15 && !s.bad) return;
     const au = AUTO[s.type], fresh = !s.bad, u = toss(); s.hurt = max(s.hurt, dv); s.pass = null; s.want = s.off; s.rev = 0; s.bad = 1; const H = s.hurt; if (!fresh && s.badT < 1) return; if (fresh) s.badT = 0;
     // a tap: a moment, on. A knock: hazard lights, the driver collects himself. A hard one: stands with the lights blinking until the player has gone. A driverless car stops at once and stands for long
     s.haz = au ? .25 : H < .5 ? 99 : .8 + u * 1.1; let stay = au ? 34 + u * 20 : H < .5 ? 2.2 + u * 2.4 : H < 1.6 ? 7 + u * 7 : 26 + u * 22; if (s.link.L === undefined) stay = min(stay, au ? 16 : 5 + u * 4); s.stay = s.badT + stay; // nobody blocks a crossing longer than he must
     if (!fresh) return; const t = toss(); if (au) { if (t < .35) say(s, 'chirp', .5); } else if (H < .5) { if (t < .3) say(s, 'tap', .7 + u * .8); } else if (t < .55) say(s, H > 1.6 || u < .5 ? 'long' : 'two', .7 + u * 1.3);
+  };
+  // al ahead, la to its right, tw turning left: what that does to one in traffic
+  function push_(s, al, la, tw) { const C = cos(s.yo), S = sin(s.yo); s.lv += la * C; s.ps -= la * S; s.lw = clamp(s.lw + tw, -3.6, 3.6); if (s.v > .5) { const v = s.v + al; s.v = max(0, v); if (v < 0) s.ps += v; } else { s.ps += al * C; s.lv += al * S; } }
+  // one step of a push by the player's car (car.js: shoved), px pz m/s, tw rad/s
+  Sim.shoved = (s, px, pz, tw) => {
+    if (!s || s.type === 'lrv' || s.bike) return; const a = -sin(s.yaw), b = -cos(s.yaw); s.vx = (s.vx || 0) + px; s.vz = (s.vz || 0) + pz;
+    if (s.link === undefined) { let q = null; for (const o of ROCK) if (o.s === s) q = o; if (!q) return; q.t = 0; q.vx += px; q.vz += pz; q.w = clamp(q.w + tw, -3.6, 3.6); } else if (s.link) { s.live = 1; push_(s, px * a + pz * b, pz * a - px * b, tw); }
   };
   // ---------- the player's horn. P.horn: 1 while it sounds. Each press, and every second and a half of a long one, is one call to those in front; whoever hears it needs a moment, looks, and does what can be done
   const BEEP = Sim.beep = { n: 0, on: 0, t: 0, far: 0, much: 0 }, CALL = 7;
@@ -683,8 +691,8 @@ const Sim = {};
 
   // What is parked rocks and settles, moves a hand's breadth or two at most, and now and then an alarm goes off: one at a time, never twice in a row
   const ROCK = Sim.rocks = Array.from({ length: 10 }, () => 0).map(() => ({ s: null, r: 0, rv: 0, p: 0, pv: 0, br: 0, bp: 0, vx: 0, vz: 0, w: 0, t: 0 })), ALARM = { s: null, t: 0, rest: 0, last: true };
-  function knockParked(s, dv, al, la, tw) {
-    let q = null; for (const o of ROCK) if (o.s === s) q = o; if (!q) { for (const o of ROCK) if (!o.s && !q) q = o; if (!q) { q = ROCK[0]; for (const o of ROCK) if (o.t > q.t) q = o; still(q); } q.s = s; q.x = s.x; q.z = s.z; q.y = s.y; q.p0 = s.pitch || 0; q.r0 = s.roll || 0; q.yaw = s.yaw; q.r = q.rv = q.p = q.pv = q.vx = q.vz = q.w = 0; q.br = s.roll || 0; q.bp = s.pitch || 0; } q.t = 0; const two = halfW(s.type) < .5, a = -sin(s.yaw), b = -cos(s.yaw), m = two ? .3 : 1; q.rv += la * (two ? .1 : .34) / (1 + abs(la) * .22); q.pv += al * .14 / (1 + abs(al) * .2); q.vx += (a * al - b * la) * m; q.vz += (b * al + a * la) * m; q.w += tw * m;
+  function knockParked(s, dv, al, la, tw, told) {
+    let q = null; for (const o of ROCK) if (o.s === s) q = o; if (!q) { for (const o of ROCK) if (!o.s && !q) q = o; if (!q) { q = ROCK[0]; for (const o of ROCK) if (o.t > q.t) q = o; still(q); } q.s = s; q.x = s.x; q.z = s.z; q.y = s.y; q.p0 = s.pitch || 0; q.r0 = s.roll || 0; q.yaw = s.yaw; q.r = q.rv = q.p = q.pv = q.vx = q.vz = q.w = 0; q.br = s.roll || 0; q.bp = s.pitch || 0; } q.t = 0; const two = halfW(s.type) < .5, a = -sin(s.yaw), b = -cos(s.yaw), m = two ? .3 : 1; q.rv += la * (two ? .1 : .34) / (1 + abs(la) * .22); q.pv += al * .14 / (1 + abs(al) * .2); if (!told) { q.vx += (a * al - b * la) * m; q.vz += (b * al + a * la) * m; q.w += tw * m; }
     if (dv < .6 || two || TYPES[s.type] > 6 || ALARM.s === s) return; const last = ALARM.last; ALARM.last = false; if (!last && !ALARM.s && ALARM.rest <= 0 && toss() < .3) { ALARM.s = s; ALARM.t = 8 + toss() * 10; ALARM.last = true; s.alarm = 1; s.since = Sim.t + .35; s.sig = 3; if (Sim.onAlarm) Sim.onAlarm(s, 1); }
   }
   // GONE: parked cars that no longer stand where they were parked. Traffic goes round them; when nobody looks they are put back
