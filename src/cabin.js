@@ -232,7 +232,7 @@ const Cabin = {}; window.Cabin = Cabin;
         float to = max(dot(v, cb_sun), 0.0), glare = vOut * (0.04 * to * to * to + 0.5 * pow(to, 24.0)) - 0.005;
         if (glare > 0.0) {
           vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
-          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0)).a, swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
+          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0), 2.5).a, /* blurred: single grains twinkled in the sky like snow */ swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
           c += cb_sunC * glare * swept * (0.45 + film * film * 1.1) * 0.017;
         }
       }
