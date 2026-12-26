@@ -135,6 +135,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
 
   // ---------- one wall seen from outside: u runs left to right in metres, y is height, o is distance out from the wall line
   const lift = o => o > .001 && o < .3 ? .016 + o * .947 : o;
+  const lip = o => o > .001 ? o + (o < .3 ? .02 : 0) : o > -.018 ? .003 : o + .019;
   // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 13 mm away it goes 18 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
   let flats = new Map(), many = 0;
   // the earliest surface of one plane that this one covers: r holds five numbers each, bins which of them lie in every two metres along the wall
@@ -203,14 +204,16 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     // The dark in a joint: where one surface meets another, less of the sky gets in. The baked light knows nothing finer than 2 m, so the corner that lies deeper gets it here, in the colour
     // of its two points: k0 at the wall, nothing k1 metres out. Not on what shines by itself (rooms behind shop glass) and not on glass
     joint(mat, k, inner, d) { if (/^text/.test(mat) || mat === 'shop' || d < .015) return; const B = this.b(mat), a = B.c.a, n = B.p.length / 3 - 4; for (const i of inner) for (let q = (n + i) * 4, e = q + 3; q < e; q++) a[q] *= k; }
-    up(mat, u0, u1, y, o0, o1, c, uv) { if (/^f_.*_blank$/.test(mat)) uv = [u0 / 20, .01, u1 / 20, .01 + (o1 - o0) / 14.4]; this.b(mat).quad(this.at(u0, y, o1), this.at(u1, y, o1), this.at(u1, y, o0), this.at(u0, y, o0), c, uv, c, [0, 1, 0]); this.joint(mat, o1 - o0 > .5 ? .82 : .78, [2, 3], o1 - o0); }
-    down(mat, u0, u1, y, o0, o1, c, uv) { if (/^f_.*_blank$/.test(mat)) uv = [u0 / 20, .01, u1 / 20, .01 + (o1 - o0) / 14.4]; this.b(mat).quad(this.at(u0, y, o0), this.at(u1, y, o0), this.at(u1, y, o1), this.at(u0, y, o1), c, uv, c, [0, -1, 0]); this.joint(mat, o1 - o0 > .5 ? .8 : .7, [0, 1], o1 - o0); }
-    side(mat, u, y0, y1, o0, o1, dir, c, uv) { if (/^f_.*_blank$/.test(mat)) { const a = uv ? uv[0] : .013; uv = [a, uv ? uv[1] : y0 / 14.4, a + (o1 - o0) / 20, uv ? uv[3] : y1 / 14.4]; } /* bricks and boards keep their size round the corner: the picture of a blank wall is 20 by 14.4 m */ const a = dir > 0 ? o1 : o0, b = dir > 0 ? o0 : o1; if (o1 > o0 && y1 > y0) u += dir * settle(0, this.tx * dir, this.tz * dir, (this.x * this.tx + this.z * this.tz + u) * dir, dir > 0 ? -(this.x * this.nx + this.z * this.nz + o1) : this.x * this.nx + this.z * this.nz + o0, o1 - o0, y0, y1); this.b(mat).quad(this.at(u, y0, a), this.at(u, y0, b), this.at(u, y1, b), this.at(u, y1, a), c, uv, c, [this.tx * dir, 0, this.tz * dir]); this.joint(mat, o1 - o0 > .5 ? .78 : .62, dir > 0 ? [1, 2] : [0, 3], o1 - o0); }
+    // Reveals (from the wall into an opening) run on 4 cm behind the pane and 2 cm before the wall: settle() may move either, and the sky would show in the crack
+    up(mat, u0, u1, y, o0, o1, c, uv) { if (o0 < -.03 && o1 > -.12 && mat !== 'iron') { o0 -= .04; o1 = lip(o1); } if (/^f_.*_blank$/.test(mat)) uv = [u0 / 20, .01, u1 / 20, .01 + (o1 - o0) / 14.4]; this.b(mat).quad(this.at(u0, y, o1), this.at(u1, y, o1), this.at(u1, y, o0), this.at(u0, y, o0), c, uv, c, [0, 1, 0]); this.joint(mat, o1 - o0 > .5 ? .82 : .78, [2, 3], o1 - o0); }
+    down(mat, u0, u1, y, o0, o1, c, uv) { if (o0 < -.03 && o1 > -.12 && mat !== 'iron') { o0 -= .04; o1 = lip(o1); } if (/^f_.*_blank$/.test(mat)) uv = [u0 / 20, .01, u1 / 20, .01 + (o1 - o0) / 14.4]; this.b(mat).quad(this.at(u0, y, o0), this.at(u1, y, o0), this.at(u1, y, o1), this.at(u0, y, o1), c, uv, c, [0, -1, 0]); this.joint(mat, o1 - o0 > .5 ? .8 : .7, [0, 1], o1 - o0); }
+    side(mat, u, y0, y1, o0, o1, dir, c, uv) { if (o0 < -.03 && o1 > -.12 && mat !== 'iron') { o0 -= .04; o1 = lip(o1); } if (/^f_.*_blank$/.test(mat)) { const a = uv ? uv[0] : .013; uv = [a, uv ? uv[1] : y0 / 14.4, a + (o1 - o0) / 20, uv ? uv[3] : y1 / 14.4]; } /* bricks and boards keep their size round the corner: the picture of a blank wall is 20 by 14.4 m */ const a = dir > 0 ? o1 : o0, b = dir > 0 ? o0 : o1; if (o1 > o0 && y1 > y0) u += dir * settle(0, this.tx * dir, this.tz * dir, (this.x * this.tx + this.z * this.tz + u) * dir, dir > 0 ? -(this.x * this.nx + this.z * this.nz + o1) : this.x * this.nx + this.z * this.nz + o0, o1 - o0, y0, y1); this.b(mat).quad(this.at(u, y0, a), this.at(u, y0, b), this.at(u, y1, b), this.at(u, y1, a), c, uv, c, [this.tx * dir, 0, this.tz * dir]); this.joint(mat, o1 - o0 > .5 ? .78 : .62, dir > 0 ? [1, 2] : [0, 3], o1 - o0); return u; }
     // block standing off the wall. skip: letters of faces not needed (t top, b bottom, l left, r right, f front). What juts out over the pavement gets its underside all the same:
     // left out, one looked up into it, and through the house
     block(mat, u0, u1, y0, y1, o0, o1, c, skip = '') {
+      // where a cheek had to give way to another surface (settle), the rest of the block goes with it, or a slit stands open along the edge
+      if (!skip.includes('l')) u0 = this.side(mat, u0, y0, y1, o0, o1, -1, shade(c, .9)); if (!skip.includes('r')) u1 = this.side(mat, u1, y0, y1, o0, o1, 1, shade(c, .9));
       if (!skip.includes('f')) this.rect(mat, u0, u1, y0, y1, o1, c); if (!skip.includes('t')) this.up(mat, u0, u1, y1, o0, o1, shade(c, 1.06)); if (!skip.includes('b') || o1 > .2 && o1 - o0 > .15 && y0 - this.ground((u0 + u1) / 2) > 2) this.down(mat, u0, u1, y0, o0, o1, shade(c, .62));
-      if (!skip.includes('l')) this.side(mat, u0, y0, y1, o0, o1, -1, shade(c, .9)); if (!skip.includes('r')) this.side(mat, u1, y0, y1, o0, o1, 1, shade(c, .9));
     }
     // moulding: prof is a list of [o, y] from the bottom outside, over the top, to the inside; e0 and e1 are mitre factors at u = 0 and u = L, null = square end with a cap
     mould(prof, y, c, e0, e1, mat = 'plain') {
@@ -234,8 +237,14 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       }
     }
     for (const L of ends.values()) for (const A of L) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const B of ends.get(key(A.x + i, A.z + j)) || []) {
-      if (A.s < 0 || B.s > 0 || A.q === B.q || A.F.nx * B.F.nx + A.F.nz * B.F.nz < .8) continue; // each pair once: one wall ends here, the other begins
-      const dx = B.x - A.x, dz = B.z - A.z, off = Math.abs(dx * A.F.nx + dz * A.F.nz), out = dx * A.F.tx + dz * A.F.tz, back = dx * B.F.tx + dz * B.F.tz; if (out < .04 || back < .04 || off > .8 || out > 1) continue;
+      if (A.s < 0 || B.s > 0 || A.q === B.q) continue; // each pair once: one wall ends here, the other begins
+      const dx = B.x - A.x, dz = B.z - A.z, off = Math.abs(dx * A.F.nx + dz * A.F.nz), out = dx * A.F.tx + dz * A.F.tz, back = dx * B.F.tx + dz * B.F.tz, dist = Math.hypot(dx, dz), face = A.F.nx * B.F.nx + A.F.nz * B.F.nz;
+      // no gap along the street, but one front stands a little behind the other, or they meet at a corner that does not quite close: a strip from end to end
+      if (dist > .04 && dist < .8 && (face >= .8 ? Math.abs(out) < .04 : face > -.3)) {
+        const top = Math.min(A.q.b[3], B.q.b[3]) / 100 - .1, g = City.h(A.x, A.z), k = .05 * (face < .8 ? 0 : dx * A.F.nx + dz * A.F.nz < 0 ? -1 : 1), mx = k * A.F.tx, mz = k * A.F.tz, ex = dx / dist, ez = dz / dist; if (top - g < 2) continue;
+        const G = new Face(B.x + mx + ex * .08, B.z + mz + ez * .08, A.x + mx - ex * .02, A.z + mz - ez * .02); G.rect('two', 0, G.L, g - .4, top, 0, [104, 102, 97]); continue;
+      }
+      if (face < .8) continue; if (out < .04 || back < .04 || off > .8 || out > 1) continue;
       const nx = (A.F.nx + B.F.nx) * DEEP / 2, nz = (A.F.nz + B.F.nz) * DEEP / 2, G = new Face(B.x - nx, B.z - nz, A.x - nx, A.z - nz), g = City.h(A.x, A.z), top = Math.min(A.q.b[3], B.q.b[3]) / 100 - .1; if (G.nx * nx + G.nz * nz < 0 || top - g < 2) continue;
       G.rect('two', -.06, G.L + .06, g - .4, top, 0, [104, 102, 97]);
     }
@@ -258,7 +267,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     for (let i = 0; i <= n; i++) {
       let a = i ? op(i - 1)[1] : u0, b = i < n ? op(i)[0] : u1; if (tight) { if (i && i < n) continue; if (!i) b = a + .4; else a = b - .4; }
       F.rect(mat, a, b, y0, YR, base, front, uv(a, b, y0, YR)); if (i) F.side(mat, a, y0, YR, base - D, base, -1, jamb, uv(a, a + .1, y0, YR)); if (i < n) F.side(mat, b, y0, YR, base - D, base, 1, jamb, uv(b - .1, b, y0, YR));
-      if (!i && o.end0) F.side(mat, a, y0, YR, base - D, base, -1, jamb); if (i === n && o.end1) F.side(mat, b, y0, YR, base - D, base, 1, jamb);
+      if (!i && o.end0) F.side(mat, a, y0, YR, base - D, base, -1, jamb, uv(a, a + .1, y0, YR)); if (i === n && o.end1) F.side(mat, b, y0, YR, base - D, base, 1, jamb, uv(b - .1, b, y0, YR)); // the ends of the wall: a strip of it, not all its windows squeezed into 20 cm
     }
     // bands between the storeys, set a little behind the piers
     const same = O.length === 1 || O.every(q => q[2] === O[0][2] && q[3] === O[0][3]), so = base - (o.set || .03);
@@ -601,7 +610,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       if (s.delancey && ctx.form) { plainWall(F, 'flat', 0, L, e.y0, T, 0, [191, 120, 92]); continue; }
       if (s.delancey) { const g = k === 2 ? Math.max(F.ground(0), F.ground(L)) : e.set !== undefined ? e.set : e.g0 + .1, single1 = T - g < 6.5, corner = F.mx > 676 && F.mz < -20 && F.nx * .7 + Math.abs(F.nz) * .3 > -.3; if (corner && T - g > 9) delanceyCorner(F, e.y0, g, T, zones); else if (single1) { plainWall(F, 'flat', 0, L, e.y0, T, 0, [196, 120, 92]); if (L > 4) for (let u = 1.6; u < L - 1; u += 3) F.rect('f_flat_punched', u - .8, u + .8, g + .7, g + 2.9, .02, WHITE, [.02, .8, .23, .95]); } else { const R = Math.max(1, Math.round((T - g - 4.05) / 3)); delanceyWall(F, e.y0, g, T, R, (T - g - 4.05) / R, zones, k === 1); } continue; }
       // wall rising behind a setback or a lower wing of the same building
-      if (e.set !== undefined) { const y = e.set, R = Math.max(1, Math.round((T - y) / fh0)), h2 = (T - y) / R, pr2 = prime(F); if (T - y < 2.2 || S.win === 'blank' || ctx.form) plainWall(F, S.pat, 0, L, y - .3, Math.max(T, TW - .1), 0, vary); else { const lay = relief(F, S.key, 0, L, y, R, h2, vary, { deep: S.deep, i0: S.i0, j0: S.j0, full: pr2 ? 2 : 0, end0: 1, end1: 1, fins: S.fins, finCol: S.finCol, n: e.site && e.site.n }); dress(F, lay, e.site ? { ...S, balc: e.site.balc !== '', bays: e.site.bay } : S, y, R, h2, Math.min(R, 18), r, !pr2); plainWall(F, S.pat, 0, L, T, TW - .1, 0, vary); } continue; }
+      if (e.set !== undefined) { const y = e.set, R = Math.max(1, Math.round((T - y) / fh0)), h2 = (T - y) / R, pr2 = prime(F); if (T - y < 2.2 || S.win === 'blank' || ctx.form) plainWall(F, S.pat, 0, L, y - .3, Math.max(T, TW - .1), 0, vary); else { plainWall(F, S.pat, 0, L, y - .6, y + .02, 0, vary); /* down to the lower roof */ const lay = relief(F, S.key, 0, L, y, R, h2, vary, { deep: S.deep, i0: S.i0, j0: S.j0, full: pr2 ? 2 : 0, end0: 1, end1: 1, fins: S.fins, finCol: S.finCol, n: e.site && e.site.n }); dress(F, lay, e.site ? { ...S, balc: e.site.balc !== '', bays: e.site.bay } : S, y, R, h2, Math.min(R, 18), r, !pr2); plainWall(F, S.pat, 0, L, T, TW - .1, 0, vary); } continue; }
       // open side: yards, lanes, courtyards
       if (k === 1) {
         const R = Math.max(1, Math.round((T - e.g0) / fh0)), h2 = (T - e.g0) / R; if (S.win === 'blank' || S.few || (r() < .3 && !S.late && !e.site) || (e.site && e.site.win === 'blank')) plainWall(F, S.pat, 0, L, e.y0, TW - .1, 0, vary, .9);
