@@ -94,7 +94,7 @@ void main() { gl_FragColor = vec4(lit(pow(vC.rgb, vec3(2.2)), normalize(vN), vP,
   const RUN_VS = `attribute vec3 vertex_position; attribute vec3 vertex_normal; attribute vec4 vertex_color; attribute vec2 vertex_texCoord0; varying vec3 vP; varying vec3 vN; varying vec4 vC;
 uniform float uRoad[${RUN.n}]; uniform float uT;${DEPTH}
 void main() {
-  float long = ${((RUN.n - 1) * RUN.step).toFixed(1)}, s = mod(vertex_texCoord0.x + vertex_texCoord0.y * uT, long), k = min(1.0, min(s, long - s) / 40.0), at = (s + vertex_position.x) / ${RUN.step.toFixed(1)}; int i = int(clamp(floor(at), 0.0, ${(RUN.n - 2).toFixed(1)}));
+  float whole = ${((RUN.n - 1) * RUN.step).toFixed(1)}, s = mod(vertex_texCoord0.x + vertex_texCoord0.y * uT, whole), k = min(1.0, min(s, whole - s) / 40.0), at = (s + vertex_position.x) / ${RUN.step.toFixed(1)}; int i = int(clamp(floor(at), 0.0, ${(RUN.n - 2).toFixed(1)}));
   float y = mix(uRoad[i], uRoad[i + 1], at - float(i)) + (vertex_texCoord0.y > 0.0 ? -8.6 : 0.0); vec2 a = vec2(.9964, -.0848), q = vec2(1006.5, -346.5) + a * (s + vertex_position.x + ${RUN.from.toFixed(1)}) + vec2(-a.y, a.x) * vertex_position.z;
   vP = vec3(q.x, y + vertex_position.y * k, q.y); vN = vec3(a.x * vertex_normal.x - a.y * vertex_normal.z, vertex_normal.y, a.y * vertex_normal.x + a.x * vertex_normal.z); vC = vertex_color; gl_Position = farClip(vP);
 }`;
