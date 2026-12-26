@@ -15,7 +15,8 @@
 const Look = {}; window.Look = Look;
 {
   const RANGE = 8, EYE = 1.0, NEAR = 2.5; // brightest value the cube can hold (stored as a square root); its height above the road; the nearest distance it can tell
-  const AHEAD = [4, 7, 10, 13, 17]; /* the eye is about 4 m behind the car's middle */ let app, dev, cubes, set, S = null, now = 0, mean = 0, turning = false;
+  const SEEN = [[4, 0, .10], [8, 0, .12], [13, -4, .09], [13, 4, .09], [19, 0, .12], [24, -8, .08], [24, 8, .08], [31, 0, .12], [38, -11, .10], [38, 11, .10]]; // metres ahead and to the side, and how much each counts
+  let app, dev, cubes, set, S = null, now = 0, mean = 0, turning = false;
 
   // ---------- vehicle materials. vObj: the place on the car, in the car's own frame, ground at 0
   const VARY = 'varying vec3 vObj;', OBJ = '\n  vObj = vertex_position.xyz + vec3(0.0, LKY, 0.0);\n';
@@ -569,12 +570,18 @@ const Look = {}; window.Look = Look;
   // ---------- exposure
   Look.step = (dt, eye, f, cut) => {
     span = dt;
-    // light on the street from the car to 15 m ahead of it, sun and sky together: 1 in the open sun
-    let L = 0;
-    for (const a of AHEAD) { const x = eye.x + f.x * a, z = eye.z + f.z * a; L += (Sky.sunny(x, z) * .70 + Light.open(x, z) * .30) / AHEAD.length; }
-    const D = Sky.sunDir, flat = (Math.hypot(f.x, f.z) || 1) * Math.hypot(D[0], D[2]), into = Math.max(0, (f.x * D[0] + f.z * D[2]) / flat) ** 6; // 1: straight towards the low sun
-    // in stops: up to 1.6 open in the shade; the glare before the lens closes it by up to four tenths of a stop
-    const q = Math.log2(Math.min(3.1, Math.max(1, 1 / Math.sqrt(Math.max(.05, L))))) - .4 * into * Sky.sunny(eye.x, eye.z);
+    // What fills the picture: the ground from 4 to 40 m ahead, straight on and to both sides. How much of it lies in the sun, and how open the rest is to the sky
+    const D = Sky.sunDir, l = Math.hypot(f.x, f.z) || 1, X = f.x / l, Z = f.z / l;
+    let lit = 0, open = 0;
+    for (const [ahead, side, weight] of SEEN) {
+      const x = eye.x + X * ahead - Z * side, z = eye.z + Z * ahead + X * side;
+      lit += Sky.sunny(x, z) * weight;
+      open += Math.min(1, Light.open(x, z)) * weight;
+    }
+    // In stops. As long as a third of the ground is in the sun nothing opens: the shade is as dark as it is. Only where hardly any sun is left it gets lighter, by up to 1.75 stops, the more the
+    // narrower the street. The glare of the low sun before the lens closes the eye by up to four tenths
+    const dim = 1 - Math.min(1, Math.max(0, (lit - .06) / .27)), dark = Math.min(1.75, Math.max(0, -.62 * Math.log2(.30 * Math.max(.1, open) + .02)));
+    const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, q = dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z);
     if (cut) now = mean = q;
     mean += (q - mean) * (1 - Math.exp(-dt / 2)); // the light of the last two seconds
     // As a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
@@ -582,8 +589,8 @@ const Look = {}; window.Look = Look;
     if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false;
     now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
     // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
-    const open = now > 0 ? now * .2 : now;
-    app.scene.exposure = Math.pow(2, open);
-    Light.lift(Look.lift = Math.pow(2, now - open));
+    const whole = now > 0 ? now * .2 : now;
+    app.scene.exposure = Math.pow(2, whole);
+    Light.lift(Look.lift = Math.pow(2, now - whole));
   };
 }
