@@ -217,6 +217,12 @@ const Sim = {};
 
   // Trees and posts as they stand in the town, not as the map has them: does one stand inside this car?
   const staked = s => { if (!City.nearPosts) return false; const c = cos(s.yaw), n = sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type); let in_ = false; City.nearPosts(s.x, s.z, ([x, z, r]) => { const dx = x - s.x, dz = z - s.z; if (abs(n * dx + c * dz) < l + r && abs(c * dx - n * dz) < w + r) in_ = true; }); return in_; }; Sim.staked = staked;
+  // Nobody parks across the mouth of an alley: beside the car the road goes on for seven metres where there should be a kerb, and next to that the kerb goes on
+  const across = s => {
+    let b = 9, h = 0, X = 0, Z = 0; for (const L of Sim.lanes) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; L.at(a, ta); X = ta[0]; Z = ta[1]; h = ta[2]; } } if (b === 9 || abs(cos(h - s.yaw)) < .8) return false;
+    const fx = -sin(s.yaw), fz = -cos(s.yaw), k = (X - s.x) * -fz + (Z - s.z) * fx > 0 ? -1 : 1, rx = -fz * k, rz = fx * k, l = TYPES[s.type] / 2, w = halfW(s.type), kerb = (a, c0, c1) => { for (let c = c0; c < c1; c += .2) if (kerbed(s.x + fx * a + rx * c, s.z + fz * a + rz * c)) return true; return false; };
+    let open = 0; for (let i = -6; i < 7; i++) if (!kerb(i * l / 6, 0, w + 7)) open++; if (open < 3) return false; for (let a = l + .5; a < l + 9; a += .5) if (kerb(a, w - .3, w + 1.6) || kerb(-a, w - .3, w + 1.6)) return true; return false;
+  }; Sim.across = across;
 
   // Paid places the list of parked cars leaves out (whole streets had none): a car at two in three of them, where it touches no lane, crossing, door or hydrant
   const EXTRA = 110;
@@ -300,7 +306,7 @@ const Sim = {};
       for (const m of j.mv) { m.clr = j.mv.map(n => { if (m === n) return -1; const w = m.bike && n.bike ? 1.15 : m.bike || n.bike ? 1.66 : 1.05 + (m.rail || n.rail ? 1.65 : 1.55); let c = -1; const sib = m.from === n.from; for (let i = 0; i < m.pts.length; i++) { let hit = false; for (let u = 0; u < n.pts.length;) { const q = hypot(n.pts[u][0] - m.pts[i][0], n.pts[u][1] - m.pts[i][1]) - w; if (q < 0) { hit = true; break; } u += max(1, floor(q / .75)); } if (hit) c = i * .75 + .75; else if (sib && !m.meet && c >= 0) break; } if (m.to === n.to) c = 1e3; return c; }); }
     }
     for (const j of J) for (const m of j.mv) if (m.turn === 'R') m.nor = d.signs.some(q => d.sgn[q[0]] === 'nor_red' && hypot(C(q[1]) - j.x, C(q[2]) - j.z) < 27 && abs(wrap(q[3] - m.from.L.at(m.from.b, ta)[2])) < .7); // NO TURN ON RED
-    yield* metered(d); yield; Sim.standing = Sim.standing.filter(s => { if (!staked(s)) return true; if (s.box) s.box.l = s.box.w = -9; return false; }); block.clear();
+    yield* metered(d); yield; Sim.standing = Sim.standing.filter(s => { if (s.fix ? !staked(s) : !staked(s) && !across(s)) return true; if (s.box) s.box.l = s.box.w = -9; return false; }); block.clear();
     yield; for (const L of roads) L.right = !roads.some(o => o !== L && o.st === L.st && o.sg === L.sg && (o.at(o.len / 2, ta), L.at(L.near(ta[0], ta[1])[1], tmp), (ta[0] - tmp[0]) * cos(tmp[2]) - (ta[1] - tmp[1]) * sin(tmp[2]) > 1));
     for (let again = true; again;) { again = false; for (const k of Sim.links) if (k.bike && k.j && !k.mv.length) { again = true; Sim.links.splice(Sim.links.indexOf(k), 1); for (const j of J) for (const m of j.mv) if (m.to === k) m.from.mv = m.from.mv.filter(q => q !== m); break; } } // a bike lane that leads nowhere is not ridden
     for (const k of Sim.links) k.wide = !k.bike && !k.rail && !Sim.standing.some(q => k.L.within(q.x, q.z, halfW(q.type) + 1.33, k.a, k.b)); // a bus fits through

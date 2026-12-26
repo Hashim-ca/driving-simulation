@@ -10,6 +10,7 @@ ok('pairs of the same shape and colour within 40 m', twins, twins === 0);
 const plates = new Map(); let same = 0; for (const s of cars) { const t = Wear.number(s.wear); if (t.length !== 7 || plates.has(t)) same++; plates.set(t, s); } ok('number plates that two cars share, or that are not whole', same, same === 0);
 
 const staked = parked.filter(Sim.staked); ok('cars with a tree or a post standing in them', staked.map(s => s.type + ' ' + s.x.toFixed(0) + ',' + s.z.toFixed(0)).join(' ') || 0, !staked.length);
+const mouths = parked.filter(s => !s.fix && Sim.across(s)); ok('cars across the mouth of an alley', mouths.map(s => s.type + ' ' + s.x.toFixed(0) + ',' + s.z.toFixed(0)).join(' ') || 0, !mouths.length);
 const rough = cars.filter(s => s.rough > .7), smart = cars.filter(s => s.rough < .2), broken = s => packed(s, 8192, 8) || packed(s, 256, 4) > 2 || ['boot', 'bag', 'hang', 'cover'].some(k => has(s, k));
 ok('older shapes, all streets', per(share(cars, old)), share(cars, old) > 30 && share(cars, old) < 50); ok('... in the alleys and on Bryant', per(share(rough, old)), share(rough, old) > share(smart, old) + 12); ok('... by the ballpark and the water', per(share(smart, old)), share(smart, old) < 40);
 ok('broken ones', per(share(cars, broken)), share(cars, broken) > 1.5 && share(cars, broken) < 8); ok('... by the ballpark and the water', share(smart, broken).toFixed(1), share(smart, broken) < 1.5); ok('windows with plastic', cars.filter(s => has(s, 'bag')).length, cars.filter(s => has(s, 'bag')).length <= 12);
