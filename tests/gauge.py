@@ -15,7 +15,7 @@ server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Qui
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as p:
     browser = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-    page = browser.new_page(viewport={'width': 393, 'height': 852}, has_touch=True, is_mobile=True, device_scale_factor=.5)
+    page = browser.new_page(viewport={'width': 393, 'height': 852}, has_touch=True, is_mobile=True, device_scale_factor=1)
     page.goto(f'http://127.0.0.1:{server.server_port}/index.html', timeout=240000)
     page.wait_for_function("document.body.classList.contains('drive')", timeout=240000)
     box = page.evaluate("()=>{const r=document.getElementById('street').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}")
@@ -28,10 +28,14 @@ with sync_playwright() as p:
     print(text)
     if picture:
         page.screenshot(path=picture, timeout=120000)
+        page.set_viewport_size({'width': 844, 'height': 390})
+        page.wait_for_timeout(6000)
+        page.screenshot(path=picture.replace('.png', '_across.png'), timeout=120000)
+    out = page.evaluate("()=>{const r=document.getElementById('gauge').getBoundingClientRect();return r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight}")
     place = page.evaluate("()=>{const r=document.getElementById('gauge').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}")
     page.evaluate(tap, place)
     closed = page.evaluate("!document.getElementById('gauge')")
     browser.close()
-ok = closed and 'NaN' not in text and 'undefined' not in text and len(re.findall(r'\d', text)) > 8
-print('gauge ok' if ok else 'GAUGE FAILED', '| closed by a tap:', closed)
+ok = closed and not out and 'NaN' not in text and 'undefined' not in text and len(re.findall(r'\d', text)) > 8
+print('gauge ok' if ok else 'GAUGE FAILED', '| closed by a tap:', closed, '| off the screen:', out)
 sys.exit(not ok)
