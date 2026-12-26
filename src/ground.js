@@ -87,7 +87,7 @@ const Ground = {}; window.Ground = Ground;
     while (st.length) { const [a, b] = st.pop(), A = P[a], B = P[b], dx = B[0] - A[0], dz = B[1] - A[1], l = dx * dx + dz * dz; let m = tol, k = -1; for (let i = a + 1; i < b; i++) { const t = l ? clamp(((P[i][0] - A[0]) * dx + (P[i][1] - A[1]) * dz) / l, 0, 1) : 0, e = Math.hypot(P[i][0] - A[0] - dx * t, P[i][1] - A[1] - dz * t); if (e > m) { m = e; k = i; } } if (k > 0) { keep[k] = 1; st.push([a, k], [k, b]); } }
     return P.filter((_, i) => keep[i]);
   };
-  class Grid { constructor(s) { this.s = s; this.m = new Map(); } add(x0, z0, x1, z1, o) { const s = this.s; for (let i = Math.floor(Math.min(x0, x1) / s); i <= Math.floor(Math.max(x0, x1) / s); i++) for (let j = Math.floor(Math.min(z0, z1) / s); j <= Math.floor(Math.max(z0, z1) / s); j++) { const k = i * 4096 + j; const l = this.m.get(k); l ? l.push(o) : this.m.set(k, [o]); } } at(x, z) { return this.m.get(Math.floor(x / this.s) * 4096 + Math.floor(z / this.s)) || []; } }
+  class Grid { constructor(s) { this.s = s; this.m = new Map(); this.last = NaN; this.list = null; } add(x0, z0, x1, z1, o) { const s = this.s; this.last = NaN; for (let i = Math.floor(Math.min(x0, x1) / s); i <= Math.floor(Math.max(x0, x1) / s); i++) for (let j = Math.floor(Math.min(z0, z1) / s); j <= Math.floor(Math.max(z0, z1) / s); j++) { const k = i * 4096 + j; const l = this.m.get(k); l ? l.push(o) : this.m.set(k, [o]); } } at(x, z) { const k = Math.floor(x / this.s) * 4096 + Math.floor(z / this.s); if (k !== this.last) { this.last = k; this.list = this.m.get(k) || []; } return this.list; } } // most questions come from the same cell as the one before
 
   // ---------- streets on the grid: half a block here is newer, the next one older
   const SX = [[276, 267.2, 285], [-1, -11, 9.4], [-277, -288.2, -267.3]], SZ = [[-256, -264.8, -243.4], [-63, -71.3, -51.2], [129, 122, 142.5], [250, 228.6, 271.6]];
@@ -103,10 +103,10 @@ const Ground = {}; window.Ground = Ground;
     [362, 380, -46, 122, 2025.6, 95], [285, 362, -137, -121, 2024.5, 100], [285, 372, -196, -180, 2000, 57], [398, 545, -196, -180, 2018, 91], [450, 470, -230, -196, 2026.6, 100], [540, 566, -230, 60, 2010, 84], [868, 886, -460, -275, 2026.6, 100], [760, 782, -460, -170, 2014, 86]]; // Colin P Kelly, De Boom, Federal, Rincon, Delancey, Main, Beale
   // which way the street runs, for the seams, cracks and streaks in its surface: 0 along z, 1 along x, 2 the slant of the Embarcadero. The surface's own frame: metres across, metres along
   const frame = (x, z) => { if (SX.some(s => Math.abs(x - s[0]) < 11)) return 0; if (x > 440 && Math.abs(x * .663 + z * .749 - 465.7) < 34) return 2; const b = blockAt(x, z); return b && b[1] - b[0] < b[3] - b[2] ? 0 : 1; }, along2 = (f, x, z) => f === 0 ? [x, z] : f === 1 ? [z, x] : [x * .663 + z * .749 - 465.7, z * .663 - x * .749];
-  const blockAt = (x, z) => { for (const b of BLOCKS) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return b; return null; };
+  let askX = NaN, askZ = NaN, told = null; const blockAt = (x, z) => { if (x === askX && z === askZ) return told; askX = x; askZ = z; for (const b of BLOCKS) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return told = b; return told = null; };
   // share of light that asphalt gives back: about .05 when new, .12 to .15 when the sun has bleached the binder and the stones lie bare
   const bleach = year => .056 + .078 * (1 - Math.exp(-(2027 - year) / 7.5));
-  const code = v => 255 * Math.pow(v, 1 / 2.2), tint = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)], ASPH = [1, 1, 1].map(k => code(.118 * k)), GREY = k => [1.005, 1, .985].map(q => code(k * q)); // vertex colours are stored with gamma 2.2
+  const code = v => 255 * Math.pow(v, 1 / 2.2), tint = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)], ASPH = [1, 1, 1].map(k => code(.118 * k)), WARM = Math.pow(1.005, 1 / 2.2), COLD = Math.pow(.985, 1 / 2.2), GREY = k => { const g = code(k); return [g * WARM, g, g * COLD]; }; // vertex colours are stored with gamma 2.2
   const job = (x, z) => { // paving jobs inside a block: half a block was often laid a season later
     const a = SX.find(s => x > s[1] && x < s[2]), b = x < 292 && SZ.find(s => z > s[1] && z < s[2]); if (a && b) return 1; const k = .05 + .09 * worn(x, z); if (a) return 1 - k + 2 * k * hash(a[0] * 7, CUTX[a[0]].filter(c => c < z).length); if (b) return 1 - k + 2 * k * hash(b[0] * 5, CUTZ[b[0]].filter(c => c < x).length); return 1; };
   const tone = (x, z) => { const b = blockAt(x, z); return b ? bleach(b[4]) * job(x, z) : .121 + .006 * Math.sin(x * .021 + z * .013 + 1.3) + .004 * Math.sin(z * .037 - x * .017); }, asphalt = (x, z) => GREY(tone(x, z));
@@ -583,10 +583,15 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     // uv: metres from the middle of the lane, how much traffic (over 1 where cars stand at a light); across and along a patch, -1 to 1. Alpha: 0 to 199 how worn, from 200 a patch
     const segs = new Grid(8); for (const L of lanes) { const P = simplify(L.P, .06), long = P.reduce((v, p, i) => i ? v + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0); let s = 0; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), from = s; s += l; if (l < .3) continue; const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; if (!inPlay(x, z, 90)) continue; const g = { a, t, l, from, long, n: [-t[1], t[0]], q: Math.abs(t[1]) > .72 ? 1 : 0 }; for (let k = 0, m = Math.ceil(l / 8); k <= m; k++) { const X = a[0] + t[0] * l * k / m, Z = a[1] + t[1] * l * k / m; segs.add(X - 5, Z - 5, X + 5, Z + 5, g); } } }
     const across = (g, x, z) => (x - g.a[0]) * g.n[0] + (z - g.a[1]) * g.n[1];
-    let room = 0; const known = new Map(), reachOf = new Map(), laneAt = (x, z, q) => { // neighbours share their corners: each is looked up once
-      const k = (Math.round(x * 64) * 131072 + Math.round(z * 64)) * 4 + q; let g = known.get(k); if (g === undefined) { g = laneBy(x, z, q); known.set(k, g); reachOf.set(k, room); } else room = reachOf.get(k); return g; };
-    // room: within this distance of the place asked for last, no other lane can be the nearest
-    const laneBy = (x, z, q) => { let b = null, m = 5.5, next = 5; for (const g of segs.at(x, z)) { if (q >= 0 && g.q !== q) continue; const u = (x - g.a[0]) * g.t[0] + (z - g.a[1]) * g.t[1], e = Math.hypot(across(g, x, z), u < 0 ? u : u > g.l ? u - g.l : 0); if (e < m - 1e-6) { next = m; m = e; b = g; } else if (e < next) next = e; } room = (next - m) / 2; return b; };
+    const laneAt = (x, z, q) => { // the lane whose middle is nearest, within 5.5 m; q: only those along (0) or across (1) the map
+      let b = null, m = 5.5 * 5.5;
+      for (const g of segs.at(x, z)) {
+        if (q >= 0 && g.q !== q) continue;
+        const dx = x - g.a[0], dz = z - g.a[1], u = dx * g.t[0] + dz * g.t[1], o = dx * g.n[0] + dz * g.n[1], v = u < 0 ? u : u > g.l ? u - g.l : 0, e = o * o + v * v;
+        if (e < m - 1e-6) { m = e; b = g; }
+      }
+      return b;
+    };
     const stopG = new Grid(12); for (const q of Ground.stops) stopG.add(q[0] - 31, q[1] - 31, q[0] + 31, q[1] + 31, q);
     const crowd = (x, z, t) => { let v = 1; for (const q of stopG.at(x, z)) { const dx = q[0] - x, dz = q[1] - z; if (dx * dx + dz * dz > 900) continue; const u = dx * t[0] + dz * t[1], o = Math.abs(dx * t[1] - dz * t[0]); if (u > -3 && o < 2.2) v = Math.max(v, 1 + clamp(1 - u / 28, 0, 1)); } return v; };
     Ground.low.clear(); const patchG = new Grid(8); for (const p of mended) { const [e, g] = reach(p); patchG.add(p.x - e, p.z - g, p.x + e, p.z + g, p); }
@@ -599,26 +604,42 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       const k = [Math.round(pt.w / .1) * WIDE[0], Math.round(pt.l / .2) * WIDE[1]], bad = 4 * Math.round(31 * pt.bad), T = [code(pt.size), GREY(tone(pt.x, pt.z))[1], code(pt.own)];
       fill('road', P, 0, (x, z) => { const dx = x - pt.x, dz = z - pt.z; return [g ? across(g, x, z) : 9, traffic(x, z) + bad, dx * pt.n[0] + dz * pt.n[1] + k[0], dx * pt.t[0] + dz * pt.t[1] + k[1]]; }, T, 200 + 3 * pt.what + pt.way, 'road');
     };
-    const inLanes = (P, pt, q, n = 7) => { // cut where another lane is nearer, or the band of oil in the middle of one lane would end at a false edge
+    // cut where another lane is nearer, or the band of oil in the middle of one lane would end at a false edge. Gives every piece with its lane to f
+    const inLanes = (P, q, f, n = 7) => {
       const c = mid(P), g = laneAt(c[0], c[1], q);
-      if (g && n && P.some(p => Math.hypot(p[0] - c[0], p[1] - c[1]) > room)) for (const p of [...P, ...P.map((p, i) => mid([p, P[(i + 1) % P.length]]))]) {
-        const h = laneAt(p[0], p[1], g.q); if (!h || h === g) continue;
-        const same = g.t[0] * h.t[0] + g.t[1] * h.t[1] > 0 ? 1 : -1, u = across(g, ...p), w = across(h, ...p) * same; if (Math.abs(Math.abs(u) - Math.abs(w)) < .02) continue;
+      if (g && n) for (let k = 0; k < 2 * P.length; k++) { // the corners, then the middles of the sides
+        const i = k >> 1, a = P[i], b = P[(i + 1) % P.length], x = k & 1 ? (a[0] + b[0]) / 2 : a[0], z = k & 1 ? (a[1] + b[1]) / 2 : a[1];
+        const h = laneAt(x, z, g.q); if (!h || h === g) continue;
+        const same = g.t[0] * h.t[0] + g.t[1] * h.t[1] > 0 ? 1 : -1, u = across(g, x, z), w = across(h, x, z) * same; if (Math.abs(Math.abs(u) - Math.abs(w)) < .02) continue;
         const between = u * w < 0 || Math.abs(u - w) > .8; // two lines are as far from both lanes: one halfway between them, one through the place where they cross
-        for (const m of between ? [1, -1] : [-1, 1]) {
+        for (let m = between ? 1 : -1, t = 0; t < 2; t++, m = -m) {
           const A = g.n[0] + m * same * h.n[0], B = g.n[1] + m * same * h.n[1], K = -(g.a[0] * g.n[0] + g.a[1] * g.n[1]) - m * same * (h.a[0] * h.n[0] + h.a[1] * h.n[1]), l = Math.hypot(A, B); if (l < .004) continue;
-          const [e, f] = cut(P, A / l, B / l, K / l); if (e && f && Math.abs(area(e)) > .02 && Math.abs(area(f)) > .02) { inLanes(e, pt, q, n - 1); inLanes(f, pt, q, n - 1); return; }
+          const [d, e] = cut(P, A / l, B / l, K / l); if (d && e && Math.abs(area(d)) > .02 && Math.abs(area(e)) > .02) { inLanes(d, q, f, n - 1); inLanes(e, q, f, n - 1); return; }
         }
       }
-      emit(P, g, pt);
+      f(P, g);
     };
     const roadPoly = P => { // split where a street or a paving job ends, then round the patches
       let L = [P]; const by = (a, b, c, test) => { const o = []; for (const q of L) { if (test && !test(mid(q))) { o.push(q); continue; } for (const r of cut(q, a, b, c)) if (r && Math.abs(area(r)) > 1e-3) o.push(r); } L = o; }, c = mid(P), s = 9;
       for (const b of BLOCKS) if (c[0] > b[0] - s && c[0] < b[1] + s && c[1] > b[2] - s && c[1] < b[3] + s) { const X = m => m[0] > b[0] - .01 && m[0] < b[1] + .01, Z = m => m[1] > b[2] - .01 && m[1] < b[3] + .01; by(1, 0, -b[0], Z); by(1, 0, -b[1], Z); by(0, 1, -b[2], X); by(0, 1, -b[3], X); }
       for (const [k, a, b] of SX) if (c[0] > a - s && c[0] < b + s) for (const q of CUTX[k]) if (Math.abs(c[1] - q) < s) by(0, 1, -q, m => m[0] > a && m[0] < b); if (c[0] < 300) for (const [k, a, b] of SZ) if (c[1] > a - s && c[1] < b + s) for (const q of CUTZ[k]) if (Math.abs(c[0] - q) < s) by(1, 0, -q, m => m[1] > a && m[1] < b);
-      for (let q of L) { const m0 = mid(q), J = joint(m0[0], m0[1]) ? 1 : -1, near = new Set([...patchG.at(m0[0], m0[1]), ...q.flatMap(p => patchG.at(p[0], p[1]))]); let rest = [q];
-        for (const p of near) { const o = [], w = p.n, u0 = p.x * p.t[0] + p.z * p.t[1], v0 = p.x * w[0] + p.z * w[1]; for (let r of rest) { const out = []; for (const [n, e, side] of [[p.t, -(u0 - p.l / 2), 0], [p.t, -(u0 + p.l / 2), 1], [w, -(v0 - p.w / 2), 0], [w, -(v0 + p.w / 2), 1]]) { const h = cut(r, n[0], n[1], e); if (h[side]) out.push(h[side]); r = h[1 - side]; if (!r) break; } if (r && Math.abs(area(r)) > 1e-3) { inLanes(r, p, J); o.push(...out); } else o.push(...(r ? [...out, r] : out)); } rest = o; }
-        for (const r of rest) if (Math.abs(area(r)) > 1e-4) inLanes(r, null, J); }
+      for (const q of L) {
+        const m0 = mid(q), J = joint(m0[0], m0[1]) ? 1 : -1, near = new Set(patchG.at(m0[0], m0[1])); for (const p of q) for (const o of patchG.at(p[0], p[1])) near.add(o);
+        inLanes(q, J, (P, g) => { // lanes first, then the repairs: a patch in one lane leaves the others whole
+          let rest = [P];
+          for (const p of near) {
+            const w = p.n, u0 = p.x * p.t[0] + p.z * p.t[1], v0 = p.x * w[0] + p.z * w[1], o = [];
+            for (const whole of rest) {
+              let r = whole; const out = [];
+              for (const [n, e, side] of [[p.t, p.l / 2 - u0, 0], [p.t, -p.l / 2 - u0, 1], [w, p.w / 2 - v0, 0], [w, -p.w / 2 - v0, 1]]) { const h = cut(r, n[0], n[1], e); if (h[side]) out.push(h[side]); r = h[1 - side]; if (!r) break; }
+              if (!r || Math.abs(area(r)) <= 1e-3) { o.push(whole); continue; } // it does not reach in here: nothing is cut
+              emit(r, g, p); o.push(...out);
+            }
+            rest = o;
+          }
+          for (const r of rest) if (Math.abs(area(r)) > 1e-4) emit(r, g, null);
+        });
+      }
     };
     yield; for (let j = 0; j < G.m - 1; j++) for (let i = 0; i < G.n - 1; i++) {
       if (!(i & 15)) yield; if (d.landcell && d.landcell[j * (G.n - 1) + i] !== 1) continue; const x = G.x0 + i * G.s, z = G.z0 + j * G.s, s = G.s; let hid = inPlay(x + 4, z + 4, 0);
