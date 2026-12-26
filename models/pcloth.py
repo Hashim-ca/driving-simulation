@@ -592,7 +592,7 @@ def held(c,V,VP,R,H,J):
         if k=='strap':
             hold[s]={'kind':'cup','u':t,'n':n,'c':mc+n*.018+f*.012*s_,'p':c['_strap'][0],'d':c['_strap'][1]};continue
         if k=='bar':
-            hold[s]={'kind':'cup','u':t,'n':n,'c':mc+n*.020+f*.012*s_,'bar':c['_bar'][s]};continue
+            hold[s]={'kind':'cup','u':t,'n':n,'c':mc+n*.034-f*.002,'bar':c['_bar'][s]};continue
         if k=='phone':
             u=unit(f*.62+t*.78);sd=unit(np.cross(n,u));c0=mc+n*.026+f*.022*s_+t*.022*s_+u*.012;sz=(.0715,.147,.0085);R_=np.array([sd,u,np.cross(sd,u)]).T;P,FF,U=blob(c0,sz,R_,12,5,.22);nn=n
             sgn=np.sign((R_@np.array([0,0,1.]))@n)

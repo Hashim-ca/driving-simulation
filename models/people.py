@@ -113,8 +113,8 @@ def stand(c,V):
                 ch=[f'finger{i}-{j}.{s}' for j in(1,2,3)]
                 fd=unit(H0[ch[1]]-H0[ch[0]]);par_=Hd
                 if i>1:
-                    fl=fd-n*(fd@n);want_=unit(unit(fl)*(.25)+unit(m-n*(m@n))*.75) if grip not in('cup','strap','bar') else unit(unit(fl)*.4+unit(m-n*(m@n))*.6);S=between(unit(fl),want_);axc=np.cross(want_,n)
-                    cur={None:[(13,20,11),(19,26,14),(25,30,16),(31,33,18)],'phone':[(20,34,26),(24,40,30),(24,44,32),(26,46,34)],'cup':[(24,46,30),(26,50,32),(28,50,32),(32,48,30)],'strap':[(34,60,40),(38,64,42),(40,66,42),(42,64,40)],'bar':[(34,62,40),(36,64,42),(38,66,42),(40,64,40)],'laptop':[(12,30,46),(14,32,48),(14,32,48),(14,30,44)]}[grip][i-2];a=0
+                    fl=fd-n*(fd@n);want_=unit(unit(fl)*(.13 if grip is None else .25)+unit(m-n*(m@n))*(.87 if grip is None else .75)) if grip not in('cup','strap','bar') else unit(unit(fl)*.4+unit(m-n*(m@n))*.6);S=between(unit(fl),want_);axc=np.cross(want_,n)
+                    cur={None:[(17,26,14),(24,32,18),(29,37,20),(34,40,22)],'phone':[(20,34,26),(24,40,30),(24,44,32),(26,46,34)],'cup':[(24,46,30),(26,50,32),(28,50,32),(32,48,30)],'strap':[(34,60,40),(38,64,42),(40,66,42),(42,64,40)],'bar':[(50,76,43),(52,76,43),(53,76,43),(54,75,42)],'laptop':[(12,30,46),(14,32,48),(14,32,48),(14,30,44)]}[grip][i-2];a=0
                     for j,b in enumerate(ch):a+=cur[j]*k;R[b]=Hd@rot(axc,a)@(S if k>0 else ax)
                 else:
                     a={None:(6,10,14),'phone':(4,18,22),'cup':(-6,16,24),'strap':(0,22,30),'bar':(-4,22,30),'laptop':(2,8,10)}[grip];q=0

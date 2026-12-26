@@ -294,15 +294,17 @@
   }
 #endif
 `;
+  // Their own shadow is thrown by the simple figure, and one point of the map is 8 cm wide: read it 3.5 cm towards the sun, or the cloth is speckled with the shade of itself
+  let NEAR = '';
   // what light shoes are multiplied by: worn white, black, brown, blue grey, sand, dark grey
   const SHOES = [[.92, .90, .86], [.16, .16, .17], [.46, .36, .27], [.36, .41, .47], [.66, .60, .50], [.28, .27, .26]];
   function dress(r) {
-    const looks = [[[1, 1, 1], [1, 1, 1]]]; let pram = false, src = pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL); const end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + s.slice(k); };
+    const looks = [[[1, 1, 1], [1, 1, 1]]]; let pram = false, src = pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL); NEAR = NEAR || src.get('lightFunctionShadowPS').replace('vec3 surfacePosition = worldPosition;', 'vec3 surfacePosition = worldPosition + sky_L * 0.035;'); const end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + s.slice(k); };
     for (const a of r.materials) { const m = a.resource, c = m.shaderChunks.glsl;
       if (/^hair/.test(m.name)) { // the picture's alpha is made as steep as one pixel, so the edge of a lock is a line and no pattern of dots
-        c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppSlope = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), STRANDS)); c.set('normalMapPS', RELIEF); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
+        c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppSlope = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), STRANDS)); c.set('normalMapPS', RELIEF); c.set('lightFunctionShadowPS', NEAR); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
       if (!/^person/.test(m.name)) continue; pram = /#pram/.test(m.name); for (const l of m.name.split('|').slice(1)) looks.push(l.split(';').map(c => c.split(',').map(Number)));
-      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\nuniform vec3 ppl_c;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.setParameter('ppl_c', [1, 1, 1]); m.update(); }
+      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\nuniform vec3 ppl_c;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('lightFunctionShadowPS', NEAR); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.setParameter('ppl_c', [1, 1, 1]); m.update(); }
     r.looks = looks; return { looks, pram }; // trains.js dresses the people at the stops
   }
   // needs only the models and how many people there are, so it may run long before Sim knows them. Who pushes a pram is told to Sim afterwards: prams()

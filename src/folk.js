@@ -52,7 +52,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
 
   // ---------- a figure
   Folk.rig = e => { const n = NAMES.map(k => e.findByName(k)); if (n.some(b => !b)) return null; const o = new Float64Array(N * 3); n.forEach((b, i) => { const p = b.getLocalPosition(); o[i * 3] = p.x; o[i * 3 + 1] = p.y; o[i * 3 + 2] = p.z; });
-    const len = i => sqrt(o[i * 3] ** 2 + o[i * 3 + 1] ** 2 + o[i * 3 + 2] ** 2); return { n, o, eyes: e.findByName('eyes'), l1: len(SHIN), l2: len(FOOT), seen: 0, w: 0, y0: 0, y1: 0, F: new Float64Array(8) /* each foot at the start: x, z, height of the ground, direction */, b: new Float64Array(8) /* where the clip has them: x, y, z, turned out */, up: new Float64Array(2), A: o[1] + o[FOOT * 3 + 1] + o[SHIN * 3 + 1] + o[LEG * 3 + 1] + .024 /* the ankle over the ground */, look: 0, vl: 0, dip: 0, gaze: 0, sit: 0 }; };
+    const len = i => sqrt(o[i * 3] ** 2 + o[i * 3 + 1] ** 2 + o[i * 3 + 2] ** 2); return { n, o, eyes: e.findByName('eyes'), l1: len(SHIN), l2: len(FOOT), seen: 0, w: 0, y0: 0, y1: 0, F: new Float64Array(8) /* each foot at the start: x, z, height of the ground, direction */, b: new Float64Array(8) /* where the clip has them: x, y, z, turned out */, up: new Float64Array(2), A: o[1] + o[FOOT * 3 + 1] + o[SHIN * 3 + 1] + o[LEG * 3 + 1] + .024 /* the ankle over the ground */, look: 0, vl: 0, ex: 0, ey: 0, dip: 0, gaze: 0, sit: 0 }; };
   // is there anything to do for this person?
   Folk.busy = (q, r) => q.act > 0 || q.gaze > 0 || q.jolt > 0 || q.sign > 0 || r && (r.w > .002 || r.gaze > .004);
 
@@ -122,6 +122,12 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     const look = still ? 0 : drift(t * .8, i, 40) * (walk ? 13 : 16), down = still ? 0 : walk ? 5 + 5 * drift(t * .7, i, 50) : 3 * drift(t, i, 50);
     more(NECK, look * .35, -lean * .4, poke * .7 + down * .3); more(HEAD, look * .65, -lean * .6 + 3 * (any(i, 6) - .5), down * .7 - (bow + poke) * .55);
     for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) put(b);
+    // The eyes hold a point while the head drifts, and leap to the next one ahead of it: a look every one to three seconds. Who walks blinks too (the clips of standing do it themselves)
+    r.ex = 0; r.ey = still ? 11 : 0; if (r.eyes && !still) {
+      const every = 1.1 + 1.6 * any(i, 51), at = t / every, n0 = floor(at), wide = walk ? 13 : 16, aim = n => [drift((n + .7) * every * .8, i, 40) * wide + (any(i * 31 + n, 52) - .5) * 16, (any(i * 17 + n, 53) - .4) * 9], a = aim(n0 - 1), b = aim(n0), u = ss((at - n0) * every / .05);
+      r.ex = clamp(a[0] + (b[0] - a[0]) * u - look, -22, 22); r.ey = a[1] + (b[1] - a[1]) * u; eul(T0, r.ex, 0, r.ey); r.eyes.setLocalRotation(Q[T0 * 4], Q[T0 * 4 + 1], Q[T0 * 4 + 2], Q[T0 * 4 + 3]);
+      const shut = (t + 9 * any(i, 54)) % (2.8 + 2.6 * any(i, 55)) / .17; if (walk && shut < 1) { get(LIDS); eul(T0, 0, 0, 33 * sin(PI * shut)); mul(LIDS, LIDS, T0); put(LIDS); }
+    }
     if (!walk && !still && COAT[who]) for (let s = who === 16 ? 1 : 0; s < 2; s++) { const B = ARM + s * 4; get(B); eul(T0, 0, (s ? -1 : 1) * COAT[who], -7); mul(B, T0, B); put(B); } // a wide coat: the hands stay outside it
     if (!walk || still) return;
     for (let s = 0; s < 2; s++) { if (HELD[who] === s) continue;
@@ -158,7 +164,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     if (q.tug > 0 && (held === undefined || held === q.tugs)) arm(q.tugs, 26, 46, 18, ss((.6 - q.tug) / .13) * ss(q.tug / .24) * .85); // reaches for the one beside them
     // a look at something: chest, neck and head share the turn, the head comes to rest a little later than a machine would
     { const on = q.gaze > 0; let to = 0, near = 9; if (on) { const dx = q.gx - q.x, dz = q.gz - q.z; near = sqrt(dx * dx + dz * dz); to = wrap(atan2(-dx, -dz) - q.yaw); if (abs(to) > 2.5 && r.look * to < 0) to = -to; /* right behind: not from one shoulder to the other */ to = clamp(to, -1.4, 1.4); } r.gaze += ((on ? 1 : 0) - r.gaze) * min(1, dt * (on ? 9 : 3.2)); const k = q.act || q.jolt > 0 ? 170 : 62; r.vl += ((to - r.look) * k - r.vl * 2 * sqrt(k) * .86) * min(dt, .034); r.look += r.vl * min(dt, .034);
-      if (r.gaze > .004) { const g = r.gaze, a = r.look / R; more(CHEST, a * .16 * g, 0, 0); mul(T1, HIPS, SPINE); mul(T2, T1, CHEST); inv(T0, T2); eul(T1, clamp(a, -78, 78), 2.5 * own, 1 + (near < 12 ? 7 * (1 - near / 12) : 0)); mul(T3, T0, T1); eul(T0, 0, 0, 0); mix(T0, T0, T3, .42); mix(NECK, NECK, T0, g); inv(T0, NECK); mul(T1, T0, T3); mix(HEAD, HEAD, T1, g); if (r.eyes) { eul(T0, clamp((to - r.look) / R, -24, 24) * g, 0, (1 - g) * 6); r.eyes.setLocalRotation(Q[T0 * 4], Q[T0 * 4 + 1], Q[T0 * 4 + 2], Q[T0 * 4 + 3]); } } } // the eyes are there first
+      if (r.gaze > .004) { const g = r.gaze, a = r.look / R; more(CHEST, a * .16 * g, 0, 0); mul(T1, HIPS, SPINE); mul(T2, T1, CHEST); inv(T0, T2); eul(T1, clamp(a, -78, 78), 2.5 * own, 1 + (near < 12 ? 7 * (1 - near / 12) : 0)); mul(T3, T0, T1); eul(T0, 0, 0, 0); mix(T0, T0, T3, .42); mix(NECK, NECK, T0, g); inv(T0, NECK); mul(T1, T0, T3); mix(HEAD, HEAD, T1, g); if (r.eyes) { eul(T0, clamp((to - r.look) / R, -24, 24) * g + r.ex * (1 - g), 0, r.ey * (1 - g)); r.eyes.setLocalRotation(Q[T0 * 4], Q[T0 * 4 + 1], Q[T0 * 4 + 2], Q[T0 * 4 + 3]); } } } // the eyes are there first
     // what the hands and the head say about it. q.sign: 1 an arm thrown up, 2 both, 3 a shake of the head, 4 a hand on the chest, 5 the phone held up, 6 a tired wave, 7 an arm that points at the car, 8 an arm thrown high, twice
     if (q.sign > 0) { const t = q.since, k = q.sign, full = q.lasts, e = ss(t / (k === 5 ? .55 : .26)) * (1 - ss((t - full + .5) / .5)), s0 = held === undefined ? (q.i >> 1) & 1 : held, beat = sin(t * 9.5) * Math.exp(-t * 1.1);
       if (k === 1) { arm(s0, 66 + 9 * beat, 34 + own * 12, 50 - 24 * ss(t / .3) + 12 * beat, e, -12, 80); more(HAND + s0 * 4, 0, 0, -28 * e); more(CHEST, (s0 ? 5 : -5) * e, 0, -2 * e); more(HEAD, 0, (s0 ? -1 : 1) * 4 * e, -4 * e); more(SHO + s0 * 4, 0, (s0 ? -1 : 1) * 8 * e, 0); }
