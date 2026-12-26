@@ -171,7 +171,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     yield; T('lfMagnolia', { ...MAG, tw: 5.5, n: 13, L: 17, step: 3.2, arm: 108 }); yield; T('sfMagnolia', { ...MAG, odd: 0, tw: 7, n: 10, L: 24, step: 4.2, arm: 98 });
     yield; T('lfBox', { ...BOX, tw: 4.5, n: 14, L: 15, step: 2.7, arm: 116 }); yield; T('sfBox', { ...BOX, odd: 0, tw: 5, n: 10, L: 21, step: 3.5, arm: 108 });
     yield; T('lfPitto', { ...PIT, tw: 4, n: 14, L: 14, step: 2.6, arm: 118, droop: .15 }); yield; T('sfPitto', { ...PIT, tw: 4.5, n: 10, L: 19, step: 3.3, arm: 110, droop: .2 });
-    yield; T('lfOlive', { twig: [92, 82, 66], tw: 3, n: 14, L: 24, w: .23, open: [.30, 1.0], span: .95, step: 4.2, fork: 1.3, bare: .16, droop: .35, shine: .1, arm: 118, cols: [[84, 92, 54], [98, 105, 66], [71, 79, 46], [116, 121, 90]], young: [122, 126, 78] });
+    yield; T('lfOlive', { twig: [92, 82, 66], tw: 3, n: 14, L: 24, w: .23, open: [.30, 1.0], span: .95, step: 4.2, fork: 1.3, bare: .16, droop: .35, shine: .1, arm: 118, cols: [[82, 90, 60], [96, 102, 72], [69, 77, 50], [116, 120, 97]], young: [116, 120, 82] });
     yield; T('lfMetro', { ...MET, tw: 4, n: 14, L: 13, arm: 118, step: 3.3 }); yield; T('sfMetro', { ...MET, tw: 5, n: 10, L: 19, step: 4.6, arm: 108 });
     yield; S('lfGinkgo', { twig: [128, 116, 96], tw: 5, dep: 1, kids: 8, len: 215, min: 2.2, kind: 'fan', L: 24, w: 1, per: 5, keep: .1, cols: [[186, 158, 70], [170, 140, 62]] });
     yield; S('lfGum', { twig: [98, 84, 70], tw: 4, dep: 2, kids: 5, kind: 'star', w: 1, L: 32, per: 3, keep: .46, droop: .8, cols: [[88, 54, 44], [98, 70, 52], [76, 46, 42], [106, 86, 60], [84, 64, 50], [88, 86, 56]] });
