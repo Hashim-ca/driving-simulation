@@ -78,7 +78,7 @@
   // people behind it are not drawn. The map is a metre or two smaller than the buildings, so a gap between two of them is never missed.
   const Seen = (() => {
     const X0 = -470, Z0 = -450, CS = 2, NX = 900, NZ = 450, NB = 53, BIN = 8, MAXR = 440, STEP = .0065; let solid = null, gaps = null, tab = new Float32Array(MAXR * NB), n = 0, a0 = 0, shade = null; const rayX = new Float64Array(MAXR), rayZ = new Float64Array(MAXR);
-    const V = { x: 0.1, y: 0.1, z: 0.1, fx: 0.1, fy: 0.1, fz: 0.1, rx: 0.1, ry: 0.1, rz: 0.1, ch: 0.1, sh: 0.1, hx: 0.1, hz: 0.1, half: 0.1 }, last = { x: 1e9, y: 0.1, z: 0.1, hx: 0.1, hz: 0.1, half: 0.1 }, still = [], sun_ = { x: 0.1, z: 0.1, k: 0.1, ax: 0.1, ay: 0.1, az: 0.1, bx: 0.1, by: 0.1, bz: 0.1, ca: 0.1, cb: 0.1, hs: -1, px: 1e9, pz: 0.1, pa: 1e9, pb: 0.1, set: false }; let fresh = true; let view = null, all = false;
+    const V = { x: 0.1, y: 0.1, z: 0.1, fx: 0.1, fy: 0.1, fz: 0.1, rx: 0.1, ry: 0.1, rz: 0.1, ch: 0.1, sh: 0.1, hx: 0.1, hz: 0.1, half: 0.1 }, last = { x: 1e9, y: 0.1, z: 0.1, hx: 0.1, hz: 0.1, half: 0.1 }, still = [], sun_ = { x: 0.1, z: 0.1, k: 0.1, ax: 0.1, ay: 0.1, az: 0.1, bx: 0.1, by: 0.1, bz: 0.1, ca: 0.1, cb: 0.1, hs: -1, px: 1e9, pz: 0.1, pa: 1e9, pb: 0.1, set: false }; let fresh = true; let view = null, all = false, round = 0; // round: counts how often the fan of rays was worked out anew
     function init() { City.seen = this; // roof heights, in metres above y = 0; 0 = open
       const L = (Buildings.list || []).filter(q => !q.drop && !q.gone && (!q.special || q.hide || q.solid) && q.b[2] / 100 < City.h(...q.c) + 1.2), W = NX * CS, H = NZ * CS, a = new Float32Array(W * H), b = new Float32Array(W * H);
       for (const q of L) { const P = q.b[0], I = q.b[1], top = q.hide || q.solid ? Math.max(q.hide || 0, q.solid || 0) - .6 : q.b[3] / 100 - (q.pitched ? 3 : .6); for (let k = 0; k < I.length; k += 3) { const x1 = P[I[k] * 2] / 100 - X0, z1 = P[I[k] * 2 + 1] / 100 - Z0, x2 = P[I[k + 1] * 2] / 100 - X0, z2 = P[I[k + 1] * 2 + 1] / 100 - Z0, x3 = P[I[k + 2] * 2] / 100 - X0, z3 = P[I[k + 2] * 2 + 1] / 100 - Z0, D = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(D) < 1e-6) continue; for (let j = Math.max(0, Math.ceil(Math.min(z1, z2, z3))), j1 = Math.min(H - 1, Math.max(z1, z2, z3)); j <= j1; j++) for (let i = Math.max(0, Math.ceil(Math.min(x1, x2, x3))), i1 = Math.min(W - 1, Math.max(x1, x2, x3)); i <= i1; i++) { const u = ((z2 - z3) * (i - x3) + (x3 - x2) * (j - z3)) / D, v = ((z3 - z1) * (i - x3) + (x1 - x3) * (j - z3)) / D; if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001 && top > a[j * W + i]) a[j * W + i] = top; } } }
@@ -125,18 +125,27 @@
     const inView = (x, y, z, r) => { if (all) return true; const dx = x - V.x, dy = y - V.y, dz = z - V.z, a = dx * V.fx + dy * V.fy + dz * V.fz, b = dx * V.rx + dy * V.ry + dz * V.rz; return a > -r && (b < 0 ? -b : b) * V.ch - a * V.sh < r; };
     // does something from the ground up to h metres throw a shadow that lands in the shadow map and in view?
     const casts = (x, y, z, r, h) => { const S = sun_; if (S.hs < 0 || all) return true; const a = x * S.ax + y * S.ay + z * S.az - S.ca, b = x * S.bx + y * S.by + z * S.bz - S.cb, q = S.hs + r + h; if (a > q || a < -q || b > q || b < -q) return false; const l = h * S.k * .5; return inView(x + S.x * l, y, z + S.z * l, r + l); };
+    // the same for what stands high or in rows (trees, parked cars), more closely: it must reach the square of the shadow map, and no house may hide the whole way of its shadow, from its foot (y) to the
+    // spot where the shadow of its top (h) falls. Three pieces of that way, each as high as the light still is there
+    const shades = (x, y, z, r, h) => {
+      const S = sun_; if (S.hs < 0 || all) return true;
+      const a = x * S.ax + y * S.ay + z * S.az - S.ca, b = x * S.bx + y * S.by + z * S.bz - S.cb, da = h * S.ay, db = h * S.by, e = S.hs + r;
+      if (Math.min(a, a + da) > e || Math.max(a, a + da) < -e || Math.min(b, b + db) > e || Math.max(b, b + db) < -e) return false;
+      const l = h * S.k / 3; for (let i = 0; i < 3; i++) { const px = x + S.x * l * (i + .5), pz = z + S.z * l * (i + .5), top = y + h * (1 - i / 3), R = r + l / 2; if (inView(px, y + h * (1 - i / 3) / 2, pz, R + top / 2 - y / 2) && !hidden(px, pz, R, top)) return true; }
+      return false;
+    };
     function eye() { // once the camera stands
       const C = cam.camera, p = cam.getPosition(), f = cam.forward, q = cam.right, g = app.graphicsDevice; view = C.camera; V.x = p.x; V.y = p.y; V.z = p.z; V.fx = f.x; V.fy = f.y; V.fz = f.z; V.rx = q.x; V.ry = q.y; V.rz = q.z; const t = Math.tan(C.fov * Math.PI / 360) * g.width / g.height * 1.02, l = Math.hypot(f.x, f.z) || 1, k = Math.hypot(1, t); V.ch = 1 / k; V.sh = t / k; V.hx = f.x / l; V.hz = f.z / l;
       const ty = Math.tan(C.fov * Math.PI / 360) * 1.02, low = Math.max(.05, l - ty * Math.abs(f.y)); V.half = Math.min(1.25, Math.atan(t / low)); // sideways reach of the corners when the camera looks down
       if (Math.hypot(p.x - sun_.px, p.z - sun_.pz) > 4) sun_.hs = -1; // far from the last shadow box: no telling yet
-      if (all) { for (const s of still) { s.on = s.cast = true; if (s.cv) pick(s, view, every); if (s.cs) pick(s, shade, every); } last.x = 1e9; return; } if (!solid) return; if (Math.hypot(p.x - last.x, p.z - last.z) > .5 || Math.abs(p.y - last.y) > .25 || V.hx * last.hx + V.hz * last.hz < .9992 || Math.abs(V.half - last.half) > .02) { last.x = p.x; last.y = p.y; last.z = p.z; last.hx = V.hx; last.hz = V.hz; last.half = V.half; rays(); fresh = true; for (const s of still) { s.on = box(s); if (s.on && s.cells) s.on = pick(s, view, box); } }
+      if (all) { for (const s of still) { s.on = s.cast = true; if (s.cv) pick(s, view, every); if (s.cs) pick(s, shade, every); } last.x = 1e9; return; } if (!solid) return; if (Math.hypot(p.x - last.x, p.z - last.z) > .5 || Math.abs(p.y - last.y) > .25 || V.hx * last.hx + V.hz * last.hz < .9992 || Math.abs(V.half - last.half) > .02) { last.x = p.x; last.y = p.y; last.z = p.z; last.hx = V.hx; last.hz = V.hz; last.half = V.half; rays(); round++; fresh = true; for (const s of still) { s.on = box(s); if (s.on && s.cells) s.on = pick(s, view, box); } }
     }
     function look(bounds) { // at the start of a drawn frame, once the shadow box stands too
       eye(); sun_.px = V.x; sun_.pz = V.z; if (!sun_.set) { const a = sun.right, b = sun.forward, u = sky.sunDir, h = Math.hypot(u[0], u[2]); Object.assign(sun_, { set: true, x: -u[0] / h, z: -u[2] / h, k: h / u[1], ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z }); }
       { const S = sun_, c = bounds.center, e = bounds.halfExtents, m = (x, y, z) => Math.abs(x) * e.x + Math.abs(y) * e.y + Math.abs(z) * e.z; S.ca = c.x * S.ax + c.y * S.ay + c.z * S.az; S.cb = c.x * S.bx + c.y * S.by + c.z * S.bz; S.hs = Math.max(m(S.ax, S.ay, S.az), m(S.bx, S.by, S.bz)) * 1.01; }
       const S = sun_; if (all) { fresh = true; return; } if (!fresh && Math.abs(S.ca - S.pa) < .9 && Math.abs(S.cb - S.pb) < .9) return; if (shade) fresh = false; S.pa = S.ca; S.pb = S.cb; for (const s of still) if (s.mi.castShadows) { s.cast = lands(s) && (!solid || shown(s)); if (s.cells && s.cast && shade) s.cast = pick(s, shade, falls); }
     }
-    return { init, eye, look, inView, hidden, casts, V, still, get solid() { return solid; }, set all(v) { all = v; } }; // all = true draws everything, for tests
+    return { init, eye, look, inView, hidden, casts, shades, V, still, get solid() { return solid; }, get round() { return round; }, set all(v) { all = v; round++; } }; // all = true draws everything, for tests
   })();
 
   Sim.onDoor = (c, open) => Sound.play('chime', open, { x: c.x, z: c.z }); // a driverless car's doors begin to open or to close
@@ -197,7 +206,7 @@
   }
   function vehicle(s, m) {
     const T = KIT[s.type], V = Seen.V, dx = s.x - V.x, dz = s.z - V.z, q = dx * dx + dz * dz, d = Math.sqrt(q) * zoom; if (d >= T.end && q > 14400) return;
-    const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = q < 14400 && Seen.casts(s.x, s.y + 1, s.z, T.r * .9, T.h); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
+    const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = q < 14400 && Seen.shades(s.x, s.y - .3, s.z, T.r, T.h + .3); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
     if (s.v !== undefined && step > 0) { const a = (s.v - (s.v0 ?? s.v)) / step; s.v0 = s.v; s.br = a < -.9 || Math.abs(s.v) < .3 ? .3 : Math.max(0, (s.br || 0) - step); } const on = s.v === undefined ? 2 : s.br > 0 ? 1 : 0; let c = T.col[s.col % T.col.length][on]; const own = c, bent = s.dmg ? Bodies.of(s) : null; dead = s.dmg || null; // standing cars are dark, slowing ones brake
     if (see && on < 2 && d < 90) glow(m, T.glow, on ? .62 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : .30, V.x, V.y, V.z); // flash: full beam, twice
     if (see && s.sig && d < 110) s.alarm ? blink(m, T.glow, 3, V.x, V.y, V.z, Sim.t > s.since && (Sim.t - s.since) % .9 < .45, 1.2) : blink(m, T.glow, s.sig, V.x, V.y, V.z);
@@ -230,8 +239,6 @@
   float dye = vVertexColor.a;
   if (dye < 0.83) {
     dAlbedo *= dye > 0.5 ? ppl_a : dye > 0.25 ? ppl_b : ppl_c;
-    vec2 w = vUv0 * vec2(3072.0, 2688.0), e = fwidth(w);
-    dAlbedo *= 1.0 + 0.12 * (1.0 - smoothstep(0.7, 2.0, max(e.x, e.y))) * sin(w.x) * sin(w.y); // a weave that fades out before it could shimmer
   } else if (dye < 0.94) ppSkin = 1.0; else if (dye < 0.98) ppEye = 1.0;
   #ifdef STD_DIFFUSE_TEXTURE
   {
@@ -241,10 +248,10 @@
     float h = dot(albedoTexture, Y) + 0.012, hx = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + px * kx).rgb, Y), hy = dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0 + py * ky).rgb, Y);
     hx = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hx)).r + 0.012; hy = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(hy)).r + 0.012;
     if (ppSkin + ppEye < 0.5) { // folds stand out from the cloth round them (the same picture, softer), or the light of the whole sky would iron them flat
-      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 0.8), 0.70, 1.26);
+      float round_ = {STD_DIFFUSE_TEXTURE_DECODE}(vec4(dot(texture2D({STD_DIFFUSE_TEXTURE_NAME}, vUv0, 2.2).rgb, Y))).r + 0.012; dAlbedo *= clamp(pow(h / round_, 1.0), 0.64, 1.28);
     }
     ppSlope = clamp(vec2((hx - h) / ((hx + h) * kx), (hy - h) / ((hy + h) * ky)), -0.22, 0.22) * (1.0 - smoothstep(2.0, 5.0, max(lx, ly)));
-    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.016; // the edge of a brow or a beard is a change of colour, not a step
+    ppSlope *= ppEye > 0.5 ? 0.0 : ppSkin > 0.5 ? 0.0035 * (1.0 - smoothstep(0.04, 0.14, length(ppSlope))) : 0.021; // the edge of a brow or a beard is a change of colour, not a step
   }
   #endif
 }`,
@@ -266,7 +273,7 @@
         vec3 w = vec3(0.0046, 0.0015, 0.0007) * bend, soft = max((l + w) / (1.0 + w), 0.0);
         dDiffuseLight += sun * max(soft - max(sharp, max(l, 0.0)), 0.0) * 0.85;
         float through = max(-l, 0.0) * smoothstep(0.1, 0.9, -dot(dViewDirW, sky_L)) * smoothstep(45.0, 100.0, bend);
-        dDiffuseLight += sun * through * vec3(0.42, 0.08, 0.03);
+        dDiffuseLight += sun * through * vec3(0.22, 0.05, 0.02);
       } else if (ppEye < 0.5) dDiffuseLight *= 1.0 + 0.22 * nv * nv * nv;
     }\n`,
     // Hair: strands run along v of the picture. Light glides off a strand as off a wire: a band across the head that moves with the eye, white from its skin, coloured from inside (after Kajiya, Kay and Scheuermann)
@@ -279,10 +286,10 @@
     STRANDS = `
 #ifdef STD_DIFFUSE_TEXTURE
   {
-    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.42 + 0.58 * lift;
+    ppGrey = albedoTexture.g; float lift = clamp(ppGrey * 2.38, 0.0, 2.2); dAlbedo *= 0.60 + 0.40 * lift;
     vec2 uv = {STD_DIFFUSE_TEXTURE_UV}, px = dFdx(uv), py = dFdy(uv); float far = smoothstep(2.0, 5.0, max(length(px * vec2(512.0, 640.0)), length(py * vec2(512.0, 640.0))));
     float hx = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + px)).g, hy = {STD_DIFFUSE_TEXTURE_DECODE}(texture2D({STD_DIFFUSE_TEXTURE_NAME}, uv + py)).g;
-    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0045 * (1.0 - far);
+    ppSlope = clamp(vec2(hx - ppGrey, hy - ppGrey), -0.25, 0.25) * 0.0016 * (1.0 - far);
   }
 #endif
 `;
@@ -304,7 +311,7 @@
     speeds = Array.from({ length: PEOPLE }, (_, i) => META[i]); const dressed = res.slice(0, PEOPLE).map(dress); for (const r of res) for (const q of r.materials) if (q.resource) Fade.one(q.resource);
     for (let i = 0; i < n; i++) {
       yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }); Swag.hang(e, i % PEOPLE, app.graphicsDevice);
-      const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e), spin: .01, yaw: .01, amp: 1, round: false };
+      const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e), spin: .01, yaw: .01, amp: 1, round: false, does: '' };
       for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); m.setParameter('ppl_c', SHOES[(i * 5 + Math.floor(i / PEOPLE)) % 6]); } }
       e.addComponent('anim', { activate: true, speed: 1 }); o.anims = {}; r.animations.forEach(a => { const t = a.resource; o.anims[(t.name || a.name).split('.')[0]] = t; }); app.root.addChild(e); crowd.push(o); e.enabled = false;
     }
@@ -313,9 +320,9 @@
   const LOD1 = 14, LOD2 = 18, GONE1 = 70, GONE2 = 81; // simple model from here on, dissolved by there. Sim puts new people beyond GONE2 or out of sight
   function pose(o, q, dt, cut) { // whoever is out of the picture or behind a building, and throws no shadow into it, need not be moved or animated
     if (q.on) { if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) > 3) o.a = cut ? 1 : 0; o.x = q.x; o.z = q.z; } o.a = q.on ? cut ? 1 : Math.min(1, o.a + dt * 3) : Math.max(0, o.a - dt * 3); if (!o.a && q.leave) q.held = q.leave = false; // comes and goes in a third of a second
-    const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) { o.ran = false; return; } // what they have with them shows with them
-    o.spin += ((dt > 0 ? Math.abs(Math.atan2(Math.sin(q.yaw - o.yaw), Math.cos(q.yaw - o.yaw))) / dt : 0) - o.spin) * Math.min(1, dt * 7); o.yaw = q.yaw; const busy = o.rig && Folk.busy(q, o.rig), round = q.st !== 'walk' && !q.act && !q.clip && o.spin > (o.round ? .25 : .6), /* nobody turns on the spot like a chessman: little steps */ walk = q.st === 'walk' || q.dodge > 0 || round, want = q.act && !q.pram ? q.phone && o.anims.phone ? 'phone' : 'idle' : q.clip && o.anims[q.clip] ? q.clip : walk ? (q.phone && o.anims.walkphone ? 'walkphone' : 'walk') : q.talk && q.mode === 'loop' && o.anims.talk ? 'talk' : q.phone && o.anims.phone ? 'phone' : q.mode === 'kerb' && o.anims.wait ? 'wait' : 'idle', a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, .25); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
-    const tall = dots / d, every = busy || tall > (o.every === 1 ? 56 : 62) ? 1 : tall > (o.every === 2 ? 28 : 32) ? 2 : 3; o.every = every; const go = round ? .35 : q.k, near = o.rig && walk && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1; o.round = round; o.amp += (amp - o.amp) * Math.min(1, dt * 6); a.speed = (walk ? (q.dodge > 0 ? 2.2 : go / o.amp) : .72 + .06 * (o.i * 7 % 11)) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // below 60 points of height every second picture, below 30 every third: larger, and the legs are seen to stand still while the body moves on
+    const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) { o.ran = false; o.does = ''; return; } // what they have with them shows with them
+    const busy = o.rig && Folk.busy(q, o.rig), want = Folk.does(o, q, dt, o.anims), walk = want === 'walk' || want === 'walkphone', round = o.round, a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, walk ? .22 : /^walk/.test(o.clip) ? .32 : .5); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
+    const tall = dots / d, every = busy || tall > (o.every === 1 ? 56 : 62) ? 1 : tall > (o.every === 2 ? 28 : 32) ? 2 : 3; o.every = every; const go = round ? .35 : q.k, near = o.rig && walk && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1; o.amp += (amp - o.amp) * Math.min(1, dt * 6); a.speed = (walk ? (q.dodge > 0 ? 2.2 : go / o.amp) : .72 + .06 * (o.i * 7 % 11)) * every; a.playing = every === 1 || (beat + o.i) % every === 0; // below 60 points of height every second picture, below 30 every third: larger, and the legs are seen to stand still while the body moves on
     const far = d * zoom > (o.far ? LOD1 : LOD2); if (o.far === undefined || cut) o.ft = +far; o.far = far; o.ft = far ? Math.min(1, o.ft + dt * 4) : Math.max(0, o.ft - dt * 4); const t = o.ft, v = o.a * (1 - Fade.turn(o, 'gone', d, GONE1, GONE2 - 3, o.now = (o.now || 0) + dt)), hi = t < 1, lo = t > 0, kh = t > 0 ? -t : v < 1 ? v || .001 : 0, kl = t < 1 ? t : v < 1 ? v || .001 : 0; if (hi !== o.lh) { o.lh = hi; for (const r of o.hi) r.enabled = hi; } const cs = d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9), on = lo || cs, ks = lo ? kl : 0; o.show = lo; if (on !== o.ll) { o.ll = on; for (const r of o.lo) r.enabled = on; } if (hi && kh !== o.kh) Fade.set(o.mh, o.kh = kh); if (on && ks !== o.kl) Fade.set(o.ml, o.kl = ks);
     if (cs !== o.cs) { o.cs = cs; for (const r of o.lo) r.castShadows = cs; } // as far as the shadow map reaches, and into the picture
     if (o.ran && o.rig && !q.clip) { // the clip has written the bones since the last picture
@@ -637,7 +644,7 @@
       Road.rails(Sim.rails); Road.sort(); car = new Car({ road: Road, ground: City.ground, surf: City.surf, near: City.near, nearPosts: City.nearPosts, bounds: d.play, others: (x, z, f) => { const a = Math.floor(x / 14), b = Math.floor(z / 14); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = PG.get((a + i) * 4096 + b + j); if (l) for (const s of l) if (Math.abs(s.x - x) + Math.abs(s.z - z) < 11) three(s, f, s.vx || 0, s.vz || 0); } Trains.near(x, z, f); for (const s of Sim.cars) if (s.type !== 'lrv' && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) s.vx === undefined ? three(s, f, -Math.sin(s.yaw) * s.v, -Math.cos(s.yaw) * s.v) : three(s, f, s.vx, s.vz); },
         glass: City.glass, mass: Sim.mass, long: t => Sim.TYPES[t], leant: Sim.leant, shoved: Sim.shoved, struck: (s, dv, nx, nz, x, z, told) => { if (Sim.struck) Sim.struck(s, dv, nx, nz, x, z, told); else if (s.link || s.s !== undefined) { s.wait = 2.2; s.v = 0; } } }); if (window.Damage) { car.D = Damage.make('coupe'); if (!car.tint && player.paint) { const c = player.paint.diffuse; car.tint = [c.r, c.g, c.b]; } car.w.me = car; car.w.cars = Sim.cars; } /* the car can break (damage.js); what falls off is run over by all */
       await pause(); await steps(Sim.steps(d, small ? 26 : 34, FOLK), 'folk', 0, .5); await pause(); let turn = 0; for (const s of Sim.standing.map(({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough }) => ({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough, vx: 0, vz: 0, alarm: 0, since: 0 }))) { if (!(++turn & 127)) await pause(); if (Sim.blocks(s.x, s.z, s.yaw, s.type)) continue; parked.push(s); if (s.box) s.box.who = s; const k = K(s.x, s.z); PG.has(k) ? PG.get(k).push(s) : PG.set(k, [s]); }
-      prams(); await pause(); await steps(Trains.init(app, d, res, { small }), 'folk', .5, .8); for (const k in res) if (res[k]) res[k].flat = null; await pause(); makeMap(d); await pause(); await steps(City.last(), 'folk', .8, .8); Seen.init(); await pause(); app.on('look', b => { if (state !== 'load') { Seen.look(b); fleet(); } }); await pause(); await steps(Look.build(parked, s => { const c = KIT[s.type]; return c ? c.col[s.col % c.col.length][0].map(Math.abs) : [.3, .3, .3]; }), 'folk', .8, 1); await pause();
+      prams(); await pause(); await steps(Trains.init(app, d, res, { small }), 'folk', .5, .8); for (const k in res) if (res[k]) res[k].flat = null; await pause(); makeMap(d); await pause(); await steps(City.last(), 'folk', .8, .8); Seen.init(); await pause(); app.on('look', b => { if (state !== 'load') { Seen.look(b); fleet(); Plants.pick(); } }); await pause(); await steps(Look.build(parked, s => { const c = KIT[s.type]; return c ? c.col[s.col % c.col.length][0].map(Math.abs) : [.3, .3, .3]; }), 'folk', .8, 1); await pause();
       Edge.init(app, app.root, d.play); Smoke.outlets = OUTLETS; Smoke.init(app); Debris.init(app);
       P.x = 650; P.z = 26; unstick(); { // open on the Embarcadero by Bayside Village, heading for the bridge
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }

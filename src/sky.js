@@ -78,14 +78,22 @@ const Sky = {}; window.Sky = Sky;
     vec3 skyKnee(vec3 c) { float l = max(c.r, max(c.g, c.b)), t = max(0.0, l - 1.2); return l > 1.2 ? c * (1.2 + t / (1.0 + 0.45 * t)) / l : c; } // the glare round the sun keeps its colour, as a phone's camera makes it do
     vec3 skyHaze(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)); float k = 0.5 + 0.5 * c; k *= k * k; return skyKnee(max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2)); }
     `;
+  // the same by the corner, for small things that are painted many times over (leaves): a material with SKY_FOGV
+  Sky.HAZE = `
+    #ifndef SHADOW_PASS
+      ${HAZEFN}
+      vec4 skyHazeAt(vec3 p) { vec3 v = p - view_position; float l = length(v); return vec4(skyHaze(v), 1.0 - exp(-l * sky_sun.w) * (1.0 - smoothstep(0.86, 1.0, l / sky_far))); }
+    #endif`;
   const FOG = `
     float dBlendModeFogFactor = 1.0;
-    #if (FOG != NONE)
+    #if (FOG != NONE) && !defined(SKY_FOGV)
       ${HAZEFN}
       uniform vec3 view_position;
     #endif
     vec3 addFog(vec3 color) {
-      #if (FOG != NONE) && defined(LIT_NONE_SLICE_MODE)
+      #if (FOG != NONE) && defined(SKY_FOGV)
+        return mix(color, vHaze.rgb, vHaze.a);
+      #elif (FOG != NONE) && defined(LIT_NONE_SLICE_MODE)
         vec3 v = vPositionW - view_position; float l = length(v);
         float a = 1.0 - exp(-l * sky_sun.w) * (1.0 - smoothstep(0.86, 1.0, l / sky_far));
         return mix(color, skyHaze(v) * dBlendModeFogFactor, a);
@@ -148,8 +156,8 @@ const Sky = {}; window.Sky = Sky;
       return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.04), 0.0, 1.0);
     }`;
   const VS = `
-    attribute vec3 aPosition; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec3 vDir; varying float vEye;
-    void main(void) { vDir = aPosition; vEye = max(6.0, view_position.y); gl_Position = matrix_viewProjection * vec4(aPosition + view_position, 1.0); gl_Position.z = gl_Position.w * 0.999999; }`;
+    attribute vec3 aPosition; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec3 vDir; varying float vEye; varying float vOpen; uniform float exposure;
+    void main(void) { vOpen = pow(exposure, -0.8); vDir = aPosition; vEye = max(6.0, view_position.y); gl_Position = matrix_viewProjection * vec4(aPosition + view_position, 1.0); gl_Position.z = gl_Position.w * 0.999999; }`;
   const GRAIN = `float grain() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`;
   // the sky in one direction: air, then thin high cloud (its cover comes back in cl)
   const SKYCOL = `
@@ -178,14 +186,17 @@ const Sky = {}; window.Sky = Sky;
     ${HAZEFN}
     ${GRAIN}
     ${SKYCOL}
-    varying vec3 vDir; varying float vEye; uniform vec3 sky_ground;
+    varying vec3 vDir; varying float vEye; varying float vOpen; uniform vec3 sky_ground;
     void main(void) {
       vec3 d = normalize(vDir), s = sky_sun.xyz; float C = dot(d, s), cl; vec3 col = skyColour(d, cl);
       // sun: a disc 0.53 deg wide with limb darkening, and the small bloom a lens gives it
-      col = skyKnee(col); float ang = acos(clamp(C, -1.0, 1.0)), r = ang / 0.00465;
-      col += sky_sunRGB * (1.0 - 0.75 * cl) * (90.0 * (1.0 - smoothstep(0.90, 1.12, r)) * (1.0 - 0.45 * min(1.0, r * r)) + 2.2 * exp(-ang * 60.0) + 0.22 * exp(-ang * 14.0));
+      col = skyKnee(col);
+      if (C > 0.70) { // beyond 45 degrees less than a millionth of it is left
+        float ang = acos(min(C, 1.0)), r = ang / 0.00465;
+        col += sky_sunRGB * (1.0 - 0.75 * cl) * (90.0 * (1.0 - smoothstep(0.90, 1.12, r)) * (1.0 - 0.45 * min(1.0, r * r)) + 2.2 * exp(-ang * 60.0) + 0.22 * exp(-ang * 14.0));
+      }
       if (d.y < 0.0) { float t = exp(1.6 * sky_sun.w * (vEye - 1.0) / min(-0.0002, d.y)); col = mix(skyHaze(d), sky_ground, t); }
-      else col = mix(skyHaze(d), col, smoothstep(0.0, 0.03, d.y)) * mix(1.0, pow(getExposure(), -0.8), smoothstep(0.02, 0.45, d.y)); // the eye opens for the street, less so for the sky: what a phone does with its frames
+      else { if (d.y < 0.03) { col = mix(skyHaze(d), col, smoothstep(0.0, 0.03, d.y)); } col *= mix(1.0, vOpen, smoothstep(0.02, 0.45, d.y)); } // the eye opens for the street, less so for the sky: what a phone does with its frames
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(col)) + grain(), 1.0);
     }`;
   Sky.glsl = { HAZEFN, MAP: MAP + Light.DECL, SKYCOL }; // for look.js
@@ -358,6 +369,7 @@ const Sky = {}; window.Sky = Sky;
       vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { return specularity + (max(0.8 * gloss * min(vec3(1.0), specularity * 25.0), specularity) - specularity) * pow5(1.0 - saturate(cosTheta)); }`);
     chunks.set('lightSpecularBlinnPS', `
       float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) {
+        if (dAtten <= 0.0) return 0.0; // in the shade there is no glint to work out
         float p = exp2(gloss * 11.0), a = 2.0 / (p + 2.0), nh = max(dot(worldNormal, h), 0.0), nv = max(dot(worldNormal, viewDir), 0.0), nl = max(dot(worldNormal, -lightDirNorm), 0.0);
         return pow(nh, p) / a * 0.5 / max(nl * sqrt(mix(nv * nv, 1.0, a)) + nv * sqrt(mix(nl * nl, 1.0, a)), 0.01);
       }`);

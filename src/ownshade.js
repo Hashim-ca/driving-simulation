@@ -25,13 +25,13 @@ if (typeof window !== 'undefined') window.OwnShade = OwnShade;
     const [x, y, z] = axes(sun);
     return `
     uniform highp sampler2DShadow os_map;
-    uniform vec3 os_c;
+    uniform vec3 os_c; uniform vec4 os_r; // the middle of the car; the part of the map it covers as it stands now: only there is anything to read
     float ownShade(vec3 p, vec3 n) {
       vec3 d = p - os_c;
       if (dot(d, d) > ${FAR}.0) return 1.0;
       d += n * 0.012;
       vec2 at = vec2(dot(d, ${vec(x)}), dot(d, ${vec(y)})) * ${(.5 / HALF).toFixed(7)} + 0.5;
-      if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.49) return 1.0;
+      if (any(lessThan(at, os_r.xy)) || any(greaterThan(at, os_r.zw))) return 1.0;
       float z = 0.5 - (dot(d, ${vec(z)}) + ${BIAS}) * ${(.5 / DEEP).toFixed(7)};
       vec2 uv = at * ${SIZE}.0, b = floor(uv + 0.5), f = uv + 0.5 - b, lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f; // four reads, weighted as a tent over three points
       vec2 p0 = (b - 0.5 + (2.0 - f) / lo - 1.0) / ${SIZE}.0, p1 = (b - 0.5 + f / hi + 1.0) / ${SIZE}.0;
@@ -40,9 +40,10 @@ if (typeof window !== 'undefined') window.OwnShade = OwnShade;
     }`;
   };
 
-  let pass = null, car = null, home = null, axis = null;
+  let pass = null, car = null, home = null, axis = null, room = null;
   const toMap = new Float32Array(16), middle = [0, -9999, 0];
   const AWAY = [0, -9999, 0]; // no car, no shadow
+  const part = [.01, .01, .99, .99];
 
   OwnShade.init = (dev, sun, instance) => {
     car = instance;
@@ -53,6 +54,8 @@ if (typeof window !== 'undefined') window.OwnShade = OwnShade;
     });
     const scope = dev.scope, place = scope.resolve('os_place'), view = scope.resolve('os_view');
     home = scope.resolve('os_c');
+    room = scope.resolve('os_r');
+    room.setValue(part);
     scope.resolve('os_map').setValue(map);
     home.setValue(AWAY);
     const shader = pc.ShaderUtils.createShader(dev, {
@@ -95,6 +98,15 @@ if (typeof window !== 'undefined') window.OwnShade = OwnShade;
       toMap[i * 4 + 2] = -axis[2][i] / DEEP;
     }
     toMap[15] = 1;
+    // the corners of the box round the car, laid on the map, and three points of room for the filter
+    const box = car.mesh.aabb, c = box.center, h = box.halfExtents, spare = 3 / SIZE;
+    for (let k = 0; k < 2; k++) {
+      const a = axis[k], side = q => a[0] * P[q] + a[1] * P[q + 1] + a[2] * P[q + 2];
+      const x = side(0), y = side(4), z = side(8), at = x * c.x + y * c.y + z * c.z + side(12), wide = Math.abs(x) * h.x + Math.abs(y) * h.y + Math.abs(z) * h.z;
+      part[k] = Math.max(.01, .5 + (at - wide) * .5 / HALF - spare);
+      part[k + 2] = Math.min(.99, .5 + (at + wide) * .5 / HALF + spare);
+    }
+    room.setValue(part);
     home.setValue(OwnShade.on ? middle : AWAY);
     pass.render();
   };
