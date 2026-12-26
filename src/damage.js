@@ -459,6 +459,13 @@ const Damage = (() => {
     if (!c.a) return 0; lay(c); const t = TOOL[c.what] || TOOL.wall; if (!c.b && t[0] < 5) return 0;
     const lo = max(c.b ? -9 : c.lo ?? -9, O1[0]), hi = min(c.b ? 9 : c.hi ?? 9, O1[1]); return hi <= lo ? 0 : clamp((lo + hi) / 2, -2.5, 2.5) * (c.b ? min(ramp(LIE.qa, .90, .995), ramp(LIE.qb, .90, .995)) : ramp(ends2(c), .90, .995));
   }
+  // Which way the push goes between two cars. Where only corners meet it is the direction the outlines give (c.nx, c.nz); the more of two faces meets, the more it is at right angles to them: a bumper that
+  // meets a bumper on half a metre is pushed straight back, and both cars turn alike
+  const F1 = [0, 0], F2 = [0, 0], away = (X, x, z, O) => { const f = -sin(X.yaw), g = -cos(X.yaw), a = f * x + g * z, b = -g * x + f * z; if (abs(a) > abs(b)) { O[0] = f * (a < 0 ? -1 : 1); O[1] = g * (a < 0 ? -1 : 1); } else { O[0] = -g * (b < 0 ? -1 : 1); O[1] = f * (b < 0 ? -1 : 1); } return O; };
+  function facing(c) {
+    if (!c.b) return; away(c.A, -c.nx, -c.nz, F1); away(c.B, c.nx, c.nz, F2); let x = F2[0] - F1[0], z = F2[1] - F1[1], l = hypot(x, z); if (l < 1.7) return; x /= l; z /= l; // the faces stand too askew to lie on each other
+    reach(c.a.shape, c.A, c.x, c.z, -z, x, O1); reach(c.b.shape, c.B, c.x, c.z, -z, x, O2); const k = ramp(min(O1[1], O2[1]) - max(O1[0], O2[0]), .12, .50); x = c.nx + (x - c.nx) * k; z = c.nz + (z - c.nz) * k; l = hypot(x, z) || 1; c.nx = x / l; c.nz = z / l;
+  }
   const ends2 = c => { const e = ends(c.A, c.nx, c.nz); return max(e, sqrt(max(0, 1 - e * e))); };
   // the same for a scrape that goes on: metres it slid since the last call, press m/s2 (of a)
   function graze(c, metres, press) {
@@ -587,7 +594,7 @@ const Damage = (() => {
     if (me) { const q = me.wheels[(u > 0 ? 1 : 0) + (t > 0 ? 2 : 0)]; if (q.on) { q.jolt = max(q.jolt, min(1, sp / 9)); q.vy += min(1.2, .2 + sp * .08); } }
   }
 
-  const api = { PARTS, P, TYPES, STATIONS, shape, size, make: type => new Wreck(type), of: s => s.dmg || (s.dmg = new Wreck(s.type)), clash, graze, centre, word, on: null, loose, move, clear() { for (const o of loose) o.on = false; } };
+  const api = { PARTS, P, TYPES, STATIONS, shape, size, make: type => new Wreck(type), of: s => s.dmg || (s.dmg = new Wreck(s.type)), clash, graze, centre, facing, word, on: null, loose, move, clear() { for (const o of loose) o.on = false; } };
   return api;
 })();
 if (typeof window !== 'undefined') window.Damage = Damage;
