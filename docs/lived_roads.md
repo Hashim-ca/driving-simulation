@@ -40,3 +40,27 @@ One picture is new, `crackTex` (512 x 512, drawn in the worker): the net of crac
 
 ## How it feels
 `Road.hole` gives the wheel the hole's shape as a tyre of 34 cm sees it. At 25 mph the body moves with under half a g for a moment, the car keeps its line; numbers from `node tests/potholes.js`. Traffic near the player rocks over the holes too (`bounce` in `sim.js`).
+
+## After a collision
+What falls, flies, runs out, smokes and is heard when a car breaks. Built in `src/debris.js` (small pieces, and what goes on afterwards), `src/smoke.js` (sparks, dust, steam, water, oil and scratches, in the draws that were there for smoke and rubber) and `src/audio.js`; the laws of breaking are in `src/damage.js`. Checked by `tests/debris.js`. The rules are the judge's table of a real collision; nothing here was measured on real wrecks [assumed].
+
+| What | When | How much, where to |
+|---|---|---|
+| Dry dirt from arches and sills | any blow over about 1.5 kJ | up to 95 clods, straight down where the cars met |
+| Flakes of paint, one in six pale primer | from a light knock on | 1 at 5 mph, up to 45; light, so the air stops them soon |
+| Splinters of bumper, black, some painted | blows on an end from 9 kJ (about 8 mph) | 5 to 32, one in three of them 10 to 30 cm long |
+| Lamp | when `damage.js` breaks it | 20 clear, red or amber shards of 3 to 12 cm, 7 bits of housing and mirror |
+| Side window | in one instant | 260 crumbs of 5 to 12 mm, in a heap under the window |
+| Rear window | in one instant | 240 crumbs off the end of the boot lid; the rest is on the seats |
+| Windscreen | cracks, stays in | a pinch of glass dust |
+| Tyre | cut, then run flat | dust and 5 bits of rubber; later strip after strip until the rim is bare |
+
+All pieces keep the speed the car had, less a little, so half of them lie within 1.5 m after 15 mph, 3.5 m after 30 and 6 m after 45; one in ten flies farther than 4, 13 and 24 m. They fall, bounce, slide with the friction of their material and come to lie flat; walls hold them back, wheels scatter them. A thousand at most: then the oldest far away make room.
+
+**What rubs on the road** is read off the wreck in every picture, not told by events: a bare rim and a hanging exhaust throw sparks and leave a pale line; the end of a plastic bumper leaves a wider dull one and never sparks. The line gets the light of its place, so it does not glow in the shade.
+
+**What runs out**: a gush at the blow, drops along the way (closer together the slower the car goes), a pool where it stands that spreads ever more slowly, downhill, with the road showing through. Coolant comes from the struck front corner, thin and greenish; oil from the rear, where the engine is, dark and slow. White steam rises from the front corner while there is water; thin grey smoke from the tail only when the engine is overheated or dry. No fire, no black smoke.
+
+**What is heard**, all of it made in the browser: a thump with a crunch by energy, for a second bits that fall, the burst and trickle of hardened glass, the bang of a tyre, a flat that slaps once a turn, the rim grinding, a bumper dragging, loose parts that rattle over bumps, an engine that misses, knocks and hisses, wind through a missing window.
+
+**Cost**: 15 KB packed, one more draw while anything lies about (at most 12,000 triangles); in `tests/debris.js` a step takes about .3 ms with a thousand pieces in the air and under .01 ms once they lie (node on the test machine, not a phone).

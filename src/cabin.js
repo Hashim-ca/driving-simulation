@@ -61,6 +61,7 @@ const Cabin = {}; window.Cabin = Cabin;
   // number: [detail tile or -1, strength of its relief, roughness, metal], [brightness of its reflections, how much the tile's height colours it, velvet, special]
   const MAT = [[0, .95, .53, 0, .72, .22, 0, 0], [1, 1, .53, 0, .72, .3, 0, 1], [2, .34, .94, 0, .25, .24, .8, 0], [3, .55, .64, 0, .7, .12, .03, 0], [-1, 0, .07, 0, 1, 0, 0, 0], [4, .32, .34, 1, 1, .16, 0, 0], [5, 1, .28, 1, 1, .5, 0, 0], [6, 1, .95, 0, .2, .8, .5, 0], [3, .8, .82, 0, .35, .1, 0, 0], [7, 1, .62, 0, .7, 0, 0, 2],
     [8, .28, .95, 0, .2, .2, .5, 0], [9, .8, .50, 0, .75, .16, 0, 3], [-1, 0, .6, 0, .5, 0, 0, 4], [-1, 0, .5, 0, 0, 0, 0, 5], [10, 1, .88, 0, .3, .8, .55, 0], [-1, 0, .7, 0, .35, 0, 0, 0], [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .13, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .62, 0, .7, 0, 0, 8], [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0], [-1, 0, .02, 1, 1, 0, 0, 11]];
+  const MIRROR = MAT.findIndex(m => m[7] === 11); // the glass of the door mirrors
   const GLOB = `
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
   const BEND = `
@@ -75,10 +76,13 @@ const Cabin = {}; window.Cabin = Cabin;
       p = mix(mix((cb_fore * vec4(p, 1.0)).xyz, (cb_up * vec4(p, 1.0)).xyz, u), (hand * vec4(p0, 1.0)).xyz, w); n = mix(mix(mat3(cb_fore) * n, mat3(cb_up) * n, u), mat3(hand) * n0, w); }`;
   const VERT = arm => `
     attribute vec4 aPosition; attribute vec4 aNormal; attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLm; ${arm ? BEND + ' varying float vThin;' : ''}
-    uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
+    uniform mat4 cb_car; uniform mat4 cb_part; uniform vec4 cb_q; uniform vec2 cb_hang; uniform float cb_uv; uniform mat4 matrix_viewProjection; ${Sky.glsl.MAP.replace(/texture2DLod/g, "textureLod")}
     varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     void main(void) { vec3 p = aPosition.xyz * cb_q.w + cb_q.xyz, n = aNormal.xyz;
-      ${arm ? 'vThin = aWt.w; limb(p, n, cb_part); vP = p; vN = n;' : 'vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;'}
+      ${arm ? 'vThin = aWt.w; limb(p, n, cb_part); vP = p; vN = n;' : `vP = (cb_part * vec4(p, 1.0)).xyz; vN = mat3(cb_part) * n;
+      if (abs(vP.x) > 0.80 && aCol.a * 255.0 > ${MIRROR - .5} && aCol.a * 255.0 < ${MIRROR + .5}) { // the glass of a door mirror hangs with its broken housing (wreck.js); past 8: it is gone
+        float s = sign(vP.x), t = s < 0.0 ? cb_hang.x : cb_hang.y; if (t > 8.0) vP = vec3(0.0); else if (t > 0.0) { vec2 h = vec2(s * 0.785, 0.868), d = vP.xy - h; float c = cos(t), k = -s * sin(t); vP.xy = h + vec2(c * d.x - k * d.y, k * d.x + c * d.y); vN.xy = vec2(c * vN.x - k * vN.y, k * vN.x + c * vN.y); }
+      }`}
       vU = aUv * cb_uv; vL = aLm; vC = aCol; vId = aCol.a; vec4 W = cb_car * vec4(vP, 1.0); vOut = skyFarSun(W.xyz, vec3(0.0)); gl_Position = matrix_viewProjection * W; }`;
   // where a line from p along r leaves the cabin: 1 through glass, 0 at trim. s: how soft the answer is
   const WINDOWS = `
@@ -167,8 +171,8 @@ const Cabin = {}; window.Cabin = Cabin;
   const GLASS = `
     #include "gammaPS"
     #include "tonemappingPS"
-    ${GLOB} uniform float cb_gain; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
-    ${NOISE}
+    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${NOISE} ${Look.CRACK}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
       float solid = 1.0 - smoothstep(0.011 - w, 0.011 + w, d + side * 0.004);
@@ -180,7 +184,11 @@ const Cabin = {}; window.Cabin = Cabin;
         vec3 r = reflect(v, n); float t = (0.862 - vP.y) / min(r.y, -1e-3); vec3 p = vP + r * t; float F = 0.05 + 0.95 * pow(1.0 - min(1.0, abs(dot(v, n))), 5.0), in_ = smoothstep(-0.95, -0.72, p.z) * smoothstep(-0.385, -0.62, p.z) * smoothstep(0.74, 0.40, abs(p.x));
         c += in_ * F * vec3(0.040, 0.041, 0.044) * (cb_a0 * 0.55 + cb_sunC * vOut * cb_sun.y * 0.12); // even and soft: lines, shadows and streaks in the glass read as faults in the sky and on the road
       }
-      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); gl_FragColor = vec4(col, a);
+      if (hu_much > 0.0 && side < 0.5) { // cracks: against the bright street a dark line with a bright edge, where the sun is on them they burn
+        vec2 k = huPane(vP, v * 2.0); float sunny = cb_sun.y > 0.0 ? vOut * pow(max(0.0, dot(v, cb_sun)) * 0.5 + 0.5, 3.0) : 0.0; vec3 sky = cb_a0 * 0.9 + cb_sunC * sunny * 0.30;
+        c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
+      }
+      vec3 col = gammaCorrectOutput(toneMap(c * cb_gain)) ; col = mix(col, vec3(0.012), frit); a = mix(a, 1.0, frit); if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) a = 0.0; /* the window is broken out */ gl_FragColor = vec4(col, a);
     }`;
 
   // ---------- the model: the file's blocks go to the graphics chip as they are
@@ -192,7 +200,7 @@ const Cabin = {}; window.Cabin = Cabin;
     const pic = i => { const L = J.bufferViews[J.images[i].bufferView]; return new Blob([new Uint8Array(buf, at + L.byteOffset, L.byteLength)], { type: 'image/webp' }); }; return { parts: Object.fromEntries(J.nodes.map(n => [n.name, part(n)])), extras: J.extras, light: pic(0), hand: pic(1) };
   }
   const texture = (name, w, h, format, x = {}) => new pc.Texture(dev, { name, width: w, height: h, format, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, ...x }), sent = t => { t.upload(); return Tex.sent(t); };
-  Cabin.init = (a, opt) => { app = a; dev = a.graphicsDevice; o = opt; app.on('look', () => { if (state === 3 && ent.enabled) sunPass(); else if (state === 2 && first) { first = false; sunMatrix(); pass.render(); } }); };
+  Cabin.init = (a, opt) => { app = a; dev = a.graphicsDevice; o = opt; dev.scope.resolve('cb_hang').setValue(hang); dev.scope.resolve('cb_open').setValue(open); app.on('look', () => { if (state === 3 && ent.enabled) sunPass(); else if (state === 2 && first) { first = false; sunMatrix(); pass.render(); } }); };
   Cabin.start = load => { early.buf = load(); early.buf.catch(() => { }); early.tiles = detailTiles(); };
   Cabin.make = (gap = idle) => made || (made = (async () => {
     state = 1; const idle = gap, buf = await (early.buf || o.load()).catch(o.load); early.buf = null; await idle(); const G = parse(buf); meta = G.extras; await idle();
@@ -363,13 +371,21 @@ const Cabin = {}; window.Cabin = Cabin;
   const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
   // Signs of our own, on a field of 24 by 24: stability, charge, oil, brake, engine, belt. When the ignition comes on they all light up for a moment, as they must in every car, and go out again
   const SIGN = ['M6.4 10.4 7.900 5.700Q8.300 4.500 9.500 4.500h5Q15.700 4.500 16.100 5.700L17.600 10.400M5 10.400h14v3.700H5zM6.500 14.100v1.800h2.200v-1.800M15.300 14.100v1.800h2.200v-1.800M8.200 18.200c2.300 1.100-2.300 2.300 0 3.500M15.800 18.200c2.300 1.100-2.300 2.300 0 3.500', 'M3.500 8.500h17v10h-17zM6.500 8.500V6h3.500v2.500M14 8.500V6h3.500v2.500M6.500 13.500h4M15.500 11.500v4M13.500 13.500h4', 'M12 4c3.600 4.700 5.200 7.100 5.200 9.800a5.200 5.200 0 0 1-10.400 0C6.800 11.100 8.400 8.700 12 4z', 'M12 6a6 6 0 1 0 .01 0zM12 8.800v4M12 15.100v.1M4.600 6.300a9.400 9.400 0 0 0 0 11.400M19.400 6.300a9.400 9.400 0 0 1 0 11.400', 'M5.500 10.500H8l1.800-2.300h5.400l1.800 2.300h2.500v6.200H17l-1.800 2.300H9.300l-1.800-2.300h-2zM12.300 8.200V5.500M10 5.500h4.600M3 11v5', 'M12 3.800a2.100 2.100 0 1 0 .01 0zM7.500 20v-6.300q0-3.700 4.500-3.700t4.500 3.700V20M8.500 11.300 16 18.500'], RED = '#ff4a30', AMB_ = '#ffb020', SHOW = [[1, RED], [2, RED], [4, AMB_], [0, AMB_], [3, RED], [5, RED]], paths = []; function sign(g, i, x, y, size, c) { const p = paths[i] || (paths[i] = new Path2D(SIGN[i])), k = size / 24; g.save(); g.translate(x - size / 2, y - size / 2); g.scale(k, k); g.strokeStyle = c; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round'; g.stroke(p); g.restore(); }
+  // what a broken car tells its driver: too hot or without water, oil, engine, tyres, stability, charge. At most six, the worst first
+  SIGN.push('M12 14V5.500a2 2 0 0 0-4 0V14a4 4 0 1 0 4 0zM15 7h3M15 10.500h3M3.500 20.500c1.500-1.500 2.800-1.500 4.200 0s2.800 1.500 4.300 0 2.800-1.500 4.200 0 2.800 1.500 4.300 0', 'M7 5.500C4.500 9 4.500 14 7.500 18.500h9C19.500 14 19.500 9 17 5.500M7.500 18.500v2M10.500 18.500v2M13.500 18.500v2M16.500 18.500v2M12 8.500v4.500M12 15.600v.1');
+  function ills(car) {
+    const D = car && car.D, L = []; if (!D || D.whole) return L; const E = D.engine;
+    if (E.heat > .3 || E.water < .35) L.push([6, RED]); if (E.oil < .4) L.push([2, RED]); if (E.knock > .1 || E.miss > .02 || E.dead) L.push([4, E.dead ? RED : AMB_]); if (D.wheel.some(q => q.air < .75)) L.push([7, AMB_]); if (D.wheel.some(q => q.rim > .3 || Math.abs(q.toe) > .04)) L.push([0, AMB_]); if (E.dead) L.push([1, RED]);
+    return L.slice(0, 6);
+  }
   function dial(s, C) { // in front of the driver: revs across the top, the speed below, oil and the way driven on the left, power on the right
     const wk = C ? C.wake : 9, { g, w, h } = s, car = C && C.car, P = C && C.P, mph = P ? Math.round(Math.abs(P.speed) * 2.237) : 0, gear = !car ? 'N' : car.gear < 0 ? 'R' : Math.abs(P.speed) < .3 && car.th < .02 ? 'N' : (car.man > 0 ? 'M' : 'D') + car.cog, oil = C ? C.oil : 62, trip = C ? C.trip : 0, push = car ? clamp(car.hyb || 0, -1, 1) : 0, boost = car ? clamp(car.boost || 0, 0, 1) : 0;
-    const key = [mph, gear, Math.round(oil), trip.toFixed(1), Math.round(push * 12), Math.round(boost * 14), clock(), C && C.street, P && Math.round(P.yaw * 1.273), STICK.pop > 0, car && car.sigOn ? car.sig : 0, C && C.aid, car && Math.round(car.vivid * 6), Math.min(54, Math.round(wk * 30))].join(); if (key === s.key) return false; s.key = key;
+    const warn = ills(car), key = [warn.join(':'), mph, gear, Math.round(oil), trip.toFixed(1), Math.round(push * 12), Math.round(boost * 14), clock(), C && C.street, P && Math.round(P.yaw * 1.273), STICK.pop > 0, car && car.sigOn ? car.sig : 0, C && C.aid, car && Math.round(car.vivid * 6), Math.min(54, Math.round(wk * 30))].join(); if (key === s.key) return false; s.key = key;
     if (wk < .12) { g.fillStyle = '#040506'; g.fillRect(0, 0, w, h); return true; }
     const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#0a0d10'); b.addColorStop(1, '#12171b'); g.fillStyle = b; g.fillRect(0, 0, w, h); g.textBaseline = 'alphabetic'; g.globalAlpha = ss(.12, .45, wk);
     for (let i = 0; i <= 16; i++) { const u = .045 + .91 * i / 16, e = u * 2 - 1, y = arch(e) * h; g.fillStyle = i >= 13.4 ? '#ff4a30' : i % 2 ? '#56616a' : INK; const sl = Math.atan(.72 * Math.abs(e) ** 1.2) * Math.sign(e); g.save(); g.translate(u * w, y); g.rotate(sl); g.fillRect(-1, 13, 2, i % 2 ? 5 : 9); if (!(i % 2)) { g.translate(0, 34); g.rotate(-sl); put(g, String(i / 2), 0, 6, FONT(700, 17), i >= 13.4 ? '#ff5a40' : '#aeb8bf', 'center'); } g.restore(); }
     if (wk < 1.5) { g.globalAlpha = ss(.28, .36, wk) * (1 - ss(1.10, 1.24, wk)); SHOW.forEach(([i, c], n) => sign(g, i, w / 2 + (n - 2.5) * 66, 158, 44, c)); } g.globalAlpha = ss(1.26, 1.58, wk);
+    warn.forEach(([i, c], n) => sign(g, i, (n % 2 ? w - 78 : 78) + (n % 2 ? -34 : 34) * (n >> 1), 134, 28, c));
     const live = car ? car.vivid : 0; put(g, String(mph), w / 2, 188, FONT(800, 112), '#ffffff', 'center'); put(g, live > 0 ? String(Math.ceil(live)) : 'MPH', w / 2, live > 0 ? 217 : 214, FONT(live > 0 ? 800 : 700, live > 0 ? 25 : 17), live > 0 ? HOT : DIM, 'center'); if (C && C.aid) sign(g, 0, 182, 118, 46, C.aid === 2 ? RED : AMB_);
     box(g, w / 2 + 112, 100, 54, 42, 8); const pop = STICK.pop > 0; if (pop) { g.fillStyle = HOT; g.fill(); } g.strokeStyle = gear === 'R' || pop ? HOT : '#4a555d'; g.lineWidth = 2; g.stroke(); put(g, gear, w / 2 + 139, 131, FONT(800, 27), pop ? '#101416' : gear === 'R' ? HOT : INK, 'center');
     if (car && car.sigOn) { g.fillStyle = '#4fe08a'; const L = car.sig === 2; arrow(g, w / 2 + (L ? -84 : 84), 116, 19, L ? -Math.PI / 2 : Math.PI / 2); }
@@ -379,16 +395,16 @@ const Cabin = {}; window.Cabin = Cabin;
     g.fillStyle = '#242c33'; g.fillRect(40, 224, w - 80, 1.5); if (live > 0) { const l = (w - 80) * live / 20; g.fillStyle = HOT; g.fillRect(w / 2 - l / 2, 222.5, l, 4); } /* what is left of the twenty seconds */ put(g, clock(), 40, 248, FONT(700, 18), '#c3ccd2'); put(g, C ? C.street : '', w / 2, 248, FONT(700, 18), '#c3ccd2', 'center', 300); put(g, P ? WIND[Math.round((P.yaw / 6.28319 + 2) * 8) % 8] : 'N', w - 40, 248, FONT(700, 18), '#c3ccd2', 'right'); g.globalAlpha = 1; return true;
   }
   function nav(s, C) { // in the middle: the neighbourhood from above, the way the car is heading
-    const { g, w, h } = s, P = C && C.P, map = o.map(), top = 44; g.textBaseline = 'alphabetic'; if (P && map) { const key = [Math.round(P.x * 2), Math.round(P.z * 2), Math.round(P.yaw * 40), C.street, clock(), performance.now() / 1000 | 0].join(); if (key === s.key) return false; s.key = key; } /* standing still, once a second is enough */ g.fillStyle = '#12171b'; g.fillRect(0, 0, w, h); if (!P || !map) return true;
+    const { g, w, h } = s, P = C && C.P, map = o.map(), top = 44; g.textBaseline = 'alphabetic'; if (P && map) { const key = [Math.round(P.x * 2), Math.round(P.z * 2), Math.round(P.yaw * 40), C.street, clock(), performance.now() / 1000 | 0, Nav.guide && Nav.guide.far + Nav.guide.name].join(); if (key === s.key) return false; s.key = key; } /* standing still, once a second is enough */ g.fillStyle = '#12171b'; g.fillRect(0, 0, w, h); if (!P || !map) return true;
     g.save(); g.beginPath(); g.rect(0, top, w, h - top); g.clip(); const k = 2.1, S = map.s, cx = w * .5, cy = top + (h - top) * .66, c0 = Math.cos(P.yaw), s0 = Math.sin(P.yaw); g.fillStyle = '#20272c'; g.fillRect(0, top, w, h); g.translate(cx, cy); g.rotate(P.yaw); g.scale(k, k); g.translate(-(P.x - map.x0) * S, -(P.z - map.z0) * S); g.globalAlpha = .72; g.drawImage(map.c, 0, 0); g.globalAlpha = 1;
-    g.save(); g.clip(map.play); g.lineCap = g.lineJoin = 'round'; for (const [i, lw, c] of [[0, 4.6, '#171d21'], [1, 10.4, '#171d21'], [0, 3.4, '#56626a'], [1, 8.8, '#7b8992']]) { g.strokeStyle = c; g.lineWidth = lw * S; g.stroke(map.ways[i]); } g.restore();
+    g.save(); g.clip(map.play); g.lineCap = g.lineJoin = 'round'; for (const [i, lw, c] of [[0, 4.6, '#171d21'], [1, 10.4, '#171d21'], [0, 3.4, '#56626a'], [1, 8.8, '#7b8992']]) { g.strokeStyle = c; g.lineWidth = lw * S; g.stroke(map.ways[i]); } Nav.mini(g, { x0: map.x0, z0: map.z0, s: S, w: 6 }); g.restore();
     g.fillStyle = '#e4e9ec'; for (const c of Sim.cars) if (Math.abs(c.x - P.x) + Math.abs(c.z - P.z) < 150) { g.beginPath(); g.arc((c.x - map.x0) * S, (c.z - map.z0) * S, 1.05, 0, 7); g.fill(); } g.restore();
     // names of the streets, each once, along its line and never upside down
     { const best = {}; for (const q of map.names) { const [n, a, b, e, f] = q, l2 = (e - a) ** 2 + (f - b) ** 2; if (!n || l2 < 900) continue; const ax = P.x - s0 * 34, az = P.z - c0 * 34, t = clamp(((ax - a) * (e - a) + (az - b) * (f - b)) / l2, .12, .88), x = a + (e - a) * t, z = b + (f - b) * t, d = Math.hypot(x - ax, z - az); if (d < 92 && (!best[n] || d < best[n][0])) best[n] = [d, x, z, Math.atan2(f - b, e - a)]; }
       g.save(); g.beginPath(); g.rect(0, top, w, h - top); g.clip(); g.font = FONT(700, 15); g.textAlign = 'center'; g.lineJoin = 'round'; for (const n in best) { if (n === C.street) continue; const [, x, z, a] = best[n], dx = (x - P.x) * S * k, dz = (z - P.z) * S * k; let r = a + P.yaw; r = Math.atan2(Math.sin(r), Math.cos(r)); if (Math.abs(r) > 1.58) r += Math.PI; g.save(); g.translate(cx + dx * c0 - dz * s0, cy + dx * s0 + dz * c0); g.rotate(r); g.strokeStyle = '#171d21'; g.lineWidth = 4; g.strokeText(n, 0, 5); g.fillStyle = '#eef2f4'; g.fillText(n, 0, 5); g.restore(); } g.restore(); }
     { const l = g.createRadialGradient(cx, cy, 4, cx, cy, 30); l.addColorStop(0, 'rgba(84,170,255,.55)'); l.addColorStop(1, 'rgba(84,170,255,0)'); g.fillStyle = l; g.fillRect(cx - 30, cy - 30, 60, 60); }
     g.fillStyle = '#ffffff'; g.strokeStyle = '#0d1114'; g.lineWidth = 3; g.save(); g.translate(cx, cy); g.beginPath(); g.moveTo(0, -14); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.stroke(); g.fill(); g.restore();
-    g.fillStyle = '#12171b'; g.fillRect(0, 0, w, top); put(g, C.street || '', 16, 30, FONT(800, 21), INK, 'left', w - 120); put(g, clock(), w - 16, 30, FONT(700, 20), '#c3ccd2', 'right');
+    g.fillStyle = '#12171b'; g.fillRect(0, 0, w, top); if (Nav.guide) { Nav.sign(g, 10, 7, 30, INK); put(g, `${Nav.guide.far}  ${Nav.guide.name}`, 48, 30, FONT(800, 21), INK, 'left', w - 150); } else put(g, C.street || '', 16, 30, FONT(800, 21), INK, 'left', w - 120); put(g, clock(), w - 16, 30, FONT(700, 20), '#c3ccd2', 'right');
     return true;
   }
   const draw = (s, C) => { if ((s.n === 'screen0' ? dial : nav)(s, C)) s.t.upload(); };
@@ -404,8 +420,13 @@ const Cabin = {}; window.Cabin = Cabin;
   const cut = []; let extra = [];
   Cabin.strip = (meshes, more) => { extra = more; for (const mesh of meshes) { // the dull and the glossy parts of the body
     const P = Fade.stream(mesh, pc.SEMANTIC_POSITION, new Float32Array(mesh.vertexBuffer.numVertices * 3)), I = new Uint32Array(mesh.indexBuffer[0].numIndices); mesh.getIndices(I); const A = [], B = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012) || meshes.length > 1 && mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && y < 1.30 && z > .06 && z < 1.45 || mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && z > -.925 && z <= .06 && y < glass - .010; (in_ ? B : A).push(I[i], I[i + 1], I[i + 2]); }
-    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length }); }
+    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length, was: { mesh, all: I.length, out: A.length } }); }
   };
-  const strip = on => { for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
+  // another mesh in place of one of them (wreck.js), null: the first one again
+  Cabin.swap = (was, now) => { const c = cut.find(q => q.was.mesh === was); if (!c) return; Object.assign(c, now || c.was); c.mesh.primitive[0].count = bare ? c.out : c.all; };
+  // what else is broken, as seen from the seat: how far the door mirrors hang (radians, 9: gone), and which windows are out
+  const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => { hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr; };
+  Cabin.crack = on => { if (dev) dev.scope.resolve('hu_much').setValue(on ? 1 : 0); };
+  let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ bob, sway, node, scr, mats, HANDS, STICK, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
 }

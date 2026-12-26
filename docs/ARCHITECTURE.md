@@ -58,6 +58,9 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `look.js` | Car paint, glass and lamps, and the moving picture of the street they mirror (how it stays smooth: `data/out_fast_mirror.md`) |
 | `cabin.js` | The inside of the player's car in the driver's-seat view: materials, sun patches, hands, screens, the driver's head. Loads after the first picture |
 | `edge.js` | The purple wall at the end of the map |
+| `route.js` | The way from the car to any place: a network of lanes out of `Sim.links` and the alleys, the quickest way (A*), what to say at each turn, following the car along it. No page and no pictures in it. `node tests/route.js` |
+| `places.js` | Where one can go: shops and offices of the city map, sights and parks by hand; forgiving search |
+| `nav.js` | The big map (it opens out of the small one and the game stands still meanwhile), choosing a goal, and the guidance on the drive. Made when it is first opened, nothing of it runs before |
 | `fade.js` | Dissolves between levels of detail, so nothing pops |
 | `textures.js` | Every surface texture, drawn in code |
 

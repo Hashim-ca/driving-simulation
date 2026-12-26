@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-const root = join(dirname(fileURLToPath(import.meta.url)), '..'), NOT = /^(audio|sim|car|road|touch|type|unpack|load|builder|paint|lots_data|tech_list|smoke_puffs|shaders)\.js$/;
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), NOT = /^(audio|sim|car|road|touch|type|unpack|load|builder|paint|lots_data|tech_list|smoke_puffs|shaders|route|places|nav)\.js$/;
 export function mark() {
   const h = createHash('sha1').update(JSON.parse(readFileSync(join(root, 'node_modules/playcanvas/package.json'))).version);
   for (const f of readdirSync(join(root, 'src')).filter(f => f.endsWith('.js') && !NOT.test(f)).sort()) h.update('\0' + f + '\0').update(readFileSync(join(root, 'src', f)));
