@@ -270,7 +270,7 @@
     LOCKS = `{ vec3 n = litArgs_worldNormal, T = vec3(0.0, 1.0, 0.0) - n * n.y; float side = length(T); T = side > 0.02 ? T / side : dViewDirW; side = smoothstep(0.15, 0.6, side);
       float g = ppGrey - 0.42; vec3 h = normalize(sky_L + dViewDirW), u = normalize(vec3(0.0, 1.0, 0.0) + dViewDirW); float p = dot(normalize(T + n * (0.10 + 0.70 * g)), h), q = dot(normalize(T + n * (0.70 * g - 0.12)), h), r = dot(normalize(T + n * (0.05 + 0.60 * g)), u), k = max(dot(n, h), 0.0); p = max(0.0, 1.0 - p * p); q = max(0.0, 1.0 - q * q); r = max(0.0, 1.0 - r * r);
       p = mix(pow(k, 24.0) * 0.6, pow(p, 60.0), side); q = mix(pow(k, 6.0) * 0.6, pow(q, 10.0), side); r = pow(r, 14.0) * side; float shine = 0.15 + 2.0 * ppGrey * ppGrey * 2.4;
-      float nl = max(dot(n, sky_L), 0.0), sun = nl > 0.0 ? dAtten / (nl + 0.08) * smoothstep(-0.1, 0.4, nl) : 0.0; litArgs_emission += lt_sun * sun * (0.016 * p * shine + 0.15 * litArgs_albedo * q) + lt_sky * ltOpen * r * (0.010 + 0.20 * litArgs_albedo) * shine * smoothstep(-0.3, 0.5, n.y); }\n`,
+      float nl = max(dot(n, sky_L), 0.0), sun = nl > 0.0 ? dAtten / (nl + 0.08) * smoothstep(-0.1, 0.4, nl) : 0.0; litArgs_emission += lt_sun * sun * (0.016 * p * shine + 0.11 * litArgs_albedo * q) + lt_sky * ltOpen * r * (0.010 + 0.20 * litArgs_albedo) * shine * smoothstep(-0.3, 0.5, n.y); }\n`,
     // each strand has a light back and lies in the shade of the one over it: the picture's grey, drawn apart, and its slope
     STRANDS = `
 #ifdef STD_DIFFUSE_TEXTURE
