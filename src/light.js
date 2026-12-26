@@ -154,6 +154,7 @@ const Light = {}; window.Light = Light;
             } }
         }
       }
+      cloth *= 0.70 * (0.90 + 0.10 * sin(y.x * 2.1 + r * 40.0) + 0.10 * (noise.g - 0.5)); // behind glass and in the depth of the wall it never comes near the white of a sunlit wall
       cloth *= 1.0 - 0.45 * exp(-max(S.y - x.y, 0.0) * 5.0) - 0.20 * exp(-min(x.x, S.x - x.x) * 9.0); // the wall round it keeps light from its edges
       if (l.z > 0.02) { vec2 a = l.xy / max(l.z, 0.12) * 0.12, b = vec2(a.x > 0.0 ? S.x - a.x - x.x : x.x + a.x, S.y - a.y - x.y); cloth *= mix(0.35, 1.0, smoothstep(-0.01, 0.015, min(b.x, b.y))); } // and throws its shadow on it
       ltSunny = vec3(0.0); vec3 room = cover < 0.99 ? ltRoom(x, S, N, w, l, id, use, px) : vec3(0.0); float T = (1.0 - F) * mix(0.62, 0.85, old); // coated double panes let less through

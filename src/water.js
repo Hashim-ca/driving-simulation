@@ -44,7 +44,7 @@ float mirrored(vec2 p, vec3 R, float sg) {
   vec2 n = vec2(.0848, .9964), a = vec2(.9964, -.0848), o = vec2(1006.5, -346.5) - p; float dn = dot(R.xz, n); if (abs(dn) < .02) return 0.0;
   float t = dot(o, n) / dn; if (t < 0.0 || t > 4000.0) return 0.0; float s = dot(R.xz * t - o, a), y = R.y * t, b = 1.5 + sg * t * .10, road = 55.5 + min(max(s, -255.0) * .029, 26.0);
   float deck = smoothstep(-b, b, y - road + 10.7) * smoothstep(-b, b, road + 1.0 - y) * .8 * smoothstep(-260.0, -250.0, s); vec2 q = abs(vec2(s) - vec2(356.0, 1060.0)); float tow = max(1.0 - smoothstep(3.0, 6.0 + b, q.x), 1.0 - smoothstep(3.0, 6.0 + b, q.y)) * (1.0 - smoothstep(-b, b, y - 146.0)); tow = max(tow, (1.0 - smoothstep(4.0, 7.0 + b, abs(s))) * (1.0 - smoothstep(-b, b, y - 46.0)));
-  return max(deck * 11.0 / (11.0 + b), tow * 9.0 / (9.0 + 2.0 * b)) * (1.0 - smoothstep(1200.0, 3600.0, t));
+  return max(deck * 11.0 / (11.0 + b), tow * 9.0 / (9.0 + 2.0 * b) * (1.0 - smoothstep(200.0, 600.0, t))) * (1.0 - smoothstep(1200.0, 3600.0, t));
 }
 // a pier in the water before it: e = the ends of its edge, top = its height above the water
 float pier(vec2 p, vec3 R, float sg, vec4 e, float top) {
@@ -63,7 +63,7 @@ void main() {
   // where the wind touches the water and where it does not: broad patches, and lanes drawn out along the tide, which runs past the piers (z). Smooth lanes show the pale low sky, ruffled ones darken
   float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0;
   float lane = texture2D(uWave, vec2((p.x + patchy * 90.0) * .0062 + p.y * .0009, p.y * .0006) + uT * vec2(.0009, .0005)).a - .5;
-  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .20, 1.6);
+  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, mix(.62, .20, smoothstep(30.0, 150.0, dist)), 1.6);
   // wavelets of a short stretch of water under a light wind: some 3 m from crest to crest and a hand high, most of the slope in ripples under a metre. Three sheets that turn against each other
   vec2 s = vec2(0.0); float v = 0.0;
   layer(rot(p, vec2(1.0, 0.0)) / 31.0 + uT * vec2(.056, .052), vec2(1.0, 0.0), .30, s, v);
@@ -74,8 +74,9 @@ void main() {
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
   float c = max(dot(N, V), .02), sg = sqrt(v), F = .02 + .98 * pow(1.0 - c, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
   vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .22; R = normalize(R); vec3 sky = mix(skyAt(R), hazeAt(R), mix(.35, .5, smoothstep(120.0, 900.0, dist))); /* a rough surface mixes in light from lower down */ sky = mix(sky, vec3(.10, .115, .125) * (sky_sun.y + .3) + sky * .22, mirrored(p, R, sg) * (1.0 - .45 * sh.b));
-  sky = mix(sky, vec3(.10, .10, .095) * (sky_sunRGB * .25 + sky_amb), .85 * pier(p, R, sg, vec4(863.0, -54.0, 1046.0, 102.0), 3.6)); // Piers 30-32: the edge of the deck and the dark under it
-  sky = mix(sky, vec3(.42, .40, .36) * sky_amb, .8 * pier(p, R, sg, vec4(603.0, 121.0, 816.0, 310.0), 9.5)); // the long shed of Pier 38, its shaded side
+  vec3 calm = normalize(mix(vec3(-V.x, V.y + sg * .22, -V.z), R, .35)); // a pier's image is broken up by the waves as a whole: by single steep ones it would come in black dashes far from its foot
+  sky = mix(sky, vec3(.10, .10, .095) * (sky_sunRGB * .25 + sky_amb), .85 * pier(p, calm, sg, vec4(863.0, -54.0, 1046.0, 102.0), 3.6)); // Piers 30-32: the edge of the deck and the dark under it
+  sky = mix(sky, vec3(.42, .40, .36) * sky_amb, .8 * pier(p, calm, sg, vec4(603.0, 121.0, 816.0, 310.0), 9.5)); // the long shed of Pier 38, its shaded side
   if (sh.r < .8) { // piers and the sea wall stand mirrored in the water before them: where does the mirrored look go, and is it still low enough when it gets there?
     vec2 g = vec2(texture2DLod(uShore, (p + vec2(6.0, 0.0) - uBox.xy) * uBox.zw, 0.0).r, texture2DLod(uShore, (p + vec2(0.0, 6.0) - uBox.xy) * uBox.zw, 0.0).r) - sh.r; float run = length(R.xz), to = -dot(R.xz, g) / max(run * length(g), 1e-4);
     float wall = smoothstep(.05, .45, to) * (1.0 - smoothstep(1.4, 4.6 + 12.0 * sg, sh.r * 30.0 / max(to, .1) * R.y / run)); sky = mix(sky, vec3(.085, .080, .072) * (sky_sunRGB * .30 + sky_amb), wall * .8 * (1.0 - smoothstep(.5, .8, sh.r)));

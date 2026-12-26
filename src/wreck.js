@@ -161,7 +161,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
 
   // ---------- with the blow: the metal folds, the parts let go
   const gone = new Uint8Array(32); // parts that lie on the road: no blow to the car moves them
-  const folding = [], FOLD = .13, LEAST = .035; let slack = false, share = 1; // blows whose metal is still on its way; how long it takes where nothing moves in, and at least, s; parts have let go and still hang on the car
+  const folding = [], FOLD = .18, LEAST = .035; let slack = false, share = 1; // blows whose metal is still on its way; how long it takes where nothing moves in, and at least, s; parts have let go and still hang on the car
   // The outline that others touch follows the car's way into the thing (damage.js: give). How much of the last bend it still lacks, in metres
   const lacks = D => { if (!D.soft) return 0; let m = 0; for (let i = 0; i < D.ux.length; i++) m = Math.max(m, Math.hypot(D.ux[i] - D.ex[i], D.uz[i] - D.ez[i])); return m; };
   // which part of the way that is left the metal has gone in the last picture: wheels and wing lean along (main.js: stand)
