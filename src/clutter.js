@@ -269,7 +269,7 @@ if (window.Detail) {
 
 // ====================================================================== where they stand
 {
-  const { sin, cos, abs, min, max, floor, hypot, ceil, atan2 } = Math;
+  const { sin, cos, abs, min, max, floor, hypot, ceil, atan2, round } = Math;
   // A plain shape for the distance and the shadow, well inside the real one: it may taper and lean as that does.
   // At the foot and at the top: [width, height, depth, how far its middle is from the wall]. at(a, o): a place, y: the ground
   Clutter.plain = (kit, at, y, [w0, y0, d0, o0], [w1, y1, d1, o1], c) => {
@@ -278,6 +278,7 @@ if (window.Detail) {
     for (const [i, k, m, n] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) B.quad(P(i, k, 0), P(m, n, 0), P(m, n, 1), P(i, k, 1), kit.shade(c, .85));
     B.quad(P(-1, 1, 1), P(1, 1, 1), P(1, -1, 1), P(-1, -1, 1), kit.shade(c, 1.08));
   };
+  const SOFT = /^(sacks|sacksFew|cartons|cardboard|mattress|crates|planter)$/; // no two of these are quite the same size
   Clutter.CART = [[.34, .16, .40, 0], [.48, .92, .58, 0]];
   // each thing: w along the wall, d out from it (what must be free), o where its middle goes if it does not have the wall at its back, box: its plain shape, foot and top, c its colour
   const THING = {
@@ -319,10 +320,11 @@ if (window.Detail) {
     const stand = (P, kind, a, o, turn, tint, size) => { const [x, z] = P(a, o); City.stand(kind, x, City.ground(x, z), z, P.yaw + turn, tint, size); add(kind); };
     // one thing, its plain shape, its shade, its posts
     const thing = (P, kind, a) => {
-      const T = THING[kind], o = T.o || .05, tint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' || kind === 'seat' ? pick(CRATES) : [128, 128, 128], turn = T.o ? rr(-.13, .13) : 0, [x, z] = P(a, o), y = City.ground(x, z);
-      City.stand(kind, x, y, z, P.yaw + turn, tint, T.size); add(kind);
+      const T = THING[kind], o = T.o || .05, paint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' || kind === 'seat' ? pick(CRATES) : [128, 128, 128], way = T.o ? rr(-1, 1) : 0, turn = .09 * way + .38 * way ** 5, [x, z] = P(a, o), y = City.ground(x, z); // most stand fairly straight, now and then one was just let go of
+      const age = hash(x * 3.1 + z), grey = paint[0] * .3 + paint[1] * .55 + paint[2] * .15, tint = paint.map(v => round((v + (grey * 1.12 + 8 - v) * .38 * age) * (.86 + .26 * hash(z * 2.3 - x)))); // no two bleached alike
+      City.stand(kind, x, y, z, P.yaw + turn, tint, T.size || (SOFT.test(kind) ? [.95 + .12 * hash(x - z), .93 + .13 * hash(x + z * 1.7)] : undefined)); add(kind);
       if (T.box) { const c = cos(turn), n = sin(turn); Clutter.plain(kit, (i, k) => T.o ? P(a + i * c + k * n, o - i * n + k * c) : P(a + i, o + k), y, ...T.box, T.c === 'tint' ? tint : T.c); }
-      const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
+      const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40, 0, T.box ? T.box[1][1] : .45]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
     };
     const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: [cast[spots.length % cast.length], cast[(spots.length + 1) % cast.length]] }; }; // two of those who fit, others at the next place: sim.js takes the first of them it finds, so a longer list would mean the same face everywhere
     // a tarpaulin over a stack: flat on top, its skirt flaps
