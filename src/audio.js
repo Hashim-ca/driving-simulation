@@ -415,7 +415,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // it folds, step by step, for as long as it takes; the other one at its own pace
     if (deep > .015 && !kerb) { m('crush', 1.6 * (w === 'tree' ? .6 : 1) * Math.pow(mix(deep, 0, .45), .4), lp, slow, .002); if (q || deep > .35) m('crush', (q ? .60 : .55 * mix(deep, .3, .8)) * Math.pow(mix(deep, 0, .4), .4), lp * .8, slow * (q ? .86 : .78), q ? last * (.35 + .25 * Math.random()) : last * .45); }
     const soft = w === 'tree' ? .45 : w === 'pole' ? .6 : 1; if (e > 5 && !kerb) m('wreck', 1.05 * soft * mix(e, 3.5, 13), lp * 1.1, slow * 1.05, 0);
-    if (fierce > .45 && !kerb) { m('wreck', .42 * soft * fierce, lp * .45, .70, last * .8); m('crush', .34 * fierce, lp * .6, .62, last * 1.5); } // the faster, the longer it goes on, and the lower: engine, floor and frame come after the sheet
+    if (fierce > .45 && !kerb) { m('wreck', .50 * soft * fierce, lp * .45, .62, last * .30); m('crush', .30 * fierce, lp * .6, .60, last * .75); } // the faster, the longer it goes on, and the lower: engine, floor and frame come after the sheet
     if (e > .7) m('glass', (bum ? .16 : .42) * mix(e, .6, 4), In ? 2600 : lp, 1, .012 + .02 * Math.random()); // the windows shiver in their rubber
     if (In) lay(pick('cabin'), .05 + .22 * mix(e, .1, 4), 7000, .95 + Math.random() * .1, pan * .4, .004 + .06 * mix(e, 2, 8)); // what lay about in the car flies once the car has slowed, not before
     // for a moment the ear, and everybody's attention, are taken. The engine steps back, the city further, and it comes back slower
