@@ -159,6 +159,18 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   };
   // the paint of sashes and bars: never quite white, never two the same, uprights a little darker than what lies level and catches the sky
   const worn = (c, upright, dice) => { const s = Math.sin(dice * 12.9898) * 43758.5453, k = (upright ? .84 : .90) + .09 * (s - Math.floor(s)), hi = Math.max(c[0], c[1], c[2]); return c.map((v, i) => i < 3 ? v * k * (hi > 200 ? 1 - (hi - 200) / 460 - i * .012 : 1) : v); };
+  // Which shop a pane belongs to: the one whose front it stands in, or, round the corner of a house, the nearest within 8 m. 0 = nobody knows
+  const KIND = { bar: 1, restaurant: 1, club: 1, cafe: 2, shop: 3, market: 4, gym: 5, office: 6, salon: 6, bank: 6, hotel: 6, gallery: 6, other: 6, garage: 7, vacant: 7 };
+  Buildings.fronts = [];
+  const kindAt = ([x, , z], nx, nz) => {
+    let best = 8, kind = 0;
+    for (const [sx, sz, sin, cos, w, k] of Buildings.fronts) {
+      const dx = x - sx, dz = z - sz, facing = nx * sin + nz * cos, along = Math.abs(dx * cos - dz * sin);
+      const far = facing > .8 && Math.abs(dx * sin + dz * cos) < 3.5 && along < w / 2 + 1.2 ? along * .2 : Math.hypot(dx, dz);
+      if (far < best) { best = far; kind = KIND[k] || 6; }
+    }
+    return kind;
+  };
   let TOP = 1e9; Buildings.sill = 0; const damp = (c, y, top) => [c[0], c[1], c[2], Math.max(0, Math.min(255, (top - y) * 10))];
   class Face {
     constructor(x1, z1, x2, z2) { this.L = Math.hypot(x2 - x1, z2 - z1) || .001; this.x = x2; this.z = z2; this.tx = (x1 - x2) / this.L; this.tz = (z1 - z2) / this.L; this.nx = -this.tz; this.nz = this.tx; this.mx = (x1 + x2) / 2; this.mz = (z1 + z2) / 2; }
@@ -175,11 +187,12 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       // a plain piece as large as a wall is a wall: plaster, with all that belongs to it
       if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 14) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
       if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
+    // What kind of place lies behind a pane at the street: Buildings.kinds, from the list of shops. The corner colours are full, so light.js reads it from the upright part of the normal: n / 127, half a degree a step
     // One pane. Panes side by side in one plane, with no more than a post between them, are one window: the same room lies behind them
     // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow
     glass(u0, u1, y0, y1, o, hang, grid) {
       const q = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1), B = this.b('plain'), at = B.c.length;
-      B.quad(this.put(u0, y0, q), this.put(u1, y0, q), this.put(u1, y1, q), this.put(u0, y1, q), [0, 0, 0, 1], undefined, undefined, [this.nx, 0, this.nz]);
+      B.quad(this.put(u0, y0, q), this.put(u1, y0, q), this.put(u1, y1, q), this.put(u0, y1, q), [0, 0, 0, 1], undefined, undefined, [this.nx, kindAt(this.at((u0 + u1) / 2, y0, 0), this.nx, this.nz) / 127, this.nz]);
       let w = this.pane; if (!hang) hang = Buildings.use; const one = { B, at, u0, u1, y0, y1, hang };
       if (!grid && w && !w.grid && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
       else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1, grid };
@@ -694,6 +707,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
+    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind]);
     Buildings.doors = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
