@@ -557,7 +557,12 @@ const Damage = (() => {
     const was = p[1]; p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h; spin(q, w[0], w[1], w[2], h);
     if (!isFinite(p[0] + p[1] + p[2] + q[0] + v[0])) { o.on = false; return; }
     const g = W.ground(p[0], p[2]); if (p[1] < g + .004) { p[1] = g + .004; if (v[1] < 0) v[1] = 0; }
-    o.quiet = on > 2 && hypot(v[0], v[1], v[2]) < .12 && hypot(w[0], w[1], w[2]) < .5 && abs(p[1] - was) < .002 ? o.quiet + h : 0; if (o.quiet > .25 || o.age > 25) settle(o, W);
+    o.quiet = on > 2 && hypot(v[0], v[1], v[2]) < .12 && hypot(w[0], w[1], w[2]) < .5 && abs(p[1] - was) < .002 ? o.quiet + h : 0; if (o.quiet > .25 || o.age > 25) { if (o.age < 8 && tips(o)) return; settle(o, W); }
+  }
+  // a door or a wing does not stay standing on its narrow edge: it falls over
+  function tips(o) {
+    const { q, half: b, w } = o, thin = b[0] < b[1] ? b[0] < b[2] ? 0 : 2 : b[1] < b[2] ? 1 : 2, up = turned(q, +(thin === 0), +(thin === 1), +(thin === 2), V3); if (b[thin] > .1 || abs(up[1]) > .75) return false;
+    const l = hypot(up[0], up[2]) || 1, k = o.id + round >> 4 & 1 ? 2 : -2; w[0] += up[2] / l * k; w[2] -= up[0] / l * k; o.quiet = 0; return true;
   }
   function spin(q, x, y, z, h) {
     const a = q[0], b = q[1], c = q[2], s = q[3], k = h / 2, e = a + k * (x * s + y * c - z * b), f = b + k * (y * s + z * a - x * c), g = c + k * (z * s + x * b - y * a), d = s - k * (x * a + y * b + z * c), l = 1 / hypot(e, f, g, d);
@@ -604,7 +609,7 @@ const Damage = (() => {
   function rid(o, W, dt) {
     const L = around(W, o.p[0], o.p[2], o.age < .5 ? o.of : null); let deep = .02, nx = 0, nz = 0, two = false;
     for (const q of L) {
-      let d = 0, x = 0, z = 0; for (let i = 0; i < 9; i++) { const e = i < 8 ? corner(o, i) : ZERO, px = o.p[0] + e[0], pz = o.p[2] + e[2]; if (o.p[1] + e[1] - W.ground(px, pz) < CLEAR) continue; const w = within(q, px, pz, OUT_); if (w > d) { d = w; x = OUT_[0]; z = OUT_[1]; } }
+      let d = 0, x = 0, z = 0; for (let i = 0; i < 9; i++) { const e = i < 8 ? corner(o, i) : ZERO, px = o.p[0] + e[0], pz = o.p[2] + e[2]; if (o.p[1] + e[1] - W.ground(px, pz) < CLEAR + .09) continue; /* what is lower lies under the car */ const w = within(q, px, pz, OUT_); if (w > d) { d = w; x = OUT_[0]; z = OUT_[1]; } }
       if (d <= .02) continue; if (deep > .02 && x * nx + z * nz < -.3) two = true; if (d > deep) { deep = d; nx = x; nz = z; }
     }
     if (deep <= .02) return; if (two) { const a = nx; nx = -nz; nz = a; if (nx * o.v[0] + nz * o.v[2] < 0) { nx = -nx; nz = -nz; } deep = .1; }
