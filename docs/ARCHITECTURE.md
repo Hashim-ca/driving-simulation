@@ -52,7 +52,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `life.js` | Scenes on the pavement: lines, tables, benches, deliveries |
 | `street.js` | Lamps, signals, signs, meters, wires, stops |
 | `lots.js`, `lots_data.js` | Parking lots and garage entrances |
-| `plants.js` | Trees, palms, shrubs, grass |
+| `plants.js` | Trees, palms, shrubs, grass ([plants.md](plants.md): measured colours, and traps) |
 | `animals.js`, `trains.js`, `water.js`, `sky.js` | What their names say |
 | `smoke.js` | Tyre smoke, exhaust vapour of the player and traffic, their shadows (one draw); rubber on the road (one more). `smoke_puffs.js` holds the four puffs, made by `scripts/smoke/bake.py` |
 | `look.js` | Car paint, glass and lamps, and the moving picture of the street they mirror (how it stays smooth: `data/out_fast_mirror.md`) |

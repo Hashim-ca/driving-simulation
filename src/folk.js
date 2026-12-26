@@ -91,6 +91,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
   // Nobody carries themselves like the next one. A clip is shared by every copy of a figure and is the same on both sides; this lays the person over it: how they hold back and head, the shoulder
   // with the strap a little higher, one arm that swings less than the other, elbows of different bend, a head that is never quite still. i: which person, t: their own clock in seconds.
   // Call once after the clip has been played, before stride and pose
+  const COAT = { 5: 6, 9: 8, 16: 10 }; // degrees
   const LOAD = { 0: 0, 1: 0, 2: 0, 4: 0, 5: 1, 8: 0, 10: -1, 11: -1, 13: -1, 14: 1, 15: -1 }, // the side of the lower shoulder: +1 their left. Two straps: none
     HELD = { 1: 0, 2: 1, 3: 1, 8: 0, 10: 0, 11: 1, 12: 1, 14: 0, 16: 1 }, // the hand that holds something: 0 left, 1 right
     any = (i, k) => { const a = sin(i * 127.1 + k * 311.7) * 43758.5453; return a - floor(a); }, drift = (t, i, k) => sin(t * (.31 + .23 * any(i, k)) + 6.28 * any(i, k + 1)) * .6 + sin(t * (.83 + .4 * any(i, k + 2)) + 6.28 * any(i, k + 3)) * .4;
@@ -103,6 +104,7 @@ const Folk = { STEP: 1, JUMP: 2 }; if (typeof window !== 'undefined') window.Fol
     const look = still ? 0 : drift(t * .8, i, 40) * (walk ? 13 : 16), down = still ? 0 : walk ? 5 + 5 * drift(t * .7, i, 50) : 3 * drift(t, i, 50);
     more(NECK, look * .35, -lean * .4, poke * .7 + down * .3); more(HEAD, look * .65, -lean * .6 + 3 * (any(i, 6) - .5), down * .7 - (bow + poke) * .55);
     for (const b of [SPINE, CHEST, NECK, HEAD, SHO, SHO + 4]) put(b);
+    if (!walk && !still && COAT[who]) for (let s = who === 16 ? 1 : 0; s < 2; s++) { const B = ARM + s * 4; get(B); eul(T0, 0, (s ? -1 : 1) * COAT[who], -7); mul(B, T0, B); put(B); } // a wide coat: the hands stay outside it
     if (!walk || still) return;
     for (let s = 0; s < 2; s++) { if (HELD[who] === s) continue;
       const B = ARM + s * 4, g = s ? -1 : 1, k = (any(i, 7) < .5 ? 1 - s : s) ? .82 + .25 * any(i, 8) : .35 + .35 * any(i, 9); get(B); get(B + 1); get(B + 2);

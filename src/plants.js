@@ -522,7 +522,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     vec3 getWorldPosition() { return dPositionW; }
     vec4 getPosition() { // line1: foot, cell size in metres; line2: width factor, tint, warmth, cell
       dModelMatrix = mat4(1.0); vec3 o = instance_line1.xyz; vec2 v = o.xz - pl_cam.xz; float d = length(v); v /= max(d, 0.01); vec2 r = vec2(-v.y, v.x); vec2 c = vertex_position.xy; float S = instance_line1.w;
-      float w = abs(instance_line2.x), cell = mod(instance_line2.w, 32.0), k = instance_line2.w < 0.0 ? 0.0 : plSwap(floor(instance_line2.w / 32.0)).y, a = sin(pl_wind.w * 1.1 + o.x * 0.3) * 0.004 * S * c.y * c.y; float bare = floor(instance_line2.y * 0.125); vPl = vec4(instance_line2.y - 8.0 * bare, mod(instance_line2.z + 1.0, 2.0) - 1.0, 0.0, k); vDust = vec2(floor((instance_line2.z + 1.0) * 0.5) / 16.0, plHoles(vec3(c.x * S * w, c.y * S, 0.0), o.xz, bare / 32.0));
+      float w = abs(instance_line2.x), cell = mod(instance_line2.w, 32.0), k = plSwap(floor(instance_line2.w / 32.0)).y, a = sin(pl_wind.w * 1.1 + o.x * 0.3) * 0.004 * S * c.y * c.y; float bare = floor(instance_line2.y * 0.125); vPl = vec4(instance_line2.y - 8.0 * bare, mod(instance_line2.z + 1.0, 2.0) - 1.0, 0.0, k); vDust = vec2(floor((instance_line2.z + 1.0) * 0.5) / 16.0, plHoles(vec3(c.x * S * w, c.y * S, 0.0), o.xz, bare / 32.0));
       plUv = vec2(cell - 5.0 * floor((cell + 0.5) / 5.0) + 0.5 + c.x * sign(instance_line2.x) * 0.98, floor((cell + 0.5) / 5.0) + 1.0 - c.y * 0.99) * 0.2; plN = normalize(vec3(r * c.x * 1.7 - v * 0.75, c.y * 1.5 - 0.35).xzy); { float q = max(0.0, 0.55 + 0.5 * dot(plN, pl_sun)); vPl.z = q * q; }
       dPositionW = o + vec3(r.x * (c.x * S * w + a), c.y * S * instance_line2.x * sign(instance_line2.x) / w, r.y * (c.x * S * w + a)); dPositionW.xz += plLean(o.xz, c.y * S); return matrix_viewProjection * vec4(k > 0.0 ? dPositionW : vec3(0.0, -99.0, 0.0), 1.0);
     }`;
@@ -555,7 +555,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const LAMBERT = `
     float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
-      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.62 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
+      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.52 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
     }`;
   // The far pictures of trees get no cast shadows. Without this every tree beyond 120 m stood in full sun, also in the shade of a row of houses: the same height of the shade as in SEEP, and the
   // side of the crown that is turned away (vPl.z). Their light from the sky is that of the middle of a crown
@@ -575,7 +575,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // bark has relief: its plates and furrows are as high as they are bright. Only on wood, and only as far as a point of the picture is smaller than a plate
   const BARKED = `
     void getNormal() {
-      dNormalW = dVertexNormalW; float h = sqrt(dAlbedo.g), hx = dFdx(h), hy = dFdy(h); if (plLeaf < 0.5) { vec3 a = cross(plDy, dNormalW), b = cross(dNormalW, plDx); float d = dot(plDx, a); dNormalW = normalize(abs(d) * dNormalW - sign(d) * 0.036 * (hx * a + hy * b) * smoothstep(0.0006, 0.0024, length(plDx)) * (1.0 - smoothstep(0.01, 0.05, length(plDx)))); }
+      dNormalW = dVertexNormalW; float h = sqrt(dAlbedo.g), hx = dFdx(h), hy = dFdy(h); if (plLeaf < 0.5) { vec3 a = cross(plDy, dNormalW), b = cross(dNormalW, plDx); float d = dot(plDx, a); vec3 up = 0.036 * (hx * a + hy * b) / (d + (d < 0.0 ? -1e-9 : 1e-9)) * smoothstep(0.0006, 0.0024, length(plDx)) * (1.0 - smoothstep(0.01, 0.05, length(plDx))); dNormalW = normalize(dNormalW - up / max(1.0, length(up) * 1.1)) /* never steeper than that, or single points of the bark flash */; }
     }`;
   const one = m => { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL), a = c.get('diffusePS'), b = a.replace('texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS}).r,', 'plTap.r,'); if (a === b) console.error('plants: Tex.slim has changed'); c.set('diffusePS', b); m.update(); };
   // Waxy leaves glint: those that lie flat toward the sun and the eye throw it back white, the more so the glossier; the drawn blades that are brightest lie so (plTap). In the shade the sky does the
@@ -735,7 +735,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     plan = { models, trees, shrubs, LG, cover, PLANK, up, stats: { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out }, ms: [tB - t0, performance.now() - tB] };
   };
   // two numbers in one: brightness (below 8) and, in 32 steps, how bare a tree is; warmth (-1 to 1) and, in 16 steps, how dusty
-  const tintOf = t => t.tint + 8 * floor((t.bare || 0) * 31.99), warmOf = t => t.warm + 2 * floor((t.dust || 0) * 15.99);
+  const tintOf = t => t.tint + 8 * floor((t.bare || 0) * 31.99), warmOf = t => t.warm + 2 * floor((t.dust ?? .10 + .22 * hash2(t.x * 53 | 0, t.z * 53 | 0)) * 15.99); // bushes have no number of their own: it follows from where they stand
   let plan = null; // what was planted, until the meshes stand
   Plants.save = () => { for (const m of plan.models) for (const k of ['hi', 'lo', 'low']) if (m[k]) m[k] = m[k].plain(); return { ...plan, shrubs: bushes.pack(plan.shrubs), LG: turf.pack(plan.LG) }; };
   Plants.load = function* (o) { const shrubs = bushes.open(o.shrubs); yield; plan = { ...o, shrubs, LG: turf.open(o.LG) }; };
@@ -763,8 +763,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const wide = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000)), everywhere = mi => mi.setCustomAabb(wide);
     const inst = (mesh, m, n, vec, lod, o = {}) => { const data = o.data || new Float32Array(n * vec * 4), vb = new pc.VertexBuffer(dev, fmt(vec), n, { usage: pc.BUFFER_DYNAMIC, data }), mi = new pc.MeshInstance(mesh, m, root); mi.setInstancing(vb); mi.instancingCount = o.data ? n : 0; mi.castShadows = false; mi.receiveShadows = !o.far; mi.setParameter('pl_lod', lod); mi.setParameter('pl_near', o.near || OFF); if (o.cell) mi.setParameter('pl_cell', o.cell); mi.visible = !!o.data; const G = { mi, vb, data, n: 0, cap: n, vec, tris: mesh.primitive[0].count / 3 }; if (o.shadow) { mi.castShadows = true; G.shadow = true; everywhere(mi); } return G; };
     const near = models.map(m => inst(stand(m.hi), mat, 40, 3, [-2, -1, ...OFF], { near: NEAR.slice(0, 2) })), lom = models.map(m => stand(m.lo)), midG = lom.map((m, i) => inst(m, mat, 180, 3, [-2, -1, ...OFF], { near: MID.slice(0, 2) })), lowG = models.map((m, i) => inst(m.low ? stand(m.low) : lom[i], mat, 240, 3, [-2, -1, ...OFF])), cast = lom.map(m => inst(m, mat, 90, 3, [-2, -1, ...OFF], { shadow: 1 }));
-    const quad = new Geo(), GX = 5; for (let j = 0; j <= GX; j++) for (let i = 0; i <= GX; i++) { quad.v([i / GX - .5, j / GX, 0], [0, 0, 1], i / GX, 1 - j / GX, 1, 0); if (i < GX && j < GX) { const a = j * (GX + 1) + i, b = a + GX + 1; quad.i.push(a, a + 1, b + 1, a, b + 1, b); } } /* a net, so that the far picture can have the same holes as the tree */ const farData = new Float32Array(trees.length * 8); trees.forEach((t, i) => { t.i = i; t.out = true; t.at = 0; const m = models[t.m]; farData.set([t.x, t.y, t.z, m.far * t.sy, (t.r > .5 ? 1 : -1) * t.sx / t.sy, tintOf(t), warmOf(t), t.m], i * 8); });
-    const farG = inst(quad.mesh(), far, trees.length, 2, [0, 0, 0, 0], { data: farData, far: 1 });
+    const quad = new Geo(), GX = 3; for (let j = 0; j <= GX; j++) for (let i = 0; i <= GX; i++) { quad.v([i / GX - .5, j / GX, 0], [0, 0, 1], i / GX, 1 - j / GX, 1, 0); if (i < GX && j < GX) { const a = j * (GX + 1) + i, b = a + GX + 1; quad.i.push(a, a + 1, b + 1, a, b + 1, b); } } /* a net, so that the far picture can have the same holes as the tree */ trees.forEach(t => { t.out = true; t.at = 0; });
+    const farG = inst(quad.mesh(), far, trees.length, 2, [0, 0, 0, 0], { far: 1 }); // filled with those in view, see refresh
     // shrubs by kind, near ones only
     const kinds = [...new Set(shrubs.map(s => s.kind))], bushG = kinds.map(k => ({ ...inst(shrub(k).mesh(), mat, /shrub|rosemary|hedge/.test(k) ? 330 : 420, 3, [-2, -1, 40, 44]), list: shrubs.filter(s => s.kind === k), grid: new Map() })); for (const g of bushG) for (const b of g.list) { const k = floor(b.x / 16) + ',' + floor(b.z / 16); g.grid.has(k) ? g.grid.get(k).push(b) : g.grid.set(k, [b]); }
     // lawn tuft: two crossed cards; litter: a leaf folded along its midrib
@@ -811,7 +811,12 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const L = LITTER[t.code]; if (!L) return null; seed(t.x * 97 + t.z * 31 + 90000); const n = L[0], a = []; const k = t.k, tx = k ? -k[1] : 0, tz = k ? k[0] : 0; for (let i = 0; i < n; i++) { const q = R(); let x, z; if (k && k[2] < 3.5 && q < .55) { const along = (R() + R() - 1) * 5, off = k[2] + .12 + R() * R() * .55; x = t.x + k[0] * off + tx * along; z = t.z + k[1] * off + tz * along; } else { const r = q < .75 ? sqrt(R()) * .6 + .15 : pow(R(), .6) * 3.6, g = R() * 6.28; x = t.x + cos(g) * r; z = t.z + sin(g) * r; } const y0 = S.lawnY(x, z), y = y0 === null ? City.ground(x, z) + .012 : y0 + .035; a.push(x, y, z, pack(R(), R() * .8, R(), L[1] + floor(R() * (L[2] - L[1] + 1)), R())); } return new Float32Array(a);
   }
   // a tree changes over to its picture (out) or back. at: 0, or the code of the running change (see SWAPS)
-  const swap = (t, out, at) => { t.out = out; t.at = at; const o = t.i * 8, g = S.farG; g.data[o + 7] = at ? t.m + 32 * at : out ? t.m : -1; g.vb.unlock(o * 4, 32); };
+  const swap = (t, out, at) => { t.out = out; t.at = at; };
+  const pushFar = t => {
+    const g = S.farG, m = S.models[t.m], o = g.n++ * 8, D = g.data;
+    D[o] = t.x; D[o + 1] = t.y; D[o + 2] = t.z; D[o + 3] = m.far * t.sy;
+    D[o + 4] = (t.r > .5 ? 1 : -1) * t.sx / t.sy; D[o + 5] = tintOf(t); D[o + 6] = warmOf(t); D[o + 7] = t.m + 32 * t.at;
+  };
   const push = (g, t) => { if (g.n >= g.cap) return; const o = g.n++ * 12, D = g.data; D[o] = t.x; D[o + 1] = t.y; D[o + 2] = t.z; D[o + 3] = t.yaw + 8 * (t.at || 0); D[o + 4] = t.sx; D[o + 5] = t.sy; D[o + 6] = tintOf(t); D[o + 7] = warmOf(t); const e = t.e; if (e) { D[o + 8] = e[0]; D[o + 9] = e[1]; D[o + 10] = e[2]; D[o + 11] = e[3]; } };
   const bulk = (g, a, n = a.length) => { n = min(n, (g.cap - g.n) * 4) & ~3; if (n > 0) { g.data.set(n === a.length ? a : a.subarray(0, n), g.n * 4); g.n += n / 4; } };
   const nearer = (a, b) => a.q - b.q;
@@ -820,18 +825,19 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     const cx = c.x, cz = c.z, ang = Math.atan(tan), sn = sin(ang), cs = cos(ang), see = (x, z, r) => { const dx = x - cx, dz = z - cz, a = dx * f[0] + dz * f[1], b = abs(dx * hx[0] + dz * hx[1]); return b * cs - a * sn < r; }; // inside the wedge of view, widened by r
     if (part & 1) { for (const L of [S.near, S.midG, S.lowG, S.cast, S.bushG]) for (const g of L) g.n = 0; const sx = SUN[0] / SUN[1], sz = SUN[2] / SUN[1]; // how far a shadow reaches for each metre of height
     // efficiency: nearest trees first, so that a crown hides those behind it before they are shaded
-    const N = S.nigh; N.length = 0; const tick = swapTick(), jump = !S.last || hypot(cx - S.last[0], cz - S.last[1]) > 30; S.last = [cx, cz]; S.pending = false;
+    const N = S.nigh; N.length = 0; const tick = swapTick(), jump = !S.last || hypot(cx - S.last[0], cz - S.last[1]) > 30; S.last = [cx, cz]; S.pending = false; S.farG.n = 0;
     for (const t of S.trees) {
       const dx = t.x - cx, dz = t.z - cz, off = dx > 138 || dx < -138 || dz > 138 || dz < -138, q = t.q = off ? 1e9 : dx * dx + dz * dz, out = q > (t.out ? FAR[0] : FAR[1]) ** 2;
       if (out !== t.out) swap(t, out, jump || off ? 0 : 1 + tick + (out ? 0 : SWAP[1])); else if (t.at && (jump || (tick - (t.at - 1) % SWAP[1] + SWAP[1]) % SWAP[1] > SWAP[0] * .6)) swap(t, out, 0);
       if (t.at) S.pending = true; if (!off) N.push(t);
+      if ((t.out || t.at) && see(t.x, t.z, S.models[t.m].r * t.sx + 5)) pushFar(t); // pictures: only of trees in view
     } N.sort(nearer);
     for (const t of N) {
       const q = t.q, r = S.models[t.m].r * t.sx + 3; if ((!t.out || t.at) && see(t.x, t.z, r + 2)) { push((q < NEAR[2] * NEAR[2] ? S.near : q < MID[2] * MID[2] ? S.midG : S.lowG)[t.m], t); }
       if (q < 10000) { let on = see(t.x, t.z, r + 2); for (let k = 1; k < 4 && !on; k++) on = see(t.x - sx * t.h * k / 3, t.z - sz * t.h * k / 3, r + 2); if (on) push(S.cast[t.m], t); }
     }
     { const bx = floor(cx / 16), bz = floor(cz / 16); for (const [i, j] of RING) { const x = (bx + i) * 16 + 8, z = (bz + j) * 16 + 8; if (!see(x, z, 14)) continue; const k = (bx + i) + ',' + (bz + j); for (const g of S.bushG) { const l = g.grid.get(k); if (l) for (const b of l) { const dx = b.x - cx, dz = b.z - cz; if (dx * dx + dz * dz < 2800 && see(b.x, b.z, 2.5)) push(g, b); } } } }
-    for (const L of [S.near, S.midG, S.lowG, S.cast, S.bushG]) for (const g of L) flush(g); }
+    for (const L of [S.near, S.midG, S.lowG, S.cast, S.bushG, [S.farG]]) for (const g of L) flush(g); }
     if (!(part & 2)) return;
     const G = [S.grassG, S.longG, S.clovG, S.litA, S.litB]; for (const g of G) g.n = 0; let made = 0; S.queue.length = 0; const i0 = floor((cx - GR) / 4), i1 = floor((cx + GR) / 4), j0 = floor((cz - GR) / 4), j1 = floor((cz + GR) / 4), T = [];
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; if (!S.LG.has(k)) continue; const x = i * 4 + 2, z = j * 4 + 2, q = hypot(x - cx, z - cz); if (q < GR + 2 && see(x, z, 4)) T.push([q, k, i, j]); } T.sort((a, b) => a[0] - b[0]);

@@ -91,6 +91,19 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
     put(name, o, u, v, w, h) { this.card(name, o[0], o[1], o[2], u[0], u[1], u[2], v[0], v[1], v[2], w, h); }
     card(name, x, y, z, ux, uy, uz, vx, vy, vz, w, h) { const t = uv[name]; if (!t || this.n >= this.cap) return; const D = this.d, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; let j = this.n++ * 32; for (let k = 0; k < 4; k++, j += 8) { const right = k === 1 || k === 2, a = (right ? .5 : -.5) * w, b = (k > 1 ? .5 : -.5) * h; D[j] = x + ux * a + vx * b; D[j + 1] = y + uy * a + vy * b; D[j + 2] = z + uz * a + vz * b; D[j + 3] = nx; D[j + 4] = ny; D[j + 5] = nz; D[j + 6] = right ? t[2] : t[0]; D[j + 7] = k > 1 ? t[3] : t[1]; } }
     on(m, name, x, h, f, ux, uf, w, hh) { const D = m.data; this.card(name, D[0] * x + D[4] * h - D[8] * f + D[12], D[1] * x + D[5] * h - D[9] * f + D[13], D[2] * x + D[6] * h - D[10] * f + D[14], D[0] * ux - D[8] * uf, D[1] * ux - D[9] * uf, D[2] * ux - D[10] * uf, D[4], D[5], D[6], w, hh); } // section axes: x right, h up, f forward; (ux,uf) is the reading direction
+    // a sign on the front of a car: in four pieces it follows the round face (nose() in models/trains.py), and it leans back as the face does
+    bow(m, name, h, w, hh) {
+      const FACE = 10.771, LEAN = -.395, CURVE = .62, WIDE = 1.29, GAP = .014, N = 4;
+      const all = uv[name];
+      if (!all) return;
+      const D = m.data, l = hypot(1, LEAN), up = [0, 1, 2].map(i => (D[4 + i] - D[8 + i] * LEAN) / l);
+      const at = x => { const f = FACE - CURVE * abs(x / WIDE) ** 2.4 + GAP; return [0, 1, 2].map(i => D[i] * x + D[4 + i] * h - D[8 + i] * f + D[12 + i]); };
+      for (let i = 0; i < N; i++) {
+        const cell = name + '|' + i, a = at(w * (.5 - i / N)), b = at(w * (.5 - (i + 1) / N)), u = b.map((v, k) => v - a[k]), q = hypot(...u);
+        uv[cell] = uv[cell] || [all[0] + (all[2] - all[0]) * i / N, all[1], all[0] + (all[2] - all[0]) * (i + 1) / N, all[3]];
+        this.card(cell, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, u[0] / q, u[1] / q, u[2] / q, up[0], up[1], up[2], q, hh * l);
+      }
+    }
     flush() { const a = this.kept === this.base ? this.base : 0; this.kept = this.base; if (this.n > a) this.vb.unlock(a * 128, (this.n - a) * 128); this.m.primitive[0].count = this.n * 6; if (this.e.enabled !== this.n > 0) this.e.enabled = this.n > 0; }
   }
   let print, led;
@@ -201,7 +214,7 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   }
   function print1(m, t, L, j, k, lead, tail, r, hi) { // lettering on and in one section
     const D = dest(L), ln = 'l' + L.st, cn = 'c' + (t.num + j) % 6; if (r > 75) { if (lead) led.on(m, D, 0, 2.85, 10.845, -1, 0, 1.16, .24); return; }
-    if (lead || tail) { led.on(m, D, 0, 2.85, 10.845, -1, 0, 1.16, .235); print.on(m, cn, 0, 1.40, 11.146, -1, 0, .40, .15); }
+    if (lead || tail) { led.bow(m, D, 2.85, 1.16, .235); print.on(m, cn, 0, 1.40, 11.146, -1, 0, .40, .15); }
     for (const s of [1, -1]) { const u = s; print.on(m, cn, s * 1.329, 1.32, .98, 0, u, .42, .158); print.on(m, ln, s * 1.329, 1.36, 4.30, 0, u, .22, .22); led.on(m, D, s * 1.314, 2.50, 5.38, 0, u, 1.10, .16); if (!hi) continue; for (const [a, b] of DOORS) { print.on(m, 'x_door', s * 1.342, 1.42, b + .16, 0, u, .085, .085); } }
     if (!hi || r > 34) return; // inside
     const next = t.next || 'n_4th & King'; led.on(m, next, 0, 2.86, 9.47, 1, 0, 1.3, .165); led.on(m, next, 0, 2.94, .50, -1, 0, .9, .10);
@@ -283,7 +296,7 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
     if (!res.train_lrv || !Sim.rails) return; yield* Trains.early(a, res, opt); d = data; tracks = chain(Sim.rails); yield; stations(); yield; if (tracks && tracks.cross) { const o = tracks.out; slow(o, 0, o.near(...tracks.cross)[1] + 46, 5.4); const e = tracks.inn.stn.find(q => q.term); if (e) slow(tracks.inn, e.s - 60, 1e9, 6.5); }
     if (glb.cab) terminal();
     try { const F = (d.plat || []).filter(q => q[2] < 50).map(([V]) => { let a = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < V.length; i += 2) { a = max(a, C(V[i])); c = min(c, C(V[i + 1])); e = max(e, C(V[i + 1])); } return [a, (c + e) / 2]; }).sort((a, b) => a[1] - b[1]), at = (w, i, dx, dz, yaw) => [w, STAND, F[i][0] - dx, -(F[i][1] + dz), City.h(F[i][0] - 20, F[i][1]) + .44, yaw, 0]; if (F.length > 4) { const m = gather([at(1, 1, 18, -.9, 40), at(6, 2, 29, .8, -120), at(3, 2, 30, 1.5, 60), at(8, 3, 15, 1.0, 170), at(5, 2, 43, 1.1, 0), at(2, 4, 24, -1.1, 90)], res); if (m) group('waitees', m, mats.rider, 1, 1); } } catch (e) { }
-    print = new Cards(mats.print, 420); led = new Cards(mats.led, 90); yield; furnish(); yield; crew(res, small ? 5 : 8); yield; for (const q of pool) q.ent = q.e, q.e = null;
+    print = new Cards(mats.print, 420); led = new Cards(mats.led, 110); yield; furnish(); yield; crew(res, small ? 5 : 8); yield; for (const q of pool) q.ent = q.e, q.e = null;
     for (const c of Sim.cars) if (c.type === 'lrv') { st(c); c.len = st(c).cars * 2 * HALF - .1; } Trains.ready = true; Trains.stops = stops; Trains.pool = pool; Trains.where = where; Trains.G = G;
   };
   let trainsOf = null, TL = [], camE = null;
