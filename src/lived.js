@@ -31,6 +31,7 @@ const MARKS = () => {
     wash: [0, 704, 320, 320], foot: [320, 704, 128, 256], run0: [448, 704, 128, 320], run1: [576, 704, 128, 320], run2: [704, 704, 128, 320], rust: [832, 704, 64, 320],
     drift: [896, 704, 512, 96], drift2: [896, 800, 512, 96], weeds: [896, 896, 512, 64], scuff: [896, 960, 512, 64],
     crack: [1408, 704, 256, 160], crack2: [1408, 864, 256, 160], chalk: [1664, 704, 384, 192], tyres: [1664, 896, 384, 128],
+    chips: [320, 960, 128, 64],
   });
   // place in the picture, for the corners of a mark. flip: mirrored
   Lived.uv = (name, flip) => {
@@ -284,6 +285,14 @@ const MARKS = () => {
       }
       line([[4, h - 2], [w - 4, h - 2]], 3, ink(1, .5));
     },
+    chips(w, h) { // the corner of a wall lies along the lower edge: pieces broken out of it, each with a dark lower rim
+      for (let i = 0; i < 13; i++) {
+        const x = rr(8, w - 8), r = rr(2, 9) * (rnd() < .3 ? 1.7 : 1), y = h - 2 - r * rr(-.5, .5);
+        if (rnd() < .25) continue;
+        patch(x, y, r * 1.12, .9, .8, .5, rr(.5, .9)); patch(x + .8, y - .6, r, .05, .95, .5, rr(.5, .9));
+      }
+      for (let i = 0; i < 26; i++) blob(rr(4, w - 4), h - 3 - 26 * rnd() ** 2.2, rr(.4, 1.3), ink(rr(0, .5), .8));
+    },
     scuff(w, h) { for (let i = 0; i < 60; i++) { const x = rr(6, w - 62), y = h * (.25 + .6 * rnd()), l = rr(8, 54); line(curve([[x, y], [x + l * .5, y + rr(-4, 4)], [x + l, y + rr(-7, 7)]]), rr(.8, 3.4), ink(rr(.3, 1), rr(.25, .7))); } },
     crack(w, h) { fissure(8, h * .4, .2, w * 1.1, 2.6, 2); fissure(w * .5, h * .5, 1.4, h * .6, 1.8, 1); }, crack2(w, h) { fissure(w * .3, 4, 1.3, h * 1.1, 2.8, 2); fissure(w * .35, h * .5, .1, w * .55, 1.7, 1); },
     chalk() { // children were here: squares to hop on, a sun, a house, a dog with too many legs
@@ -395,7 +404,7 @@ MARKS();
   const stream = s => { s = abs(s * 7919 | 0) % 2147483646 + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f(); f(); return f; };
 
   // colours: 128 leaves what is under it as it is, 0 is black, 255 twice as bright. Two for each mark: [first, second]
-  const DIRT = [[70, 67, 62], [46, 43, 40]], OIL = [[62, 58, 54], [48, 45, 42]], COFFEE = [[104, 84, 62], [66, 50, 38]], WET = [[82, 82, 84], [82, 82, 84]], RUST = [[150, 84, 40], [120, 62, 30]], SPLIT = [[66, 62, 58], [40, 38, 36]];
+  const DIRT = [[70, 67, 62], [46, 43, 40]], OIL = [[62, 58, 54], [48, 45, 42]], COFFEE = [[104, 84, 62], [66, 50, 38]], WET = [[82, 82, 84], [82, 82, 84]], RUST = [[150, 84, 40], [120, 62, 30]], SPLIT = [[66, 62, 58], [40, 38, 36]], CHIPS = [[[150, 143, 132], [84, 78, 70]], [[214, 206, 190], [110, 102, 92]]];
   const PAPER = [[216, 211, 198], [90, 78, 64]], TORN = [[176, 168, 146], [74, 66, 60]], LEAVES = [[226, 158, 84], [92, 62, 42]], BLOWN = [[236, 190, 130], [70, 56, 44]], WEED = [[96, 124, 52], [44, 62, 26]], BIRD = [[196, 197, 192], [150, 152, 148]], RIM = [[62, 58, 54], [104, 66, 40]];
   // paints as they come out of a can. On a dark wall only the pale ones can be seen
   const INK = [[16, 16, 18], [16, 16, 18], [18, 18, 22], [150, 22, 20], [22, 44, 150], [16, 92, 58], [96, 26, 110], [200, 60, 20]], LIGHT = [[255, 255, 255], [236, 240, 244], [255, 214, 120], [150, 214, 255]];
@@ -441,7 +450,16 @@ MARKS();
 
     // dirt that hangs from sills, vents and the top of the wall
     const hang = (u0, u1, y, l, gap, name, c, k) => { const p = bare(u0 + .1, u1 - .1, y - gap - l, y - gap, .02); if (p !== null) put(u0, u1, y - l, y, p, name, c, k, false); };
-    for (const o of W.openings) if (!o.foot && o.y0 < W.g0 + 11 && r() < .30 + .5 * R) hang(o.u0 - .05, o.u1 + .05, o.y0 - .08, rr(.45, 1.5), .28, some('run', 3), DIRT, rr(.25, .6) + .25 * R);
+    for (const o of W.openings) if (!o.foot && o.y0 < W.g0 + 11 && r() < .20 + .5 * R) hang(o.u0 - .05, o.u1 + .05, o.y0 - .08, rr(.45, 1.5), .28, some('run', 3), DIRT, rr(.25, .6) + .25 * R);
+    // most water leaves a sill at its two ends
+    for (const o of W.openings) if (!o.foot && o.y0 < W.g0 + 9) for (const u of [o.u0 - .04, o.u1 + .04]) if (r() < .25 + .35 * R) { const w = rr(.10, .19), p = bare(u - .1, u + .1, o.y0 - .75, o.y0 - .25, .02); if (p !== null) put(u - w / 2, u + w / 2, o.y0 - rr(.5, 1.5), o.y0 - .03, p, some('run', 3), DIRT, rr(.35, .8), false); }
+    // the free corner of a house, as high as a hand truck, a bumper or a dustbin reaches: knocked off in small pieces, paint gone, the plaster showing
+    for (const s of [0, 1]) {
+      const U = s ? L : 0, q = F.at(s ? L + .35 : -.35, 0, -.35); if (L < 2.5 || Street.inBld(q[0], q[2]) || r() > .35 + .5 * R) continue;
+      const g = ground(U), y0 = g + rr(.08, .3), y1 = y0 + rr(.6, 1.5), w = rr(.09, .17), a = s ? L - w : 0, b = a + w, p = bare(max(.01, a), min(L - .01, b), y0, y1, .02); if (p === null) continue;
+      const T = [W.P(a, y1, p + .006), W.P(a, y0, p + .006), W.P(b, y0, p + .006), W.P(b, y1, p + .006)]; // the picture's lower edge along the corner
+      quad(B, s ? [T[2], T[3], T[0], T[1]] : T, Lived.uv('chips'), lum(max(.1, a), y0 + .5) > 110 ? CHIPS[0] : CHIPS[1], rr(.6, .95), true); add('chips');
+    }
     for (const [kind, u, y] of W.hung) if (kind === 'vent' && r() < .55) hang(u - .17, u + .17, y, rr(.5, 1.2), .12, r() < .6 ? 'rust' : 'run1', RUST, rr(.35, .8));
     if (W.full) for (let i = 0, n = round(L / 7 * (.4 + R)); i < n; i++) { const w = rr(1.2, 3.4), u = rr(0, L - w); if (u > 0 && w < L) hang(u, u + w, W.top - .1, rr(.9, 2.6), .06, some('run', 3), DIRT, rr(.25, .65)); }
 

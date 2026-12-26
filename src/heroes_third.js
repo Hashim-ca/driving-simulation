@@ -17,7 +17,7 @@
   const pane = (F, a, b, y0, y1, o, v = nv()) => { const k = .9 + (v % 5) * .05; F.rect(P, a, b, y0, y1, o, [30 * k, 36 * k, 40 * k], undefined, [104 * k, 126 * k, 143 * k]); };
   const barUv = (a, b) => { const [x, y, w, h] = BAR; return [(x + 2 + a * (w - 4)) / S, 1 - (y + h - 2) / S, (x + 2 + b * (w - 4)) / S, 1 - (y + 2) / S]; };
   const Fc = (a, b) => faces([a, b])[0]; // wall between two points; outside is on the left hand going from a to b as in the outlines, u runs from b to a
-  const W = (F, m, a, b, y0, y1, c, o = 0) => { if (b - a < .01 || y1 - y0 < .01) return; if (m === 'clad') clad(F, a, b, y0, y1, c, o); else if (m === P) F.rect(P, a, b, y0, y1, o, c); else X.plainWall(F, m, a, b, y0, y1, o, c); };
+  const W = (F, m, a, b, y0, y1, c, o = 0) => { if (b - a < .01 || y1 - y0 < .01) return; if (m === 'clad') clad(F, a, b, y0, y1, c, o); else if (m === P || m === 'pbrick') Buildings.coat(F, m === P ? 'flat' : m, a, b, y0, y1, o, c); else X.plainWall(F, m, a, b, y0, y1, o, c); };
   // wall with openings [centre, width, foot, height]; strips with the same openings are joined, so no needless pieces
   function holed(F, m, a, b, y0, y1, holes, c, o = 0) {
     const cut = [a, b]; for (const [u, w] of holes) cut.push(u - w / 2, u + w / 2); const us = [...new Set(cut.map(v => +Math.min(b, Math.max(a, v)).toFixed(3)))].sort((p, q) => p - q); let run0 = null;
@@ -43,7 +43,7 @@
   }
   // door leaf in a recess with a step; leaf: painted panel door, glass: shop door
   function door(F, u, w, g, h, c, { d = .35, glass = 0, fr = c, leaves = 1, tr = 0, rv = fr } = {}) { const a = u - w / 2, b = u + w / 2; F.side(P, a, g - .4, g + h, -d, 0, 1, sh(rv, .75)); F.side(P, b, g - .4, g + h, -d, 0, -1, sh(rv, .75)); F.down(P, a, b, g + h, -d, 0, sh(rv, .5)); F.up(P, a, b, g + .02, -d, .04, [126, 121, 112]); const dh = h - tr; for (let i = 0; i < leaves; i++) { const p = a + w * i / leaves, q = a + w * (i + 1) / leaves; if (glass) { pane(F, p, q, g, g + dh, -d); for (const [m, n, e, f] of [[p, p + .09, g, g + dh], [q - .09, q, g, g + dh], [p, q, g, g + .22], [p, q, g + dh - .1, g + dh]]) F.rect(P, m, n, e, f, -d + .03, fr); } else F.rect('hero', p, q, g, g + dh, -d, c, uvOf(...DOOR)); } if (tr) { pane(F, a, b, g + dh, g + h, -d); F.rect(P, a, b, g + dh - .04, g + dh + .05, -d + .04, fr); } }
-  const iron = (F, r, a, b, y0, y1, o, c) => { const R = X.rowUv(r, 0, b - a); F.rect('iron', a, b, y0, y1, o, c, R); };
+  const iron = (F, r, a, b, y0, y1, o, c) => { if (r === 'slat') { Buildings.shutter(F, a, b, y0, y1, o, c); return; } const R = X.rowUv(r, 0, b - a); F.rect('iron', a, b, y0, y1, o, c, R); };
   // folding gate or roll shutter in an opening
   const shut = (F, u, w, g, h, r, c, d = .25) => { reveal(F, u, w, g - .4, h + .4, d, c); F.rect(P, u - w / 2, u + w / 2, g - .4, g + h, -d - .01, sh(c, .5)); iron(F, r, u - w / 2, u + w / 2, g, g + h, -d + .02, c); };
   // every outline wall that is not a front, up to T, and the flat roof
