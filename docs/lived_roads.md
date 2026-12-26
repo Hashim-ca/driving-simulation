@@ -18,6 +18,7 @@ What wear lies in the roadway of the game, where, how often, and why there. Buil
 | Square or ring of other asphalt round a cover | big covers and valve boxes | a third to four fifths |
 | Net of cracks | both wheel tracks | grows with the wear; none on new streets |
 | One long crack with two branches, open or run full of tar | along the lane, never in a junction | one lane has tar, the next open cracks |
+| Seam between two paver strips, some run full of tar | along the strips and, on worn blocks, across | tar is about 1.5 to 5 cm wide, uneven, with gaps, dark grey and not black, worn thin in the wheel tracks |
 | Pothole, 25 to 80 cm, 6 to 11 cm deep | most where water gets in (end of a patch or trench), the rest in the wheel tracks. Not on crossings, not under parked cars, not on King Street by the ballpark | about 75 on the map, a third of them on Bryant, most others in alleys |
 | The ten worst holes, 1.1 to 1.4 m wide, with loose stones and a smaller one beside each; two have a sprayed ring | Bryant (5), Lusk, Ritch, Stanford, Federal, Bluxome; the list is in `ground.js` [places assumed] | 10 |
 | Ghost of an older line a foot beside the new one | white lines on worn blocks, never where red or green lies | three lines in five |
@@ -31,7 +32,7 @@ What wear lies in the roadway of the game, where, how often, and why there. Buil
 | Water standing | by the storm drains | one drain in four |
 | Steel plates in a bed of cold asphalt | sewer works on Bryant and Federal, three other places | 13 |
 
-A hole is one of three kinds: no cracks round it, cracks on one side, cracks all round. The deep part lies to one side, a step of the top layer remains. A few hold water; in one of four the bricks of the first paving show [assumed].
+A hole is one of three kinds: no cracks round it, cracks on one side, cracks all round. The deep part lies to one side, a step of the top layer remains. A few hold water; in one of four the bricks of the first paving show [assumed]. The edge is torn, dirt and loose stones lie round it, and the walls get sun or shade from the game's own sun.
 
 ## How it is drawn
 Nothing lies on top of the road. The road itself is cut along the outline of each repair, and its corners say what it is; the shader does the rest, only inside these pieces. So there is nothing to flicker, no new mesh and no new material.
