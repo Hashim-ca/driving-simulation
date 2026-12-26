@@ -24,7 +24,7 @@
     const flush = () => { if (!run0) return; let y = y0; for (const [p, q] of run0.g) { W(F, m, run0.a, run0.b, y, Math.max(y, p), c, o); y = Math.max(y, q); } W(F, m, run0.a, run0.b, y, y1, c, o); };
     for (let i = 0; i < us.length - 1; i++) { const p = us[i], q = us[i + 1], mid = (p + q) / 2, g = holes.filter(h => Math.abs(mid - h[0]) < h[1] / 2).map(h => [h[2], h[2] + h[3]]).sort((s, t) => s[0] - t[0]), k = g.join(); if (run0 && run0.k === k) run0.b = q; else { flush(); run0 = { a: p, b: q, g, k }; } } flush();
   }
-  const reveal = (F, u, w, y, h, d, c, o = 0) => { const a = u - w / 2, b = u + w / 2; F.side(P, a, y, y + h, -d, o, 1, sh(c, .82)); F.side(P, b, y, y + h, -d, o, -1, sh(c, .82)); F.down(P, a, b, y + h, -d, o, sh(c, .55)); F.up(P, a, b, y, -d, o, sh(c, 1.02)); };
+  const reveal = (F, u, w, y, h, d, c, o = 0) => { const a = u - w / 2, b = u + w / 2; F.side(P, a, y, y + h, -d, o, 1, sh(c, .82)); F.side(P, b, y, y + h, -d, o, -1, sh(c, .82)); F.down(P, a, b, y + h, -d, o, sh(c, .55)); Buildings.foot(F, a, b, y, d, o, sh(c, 1.02)); };
   // fixed window or shop glass: nx by ny panes in a recess. v: number = curtained pane pictures, 'c' = clear, 'b' = bar room
   function grid(F, u, w, y, h, nx, ny, fr, { d = .14, t = .038, v = 'c', rv = fr, sill, k = 0, rows } = {}) {
     const a = u - w / 2, b = u + w / 2; reveal(F, u, w, y, h, d, rv); if (v === 'c') { const n = Math.max(1, Math.round(w / 2.2)); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); } else if (v === 'b') F.rect('hero', a, b, y, y + h, -d, W1, barUv(k, Math.min(1, k + w / 5))); else for (let i = 0; i < nx; i++) F.rect('hero', a + w * i / nx, a + w * (i + 1) / nx, y, y + h, -d, W1, paneUv(nv()));
