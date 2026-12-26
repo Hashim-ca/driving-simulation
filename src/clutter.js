@@ -186,7 +186,7 @@ if (window.Detail) {
     kitchen: ['cart', 'cartFull', 'oiltank', 'crates', 'mopbucket', 'cart'], bakery: ['cart', 'crates', 'cardboard', 'sacksFew', 'mopbucket'],
     warehouse: ['pallets', 'palletLean', 'cardboard', 'crates', 'cartons'], moving: ['sofa', 'officechair', 'lampset', 'cartons', 'shelf'],
     flat: ['mattress'], pause: ['seat', 'crates'], office: ['officechair', 'shelf', 'ewaste', 'cardboard', 'planter', 'lampset'], bulk: ['dumpster', 'sacks', 'cardboard', 'sacksFew', 'palletLean'],
-    works: ['paintjob', 'palletLean', 'cartons'], parcels: ['cartons', 'cardboard', 'cartons'], carts: ['cart', 'cartFull', 'cart', 'crates'], spilt: ['planter', 'crates', 'cartons'],
+    works: ['paintjob', 'palletLean', 'cartons', 'crates', 'cardboard', 'mopbucket'], parcels: ['cartons', 'cardboard', 'cartons'], carts: ['cart', 'cartFull', 'cart', 'crates'], spilt: ['planter', 'crates', 'cartons'],
   }, MOST = { flat: 4, office: 8, moving: 8, spilt: 6, works: 6, pause: 7 };
   const BESIDE = [['ewaste', 'shelf'], ['officechair', 'planter'], ['lampset', 'cardboard'], ['palletLean', 'crates']]; // with each of the four mattresses
   Clutter.save = () => ({ spots: Clutter.spots, stats: Clutter.stats, vents: Clutter.vents }); Clutter.load = o => { Object.assign(Clutter, o); }; // handing over from the other processor, see City.save
@@ -203,7 +203,7 @@ if (window.Detail) {
       for (const a of [-w / 2, 0, w / 2]) for (const o of [.12, deep / 2, deep]) { const [x, z] = P(a, o); if (City.surf(x, z) !== 1 || !City.kerbed(x, z) || Street.inBld(x, z)) return false; }
       const y = City.ground(...P(0, deep / 2)); for (const a of [-w / 2, w / 2]) if (abs(City.ground(...P(a, deep / 2)) - y) > .10 * w / 2 + .02) return false;
       for (let a = -w / 2 - .4; a <= w / 2 + .4; a += .4) for (let o = .3; o <= deep + WAY; o += .25) { const [x, z] = P(a, o); if (City.surf(x, z) === 0 || Street.inBld(x, z) || planted.has(floor(x) + ',' + floor(z))) return false; }
-      const close = (x, z, m, front) => { const [a, o] = local(P, x, z); return abs(a) < w / 2 + m && o > -.6 && o < deep + front; }; let ok = true;
+      const far = w / 2 + deep + 5, close = (x, z, m, front) => { if (abs(x - P.x) > far || abs(z - P.z) > far) return false; const [a, o] = local(P, x, z); return abs(a) < w / 2 + m && o > -.6 && o < deep + front; }; let ok = true;
       City.nearPosts(P.x, P.z, p => { if (close(p[0], p[1], p[2] + .15, p[2] + 1.05)) ok = false; });
       City.near(P.x + P.nx * 1.2, P.z + P.nz * 1.2, ([a, b, c, e]) => { for (const t of [0, .25, .5, .75, 1]) { const [u, o] = local(P, a + (c - a) * t, b + (e - b) * t); if (o > .15 && o < deep + 1 && abs(u) < w / 2 + .05) ok = false; } });
       return ok && !trees.some(t => close(t[0], t[1], .55, 1.2)) && !ramps.some(q => close(q.x, q.z, 1.6, 1.9)) && !cross.some(q => close(q[0], q[1], 2, 2.6) || close(q[2], q[3], 2, 2.6)) && !shops.some(s => close(s.x, s.z, max(.9, min(1.4, s.w / 2)), .4) && s.nx * P.nx + s.nz * P.nz > .8)
@@ -228,11 +228,11 @@ if (window.Detail) {
     };
     // a group: as many of its things as fit in w metres, side by side
     const group = (P, name, room) => {
-      const [first, ...rest] = name === 'flat' ? [...GROUP.flat, ...BESIDE[stat['group flat'] || 0]] : GROUP[name], many = 3 + floor(r() * 2), L = []; let w = 0;
+      const [first, ...rest] = name === 'flat' ? [...GROUP.flat, ...BESIDE[stat['group flat'] || 0]] : GROUP[name], many = (name === 'works' ? 2 : 3) + floor(r() * 2), L = []; let w = 0;
       for (let i = rest.length - 1; i > 0; i--) { const k = floor(r() * (i + 1)), t = rest[i]; rest[i] = rest[k]; rest[k] = t; }
       for (const k of [first, ...rest]) { const q = THING[k].w + .10; if (w + q > room || L.length >= many) continue; L.push(k); w += q; }
       if (L.length < 2 || name === 'flat' && L.length < 3) return 0;
-      const deep = max(...L.map(k => THING[k].d)); if (!free(P, w, deep)) return 0; if (r() < .5) L.reverse();
+      const deep = max(...L.map(k => THING[k].d)); if (!free(P, w, deep)) return 0; if (/works|parcels/.test(name) || r() < .5) L.reverse(); // whoever works there stands behind the last one
       let a = -w / 2; for (const k of L) { const q = THING[k].w + .10; thing(P, k, a + q / 2); if (k === 'seat') Life.scenes.push({ x: P.x, z: P.z, need: 1, parts: [who(P, a + q / 2, .70, rr(-.3, .3), 1, 'sit', COOKS)] }); if (k === 'pallets' && tarps++ % 2) tarp(P, a + q / 2); a += q; } spots.push([P.x, P.z, P.nx, P.nz, name, w]); add('group ' + name); return w;
     };
 
@@ -294,6 +294,13 @@ if (window.Detail) {
         else { const spots_ = [[-.7, 1.1], [.1, 1.25], [.85, 1.05]].filter(([a, o]) => ok(a, o, .28)); if (spots_.length < 2) continue; Life.scenes.push({ x: P.x, z: P.z, need: 2, parts: spots_.map(([a, o], i) => who(P, a, 1.35 - o, i === 1 ? .3 : 1 - i, i === 1 ? 1 : .35, ['wait', 'phone', 'talk'][i], [[5, 9, 10, 15, 16], [2, 3, 16, 12], [1, 10, 8, 14, 4]][i])) }); add('station people'); }
         last = g.x; k++; spots.push([P.x, P.z, g.nx, g.nz, 'wait', 1.6]); }
     } yield;
+
+    // ---------- warm water in the sewer: a few covers in the road give off a little vapour, a street apart
+    const steam = []; for (const [x, z, size] of Ground.lids || []) {
+      if (size < .3 || !inPlay(x, z) || steam.length >= 9 || steam.some(q => hypot(q[0] - x, q[2] - z) < 150)) continue;
+      steam.push([x, City.ground(x, z) + .03, z, 0, 0]); add('steaming covers');
+    }
+    delete Ground.lids; vents.push(...steam); yield;
 
     // ---------- along the walls. Quiet stretches lie between the loud ones: near is the nearest other group
     const done = [], near = (x, z, m) => done.some(q => hypot(q[0] - x, q[1] - z) < m); let turn = 0; yield;
