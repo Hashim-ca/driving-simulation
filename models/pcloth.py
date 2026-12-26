@@ -331,9 +331,9 @@ def folds(X,arm,o,seed=0.,du=0.):
 # ---------- fabric paint. S: X canonical, al along arm, arm, pid, P posed
 def fabric(S,o,c):
     X=S['X'];P=S['P'];al=S['al'];n=len(P);col=dull(o['c']);k=o.get('cloth_look','cotton');C=np.tile(col,(n,1));onarm=(S['arm']>.5)&(al>.1);x,y,z=X.T;ax=np.abs(x);front=S['N'][:,2]>-.1;seam=np.zeros(n);lum=np.ones(n)
-    big=fbm(P,9,3);fine=vnoise(P,520);lum+=.05*big+.04*fine
+    big=fbm(P,9,3);fine=vnoise(P,520);lum+=.03*big+.04*fine
     if not o.get('quilt'):          # the light of the sky on the creases: their upper side is light, below them it is dark, on their backs the cloth is worn
-        q=o.get('seed_',0.);fh=folds(X,S['arm'],o,q);sl_=(folds(X,S['arm'],o,q,.055)-folds(X,S['arm'],o,q,-.055))/.011;lum*=(1+np.clip(.95*sl_,-.50,.34))*(1+np.clip(fh/.010,-1,1)*(.15 if k!='denim' else .20))
+        q=o.get('seed_',0.);fh=folds(X,S['arm'],o,q);sl_=(folds(X,S['arm'],o,q,.055)-folds(X,S['arm'],o,q,-.055))/.011;lum*=(1+np.clip(.80*sl_,-.46,.26))*(1+np.clip(fh/.010,-1,1)*(.06 if k!='denim' else .10))
     u=np.where(onarm,al*2.45,y)                       # length coordinate in decimetres
     if k=='denim':tw=vnoise(np.c_[P[:,0]*1.,P[:,1]*.18,P[:,2]],900);lum+=.13*tw+.05*fine
     elif k=='knit':lum+=.06*np.sin(P[:,1]*2*math.pi/.0085)+.06*vnoise(P,300)
@@ -754,7 +754,7 @@ def dress(c,V,VP,J,R,H,H0,pose):
                 y=nk[1]-.03-.052*i;p,n=onsurf(tr,np.array([sg*(.055-.0085*i),y,0]),np.array([0,0,1.]),.007)
                 if p is not None:q.append(p);nn.append(n)
             P,FF,U=ribbon(smoothpath(q),np.array(nn),.011,.002);parts.append(Part('lan',P,FF,near(P,fin[-1]),lambda S:np.tile(rgb(c['lanyard']),(len(S['P']),1)),{'U':U},None,None,.7));e=q[-1]
-        P,FF,U=blob(e*np.array([0,1,1])+np.array([0,-.050,.004]),(.056,.088,.004),np.eye(3),8,4,.2)
+        P,FF,U=blob(e*np.array([0,1,1])+np.array([0,-.050,.011]),(.056,.088,.004),np.eye(3),8,4,.2)
         def pl(S):
             u=S['U'];C=np.tile(rgb('#eceef0'),(len(u),1));C[u[:,1]>.45]=rgb(c['lanyard']);C[(np.abs(u[:,0]+.35)<.38)&(np.abs(u[:,1]+.05)<.32)]=rgb('#8d7a6c');C[(u[:,1]<-.5)&(u[:,1]>-.62)&(np.abs(u[:,0])<.6)]=.42;return C
         parts.append(Part('badge',P,FF,one(len(P),'chest'),pl,{'U':U},None,None,1.2))
