@@ -159,7 +159,7 @@ const Sky = {}; window.Sky = Sky;
       if (!(color.r + color.g + color.b >= 0.0)) color = vec3(0.30) / max(getExposure(), 0.1); // at the rim of a thing thinner than a pixel a value is sometimes no number: a black dash that jumps along the pipe. A middle grey is not seen there
       vec3 x = max(vec3(0.0), color * getExposure()); x = min(x * (0.8820 * x + 0.3000) / (x * (0.8020 * x + 0.4900) + 1.0), vec3(1.0));
       #ifndef TONE_CABIN
-      x *= x / (x + 0.005) * (0.97 + 0.09 * x); // gaps under cars, doorways and the hearts of crowns fall to 5 to 15 as in the photos (17 to 27 before), white cars and paint in the sun come to 240 and more
+      x *= x / (x + 0.0032) * (0.98 + 0.08 * x); // gaps under cars, doorways and the hearts of crowns fall to 5 to 15 as in the photos (17 to 27 before), white cars and paint in the sun come to 240 and more
       #endif
       return clamp(mix(vec3(dot(x, vec3(0.2126, 0.7152, 0.0722))), x, 1.04), 0.0, 1.0);
     }`;

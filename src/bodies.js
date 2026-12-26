@@ -1,7 +1,7 @@
 // Bodies: the nearest broken cars get a body of their own, bent (dented.js) by what damage.js says; all others stay in the shared instances of main.js.
 //
 //   Bodies.init(dev, make)       make(n, bit): a list for one car as main.js makes them, but with meshes of its own; bit: for one part on the road
-//   Bodies.type(t, parts, lamps, wheel, plan)   the parts of the near model: [{ mesh, name }], where its lamps are, axles and tyres, floor plan for the shade
+//   Bodies.type(t, parts, lamps, wheel, plan)   the parts of the near model: [{ mesh, name, turn }] (turn: half a turn about the upright axis), where its lamps are, axles and tyres, floor plan for the shade
 //   Bodies.near(x, z)            once a picture: who gets one of the N bodies, and what is new on them goes to the bench
 //   Bodies.of(s)                 the body of a car if it stands ready, or null       Bodies.fallen(x, z, put)   what came off them and lies on the road
 //
@@ -46,6 +46,8 @@ const smithing = Dented => {
     return { kind: MATTE, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
   }
 
+  // the same doors on the other side: half a turn about the upright axis
+  const turned = g => g.turn ? { ...g, vp: g.vp.map((v, i) => i % 3 === 1 ? v : -v), vn: g.vn.map((v, i) => i % 3 === 1 ? v : -v) } : g;
   // the points as they lay on the graphics chip -> lists of numbers
   function plain(g) {
     if (!g.raw) return g; const T = { f: Float32Array, u1: Uint8Array, i1: Int8Array, i2: Int16Array, u2: Uint16Array }, FULL = { u1: 255, i1: 127, i2: 32767, u2: 65535 };
@@ -101,7 +103,7 @@ const smithing = Dented => {
   return say => {
     const types = new Map(), bodies = new Map();
     return d => {
-      if (d.parts) { const B = template(d.K, d.parts.map(plain)); types.set(d.type, { B, K: d.K }); say({ type: d.type }); return; } if (d.forget) { types.delete(d.forget); return; }
+      if (d.parts) { const B = template(d.K, d.parts.map(plain).map(turned)); types.set(d.type, { B, K: d.K }); say({ type: d.type }); return; } if (d.forget) { types.delete(d.forget); return; }
       const T = types.get(d.type), t0 = Date.now(); let B = d.fresh ? null : bodies.get(d.slot); if (!B) bodies.set(d.slot, B = copy(T.B)); const G = B.gone; G[WHEEL] = G[ON_ROAD] = 1;
       for (const j of d.jobs) if (j.dent) now(Dented.dent(B, j.dent, max(42000, min(52000, B.t + 3000)))); else now(Dented.scrape(B, j.scrape, j.tint, j.stick, 42000)); G[WHEEL] = G[ON_ROAD] = 0; for (let k = P.lampFL; k <= P.lampRR; k++) if (d.state.part[k] === 3 || d.state.part[k] === 2 && d.state.open[k] > .48) G[k] = 1; // a lamp that is broken out leaves a hole
       const r = Dented.pack(B, d.state), hung = r.pieces.filter(q => q.state !== 3), loose = r.pieces.filter(q => q.state === 3); for (const q of loose) G[q.part] = 1;
@@ -136,7 +138,7 @@ const Bodies = (() => {
     } catch { here(); }
   }
   function teach(type) { // the bench gets to know a type
-    const src = SRC[type], parts = src.parts.map(({ mesh, name }) => ({ name, ...fetch(mesh) })), S = Damage.shape(type); known.set(type, 1); if (known.size > KEEP) { const old = known.keys().next().value; known.delete(old); bench({ forget: old }); }
+    const src = SRC[type], parts = src.parts.map(({ mesh, name, turn }) => ({ name, turn, ...fetch(mesh) })), S = Damage.shape(type); known.set(type, 1); if (known.size > KEEP) { const old = known.keys().next().value; known.delete(old); bench({ forget: old }); }
     bench({ type, parts, K: { S: { ...S, at: null, fa: src.wheel[0], ra: src.wheel[1], r: src.wheel[2] }, wheel: src.wheel, twin: Wear.TWIN[type] || 0, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
   }
 
