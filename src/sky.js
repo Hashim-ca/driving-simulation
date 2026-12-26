@@ -107,8 +107,8 @@ const Sky = {}; window.Sky = Sky;
   // 5x5 filter with the depth of each tap moved along the lit surface, so contact stays tight without acne. (Efficiency:) nine reads only where they matter.
   // Five will do, the middle and the four corners, if they agree, no tree throws its shadow here (a single leaf between them would show as a square), and either this is deep in the
   // shade of a house or some way off, where a point of the shadow map is only a few pixels large. ltC, the city map at this spot, knows of houses and trees; addAmbient has read it before the sun is worked out.
-  const PCF = `${MAP}${Light.DECL}
-    float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
+  const PCF = `${MAP}${Light.DECL}${OwnShade.glsl(SUN)}
+    float cityShade(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) {
       vec3 dx = dFdx(sc), dy = dFdy(sc);
       if (dot(dVertexNormalW, sky_L) <= 0.0 && material_twoSidedLighting < 0.5) return 1.0;
       vec2 e = abs(sc.xy - 0.5); float w = (1.0 - smoothstep(0.30, 0.495, max(e.x, e.y))) * (1.0 - step(0.9995, sc.z));
@@ -130,6 +130,7 @@ const Sky = {}; window.Sky = Sky;
       else s = clamp((m * 49.0 + dot(q, vec4(wx.x * wy.x, wx.z * wy.x, wx.x * wy.z, wx.z * wy.z)) + 7.0 * (SKY_TAP(ox.y, oy.x) * wy.x + SKY_TAP(ox.x, oy.y) * wx.x + SKY_TAP(ox.z, oy.y) * wx.z + SKY_TAP(ox.y, oy.z) * wy.z)) / 144.0, 0.0, 1.0);
       return mix(far, s, w);
     }
+    float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { float s = cityShade(SHADOWMAP_PASS(shadowMap), sc, shadowParams); return s > 0.001 ? min(s, ownShade(vPositionW, dVertexNormalW)) : s; }
     float getShadowSpotPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 sc, vec4 shadowParams) { return getShadowPCF5x5(SHADOWMAP_PASS(shadowMap), sc, shadowParams); }`;
   // Tone curve of a phone's camera, fitted to things measured in photos of the same streets: concrete in the sun 165, in the shade 80, dark things in the shade 15 to 25, white
   // paint in the sun just under white, then a shoulder. Per channel, so sun, sky and lamps bleach as they do in a picture. It stands in for the engine's ACES2 option, which
@@ -381,7 +382,7 @@ const Sky = {}; window.Sky = Sky;
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.
     const ground = contacts(app), bounds = new pc.BoundingBox(), hx = -SUN[0] / SUNH, hz = -SUN[2] / SUNH; let far = 0; app.on('framerender', () => {
       const cam = app.systems.camera.cameras[0]; if (!cam) return; const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, r = sun.light.shadowDistance * .54, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l, u = a * r * 1.5, v = b * r * .74, y = City.h(c.x, c.z) + r * .24;
-      bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
+      bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); OwnShade.draw(); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
     });
     let time = 0; const wind = [0, 0]; return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
   };
