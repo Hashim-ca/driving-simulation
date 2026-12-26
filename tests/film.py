@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""film.py BUILD OUT [spots.json] [--only=0,2] [--old=OUT_OF_ANOTHER_BUILD] [--ratio=2] [--fast] [--all]: back-to-back pictures of a slow drive, and what is wrong between them.
+"""film.py BUILD OUT [spots.json] [--only=0,2] [--old=OUT_OF_ANOTHER_BUILD] [--ratio=2] [--fast] [--all] [--traffic]: back-to-back pictures of a slow drive, and what is wrong between them.
 
 Without spots.json: four streets, one place each (--all: two), 16 pictures a place, 4 cm and 1/60 s apart, from behind the car and from the seat, upright and across.
 With spots.json (the list of spots.py: [name, x, y, z, target x, y, z, field of view]): your own places, the camera creeps forward by 4 cm a picture and the world runs.
+Other cars stand still while the pictures are taken; --traffic lets them drive.
 --fast: 20 cm a picture (27 mph) and twice as many: for things that change over a distance.
 
 Every picture is laid over its neighbours along the way things move (optical flow), so that moving alone does not count. Three faults:
@@ -171,6 +172,7 @@ with sync_playwright() as p:
     page.wait_for_function('window.READY', polling=200)
     page.evaluate(open(HERE + '/doctor/page.js').read())
     page.evaluate(open(HERE + '/film.js').read())
+    page.evaluate('t => { window.TRAFFIC = t; }', 'traffic' in flags)
     print('stands after', round(time.time() - BEGAN), 's', flush=True)
     now = None
     for name, (what, given), size in clips:

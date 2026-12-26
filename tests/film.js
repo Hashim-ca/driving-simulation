@@ -1,7 +1,7 @@
 // In the page, after doctor/page.js: slow drives for tests/film.py, and what stands before the eye at each pixel.
 () => {
   const game = SOMA, app = game.app, device = app.graphicsDevice, gl = device.gl, { sin, cos, hypot, min } = Math;
-  const lanes = Sim.lanes.filter(l => !l.rail && l.len > 90), o = [0, 0, 0], others = game.car.w.others;
+  const lanes = Sim.lanes.filter(l => !l.rail && l.len > 90), o = [0, 0, 0], others = game.car.w.others, steps = Sim.step;
 
   // The lane that passes nearest to a point; the drive starts there
   window.LANE = (x, z) => {
@@ -27,6 +27,7 @@
       for (const w of car.wheels) w.spin = speed / w.r;
     };
     SEED();
+    Sim.step = steps;
     game.shot = null;
     game.mode = view;
     game.input.gas = game.input.steer = game.input.brake = 0;
@@ -40,6 +41,7 @@
       return [PICTURE(.97), o[0], o[1]];
     };
     for (let i = 0; i < 70; i++) { way += .04 / 70; put(2.4); GO(1); }
+    if (!window.TRAFFIC) Sim.step = () => { }; // other cars stand still: one that drives past close by would hide all the rest
   };
   // The same for a camera of one's own: from a place towards a target, in the form of spots.json
   window.CREEPING = (x, y, z, a, b, c, fov) => {
@@ -59,7 +61,7 @@
     GO(40);
     window.FILMED = (step, dt) => { way += step; GO(1, dt); return [PICTURE(.97), ...at(way).filter((_, i) => i !== 1)]; };
   };
-  window.PARKED = () => { game.car.w.others = others; game.shot = null; const player = app.root.findByName('player'); if (player) player.enabled = true; };
+  window.PARKED = () => { Sim.step = steps; game.car.w.others = others; game.shot = null; const player = app.root.findByName('player'); if (player) player.enabled = true; };
 
   // Who is in front at a few points of the picture: every drawn thing has a number; for each of its bits one picture without the things that have it and one without the others
   let bytes = null, W = 0, H = 0;
