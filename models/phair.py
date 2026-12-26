@@ -68,7 +68,7 @@ def comb(p,D,e,Np=None,curl=0,ends=None,seed=0,span=.16):
     L[:,:,0]/=REP;L[:,:,1]=b0+.004+(b1-b0-.008)*vt[Fq];p.luv=L;p.vt=vt;return p
 def strandy(c,p,D,e,pt=0,curl=0,ends=None,span=.16,shade=None):
     """turns a painted piece of hair into one that wears the strands"""
-    lowpoly(p);q,ix=cKDTree(p.P).query(p.lP,k=3);w=1/(q+1e-4)**2;w/=w.sum(1)[:,None];at=lambda x:(np.asarray(x,float)[ix]*(w if np.ndim(x)==1 else w[:,:,None])).sum(1);e_=at(e);comb(p,at(D),e_,curl=curl,ends=ends,seed=int(c['n'][1:]),span=span);hc=hue(c);m=1+.10*vnoise(p.lP,60)+.10*vnoise(p.lP+3,24)
+    lowpoly(p);q,ix=cKDTree(p.P).query(p.lP,k=3);w=1/(q+1e-4)**2;w/=w.sum(1)[:,None];at=lambda x:(np.asarray(x,float)[ix]*(w if np.ndim(x)==1 else w[:,:,None])).sum(1);e_=at(e);p.lN=unit_rows(p.lN*.25+unit_rows(lap(p.lN,p.lF.tolist(),10))) if curl else p.lN;comb(p,at(D),e_,curl=curl,ends=ends,seed=int(c['n'][1:]),span=span);hc=hue(c);m=1+.10*vnoise(p.lP,60)+.10*vnoise(p.lP+3,24)
     C=np.tile(hc,(len(p.lP),1))
     if c.get('hair2'):k=np.clip(c.get('mix2',.5)*(1+.9*vnoise(p.lP*np.array([1,.3,1]),70)),0,1)[:,None];C=C*(1-k)+hue(c,'hair2')*k
     if c.get('roots') and 'rt' in p.A:k=at(p.A['rt'])[:,None];C=C*(1-k)+hue(c,'roots')*k

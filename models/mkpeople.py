@@ -292,7 +292,7 @@ def oneview(path):
     g['accessors']=new;g['bufferViews']=nv;g['buffers']=[{'byteLength':len(out)}];j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4);open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(out))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(out),0x004E4942)+bytes(out))
 def tints(c):
     """other colours for the outer garment and the trousers, as factors on the painted ones; they travel in the material name"""
-    f=lambda a,b:','.join('%.2f'%min(q,9) for q in (rgb(a)+.004)/(rgb(b)+.004));return ''.join('|%s;%s'%(f(a,c['layers'][-1]['c']),f(b,c['bottom']['c'])) for a,b in c.get('alt',[]))
+    f=lambda a,b:','.join('%.2f'%min(q,9) for q in (dull(a)+.004)/(dull(b)+.004));return ''.join('|%s;%s'%(f(a,c['layers'][-1]['c']),f(b,c['bottom']['c'])) for a,b in c.get('alt',[]))
 def json_verts(p):
     b=open(p,'rb').read();g=json.loads(b[20:20+struct.unpack('<I',b[12:16])[0]]);return [g['accessors'][q['attributes']['POSITION']]['count'] for m in g['meshes'] for q in m['primitives']]
 def build(c,outdir,work):
