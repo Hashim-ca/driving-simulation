@@ -514,7 +514,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const LAMBERT = `
     float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
-      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.42 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0); plThin = T / (R + T); return R + T;
+      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.62 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0); plThin = T / (R + T); return R + T;
     }`;
   // Leaves need no fine filter: four reads of the shadow picture in place of five to nine. Where a leaf lies in its own crown's shade, a little of the sun still seeps through, as much as was
   // worked out for this spot of the crown (vPl.z); beyond the shadow picture that alone tells the lit side from the dark one. A house in the way stops all of it
@@ -535,9 +535,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // same, faintly. The engine's own highlight and its look into the picture of the sky are left out for that (see material)
   const COMBINE = `
     vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
-      vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.04, 1.08, 0.86); /* the leaf's own colour, deeper and a little warmer; more than this and a crown against the sun glows like neon */
+      vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.12, 1.10, 0.66); /* the leaf's own colour, deeper and a little warmer; more than this and a crown against the sun glows like neon */
       float flat_ = smoothstep(0.36, 0.60, plTap.r) * (1.0 - 1.4 * vDust), nh = max(dot(dNormalW, normalize(dViewDirW - dLightDirNormW)), 0.0), glint = plLeaf * (0.010 + 0.20 * flat_) * nh * nh * nh, sky = plLeaf * (0.008 + 0.05 * flat_);
-      return albedo * (plShade + sun * mix(vec3(1.0), own, plThin * 0.7)) + sun * glint + plShade * vec3(0.92, 1.0, 1.12) * sky;
+      return albedo * (plShade + sun * mix(vec3(1.0), own, plThin * 0.8)) + sun * glint + plShade * vec3(0.92, 1.0, 1.12) * sky;
     }`;
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale; vec4 plTap; vec3 plDx; vec3 plDy;
@@ -568,7 +568,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // species code -> [models, height factor, tint, warmth]
   const PLANT = { P: [['P1', 'P2', 'P3', 'P2'], 1, 1, 0], E: [['E'], 1.12, 1, 0], Q: [['Q'], 1.12, 1, 0], C: [['C'], 1, .84, -.06], F: [['F1', 'F2'], 1, 1.18, -.10], M: [['M1', 'M2'], 1, 1.0, -.06], B: [['B1', 'B2'], 1, 1.06, -.08], T: [['B1', 'B2'], .85, .92, -.06], V: [['V'], 1, 1, -.06], X: [['X'], 1, .98, -.03], O: [['O'], .9, .94, 0], G: [['G'], 1, 1, 0], R: [['R'], 1, 1, 0], L: [['L'], 1, 1, 0], K: [['K1', 'K2', 'K1'], 1, 1, 0], H: [['H'], .85, 1, 0], W: [['W'], 1.05, 1, 0], U: [['U'], 1, 1, 0], D: [['D'], 1.05, 1, 0], N: [['N'], 1.25, .84, -.02], J: [['J'], 1, .92, -.02] };
   // how bare a tree of each kind can be, least and most (share of its sprays that are missing), and how much street dust lies on it
-  const BARE = { P: [.05, .45], E: [0, .3], Q: [.05, .4], C: [.25, .6], F: [0, .20], M: [.08, .42], B: [.12, .46], T: [.12, .48], V: [.08, .44], X: [.04, .32], O: [.1, .4], G: [0, .4], R: [.2, .55], L: [0, .3], K: [.12, .5], H: [0, .3], W: [0, .25] };
+  const BARE = { P: [.05, .45], E: [0, .3], Q: [.05, .4], C: [.25, .6], F: [0, .20], M: [.08, .42], B: [.10, .40], T: [.10, .42], V: [.08, .44], X: [.04, .32], O: [.1, .4], G: [0, .4], R: [.2, .55], L: [0, .3], K: [.12, .5], H: [0, .3], W: [0, .25] };
   // South Park's young trees along the oval, read off the USGS aerial photo and corrected for lean: [x, z, species code, crown width in metres]. They are
   // planted only where no other tree stands. The species is not known; a small half-green one is assumed.
   const AERIAL = [[97.7, -168.1, 'C', 5], [106.7, -168.1, 'C', 6], [126.7, -169.1, 'C', 5], [138.2, -168.6, 'C', 6.5], [146.7, -169.6, 'C', 7], [156.7, -168.6, 'C', 8], [164.7, -168.6, 'C', 7], [173.2, -168.1, 'C', 5], [180.2, -169.1, 'C', 6], [86.2, -148.1, 'C', 6], [117.7, -148.6, 'C', 5.5], [136.2, -148.6, 'C', 5.5], [160.7, -148.1, 'C', 6]];
