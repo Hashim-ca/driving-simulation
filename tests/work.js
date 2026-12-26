@@ -11,7 +11,7 @@
   wrap('shaderSource', function (o, a) { sources.set(a[0], a[1]); return o.apply(this, a); });
   wrap('attachShader', function (o, a) { const p = parts.get(a[0]) || {}; p[this.getShaderParameter(a[1], 0x8B4F) === 0x8B31 ? 'v' : 'f'] = sources.get(a[1]); parts.set(a[0], p); return o.apply(this, a); });
   let rows = null, mode = 0, thing = '?', pixels = null;
-  wrap('clear', function (o, a) { return o.call(this, mode === 2 && !this.getParameter(0x8CA6) ? a[0] & ~0x100 : a[0]); });
+  wrap('clear', function (o, a) { if (mode === 4 && !this.getParameter(0x8CA6)) { if (a[0] & 0x100 && !W.wiped) { W.wiped = true; this.colorMask(true, true, true, true); this.clearColor(0, 0, 0, 0); return o.call(this, 0x4000); } if (W.wiped && !W.got) { W.got = new Uint8Array(W.box[2] * W.box[3] * 4); this.readPixels(...W.box, 0x1908, 0x1401, W.got); } return; } return o.call(this, mode === 2 && !this.getParameter(0x8CA6) ? a[0] & ~0x100 : a[0]); });
   wrap('invalidateFramebuffer', function (o, a) { if (!mode) return o.apply(this, a); });
 
   // the same corners, every pixel the same small number
@@ -74,6 +74,29 @@
 
   function ways(gl, p, draw, least) { const out = {}; for (const t of marked(gl, p)) painted(gl, p, draw, least, t).forEach((n, i) => { if (t.names[i]) out[t.names[i]] = n; }); return out; }
 
+  // What a shader has in hand at each pixel: `after` is a place in its text, `value` a vec4 between 0 and 1 to be read out there. Only of the things named, where they are in front
+  const peeks = new Map();
+  function peek(gl, p, draw) {
+    let t = peeks.get(p);
+    if (t === undefined) {
+      const f = parts.get(p).f, k = f.lastIndexOf('layout(location = 0) out'), end = f.indexOf('\n', k);
+      let g = f.slice(0, end) + '\nhighp vec4 wkHit = vec4(0.0);\n' + f.slice(end);
+      g = g.includes(W.after) ? g.replace(W.after, () => W.after + ` wkHit = ${W.value}; `).replace(/void main\s*\((void)?\)/, 'void wkMain()') + '\nvoid main() { wkMain(); pcFragColor0 = wkHit; }' : null;
+      peeks.set(p, t = g && link(gl, p, parts.get(p).v, g));
+    }
+    if (!t) return;
+    const was = [gl.isEnabled(0x0BE2), gl.getParameter(0x0B74), gl.getParameter(0x0B72), gl.getParameter(0x0C23)];
+    gl.useProgram(t.q); tell(gl, p, t); gl.disable(0x0BE2); gl.depthFunc(0x0203); gl.depthMask(false); gl.colorMask(true, true, true, true); gl.enable(0x8037); gl.polygonOffset(-1, -2);
+    draw();
+    gl.disable(0x8037); gl.useProgram(p); if (was[0]) gl.enable(0x0BE2); gl.depthFunc(was[1]); gl.depthMask(was[2]); gl.colorMask(...was[3]);
+  }
+  W.peek = (after, value, only, x, y, w, h) => { // x, y from the lower left
+    if (W.after !== after || W.value !== value) { peeks.clear(); W.after = after; W.value = value; }
+    W.only = new RegExp(only); W.box = [x, y, w, h];
+    W.count(3);
+    return Array.from(W.got);
+  };
+
   // corners the chip works out: a small memory of the last 32, as in every phone
   const reuse = new WeakMap();
   function corners(gl, type, at, count) {
@@ -85,6 +108,8 @@
 
   function draw(gl, go, count, triangles) {
     if (!mode) return go();
+    if (mode === 4) { if (!gl.getParameter(0x8CA6) && W.only.test(thing)) peek(gl, gl.getParameter(0x8B8D), go); return; }
+    if (mode === 3) return go();
     const fb = gl.getParameter(0x8CA6), p = gl.getParameter(0x8B8D), t = parts.get(p), dev = SOMA.app.graphicsDevice, pass = fb ? dev.renderTarget && dev.renderTarget.name || 'other' : 'picture', depthOnly = fb && gl.checkFramebufferStatus(0x8D40) === 0x8CD5 && !gl.getFramebufferAttachmentParameter(0x8D40, 0x8CE0, 0x8CD0);
     if (mode === 1) rows.push({ pass, thing, v: number(t.v), f: number(t.f), corners: count(), triangles, painted: depthOnly ? -2 : painted(gl, p, go, false), blend: gl.isEnabled(0x0BE2), cover: dev.alphaToCoverage, front: -1 });
     if (mode === 1 && !depthOnly) { const r = rows[rows.length - 1]; if (r.painted > 0) { const now = r.blend || r.cover || /\bdiscard\b/.test(t.f); if (now) r.ways = ways(gl, p, go, false); } }
@@ -107,14 +132,14 @@
     return e;
   });
 
-  W.count = () => {
+  W.count = (how = 1) => {
     const app = SOMA.app, dev = app.graphicsDevice, set = dev.setVertexBuffer, own = new Map(), list = [];
     for (const l of app.scene.layers.layerList) for (const m of [...l.meshInstances, ...l.shadowCasters]) list.push(m);
     const name = m => { const k = Object.keys(City.mats).find(k => City.mats[k] === m.material), n = []; for (let e = m.node; e && n.length < 2; e = e.parent) if (e.name && !/^(Untitled|root)/i.test(e.name)) n.push(e.name); return ((k ? k.replace(/^f_.*/, 'f_*') : m.material && m.material.name !== 'Untitled' && m.material.name || '') + '@' + n.join('<')).replace(/person[^@<]*/, 'person').replace(/^@?p\d+/, 'person').replace(/\d+/g, '#'); };
     for (const m of new Set(list)) if (m.mesh && m.mesh.vertexBuffer) own.set(m.mesh.vertexBuffer, name(m));
     dev.setVertexBuffer = function (v) { const n = own.get(v); if (n) thing = n; else if (!(v && v.format && v.format.instancing)) thing = 'other'; return set.call(this, v); };
     rows = []; W.at = W.lost = 0;
-    try { mode = 1; app.render(); mode = 2; app.render(); } finally { mode = 0; delete dev.setVertexBuffer; }
+    try { W.got = null; W.wiped = false; mode = how; app.render(); mode = how + 1; app.render(); } finally { mode = 0; delete dev.setVertexBuffer; }
     return { rows, lost: W.lost + rows.length - W.at };
   };
 })();

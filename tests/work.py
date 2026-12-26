@@ -19,6 +19,7 @@ STORE = '/tmp/work_shaders'
 FUNCTION = r'(?:float|vec[234]|void) %s\([^;{}]*\)\s*\{'
 MARKS = [
     dict(name='kept', at=r'(?=evaluateBackend\(\);)', needs=r'\bdiscard\b', cut=(r'evaluateBackend\(\);', '')),
+    dict(name='not air', at=r'(?<=if \(dAlpha < 0\.125\) discard;)', body=True, first=True),
     dict(name='own shade', at=r'if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;', cut=(r'(if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='cracks', at=r'if \(split\.x \+ split\.y > 0\.0\) \{', body=True),
     dict(name='glint', at=r'if \(dAtten <= 0\.0\) return 0\.0;', cut=(r'(if \(dAtten <= 0\.0\) return 0\.0;)[^}]*\}', r'\1 return 0.5; }')),
@@ -138,7 +139,7 @@ def branches(text):
     base = price(set())
     out = {}
     for m in here:
-        up = {m.get('inside'), 'kept'} & names - {m['name']}
+        up = set() if 'first' in m else {m.get('inside'), 'kept', 'not air'} & names - {m['name']}
         a, b = price(up | {m['name']}), price(up)
         out[m['name']] = (a[0] - b[0], a[1] - b[1])
     return base[:2], out

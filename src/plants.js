@@ -625,6 +625,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         // Sharp edges one pixel wide, softened by coverage. How steep follows from how many points of the picture a pixel holds; measured by the difference between
         // neighbouring pixels it would jump with every centimetre the car moves, and the crowns would sparkle
         dAlpha = clamp((dAlpha - 1.10 + 0.70 * vDust.y) * max(1.5, 0.9 * inversesqrt(plLong)) + 0.5, 0.0, 1.0);
+        if (dAlpha < 0.125) discard; // half the points of all cards are air: what follows only takes away
         ${fade === 2 ? `{ vec2 to = 0.5 - abs(fract(plCell) - 0.5); if (frond) to.x = 0.5; if (plCell.x > 0.0 && plCell.y < 3.0) dAlpha *= smoothstep(0.2, 1.0, min(to.x, to.y) * 256.0 * inversesqrt(plLong)); } // a pixel that a card only grazes reads beyond its edge, where the next picture lies: that drew dotted lines (the palm's frond is two cells long)` : ''}
         ${fade === 2 ? 'if (!frond && plCell.x > 0.0 && plCell.y < 3.0) { vec3 fn = cross(plDx, plDy), vw = vPositionW - view_position; dAlpha *= smoothstep(0.31, 0.36, abs(dot(fn, vw)) / (length(fn) * length(vw) + 1e-9)); } // a spray seen on its edge is only a smear: leave it out. Not the lowest row (hedge, old leaf bases: solid bodies, which became glass at their rim) and not the frond of a palm: it is a narrow strip, and faded it stood in the sky as a flat grey ghost with its tip hanging loose' : ''}
         ${fade ? 'if (vPl.w < 1.0) dAlpha *= vPl.w;' : ''}
