@@ -96,6 +96,8 @@ def without(text, mark):
     if 'cut' in mark:
         return re.sub(mark['cut'][0], mark['cut'][1], text, count=1)
     m = re.search(mark['at'], text)
+    if not m:  # it lay within one that is out already
+        return text
     if 'body' in mark:
         i, depth = m.end(), 1
         while depth:
