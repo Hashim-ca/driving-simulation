@@ -10,7 +10,7 @@
 // A body is drawn with the same material, the same program and the same row of numbers as before, with the flag OWN on top (wear.js): so the unhurt parts look exactly as they did.
 // Its points carry four things more: where each was when the car was new (all patterns, plates and lettering are laid on by that), what happened to it, which way, and whose paint sticks to it.
 const smithing = Dented => {
-  const { abs, max, min, sin, cos, hypot, floor, round } = Math, { P, SHELL, INNER, PARTS, STRIDE, now } = Dented, [GLOSS, MATTE, LAMPS, WHEELS, GLASS] = [0, 1, 2, 3, 4], ON_ROAD = 28, WHEEL = 27; // 29 is dented.js's own
+  const { abs, max, min, sin, cos, hypot, floor, round } = Math, { P, SHELL, INNER, PARTS, STRIDE, now } = Dented, [GLOSS, MATTE, LAMPS, WHEELS, GLASS] = [0, 1, 2, 3, 4], ON_ROAD = 28, WHEEL = 27, ENDF = 24, ENDR = 25; // 29 is dented.js's own
   const CODE = { 1: P.bonnet, 2: P.lid, 4: P.bumperF, 5: P.bumperR, 6: P.wingFL, 7: P.wingFR, 8: P.doorL, 9: P.doorR };
 
   // Which part of the car a triangle belongs to: painted panels carry their number (models/cars.py), the rest goes by its place. K: { S: Damage.shape, wheel, plates }
@@ -55,14 +55,14 @@ const smithing = Dented => {
 
   // the unhurt body of a type, made once and then copied
   function template(K, parts) {
-    const { S } = K, part = parter(K, parts), skin = [new Float32Array(10).fill(9), new Float32Array(10).fill(-9)], roofs = [], owner = [], kinds = [], sources = [], lid = [9, 0], door = [9, 0], panes = new Map(), spot = (x, z) => round(x * 2e3) * 1e5 + round(z * 2e3);
+    const { S } = K, part = parter(K, parts), corner = min(S.w * .76, max(S.w * .58, K.wheel[3] - .03)), /* what covers the tyres from ahead stays with the wing when the bumper goes */ skin = [new Float32Array(10).fill(9), new Float32Array(10).fill(-9)], roofs = [], owner = [], kinds = [], sources = [], lid = [9, 0], door = [9, 0], panes = new Map(), spot = (x, z) => round(x * 2e3) * 1e5 + round(z * 2e3);
     for (const g of parts) {
       const { name, vp: q, vn: m, vc: c, ix } = g; if (name === 'matte' || name === 'lamps') for (let i = 3; i < c.length; i += 4) if (c[i] < 40) c[i] = name === 'matte' ? 51 : 26; // all in one draw, as in Look.join
       g.kind = GLOSS; sources.push(g);
       for (let t = 0; t < ix.length; t += 3) {
         const a = ix[t] * 3, b = ix[t + 1] * 3, d = ix[t + 2] * 3, al = c[ix[t] * 4 + 3], x = (q[a] + q[b] + q[d]) / 3, y = (q[a + 1] + q[b + 1] + q[d + 1]) / 3, z = (q[a + 2] + q[b + 2] + q[d + 2]) / 3;
         if (name === 'glass') { owner.push(SHELL); kinds.push(GLASS); panes.set(spot(x, z), abs(x) > .42 && abs(m[a]) > .55 ? x < 0 ? 2 : 3 : m[a + 2] < 0 ? 0 : 1); continue; }
-        const w = part(al, x, y, z); owner.push(w); kinds.push(w === WHEEL || w === ON_ROAD ? WHEELS : al === 26 ? LAMPS : al >= 44 && al <= 58 ? MATTE : GLOSS); if (w === WHEEL || w === ON_ROAD) continue;
+        let w = part(al, x, y, z); if ((w === P.bumperF || w === P.bumperR) && al !== 1 && al !== 50 && !(K.steel && al > 229 && al < 255) /* an older bumper is a bar and goes as a whole */) w = w === P.bumperF ? ENDF : ENDR; owner.push(w); kinds.push(w === WHEEL || w === ON_ROAD ? WHEELS : al === 26 ? LAMPS : al >= 44 && al <= 58 ? MATTE : GLOSS); if (w === WHEEL || w === ON_ROAD) continue;
         for (const i of [a, b, d]) { const X = abs(q[i]), Y = q[i + 1], Z = q[i + 2], k = min(9, floor(X * 10)); if (Y > S.low - .14 && Y < S.high + .06) { skin[0][k] = min(skin[0][k], Z); skin[1][k] = max(skin[1][k], Z); } if (w === P.bonnet && X < .62) roofs.push(Z, Y); if (w === P.lid && Z < lid[0]) { lid[0] = Z; lid[1] = Y; } if (w === P.doorR && Z < door[0]) { door[0] = Z; door[1] = X; } }
       }
     }
@@ -70,8 +70,8 @@ const smithing = Dented => {
     const under = z => { const v = bins[max(0, min(15, floor((z - h0) / (h1 - h0 + .001) * 16)))]; return v > 8 ? S.hood - .1 : v; };
     for (let i = 1; i < 10; i++) { if (skin[0][i] > 8) skin[0][i] = skin[0][i - 1]; if (skin[1][i] < -8) skin[1][i] = skin[1][i - 1]; } const at = k => x => skin[k][min(9, floor(x * 10))];
     if (!K.box) { const g = insides(S, under, at(0), at(1)); sources.push(g); for (let i = 0; i < g.ix.length; i += 3) { owner.push(INNER); kinds.push(MATTE); } }
-    let k = 0; const plan = {
-      seats: { x: S.w * .60, z0: S.fa - S.r * .55, z1: S.ra + S.r * .60 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [], panel: () => owner[k++], hidden: () => false, sits: { [P.plateF]: P.bumperF, ...(K.plates[1] < S.high + .1 ? { [P.plateR]: P.bumperR } : {}) }, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
+    let k = 0; for (const g of sources) { g.own = owner.slice(k, k + g.ix.length / 3); for (let i = 0; i < g.own.length; i++) g.own[i] |= kinds[k + i] << 5; k += g.own.length; } kinds.length = 0; const ends = (x, y, z, w) => (w & 31) === ENDF || (w & 31) === ENDR, plan = {
+      seats: { x: S.w * .60, z0: S.fa - S.r * .55, z1: S.ra + S.r * .60 }, bonnet: has ? { hinge: h1, lock: h0, y: under(h0) } : null, cuts: [[0, corner, ends], [0, -corner, ends]], panel: (kind, x, y, z, piece, own) => { const w = own & 31; kinds.push(own >> 5); return w === ENDF ? abs(x) > corner ? P.wingFL + (x > 0 ? 1 : 0) : P.bumperF : w === ENDR ? abs(x) > corner ? P.wingRL + (x > 0 ? 1 : 0) : P.bumperR : w; }, hidden: () => false, sits: { [P.plateF]: P.bumperF, ...(K.plates[1] < S.high + .1 ? { [P.plateR]: P.bumperR } : {}) }, lined: .22, fine: .25, pane: (x, z) => panes.get(spot(x, z)) || 0, place: () => [0, 0, 0],
       hinge(w, lean) {
         const s = lean > 0 ? -1 : 1, L = w & 1 ? 1 : -1; switch (w) { // s: the side that holds
           case P.bonnet: return { at: [0, under(h1), h1], axis: [1, 0, 0] }; case P.lid: return { at: [0, lid[1], lid[0]], axis: [-1, 0, 0] };
