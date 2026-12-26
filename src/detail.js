@@ -11,7 +11,7 @@
 // fragment shader from the place on the object, so it stays sharp however close one gets and weighs nothing.
 const Detail = {}; window.Detail = Detail;
 {
-  const FAR = [32, 44], CELL = 24, TURN = Math.cos(.22), STEP = 2.5, TAU = Math.PI * 2;
+  const FAR = [41, 44], CELL = 24, TURN = Math.cos(.22), STEP = 2.5, TAU = Math.PI * 2;
   const { sin, cos, hypot, min, max, floor, round, abs, PI } = Math;
   const CODE = { paint: 0, tint: 1, galv: 2, pole: 3, plank: 4, plastic: 5, screen: 6, print: 7, iron: 8, steel: 9, stick: 10, bag: 11, card: 12, cloth: 13, cast: 14 };
   const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), mul = (c, k) => c.map(v => min(255, round(v * k)));
@@ -337,12 +337,12 @@ const Detail = {}; window.Detail = Detail;
     #define LT_NOISE
       uniform sampler2D gd_noise;
     #endif
-    float dtGloss = 0.3; float dtMetal = 0.0;
+    float dtGloss = 0.3; float dtMetal = 0.0; vec3 dtNormal = vec3(0.0); // the engine asks for the normal after the colour and would throw away what is written into its own
     float dtHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     vec3 dtSheet(vec2 uv, int id, out float a) { vec4 r = dt_cell[id]; vec4 t = texture2D(dt_sheet, r.xy + vec2(clamp(uv.x, 0.004, 0.996), clamp(uv.y, 0.004, 0.996)) * r.zw); a = t.a; return pow(t.rgb / max(t.a, 0.01), vec3(2.2)); }
-    void dtBump(float h) { vec3 x = dFdx(vPositionW), y = dFdy(vPositionW), n = dNormalW, a = cross(y, n), b = cross(n, x); float d = dot(x, a); dNormalW = normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b)); }
+    void dtBump(float h) { vec3 x = dFdx(vPositionW), y = dFdy(vPositionW), n = dVertexNormalW, a = cross(y, n), b = cross(n, x); float d = dot(x, a); dtNormal = normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b)); }
     void getAlbedo() {
-      vec3 raw = vVertexColor.rgb, c = pow(raw, vec3(2.2)), p = dtO, on = abs(dtN); int code = int(vVertexColor.a * 255.0 / 16.0); float s = vInst.a * 37.0, h = p.y, px = length(fwidth(p)), near = 1.0 - smoothstep(0.0025, 0.009, px), fine = 1.0 - smoothstep(0.0008, 0.0030, px), bump = 0.0;
+      dtNormal = dVertexNormalW; vec3 raw = vVertexColor.rgb, c = pow(raw, vec3(2.2)), p = dtO, on = abs(dtN); int code = int(vVertexColor.a * 255.0 / 16.0); float s = vInst.a * 37.0, h = p.y, px = length(fwidth(p)), near = 1.0 - smoothstep(0.0025, 0.009, px), fine = 1.0 - smoothstep(0.0008, 0.0030, px), bump = 0.0;
       vec2 q = on.y > 0.72 ? p.xz : on.x > on.z ? vec2(p.z, p.y) : vec2(p.x, p.y);
       vec4 a, b, d; if (mod(vVertexColor.a * 255.0, 16.0) > 8.0 && on.y < 0.9) { // round: the noise runs once around and meets itself
         float t = atan(p.x, p.z) / 6.2831853, R2 = max(dot(p.xz, p.xz), 0.0004), k = R2 > 0.02 ? 2.0 : 1.0; vec2 e = vec2(p.z * dFdx(p.x) - p.x * dFdx(p.z), p.z * dFdy(p.x) - p.x * dFdy(p.z)) / R2 / 6.2831853, y = vec2(dFdx(h), dFdy(h));
@@ -400,12 +400,13 @@ const Detail = {}; window.Detail = Detail;
         vec4 w = texture2D(gd_noise, q * vec2(3.1, 0.9) + b.rg * 0.05 + s), v = texture2D(gd_noise, q * vec2(1.3, 2.2) + s * 1.9); float ridge = 1.0 - abs(w.r * 2.0 - 1.0), ridge2 = 1.0 - abs(v.g * 2.0 - 1.0);
         c *= 0.8 + 0.4 * w.g; c = mix(c, vec3(0.10, 0.095, 0.085), 0.22 * smoothstep(0.5, 1.0, dtN.y) * a.g + 0.10 * foot); dtGloss = 0.70 - 0.22 * a.g; bump = (ridge * ridge * 0.010 + ridge2 * ridge2 * 0.012 + (b.r - 0.5) * 0.0012) * near; }
       if (code != 7 && code != 10 && code != 6) { float up = smoothstep(0.55, 0.95, dtN.y) * step(0.04, h); c = mix(c, vec3(0.20, 0.185, 0.16), up * (code == 14 ? 0.10 : 0.14 + 0.26 * a.g)); dtGloss *= 1.0 - 0.45 * up; dtMetal *= 1.0 - 0.7 * up; } // dust lies on whatever faces the sky
+      if (code < 4) { float far = smoothstep(18.0, 38.0, distance(vPositionW, view_position)); c = mix(c, (code == 3 ? vec3(0.181, 0.153, 0.119) : code == 2 ? vec3(0.258, 0.275, 0.271) : code == 1 ? pow(vInst.rgb, vec3(2.2)) * pow(raw, vec3(2.2)) : pow(raw, vec3(2.2))) * (0.90 + 0.20 * a.r), far * 0.85); dtGloss = mix(dtGloss, 0.36, far); dtMetal *= 1.0 - far; } // goes over into the plain shape's paint before it dissolves into it, or the two would make a chequer
       if (bump != 0.0) dtBump(bump); dAlbedo = c;
     }`;
 
   Detail.material = () => {
     const m = new pc.StandardMaterial(), dev = City.app.graphicsDevice, c = m.shaderChunks.glsl; m.name = 'detail'; m.useMetalness = true; m.diffuseVertexColor = true; m.vertexColorGamma = false;
-    c.set('litUserDeclarationVS', VS); c.set('litUserMainEndVS', VEND); c.set('diffusePS', SURFACE); c.set('metalnessPS', 'void getMetalness() { dMetalness = dtMetal; }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = dtGloss + 0.0000001; }'); m.shaderChunksVersion = '2.24';
+    c.set('litUserDeclarationVS', VS); c.set('litUserMainEndVS', VEND); c.set('diffusePS', SURFACE); c.set('normalMapPS', 'void getNormal() { dNormalW = dtNormal; }'); c.set('metalnessPS', 'void getMetalness() { dMetalness = dtMetal; }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = dtGloss + 0.0000001; }'); m.shaderChunksVersion = '2.24';
     const pic = sheet(), t = new pc.Texture(dev, { name: 'notices', width: SHEET[0], height: SHEET[1], format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, flipY: false }); t.setSource(pic); m.setParameter('dt_sheet', t);
     const cell = new Float32Array(128); RECT.forEach(([x, y, w, h], i) => cell.set([x / SHEET[0], (y + h) / SHEET[1], w / SHEET[0], -h / SHEET[1]], i * 4)); m.setParameter('dt_cell[0]', cell); return Fade.near(m, ...FAR);
   };
