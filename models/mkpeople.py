@@ -302,6 +302,9 @@ def settle(c,parts,J,CL):
     for p in by.get('pants',[])+by.get('head',[]):
         k=smooth(p.waist-.075,p.waist+.02,p.P[:,1])*.027 if p.name=='pants' else smooth(p.neck-.005,p.neck-.045,p.P[:,1])*.010;p.P=p.P-normals(p.P,p.F)*k[:,None]
     ct=c['layers'][-1].get('coat',0)
+    if tops and ct<.2:          # what comes out from under a hem is no wider than the hem: hips stood out below it like ears
+        o_=by[tops[-1]][0];hy=np.percentile(o_.P[o_.A['arm']<.3][:,1],4) if 'arm' in o_.A else o_.P[:,1].min()
+        for p in by.get('pants',[]):k=smooth(hy-.13,hy+.01,p.P[:,1])*.020*smooth(.05,.12,np.abs(p.P[:,0]));p.P=p.P-normals(p.P,p.F)*k[:,None]
     if ct>.2:          # a long coat or apron: the legs swing under it, so the trousers are narrower there
         hy=by[tops[-1]][0].P[:,1].min()
         for p in by.get('pants',[]):k=smooth(hy-.03,hy+.06,p.P[:,1])*.014;p.P=p.P-normals(p.P,p.F)*k[:,None]

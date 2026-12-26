@@ -184,6 +184,7 @@ def clips(c,J,sole,hold):
                     out=(s=='L')==(k>0);fl,eb,inn,ab=((5 if out else 1)+lag,(9 if out else 4)+lag,-sg*4,sg*((3.2 if out else -.8)+.5*m.get('ab',0)))          # over the hip that carries the weight the arm hangs clear of it
                     if kind=='talk' and not(h and h['kind']=='side') and not(c.get('tote') and h):
                         e=cyc(t,[(0,0),(.06,.7),(.12,1),(.18,.72),(.24,1.),(.31,.55),(.38,.08),(.50,.0),(.60,.25),(.68,.75),(.74,.5),(.80,.7),(.88,.1)] if s=='R' else [(0,.1),(.10,.35),(.2,.42),(.32,.1),(.5,.0),(.62,.8),(.70,1.),(.76,.75),(.82,.95),(.90,.3)]);e=max(e,0)*(.8 if h else 1);fl,eb,inn,ab=fl+14*e,eb+70*e,-sg*(4+16*e+8*math.sin(6*math.pi*t)*e),sg*(2.5+m.get('ab',0)+7*e)
+                    if h and h['kind']=='phone' and kind!='talk':fl+=5;eb+=15;ab+=sg*2.5          # the phone in front of the thigh, not in it
                     if h and h['kind']=='side':ab+=sg*3.5;fl,eb,ab=(fl+4,eb+15,ab+sg*5) if h.get('lap') else (fl,eb,ab)
                     if q=='hip' and s=='R':fl,eb,inn,ab=(-6,10,-sg*2,sg*2)
                     D[f'arm.{s}']=D[f'shoulder.{s}']@Rz(ab-1.0*sg*0)@Rx(-fl);D[f'forearm.{s}']=D[f'arm.{s}']@Ry(inn)@Rx(-eb);D[f'hand.{s}']=D[f'forearm.{s}']@Rx(-4)
