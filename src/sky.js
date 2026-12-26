@@ -383,6 +383,16 @@ const Sky = {}; window.Sky = Sky;
       uniform float material_reflectivity;
       vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return processEnvironment(c * c) * ltOpen + ltBack; }
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`);
+    // At a flat angle everything turns shiny: a road ahead under a low sun glares, painted steel catches the sky. The engine leaves both out: whatever is no metal mirrors no more there
+    // than seen straight on, and its sun (Blinn's) forgets that at a flat angle fewer of the small facets hide each other. Straight on nothing changes
+    chunks.set('fresnelSchlickPS', `
+      float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
+      vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { return specularity + (max(vec3(0.8 * gloss), specularity) - specularity) * pow5(1.0 - saturate(cosTheta)); }`);
+    chunks.set('lightSpecularBlinnPS', `
+      float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) {
+        float p = exp2(gloss * 11.0), a = 2.0 / (p + 2.0), nh = max(dot(worldNormal, h), 0.0), nv = max(dot(worldNormal, viewDir), 0.0), nl = max(dot(worldNormal, -lightDirNorm), 0.0);
+        return pow(nh, p) / a * 0.5 / max(nl * sqrt(mix(nv * nv, 1.0, a)) + nv * sqrt(mix(nl * nl, 1.0, a)), 0.01);
+      }`);
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
   };
 
