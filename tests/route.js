@@ -6,7 +6,7 @@ const fs = require('fs'),
   SRC = process.env.SRC || path.join(__dirname, '../src');
 const Route = require(SRC + '/route.js'),
   Places = require(SRC + '/places.js');
-const { Sim, d } = process.env.NET ? require(process.env.NET)() : require('./town.js')(SRC, 10, 0);
+const { Sim, City, d } = process.env.NET ? require(process.env.NET)() : require('./town.js')(SRC, 10, 0);
 const { abs, atan2, cos, hypot, max, min, sin, PI } = Math,
   wrap = Route.wrap,
   TRIPS = +process.argv[2] || 1000;
@@ -26,7 +26,7 @@ for (const [n, L] of d.names)
 const W = {};
 new Function('window', fs.readFileSync(SRC + '/tech_list.js', 'utf8'))(W);
 const t0 = process.cpuUsage(),
-  net = Route.build({ Sim, d, names }),
+  net = Route.build({ Sim, d, names, City }),
   t1 = process.cpuUsage(t0),
   list = Places.build({ shops: d.shops, offices: W.TECH, names, play: d.play });
 console.log(
@@ -63,6 +63,7 @@ const ONEWAY = [
   ['3rd St', -11, 11, -290, 305, 0, -1],
   ['4th St', -291, -263, -290, 118, 0, 1], // between Townsend and King it is open both ways
   ['Bryant St', -340, 262, -264, -246, 1, 0],
+  ['Sterling St', 369, 383, -292, -271, 0, -1],
 ];
 
 function check(r, found) {
@@ -72,8 +73,20 @@ function check(r, found) {
   let red = 0,
     track = 0,
     lost = 0;
+  if (r.chain.slice(1).some(w => /^Sterling /.test(w.name))) note('the wrong way', 'over the ramp to the bridge');
+  for (const q of r.steps) {
+    if (q.turn !== 'U' || r.chain[0].rim) continue;
+    for (let i = 0; i + 1 < P.length; i++) {
+      if (r.s[i] < q.at - 1 || r.s[i] > q.at + 3) continue; // the turn itself is one straight piece from lane to lane
+      const n = Math.ceil((r.s[i + 1] - r.s[i]) / 0.5);
+      if (r.s[i + 1] - r.s[i] < 25)
+        for (let k = 0; k <= n; k++)
+          if (City.surf(P[i][0] + ((P[i + 1][0] - P[i][0]) * k) / n, P[i][1] + ((P[i + 1][1] - P[i][1]) * k) / n))
+            note('over a kerb', `turning round on ${q.name} at ${P[i][0].toFixed(0)},${P[i][1].toFixed(0)}`);
+    }
+  }
   for (const q of r.steps)
-    if (q.turn === 'U' && !q.first && !r.chain[0].rim && /^(3rd|4th|Bryant) /.test(q.name))
+    if (q.turn === 'U' && !q.first && !r.chain[0].rim && /^(3rd|4th|Sterling) /.test(q.name))
       note('the wrong way', 'turns round on ' + q.name);
   for (let s = 0, i = 0; s < r.len; s += 2) {
     while (i + 2 < P.length && r.s[i + 1] < s) i++;
@@ -151,6 +164,27 @@ function turns(found) {
   );
 }
 
+{
+  // the right turns off 3rd run through the turning lane at the kerb: nothing may stand in the way there, and both corners need one
+  const L = net.ways.flatMap(w => w.exits.filter(e => e.pocket).map(e => ({ w, e }))),
+    hits = [];
+  for (const { w, e } of L)
+    for (let i = 0; i + 1 < e.pts.length; i++)
+      for (let k = 0; k < 5; k++) {
+        const x = e.pts[i][0] + ((e.pts[i + 1][0] - e.pts[i][0]) * k) / 5,
+          z = e.pts[i][1] + ((e.pts[i + 1][1] - e.pts[i][1]) * k) / 5;
+        City.nearPosts(x, z, p => {
+          if (hypot(p[0] - x, p[1] - z) < 1.05 + p[2]) hits.push(`${w.name} to ${e.to.name} at ${x.toFixed(1)},${z.toFixed(1)}`);
+        });
+      }
+  const to = [...new Set(L.map(q => q.e.to.name))].sort().join(' and ');
+  ok(
+    'right turns off 3rd have room',
+    !hits.length && to === 'Brannan St and Bryant St',
+    `${L.length} ways, to ${to}${hits.length ? '; ' + some(hits) : ''}`,
+  );
+}
+
 const start = () => {
   for (;;) {
     const w = any(net.ways);
@@ -222,7 +256,7 @@ const start = () => {
   }
   L.sort((a, b) => a - b);
   ok(`${n} trips, each has a way`, !none, none || '');
-  for (const k of ['in the bus lane', 'on the tracks', 'beside every lane', 'the wrong way'])
+  for (const k of ['in the bus lane', 'on the tracks', 'beside every lane', 'the wrong way', 'over a kerb'])
     ok(`never ${k}`, !found[k], found[k] ? found[k].length + ' times: ' + some(found[k]) : '');
   ok(
     'no trip much longer than it has to be',
