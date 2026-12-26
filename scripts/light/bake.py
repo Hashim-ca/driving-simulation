@@ -12,7 +12,7 @@ ALEV = np.array([LA * (2 ** (l / LK) - 1) for l in range(WL)], 'f4')
 # crowns by tree code: where they start and how wide they are as a share of the height, and how much they stop per metre
 CROWN = dict(P=(.31, .33, .12), E=(.26, .41, .1), Q=(.3, .37, .1), C=(.31, .39, .45), F=(.31, .37, 1.1), M=(.3, .29, 1.1), B=(.3, .27, .9), V=(.33, .37, 1.1), X=(.28, .4, 1.1), O=(.33, .38, .6), G=(.31, .27, .15), R=(.29, .23, .5), L=(.33, .31, .12), K=(.32, .28, .45), H=(.34, .45, .12), W=(.14, .1, .25))
 
-SKYHUE, SUNHUE = .35, .6   # the camera's white balance: how much of the sky's blue and of the sun's gold is left (sky.js: shadeTint, lt_sun). All bounces are worked out in the colours it shows
+SKYHUE, SUNHUE = .52, .85   # the camera's white balance: how much of the sky's blue and of the sun's gold is left (sky.js: shadeTint, lt_sun). All bounces are worked out in the colours it shows
 def lights():
     S = json.load(open(D + '/scene.json')); lum = np.array([.2126, .7152, .0722], 'f4'); f = lambda v, k: (lambda a: a @ lum + (a - a @ lum) * k)(np.array(v, 'f4')); return f(S['sunRGB'], SUNHUE), f(S['sky'], SKYHUE)
 

@@ -149,7 +149,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   // ---------- glass of the hand-made buildings. light.js works out what one sees in it, and needs to know the window for that: the colours of the four corners tell. Red and green: where in the
   // window (0 to 1), blue: what hangs behind it (3 bits), how light the bars are (2), a number that keeps the window's own dice from lying on an edge (3); alpha: lights across and up, 8 by 6, and two bits for the size, below 200
   const HANG = { dark: 0, curtain: 1, shade: 2, slats: 3, drawn: 4, lit: 5, home: 6, store: 7 };
-  Buildings.use = 0; // what a room is for where nothing hangs in the window: HANG.dark (an office), home or store. Set for each building
+  Buildings.HANG = HANG; Buildings.use = 0; // what a room is for where nothing hangs in the window: HANG.dark (an office), home or store. Set for each building
   // which pane of the picture in heroes.js was meant, by its place there: eight across, two rows, [0..3] % 4 = curtain, shade, slats, curtain. Of the shades often only the dark part or the cloth
   const hangs = (uv, c) => {
     const x = Math.floor((uv[0] + uv[2]) * 4), row = uv[3] > .797 ? 0 : 1, i = row * 8 + x, from = ((1 - uv[3]) * 1024 - row * 208) / 208, to = ((1 - uv[1]) * 1024 - row * 208) / 208;
@@ -175,12 +175,13 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 5) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
       if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
     // One pane. Panes side by side in one plane, with no more than a post between them, are one window: the same room lies behind them
-    glass(u0, u1, y0, y1, o, hang) {
+    // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow
+    glass(u0, u1, y0, y1, o, hang, grid) {
       const q = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1), B = this.b('plain'), at = B.c.length;
       B.quad(this.put(u0, y0, q), this.put(u1, y0, q), this.put(u1, y1, q), this.put(u0, y1, q), [0, 0, 0, 1], undefined, undefined, [this.nx, 0, this.nz]);
       let w = this.pane; if (!hang) hang = Buildings.use; const one = { B, at, u0, u1, y0, y1, hang };
-      if (w && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
-      else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1 };
+      if (!grid && w && !w.grid && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
+      else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1, grid };
       this.tell(w);
     }
     // A bar, a post or a rail in front of the glass that was laid last
@@ -192,9 +193,9 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     tell(w) {
       const W = w.u1 - w.u0, H = w.y1 - w.y0, m = (w.u0 + w.u1) / 2, x = this.x + this.tx * m, z = this.z + this.tz * m, bx = Math.round(this.nx * 127), bz = Math.round(this.nz * 127), bl = Math.hypot(bx, bz) /* normals reach the chip in bytes */, off = v => Math.abs(v - Math.floor(v) - .5);
       // evenly spaced bars only. More lights than fit in the number: two or three go together
-      const lights = (L, a, l, most) => { const n = L.length + 1; if ([...L].sort((p, q) => p - q).some((v, i) => Math.abs((v - a) / l * n - i - 1) > .16)) return 1; for (let k = 1; k <= n; k++) if (n % k === 0 && n / k <= most) return n / k; };
+      const lights = (L, a, l, most, told) => { const n = told || L.length + 1; if (!told && [...L].sort((p, q) => p - q).some((v, i) => Math.abs((v - a) / l * n - i - 1) > .16)) return 1; for (let k = 1; k <= n; k++) if (n % k === 0 && n / k <= most) return n / k; };
       const scale = l => { const v = Math.log2(l) * 9; return off(v + .5) < .25 ? 0 : 1; }; // 0: near a whole step, 1: near a half
-      const code = 1 + 4 * ((lights(w.across, w.u0, W, 8) - 1) * 6 + lights(w.up, w.y0, H, 6) - 1) + scale(W) * 2 + scale(H);
+      const code = 1 + 4 * ((lights(w.across, w.u0, W, 8, w.grid && w.grid[0]) - 1) * 6 + lights(w.up, w.y0, H, 6, w.grid && w.grid[1]) - 1) + scale(W) * 2 + scale(H);
       let dice = 0, best = 9; for (let i = 0; i < 8; i++) { const e = Math.max(off((x * bz - z * bx) / bl / 1.7 + i / 8), off((w.y0 + w.y1) / 2 / 1.3 + i / 8)); if (e < best) { best = e; dice = i; } }
       const byte = v => Math.round(255 * Math.max(0, Math.min(1, v)) ** (1 / 2.2)); // the engine takes colours for sRGB
       for (const { B, at, u0, u1, hang } of w.all) { const a = B.c.a, r0 = byte((u0 - w.u0) / W), r1 = byte((u1 - w.u0) / W); for (let i = 0; i < 4; i++) { const k = at + i * 4; a[k] = i === 1 || i === 2 ? r1 : r0; a[k + 1] = i > 1 ? 255 : 0; a[k + 2] = hang * 32 + w.tone * 8 + dice; a[k + 3] = code; } }

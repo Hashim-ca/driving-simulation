@@ -27,6 +27,20 @@ const Light = {}; window.Light = Light;
     Light.ms = Math.round(performance.now() - t0);
   };
 
+  // The light in the shade as the camera shows it: k times as strong as it is, while sun and sky stay as they are. A phone lifts the shade by itself and does not open for the whole picture, or
+  // the sky and the sunlit end of the street would bleach (look.js says how much)
+  const lifted = { sky: [0, 0, 0], sun: [0, 0, 0], k: 0 };
+  Light.shade = (dev, sky, sun) => { Light.plain = { dev, sky, sun }; lifted.k = 0; Light.lift(1); };
+  Light.lift = k => {
+    const P = Light.plain;
+    if (!P || Math.abs(k - lifted.k) < .002) return;
+    lifted.k = k;
+    for (let c = 0; c < 3; c++) { lifted.sky[c] = P.sky[c] * k; lifted.sun[c] = P.sun[c] * k; }
+    P.dev.scope.resolve('lt_sky').setValue(lifted.sky);
+    P.dev.scope.resolve('lt_sun').setValue(lifted.sun);
+    P.dev.scope.resolve('lt_dark').setValue(1 / k); // black things are not lifted: the ambient light of sky.js
+  };
+
   // e.x = share of sky, e.y = returned light, both for a surface at p that looks along n; c = the city map there (a = height of the ground, b = tint)
   Light.DECL = `
     #ifndef LT_DECL
@@ -35,8 +49,8 @@ const Light = {}; window.Light = Light;
       vec4 ltProbe(vec2 p, float k) { return textureLod(lt_p, vec3((p - lt_pr.xy) * lt_pr.zw, k), 0.0); }
       vec3 ltHue(vec2 c) { c *= vec2(1.8, 1.5); vec2 k = c * c; return vec3(mix(1.0, k.x, k.x > 1.0 ? 0.38 : 0.85), 1.0, min(1.0, mix(1.0, k.y, 0.85))); } // colour of returned light against the sun's, green = 1: scripts/light/bake.py
       vec2 ltAt(vec3 p, vec3 n, float h) {
-        vec2 g = vec2(0.0), w = vec2(0.0); if (abs(n.y) > 0.1) g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg; if (n.y < 0.996) w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; /* efficiency: upright walls do without the ground's picture, level ground without the walls': either counts for less than a hundredth there */ g = mix(g, g * g, 0.75) * vec2(1.18, 0.39); w = mix(w, w * w, 0.75) * vec2(1.126, 0.39); // open places as baked, 1 = the whole sky over level ground; the darker a place, the more it is lifted, as a phone does with the shade
-        vec2 u = mix(g, vec2(max(g.x, 1.0), g.y * 0.6), smoothstep(0.8, 16.0, h)), d = vec2(w.x * 0.22, w.y * 0.8 + g.y * 0.3); if (n.y < -0.7) { vec4 b = ltProbe(p.xz, 1.0); d.y = mix(b.x, b.x * b.x, 0.75) * 0.39 * max(0.1, 2.25 - 2.5 * b.z); } /* undersides of awnings, balconies, bridges: what the street below them sends up */ return mix(w, n.y > 0.0 ? u : d, n.y * n.y);
+        vec2 g = vec2(0.0), w = vec2(0.0); if (abs(n.y) > 0.1) g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg; if (n.y < 0.996) w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; /* efficiency: upright walls do without the ground's picture, level ground without the walls': either counts for less than a hundredth there */ g = mix(g, g * g, 0.85) * vec2(1.197, 0.46); w = mix(w, w * w, 0.85) * vec2(1.19, 0.46); // open places as baked, 1 = the whole sky over level ground; the darker a place, the more it is lifted, as a phone does with the shade
+        vec2 u = mix(g, vec2(max(g.x, 1.0), g.y * 0.6), smoothstep(0.8, 16.0, h)), d = vec2(w.x * 0.22, w.y * 0.8 + g.y * 0.3); if (n.y < -0.7) { vec4 b = ltProbe(p.xz, 1.0); d.y = mix(b.x, b.x * b.x, 0.85) * 0.46 * max(0.1, 2.25 - 2.5 * b.z); } /* undersides of awnings, balconies, bridges: what the street below them sends up */ return mix(w, n.y > 0.0 ? u : d, n.y * n.y);
       }
       float skyOpen(vec3 p, vec3 n) { vec2 e = ltAt(p, n, p.y - skyCity(p, n).a - 0.15); return min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); }
       vec3 cityLightAt(vec3 p, vec3 n) { // ltC, the city map at this spot, has been read
@@ -45,11 +59,11 @@ const Light = {}; window.Light = Light;
       }
       // whatever moves or stands free: light from all sides at that place, so that the side turned to a sunlit wall or away from the sky tells
       vec3 cityFree(vec3 p, vec3 n) {
-        vec4 a = ltProbe(p.xz, 0.0), b = ltProbe(p.xz, 1.0); vec2 e = vec2(mix(a.x, a.x * a.x, 0.75) * 1.126, mix(b.x, b.x * b.x, 0.75) * 0.39); float s = dot(a.yzw - 0.5, n) * 2.5, t = dot(b.yzw - 0.5, n) * 2.5; e *= max(vec2(0.06), 1.0 + vec2(s, t));
+        vec4 a = ltProbe(p.xz, 0.0), b = ltProbe(p.xz, 1.0); vec2 e = vec2(mix(a.x, a.x * a.x, 0.85) * 1.19, mix(b.x, b.x * b.x, 0.85) * 0.46); float s = dot(a.yzw - 0.5, n) * 2.5, t = dot(b.yzw - 0.5, n) * 2.5; e *= max(vec2(0.06), 1.0 + vec2(s, t));
         ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 l = lt_sun * e.y * ltHue(ltProbe(p.xz, 2.0).ba); ltBack = l * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + l;
       }
       // the same for leaves, by the vertex: light of the open place at the height of a crown, no tree counted
-      vec3 cityCrown(vec3 p, vec3 n) { vec4 d = ltProbe(p.xz, 3.0); d = mix(d, d * d, 0.75) * vec4(1.18, 1.126, 0.39, 0.39); float u = max(n.y, 0.0), v = max(-n.y, 0.0); return lt_sky * mix(d.y, d.x, u) * (1.0 - 0.9 * v) + lt_sun * mix(mix(d.z, d.w, v), d.z * 0.6, u) * ltHue(ltProbe(p.xz, 2.0).ba); }
+      vec3 cityCrown(vec3 p, vec3 n) { vec4 d = ltProbe(p.xz, 3.0); d = mix(d, d * d, 0.85) * vec4(1.197, 1.19, 0.46, 0.46); float u = max(n.y, 0.0), v = max(-n.y, 0.0); return lt_sky * mix(d.y, d.x, u) * (1.0 - 0.9 * v) + lt_sun * mix(mix(d.z, d.w, v), d.z * 0.6, u) * ltHue(ltProbe(p.xz, 2.0).ba); }
       vec3 cityLight(vec3 p, vec3 n) { ltC = skyCity(p, n); return cityLightAt(p, n); }
     #endif`;
 
@@ -67,11 +81,11 @@ const Light = {}; window.Light = Light;
       w = vec3(abs(w.x) < 0.001 ? 0.001 : w.x, abs(w.y) < 0.001 ? 0.001 : w.y, w.z);
       float foot = S.y > 2.53 ? 0.1 : 0.85, wide = S.x + 1.0 + 2.4 * r3, D = 3.4 + 3.4 * r2;
       vec2 R = vec2(wide, S.y + foot + 0.35), o = vec2((wide - S.x) * r2, foot), P = x + o, e = (step(0.0, w.xy) * R - P) / w.xy;
-      float on = use > 0.5 && use < 1.5 ? 1.0 : step(mix(0.80, 0.52, office), r) * (1.0 - shop), tz = D / w.z, t = min(min(e.x, e.y), tz), shine = 0.0, cs;
+      float on = use > 0.5 && use < 1.5 ? 1.0 : step(mix(0.80, 0.52, office), r) * (1.0 - shop), tz = D / w.z, t = min(min(e.x, e.y), tz), shine = 0.0, cs = 1.0;
       vec3 q = vec3(P, 0.0) + w * t, lamp = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.94, 0.84), office), c = r3 < 0.55 ? vec3(0.60, 0.585, 0.55) : r3 < 0.7 ? vec3(0.40, 0.29, 0.21) : r3 < 0.85 ? vec3(0.30, 0.36, 0.37) : vec3(0.52, 0.45, 0.34);
       c *= 1.0 - 0.45 * store - 0.5 * shop;
       if (tz <= min(e.x, e.y)) { // the far wall: a door, a picture, a shelf
-        float k = abs(fract(q.x / R.x * 2.0 + r) - 0.5); c *= mix(1.0, mix(0.30, 1.3, step(0.55, r2)), (1.0 - shop) * step(k, 0.15) * step(q.y, 2.1) * step(mix(0.0, 1.15, step(0.5, r3)), q.y) * (1.0 - far)); cs = 1.0;
+        float k = abs(fract(q.x / R.x * 2.0 + r) - 0.5); c *= mix(1.0, mix(0.55, 1.2, step(0.55, r2)), (1.0 - shop) * smoothstep(0.16, 0.13, k) * smoothstep(2.12, 2.04, q.y) * smoothstep(-0.04, 0.04, q.y - mix(-1.0, 1.15, step(0.5, r3))) * (1.0 - far)); cs = 1.0;
         c *= 1.0 - 0.35 * smoothstep(0.5, 0.0, min(min(q.x, R.x - q.x), R.y - q.y)); // darker in the corners
       }
       else if (e.x < e.y) { c *= 0.80; cs = abs(l.x) / max(l.z, 0.1); }
@@ -81,23 +95,19 @@ const Light = {}; window.Light = Light;
         c *= 1.0 - 0.45 * store * step(0.38, abs(fract(q.z / 1.2) - 0.5)) * (1.0 - far);
       }
       else { c = r2 < 0.5 ? vec3(0.13, 0.13, 0.14) : r2 < 0.8 ? vec3(0.27, 0.19, 0.12) : vec3(0.30, 0.29, 0.27); cs = l.y / max(l.z, 0.1); }
-      // what stands on the floor, dark against the room and soft at the edge: the backs of chairs and tables, or stacked boxes in a store. Shops stay empty: by day one sees hardly more than the dark
-      float zf = 0.7 + 1.7 * r2, f = zf / w.z;
-      if (f < t && shop < 0.5) {
-        vec2 g = P + w.xy * f; float wide_ = store > 0.5 ? 0.62 : 0.94, n = floor(g.x / wide_), h = ltHash(vec2(n, id.x + id.y * 3.0)), h2 = fract(h * 37.7), a = abs(fract(g.x / wide_) - 0.5) * wide_, s, blur = 0.012 + px * 1.3; vec3 k;
-        if (store > 0.5) { float top = h < 0.45 ? 0.0 : 0.42 * floor(1.0 + 4.6 * h2); s = 1.0 - smoothstep(-blur, blur, max(g.y - top, a - 0.295)); k = mix(vec3(0.11, 0.085, 0.06), vec3(0.08, 0.08, 0.085), step(0.7, h)) * (0.75 + 0.4 * ltHash(vec2(n, floor(g.y / 0.42)) + id)); }
-        else {
-          float top = 0.62 + 0.16 * sin(g.x * 1.9 + r * 30.0) * sin(g.x * 0.8 + r2 * 9.0) + step(0.45, h) * (0.18 + 0.42 * h2) * exp(-a * a * (26.0 + 50.0 * h2)); blur = 0.03 + px * 1.3; s = 1.0 - smoothstep(-blur, blur, g.y - top); k = vec3(0.050, 0.045, 0.040); // tables, chair backs, a head, a plant: one dark line of humps
-        }
-        s *= mix(1.0, 0.6, far); c = mix(c, k, s); cs *= 1.0 - 0.8 * s; shine *= 1.0 - s;
-      }
+      // nothing stands in it: whatever was drawn here looked cut from paper, and by day one sees hardly more than the dark
       vec3 light = on * lamp * mix(0.30, 0.42, office) + vec3(0.40, 0.43, 0.46) * exp(-0.42 * q.z);
       if (l.z > 0.04) { // the sun through the window: a patch on the floor or the wall, with the shadows of the bars in it
-        vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.04 + 0.05 * q.z), k) * smoothstep(vec2(0.0), vec2(0.04 + 0.05 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
-        v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = mix(0.55, 0.30, shop) * c * v.x * v.y * min(cs, 1.6);
+        vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), k) * smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
+        v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = mix(0.40, 0.22, shop) * c * v.x * v.y * min(cs, 1.6);
       }
-      if (shop > 0.5 && r < 0.62) { // small lamps on their wires, some way in
-        float z = 1.4 + 1.6 * r3, d = z / w.z; if (d < t) { vec2 g = P + w.xy * d; float a = (fract(g.x / 1.15 + r2) - 0.5) * 1.15, b = 0.035 + 0.5 * px, v = R.y - 0.75 - 0.25 * ltHash(vec2(floor(g.x / 1.15 + r2), r)); shine += (1.0 - smoothstep(b * 0.7, b * 1.4, length(vec2(a, g.y - v)))) * 9.0 * min(1.0, 0.0012 / (b * b)); lamp = vec3(1.0, 0.70, 0.36); }
+      if (shop > 0.5 && r < 0.62) { // lamps on their wires, two rows of them, some way in: small points, not all of them on, each with a little glow about it
+        lamp = vec3(1.0, 0.66, 0.32);
+        for (float i = 0.0; i < 2.0; i++) {
+          float z = 1.3 + 1.1 * r3 + 1.5 * i, d = z / w.z; if (d > t) break;
+          vec2 g = P + w.xy * d; float e = g.x / (0.62 + 0.5 * r2) + r2 * 7.0 + i * 0.4, k = ltHash(vec2(floor(e), r * 70.0 + i)), v = R.y - 0.55 - 0.85 * fract(k * 23.0) - 0.3 * i, b = 0.022 + 0.6 * px, q2 = length(vec2((fract(e) - 0.35 - 0.3 * fract(k * 7.0)) * (0.62 + 0.5 * r2), g.y - v));
+          shine += step(0.42, k) * (0.4 + k) * (9.0 * min(1.0, 0.0008 / (b * b)) * smoothstep(b * 1.5, b * 0.5, q2) + 0.10 * exp(-q2 * 11.0));
+        }
       }
       return (c * light * (1.0 - 0.45 * shop) + shine * lamp) * 0.26; // by day a room has a twentieth of the street's light, or less
     }
@@ -137,7 +147,7 @@ const Light = {}; window.Light = Light;
           float line = S.y * (1.0 - drop) + (fract(y.x / L.x / many) - 0.5) * (kq - 0.5) * 0.03; cover = smoothstep(line - soft, line + soft, y.y);
           if (hang > 2.5 && hang < 3.5 || use > 1.5 && r3 > 0.6) { float a = fract(y.y / 0.05), b = fwidth(y.y / 0.05); cloth = vec3(0.56, 0.55, 0.52) * mix(0.74, mix(0.40, 1.0, smoothstep(0.02, 0.30, a)) * (1.0 - 0.45 * smoothstep(0.82, 0.95, a)), 1.0 - smoothstep(0.25, 0.6, b)); }
           else { cloth = r2 < 0.45 ? vec3(0.58, 0.57, 0.545) : r2 < 0.75 ? vec3(0.50, 0.46, 0.38) : vec3(0.27, 0.275, 0.28); cloth *= 1.0 - 0.45 * (1.0 - smoothstep(0.018, 0.022 + px, y.y - line)) - 0.04 * noise.b;
-            if (hang > 3.5 && N.x * N.y > 5.5) { // a sash of many lights is papered or whitewashed from inside: sheets of unequal age that overlap, creases, a pane done twice, one left out
+            if (hang > 3.5 && h < 4.8 && N.x * N.y > 3.5) { // a sash of many lights is papered or whitewashed from inside: sheets of unequal age that overlap, creases, a pane done twice, one left out
               float e = y.x / 0.93 + 0.05 * sin(y.y * 1.3 + r * 9.0), q = floor(e), z = ltHash(vec2(q, r * 90.0)), seam = (fract(e) - 0.03 - 0.04 * z) * 0.93; cloth = mix(vec3(0.50, 0.49, 0.45), vec3(0.40, 0.35, 0.27), z * z) * (0.62 + 0.30 * z + 0.34 * k * k2 + 0.10 * noise.r);
               cloth *= 1.0 - 0.35 * near * smoothstep(0.012, 0.0, abs(seam)) - 0.16 * smoothstep(0.10, 0.0, seam) * step(0.0, seam); cloth *= 1.0 - 0.12 * near * smoothstep(0.02, 0.0, abs(fract(y.y * 0.9 + z * 3.0 + y.x * 0.13 * (z - 0.5)) - 0.5)); cover *= 1.0 - 0.85 * step(0.955, fract(k * 171.7));
             } }
@@ -147,7 +157,7 @@ const Light = {}; window.Light = Light;
       if (l.z > 0.02) { vec2 a = l.xy / max(l.z, 0.12) * 0.12, b = vec2(a.x > 0.0 ? S.x - a.x - x.x : x.x + a.x, S.y - a.y - x.y); cloth *= mix(0.35, 1.0, smoothstep(-0.01, 0.015, min(b.x, b.y))); } // and throws its shadow on it
       ltSunny = vec3(0.0); vec3 room = cover < 0.99 ? ltRoom(x, S, N, w, l, id, use, px) : vec3(0.0); float T = (1.0 - F) * mix(0.62, 0.85, old); // coated double panes let less through
       // dust, more of it along the bars and at the foot, and what the last rain left
-      float dust = 0.004 + 0.007 * noise.b * (0.6 + old) + old * (0.004 * k + 0.022 * step(0.86, fract(k * 71.3)) * (0.5 + noise.b)) + (0.022 * exp(-edge * 45.0) * near + 0.018 * noise.g * smoothstep(0.35, 0.0, x.y)) * (0.4 + 0.6 * old);
+      float dust = 0.005 + 0.004 * noise.b * (0.6 + old) + old * (0.004 * k + 0.022 * step(0.86, fract(k * 71.3)) * (0.5 + noise.b)) + (0.022 * exp(-edge * 45.0) * near + 0.018 * noise.g * smoothstep(0.35, 0.0, x.y)) * (0.4 + 0.6 * old);
       vec3 o = mix(ltSunny * T * T, cloth * T, cover) + dust * vec3(1.0, 0.96, 0.88); ltGlow = (1.0 - cover) * T * room + F * ltMirror(p, h, u, reflect(v, m), n, px);
       if (bars > -0.5) { // looking in from the side one sees the side of a bar, where otherwise the glass would run on behind it; next to it the glass lies in its shade
         vec2 b = 1.0 - smoothstep(vec2(0.014), vec2(0.017 + px), rim); float s = max(b.x * step(1.5, N.x), b.y * step(1.5, N.y)) * (1.0 - smoothstep(0.02, 0.05, px)), d = 1.0 - 0.35 * exp(-max(edge - 0.014, 0.0) * 60.0) * near; o = mix(o * d, vec3(bars), s); ltGlow *= d * (1.0 - s);
@@ -195,7 +205,7 @@ const Light = {}; window.Light = Light;
         }`,
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
-          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.36 * (1.0 - smoothstep(0.025, 0.045, dot(wall, vec3(0.33)))));
+          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.40 * black);
           vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
@@ -232,8 +242,8 @@ const Light = {}; window.Light = Light;
   };
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
   const LEAN = `
-    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 1.0 : 1.7) * (t.y + 0.35 * t.x), 0.6, 1.4); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
-    #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.9 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
+    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 1.0 : 1.7) * (1.0 + 0.9 * black) * (t.y + 0.35 * t.x), 0.5, 1.8); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
+    #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.62 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
   const WEATHER = (kind, glazed, pane, bay, blank, rough) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them\n    uniform vec4 lt_O; // the window in it: left, foot, width, height\n    uniform vec4 lt_N; // lights across and up, use of the rooms, share that glass mirrors head-on' : ''}${rough === 'brick' ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
     #define LT_KIND ${kind}
@@ -259,21 +269,23 @@ const Light = {}; window.Light = Light;
         if (vVertexColor.a < 0.8 && side > 0.5) { // glass, see Face.glass in buildings.js: where in the window, how large it is, what hangs in it, how many lights
           float b = floor(pow(vVertexColor.b, 1.0 / 2.2) * 255.0 + 0.5), hang = floor(b / 32.0), tone = floor(mod(b, 32.0) / 8.0), e = floor(vVertexColor.a * 255.0 + 0.5) - 1.0, k = floor(e / 4.0); vec2 N = vec2(floor(k / 6.0) + 1.0, mod(k, 6.0) + 1.0), o = vec2(mod(floor(e / 2.0), 2.0), mod(e, 2.0)) * 0.5;
           vec2 S = exp2((floor(log2(clamp(at.zw / max(at.xy, vec2(1e-6)), 0.1, 14.0)) * 9.0 - o + 0.5) + o) / 9.0), x = vVertexColor.rg * S; // measured by how fast place and share change from pixel to pixel; that trembles, so it is rounded to steps of 8 %, and the last two bits of alpha say on which of two scales it lies far from an edge
-          vec2 id = floor(vec2((ut + (0.5 - vVertexColor.r) * S.x) / 1.7, (p.y + (0.5 - vVertexColor.g) * S.y) / 1.3) + mod(b, 8.0) / 8.0) + floor(n.xz * 7.0 + 0.37) * 17.0; float use = hang < 0.5 ? 0.0 : hang < 4.5 ? 2.0 : hang < 5.5 ? 1.0 : hang < 6.5 ? 2.0 : 3.0; if (h < 3.9 && (hang < 0.5 || hang > 5.5 && hang < 6.5)) use = 4.0;
+          vec2 id = floor(vec2((ut + (0.5 - vVertexColor.r) * S.x) / 1.7, (p.y + (0.5 - vVertexColor.g) * S.y) / 1.3) + mod(b, 8.0) / 8.0) + floor(n.xz * 7.0 + 0.37) * 17.0; float use = hang < 0.5 ? 0.0 : hang < 4.5 ? 2.0 : hang < 5.5 ? 1.0 : hang < 6.5 ? 2.0 : 3.0; if (h < 3.9 && (hang < 0.5 || hang > 4.5 && hang < 6.5)) use = 4.0;
           dAlbedo = ltWindow(p, n, ut, h, x, S, N, id, hang < 4.5 ? hang : 0.0, use, tone < 0.5 ? 0.03 : tone < 1.5 ? 0.09 : tone < 2.5 ? 0.20 : 0.36, N.x * N.y > 5.5 || use > 0.5 && use < 3.5 ? 1.0 : 0.0, N.x * N.y > 5.5 || use > 0.5 && use < 3.5 ? 0.09 : 0.13, a, px); ltPane = 1.0; ltRough = 1.0;
         } }` : ''}
       #else
         vec4 a = texture2D(gd_noise, q * vec2(0.037, 0.045) + n.xz * 0.37), s = texture2D(gd_noise, vec2(q.x * 0.29 + 0.11 * sin(q.x * 0.37 + n.x * 2.0) + 0.05 * sin(q.x * 0.83 + 1.7), q.y * 0.017 + 0.3)); vec3 wall = dAlbedo; // blotches of 20 cm to 7 m; runs of water, bent so that they never repeat
-        float age = ltHash(vec2(floor(dot(p.xz, n.xz) * 0.2 + 0.0131) + 31.0, floor(n.z * 3.0 + 0.013) + 9.0)), lived = lvPlace(p.xz + n.xz * 2.0).r, old = LT_KIND == 1 || LT_KIND >= 4 ? 0.7 + 0.45 * lived : mix(0.25 + 0.75 * age * age, 1.0, 0.7 * lived * lived); // most painted fronts are kept clean, a few are not
-        float m = 1.0 + (a.r - 0.5) * (0.24 + 0.34 * old) + (a.b - 0.5) * 0.18 + (s.b - 0.5) * 0.09 * side + (s.r - 0.5) * 0.22 * side * old, south = dot(n.xz, vec2(-0.705, 0.709)), led = vVertexColor.a * 25.5, flaked = side * step(0.74, fract(age * 13.7)) * smoothstep(0.45, 0.75, lived); m *= 1.0 - 0.15 * side * (1.0 - smoothstep(0.08, 0.80, led)); // led: how far below the parapet or a sill (Face.rect in buildings.js)
-        wall = mix(wall, vec3(dot(wall, vec3(0.30, 0.55, 0.15))) * 1.06, side * 0.14 * max(south, 0.0) * (0.4 + 1.2 * a.g)); // forty years of sun take a little of the colour, in places, on the south side only
+        float age = ltHash(vec2(floor(dot(p.xz, n.xz) * 0.2 + 0.0131) + 31.0, floor(n.z * 3.0 + 0.013) + 9.0)), lived = lvPlace(p.xz + n.xz * 2.0).r, old = LT_KIND == 1 || LT_KIND >= 4 ? 0.7 + 0.45 * lived : mix(0.25 + 0.75 * age * age, 1.0, 0.7 * lived * lived)${blank ? ' * 0.55 + 0.45' : ''}; // most painted fronts are kept clean, a few are not
+        float m = 1.0 + (a.r - 0.5) * (0.16 + 0.28 * old) + (a.b - 0.5) * 0.18 + (s.b - 0.5) * 0.09 * side + (s.r - 0.5) * 0.22 * side * old, south = dot(n.xz, vec2(-0.705, 0.709)), led = vVertexColor.a * 25.5, flaked = side * step(0.74, fract(age * 13.7)) * smoothstep(0.45, 0.75, lived); m *= 1.0 - 0.15 * side * (1.0 - smoothstep(0.08, 0.80, led)); // led: how far below the parapet or a sill (Face.rect in buildings.js)
+        float black = 1.0 - smoothstep(0.025, 0.055, dot(wall, vec3(0.33))); // black paint: thick, a little glossy, its lumps mirror the sky; it does not bleach
+        wall = mix(wall, vec3(dot(wall, vec3(0.30, 0.55, 0.15))) * 1.06, side * 0.14 * (1.0 - black) * max(south, 0.0) * (0.4 + 1.2 * a.g)); // forty years of sun take a little of the colour, in places, on the south side only
         float soot = side * old * (0.50 * (1.0 - smoothstep(0.0, 0.12 + 2.8 * s.b * s.b, led)) * smoothstep(0.36, 0.72, s.r) + 0.24 * smoothstep(0.52, 0.80, s.b) * smoothstep(0.35, 0.65, a.g));
         float dust = side * ((0.22 + 0.34 * lived) * (1.0 - smoothstep(0.0, 0.10 + 0.75 * a.g * a.g + 0.45 * s.b * s.b, h)) + 0.20 * (1.0 - smoothstep(0.0, 0.05 + 0.10 * a.b, h))); // what rain splashes up from the pavement
         ${rough === 'brick' ? 'bool own = lt_B.y < 100.0 && min(vVertexColor.r, min(vVertexColor.g, vVertexColor.b)) > 0.9; // the doors and shutters of the ground floor picture stand untinted behind the wall: they are not made of brick' : ''}
         #if LT_KIND == 1
           if (!own) { wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.96); wall *= mix(vec3(1.06, 0.97, 0.93), vec3(0.96, 1.0, 1.02), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.08, 0.13 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); } // salts bloom white on old brick
         #elif LT_KIND == 2
-          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = abs((fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.10), cw = 0.004 + 0.8 * length(fwidth(q)); m *= 1.0 - 0.45 * (1.0 - smoothstep(cw * 0.6, cw * 1.4, cr)) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * min(1.0, 0.009 / cw) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
+          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = (fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.16, cw = 0.0022 / max(length(fwidth(q)), 0.0005); // hair cracks, 4 mm, measured across in pixels: where the noise is slack they must not swell
+          m *= 1.0 - 0.55 * (1.0 - smoothstep(cw - 0.2, cw + 0.8, abs(cr) / max(fwidth(cr), 0.0001))) * min(1.0, 0.3 + cw) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r);
         #elif LT_KIND == 4
           wall = mix(wall, wall * vec3(1.05, 0.62, 0.40), 0.8 * smoothstep(0.62, 0.95, age) * smoothstep(0.55, 0.80, s.b * 0.6 + a.b * 0.5)); // rust
         #endif
@@ -281,11 +293,11 @@ const Light = {}; window.Light = Light;
         ${blank ? `if (side > 0.5) { // a big bare wall is never one piece: joints, the marks of the formwork, and what was repainted last
           float px = length(fwidth(q)), st = ltHash(vec2(floor(dot(p.xz, n.xz) * 0.2 + 0.0131), floor(n.z * 3.0 + 0.013) + 9.0)), jw = 0.008 + 0.7 * px;
           #if LT_KIND == 3
-            vec2 f = vec2(u / 2.44 + st, h / 1.22), d = abs(fract(f) - 0.5); d = (0.5 - d) * vec2(2.44, 1.22); vec2 b = abs(abs(fract(f) - 0.5) - vec2(0.28, 0.22)) * vec2(2.44, 1.22); m *= 1.0 + (ltHash(floor(f)) - 0.5) * 0.10; m *= 1.0 - 0.18 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, min(d.x, d.y))) * min(1.0, 0.012 / jw); m *= 1.0 - (0.10 + 0.30 * step(0.8, ltHash(floor(f * 2.0) + 9.0))) * step(0.45, st) * (1.0 - smoothstep(0.012, 0.024 + px, length(b))) * (1.0 - smoothstep(0.01, 0.03, px)); { float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.5; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.004, 0.020, d)) * step(0.004, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
+            vec2 f = vec2(u / 2.44 + st, h / 1.22), d = abs(fract(f) - 0.5); d = (0.5 - d) * vec2(2.44, 1.22); vec2 b = abs(abs(fract(f) - 0.5) - vec2(0.28, 0.22)) * vec2(2.44, 1.22); m *= 1.0 + (ltHash(floor(f)) - 0.5) * 0.10; m *= 1.0 - 0.18 * (1.0 - smoothstep(jw * 0.5, jw * 1.5, min(d.x, d.y))) * min(1.0, 0.020 / jw); m *= 1.0 - (0.10 + 0.30 * step(0.8, ltHash(floor(f * 2.0) + 9.0))) * step(0.45, st) * (1.0 - smoothstep(0.012, 0.024 + px, length(b))) * (1.0 - smoothstep(0.01, 0.03, px)); { float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.5; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.004, 0.020, d)) * step(0.004, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
           #elif LT_KIND == 2
-            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) { m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.014 / jw); float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.6; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.006, 0.024, d)) * step(0.006, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
+            vec2 f = vec2(u / 5.6 + st, h / 3.6 + 0.12), d = (0.5 - abs(fract(f) - 0.5)) * vec2(5.6, 3.6); m *= 1.0 + (ltHash(floor(f) + st) - 0.5) * 0.09; if (st > 0.15) { m *= 1.0 - 0.38 * (1.0 - smoothstep(jw * 0.6, jw * 1.6, min(d.x, d.y))) * min(1.0, 0.026 / jw); float k = (1.0 - smoothstep(0.004, 0.016, px)) * 0.6; vec2 e = sign(fract(f) - 0.5) * (1.0 - smoothstep(0.006, 0.024, d)) * step(0.006, d) * k; ltBump += vec3(-n.z * e.x, e.y, n.x * e.x); }
           #endif
-          vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.88, 0.89, 0.91) : vec3(1.07, 1.06, 1.045), in_ * step(0.45, fract(k * 37.0)));
+          vec2 g = vec2(u / 7.3 + st * 5.0, h / 4.7), c = floor(g); float k = ltHash(c + 3.0); vec2 o = abs(fract(g) - 0.5) - vec2(0.18 + 0.26 * fract(k * 13.7), 0.14 + 0.28 * fract(k * 71.3)); float in_ = 1.0 - smoothstep(-0.002, 0.004 + px * 0.2, max(o.x, o.y) + (a.b - 0.5) * 0.010); wall *= mix(vec3(1.0), k < 0.5 ? vec3(0.88, 0.89, 0.91) : vec3(1.07, 1.06, 1.045), in_ * step(0.36, fract(k * 37.0)));
         }` : ''}
         // tags that the city painted over, never quite in the right colour
         if (h < 3.0 && side > 0.5) { float id = floor(u / 4.3), r = ltHash(vec2(id, floor(dot(p.xz, n.xz) * 0.25 + 0.0131) + 5.0)); if (r > 1.0 - 0.78 * smoothstep(0.12, 0.9, lived)) { r = 0.6 + 0.4 * fract(r * 13.7); float r2 = fract(r * 71.3), r3 = fract(r * 317.7); vec2 c = vec2((id + 0.3 + 0.4 * r2) * 4.3, 1.0 + 0.45 * r3), b = vec2(0.45 + 0.8 * r3, 0.28 + 0.40 * r2), o = abs(vec2(u, h) - c) - b + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05; float in_ = 1.0 - smoothstep(-0.02, 0.03, max(o.x, o.y)); vec3 coat = LT_KIND == 1 ? vec3(0.155, 0.085, 0.066) * (0.75 + 0.7 * r2) : wall * mix(vec3(0.74, 0.76, 0.80), vec3(1.16, 1.14, 1.08), r2); wall = mix(wall, coat, in_ * (LT_KIND == 1 ? 0.86 : 0.9)); m = mix(m, 1.0, in_ * 0.5); } }
@@ -299,10 +311,10 @@ const Light = {}; window.Light = Light;
           if (glass > 0.01) { float hang = lt_N.z > 2.5 ? 0.0 : lt_N.z > 0.5 ? (r < 0.3 ? 2.0 : r < 0.5 ? 1.0 : r < 0.62 ? 3.0 : 0.0) : r < 0.2 ? 2.0 : 0.0; vec3 o = ltWindow(p, n, ut, h, f * lt_S - lt_O.xy, lt_O.zw, lt_N.xy, id, hang, lt_N.z, -1.0, step(0.5, lt_N.z), lt_N.w, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); pane = mix(pane, o, clear); }
           ltPane = glass; dAlbedo = mix(wall, pane, glass);
         #else
-          ${kind === 6 ? 'glass *= step(0.596, vUv0.y);' : ''} float clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))); if (glass > 0.01 && side > 0.5) { vec3 o = ltFree(p, n, dot(p.xz, vec2(n.z, -n.x)), h, 0.0, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); ltPane = glass; dAlbedo = mix(dAlbedo, o, clear); }
+          float clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))); if (glass > 0.01 && side > 0.5) { vec3 o = ltFree(p, n, dot(p.xz, vec2(n.z, -n.x)), h, 0.0, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); ltPane = glass; dAlbedo = mix(dAlbedo, o, clear); }
           dAlbedo = mix(wall, dAlbedo, glass);
         #endif
-        ` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 1.2 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
+        ` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 0.35 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
       #endif
     }`;
   // the windows in the pictures of textures.js: [left, from the top, width, height], [lights across, up, use (0 office, 2 home, 3 workshop), share mirrored head-on]
@@ -315,7 +327,7 @@ const Light = {}; window.Light = Light;
     const src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + '\n' + s.slice(k); }, KIND = { brick: 1, pbrick: 2, conc: 3, flat: 2, panel: 3, glass: 3, siding: 3, corr: 4 };
     dev.scope.resolve('gd_noise').setValue(Ground.tex.noise);
     for (const k in mats) {
-      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, fine: 0, detail: 0, two: 0, cloth: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_corr/.test(k) ? 'corr' : /^f_flat|^ground$/.test(k) ? 'flat' : /^f_(panel|siding)|^hero$/.test(k) ? 'thin' : '';
+      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, fine: 0, detail: 0, two: 0, cloth: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || kind !== 6 && /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_corr/.test(k) ? 'corr' : /^f_flat|^ground$/.test(k) ? 'flat' : /^f_(panel|siding)|^hero$/.test(k) ? 'thin' : '';
       const was = c.get('diffusePS') || src.get('diffusePS'); c.set('diffusePS', '\n#define LT_WEATHER\n' + Light.MAP + Light.DECL + '\nvoid weather();\n' + end(was, '\n  weather();') + WEATHER(K, glazed, pane, pane && BAY[k.split('_')[2]], /^f_(flat|conc)_blank$/.test(k), rough)); if (k === 'text2glass') c.set('opacityPS', 'uniform float material_opacity;\nfloat ltShare;\nvoid getOpacity() { float c = abs(dot(normalize(vNormalW), normalize(vPositionW - view_position))), f = 1.0 - c; ltShare = 0.08 + 0.92 * f * f * f * f * f; dAlpha = min(1.0, 0.10 + ltShare); }'); if (glazed) { c.set('metalnessPS', end(c.get('metalnessPS') || src.get('metalnessPS'), ' dMetalness *= 1.0 - ltPane; ')); c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness = mix(dGlossiness, 0.95, ltPane);')); c.set('emissivePS', 'void getEmission() { dEmission = ltGlow; }'); } c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness *= ltRough;'));
       if (rough === 'brick') m.setParameter('lt_B', k === 'groundb' ? [75, 56] : [Math.round((BAY[k.split('_')[2]] || 5) / .212) * 4, 192]);
       if (pane) { const [O, N] = PANES[k.slice(2)] || PANES.flat_punched; m.setParameter('lt_S', [BAY[k.split('_')[2]] || 4, 3.6]); m.setParameter('lt_O', [O[0], 3.6 - O[1] - O[3], O[2], O[3]]); m.setParameter('lt_N', N); c.set('normalMapPS', end(c.get('normalMapPS') || src.get('normalMapPS'), '\n  dNormalW = normalize(dNormalW + vec3(ltTilt.x * dVertexNormalW.z, ltTilt.y, -ltTilt.x * dVertexNormalW.x));')); }

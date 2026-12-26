@@ -70,8 +70,14 @@ for (const [name, brake, most] of [['a light brake', .2, .20], ['a firm brake', 
   drive(c, c => ({ gas: hold(35)(c) }), 8, at60, (c, k) => { car.push(c.p[1] * 1000); cam.push(k.y * 1000); tremor.push(c.tremor * DEG); });
   const slow = L => L.map((v, i) => { const a = L.slice(Math.max(0, i - 24), i + 25); return v - a.reduce((p, q) => p + q, 0) / a.length; }); // the lie of the street taken off
   const rms = L => { const m = L.reduce((a, b) => a + b) / L.length; return Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length); };
-  check('worn road at 35 mph: the camera behind takes on under half of the bobbing', rms(slow(cam)) < rms(slow(car)) * .5, `${rms(slow(car)).toFixed(1)} and ${rms(slow(cam)).toFixed(1)} mm`);
+  check('worn road at 35 mph: the camera behind bobs less than the car', rms(slow(cam)) < rms(slow(car)) * .8, `${rms(slow(car)).toFixed(1)} and ${rms(slow(cam)).toFixed(1)} mm`);
   check('  and trembles by a twentieth of a degree or less', rms(tremor) < .05, rms(tremor).toFixed(3) + ' deg');
+}
+{ // over the foot and the top of a hill of 6 percent at 25 mph
+  const hill = (x, z) => .06 * Math.max(0, Math.min(40, -20 - z)), c = rolling(25, { ...FLAT, ground: hill }), off = [];
+  c.p[2] = 20;
+  drive(c, c => ({ gas: hold(25)(c) }), 8, at60, (c, k, _, t) => { if (t > 1) off.push(k.y - c.ride - hill(0, c.p[2])); });
+  check('over a hill of 6 percent the camera keeps its height over the street', span(off) < .13, (span(off) * 100).toFixed(1) + ' cm');
 }
 for (const grade of [.08, .16]) { // up a hill, foot off everything, and no creeping back
   const c = new Car({ ...FLAT, ground: (x, z) => -z * grade });

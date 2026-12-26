@@ -57,7 +57,7 @@ Asphalt: noise with waves from 8 m to half a metre, each half as long one lower 
 
 ## The camera and the driver's eyes (25 December 2026)
 `src/lurch.js`, held by `node tests/feel.js`. The rule: the car moves, the street stands still.
-- **Behind the car** it is a second car that follows with a steadied head. It falls back when the player pulls away and closes up when he brakes, a moment late and without swinging past. Hills it climbs with the car; of the bobbing on the springs it takes on a third (before: all of it), so that one sees the car bob. It leans by a third of what it did, and the lens widens by 5 degrees at 30 mph instead of 8.
+- **Behind the car** it is a second car that follows with a steadied head. It falls back when the player pulls away and closes up when he brakes, a moment late and without swinging past. Hills it climbs with the car; it goes by the street under the four wheels, not by the body on its springs. On the map's hills its height over the street changes by 4 to 5 cm. It leans by a third of what it did, and the lens widens by 5 degrees at 30 mph instead of 8.
 - **From the seat** the head goes forward 4 cm for each g of braking, and the eyes hold on to the street: two thirds of every dive, lean and shiver of the car are taken out of the picture. The cabin moves round the street, not the street round the cabin.
 - `car.heave` and `car.tremor` are worked out in the car's own steps, so that a phone at 30 pictures a second sees the same road as one at 60.
 - With "reduce motion" the eyes take out nine tenths, and the camera behind neither falls back nor leans.

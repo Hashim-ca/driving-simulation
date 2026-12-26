@@ -39,16 +39,29 @@ const Sky = {}; window.Sky = Sky;
   }
   // What a phone makes of the sky next to a sunlit street: half as bright again as it is higher up, and bluer (measured in photos, data/out_real_light.md). For what is
   // seen and mirrored, never for the light on things. It goes into the tables, so it costs nothing in the picture.
-  const seenAs = y => { const t = step(0, .35, y), g = 1.22 + .50 * step(.02, .45, y); return [g * mix(1, .92, t), g * mix(1, 1.16, t), g * mix(1.04, 1.36, t)]; }, tinted = T => { const o = new Float32Array(T.length); for (let j = 0; j < NE; j++) { const q = seenAs(Math.sin((j / (NE - 1)) ** 2 * Math.PI / 2)); for (let i = 0; i < NA * 3; i++) o[j * NA * 3 + i] = T[j * NA * 3 + i] * q[i % 3]; } return o; };
-  const clear = (x, y, z, o) => { // clear sky radiance, y >= 0, unit direction
-    const h = Math.hypot(x, z) || 1e-6, u = Math.acos(clamp((x * SUN[0] + z * SUN[2]) / (h * SUNH), -1, 1)) / Math.PI * (NA - 1), v = Math.sqrt(Math.asin(clamp(y, 0, 1)) / (Math.PI / 2)) * (NE - 1), i = Math.min(NA - 2, u | 0), j = Math.min(NE - 2, v | 0), a = u - i, b = v - j, q = (j * NA + i) * 3, C = x * SUN[0] + y * SUN[1] + z * SUN[2], pr = phaseR(C), pm = Math.min(3.2, phaseM(C)), f = T => c => mix(mix(T[q + c], T[q + 3 + c], a), mix(T[q + NA * 3 + c], T[q + NA * 3 + 3 + c], a), b), r = f(LR), m = f(LM); for (let c = 0; c < 3; c++) o[c] = r(c) * pr + m(c) * pm; return o;
+  // The blue of the air is made deeper from some eight degrees up, the white glare of the haze round the sun is not
+  const seenAs = (y, glare) => {
+    const t = step(.02, .30, y), g = 1.22 + .50 * step(.02, .45, y);
+    return glare ? [g, g * mix(1, 1.08, t), g * mix(1.04, 1.16, t)] : [g * mix(1, .60, t), g * mix(1, .97, t), g * mix(1.04, 1.42, t)];
+  };
+  const tinted = (T, glare) => {
+    const o = new Float32Array(T.length);
+    for (let j = 0; j < NE; j++) {
+      const q = seenAs(Math.sin((j / (NE - 1)) ** 2 * Math.PI / 2), glare);
+      for (let i = 0; i < NA * 3; i++) o[j * NA * 3 + i] = T[j * NA * 3 + i] * q[i % 3];
+    }
+    return o;
+  };
+  const ONE = [1, 1, 1];
+  const clear = (x, y, z, o, air = ONE, glare = ONE) => { // clear sky radiance, y >= 0, unit direction; air, glare: how the two parts are coloured, see seenAs
+    const h = Math.hypot(x, z) || 1e-6, u = Math.acos(clamp((x * SUN[0] + z * SUN[2]) / (h * SUNH), -1, 1)) / Math.PI * (NA - 1), v = Math.sqrt(Math.asin(clamp(y, 0, 1)) / (Math.PI / 2)) * (NE - 1), i = Math.min(NA - 2, u | 0), j = Math.min(NE - 2, v | 0), a = u - i, b = v - j, q = (j * NA + i) * 3, C = x * SUN[0] + y * SUN[1] + z * SUN[2], pr = phaseR(C), pm = Math.min(3.2, phaseM(C)), f = T => c => mix(mix(T[q + c], T[q + 3 + c], a), mix(T[q + NA * 3 + c], T[q + NA * 3 + 3 + c], a), b), r = f(LR), m = f(LM); for (let c = 0; c < 3; c++) o[c] = r(c) * pr * air[c] + m(c) * pm * glare[c]; return o;
   };
   const FAR = [.20, .195, .18]; // distant rooftops and streets, average colour
   const skyLight = [0, 0, 0]; { const o = [0, 0, 0]; for (let i = 0; i < 10; i++) for (let j = 0; j < 20; j++) { const el = (i + .5) / 10 * Math.PI / 2, az = j / 20 * 2 * Math.PI, w = Math.sin(el) * Math.cos(el) * Math.PI / 20 * Math.PI / 10; clear(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), o); for (let c = 0; c < 3; c++) skyLight[c] += o[c] * w / Math.PI; } }
     const shadeTint = (o, k = 1.55, hue = .52) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue is left there. In photos of these streets concrete goes from 165 165 158 in the sun to 64 81 103 (Canon) or 97 108 121 in the shade
   const farGround = FAR.map((a, c) => a * (skyLight[c] + SUNLIGHT[c] * SUN[1] * .5));
   Sky.radiance = (x, y, z) => { const l = Math.hypot(x, y, z) || 1, o = [0, 0, 0]; x /= l; y /= l; z /= l; if (y >= 0) return clear(x, y, z, o); const h = Math.hypot(x, z) || 1e-6; clear(x / h, .012, z / h, o); const t = Math.exp(HAZE * 14 / y); return o.map((v, c) => mix(v, farGround[c], t)); };
-  Sky.seen = (x, y, z) => { const o = Sky.radiance(x, y, z), l = Math.hypot(x, y, z) || 1; return y > 0 ? seenAs(y / l).map((v, c) => v * o[c]) : o; }; // the same as the dome shows it
+  Sky.seen = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return y > 0 ? clear(x / l, y / l, z / l, [0, 0, 0], seenAs(y / l), seenAs(y / l, 1)) : Sky.radiance(x, y, z); }; // the same as the dome shows it
   const enc = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, v), 1 / 2.4) - .055);
   Sky.color = (x, y, z) => Sky.radiance(x, y, z).map(enc); Sky.sunColor = SUNLIGHT; Sky.sunDir = SUN; Sky.skyLight = skyLight;
 
@@ -140,7 +153,7 @@ const Sky = {}; window.Sky = Sky;
       vec3 ray = texture2DLod(sky_lut, q, 0.0).rgb, mie = texture2DLod(sky_lut, q + vec2(0.0, 0.5), 0.0).rgb;
       float g = ${G.toFixed(3)}, pr = 0.0596831 * (1.0 + C * C), pm = 0.1193662 * (1.0 - g * g) * (1.0 + C * C) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * C, 1.5));
       vec3 col = ray * pr + mie * min(pm, 3.2); float bay = 0.5 + 0.5 * d.x / max(1e-4, length(d.xz)); // winter air: a pale band low down, thicker over the bay
-      col = mix(col, max(vec3(0.0), sky_f0) * 1.08, (0.46 + 0.22 * bay * bay) * exp(-up * (7.5 - 2.0 * bay)));
+      col = mix(col, max(vec3(0.0), sky_f0) * 1.08, (0.55 + 0.20 * bay * bay) * exp(-up * (15.0 - 3.0 * bay)));
       // thin high cloud: ice crystals scatter mostly forward, so it glows near the sun and is a soft white elsewhere. One sheet (media/cirrus.jpg); the same again, finer and turned, tears its threads
       cl = 0.0;
       if (d.y > 0.01) {
@@ -308,12 +321,15 @@ const Sky = {}; window.Sky = Sky;
       #else
         #define skyOpen(p, n) cityLightAt(p, n) // look.js multiplies this very text by the shade on a car's own body
       #endif
+      uniform float lt_dark;
       void addAmbient(vec3 worldNormal) {
         #ifndef LT_WEATHER
           ltC = skyCity(vPositionW, dVertexNormalW); // light.js has read it already for walls that show weather
         #endif
         #if LIT_AMBIENT_SOURCE == ENVALATLAS
-          dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal));
+          // the shade is lifted (light.js), but black paint, tyres and doorways stay black in it
+          float ltTone = max(litArgs_albedo.r, max(litArgs_albedo.g, litArgs_albedo.b));
+          dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal)) * mix(lt_dark, 1.0, smoothstep(0.02, 0.08, ltTone));
         #else
           dDiffuseLight += light_globalAmbient;
         #endif
@@ -342,9 +358,9 @@ const Sky = {}; window.Sky = Sky;
   // What the sky is on its own: its colours, tables and pictures, what shiny things mirror of it, and the baked light. main.js runs this while the city is worked out; Sky.build does it if nobody has
   let begun = null; Sky.early = function* (app) {
     if (begun === app) return; begun = app; Sky.texts(app); const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), fit = fogFit();
-    set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]); set('far_drift', [0, 0]);
-    const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
-    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; Far.pictures(app, set); yield; yield* environment(app); yield; yield* Light.build(app); set('lt_sky', shadeTint(skyLight)); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; set('lt_sun', SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o); const t = seenAs(Math.sin(el)); for (let c = 0; c < 3; c++) s[c] += Math.min(1.6, o[c]) * t[c] / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
+    set('sky_f0', fit[0]); set('sky_f1', fit[1]); set('sky_f2', fit[2]); set('sky_sun', [...SUN, HAZE]); set('sky_far', 950); set('sky_sunRGB', SUNLIGHT); set('sky_amb', shadeTint(skyLight)); set('sky_ground', farGround); set('sky_L', SUN); set('sky_wind', [0, 0]);
+    const lut = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM, 1)].forEach((T, h) => { for (let k = 0; k < NA * NE; k++) for (let c = 0; c < 4; c++) lut[(h * NA * NE + k) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[k * 3 + c] : 1); });
+    set('sky_lut', new pc.Texture(dev, { name: 'skylut', width: NA, height: NE * 2, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [lut] })); yield; Far.cirrus(app, set); yield; yield* environment(app); yield; yield* Light.build(app); { const l = .2126 * SUNLIGHT[0] + .7152 * SUNLIGHT[1] + .0722 * SUNLIGHT[2]; Light.shade(dev, shadeTint(skyLight), SUNLIGHT.map(v => mix(l, v, .85) * 1.9)); } /* the same white balance takes its share of the sun's warmth out of the light thrown back */ { const o = [0, 0, 0], q = el => { const s = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o, seenAs(Math.sin(el)), seenAs(Math.sin(el), 1)); for (let c = 0; c < 3; c++) s[c] += Math.min(2.2, o[c]) / 12; } return s; }; set('lt_hor', q(.06)); set('lt_zen', q(1.0)); Light.sky = [q(.06), q(1)]; } yield;
   };
 
   Sky.build = function* (app, { small }) { // a generator, run by main.js in small steps while loading
@@ -360,8 +376,6 @@ const Sky = {}; window.Sky = Sky;
     const box = new pc.Mesh(dev), s = 10; box.setPositions([-s, -s, -s, s, -s, -s, s, s, -s, -s, s, -s, -s, -s, s, s, -s, s, s, s, s, -s, s, s]); box.setIndices([0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0]); box.update();
     const dome = add('dome', box, mat('skyDome', VS, FS, { aPosition: pc.SEMANTIC_POSITION }), 0), line = mat('farTower', Far.VS, Far.FS(HAZEFN, GRAIN), { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aColor: pc.SEMANTIC_COLOR, aFront: pc.SEMANTIC_TEXCOORD0, aKind: pc.SEMANTIC_TEXCOORD1, aGlass: pc.SEMANTIC_TEXCOORD2 });
     line.cull = pc.CULLFACE_BACK; line.depthWrite = true; line.setParameter('far_high', Sky.seen(-.2, .55, .8)); line.setParameter('far_fronts', yield* Far.fronts(app)); line.update(); yield; add('skyline', yield* Far.towers(app), line, 1); yield;
-    const low = mat('farCloud', Far.CLOUDVS, Far.CLOUDFS(HAZEFN, GRAIN), { aPlace: pc.SEMANTIC_POSITION, aCorner: pc.SEMANTIC_TEXCOORD0 }); low.blendType = pc.BLEND_NORMAL; low.update();
-    { const e = add('clouds', Far.clouds(app), low, 0); e.render.layers = [pc.LAYERID_WORLD]; e.render.meshInstances[0].calculateSortDistance = () => 1e9; } // see-through things are not painted in the layer of the sky; here they come first of all and lie behind everything by their depth
 
     // Shadow map: a box fixed in size and snapped to whole texels, laid ahead of the camera, so edges never crawl. It is long
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.
@@ -369,6 +383,6 @@ const Sky = {}; window.Sky = Sky;
       const cam = app.systems.camera.cameras[0]; if (!cam) return; const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, r = sun.light.shadowDistance * .54, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l, u = a * r * 1.5, v = b * r * .74, y = City.h(c.x, c.z) + r * .24;
       bounds.center.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v); { const b = bounds.center, z = -(b.x * SUN[0] + b.y * SUN[1] + b.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; b.x -= SUN[0] * k; b.y -= SUN[1] * k; b.z -= SUN[2] * k; } /* the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl */ bounds.halfExtents.set(r * 1.7, r * .40, r * .70); sun.light.shadowBounds = bounds; app.fire('look', bounds); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
     });
-    let time = 0; const wind = [0, 0], drift = [0, 0]; set('far_drift', drift); return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); drift[0] = time * 5.2; drift[1] = time * 2.4; set('far_drift', drift); } };
+    let time = 0; const wind = [0, 0]; return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
   };
 }
