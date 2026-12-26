@@ -82,7 +82,6 @@ const Light = {}; window.Light = Light;
   const WINDOW = `
     uniform vec3 lt_hor;
     uniform vec3 lt_zen;
-    uniform vec2 lt_veil; // see weather()
     vec3 ltSunny = vec3(0.0); // what the sun falls on inside: it goes into the colour of the pane, so that the shadows on the wall lie on it as well
     // use: 0 office, 1 lit home, 2 home, 3 workshop or store, 4 shop or bar at the street: nearly black by day, with a few lamps deep inside
     vec3 ltRoom(vec2 x, vec2 S, vec2 N, vec3 w, vec3 l, vec2 id, float use, float px) {
@@ -285,7 +284,7 @@ const Light = {}; window.Light = Light;
         ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= 1.0 + 0.6 * t.y; // no strip of wood or plaster is quite plane
         dAlbedo *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, top)); // the whitest paint out of doors sends back three quarters of the light
         dAlbedo = mix(dAlbedo, vec3(0.150, 0.137, 0.115) * (0.8 + 0.4 * a.b), side * 0.34 * (1.0 - smoothstep(0.0, 0.08 + 0.6 * a.g * a.g, h)) + 0.09 * up); ltRough = 0.75 + 0.5 * a.b; // splash at the foot, dust on whatever lies level
-        ${glazed ? `{ float px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec4 at = vec4(abs(dFdx(vVertexColor.rg)) + abs(dFdy(vVertexColor.rg)), abs(dFdx(ut)) + abs(dFdy(ut)), abs(dFdx(p.y)) + abs(dFdy(p.y)));
+        ${glazed ? `{ float px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec2 near_ = vec2(dot(vNear.xz, vec2(n.z, -n.x)), vNear.y); vec4 at = vec4(abs(dFdx(vVertexColor.rg)) + abs(dFdy(vVertexColor.rg)), abs(dFdx(near_)) + abs(dFdy(near_))); // from the eye, not from the middle of the map: of numbers of six hundred metres the last digits are lost, and with them the steps from pixel to pixel
         if (vVertexColor.a > 0.82 && vVertexColor.a < 0.88) ltPane = 0.8; // flat black and dark green castings: street.js, MATT
           if (vVertexColor.a < 0.8 && side > 0.5) { // glass, see Face.glass in buildings.js: where in the window, how large it is, what hangs in it, how many lights
           float b = floor((vVertexColor.b <= 0.0031308 ? vVertexColor.b * 12.92 : 1.055 * pow(vVertexColor.b, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) /* the engine's own curve turned round to the letter: with a plain 1 / 2.2 most numbers came back as their neighbours, some half way between two, and far panes changed their blinds from picture to picture */, hang = floor(b / 32.0), tone = floor(mod(b, 32.0) / 8.0), e = floor(vVertexColor.a * 255.0 + 0.5) - 1.0, k = floor(e / 4.0); vec2 N = vec2(floor(k / 6.0) + 1.0, mod(k, 6.0) + 1.0), o = vec2(mod(floor(e / 2.0), 2.0), mod(e, 2.0)) * 0.5;
@@ -330,7 +329,7 @@ const Light = {}; window.Light = Light;
           // every window has its own story. The picture knows where the glass is and paints bars and some of the blinds; the rest is worked out
           vec2 cell = floor(vUv0 * 4.0 + 0.002), f = fract(vUv0 * 4.0 + 0.002), id = cell + floor(n.xz * 7.0 + 0.37) * 17.0; float r = ltHash(id), clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))), ut = dot(p.xz, vec2(n.z, -n.x)); vec3 pane = dAlbedo * mix(0.6, 1.1, fract(r * 57.1));
           // Bare wall has 0.11 in the picture (textures.js), so from afar it counts as an eighth of glass: a veil of the sky lies on it. Its look hangs on that by now, but no window need be worked out for it
-          if (ycMask < 0.16) { vec3 v = normalize(p - view_position); float e = 1.0 - max(-dot(v, n), 0.0); e *= e; ltGlow = glass * lt_sky * (lt_veil.x + lt_veil.y * e * e); }
+          if (ycMask < 0.16) { vec3 v = normalize(p - view_position); float e = 1.0 - max(-dot(v, n), 0.0); e *= e; ltGlow = glass * lt_sky * 0.47 * e * e; }
           else if (glass > 0.01) { float hang = lt_N.z > 2.5 ? 0.0 : lt_N.z > 0.5 ? (r < 0.3 ? 2.0 : r < 0.5 ? 1.0 : r < 0.62 ? 3.0 : 0.0) : r < 0.2 ? 2.0 : 0.0; vec3 o = ltWindow(p, n, ut, h, f * lt_S - lt_O.xy, lt_O.zw, lt_N.xy, id, hang, h < 3.9 && lt_N.z < 2.5 ? 4.0 : lt_N.z, -1.0, step(0.5, lt_N.z), lt_N.w, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); pane = mix(pane, o, clear); }
           ltPane = glass; dAlbedo = mix(wall, pane, glass);
         #else
@@ -356,7 +355,7 @@ const Light = {}; window.Light = Light;
       // the engine works out the normal after the colour and would forget what weather() found: the lean of the surface is added there
       if (K === 0 && glazed) { // the corner colour once more, see resolve.js
         const has = t => `#ifdef VARYING_VVERTEXCOLOR\n${t}\n#endif\n`, add = (n, t) => c.set(n, (c.get(n) || '') + '\n' + has(t));
-        add('litUserDeclarationVS', 'centroid varying vec4 vSafe;'); add('litUserDeclarationPS', 'centroid varying vec4 vSafe;'); add('litUserMainEndVS', 'vSafe = vVertexColor;');
+        add('litUserDeclarationVS', 'centroid varying vec4 vSafe; varying vec3 vNear;'); add('litUserDeclarationPS', 'centroid varying vec4 vSafe; varying vec3 vNear;'); add('litUserMainEndVS', 'vSafe = vVertexColor; vNear = vPositionW - view_position;');
       }
       if (rough || K === 0) c.set('normalMapPS', end(c.get('normalMapPS') || src.get('normalMapPS'), '\n  dNormalW = normalize(dNormalW + ltBump);'));
       if (pane) { const [O, N] = PANES[k.slice(2)] || PANES.flat_punched; m.setParameter('lt_S', [BAY[k.split('_')[2]] || 4, 3.6]); m.setParameter('lt_O', [O[0], 3.6 - O[1] - O[3], O[2], O[3]]); m.setParameter('lt_N', N); c.set('normalMapPS', end(c.get('normalMapPS') || src.get('normalMapPS'), '\n  dNormalW = normalize(dNormalW + vec3(ltTilt.x * dVertexNormalW.z, ltTilt.y, -ltTilt.x * dVertexNormalW.x));')); }
