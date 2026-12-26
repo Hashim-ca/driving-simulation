@@ -268,6 +268,10 @@ const Light = {}; window.Light = Light;
       #if LT_KIND == 7
         { float ut = dot(p.xz, vec2(n.z, -n.x)), px = max(length(dFdx(p)), length(dFdy(p))); vec2 k = floor(vec2(ut / 1.75, 1.0)); ltTilt = (vec2(ltHash(k), ltHash(k + 5.0)) - 0.5) * 0.010; vec3 v = normalize(p - view_position), m = normalize(n + vec3(n.z * ltTilt.x, ltTilt.y, -n.x * ltTilt.x)); ltGlow = ltMirror(p, h, ut, reflect(v, m), n, px) * ltShare / dAlpha; ltPane = 1.0; vec3 e = texture2D(gd_noise, vec2(ut, p.y) * vec2(0.31, 0.12)).rgb; dAlbedo = vec3(0.03, 0.029, 0.027) + 0.07 * e.b * (0.4 + smoothstep(1.4, 0.3, h)); }
       #elif LT_KIND == 0
+        ${glazed ? `
+        #ifdef VARYING_VVERTEXCOLOR
+          if (vVertexColor.a > 0.8) dAlbedo = clamp(vSafe.rgb, 0.0, 1.0); // read inside the triangle, resolve.js
+        #endif` : ''}
         vec4 a = texture2D(gd_noise, q * vec2(0.31, 0.12) + p.zx * 0.013); float m = 1.0 + (a.r - 0.5) * 0.16 + (a.b - 0.5) * 0.18, up = max(n.y, 0.0), top = max(dAlbedo.r, max(dAlbedo.g, dAlbedo.b)); vec2 t = (a.gb - 0.5) * 0.12 * side;
         ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= 1.0 + 0.6 * t.y; // no strip of wood or plaster is quite plane
         dAlbedo *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, top)); // the whitest paint out of doors sends back three quarters of the light
@@ -339,6 +343,10 @@ const Light = {}; window.Light = Light;
       const was = c.get('diffusePS') || src.get('diffusePS'); c.set('diffusePS', '\n#define LT_WEATHER\n' + Light.MAP + Light.DECL + '\nvoid weather();\n' + end(was, '\n  weather();') + WEATHER(K, glazed, pane, pane && BAY[k.split('_')[2]], /^f_(flat|conc)_blank$/.test(k), rough)); if (k === 'text2glass') c.set('opacityPS', 'uniform float material_opacity;\nfloat ltShare;\nvoid getOpacity() { float c = abs(dot(normalize(vNormalW), normalize(vPositionW - view_position))), f = 1.0 - c; ltShare = 0.08 + 0.92 * f * f * f * f * f; dAlpha = min(1.0, 0.10 + ltShare); }'); if (glazed) { c.set('metalnessPS', end(c.get('metalnessPS') || src.get('metalnessPS'), ' dMetalness *= 1.0 - ltPane; ')); c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness = mix(dGlossiness, 0.95, ltPane);')); c.set('emissivePS', 'void getEmission() { dEmission = ltGlow; }'); } c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness *= ltRough;'));
       if (rough === 'brick') m.setParameter('lt_B', k === 'groundb' ? [75, 56] : [Math.round((BAY[k.split('_')[2]] || 5) / .212) * 4, 192]);
       // the engine works out the normal after the colour and would forget what weather() found: the lean of the surface is added there
+      if (K === 0 && glazed) { // the corner colour once more, see resolve.js
+        const has = t => `#ifdef VARYING_VVERTEXCOLOR\n${t}\n#endif\n`, add = (n, t) => c.set(n, (c.get(n) || '') + '\n' + has(t));
+        add('litUserDeclarationVS', 'centroid varying vec4 vSafe;'); add('litUserDeclarationPS', 'centroid varying vec4 vSafe;'); add('litUserMainEndVS', 'vSafe = vVertexColor;');
+      }
       if (rough || K === 0) c.set('normalMapPS', end(c.get('normalMapPS') || src.get('normalMapPS'), '\n  dNormalW = normalize(dNormalW + ltBump);'));
       if (pane) { const [O, N] = PANES[k.slice(2)] || PANES.flat_punched; m.setParameter('lt_S', [BAY[k.split('_')[2]] || 4, 3.6]); m.setParameter('lt_O', [O[0], 3.6 - O[1] - O[3], O[2], O[3]]); m.setParameter('lt_N', N); c.set('normalMapPS', end(c.get('normalMapPS') || src.get('normalMapPS'), '\n  dNormalW = normalize(dNormalW + vec3(ltTilt.x * dVertexNormalW.z, ltTilt.y, -ltTilt.x * dVertexNormalW.x));')); }
       m.shaderChunksVersion = '2.24'; m.update();
