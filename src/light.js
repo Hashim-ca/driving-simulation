@@ -314,7 +314,7 @@ const Light = {}; window.Light = Light;
           float clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))); if (glass > 0.01 && side > 0.5) { vec3 o = ltFree(p, n, dot(p.xz, vec2(n.z, -n.x)), h, 0.0, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); ltPane = glass; dAlbedo = mix(dAlbedo, o, clear); }
           dAlbedo = mix(wall, dAlbedo, glass);
         #endif
-        ` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 0.35 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
+        ` : 'dAlbedo = wall; ltPane = 0.8 * black; /* a rough black wall mirrors a dark street, not the open sky: the reflection would outshine the paint two to one */'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 0.35 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
       #endif
     }`;
   // the windows in the pictures of textures.js: [left, from the top, width, height], [lights across, up, use (0 office, 2 home, 3 workshop), share mirrored head-on]
