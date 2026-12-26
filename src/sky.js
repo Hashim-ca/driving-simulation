@@ -1,4 +1,4 @@
-// Sky, sun, haze and image-based light for 22 December, 14:30 PST, San Francisco. Everything here comes from one
+// Sky, sun, haze and image-based light for 22 December, 13:20 PST, San Francisco. Everything here comes from one
 // Rayleigh + Mie + ozone model, so the dome, the fog, the ambient light and the reflections always agree.
 //
 //   Sky.build(app, {small})  -> {sun, dome, sunDir (unit vector toward the sun), update(camPos, dt, P)}
@@ -11,8 +11,9 @@ const Sky = {}; window.Sky = Sky;
   const RAD = Math.PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
   // ---------- where the sun is
-  // Azimuth 214.5 deg, altitude 20.3 deg (+0.05 refraction). geo.py's axes: +x points to azimuth 45.19, +z to 135.19.
-  const ALT = 20.38 * RAD, AZ = 214.54, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
+  // 13:20: azimuth 198.4 deg, altitude 26.55 deg, refraction in it. geo.py's axes: +x points to azimuth 45.19, +z to 135.19. A house 12 m high throws 24 m of shade: 21 m
+  // across the numbered streets, 11 m across the named ones, so that nearly every street has a sunlit side. The baked light (scripts/light) and mirror.json belong to this direction
+  const ALT = 26.55 * RAD, AZ = 198.38, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
 
   // ---------- atmosphere (red, green, blue at 680, 550, 440 nm); clear winter air with a light haze
   const RG = 6371e3, RT = 6451e3, HR = 8000, HM = 1200, AOD = .07, G = .76, BR = [5.8e-6, 13.5e-6, 33.1e-6], BO = [.65e-6, 1.88e-6, .085e-6], BM = [680, 550, 440].map(l => AOD * Math.pow(l / 550, -1.2) / HM);
@@ -109,6 +110,10 @@ const Sky = {}; window.Sky = Sky;
       vec4 q = vec4(SKY_TAP(ox.x, oy.x), SKY_TAP(ox.z, oy.x), SKY_TAP(ox.x, oy.z), SKY_TAP(ox.z, oy.z)); float m = SKY_TAP(ox.y, oy.y), t = m + q.x + q.y + q.z + q.w, s; bool off = dot(dx.xy, dx.xy) + dot(dy.xy, dy.xy) > 0.08 * px * px, bare = ltC.g < vPositionW.y - 1.0;
       if (bare && t < 0.001 && (off || ltC.r - vPositionW.y > 2.5)) s = 0.0;
       else if (bare && off && t > 4.999) s = 1.0;
+      else if (bare && ltC.r < vPositionW.y - 3.0) { // no roof throws its shadow here, so it is a pole, a car, a person close by: a narrow edge, four reads. Roofs and crowns are far from their shadow, and its edge is wide
+        vec2 lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f, p0 = (2.0 - f) / lo - 1.0, p1 = f / hi + 1.0;
+        s = (lo.x * lo.y * SKY_TAP(p0.x, p0.y) + hi.x * lo.y * SKY_TAP(p1.x, p0.y) + lo.x * hi.y * SKY_TAP(p0.x, p1.y) + hi.x * hi.y * SKY_TAP(p1.x, p1.y)) / 16.0;
+      }
       else s = clamp((m * 49.0 + dot(q, vec4(wx.x * wy.x, wx.z * wy.x, wx.x * wy.z, wx.z * wy.z)) + 7.0 * (SKY_TAP(ox.y, oy.x) * wy.x + SKY_TAP(ox.x, oy.y) * wx.x + SKY_TAP(ox.z, oy.y) * wx.z + SKY_TAP(ox.y, oy.z) * wy.z)) / 144.0, 0.0, 1.0);
       return mix(far, s, w);
     }
@@ -214,52 +219,57 @@ const Sky = {}; window.Sky = Sky;
   // things sit on the road where no sun reaches them. One draw, rebuilt each frame from what is on screen.
   function contacts(app) {
     const MAXQ = 420, dev = app.graphicsDevice, mesh = new pc.Mesh(dev), D = new Float32Array(MAXQ * 40), idx = new Uint16Array(MAXQ * 6); for (let i = 0; i < MAXQ; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    const vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 4, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD1, components: 3, type: pc.TYPE_FLOAT32 }]), MAXQ * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXQ * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
-    // Under a car: how much of the sky a spot on the road still sees (measured on photographs of dark cars on asphalt: a third of it a hand's breadth off the bumper, a twentieth under the sill, all of it a
-    // metre away). In the sun the sky is only a quarter of the light, so beside the lit flank the shade is thin; under the body and in the car's own shadow it is all there is.
-    const m = new pc.ShaderMaterial({ uniqueName: 'skyContact', attributes: { aPosition: pc.SEMANTIC_POSITION, aBox: pc.SEMANTIC_TEXCOORD0, aSun: pc.SEMANTIC_TEXCOORD1 }, vertexGLSL: `attribute vec3 aPosition; attribute vec4 aBox; attribute vec3 aSun; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec4 vB; varying vec3 vS; varying float vD; void main(void) { vB = aBox; vS = aSun; vD = distance(aPosition, view_position); gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }`,
-      fragmentGLSL: `varying vec4 vB; varying vec3 vS; varying float vD;
-        float off(vec2 p, vec2 h) { vec2 q = abs(p) - h + 0.42; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.42; }
-        void main(void) {
-          vec2 h = abs(vB.zw), q = abs(vB.xy) - h; float a;
-          if (vB.w < 0.0) { float r = h.x, d = length(vB.xy) - r; a = 1.0 - smoothstep(-0.2 * r, 0.12 + r, d); a *= a * 0.55 * (1.0 - smoothstep(26.0, 44.0, vD)); }
-          else if (vB.w > 100.0) { h.y -= 200.0; vec2 k = max(abs(vB.xy) - h, 0.0) / vec2(0.09, 0.12); a = 1.0 - smoothstep(0.0, 1.0, length(k)); a *= a * 0.72; }
-          else if (vB.z < 0.0) { float s = min(0.34, min(h.x, h.y) * 0.8); vec2 e = 1.0 - smoothstep(vec2(-s), vec2(s * 0.7), q); a = e.x * e.y * 0.42 * (1.0 - smoothstep(38.0, 58.0, vD)); }
-          else {
-            float d = off(vB.xy, h), o = d > 0.0 ? 0.5 + 0.5 * d / sqrt(d * d + 0.42) : 0.5 + 0.5 * d / sqrt(d * d + 0.018);
-            float in_ = min(min(off(vB.xy + vS.xy * 0.15, h), off(vB.xy + vS.xy * 0.42, h)), min(off(vB.xy + vS.xy * 0.70, h), off(vB.xy + vS.xy * 0.98, h - 0.12)));
-            a = 0.85 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * mix(1.0, 0.26, vS.z * smoothstep(-0.10, 0.16, in_)) * (1.0 - smoothstep(70.0, 110.0, vD));
-          }
-          gl_FragColor = vec4(0.0, 0.0, 0.0, a);
-        }` // the shade thins out long before it is left away
-      });
-    m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.depthBias = -3; m.slopeDepthBias = -3; m.update();
+    const vb = new pc.VertexBuffer(dev, Shade.format(dev), MAXQ * 4, { usage: pc.BUFFER_DYNAMIC, data: D }), m = Shade.material(); // how much is hidden: shade.js
+    mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXQ * 6, pc.BUFFER_STATIC, idx);
+    mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
     const mi = new pc.MeshInstance(mesh, m); mi.cull = false; const e = new pc.Entity('contact'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); let n = 0;
-    const SA = [-1, 1, 1, -1], SB = [-1, -1, 1, 1];
-    const quad = (M, m, x0, x1, z0, z1, y, foot) => { // M from m on: a placed box; its floor plan is x0..x1, z0..z1
-      if (n >= MAXQ) return; const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, g = foot === 3 ? .13 : foot === 2 ? .12 + hx * 1.1 : Math.min(.8, Math.min(hx, hz)); let o = n * 40; n++; let sx = 0, sz = 0, lit = 0; if (!foot) { sx = (M[m] * SUN[0] + M[m + 2] * SUN[2]) / SUN[1]; sz = (M[m + 8] * SUN[0] + M[m + 10] * SUN[2]) / SUN[1]; lit = Sky.sunny ? Sky.sunny(M[m + 12], M[m + 14]) : 1; }
-      for (let i = 0; i < 4; i++, o += 10) { const p = SA[i] * (hx + g), q = SB[i] * (hz + g), X = cx + p, Z = cz + q; D[o] = M[m] * X + M[m + 4] * y + M[m + 8] * Z + M[m + 12]; D[o + 1] = M[m + 1] * X + M[m + 5] * y + M[m + 9] * Z + M[m + 13]; D[o + 2] = M[m + 2] * X + M[m + 6] * y + M[m + 10] * Z + M[m + 14]; D[o + 3] = p; D[o + 4] = q; D[o + 5] = foot && foot !== 3 ? -hx : hx; D[o + 6] = foot === 3 ? 200 + hz : foot === 2 ? -hz : hz; D[o + 7] = sx; D[o + 8] = sz; D[o + 9] = lit; }
+    const SA = [-1, 1, 1, -1], SB = [-1, -1, 1, 1], lit = (x, z) => Sky.sunny ? Math.min(1, Sky.sunny(x, z)) : 1;
+    const quad = (M, m, x0, x1, z0, z1, y) => { // under a car. M from m on: a placed box; its floor plan is x0..x1, z0..z1
+      if (n >= MAXQ) return;
+      const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, g = Math.min(.8, hx, hz);
+      const sx = (M[m] * SUN[0] + M[m + 2] * SUN[2]) / SUN[1], sz = (M[m + 8] * SUN[0] + M[m + 10] * SUN[2]) / SUN[1], sun = lit(M[m + 12], M[m + 14]);
+      let o = n++ * 40;
+      for (let i = 0; i < 4; i++, o += 10) {
+        const p = SA[i] * (hx + g), q = SB[i] * (hz + g), X = cx + p, Z = cz + q;
+        for (let k = 0; k < 3; k++) D[o + k] = M[m + k] * X + M[m + 4 + k] * y + M[m + 8 + k] * Z + M[m + 12 + k];
+        D[o + 3] = p; D[o + 4] = q; D[o + 5] = hx; D[o + 6] = hz; D[o + 7] = sx; D[o + 8] = sz; D[o + 9] = sun;
+      }
     };
-    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]], posts = [], at = { x: 1e9, z: 0 }; let fleet, player, body = null, plan = null; const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const spot = (shape, x, y, z, c, s, a, b, hx, hz, h, strong, sun) => { // under what stands on its feet: a to the right and b behind of x, z, heading with cosine c and sine s
+      if (n >= MAXQ) return;
+      const g = Shade.reach(shape, hx, h), X = x + a * c + b * s, Z = z - a * s + b * c;
+      let o = n++ * 40;
+      for (let i = 0; i < 4; i++, o += 10) {
+        const p = SA[i] * (hx + g), q = SB[i] * (hz + g);
+        D[o] = X + p * c + q * s; D[o + 1] = y; D[o + 2] = Z - p * s + q * c;
+        D[o + 3] = p; D[o + 4] = q; D[o + 5] = hx; D[o + 6] = hz; D[o + 7] = h; D[o + 8] = strong; D[o + 9] = 10 * shape + sun * .99;
+      }
+    };
+    const person = q => { // two legs that hide some of the sky, and the shoes while the person stands; on the move the feet are elsewhere at every moment
+      const y = City.ground(q.x, q.z) + .013, sun = lit(q.x, q.z), c = Math.cos(q.yaw), s = Math.sin(q.yaw), still = q.st !== 'walk' && Math.abs(q.v || 0) < .05;
+      q.rest = (q.rest || 0) + ((still ? 1 : 0) - (q.rest || 0)) * .12;
+      spot(Shade.POLE, q.x, y, q.z, c, s, 0, 0, .13, .13, 1.3, 1, sun);
+      if (q.rest > .04) for (const e of [-.10, .10]) spot(Shade.BOX, q.x, y, q.z, c, s, e, -.04, .045, .13, .10, q.rest, sun);
+    };
+    const TYRES = [[-.815, -1.2605, .118, .062], [.815, -1.2605, .118, .062], [-.791, 1.1895, .148, .070], [.791, 1.1895, .148, .070]]; let fleet, player, body = null, plan = null;
     const F = { x: 0.1, z: 0.1, rx: 0.1, rz: 0.1, sx: 0.1, sz: 0.1, lit: 0.1 }, HT = new Float32Array(70), HU = new Float32Array(70);
     const lay = (cx, cz, hx, hz, g, nx, nz, foot) => { // a sheet of nx by nz pieces under the player's car, each corner on the ground where it lies
       const X = hx + g, Z = hz + g, { x, z, rx, rz } = F; for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const p = cx - X + 2 * X * i / nx, q = cz - Z + 2 * Z * j / nz; HT[k++] = City.ground(x + rx * p - rz * q, z + rz * p + rx * q) + .012; }
       // at a kerb the sheet lies on the upper edge: otherwise the stone looks through it, bright
       if (!foot) { const w = nx + 1; HU.set(HT); for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i < w; i++, k++) { let h = HU[k]; const up = o => { const d = HU[o] - HU[k]; if (d > .03 && d < .3 && HU[o] > h) h = HU[o]; }; if (i) up(k - 1); if (i < nx) up(k + 1); if (j) up(k - w); if (j < nz) up(k + w); HT[k] = h; } }
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let o = n * 40; n++; for (let c = 0; c < 4; c++, o += 10) { const u = i + (c === 1 || c === 2 ? 1 : 0), v = j + (c > 1 ? 1 : 0), p = -X + 2 * X * u / nx, q = -Z + 2 * Z * v / nz; D[o] = x + rx * (cx + p) - rz * (cz + q); D[o + 1] = HT[v * (nx + 1) + u]; D[o + 2] = z + rz * (cx + p) + rx * (cz + q); D[o + 3] = p; D[o + 4] = q; D[o + 5] = hx; D[o + 6] = foot ? 200 + hz : hz; D[o + 7] = F.sx; D[o + 8] = F.sz; D[o + 9] = F.lit; } }
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let o = n * 40; n++; for (let c = 0; c < 4; c++, o += 10) { const u = i + (c === 1 || c === 2 ? 1 : 0), v = j + (c > 1 ? 1 : 0), p = -X + 2 * X * u / nx, q = -Z + 2 * Z * v / nz; D[o] = x + rx * (cx + p) - rz * (cz + q); D[o + 1] = HT[v * (nx + 1) + u]; D[o + 2] = z + rz * (cx + p) + rx * (cz + q); D[o + 3] = p; D[o + 4] = q; D[o + 5] = hx; D[o + 6] = hz; D[o + 7] = F.sx; D[o + 8] = F.sz; D[o + 9] = foot ? 40 : F.lit; } }
     };
     const planOf = L => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of L) { const b = q.mesh.aabb; x0 = Math.min(x0, b.center.x - b.halfExtents.x); x1 = Math.max(x1, b.center.x + b.halfExtents.x); z0 = Math.min(z0, b.center.z - b.halfExtents.z); z1 = Math.max(z1, b.center.z + b.halfExtents.z); } return [x0, x1, z0, z1]; };
     return c => {
       n = 0; fleet = fleet || app.root.findByName('fleet'); player = player || app.root.findByName('player');
       if (player && !body) { const b = player.findByName('body'); if (b && b.render && b.render.meshInstances[0]) { body = b; plan = planOf(b.render.meshInstances.slice(0, 1)); } }
       if (body) { // laid on the road point by point, not on the body: a squatting car would push one end of it into the road, and at a kerb one flat sheet would hang in the air
-        const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * SUN[0] + rz * SUN[2]) / SUN[1], sz = (-rz * SUN[0] + rx * SUN[2]) / SUN[1], lit = Sky.sunny ? Sky.sunny(x, z) : 1;
-        F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit; lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
+        const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * SUN[0] + rz * SUN[2]) / SUN[1], sz = (-rz * SUN[0] + rx * SUN[2]) / SUN[1];
+        F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
       }
       if (fleet) for (const g of fleet.children) { const a = g.enabled && g.render && g.render.meshInstances[0]; if (!a || !a.instancingData) continue; const B = g.plan || (g.plan = planOf(g.render.meshInstances)); if (B[0] === B[1]) continue; const M = a.instancingData.vertexBuffer.storage, k = a.instancingCount * Wear.ROW; for (let m = 0; m < k; m += Wear.ROW) if (M[m + 3] >= 0 && (M[m + 12] - c.x) ** 2 + (M[m + 14] - c.z) ** 2 < 12100) quad(M, m, B[0], B[1], B[2], B[3], .03); }
-      if (typeof Sim !== 'undefined' && Sim.peds) for (const q of Sim.peds) if (q.on && (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 3400) { I[12] = q.x; I[13] = City.ground(q.x, q.z); I[14] = q.z; quad(I, 0, -.2, .2, -.2, .2, .015, 1); }
-      if (City.nearPosts) { if (Math.hypot(c.x - at.x, c.z - at.z) > 1.5) { at.x = c.x; at.z = c.z; posts.length = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) City.nearPosts(c.x + i * 36, c.z + j * 36, q => { const d = (q[0] - c.x) ** 2 + (q[1] - c.z) ** 2; if (d < 2000) posts.push([d, q[0], q[1], q[2]]); }); posts.sort((a, b) => a[0] - b[0]); if (posts.length > 150) posts.length = 150; }
-        for (const q of posts) { I[12] = q[1]; I[13] = City.ground(q[1], q[2]); I[14] = q[2]; const r = Math.min(.6, q[3] + .03); quad(I, 0, -r, r, -r, r, .012, 2); } }
+      Shade.look(c.x);
+      if (typeof Sim !== 'undefined' && Sim.peds) for (const q of Sim.peds) if (q.on && (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 3400) person(q);
       mesh.primitive[0].count = n * 6; if (n) vb.unlock(0, n * 160); e.enabled = n > 0;
     };
   }
@@ -372,8 +382,18 @@ const Sky = {}; window.Sky = Sky;
     chunks.set('reflectionEnvPS', MAP + Light.DECL + `
       uniform samplerCube sky_env;
       uniform float material_reflectivity;
-      vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return processEnvironment(c * c) * ltOpen + ltBack; }
+      vec3 calcReflection(vec3 r, float gloss) { vec4 t = textureLod(sky_env, r, saturate(1.0 - gloss) * 5.0); vec3 c = t.rgb * (8.0 - 7.0 * t.a); return (processEnvironment(c * c) * ltOpen + ltBack) * mix(0.25, 1.0, smoothstep(0.15, 0.55, gloss)); } // what a matt thing mirrors is in its colour already: counted twice, black paint in the shade is grey
       void addReflection(vec3 r, float gloss) { dReflection += vec4(calcReflection(r, gloss), material_reflectivity); }`);
+    // At a flat angle everything turns shiny: a road ahead under a low sun glares, painted steel catches the sky. The engine leaves both out: whatever is no metal mirrors no more there
+    // than seen straight on, and its sun (Blinn's) forgets that at a flat angle fewer of the small facets hide each other. Straight on nothing changes
+    chunks.set('fresnelSchlickPS', `
+      float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
+      vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { return specularity + (max(0.8 * gloss * min(vec3(1.0), specularity * 25.0), specularity) - specularity) * pow5(1.0 - saturate(cosTheta)); }`);
+    chunks.set('lightSpecularBlinnPS', `
+      float getLightSpecular(vec3 h, vec3 reflDir, vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm, float gloss, mat3 tbn) {
+        float p = exp2(gloss * 11.0), a = 2.0 / (p + 2.0), nh = max(dot(worldNormal, h), 0.0), nv = max(dot(worldNormal, viewDir), 0.0), nl = max(dot(worldNormal, -lightDirNorm), 0.0);
+        return pow(nh, p) / a * 0.5 / max(nl * sqrt(mix(nv * nv, 1.0, a)) + nv * sqrt(mix(nl * nl, 1.0, a)), 0.01);
+      }`);
     app.scene.sky.enabled = false; app.scene.fog.type = pc.FOG_LINEAR; app.scene.fog.start = 0; app.scene.fog.end = 9000; app.scene.fog.color = new pc.Color(...[0, 1, 2].map(c => enc(fit[0][c]) / 255)); app.scene.ambientLight = new pc.Color(0, 0, 0);
   };
 
