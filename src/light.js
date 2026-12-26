@@ -135,7 +135,7 @@ const Light = {}; window.Light = Light;
       q = o + k * z;
       if (zf < min(D, zc)) { c = r2 < 0.4 ? vec3(0.20, 0.135, 0.085) : r2 < 0.75 ? vec3(0.27, 0.26, 0.245) : vec3(0.13, 0.125, 0.12); c *= 0.92 + 0.16 * step(0.5, fract(q.x * 0.9 + 0.5 * floor(z * 5.0))) * (1.0 - smoothstep(0.02, 0.06, px)); cs = min(l.y / max(l.z, 0.05), 1.6); }
       else if (zc < D) { c = vec3(0.30) * (0.5 + 0.5 * r3); cs = 0.0; }
-      else if (bare > 0.5 || kind > 5.5 && r3 > 0.55) { c = mix(vec3(0.40, 0.385, 0.35), vec3(0.24, 0.235, 0.225), step(0.5, r3)) * (0.86 + 0.14 * step(0.012, abs(fract(q.x / 1.22) - 0.5))); c *= 1.0 - 0.75 * ltBox(vec2((fract(q.x / 6.1 + r) - 0.5) * 6.1, q.y - 1.0), vec2(0.45, 1.05), px); }
+      else if (bare > 0.5 || kind > 5.5 && r3 > 0.78) { c = mix(vec3(0.40, 0.385, 0.35), vec3(0.24, 0.235, 0.225), step(0.5, r3)) * (0.86 + 0.14 * step(0.012, abs(fract(q.x / 1.22) - 0.5))); c *= 1.0 - 0.75 * ltBox(vec2((fract(q.x / 6.1 + r) - 0.5) * 6.1, q.y - 1.0), vec2(0.45, 1.05), px); }
       else {
         float at = q.x / 5.8 + r, own = ltHash(vec2(floor(at), r * 53.0)), i = kind < 1.5 ? (r3 < 0.6 ? 1.0 : 7.0) : kind < 2.5 ? 0.0 : kind < 3.5 ? 3.0 : kind < 4.5 ? 2.0 : kind < 5.5 ? 5.0 : own < 0.5 ? 6.0 : 4.0; vec2 f = vec2(fract(at), q.y / 2.9); if (fract(own * 7.0) > 0.5) f.x = 1.0 - f.x; // every piece of wall the one way or the other round
         c = ltPainted(i, f, px * 1.3); shine = glow * smoothstep(0.45, 0.95, dot(c, vec3(0.4, 0.4, 0.2))) * 0.10 * on; c *= 0.85;
