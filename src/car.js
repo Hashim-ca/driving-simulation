@@ -194,7 +194,7 @@ class Car {
     this.belly(dt); this.flip = up[1] < .35 ? this.flip + dt : 0;
     this.walls(ox, oz, dt);
     { // what the road does to whoever watches: heave, m/s2 up, without the buzz; tremor, rad: what the front wheels run over, and an edge as one short nod
-      const W = this.wheels, hit = Math.max(W[0].jolt, W[1].jolt), rough = on > 1 ? Math.max(-.3, Math.min(.3, (W[0].vy + W[1].vy) * .5)) * .0096 : 0;
+      const W = this.wheels, hit = Math.max(W[0].jolt, W[1].jolt), rough = on > 1 ? Math.max(-.3, Math.min(.3, (W[0].vy + W[1].vy) * .5)) * .0045 : 0;
       this.heave += ((v[1] - vy0) / dt - this.heave) * Math.min(1, dt * 45);
       this.shook += ((rough - this.tremor) * 1900 - this.shook * 38) * dt + (hit > this.edge + .15 ? hit * .157 : 0);
       this.tremor = Math.max(-.008, Math.min(.008, this.tremor + this.shook * dt)); this.edge = hit;
