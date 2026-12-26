@@ -206,7 +206,7 @@ const Smoke = {}; window.Smoke = Smoke;
     const sp = Math.abs(car.speed), th = Math.max(0, car.load || 0), rpm = car.rpm || 800, flow = rpm / 7500 * (.25 + .75 * th); // share of the most the engine breathes
     Smoke.pipe += dt * (60 + 420 * flow - Smoke.pipe) / 45; const wet = 1 - step(48, 78, Smoke.pipe), thin = Math.max(0, 1 - sp / 9); // at speed the wake tears it apart at once
     if (car.run === 0) owe = 0; if (car.fires !== fires) { if (fires !== undefined) cough = 9; fires = car.fires; } /* the engine catches: a breath out of cold pipes, thin when they are hot. It takes a third of a second to come */
-    if (cough > 0) for (let k = Math.min(cough, dt * 27 * (.6 + .8 * rand())); k > 0; k--) { cough -= Math.min(1, k); if (k >= 1 || rand() < k) blow(B, vx, vz, 2.5 + 5 * rand(), .0030 + .0075 * wet, .8 + 1.1 * wet, 1.2, .06); }
+    if (cough > 0) for (let k = Math.min(cough, dt * 27 * (.6 + .8 * rand())); k > 0; k--) { cough -= Math.min(1, k); if (k >= 1 || rand() < k) blow(B, vx, vz, 2.5 + 5 * rand(), .0022 + .0050 * wet, .8 + 1.1 * wet, 1.2, .06); }
     if (car.run !== 0 && wet * thin > .03) { owe += dt * (9 + 9 * th); while (owe > 1) { owe--; blow(B, vx, vz, .9 + 9 * flow, .0042 * wet * thin, 1.2, 1.1, .06); } }
     if (car.shift !== shift) { if (shift !== undefined && th > .7 && rpm > 5200) for (let i = 0; i < 3; i++) blow(B, vx, vz, 7, .0022, .32, .4, .25); shift = car.shift; } // a full-power shift: a breath of soot
     if (was > .75 && th < .25) { if (rpm > 5600 && wait <= 0 && rand() < .7) { pop = .5; wait = 4; } was = th; } else if (th > was) was = th; else was += (th - was) * Math.min(1, dt * 2.5); wait -= dt; // the foot off at high revs: a crackle, not each time
