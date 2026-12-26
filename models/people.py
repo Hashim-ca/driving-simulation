@@ -368,7 +368,9 @@ def pack(parts):
             ix=use[ix]
             u=p.luv[ix];a3=np.linalg.norm(np.cross(p.lP[p.lF[ix,1]]-p.lP[p.lF[ix,0]],p.lP[p.lF[ix,2]]-p.lP[p.lF[ix,0]]),axis=1).sum()/2
             e1=u[:,1]-u[:,0];e2=u[:,2]-u[:,0];a2=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]).sum()/2
-            if a2<1e-12 or (a3<.02 and np.ptp(u.reshape(-1,2),0).max()*math.sqrt(a3/a2)>.9) or (a3<1.6e-4 and p.name.startswith(('top','pants','hair','sheet','hijab'))):p.luv[ix]=0;continue
+            if p.name.startswith(('top','pants','hijab','scarf')) and a3>=1.6e-4 and (a2<1e-12 or np.ptp(u.reshape(-1,2),0).max()*math.sqrt(a3/a2)>(.9 if a3<.02 else 1.5)):          # the unwrapping tore it: laid flat on its own plane instead
+                A=p.lP[p.lF[ix]];n_=np.cross(A[:,1]-A[:,0],A[:,2]-A[:,0]).sum(0);n_=n_/(np.linalg.norm(n_)+1e-12);x_=np.cross(n_,[0,1.,0] if abs(n_[1])<.8 else [1.,0,0]);x_/=np.linalg.norm(x_);u=np.stack([A@x_,A@np.cross(n_,x_)],-1);e1=u[:,1]-u[:,0];e2=u[:,2]-u[:,0];a2=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]).sum()/2
+            if a2<1e-12 or (a3<1.6e-4 and p.name.startswith(('top','pants','hair','sheet','hijab'))):p.luv[ix]=0;continue
             u=u*math.sqrt(a3/a2)*p.dens*(p.idens(ix) if getattr(p,'idens',None) else 1)          # metres x density
             r=cv2.minAreaRect(u.reshape(-1,2).astype('f4'));an=math.radians(r[2]);R=np.array([[math.cos(an),-math.sin(an)],[math.sin(an),math.cos(an)]]);u=u@R
             q=u.reshape(-1,2);lo=q.min(0);sz=q.max(0)-lo;u=u-lo

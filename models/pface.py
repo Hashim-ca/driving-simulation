@@ -109,7 +109,7 @@ def headpaint(S,c):
     st=c['style']
     if st!='bald' or c.get('fringe'):
         e=y-hairline(c)(X);D=np.c_[x*.6,np.where(z<.6,-1,.6),-np.ones(len(x))*.6];D/=np.linalg.norm(D,axis=1)[:,None];s=strands(X,D,46,.16,7)
-        fade=c.get('fade',0);dens=smooth(-.10,.17,e+.05*s+.045*fbm(X,9,2));ear=(ax>.695)*(y<7.36)*(y>6.8)*(z>.25)*(z<.72)
+        fade=c.get('fade',0);dens=smooth(-.10,.17,e+.05*s+.045*fbm(X,9,2));ear=(ax>.712)*(y<7.36)*(y>6.8)*(z>.25)*(z<.72)
         if fade:dens=dens*(.35+.65*smooth(7.1,7.1+fade,y+.0*z))*smooth(-.06,.14,e+.02*s)
         dens=dens*(1-ear)
         if c.get('fringe'):dens=dens*smooth(7.72,7.56,y+.10*s+.16*(z>.9))*(1-.5*c.get('thin',0))
