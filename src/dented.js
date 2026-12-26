@@ -248,8 +248,8 @@ const denting = () => {
       B.hem[i] = min(255, sqrt(d) * 2000);
     }
     const turned = [new Map(), new Map()], rim = (i, deep) => {
-      const M = turned[deep]; let j = M.get(i); if (j !== undefined) return j; j = B.copy(i); M.set(i, j); const d = deep ? B.plan.thick || .012 : .0004;
-      for (let s = 0; s < 3; s++) { B.p[j * 3 + s] = B.q[j * 3 + s] -= B.m[i * 3 + s] * d; if (B.c[i * 4 + 3] > 200) B.c[j * 4 + s] = B.plan.thick && !deep ? 58 : 9; } B.c[j * 4 + 3] = 51; return j;
+      const M = turned[deep]; let j = M.get(i); if (j !== undefined) return j; j = B.copy(i); M.set(i, j); const d = deep ? B.plan.thick || .012 : B.plan.thick ? .0025 : .0004;
+      for (let s = 0; s < 3; s++) { B.p[j * 3 + s] = B.q[j * 3 + s] -= B.m[i * 3 + s] * d; if (B.c[i * 4 + 3] > 200) B.c[j * 4 + s] = B.plan.thick && !deep ? 26 : 9; } B.c[j * 4 + 3] = 51; return j;
     };
     for (let k = 0; k < rims.length; k += 3) { const u = rim(rims[k], 0), v = rim(rims[k + 1], 0), U = rim(rims[k], 1), V = rim(rims[k + 1], 1); B.triangle(u, U, V, MATTE, rims[k + 2], 1); B.triangle(u, V, v, MATTE, rims[k + 2], 1); }
   }
