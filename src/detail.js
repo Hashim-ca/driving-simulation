@@ -235,7 +235,7 @@ const Detail = {}; window.Detail = Detail;
   // A signal head, over the plain one of street.js: three cast sections with their seams, round-backed; doors with hinges and wing nuts; long visors with a rolled edge. The lamps themselves are not here
   function vhead(plate) {
     return M => {
-      const green = hex('#313d38'), dark = hex('#262928'), pale = hex('#a9aeac'), S = .35, R = .145;
+      const green = hex('#2a342f'), dark = hex('#262928'), pale = hex('#a9aeac'), S = .35, R = .145;
       for (let q = 0; q < 3; q++) {
         const u = q * S, e = .006; // the back of a section: five faces, drawn in towards the seams
         const back = [[-.176, .02], [-.176, -.055], [-.115, -.103], [.115, -.103], [.176, -.055], [.176, .02]];
@@ -261,7 +261,7 @@ const Detail = {}; window.Detail = Detail;
   Object.assign(models, {
     vhead: vhead(false), vheadPlate: vhead(true),
     phead(M) { // the pedestrian head: a cast case with a frame round its dark face, a rain lip, and the clamp that holds it to the pole
-      const green = hex('#313d38'), pale = hex('#a9aeac'); for (const s of [-1, 1]) M.box(s * .224, -.004, 0, .022, .428, .172, .006, green, 'cast'); for (const u of [-.004, .406]) M.box(0, u, 0, .47, .020, .172, .006, green, 'cast');
+      const green = hex('#2a342f'), pale = hex('#a9aeac'); for (const s of [-1, 1]) M.box(s * .224, -.004, 0, .022, .428, .172, .006, green, 'cast'); for (const u of [-.004, .406]) M.box(0, u, 0, .47, .020, .172, .006, green, 'cast');
       M.box(0, .01, -.084, .44, .40, .016, .006, green, 'cast'); M.box(0, .425, .165, .492, .008, .20, .003, green, 'cast'); for (const s of [-1, 1]) M.box(s * .243, .24, .165, .006, .19, .19, .002, green, 'cast');
       for (const u of [.09, .30]) { M.box(0, u, -.14, .07, .05, .11, .010, pale, 'galv'); for (const s of [-1, 1]) M.bolt(s * .024, u + .02, -.083, .008); }
       M.bolt(-.205, .37, .086, .006); M.bolt(.205, .37, .086, .006); M.bolt(-.205, .02, .086, .006); M.bolt(.205, .02, .086, .006);
@@ -353,7 +353,10 @@ const Detail = {}; window.Detail = Detail;
       if (code <= 1) { // painted metal: many coats by hand. Bleached on top, patches where tags were painted over, never quite the same tone and duller; runs; scuffs at the height of bumpers and bags; chips that show primer or rust, most of all at the foot
         float lum = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(lum) * 1.10 + 0.008, 0.08 + 0.16 * a.b * worn); c *= 0.93 + 0.14 * a.r;
         float coat = 0.0; if (h < 2.4 && on.y < 0.5) { vec2 g = vec2(q.x * 1.3 + s, h * 1.15 + s * 0.7), k = floor(g), f = abs(fract(g) - 0.5); float r = dtHash(k + 3.0); vec2 half_ = vec2(0.30 + 0.20 * fract(r * 17.0), 0.18 + 0.28 * fract(r * 41.0));
-          coat = step(r, 0.42 * worn) * (1.0 - smoothstep(-0.02, 0.02 + px, max(f.x - half_.x, f.y - half_.y) + (b.b - 0.5) * 0.05)); c *= mix(1.0, 0.80 + 0.40 * fract(r * 91.0), coat); }
+          coat = step(r, 0.42 * worn) * step(lum, 0.45) * (1.0 - smoothstep(-0.02, 0.02 + px, max(f.x - half_.x, f.y - half_.y) + (b.b - 0.5) * 0.05)); c *= mix(1.0, 0.80 + 0.40 * fract(r * 91.0), coat); }
+        if (lum > 0.38 && h < 1.2) { // white paint near the ground: hands, dogs, splashes; rust weeps from under the flanges
+          float weep = smoothstep(0.52, 0.74, d.g * 0.7 + b.r * 0.3) * (smoothstep(0.30, 0.52, h) * step(h, 0.535) + smoothstep(0.62, 0.02, h) * 0.5); c = mix(c, c * vec3(0.62, 0.40, 0.24), 0.75 * weep);
+          c *= 1.0 - vec3(0.34, 0.37, 0.42) * smoothstep(0.42, 0.70, a.g * 0.6 + b.g * 0.4) * (1.0 - 0.6 * smoothstep(0.05, 0.75, h)); }
         float dirt = smoothstep(0.50, 0.86, d.r * 0.7 + a.g * 0.35) * worn; c = mix(c, c * vec3(0.66, 0.62, 0.56) + 0.006, dirt * 0.55);
         vec4 w = texture2D(gd_noise, vec2(q.x * 1.1 + s * 3.1, h * 9.7)); float scuff = smoothstep(0.66, 0.74, w.r * 0.8 + b.g * 0.2) * smoothstep(0.24, 0.40, h) * (1.0 - smoothstep(0.75, 1.15, h)) * worn * smoothstep(0.45, 0.62, a.r) * step(on.y, 0.5) * near; c = mix(c, vec3(lum) * 0.7 + 0.10, scuff * 0.50);
         float rim = 0.90 - 0.13 * foot * worn - 0.10 * worn * worn, v = b.r * 0.62 + a.b * 0.38 - rim, chip = smoothstep(0.0, 0.02, v); vec3 rust = mix(vec3(0.17, 0.066, 0.026), vec3(0.075, 0.034, 0.019), b.g); float halo = smoothstep(-0.05, 0.0, v); c = mix(c, c * vec3(0.92, 0.74, 0.58), halo * 0.5); c = mix(c, rust, chip * 0.92);
@@ -386,7 +389,7 @@ const Detail = {}; window.Detail = Detail;
         int id = int(raw.b * 255.0 + 0.5); vec2 uv = raw.rg; float al, tone = 1.0; if (code == 10) { float r = dtHash(vec2(float(id), floor(s * 100.0))), r2 = fract(r * 91.7), r3 = fract(r * 517.3); bool big = id == 213 || id == 249 || (id >= 230 && id <= 234); if (r > (big ? 0.62 : 0.55)) discard; id = big ? int(r2 * 7.99) : 16 + int(r2 * 10.99); if (id > 23 && !big) id += 5; tone = 0.72 + 0.28 * r3; if (b.r * 0.5 + a.g * 0.5 > 0.60 + 0.35 * r3) discard; /* torn */ }
         c = dtSheet(uv, id, al); if (al < 0.5) discard; float lum = dot(c, vec3(0.3, 0.55, 0.15)); if (id == 14 && lum > 0.215 - 0.05 * b.r) discard; /* ink on the bare carton, thin in places */ if (code == 10) c = mix(vec3(lum) * vec3(1.02, 1.0, 0.93), c, tone) * 0.86; c = mix(c, vec3(0.10, 0.09, 0.075), 0.30 * worn * smoothstep(0.48, 0.80, d.r)); c *= 0.90 + 0.18 * a.r; dtGloss = 0.42 - 0.2 * a.b; bump = (a.b - 0.5) * 0.0025 * float(code == 10) * near;
       } else if (code == 8) { c = mix(c, vec3(0.12, 0.05, 0.024), smoothstep(0.40, 0.70, b.r * 0.5 + a.g * 0.5)); dtGloss = 0.22; bump = (b.r - 0.5) * 0.0007 * near; }
-      else if (code == 14) { c *= 0.84 + 0.30 * a.r; c = mix(c, c * 1.5 + 0.012, 0.6 * smoothstep(0.50, 0.75, d.g)); dtGloss = 0.30 + 0.10 * a.b; bump = (b.r - 0.5) * 0.0004 * fine; } // painted castings high up: matt, streaked by the rain
+      else if (code == 14) { c *= 0.84 + 0.30 * a.r; c = mix(c, c * 1.5 + 0.012, 0.6 * smoothstep(0.50, 0.75, d.g)); dtGloss = 0.26 + 0.10 * a.b; ltPane = 0.8; bump = (b.r - 0.5) * 0.0004 * fine; } // painted castings high up: matt, streaked by the rain
       else if (code == 9) { float r = smoothstep(0.56, 0.78, b.g * 0.55 + a.r * 0.45); c = mix(c * (0.72 + 0.4 * b.r), vec3(0.15, 0.065, 0.028), r * 0.75); dtMetal = 0.85 * (1.0 - r); dtGloss = 0.62 - 0.35 * r; }
       else if (code == 12) { // cardboard: the flutes show through, corners soften, wet at the foot
         float fl = sin(q.x * 900.0) * fine, damp = foot * smoothstep(0.35, 0.65, a.g); c *= (0.86 + 0.26 * a.r + 0.10 * (b.r - 0.5)) * (1.0 + 0.05 * fl); c = mix(c, c * vec3(0.52, 0.45, 0.40), max(damp * 0.9, 0.5 * worn * smoothstep(0.58, 0.72, d.g * 0.5 + a.b * 0.5))); dtGloss = 0.16; bump = ((a.r - 0.5) * 0.006 + (b.g - 0.5) * 0.0010) * near + fl * 0.00006;
