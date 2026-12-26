@@ -638,8 +638,8 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     varying vec2 vUv; varying vec3 vD; varying float vA; uniform vec3 sky_sunRGB; uniform vec3 sky_amb; uniform sampler2D far_clouds;
     void main(void) {
       vec3 t = texture2D(far_clouds, vUv).rgb; float a = smoothstep(0.03, 0.98, t.b) * vA; if (a < 0.004) discard;
-      vec3 c = sky_sunRGB * t.r * t.r * 1.25 + sky_amb * t.g * t.g * 0.75;
-      c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.15)); // most of the haze lies lower than the clouds
+      vec3 c = sky_sunRGB * t.r * t.r * t.r * 1.32 + sky_amb * t.g * t.g * 0.62;
+      c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.17)); // most of the haze lies lower than the clouds
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(skyKnee(c))) + grain(), a);
     }`;
 
