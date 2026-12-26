@@ -336,7 +336,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   function crownLight(cards, r, h, stop) {
     const Q = .4, gx = Math.ceil(r / Q), gw = gx * 2, gh = Math.ceil(h / Q), D = new Float32Array(gw * gw * gh); for (const c of cards) for (const t of [.2, .5, .8]) for (const w of [-.25, .25]) { const p = add(add(c.b, c.e, c.L * t), c.side, w * c.L), i = floor(p[0] / Q) + gx, j = floor(p[1] / Q), k = floor(p[2] / Q) + gx; if (i >= 0 && k >= 0 && j >= 0 && i < gw && k < gw && j < gh) D[(j * gw + k) * gw + i] += c.L * c.L * stop / 6 / (Q * Q * Q); }
     const through = (p, d) => { let v = 0; for (let t = .3; t < 7; t += Q) { const i = floor((p[0] + d[0] * t) / Q) + gx, j = floor((p[1] + d[1] * t) / Q), k = floor((p[2] + d[2] * t) / Q) + gx; if (i < 0 || k < 0 || i >= gw || k >= gw || j >= gh) break; if (j >= 0) v += D[(j * gw + k) * gw + i]; } return Math.exp(-v * Q); }, UP = [[0, 1, 0, .28], ...[0, 1, 2, 3, 4].map(i => [cos(i * 1.257) * .8, .6, sin(i * 1.257) * .8, .108]), ...[0, 1, 2].map(i => [cos(i * 2.094 + .5) * .85, -.5, sin(i * 2.094 + .5) * .85, .06])], LOW = [[.895, .446, 0], [0, .446, .895], [-.895, .446, 0], [0, .446, -.895]];
-    return p => { let a = 0; for (const u of UP) a += through(p, u) * u[3]; return [mix(.17, 1, a), through(p, LOW[0]), through(p, LOW[1]), through(p, LOW[2]), through(p, LOW[3])]; };
+    return p => { let a = 0; for (const u of UP) a += through(p, u) * u[3]; return [mix(.20, 1, a), through(p, LOW[0]), through(p, LOW[1]), through(p, LOW[2]), through(p, LOW[3])]; };
   }
   // the square that a model fills in its far picture, in metres
   const span = (B, h) => { const P = B.p.view; let y = h, x = 0; for (let i = 0; i < P.length; i += 4) { y = max(y, P[i + 1]); x = max(x, abs(P[i])); } return max(y, x * 2) * 1.045; };
@@ -540,7 +540,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     vec4 getPosition() { // line1: foot, cell size in metres; line2: width factor, tint, warmth, cell
       dModelMatrix = mat4(1.0); vec3 o = instance_line1.xyz; vec2 v = o.xz - pl_cam.xz; float d = length(v); v /= max(d, 0.01); vec2 r = vec2(-v.y, v.x); vec2 c = vertex_position.xy; float S = instance_line1.w;
       float w = abs(instance_line2.x), cell = mod(instance_line2.w, 32.0), k = plSwap(floor(instance_line2.w / 32.0)).y, a = sin(pl_wind.w * 1.1 + o.x * 0.3) * 0.004 * S * c.y * c.y; float bare = floor(instance_line2.y * 0.125); vPl = vec4(instance_line2.y - 8.0 * bare, mod(instance_line2.z + 1.0, 2.0) - 1.0, 0.0, k); vDust = vec2(floor((instance_line2.z + 1.0) * 0.5) / 16.0, plHoles(vec3(c.x * S * w, c.y * S, 0.0), o.xz, bare / 32.0));
-      plUv = vec2(cell - 5.0 * floor((cell + 0.5) / 5.0) + 0.5 + c.x * sign(instance_line2.x) * 0.98, floor((cell + 0.5) / 5.0) + 1.0 - c.y * 0.99) * 0.2; plN = normalize(vec3(r * c.x * 1.7 - v * 0.75, c.y * 1.5 - 0.35).xzy); { float q = max(0.0, 0.55 + 0.5 * dot(plN, pl_sun)); vPl.z = max(q * q, max(dot(v, normalize(pl_sun.xz)), 0.0) * (0.75 + 4.0 * c.x * c.x + 0.45 * c.y)); } // against the sun a crown is full of light, most at its rim: without that it stood before the sky like black card
+      plUv = vec2(cell - 5.0 * floor((cell + 0.5) / 5.0) + 0.5 + c.x * sign(instance_line2.x) * 0.98, floor((cell + 0.5) / 5.0) + 1.0 - c.y * 0.99) * 0.2; plN = normalize(vec3(r * c.x * 1.7 - v * 0.75, c.y * 1.5 - 0.35).xzy); { float q = max(0.0, 0.55 + 0.5 * dot(plN, pl_sun)); vPl.z = max(q * q, max(dot(v, normalize(pl_sun.xz)), 0.0) * (0.62 + 3.4 * c.x * c.x + 0.40 * c.y)); } // against the sun a crown is full of light, most at its rim: without that it stood before the sky like black card
       dPositionW = o + vec3(r.x * (c.x * S * w + a), c.y * S * instance_line2.x * sign(instance_line2.x) / w, r.y * (c.x * S * w + a)); dPositionW.xz += plLean(o.xz, c.y * S); return matrix_viewProjection * vec4(k > 0.0 ? dPositionW : vec3(0.0, -99.0, 0.0), 1.0);
     }`;
   // grass and litter: one vec4 each; w packs heading 6 bits, height 6, tint 6, picture 2, rank 4
@@ -572,7 +572,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const LAMBERT = `
     float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
-      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.12 + 0.52 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
+      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.13 + 0.78 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
     }`;
   // The far pictures of trees get no cast shadows. Without this every tree beyond 120 m stood in full sun, also in the shade of a row of houses: the same height of the shade as in SEEP, and the
   // side of the crown that is turned away (vPl.z). Their light from the sky is that of the middle of a crown
