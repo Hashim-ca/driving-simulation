@@ -577,10 +577,10 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
 
   // ---------- the low clouds: small fair-weather cumulus with their bases at 900 m, most of them where the land beyond the bay warms. Each is one picture (media/clouds.jpg, made by
   // scripts/sky/clouds.py) that stands at its true place and drifts with the wind, so near ones move faster than far ones. x, z, width, height, how ragged. GUESS: all of it
-  const PLACES = [[13000, -9000, 1900, 520, 0.5], [17000, -4500, 2600, 700, 0.4], [15500, -1200, 1500, 380, 0.7], [20500, 1500, 2800, 800, 0.4],
-    [16500, 4200, 1700, 460, 0.6], [14000, 7800, 2100, 600, 0.5], [19000, 9500, 2900, 850, 0.4], [11000, 12500, 1600, 420, 0.7],
-    [6500, 16500, 2200, 600, 0.5], [-1500, 19500, 1900, 520, 0.6], [7000, -17000, 2400, 650, 0.5], [500, -20000, 2700, 700, 0.5],
-    [-7000, -15500, 1500, 380, 0.8], [11500, 1800, 1100, 300, 0.9], [9500, -5200, 1000, 260, 1.0], [-13500, 11000, 2100, 450, 0.8]];
+  const PLACES = [[13000, -9000, 1900, 420, 0.65], [17000, -4500, 2600, 560, 0.55], [15500, -1200, 1500, 300, 0.85], [20500, 1500, 2800, 640, 0.55],
+    [16500, 4200, 1700, 370, 0.75], [14000, 7800, 2100, 480, 0.65], [19000, 9500, 2900, 680, 0.55], [11000, 12500, 1600, 340, 0.85],
+    [6500, 16500, 2200, 480, 0.65], [-1500, 19500, 1900, 420, 0.75], [7000, -17000, 2400, 520, 0.65], [500, -20000, 2700, 560, 0.65],
+    [-7000, -15500, 1500, 300, 0.95], [11500, 1800, 1100, 240, 1], [9500, -5200, 1000, 210, 1], [-13500, 11000, 2100, 360, 0.95]];
   Far.clouds = app => {
     const P = [];
     const U = [];
@@ -638,7 +638,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     varying vec2 vUv; varying vec3 vD; varying float vA; uniform vec3 sky_sunRGB; uniform vec3 sky_amb; uniform sampler2D far_clouds;
     void main(void) {
       vec3 t = texture2D(far_clouds, vUv).rgb; float a = smoothstep(0.03, 0.98, t.b) * vA; if (a < 0.004) discard;
-      vec3 c = sky_sunRGB * t.r * t.r * 0.80 + sky_amb * t.g * t.g * 0.75;
+      vec3 c = sky_sunRGB * t.r * t.r * 1.25 + sky_amb * t.g * t.g * 0.75;
       c = mix(skyHaze(vD), c, exp(-length(vD) * sky_sun.w * 0.15)); // most of the haze lies lower than the clouds
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(skyKnee(c))) + grain(), a);
     }`;
