@@ -170,6 +170,9 @@ const Life = { scenes: [], lines: [], dense: (x, z) => x > 10 && x < 232 && z > 
   // called by sim.js once the kerb is laid out: the lunch crowd at the food trucks, and the shade
   Life.late = standing => {
     lap = make(); // now, so that its shader is made behind the loading screen
+    for (let i = Life.scenes.length; i--;) { // nobody unloads a van that is not there
+      const S = Life.scenes[i]; if (S.van && !standing.some(v => /van|truck/.test(v.type) && hypot(v.x - S.x, v.z - S.z) < 4.2)) { Life.scenes.splice(i, 1); Life.stats['unloading without a van'] = (Life.stats['unloading without a van'] || 0) + 1; }
+    }
     for (const s of standing) { if (s.type !== 'foodtruck') continue; const F = frame(s.x, s.z, cos(s.yaw), -sin(s.yaw)), ok = (a, o) => { const [x, , z] = F(a, 0, o); if (City.surf(x, z) !== 1) return false; let k = true; City.nearPosts(x, z, p => { if (hypot(p[0] - x, p[1] - z) < p[2] + .28) k = false; }); return k; }, at = (a, k, da, dout, clip, who) => ok(a, k) ? part(F, a, k, da, dout, clip, who) : null; let o = 1.2; const kerb = k => { const [x, , z] = F(0, 0, k); return City.surf(x, z) === 1; }; while (o < 3 && !kerb(o)) o += .1; if (o >= 3) continue; o += .38;
       scene(F, 2, [at(.35, o, 0, -1, 'idle', STAND), at(1.25, o + .12, -1, -.1, 'phone', PHONE), at(2.05, o + .05, -1, .1, 'idle', ANY), at(2.9, o + .2, 1, .1, 'talk', STAND), at(3.75, o + .1, -1, 0, 'talk', STAND), at(-1.5, o + .5, -1, .2, 'talk', STAND), at(-2.4, o + .7, 1, -.2, 'idle', ANY)]); }
     if (SHADE.length) shades();

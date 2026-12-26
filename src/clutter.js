@@ -217,7 +217,7 @@ if (window.Detail) {
       if (T.box) { const c = cos(turn), n = sin(turn); Clutter.plain(kit, (i, k) => T.o ? P(a + i * c + k * n, o - i * n + k * c) : P(a + i, o + k), y, ...T.box, T.c === 'tint' ? tint : T.c); }
       const m = P(a, T.d / 2); Life.shade.push([m[0], m[1], P.yaw, T.w * .42, T.d * .40]); const n = max(1, ceil(T.w / T.d - .3)); for (let i = 0; i < n; i++) { const p = P(a + (i - (n - 1) / 2) * T.w / n, T.d * .48); addPost(p[0], p[1], min(T.d, T.w / n) * .48, 0); }
     };
-    const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: cast.map((_, i) => cast[(i + spots.length) % cast.length]) }; }; // not the same person at every door
+    const who = (P, a, o, da, out, clip, cast) => { const [x, z] = P(a, o), l = hypot(da, out), X = (da * P.tx + out * P.nx) / l, Z = (da * P.tz + out * P.nz) / l; return { x, z, yaw: atan2(-X, -Z), clip, who: [cast[spots.length % cast.length], cast[(spots.length + 1) % cast.length]] }; }; // two of those who fit, others at the next place: sim.js takes the first of them it finds, so a longer list would mean the same face everywhere
     // a tarpaulin over a stack: flat on top, its skirt flaps
     let tarps = 0; const tarp = (P, a) => {
       const c = tarps % 4 < 2 ? [38, 84, 148] : [92, 98, 78], [x, z] = P(a, .58), y = City.ground(x, z), top = .72, W = 1.36, D = 1.14; add('tarp');
@@ -293,6 +293,22 @@ if (window.Detail) {
         if (k % 3 !== 1) { if (![-.9, 0, .9].every(a => ok(a, .62, .35))) continue; const [x, z] = at(0, .62), y = City.ground(x, z); City.stand('rack', x, y, z, yaw); for (const [o, tilt, on] of [[.17, .06, 1], [-.17, -.06, k % 2]]) if (on) { City.stand('bicycle', x - g.nx * o, y, z - g.nz * o, yaw, pick([[52, 92, 88], [150, 56, 44], [36, 38, 44], [196, 170, 92]])); City.stands[City.stands.length - 1][6] = tilt; } addPost(x, z, .42, 2); Life.shade.push([x, z, yaw, .75, .25]); add('station bicycles'); }
         else { const spots_ = [[-.7, 1.1], [.1, 1.25], [.85, 1.05]].filter(([a, o]) => ok(a, o, .28)); if (spots_.length < 2) continue; Life.scenes.push({ x: P.x, z: P.z, need: 2, parts: spots_.map(([a, o], i) => who(P, a, 1.35 - o, i === 1 ? .3 : 1 - i, i === 1 ? 1 : .35, ['wait', 'phone', 'talk'][i], [[5, 9, 10, 15, 16], [2, 3, 16, 12], [1, 10, 8, 14, 4]][i])) }); add('station people'); }
         last = g.x; k++; spots.push([P.x, P.z, g.nx, g.nz, 'wait', 1.6]); }
+    } yield;
+
+    // ---------- unloading: at those yellow meters where sim.js parks a van or a truck (tests/stand.js counts them). The goods stand by the kerb, somebody reaches into the van, somebody else sorts the boxes
+    const VANS = [[36, -264], [9, -15], [-10, 62], [248, -72], [129, -53], [-135, -190], [89, 121], [45, 142], [211, 231]], vans = [];
+    for (const m of d.pr && d.pr.meter || []) {
+      if (m[2] !== 1 && m[2] !== 3) continue;
+      const x = m[0] / 100, z = m[1] / 100, g = Street.kerbAt(x, z); if (!g || g.d > 2 || !inPlay(x, z) || !VANS.some(q => hypot(q[0] - x, q[1] - z) < 5) || vans.some(q => hypot(q[0] - x, q[1] - z) < 45)) continue;
+      const side = City.surf(g.x + g.nx, g.z + g.nz) === 1 ? 1 : -1, nx = g.nx * side, nz = g.nz * side;
+      for (const along of [1.9, -1.9, 2.6, -2.6]) {
+        const ox = g.x + nz * along + nx * .4, oz = g.z - nx * along + nz * .4;
+        const P = Object.assign((a, o) => [ox + nz * a + nx * o, oz - nx * a + nz * o], { x: ox, z: oz, nx, nz, tx: nz, tz: -nx, yaw: atan2(nx, nz) });
+        if (!free(P, 2.3, .9)) continue;
+        thing(P, vans.length % 2 ? 'cartons' : 'crates', -.5); vans.push([x, z]); add('unloading a van');
+        Life.scenes.push({ x: ox, z: oz, need: 2, van: true, parts: [who(P, .7, .12, 0, -1, 'reach', [13, 8, 11]), who(P, -.5, .95, 0, -1, 'kneel', [8, 11, 13])] });
+        spots.push([ox, oz, nx, nz, 'unload', 2.3]); break;
+      }
     } yield;
 
     // ---------- warm water in the sewer: a few covers in the road give off a little vapour, a street apart
