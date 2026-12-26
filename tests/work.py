@@ -55,6 +55,8 @@ MARKS = [
     dict(name='shop', at=FUNCTION % 'ltShop', inside='pane'),
     dict(name='shop close by', at=r'(?<=if \(px > 0\.12\) return calm;)', cut=(r'if \(px > 0\.12\) return calm;', 'return calm;'), inside='shop'),
     dict(name='mirror', at=FUNCTION % 'ltMirror', inside='pane'),
+    dict(name='upstairs close by', at=r'(?<=if \(px > 0\.28\) return calm;)', cut=(r'if \(px > 0\.28\) return calm;', 'return calm;'), inside='room'),
+    dict(name='houses in the mirror', at=r'if \(fp < 0\.35\) \{', body=True, inside='mirror'),
     dict(name='cars in the mirror', at=r'if \(y < 1\.9 && fp < 0\.4\) \{', body=True, inside='mirror'),
     dict(name='car paint', at=FUNCTION % 'wrAge'),
     dict(name='car pane', at=r'(?<=belt - 0\.10\) return;)', body=True),
