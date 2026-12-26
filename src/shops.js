@@ -101,13 +101,20 @@ const Shops = {}; window.Shops = Shops;
   }
   // text2 shows the sheet lit, text2in unlit. The alpha of the vertex colour says how: 1 solid, 0 cut out along the letters, 1/2 cut out and filled with the vertex colour alone (film, returns, gold)
   const CUT = '\nvoid getOpacity() {\n    float cutA = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};\n    dAlpha = vVertexColor.a > 0.75 ? 1.0 : clamp((cutA - (vVertexColor.a > 0.25 ? 0.24 : 0.5)) / max(fwidth(cutA), 0.02) + 0.5, 0.0, 1.0);\n}\n';
+  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to a quarter
+  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.24, 1.0, smoothstep(0.55, 0.95, shine));\n}\n';
+  // Print and paint that have hung in the sun and the rain: the colours a little paler, in one place more than in another, and dust that has run down
+  const AGED = `    { float u = abs(vNormalW.x) > abs(vNormalW.z) ? vPositionW.z : vPositionW.x; vec3 w = texture2D(gd_noise, vec2(u * 0.23, vPositionW.y * 0.31)).rgb, d = texture2D(gd_noise, vec2(u * 0.9, vPositionW.y * 0.06 + 0.3)).rgb; float grey = dot(dAlbedo, vec3(0.30, 0.55, 0.15));
+      dAlbedo = mix(dAlbedo, vec3(grey * 0.92 + 0.030), 0.08 + 0.16 * w.r); dAlbedo *= (0.84 + 0.16 * w.g) * (1.0 - 0.16 * smoothstep(0.45, 0.8, d.b)); }
+}
+`;
   // handing over from the other processor, see City.save. The signs come as the strokes they are painted with
   Shops.save = () => ({ sheet, stats: Shops.stats, film: window.Heroes && Heroes.film }); Shops.load = function* (o) { Shops.stats = o.stats; if (window.Heroes) Heroes.film = o.film; const c = Tex.canvas(S), m = Tex.canvas(S / 2); yield* Builder.play(o.sheet[0], c); yield* Builder.play(o.sheet[1], m); yield; sheet = Tex.tex(c, m, { clamp: 1, name: 'signs' }); };
   Shops.materials = function (mats, std) {
     const t = sheet; sheet = null;
     mats.text2 = std(m => { m.diffuseMap = t; m.gloss = .38; });
     const i = mats.text2in = new pc.StandardMaterial(); i.useLighting = false; i.useSkybox = false; i.diffuse = new pc.Color(0, 0, 0); i.emissive = new pc.Color(1, 1, 1); i.emissiveMap = t; i.emissiveVertexColor = true; i.vertexColorGamma = true; i.update(); Tex.slim(t, [mats.text2, i], 'cut');
-    for (const [m, chunk, out] of [[mats.text2, 'diffusePS', 'dAlbedo'], [i, 'emissivePS', 'dEmission']]) { const c = m.shaderChunks.glsl, s = c.get(chunk), o = s.replace(/(\w+) \*= (saturate\(vVertexColor\.[^;]+);/, '$1 = vVertexColor.a > 0.25 && vVertexColor.a < 0.75 ? $2 : $1 * $2;'); if (o === s) console.error('signs: engine chunk has changed', chunk); c.set(chunk, o); c.set('opacityPS', CUT); m.alphaTest = .3; m.alphaToCoverage = true; m.update(); }
+    for (const [m, chunk, out] of [[mats.text2, 'diffusePS', 'dAlbedo'], [i, 'emissivePS', 'dEmission']]) { const c = m.shaderChunks.glsl, s = c.get(chunk), o = s.replace(/(\w+) \*= (saturate\(vVertexColor\.[^;]+);/, '$1 = vVertexColor.a > 0.25 && vVertexColor.a < 0.75 ? $2 : $1 * $2;'); if (o === s) console.error('signs: engine chunk has changed', chunk); c.set(chunk, o.slice(0, o.lastIndexOf('}')) + (out === 'dEmission' ? DIM : AGED)); if (out === 'dAlbedo') c.set(chunk, '#ifndef LT_NOISE\n#define LT_NOISE\nuniform sampler2D gd_noise;\n#endif\n' + c.get(chunk)); c.set('opacityPS', CUT); m.alphaTest = .3; m.alphaToCoverage = true; m.update(); }
     mats.text2glass = std(m => { m.diffuse = new pc.Color(.05, .06, .065); m.diffuseVertexColor = false; m.metalness = 0; m.gloss = .93; m.useMetalnessSpecularColor = false; m.specularityFactor = 1; m.refractionIndex = 1 / 3.4; m.opacity = .30; m.blendType = pc.BLEND_NORMAL; m.opacityFadesSpecular = false; m.depthWrite = false; });
   };
 
@@ -281,8 +288,8 @@ const Shops = {}; window.Shops = Shops;
       // awning: canvas on a pipe frame with a loose valance
       const wants = !small && !portal && !(st.make === 'wall') && !canopy && !vac && kind !== 'club' && kind !== 'bank' && kind !== 'gym' && kind !== 'gallery' && (aw >= 0 || chance(29, kind === 'cafe' || kind === 'restaurant' ? .55 : kind === 'market' ? .6 : .22)); let hasAwn = 0;
       if (wants && head > 2.72) { const de = reach(1.15) ? 1.1 : reach(.8) ? .75 : 0; if (de) {
-        hasAwn = de; const a0 = -hw + .06, a1 = hw - .06, ua = head - .03, uf = Math.max(2.42, ua - .42 - de * .18), v = .2, col = aw >= 0 ? hex(aw) : H(awnC), stripe = kind === 'cafe' && chance(31, .4) ? H('#e9e2d2') : null, n = stripe ? Math.round((a1 - a0) / .42) | 1 : 1, T = 'two', oo = .1 + O, of = de + O;
-        for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n, c = stripe && i % 2 ? stripe : col; B(T).quad(P(p, uf, of), P(q, uf, of), P(q, ua, oo), P(p, ua, oo), c); B(T).quad(P(p, uf - v, of + .01), P(q, uf - v, of + .01), P(q, uf, of), P(p, uf, of), shade(c, .9)); }
+        hasAwn = de; const a0 = -hw + .06, a1 = hw - .06, ua = head - .03, uf = Math.max(2.42, ua - .42 - de * .18), v = .2, col = aw >= 0 ? hex(aw) : H(awnC), stripe = kind === 'cafe' && chance(31, .4) ? H('#e9e2d2') : null, T = 'two', oo = .1 + O, of = de + O;
+        Heroes.drape(B(T), P, a0, a1, ua, oo, uf, of, v, stripe ? [col, stripe] : [col], id);
         for (const [a, s] of [[a0, 1], [a1, -1]]) { B(T).quad(P(a, uf, oo), P(a, uf, of), P(a, uf, of), P(a, ua, oo), shade(col, .8)); B(T).quad(P(a, uf - v, oo), P(a, uf - v, of), P(a, uf, of), P(a, uf, oo), shade(col, .84)); const b = a + s * .05; cyl(B('plain'), P(b, uf - .02, oo - .05), P(b, uf - .02, of - .02), .014, .014, 4, H('#9ea3a5'), false); }
         cyl(B('plain'), P(a0, uf - .02, of - .03), P(a1, uf - .02, of - .03), .014, .014, 4, H('#9ea3a5'), false);
       } }

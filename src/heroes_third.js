@@ -26,7 +26,7 @@
   }
   const reveal = (F, u, w, y, h, d, c, o = 0) => { const a = u - w / 2, b = u + w / 2; F.side(P, a, y, y + h, -d, o, 1, sh(c, .82)); F.side(P, b, y, y + h, -d, o, -1, sh(c, .82)); F.down(P, a, b, y + h, -d, o, sh(c, .55)); F.up(P, a, b, y, -d, o, sh(c, 1.02)); };
   // fixed window or shop glass: nx by ny panes in a recess. v: number = curtained pane pictures, 'c' = clear, 'b' = bar room
-  function grid(F, u, w, y, h, nx, ny, fr, { d = .14, t = .05, v = 'c', rv = fr, sill, k = 0, rows } = {}) {
+  function grid(F, u, w, y, h, nx, ny, fr, { d = .14, t = .038, v = 'c', rv = fr, sill, k = 0, rows } = {}) {
     const a = u - w / 2, b = u + w / 2; reveal(F, u, w, y, h, d, rv); if (v === 'c') { const n = Math.max(1, Math.round(w / 2.2)); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); } else if (v === 'b') F.rect('hero', a, b, y, y + h, -d, W1, barUv(k, Math.min(1, k + w / 5))); else for (let i = 0; i < nx; i++) F.rect('hero', a + w * i / nx, a + w * (i + 1) / nx, y, y + h, -d, W1, paneUv(nv()));
     const z = -d + .035; for (let i = 0; i <= nx; i++) { const m = a + w * i / nx; F.rect(P, Math.max(a, m - t / 2), Math.min(b, m + t / 2), y, y + h, z, fr); } for (const r of rows || Array.from({ length: ny + 1 }, (_, j) => j / ny)) { const m = y + h * r; F.rect(P, a, b, Math.max(y, m - t / 2), Math.min(y + h, m + t / 2), z + .004, fr); }
     if (sill) F.block(P, a - .08, b + .08, y - .1, y, 0, .08, sill);
