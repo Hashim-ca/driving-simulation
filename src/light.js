@@ -199,7 +199,7 @@ const Light = {}; window.Light = Light;
         }`,
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
-          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.55 * black);
+          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.40 * black);
           vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
@@ -236,8 +236,8 @@ const Light = {}; window.Light = Light;
   };
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
   const LEAN = `
-    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 1.0 : 1.7) * (1.0 + 1.6 * black) * (t.y + 0.35 * t.x), 0.5, 1.8); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
-    #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.9 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
+    #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 1.0 : 1.7) * (1.0 + 0.9 * black) * (t.y + 0.35 * t.x), 0.5, 1.8); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
+    #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.62 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
   const WEATHER = (kind, glazed, pane, bay, blank, rough) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them\n    uniform vec4 lt_O; // the window in it: left, foot, width, height\n    uniform vec4 lt_N; // lights across and up, use of the rooms, share that glass mirrors head-on' : ''}${rough === 'brick' ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
     #define LT_KIND ${kind}
@@ -278,7 +278,8 @@ const Light = {}; window.Light = Light;
         #if LT_KIND == 1
           if (!own) { wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.96); wall *= mix(vec3(1.06, 0.97, 0.93), vec3(0.96, 1.0, 1.02), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.08, 0.13 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); } // salts bloom white on old brick
         #elif LT_KIND == 2
-          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = abs((fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.10), cw = 0.004 + 0.8 * length(fwidth(q)); m *= 1.0 - 0.45 * (1.0 - smoothstep(cw * 0.6, cw * 1.4, cr)) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * min(1.0, 0.009 / cw) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
+          float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = (fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.16, cw = 0.0022 / max(length(fwidth(q)), 0.0005); // hair cracks, 4 mm, measured across in pixels: where the noise is slack they must not swell
+          m *= 1.0 - 0.55 * (1.0 - smoothstep(cw - 0.2, cw + 0.8, abs(cr) / max(fwidth(cr), 0.0001))) * min(1.0, 0.3 + cw) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r);
         #elif LT_KIND == 4
           wall = mix(wall, wall * vec3(1.05, 0.62, 0.40), 0.8 * smoothstep(0.62, 0.95, age) * smoothstep(0.55, 0.80, s.b * 0.6 + a.b * 0.5)); // rust
         #endif
