@@ -263,7 +263,8 @@ if (window.Detail) {
       const soil = (x, z) => { // a heap that slid out: steep where it left the pot, thin and ragged at its rim
         const g = Math.atan2(z, x), far = Math.hypot(x / .30, z / .25) + .16 * sin(3 * g + 1) + .10 * sin(7 * g) + .06 * sin(13 * g + 2) + .05 * sin(x * 130) * sin(z * 117); return .075 * Math.max(0, 1 - far) ** 1.4 + .006 * sin(x * 61 + 2) * sin(z * 57) * clamp(1.2 - far, 0, 1) + clamp((1.04 - far) * .05, -.012, .004);
       };
-      skin(M, 46, 34, (s, t) => { const x = (s - .5) * .74, z = (.5 - t) * .62; return [x - .22, soil(x, z), z + .42]; }, hex('#3b3129'), 'cloth');
+      const from = M.i.length; skin(M, 46, 34, (s, t) => { const x = (s - .5) * .74, z = (.5 - t) * .62; return [x - .22, soil(x, z), z + .42]; }, hex('#3b3129'), 'cloth');
+      const kept = []; for (let k = from; k < M.i.length; k += 3) if ([0, 1, 2].some(q => M.p[M.i[k + q] * 3 + 1] > -.004)) kept.push(M.i[k], M.i[k + 1], M.i[k + 2]); M.i.length = from; M.i.push(...kept); // what lies under the pavement is left out
       for (let i = 0; i < 14; i++) { const g = i * 2.4, r = .30 + .11 * Math.abs(sin(i * 5.1)), k = .006 + .010 * Math.abs(sin(i * 3.7)); soft(M, cos(g) * r - .22, -.002, sin(g) * r * .85 + .42, k * 2.2, k * 1.3, k * 1.8, k * .6, [1, 1, 1], hex('#352b24'), 'cloth'); }
     },
     scaffold(M) { // one bay, 2.1 m wide, 1.05 deep, two lifts of 2 m: frames, braces, planks above the heads of the people, netting
