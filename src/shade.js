@@ -23,8 +23,8 @@ if (typeof window !== 'undefined') window.Shade = Shade;
   const ROUGHLY = .6; // of these only the room they take up is known, not their true foot: a soft shade and no dark line, or it would show as a black plate beside a chair's five thin feet
   const KINDS = {
     // what stands about in yards and at back doors (clutter.js): the feet measured on the models, heaps and other uneven things roughly
-    cart: [[SLAB, 0, 0, .24, .27, .12], [BOX, -.265, -.275, .03, .10, .2], [BOX, .265, -.275, .03, .10, .2], [BOX, 0, .24, .20, .02, .5]],
-    cartFull: [[SLAB, 0, 0, .24, .27, .12], [BOX, -.265, -.275, .03, .10, .2], [BOX, .265, -.275, .03, .10, .2], [BOX, 0, .24, .20, .02, .5], [BOX, .39, .30, .08, .08, .2, ROUGHLY]],
+    cart: [[SLAB, 0, 0, .24, .27, .12], [BOX, -.265, -.275, .03, .10, .2], [BOX, .265, -.275, .03, .10, .2]],
+    cartFull: [[SLAB, 0, 0, .24, .27, .12], [BOX, -.265, -.275, .03, .10, .2], [BOX, .265, -.275, .03, .10, .2], [BOX, .39, .30, .08, .08, .2, ROUGHLY]],
     dumpster: [[SLAB, 0, .56, .95, .48, .14], [BOX, -.72, .21, .05, .05, .14], [BOX, .72, .21, .05, .05, .14], [BOX, -.75, .89, .05, .05, .14], [BOX, .75, .89, .05, .05, .14]],
     pallets: [[SLAB, 0, .61, .60, .50, .12], [BOX, -.50, .61, .10, .50, .5], [BOX, 0, .61, .22, .50, .5, ROUGHLY], [BOX, .55, .61, .05, .50, .5]],
     palletLean: [[BOX, 0, .15, .50, .05, 1]],
@@ -38,7 +38,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     mattress: [[BOX, 0, .36, .68, .09, 1.6]],
     sofa: [[SLAB, 0, .5, .88, .42, .17], ...[-.74, .74].flatMap(a => [.12, .82].map(o => [BOX, a, o, .02, .03, .17]))],
     officechair: [[SLAB, 0, .38, .22, .22, .45], [POLE, 0, .38, .04, .04, .4, ROUGHLY]],
-    mopbucket: [[BOX, .53, .42, .17, .22, .4], [SLAB, -.1, .38, .25, .15, .10]],
+    mopbucket: [[POLE, .47, .30, .12, .12, .35], [POLE, .59, .55, .12, .12, .35], [SLAB, -.1, .38, .25, .15, .10]],
     oiltank: [[SLAB, 0, .40, .50, .32, .12], ...[-.42, .42].flatMap(a => [.12, .62].map(o => [POLE, a, o, .04, .04, .12]))],
     ewaste: [[BOX, .05, .40, .46, .24, .3, ROUGHLY]],
     shelf: [[SLAB, 0, .17, .50, .14, .09], [BOX, -.5, .17, .015, .14, 1.1], [BOX, .5, .17, .015, .14, 1.1]],
