@@ -101,8 +101,8 @@ const Shops = {}; window.Shops = Shops;
   }
   // text2 shows the sheet lit, text2in unlit. The alpha of the vertex colour says how: 1 solid, 0 cut out along the letters, 1/2 cut out and filled with the vertex colour alone (film, returns, gold)
   const CUT = '\nvoid getOpacity() {\n    float cutA = texture2DBias({STD_OPACITY_TEXTURE_NAME}, {STD_OPACITY_TEXTURE_UV}, {STD_TEXTURE_BIAS}).{STD_OPACITY_TEXTURE_CHANNEL};\n    dAlpha = vVertexColor.a > 0.75 ? 1.0 : clamp((cutA - (vVertexColor.a > 0.25 ? 0.24 : 0.5)) / max(fwidth(cutA), 0.02) + 0.5, 0.0, 1.0);\n}\n';
-  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to a third
-  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.34, 1.0, smoothstep(0.50, 0.95, shine));\n}\n';
+  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to a quarter
+  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.24, 1.0, smoothstep(0.55, 0.95, shine));\n}\n';
   // handing over from the other processor, see City.save. The signs come as the strokes they are painted with
   Shops.save = () => ({ sheet, stats: Shops.stats, film: window.Heroes && Heroes.film }); Shops.load = function* (o) { Shops.stats = o.stats; if (window.Heroes) Heroes.film = o.film; const c = Tex.canvas(S), m = Tex.canvas(S / 2); yield* Builder.play(o.sheet[0], c); yield* Builder.play(o.sheet[1], m); yield; sheet = Tex.tex(c, m, { clamp: 1, name: 'signs' }); };
   Shops.materials = function (mats, std) {

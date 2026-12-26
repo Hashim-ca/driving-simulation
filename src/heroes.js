@@ -85,13 +85,13 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
         const ny = dn / l, no = -dy / l; row.push(point(a + L * i / n, yw + dy * r - s * ny, ow + dn * r - s * no, su, ny + sr * dy / l, no + sr * dn / l, worn(c, r, i, j ? 1 - .10 * (t ? 0 : 1) : .74)));
       } grid.push(row); }
       quads(grid, rows, i1 - i0); if (!v) continue;
-      for (let j = 0; j < 2; j++) { const row = []; for (let i = i0; i <= i1; i++) { const f = 2.1 * i + 3 * chance(Math.floor(i / 3)), z = j * .016 * Math.sin(f); row.push(point(a + L * i / n, yf - v * j - .006 * j * (1 + Math.sin(f * .7)), of + .008 + z, -.16 * Math.cos(f) * (.4 + .6 * j), .04, 1, worn(c, .5, i, j ? .86 : .93))); } hem.push(row); }
+      for (let j = 0; j < 2; j++) { const row = []; for (let i = i0; i <= i1; i++) { const f = 2.1 * i + 3 * chance(Math.floor(i / 3)), z = j * .014 * (Math.sin(f) - 1); // inwards only: names stand on it row.push(point(a + L * i / n, yf - v * j - .006 * j * (1 + Math.sin(f * .7)), of + z, -.14 * Math.cos(f) * (.4 + .6 * j), .04, 1, worn(c, .5, i, j ? .86 : .93))); } hem.push(row); }
       quads(hem, 1, i1 - i0);
     }
   }
   // sloping cloth awning with a loose valance
   function awning(F, a, b, y, drop, out, c, edge) {
-    const B = F.b('two'), at = (...q) => F.at(...q); drape(B, at, a, b, y, .05, y - drop, out, .24, [c], Math.floor(F.x + a * 7)); F.rect(P, a, b, y - drop - .245, y - drop - .215, out + .03, edge);
+    const B = F.b('two'), at = (...q) => F.at(...q); drape(B, at, a, b, y, .05, y - drop, out, .24, [c], Math.floor(F.x + a * 7)); F.rect(P, a, b, y - drop - .245, y - drop - .215, out + .012, edge);
     for (const e of [a, b]) { const k = B.p.length / 3, s = e === a ? -1 : 1; for (const p of [[e, y, .05], [e, y - drop, out], [e, y - drop, .05]]) B.v(...F.at(...p), F.tx * s, 0, F.tz * s, 0, 0, sh(c, .75)); B.i.push(k, k + 1, k + 2); }
   }
   Object.assign(Heroes, { clad, run, sash, wall, panel, gable, escape, awning, drape, faces, uvOf, hexc, sh });
