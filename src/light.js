@@ -71,7 +71,7 @@ const Light = {}; window.Light = Light;
       vec3 q = vec3(P, 0.0) + w * t, lamp = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.94, 0.84), office), c = r3 < 0.55 ? vec3(0.60, 0.585, 0.55) : r3 < 0.7 ? vec3(0.40, 0.29, 0.21) : r3 < 0.85 ? vec3(0.30, 0.36, 0.37) : vec3(0.52, 0.45, 0.34);
       c *= 1.0 - 0.45 * store - 0.5 * shop;
       if (tz <= min(e.x, e.y)) { // the far wall: a door, a picture, a shelf
-        float k = abs(fract(q.x / R.x * 2.0 + r) - 0.5); c *= mix(1.0, mix(0.30, 1.3, step(0.55, r2)), (1.0 - shop) * step(k, 0.15) * step(q.y, 2.1) * step(mix(0.0, 1.15, step(0.5, r3)), q.y) * (1.0 - far)); cs = 1.0;
+        float k = abs(fract(q.x / R.x * 2.0 + r) - 0.5); c *= mix(1.0, mix(0.55, 1.2, step(0.55, r2)), (1.0 - shop) * smoothstep(0.16, 0.13, k) * smoothstep(2.12, 2.04, q.y) * smoothstep(-0.04, 0.04, q.y - mix(-1.0, 1.15, step(0.5, r3))) * (1.0 - far)); cs = 1.0;
         c *= 1.0 - 0.35 * smoothstep(0.5, 0.0, min(min(q.x, R.x - q.x), R.y - q.y)); // darker in the corners
       }
       else if (e.x < e.y) { c *= 0.80; cs = abs(l.x) / max(l.z, 0.1); }
@@ -81,20 +81,11 @@ const Light = {}; window.Light = Light;
         c *= 1.0 - 0.45 * store * step(0.38, abs(fract(q.z / 1.2) - 0.5)) * (1.0 - far);
       }
       else { c = r2 < 0.5 ? vec3(0.13, 0.13, 0.14) : r2 < 0.8 ? vec3(0.27, 0.19, 0.12) : vec3(0.30, 0.29, 0.27); cs = l.y / max(l.z, 0.1); }
-      // what stands on the floor, dark against the room and soft at the edge: the backs of chairs and tables, or stacked boxes in a store. Shops stay empty: by day one sees hardly more than the dark
-      float zf = 0.7 + 1.7 * r2, f = zf / w.z;
-      if (f < t && shop < 0.5) {
-        vec2 g = P + w.xy * f; float wide_ = store > 0.5 ? 0.62 : 0.94, n = floor(g.x / wide_), h = ltHash(vec2(n, id.x + id.y * 3.0)), h2 = fract(h * 37.7), a = abs(fract(g.x / wide_) - 0.5) * wide_, s, blur = 0.012 + px * 1.3; vec3 k;
-        if (store > 0.5) { float top = h < 0.45 ? 0.0 : 0.42 * floor(1.0 + 4.6 * h2); s = 1.0 - smoothstep(-blur, blur, max(g.y - top, a - 0.295)); k = mix(vec3(0.11, 0.085, 0.06), vec3(0.08, 0.08, 0.085), step(0.7, h)) * (0.75 + 0.4 * ltHash(vec2(n, floor(g.y / 0.42)) + id)); }
-        else {
-          float top = 0.62 + 0.16 * sin(g.x * 1.9 + r * 30.0) * sin(g.x * 0.8 + r2 * 9.0) + step(0.45, h) * (0.18 + 0.42 * h2) * exp(-a * a * (26.0 + 50.0 * h2)); blur = 0.03 + px * 1.3; s = 1.0 - smoothstep(-blur, blur, g.y - top); k = vec3(0.050, 0.045, 0.040); // tables, chair backs, a head, a plant: one dark line of humps
-        }
-        s *= mix(1.0, 0.6, far); c = mix(c, k, s); cs *= 1.0 - 0.8 * s; shine *= 1.0 - s;
-      }
+      // nothing stands in it: whatever was drawn here looked cut from paper, and by day one sees hardly more than the dark
       vec3 light = on * lamp * mix(0.30, 0.42, office) + vec3(0.40, 0.43, 0.46) * exp(-0.42 * q.z);
       if (l.z > 0.04) { // the sun through the window: a patch on the floor or the wall, with the shadows of the bars in it
-        vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.04 + 0.05 * q.z), k) * smoothstep(vec2(0.0), vec2(0.04 + 0.05 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
-        v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = mix(0.55, 0.30, shop) * c * v.x * v.y * min(cs, 1.6);
+        vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), k) * smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
+        v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = mix(0.40, 0.22, shop) * c * v.x * v.y * min(cs, 1.6);
       }
       if (shop > 0.5 && r < 0.62) { // small lamps on their wires, some way in
         float z = 1.4 + 1.6 * r3, d = z / w.z; if (d < t) { vec2 g = P + w.xy * d; float a = (fract(g.x / 1.15 + r2) - 0.5) * 1.15, b = 0.035 + 0.5 * px, v = R.y - 0.75 - 0.25 * ltHash(vec2(floor(g.x / 1.15 + r2), r)); shine += (1.0 - smoothstep(b * 0.7, b * 1.4, length(vec2(a, g.y - v)))) * 9.0 * min(1.0, 0.0012 / (b * b)); lamp = vec3(1.0, 0.70, 0.36); }
@@ -137,7 +128,7 @@ const Light = {}; window.Light = Light;
           float line = S.y * (1.0 - drop) + (fract(y.x / L.x / many) - 0.5) * (kq - 0.5) * 0.03; cover = smoothstep(line - soft, line + soft, y.y);
           if (hang > 2.5 && hang < 3.5 || use > 1.5 && r3 > 0.6) { float a = fract(y.y / 0.05), b = fwidth(y.y / 0.05); cloth = vec3(0.56, 0.55, 0.52) * mix(0.74, mix(0.40, 1.0, smoothstep(0.02, 0.30, a)) * (1.0 - 0.45 * smoothstep(0.82, 0.95, a)), 1.0 - smoothstep(0.25, 0.6, b)); }
           else { cloth = r2 < 0.45 ? vec3(0.58, 0.57, 0.545) : r2 < 0.75 ? vec3(0.50, 0.46, 0.38) : vec3(0.27, 0.275, 0.28); cloth *= 1.0 - 0.45 * (1.0 - smoothstep(0.018, 0.022 + px, y.y - line)) - 0.04 * noise.b;
-            if (hang > 3.5 && N.x * N.y > 5.5) { // a sash of many lights is papered or whitewashed from inside: sheets of unequal age that overlap, creases, a pane done twice, one left out
+            if (hang > 3.5 && h < 4.8 && N.x * N.y > 3.5) { // a sash of many lights is papered or whitewashed from inside: sheets of unequal age that overlap, creases, a pane done twice, one left out
               float e = y.x / 0.93 + 0.05 * sin(y.y * 1.3 + r * 9.0), q = floor(e), z = ltHash(vec2(q, r * 90.0)), seam = (fract(e) - 0.03 - 0.04 * z) * 0.93; cloth = mix(vec3(0.50, 0.49, 0.45), vec3(0.40, 0.35, 0.27), z * z) * (0.62 + 0.30 * z + 0.34 * k * k2 + 0.10 * noise.r);
               cloth *= 1.0 - 0.35 * near * smoothstep(0.012, 0.0, abs(seam)) - 0.16 * smoothstep(0.10, 0.0, seam) * step(0.0, seam); cloth *= 1.0 - 0.12 * near * smoothstep(0.02, 0.0, abs(fract(y.y * 0.9 + z * 3.0 + y.x * 0.13 * (z - 0.5)) - 0.5)); cover *= 1.0 - 0.85 * step(0.955, fract(k * 171.7));
             } }
@@ -259,7 +250,7 @@ const Light = {}; window.Light = Light;
         if (vVertexColor.a < 0.8 && side > 0.5) { // glass, see Face.glass in buildings.js: where in the window, how large it is, what hangs in it, how many lights
           float b = floor(pow(vVertexColor.b, 1.0 / 2.2) * 255.0 + 0.5), hang = floor(b / 32.0), tone = floor(mod(b, 32.0) / 8.0), e = floor(vVertexColor.a * 255.0 + 0.5) - 1.0, k = floor(e / 4.0); vec2 N = vec2(floor(k / 6.0) + 1.0, mod(k, 6.0) + 1.0), o = vec2(mod(floor(e / 2.0), 2.0), mod(e, 2.0)) * 0.5;
           vec2 S = exp2((floor(log2(clamp(at.zw / max(at.xy, vec2(1e-6)), 0.1, 14.0)) * 9.0 - o + 0.5) + o) / 9.0), x = vVertexColor.rg * S; // measured by how fast place and share change from pixel to pixel; that trembles, so it is rounded to steps of 8 %, and the last two bits of alpha say on which of two scales it lies far from an edge
-          vec2 id = floor(vec2((ut + (0.5 - vVertexColor.r) * S.x) / 1.7, (p.y + (0.5 - vVertexColor.g) * S.y) / 1.3) + mod(b, 8.0) / 8.0) + floor(n.xz * 7.0 + 0.37) * 17.0; float use = hang < 0.5 ? 0.0 : hang < 4.5 ? 2.0 : hang < 5.5 ? 1.0 : hang < 6.5 ? 2.0 : 3.0; if (h < 3.9 && (hang < 0.5 || hang > 5.5 && hang < 6.5)) use = 4.0;
+          vec2 id = floor(vec2((ut + (0.5 - vVertexColor.r) * S.x) / 1.7, (p.y + (0.5 - vVertexColor.g) * S.y) / 1.3) + mod(b, 8.0) / 8.0) + floor(n.xz * 7.0 + 0.37) * 17.0; float use = hang < 0.5 ? 0.0 : hang < 4.5 ? 2.0 : hang < 5.5 ? 1.0 : hang < 6.5 ? 2.0 : 3.0; if (h < 3.9 && (hang < 0.5 || hang > 4.5 && hang < 6.5)) use = 4.0;
           dAlbedo = ltWindow(p, n, ut, h, x, S, N, id, hang < 4.5 ? hang : 0.0, use, tone < 0.5 ? 0.03 : tone < 1.5 ? 0.09 : tone < 2.5 ? 0.20 : 0.36, N.x * N.y > 5.5 || use > 0.5 && use < 3.5 ? 1.0 : 0.0, N.x * N.y > 5.5 || use > 0.5 && use < 3.5 ? 0.09 : 0.13, a, px); ltPane = 1.0; ltRough = 1.0;
         } }` : ''}
       #else
