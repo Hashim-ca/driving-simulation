@@ -85,7 +85,7 @@ const Heroes = { list: {} }; window.Heroes = Heroes;
         const ny = dn / l, no = -dy / l; row.push(point(a + L * i / n, yw + dy * r - s * ny, ow + dn * r - s * no, su, ny + sr * dy / l, no + sr * dn / l, worn(c, r, i, j ? 1 - .10 * (t ? 0 : 1) : .74)));
       } grid.push(row); }
       quads(grid, rows, i1 - i0); if (!v) continue;
-      for (let j = 0; j < 2; j++) { const row = []; for (let i = i0; i <= i1; i++) { const f = 2.1 * i + 3 * chance(Math.floor(i / 3)), z = j * .014 * (Math.sin(f) - 1); // inwards only: names stand on it row.push(point(a + L * i / n, yf - v * j - .006 * j * (1 + Math.sin(f * .7)), of + z, -.14 * Math.cos(f) * (.4 + .6 * j), .04, 1, worn(c, .5, i, j ? .86 : .93))); } hem.push(row); }
+      for (let j = 0; j < 2; j++) { const row = []; for (let i = i0; i <= i1; i++) { const f = 2.1 * i + 3 * chance(Math.floor(i / 3)), z = j * .014 * (Math.sin(f) - 1); /* inwards only: names stand on it */ row.push(point(a + L * i / n, yf - v * j - .006 * j * (1 + Math.sin(f * .7)), of + z, -.14 * Math.cos(f) * (.4 + .6 * j), .04, 1, worn(c, .5, i, j ? .86 : .93))); } hem.push(row); }
       quads(hem, 1, i1 - i0);
     }
   }
