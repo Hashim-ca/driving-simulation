@@ -271,6 +271,7 @@ const Wear = { NUM: 4, ROW: 20 };
       float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 72.0, 0.25, 1.0) * mix(0.40, 1.0, smoothstep(0.0, 0.075, vAlong.w));
       dAlbedo = mix(mix(wall, face, tread), vec3(0.066, 0.061, 0.053), clamp((0.05 + 0.34 * dirt * (0.2 + 0.9 * wrBig.g)) * mix(0.8, 1.25, tread), 0.0, 0.45)) * shade; // brown of the road, and dark where the foot meets it
     }
+    float inner_ = 0.0;
     void wrAge() {
       float dirt = vWear.x, fade = vWear.y, dust = vWear.z; vec3 p = vObj;
       float open = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * mix(1.0, 75.0, lkMatte), 0.0, 1.0); open = mix(0.12, 1.0, open * open); // the baked shade of arches and gaps falls on dirt as well
@@ -280,7 +281,7 @@ const Wear = { NUM: 4, ROW: 20 };
       float lum = dot(dAlbedo, vec3(0.30, 0.55, 0.15)), chalk = lkPaint * fade * (0.28 + 0.72 * wrUp) * (0.65 + 0.7 * wrBig.r);
       dAlbedo = mix(dAlbedo, mix(vec3(lum), dAlbedo, 0.55) * 0.86 + 0.075, 0.55 * chalk);
       float bare = max(0.0, fade - 0.60) * 2.5, m = 0.72 * wrBig.r + 0.28 * wrFine.r, th = 1.02 - bare * (0.60 * wrUp + 0.16 * smoothstep(0.75, 1.0, p.y / max(p.y, 1.05))), px = fwidth(m) + 0.004, peel = lkPaint * smoothstep(th - px, th + px, m) * step(0.01, bare);
-      dAlbedo = mix(dAlbedo, dAlbedo * 0.72 + 0.135 * (0.8 + 0.4 * wrFine.g), 0.85 * peel); dAlbedo += lkPaint * 0.10 * step(0.01, bare) * smoothstep(th - 4.0 * px - 0.015, th, m) * (1.0 - peel); // the lifting edge is white
+      dAlbedo = mix(dAlbedo, dAlbedo * 0.72 + 0.135 * (0.8 + 0.4 * wrFine.g), 0.85 * peel); dAlbedo += lkPaint * 0.10 * step(0.01, bare) * smoothstep(th - 4.0 * px - 0.015, th, m) * (1.0 - peel) * (1.0 - smoothstep(0.002, 0.012, fwidth(wrUp))); // the lifting edge is white; not along the edges of the body, where it was a row of teeth
       wrCoat = (1.0 - 0.70 * chalk) * (1.0 - peel) * (1.0 - 0.92 * wrBare * lkPaint);
       // rust: from the lip of the arches, the sills, and out of chips
       float ru = mod(floor((vWorn.w + 0.5) / 8.0), 4.0); if (ru > 0.5 && lkPaint > 0.5) { float ring = 1.0 - smoothstep(0.0, 0.02 + 0.03 * ru, abs(min(rf, rb) - wr_type.z * 1.15)), sill = 1.0 - smoothstep(0.0, 0.06 * ru, p.y - wr_type.z * 0.95), k = smoothstep(0.70, 0.86, 0.50 * wrBig.g + 0.40 * wrFine.r + 0.20 * max(ring, sill) + 0.03 * ru); dAlbedo = mix(dAlbedo, mix(vec3(0.135, 0.050, 0.018), vec3(0.050, 0.022, 0.012), wrFine.g), k * 0.92); wrCoat *= 1.0 - k; }
@@ -293,11 +294,13 @@ const Wear = { NUM: 4, ROW: 20 };
       // what the road throws up: from below, more behind the wheels; and long runs down the doors
       float side = 1.0 - wrUp, h = p.y + 0.34 * (wrBig.r - 0.5) + 0.10 * (wrFine.g - 0.5), plume = 0.0; if (wr_type.z > 0.1) { float a = p.z - wr_type.x - wr_type.z, b = p.z - wr_type.y - wr_type.z; plume = exp(-max(0.0, a) * 2.6) * step(0.0, a) + exp(-max(0.0, b) * 2.6) * step(0.0, b); }
       float mud = outer * side * dirt * clamp(1.10 * (1.0 - smoothstep(0.14, 0.42 + 0.34 * dirt, h)) + 0.50 * plume * (1.0 - smoothstep(0.35, 0.95, h)) + 0.03, 0.0, 1.0) * (0.70 + 0.55 * wrFine.g);
-      dAlbedo *= 1.0 - 0.30 * lkPaint * side * dirt * smoothstep(0.50, 0.85, wrBig.b) * smoothstep(0.42, 0.62, p.y);
+      { float run = texture2D(lk_grime, vec2((p.z + p.x) * 1.35 + vWear.w * 7.0, p.y * 0.30 + 0.2)).b; dAlbedo *= 1.0 - vec3(0.17, 0.20, 0.25) * lkPaint * side * dirt * smoothstep(0.45, 0.90, run) * (0.35 + 0.65 * (1.0 - smoothstep(0.35, 1.05, p.y))); } // fine brown-grey runs, more of them towards the sills
+      if (lkMatte > 0.5 && rr < 1.32) { vec3 az = normalize(vAlong.xyz), n = normalize(vNormalW); vec2 c = rf < rb ? wf : wb; float into = -(n.y * c.x + dot(n, az) * c.y) / max(length(c), 0.01); inner_ = smoothstep(0.15, 0.6, into) * step(wr_type.w - 0.12, abs(p.x)); } // the lining of the arches, which looks at the wheel: hardly any light gets there
       dAlbedo = mix(dAlbedo, vec3(0.092, 0.084, 0.073) * open, clamp(0.80 * mud, 0.0, 0.82) * mix(1.0, 0.50, lkMatte)); wrCoat *= 1.0 - 0.80 * clamp(mud * 1.1, 0.0, 1.0);
       // dust that settles, and what birds and trees let fall
       float film = outer * (1.0 - rim) * dust * (0.045 + 0.955 * wrUp) * (0.45 + 1.0 * wrBig.g * wrBig.g + 0.35 * wrFine.g); dAlbedo = mix(dAlbedo, vec3(0.235, 0.215, 0.185) * open, clamp(0.50 * film, 0.0, 0.60)); wrCoat *= 1.0 - clamp(0.60 * film, 0.0, 0.70); // under dust the lacquer still mirrors
       float drop = lkPaint * smoothstep(0.90, 0.98, wrUp) * step(wrDice(59.0), 0.12) * smoothstep(0.45, 0.80, wrFine.a) * smoothstep(0.70, 0.78, wrBig.r); dAlbedo = mix(dAlbedo, vec3(0.40, 0.40, 0.37) * (0.45 + 0.8 * wrFine.g), 0.75 * drop); wrCoat *= 1.0 - drop;
+      dAlbedo *= 1.0 - 0.80 * inner_ * (1.0 - rim);
       // wheels: brake dust on the metal, more in front; the road on the tyre
       if (rim > 0.5) { float bright = smoothstep(0.02, 0.10, lum), kind = mod(vWorn.w + 0.5, 8.0) - 0.5; dAlbedo *= mix(1.0, kind < 0.5 ? 1.0 : kind < 1.5 ? 0.62 : kind < 2.5 ? 0.80 : 0.45, bright * step(rr, 0.78));
         float brake = dirt * (rf < rb ? 1.0 : 0.6); dAlbedo = mix(dAlbedo, vec3(0.060, 0.047, 0.038), bright * step(rr, 0.78) * clamp(brake * (0.35 + 0.65 * wrFine.g + 0.25 * (1.0 - rr)), 0.0, 0.85)); if (lkMatte > 0.5 && rr > 0.60) wrTyre(rr, rf < rb ? wf : wb, dirt); wrCoat *= 1.0 - 0.8 * dirt; lkRim *= 1.0 - 0.75 * dirt; }
