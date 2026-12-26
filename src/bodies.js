@@ -46,6 +46,13 @@ const smithing = Dented => {
     return { kind: MATTE, vp: Float32Array.from(vp), vn: Float32Array.from(vn), vc: Uint8Array.from(vc), ix: Uint32Array.from(ix) };
   }
 
+  // the points as they lay on the graphics chip -> lists of numbers
+  function plain(g) {
+    if (!g.raw) return g; const T = { f: Float32Array, u1: Uint8Array, i1: Int8Array, i2: Int16Array, u2: Uint16Array }, FULL = { u1: 255, i1: 127, i2: 32767, u2: 65535 };
+    for (const { key, kind, at, step, many, norm } of g.lie) { const A = new T[kind](g.raw, at, floor((g.raw.byteLength - at) / T[kind].BYTES_PER_ELEMENT)), col = key === 'vc', w = col ? 4 : 3, o = g[key] = col ? new Uint8Array(g.n * 4) : new Float32Array(g.n * 3), k = col ? kind === 'f' ? 255 : 1 : norm ? 1 / FULL[kind] : 1; for (let i = 0; i < g.n; i++) for (let j = 0; j < w; j++) o[i * w + j] = j < many ? A[i * step + j] * k : 255; }
+    delete g.raw; return g;
+  }
+
   // the unhurt body of a type, made once and then copied
   function template(K, parts) {
     const { S } = K, part = parter(K, parts), skin = [new Float32Array(10).fill(9), new Float32Array(10).fill(-9)], roofs = [], owner = [], kinds = [], sources = [], lid = [9, 0], door = [9, 0], panes = new Map(), spot = (x, z) => round(x * 2e3) * 1e5 + round(z * 2e3);
@@ -80,7 +87,7 @@ const smithing = Dented => {
     for (let i = 0; i < B.n; i++) { if (K.steel) B.hurt[i * 4 + 3] = 0; /* older bumpers are steel */ if (B.of[i] === P.plateF || B.of[i] === P.plateR) B.tint[i * 4 + 3] = 255; /* the letters are only on the plate itself (wear.js) */ } return B;
   }
   const EACH = { p: 3, q: 3, m: 3, c: 4, hurt: 4, way: 4, tint: 4, of: 1, hem: 1, squeeze: 1, twin: 1 };
-  function copy(B) { const C = Object.assign(new Dented.Body(B.plan), B); for (const k of [...Object.keys(EACH), 'i', 'kind', 'part', 'rim']) { const n = EACH[k] ? B.n * EACH[k] : k === 'i' ? B.t * 3 : B.t, a = new B[k].constructor(Math.ceil(n * 1.35)); a.set(B[k].subarray(0, n)); C[k] = a; } C.gone = B.gone.slice(); return C; }
+  function copy(B) { const C = Object.assign(new Dented.Body(B.plan), B); for (const k of [...Object.keys(EACH), 'i', 'kind', 'part', 'rim']) { const [n, w] = EACH[k] ? [B.n, EACH[k]] : [B.t, k === 'i' ? 3 : 1], a = new B[k].constructor(Math.ceil(n * 1.35) * w); /* all lists of points as long as each other */ a.set(B[k].subarray(0, n * w)); C[k] = a; } C.gone = B.gone.slice(); return C; }
 
   // a part that hangs is laid into the same draw: turned about what still holds it as far as it goes
   function hang(q, S, state, points, count, index) {
@@ -94,7 +101,7 @@ const smithing = Dented => {
   return say => {
     const types = new Map(), bodies = new Map();
     return d => {
-      if (d.parts) { const B = template(d.K, d.parts); types.set(d.type, { B, K: d.K }); say({ type: d.type }); return; } if (d.forget) { types.delete(d.forget); return; }
+      if (d.parts) { const B = template(d.K, d.parts.map(plain)); types.set(d.type, { B, K: d.K }); say({ type: d.type }); return; } if (d.forget) { types.delete(d.forget); return; }
       const T = types.get(d.type), t0 = Date.now(); let B = d.fresh ? null : bodies.get(d.slot); if (!B) bodies.set(d.slot, B = copy(T.B)); const G = B.gone; G[WHEEL] = G[ON_ROAD] = 1;
       for (const j of d.jobs) if (j.dent) now(Dented.dent(B, j.dent, 42000)); else now(Dented.scrape(B, j.scrape, j.tint, j.stick, 42000)); G[WHEEL] = G[ON_ROAD] = 0; for (let k = P.lampFL; k <= P.lampRR; k++) if (d.state.part[k] === 3 || d.state.part[k] === 2 && d.state.open[k] > .48) G[k] = 1; // a lamp that is broken out leaves a hole
       const r = Dented.pack(B, d.state), hung = r.pieces.filter(q => q.state !== 3), loose = r.pieces.filter(q => q.state === 3); for (const q of loose) G[q.part] = 1;
@@ -116,12 +123,8 @@ const Bodies = (() => {
     if (mesh.vp) return { vp: mesh.vp, vn: mesh.vn, vc: mesh.vc.slice(), ix: mesh.ix }; // tests/broken.js
     const gl = dev.gl, vb = mesh.vertexBuffer, ib = mesh.indexBuffer[0], raw = new ArrayBuffer(vb.numBytes), idx = ib.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(ib.numIndices) : ib.format === pc.INDEXFORMAT_UINT16 ? new Uint16Array(ib.numIndices) : new Uint8Array(ib.numIndices);
     for (const [b, a] of [[vb, new Uint8Array(raw)], [ib, idx]]) if (b.storage && b.storage.byteLength) a.set(new a.constructor(b.storage.buffer || b.storage, 0, a.length)); else { if (!b.impl.initialized) b.unlock(); gl.bindBuffer(gl.COPY_READ_BUFFER, b.impl.bufferId); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, a); gl.bindBuffer(gl.COPY_READ_BUFFER, null); }
-    const n = vb.numVertices, out = { ix: idx }, T = { [pc.TYPE_FLOAT32]: Float32Array, [pc.TYPE_UINT8]: Uint8Array, [pc.TYPE_INT8]: Int8Array, [pc.TYPE_INT16]: Int16Array, [pc.TYPE_UINT16]: Uint16Array };
-    for (const [key, name, w] of [['vp', pc.SEMANTIC_POSITION, 3], ['vn', pc.SEMANTIC_NORMAL, 3], ['vc', pc.SEMANTIC_COLOR, 4]]) {
-      const e = vb.format.elements.find(e => e.name === name), A = new T[e.dataType](raw, e.offset, ((raw.byteLength - e.offset) / T[e.dataType].BYTES_PER_ELEMENT) | 0), st = (e.stride || vb.format.size) / T[e.dataType].BYTES_PER_ELEMENT, o = key === 'vc' ? new Uint8Array(n * 4) : new Float32Array(n * 3), k = key === 'vc' ? e.dataType === pc.TYPE_FLOAT32 ? 255 : 1 : e.normalize ? 1 / (e.dataType === pc.TYPE_INT8 ? 127 : 32767) : 1;
-      for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) o[i * w + j] = j < e.numComponents ? A[i * st + j] * k : 255; out[key] = o;
-    }
-    return out;
+    const size = { [pc.TYPE_FLOAT32]: ['f', 4], [pc.TYPE_UINT8]: ['u1', 1], [pc.TYPE_INT8]: ['i1', 1], [pc.TYPE_INT16]: ['i2', 2], [pc.TYPE_UINT16]: ['u2', 2] };
+    return { raw, ix: idx, n: vb.numVertices, lie: [['vp', pc.SEMANTIC_POSITION], ['vn', pc.SEMANTIC_NORMAL], ['vc', pc.SEMANTIC_COLOR]].map(([key, name]) => { const e = vb.format.elements.find(e => e.name === name), [kind, w] = size[e.dataType]; return { key, kind, at: e.offset, step: (e.stride || vb.format.size) / w, many: e.numComponents, norm: !!e.normalize }; }) }; // the bench takes it apart
   }
 
   function hire() {
@@ -134,7 +137,7 @@ const Bodies = (() => {
   }
   function teach(type) { // the bench gets to know a type
     const src = SRC[type], parts = src.parts.map(({ mesh, name }) => ({ name, ...fetch(mesh) })), S = Damage.shape(type); known.set(type, 1); if (known.size > KEEP) { const old = known.keys().next().value; known.delete(old); bench({ forget: old }); }
-    bench({ type, parts, K: { S: { ...S, at: null }, wheel: src.wheel, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => src.keep ? [] : [p.vp.buffer, p.vn.buffer, p.vc.buffer, p.ix.buffer]));
+    bench({ type, parts, K: { S: { ...S, at: null }, wheel: src.wheel, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
   }
 
   const colour = (L, k) => { const r = [L[k * 3], L[k * 3 + 1], L[k * 3 + 2]]; return r[0] + r[1] + r[2] > 0 ? r.map(v => Math.round(sqrt(min(1, v)) * 255)) : null; }; // the shader squares it again

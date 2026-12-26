@@ -24,7 +24,7 @@ const Broken = (() => {
   // Older trouble: a car that hit something long ago and was left here (wear.js). The same laws; what ran out has dried
   function past(s) {
     if (s.dmg) return watch(s); if (!can(s)) return; const D = Damage.of(s), S = Damage.shape(s.type), a = -Math.sin(s.yaw), b = -Math.cos(s.yaw), x = s.x + a * S.l + b * S.w * .45, z = s.z + b * S.l - a * S.w * .45, was = Damage.on, had = Damage.loose.map(o => o.on ? o.id : -1); Damage.on = null;
-    clash(s, { type: 'sedan', x: x + a * 2.35, z: z + b * 2.35, yaw: s.yaw + Math.PI, y: s.y || 0 }, 14.5, a, b, x, z); for (const o of Damage.loose) if (o.on && o.of === D && !had.includes(o.id)) o.on = false; Damage.on = was; D.engine.water = D.leak.water = D.leak.oil = D.engine.steam = D.engine.smoke = D.engine.heat = 0; return D;
+    const other = { type: 'sedan', x: x + a * 2.35, z: z + b * 2.35, yaw: s.yaw + Math.PI, y: s.y || 0 }; clash(s, other, 14.5, a, b, x, z); if (other.dmg) forget(other.dmg); for (const o of Damage.loose) if (o.on && !had.includes(o.id)) o.on = false; Damage.on = was; D.engine.water = D.leak.water = D.leak.oil = D.engine.steam = D.engine.smoke = D.engine.heat = 0; return D;
   }
   // How it still drives. A flat tyre rolls on its rim at a walk; a wheel that stands askew, a nose pushed into the wheels, an engine without oil: it stays
   function top(D) {
