@@ -154,7 +154,7 @@ const Bodies = (() => {
   }
   class Slot {
     constructor(g, i) { this.g = g; this.i = i; this.D = null; this.ready = this.busy = false; this.wheel = new Float32Array(16); this.dents = new Float32Array(32); this.ends = new Float32Array(256); this.part = new Uint8Array(20); this.open = new Float32Array(20); this.glass = new Float32Array(4); }
-    take(D) { this.D = D; this.turn = ++turn; this.ready = this.busy = false; this.n = -1; this.fresh = true; for (const a of [this.dents, this.ends, this.part, this.open, this.glass]) a.fill(0); this.g.e.plan = SRC[D.type].plan; if (!known.has(D.type)) teach(D.type); }
+    take(D) { this.D = D; this.age = 0; this.turn = ++turn; this.ready = this.busy = false; this.n = -1; this.fresh = true; for (const a of [this.dents, this.ends, this.part, this.open, this.glass]) a.fill(0); this.g.e.plan = SRC[D.type].plan; if (!known.has(D.type)) teach(D.type); }
     drop() { this.D = null; this.ready = this.busy = false; this.turn = 0; }
     news() { // what has changed since the last time
       const D = this.D, jobs = [], E = D.dents, S = D.scrapes; let other = false;
@@ -197,6 +197,7 @@ const Bodies = (() => {
     },
     type(t, parts, lamps, wheel, plan, keep) { SRC[t] = { parts, lamps, wheel, plan, keep }; },
     of(s) { if (!s.dmg) return null; for (const q of slots) if (q.D === s.dmg) return q.ready ? q : null; return null; },
+    soon(s) { for (const q of slots) if (q.D && q.D === s.dmg && !q.ready) return true; return false; }, // its body is being bent at this moment: until then it looks as it did
     near(x, z) {
       const L = Broken.list; if (!L.length) { for (const q of slots) if (q.D) q.drop(); return; } hire(); if (typeof Look !== 'undefined' && Look.hurtTile) Look.hurtTile(true);
       const far = D => hypot(D.car.x - x, D.car.z - z), want = L.filter(D => !D.lost && SRC[D.type] && D.car && far(D) < REACH).sort((a, b) => far(a) - far(b)).slice(0, N);
