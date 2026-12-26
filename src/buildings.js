@@ -154,7 +154,11 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     put(u, y, o) { return [this.x + this.tx * u + this.nx * o, y, this.z + this.tz * u + this.nz * o]; }
     ground(u, o = .6) { return City.h(this.x + this.tx * u + this.nx * o, this.z + this.tz * u + this.nz * o) + .15; }
     b(mat) { return buf(mat, this.mx, this.mz); }
-    rect(mat, u0, u1, y0, y1, o, c, uv, c2) { if (u1 - u0 < .004 || y1 - y0 < .004) return; if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) { c = [c[0], c[1], c[2], 120]; c2 = [c2[0], c2[1], c2[2], 120]; } /* dark below, sky-coloured above: how the hand-made buildings paint a pane. light.js makes a real one of it */ if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
+    rect(mat, u0, u1, y0, y1, o, c, uv, c2) {
+      if (u1 - u0 < .004 || y1 - y0 < .004) return;
+      // a plain piece as large as a wall is a wall: plaster, with all that belongs to it
+      if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 5) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
+      if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) { c = [c[0], c[1], c[2], 120]; c2 = [c2[0], c2[1], c2[2], 120]; } /* dark below, sky-coloured above: how the hand-made buildings paint a pane. light.js makes a real one of it */ if (TOP < 1e8 && (mat[0] === 'f' && mat[1] === '_' || mat === 'ground' || mat === 'groundb')) { const t = Buildings.sill && Math.abs(Buildings.sill - y1) < .02 ? y1 : Math.max(TOP, y1); if (t - y1 < 25.4) { c2 = damp(c2 || c, y1, t); c = damp(c, y0, t); } } o = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1); this.b(mat).quad(this.put(u0, y0, o), this.put(u1, y0, o), this.put(u1, y1, o), this.put(u0, y1, o), c, uv, c2 || c, [this.nx, 0, this.nz]); }
     // The dark in a joint: where one surface meets another, less of the sky gets in. The baked light knows nothing finer than 2 m, so the corner that lies deeper gets it here, in the colour
     // of its two points: k0 at the wall, nothing k1 metres out. Not on what shines by itself (rooms behind shop glass) and not on glass
     joint(mat, k, inner, d) { if (/^text/.test(mat) || mat === 'shop' || d < .015) return; const B = this.b(mat), a = B.c.a, n = B.p.length / 3 - 4; for (const i of inner) for (let q = (n + i) * 4, e = q + 3; q < e; q++) a[q] *= k; }
@@ -204,6 +208,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
         if (!j || (j === 1 && j < R && y0 < g0y + 1)) F.up(mat, g[0], g[1], hi, base - D, so, shade(span, 1.04), uv(g[0], g[1], hi - .1, hi)); // sills above eye level are never seen if (j && !arc) F.down(mat, g[0], g[1], lo, base - D, so, shade(span, .55), uv(g[0], g[1], lo, lo + .1));
       }
     }
+    F.down(mat, u0, u1, YR, base - D, base, shade(front, .6), uv(u0, u1, YR - .1, YR)); // what stands above is flush with the piers: without this the sky shows through over the bands
     // brick arches: the wall between the curve and the spring line
     if (arc) { const B = F.b(mat); for (let j = 0; j < R; j++) for (let i = 0; i < n; i++) { const [a, b, , t] = op(i), Y = y0 + j * fh + t, N = 6, cv = q => { const x = q / N * 2 - 1; return Y + arc * (1 - x * x); }; for (let q = 0; q < N; q++) { const p = a + (b - a) * q / N, r = a + (b - a) * (q + 1) / N, A = [p, cv(q)], E = [r, cv(q + 1)], T = Y + arc, k = B.p.length / 3; for (const [u, y] of [A, E, [r, T], [p, T]]) B.v(...F.at(u, y, so), F.nx, 0, F.nz, U(u), V(y), span); B.i.push(k, k + 1, k + 2, k, k + 2, k + 3); B.quad(F.at(...A, base - D), F.at(...E, base - D), F.at(...E, so), F.at(...A, so), shade(span, .5), uv(p, r, Y, Y + .1)); } } }
     return lay;
@@ -211,6 +216,17 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   // plain wall with the blank picture at a constant scale, so brick courses stay the right size
   const BLANK = { brick: 'brick_blank', pbrick: 'flat_blank', conc: 'conc_blank', flat: 'flat_blank', panel: 'flat_blank', siding: 'flat_blank', corr: 'corr_blank', glass: 'flat_blank' };
   function plainWall(F, pat, u0, u1, y0, y1, o, wall, dirt = 1, sh = 0) { const key = BLANK[pat] || 'flat_blank', p = key.split('_')[0], c = tint(p, wall); F.rect('f_' + key, u0, u1, y0, y1, o, dirt === 1 ? c : shade(c, dirt), [(u0 + sh) / 20, y0 / 14.4, (u1 + sh) / 20, y1 / 14.4], c);  fixtures(F, u0, u1, y0, y1, o, wall); }
+  // a piece of wall and nothing else, in the material it is made of: for the houses made by hand. Slips and strips stay plain
+  Buildings.coat = (F, pat, u0, u1, y0, y1, o, wall) => {
+    if (u1 - u0 < .01 || y1 - y0 < .01) return;
+    if (pat === 'flat' && (u1 - u0 < .3 || y1 - y0 < .3)) { F.rect('plain', u0, u1, y0, y1, o, wall); return; }
+    const c = tint(pat, wall); F.rect('f_' + pat + '_blank', u0, u1, y0, y1, o, c, [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4], c);
+  };
+  // a rolling shutter: slats of 7.5 cm, eight to a strip of the picture; the last strip is cut, not squeezed
+  Buildings.shutter = (F, a, b, y0, y1, o, c) => {
+    const [u0, v0, u1, v1] = rowUv('slat', 0, b - a);
+    for (let y = y1; y > y0 + .01; y -= .6) { const low = Math.max(y0, y - .6); F.rect('iron', a, b, low, y, o, c, [u0, v1 - (v1 - v0) * (y - low) / .6, u1, v1]); }
+  };
   // what hangs on a big bare wall: a downpipe, a meter box with its conduit, a lamp, a camera, a louvre. Kept to the ends and off the shopfronts. GUESS, all of it
   function fixtures(F, u0, u1, y0, y1, o, wall, force) {
     const w = u1 - u0; if (!force && (w < 5 || o > .1 || !prime(F))) return; const m = (u0 + u1) / 2, g = F.ground(m); if (y0 > g + .6 || y1 - g < 4.6) return; const r = stream(F.mx * 3.1 + F.mz * 7.7 + u0 * 11), B = F.b('plain'), s = force || r() < .5 ? 1 : -1, end = s > 0 ? u0 : u1, U = d => end + s * d, top = Math.min(y1 - .15, g + 14), pc = r() < .6 ? shade(wall, .86) : [128, 130, 130], line = (a, b, rr, c, n = 5) => K.cyl(B, F.at(a[0], a[1], o + a[2]), F.at(b[0], b[1], o + b[2]), rr, rr, n, c, false);
