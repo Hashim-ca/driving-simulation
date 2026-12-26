@@ -4,6 +4,7 @@
 //
 //   City.stands              what stands where, written with City.stand (city.js)
 //   Detail.start(root)       page side, once: models, material, pictures
+//   Detail.early()           generator, any time before: works out the shapes of all kinds, one a step
 //   Detail.update(x, z, dx, dz)   every frame: fills the lists of what is near, only when the eye has moved or turned
 //   Detail.models            kind -> function(M) that builds it; M is a Maker, see below. a runs to the right, u up, o out of the face
 //
@@ -414,14 +415,17 @@ const Detail = {}; window.Detail = Detail;
   // ---------- which of them are drawn
   // Loading does not wait for the models: they are made behind the start screen, a few milliseconds' worth a picture, those in sight first, so none is left to make on the road
   let groups = null, grid = null, eye = null, home = null, asked = [], rest = []; const cellOf = (x, z) => floor(x / CELL) * 4096 + floor(z / CELL);
+  const ready = new Map(), shape = k => { const M = new Maker(); models[k](M); return M; };
+  // Their shapes, worked out while the page waits for the city: half a second of work here that used to fall into the first seconds of the drive, up to forty milliseconds in one picture
+  Detail.early = function* () { for (const k of Object.keys(models)) { if (groups ? groups[k] && !groups[k].mi && !ready.has(k) : !ready.has(k)) ready.set(k, shape(k)); yield; } };
   const make = k => {
-    const g = groups[k], M = new Maker(), dev = City.app.graphicsDevice; models[k](M); g.cap = min(g.many, 128); g.data = new Float32Array(g.cap * 16); g.vb = new pc.VertexBuffer(dev, pc.VertexFormat.getDefaultInstancingFormat(dev), g.cap, { usage: pc.BUFFER_DYNAMIC, data: g.data }); g.tris = M.i.length / 3;
+    const g = groups[k], M = ready.get(k) || shape(k), dev = City.app.graphicsDevice; ready.delete(k); g.cap = min(g.many, 128); g.data = new Float32Array(g.cap * 16); g.vb = new pc.VertexBuffer(dev, pc.VertexFormat.getDefaultInstancingFormat(dev), g.cap, { usage: pc.BUFFER_DYNAMIC, data: g.data }); g.tris = M.i.length / 3;
     const mi = g.mi = new pc.MeshInstance(M.mesh(dev), City.mats.detail), e = new pc.Entity('detail ' + k); mi.setInstancing(g.vb); mi.instancingCount = 0; mi.cull = false; e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: true }); home.addChild(e);
   };
   Detail.start = function* (root) {
     const S = City.stands || []; City.stands = null; Shade.stands = S; grid = new Map(); groups = {}; asked = []; eye = null; home = new pc.Entity('detail'); root.addChild(home);
     for (const s of S) { if (!models[s[0]]) continue; (groups[s[0]] || (groups[s[0]] = { many: 0, n: 0, mi: null, tris: 0 })).many++; const k = cellOf(s[1], s[3]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
-    rest = Object.keys(groups); yield; if (rest.length) make(rest.shift()); // one, so that the program for all of them is made while loading
+    for (const k of ready.keys()) if (!groups[k]) ready.delete(k); rest = Object.keys(groups); yield; if (rest.length) make(rest.shift()); // one, so that the program for all of them is made while loading
   };
   Detail.update = (x, z, dx, dz) => {
     if (!groups) return; if (asked.length || rest.length) { const t = performance.now(); do { const k = asked.shift() || rest.shift(); if (!groups[k].mi) make(k); } while (asked.length + rest.length && performance.now() - t < 3); eye = null; }
