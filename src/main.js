@@ -45,7 +45,7 @@
     robotaxi: ['#fbfcfc'], robovan: ['#b4c8ee'], shuttle: ['#1b1c1e'], bus: ['#ffffff'], scooter: SHARE, ebike: ['#ffffff'],
     stepvan: ['#e9e7df', '#56707a', '#44506a', '#6d7a5c'], boxtruck: ['#2f6d8c', '#b5532f', '#3f7a52'], garbage: ['#3d6f78', '#66704a'], coach: ['#f1f1ee', '#33383e', '#7d8a92', '#5a2630'], foodtruck: ['#2f7f86', '#d9a13a', '#a83a32'], cart: ['#ffffff'], moped: SHARE, moped_r: SHARE,
     cyclist: ['#2b6f8f', '#1f2124', '#c9cdd0', '#a33a2a'], ebike_r: ['#e9ebec', '#1d1f22', '#7b2f2a'], scooter_r: SHARE, scooter_h: SHARE, cargobike: ['#2f3a45', '#7a5a2a'], dock: ['#ffffff'], kiosk: ['#ffffff'] };
-  const WHEEL = { oldsedan: [-1.385, 1.285, .314, .655], oldhatch: [-1.235, 1.30, .303, .64], oldsuv: [-1.29, 1.33, .342, .655], oldpickup: [-1.59, 1.30, .335, .63], oldvan: [-1.83, 1.64, .362, .74], oldestate: [-1.42, 1.35, .312, .63], sedan: [-1.545, 1.42, .345, .69], suv: [-1.5, 1.4, .378, .70], hatch: [-1.39, 1.3, .35, .675], cross: [-1.545, 1.425, .375, .705], boxy: [-1.45, 1.42, .408, .72], pickup: [-1.9, 1.76, .42, .725], van: [-2.04, 1.7, .36, .75], robotaxi: [-1.5, 1.47, .372, .70], robovan: [-1.5, 1.5, .362, .72], shuttle: [-1.345, 1.345, .368, .685], bus: [-3.55, 2.95, .48, .605], stepvan: [-2.62, 2.12, .385, .505], boxtruck: [-3.02, 2.05, .40, .47], coach: [-4.05, 2.75, .5, .58] }; // front and rear axle, tyre radius, inner face
+  const WHEEL = { oldsedan: [-1.385, 1.285, .314, .637], oldhatch: [-1.235, 1.30, .303, .622], oldsuv: [-1.29, 1.33, .342, .637], oldpickup: [-1.59, 1.30, .335, .612], oldvan: [-1.83, 1.64, .362, .722], oldestate: [-1.42, 1.35, .312, .612], sedan: [-1.545, 1.42, .345, .678], suv: [-1.5, 1.4, .378, .678], hatch: [-1.39, 1.3, .35, .655], cross: [-1.545, 1.425, .375, .685], boxy: [-1.45, 1.42, .408, .686], pickup: [-1.9, 1.76, .42, .705], van: [-2.04, 1.7, .36, .731], robotaxi: [-1.5, 1.47, .372, .70], robovan: [-1.5, 1.5, .362, .72], shuttle: [-1.345, 1.345, .368, .685], bus: [-3.55, 2.95, .48, .605], stepvan: [-2.62, 2.12, .385, .505], boxtruck: [-3.02, 2.05, .40, .47], coach: [-4.05, 2.75, .5, .58] }; // front and rear axle, tyre radius, inner face
   Wear.axles = WHEEL; const SEAT = { oldsedan: [-.36, .44, -.02], oldhatch: [-.35, .50, -.02], oldsuv: [-.37, .64, -.02], oldpickup: [-.36, .66, -.10], oldvan: [-.44, .80, -.92], oldestate: [-.35, .46, -.04], sedan: [-.37, .43, -.02], suv: [-.39, .62, .02], hatch: [-.36, .55, 0], cross: [-.39, .58, 0], boxy: [-.42, .74, .06], pickup: [-.42, .80, -.22], van: [-.42, .92, -1.02] }, COAT = ['#23303f', '#5a5d60', '#7a2f2a']; // where the driver's hips are
   const lin = h => { const c = City.hex(h).map(v => v / 255); return new pc.Color(c[0], c[1], c[2]); };
   function flatten(res) { // glb -> list of {mesh, gloss} with node transforms applied
@@ -228,7 +228,7 @@
   const DYE = `
   float dye = vVertexColor.a;
   if (dye < 0.83) {
-    dAlbedo *= dye > 0.5 ? ppl_a : ppl_b;
+    dAlbedo *= dye > 0.5 ? ppl_a : dye > 0.25 ? ppl_b : ppl_c;
     vec2 w = vUv0 * vec2(3072.0, 2688.0), e = fwidth(w);
     dAlbedo *= 1.0 + 0.12 * (1.0 - smoothstep(0.7, 2.0, max(e.x, e.y))) * sin(w.x) * sin(w.y); // a weave that fades out before it could shimmer
   } else if (dye < 0.94) ppSkin = 1.0; else if (dye < 0.98) ppEye = 1.0;
@@ -270,7 +270,7 @@
     LOCKS = `{ vec3 n = litArgs_worldNormal, T = vec3(0.0, 1.0, 0.0) - n * n.y; float side = length(T); T = side > 0.02 ? T / side : dViewDirW; side = smoothstep(0.15, 0.6, side);
       float g = ppGrey - 0.42; vec3 h = normalize(sky_L + dViewDirW), u = normalize(vec3(0.0, 1.0, 0.0) + dViewDirW); float p = dot(normalize(T + n * (0.10 + 0.70 * g)), h), q = dot(normalize(T + n * (0.70 * g - 0.12)), h), r = dot(normalize(T + n * (0.05 + 0.60 * g)), u), k = max(dot(n, h), 0.0); p = max(0.0, 1.0 - p * p); q = max(0.0, 1.0 - q * q); r = max(0.0, 1.0 - r * r);
       p = mix(pow(k, 24.0) * 0.6, pow(p, 60.0), side); q = mix(pow(k, 6.0) * 0.6, pow(q, 10.0), side); r = pow(r, 14.0) * side; float shine = 0.15 + 2.0 * ppGrey * ppGrey * 2.4;
-      float nl = max(dot(n, sky_L), 0.0), sun = nl > 0.0 ? dAtten / (nl + 0.08) * smoothstep(-0.1, 0.4, nl) : 0.0; litArgs_emission += lt_sun * sun * (0.016 * p * shine + 0.15 * litArgs_albedo * q) + lt_sky * ltOpen * r * (0.010 + 0.20 * litArgs_albedo) * shine * smoothstep(-0.3, 0.5, n.y); }\n`,
+      float nl = max(dot(n, sky_L), 0.0), sun = nl > 0.0 ? dAtten / (nl + 0.08) * smoothstep(-0.1, 0.4, nl) : 0.0; litArgs_emission += lt_sun * sun * (0.016 * p * shine + 0.11 * litArgs_albedo * q) + lt_sky * ltOpen * r * (0.010 + 0.20 * litArgs_albedo) * shine * smoothstep(-0.3, 0.5, n.y); }\n`,
     // each strand has a light back and lies in the shade of the one over it: the picture's grey, drawn apart, and its slope
     STRANDS = `
 #ifdef STD_DIFFUSE_TEXTURE
@@ -282,14 +282,16 @@
   }
 #endif
 `;
+  // what light shoes are multiplied by: worn white, black, brown, blue grey, sand, dark grey
+  const SHOES = [[.92, .90, .86], [.16, .16, .17], [.46, .36, .27], [.36, .41, .47], [.66, .60, .50], [.28, .27, .26]];
   function dress(r) {
     const looks = [[[1, 1, 1], [1, 1, 1]]]; let pram = false, src = pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL); const end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + s.slice(k); };
     for (const a of r.materials) { const m = a.resource, c = m.shaderChunks.glsl;
       if (/^hair/.test(m.name)) { // the picture's alpha is made as steep as one pixel, so the edge of a lock is a line and no pattern of dots
         c.set('litUserDeclarationPS', 'float ppGrey = 0.42; vec2 ppSlope = vec2(0.0);\n'); c.set('opacityPS', end(src.get('opacityPS'), ' dAlpha = clamp((dAlpha - 0.45) / max(fwidth(dAlpha), 0.05) + 0.5, 0.0, 1.0);\n')); c.set('diffusePS', end(c.get('diffusePS') || src.get('diffusePS'), STRANDS)); c.set('normalMapPS', RELIEF); c.set('endPS', LOCKS + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.alphaToCoverage = true; m.alphaTest = .3; m.update(); continue; }
       if (!/^person/.test(m.name)) continue; pram = /#pram/.test(m.name); for (const l of m.name.split('|').slice(1)) looks.push(l.split(';').map(c => c.split(',').map(Number)));
-      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.update(); }
-    return { looks, pram };
+      const s = c.get('diffusePS') || src.get('diffusePS'); c.set('litUserDeclarationPS', 'float ppSkin = 0.0, ppEye = 0.0; vec2 ppSlope = vec2(0.0);\n'); c.set('diffusePS', 'uniform vec3 ppl_a;\nuniform vec3 ppl_b;\nuniform vec3 ppl_c;\n' + s.slice(0, s.lastIndexOf('}')) + DYE + s.slice(s.lastIndexOf('}') + 1)); c.set('normalMapPS', RELIEF); c.set('glossPS', SHINE); c.set('specularityFactorPS', WET); c.set('endPS', FLESH + src.get('endPS')); m.shaderChunksVersion = '2.24'; m.useMetalnessSpecularColor = true; m.specularityFactor = .5; m.setParameter('ppl_a', [1, 1, 1]); m.setParameter('ppl_b', [1, 1, 1]); m.setParameter('ppl_c', [1, 1, 1]); m.update(); }
+    r.looks = looks; return { looks, pram }; // trains.js dresses the people at the stops
   }
   // needs only the models and how many people there are, so it may run long before Sim knows them. Who pushes a pram is told to Sim afterwards: prams()
   const FOLK = small ? 26 : 40, prams = () => crowd.forEach((o, i) => { Sim.peds[i].pram = o.pram; });
@@ -299,7 +301,7 @@
     for (let i = 0; i < n; i++) {
       yield; const r = res[i % PEOPLE], e = r.instantiateRenderEntity({ castShadows: true }); Swag.hang(e, i % PEOPLE, app.graphicsDevice);
       const o = { e, hi: [], lo: [], mh: [], ml: [], clip: '', lh: undefined, ll: undefined, kh: 0, kl: 0, a: 1, x: 0.1, z: 0.1, i, cs: undefined, names: r.animations.map(a => a.resource.name || a.name), rig: Folk.rig(e), spin: .01, yaw: .01, amp: 1, round: false };
-      for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); } }
+      for (const c of e.findComponents('render')) { const lo = /^lod/.test(c.entity.name); (lo ? o.lo : o.hi).push(c); (lo ? o.ml : o.mh).push(...c.meshInstances); const { looks, pram } = dressed[i % PEOPLE], l = looks[(Math.floor(i / PEOPLE) + (i % PEOPLE === 13 ? 2 : 0)) % looks.length]; /* the courier who is met most wears blue, not yellow */ o.pram = pram; c.customAabb = BOX; if (lo) for (const m of c.meshInstances) m.isVisibleFunc = v => o.show || v !== cam.camera.camera && v.projection === pc.PROJECTION_ORTHOGRAPHIC; /* a simple figure throws the shadow of the fine one too, unseen itself; one box for all saves working it out from the bones */ else c.castShadows = false; for (const m of c.meshInstances) { m.setParameter('ppl_a', l[0]); m.setParameter('ppl_b', l[1]); m.setParameter('ppl_c', SHOES[(i * 5 + Math.floor(i / PEOPLE)) % 6]); } }
       e.addComponent('anim', { activate: true, speed: 1 }); o.anims = {}; r.animations.forEach(a => { const t = a.resource; o.anims[(t.name || a.name).split('.')[0]] = t; }); app.root.addChild(e); crowd.push(o); e.enabled = false;
     }
   }

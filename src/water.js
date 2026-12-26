@@ -58,12 +58,12 @@ void main() {
   // where the wind touches the water and where it does not: broad patches, and lanes drawn out along the tide, which runs past the piers (z). Smooth lanes show the pale low sky, ruffled ones darken
   float patchy = texture2D(uWave, p * .00173 + vec2(uT * .0011, -uT * .0007)).a + texture2D(uWave, p.yx * .00061 + uT * .0004).a - 1.0;
   float lane = texture2D(uWave, vec2(p.x * .0062 + p.y * .0009, p.y * .0006) + uT * vec2(.0009, .0005)).a - .5;
-  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .12, 1.6);
+  float amp = uChop * mix(.42, 1.0, sh.b) * mix(.6, 1.0, sh.r) * clamp(1.0 + patchy * 3.0 + lane * 6.5, .20, 1.6);
   // wavelets of a short stretch of water under a light wind: some 3 m from crest to crest and a hand high, most of the slope in ripples under a metre. Three sheets that turn against each other
   vec2 s = vec2(0.0); float v = 0.0;
   layer(rot(p, vec2(1.0, 0.0)) / 31.0 + uT * vec2(.056, .052), vec2(1.0, 0.0), .30, s, v);
   layer(rot(p, vec2(.857, .515)) / 11.0 + uT * vec2(.117, .069), vec2(.857, .515), .66, s, v);
-  layer(rot(p, vec2(.788, -.616)) / 3.7 + uT * vec2(.176, .235), vec2(.788, -.616), .88, s, v);
+  layer(rot(p, vec2(.788, -.616)) / 2.9 + uT * vec2(.225, .300), vec2(.788, -.616), .95, s, v);
   s *= amp; v = v * amp * amp * .5 + .0018;                                  // per-axis slope variance not resolved by the normal
   // far away the eye meets the wave faces that lean toward it
   float graze = sqrt(v) * .8; vec3 N = normalize(vec3(-s.x, 1.0, -s.y) + vec3(V.x, 0.0, V.z) * graze * (1.0 - V.y));
@@ -81,7 +81,7 @@ void main() {
     float fine = clamp(log2(dist * .09), 0.0, 8.0), lap = (1.0 - smoothstep(.0, .085, sh.r + .05 * patchy)) * smoothstep(.56, .74, texture2DLod(uWave, p * .31 + uT * vec2(.03, -.02), fine).a * .6 + texture2DLod(uWave, p.yx * .083 - uT * .012, max(0.0, fine - 1.9)).a * .5);
     col = mix(col, (sky_sunRGB * sky_sun.y + sky_amb) * .30, lap * .45);
   }
-  col *= mix(1.0, .22, sh.g);
+  col = mix(col, vec3(.016, .021, .018) + col * .03, sh.g); // under a deck it is dark, and what little is mirrored there is the deck
   gl_FragColor = vec4(finish(col, d, dist, .5), 1.0);
 }`;
 
@@ -180,7 +180,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const seg = [[0, 55.8, W2, 139.6], [W2, 139.6, W3, 153], [W3, 153, W4 - 14, 87], [W4 + 14, 87, W5, 153], [W5, 153, W6, 139.6], [W6, 139.6, END, 62]].find(g => s <= g[2]) || [W6, 139.6, END, 62], t = clamp((s - seg[0]) / (seg[2] - seg[0]), 0, 1), L = seg[2] - seg[0]; return lerp(seg[1], seg[3], t) - 4 * SAG * (L / MAIN) ** 2 * t * (1 - t);
   };
   function bridge() {
-    const S = newBuf(), L = newBuf(), steel = [98, 106, 113], truss = [80, 88, 95], dark = [68, 75, 81], deck = [104, 106, 106], conc = [127, 127, 123], under = [58, 62, 65], HW = 10.05, DEP = 10.7, PAN = 9.2;
+    const S = newBuf(), L = newBuf(), steel = [94, 104, 104], truss = [76, 86, 87], dark = [64, 73, 75], deck = [104, 106, 106], conc = [116, 117, 111], under = [58, 62, 65], HW = 10.05, DEP = 10.7, PAN = 9.2;
     const sect = (s0, s1, u0, u1, a, b, col, bot = col) => { // slab from s0 to s1 between two offsets below the roadway
       const y0 = road(s0), y1 = road(s1), P = (s, y, u, v) => at(s, u, y + v); Q(S, P(s0, y0, u1, b), P(s1, y1, u1, b), P(s1, y1, u0, b), P(s0, y0, u0, b), col); Q(S, P(s0, y0, u0, a), P(s1, y1, u0, a), P(s1, y1, u1, a), P(s0, y0, u1, a), bot);
       Q(S, P(s0, y0, u1, a), P(s1, y1, u1, a), P(s1, y1, u1, b), P(s0, y0, u1, b), col); Q(S, P(s1, y1, u0, a), P(s0, y0, u0, a), P(s0, y0, u0, b), P(s1, y1, u0, b), col);
@@ -252,13 +252,38 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
   // ---------- far shore: everything at its real bearing and height. Shapes are approximate, coordinates and heights from general knowledge.
   function farShore() {
     const B = newBuf(), L = newBuf(), nz = (x, s) => Math.sin(x * 1.7 + s) * .5 + Math.sin(x * 3.9 + s * 2.3) * .28 + Math.sin(x * 9.1 + s * .7) * .16 + Math.sin(x * 21 + s) * .08;
-    // hills as three bands: built-up flats, slope, ridge. Points: [x, z, height], ordered north to south, seen from the west
-    const range = (R, foot, cols, rough, hz = 255, sub = 5) => { const P = []; for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < sub; k++) { const t = k / sub, a = R[i], b = R[i + 1], u = i + t; P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], (1 - Math.cos(t * Math.PI)) / 2) * (1 + rough * nz(u * 1.3, R.length))]); } P.push(R[R.length - 1]);
-      const cx = 900, cz = 0, row = (p, q, h) => [lerp(cx, p[0], q), LV + h, lerp(cz, p[1], q)]; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], m = v => v * (.42 + .16 * nz(i * .8, 3)); const rows = [[p => row(p, foot, 0), cols[0]], [p => row(p, foot, 14), cols[0]], [p => row(p, lerp(foot, 1, .55), m(p[2])), cols[1]], [p => row(p, 1, p[2]), cols[2]]]; for (let r = 0; r < 3; r++) { const s = .92 + .12 * nz(i * 2.1 + r, 7), c = rows[r + 1][1].map(v => clamp(v * s, 0, 255)); Q(B, rows[r][0](a), rows[r][0](b), rows[r + 1][0](b), rows[r + 1][0](a), c, hz); } } };
-    const flats = [116, 114, 106], slope = [72, 80, 58], ridge = [84, 92, 62]; // roofs, woods in the folds, grass that the first rain has made green
-    range([[11500, -16500, 0], [13000, -13500, 60], [16500, -10500, 170], [20900, -4326, 310], [19600, -900, 390], [18940, 2570, 581], [18310, 3500, 537], [18200, 5200, 440], [18080, 6960, 537], [17000, 9000, 430], [16110, 10780, 493], [15300, 14000, 400], [14900, 18000, 340], [14450, 22130, 330], [15500, 27000, 300], [16500, 34000, 420], [11140, 52850, 600], [6000, 58000, 0]], .60, [flats, slope, ridge], .13, 62);
-    range([[-2600, -25500, 0], [-800, -24500, 330], [-1405, -23892, 784], [600, -21500, 420], [2500, -15000, 260], [4337, -11383, 150], [6500, -12500, 90], [9000, -13000, 60], [10400, -14500, 0]], .9, [slope, slope, ridge], .12, 62);     // Marin
-    range([[3300, -9300, 40], [4100, -8646, 240], [4927, -7981, 60]], .93, [slope, slope, ridge], .1);                                                                                         // Angel Island
+    // Hills: one smooth body from the foot to the crest, with spurs and gullies that the sun picks out. Points of the crest: [x, z, height], ordered north to south, seen from the west;
+    // foot: share of the way from here to the crest at which the hill begins; cols: houses on the flats, woods in the gullies, grass on the spurs
+    const range = (R, foot, cols, rough, hz = 255, sub = 5) => {
+      const P = [];
+      for (let i = 0; i + 1 < R.length; i++) {
+        const [a, b] = [R[i], R[i + 1]];
+        for (let k = 0; k < sub; k++) {
+          const t = k / sub;
+          P.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], (1 - Math.cos(t * Math.PI)) / 2) * (1 + rough * nz((i + t) * 1.3, R.length))]);
+        }
+      }
+      P.push(R[R.length - 1]);
+      const rows = 9, n = P.length, at = [], first = B.p.length / 3;
+      const spur = (i, v) => nz(i * .55 + v * .9, 3) * .7 + nz(i * 1.7 - v * 1.3, 11) * .45; // -1 gully, 1 spur
+      for (let i = 0; i < n; i++) for (let r = 0; r <= rows; r++) {
+        const v = r / rows, q = lerp(foot, 1, v), top = P[i][2], body = v * v * (1.6 - .6 * v);
+        at.push([lerp(900, P[i][0], q), LV + (r ? 6 + (top - 6) * body * (1 + .55 * spur(i, v) * (1 - v)) : -1), lerp(0, P[i][1], q)]);
+      }
+      for (let i = 0; i < n; i++) for (let r = 0; r <= rows; r++) {
+        const p = (a, b) => at[clamp(a, 0, n - 1) * (rows + 1) + clamp(b, 0, rows)], [a, b, c, d] = [p(i - 1, r), p(i + 1, r), p(i, r - 1), p(i, r + 1)];
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], m = [u[2] * w[1] - u[1] * w[2], u[0] * w[2] - u[2] * w[0], u[1] * w[0] - u[0] * w[1]], l = Math.hypot(...m) * (m[1] < 0 ? -1 : 1) || 1;
+        const v = r / rows, s = clamp(.5 + spur(i, v) * .9, 0, 1), town = clamp((.42 - v) / .3, 0, 1) * (.7 + .3 * nz(i * 5.1 + r * 3.3, 2)), k = .9 + .2 * nz(i * 3.7 + r * 5.9, 5);
+        B.p.push(...p(i, r));
+        B.n.push(m[0] / l, m[1] / l * 1.6, m[2] / l); // a little flatter than it is: the eye reads slopes seen from far off that way
+        B.c.push(...[0, 1, 2].map(q => clamp(lerp(lerp(cols[1][q], cols[2][q], s), cols[0][q], town) * k, 0, 255)), hz);
+        if (i + 1 < n && r < rows) { const g = first + i * (rows + 1) + r, h = g + rows + 1; B.i.push(g, h, h + 1, g, h + 1, g + 1); }
+      }
+    };
+    const flats = [122, 119, 110], slope = [48, 58, 40], ridge = [98, 100, 70]; // roofs, woods in the gullies, grass that the first rain has made green
+    range([[11500, -16500, 0], [13000, -13500, 60], [16500, -10500, 170], [20900, -4326, 310], [19600, -900, 390], [18940, 2570, 581], [18310, 3500, 537], [18200, 5200, 440], [18080, 6960, 537], [17000, 9000, 430], [16110, 10780, 493], [15300, 14000, 400], [14900, 18000, 340], [14450, 22130, 330], [15500, 27000, 300], [16500, 34000, 420], [11140, 52850, 600], [6000, 58000, 0]], .60, [flats, slope, ridge], .13, 50, 6);
+    range([[-2600, -25500, 0], [-800, -24500, 330], [-1405, -23892, 784], [600, -21500, 420], [2500, -15000, 260], [4337, -11383, 150], [6500, -12500, 90], [9000, -13000, 60], [10400, -14500, 0]], .9, [slope, slope, ridge], .12, 50, 5);     // Marin
+    range([[2500, -9900, 0], [3300, -9300, 60], [4100, -8646, 240], [4927, -7981, 80], [5600, -7400, 0]], .93, [slope, slope, ridge], .1);                                                                                         // Angel Island
     range([[-1500, 7700, 0], [-1900, 6900, 12], [-2300, 6200, 45], [-2979, 5000, 88], [-2600, 4700, 60], [-1500, 3900, 22], [-1700, 2600, 25], [-1983, 1347, 95], [-2750, 1500, 50], [-3300, 700, 0]], .93, [[132, 131, 126], [140, 139, 133], [128, 130, 118]], .1); // Potrero, Hunters Point
     // low shoreline: buildings and trees as a ragged strip
     const strip = (x0, z0, x1, z1, lo, hi, n, col, seed) => { for (let i = 0; i < n; i++) { const t = i / n, u = (i + .55 + .4 * nz(i * 1.9, seed)) / n, h = lo + (hi - lo) * Math.pow(Math.abs(nz(i * 2.7, seed * 1.3)), 1.4), a = [lerp(x0, x1, t), lerp(z0, z1, t)], b = [lerp(x0, x1, Math.max(u, t + .4 / n)), lerp(z0, z1, Math.max(u, t + .4 / n))], c = col.map(v => v * (.88 + .22 * nz(i, seed))); Q(B, [a[0], LV, a[1]], [b[0], LV, b[1]], [b[0], LV + h, b[1]], [a[0], LV + h, a[1]], c); } Q(B, [x0, LV, z0], [x1, LV, z1], [x1, LV + lo, z1], [x0, LV + lo, z0], col); };
@@ -273,7 +298,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     { const w = [226, 229, 230], x = 4910, z = -536; beam(B, [x, LV, z], [x, LV + 160, z], 11, 11, w, 7, 7); for (const e of [-1, 1]) line(L, [x, LV + 158, z], [x + (e > 0 ? 330 : -160), LV + 55, z + (e > 0 ? 190 : -60)], .8, w); let p = [5240, LV + 52, -346]; line(L, [4440, LV + 56, -590], [4910, LV + 55, -536], 2.6, w); line(L, [4910, LV + 55, -536], p, 2.6, w); for (let i = 1; i <= 8; i++) { const t = i / 8, q = [lerp(5240, 7420, t), LV + lerp(50, 7, t * t), lerp(-346, 1240, t)]; line(L, p, q, 2.6, w); line(L, [q[0], LV, q[2]], q, 2.2, w); p = q; } } // east span: tower and skyway behind the island
     // Yerba Buena Island: a wooded dome about 1 km by 0.8 km, 103 m high, a road cut at the bridge's end
     const cx = 4110, cz = -640, hgt = (x, z) => { const g = (a, b, h, r, q) => h * Math.exp(-(((x - a) / r) ** 2 + ((z - b) / q) ** 2)); return Math.max(g(4083, -653, 97, 250, 235), g(3890, -800, 58, 150, 150), g(4330, -520, 62, 190, 160), g(4180, -860, 60, 190, 140)) + 6 * nz(x * .012, z * .01) + 4 * nz(z * .021, x * .017); }, U = 40, V = 9, id = [];
-    const base = B.p.length / 3; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const a = i / U * 6.2832, r = Math.pow(j / V, .8), rx = (470 + 45 * nz(a * 1.3, 2)) * r, rz = (390 + 40 * nz(a * 1.7, 5)) * r, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz, y = j === V ? -1 : Math.max(4, hgt(x, z) * Math.min(1, (1 - r) * 4 + .15)), e = 8, nx = (hgt(x - e, z) - hgt(x + e, z)) / (2 * e), nq = (hgt(x, z - e) - hgt(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nq), g = .5 + .5 * nz(x * .03, z * .023), t = j >= V - 1 ? .8 : g > .74 ? .6 : 0, c = [lerp(54 + 16 * g, 112, t), lerp(66 + 16 * g, 108, t), lerp(48 + 9 * g, 90, t)]; B.p.push(x, LV + y, z); B.n.push(nx / l, 1 / l, nq / l); B.c.push(...c, 255); }
+    const base = B.p.length / 3; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const a = i / U * 6.2832, r = Math.pow(j / V, .8), rx = (470 + 45 * nz(a * 1.3, 2)) * r, rz = (390 + 40 * nz(a * 1.7, 5)) * r, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz, y = j === V ? -1 : Math.max(4, hgt(x, z) * Math.min(1, (1 - r) * 4 + .15)), e = 8, nx = (hgt(x - e, z) - hgt(x + e, z)) / (2 * e), nq = (hgt(x, z - e) - hgt(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nq), g = .5 + .5 * nz(x * .03, z * .023), t = j >= V - 1 ? .8 : g > .82 ? .35 : 0, c = [lerp(54 + 16 * g, 112, t), lerp(66 + 16 * g, 108, t), lerp(48 + 9 * g, 90, t)]; B.p.push(x, LV + y, z); B.n.push(nx / l, 1 / l, nq / l); B.c.push(...c, 150); }
     for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const k = base + j * (U + 1) + i; B.i.push(k, k + 1, k + U + 2, k, k + U + 2, k + U + 1); }
     return [B, L];
   }
@@ -306,7 +331,7 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     const mat = (name, vs, fs, attributes) => { const m = new pc.ShaderMaterial({ uniqueName: 'bay-' + name, vertexGLSL: vs, fragmentGLSL: fs, attributes }); m.setParameter('uSky', st); m.cull = pc.CULLFACE_NONE; m.update(); return m; };
     const A = { vertex_position: pc.SEMANTIC_POSITION, vertex_normal: pc.SEMANTIC_NORMAL, vertex_color: pc.SEMANTIC_COLOR };
     const wm = mat('water', WATER_VS, WATER_FS, { vertex_position: pc.SEMANTIC_POSITION }), solid = mat('solid', SOLID_VS, SOLID_FS, A), wire = mat('line', LINE_VS, LINE_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 });
-    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.080, .120, .102]); /* silt: grey-green */ wm.setParameter('uChop', .27); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
+    wm.setParameter('uWave', wt); wm.setParameter('uShore', sh); wm.setParameter('uBox', [BOX[0], BOX[1], 1 / BOX[2], 1 / BOX[3]]); wm.setParameter('uBody', [.070, .106, .090]); /* silt: grey-green */ wm.setParameter('uChop', .27); /* a light wind, 3 to 4 m/s (Cox and Munk 1954) */ wire.blendType = pc.BLEND_NORMAL; wire.depthWrite = false; wire.update();
     const mesh = (B, m, name, bucket) => { const g = new pc.Mesh(dev), n = B.p.length / 3; g.setPositions(B.p.view); if (B.n.length) g.setNormals(B.n.view); if (B.t.length) g.setUvs(0, B.t.view); if (B.c.length) g.setColors32(B.c.view); g.setIndices(n > 65535 ? new Uint32Array(B.i) : new Uint16Array(B.i)); g.update(pc.PRIMITIVE_TRIANGLES); const mi = new pc.MeshInstance(g, m); if (bucket !== undefined) mi.drawBucket = bucket; const e = new pc.Entity(name); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); root.addChild(e); stats.tris += B.i.length / 3; stats.draws++; stats[name] = B.i.length / 3; return mi; };
     // beyond the far plane the engine would cull these, so test only the direction
     const f0 = new pc.Vec3(), facing = (cx, cz, r) => camera => { const n = camera._node || camera.node; if (!n) return true; const p = n.getPosition(), f = n.forward, dx = cx - p.x, dz = cz - p.z; return dx * f.x + dz * f.z > -r; };
@@ -316,9 +341,9 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     // water sheet: rows across the shoreline, columns stepping out from just inland of the seawall. City ground hides its inner edge.
     { const zs = [-13000, -9000, -6000, -4000, -2700, -2000, -1500, -1238, -1080, -952, -820, -700, -600]; for (let z = -520; z <= 720; z += 62) zs.push(z); zs.push(820, 940, 1080, 1250, 1450, 1800, 2314, 3000, 3786, 5153, 6747, 9000, 14000, 26000); const xs = [0, 60, 125, 195, 270, 350, 440, 540, 650, 780, 930, 1100, 1350, 1700, 2300, 3400, 6000, 14000], B = newBuf(), n = xs.length;
       zs.forEach((z, j) => xs.forEach((x, i) => { B.p.push(coast(z) + x, LV, z); if (j && i) { const k = j * n + i; B.i.push(k - n - 1, k - 1, k, k - n - 1, k, k - n); } })); const mi = mesh(B, wm, 'water', 20); mi.cull = false; }
-    yield; const [S, L] = bridge(); yield; const [F, FL] = farShore(); yield; mesh(S, solid, 'bridge', 30).isVisibleFunc = facing(2400, -465, 300); mesh(L, wire, 'cables').isVisibleFunc = facing(2400, -465, 300);
+    yield; const [S, L] = bridge(); yield; const [F, FL] = farShore(); yield; const span = mesh(S, solid, 'bridge', 30); span.isVisibleFunc = facing(2400, -465, 300); mesh(L, wire, 'cables').isVisibleFunc = facing(2400, -465, 300);
     const run = mat('run', RUN_VS, SOLID_FS, { ...A, vertex_texCoord0: pc.SEMANTIC_TEXCOORD0 }); run.setParameter('uRoad[0]', Float32Array.from({ length: RUN.n }, (_, i) => LV + road(RUN.from + i * RUN.step)));
-    mesh(traffic(), run, 'bridge traffic', 30).isVisibleFunc = facing(2400, -465, 300); mesh(F, solid, 'shore', 30).cull = false; mesh(FL, wire, 'cranes').isVisibleFunc = facing(6500, 1800, 1500);
+    { const mi = mesh(traffic(), run, 'bridge traffic', 30); mi.isVisibleFunc = facing(2400, -465, 300); mi.setCustomAabb(span.aabb.clone()); } /* its corners are told round each vehicle's middle: main.js, which asks what is hidden, must hear where they are */ mesh(F, solid, 'shore', 30).cull = false; mesh(FL, wire, 'cranes').isVisibleFunc = facing(6500, 1800, 1500);
 
     // instanced boats and piles use the city's ordinary painted material, so they take the same sun, shadows and fog
     const fmt = pc.VertexFormat.getDefaultInstancingFormat(dev), M = new pc.Mat4(), R = new pc.Quat(), P3 = new pc.Vec3(), S3 = new pc.Vec3(), base = (g, metal) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = metal; m.gloss = g; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.update(); return m; };
