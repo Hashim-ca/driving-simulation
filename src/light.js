@@ -197,7 +197,7 @@ const Light = {}; window.Light = Light;
         }`,
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
-          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3)));
+          float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.12, 0.60, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.36 * (1.0 - smoothstep(0.025, 0.045, dot(wall, vec3(0.33)))));
           vec2 tilt = (a.gb - 0.5) * vec2(0.10, 0.09);
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
@@ -235,7 +235,7 @@ const Light = {}; window.Light = Light;
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
   const LEAN = `
     #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 1.0 : 1.7) * (t.y + 0.35 * t.x), 0.6, 1.4); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
-    #define LT_FLAKE { float d = e.b * 0.62 + g.b * 0.38 + 0.10 * a.r - (0.98 - 0.26 * smoothstep(0.62, 1.0, old) - 0.16 * exp(-1.6 * max(h, 0.0)) * old), off = smoothstep(0.0, 0.012 + px, d) * side; wall = mix(wall, LT_UNDER * (0.8 + 0.4 * g.r), off * 0.85); m *= 1.0 - 0.25 * smoothstep(-0.02, 0.0, d) * (1.0 - smoothstep(0.0, 0.03, d)) * near; }`;
+    #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.9 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
   const WEATHER = (kind, glazed, pane, bay, blank, rough) => `${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them\n    uniform vec4 lt_O; // the window in it: left, foot, width, height\n    uniform vec4 lt_N; // lights across and up, use of the rooms, share that glass mirrors head-on' : ''}${rough === 'brick' ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
     #define LT_KIND ${kind}
@@ -266,13 +266,13 @@ const Light = {}; window.Light = Light;
       #else
         vec4 a = texture2D(gd_noise, q * vec2(0.037, 0.045) + n.xz * 0.37), s = texture2D(gd_noise, vec2(q.x * 0.29 + 0.11 * sin(q.x * 0.37 + n.x * 2.0) + 0.05 * sin(q.x * 0.83 + 1.7), q.y * 0.017 + 0.3)); vec3 wall = dAlbedo; // blotches of 20 cm to 7 m; runs of water, bent so that they never repeat
         float age = ltHash(vec2(floor(dot(p.xz, n.xz) * 0.2 + 0.0131) + 31.0, floor(n.z * 3.0 + 0.013) + 9.0)), lived = lvPlace(p.xz + n.xz * 2.0).r, old = LT_KIND == 1 || LT_KIND >= 4 ? 0.7 + 0.45 * lived : mix(0.25 + 0.75 * age * age, 1.0, 0.7 * lived * lived); // most painted fronts are kept clean, a few are not
-        float m = 1.0 + (a.r - 0.5) * (0.24 + 0.34 * old) + (a.b - 0.5) * 0.18 + (s.b - 0.5) * 0.09 * side + (s.r - 0.5) * 0.22 * side * old, south = dot(n.xz, vec2(-0.705, 0.709)), led = vVertexColor.a * 25.5; m *= 1.0 - 0.15 * side * (1.0 - smoothstep(0.08, 0.80, led)); // led: how far below the parapet or a sill (Face.rect in buildings.js)
-        { float l = dot(wall, vec3(0.30, 0.55, 0.15)); wall = mix(wall, vec3(l * 1.06 + 0.008), side * (0.05 + 0.16 * max(south, 0.0) * (0.6 + 0.8 * a.g) + 0.20 * smoothstep(0.45, 0.90, 1.0 - min(wall.r, min(wall.g, wall.b)) / max(0.01, max(wall.r, max(wall.g, wall.b)))))); } // forty years of sun take the colour out of paint and brick, most on the south side
+        float m = 1.0 + (a.r - 0.5) * (0.24 + 0.34 * old) + (a.b - 0.5) * 0.18 + (s.b - 0.5) * 0.09 * side + (s.r - 0.5) * 0.22 * side * old, south = dot(n.xz, vec2(-0.705, 0.709)), led = vVertexColor.a * 25.5, flaked = side * step(0.74, fract(age * 13.7)) * smoothstep(0.45, 0.75, lived); m *= 1.0 - 0.15 * side * (1.0 - smoothstep(0.08, 0.80, led)); // led: how far below the parapet or a sill (Face.rect in buildings.js)
+        wall = mix(wall, vec3(dot(wall, vec3(0.30, 0.55, 0.15))) * 1.06, side * 0.14 * max(south, 0.0) * (0.4 + 1.2 * a.g)); // forty years of sun take a little of the colour, in places, on the south side only
         float soot = side * old * (0.50 * (1.0 - smoothstep(0.0, 0.12 + 2.8 * s.b * s.b, led)) * smoothstep(0.36, 0.72, s.r) + 0.24 * smoothstep(0.52, 0.80, s.b) * smoothstep(0.35, 0.65, a.g));
         float dust = side * ((0.22 + 0.34 * lived) * (1.0 - smoothstep(0.0, 0.10 + 0.75 * a.g * a.g + 0.45 * s.b * s.b, h)) + 0.20 * (1.0 - smoothstep(0.0, 0.05 + 0.10 * a.b, h))); // what rain splashes up from the pavement
         ${rough === 'brick' ? 'bool own = lt_B.y < 100.0 && min(vVertexColor.r, min(vVertexColor.g, vVertexColor.b)) > 0.9; // the doors and shutters of the ground floor picture stand untinted behind the wall: they are not made of brick' : ''}
         #if LT_KIND == 1
-          if (!own) { wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.74); wall *= mix(vec3(1.10, 0.95, 0.88), vec3(0.90, 1.0, 1.06), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.10, 0.20 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); } // salts bloom white on old brick
+          if (!own) { wall = mix(vec3(dot(wall, vec3(0.30, 0.55, 0.15))), wall, 0.96); wall *= mix(vec3(1.06, 0.97, 0.93), vec3(0.96, 1.0, 1.02), smoothstep(0.3, 0.7, a.g)); wall = mix(wall, vec3(dot(wall, vec3(0.4))) + 0.08, 0.13 * smoothstep(0.66, 0.86, a.g) * smoothstep(0.40, 0.7, s.g)); } // salts bloom white on old brick
         #elif LT_KIND == 2
           float cid = ltHash(vec2(floor(u / 6.7), floor(p.y / 7.0) + 3.0)), cr = abs((fract(u / 6.7) - 0.3 - 0.4 * cid) * 6.7 + (a.g - 0.5) * 1.6 + (s.b - 0.5) * 0.10), cw = 0.004 + 0.8 * length(fwidth(q)); m *= 1.0 - 0.45 * (1.0 - smoothstep(cw * 0.6, cw * 1.4, cr)) * step(0.62, cid) * smoothstep(0.42, 0.5, a.r) * min(1.0, 0.009 / cw) * side; wall *= mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.03), a.r); // hair cracks
         #elif LT_KIND == 4
@@ -290,7 +290,9 @@ const Light = {}; window.Light = Light;
         }` : ''}
         // tags that the city painted over, never quite in the right colour
         if (h < 3.0 && side > 0.5) { float id = floor(u / 4.3), r = ltHash(vec2(id, floor(dot(p.xz, n.xz) * 0.25 + 0.0131) + 5.0)); if (r > 1.0 - 0.78 * smoothstep(0.12, 0.9, lived)) { r = 0.6 + 0.4 * fract(r * 13.7); float r2 = fract(r * 71.3), r3 = fract(r * 317.7); vec2 c = vec2((id + 0.3 + 0.4 * r2) * 4.3, 1.0 + 0.45 * r3), b = vec2(0.45 + 0.8 * r3, 0.28 + 0.40 * r2), o = abs(vec2(u, h) - c) - b + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05; float in_ = 1.0 - smoothstep(-0.02, 0.03, max(o.x, o.y)); vec3 coat = LT_KIND == 1 ? vec3(0.155, 0.085, 0.066) * (0.75 + 0.7 * r2) : wall * mix(vec3(0.74, 0.76, 0.80), vec3(1.16, 1.14, 1.08), r2); wall = mix(wall, coat, in_ * (LT_KIND == 1 ? 0.86 : 0.9)); m = mix(m, 1.0, in_ * 0.5); } }
-        wall *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, max(wall.r, max(wall.g, wall.b)))); { float l = dot(wall, vec3(0.33)); wall = mix(wall, l < 0.10 ? wall * 1.35 + 0.016 : south < 0.0 ? vec3(0.050, 0.052, 0.040) : vec3(0.062, 0.056, 0.048), soot * (1.0 - 0.8 * smoothstep(0.05, 0.10, l) * (1.0 - smoothstep(0.10, 0.17, l)))); } /* runs are dark on a light wall and pale on a dark one, chalk washed out of the paint */ wall = mix(wall, vec3(0.125, 0.115, 0.100) * (0.8 + 0.4 * s.b), dust * (LT_KIND == 1 ? 0.6 : 1.0)); // dirt has a colour of its own: it darkens a white wall and greys a dark one
+        wall *= m * (1.0 - 0.18 * smoothstep(0.55, 0.95, max(wall.r, max(wall.g, wall.b))));
+        { float l = dot(wall, vec3(0.33)), pale = 1.0 - smoothstep(0.04, 0.12, l); wall = mix(wall, wall * mix(0.34, 1.22, pale) + mix(0.010, 0.004, pale), soot * mix(1.0, 0.6, pale)); // runs: dark on a light wall, a shade paler on a dark one. The colour of the wall stays
+          vec3 dirt = mix(vec3(0.125, 0.115, 0.100), wall * 0.62 + 0.012, 0.45) * (0.8 + 0.4 * s.b); wall = mix(wall, dirt, dust * (LT_KIND == 1 ? 0.6 : 1.0) * (1.0 - 0.65 * pale)); }
         ${glazed ? `{ vec2 tx = vUv0 * vec2(textureSize(texture_diffuseMap, 0)); ltFar = smoothstep(0.30, 0.80, min(length(dFdx(tx)), length(dFdy(tx)))); } glass = mix(smoothstep(0.30, 0.55, ycMask), clamp(ycMask / 0.88, 0.0, 1.0), ltFar); // from where a dot of the picture is a pixel, bars pale into the pane instead of breaking up
         #if ${pane ? 1 : 0}
           // every window has its own story. The picture knows where the glass is and paints bars and some of the blinds; the rest is worked out
@@ -301,7 +303,7 @@ const Light = {}; window.Light = Light;
           ${kind === 6 ? 'glass *= step(0.596, vUv0.y);' : ''} float clear = mix(smoothstep(0.60, 0.80, ycMask), clamp((ycMask - 0.25) / 0.6, 0.0, 1.0), ltFar), px = max(length(dFdx(p)), length(dFdy(p))); if (glass > 0.01 && side > 0.5) { vec3 o = ltFree(p, n, dot(p.xz, vec2(n.z, -n.x)), h, 0.0, a, px); ltGlow *= glass * mix(0.6, 1.0, clear); ltPane = glass; dAlbedo = mix(dAlbedo, o, clear); }
           dAlbedo = mix(wall, dAlbedo, glass);
         #endif
-        ` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 1.5 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
+        ` : 'dAlbedo = wall;'} { float shine = LT_KIND == 2 || LT_KIND == 3 ? (1.0 - smoothstep(0.03, 0.16, dot(wall, vec3(0.33)))) * step(0.3, age) : 0.0; ltRough = mix((0.72 + 0.56 * a.b) * (1.0 + 1.2 * shine) * (1.0 - 0.7 * dust), 1.0, glass); } /* dark house paint is half glossy */${rough ? ' dNormalW = normalize(dNormalW + ltBump * (1.0 - glass));' : ''}
       #endif
     }`;
   // the windows in the pictures of textures.js: [left, from the top, width, height], [lights across, up, use (0 office, 2 home, 3 workshop), share mirrored head-on]
