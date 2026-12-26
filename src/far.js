@@ -2,7 +2,6 @@
 //
 //   Far.towers(app)      the mesh of the towers and hills, for the one material 'farTower'
 //   Far.VS, Far.FS       its shader; Far.fronts(app) makes the picture of the fronts it reads
-//   Far.owns(building)   true for a building of the city map that is drawn here and not by buildings.js
 //
 // A tower 300 m to 2 km away is 10 to 300 pixels high. What makes it real there is not more edges but: floors and bays of the right size, fading into their mean before they can shimmer
 // (a picture with mip levels), glass that shows the sky it faces and lower down the dark town, one side in the sun and the shade of its neighbours on it, plant and setbacks at the top,
@@ -175,9 +174,6 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
   };
   const LOW = ['pale', 'brick', 'grey', 'cream', 'stone', 'pale', 'grey', 'rose'];
   const TALL = ['clear', 'homes', 'steel', 'cream', 'clear', 'silver', 'stone', 'homes'];
-
-  // Parts of the city map that stand behind the last street and are 50 m high and more: seen from far below only, so they are drawn with the towers here
-  Far.owns = q => q.top - q.b[2] / 100 > 50 && (q.z0 + q.z1) / 2 < -370;
 
   // Shade that the towers throw on each other: how high the shadow reaches at a place. The sun does not move, so once is enough
   function shadows(blocks) {
@@ -413,13 +409,17 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
 
     // ---------- Rincon Hill, from the city map: two slender towers with bowed fronts, pale piers from top to bottom and a drum on the roof; one of glass; slabs with balconies
     for (const q of window.Buildings && Buildings.list || []) {
-      if (q.drop || !Far.owns(q)) continue;
-      const h = q.top;
+      if (q.drop || !Buildings.beyond(q)) continue;
+      const X = q.b[8].map(e => e[0] / 100);
+      const Z = q.b[8].map(e => e[1] / 100);
+      const x0 = Math.min(...X);
+      const z0 = Math.min(...Z);
+      const w = Math.max(...X) - x0;
+      const d = Math.max(...Z) - z0;
+      const x = x0 + w / 2;
+      const z = z0 + d / 2;
+      const h = q.b[3] / 100;
       const y0 = q.b[2] / 100 - 14;
-      const x = (q.x0 + q.x1) / 2;
-      const z = (q.z0 + q.z1) / 2;
-      const w = q.x1 - q.x0;
-      const d = q.z1 - q.z0;
       if (h > 170) {
         const R = oval(x, z, w * 1.06, d * 1.06, 2.9, 20);
         add(R, h, () => {
