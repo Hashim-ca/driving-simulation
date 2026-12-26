@@ -45,7 +45,7 @@ const Look = {}; window.Look = Look;
       #endif
       vec3 p = LKPAINT; lkMetal = lkPaint * LKMETAL;
       #ifdef LKWEAR
-        { float thin = 1.0 - clamp(0.0055 / (1.5 * max(length(fwidth(vObj)), 1e-5)), 0.0, 1.0); if (c.a > 0.9 && hi < 0.20) c.rgb = mix(c.rgb, vec3(0.80), thin); } // a joint between panels, half a centimetre of dark: where that is less than a pixel it gives way to the paint beside it, or it breaks up into dots that crawl
+        { float thin = 1.0 - clamp(0.0055 / (1.5 * max(length(fwidth(vObj)), 1e-5)), 0.0, 1.0); if (c.a > 0.9 && hi < 0.20) c.rgb = mix(c.rgb, vec3(mix(0.80, 0.25, smoothstep(0.10, 0.40, 1.5 - 1.5 * thin))), thin); } // a joint between panels, half a centimetre of dark: where that is less than a pixel it gives way to the paint beside it, hardly at four tenths of a pixel and nearly all of it at a tenth, or it breaks up into dots that crawl
         #if LK != 2
           wrLook();
         #endif
@@ -60,9 +60,9 @@ const Look = {}; window.Look = Look;
       dAlbedo = c.rgb * mix(vec3(1.0), p, lkPaint);
       #ifdef LKFLAKE
         { // road dust: a dulling a hand's breadth or two up from the sill, more behind the wheels, uneven. Nobody sees dirt, only that the lacquer is not wet there
-          vec3 q = vObj; float n = 0.5 + 0.25 * sin(q.z * 5.1 + 2.0 * sin(q.y * 9.0 + q.z * 2.3)) + 0.25 * sin(q.z * 13.7 + q.y * 21.0 + 1.7 * sin(q.z * 7.0));
+          vec3 q = vObj; if (q.y < 0.68) { float n = 0.5 + 0.25 * sin(q.z * 5.1 + 2.0 * sin(q.y * 9.0 + q.z * 2.3)) + 0.25 * sin(q.z * 13.7 + q.y * 21.0 + 1.7 * sin(q.z * 7.0));
           float arch = max(1.0 - smoothstep(0.0, 0.55, abs(q.z + 0.72)), 1.0 - smoothstep(0.0, 0.60, abs(q.z - 1.80)));
-          lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.26;
+          lkDust = lkPaint * (1.0 - smoothstep(0.16, 0.42 + 0.16 * arch + 0.10 * n, q.y)) * (0.55 + 0.45 * n) * (0.6 + 0.4 * arch) * 0.26; } // none comes higher than 0.42 + 0.16 + 0.10
         }
       #endif
       #ifdef LKOWN

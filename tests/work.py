@@ -20,12 +20,16 @@ FUNCTION = r'(?:float|vec[234]|void) %s\([^;{}]*\)\s*\{'
 MARKS = [
     dict(name='kept', at=r'(?=evaluateBackend\(\);)', needs=r'\bdiscard\b', cut=(r'evaluateBackend\(\);', '')),
     dict(name='not air', at=r'(?<=if \(dAlpha < 0\.125\) discard;)', body=True, first=True),
+    dict(name='not a number', at=r'(?=color = vec3\(0\.30\) / max\(getExposure\(\), 0\.1\);)', wrap=True, cut=(r'color = vec3\(0\.30\) / max\(getExposure\(\), 0\.1\);', ';')),
+    dict(name='road dust', at=r'if \(q\.y < 0\.68\) \{', body=True),
     dict(name='own shade', at=r'if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;', cut=(r'(if \((?:any\(lessThan\(at, os_r|max\(abs\(at\.x)[^;]*;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='cracks', at=r'if \(split\.x \+ split\.y > 0\.0\) \{', body=True),
+    dict(name='edge of a strip', at=r'if \(beside > 0\.0 && beside < 1\.0\) \{', body=True),
     dict(name='crack here', at=r'if \(split != vec2\(0\.0\)\) \{', body=True, inside='cracks'),
     dict(name='glint', at=r'if \(dAtten <= 0\.0\) return 0\.0;', cut=(r'(if \(dAtten <= 0\.0\) return 0\.0;)[^}]*\}', r'\1 return 0.5; }')),
     dict(name='shade 9', at=r'(?<=else )s = clamp\(\(m \* 49\.0', wrap=True, cut=(r'else s = clamp\(\(m \* 49\.0[^;]*;', 'else s = 0.3 * m;')),
     dict(name='shade 4', at=r'else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{', cut=(r'(else if \(bare && ltC\.r < vPositionW\.y - 3\.0\) \{)[^}]*\}', r'\1 s = 0.4 * m; }')),
+    dict(name='shade along', at=r'if \(dot\(lay\.xy, lay\.xy\) > 16\.0 \* px \* px\) \{', cut=(r'(if \(dot\(lay\.xy, lay\.xy\) > 16\.0 \* px \* px\) \{)[^}]*\}', r'\1 return 0.3; }')),
     dict(name='trunk light', at=r'(?<=ltBack = vec3\(0\.0\); \} else )a = cityLightAt\(vPositionW, worldNormal\)', wrap=True, cut=(r'(ltBack = vec3\(0\.0\); \} else )a = cityLightAt[^;]*;', r'\1a = vec3(plOpen);')),
     dict(name='bark', at=r'if \(plLeaf < 0\.5\) \{', body=True),
     dict(name='cracked glass', at=r'if \(hu_much > 0\.0 && side < 0\.5\) \{', body=True),
@@ -46,6 +50,7 @@ MARKS = [
     dict(name='patch of asphalt', at=r'if \(what < 4\.5\) \{(?=\s*vec2 a = hs)', body=True),
     dict(name='cut', at=r'if \(cut\) \{(?=\s*vec2 qg)', body=True),
     dict(name='broken', at=FUNCTION % 'broken', inside='cut'),
+    dict(name='cloud by the sun', at=r'if \(C > 0\.80\) \{', body=True),
     dict(name='sun', at=r'if \(C > 0\.70\) \{', body=True),
     dict(name='horizon', at=r'if \(d\.y < 0\.03\) \{', body=True),
     dict(name='car on the road', at=r'if \(d < 0\.80\) \{', body=True),
@@ -53,6 +58,7 @@ MARKS = [
     dict(name='pane', at=FUNCTION % 'ltWindow'),
     dict(name='room', at=FUNCTION % 'ltRoom', inside='pane'),
     dict(name='mirror', at=FUNCTION % 'ltMirror', inside='pane'),
+    dict(name='house in the glass', at=r'(?<=if \(over > 0\.999\) return sky;)', cut=(r'(if \(over > 0\.999\) return sky;)[\s\S]*?\n {0,4}\}', r'\1 return sky * 0.5;\n    }'), inside='mirror'),
     dict(name='car paint', at=FUNCTION % 'wrAge'),
     dict(name='car pane', at=r'(?<=belt - 0\.10\) return;)', body=True),
     dict(name='car hurt', at=FUNCTION % 'huPaint'),
@@ -70,7 +76,7 @@ def weigh(text, kind):
     kept = f'{STORE}/{mark}.json'
     if os.path.exists(kept):
         return json.load(open(kept))
-    base = f'{STORE}/{mark}'
+    base = f'{STORE}/{mark}.{os.getpid()}'  # two of these may run at once
     open(f'{base}.{kind}', 'w').write(text.replace('#version 300 es', '#version 310 es', 1))
     r = subprocess.run(f'glslangValidator -G --aml --amb -o {base}.a {base}.{kind} && spirv-opt -O --loop-unroll --ccp --cfg-cleanup -O {base}.a -o {base}.b && spirv-dis {base}.b', shell=True, capture_output=True, text=True)
     if r.returncode:
@@ -109,7 +115,10 @@ def weigh(text, kind):
         elif re.match(r'Op(F(Add|Sub|Mul|Div|Mod|Negate|Ord|Unord)|VectorTimes|MatrixTimesS|I(Add|Sub|Mul|Equal|Not)|S(Div|Less|Greater|Rem|Mod|Neg)|U(Div|Mod|Less|Greater)|Bit|Shift|Select|Convert|DPd|Fwidth|Logical)', op):
             ops += n
     out = [ops, reads, loops]
-    json.dump(out, open(kept, 'w'))
+    json.dump(out, open(base, 'w'))
+    os.replace(base, kept)
+    for x in (kind, 'a', 'b'):
+        os.remove(f'{base}.{x}')
     return out
 
 
