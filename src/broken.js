@@ -19,7 +19,7 @@ const Broken = (() => {
   const C = { a: null, b: null, A: {}, B: {}, x: 0, z: 0, nx: 0, nz: 1, v: 0, energy: 0, sx: 0, sz: 0, what: '', lo: -9, hi: 9 };
   function clash(c, q, v, hx, hz, x, z, what = 'wall') {
     if (!can(c) || !(v > .3)) return; const M = Damage.shape(c.type).m, m = q && can(q) ? Damage.shape(q.type).m : 0; C.a = Damage.of(c); C.b = m ? Damage.of(q) : null; body(c, C.A); if (m) body(q, C.B); if (q && !m) return;
-    C.x = x; C.z = z; C.nx = -hx; C.nz = -hz; C.v = v; C.energy = .5 * (m ? m * M / (m + M) : M) * v * v * .97; C.sx = C.sz = 0; C.what = what; C.lo = what === 'pole' ? -.12 : -9; C.hi = what === 'pole' ? .12 : 9; Damage.clash(C); watch(c); if (m) watch(q);
+    C.x = x; C.z = z; C.nx = -hx; C.nz = -hz; C.v = v; C.energy = .5 * (m ? m * M / (m + M) : M) * v * v * (1 - (.08 + .26 * Math.exp(-v / 3.5)) ** 2); C.sx = C.sz = 0; C.what = what; C.lo = what === 'pole' ? -.12 : -9; C.hi = what === 'pole' ? .12 : 9; Damage.clash(C); C.a.free = true; if (m) C.b.free = true; watch(c); if (m) watch(q);
   }
   // Older trouble: a car that hit something long ago and was left here (wear.js). The same laws; what ran out has dried
   function past(s) {
@@ -28,7 +28,7 @@ const Broken = (() => {
   }
   // How it still drives. A flat tyre rolls on its rim at a walk; a wheel that stands askew, a nose pushed into the wheels, an engine without oil: it stays
   function top(D) {
-    if (!D || D.whole) return Infinity; if (D.drives < .4) return 0; let v = Infinity;
+    if (!D || D.whole) return Infinity; if (D.drives < .4 || D.front > .35 || D.tail > .45) return 0; /* radiator in the fan, or the tail in its wheels: it is towed */ let v = Infinity;
     for (const w of D.wheel) { if (abs(w.camber) > .10 || abs(w.back) > .09 || abs(w.toe) > .09) return 0; if (w.air < .35) v = min(v, 4.2); else if (w.air < .8) v = min(v, 8); if (abs(w.toe) > .04 || w.rim > .6) v = min(v, 7); }
     if (D.engine.water < .15 || D.engine.heat > .8) v = min(v, 5); for (const i of [0, 1]) if (D.part[i] === 2) v = min(v, 6); /* a bumper that drags */ return v;
   }

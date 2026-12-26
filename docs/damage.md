@@ -35,7 +35,7 @@ Whoever wants to replace a K by a fact can start with these. They were found, no
 - **A pole** has the same energy on a narrow strip. The sheet beside it is dragged along in a V (its slope is J, set to about 1.6 to 2 times the depth of a wall).
 - **A shop window** takes about two thirds of the work itself (J).
 - Marks on both vehicles lie at the same height, where their bumpers overlap.
-- The stop takes as long as the folding: about 60 ms from 30 mph into a wall. What others touch is the crushed outline, so the nose ends up at the wall and a pole stands in its groove.
+- What others touch is the bent outline, so the nose ends up at the wall and a post stands in its groove.
 
 What comes out, in metres (`tests/damage.js` holds these within bands; the pictures are made from the same laws):
 
@@ -48,18 +48,29 @@ What comes out, in metres (`tests/damage.js` holds these within bands; the pictu
 
 A pole into the door at 20 mph: .59.
 
-In the game a hit is a little softer than the table, because a part of the speed comes back: 39 cm at 30 mph.
+## The blow
+Everything is settled at the first touch (`meetings` in `src/car.js`): the direction, the levers on both bodies, the change of speed and the time. It is then carried out as half a sine of force, in each step the same push on both, with friction along the surface. While it lasts nothing else counts between the two.
+
+- **Bounce** (K): e = .08 + .26 exp(-v / 3.5), v in m/s: about .3 at a walk, .1 at 20 mph, .08 above 35.
+- **Time**: 2.2 (deep + give) / (v (1 + e)), between .05 and .18 s. give is what folds on both sides, deep what springs back, 5 to 11 cm (J). A car stops in a wall in some 85 ms, at a post in 110 to 150.
+- **Weight** (K): both masses and both turning inertias count. Struck off its middle a car turns away and so weighs less.
+- **Friction** (J): .4 between cars that fold into each other, 1 in the groove of a post, .26 to .34 for paint on paint or plaster.
+- **A post** is left only the way the car came in. It never bends or breaks.
+- **Lorries**: under their side there is nothing up to 95 cm. The nose goes in below and the screen cracks. Buses have a side.
+- **The nose dives** by 1 degree at 5 mph, about 5 at 35 (J, on the low side: real ones lift the tail by 4 to 8).
+
+`node tests/blows.js` holds the change of speed of both bodies within 15 % of a table of 17 crashes. That table, too, is K: an examiner's figures from memory, no page was opened. What the test holds exactly: what one body loses the other gets, no energy comes from nothing, nobody ends up beyond a post or in a house.
 
 ## What gives way
 Every part looks at how deep the outline is pushed in where it is held. Strain .2 is loose, .6 hanging, 1 off. The thresholds are J, set to a judge's table of what 5, 15, 30 and 45 mph do.
 
 | Part | loose | hanging | off |
 |---|---|---|---|
-| Bumper cover | 3 cm | 18 cm | about half a metre, sooner if struck at one end |
+| Bumper cover | 3 cm, or a kerb at 10 mph | 18 cm, or a kerb at 15 | about half a metre, sooner if struck at one end |
 | Lamp | 4 cm | 13 cm | 21 cm |
 | Plate | 6 cm | 17 cm | 28 cm |
 | Lids, wings, doors | 9 to 17 cm | 27 to 50 cm | never |
-| Mirror | a touch | brushed at 17 mph | brushed at 25 mph |
+| Mirror | a touch | brushed at 15 mph | brushed at 25 mph |
 
 What hangs is shaken off while driving: a bumper after roughly half a minute at town speed (J).
 
@@ -73,14 +84,16 @@ What hangs is shaken off while driving: a bumper after roughly half a minute at 
 - **Bent** (K in kind): pushed back, a front wheel turns its front edge out. Struck at the side, the top leans in.
 - **Without air** (K in kind, J in size): the wheel stands 6 cm lower and holds about 40 % less, a rim on the road about 60 % less. It drags with a tenth of its load, more at speed. The rubber comes off within half a kilometre.
 - **Pull**: a flat front tyre or a bent wheel makes the car run to one side. The driver holds four fifths of it with the wheel askew, the rest is felt.
+- **A deep front** (J): from 32 cm the frame stands askew, the wheels point up to 3 degrees aside and the wings rub. From there our car does 25 mph at most, less the deeper it is. A car in traffic with more than 35 cm of nose or 45 of tail gone stays and is towed.
 - **It always limps on**: four bare rims, bent wheels and a dead engine still give about 20 mph.
 
 ## What lies on the road
-Boxes with the size and weight of the part, thrown off with the speed the car had. Friction .55 (K: about .5 to .7 for things that slide on asphalt). They come to rest after about 5 m from 15 mph and 14 m from 30. What is caught between car and wall falls back on this side. At most 24, asleep at rest, cleared away after a minute when the car is more than 90 m away.
+Boxes with the size and weight of the part, thrown off with the speed the car had. Friction .55 (K: about .5 to .7 for things that slide on asphalt). They come to rest after about 5 m from 15 mph and 14 m from 30. A part lets go when half the depth is folded, with the speed the car then has. What is caught between car and wall falls back on this side. At most 24, asleep at rest, cleared away after a minute when the car is more than 90 m away.
 
 ## What is left out
 - The dent has no height of its own: the outline is seen from above, and a dent carries one height.
-- A pole never bends or breaks.
+- A car that is pushed into the next one strikes it in one step, not over a tenth of a second.
+- No airbags.
 - The car cannot be crushed from above.
 - Traffic plans its way with the uncrushed length.
 - Heat from scraping is not reckoned in the energy sum.

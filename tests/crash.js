@@ -1,10 +1,10 @@
 // Standard crashes as numbers: node tests/crash.js [another car.js]     node tests/crash.js film NAME prints one of them step by step
 // A flat empty place with one obstacle each. A struck car is pushed as world.struck asks and brakes itself to a stop (.65 g), much as in the game.
-const film = process.argv[2] === 'film' ? process.argv[3] : null, Car = require(require('path').resolve(!film && process.argv[2] || __dirname + '/../src/car.js')), DT = 1 / 120, MPH = 2.237, D = 57.2958, { sin, cos, abs, max, min, hypot, PI } = Math;
+global.Damage = require('../src/damage.js'); const film = process.argv[2] === 'film' ? process.argv[3] : null, Car = require(require('path').resolve(!film && process.argv[2] || __dirname + '/../src/car.js')), DT = 1 / 120, MPH = 2.237, D = 57.2958, { sin, cos, abs, max, min, hypot, PI } = Math;
 const make = o => { // o: seg [[x1, z1, x2, z2, kind]], post [[x, z, r, kind]], cars [{ x, z, yaw, v, type }], kerb(x, z) height
   const h = o.kerb || (() => 0), W = { ground: h, surf: (x, z) => h(x, z) > .1 ? 1 : 0, near: (x, z, f) => (o.seg || []).forEach(s => f(s)), nearPosts: (x, z, f) => (o.post || []).forEach(s => f(s)), cars: (o.cars || []).map(c => ({ type: 'sedan', yaw: 0, v: 0, ...c, vx: -sin(c.yaw || 0) * (c.v || 0), vz: -cos(c.yaw || 0) * (c.v || 0), hitby: 0 })) };
   W.others = (x, z, f) => { for (const s of W.cars) { const lrv = s.type === 'lrv', w = lrv ? 1.3 : .94, l = (lrv ? 22.9 : 4.74) / 2 - w, n = lrv ? 10 : 3; for (let i = 0; i < n; i++) { const q = l * (i / (n - 1) * 2 - 1); f(s.x - sin(s.yaw) * q, s.z - cos(s.yaw) * q, w, s.vx, s.vz, s); } } };
-  W.struck = (s, dv, nx, nz) => { if (s.type === 'lrv') return; s.vx -= nx * dv; s.vz -= nz * dv; s.hitby += dv; };
+  W.struck = (s, dv, nx, nz, x, z, told) => { if (s.type === 'lrv') return; if (!told) { s.vx -= nx * dv; s.vz -= nz * dv; } s.hitby += dv; }; W.shoved = (s, a, b) => { s.vx += a; s.vz += b; };
   W.step = () => { for (const s of W.cars) { s.x += s.vx * DT; s.z += s.vz * DT; if (s.hitby) { const v = hypot(s.vx, s.vz), k = v > 0 ? max(0, v - 6.4 * DT) / v : 0; s.vx *= k; s.vz *= k; } } }; return W;
 };
 const WALL = [[-60, 0, 60, 0, 0]];
@@ -27,7 +27,7 @@ const T = { // name: obstacle, start [x, z, yaw], mph, what the driver does (t =
 };
 const swing = a => { const ext = [a[0]]; let up = 0; for (const v of a) { const e = ext[ext.length - 1]; if (!up) { if (abs(v - e) > .15) { up = Math.sign(v - e); ext.push(v); } } else if ((v - e) * up > 0) ext[ext.length - 1] = v; else if (abs(v - e) > .15) { ext.push(v); up = -up; } } return (ext.length - 1) / 2; }; // whole swings, counting halves larger than .15 degrees
 function run(name, out) {
-  const [ob, at, mph, drive] = T[name], W = make(ob), c = new Car(W), s = mph / MPH, still = { near() { }, nearPosts() { }, others() { } }; c.w = { ...W, ...still }; c.reset(...at); for (let i = 0; i < 90; i++) c.step({ brake: 1 }, DT); c.w = W; c.p[0] = at[0]; c.p[2] = at[1]; c.close = null; c.v = [-sin(at[2]) * s, 0, -cos(at[2]) * s]; for (const w of c.wheels) w.l = 0; c.br = c.th = 0;
+  const [ob, at, mph, drive] = T[name], W = make(ob), c = new Car(W), s = mph / MPH, still = { near() { }, nearPosts() { }, others() { } }; c.D = Damage.make('coupe'); Damage.clear(); c.w = { ...W, ...still }; c.reset(...at); for (let i = 0; i < 90; i++) c.step({ brake: 1 }, DT); c.w = W; c.close = null; c.p[0] = at[0]; c.p[2] = at[1]; c.close = null; c.v = [-sin(at[2]) * s, 0, -cos(at[2]) * s]; for (const w of c.wheels) w.l = 0; c.br = c.th = 0;
   let t0 = -1, was = c.v.slice(), y0 = 0, spd0 = 0; const K = c.knock || 0, R = { pk: 0, stop: 0, reb: 0, yawR: 0, yaw: 0, P: [], Q: [], after: 0 };
   for (let i = 0; i < 8 * 120; i++) {
     const t = t0 < 0 ? -1 : i * DT - t0; c.save(); c.step({ steer: 0, gas: 0, brake: 0, ...drive(t) }, DT); W.step(); const a = hypot(c.v[0] - was[0], c.v[2] - was[2]) / DT / 9.81;

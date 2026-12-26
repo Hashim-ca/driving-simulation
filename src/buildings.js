@@ -135,14 +135,14 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
 
   // ---------- one wall seen from outside: u runs left to right in metres, y is height, o is distance out from the wall line
   const lift = o => o > .001 && o < .3 ? .016 + o * .947 : o;
-  // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 6 mm away it goes 12 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
+  // no two surfaces of a house in one plane, or they flicker: where a new one covers part of an earlier one less than 13 mm away it goes 18 mm in front of it (or behind, if that is where it was). Remembers the last few houses only
   let flats = new Map(), many = 0;
   // the earliest surface of one plane that this one covers: r holds five numbers each, bins which of them lie in every two metres along the wall
-  const BIN = 2, clash = (r, i, d, a0, a1, y0, y1) => { const e = d - r[i]; return e < .006 && e > -.006 && (a1 < r[i + 2] ? a1 : r[i + 2]) - (a0 > r[i + 1] ? a0 : r[i + 1]) > .012 && (y1 < r[i + 4] ? y1 : r[i + 4]) - (y0 > r[i + 3] ? y0 : r[i + 3]) > .012; };
+  const BIN = 2, clash = (r, i, d, a0, a1, y0, y1) => { const e = d - r[i]; return e < .013 && e > -.013 && (a1 < r[i + 2] ? a1 : r[i + 2]) - (a0 > r[i + 1] ? a0 : r[i + 1]) > .012 && (y1 < r[i + 4] ? y1 : r[i + 4]) - (y0 > r[i + 3] ? y0 : r[i + 3]) > .012; };
   const under = ({ r, bins }, d, a0, a1, y0, y1) => { let best = -1; const b0 = Math.floor(a0 / BIN), b1 = Math.floor(a1 / BIN); if (b1 - b0 > 5) { for (let i = 0; i < r.length; i += 5) if (clash(r, i, d, a0, a1, y0, y1)) return i; return -1; } for (let b = b0; b <= b1; b++) { const l = bins.get(b); if (l) for (let k = 0; k < l.length; k++) { const i = l[k]; if (best >= 0 && i >= best) break; if (clash(r, i, d, a0, a1, y0, y1)) { best = i; break; } } } return best; };
   const settle = (o, nx, nz, base, a0, w, y0, y1) => {
     const g = Math.round((nz > 0 ? nx : 2.5 - nx) * 300), a1 = a0 + w; let d = base + o; if (many > 24000) { flats = new Map(); many = 0; }
-    for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .012 : -.012); hit = 1; break; } } if (!hit) break; }
+    for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .018 : -.018); hit = 1; break; } } if (!hit) break; }
     const k = Math.floor(d * 50) * 4096 + g; let L = flats.get(k); if (!L) flats.set(k, L = { r: [], bins: new Map() }); const at = L.r.length; L.r.push(d, a0, a1, y0, y1); for (let b = Math.floor(a0 / BIN), e = Math.floor(a1 / BIN); b <= e; b++) { const l = L.bins.get(b); l ? l.push(at) : L.bins.set(b, [at]); } many++; return d - base;
   };
   // dirt gathers under whatever sheds rain: the alpha of a wall's colour says how far down it is from the parapet, or from the window sill right above (255 = 25 m or more). light.js draws the runs
@@ -221,6 +221,25 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   Buildings.Face = Face;
   const between = (A, B) => new Face(B[0], B[2], A[0], A[2]); // the wall from A (left) to B (right)
+  // Two houses that stand wall to wall have a hand's breadth to a pace between them on the map, and the sky shines through from top to bottom. In truth a joint of sheet metal covers it, set back a little
+  function closeSlits() {
+    const ends = new Map(), key = (x, z) => Math.floor(x) * 4096 + Math.floor(z), DEEP = .12;
+    for (const q of Buildings.list) {
+      if (q.drop || q.gone || /^(tent|open|fuel|cal|park)$/.test(q.special || '')) continue;
+      for (const e of q.b[8]) {
+        const F = new Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (!e[4] || F.L < .4) continue;
+        for (const [x, z, s] of [[e[0] / 100, e[1] / 100, 1], [e[2] / 100, e[3] / 100, -1]]) { // s: the way out of the wall at this end, along it
+          const P = { q, x, z, F, s }, k = key(x, z); ends.has(k) ? ends.get(k).push(P) : ends.set(k, [P]);
+        }
+      }
+    }
+    for (const L of ends.values()) for (const A of L) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const B of ends.get(key(A.x + i, A.z + j)) || []) {
+      if (A.s < 0 || B.s > 0 || A.q === B.q || A.F.nx * B.F.nx + A.F.nz * B.F.nz < .8) continue; // each pair once: one wall ends here, the other begins
+      const dx = B.x - A.x, dz = B.z - A.z, off = Math.abs(dx * A.F.nx + dz * A.F.nz), out = dx * A.F.tx + dz * A.F.tz, back = dx * B.F.tx + dz * B.F.tz; if (out < .04 || back < .04 || off > .8 || out > 1) continue;
+      const nx = (A.F.nx + B.F.nx) * DEEP / 2, nz = (A.F.nz + B.F.nz) * DEEP / 2, G = new Face(B.x - nx, B.z - nz, A.x - nx, A.z - nz), g = City.h(A.x, A.z), top = Math.min(A.q.b[3], B.q.b[3]) / 100 - .1; if (G.nx * nx + G.nz * nz < 0 || top - g < 2) continue;
+      G.rect('two', -.06, G.L + .06, g - .4, top, 0, [104, 102, 97]);
+    }
+  }
 
   // ---------- a run of windows with real reveals. key = pattern_window; rows storeys of height fh from y0; returns the bay layout
   function relief(F, key, u0, u1, y0, rows, fh, wall, o = {}) {
@@ -916,6 +935,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     // Microcosmic, the kinetic sculpture on the 4th and Brannan platform: 40 ft pole, moving part about 14 x 17 ft. SOURCED size, simplified form
     { const x = -279, z = -99, y = h(x, z) + .86, B = buf('plain', x, z), s = H('#c4c9cc'); cyl(B, [x, y, z], [x, y + 11.2, z], .16, .08, 8, s, false); for (let i = 0; i < 9; i++) { const a = i * .7, r = 1.2 + (i % 3) * .5, yy = y + 10.4 + Math.sin(i * 1.9) * 1.6; cyl(B, [x, y + 11, z], [x + Math.cos(a) * r, yy, z + Math.sin(a) * r], .03, .03, 4, s, false); for (let k = 0; k < 10; k++) { const p = v => [x + Math.cos(a) * r + Math.cos(v) * .5 * Math.cos(a), yy + Math.sin(v) * .5, z + Math.sin(a) * r + Math.cos(v) * .5 * Math.sin(a)]; cyl(B, p(k * .628), p(k * .628 + .628), .035, .035, 4, s, false); } } }
     yield; ballpark(d); yield; caltrain(d); yield; piers(); for (const q of Buildings.list) { if (q.drop) continue; if (q.special) yield; { const u = (facts[q.id] || {}).use; Buildings.use = /[MSH]/.test(u) ? HANG.home : u === 'I' ? HANG.store : HANG.dark; } if (q.special === 'clock') clockTower(q); if (q.special === 'fuel') fuel(q); if (q.special === 'quincy') quincy(q); if (q.special === 'hero') { TOP = q.b[3] / 100; Heroes.draw(q, { Face, buf, K, rowUv, lidOf, lid, ring, plainWall, fixtures, tint, PROFILE }); TOP = 1e9; } if (q.special === 'tent') { const p = (q.rec.roof || [])[0]; if (p) { const P = clean(p.p), g = City.h(...q.c); roofForm('barrel', P, g + .1, [236, 239, 242], +p.top); } } if (q.special === 'open') { const r = q.rec, p = (r.roof || [])[0], P = p && p.p ? clean(p.p) : clean(q.b[8].map(v => [v[0] / 100, v[1] / 100])); openRoof(P, City.h(...q.c) + .15, p ? +p.top : 3.8, /platform/i.test(r.id) && p.kind !== 'barrel' ? 'platform' : p ? p.kind : 'flat', p && hexOk(p.c) ? hexc(p.c) : [176, 208, 204]); } }
+    closeSlits();
     tally('landmarks'); Buildings.bents = freeway(d); tally('freeway');
   };
 }

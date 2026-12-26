@@ -9,6 +9,7 @@
 //                             sx, sz (the same as a vector: how the thing runs along the body), what (as in car.knocks), half (half width of the thing, m), over (0..1: how much of the bumper's height it meets) }
 //   D.rub(e, metres, press)   scraping on for so many metres, leaning on it with press m/s2. Same e, only x y z n what slide are read
 //   D.kerb(i, v, slide)       wheel i strikes a kerb or the rim of a hole: v at right angles to the edge
+//   D.chin(x, v)              the lip under the nose strikes a kerb, x: on which side (0 both)
 //   D.step(dt, car)           slow things: fluids run out, air leaks, a loose part works itself off. car: { speed, load, run, hop: how much the wheels jump, 0..1 }. Nothing to do for a whole car (D.whole)
 //   D.mend()                  as new
 //
@@ -21,14 +22,16 @@
 //   D.glass, D.crack          front, rear, left, right: 0..1; where the cracks start, 3 each
 //   D.wheel                   [FL, FR, RL, RR] of { air 0..1, rim 0..1, toe rad (+ front edge towards the car's middle), camber rad (+ the top leans out), back m (+ towards the tail), shred 0..1 (1: the rubber is gone, the rim is on the road) }
 //   D.engine                  { power, water, oil 1..0, steam 0..1 (from the radiators: D.leak.x z says where), smoke 0..1 (from the engine: too hot, or without oil), knock 0..1, dead, heat 0..1 (1: boils), miss 0..1 (how often it misfires) }      D.leak  { water, oil: share lost a second; air: [4]; x, z: where the water comes out }
+//   D.front, D.tail           how deep nose and tail have gone in, m      D.limp  0..1: from a third of a metre in front the frame is askew and the car only limps      D.skew  rad, both front wheels point that much to the left
 //   D.drives                  1 fine .. 0 stands for good: for the drivers of sim.js (the player's car always limps on)
 //   D.ux, D.uz, Damage.shape(type).at    crush of the outline, station by station: whoever wants the true shape reads that instead of the dents
 //   D.eaten, D.sprung, D.spare           where the energy of all hits went, J: into bent metal, into what sprang back, into what the crush could not take (more than 1.6 m)
+//   D.fold, D.wait            how much of the last blow is done, 0..1; parts that come off when half of it is     D.free = true: it folds by itself, nobody leads it (car.js does for whatever the player's car touches)
 //   D.at                      where the car is and how it moves, for what falls off it: { x, y, z, yaw, vx, vz, w }. clash() keeps it; whoever steps the wreck keeps it up to date too
 //   Damage.on(kind, D, e)     'crunch' 'glass' 'scrape' 'burst' 'drop' 'drag' 'spark' 'steam': written by whoever makes sound and dust. e is used again and again: copy what you keep. x y z in the car's frame
 //   Damage.loose              what lies on the road: up to 24 of { on, id, part, of, type, p, q, v, w, half: [3], rest, flat }, stepped by Damage.move(dt, world). A slot with on = false is empty; id changes when it is used anew
 const Damage = (() => {
-  const { abs, max, min, sqrt, hypot, sin, cos, floor, PI } = Math;
+  const { abs, max, min, sqrt, hypot, sin, cos, sign, floor, PI } = Math;
   const clamp = (v, a, b) => max(a, min(b, v));
   const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
   const PARTS = ['bumperF', 'bumperR', 'bonnet', 'lid', 'doorL', 'doorR', 'wingFL', 'wingFR', 'wingRL', 'wingRR', 'mirrorL', 'mirrorR',
@@ -37,6 +40,7 @@ const Damage = (() => {
   const COUNT = PARTS.length, RING = 32, STATIONS = 96, MOST = 1.6;
 
   // ---------- the cars. m kg; l, w half length and width; fa, ra axles (z); r tyre radius; low, high: band of the bumper beam over the road; hood, deck, roof: heights at nose, tail, roof.
+  // flank: from where to where its side stands in the way of a bumper, if it is no car (.18 to .80): under the floor of a lorry there is nothing.
   // front, side, rear: [b0, b1]: the speed against a flat wall that leaves no mark (m/s), and how much more speed each metre of crush takes (1/s). engine: -1 in the nose, 1 in the tail, 0 electric
   const CAR = { m: 1850, l: 2.35, w: .93, fa: -1.40, ra: 1.40, r: .34, low: .41, high: .56, hood: .78, deck: .95, roof: 1.45, front: [2.2, 24], side: [1.2, 27], rear: [2.2, 21], engine: -1 };
   const TRUCK = { low: .48, high: .72, hood: 1.2, deck: 2.6, roof: 2.9, r: .40, front: [2.4, 32], side: [1.4, 38], rear: [2.4, 32] };
@@ -51,9 +55,9 @@ const Damage = (() => {
     oldsedan: { m: 1420, front: [1.9, 21], side: [.9, 24], rear: [1.8, 18] }, oldhatch: { m: 1180, l: 2.03, w: .88, fa: -1.25, ra: 1.22, front: [1.9, 22], side: [.9, 24], rear: [1.8, 19] },
     oldsuv: { m: 1540, l: 2.21, w: .92, roof: 1.70, hood: .98, low: .46, high: .62, front: [1.9, 23] }, oldpickup: { m: 1450, l: 2.49, w: .88, roof: 1.65, hood: .98, deck: .95, low: .48, high: .64 },
     oldvan: { m: 2150, l: 2.70, w: 1.02, roof: 2.0, hood: 1.05, deck: 1.9, low: .47, high: .64 }, oldestate: { m: 1380, l: 2.40, w: .88, front: [1.8, 20], side: [.9, 23], rear: [1.8, 18] },
-    bus: { ...TRUCK, m: 13500, l: 6.1, w: 1.3, fa: -3.4, ra: 3.0, r: .48, high: .85, roof: 3.2, engine: 1 }, coach: { ...TRUCK, m: 15500, l: 6.3, w: 1.28, fa: -3.6, ra: 3.1, r: .50, high: .85, roof: 3.5, engine: 1 },
+    bus: { ...TRUCK, m: 13500, l: 6.1, w: 1.3, fa: -3.4, ra: 3.0, r: .48, high: .85, roof: 3.2, engine: 1, flank: [.35, .90] }, coach: { ...TRUCK, m: 15500, l: 6.3, w: 1.28, fa: -3.6, ra: 3.1, r: .50, high: .85, roof: 3.5, engine: 1, flank: [.35, .90] },
     stepvan: { ...TRUCK, m: 5200, l: 3.52, w: 1.06, fa: -2.3, ra: 2.0 }, foodtruck: { ...TRUCK, m: 6200, l: 3.52, w: 1.08, fa: -2.3, ra: 2.0 },
-    boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4 }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5 },
+    boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4, flank: [.95, 1.35] }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5, flank: [.90, 1.35] },
     cart: { m: 480, l: 1.49, w: .66, fa: -.85, ra: .85, r: .23, low: .28, high: .45, hood: .75, deck: .85, roof: 1.85, front: [1.2, 20], side: [.8, 24], rear: [1.2, 20], engine: 0 },
   };
   const shapes = {};
@@ -120,11 +124,11 @@ const Damage = (() => {
       this.glass = new Float32Array(4); this.crack = new Float32Array(12); this.wheel = [0, 1, 2, 3].map(() => ({}));
       this.engine = fresh(); this.leak = { water: 0, oil: 0, air: new Float32Array(4), x: 0, z: 0 };
       this.ux = new Float32Array(STATIONS); this.uz = new Float32Array(STATIONS); this.ex = new Float32Array(STATIONS); this.ez = new Float32Array(STATIONS); this.seen = new Float32Array(4); // seen: how deep at each wheel has been reckoned in already
-      this.at = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, set: false, wall: false, wx: 0, wz: 0, nx: 0, nz: 0, ux: 0, uz: 0 }; this.n = -1; this.mend();
+      this.at = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, set: false, wall: false, wx: 0, wz: 0, nx: 0, nz: 0, ux: 0, uz: 0 }; this.wait = []; this.n = -1; this.mend();
     }
 
     mend() {
-      this.n++; this.nd = this.ns = 0; this.eaten = this.sprung = this.spare = 0; this.whole = true; this.time = 0; this.rubbed = this.told = this.struck = -9; this.used = this.cx = this.cz = this.span = this.hurt = this.torn = 0; this.soft = this.bent = false;
+      this.n++; this.nd = this.ns = 0; this.eaten = this.sprung = this.spare = 0; this.whole = true; this.time = 0; this.rubbed = this.told = this.struck = -9; this.used = this.cx = this.cz = this.span = this.hurt = this.torn = this.front = this.tail = this.limp = this.skew = 0; this.soft = this.bent = this.free = this.late = false; this.fold = 1; this.wait.length = 0; this.at.wall = false;
       for (const a of [this.dents, this.kind, this.scrapes, this.tint, this.dentTint, this.part, this.open, this.strain, this.lean, this.glass, this.crack, this.ux, this.uz, this.ex, this.ez, this.seen, this.leak.air]) a.fill(0);
       for (const w of this.wheel) { w.air = 1; w.rim = w.toe = w.camber = w.back = w.shred = w.cut = 0; }
       Object.assign(this.engine, NEW); this.leak.water = this.leak.oil = this.leak.x = this.leak.z = 0;
@@ -148,7 +152,9 @@ const Damage = (() => {
       const { at } = this.shape, j = nearest(at, x, z), a = j * 7, tx = -at[a + 3], tz = at[a + 2], t = ((x - at[a]) * tx + (z - at[a + 1]) * tz) / at[a + 4], k = t > 0 ? (j + 1) % STATIONS : (j + STATIONS - 1) % STATIONS, f = min(.5, abs(t));
       O[0] = X[j] * (1 - f) + X[k] * f; O[1] = Z[j] * (1 - f) + Z[k] * f; return O;
     }
-    give(f) { if (!this.soft) return; const { ux, uz, ex, ez } = this; for (let i = 0; i < STATIONS; i++) { ex[i] += (ux[i] - ex[i]) * f; ez[i] += (uz[i] - ez[i]) * f; } if (f >= 1) this.soft = false; }
+    // parts that a blow tears off let go when half of it is done, with the speed the car then has
+    give(f) { if (!this.soft) return; this.fold += (1 - this.fold) * f; const { ux, uz, ex, ez } = this; for (let i = 0; i < STATIONS; i++) { ex[i] += (ux[i] - ex[i]) * f; ez[i] += (uz[i] - ez[i]) * f; } if (f >= 1) this.soft = false; if (this.wait.length && (this.fold > .5 || !this.soft)) this.release(); }
+    release() { for (const i of this.wait) { this.part[i] = 3; const p = this.place(i); speak('drop', this, p[0], p[1], p[2], 1, { part: i }); lose(this, i, p); } this.wait.length = 0; this.at.wall = false; this.n++; }
 
     get drives() {
       const E = this.engine; let k = E.dead ? 0 : E.power;
@@ -184,12 +190,12 @@ const Damage = (() => {
       }
       this.press(deep, q0, e, true); this.eaten += this.used; this.sprung += e.energy - work; this.spare += max(0, work - this.used);
       this.whole = false; this.n++; this.hurt = max(this.hurt, e.v);
-      this.soft = this.bent = true; this.struck = this.time;
+      this.soft = this.bent = true; this.free = false; this.fold = 0; this.struck = this.time;
       if (deep > .004) this.dent(this.cx, y, this.cz, T.nx, T.nz, kind, max(.08, this.span), deep, e.tint);
       // the mark: as wide as what touched, as long as the thing ran along the body in the tenth of a second of a blow; a glancing one lasts longer. It stays on the skin
       const sx = e.sx || 0, sz = e.sz || 0, u = hypot(sx, sz), k = u > .3 ? min(2.4, u * (.07 + .13 * ramp(u / e.v, 1, 3))) / u : 0, end = this.onto(e.x + sx * k, e.z + sz * k), x1 = end[0], z1 = end[1], from = this.onto(e.x, e.z), hard = (SCRATCH[e.what] ?? .6) * (.25 + .75 * min(1, e.energy / (spring + 1)));
       this.scratch(from[0], y, from[1], k ? x1 : from[0], y, k ? z1 : from[1], clamp(k ? .10 + .1 * deep : wide, .05, 1.2), hard, e.tint);
-      this.breaks(e, y, deep);
+      this.late = this.at.set; this.breaks(e, y, deep); this.late = false;
       speak('crunch', this, e.x, y, e.z, deep, { what: e.what, nx: T.nx, nz: T.nz, v: e.v, energy: e.energy, slide: e.slide || 0 });
       return deep;
     }
@@ -258,10 +264,11 @@ const Damage = (() => {
 
     wear(i, much) { this.strained(i, this.strain[i] + much); }
     strained(i, v) {
-      if (!(v > this.strain[i])) return;
+      if (!(v > this.strain[i]) || this.wait.includes(i)) return; // what waits to fall is as good as gone
       this.strain[i] = min(1, v); this.open[i] = ramp(v, .2, 1) * .6; this.whole = false;
       const now = v >= 1 ? 3 : v >= .6 ? 2 : v >= .2 ? 1 : 0; if (now <= this.part[i]) return;
       if (now > 1 && abs(this.lean[i]) < .3) this.lean[i] = this.id & 1 ? .5 : -.5; // pushed in evenly, yet one row of clips goes first
+      if (now === 3 && this.late) { this.part[i] = max(this.part[i], 2); this.n++; if (!this.wait.includes(i)) this.wait.push(i); return; }
       this.part[i] = now; this.n++; if (now < 3) return;
       const p = this.place(i); speak('drop', this, p[0], p[1], p[2], 1, { part: i }); if (this.at.set) lose(this, i, p);
     }
@@ -305,7 +312,10 @@ const Damage = (() => {
     }
     // The coupe carries its radiators in the front corners and the engine behind the rear axle; the others have both in the nose. An electric car opens the switch of its battery
     machine(e, y, f, b, F, B) {
-      const s = this.shape, L = this.leak, E = this.engine, lost = L.water + L.oil;
+      const s = this.shape, L = this.leak, E = this.engine, lost = L.water + L.oil; this.front = max(this.front, F); this.tail = max(this.tail, B);
+      { const k = ramp(F, .32, .72), g = k - this.limp; if (g > 0) { // the front frame stands askew: both wheels point to one side, by three degrees at most
+        this.skew = (abs(this.lean[P.bumperF]) > .02 ? sign(this.lean[P.bumperF]) : this.id & 1 ? 1 : -1) * k * .05; this.limp = k;
+      } }
       if (s.engine > 0) {
         L.water = max(L.water, ramp(max(f[0], f[2]), .18, .5) * .03); L.oil = max(L.oil, ramp(B, .30, .6) * .04);
         E.miss = max(E.miss, ramp(B, .34, .7) * .6); this.torn = max(this.torn, ramp(B, .4, .9) * .5);
@@ -336,19 +346,24 @@ const Damage = (() => {
       speak('burst', this, i & 1 ? s.w : -s.w, .2, i < 2 ? s.fa : s.ra, rate, { wheel: i });
     }
 
+    // the lip under the nose strikes a kerb at v m/s, x: which side of it. It scrapes at a walk, at 15 mph the cover cracks and hangs, at 25 it is torn along the bottom
+    chin(x, v) {
+      if (!(v > .8) || !isFinite(x + v)) return; const s = this.shape, w = s.w * .7, a = x < 0 ? -w : x > 0 ? .1 : -w, b = x > 0 ? w : x < 0 ? -.1 : w; this.whole = false; this.n++;
+      this.scratch(a, .13, -s.l, b, .13, -s.l, .05, .45 + .5 * ramp(v, 1, 5)); if (x) this.lean[P.bumperF] = x < 0 ? -1 : 1;
+      this.strained(P.bumperF, .18 * ramp(v, 1, 3) + .45 * ramp(v, 3.5, 6.5) + .27 * ramp(v, 6.5, 12)); speak(v > 3.5 ? 'crunch' : 'scrape', this, x, .13, -s.l, min(.05, v * .006), { what: 'kerb', nz: 1, v, part: P.bumperF });
+    }
     kerb(i, v, slide = 0) {
       if (!(v > 4) && !(slide > 2) || !isFinite(v + slide)) return;
       const w = this.wheel[i], bent = ramp(v, 8, 18) * .12; this.whole = false; this.n++;
       w.rim = max(w.rim, ramp(v, 4, 14) * .8, slide > 2 ? .05 : 0); w.toe = min(w.toe, -bent); w.camber = max(w.camber, ramp(v, 9, 20) * .08); // pushed back at the foot: toe out, and the foot goes in under the car
       if (i < 2 || w.back <= 0) w.back = max(w.back, ramp(v, 14, 24) * .10);
-    if (i < 2) this.wear(P.bumperF, ramp(v, 8, 16) * .35); // the chin strikes it too
-      if (v > 6) this.flat(i, v > 11.5 ? .9 : .003 + .04 * ramp(v, 6, 11.5)); // slower, the tyre swallows the edge; then the rim pinches its side; in the end it bursts at once
+        if (v > 6) this.flat(i, v > 11.5 ? .9 : .003 + .04 * ramp(v, 6, 11.5)); // slower, the tyre swallows the edge; then the rim pinches its side; in the end it bursts at once
     }
 
     step(dt, car) {
       this.time += dt; if (this.whole || !(dt > 0)) return;
       const E = this.engine, L = this.leak, load = car && car.load || 0, sp = abs(car && car.speed || 0), hop = car && car.hop || 0, s = this.shape;
-      if (this.soft && this.time - this.struck > .2) this.give(.3); // nobody has moved in: the outline follows by itself
+      if (this.soft && (this.free || this.time - this.struck > .2)) this.give(min(1, dt / .045)); // nobody leads it (free): it folds by itself, half of it within three hundredths of a second
       this.tyres(dt, sp);
       if (L.water > 0) E.water = max(0, E.water - L.water * dt);
       if (L.oil > 0) E.oil = max(0, E.oil - L.oil * dt);
@@ -410,13 +425,13 @@ const Damage = (() => {
     ev.y = LIE.y; ev.over = LIE.over; ev.slide = hypot(sx, sz); ev.along = abs(ev.sz) > .1 ? (ev.sz > 0 ? 1 : -1) : 0; ev.v = c.v; ev.energy = energy; ev.half = half; ev.what = what; ev.tint = tint || null;
     A.x = X.x; A.y = X.y || 0; A.z = X.z; A.yaw = X.yaw; A.vx = X.vx || 0; A.vz = X.vz || 0; A.w = X.w || 0; A.set = true; return ev;
   }
-  const band = (s, end) => end > .7 ? [s.low, s.high] : [.18, .80]; // the beam of a bumper; sill to waist of a side
+  const band = (s, end) => end > .7 ? [s.low, s.high] : s.flank || [.18, .80]; // the beam of a bumper; sill to waist of a side
   function lay(c) { // how they lie against each other: O1 = what they share sideways, LIE = height, overlap of the bumpers, how squarely each is struck
     const { a, b, A, B, nx, nz } = c, tx = -nz, tz = nx, ea = ends(A, nx, nz), ha = band(a.shape, ea); reach(a.shape, A, c.x, c.z, tx, tz, O1);
     if (!b) { LIE.y = (ha[0] + ha[1]) / 2 + (ea > .7 ? .05 : 0); LIE.over = LIE.qa = LIE.qb = 1; return; }
     const eb = ends(B, nx, nz), hb = band(b.shape, eb), lo = max(ha[0], hb[0]), hi = min(ha[1], hb[1]); reach(b.shape, B, c.x, c.z, tx, tz, O2);
     O1[0] = max(O1[0], O2[0]); O1[1] = min(O1[1], O2[1]);
-    LIE.y = (lo + hi) / 2; LIE.over = clamp((hi - lo) / min(ha[1] - ha[0], hb[1] - hb[0]), 0, 1); LIE.qa = max(ea, sqrt(max(0, 1 - ea * ea))); LIE.qb = max(eb, sqrt(max(0, 1 - eb * eb)));
+    LIE.y = (lo + hi) / 2; LIE.over = clamp((hi - lo) / min(ha[1] - ha[0], hb[1] - hb[0]), 0, 1); if (LIE.over === 0) LIE.y = max(ha[0], hb[0]) + .03; /* one goes over the other: its lower edge meets lamps, lid and screen */ LIE.qa = max(ea, sqrt(max(0, 1 - ea * ea))); LIE.qb = max(eb, sqrt(max(0, 1 - eb * eb)));
   }
   // what stands in the way of whatever falls off during this blow: the face of the other one, and how that moves
   function stop(D, c, sign, O, M = 1) { // M: how much of the common weight the other one is
@@ -429,7 +444,7 @@ const Damage = (() => {
     lay(c);
     if (!c.b) {
       const t = TOOL[c.what] || TOOL.wall, lo = max(c.lo ?? -9, O1[0]), hi = min(c.hi ?? 9, O1[1]), part = t[0] > 5 && hi - lo < (O1[1] - O1[0]) * .97; stop(c.a, c, 1, t[0] > 5 && hi - lo > .6 ? STILL : null);
-      c.a.hit(place(c.a, c.A, c, 1, part ? max(.06, (hi - lo) / 2) : 0, part ? (hi + lo) / 2 : 0, c.energy * t[4], c.what, c.tint)); c.a.at.wall = false; return 1;
+      c.a.hit(place(c.a, c.A, c, 1, part ? max(.06, (hi - lo) / 2) : 0, part ? (hi + lo) / 2 : 0, c.energy * t[4], c.what, c.tint)); if (!c.a.wait.length) c.a.at.wall = false; return 1;
     }
     // a corner digs into a flat side with its own narrow shape; faces that lie flat on each other share what overlaps
     const wide = max(.24, O1[1] - O1[0]) / 2, mid = clamp((O1[0] + O1[1]) / 2, -2, 2), ka = ramp(LIE.qb, .90, .995), kb = ramp(LIE.qa, .90, .995);
@@ -437,8 +452,14 @@ const Damage = (() => {
     const heavy = c.b.shape.m / (c.a.shape.m + c.b.shape.m); stop(c.a, c, 1, c.B, heavy); stop(c.b, c, -1, c.A, 1 - heavy);
     c.a.hit(place(c.a, c.A, c, 1, .12 + (wide - .12) * ka, mid * ka, c.energy * mine, word(c.b.type), c.B.tint));
     c.b.hit(place(c.b, c.B, c, -1, .12 + (wide - .12) * kb, mid * kb, c.energy * (1 - mine), word(c.a.type), c.A.tint));
-    c.a.at.wall = c.b.at.wall = false; return mine;
+    for (const D of [c.a, c.b]) if (!D.wait.length) D.at.wall = false; return mine;
   }
+  // How far from the place of first touch, along the surface (-nz, nx), the push goes through: nothing for a corner or a post, the middle of what they share for faces that lie flat on each other
+  function centre(c) {
+    if (!c.a) return 0; lay(c); const t = TOOL[c.what] || TOOL.wall; if (!c.b && t[0] < 5) return 0;
+    const lo = max(c.b ? -9 : c.lo ?? -9, O1[0]), hi = min(c.b ? 9 : c.hi ?? 9, O1[1]); return hi <= lo ? 0 : clamp((lo + hi) / 2, -2.5, 2.5) * (c.b ? min(ramp(LIE.qa, .90, .995), ramp(LIE.qb, .90, .995)) : ramp(ends2(c), .90, .995));
+  }
+  const ends2 = c => { const e = ends(c.A, c.nx, c.nz); return max(e, sqrt(max(0, 1 - e * e))); };
   // the same for a scrape that goes on: metres it slid since the last call, press m/s2 (of a)
   function graze(c, metres, press) {
     if (!c.a) return; lay(c);
@@ -566,7 +587,7 @@ const Damage = (() => {
     if (me) { const q = me.wheels[(u > 0 ? 1 : 0) + (t > 0 ? 2 : 0)]; if (q.on) { q.jolt = max(q.jolt, min(1, sp / 9)); q.vy += min(1.2, .2 + sp * .08); } }
   }
 
-  const api = { PARTS, P, TYPES, STATIONS, shape, size, make: type => new Wreck(type), of: s => s.dmg || (s.dmg = new Wreck(s.type)), clash, graze, word, on: null, loose, move, clear() { for (const o of loose) o.on = false; } };
+  const api = { PARTS, P, TYPES, STATIONS, shape, size, make: type => new Wreck(type), of: s => s.dmg || (s.dmg = new Wreck(s.type)), clash, graze, centre, word, on: null, loose, move, clear() { for (const o of loose) o.on = false; } };
   return api;
 })();
 if (typeof window !== 'undefined') window.Damage = Damage;
