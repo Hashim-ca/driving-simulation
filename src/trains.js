@@ -201,7 +201,7 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   }
   function print1(m, t, L, j, k, lead, tail, r, hi) { // lettering on and in one section
     const D = dest(L), ln = 'l' + L.st, cn = 'c' + (t.num + j) % 6; if (r > 75) { if (lead) led.on(m, D, 0, 2.85, 10.845, -1, 0, 1.16, .24); return; }
-    if (lead || tail) { led.on(m, D, 0, 2.85, 10.845, -1, 0, 1.16, .235); print.on(m, cn, 0, 1.40, 11.17, -1, 0, .40, .15); }
+    if (lead || tail) { led.on(m, D, 0, 2.85, 10.845, -1, 0, 1.16, .235); print.on(m, cn, 0, 1.40, 11.146, -1, 0, .40, .15); }
     for (const s of [1, -1]) { const u = s; print.on(m, cn, s * 1.329, 1.32, .98, 0, u, .42, .158); print.on(m, ln, s * 1.329, 1.36, 4.30, 0, u, .22, .22); led.on(m, D, s * 1.314, 2.50, 5.38, 0, u, 1.10, .16); if (!hi) continue; for (const [a, b] of DOORS) { print.on(m, 'x_door', s * 1.342, 1.42, b + .16, 0, u, .085, .085); } }
     if (!hi || r > 34) return; // inside
     const next = t.next || 'n_4th & King'; led.on(m, next, 0, 2.86, 9.47, 1, 0, 1.3, .165); led.on(m, next, 0, 2.94, .50, -1, 0, .9, .10);
