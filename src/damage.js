@@ -29,6 +29,7 @@
 //   D.fold, D.wait            how much of the last blow is done, 0..1; parts that come off when half of it is     D.free = true: it folds by itself, nobody leads it (car.js does for whatever the player's car touches)
 //   D.at                      where the car is and how it moves, for what falls off it: { x, y, z, yaw, vx, vz, w }. clash() keeps it; whoever steps the wreck keeps it up to date too
 //   Damage.on(kind, D, e)     'crunch' 'glass' 'scrape' 'burst' 'drop' 'drag' 'spark' 'steam': written by whoever makes sound and dust. e is used again and again: copy what you keep. x y z in the car's frame
+//   Damage.room(D, x, z, length, side, want)   how far a torn door may swing before it stands in the vehicle beside it     Damage.within(q, x, z, O): how deep a place lies in a vehicle
 //   Damage.loose              what lies on the road: up to 24 of { on, id, part, of, type, p, q, v, w, half: [3], rest, flat }, stepped by Damage.move(dt, world). A slot with on = false is empty; id changes when it is used anew
 const Damage = (() => {
   const { abs, max, min, sqrt, hypot, sin, cos, sign, floor, PI } = Math;
@@ -522,7 +523,7 @@ const Damage = (() => {
   }
   // W: as in car.js { ground(x, z), near(x, z, f), nearPosts(x, z, f) }, and me (the player's car: car.js), cars (vehicles that move), hidden(x, z): true if nobody sees that place
   function move(dt, W) {
-    if (!loose.length || !(dt > 0)) return;
+    world = W; if (!loose.length || !(dt > 0)) return;
     dt = min(dt, .1); round++;
     for (let k = 0; k < loose.length; k++) {
       const o = loose[k]; if (!o.on) continue;
@@ -530,6 +531,7 @@ const Damage = (() => {
       if (o.age > 60 && o.rest && (round + k) % 30 === 0) {
         const me = W.me, far = me ? hypot(o.p[0] - me.p[0], o.p[2] - me.p[2]) : 99; if (W.hidden ? W.hidden(o.p[0], o.p[2]) : far > 90) { o.on = false; continue; }
       }
+      if (!o.rest || (round + k) % 6 === 0) rid(o, W, o.rest ? dt * 6 : dt);
       cars(o, W, dt, !o.rest || (round + k) % 3 === 0); if (o.rest) continue;
       const n = Math.ceil(dt * 120 - .01), h = dt / n; for (let i = 0; i < n && !o.rest && o.on; i++) fly(o, W, h);
     }
@@ -577,6 +579,44 @@ const Damage = (() => {
     if (!all || !W.cars) return;
     for (const s of W.cars) { if (!(abs(s.x - o.p[0]) + abs(s.z - o.p[2]) < 9) || !(s.v > .3) && !s.vx && !s.vz) continue; under(o, W, dt, s.x, s.z, s.yaw, (s.len || 4.6) / 2, (s.dmg ? s.dmg.shape.w : .93), s.vx ?? -sin(s.yaw) * s.v, s.vz ?? -cos(s.yaw) * s.v, null); }
   }
+  // ---------- nothing that is torn stands in another vehicle
+  let world = null; const NEAR_ = [], WAY = [0, 0], OUT_ = [0, 0];
+  // Every vehicle that can be broken within some metres of a place, standing or driving, but not `not` (its damage, or null)
+  function around(W, x, z, not) {
+    NEAR_.length = 0; if (!W) return NEAR_;
+    const take = q => { if (q && q.type && TYPES[q.type] && q.yaw !== undefined && !(q.dmg && q.dmg === not) && !NEAR_.includes(q) && abs(q.x - x) + abs(q.z - z) < 9) NEAR_.push(q); };
+    if (W.others) W.others(x, z, (a, b, c, d, e, who) => take(who));
+    const m = W.me; if (m && m.D && m.D !== not) { const f = m.turn(0, 0, -1, V3), yaw = Math.atan2(-f[0], -f[2]); ME.x = m.p[0] - sin(yaw) * m.aft; ME.z = m.p[2] - cos(yaw) * m.aft; ME.yaw = yaw; ME.type = m.D.type; ME.dmg = m.D; take(ME); }
+    return NEAR_;
+  }
+  const ME = { x: 0, z: 0, yaw: 0, type: 'coupe', dmg: null };
+  // How deep a place lies inside the outline of a vehicle as it is drawn now; O: the shortest way out. 0: outside
+  function within(q, x, z, O) {
+    const D = q.dmg, S = D ? D.shape : shape(q.type), { at } = S, c = cos(q.yaw), n = sin(q.yaw), u = (x - q.x) * c - (z - q.z) * n, t = (x - q.x) * n + (z - q.z) * c; if (abs(u) > S.w || abs(t) > S.l) return 0;
+    let odd = false, best = 9, ox = 0, oz = 0, j = STATIONS - 1, bx = at[j * 7] + (D ? D.ex[j] : 0), bz = at[j * 7 + 1] + (D ? D.ez[j] : 0);
+    for (let i = 0; i < STATIONS; i++) {
+      const ax = bx, az = bz; bx = at[i * 7] + (D ? D.ex[i] : 0); bz = at[i * 7 + 1] + (D ? D.ez[i] : 0); if (az > t !== bz > t && u < (bx - ax) * (t - az) / (bz - az) + ax) odd = !odd;
+      const ex = bx - ax, ez = bz - az, k = clamp(((u - ax) * ex + (t - az) * ez) / (ex * ex + ez * ez + 1e-9), 0, 1), dx = ax + ex * k - u, dz = az + ez * k - t, d = hypot(dx, dz); if (d < best) { best = d; ox = dx; oz = dz; }
+    }
+    if (!odd || best < 1e-4) return 0; ox /= best; oz /= best; O[0] = ox * c + oz * n; O[1] = -ox * n + oz * c; return best;
+  }
+  // A part on the road that reaches into a vehicle above its belly is pushed out, a hand's breadth a picture at most; caught between two it slips out along them
+  function rid(o, W, dt) {
+    const L = around(W, o.p[0], o.p[2], o.age < .5 ? o.of : null); let deep = .02, nx = 0, nz = 0, two = false;
+    for (const q of L) {
+      let d = 0, x = 0, z = 0; for (let i = 0; i < 9; i++) { const e = i < 8 ? corner(o, i) : ZERO, px = o.p[0] + e[0], pz = o.p[2] + e[2]; if (o.p[1] + e[1] - W.ground(px, pz) < CLEAR) continue; const w = within(q, px, pz, OUT_); if (w > d) { d = w; x = OUT_[0]; z = OUT_[1]; } }
+      if (d <= .02) continue; if (deep > .02 && x * nx + z * nz < -.3) two = true; if (d > deep) { deep = d; nx = x; nz = z; }
+    }
+    if (deep <= .02) return; if (two) { const a = nx; nx = -nz; nz = a; if (nx * o.v[0] + nz * o.v[2] < 0) { nx = -nx; nz = -nz; } deep = .1; }
+    const k = min(deep, (o.age < .3 ? 7 : 3) * dt), vn = o.v[0] * nx + o.v[2] * nz; wake(o); o.p[0] += nx * k; o.p[2] += nz * k; if (vn < .2) { o.v[0] += (.2 - vn) * nx; o.v[2] += (.2 - vn) * nz; }
+  }
+  // How far a door or a side panel may swing out before it would stand in the vehicle beside it. In the frame of its own car: place of the hinge, length behind it, side (-1 left), the angle it wants
+  function room(D, x, z, length, side, want) {
+    const A = D.at; if (!A.set || !(want > 0)) return want; const L = around(world, A.x, A.z, D); if (!L.length) return want; const c = cos(A.yaw), n = sin(A.yaw);
+    for (let a = 0; a < want; a += .06) for (const f of [.4, .7, 1]) { const u = x + side * sin(a + .06) * length * f, t = z + cos(a + .06) * length * f, X = A.x + u * c + t * n, Z = A.z - u * n + t * c; for (const q of L) if (within(q, X, Z, WAY) > .02) return a; }
+    return want;
+  }
+  const ZERO = [0, 0, 0];
   // a car over or against it: what stands higher than its belly is pushed on, what is lower goes under it, and the wheels run over it
   function under(o, W, dt, x, z, yaw, l, w, vx, vz, me) {
     const { p, half: b, v } = o, r = min(max(b[0], b[2]), .5), c = cos(yaw), n = sin(yaw), dx = p[0] - x, dz = p[2] - z, u = dx * c - dz * n, t = dx * n + dz * c, sp = hypot(vx, vz);
@@ -594,7 +634,7 @@ const Damage = (() => {
     if (me) { const q = me.wheels[(u > 0 ? 1 : 0) + (t > 0 ? 2 : 0)]; if (q.on) { q.jolt = max(q.jolt, min(1, sp / 9)); q.vy += min(1.2, .2 + sp * .08); } }
   }
 
-  const api = { PARTS, P, TYPES, STATIONS, shape, size, make: type => new Wreck(type), of: s => s.dmg || (s.dmg = new Wreck(s.type)), clash, graze, centre, facing, word, on: null, loose, move, clear() { for (const o of loose) o.on = false; } };
+  const api = { PARTS, P, TYPES, STATIONS, shape, size, make: type => new Wreck(type), of: s => s.dmg || (s.dmg = new Wreck(s.type)), clash, graze, centre, facing, word, on: null, loose, move, room, within, clear() { for (const o of loose) o.on = false; } };
   return api;
 })();
 if (typeof window !== 'undefined') window.Damage = Damage;

@@ -9,7 +9,7 @@
 // The four numbers of a car are packed whole numbers, so that one row is enough:
 //   0  dirt + 64 fade + 4096 dust, each 0..63      1  a number between 0 and 1 that shifts all patterns
 //   2  odd panel + 32 its paint + 256 dents + 1024 rims + 8192 tyres (1 to 4 flat, 5 and 6 a wheel off and a jack, 7 the front smashed) + 65536 rust + 262144 kind of number plate + 2097152 what is written on it      3  PARTS: which optional parts of the model are there + 16384 times three digits of the plate
-// A model says in the alpha of its points what they are (models/cars.py): 255 less the number of the panel for paint, 44 to 58 for dull parts, 51 being the plain ones.
+// A model says in the alpha of its points what they are (models/cars.py): 255 less the number of the panel for paint, 44 to 58 for dull parts, 51 being the plain ones. 3 black glass (hard, nothing behind it), 5 a pane one looks through
 const Wear = { NUM: 4, ROW: 20 };
 // ROW: numbers a car takes in the fleet's buffers. main.js writes them, sky.js reads them for the shade under the cars
  if (typeof window !== 'undefined') window.Wear = Wear;
@@ -82,7 +82,7 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.format = dev => new pc.VertexFormat(dev, LINES().map(semantic => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
 
   // ---------- number plates. The model has a white board at a known height; what is stamped on it is this car's own, front and back the same
-  Wear.PLATES = { sedan: [.435, .545], cross: [.475, .68], suv: [.545, .80], hatch: [.455, .68], boxy: [.590, .86], pickup: [.625, .605], van: [.485, .74], robotaxi: [.50, .745], robovan: [.47, .737], shuttle: [.64, .64], stepvan: [.56, .70], boxtruck: [.64, .72], garbage: [.62, 9], foodtruck: [.60, .56], coach: [.74, .70],
+  Wear.PLATES = { sedan: [.435, .545], cross: [.475, .68], suv: [.545, .80], hatch: [.455, .68], boxy: [.590, .86], pickup: [.625, .605], van: [.485, .74], robotaxi: [.50, .745], robovan: [.47, .737], shuttle: [.64, .64], stepvan: [.56, .70], boxtruck: [.64, .72], garbage: [.62, .61], cart: [9, .535], foodtruck: [.56, .80], coach: [.74, .70],
     oldsedan: [.470, .800], oldhatch: [.450, .790], oldsuv: [.560, .890], oldpickup: [.520, .515], oldvan: [.520, .520], oldestate: [.500, .810] };
   Wear.plate = type => { const h = Wear.PLATES[type]; return h ? [...h, Sim.TYPES[type] / 2 - .42, COWL[type] || 1.1] : [9, 9, 99, 1.1]; };
   const COWL = { sedan: .97, cross: 1.12, suv: 1.17, hatch: 1.05, boxy: 1.25, pickup: 1.31, van: 1.23, oldsedan: .96, oldhatch: 1.02, oldsuv: 1.10, oldpickup: 1.07, oldvan: 1.20, oldestate: .94 }; // where the windscreen begins
@@ -90,8 +90,9 @@ const Wear = { NUM: 4, ROW: 20 };
   const NOWHERE = [90, 91, 90, 91]; Wear.side = type => ({ van: [-.55, 2.35, 1.10, 2.15], oldvan: [-.25, 2.10, .93, 1.76], pickup: [-1.12, -.14, .74, 1.08], oldpickup: [-.95, -.02, .70, .985] })[type] || NOWHERE;
   // glass: what the panes behind the middle pillar let through, that pillar, the end of the cabin, the backs of the front seats
   const PANE = { sedan: [.70, .27, 1.70, .36], hatch: [.66, .20, 1.75, .36], cross: [.24, .27, 1.95, .36], suv: [.22, .24, 2.05, .38], boxy: [.20, .22, 2.05, .44], pickup: [.30, -.10, .86, .16], van: [0, -.60, -.62, -.66], oldsedan: [.72, .22, 1.45, .36], oldhatch: [.72, .20, 1.70, .36], oldsuv: [.40, .20, 2.05, .36], oldpickup: [.72, .30, .50, .30], oldvan: [0, -.60, -.55, -.58], oldestate: [.72, .20, 2.05, .36],
-      robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], bus: [.55, -9, 5.9, 10.8], coach: [.30, -9, 5.9, 10.85], stepvan: [0, -9, -1.3, -1.35], boxtruck: [0, -9, -1.9, -1.95], garbage: [0, -9, -2.6, -2.65], foodtruck: [0, -9, -1.3, -1.35] },
-    CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], bus: [1.2, 1.14, 2.66, -5.9], coach: [1.2, 1.70, 3.04, -5.7], stepvan: [.92, 1.52, 2.42, -2.9], boxtruck: [.92, 1.46, 2.20, -3.7], garbage: [1.05, 1.42, 2.42, -4.6], foodtruck: [.92, 1.52, 2.42, -2.9] };
+      robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], bus: [.55, -9, 5.9, 10.8], coach: [.30, -9, 5.9, 10.85], stepvan: [0, -1.62, -1.45, -1.78], boxtruck: [0, -2.48, -2.20, -2.72], garbage: [0, -2.72, -2.68, -3.17], foodtruck: [.30, -1.60, 3.40, -1.77], cart: [.70, .45, .74, .30] },
+    CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], bus: [1.2, 1.14, 2.66, -5.9], coach: [1.2, 1.70, 3.04, -5.7], stepvan: [.92, 1.52, 2.42, -2.9], boxtruck: [.92, 1.46, 2.20, -3.7], garbage: [1.06, 1.36, 2.42, -4.55], foodtruck: [.96, 1.52, 2.42, -2.9], cart: [.60, 1.00, 1.56, -1.05] };
+  Wear.TWIN = { garbage: 1.10 }; // lorries with two axles at the back: how far apart
   Wear.pane = (type, near) => { const p = PANE[type]; return !p ? [.60, -9, 0, 0] : [p[0], p[1], near ? -20 : p[2] + 20, p[3]]; }; // near: the model has a cabin of its own
   Wear.cab = type => CAB[type] || [.71, COWL[type] || 1.1, (COWL[type] || 1.1) + .40, (Wear.axles && Wear.axles[type] ? Wear.axles[type][0] : -1.5) + .95];
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
@@ -113,7 +114,7 @@ const Wear = { NUM: 4, ROW: 20 };
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
     attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
     varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
-    uniform vec4 fd_wheel; uniform vec4 wr_type;
+    uniform vec4 fd_wheel; uniform vec4 wr_type; uniform float wr_twin; // wr_twin: how far behind the rear axle a second one runs, or 0
     float wrBits(float v, float from, float n) { return mod(floor(v / from), n); }
     ${STAMP}
     mat4 getModelMatrix() {
@@ -131,7 +132,7 @@ const Wear = { NUM: 4, ROW: 20 };
         bool loose = false;
       #endif
       if (abs(p.x) > fd_wheel.w && !loose) {
-        bool fr = p.z < 0.0; fc = vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y); vec2 fq = p.yz - fc.yz;
+        bool fr = p.z < 0.0; fc = vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y + wr_twin * step(fd_wheel.y + 0.5 * wr_twin, p.z)); vec2 fq = p.yz - fc.yz;
         inWheel = dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02;
         if (inWheel && fw.x + fw.y > 0.0) {
           float a = -fw.y * 0.02454369, b = fr ? (fw.x - 16.0) * 0.035 : 0.0, c = cos(a), s = sin(a), d = cos(b), e = sin(b);
@@ -244,10 +245,10 @@ const Wear = { NUM: 4, ROW: 20 };
       vec2 wall = vec2(d.x > 0.0 ? wr_cab.x : -wr_cab.x, d.z > 0.0 ? wr_pane.z - 20.0 : wr_cab.w); float tx = max(0.0, (wall.x - p.x) / d.x), tz = max(0.0, (wall.y - p.z) / d.z), t = min(tx, tz), block = 0.0; vec3 q = p + d * t;
       float through = smoothstep(belt - 0.02 - px, belt + 0.02 + px, q.y) * (1.0 - smoothstep(wr_cab.z - 0.04 - px, wr_cab.z + px, q.y));
       if (tx < tz) through *= (rows ? smoothstep(0.03 - px, 0.05 + px, abs(fract(q.z / 1.565) - 0.5)) : smoothstep(0.03 - px, 0.05 + px, abs(q.z - wr_pane.y))) * (q.z > wr_pane.y ? wr_pane.x : 0.72); else through *= 0.72 * (1.0 - smoothstep(wr_cab.x - 0.09, wr_cab.x - 0.03, abs(q.x))) * step(d.z, 0.0) + step(0.0, d.z) * wr_pane.x * step(wr_pane.x, 5.0);
-      if (rows) { for (int i = 0; i < 2; i++) { float a = ((i == 0 ? 0.62 : -0.62) - p.x) / d.x; vec3 s = p + d * a; float u = abs(fract(s.z / (wr_pane.w - 10.0)) - 0.30), one = fract(sin(floor(s.z / (wr_pane.w - 10.0)) * 12.9 + float(i) * 7.7 + vWear.w * 40.0) * 437.5); block = max(block, step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.13 - px, 0.15 + px, u)) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.22 + px, s.y)), step(one, 0.38) * (1.0 - smoothstep(0.10 - px, 0.13 + px, length(vec2(u * (wr_pane.w - 10.0), (s.y - belt - 0.38) * 0.8)))))); } }
+      if (rows) { for (int i = 0; i < 2; i++) { float a = ((i == 0 ? 0.62 : -0.62) - p.x) / d.x; vec3 s = p + d * a; float u = abs(fract(s.z / (wr_pane.w - 10.0)) - 0.30), one = fract(sin(floor(s.z / (wr_pane.w - 10.0)) * 12.9 + float(i) * 7.7 + vWear.w * 40.0) * 437.5); block = max(block, step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.13 - px, 0.15 + px, u)) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.22 + px, s.y)), max(step(one, 0.38) * (1.0 - smoothstep(0.10 - px, 0.13 + px, length(vec2(u * (wr_pane.w - 10.0), (s.y - belt - 0.38) * 0.8)))), step(0.55, one) * (1.0 - smoothstep(0.016 - px, 0.022 + px, abs(fract(s.z / (wr_pane.w - 10.0)) - 0.74) * (wr_pane.w - 10.0)))))); /* backs of seats, heads, poles */ } }
       else { float a = (wr_pane.w - p.z) / d.z; vec3 s = p + d * a; block = step(0.0, a) * step(a, t) * max((1.0 - smoothstep(0.12 - px, 0.14 + px, abs(abs(s.x) - 0.38))) * (1.0 - smoothstep(belt + 0.17 - px, belt + 0.21 + px, s.y)), (1.0 - smoothstep(0.23, 0.25, abs(abs(s.x) - 0.38))) * (1.0 - smoothstep(belt - 0.02 - px, belt + 0.04 + px, s.y))); }
       if (!rows && vInst.b > 0.0) { vec3 h = vec3(-0.37, belt + 0.14, 0.02) - p; float k = dot(h, d); vec3 e = d * k - h, b = vec3(e.x, e.y + 0.27, e.z) * vec3(0.55, 1.0, 0.9); block = max(block, step(0.0, k) * step(k, t) * max(1.0 - smoothstep(0.095 - px, 0.115 + px, length(e * vec3(1.15, 0.9, 1.0))), 1.0 - smoothstep(0.13 - px, 0.16 + px, length(b)))); } // whoever drives
-      through *= 1.0 - block; vec3 r = -v; vec3 o = lkFrom(); vec3 far = textureLod(mir_map, r * lkGuess(r) + o, 3.6).rgb;
+      through *= 1.0 - block; vec3 r = -v; if (rows) r -= 2.0 * dot(r, ax) * ax; /* the mirror cube is taken where the player stands: beyond a bus beside him it holds only that bus. The near side of the street stands in for the far one */ vec3 o = lkFrom(); vec3 far = textureLod(mir_map, r * lkGuess(r) + o, 3.6).rgb;
       far = lkPane(lkShown(far, r)); far = far / (1.0 + 1.1 * dot(far, vec3(0.3, 0.55, 0.15))); /* two panes and a dark cabin between: what is bright beyond them comes through softly, never white */
       wrSeen = far * through + (rows ? vec3(0.030, 0.0305, 0.031) : vec3(0.010, 0.0105, 0.011)) * (1.0 - through) * (0.6 + 0.8 * block);
       wrSeen *= wrLets(n) * (1.0 - wrMirrors(n, v)); dAlbedo *= 0.35;
@@ -336,7 +337,7 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.fit = (m, dev) => {
     m.shaderChunks.glsl.set('transformInstancingVS', Wear.VS); LINES().forEach((k, i) => m.setAttribute('instance_line' + (i + 1), k));
     m.setParameter('bk_wheel[0]', new Float32Array(16)); m.setParameter('bk_glass', [0, 0, 0, 0]);
-    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.setParameter('wr_pane', Wear.pane()); m.setParameter('wr_cab', [.7, 9, 9, 0]); m.update(); return m;
+    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('wr_twin', 0); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.setParameter('wr_pane', Wear.pane()); m.setParameter('wr_cab', [.7, 9, 9, 0]); m.update(); return m;
   };
 
   // ---------- the letters of the plates, as strokes on a grid of 4 by 8: thirty-three signs and the word on top
