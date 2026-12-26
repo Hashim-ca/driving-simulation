@@ -171,18 +171,21 @@ const City = {};
     if (far) { const got = yield* Builder.wait(); apart = !!got; if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
     yield* City.plan(d, kit); yield .75; return yield* finish(app, d);
   };
-  City.plan = function* (d, kit = ready(d)) {
+  City.plan = function* (d, kit = ready(d), only) { // only 'lists': without the triangles of the ground; only 'floor': nothing else, see City.floor
     grid = new Uint8Array(GW * GH);
     raster(d.side[0], d.side[1], 1); yield; raster(d.isl[0], d.isl[1], 1); raster(d.sf.grass[0], d.sf.grass[1], 2); raster(d.sf.bed[0], d.sf.bed[1], 2);
     yield; for (let q = 0; q < 4; q++) { for (const t of [d.side, d.isl, d.sf.grass, d.sf.bed]) raster(t[0], t[1], 16 << q, GX + (q & 1 ? .125 : -.125), GZ + (q & 2 ? .125 : -.125), 1); yield; } // and the same four times finer, for whoever stands or drives right at a kerb: City.kerbed
 
-    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook();
+    yield .04; if (window.Lots) Lots.prep(d); yield* Ground.build(d, kit, only); if (City.app) yield* Ground.finish(City.app); else yield* Ground.cook(); if (only === 'floor') return;
     // the bank between Bryant and the service road below it is steeper than a roof: its foot is a wall for a car, which used to climb it as far as the railing on top
     { const L = [545, -238.8, 566, -239.6, 574, -243.6, 582, -246, 594, -248.6, 606, -250.6, 618, -252.6, 632, -254.6, 694, -254.8]; for (let i = 0; i + 3 < L.length; i += 2) addSeg(L[i], L[i + 1], L[i + 2], L[i + 3]); }
     yield .33; yield* Buildings.build(d, kit, City.used = new Set());
     yield .42; yield* Shops.build(d, kit); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit);
     yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); trim();
   };
+
+  // The ground alone, for a second worker: its meshes go to the page as they are done, then what is left
+  City.floor = function* (d) { yield* City.plan(d, undefined, 'floor'); yield ['floor', 0, Ground.floor()]; };
 
   // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
   City.more = function* () { bufs.clear(); if (window.Lived) Lived.begin(City.kit); if (window.Walls) yield* Walls.dress(); if (window.Lived) yield* Lived.ground(City.d); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };

@@ -17,6 +17,7 @@ const Ground = {}; window.Ground = Ground;
     let a = P.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a = N.a; a[o] = Math.round(n[0] * 32767); a[o + 1] = Math.round(n[1] * 32767); a[o + 2] = Math.round(n[2] * 32767); a = T.a; a[w] = m[0]; a[w + 1] = m[1]; a[w + 2] = m[2]; a[w + 3] = m[3]; a = K.a; a[w] = Math.round(c[0]); a[w + 1] = Math.round(c[1]); a[w + 2] = Math.round(c[2]); a[w + 3] = Math.round(k); P.length = N.length = o + 3; T.length = K.length = w + 4; return q; } }
   const rare = k => k > 12.5 && k < 17.5 || k > 26.5 && k < 31.5 || k > 33.5; // drawn by the shader of the grass, see there
   let bufs, now, nowM, nowI, nowJ; const buf = (mat, x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (now && mat === nowM && i === nowI && j === nowJ) return now; const k = mat + '|' + i + '|' + j; let b = bufs.get(k); if (!b) bufs.set(k, b = new GB()); nowM = mat; nowI = i; nowJ = j; return now = b; };
+  let lists = false; // true: everything but the triangles, see Ground.build
   let parts; const count = (part, n) => parts[part] = (parts[part] || 0) + n;
 
   // ---------- the terrain as it is drawn: 8 m cells, finer where the ground twists
@@ -71,17 +72,20 @@ const Ground = {}; window.Ground = Ground;
     const s = G.s / sub[cellAt((x0 + x1) / 2, (z0 + z1) / 2)]; if (s < G.s) { l = line(x0, x1, G.x0, s); if (l !== null && two(1, 0, -l)) return; l = line(z0, z1, G.z0, s); if (l !== null && two(0, 1, -l)) return; }
     const i = Math.floor(((x0 + x1) / 2 - G.x0) / s), j = Math.floor(((z0 + z1) / 2 - G.z0) / s); if (two(1, 1, -(G.x0 + G.z0 + (i + j + 1) * s))) return; out(P);
   };
+  // what lies flat in the roadway is written down: Ground.laid is asked about it
+  const note = (mat, P, up) => { if (mat === 'walk' || mat === 'paint') { const [x, z] = mid(P); if ((up.call ? up(x, z) : up) < .06) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } if (Math.min(x1 - x0, z1 - z0) > .5) for (let i = Math.floor(x0 / 8); i <= x1 / 8; i++) for (let j = Math.floor(z0 / 8); j <= z1 / 8; j++) { const k = i * 4096 + j; low.has(k) ? low.get(k).push(P) : low.set(k, [P]); } } } };
   // draw a polygon already on the terrain: up = height above it (number or function), map = (x, z) -> [u, v, s, t]
   const fill = (mat, P, up, map, col, kind, part) => {
-    const c = mid(P), B = buf(mat === 'walk' && rare(kind) ? 'grass' : mat, c[0], c[1]), n = P.length, rev = area(P) < 0, id = []; if (mat === 'walk' && (kind === 10 || kind === 12 || kind === 19 || kind > 27.5 && kind < 34.5)) P = P.map(([x, z]) => { const e = .008 / (span(x - c[0], z - c[1]) || 1); return [x + (x - c[0]) * e, z + (z - c[1]) * e]; }); /* neighbours overlap by a hair, or the dark road below shows through the seams */ for (let q = 0; q < n; q++) { const [x, z] = P[rev ? (n - q) % n : q]; /* the same first corner either way: flat() has tried the fan from there */ id.push(B.v(x, ht(x, z) + (up.call ? up(x, z) : up), z, nrm(x, z), map(x, z), col.call ? col(x, z) : col, kind)); }
+    const c = mid(P); if (mat === 'walk' && (kind === 10 || kind === 12 || kind === 19 || kind > 27.5 && kind < 34.5)) P = P.map(([x, z]) => { const e = .008 / (span(x - c[0], z - c[1]) || 1); return [x + (x - c[0]) * e, z + (z - c[1]) * e]; }); /* neighbours overlap by a hair, or the dark road below shows through the seams */ if (lists) return note(mat, P, up);
+    const B = buf(mat === 'walk' && rare(kind) ? 'grass' : mat, c[0], c[1]), n = P.length, rev = area(P) < 0, id = []; for (let q = 0; q < n; q++) { const [x, z] = P[rev ? (n - q) % n : q]; /* the same first corner either way: flat() has tried the fan from there */ id.push(B.v(x, ht(x, z) + (up.call ? up(x, z) : up), z, nrm(x, z), map(x, z), col.call ? col(x, z) : col, kind)); }
     for (let q = 1; q < n - 1; q++) B.i.push(id[0], id[q], id[q + 1]); count(part || mat, n - 2);
 
-    if (mat === 'walk' || mat === 'paint') { const [x, z] = mid(P); if ((up.call ? up(x, z) : up) < .06) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } if (Math.min(x1 - x0, z1 - z0) > .5) for (let i = Math.floor(x0 / 8); i <= x1 / 8; i++) for (let j = Math.floor(z0 / 8); j <= z1 / 8; j++) { const k = i * 4096 + j; low.has(k) ? low.get(k).push(P) : low.set(k, [P]); } } }
+    note(mat, P, up);
   };
   // is there track paving or a coloured lane in the roadway here? no second slab is laid over it
   const low = Ground.low = new Map(); Ground.laid = (x, z) => (low.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) || []).some(P => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; });
   const steep = (x, z) => nrm(x, z)[1] < .985; // more than ten degrees: a bank, not a street
-  const lay = (mat, P, up, map, col, kind, part, tol = .004) => (Road.add(part, P), 0) || drape(P, tol, Q => fill(mat, Q, up, map, col, kind, part));
+  const lay = (mat, P, up, map, col, kind, part, tol = .004) => (Road.add(part, P), lists && (mat !== 'walk' && mat !== 'paint' || !up.call && up >= .06)) || drape(P, tol, Q => fill(mat, Q, up, map, col, kind, part));
   const simplify = (P, tol) => { // Douglas-Peucker, open line
     const keep = new Uint8Array(P.length), st = [[0, P.length - 1]]; keep[0] = keep[P.length - 1] = 1;
     while (st.length) { const [a, b] = st.pop(), A = P[a], B = P[b], dx = B[0] - A[0], dz = B[1] - A[1], l = dx * dx + dz * dz; let m = tol, k = -1; for (let i = a + 1; i < b; i++) { const t = l ? clamp(((P[i][0] - A[0]) * dx + (P[i][1] - A[1]) * dz) / l, 0, 1) : 0, e = span(P[i][0] - A[0] - dx * t, P[i][1] - A[1] - dz * t); if (e > m) { m = e; k = i; } } if (k > 0) { keep[k] = 1; st.push([a, k], [k, b]); } }
@@ -173,8 +177,10 @@ const Ground = {}; window.Ground = Ground;
     for (let j = Math.max(0, Math.ceil(Math.min(z1, z2, z3))); j <= j1; j++) { const u0 = (x3 - x2) * (j - z3) / D - ux * x3, v0 = (x1 - x3) * (j - z3) / D - vx * x3; for (let i = i0; i <= i1; i++) { const u = ux * i + u0, v = vx * i + v0; if (u >= -1e-12 && v >= -1e-12 && u + v <= 1 + 1e-12) M[j * W + i] = 1; } }
   };
   const shrink = (A, B, W, H, R, step, j0, j1) => { for (let j = Math.max(R, j0); j < Math.min(H - R, j1); j++) for (let i = R; i < W - R; i++) { let v = 1; for (let q = -R; q <= R && v; q++) v = A[j * W + i + q * step]; B[j * W + i] = v; } }; // only what has R points of its own kind on both sides
-  Ground.build = function* (d, kit) { // a generator: each yield lets the page breathe while loading
-    const T0 = performance.now(), { shade, H } = kit, surf = City.surf, PL = d.play; bufs = new Map(); now = null; parts = {}; yield; terrain(d); yield;
+  // only: 'lists' works out all that others ask the ground about (heights, ramps, lines, what is in the books) and leaves out its triangles, a quarter of the whole city's time:
+  // then another worker draws them at the same time, City.floor
+  Ground.build = function* (d, kit, only) { // a generator: each yield lets the page breathe while loading
+    lists = only === 'lists'; const T0 = performance.now(), { shade, H } = kit, surf = City.surf, PL = d.play; bufs = new Map(); now = null; parts = {}; yield; terrain(d); yield;
     { // bare soil on the Embarcadero that is lawn by now: in front of 100 Brannan (street picture of 2025), the strip by Pier 30 and the marina green
       const S = (d.site || {}).ground || {}, LAWN = [[763, 781, -108, -81], [750, 764, -7, 9], [394, 412, 272, 286], [418, 482, 255, 291]]; if (S.dirt && S.lawn) { const [V, I] = S.dirt, [W, J] = S.lawn, keep = []; for (let k = 0; k < I.length; k += 3) { const t = [I[k], I[k + 1], I[k + 2]], x = (V[t[0] * 2] + V[t[1] * 2] + V[t[2] * 2]) / 300, z = (V[t[0] * 2 + 1] + V[t[1] * 2 + 1] + V[t[2] * 2 + 1]) / 300; if (LAWN.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3])) for (const i of t) { J.push(W.length / 2); W.push(V[i * 2], V[i * 2 + 1]); } else keep.push(...t); } S.dirt[1] = keep; }
       for (const [x, z, l, yaw] of [[765.4, -85.3, 3.4, .74], [769.0, -88.6, 2.8, .74], [772.9, -92.1, 3.6, .74], [776.8, -95.6, 2.8, .72], [768.2, -99.2, 3.2, .1], [773.6, -101.6, 2.6, .1]]) { const y = City.h(x, z) + UP, c = Math.cos(yaw), s = Math.sin(yaw), g = .92 + .16 * hash(x * 10, z); kit.box(kit.buf('plain', x, z), x, y - .06, z, l, .50, .56, yaw, tint([164, 160, 152], g), tint([182, 178, 170], g)); for (const o of [-.28, .28]) kit.addSeg(x - c * l / 2 + s * o, z + s * l / 2 + c * o, x + c * l / 2 + s * o, z - s * l / 2 + c * o); } // long blocks of granite to sit on
@@ -652,7 +658,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         });
       }
     };
-    yield; for (let j = 0; j < G.m - 1; j++) for (let i = 0; i < G.n - 1; i++) {
+    yield; if (!lists) for (let j = 0; j < G.m - 1; j++) for (let i = 0; i < G.n - 1; i++) {
       if (!(i & 15)) yield; if (d.landcell && d.landcell[j * (G.n - 1) + i] !== 1) continue; const x = G.x0 + i * G.s, z = G.z0 + j * G.s, s = G.s; let hid = inPlay(x + 4, z + 4, 0);
       if (hid) for (const st of [2, .5]) { for (let a = 0; hid && a <= s; a += st) for (let b = 0; b <= s; b += st) if (!surf(x + a, z + b)) { hid = false; break; } if (!hid) break; } if (hid) { count('road cells hidden', 1); continue; }
       if (!inPlay(x + 4, z + 4, 24)) { // out of reach: join cells into long strips where they are nearly flat
@@ -687,7 +693,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       above = { decks: podiums.map(({ L, y }) => { const X = L.map(p => p[0]), Z = L.map(p => p[1]); return { L, y, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; }), M: (d.planks || []).length ? Ground.berms : [] }; underfoot();
     }
     yield; shoreline(d, kit, wet); yield; for (const k in SURVEY) SURVEY[k].at = SURVEY[k].inv = SURVEY[k].dir = null; for (const a of [cg, bg, deep]) City.free(a); for (const g of [ink, laneG, segG, runG]) g.m.clear(); /* the plans the streets were drawn from, 13 MB: the functions that stay would hold on to them for good */
-    Ground.stats = { ms: Math.round(performance.now() - T0) };
+    if (lists) { bufs = null; parts = null; } Ground.stats = { ms: Math.round(performance.now() - T0) };
   };
 
   // ---------- seawall and railing, docks, pools. The wall also keeps cars out of the bay
@@ -991,9 +997,10 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       yield [n, B, data, c]; City.freeBuf(B);
     } bufs = null;
   }
-  let cooked = null; Ground.cook = function* () { cooked = []; for (const [n, B, data, c] of woven()) { cooked.push([n, City.cook(n === 'wear' ? 'wear' : 'ground', data, c, B.p.a, B.i)]); yield; } }; // on the other processor
+  let cooked = null; Ground.cook = function* () { cooked = []; if (lists) return; for (const [n, B, data, c] of woven()) { cooked.push([n, City.cook(n === 'wear' ? 'wear' : 'ground', data, c, B.p.a, B.i)]); yield; } }; // on the other processor
   Ground.save = () => ({ seed, sub: sub.slice(), gx: gx.slice(), gz: gz.slice() /* copies: the worker goes on asking for heights */, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, holes: Ground.holes, repairs: Ground.repairs, ms: Ground.stats.ms });
   Ground.load = o => { seed = o.seed; G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.holes = o.holes; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
+  Ground.floor = () => ({ cooked, parts }); // what the other worker hands over; the page puts it with the rest
   Ground.form = w1 => { const F = pc.TYPE_FLOAT32; return [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]]; }; // what the numbers of a corner are
   Ground.finish = function* (app) {
     const T0 = performance.now(), dev = app.graphicsDevice, noise = noiseTex(dev); yield;

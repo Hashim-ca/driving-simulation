@@ -5,7 +5,7 @@ For each build and each run a browser with empty storage opens the page --visits
   wall clock and processor seconds by thread (page, its workers, the chip's process) for every stage of loading,
   when each file was asked for and when it had come, how many bytes, how far the bar was and when,
   what the page itself asked of the chip: programs, their texts, textures, buffers, and how long those calls held it.
---line=megabits,milliseconds: a slow line. Files travel gzipped and may be kept for good, as on the site. Alone on the machine the wall clock means something; the processor seconds always do."""
+--cores=6: the page is told it has so many processors (from four on two workers share the city). --line=megabits,milliseconds: a slow line. Files travel gzipped and may be kept for good, as on the site. Alone on the machine the wall clock means something; the processor seconds always do."""
 import gzip
 import http.server
 import json
@@ -110,6 +110,8 @@ def visit(browser_context, address, line):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
     page.add_init_script(HOOK)
+    if F.get('cores'):
+        page.add_init_script("Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => %d })" % int(F['cores']))
     if line and not WEBKIT:
         c = browser_context.new_cdp_session(page)
         c.send('Network.enable')
