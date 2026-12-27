@@ -2,72 +2,32 @@
 //
 // Steering: the thumb goes down anywhere on the left, that spot is the middle, and TRAVEL of the screen's short side to either side is full lock.
 // From thumb to car: a dead zone, a curve that is soft in the middle, less at speed, a filter against tremor, a limit on how fast it may change.
-// Two helps, see help and corner. While the thumb rests near the middle and the car runs nearly along a lane, a small push turns it parallel to that lane.
+// Nothing else turns the wheel: no pull towards a lane, no line through a corner. The car goes where the thumb points.
 const Touch = {};
 {
-  const { min, max, abs, sign, sin, cos, atan2, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a));
-  const K = Touch.K = { TRAVEL: .20, DEAD: .012, SOFT: 0, SOFTER: .35, SLOW: 5, FAST: 16, LEAST: 1, TAU: .006, OUT: 22, CALM: 14, BACK: 18, HELP: .3, NEAR: .2, FIRM: 1.5, CRUISE: 13.4, OVER: .40, WELL: .85, CORNER: 7.2, BRUSH: .6, TURN: .3, REST: .5, HOLD: 7.8 };
+  const { min, max, abs, sign, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const K = Touch.K = { TRAVEL: .20, DEAD: .012, SOFT: 0, SOFTER: .35, SLOW: 5, FAST: 16, LEAST: 1, TAU: .006, OUT: 22, CALM: 14, BACK: 18, CRUISE: 13.4, OVER: .40, WELL: .85, CORNER: 7.2, BRUSH: .6 };
   Touch.travel = (w, h) => clamp(min(w, h) * K.TRAVEL, 64, 96); // in CSS pixels, each way
   const fast = v => clamp((abs(v) - K.SLOW) / (K.FAST - K.SLOW), 0, 1); // 0 in a junction, 1 on an open road (m/s)
   // share of the travel (-1..1) to share of the lock: a straight line, mixed with a cube the faster the car goes
   Touch.curve = (r, v = 0) => { const S = K.SOFT + (K.SOFTER - K.SOFT) * fast(v), a = clamp((abs(r) - K.DEAD) / (1 - K.DEAD), 0, 1); return sign(r) * a * (1 - S + S * a * a); };
   Touch.most = v => 1 - (1 - K.LEAST) * fast(v); // full lock in a junction, less of it at speed
 
-  // the line of a turn, from a little before the junction to well into the new street, and the speed it takes at each metre
-  Touch.way = (m, surf) => {
-    if (m.way) return m.way; const A = m.from, B = m.to, a = min(24, A.len - .5), Way = A.L.constructor, l = m.P.len; let P = new Way([...A.L.cut(A.b - a, A.b).p, ...m.P.p, ...B.L.cut(B.a, B.a + min(26, B.len - .5)).p]);
-    if (surf) { // where a kerb comes close, the line keeps half a metre off it
-      const n = Math.ceil(P.len), q = [0, 0, 0], room = (x, z, c, s, d) => { for (let t = .8; t < 1.5; t += .1) if (surf(x + c * t * d, z - s * t * d)) return 1.5 - t; return 0; }; let D = [];
-      for (let i = 0; i <= n; i++) { P.at(i / n * P.len, q); const c = cos(q[2]), s = sin(q[2]), r = room(q[0], q[1], c, s, 1), f = room(q[0], q[1], c, s, -1); D.push(r && f ? (f - r) / 2 : f - r); }
-      D = D.map((v, i) => { let hi = 0, lo = 0; for (let j = max(0, i - 2); j <= min(n, i + 2); j++) { hi = max(hi, D[j]); lo = min(lo, D[j]); } return hi + lo; }); for (let k = 0; k < 6; k++) D = D.map((v, i) => (D[max(0, i - 1)] + 2 * v + D[min(n, i + 1)]) / 4);
-      if (D.some(v => abs(v) > .05)) P = new Way(D.map((v, i) => { P.at(i / n * P.len, q); return [q[0] + cos(q[2]) * v, q[1] - sin(q[2]) * v]; }));
-    }
-    P.a = a; P.mid = a + l; P.cap = [];
-    for (let s = 0; s <= P.len; s++) P.cap.push(min(20, Math.sqrt(K.HOLD / max(1e-3, abs(wrap(P.at(min(P.len, s + 2))[2] - P.at(max(0, s - 2))[2])) / 4)))); for (let s = P.cap.length - 2; s >= 0; s--) P.cap[s] = min(P.cap[s], Math.sqrt(P.cap[s + 1] ** 2 + 2 * 4.5)); return m.way = P;
-  };
-
   Touch.Steer = class {
-    constructor(links) { this.links = links; this.on = false; this.raw = this.rest = 0; this.slow = 0; this.wish = 0; this.aid = 0; this.w = 0; this.link = null; this.t = 0; this.o = [0, 0, 0]; this.way = null; this.at = this.ts = this.lost = this.guide = 0; this.most = K.TURN; this.quick = this.full = 0; }
-    down(x, travel) { this.on = true; this.rest = 0; this.x0 = x; this.R = travel; this.L = clamp(x - 8, travel * .55, travel); this.raw = 0; } // near the edge of the screen the way to the left is shorter, so that full lock stays in reach
+    constructor() { this.on = false; this.raw = this.slow = this.wish = this.full = 0; }
+    down(x, travel) { this.on = true; this.x0 = x; this.R = travel; this.L = clamp(x - 8, travel * .55, travel); this.raw = 0; } // near the edge of the screen the way to the left is shorter, so that full lock stays in reach
     move(x) { if (this.on) { const d = x - this.x0; this.raw = clamp(d / (d < 0 ? this.L : this.R), -1, 1); } }
-    up() { this.on = false; this.raw = this.rest = 0; }
-    key(k) { if (abs(k) > .02) { this.on = this.keyed = true; this.raw = k; } else if (this.keyed) { this.keyed = false; this.up(); } } // an arrow key is a thumb that goes right over and comes back by itself: the same helps for both
+    up() { this.on = false; this.raw = 0; }
+    key(k) { if (abs(k) > .02) { this.on = this.keyed = true; this.raw = k; } else if (this.keyed) { this.keyed = false; this.up(); } } // an arrow key is a thumb that goes right over and comes back by itself
     read(dt, car) { // the wish, + to the right
       const v = car ? car.speed : 0; this.slow += (this.raw - this.slow) * (1 - Math.exp(-dt / K.TAU));
-      const goal = Touch.curve(this.slow, v) * Touch.most(v), out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * fast(v) : K.BACK) * dt; this.wish += clamp(goal - this.wish, -r, r);
-      const lane = car && this.links ? this.help(dt, car, v) : 0; return clamp(this.wish + (car && this.links ? this.corner(dt, car, v) : 0) + (this.way ? 0 : lane), -1, 1);
+      const goal = Touch.curve(this.slow, v) * Touch.most(v), out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * fast(v) : K.BACK) * dt; return this.wish = clamp(this.wish + clamp(goal - this.wish, -r, r), -1, 1);
     }
     // The feet. With the thumb well over, the holding gas and no gas at all let the speed come down to what a corner takes, by lifting and braking, the more the faster it comes in; full gas stays full gas
     feet(dt, car, gas, brake, full, turn = abs(this.raw), far = 0) { // far 0..1: how far the pedal is into the range of plain power
-      const v = car.speed, W = this.way, over = (W ? 1 : clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1)) * (1 - far), goal = W ? W.cap[min(W.cap.length - 1, Math.round(this.at + v * .15))] : K.CRUISE + 3 + (K.CORNER - 2.4 * clamp((this.full - .7) * 2, 0, 1) - K.CRUISE - 3) * over * (2 - over), fast = v - goal; this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
+      const v = car.speed, over = clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1) * (1 - far), goal = K.CRUISE + 3 + (K.CORNER - 2.4 * clamp((this.full - .7) * 2, 0, 1) - K.CRUISE - 3) * over * (2 - over), fast = v - goal; this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
       const want = over > 0 && !full && !brake && !(car.play > .1) ? clamp(fast * .15, 0, K.BRUSH) : 0, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0 }); F.ease += clamp(want - F.ease, -4 * dt, 5 * dt);
-      F.gas = full || brake || car.play > .1 ? gas : over > 0 ? min(gas, clamp(.10 + (goal - v) * .14, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = brake; F.drag = v > 3 && !full && !brake ? F.ease : 0; F.round = full || W ? 0 : clamp((this.full - .6) * 2, 0, 1); F.grip = full ? 0 : min(1, F.ease * 2 + (W && abs(this.wish) > .3 ? 1 : over)); return F;
-    }
-    // The help in a corner: a thumb that goes well over at a junction means one of the streets there. While the thumb roughly agrees with the line into that street, the car takes that line;
-    // it can shift the wheel by TURN at most, and a thumb that wants something else gets it. Nothing happens before the thumb has asked for the turn.
-    corner(dt, car, v) {
-      const x = car.p[0], z = car.p[2], yaw = car.yaw, w = this.wish; let want = 0, k = 0; if (car.play > .1) this.way = null; // a slide belongs to the thumb alone
-      if (!this.way && abs(this.raw) > .3 && this.full < .8 && v > 2 && (this.ts -= dt) <= 0) { this.ts = .06; let b = 1e9; // which turn: the one whose line is near, points the car's way and bends to the thumb's side
-        for (const l of this.links) { if (l.rail || l.bike) continue; for (const m of l.mv) { if (m.turn === 'S' || m.rail || m.bike || (m.turn === 'R') !== (this.raw > 0)) continue; const p = m.P.p[0], dx = p[0] - x, dz = p[1] - z; if (dx * dx + dz * dz > 900) continue; const W = Touch.way(m, car.w.surf), [d, s] = W.near(x, z, 0, W.mid); if (d > 3.2 || s > W.mid - 1 || s < W.a - 4 - v * .8 || abs(wrap(W.at(s, this.o)[2] - yaw)) > .7) continue; const q = d + max(0, W.a - s) * .05; if (q < b) { b = q; this.way = W; this.at = s; this.lost = 0; this.quick = this.raw; } } } }
-      const W = this.way; if (W) {
-        const [d, s] = W.near(x, z, max(0, this.at - 3), this.at + 6); this.at = max(this.at, s); if (d > (s > W.a + 3 ? 7 : 4.5) || s > W.len - 3 || v < 1) this.way = null; else {
-          const L = max(4, v * .55), q = W.at(min(W.len, s + L), this.o), a = wrap(atan2(-(q[0] - x), -(q[1] - z)) - yaw), c = 2 * sin(a) / L; want = clamp(-(Math.atan(2.45 * c) + .0018 * v * v * c) / car.constructor.lock(v), -1, 1);
-          const mine = s < W.a && s > W.a - 11 || abs(this.raw) < .15 && s > W.a + 4; // a thumb over a little too early, or lifted on the way out: the car does the rest
-          k = mine ? 1 : 1 - clamp((abs(want - w) - .45) / .4, 0, 1); const way = this.raw - this.quick; /* where the thumb is going: help against its movement stops at once, help along with it only makes the car keener */ this.quick += way * min(1, dt * 12); this.most += ((mine ? K.REST : K.TURN) * ((want - w) * way < 0 ? 1 - clamp(abs(way) * 6 - .1, 0, 1) : 1) - this.most) * min(1, dt * 14); this.lost = k > 0 ? 0 : this.lost + dt; if (this.lost > .5 || this.full > 1.9) this.way = null; } } // full: the thumb has stayed right over for so long that it means to turn round
-      this.guide += clamp(clamp(want - w, -this.most, this.most) * k - this.guide, -6 * dt, 6 * dt); return this.guide;
-    }
-    help(dt, car, v) {
-      this.rest += (this.raw - this.rest) * min(1, dt * 3); let e = null; // rest: where the thumb has been lying. Trembling around it is not a wish to turn
-      if (v > 3 && !(car.play > .1) && abs(this.raw) < K.DEAD + K.NEAR && !(car.skid > .5)) e = this.lane(dt, car, v);
-      const calm = e === null ? 0 : (1 - clamp((abs(this.raw) - K.DEAD) / K.NEAR, 0, 1)) * (1 - clamp((abs(this.raw - this.rest) - .035) / .06, 0, 1)) * clamp((v - 3) / 3, 0, 1);
-      this.w += clamp(calm - this.w, -9 * dt, (this.on ? 1.8 : 6) * dt); const more = this.on || e === null ? 0 : clamp((abs(e) - .08) * 1.5, 0, .4); /* let go at an angle to the street: straighten in one go */ if (e !== null) this.want = clamp(-(e * 1.5 - car.o[1] * .22) * K.FIRM / 1.5, -K.HELP - more, K.HELP + more); // e: how far left the car has to turn; o[1]: how fast it does
-      this.aid += ((e === null ? 0 : this.want) - this.aid) * min(1, dt * 12); return this.aid * this.w;
-    }
-    lane(dt, car, v) { // angle from the car to the lane it is in, or null: in a junction, off the road, across the lane
-      const x = car.p[0], z = car.p[2], yaw = car.yaw; if ((this.t -= dt) <= 0 || !this.link) { this.t = .3; let b = this.on ? abs(this.raw) < .1 ? 4.5 : 1.9 : 8; this.link = null; for (const k of this.links) { if (k.rail || k.bike) continue; const q = k.L.near(x, z, k.a, k.b); if (q[0] >= b) continue; const h = abs(wrap(k.L.at(q[1], this.o)[2] - yaw)), back = !this.on && h > 2.4; /* turned round in a one-way street: along it the other way */ if ((back ? 3.1416 - h : h) < (abs(this.raw) < .1 ? .65 : .5)) { b = q[0]; this.link = k; this.back = back; } } }
-      const k = this.link; if (!k) return null; const [d, s] = k.L.near(x, z, k.a, k.b); if (d > (this.on ? abs(this.raw) < .1 ? 4.5 : 1.9 : 8) || !this.back && (s < k.a + 3 || s > k.b - 2)) { this.link = null; return null; }
-      const e = wrap(k.L.at(this.back ? max(k.a, s - v * .35 - 1) : min(k.b, s + v * .35 + 1), this.o)[2] - yaw + (this.back ? 3.1416 : 0)); if (!this.on && !this.back && d > .3 && d < 4.5) { k.L.at(s, this.o); const h = this.o[2], left = (x - this.o[0]) * -cos(h) + (z - this.o[1]) * sin(h); return abs(e) < .6 ? e - clamp(left * .06, -.12, .12) : null; } // no thumb at all: drift gently to the middle of the lane
-      return abs(e) < (abs(this.raw) < .1 ? .6 : .21) ? e : null; // let go while still at an angle, for instance after a corner: straighten too
+      F.gas = full || brake || car.play > .1 ? gas : over > 0 ? min(gas, clamp(.10 + (goal - v) * .14, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = brake; F.drag = v > 3 && !full && !brake ? F.ease : 0; F.round = full ? 0 : clamp((this.full - .6) * 2, 0, 1); F.grip = full ? 0 : min(1, F.ease * 2 + over); return F;
     }
   };
 
