@@ -1,5 +1,5 @@
 // Shopfronts. Each shop is cut into its wall: frame, bulkhead, glass, recessed door, lit room behind, sign, awning, pavement furniture.
-// d.shops entry: [x_cm, z_cm, yaw, width_cm, name, kind, number, signColour, awningColour, status 0 open 1 unsure 2 closed, terrace 0/1, letterColour]
+// d.shops entry: [x_cm, z_cm, yaw, width_cm, name, kind, number, signColour, awningColour, status 0 open 1 unsure 2 closed for good 3 shut at this hour (Tuesday 13:20): the name stays, the light is off, terrace 0/1, letterColour]
 // Fills City.shops, which the rides use. Needs three materials (Shops.materials) and kit.shopMats = true; without them it falls back to plain colours.
 const Shops = {}; window.Shops = Shops;
 {
@@ -169,7 +169,7 @@ void getOpacity() {
     cv = Tex.canvas(S); g = cv.getContext('2d'); rows = []; rowY = TEXT_TOP; lost = used = 0; cells = {}; seed = 11; g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); mk = Tex.canvas(S / 2); m2 = mk.getContext('2d'); m2.scale(.5, .5); const PIC = pictures();
     const t0 = performance.now(); City.shops = []; const FR = Shops.fronts = []; let snapped = 0; const shut = []; const walls = yield* wallIndex(d, buf), rooms = [], TREE = d.trees.map(t => [t[0] / 100, t[1] / 100]), SIGN = (d.signs || []).map(t => [t[0] / 100, t[1] / 100]);
     const nearTree = (x, z, r) => TREE.some(t => Math.abs(t[0] - x) < r && Math.abs(t[1] - z) < r);
-    let heroSigns = 0; const SIGNED = /^(Noor$|Thriller|The Grand|Taksim|Quê Việt|Latte Express|Fanta|The UPS|Walgreens|United Barbell|Coffee Wafflee|STIIIZY|US Post|Safeway|Flour & Branch|State Farm|Jack's Market|Garaje|Cafe Buenos Aires|Kinoko|Local Tap|Game Post|3rd & Townsend|Hyatt Place|Kaiyō|The Port of Peri|Candlestick Park|CardVault|Buhler|Epic Church|Brickhouse|Saam$|Fremont Bank|Mestiza|Bar Malone|INSEAD|Hotel Utah|The Utah Inn|Caffe Centro|Copper Chimney|Hakashi|Hotel Madrid|Soma Pizza|South Park Cafe|Marlowe|Olivia Travel|City Dogs|Delancey Street Rest|Blue Bottle|Farmacy|Public Storage|SAJJ|South Park Animal|Underdogs|Neill|Golden Goat|Splunk|GitHub|United SF)/; // names those buildings already show
+    let heroSigns = 0; const SIGNED = /^(Noor$|Thriller|The Grand|Taksim|Quê Việt|Latte Express|Fanta|The UPS|Walgreens|United Barbell|Coffee Wafflee|STIIIZY|US Post|Safeway|Flour & Branch|State Farm|Jack's Market|Garaje|Cafe Buenos Aires|Kinoko|Local Tap|Game Post|3rd & Townsend|Hyatt Place|Kaiyō|The Port of Peri|Candlestick Park|CardVault|Buhler|Epic Church|Brickhouse|Saam$|Fremont Bank|Mestiza|Bar Malone|INSEAD|Hotel Utah|The Utah Inn|Caffe Centro|Copper Chimney|Hakashi|Hotel Madrid|Soma Pizza|South Park Cafe|Marlowe|Olivia Travel|City Dogs|Delancey Street Rest|Blue Bottle|Farmacy|Public Storage|SAJJ|South Park Animal|Underdogs|Neill|Golden Goat|Splunk|GitHub|United SF|Standard Metal|Pacific Auto Works|Pro Speed)/; // names those buildings already show
     const count = () => { let n = 0; for (const b of touched) n += b.i.length; return n / 3; }, touched = new Set(); let base = 0;
 
     // a sign on a bracket, read from both ways along the pavement; bx draws boxes, O is where the wall face stands
@@ -235,7 +235,7 @@ void getOpacity() {
       const film = (a, u, o, cm, maxW, c1, c2 = c1, back) => { if (!name || !X || kind === 'vacant') return; const c = art(st, 9, 9); if (!c) return; let k = cm / c.cm; const [uv, w, t] = c.words; if (w * k > maxW) k = maxW / w; const w2 = w * k / 2, h2 = t * k / 2; for (const [q, da, oo] of back ? [[1, .006 * cm / .1, -.002], [0, 0, 0]] : [[0, 0, 0]]) quad(TX, P(a - w2 + da, u - h2 - da, o + oo + O), P(a + w2 + da, u - h2 - da, o + oo + O), P(a + w2 + da, u + h2 - da, o + oo + O), P(a - w2 + da, u + h2 - da, o + oo + O), q ? [...back, 128] : [...c1, 128], uv, q ? [...back, 128] : [...c2, 128]); return [w2 * 2, h2 * 2]; };
       const glass = (a0, a1, u0, u1, o) => { if (X) quad('text2glass', P(a0, u0, o + O), P(a1, u0, o + O), P(a1, u1, o + O), P(a0, u1, o + O), WHITE); };
 
-      const vac = kind === 'vacant', dark = status === 2 || vac, lit = dark ? .40 : .88, papered = vac && !chance(11, .3), C = i => shade(H(room[i]), lit), pier = small ? .16 : .3, sill = small ? .1 : { gym: .12, bank: .3, market: .55, gallery: .22, bar: .8, club: 1, shop: .4, salon: .4 }[kind] || .5, door = 2.25, bar = head - (head > 2.85 ? .5 : 0);
+      const vac = kind === 'vacant', dark = status > 1 || vac, lit = dark ? .40 : .88, papered = vac && !chance(11, .3), C = i => shade(H(room[i]), lit), pier = small ? .16 : .3, sill = small ? .1 : { gym: .12, bank: .3, market: .55, gallery: .22, bar: .8, club: 1, shop: .4, salon: .4 }[kind] || .5, door = 2.25, bar = head - (head > 2.85 ? .5 : 0);
       // piers, sign band, cornice
       const pc_ = small ? shade(wallC, .92) : frame;
       for (const s of [-1, 1]) box('plain', s < 0 ? -hw : hw - pier, s < 0 ? -hw + pier : hw, low, head + .02, open ? -.12 : -1.9, .07, pc_, 'flr');
