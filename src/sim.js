@@ -821,7 +821,7 @@ const Sim = {};
     if (!K.s) { const s = K.L.pop(); if (!s || !plain(s)) return; if (!kerbLane(s.x, s.z, s.yaw, g) || !footway(s, g)) { s.fit = -1; return; } K.s = g.s = s; g.i = 0; g.l = TYPES[s.type]; return; }
     const s = K.s; if (!plain(s)) { K.s = null; return; } const v = tryWay(g, halfW(s.type)); if (v >= 0) { s.fit = v || -1; K.s = null; }
   }
-  const tryWay = (g, w) => { const i = g.i++; if (i > 15) return 0; g.R = RADII[i & 3]; g.rv = BACK[i >> 2]; return sweep(g, w, g.s.box) ? 1 : -1; }; // one of sixteen ways for each picture
+  const tryWay = (g, w) => { const i = g.i++; if (i > 15) return 0; g.R = RADII[i & 3] * (g.l < 3.2 ? .62 : 1); /* the patrol car turns on the spot, nearly */ g.rv = BACK[i >> 2]; return sweep(g, w, g.s.box) ? 1 : -1; }; // one of sixteen ways for each picture
   const stroller = q => q.on && !q.held && q.mode === 'loop' && !q.mate && !q.lead && !q.pram && !(q.fear > 0) && !q.act && !q.sign && q.who % 18 !== 7 && q.who % 18 !== 6 && !hound(q);
   function strolls(a) { // somebody who comes by, with a free way to the spot
     let b = 26, m = null; for (const q of Sim.peds) { if (!stroller(q)) continue; const e = hypot(q.x - a[0], q.z - a[1]); if (e > b || e < 2 || !clearWay(q.x, q.z, a)) continue; b = e; m = q; } return m;
