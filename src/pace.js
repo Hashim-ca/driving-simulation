@@ -89,7 +89,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         const t = trial;
         if (t.up) {
           if (busy && mean <= BAD) return; // after the turn
-          if (mean > SLOW && !(spent && spent < room())) { // too much. The first seconds of a drive are no fair trial: that rung may be tried again soon. And if it is no better below, it was not that
+          if (mean > SLOW && (!(spent && spent < room()) || script && js > (half ? 22 : 11))) { // too much. The first seconds of a drive are no fair trial: that rung may be tried again soon. And if it is no better below, it was not that
             const k = i; go(t.from, { from: k, was: mean }); later(k, t.first ? 20 : 60); p.downs++; changed = true; return;
           }
           if (++t.n > 2) { trial = null; changed = true; if (climbing && mean < GOOD) good = 2; }
@@ -103,6 +103,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         } else changed = true;
       }
       good = mean < GOOD ? good + 1 : 0; slow = mean > SLOW && mean <= BAD ? slow + 1 : 0; bad = mean > AWFUL ? bad + 2 : mean > BAD ? bad + 1 : 0; rough = late > 2 && mean < BAD ? rough + 1 : Math.max(0, rough - 1); // rough: three or more late pictures a second, again and again
+      if (heard && !script && toil > 3 && slow + bad > 1) { const [q] = L[i]; script = 1; L = ladders[1]; p.downs++; go(Math.min(at(Math.max(2, q), 1), L.length - 1), null); changed = true; return; } // the script is the brake, second after second: what spares it comes first
       if (spent && spent < room() * 1.12 && (bad > 1 || slow > 3 || rough > 11)) { bad = slow = rough = 0; return; } // slow, but not the chip: fewer points would bring nothing
       if (heard) { // too much for it: at once to what it can do, but not under one and a half points for a few heavy seconds
         const floor = at(1.5, 0), press = bad > (busy ? 7 : 2) || (slow > 3 || rough > 11) && calm; deep = i <= floor && bad ? deep + 1 : 0;
@@ -112,7 +113,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         if (spent >= room() && !half) return;
         if (spent >= room()) { const k = i + 1, w = wait.get(name(k < L.length ? k : i)); if (k < L.length && good > (i < at(2, 2) ? 4 : 11) && (!w || w[0] <= time)) go(k, { from: i, was: mean, up: true, n: 0 }); return; } // busy all the time and still never late: that is how a chip runs that saves power
         const low = at(2, 2), k = i < low ? Math.min(low, Math.max(i + 1, fitting())) : fitting() > i ? fitting() : good > 11 && i + 1 < L.length ? i + 1 : i, w = wait.get(name(k));
-        if (k > i && (i < low || !w || w[0] <= time)) go(k, { from: i, was: mean, up: true, n: 0 });
+        if (k > i && (i < low && !script || !w || w[0] <= time)) go(k, { from: i, was: mean, up: true, n: 0 });
         return;
       }
       if (bad > 1 && i > 0) { // hardly playable: at once, two rungs, also in a turn
