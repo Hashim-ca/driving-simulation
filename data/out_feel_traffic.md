@@ -75,6 +75,14 @@ Also: nobody enters a crossing in which the player's car or a wreck stands in th
 17. NPR, 7 Dec 2025: https://www.npr.org/2025/12/07/nx-s1-5630888/do-waymo-self-driving-vehicles-need-way-more-driving-ettiquete
 [11], [13], [15] and [16] were read through a summary tool. No share of drivers who stop for people in San Francisco itself was found.
 
+## Riders and the car (27 Dec, test: `node tests/riders.js [approaches] [seed]`)
+- Riders and the automatic brake look 2.5 s ahead in steps of an eighth of a second, by how the car moves, turns and gains speed. Before, the forecast took the speed as constant: a car that backed out faster and faster was seen 0.4 s before the contact.
+- A rider tries every way out in thought (aside by up to 1.5 m to either side, brake, both, or ride on) and takes the one that ends farthest from the car. Before, the side with more room won, even if it led in front of the car. When the car brakes, a rider also reckons with the place where it will stop.
+- The car brakes fully by itself for every rider it would come within 0.2 m of (more at speed) once it needs the time to stop. It learns while braking how well it brakes: a wreck with broken wheels starts earlier. When it creeps, it stops half a metre before a rider and is held there; driving the other way is always free.
+- A long vehicle that swerves, and a car that backs into a place, checks the whole way there, not only its end. A car whose flank would push the player's standing car waits.
+- Assumed: all times and distances. Braking of the car: measured in the game, 11 to 12 m/s2 when it is whole.
+- Known: two cars that were struck may still overlap by a hand's breadth now and then (tests/traffic.js allows 0.12 m).
+
 ## Coming and going (26 Dec: the block of that name in src/sim.js, test: `node tests/comings.js`)
 - A passer-by, or somebody out of a house, goes up to a parked car 14 to 72 m from the player: two winks of the lamps, through the gap in the row, a wait at its edge until nobody comes for 6.5 s, round to the driver's side, in. Then lamps, indicator, wheels turned out, and off when the whole way is free. The place stays empty.
 - The other way: a car stops beyond a free place, backs in, the driver gets out when nobody comes, walks round, one wink, off along the pavement.

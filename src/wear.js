@@ -131,7 +131,7 @@ const Wear = { NUM: 4, ROW: 20 };
       #else
         bool loose = false;
       #endif
-      bool one = wr_twin < 0.0 && p.z < 0.0 && abs(p.x) < 0.095; // its fork stands still
+      bool one = wr_twin < 0.0 && p.z < 0.0 && abs(p.x) < 0.095 && abs(p.x) > 0.004; // its fork stands still, and so does the seam of the floor in the very middle
       if ((one || abs(p.x) > fd_wheel.w) && !loose) {
         bool fr = p.z < 0.0; float two = max(wr_twin, 0.0); fc = one ? vec3(0.0, fd_wheel.z, wr_twin) : vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y + two * step(fd_wheel.y + 0.5 * two, p.z)); vec2 fq = p.yz - fc.yz;
         inWheel = dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02;
