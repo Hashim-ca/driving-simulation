@@ -22,9 +22,13 @@ I moved the clock back 70 minutes and cut that factor to 1.55. It cost a new lig
 
 The first version handled contact step by step, and at 30 mph the whole crash was over in one or two steps. Hit on the corner, a car could come out with more energy than it had going in. The other car flew off before mine felt anything.
 
-Now everything is settled at the moment of contact: direction, lever arms, how much speed each side loses and how long it takes. Then it's played back as half a sine wave of force, the same push on both bodies in every step. How deep the metal folds comes from the straight-line rule that accident investigators use, `v = b0 + b1 * C`.
+Now everything is settled at the moment of contact: direction, lever arms, how much speed each side loses and how long it takes. Then it's played back as one pulse of force, the same push on both bodies in every step. How deep the metal folds comes from the straight-line rule that accident investigators use, `v = b0 + b1 * C`.
 
-[`tests/blows.js`](../tests/blows.js) runs 282 crashes and checks in each step that no energy appears and that what one car loses the other gets, within 3 %. Into a wall at 35 mph the car folds 52 cm and peaks at 30 g. Published tests say 45 to 56 cm and 29 g on average. The stop is too short, 83 ms where real cars take about 120, and I haven't found data to check poles or side hits. [How cars break](damage.md)
+[`tests/blows.js`](../tests/blows.js) runs 282 crashes and checks in each step that no energy appears and that what one car loses the other gets, within 3 %.
+
+The pulse was half a sine wave at first, and it stopped the car in 83 ms where I had read 120. Reading more showed that the 120 was the wrong target. It came from averaging 86 curves point by point, which smears every peak and stretches the end. Measured one by one, real cars average 38 to 44 g and 91 to 106 ms, depending on their size (317 of them). A half sine can't be that tall, that long and still fold the right half meter. Three swells laid over each other can: bumper, frame, spring back. Now it's 40 g and 100 ms, the nose stays 51 cm shorter, and the car comes back off the wall with 14 % of its speed.
+
+The same evening of reading found that posts dug 60 cm into a door. Four real cars say 28 to 40, so the doors got stiffer. What I still can't check is the pulse itself for a car with its engine in the back, or for a hit from the side. [How cars break](damage.md)
 
 ## 4. You can't hit anyone
 
@@ -106,7 +110,7 @@ Now each file has a folder named after its own hash, so the browser can keep it 
 
 ## 15. No extra grip
 
-At 60 mph with the wheel all the way over, the car went straight on. More grip would have been a one-line fix and would have broken everything the car is measured against: 0 to 60 in 2.67 s, 60 to 0 in 30.1 m, 1.13 g around a circle, all inside the range of road tests.
+At 60 mph with the wheel all the way over, the car went straight on. More grip would have been a one-line fix and would have broken everything the car is measured against: 0 to 60 in 2.75 s, 60 to 0 in 30.1 m, 1.13 g around a circle, all inside the range of road tests.
 
 Real cars have the same problem and solve it with stability control, so that's what I built. It closes the throttle and brakes the inner rear wheel. A right angle at 60 now takes about half the road it did, and the car leaves it at 30 mph instead of 74. If you come in at 50 you still run wide.
 

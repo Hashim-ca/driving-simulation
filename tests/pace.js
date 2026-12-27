@@ -1,42 +1,38 @@
-// How sharp the picture gets on phones of different strength, and how often it changes: runs the steps of main.js (pace, recall, tune) against made-up phones.
-// Run: node tests/pace.js [-v]
+// What a phone gets for what it can do, and how often that changes: src/pace.js against made-up phones. Run: node tests/pace.js [-v]
 'use strict';
 const fs = require('fs'), path = require('path');
-const text = fs.readFileSync(process.argv.find(a => a.endsWith('main.js')) || path.join(__dirname, '../src/main.js'), 'utf8');
-const part = text.slice(text.indexOf('  const pace = {'), text.indexOf('  let took = 0;')), begin = text.match(/if \(!test\) recall\(\); (pace\.all = [\s\S]*?)app\.resizeCanvas\(\)/)[1];
+const Pace = new Function(fs.readFileSync(path.join(__dirname, '../src/pace.js'), 'utf8') + '; return Pace;')();
 
-// cost: milliseconds of the graphics chip for a picture at 1, 2, 3 points of the screen to one of the page, by the clock; vsync at 60 a second, or half of it to save the battery
-function drive(phone, seconds, kept = {}) {
-  let now = 0;
-  const chip = { maxPixelRatio: 1 }, sun = { light: { shadowDistance: 60 } }, store = { get: k => kept[k] ?? null, set: (k, v) => { kept[k] = v; } };
-  const run = new Function('app', 'sun', 'store', 'devicePixelRatio', 'document', 'performance', 'Smoke', 'small', 'ratio', 'test', 'Date', part + `;if (!test) recall(); ${begin}; return { pace, tune };`);
-  const { tune } = run({ graphicsDevice: chip }, sun, store, 3, { hidden: false }, { now: () => now }, {}, true, 2, false, { now: () => 1.7e12 + now });
-  const steps = [[0, chip.maxPixelRatio]], step = phone.saver ? 1000 / 30 : 1000 / 60;
-  let slow = 0, seed = 5;
+// chip(points, work, seconds), script(work, seconds): milliseconds for a picture. The screen shows 60 a second, or 30 to save the battery.
+function drive(phone, seconds, kept = null, busy = () => false) {
+  const step = phone.saver ? 1000 / 30 : 1000 / 60, p = Pace.make({ dpr: phone.dpr || 3, most: 3, small: true, kept, now: 1.7e12 }), log = [[0, p.ratio, p.work]];
+  let now = 0, seed = 5, slow = 0, store = kept, inTurn = 0;
   while (now < seconds * 1000) {
-    const dice = (seed = seed * 16807 % 2147483647) / 2147483647, ms = phone.cost(chip.maxPixelRatio, now / 1000) * (.93 + .14 * dice);
-    const took = Math.max(1, Math.ceil(ms / step - .02)) * step;
-    if (took > step * 1.5) slow++;
-    now += took;
-    tune();
-    if (chip.maxPixelRatio !== steps[steps.length - 1][1]) steps.push([now / 1000, chip.maxPixelRatio]);
+    const t = now / 1000, dice = (seed = seed * 16807 % 2147483647) / 2147483647, js = (phone.script || (() => 4))(p.work, t), ms = Math.max(js, phone.chip(p.ratio, p.work, t) * (.93 + .14 * dice)) + (phone.hitch ? phone.hitch(t) : 0);
+    const took = Math.max(1, Math.ceil(ms / step - .02)) * step; if (took > step * 1.5) slow++;
+    now += took; const at = now / 1000, b = busy(at); p.now = 1.7e12 + now; p.frame(took, js, b);
+    const l = log[log.length - 1]; if (l[1] !== p.ratio || l[2] !== p.work) { log.push([at, p.ratio, p.work]); if (b) inTurn++; }
+    store = p.keep() || store;
   }
-  return { steps, slow, last: chip.maxPixelRatio, kept };
+  return { log, slow, kept: store, inTurn, at: t => log.filter(q => q[0] <= t).pop() };
 }
-const PHONES = { // [what it can do, seconds until it must be there, sharpness it must reach, most changes, most slow pictures]
-  'strong (all points at 9 ms)': [{ cost: r => 2 + 7 * (r / 3) ** 2 }, 12, 3, 2, 0],
-  'middling (3 is too much)': [{ cost: r => 3 + 17 * (r / 3) ** 2 }, 20, 2.5, 3, 80],
-  'weak (2 just goes)': [{ cost: r => 4 + 25 * (r / 3) ** 2 }, 20, 2, 3, 140],
-  'very weak (2 does not go)': [{ cost: r => 6 + 90 * (r / 3) ** 2 }, 25, 1.5, 5, 9999],
-  'saves its battery': [{ saver: true, cost: r => 2 + 7 * (r / 3) ** 2 }, 8, 2.5, 2, 0],
-  'strong, grows warm after 60 s': [{ cost: (r, t) => 2 + (t < 60 ? 7 : 20) * (r / 3) ** 2 }, 12, 3, 6, 700],
-  'a hitch every four seconds': [{ cost: (r, t) => t % 4 < .02 ? 90 : 3 + 7 * (r / 3) ** 2 }, 14, 3, 2, 60],
-};
-let bad = 0;
-for (const [name, [phone, by, sharp, most, slowest]] of Object.entries(PHONES)) {
-  const a = drive(phone, 180), at = t => a.steps.filter(s => s[0] <= t).pop()[1], again = drive(phone, 60, a.kept);
-  const ok = at(by) >= sharp - .01 && a.steps.length - 1 <= most && a.slow <= slowest && again.steps[0][1] >= Math.min(a.last, sharp) - .4;
-  if (!ok) bad++;
-  console.log(`${ok ? 'ok   ' : 'WRONG'}  ${name.padEnd(32)} ${a.steps.map(([t, r]) => `${r.toFixed(2)} at ${t.toFixed(0)} s`).join(', ')}; slow pictures ${a.slow}; next visit ${again.steps.map(s => s[1].toFixed(2)).join(', ')}`);
-}
-process.exit(bad ? 1 : 0);
+const points = (full, fixed = 2) => (r, w) => fixed + full * (r / 3) ** 2 * (1 + .06 * (w - 2)); // fixed: what does not depend on the points
+const late = (a, b, from, to, end = 1e9) => (r, w, t) => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))) * (t > end ? Math.max(0, 1 - (t - end) / 30) : 1); return points(a + (b - a) * k)(r, w); };
+let wrong = 0;
+const say = (name, a, ok, more = '') => { if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'}  ${name.padEnd(44)} ${a.log.map(([t, r, w]) => `${r.toFixed(2)}/${w} at ${t.toFixed(0)} s`).join(', ')}; ${a.log.length - 1} changes, ${a.slow} slow pictures${more}`); };
+const has = (a, t, r, w) => { const q = a.at(t); return q[1] >= r - .01 && q[2] >= w; };
+
+{ const a = drive({ chip: points(6) }, 300), b = drive({ chip: points(6) }, 60, a.kept); say('fast: everything within half a minute', a, has(a, 30, 3, 4) && a.slow === 0 && a.log.length <= 5, `; next visit from ${b.log[0].slice(1).join('/')}`); if (!has(b, 0, 3, 4) || b.log.length > 1) { wrong++; console.log('WRONG  the next visit of a fast phone begins with everything'); } }
+{ const a = drive({ chip: points(17, 3) }, 600); say('middling: all points are too much', a, has(a, 40, 2.25, 2) && a.log.length <= 14 && a.slow < 500); }
+{ const a = drive({ chip: points(27, 4) }, 600), b = drive({ chip: points(27, 4) }, 60, a.kept); say('weak: two points just go', a, a.at(60)[1] >= 1.75 && a.at(60)[1] <= 2.01 && a.log.length <= 16 && a.slow < 1000, `; next visit from ${b.log[0].slice(1).join('/')}`); }
+{ const a = drive({ chip: points(90, 6) }, 300); say('very weak', a, a.at(30)[1] <= 1.5 && a.at(30)[1] >= 1 && a.log.length <= 12); }
+{ const a = drive({ chip: points(6), script: w => 13 + w * 4 }, 300); say('slow script: the points stay', a, a.at(60)[1] >= 2 && a.at(60)[2] <= 1 && a.log.length <= 14); }
+{ const a = drive({ chip: points(6), saver: true }, 600); say('saves its battery: 30 a second, and sharp', a, a.at(20)[1] >= 2 && a.at(599)[1] >= 2 && a.log.length <= 12 && a.slow === 0); }
+{ const a = drive({ chip: late(7, 21, 60, 240) }, 900); say('warms up from the first to the fourth minute', a, has(a, 50, 3, 4) && a.at(400)[1] >= 1.75 && a.at(899)[1] <= 2.75 && a.log.length <= 24 && a.slow < 1500); }
+{ const a = drive({ chip: late(7, 21, 60, 120, 300) }, 1500); say('warms up, then cools: it all comes back', a, a.at(290)[1] < 2.9 && has(a, 1400, 3, 4) && a.log.length <= 34); }
+{ const a = drive({ chip: points(7), hitch: t => t > 100 && t < 100.02 ? 400 : 0 }, 200), b = drive({ chip: points(7) }, 200); say('one hiccup of 0.4 s', a, a.log.length === b.log.length && has(a, 101, 3, 4)); }
+{ const a = drive({ chip: points(7), hitch: t => t % 4 < .02 ? 90 : 0 }, 300); say('a hitch every four seconds', a, has(a, 40, 3, 4) && a.log.length <= 5); }
+{ const turn = t => t % 10 > 5, a = drive({ chip: late(7, 21, 60, 120) }, 600, null, turn); say('turns half of the time', a, a.inTurn === 0 && a.at(300)[1] <= 2.75 && a.slow < 2000, `, ${a.inTurn} in a turn`); }
+{ const a = drive({ chip: points(6), dpr: 2 }, 100); say('a screen of two points', a, has(a, 30, 2, 4) && a.log.every(q => q[1] <= 2)); }
+{ const p = Pace.make({ dpr: 3, kept: '{"rubbish', now: 0 }), q = Pace.make({ dpr: 3, kept: JSON.stringify({ t: 0, r: 1, w: 0, s: 0 }), now: 9e8 }); const ok = p.ratio === 2.5 && q.ratio === 2.5; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'}  rubbish or an old note from the last visit is passed over`); }
+process.exit(wrong ? 1 : 0);

@@ -35,7 +35,7 @@ const Broken = (() => {
   function step(dt, x, z) {
     for (let i = list.length - 1; i >= 0; i--) {
       const D = list[i], s = D.car; D.far = hypot(s.x - x, s.z - z); if (s.link === undefined && D.far > FAR && list.length > 12) { forget(D); continue; } if (D.far > 160) continue;
-      const A = D.at, v = s.v || 0; if (A) { A.x = s.x; A.y = s.y || 0; A.z = s.z; A.yaw = s.yaw; A.vx = -Math.sin(s.yaw) * v + (s.vx || 0); A.vz = -Math.cos(s.yaw) * v + (s.vz || 0); A.w = 0; } HOW.speed = hypot(v, s.vx || 0, s.vz || 0); HOW.run = s.v !== undefined; HOW.hop = v > 2 ? .05 : 0; D.step(dt, HOW);
+      const A = D.at, v = s.v || 0; if (A) { A.x = s.x; A.y = s.y || 0; A.z = s.z; A.yaw = s.yaw; A.vx = -Math.sin(s.yaw) * v + (s.vx || 0); A.vz = -Math.cos(s.yaw) * v + (s.vz || 0); A.w = 0; } HOW.speed = hypot(v, s.vx || 0, s.vz || 0); HOW.run = s.link !== undefined; HOW.hop = v > 2 ? .05 : 0; D.step(dt, HOW);
     }
   }
   return { list, watch, forget, past, clash, top, step, can };

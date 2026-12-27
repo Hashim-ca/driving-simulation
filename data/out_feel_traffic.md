@@ -49,3 +49,36 @@ Read 24 December 2026, partly as stored copies; [2] only its first third.
 - Pigeons within 13 m go up.
 - Test: `node tests/horn.js`: 53 of 54 cars made way (1.9 m, first after 1.1 s); people were out of the way after 1.7 s instead of 2.5.
 - Assumed: all distances, shares and times; no study of drivers who are honked at from behind was used.
+
+## Heads of their own (26 Dec: `nature`, `wake`, `beep`, `letIn`, `gape`, `barred` in src/sim.js)
+Before, everybody was the same driver: 95 of 100 pairs of first cars left the line within a quarter of a second of each other, always .4 s after the green, and cars stood 2.10 m apart, nine in ten between 2.09 and 2.12.
+
+| Fact | Kind | In the game |
+|---|---|---|
+| Seconds after the green until a car moves, by its place in the line, middle values: 2.2, 3.95, 5.75, 6.85, 7.95 [11] | M | the first after .6 to 2.8 s, middle 1.7; each next one 1.5 later. Seven in a hundred have their mind elsewhere (4 s and more), and whoever stands behind taps the horn |
+| Room between cars that stand at a light in three US cities: 1.25 m in 5 of 100, 2.7 in the middle, 6.4 in 95 [12] | M | 1.25 to 5.4 m, middle 2.7; driverless always 3.0 |
+| Of 123 drivers behind a car that slept at a green light 79 % honked within 12 s, half of them within 6.4 s [13] | M | a tap after 3 to 6 s from about seven in ten, again after 6 to 20 s, one horn at a time. Nobody honks at somebody who waits in a line or at a red light |
+| At crossings without a signal 75 % of drivers stopped for people where they drove 20 mph, 40 % at 30 mph (Boston) [14] | M | 55 % of people at the wheel, all driverless cars |
+| Hand signs and nods, mostly thanks to a driver, in about 15 % of crossings [15] | M | 40 % where nobody had to stop, 6 % at a signal: chosen so that one sees it at all |
+| One crash in eight changes the traffic on the other side of the road too [16]; how much slower people drive there was not found | M, A | past a crash 4.6 to 8.6 m/s within 34 m, for 16 to 40 s |
+| Who lets others in when they signal: no share found | A | two in three, one lorry in three, every driverless car |
+| Driverless cars now drive "confidently assertive", by their maker's own words [17] | R | not followed: here they stay the polite ones |
+
+Also: nobody enters a crossing in which the player's car or a wreck stands in the way, and after 4 to 9 s one turns off another way; whoever is held up behind a car that creeps changes lanes; whoever stands does not creep after a hand's breadth.
+
+11. Queue discharge study, 2012: https://eprints.qut.edu.au/49880/32/1-s2.0-S1877042812009706-main.pdf (table 3)
+12. SAE 2016-01-1466: https://saemobilus.sae.org/papers/a-survey-vehicle-separation-distances-stopped-traffic-2016-01-1466 (only the summary; that the figures mean bumper to bumper is assumed)
+13. Jann and others, horn-honking experiment: https://boris.unibe.ch/69451/1/HONK4.pdf
+14. Streetsblog on the Boston study: https://sf.streetsblog.org/2015/04/22/study-drivers-much-more-likely-to-yield-to-pedestrians-on-20-mph-streets
+15. Rasouli and others 2017: https://arxiv.org/pdf/1702.03555
+16. Virginia study of rubbernecking: https://rosap.ntl.bts.gov/view/dot/29634/dot_29634_DS1.pdf (84 to 102 of 840 crashes)
+17. NPR, 7 Dec 2025: https://www.npr.org/2025/12/07/nx-s1-5630888/do-waymo-self-driving-vehicles-need-way-more-driving-ettiquete
+[11], [13], [15] and [16] were read through a summary tool. No share of drivers who stop for people in San Francisco itself was found.
+
+## Coming and going (26 Dec: the block of that name in src/sim.js, test: `node tests/comings.js`)
+- A passer-by, or somebody out of a house, goes up to a parked car 14 to 72 m from the player: two winks of the lamps, through the gap in the row, a wait at its edge until nobody comes for 6.5 s, round to the driver's side, in. Then lamps, indicator, wheels turned out, and off when the whole way is free. The place stays empty.
+- The other way: a car stops beyond a free place, backs in, the driver gets out when nobody comes, walks round, one wink, off along the pavement.
+- The way of the wheels: two bends at the rear axle, 4.9 to 8 m of radius at the kerb and 2.3 times as wide at the lane, at most 41 degrees, tried against kerbs, posts and the row before anybody is chosen; if it is tight up to a metre back first.
+- Whoever drives waits for a person who stands in the street by a car's door.
+- Some sixty places are empty from the start, on top of the one in ten that parking() leaves out. One coming or going at a time, 12 to 38 s of rest between two.
+- Assumed: all times and shares. The doors do not open yet: the person fades beside the car.

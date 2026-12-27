@@ -24,7 +24,7 @@
     const flush = () => { if (!run0) return; let y = y0; for (const [p, q] of run0.g) { W(F, m, run0.a, run0.b, y, Math.max(y, p), c, o); y = Math.max(y, q); } W(F, m, run0.a, run0.b, y, y1, c, o); };
     for (let i = 0; i < us.length - 1; i++) { const p = us[i], q = us[i + 1], mid = (p + q) / 2, g = holes.filter(h => Math.abs(mid - h[0]) < h[1] / 2).map(h => [h[2], h[2] + h[3]]).sort((s, t) => s[0] - t[0]), k = g.join(); if (run0 && run0.k === k) run0.b = q; else { flush(); run0 = { a: p, b: q, g, k }; } } flush();
   }
-  const reveal = (F, u, w, y, h, d, c, o = 0) => { const a = u - w / 2, b = u + w / 2; F.side(P, a, y, y + h, -d, o, 1, sh(c, .82)); F.side(P, b, y, y + h, -d, o, -1, sh(c, .82)); F.down(P, a, b, y + h, -d, o, sh(c, .55)); Buildings.foot(F, a, b, y, d, o, sh(c, 1.02)); };
+  const reveal = (F, u, w, y, h, d, c, o = 0) => { const a = u - w / 2, b = u + w / 2, in_ = Math.min(-d, o - d); /* where the wall is sunk (o below 0) the pane is sunk with it: the sky shone through between the two */ F.side(P, a, y, y + h, in_, o, 1, sh(c, .82)); F.side(P, b, y, y + h, in_, o, -1, sh(c, .82)); F.down(P, a, b, y + h, in_, o, sh(c, .55)); Buildings.foot(F, a, b, y, -in_, o, sh(c, 1.02)); };
   // fixed window or shop glass: nx by ny panes in a recess. v: number = curtained pane pictures, 'c' = clear, 'b' = bar room
   function grid(F, u, w, y, h, nx, ny, fr, { d = .14, t = .038, v = 'c', rv = fr, sill, k = 0, rows } = {}) {
     const a = u - w / 2, b = u + w / 2; reveal(F, u, w, y, h, d, rv); if (v === 'c') { const n = Math.max(1, Math.round(w / 2.2)); for (let i = 0; i < n; i++) pane(F, a + w * i / n, a + w * (i + 1) / n, y, y + h, -d); } else if (v === 'b') F.rect('hero', a, b, y, y + h, -d, W1, barUv(k, Math.min(1, k + w / 5))); else for (let i = 0; i < nx; i++) F.rect('hero', a + w * i / nx, a + w * (i + 1) / nx, y, y + h, -d, W1, paneUv(nv()));
@@ -314,7 +314,7 @@
     if (!round) { A.block(P, 0, w, y + h / 2, y + h / 2 + .02, -thick / 2, thick / 2, sh(c, 1.2)); A.side(P, w, y - h / 2, y + h / 2, -thick / 2, thick / 2, 1, sh(c, .9)); A.side(P, 0, y - h / 2, y + h / 2, -thick / 2, thick / 2, -1, sh(c, .9)); }
     for (const v of round ? [y] : [y - h * .32, y + h * .32]) X.K.cyl(F.b(P), F.at(u, v, 0), F.at(u, v, o + .05), .025, .025, 4, [40, 40, 42], false);
   }
-  const stand = (F, m, a, b, y0, y1, o, c) => { W(F, m, a, b, y0, y1, c, o); F.side(P, a, y0, y1, 0, o, -1, sh(c, .85)); F.side(P, b, y0, y1, 0, o, 1, sh(c, .85)); }; // pier standing off the wall
+  const stand = (F, m, a, b, y0, y1, o, c, back = 0) => { if (back) { F.side(P, a, y0, y1, -back, 0, -1, sh(c, .85)); F.side(P, b, y0, y1, -back, 0, 1, sh(c, .85)); } /* back: how far the wall beside it is sunk */ W(F, m, a, b, y0, y1, c, o); F.side(P, a, y0, y1, 0, o, -1, sh(c, .85)); F.side(P, b, y0, y1, 0, o, 1, sh(c, .85)); }; // pier standing off the wall
   const roll = (F, u, w, y, h, c, r = 'slat', d = .2) => { reveal(F, u, w, y - 1, h + 1, d, sh(c, .8)); F.rect(P, u - w / 2, u + w / 2, y - 1, y + h, -d - .01, sh(c, .5)); iron(F, r, u - w / 2, u + w / 2, y, y + h, -d + .02, c); };
 
   // 601 3rd at Brannan. SOURCED (PX b0d8071b, 1613f8d9): two tall storeys in cream with grey mouldings, piers with a sunk cream strip, small-paned shop windows on a black marble foot, cream boards between the
