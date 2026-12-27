@@ -2,7 +2,8 @@
 // Data: "311 Cases" of San Francisco, data.sf.gov vw6y-z8j6, public domain (PDDL), renewed every night. What is shown, how it is placed and how many: data/out_311.md.
 //
 //   Reports.early()        page, as the downloads start: asks the city for what is newer than the list that comes with the game (reports_list.js). One request, a few kilobytes, at most once a day
-//   await Reports.ready()  the list for this visit, 1.2 s after that at the latest. Without an answer, and in tests, it is the one that comes with the game. An answer that comes later is for the next visit
+//   await Reports.ready()  the list for this visit, at once: nobody waits for the city. If its answer is not here when the map has been read, or is empty or broken, and in tests, it is the list that comes with
+//                          the game. An answer that comes later is for the next visit
 //   Reports.known()        the list that comes with the game, for tests and for a page without the net
 //   Reports.shown(list, k) those of kind k that are to be seen: open, or not older than 90 days; potholes a year
 //   Reports.dots(R, holes), Reports.step(...)   the dots on the opened map (nav.js) and the line when a wheel drops into a pothole (main.js)
@@ -14,7 +15,7 @@
 // no names, no words anybody wrote, no numbers of cases, no addresses. tests/reports.js holds that.
 const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
 {
-  const { round, abs, hypot, cos, PI } = Math, DATA = 'https://data.sf.gov/resource/vw6y-z8j6.json', DAY = 864e5, STEP = 4, WAIT = 1200, SHELF = 'soma-311';
+  const { round, abs, hypot, cos, PI } = Math, DATA = 'https://data.sf.gov/resource/vw6y-z8j6.json', DAY = 864e5, STEP = 4, SHELF = 'soma-311';
   // kind here: [service_subtype, service_details] there
   const KINDS = Reports.KINDS = {
     pothole: ['pavement_defect', null], couch: ['garbage_and_debris', 'furniture'], mattress: ['garbage_and_debris', 'mattress'], fridge: ['garbage_and_debris', 'refrigerator_appliance'], tv: ['garbage_and_debris', 'electronics'],
@@ -70,11 +71,12 @@ const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
   Reports.pack = (list, to) => ({ to: date(to), step: STEP, kinds: NAMES, rows: list.flatMap(p => [NAMES.indexOf(p.k), p.x / STEP, p.z / STEP, to - p.day, p.n, p.open]) });
 
   // ---------- on the page
-  let asked = null, since = 0;
+  let asked = null;
   Reports.early = () => {
-    if (asked || typeof fetch !== 'function' || /[?&]test\b/.test(location.search)) return; const K = Reports.known(), today = Math.floor(Date.now() / DAY); if (!K.day || today < K.day) return; since = performance.now();
+    if (asked || typeof fetch !== 'function' || /[?&]test\b/.test(location.search)) return; const K = Reports.known(), today = Math.floor(Date.now() / DAY); if (!K.day || today < K.day) return;
     const fresh = (rows, day) => ({ day, list: Reports.keep(Reports.merge(K.list, Reports.read(rows), K.day), day), fresh: true });
     const get = () => fetch(Reports.ask(K.day, today - 366), { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(rows => {
+      if (!Array.isArray(rows) || !Reports.read(rows).length) throw new Error('nothing in it');
       const slim = rows.map(({ s, d, a, o, t, p }) => ({ s, d, a: (+a).toFixed(4), o: (+o).toFixed(4), t: String(t).slice(0, 10), p })); try { localStorage.setItem(SHELF, JSON.stringify([today, K.day, slim])); } catch { } return fresh(slim, today);
     });
     // the answer of an earlier visit serves at once; if it is not today's, a new one is fetched for the next visit
@@ -83,7 +85,7 @@ const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
     asked.catch(() => { });
   };
   Reports.ready = async () => {
-    if (!asked) return Reports.known(); const left = Math.max(0, WAIT - (performance.now() - since)); let T; try { return await Promise.race([asked, new Promise((_, no) => { T = setTimeout(no, left, new Error('late')); })]); } catch { return Reports.known(); } finally { clearTimeout(T); }
+    if (!asked) return Reports.known(); let T; try { return await Promise.race([asked, new Promise((_, no) => { T = setTimeout(no, 0, new Error('late')); })]); } catch { return Reports.known(); } finally { clearTimeout(T); }
   };
   // ---------- in words, and few of them. Street and cross street, never a number
   const WORDS = { pothole: 'Pothole', couch: 'Dumped furniture', mattress: 'Dumped mattress', fridge: 'Dumped appliance', tv: 'Dumped electronics', cart: 'Shopping cart', glass: 'Broken glass', can: 'Overflowing trash can', loose: 'Loose trash', bags: 'Bags of trash' }, MONTH = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
@@ -98,11 +100,11 @@ const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
   Reports.state = p => `Reported ${times(p.n)}. ${p.open ? 'Still open.' : 'The city says fixed.'}`;
   // for the map: every place with its words. holes: where the potholes came to lie (Ground.holes)
   Reports.dots = (R, holes = []) => { const H = new Map(holes.map(h => [h[3], h])); return (R ? R.list : []).map(p => { const h = H.get(p.id); return { p, x: h ? h[0] : p.x, z: h ? h[1] : p.z, first: p.k === 'pothole' ? 2 : /^(loose|tag|glass)/.test(p.k) ? 0 : 1 }; }).sort((a, b) => a.first - b.first); };
-  // on the drive: a wheel in a pothole says whose it is, once a minute at most
-  let rest = 0; Reports.step = (dt, car, R, holes, names, say) => {
+  // on the drive: a wheel in a pothole says where and how often it was reported. Each one once, and no more than one a minute
+  let rest = 0; const told = new Set(); Reports.step = (dt, car, R, holes, names, say) => {
     if ((rest -= dt) > 0 || !car.wheels || abs(car.speed) < 1.5) return; let hit = false; for (let i = 0; i < 4; i++) if (car.wheels[i].srf === 6) hit = true; if (!hit) return;
-    let b = null, m = 16; for (let i = 0; i < holes.length; i++) { const h = holes[i], q = (h[0] - car.p[0]) ** 2 + (h[1] - car.p[2]) ** 2; if (q < m) { m = q; b = h; } } const p = b && R.list.find(p => p.id === b[3]); if (!p) return;
-    if (say('Pothole on ' + Reports.where(b[0], b[1], names).on, Reports.state(p))) rest = 60;
+    let b = null, m = 16; for (let i = 0; i < holes.length; i++) { const h = holes[i], q = (h[0] - car.p[0]) ** 2 + (h[1] - car.p[2]) ** 2; if (q < m) { m = q; b = h; } } const p = b && R.list.find(p => p.id === b[3]); if (!p || told.has(p.id)) return;
+    if (say('Pothole on ' + Reports.where(b[0], b[1], names).on, Reports.state(p))) { rest = 60; told.add(p.id); }
   };
   Reports.mark = R => R && R.list.map(p => [p.k, p.x, p.z, p.n, p.open > 0 ? 1 : 0].join()).join(';'); // what the city that is kept on the shelf depends on
 }

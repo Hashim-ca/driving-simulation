@@ -277,15 +277,15 @@ const Walls = {}; window.Walls = Walls;
     S.sort = Math.round(performance.now() - t0); todo = { kit, list, facts };
   };
   // for clutter.js, between the two halves: the walls that can be seen from a street, and where one of them really stands at (u, y): [how far out from its line, what is there: 1 bare wall, 2 wall in a
-  // picture, 3 glass, 4 something else], or null where nothing is drawn within half a metre of the line, or something else is drawn before it
+  // picture, 3 glass, 4 something else, its colour], or null where nothing is drawn within half a metre of the line, or something else is drawn before it
   Walls.seen = () => todo ? todo.list : [];
   Walls.stands = (G, u, y) => {
     if (!G.near3) { // once a wall: its triangles near the ground, in the wall's own frame, with their extent and what they are
       const Q = G.near3 = [], top = G.ground(G.L / 2) + 5;
       for (let i = 0; i < G.T.length; i += 2) {
         const S = G.T[i], t = G.T[i + 1], p = S.P, k = t * 3; if (Math.min(p[k + 1], p[k + 4], p[k + 7]) > top) continue;
-        const q = new Float64Array(13); for (let e = 0; e < 3; e++) { const x = p[k + e * 3] - G.x, z = p[k + e * 3 + 2] - G.z; q[e * 3] = x * G.tx + z * G.tz; q[e * 3 + 1] = p[k + e * 3 + 1]; q[e * 3 + 2] = x * G.nx + z * G.nz; }
-        q[9] = Math.min(q[0], q[3], q[6]); q[10] = Math.max(q[0], q[3], q[6]); q[11] = Math.max(q[1], q[4], q[7]); q[12] = S.kind(t, S.C[t], S); Q.push(q);
+        const q = new Float64Array(14); for (let e = 0; e < 3; e++) { const x = p[k + e * 3] - G.x, z = p[k + e * 3 + 2] - G.z; q[e * 3] = x * G.tx + z * G.tz; q[e * 3 + 1] = p[k + e * 3 + 1]; q[e * 3 + 2] = x * G.nx + z * G.nz; }
+        q[9] = Math.min(q[0], q[3], q[6]); q[10] = Math.max(q[0], q[3], q[6]); q[11] = Math.max(q[1], q[4], q[7]); q[12] = S.kind(t, S.C[t], S); q[13] = S.C[t]; Q.push(q);
       }
     }
     let best = null;
@@ -293,7 +293,7 @@ const Walls = {}; window.Walls = Walls;
       if (u < q[9] || u > q[10] || y > q[11]) continue;
       const du = q[3] - q[0], dy = q[4] - q[1], eu = q[6] - q[0], ey = q[7] - q[1], D = du * ey - eu * dy, a = u - q[0], b = y - q[1]; if (Math.abs(D) < 1e-6) continue;
       const v = (a * ey - eu * b) / D, w = (du * b - a * dy) / D; if (v < 0 || w < 0 || v + w > 1) continue;
-      const o = q[2] + (q[5] - q[2]) * v + (q[8] - q[2]) * w; if (o >= .5) return null; if (o > -.5 && (!best || o > best[0])) best = [o, q[12]];
+      const o = q[2] + (q[5] - q[2]) * v + (q[8] - q[2]) * w; if (o >= .5) return null; if (o > -.5 && (!best || o > best[0])) best = [o, q[12], q[13]];
     }
     return best;
   };

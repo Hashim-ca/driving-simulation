@@ -450,9 +450,9 @@ MARKS();
   };
 
   // ---------- what was reported to the city (reports.js). Tags on shops and other business houses: each goes to the wall nearest to the reported place. [wall] -> how often
-  let told = null; const reported = F => {
-    if (!told) { told = new Map(); const list = window.Reports ? Reports.shown(City.d.reports, 'tagWall') : [], L = Walls.seen().filter(F => F.L > 3); for (const p of list) { let b = null, m = 40; for (const F of L) { const u = max(1, min(F.L - 1, (p.x - F.x) * F.tx + (p.z - F.z) * F.tz)), x = F.x + F.tx * u, z = F.z + F.tz * u, e = hypot(x - p.x, z - p.z) + (City.surf(x + F.nx * 1.2, z + F.nz * 1.2) === 1 ? 0 : 12); if (e < m) { m = e; b = F; } } if (b) told.set(b, (told.get(b) || 0) + p.n); } }
-    return told.get(F) || 0;
+  // Called while the list of the walls is still there (clutter.js); Lived.face comes later
+  const told = new Map(), reported = F => told.get(F) || 0; Lived.assign = d => {
+    { told.clear(); const list = window.Reports ? Reports.shown(d.reports, 'tagWall') : [], L = Walls.seen().filter(F => F.L > 3); for (const p of list) { let b = null, m = 40; for (const F of L) { const u = max(1, min(F.L - 1, (p.x - F.x) * F.tx + (p.z - F.z) * F.tz)), x = F.x + F.tx * u, z = F.z + F.tz * u, e = hypot(x - p.x, z - p.z) + (City.surf(x + F.nx * 1.2, z + F.nz * 1.2) === 1 ? 0 : 12); if (e < m) { m = e; b = F; } } if (b) told.set(b, (told.get(b) || 0) + p.n); } }
   };
   // ---------- on a wall: called by walls.js when the wall has been scanned and dressed.
   // W: { F the wall, L its length, near (0 on the street, more behind it), openings, gates, hung (what walls.js hung up: [kind, u, y]), r random numbers, g0 the ground, top, full (top is the roof line),
@@ -581,18 +581,18 @@ MARKS();
     }
     yield;
     // loose rubbish that was reported: two or three spills of paper and wrappers within a few steps, more the more often
-    const L_ = k => window.Reports ? Reports.shown(d.reports, k) : [], own = p => stream(p.x * 1.37 + p.z * 7.77 + 911); Lived.lost = 0;
+    const L_ = k => window.Reports ? Reports.shown(d.reports, k) : [], own = p => stream(p.x * 1.37 + p.z * 7.77 + 911), marked = Lived.marked = [...[...told.keys()].map(F => ['tagWall', F.mx + F.nx, F.mz + F.nz])]; /* for the tests */ Lived.lost = 0;
     for (const p of L_('loose')) {
       const q = own(p); let n = 0, want = 2 + (p.n > 1) + (p.n > 3); if (!inPlay(p.x, p.z)) { Lived.lost++; continue; }
       for (let t = 0; t < 60 && n < want; t++) { const g = q() * TAU, e = (n ? 3 : 1) + t * .45, a = p.x + cos(g) * e, b = p.z + sin(g) * e, K_ = Street.kerbAt(a, b, 0); let X = a, Z = b; if (City.surf(a, b) !== 1) { if (!K_) continue; const o = .8 + q() * 1.4; X = K_.x - K_.nx * o; Z = K_.z - K_.nz * o; } const w = 1.2 + q() * .8; if (lay(X, Z, cos(g), sin(g), w, w, q() < .55 ? 'litter' : 'litter2', PAPER, .7 + .3 * q(), CRISP)) { n++; add('reported litter'); } }
-      if (n) add('reported loose'); else Lived.lost++;
+      if (n) { add('reported loose'); marked.push(['loose', p.x, p.z]); } else Lived.lost++;
     }
     yield;
     // tags on what stands in the street, each on the thing that was named: the nearest one of its kind that has none yet
     { const ROUND = { lamp: .108, lampS: .108, twin: .134, trolleypole: .128, ocs: .133, signal: .078, signalWide: .132, utility: .196, hydrant: .112, hydrantHP: .142, bin: .325 }, BOX = { cabinet: [.545, .368, .35, 1.45], utilbox: [.578, .334, .14, .92], mailbox: [.285, .272, .36, .92] };
       const S = (Clutter.told && Clutter.told.things || []).filter(s => ROUND[s[0]] || BOX[s[0]]), used = new Set(), NAMED = { tagPole: /^(lamp|lampS|twin|trolleypole|ocs|signal|signalWide|utility)$/, tagBox: /^(cabinet|utilbox)$/, tagMail: /^mailbox$/, tagHydrant: /^hydrant/, tagBin: /^bin$/ };
       for (const k in NAMED) for (const p of L_(k)) {
-        const s = S.filter(s => NAMED[k].test(s[0]) && !used.has(s) && hypot(s[1] - p.x, s[3] - p.z) < 45).sort((a, b) => hypot(a[1] - p.x, a[3] - p.z) - hypot(b[1] - p.x, b[3] - p.z))[0]; if (!s) { Lived.lost++; continue; } used.add(s); add('reported ' + k);
+        const s = S.filter(s => NAMED[k].test(s[0]) && !used.has(s) && hypot(s[1] - p.x, s[3] - p.z) < 45).sort((a, b) => hypot(a[1] - p.x, a[3] - p.z) - hypot(b[1] - p.x, b[3] - p.z))[0]; if (!s) { Lived.lost++; continue; } used.add(s); add('reported ' + k); marked.push([k, s[1], s[3]]);
         const q = own(p), B = K.buf('marks', s[1], s[3]), R = ROUND[s[0]], pale = s[0] === 'utility' || k === 'tagBin' || k === 'tagMail' || s[5] && s[5][0] + s[5][1] + s[5][2] < 260, inks = pale ? LIGHT : INK;
         for (let i = 0, n = min(4, 1 + p.n); i < n; i++) {
           const c = inks[floor(q() * inks.length)], uv = Lived.uv('tag' + floor(q() * 16)), strong = .7 + .3 * q();

@@ -30,8 +30,14 @@ const K = Reports.known(), count = k => Reports.shown(K, k).length; ok('places i
 }
 // ---------- the town
 if (!process.argv.includes('quick')) {
-  const { Ground } = require('./world.js')(), P = Reports.shown(K, 'pothole'), by = new Map(K.list.map(p => [p.id, p])), far = Ground.holes.map(h => { const p = by.get(h[3]); return p ? Math.hypot(p.x - h[0], p.z - h[1]) : 999; }).sort((a, b) => a - b);
+  const W = require('./world.js')(), { Ground, Clutter, Lived } = W, P = Reports.shown(K, 'pothole'), by = new Map(K.list.map(p => [p.id, p])), far = Ground.holes.map(h => { const p = by.get(h[3]); return p ? Math.hypot(p.x - h[0], p.z - h[1]) : 999; }).sort((a, b) => a - b);
   console.log(`     potholes: ${Ground.holes.length} in the road, every one of them reported; ${P.length} reported, ${Ground.unplaced.length} without room`);
+  const got = k => Lived.marked.filter(m => m[0] === k).length, part = (...k) => k.reduce((a, k) => a + got(k), 0) / Math.max(1, k.reduce((a, k) => a + count(k), 0)), dumped = Clutter.told.stood.length / (Clutter.told.stood.length + Clutter.told.unplaced.length);
+  { // nothing stands in a doorway, a garage or a path of less than 1.2 m
+    const { Street, City, Sim } = W, narrow = [], mouth = []; for (const [id, x, z, w, deep, nx, nz] of Clutter.told.stood) { if (deep === undefined) continue; const tx = nz, tz = -nx; for (let a = -w / 2; a <= w / 2; a += .3) { let o = deep; while (o < deep + 3 && City.surf(x + tx * a + nx * o, z + tz * a + nz * o) === 1 && !Street.inBld(x + tx * a + nx * o, z + tz * a + nz * o)) o += .1; if (o - deep < 1.2) { narrow.push(id); break; } } if (Sim.gates().some(([X, Z, half]) => { const p = (X - x) * tx + (Z - z) * tz, q = (X - x) * nx + (Z - z) * nz; return Math.abs(p) < w / 2 + half && Math.abs(q) < 8; }) || City.shops.some(s => { const p = (s.x - x) * tx + (s.z - z) * tz, q = (s.x - x) * nx + (s.z - z) * nz; return Math.abs(p) < w / 2 + .9 && Math.abs(q) < 8; })) mouth.push(id); }
+    ok('dumped things that leave less than 1.2 m to walk', narrow.length, 0, 0); ok('dumped things before a shop door or a garage', mouth.length, 0, 0);
+  }
+  ok('dumped things that stand, share of the reported', dumped, .7, 1); ok('loose rubbish', part('loose'), .9, 1); ok('tags on things', part('tagPole', 'tagBox', 'tagMail', 'tagHydrant', 'tagBin'), .75, 1); ok('walls with tags, against places reported', part('tagWall'), .4, 1); ok('things made up that people dump', Object.keys(Clutter.stats).filter(k => /^group (moving|flat|office|spilt)/.test(k)).length, 0, 0);
   ok('potholes that nobody reported', Ground.holes.filter(h => !by.has(h[3]) || by.get(h[3]).k !== 'pothole').length, 0, 0); ok('reported ones without room, share', Ground.unplaced.length / P.length, 0, .15);
   ok('from the reported place to the hole, middle one, m', far[far.length >> 1], 0, 18); ok('  the farthest, m', far[far.length - 1], 0, 46);
 }
