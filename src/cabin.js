@@ -83,7 +83,7 @@ const Cabin = {}; window.Cabin = Cabin;
     [11, 1, .55, 0, .6, .5, .1, 0], [-1, 0, .22, 0, 1, 0, 0, 3], [-1, 0, .16, 1, 1, 0, 0, 0], [-1, 0, .6, 0, .5, 0, 0, 6], [-1, 0, .02, 1, 1, 0, 0, 7], [7, 1, .58, 0, .9, 0, 0, 8], // webbing, nail, chrome, slots, mirror, seam in tan
     [12, 1, .4, 1, .9, 1, 0, 9], [-1, 0, .75, 0, .5, 0, .2, 0], [7, .7, .8, 0, .4, 0, .3, 10], [-1, 0, .05, 0, 1, 0, 0, 0], [-1, 0, .02, 1, 1, 0, 0, 11], // pierced metal, thread, hem, lens, door mirror
   ];
-  const MIRROR = MAT.findIndex(m => m[7] === 11); // the glass of the door mirrors
+  const MIRROR = MAT.findIndex(m => m[7] === 11), INSIDE = MAT.findIndex(m => m[7] === 7); // the glass of the door mirrors, and of the one inside
   const GLOB = `
     uniform mat4 cb_car; uniform mat4 cb_sunM; uniform vec3 cb_eye; uniform vec3 cb_sun; uniform vec3 cb_sunC; uniform vec3 cb_a0; uniform vec3 cb_a1; uniform vec3 cb_a2; uniform highp sampler2DShadow cb_shadow; uniform float cb_shade;`;
   const BEND = `
@@ -273,7 +273,7 @@ const Cabin = {}; window.Cabin = Cabin;
     scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), [t, u] = [0, 1].map(() => { const t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.setSource(c); return t; }); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_detail', detail); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1.25); return { n, c, g, t, u, m, w, h, key: '' }; });
     const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.setParameter('cb_detail', detail); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; glass.bare = true; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.update(); }
     ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mi.setParameter('cb_worn', k === 'wheel' ? 1 : 0); mis.push(mi); }
-    node.shade = { ...G.parts.shade, m: new pc.Mat4() }; ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
+    node.shade = { ...G.parts.shade, m: new pc.Mat4() }; glasses = glassOf(G.parts.static); ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
   })());
   Cabin.warm = on => { if (on) { state = 2; first = true; place(0, null); if (seen) lights(0, seen); } else { first = false; ent.enabled = false; state = 3; } };
   Cabin.load = () => wait || (wait = (async () => {
@@ -480,8 +480,8 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   function nav(s, C) { // in the middle: the neighbourhood from above, the way the car is heading
     const { g, w, h } = s, P = C && C.P, map = o.map(), top = 44; g.textBaseline = 'alphabetic'; if (P && map) { const key = [Math.round(P.x * 2), Math.round(P.z * 2), Math.round(P.yaw * 40), C.street, clock(), performance.now() / 1000 | 0, Nav.guide && Nav.guide.far + Nav.guide.name].join(); if (key === s.key) return false; s.key = key; } /* standing still, once a second is enough */ g.fillStyle = '#12171b'; g.fillRect(0, 0, w, h); if (!P || !map) return true;
-    g.save(); g.beginPath(); g.rect(0, top, w, h - top); g.clip(); const k = 2.1, S = map.s, cx = w * .5, cy = top + (h - top) * .66, c0 = Math.cos(P.yaw), s0 = Math.sin(P.yaw); g.fillStyle = '#20272c'; g.fillRect(0, top, w, h); g.translate(cx, cy); g.rotate(P.yaw); g.scale(k, k); g.translate(-(P.x - map.x0) * S, -(P.z - map.z0) * S); g.globalAlpha = .72; g.drawImage(map.c, 0, 0); g.globalAlpha = 1;
-    g.save(); g.clip(map.play); g.lineCap = g.lineJoin = 'round'; for (const [i, lw, c] of [[0, 4.6, '#171d21'], [1, 10.4, '#171d21'], [0, 3.4, '#56626a'], [1, 8.8, '#7b8992']]) { g.strokeStyle = c; g.lineWidth = lw * S; g.stroke(map.ways[i]); } Nav.mini(g, { x0: map.x0, z0: map.z0, s: S, w: 6 }); g.restore();
+    g.save(); g.beginPath(); g.rect(0, top, w, h - top); g.clip(); const k = 2.1, S = map.s, cx = w * .5, cy = top + (h - top) * .66, c0 = Math.cos(P.yaw), s0 = Math.sin(P.yaw); g.fillStyle = '#20272c'; g.fillRect(0, top, w, h); g.translate(cx, cy); g.rotate(P.yaw); g.scale(k, k); const px = (P.x - map.x0) * S, pz = (P.z - map.z0) * S, R = 140 /* to the corners */, t = map.around('cabin', px, pz, R); g.translate(-px, -pz); g.globalAlpha = .72; g.drawImage(t.c, t.left, t.top); g.globalAlpha = 1;
+    g.save(); map.rimmed(g, px, pz, R); g.lineCap = g.lineJoin = 'round'; for (const [i, lw, c] of [[0, 4.6, '#171d21'], [1, 10.4, '#171d21'], [0, 3.4, '#56626a'], [1, 8.8, '#7b8992']]) { g.strokeStyle = c; g.lineWidth = lw * S; map.streets(g, i, px, pz, R); } Nav.mini(g, { x0: map.x0, z0: map.z0, s: S, w: 6 }); g.restore();
     g.fillStyle = '#e4e9ec'; for (const c of Sim.cars) if (Math.abs(c.x - P.x) + Math.abs(c.z - P.z) < 150) { g.beginPath(); g.arc((c.x - map.x0) * S, (c.z - map.z0) * S, 1.05, 0, 7); g.fill(); } g.restore();
     // names of the streets, each once, along its line and never upside down
     { const best = {}; for (const q of map.names) { const [n, a, b, e, f] = q, l2 = (e - a) ** 2 + (f - b) ** 2; if (!n || l2 < 900) continue; const ax = P.x - s0 * 34, az = P.z - c0 * 34, t = clamp(((ax - a) * (e - a) + (az - b) * (f - b)) / l2, .12, .88), x = a + (e - a) * t, z = b + (f - b) * t, d = Math.hypot(x - ax, z - az); if (d < 92 && (!best[n] || d < best[n][0])) best[n] = [d, x, z, Math.atan2(f - b, e - a)]; }
@@ -513,6 +513,18 @@ const Cabin = {}; window.Cabin = Cabin;
   const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => {
     hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr;
     if (dev) { dev.scope.resolve('cb_hang').setValue(hang); dev.scope.resolve('cb_open').setValue(open); } // set anew: the engine does not look into a list it was given before
+  };
+  // Is the glass of a mirror in the picture? Held upright, a phone shows none of the three; then what they would show need not be drawn (look.js: behind). Boxes a little larger than the glass
+  let glasses = null; const clip = new pc.Mat4(), corner = new pc.Vec4();
+  function glassOf(p) { // [x from, to, y from, to, z from, to] of the inside mirror and of the two at the doors, read off the model
+    const vb = p.mesh.vertexBuffer, F = vb.format, S = vb.storage, at = k => F.elements.find(e => e.name === k).offset / 2, n = vb.numVertices, st = F.size / 2, P = new Int16Array(S), C = new Uint8Array(S), a = at(pc.SEMANTIC_POSITION), c = at(pc.SEMANTIC_COLOR) * 2 + 3, [x, y, z, w] = p.q, B = [0, 1, 2].map(() => [9, -9, 9, -9, 9, -9]);
+    for (let i = 0; i < n; i++) { const id = C[i * F.size + c]; if (id !== INSIDE && id !== MIRROR) continue; const o = i * st + a, q = [P[o] / 32767 * w + x, P[o + 1] / 32767 * w + y, P[o + 2] / 32767 * w + z], b = B[id === INSIDE ? 0 : q[0] < 0 ? 1 : 2]; for (let k = 0; k < 3; k++) { b[k * 2] = Math.min(b[k * 2], q[k] - .03); b[k * 2 + 1] = Math.max(b[k * 2 + 1], q[k] + .03); } }
+    return B;
+  }
+  Cabin.mirrors = (m, cam, wide) => {
+    if (state !== 3 || !glasses || hang[0] > 0 || hang[1] > 0) return true; const p = cam.camera.projectionMatrix.data, kx = Math.abs(p[5]) / wide; clip.copy(cam.getWorldTransform()).invert().mul(m); // not cam.camera.viewMatrix: that is kept from the picture before. The shape of the picture as it is now, not as it was before the phone was turned
+    for (const b of glasses) { let l = 0, r = 0, u = 0, d = 0, h = 0; for (let i = 0; i < 8; i++) { corner.set(b[i & 1], b[2 + (i >> 1 & 1)], b[4 + (i >> 2)], 1); clip.transformVec4(corner, corner); const w = -corner.z * 1.04 + .01, x = corner.x * kx, y = corner.y * p[5]; if (x < -w) l++; if (x > w) r++; if (y < -w) d++; if (y > w) u++; if (w < 0) h++; } if (l < 8 && r < 8 && u < 8 && d < 8 && h < 8) return true; }
+    return false;
   };
   Cabin.crack = on => { if (dev) dev.scope.resolve('hu_much').setValue(on ? 1 : 0); };
   let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
