@@ -64,10 +64,16 @@ const Crate = {}; if (typeof window !== 'undefined') window.Crate = Crate;
 
     // ---------- values
     const value = R => {
-      const strings = JSON.parse(R.text(R.u32())), ops = R.bytes(R.u32()), ints = R.small(R.u32()), D = R.bytes(R.u32()), raw = R.bytes(R.u32()), met = []; let p = 0, k = 0, q = 0, r = 0;
+      const strings = JSON.parse(R.text(R.u32())), ops = R.bytes(R.u32()), ints = R.small(R.u32()), D = R.bytes(R.u32()), raw = R.bytes(R.u32()), long = reader(R.bytes(R.u32())), met = []; let p = 0, k = 0, q = 0, r = 0;
       const nd = D.length / 8, dbl = new DataView(new ArrayBuffer(8)), double = () => { for (let j = 0; j < 8; j++) dbl.setUint8(j, D[j * nd + q]); q++; return dbl.getFloat64(0, true); };
       const list = () => { // numbers: [how, count, ...]
-        const how = ops[p++], n = ints[k++]; if (!how) { const o = new Float64Array(n); for (let i = 0; i < n; i++) o[i] = double(); return o; }
+        const how = ops[p++], n = ints[k++];
+        if (how === 2) { // a long one, in lanes: every so-manieth number belongs together (x, y, z, x, y, z...)
+          const K = ints[k++], lanes = ints[k++], o = new Float64Array(n);
+          for (let c = 0; c < lanes; c++) { const m = Math.ceil((n - c) / lanes), way = long.byte(); let a; if (way === 1) a = seen(long, m); else { a = long.small(m); if (way === 2) { let high = 0; for (let i = 0; i < m; i++) { a[i] = high - a[i]; if (a[i] === high) high++; } } else for (let i = 1; i < m; i++) a[i] += a[i - 1]; } for (let i = 0, q = c; i < m; i++, q += lanes) o[q] = a[i] / K; }
+          return o;
+        }
+        if (!how) { const o = new Float64Array(n); for (let i = 0; i < n; i++) o[i] = double(); return o; }
         const K = ints[k++], step = ints[k++], o = new Float64Array(n), a = new Float64Array(n); for (let i = 0; i < n; i++) { a[i] = ints[k++] + (i >= step ? a[i - step] : 0); o[i] = a[i] / K; } return o;
       };
       const get = () => {

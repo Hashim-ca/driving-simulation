@@ -268,7 +268,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       for (let k = 0; k < t; k++) { let d = 0; for (let q = 0; q < 3; q++) { const v = (P[I[k * 3] * 4 + q] + P[I[k * 3 + 1] * 4 + q] + P[I[k * 3 + 2] * 4 + q]) / 3; d += ((v - (lo[q] + hi[q]) / 2) / max(.01, (hi[q] - lo[q]) / 2)) ** 2; } B[max(0, 9 - floor(sqrt(d) * 8))].push(I[k * 3], I[k * 3 + 1], I[k * 3 + 2]); } I.set(B.flat());
     }
     // the finished numbers, trimmed: { p, n, g, l, t, c, i, tris }. The plan is not needed any more
-    plain() { this.shells(); const n = this.p.length / 4, N = this.n.view, q = new Int8Array(n * 4), of = a => a.view ? a.view.slice() : a; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i * 4 + k] = Math.round(N[i * 3 + k] * 127); const o = { p: of(this.p), n: q, g: of(this.g), l: of(this.l), t: of(this.t), c: of(this.c), i: n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), tris: this.i.length / 3 }; for (const a of [this.p, this.n, this.t, this.c, this.i, this.g, this.l]) if (a.free) a.free(); this.p = this.n = this.t = this.c = this.i = this.g = this.l = null; this.tris = o.tris; return o; }
+    plain() { this.shells(); for (let i = 0, P = this.p.a; i < this.p.length; i++) P[i] = (Math.round(P[i] * 2048) + 0) / 2048; /* a quarter of a millimetre, as everywhere in the city (city.js, even) */ const n = this.p.length / 4, N = this.n.view, q = new Int8Array(n * 4), of = a => a.view ? a.view.slice() : a; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i * 4 + k] = Math.round(N[i * 3 + k] * 127); const o = { p: of(this.p), n: q, g: of(this.g), l: of(this.l), t: of(this.t), c: of(this.c), i: n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), tris: this.i.length / 3 }; for (const a of [this.p, this.n, this.t, this.c, this.i, this.g, this.l]) if (a.free) a.free(); this.p = this.n = this.t = this.c = this.i = this.g = this.l = null; this.tris = o.tris; return o; }
     mesh() { return stand(this); }
   }
   // on to the graphics chip. b: a Geo, or its numbers from the other processor
@@ -755,6 +755,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
 
     for (const q of [WG, PK, KEY, edgeN, hedgeAt]) q.clear(); City.free(BG);
     Plants.beds = shrubs.map(q => [q.x, q.z]); // where something grows by the ground: clutter.js puts nothing there, and forgets the list
+    for (const b of shrubs) for (const k of ['x', 'y', 'z', 'yaw', 'sx', 'sy', 'tint', 'warm']) b[k] = (Math.round(b[k] * 1024) + 0) / 1024; // half a millimetre: packs to a fifth
     plan = { models, trees, shrubs, LG, cover, PLANK, up, stats: { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out }, ms: [tB - t0, performance.now() - tB] };
   };
   // two numbers in one: brightness (below 8) and, in 32 steps, how bare a tree is; warmth (-1 to 1) and, in 16 steps, how dusty

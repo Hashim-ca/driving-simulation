@@ -50,11 +50,16 @@ function mesh(m, lie) {
 }
 const TYPES = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
 function value(v) {
-  const strings = [], where = new Map(), ops = [], ints = [], dbl = [], raw = [], met = new Map(); const str = s => { let i = where.get(s); if (i === undefined) { where.set(s, i = strings.length); strings.push(s); } return i; }, whole = v => Number.isInteger(v) && Math.abs(v) < 1e9 && !Object.is(v, -0);
+  const strings = [], where = new Map(), ops = [], ints = [], dbl = [], raw = [], long = [], met = new Map(); const str = s => { let i = where.get(s); if (i === undefined) { where.set(s, i = strings.length); strings.push(s); } return i; }, whole = v => Number.isInteger(v) && Math.abs(v) < 1e9 && !Object.is(v, -0);
   const put = n => { if (!whole(n)) throw new Error('crate.mjs: ' + n); ints.push(n); };
   const list = a => { // numbers on a grid of tens, hundreds or powers of two, as differences from the one before, or from the last of the same kind (x, z, x, z...)
-    const n = a.length, K = n ? [1, 10, 100, 1000, 256, 1024, 2048, 4096, 32768].find(K => { for (let i = 0; i < n; i++) { const q = Math.round(a[i] * K); if (Math.abs(q) > 5e8 || !Object.is(q / K, a[i]) || Object.is(q, -0)) return false; } return true; }) : 1;
+    const n = a.length, K = n ? [1, 10, 100, 1000, 1024, 2048, 4096, 32768].find(K => { for (let i = 0; i < n; i++) { const q = Math.round(a[i] * K); if (Math.abs(q) > 5e8 || !Object.is(q / K, a[i]) || Object.is(q, -0)) return false; } return true; }) : 1;
     if (!K) { ops.push(0); put(n); for (let i = 0; i < n; i++) dbl.push(a[i]); return; }
+    if (n >= 256) { // in lanes, each the way that suits it best
+      const t = Int32Array.from(a, v => Math.round(v * K)), ways = m => { const L = [Buffer.concat([Buffer.from([0]), small(m.map((v, i) => v - (i ? m[i - 1] : 0)))]), Buffer.concat([Buffer.from([1]), seen(m)])]; let high = 0; if (m.every(v => { if (v < 0 || v > high) return false; if (v === high) high++; return true; })) { high = 0; L.push(Buffer.concat([Buffer.from([2]), small(m.map(v => { const d = high - v; if (!d) high++; return d; }))])); } return best(L); };
+      let low = Infinity, lanes = 1, out; for (const s of [1, 2, 3, 4, 6, 8, 9]) { const L = Array.from({ length: s }, (_, c) => ways(Int32Array.from({ length: Math.ceil((n - c) / s) }, (_, i) => t[c + i * s]))), z = squeeze(Buffer.concat(L)).length; if (z < low * .99) { low = z; lanes = s; out = L; } }
+      ops.push(2); put(n); put(K); put(lanes); long.push(...out); return;
+    }
     const t = Array.from(a, v => Math.round(v * K)), cost = s => { let c = 0; for (let i = 0; i < n; i++) c += Math.log2(1 + Math.abs(t[i] - (i >= s ? t[i - s] : 0))); return c; }; let step = n + 1, low = cost(step); for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 9]) if (s < n) { const c = cost(s); if (c < low * .98) { low = c; step = s; } }
     ops.push(1); put(n); put(K); put(step); for (let i = 0; i < n; i++) put(t[i] - (i >= step ? t[i - step] : 0));
   };
@@ -69,7 +74,7 @@ function value(v) {
     if (typeof v !== 'object') throw new Error('crate.mjs: cannot pack ' + typeof v); if (met.has(v)) { ops.push(7); return put(met.get(v)); } met.set(v, met.size);
     if (ArrayBuffer.isView(v)) {
       const T = TYPES.indexOf(v.constructor); if (T < 0) throw new Error('crate.mjs: ' + v.constructor.name);
-      if (T < 3) { ops.push(14, T); put(v.length); raw.push(Buffer.from(v.buffer, v.byteOffset, v.byteLength)); return; } if (T === 7) { const w = [...v]; if (!w.every(x => [1, 1024, 4096].some(K => whole(Math.round(x * K)) && Object.is(Math.round(x * K) / K, x)))) { ops.push(14, T); put(v.byteLength); raw.push(Buffer.from(v.slice().buffer)); return; } }
+      if (T < 3 && v.length < 256) { ops.push(14, T); put(v.length); raw.push(Buffer.from(v.buffer, v.byteOffset, v.byteLength)); return; } if (T === 7) { if (![1, 1024, 2048, 4096, 32768].some(K => v.every(x => whole(Math.round(x * K)) && Object.is(Math.round(x * K) / K, x)))) { ops.push(14, T); put(v.byteLength); raw.push(Buffer.from(v.slice().buffer)); return; } }
       ops.push(13, T); return list(v);
     }
     if (Array.isArray(v)) {
@@ -83,7 +88,7 @@ function value(v) {
     if (Object.getPrototypeOf(v) !== Object.prototype) throw new Error('crate.mjs: cannot pack a ' + v.constructor.name); const K = Object.keys(v); ops.push(9); put(K.length); for (const k of K) { put(str(k)); go(v[k]); }
   };
   go(v); const S = Buffer.from(JSON.stringify(strings)), D = Buffer.alloc(dbl.length * 8), one = Buffer.alloc(8); dbl.forEach((x, i) => { one.writeDoubleLE(x); for (let j = 0; j < 8; j++) D[j * dbl.length + i] = one[j]; });
-  const R = Buffer.concat(raw); return Buffer.concat([le(S.length), S, le(ops.length), Buffer.from(ops), le(ints.length), small(ints), le(D.length), D, le(R.length), R]);
+  const R = Buffer.concat(raw), G = Buffer.concat(long); return Buffer.concat([le(S.length), S, le(ops.length), Buffer.from(ops), le(ints.length), small(ints), le(D.length), D, le(R.length), R, le(G.length), G]);
 }
 const crc = b => { let c = -1; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; }, big = v => { const b = Buffer.alloc(4); b.writeUInt32BE(v >>> 0); return b; };
 const chunk = (type, data) => { const t = Buffer.concat([Buffer.from(type), data]); return Buffer.concat([big(data.length), t, big(crc(t))]); };
