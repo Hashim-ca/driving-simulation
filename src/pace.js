@@ -51,7 +51,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     p.keep = () => { if (!changed) return null; changed = false; notes[half ? 'at30' : 'at60'] = { t: Math.round(p.now || now), r: L[i][0], w: L[i][1], s: script }; return JSON.stringify(notes); };
     p.saver = on => { // from here on by the limits of 30, or again by those of 60
       if (on === half) return; half = on; [GOOD, SLOW, BAD, AWFUL, LATE] = on ? AT30 : AT60; still = quick = 0; hold = 0; wait.clear(); climbing = true; if (on && script) { const [r, w] = L[i]; script = 0; L = ladders[0]; i = at(r, w); }
-      const o = note(on ? 'at30' : 'at60'), k = Math.max(i, o ? at(o.r, o.w) : start()); if (k !== i) go(k, { from: i, was: 0, up: true, n: 0, first: true }); else trial = null; changed = true;
+      const o = note(on ? 'at30' : 'at60'), k = Math.max(i, o ? at(o.r, o.w) : start()); if (k !== i) go(k, { from: i, was: 0, up: true, n: 0, first: true }); else { trial = null; p.ratio = L[i][0]; p.work = L[i][1]; } changed = true;
     };
     p.half = () => half;
     p.rung = () => i;

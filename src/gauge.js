@@ -81,7 +81,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
       line('steps down in quality', steps),
       line('rung, reach of detail', `${rung}, ${reach.toFixed(2)}`),
       line('draws a picture', engine._drawCallsPerFrame),
-      '<button>Measure this phone, 15 seconds</button>',
+      '<button>Measure this phone, 30 seconds</button>',
     ].join('');
   }
 
