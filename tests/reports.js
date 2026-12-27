@@ -23,6 +23,11 @@ const K = Reports.known(), count = k => Reports.shown(K, k).length; ok('places i
   const a = K.list.find(p => p.open === 1 && p.k !== 'pothole'), later = K.day + 1, closed = Reports.merge(K.list, [{ ...a, day: a.day, open: 0 }], K.day).find(p => p.k === a.k && p.x === a.x && p.z === a.z), again = Reports.merge(K.list, [{ ...a, day: later, open: 1 }], K.day).find(p => p.k === a.k && p.x === a.x && p.z === a.z);
   ok('closed since: open ones left', closed.open, 0, 0); ok('reported again: times more', again.n - a.n, 1, 1); ok('places after a new one', Reports.merge(K.list, [{ k: 'couch', x: 4, z: 4, day: later, open: 1 }], K.day).length - K.list.length, 1, 1);
 }
+// ---------- the words: street and cross street, no house number, no address
+{
+  const N = [['3rd Street', 0, -300, 0, 300], ['Brannan Street', -300, -60, 300, -60]], w = Reports.where(4, -50, N), all = K.list.map(p => Reports.what(p) + ' ' + Reports.state(p) + ' ' + Reports.when(p)); console.log('     for example:', Reports.what({ k: 'pothole' }) + ' on ' + w.on + ' ' + w.by + '. ' + Reports.state({ k: 'pothole', n: 9, open: 1 }));
+  ok('texts with a word that must not be there', all.filter(t => NEVER.test(t)).length, 0, 0); ok('street and cross street', +(w.on === '3rd St' && w.by === 'at Brannan St'), 1, 1); ok('longest text, letters', Math.max(...all.map(t => t.length)), 10, 90);
+}
 // ---------- the town
 if (!process.argv.includes('quick')) {
   const { Ground } = require('./world.js')(), P = Reports.shown(K, 'pothole'), by = new Map(K.list.map(p => [p.id, p])), far = Ground.holes.map(h => { const p = by.get(h[3]); return p ? Math.hypot(p.x - h[0], p.z - h[1]) : 999; }).sort((a, b) => a - b);

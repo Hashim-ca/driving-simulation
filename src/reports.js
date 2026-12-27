@@ -5,6 +5,7 @@
 //   await Reports.ready()  the list for this visit, 1.2 s after that at the latest. Without an answer, and in tests, it is the one that comes with the game. An answer that comes later is for the next visit
 //   Reports.known()        the list that comes with the game, for tests and for a page without the net
 //   Reports.shown(list, k) those of kind k that are to be seen: open, or not older than 90 days; potholes a year
+//   Reports.dots(R, holes), Reports.step(...)   the dots on the opened map (nav.js) and the line when a wheel drops into a pothole (main.js)
 //   Reports.ask(from, to)  the question as an address, Reports.read(rows) its answer as places, Reports.merge(list, places, day): used by scripts/reports.mjs too
 //
 // A place is { k: kind, x, z, day, n: how often reported in the last year, open: how many of them are open, id }. Places are rounded to 4 m, so that they name a stretch of street and not a door.
@@ -83,6 +84,25 @@ const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
   };
   Reports.ready = async () => {
     if (!asked) return Reports.known(); const left = Math.max(0, WAIT - (performance.now() - since)); let T; try { return await Promise.race([asked, new Promise((_, no) => { T = setTimeout(no, left, new Error('late')); })]); } catch { return Reports.known(); } finally { clearTimeout(T); }
+  };
+  // ---------- in words, and few of them. Street and cross street, never a number
+  const WORDS = { pothole: 'Pothole', couch: 'Dumped furniture', mattress: 'Dumped mattress', fridge: 'Dumped appliance', tv: 'Dumped electronics', cart: 'Shopping cart', glass: 'Broken glass', can: 'Overflowing trash can', loose: 'Loose trash', bags: 'Bags of trash' }, MONTH = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const street = n => n.replace(/ Street$/, ' St').replace(/^The /, 'the '), times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
+  // names: [name, x, z, x, z] of every stretch of street. Gives the street at a place and the next other one
+  Reports.where = (x, z, names) => {
+    const M = new Map(); for (const [n, a, b, c, e] of names) { const u = c - a, v = e - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))), q = hypot(a + u * t - x, b + v * t - z), k = street(n); if (!(M.get(k) <= q)) M.set(k, q); }
+    const [a, b] = [...M].sort((p, q) => p[1] - q[1]); return { on: a ? a[0] : '', by: b && b[1] < 130 ? (b[1] < 24 ? 'at ' : 'near ') + b[0] : '' };
+  };
+  Reports.what = p => WORDS[p.k] || 'Graffiti';
+  Reports.when = p => { const d = new Date(p.day * DAY); return MONTH[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
+  Reports.state = p => `Reported ${times(p.n)}. ${p.open ? 'Still open.' : 'The city says fixed.'}`;
+  // for the map: every place with its words. holes: where the potholes came to lie (Ground.holes)
+  Reports.dots = (R, holes = []) => { const H = new Map(holes.map(h => [h[3], h])); return (R ? R.list : []).map(p => { const h = H.get(p.id); return { p, x: h ? h[0] : p.x, z: h ? h[1] : p.z, first: p.k === 'pothole' ? 2 : /^(loose|tag|glass)/.test(p.k) ? 0 : 1 }; }).sort((a, b) => a.first - b.first); };
+  // on the drive: a wheel in a pothole says whose it is, once a minute at most
+  let rest = 0; Reports.step = (dt, car, R, holes, names, say) => {
+    if ((rest -= dt) > 0 || !car.wheels || abs(car.speed) < 1.5) return; let hit = false; for (let i = 0; i < 4; i++) if (car.wheels[i].srf === 6) hit = true; if (!hit) return;
+    let b = null, m = 16; for (let i = 0; i < holes.length; i++) { const h = holes[i], q = (h[0] - car.p[0]) ** 2 + (h[1] - car.p[2]) ** 2; if (q < m) { m = q; b = h; } } const p = b && R.list.find(p => p.id === b[3]); if (!p) return;
+    if (say('Pothole on ' + Reports.where(b[0], b[1], names).on, Reports.state(p))) rest = 60;
   };
   Reports.mark = R => R && R.list.map(p => [p.k, p.x, p.z, p.n, p.open > 0 ? 1 : 0].join()).join(';'); // what the city that is kept on the shelf depends on
 }

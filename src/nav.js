@@ -36,6 +36,7 @@ window.Nav = Nav;
     halo: '#1a2125',
     beyond: '#12171a',
   };
+  const DOT = [1.7, 0.95, 0]; // from which scale on a kind of report is shown (px a metre): small stuff, dumped things, potholes
   const TONE = {
     Sights: '#f7f7f3',
     Coffee: '#dcb68a',
@@ -1162,6 +1163,22 @@ window.Nav = Nav;
               g.restore();
             }
         }
+        // what was reported to the city (reports.js): potholes at any scale, dumped things and the small stuff as one comes closer
+        for (const q of O.reports || []) {
+          if (V.k < DOT[q.first]) continue;
+          const X = sx(q.x, q.z),
+            Y = sy(q.x, q.z);
+          if (!seen(X, Y, 6)) continue;
+          g.globalAlpha = q.first ? 1 : 0.75;
+          g.beginPath();
+          g.arc(X, Y, q.first === 2 ? 4.2 : q.first ? 3.4 : 2.4, 0, 7);
+          g.fillStyle = q.first === 2 ? '#ffd23f' : q.first ? '#d9a27a' : '#a79a8c';
+          g.fill();
+          g.strokeStyle = INK;
+          g.lineWidth = 1.4;
+          g.stroke();
+        }
+        g.globalAlpha = 1;
         for (const q of labels.pins) {
           if (q.p === chosen) continue;
           const X = sx(q.p.x, q.p.z),
@@ -1506,7 +1523,24 @@ window.Nav = Nav;
           best = q.p;
         }
       }
+      // a report counts only where the finger is really on it, the larger dots first
+      b = min(b, 15);
+      for (const q of O.reports || []) {
+        if (V.k < DOT[q.first]) continue;
+        const d = hypot(px - sx(q.x, q.z), py - sy(q.x, q.z)) + 3 * (2 - q.first);
+        if (d < b) {
+          b = d;
+          best = told(q);
+        }
+      }
       return best;
+    };
+    // one report as a place on the card: what, how often and since when, street and cross street
+    const told = q => {
+      const w = Reports.where(q.x, q.z, O.names),
+        p = { x: q.x, z: q.z, name: Reports.what(q.p), kind: `${Reports.state(q.p)} Last on ${Reports.when(q.p)}`, group: '', addr: `${w.on} ${w.by}`.trim(), spot: true };
+      if (net) p.goal = Route.goal(net, p);
+      return p;
     };
 
     // ---------- choosing

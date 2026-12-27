@@ -576,7 +576,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     yield; { const told = window.Reports ? Reports.shown(d.reports, 'pothole').sort((a, b) => a.day - b.day || a.x - b.x || a.z - b.z) : [], near = told.map(() => []); Ground.unplaced = [];
       for (const [i, P] of LANES.entries()) if (i < lanes.length || LANES[i - 1] !== P) walkLine(P, 1.2, (x, z, t) => { for (let k = 0; k < told.length; k++) { const p = told[k], e = span(x - p.x, z - p.z); if (e < 46 && inPlay(x, z)) near[k].push([e, x, z, t]); } });
       told.forEach((p, k) => {
-        const u = hash(p.x * .37, p.z * .53), h = Math.min(.66, .23 + .11 * Math.pow(p.n - 1, .8) + .06 * u), own = hash(p.z * .71, p.x * .29), side = u < .5 ? -.84 : .84; let done = null;
+        const u = hash(p.x * .37, p.z * .53), h = Math.min(.70, .34 + .11 * Math.pow(p.n - 1, .8) + .10 * u), own = hash(p.z * .71, p.x * .29), side = u < .5 ? -.84 : .84; let done = null;
         for (const [, x, z, t] of near[k].sort((a, b) => a[0] - b[0])) { for (const o of [side, -side]) { const X = x - t[1] * o, Z = z + t[0] * o; if (done = pothole(X, Z, h, { own, way: frame(X, Z), gap: 20, id: p.id })) { if (p.n > 4) sprayed.push([X, Z, h * 1.5 + .35]); break; } } if (done) break; }
         if (!done) Ground.unplaced.push(p.id);
       }); }
