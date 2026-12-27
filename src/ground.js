@@ -46,6 +46,7 @@ const Ground = {}; window.Ground = Ground;
     NEAR = n;
     for (const name of ['paint', 'walk', 'grass']) if (Ground.mats) Ground.mats[name].setParameter('gd_near', n);
   };
+  Ground.lie = o => { G = City.d.h; F2 = City.fine; sub = o.sub.slice(); gx = o.gx.slice(); gz = o.gz.slice(); return { height: ht, slope: nrm }; }; // for crate.js: heights and slopes from what Ground.save left
   Ground.height = ht; // road surface exactly as drawn (within 2 cm of City.h where wheels go)
   const nrm = (x, z) => { const k = cellAt(x, z), n = G.n; if (inFine(k % n, k / n | 0)) { const a = City.h(x - 1, z) - City.h(x + 1, z), b = City.h(x, z - 1) - City.h(x, z + 1), l = span(a, 2, b); return [a / l, 2 / l, b / l]; } const u = clamp((x - G.x0) / G.s - k % n, 0, 1), w = clamp((z - G.z0) / G.s - (k / n | 0), 0, 1), L = f => (f[k] * (1 - u) + f[k + 1] * u) * (1 - w) + (f[k + n] * (1 - u) + f[k + n + 1] * u) * w, a = L(gx), b = L(gz), l = span(a, 1, b); return [a / l, 1 / l, b / l]; };
 

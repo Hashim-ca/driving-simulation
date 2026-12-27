@@ -172,8 +172,9 @@ const City = {};
   // Two halves: plan() works out every triangle, wall and place, finish() makes pictures, materials and meshes of them on the graphics chip. Where the browser can,
   // builder.js runs the first half on a second processor and hands the results over, see City.save; else both run here.
   City.build = (app, d) => { for (const s of [City.steps(app, d), City.last()]) while (!s.next().done); };
+  City.lay = d => { City.d = d; if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); }; // the heights
   const ready = (d, painted) => { // what both halves stand on
-    City.d = d; if (!d.reports) d.reports = Reports.known(); if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
+    City.lay(d); if (!d.reports) d.reports = Reports.known(); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
     return City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
   };
   City.steps = function* (app, d) {
@@ -249,18 +250,30 @@ const City = {};
     const box = ({ lo, hi }) => ({ x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, a: (hi[0] - lo[0]) / 2, b: (hi[1] - lo[1]) / 2, c: (hi[2] - lo[2]) / 2 }); m.cells = O.map(o => Object.assign(box(o), { first: o.first, n: o.n * 3 }));
     m.blocks = []; let B = null; O.forEach((o, i) => { const id = Math.floor(o.k / 16); if (!B || B.id !== id) m.blocks.push(B = { id, from: i, to: i, lo: o.lo.slice(), hi: o.hi.slice() }); B.to = i + 1; for (let j = 0; j < 3; j++) { B.lo[j] = Math.min(B.lo[j], o.lo[j]); B.hi[j] = Math.max(B.hi[j], o.hi[j]); } }); m.blocks = m.blocks.map(q => Object.assign(box(q), { from: q.from, to: q.to })); // 4 x 4 squares: a whole block out of sight is one look
   };
+  // Places lie on a grid of 1/2048 m, a quarter of a millimetre off at most, places on a picture on one of 1/32768 of it (the ground: 1/4096 m): nobody can see it, and the finished city packs
+  // to a third less (crate.js). Everybody rounds here, whoever built the mesh, so that it is the same city either way. A number of the ground may carry two, one before the point and one behind it
+  // (see its shaders): it never moves on to the next whole one
+  const PLACE = 2048, SPOT = { buf: [16, 2, 32768], ground: [16, 4, 4096], wear: [16, 4, 4096] };
+  const even = (key, data, n, P) => {
+    const f = new Float32Array(data), W = f.length / n, [at, w, K] = SPOT[key] || [0, 0, 1], a = at / 4; let o = 0;
+    for (let i = 0; i < n; i++, o += W) { const q = i * 3; P[q] = f[o] = (Math.round(f[o] * PLACE) + 0) / PLACE; P[q + 1] = f[o + 1] = (Math.round(f[o + 1] * PLACE) + 0) / PLACE; P[q + 2] = f[o + 2] = (Math.round(f[o + 2] * PLACE) + 0) / PLACE; }
+    for (let c = 0; c < w; c++) for (let i = 0, o = a + c; i < n; i++, o += W) { const v = f[o]; let u = Math.round(v * K); if (K === 4096 && Math.floor(u / K) > Math.floor(v)) u--; f[o] = (u + 0) / K; }
+  };
+  // points in the order in which the triangles ask for them: what was used last is still at hand on the chip, and in a packed city most of the list goes without saying
+  const inTurn = (u, n, W, I, c) => { const to = new Int32Array(n).fill(-1), o = new Uint32Array(n * W); let k = 0; for (let i = 0; i < c; i++) { const v = I[i]; if (to[v] < 0) { o.set(u.subarray(v * W, v * W + W), k * W); to[v] = k++; } I[i] = to[v]; } return [o.subarray(0, k * W), k]; };
+  City.squares = sorted; // for crate.js: over triangles that are sorted already it only makes the list again
   // raw: a mesh straight from interleaved bytes. desc: [semantic, components, type, normalize] in order; P positions (for the bounds), I a Col of indices
   City.raw = (key, desc, data, n, P, I, keep) => {
-    const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(P, n); return serve(m, key, desc, boil(m, data, n, P, I, keep), keep);
+    const m = new pc.Mesh(City.app.graphicsDevice); even(key, data, n, P); m.aabb.compute(P, n); return serve(m, key, desc, boil(m, data, n, P, I, keep), keep);
   };
-  const boil = (m, data, n, P, I, keep) => { const c = I.length; if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c); if (k < n) data = new Uint8Array(data, 0, k * W * 4); n = k; } return { data, n, c, i: n > 65535 ? I.a.slice(0, c) : new Uint16Array(I.view) }; };
+  const boil = (m, data, n, P, I, keep) => { const c = I.length; if (!keep) { if (c > 1200) sorted(m, P, I, c); const W = data.byteLength / n / 4, k = weld(new Uint32Array(data), n, W, I.a, c), [u, used] = inTurn(new Uint32Array(data, 0, k * W), k, W, I.a, c); data = u; n = used; } return { data, n, c, i: n > 65535 ? I.a.slice(0, c) : new Uint16Array(I.view) }; };
   const serve = (m, key, desc, { data, n, c, i }, keep) => {
     const dev = City.app.graphicsDevice, big = n > 65535; if (!fmts || fmts.dev !== dev) fmts = { dev }; const f = fmts[key] || (fmts[key] = new pc.VertexFormat(dev, desc().map(([semantic, components, type, normalize]) => ({ semantic, components, type, normalize: !!normalize }))));
     m.vertexBuffer = new pc.VertexBuffer(dev, f, n, { data }); m.indexBuffer[0] = new pc.IndexBuffer(dev, big ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, c, pc.BUFFER_STATIC, i);
     m.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: c, indexed: true }; if (!keep) City.drop(m); return m;
   };
   // a mesh that was worked out elsewhere: { cooked, key, box, keep, m: the squares of it, q: its numbers, i.length }. City.cook makes it, City.meshFrom takes it like a Buf
-  City.cook = (key, data, n, P, I, keep) => { const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; { let [a, b, c, d, e, f] = box; for (let i = 3; i < n * 3; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < a) a = x; if (y < b) b = y; if (z < c) c = z; if (x > d) d = x; if (y > e) e = y; if (z > f) f = z; } box.splice(0, 6, a, b, c, d, e, f); } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); const o = { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; return City.ship ? City.ship(o) : o; }; // City.ship: builder.js sends it off
+  City.cook = (key, data, n, P, I, keep) => { even(key, data, n, P); const m = {}, box = [P[0], P[1], P[2], P[0], P[1], P[2]]; { let [a, b, c, d, e, f] = box; for (let i = 3; i < n * 3; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < a) a = x; if (y < b) b = y; if (z < c) c = z; if (x > d) d = x; if (y > e) e = y; if (z > f) f = z; } box.splice(0, 6, a, b, c, d, e, f); } const q = boil(m, data, n, P, I, keep); if (q.data.byteLength < (q.data.buffer || q.data).byteLength) q.data = q.data.slice(); const o = { cooked: 1, key, box, keep, m, q, i: { length: q.c } }; return City.ship ? City.ship(o) : o; }; // City.ship: builder.js sends it off
   City.early = o => { const m = new pc.Mesh(City.app.graphicsDevice); m.aabb.compute(o.box, 2); Object.assign(m, o.m); return serve(m, o.key, FORM[o.key], o.q, o.keep); }; // on the graphics chip as soon as it comes
   City.serve = o => { if (!o.ship) return City.early(o); const m = City.made[o.ship]; delete City.made[o.ship]; return m; };
   // 28 bytes a vertex: normals in 8 bits (off by a quarter of a degree at most). bare: the material shows no picture, so no uv is sent, 20 bytes
