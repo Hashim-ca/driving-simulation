@@ -91,7 +91,7 @@ Say what you didn't check. Timings from a busy machine lie, so alternate old and
 - **Whole numbers in shaders drift.** Pass a kind as a middle of its range and compare with a margin.
 - **A camera inside a house shows a gray plane**, because walls are drawn from outside only. Before hunting a bug, move the camera.
 - **Pose and render in one step.** In a stepped page call `GO(1)` and `SOMA.app.render()` inside one `evaluate`, or the animation has moved on. After moving the camera run some 30 steps: culling belongs to the old place.
-- **A build may carry the finished city** (`models/city*.png`) if one that fits lies in the cache. It is taken only on a slow phone and a fast line, so say which way you measured: `?built` builds, `?packed` unpacks, `Builder.from` tells.
+- **A build may carry the finished city** (`models/city*.png`) if one that fits lies in the cache. It is taken only on a slow phone and a fast line, so say which way you measured: `?built` builds, `?packed` unpacks, `Builder.from` tells. `npm run test:city` (ten minutes) holds all of it; run it before a release that carries the city.
 - **Billboards are dealt anew on every visit.** `?ads=7` in the address deals the same ones: use it for comparisons.
 - **The seat view has its own depth range** (`VERT` in `cabin.js`): anything nearer than 20 cm must use it.
 - **A change of the sky or the sun** needs a new mirror picture (`python3 scripts/light/mirror.py`; `tests/mirror.js` tells) and, for a new hour, a new light bake (`scripts/light/export.py`, then `bake.py`, about an hour).
