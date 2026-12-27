@@ -24,7 +24,7 @@ Draw the opening and a flat leaf set back in it; the relief comes by itself. Eve
 | flush steel door, glass door in a frame | by itself: a bare board of `plain`, .8 to 3.3 m wide, 1.95 to 3.8 m high, foot at the pavement; what lies on it (nothing, or panes) decides which |
 | anything else | `Buildings.leaf(F, kind, a, b, y0, y1, o, c, up)`, kind `slat`, `panel`, `steel`, `glazed`, `leaf` or `entry` |
 
-Windows that look like such a board: set `Buildings.blind = 1` before and 0 after. Set a leaf 15 to 60 cm back; a leaf flush with its wall gets rails and a box in front of it, which is right for some rolling doors only. Sizes of slats (7.5 cm), levers, plates and sills, and the share of doors standing open (one in seven), are assumed, not measured.
+Windows that look like such a board: set `Buildings.blind = 1` before and `delete` it after. Set a leaf 15 to 60 cm back; a leaf flush with its wall gets rails and a box in front of it, which is right for some rolling doors only. Sizes of slats (7.5 cm), levers, plates and sills, and the share of doors standing open (one in seven), are assumed, not measured.
 
 ## Limits
 
