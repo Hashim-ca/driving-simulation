@@ -50,7 +50,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
     const steps = []; let from = 0;
     for (const [end, name] of STEPS) { const t = at(end); if (t === undefined) continue; steps.push([name, t - from]); from = t; }
     steps.push(['first pictures', now - from]);
-    begun = { all: now, steps, ...lines(), city: !window.Builder ? '' : Builder.why ? 'on the page!' : Builder.kept ? 'none, kept' : Builder.two ? '2 workers' : '1 worker' };
+    begun = { all: now, steps, ...lines(), city: !window.Builder ? '' : Builder.why ? 'on the page!' : Builder.kept ? 'none, kept' : (Builder.from === 'crate' ? 'packed' : Builder.two ? '2 workers' : '1 worker') + (window.Load && Load.guess ? ` (reckoned: building ${(Load.guess.build / 1000).toFixed(1)}, packed ${(Load.guess.pack / 1000).toFixed(1)} s, ${Math.round(Load.speed)} Mbit/s)` : '') };
     off = before = now;
     made = programs();
   };

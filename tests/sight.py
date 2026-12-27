@@ -19,7 +19,7 @@ JS = """async () => { const S = SOMA, app = S.app, P = [S.car.p[0], S.car.p[2], 
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox']); g = b.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); L = []
     g.on('console', lambda m: L.append(m.text[:200]) if m.type in ('error', 'warning') and 'GL Driver' not in m.text and 'Vertex attribute' not in m.text else None); g.on('pageerror', lambda e: L.append('ERR ' + str(e)[:300]))
-    g.goto(f'http://127.0.0.1:{srv.server_port}/index.html?test&later', wait_until='commit'); g.wait_for_function('window.READY', timeout=230000, polling=400); print('from', g.evaluate('Builder.from'), 'ready', g.evaluate('String(READY)')); r = g.evaluate(JS); print(r['empty'], 'meshes not there yet; of these in sight:', len(r['miss']))
+    g.goto(f'http://127.0.0.1:{srv.server_port}/index.html?test&later&packed', wait_until='commit'); g.wait_for_function('window.READY', timeout=230000, polling=400); print('from', g.evaluate('Builder.from'), 'ready', g.evaluate('String(READY)')); r = g.evaluate(JS); print(r['empty'], 'meshes not there yet; of these in sight:', len(r['miss']))
     for k, v in r['miss'].items(): print('  ', k, '|', v)
     gate.set(); t = time.time()
     while time.time() - t < 60 and g.evaluate("(() => { for (let i = 0; i < 6; i++) SOMA.frame(1 / 30); return Builder.missing > 0; })()"): time.sleep(.05)
