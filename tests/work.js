@@ -124,6 +124,7 @@
     gl.bindTransformFeedback(0x8E22, tf); gl.bindBuffer(0x8C8E, out); gl.bufferData(0x8C8E, F.byteLength, 0x88E1); gl.bindBufferBase(0x8C8E, 0, out); gl.enable(0x8C89); gl.beginTransformFeedback(0);
     real.drawArraysInstanced.call(gl, 0, lo, n, times); gl.endTransformFeedback(); gl.disable(0x8C89); gl.bindBufferBase(0x8C8E, 0, null); gl.bindTransformFeedback(0x8E22, null);
     gl.bindBuffer(0x8C8E, out); gl.getBufferSubData(0x8C8E, 0, F); gl.bindBuffer(0x8C8E, null); gl.deleteBuffer(out); gl.deleteTransformFeedback(tf); gl.useProgram(p);
+    if (soup) { const V = new Float32Array(n * times * 4); for (let i = 0, m = n * times; i < m; i++) for (let k = 0; k < 4; k++) V[i * 4 + k] = F[i * 12 + k]; const L = []; for (const [o, m] of at) for (let i = o / size, e = i + m; i < e; i++) L.push(I[i] - lo); soup.push({ row: rows.length - 1, V, n, times, L: Uint32Array.from(L), cull: gl.isEnabled(0x0B44) ? (gl.getParameter(0x0B46) === 0x0901 ? 1 : -1) * (gl.getParameter(0x0B45) === 0x0405 ? 1 : -1) : 0 }); }
     const R = { ways: {}, out: 0, back: 0, near: 0, size: [0, 0, 0, 0, 0, 0] }, hits = new Float64Array(8); let count = 0; const cull = gl.isEnabled(0x0B44), turn = (gl.getParameter(0x0B46) === 0x0901 ? 1 : -1) * (gl.getParameter(0x0B45) === 0x0405 ? 1 : -1), seen = new Uint8Array(n);
     for (const [o, m] of at) for (let i = o / size, e = i + m; i < e; i++) seen[I[i] - lo] = 1;
     for (let q = 0; q < times; q++) {
@@ -137,6 +138,24 @@
       }
     }
     t.names.forEach((k, i) => { R.ways[k] = hits[i] / Math.max(1, count); }); return R;
+  }
+  // A chip shades blocks of 2 x 2 points, and each block once for every triangle that shows in it, even if it is a speck: four points of work for one that is hardly there. So: all solid triangles of
+  // the picture into a depth buffer of PHONE with four samples a point, then for each triangle the blocks in which at least one sample of it is in front. Gives rows[i].blocks
+  let soup = null;
+  function blocks() {
+    const W4 = PHONE[0] * 2, H4 = PHONE[1] * 2, Z = new Float32Array(W4 * H4).fill(2), mark = new Uint32Array((PHONE[0] >> 1) * (PHONE[1] >> 1)), BW = PHONE[0] >> 1; let id = 0;
+    const flat = (A, B, C, cull, put) => { // corners as x, y in samples, depth
+      const s = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (!s || cull && s * cull <= 0) return 0; if (s < 0) { const t = B; B = C; C = t; } const S = Math.abs(s);
+      const x0 = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]) - .5)), x1 = Math.min(W4 - 1, Math.floor(Math.max(A[0], B[0], C[0]) - .5)), y0 = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]) - .5)), y1 = Math.min(H4 - 1, Math.floor(Math.max(A[1], B[1], C[1]) - .5));
+      let hit = 0; const E = [[A, B], [B, C], [C, A]].map(([p, q]) => [p[1] - q[1], q[0] - p[0], p[0] * q[1] - q[0] * p[1]]); id++;
+      for (let y = y0; y <= y1; y++) { let l = x0, r = x1; const Y = y + .5; for (const [a, b, c] of E) { const v = b * Y + c; if (Math.abs(a) < 1e-12) { if (v < 0) { l = 1; r = 0; } } else { const x = -v / a - .5; if (a > 0) l = Math.max(l, Math.ceil(x - 1e-6)); else r = Math.min(r, Math.floor(x + 1e-6)); } }
+        for (let x = l; x <= r; x++) { const X = x + .5, u = (E[1][0] * X + E[1][1] * Y + E[1][2]) / S, v = (E[2][0] * X + E[2][1] * Y + E[2][2]) / S, z = u * A[2] + v * B[2] + (1 - u - v) * C[2], o = y * W4 + x; if (put) { if (z < Z[o]) Z[o] = z; } else if (z <= Z[o] + 2e-6) { const k = (y >> 2) * BW + (x >> 2); if (mark[k] !== id) { mark[k] = id; hit++; } } } } return hit; };
+    const tri = (V, a, b, c, cull, put) => { // cut at the eye
+      const P = [a, b, c].map(i => [V[i * 4], V[i * 4 + 1], V[i * 4 + 2], V[i * 4 + 3]]); if ([0, 1].some(k => P.every(p => p[k] > p[3]) || P.every(p => p[k] < -p[3])) || P.every(p => p[2] < -p[3])) return 0;
+      const N = []; for (let i = 0; i < 3; i++) { const p = P[i], q = P[(i + 1) % 3], dp = p[2] + p[3], dq = q[2] + q[3]; if (dp >= 0) N.push(p); if (dp >= 0 !== dq >= 0) { const t = dp / (dp - dq); N.push(p.map((v, k) => v + (q[k] - v) * t)); } }
+      const S = N.map(p => { const w = Math.max(p[3], 1e-6); return [(p[0] / w + 1) / 2 * W4, (p[1] / w + 1) / 2 * H4, p[2] / w]; }); let hit = 0; for (let i = 1; i + 1 < S.length; i++) hit += flat(S[0], S[i], S[i + 1], cull, put); return hit; };
+    const solid = q => { const r = rows[q.row]; return !(r.blend || r.cover && !(W.solid && W.solid.test(r.thing)) || /\bdiscard\b/.test(texts[r.f]) && !(W.solid && W.solid.test(r.thing))); }, each = (q, f) => { let sum = 0; for (let t = 0; t < q.times; t++) for (let i = 0; i < q.L.length; i += 3) sum += f(q.L[i] + t * q.n, q.L[i + 1] + t * q.n, q.L[i + 2] + t * q.n); return sum; };
+    const S = soup.filter(q => rows[q.row].pass === 'picture'); for (const q of S) if (solid(q)) each(q, (a, b, c) => tri(q.V, a, b, c, q.cull, true)); for (const q of S) rows[q.row].blocks = each(q, (a, b, c) => tri(q.V, a, b, c, q.cull, false));
   }
   const three = (m, n) => m === 4 ? n / 3 : m === 5 || m === 6 ? Math.max(0, n - 2) : 0;
 
@@ -174,7 +193,7 @@
     for (const m of new Set(list)) if (m.mesh && m.mesh.vertexBuffer) own.set(m.mesh.vertexBuffer, name(m));
     dev.setVertexBuffer = function (v) { const n = own.get(v); if (n) thing = n; else if (!(v && v.format && v.format.instancing)) thing = 'other'; return set.call(this, v); };
     rows = []; W.at = W.lost = 0;
-    try { W.got = null; W.wiped = false; mode = how; app.render(); mode = how + 1; app.render(); } finally { mode = 0; delete dev.setVertexBuffer; }
-    return { rows, lost: W.lost + rows.length - W.at };
+    try { W.got = null; W.wiped = false; soup = how === 1 ? [] : null; mode = how; app.render(); if (soup) { const s = soup; mode = 0; blocks(); soup = null; } mode = how + 1; app.render(); } finally { mode = 0; delete dev.setVertexBuffer; }
+    soup = null; return { rows, lost: W.lost + rows.length - W.at };
   };
 })();

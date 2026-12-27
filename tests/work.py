@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """work.py BUILD[,BUILD...] OUT.json [place:view,...]: what a picture asks of the graphics chip, counted, not timed. Then `work.py --table OUT.json [group|program|pass]`,
-or `work.py --sizes OUT.json` for how many triangles lie beside the picture, look away, or are smaller than a point.
+or `work.py --sizes OUT.json` for how many triangles lie beside the picture, look away, or are smaller than a point, or `work.py --blocks OUT.json`
+for what that costs: blocks of 2 x 2 points, shaded once for each triangle that shows in them.
 
 For every draw: corners worked out x arithmetic a corner, pixels painted x arithmetic and texture reads a pixel. Arithmetic is counted in single numbers from the optimised SPIR-V of the
 very texts the game sends. The parts named in MARKS count for the pixels that go through them; of any other branch both sides are counted; the same for corners with CORNERS. Pixels of solid things count once, where they are still in front at the end: a phone's chip skips what is hidden.
@@ -74,6 +75,9 @@ MARKS = [
     dict(name='tyre', at=FUNCTION % 'wrTyre', inside='car paint'),
     dict(name='plate', at=r'(?<=abs\(q\.y\) > 1\.0\) return;)', body=True),
 ]
+# WORK_MORE=file.json: a finer list, made by `work.py --marks OUT.json more.json [pattern]` out of the texts of an earlier run: every branch of the shaders of the things that fit the pattern
+if os.environ.get('WORK_MORE'):
+    MARKS = [m for m in MARKS if m['name'] in ('kept', 'not air', 'not a number')] + json.load(open(os.environ['WORK_MORE']))
 # The same for the corners: parts that only some go through
 CORNERS = [
     dict(name='by a wheel', at=r'if \(\(one \|\| abs\(p\.x\) > fd_wheel\.w\) && !loose\) \{', body=True),
@@ -209,6 +213,8 @@ def measure(builds, out, places):
             page.add_init_script(open(HERE + '/work.js').read())
             page.on('pageerror', lambda e: print('PAGE', str(e)[:300], flush=True))
             page.on('console', lambda m: print(m.text[:300], flush=True) if 'WORK' in m.text else None)
+            if os.environ.get('WORK_SOLID'):  # what if these things had no holes?
+                page.add_init_script(f"WORK.solid = new RegExp({json.dumps(os.environ['WORK_SOLID'])})")
             page.goto(common.serve(build) + '/index.html?test&ads=7', wait_until='commit')
             page.wait_for_function('window.READY', polling=200, timeout=200000)
             page.evaluate(open(HERE + '/doctor/page.js').read())
@@ -244,6 +250,44 @@ def cost(row, texts, cache):
     return dict(corners=row['corners'], triangles=row['triangles'], vwork=row['corners'] * each, px=px, painted=max(0, row['painted']), pwork=ops, reads=reads, most=px * f[0], v=v[0], f=f[0], t=f[1], holes=bool(holes))
 
 
+def marks(file, out, pattern='.'):
+    data = json.load(open(file))
+    texts, seen, found = [], set(), []
+    for b in data:
+        for got in data[b]['places'].values():
+            for row in got['rows']:
+                if row['pass'] == 'picture' and re.search(pattern, row['thing']) and row['f'] not in seen:
+                    seen.add(row['f'])
+                    texts.append(data[b]['texts'][row['f']])
+    head = re.compile(r'(?:\bif \((?:[^(){};]|\((?:[^(){};]|\((?:[^(){};]|\([^(){};]*\))*\))*\))*\)|\belse) \{')
+    for text in texts:
+        blocks = []
+        for m in head.finditer(text):
+            i, depth = m.end(), 1
+            while depth and i < len(text):
+                depth += (text[i] == '{') - (text[i] == '}')
+                i += 1
+            if text[m.end():i].count(';') < 2 or i - m.end() < 60 or re.search(r'\breturn\b|\bdiscard\b', text[m.end():i]):
+                continue
+            for n in (20, 60, 140):  # as much of what follows as makes it the only one
+                at = re.escape(m.group(0)) + '(?=' + re.escape(text[m.end():min(i, m.end() + n)]) + ')'
+                if len(re.findall(at, text)) == 1:
+                    blocks.append((m.start(), i, at, re.sub(r'\s+', ' ', m.group(0) + text[m.end():m.end() + 34])))
+                    break
+        for start, end, at, name in blocks:
+            if any(re.search(f['at'], text) and f['at'] == at for f in found):
+                continue
+            up = [b for b in blocks if b[0] < start and b[1] >= end]
+            found.append(dict(name=name, at=at, body=True, **({'inside': up[-1][3]} if up else {})))
+    names = {}
+    for f in found:  # the same words twice
+        names[f['name']] = names.get(f['name'], 0) + 1
+        if names[f['name']] > 1:
+            f['name'] += f" #{names[f['name']]}"
+    json.dump(found, open(out, 'w'))
+    print(len(texts), 'texts,', len(found), 'branches')
+
+
 def sizes(file, only=None):
     """How large the triangles are, in points of a picture of 880 x 1680"""
     data = json.load(open(file))
@@ -261,6 +305,25 @@ def sizes(file, only=None):
         print(os.path.basename(b), 'thousands:  beside  turned away  at the eye | under 1/4   1/4-1     1-2     2-4    4-16  larger')
         for k, t in [('all', total), ('picture', seen), *sorted(sums.items(), key=lambda q: -sum(q[1][3:6]) - .3 * sum(q[1][:2]))[:34]]:
             print(f'{k[:38]:39s}', ' '.join(f'{n / 1e3:8.1f}' for n in t[:3]), '|', ' '.join(f'{n / 1e3:8.1f}' for n in t[3:]))
+
+
+def blocks(file, only=None):
+    """What the chip shades on the lead's phone (880 x 1680, four samples): blocks of 2 x 2 points, once for each triangle that shows in one"""
+    data = json.load(open(file))
+    for b in data:
+        sums, cache, texts, n = {}, {}, data[b]['texts'], len(data[b]['places'])
+        for place, got in data[b]['places'].items():
+            for row in got['rows']:
+                if row.get('blocks') and (not only or place in only.split(',')):
+                    c = cost(row, texts, cache)
+                    each = c['pwork'] / c['px'] if c['px'] else c['f']
+                    t = sums.setdefault(row['thing'], [0, 0, 0])
+                    for i, v in enumerate([row['blocks'] * 4, c['px'] * 880 * 1680 / 390 / 844, row['blocks'] * 4 * each]):
+                        t[i] += v / n
+        total = [sum(t[i] for t in sums.values()) for i in range(3)]
+        print(os.path.basename(b), f'thousand points shaded {total[0] / 1e3:.0f}, that show {total[1] / 1e3:.0f}, million operations {total[2] / 1e6:.0f}')
+        for k, t in sorted(sums.items(), key=lambda q: -q[1][2])[:30]:
+            print(f'{k[:38]:39s} {t[0] / 1e3:8.1f} {t[1] / 1e3:8.1f}   x{t[0] / max(1, t[1]):5.1f}   {t[2] / 1e6:8.1f}')
 
 
 def table(file, by='group', only=None):
@@ -301,7 +364,11 @@ def table(file, by='group', only=None):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == '--sizes':
+    if sys.argv[1] == '--marks':
+        marks(*sys.argv[2:])
+    elif sys.argv[1] == '--blocks':
+        blocks(*sys.argv[2:])
+    elif sys.argv[1] == '--sizes':
         sizes(*sys.argv[2:])
     elif sys.argv[1] == '--table':
         table(*sys.argv[2:])
