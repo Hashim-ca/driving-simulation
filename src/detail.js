@@ -191,6 +191,8 @@ const Detail = {}; window.Detail = Detail;
     },
     bollard(M) { FOOT(M, .165, .21, 6, .012, hex('#2b2d30')); M.turn([[.1695, .012], [.1545, .95], [.1535, .955], [.063, 1.075], [.055, 1.082], [0, 1.084]], 28, hex('#202225'), 'paint', { edge: .9 }); for (const u of [.72, .86]) M.turn([[.1575, u - .035], [.1615, u - .033], [.160, u + .033], [.1555, u + .035]], 28, hex('#8d9193'), 'paint'); },
     bollardPost(M) { M.turn([[.13, 0], [.13, .012], [.096, .014], [.0945, .85], [.088, .885], [.06, .908], [0, .912]], 24, WHITE, 'tint', { edge: .7 }); M.turn([[.0955, .70], [.097, .702], [.097, .772], [.0955, .774]], 24, hex('#d9d9d2'), 'paint'); },
+    // the plastic post of the bicycle lanes: a rubber foot, a white tube, two bands that throw light back (posts.js)
+    flexpost(M) { M.turn([[.105, 0], [.10, .022], [.062, .038], [.046, .042]], 16, hex('#26282a'), 'plastic', { edge: .5 }); M.turn([[.0405, .035], [.0405, .895], [.034, .915], [0, .922]], 14, WHITE, 'tint', { edge: .7 }); for (const u of [.68, .80]) M.turn([[.0412, u - .038], [.0425, u - .036], [.0425, u + .036], [.0412, u + .038]], 14, hex('#c4c9cb'), 'paint'); },
     bollardConc(M) { M.turn([[.205, 0], [.2045, .05], [.186, .74], [.176, .785], [.125, .876], [.10, .902], [0, .908]], 28, CONC, 'plastic', { edge: .85 }); },
     bollardLight(M) { FOOT(M, .11, .15, 4, .01, hex('#2b2d30')); M.turn([[.1145, .01], [.1145, .74]], 24, BLACK, 'paint'); M.turn([[.1135, .74], [.1, .885]], 24, hex('#e4dcc2'), 'screen'); for (const u of [.77, .81, .85]) M.turn([[.1115, u], [.122, u + .002], [.122, u + .008], [.1105, u + .012]], 24, BLACK, 'paint', { edge: .3 }); M.turn([[.124, .88], [.1255, .90], [.1255, .98], [.11, .995], [0, 1.006]], 24, BLACK, 'paint', { edge: .6 }); },
     umbrella(M) { // 1 m from pole to rim, 2.5 m high: eight ribs with the cloth hung between them, a valance, struts, a crank, a weight on the ground
@@ -438,6 +440,8 @@ const Detail = {}; window.Detail = Detail;
     }
     for (const k in groups) { const g = groups[k]; if (!g.mi) continue; g.mi.instancingCount = g.n; g.mi.visible = g.n > 0; if (g.n) g.vb.unlock(0, g.n * 64); }
   };
+  // more of them after the start, and a word that some have moved: Detail.update then fills its lists anew
+  Detail.add = L => { if (!groups) return; for (const s of L) { const g = groups[s[0]] || (groups[s[0]] = { many: 0, n: 0, mi: null, tris: 0 }), k = cellOf(s[1], s[3]); g.many++; if (!g.mi && !rest.includes(s[0])) rest.push(s[0]); grid.has(k) ? grid.get(k).push(s) : grid.set(k, [s]); } eye = null; }; Detail.wake = () => { eye = null; };
   Detail.find = kind => [...(grid || new Map()).values()].flat().filter(s => s[0] === kind); // for the tools
   Detail.stats = () => Object.fromEntries(Object.entries(groups || {}).map(([k, g]) => [k, [g.tris, g.n]]));
 }

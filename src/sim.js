@@ -71,7 +71,7 @@ const Sim = {};
     const near = all.filter(o => o !== s && o.type === s.type && abs(o.x - s.x) < 42 && abs(o.z - s.z) < 42 && hypot(o.x - s.x, o.z - s.z) < 42 /* some are moved a little afterwards */), n = (HUES[s.type] || [1]).length; s.col = hue(s.type, u);
     for (let g = 0; g < 5 && near.some(o => o.col === s.col); g++) s.col = hue(s.type, u = share(u + .37)); for (let g = 0; g < n && near.some(o => o.col === s.col); g++) s.col = (s.col + 1) % n; return !near.some(o => o.col === s.col);
   }
-  const LIMIT = { King: 13.4, '4th': 8.9 }, POSTED = 11.2, tmp = [0, 0, 0], ta = [0, 0, 0], tb = [0, 0, 0];
+  const LIMIT = { King: 13.4, '4th': 8.9, Townsend: 8.9 /* 20 mph since October 2026 (SFMTA list of 12 November 2026) */ }, POSTED = 11.2, tmp = [0, 0, 0], ta = [0, 0, 0], tb = [0, 0, 0];
 
   // ---------- road network
   let play, J = [], n0 = 0;
@@ -154,6 +154,7 @@ const Sim = {};
     ['2nd', '-z', 276, 'z', 226, 2.9, 150, 2.9, 108, 5.8, 50, 6, 4, 6.2, -38, 6.3, -90, 6.4, -145, 6.5, -230, 6.8, -345, 6.8], ['2nd', '+z', 276, 'z', -345, -7.1, -204, -7.1, -90, -7.5, 20, -8.1, 66, -8.1, 110, -8.1],
     ['Brannan', '-x', -61, 'x', 745, -6.8, 567, -6.7, 536, -5.5, 482, -5.5, 475, -6.2, 420, -6.2, 385, -9.3, 312, -9.2, 262, -8.9, 143, -9, 60, -8.7, 16, -8.6, -58, -8.5, -73, -8.2, -400, -8.2], ['Brannan', '+x', -61, 'x', -400, 2.85, -195, 2.85, -42, 2.7, 80, 2.5, 155, 2.3, 262, 2.2, 360, 2.2],
     ['Townsend', '-x', 132, 'x', 264, -9.3, 72, -9.2, 14, -9.2, -61, -9.3, -126, -9.2, -160, -8.7, -234, -8.7, -258, -9, -400, -9], ['Townsend', '+x', 132, 'x', -400, 2.7, -115, 2.7, -103, 3.9, -90, 3.9, -74, 6.9, -18, 6.9, 14, 2.6, 40, 2.6, 110, 2.4, 190, 2.2, 262, 2.2],
+    ['3rd', '-z', -1, 'z', 340, 7.6, 142, 7.6], ['3rd', '+z', -1, 'z', 143, 6.2, 340, 6.2], // two ways side by side along the east kerb from Townsend southwards, since March 2024
     ['King', '+x', 0, EMB, 20, 18.9, 80, 20, 130, 21.3, 208, 20.7, 262, 19, 300, 18.1, 380, 17.9, 418, 19.7, 480, 20.2, 780, 20.3, 985, 20.1], ['King', '-x', 0, EMB, 985, -13.4, 780, -13.9, 480, -13.7, 330, -13.6]];
   let lines = new Map(), laneBy = new Map(); const byBike = (x, z, r) => { const k = floor(x / 4) * 4096 + floor(z / 4); let l = laneBy.get(k); if (l === undefined) { l = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) l.push(...lines.get(k + i * 4096 + j) || []); laneBy.set(k, l); } for (let i = 0; i < l.length; i++) { const p = l[i]; if (hypot(p[0] - x, p[1] - z) < r) return true; } return false; };
   const U = 41, SLIDE = Float64Array.from({ length: U + 8 }, (_, i) => (i - 24) * .15), HOP = Float64Array.from({ length: 6 }, (_, i) => (i * .15) ** 2 * 6), OWN = Float64Array.from({ length: U }, (_, u) => ((u - 20) * .15) ** 2 * .05), shut = new Uint8Array(U + 8);
@@ -195,8 +196,9 @@ const Sim = {};
   // Vans and trucks that stop where they should not, hazard lights on: beside the row, or in the middle turn lane. Places where nothing that drives is in their way: [x, z, heading, type, colour]
   const DOUBLE = [[113, -248.6, -PI / 2, 'van', 0], [-186, -61.9, -PI / 2, 'boxtruck', 2], [204, -61.9, PI / 2, 'van', 2], [-6.2, 80, 0, 'stepvan', 1], [196, 131.1, -PI / 2, 'van', 1], [56, -260.6, -PI / 2, 'stepvan', 0]];
   // Kerbs where stopping is banned, x0, x1, z0, z1: Townsend from Lusk to 3rd, south side (SFMTA board, 17 March 2020: parking taken away for the bus lane; DataSF: its grey meters are off)
-  const BARRED = [[-90, -11, 137.5, 143]], barred = s => BARRED.some(b => s.x > b[0] && s.x < b[1] && s.z > b[2] && s.z < b[3]);
-  // Nobody stands at a hydrant, before a garage door, in a bus stop or on the stripes; in a white zone only with the hazard lights on; one place in ten is free
+  // ... and the hatched ends of the floating row on 3rd between Townsend and King (sfmta.com/media/38522)
+  const BARRED = [[-90, -11, 137.5, 143], [1.5, 9.5, 142, 154.5], [1.5, 9.5, 167, 190], [1.5, 9.5, 209, 232], [5.4, 9.5, 142, 232], [1.5, 9.5, 274, 320]], barred = s => BARRED.some(b => s.x > b[0] && s.x < b[1] && s.z > b[2] && s.z < b[3]);
+  // Nobody stands at a hydrant, before a garage door, in a bus stop or on the stripes; in a white zone only with the hazard lights on; one place in five is free
   const beyond = (s, x, z) => { const dx = x - s.x, dz = z - s.z, fx = -sin(s.yaw), fz = -cos(s.yaw); ta[0] = abs(dx * fx + dz * fz) - TYPES[s.type] / 2; ta[1] = abs(dx * fz - dz * fx) - halfW(s.type); return ta; }; // metres past the ends and past the sides
   function lawful(d, S) {
     const HYD = (d.pr && d.pr.fire_hydrant || []).map(h => [C(h[0]), C(h[1])]).concat((City.hw || []).filter(h => h[0] === 'hydrant').map(h => [h[1], h[3]])), ZONE = window.Street && Street.zones ? Street.zones(d) : [], DOOR = [], out = new Set();
@@ -209,7 +211,7 @@ const Sim = {};
       if (barred(s) || HYD.some(h => { const q = off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || onZebra(s.x - fx * l, s.z - fz * l, 1.8) || onZebra(s.x, s.z, 1.8) || onZebra(s.x + fx * l, s.z + fz * l, 1.8)) { out.add(s); continue; }
       if (s.kerb) for (const [x, z, r, c] of ZONE) if (hypot(x - s.x, z - s.z) < r + 1.5) { if (c[0] < 100) continue; if (c[0] < 200) out.add(s); else if (!s.fix) s.sig = 3; }
       if (s.fix || s.type === 'cart') { if (TYPES[s.type] > 6.5 && s.type !== 'foodtruck' && s.col % 3 === 1) s.sig = 3; continue; }
-      if (s.kerb && s.col % 10 === 7) { out.add(s); continue; }
+      if (s.kerb && s.col % 5 === 2) { out.add(s); continue; } // that Tuesday a fifth fewer meters were paid at 13:20 than on ordinary ones (DataSF imvp-dq3v)
     }
     const R = S.filter(s => !out.has(s)), placed = [];
     for (const s of R) if (HUES[s.type] && !s.fix) { let u = share((s.col * 61 + abs(floor(s.x * 3 + s.z * 7))) / 100); for (let g = 0; g < 6 && !unlike(s, placed, u); g++) { u = share(u + .618); s.type = kind(u, share(u * 7.7 + g * .31), s.rough); } placed.push(s); }
@@ -242,6 +244,7 @@ const Sim = {};
 
   // the zebra crossings as plain numbers. Is (x, z) nearer than r to one of them?
   let ZEB = new Float64Array(0); const zebras = d => { const L = d.x || []; ZEB = new Float64Array(L.length * 4); L.forEach((q, i) => { for (let k = 0; k < 4; k++) ZEB[i * 4 + k] = C(q[k]); }); };
+  Sim.zebra = (x, z, r) => onZebra(x, z, r); Sim.gates = () => lawful.DOOR || [];
   function onZebra(x, z, r) { const Q = ZEB; for (let i = 0; i < Q.length; i += 4) { const a = Q[i], b = Q[i + 1], c = Q[i + 2], d = Q[i + 3]; if (x < (a < c ? a : c) - r || x > (a > c ? a : c) + r || z < (b < d ? b : d) - r || z > (b > d ? b : d) + r) continue; if (near2(x, z, a, b, c, d) < r) return true; } return false; }
   // half on the pavement, or across a narrow island
   const astride = s => { const c = cos(s.yaw), n = sin(s.yaw), l = TYPES[s.type] * .3, w = halfW(s.type) - .16, on = (f, r) => +kerbed(s.x - n * f + c * r, s.z - c * f - n * r), k = on(l, w) + on(l, -w) + on(-l, w) + on(-l, -w); return kerbed(s.x, s.z) ? k < 4 : k > 0; };
