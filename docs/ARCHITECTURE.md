@@ -37,6 +37,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `swag.js` | The labels on people's backpacks: company names in plain lettering and a few jokes |
 | `walls.js` | What makes a house front more than a plane: sills, pipes, meters, vents, footings, the relief of doors and shutters, found by scanning each wall |
 | `posts.js` | The slim posts of the bicycle lanes and on the noses of the islands: where they stand, how they bend under the player's car and swing up again. In nobody's list of obstacles |
+| `reports.js`, `reports_list.js` | What people reported to the city's 311: potholes, dumped things, rubbish, tags. The list that comes with the game (`npm run reports`), the one small question for newer ones, the words and the dots on the map |
 | `detail.js` | Street furniture in full from close by: poles, meters, cans, boxes, benches, litter. One instanced mesh a kind over the plain shapes of `street.js`; grain, rust, screens and notices are worked out in the shader |
 | `unpack.js` | Turns the packed model files back into `.glb` |
 | `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |

@@ -4,7 +4,7 @@
 //   road = City.h, kerbed areas = City.h + .15 minus Ground.dip (curb ramps and driveways, which this file adds to City.ground).
 // Street hardware draws the crossing ramps, drains and manholes. If it sets Street.kerbBy = 'ground' and skips them, they are drawn here
 // instead: ramps really cut into the sidewalk, cast covers and gutter grates.
-// Ground.holes: potholes [x, z, half width]. Ground.stats after the build: {tris, meshes, ms, parts}.
+// Ground.holes: potholes [x, z, half width, number of the report]. Ground.stats after the build: {tris, meshes, ms, parts}.
 const Ground = {}; window.Ground = Ground;
 {
   const C = v => v / 100, UP = .15, FLAG = .9144, TILE = 240, clamp = (v, a, b) => v < a ? a : v > b ? b : v, span = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z); // Math.hypot guards against numbers that never come here, and takes many times as long
@@ -565,17 +565,21 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       for (let k = 0; k < 4; k++) B.quad(C4[(k + 1) % 4], C4[k], top, top, tint(c, .85 + .1 * k)); count('gravel', 2); } };
     const way2 = (x, z) => frame(x, z) === 2, parkedG = new Grid(8); for (const [X, Z, yaw] of d.parked || []) parkedG.add(C(X) - 4, C(Z) - 4, C(X) + 4, C(Z) + 4, [C(X), C(Z), Math.sin(yaw), Math.cos(yaw)]);
     const underCar = (x, z, r) => parkedG.at(x, z).some(([a, b, s, c]) => Math.abs((x - a) * c - (z - b) * s) < 1.3 + r && Math.abs((x - a) * s + (z - b) * c) < 3.1 + r);
-    const pothole = (x, z, r, o = {}) => { const own = o.own ?? rand(), big = r > .42 ? 1.1 : 0, p = !crossed(x, z, 2.6) && !underCar(x, z, r) && !Ground.holes.some(h => (h[0] - x) ** 2 + (h[1] - z) ** 2 < (o.near ? 5 : 200)) && mend('hole', x, z, 2 * r + 1.1 + big, 2.6 * r + 1.4 + 2 * big, { size: r, own, way: o.way }); if (p) { gravel(x, z, r, p, big ? 34 : 7); Road.hole(x, z, p.t, r * 1.18, r * .92, .052 + .080 * r); Ground.holes.push([x, z, r]); } return p; }; Ground.holes = []; const sprayed = [];
+    const pothole = (x, z, r, o = {}) => { const own = o.own ?? rand(), big = r > .42 ? 1.1 : 0, p = !crossed(x, z, 2.6) && !underCar(x, z, r) && !Ground.holes.some(h => (h[0] - x) ** 2 + (h[1] - z) ** 2 < o.gap) && mend('hole', x, z, 2 * r + 1.1 + big, 2.6 * r + 1.4 + 2 * big, { size: r, own, way: o.way }); if (p) { gravel(x, z, r, p, big ? 34 : 7); Road.hole(x, z, p.t, r * 1.18, r * .92, .052 + .080 * r); Ground.holes.push([x, z, r, o.id]); } return p; }; Ground.holes = []; const sprayed = [];
     for (const o of [-5.2, 0, 5.2]) mend('patch', -152.7, -254 + o, 5.2, 8.2, { size: .37, own: .1, over: 1 }); // the whole roadway dug up and filled here: aerial photo
     const fit = f => { for (let k = 0; k < 2; k++) if (f(k)) return; }; // another place close by if the first does not do
-    // the ten worst, known to everybody who drives here: [x, z, half width, sprayed ring]. Places are made up, by the state of the block [assumed]; each looks for room along its lane
-    for (const [x, z, h, ring] of [[-206, -251.5, .56], [-60, -251.5, .66], [96, -253.1, .58, 1], [181, -255.3, .72], [233, -253.1, .54], [-140.4, 100, .62], [-66.4, 62, .60], [209.6, 4, .66, 1], [323, -188.8, .56], [-313, 34.6, .58]]) {
-      const way = frame(x, z), { t } = WAYS[way], own = [.0713, .1809, .2933, .4021, .5147, .6239, .7351, .8467, .9571, .3389][Ground.holes.length % 10];
-      for (let k = 0; k < 40; k++) { const u = (k + 1 >> 1) * (k & 1 ? 1.5 : -1.5), X = x + t[0] * u, Z = z + t[1] * u; if (!pothole(X, Z, h, { own, way })) continue; if (ring) sprayed.push([X, Z, h * 1.5 + .35]); const g = rand() < .5 ? -1 : 1, e = 2.6 * h + 2.2; pothole(X + t[0] * e * g + t[1] * .3, Z + t[1] * e * g + t[0] * .3, rr(.18, .28), { way, near: 1 }); break; } // a smaller one before or behind it
-    }
     const LANES = []; { // the middle of every driven lane, and of the alleys, which have none
       for (const L of lanes) LANES.push(L.P); for (const [, W] of d.names) for (const l of W) { const P = []; for (let i = 0; i < l.length; i += 2) P.push([C(l[i]), C(l[i + 1])]); const m = P[P.length >> 1]; if (P.length > 1 && !SX.some(s => m[0] > s[1] && m[0] < s[2]) && !(m[0] < 292 && SZ.some(s => m[1] > s[1] && m[1] < s[2])) && !laneG.at(...m).length) LANES.push(P, P); } // twice: they are three cars wide
     }
+    // Every pothole is a real one, reported to the city within a year (reports.js, data/out_311.md). A report names a house or a corner: the hole lies in the wheel track nearest to it where there is room, off
+    // crossings and parked cars. Oldest first, so that a new one never moves another. The more often it was reported, the larger; from five times on somebody has sprayed a ring round it [assumed]
+    yield; { const told = window.Reports ? Reports.shown(d.reports, 'pothole').sort((a, b) => a.day - b.day || a.x - b.x || a.z - b.z) : [], near = told.map(() => []); Ground.unplaced = [];
+      for (const [i, P] of LANES.entries()) if (i < lanes.length || LANES[i - 1] !== P) walkLine(P, 1.2, (x, z, t) => { for (let k = 0; k < told.length; k++) { const p = told[k], e = span(x - p.x, z - p.z); if (e < 46 && inPlay(x, z)) near[k].push([e, x, z, t]); } });
+      told.forEach((p, k) => {
+        const u = hash(p.x * .37, p.z * .53), h = Math.min(.70, .34 + .11 * Math.pow(p.n - 1, .8) + .10 * u), own = hash(p.z * .71, p.x * .29), side = u < .5 ? -.84 : .84; let done = null;
+        for (const [, x, z, t] of near[k].sort((a, b) => a[0] - b[0])) { for (const o of [side, -side]) { const X = x - t[1] * o, Z = z + t[0] * o; if (done = pothole(X, Z, h, { own, way: frame(X, Z), gap: 20, id: p.id })) { if (p.n > 4) sprayed.push([X, Z, h * 1.5 + .35]); break; } } if (done) break; }
+        if (!done) Ground.unplaced.push(p.id);
+      }); }
     // covers sit in a square or a ring of their own asphalt, laid when the cover was set to the height of the new street
     yield; for (const [x, z, r] of holes) if (r > .2 && rand() < .35 + .5 * worn(x, z)) rand() < .5 ? mend('round', x, z, 2 * r + .5, 2 * r + .5, { size: rr(.30, .46), over: 1 }) : mend('patch', x, z, 2 * r + rr(.4, .9), 2 * r + rr(.4, .9), { size: rr(.30, .62), over: 1 }); else if (r <= .2 && rand() < .5) mend('patch', x, z, .6, .6, { size: rr(.30, .60), over: 1 });
     // the trench: water, gas, power or glass fibre, a straight strip along the whole block, with a side cut to every other house
@@ -590,17 +594,14 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         for (let s = from + rr(3, 9); s < to - 2; s += rr(12, 30)) { const g = rand() < .5 ? -1 : 1, wide = rr(.55, .9), sz = rand() < .7 ? size : rr(.32, .6); let len = Math.min(12, (g > 0 ? b - o : o - a) - w / 2 - .7); for (let tries = 0; tries < 6 && len > 1.2; tries++, len -= .8) { const half = len > 6.2 ? 2 : 1; let ok = 0; for (let q = 0; q < half; q++) ok += mend('lateral', ...at(o + g * (w / 2 + .03 + len * (q + .5) / half), s), len / half - .02, wide, { size: sz, own, way, over: 1 }) ? 1 : 0; if (ok) break; } }
       }
     }
-    // along every lane: holes and cracked skin where the wheels run, patches of all ages, open cracks and tarred ones. The worse the block, the more
+    // along every lane: cracked skin where the wheels run, patches of all ages, open cracks and tarred ones. The worse the block, the more
     yield; for (const [i, P] of LANES.entries()) { let done = 0; const tick = []; walkLine(P, 3, (x, z, t) => tick.push([x, z, t])); for (const [x, z, t] of tick) {
       if (!(done++ & 31)) yield; const bad = worn(x, z); if (bad < .06 || !inPlay(x, z) || joint(x, z) && rand() < .6) continue; const wet = z > 225 || way2(x, z), pit = wet ? (x > 292 ? .05 : x < -20 ? .03 : 0) : bad > .65 ? .30 * bad * bad : bad > .4 ? .025 : 0, r = rand() * 3.1, side = rand() < .5 ? -.84 : .84, alley = i >= lanes.length ? rr(-2.2, 2.2) : 0, on = (o, s) => [x - t[1] * (o + alley) + t[0] * s, z + t[0] * (o + alley) + t[1] * s], j = rr(-1, 1);
-      if (r < pit) { const h = rand() < .5 ? rr(.16, .25) : rr(.25, .40); if (pothole(...on(side + rr(-.18, .18), j), h) && rand() < .45) pothole(...on(side + rr(-.1, .1), j + rr(2.4, 3.2)), rr(.12, .20), { near: 1 }); }
-      else if (r < pit + .75 * bad) fit(k => mend('gator', ...on(side * (k & 1 ? -1 : 1) + rr(-.1, .1), j + rr(-1, 1) * k), rr(1.0, 1.7), rr(2.4, 9) * (.5 + bad) / (1 + k * .5), { own: rand() }));
+      if (r < pit + .75 * bad) fit(k => mend('gator', ...on(side * (k & 1 ? -1 : 1) + rr(-.1, .1), j + rr(-1, 1) * k), rr(1.0, 1.7), rr(2.4, 9) * (.5 + bad) / (1 + k * .5), { own: rand() }));
       else if (r < 1.75 * bad + .22) fit(k => mend(rand() < .25 + .2 * bad ? 'blob' : 'patch', ...on(rr(-1.2, 1.2), j + rr(-1, 1) * k), rr(.6, 1.9), rr(.7, 3.8), { size: rand() < .72 ? rr(.25, .43) : rr(.55, .70) }));
       else if (r < 2.0 * bad + .27) mend('patch', ...on(0, j), rr(2.3, 2.9), rr(4, 12), { size: rand() < .7 ? rr(.27, .42) : rr(.55, .64) }); // a whole lane planed off and laid again
       else if (r < 2.0 * bad + .27 + .35 * Math.min(1, bad * 2.5)) !joint(x, z) && mend('cracks', ...on(rr(-.6, .6), j), rr(2.2, 2.9), rr(7, 12), { size: hash(P[0][0], P[0][1]) < .55 ? 1 : 0 });
     } }
-    // most holes have a cause: water gets in where a patch or a trench ends, and beside covers
-    for (const p of mended.slice()) { if (p.what > 4 || p.bad < .4 || p.z > 225 && p.x < 292 || rand() > (p.way === 2 ? .12 : .34) * p.bad * p.bad) continue; const h = rr(.17, .24 + .14 * p.bad), g = rand() < .5 ? -1 : 1, m = p.l / 2 + 1.3 * h + .72, u = p.w > 1.6 ? (rand() < .5 ? -.5 : .5) : 0; pothole(p.x + p.t[0] * g * m + p.n[0] * u, p.z + p.t[1] * g * m + p.n[1] * u, h, { way: p.way }); }
     yield; for (const [x, z, r] of Ground.drains) { if (rand() > .30) continue; const l = rr(1.6, 4.5), w = rr(.7, 1.2), way = frame(x, z); mend('puddle', x - r.n[0] * (.45 + w / 2) + r.t[0] * rr(-1.5, 1.5), z - r.n[1] * (.45 + w / 2) + r.t[1] * rr(-1.5, 1.5), w, l, { way, over: 1 }); }
     // ---------- road, in 8 m cells cut along streets, paving jobs, the middle between two lanes and the edges of patches; left out where the sidewalk hides it.
     // uv: metres from the middle of the lane, how much traffic (over 1 where cars stand at a light); across and along a patch, -1 to 1. Alpha: 0 to 199 how worn, from 200 a patch
@@ -1004,8 +1005,8 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     } bufs = null;
   }
   let cooked = null; Ground.cook = function* () { cooked = []; if (lists) return; for (const [n, B, data, c] of woven()) { cooked.push([n, City.cook(n === 'wear' ? 'wear' : 'ground', data, c, B.p.a, B.i)]); yield; } }; // on the other processor
-  Ground.save = () => ({ seed, sub: sub.slice(), gx: gx.slice(), gz: gz.slice() /* copies: the worker goes on asking for heights */, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, holes: Ground.holes, repairs: Ground.repairs, ms: Ground.stats.ms });
-  Ground.load = o => { seed = o.seed; G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.holes = o.holes; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
+  Ground.save = () => ({ seed, sub: sub.slice(), gx: gx.slice(), gz: gz.slice() /* copies: the worker goes on asking for heights */, above, dips, parts, cooked, lines: Ground.lines, stops: Ground.stops, drains: Ground.drains, holes: Ground.holes, unplaced: Ground.unplaced, repairs: Ground.repairs, ms: Ground.stats.ms });
+  Ground.load = o => { seed = o.seed; G = City.d.h; F2 = City.fine; sub = o.sub; gx = o.gx; gz = o.gz; above = o.above; Ground.dip = dipper(dips = o.dips); parts = o.parts; cooked = o.cooked; Ground.lines = o.lines; Ground.stops = o.stops; Ground.drains = o.drains; Ground.holes = o.holes; Ground.unplaced = o.unplaced; Ground.repairs = o.repairs; Ground.stats = { ms: o.ms }; underfoot(); };
   Ground.floor = () => ({ cooked, parts }); // what the other worker hands over; the page puts it with the rest
   Ground.form = w1 => { const F = pc.TYPE_FLOAT32; return [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]]; }; // what the numbers of a corner are
   Ground.finish = function* (app) {

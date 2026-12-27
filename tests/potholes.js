@@ -9,12 +9,12 @@ let bad = 0;
 const ok = (name, value, lo, hi, unit = '') => { const good = value >= lo && value <= hi; if (!good) bad++; console.log(`${good ? 'ok  ' : 'FAIL'} ${name}: ${(+value).toFixed(3)}${unit}  [${lo}..${hi}]`); };
 
 const holes = Ground.holes;
-ok('potholes in the map', holes.length, 25, 110);
+ok('potholes in the map', holes.length, 15, 110); // all of them reported ones (tests/reports.js)
 
 const parked = Sim.standing.filter(s => !Sim.blocks(s.x, s.z, s.yaw, s.type));
 const inHole = parked.filter(car => holes.some(([x, z, r]) => {
   const dx = x - car.x, dz = z - car.z, s = Math.sin(car.yaw), c = Math.cos(car.yaw);
-  return Math.abs(dx * c - dz * s) < 1.05 + r && Math.abs(dx * s + dz * c) < 2.6 + r; // within the outline of the car
+  return Math.abs(dx * c - dz * s) < Sim.halfW(car.type) + .08 + r && Math.abs(dx * s + dz * c) < Sim.TYPES[car.type] / 2 + .2 + r; // within the outline of the car, which may be a moped
 }));
 ok('parked cars over a pothole', inHole.length, 0, 0);
 
