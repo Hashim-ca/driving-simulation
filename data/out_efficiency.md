@@ -38,10 +38,10 @@ The highest value is mostly rubbish that the browser has not collected yet. It s
 
 | Highest script memory while loading, CDN build, 8 loads each | lowest | middle | highest |
 |---|---|---|---|
-| main ef14090 | 231 | 274 | 295 |
-| day-fast | 230 | 266 | 288 |
+| before | 231 | 274 | 295 |
+| after | 230 | 266 | 288 |
 
-What the game needs is less: with Chrome's old-object heap held to 96 MB, as on a small phone, it still loads, in 26 instead of 21 seconds, and the highest value is 176 MB (main: 166; one load each). How Safari on an iPhone behaves cannot be known here.
+What the game needs is less: with Chrome's old-object heap held to 96 MB, as on a small phone, it still loads, in 26 instead of 21 seconds, and the highest value is 176 MB (before: 166; one load each). How Safari on an iPhone behaves cannot be known here.
 
 Shaders made on the road: none left at 53 places outside the car (before: one shadow program, of the plain painted-brick wall). The warm-up skipped shadows of walls that stand behind the shadow box, and gave up on a batch after 1.5 seconds, which a slow phone can need.
 

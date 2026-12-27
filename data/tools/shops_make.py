@@ -1,4 +1,4 @@
-"""Businesses owner: writes out_shops.json (facts plus a computed place on the wall for each shop).
+"""Writes out_shops.json (facts plus a computed place on the wall for each shop).
 Run in data/raw after bake.py (needs city.json, see $CITY, and dbg.pkl)."""
 import json,math,pickle,os,re,collections
 from shapely.geometry import Point,LineString

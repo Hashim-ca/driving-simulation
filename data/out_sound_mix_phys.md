@@ -1,9 +1,9 @@
 # The engine against the car's own tyres and wind, 24 December 2026
-Hashim: "I just hear a lot of other bg noises as well, can we reduce if possible so I can enjoy the engine etc". This file is about the noise the player's own car makes. The city is in the sound engineer's part. No recording was used. Nobody has listened to the result yet: everything here is measured in node.
+The rule: the engine comes first, everything else steps back behind it. This file is about the noise the player's own car makes. No recording was used. Nobody has listened to the result yet: everything here is measured in node.
 
 ## Found
 The city was not the main thing that covered the engine at a steady speed: the car's own tyre noise was. At a steady 30 mph it lay 9 dB over the engine (above 350 Hz, what a phone plays), at 40 mph 11 dB, at 70 mph 14 dB.
-The game was close to a real car seen by a microphone. A driver who listens to his engine is another matter, and that is what was asked for.
+The game was close to a real car seen by a microphone. A driver who wants to hear the engine is another matter, and the game is made for that driver.
 
 ## What the sources say
 "Summary" means that a program read the page and answered questions about it; the text itself was not checked. Eight pages were asked, five gave something; then the reading was stopped.
@@ -67,7 +67,7 @@ From the seat:
 - Repeats over 20 s of steady driving at 20, 30, 40 mph (1 = the same again): .36, .63, .70 > .45, .33, .20. The old one came back every 4 s: the tyre noise is a loop of about that length. No slow beat above .16 dB.
 - Two test drives of 40 and 50 s, both views: the largest step from one sample to the next is the same within 4 % (it lies in the start and full gas). Four short bright moments more pass the threshold than before, all at hard shifts under full gas (4.8, 6.0, 16.6, 17.8 s), where the spark is cut and comes back over a quieter carpet. The shift itself was not changed.
 - Grass, concrete and setts at 30 mph keep their order; tyres and wind 9 dB lower, the whole 3 to 5.
-- Together with the sound engineer's change, merged in a scratch copy without a conflict, through the real city at one place, engine minus everything else, phone, from behind, his change alone > both: 25 mph -8.8 > +3.5, half pedal 2.6 > 14.2, full gas 13.8 > 25.7, lifting off at 70 mph -13.7 > -0.9. From the seat: -9.1 > +3.0, 5.2 > 16.1, 16.8 > 26.9, -14.2 > -1.2.
+- Together with the quieter city (`tests/mix.js`), through the real city at one place, engine minus everything else, phone, from behind, the quieter city alone > both: 25 mph -8.8 > +3.5, half pedal 2.6 > 14.2, full gas 13.8 > 25.7, lifting off at 70 mph -13.7 > -0.9. From the seat: -9.1 > +3.0, 5.2 > 16.1, 16.8 > 26.9, -14.2 > -1.2.
 - Cost: no new sound and no new node; Sound.update .05 to .06 ms as before.
 
 ## Not proven

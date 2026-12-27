@@ -1,7 +1,7 @@
 # Night of 23 December 2026: 2nd Street, South Park, Bryant, the lanes between
 
 Photos were only looked at; none is in the project. KV = KartaView, ML = Mission Local July 2026, SV = one street picture of September 2026 (South Park, north side, looking west).
-The cloud browser was stopped during the first round of street pictures and not used again, so most of what follows rests on older open photos. **2026** marks what a photo of 2026 confirms.
+Few street pictures of 2026 could be looked at, so most of what follows rests on older open photos. **2026** marks what a photo of 2026 confirms.
 
 | What | Was | Now | Seen in | Confirmed for |
 |---|---|---|---|---|

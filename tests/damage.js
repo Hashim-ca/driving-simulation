@@ -12,7 +12,7 @@ const hit = (mph, o, type = 'coupe') => { const D = Damage.make(type); D.hit(blo
 const state = D => JSON.stringify([D.dents, D.scrapes, D.part, D.open, D.strain, D.lean, D.glass, D.crack, D.ux, D.uz, D.tint, D.dentTint, D.kind, D.leak, D.seen].map(a => ArrayBuffer.isView(a) ? [...a] : a)) + JSON.stringify([D.wheel, D.engine, D.nd, D.ns, D.eaten, D.sprung, D.whole, D.time, D.torn, D.hurt, D.leak.air]);
 const NEW = state(Damage.make('coupe'));
 
-{ // what crash tests and the judge's table say it should be, metres
+{ // what crash tests and a reviewer's table say it should be, metres
   const T = [['wall', {}, [[5, 0, .02], [15, .15, .22], [30, .40, .50], [45, .62, .80]]], ['pole, middle', { what: 'pole' }, [[5, 0, .08], [15, .30, .42], [30, .65, .90], [45, .85, 1.15]]], ['wall, tail first', { z: 2.28, nz: -1 }, [[5, 0, .02], [15, .13, .22], [30, .36, .50]]]];
   for (const [n, o, L] of T) for (const [mph, a, b] of L) { const d = deepest(hit(mph, o)); ok(`${n}, ${mph} mph: ${a} to ${b} m deep`, d >= a && d <= b, d.toFixed(3)); }
   const p = deepest(hit(20, { what: 'pole', x: .95, z: .2, nx: -1, nz: 0 })); ok('pole into the door, 20 mph: .35 to .6 m', p > .35 && p < .6, p.toFixed(2));

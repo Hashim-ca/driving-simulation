@@ -1,7 +1,7 @@
 # Light thrown back by the street, light with a direction, and the colour of shade (25 December 2026)
 
 Hour of the game: 22 December, 14:30, sun 20.4 degrees high, azimuth 214.5. Sun square on 4.78 4.02 3.09, whole sky on level ground 0.36 0.58 0.95 (game units, r g b; `sky.js` works them out).
-Sun against sky on level ground 2.5 : 1, square on 7.2 : 1. Earlier sources: `data/out_real_light.md` in git (67da007).
+Sun against sky on level ground 2.5 : 1, square on 7.2 : 1.
 
 ## What was wrong
 | Seen | Cause |

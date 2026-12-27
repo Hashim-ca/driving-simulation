@@ -1,10 +1,7 @@
-# Builds the game and puts it at https://hashim-ca.github.io/driving-simulation/ each time main changes.
+# Builds the game and puts it on GitHub Pages. Start it by hand under Actions.
 # Needs a public repository (or a paid plan) and Settings > Pages > Source set to "GitHub Actions".
 name: deploy
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+on: workflow_dispatch
 permissions:
   contents: read
   pages: write

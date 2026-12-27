@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 D=sys.argv[1];OUT=sys.argv[2] if len(sys.argv)>2 else '';Q=type('H',(http.server.SimpleHTTPRequestHandler,),{'log_message':lambda *a:None})
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=D));threading.Thread(target=srv.serve_forever,daemon=True).start()
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox'])
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox'])
     g=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1,has_touch=True,is_mobile=True).new_page();f=tempfile.mktemp('.json')
     b.start_tracing(page=g,path=f,categories=['disabled-by-default-v8.cpu_profiler','v8','devtools.timeline','blink.user_timing'])
     t=time.time();g.goto(f'http://127.0.0.1:{srv.server_port}/index.html')

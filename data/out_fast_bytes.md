@@ -16,12 +16,12 @@ On the line before the first drive, gzip, without the pictures of the loading sc
 
 **After a change of the coder**: `node scripts/unpack/make.mjs` (needs clang), then build. The build compares script and WebAssembly.
 
-## Proposal for the site (not done, other repository)
-`scripts/site.mjs` puts all files but the page into a folder named after its contents, `v-<hash>/`. (Since 26 December each file has a folder of its own; one for all made every release a first visit.) In the site's `next.config.mjs`, `headers()`:
+## Caching, for whoever hosts the game
+`scripts/site.mjs` puts all files but the page into a folder named after its contents, `v-<hash>/`. (Since 26 December each file has a folder of its own; one for all made every release a first visit.) With Next.js, in `headers()` of `next.config.mjs`:
 
-    { source: "/drive-around-soma/v-:hash/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }
+    { source: "/soma-drive/v-:hash/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }
 
-Vercel's default makes the browser ask for every file again on each visit. With this line a second visit asks only for the page. Keep the folder of the version before for one release: a page still open from yesterday loads its sound worker late.
+The usual default of static hosts makes the browser ask for every file again on each visit. With this line a second visit asks only for the page. Keep the folder of the version before for one release: a page still open from yesterday loads its sound worker late.
 
 ## Tried and left
 - Lossless WebP or PNG as a carrier read back through a canvas: Safari's private mode adds noise to what is read back. The bundles are PNG files, but only their bytes are read.

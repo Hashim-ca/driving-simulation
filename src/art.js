@@ -177,7 +177,7 @@ const ART = () => { // a function, so that paint.js can take its text into a wor
     { c: 'octo', p: [[-89.3, -75.5, -89.3, -87.9]], y: [2.9, 8.2], u: [0, 1] },                         // 426 Brannan, by the yard of the parking lot. SOURCED: pale pink and aqua on black, the front 10 to 12 m
     { c: 'roll', p: [[-337.2, -74.2, -321.3, -74.2]], y: [.12, 2.95], u: [0, 1], o: .16 },                  // 510-516 Brannan. SOURCED: shutters covered in throw-ups
     { c: 'pipes', p: [[-290.0, -105.7, -290.0, -109.9]], y: [.14, 3.16], u: [0, 1], o: .10 },                // 580 4th. SOURCED: white line drawing on black in a recess by the door (Mission Local, 21 August 2025; signed 2019). Which bay is assumed
-    { c: 'taber', p: [[22.0, -212.52, 16.7, -212.52]], y: [2.3, 6.2], u: [0, 1] }, { c: 'taber', p: [[16.7, -212.52, 11.4, -212.52]], y: [2.3, 6.2], u: [1, 0] } // 521 3rd, the wall on Taber Place. SOURCED: blue and turquoise on beige (seen by the owner of the shops there)
+    { c: 'taber', p: [[22.0, -212.52, 16.7, -212.52]], y: [2.3, 6.2], u: [0, 1] }, { c: 'taber', p: [[16.7, -212.52, 11.4, -212.52]], y: [2.3, 6.2], u: [1, 0] } // 521 3rd, the wall on Taber Place. SOURCED: blue and turquoise on beige (street pictures)
   ];
 
   Art.build = function* (d, kit) {

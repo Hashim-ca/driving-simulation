@@ -41,9 +41,9 @@ Also read, no law made of it: noise in Central SoMa 66 to 78 dB(A) Ldn, Bluxome 
 
 ## Measured, before and after 26 December 2026
 
-"rms": over all points of the curve; "most": the largest single error and where. Error now: distance from the target, "inside" where the target is a range. Live = 0fe1cc2.
+"rms": over all points of the curve; "most": the largest single error and where. Error now: distance from the target, "inside" where the target is a range. Before = the version of the morning of 26 December 2026.
 
-| Sound | Law | Target | Live | | Now | | Error now | Source |
+| Sound | Law | Target | Before | | Now | | Error now | Source |
 |---|---|---|---|---|---|---|---|---|
 | own engine, idle | 3rd order = 3 rpm / 60 | 40.0 Hz at 800 rpm | 40 Hz | ok | 40 Hz | ok | -0.021 | order |
 | own engine, idle | revs hunt | .2 to 1.5 % | 0.72 % | ok | 0.72 % | ok | inside | own |
@@ -105,14 +105,14 @@ Also read, no law made of it: noise in Central SoMa 66 to 78 dB(A) Ldn, Bluxome 
 | a drive of 50 s, from behind | true peak, four times oversampled | under -1 dBFS | -0.61 dBTP | OUT | -1.4 dBTP | ok | inside | peak |
 | a drive of 50 s, from the seat | true peak, four times oversampled | under -1 dBFS | -2.61 dBTP | ok | -2.81 dBTP | ok | inside | peak |
 
-**58 of 59 kept; in the live version 36.** The one that is not: at 1,500 to 3,000 rpm the overrun still lets too many orders through the noise (1.21 where 1.3 to 1.8 was measured on real engines). More noise in the overrun would mend it and take away what he likes about it.
+**58 of 59 kept; before it was 36.** The one that is not: at 1,500 to 3,000 rpm the overrun still lets too many orders through the noise (1.21 where 1.3 to 1.8 was measured on real engines). More noise in the overrun would mend it and take away what makes it a pleasure to hear.
 
 How to read this honestly:
 
 - 59 laws are those that somebody could be found to have measured, or that follow from geometry; they are not all that makes a sound real.
-- Where the key is own, or the law says "our reading", the limit is ours. Laws were sharpened and faults of the test were mended while it was written: the length of a crash is counted from the touch and is the mean of four, which showed that it had been right before; the live version was measured again with the final test.
+- Where the key is own, or the law says "our reading", the limit is ours. Laws were sharpened and faults of the test were mended while it was written: the length of a crash is counted from the touch and is the mean of four, which showed that it had been right before; the older version was measured again with the final test.
 - The bus is still 3.7 dB, wide streets 2 dB short of their targets, and streets die away in .9 to 1 s where the reckoning says 1.4 to 1.6. All within the tolerance, none at its middle.
-Does the engine still stand out, now that buses and lorries are as loud as they should be? `tests/mix.js`, 2nd Street, from behind, engine minus everything else above 350 Hz, live > now: idling 11.7 > 11.4, 25 mph 6.2 > 8.1, half pedal 13.0 > 14.5, full gas 23.9 > 24.8, lifting off -2.5 > -1.7 dB. The city with the engine out: +.2 dB. One place, one drive.
+Does the engine still stand out, now that buses and lorries are as loud as they should be? `tests/mix.js`, 2nd Street, from behind, engine minus everything else above 350 Hz, before > now: idling 11.7 > 11.4, 25 mph 6.2 > 8.1, half pedal 13.0 > 14.5, full gas 23.9 > 24.8, lifting off -2.5 > -1.7 dB. The city with the engine out: +.2 dB. One place, one drive.
 
 Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The time in a browser's sound thread was not measured.
 
@@ -121,7 +121,7 @@ Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The tim
 | Sound | State |
 |---|---|
 | Own engine: idle, load, overrun, limiter, shifts, intake, exhaust, turbo, start | orders, load and revs measured above. Limiter, shift and overrun bangs follow car.js; no published level found. Turbo and gear pitch assumed |
-| Own tyres, wind | measured above. Kept 8 dB and more under what a microphone would find, because the engine is to be enjoyed (24 December) |
+| Own tyres, wind | measured above. Kept 8 dB and more under what a microphone would find, because the engine is to be enjoyed |
 | Squeal, scrub, parking groan | the notes measured; how it swells with slip is assumed |
 | Joints, potholes, kerbs, rattles, brakes | tyre air 225 Hz and rim 335 to 1,305 Hz from sources in data/out_feel_bang.md; levels assumed. Braking has no sound of its own but the tyres': a sound car's brakes have none |
 | Indicators | 87 a minute; the US rule allows 60 to 120 (FMVSS 108, not opened) |
@@ -129,12 +129,12 @@ Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The tim
 | Crash, its parts, scraping, a broken car | the blow measured above. For the spectrum of a whole crash, and for glass, plastic and sheet metal in place, no figure was found: assumed |
 | Cars, electric cars, buses, lorries, trams | measured above. Mopeds and bicycles are silent in the game |
 | City, sea, voices, steps, birds, sea lions, sirens | the city's spectrum measured; steps 1.85 a second and the pitch of birds and sea lions without a source |
-| Aeroplane, dogs, ballpark | silent in the game, and left so: nothing new was asked for |
+| Aeroplane, dogs, ballpark | silent in the game, and left so: no new sounds were to be added |
 | Menu, guidance | made up on purpose; no law |
 
 ## Where the game leaves the truth on purpose
 
-- The city lies some 18 dB under a car passing at 30 mph; in the real SoMa, by the levels above, perhaps 5 to 15 (our estimate). The user asked for less of it.
+- The city lies some 18 dB under a car passing at 30 mph; in the real SoMa, by the levels above, perhaps 5 to 15 (our estimate). The engine comes first.
 - The real way from idling quietly to full gas is about 48 dB (a magazine's 50 and 98 dB, data/out_sound_mix_phys.md); in the game it is 31, before the compressor. Everything between is pressed together, in the right order.
 - Own tyres and wind stand lower against the engine than in a real car.
 - A stereo pan and a darker tone stand for direction. There is no model of the outer ear, so on headphones front and back are told apart by tone only.

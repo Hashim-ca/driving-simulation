@@ -15,7 +15,7 @@ What `src/life.js`, `src/posters.js` and the pedestrians in `src/sim.js` are bas
 - AI advertising is everywhere, mostly bare text that only insiders follow [S] https://sfstandard.com/pacific-standard-time/2026/08/07/sf-ai-billboards-dystopian-not-funny/ (7 Aug 2026). It has met spray paint [S] https://sfstandard.com/2026/09/02/anti-ai-billboard-graffiti/ (2 Sept 2026) and hand-painted parodies [S] https://sfist.com/2026/10/19/sf-artists-fight-ai-ad-blitz-with-profane-guerrilla-posters/ (19 Oct 2026). A company even mocked SoMa itself on a billboard [S] https://abc7news.com/post/tech-company-pays-billboard-calls-san-francisco-soma-neighborhood-gotham/17960847/ (8 Oct 2025)
 - Robotaxis, hoodies and conference lanyards are part of the street scene; rents rose by about a fifth in a year [S] https://www.irishtimes.com/world/us/2026/10/12/gold-rush-20-the-ai-boom-transforming-san-francisco/ (12 Oct 2026; written about downtown, not these blocks)
 - A black and white mural of city landmarks was photographed at 4th and Brannan [S] https://missionlocal.org/2025/08/sf-photos-port-of-san-francisco/ (21 Aug 2025)
-- Golden Goat Coffee, 599 3rd, on Varney Place: always a line (the owner of this game, who knows the place; not a web source).
+- Golden Goat Coffee, 599 3rd, on Varney Place: always a line [A], local knowledge, not a web source.
 - More dogs than children is a standing local joke with something in it [T] https://kqed.org/news/11669269/are-there-really-more-dogs-than-children-in-s-f
 - Fans reach the ballpark by the N, the T, the 30 and 45, or on foot from Caltrain [S] https://www.sfmta.com/BallPark (copy of 22 Dec 2026). No games in December, so there are no crowds in orange, only a "see you in spring" banner.
 
@@ -31,7 +31,7 @@ What `src/life.js`, `src/posters.js` and the pedestrians in `src/sim.js` are bas
 ## What stands where in the game
 | Thing | Basis |
 |---|---|
-| Line, baristas, bench and dog at Golden Goat | the owner of the game; front in `heroes_third.js` |
+| Line, baristas, bench and dog at Golden Goat | local knowledge [A]; front in `heroes_third.js` |
 | People at cafe tables | terraces in `out_shops.json` [D]; who sits there [A] |
 | Robot and its two keepers in South Park | [S]; its design is ours and nobody's product |
 | Star lanterns at 102 and 106 South Park | buildings and history [S], lanterns for the season [A] |

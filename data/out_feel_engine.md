@@ -8,7 +8,7 @@ Continues `out_sportscar.md` (published data of the car), `out_drive.md`, `out_r
 | Turbo | no wastegate, its own motor spins it up at any revs and brakes it as a generator, up to 11 kW | P [1] | no wastegate noise; a short sigh from the air side when the pedal is let go |
 | Full boost, floored at 2,000 rpm | just under 1 s; the older car over 3 s | R [2] | nine tenths after .67 s |
 | Tip-in | immediate already at a light press; in town a slight squeeze is answered at once | R [3][4] | .1 g after .07 to .12 s (before .13 to .19) |
-| Upshifts at light load, Normal | about 1,500 to 1,800 rpm; 1,200 rpm in 8th at 65 mph | R, owners [5][6] | about 2,000: between Normal and Sport (E), because he drives for fun |
+| Upshifts at light load, Normal | about 1,500 to 1,800 rpm; 1,200 rpm in 8th at 65 mph | R, owners [5][6] | about 2,000: between Normal and Sport (E), because this is a drive for fun |
 | Upshifts at light load, Sport | second at 18 to 19 mph, third at 24 to 26 mph; more pedal, later | R, owner of a 992.2 GTS [7] | light: 11 and 18 mph; half pedal: 19 and 30 mph |
 | Kickdown | instant, never a pause; two gears at the press of Sport Response | R [8][9] | one shift over up to three gears |
 | Low gears when creeping | second gear at 1,000 to 2,000 rpm, first only near a stand | R, owner [10] | second down to about 7 mph |

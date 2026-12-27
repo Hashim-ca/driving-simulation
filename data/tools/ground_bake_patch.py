@@ -1,4 +1,4 @@
-"""From the ground owner. Run in data/: python3 ground_bake_patch.py && python3 bake.py. Three edits to bake.py, each applied once.
+"""Run in data/: python3 ground_bake_patch.py && python3 bake.py. Three edits to bake.py, each applied once.
 1 rails taken off the kerbed blocks, slivers and needless points dropped: halves the sidewalk triangles and makes city.json smaller
 2 the King St sidewalk between x 290 and 480 on the bay side, which was missing
 3 off-street lidar bumps smoothed (roads keep their exact heights)"""

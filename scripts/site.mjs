@@ -1,5 +1,5 @@
 // Writes the finished game into a folder of another website, to be served below a path of its own.
-// Usage: node scripts/site.mjs <folder> <address>    e.g. node scripts/site.mjs ../personal-site/public/drive-around-soma https://www.hashimkhawaja.com/drive-around-soma
+// Usage: node scripts/site.mjs <folder> <address>    e.g. node scripts/site.mjs ../my-site/public/soma-drive https://example.org/soma-drive
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, readdirSync, renameSync, existsSync } from 'node:fs'; import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

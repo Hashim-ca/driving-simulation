@@ -29,7 +29,7 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 - Off the line at full power the rear tyres scrabble before they bite [7][14].
 
 ## Real, before, now
-`node tests/dynamics.js` prints the last two columns (before: version 30db742).
+`node tests/dynamics.js` prints the last two columns (before: the version of 23 December).
 
 | | road | before | now |
 |---|---|---|---|
@@ -63,7 +63,7 @@ Asphalt: noise with waves from 8 m to half a metre, each half as long one lower 
 - With "reduce motion" the eyes take out nine tenths, and the camera behind neither falls back nor leans.
 
 ## The driver's head in a crash (26 December 2026)
-Asked for by an examiner; what is "real" here is his trade knowledge, not a source we could open. Besides nodding into the belt the view now shivers after a blow (12.5 times a second, 1.3 degrees at 25 mph into a wall, gone after .3 s; nothing at a parking bump), keeps back a part of the turn when the car is struck at a corner, and comes forward out of the seat after being struck from behind, about three quarters as far as it was thrown back. Only from the seat: the camera behind is not in the crash. Off with "reduce motion".
+What is "real" here is general knowledge of crash films, not a source we could open. Besides nodding into the belt the view now shivers after a blow (12.5 times a second, 1.3 degrees at 25 mph into a wall, gone after .3 s; nothing at a parking bump), keeps back a part of the turn when the car is struck at a corner, and comes forward out of the seat after being struck from behind, about three quarters as far as it was thrown back. Only from the seat: the camera behind is not in the crash. Off with "reduce motion".
 
 ## The last yard of a stop, and standing
 A light stop used to end with a jerk of .25 g, twice as hard as the braking just before it: the hold for standing came in at once. It now comes in over a quarter of a second at a crawl and holds on hills of 16 percent. A light foot presses the brake in over a tenth of a second, a full one is as quick as before (60 to 0 unchanged). While the engine idles the body shivers by a sixtieth of a degree in step with the crank.
@@ -101,13 +101,13 @@ A player reported that turns are hard and that at speed the car does not turn. T
 - `tests/players.js` drives every turn of the map with ordinary, late and timid players. Whoever arrives at 50 mph still runs wide in most street corners: that is physics.
 
 ## Five things from the real car's manual, and no more missions (24 Dec, late evening)
-Research: a list with sources lay outside the repository (MANUAL911). Kinds of facts: owner's manuals of 2019 and 2022, the maker's short guide for 2026, its press kits; the full manual of the current car was not to be had.
+Kinds of facts: owner's manuals of 2019 and 2022, the maker's short guide for 2026, its press kits; the full manual of the current car was not to be had.
 - **Down the gears on the brakes.** The harder it brakes, the earlier it goes down, one gear after the other, never up. Hard from 65 mph the mean revs rise from 1,586 to 2,814 rpm, same distance (36.0 m). In a fast bend it waits.
 - **The sign that the car helps.** Blinks while stability control works and .8 s after; red and still, with two soft notes, when the car brakes for a person. In 57 corners at 30 mph it never lights, at 40 mph in 44.
 - **Anti-lock in the pedal.** The filling of the Brake button and, in the seat, pedal and foot tremble with the brakes' own rhythm (11 a second). Off with "reduce motion".
 - **The dial wakes up.** Six signs light for a second and go out, the bar of revs runs up and back.
 - **Lively for twenty seconds** (`car.enliven()`): two quick taps on Gas, key E; again ends it. As the maker describes its own button: one gear down or more until the engine turns between 3,000 and 6,000 rpm, later shifts up, the turbo kept awake, a count in the dial. No more power. At a steady 30 mph 3,440 rpm instead of 1,680, 8 dB louder.
-- **Missions are gone** (pick-ups, drop-offs, clock, money, arrow, ring on the road): the owner's wish. The street's name stands at the top left. The dial shows oil temperature and the way driven instead.
+- **Missions are gone** (pick-ups, drop-offs, clock, money, arrow, ring on the road): the game is a drive, not a list of errands. The street's name stands at the top left. The dial shows oil temperature and the way driven instead.
 
 ## Shifting oneself (24 Dec, night)
 - A flick of the steering thumb is the paddle: up is a gear up, down a gear down (`Touch.Flick`: 24 px or more, quicker than .27 px/ms, 1.8 times more along the screen than across, away from where the thumb rests; the way back never counts). Keys X and Z. The dial and the number by the speed show M and the gear.

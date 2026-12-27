@@ -1,6 +1,6 @@
 # Who walks round SoMa, South Park and South Beach on a weekday in 2026 (compiled 2026-12-22)
 
-What `models/cast.py`, the laptop clips in `models/pseat.py` and the people who work outside in `src/life.js` are based on. [S] web source opened, [D] data in this folder, [O] the owner of this game, who works near here, [A] assumption or general knowledge, not checked. Everything is paraphrased.
+What `models/cast.py`, the laptop clips in `models/pseat.py` and the people who work outside in `src/life.js` are based on. [S] web source opened, [D] data in this folder, [O] local knowledge, no source, [A] assumption or general knowledge, not checked. Everything is paraphrased.
 
 ## Who
 - The people here are young and work in technology [O]. The census area South of Market and Mission had a median age of 35.7 in 2024; the two largest groups were Asian and white residents, about a third each, and 18.6 percent were Hispanic [S] https://datausa.io/profile/geo/san-francisco-county-southeast-south-of-market-mission-puma-ca (stored copy of 26 Nov 2026). Office workers are not counted in that.
