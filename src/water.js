@@ -2,12 +2,13 @@
 // Water.build(app, cityData, {small}) -> {update(cameraPos, dt)}
 //
 // Heights: the city's contours use the old city datum. Mean sea level is 0.97 m NAVD88 and the Embarcadero
-// promenade about 3.9-4.0 m NAVD88 (about +0.5 m in the city datum), which puts the water at -2.5.
+// promenade about 3.9-4.0 m NAVD88 (about +0.5 m in the city datum), which puts the mean water at -2.5.
+// At 13:20 on 22 December 2026 the tide was falling, 0.52 m over the mean of the lowest tides (NOAA station 9414290), about 0.4 m under the mean: -2.9.
 // Bridge sources: spans 1,160 / 2,310 / 2,310 / 1,160 ft per half, truss 66 ft wide x 35 ft deep, towers 458 ft (W2, W6)
 // and 502 ft (W3, W5), cables 28.75 in, 612 cable bands (about one per 30 ft) from the National Register nomination
 // and ketchum.org; pier positions from OpenStreetMap. Assumed: bracing panel count, cable sag of a tenth of the span,
 // deck profile between known clearances, the two bents west of the Embarcadero, and all colours.
-const Water = { level: -2.5 }; window.Water = Water;
+const Water = { level: -2.9 }; window.Water = Water;
 {
   const LV = Water.level, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
   const table = T => v => { let i = 0; while (i < T.length - 2 && v > T[i + 1][0]) i++; const [a, p] = T[i], [b, q] = T[i + 1]; return lerp(p, q, clamp((v - a) / (b - a), 0, 1)); };

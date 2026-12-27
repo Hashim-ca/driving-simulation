@@ -128,5 +128,12 @@ for (const grade of [.08, .16]) { // up a hill, foot off everything, and no cree
   check('struck at a corner: the look stays behind the turn and is back within .5 s', top(corner, 3) * DEG > 2 && last(corner, 3, .01) < .5, `${(top(corner, 3) * DEG).toFixed(1)} deg, ${last(corner, 3, .01).toFixed(2)} s`);
   check('  all of it at 30 pictures a second as at 60', Math.abs(top(knock([0, -12, 0], 30), 1) / top(wall, 1) - 1) < .1 && Math.abs(top(knock([2, -6, 2.5], 30), 3) / top(corner, 3) - 1) < .1, '');
 }
+{ // full gas, held against published tests of the real car, from the first centimeter (data/out_drive.md, "What turns must be spun up too")
+  const Car = require('../src/car.js'), dt = 1 / 120, M = 2.23694, go = (c, gas) => c.step({ steer: 0, gas, brake: 0 }, dt), mk = () => new Car({ ground: () => 0, surf: () => 0 }), T = [[60 / M, 2.5, 2.8, '60 mph'], [100 / 3.6, 2.8, 3, '100 km/h'], [100 / M, 6.1, 6.5, '100 mph'], [200 / 3.6, 9.6, 10.2, '200 km/h'], [150 / M, 14.5, 15.7, '150 mph'], [250 / 3.6, 16.8, 17.4, '250 km/h']], got = [];
+  const c = mk(), z = c.p[2]; let t = 0, q = 0, qv = 0; while (t < 25 && got.length < T.length) { go(c, 1); const d = z - c.p[2]; if (d < .01) continue; t += dt; if (c.speed >= T[got.length][0]) got.push(t); if (!q && d >= 402.3) { q = t; qv = c.speed * M; } }
+  check('full gas from a stand keeps to the road tests', got.length === T.length && T.every((w, i) => got[i] > w[1] && got[i] < w[2]) && q > 10.4 && q < 11 && qv > 127 && qv < 132, T.map((w, i) => `${w[3]} ${(got[i] || 0).toFixed(2)}`).join(', ') + ` s, quarter mile ${q.toFixed(2)} s at ${qv.toFixed(0)} mph`);
+  const roll = (a, b) => { const c = mk(); for (let i = 0; i < 4800; i++) go(c, Math.max(0, Math.min(1, .12 + (a / M - c.speed) * .25))); let t = 0; while (c.speed * M < b && t < 9) { go(c, 1); t += dt; } return t; }, R = [roll(5, 60), roll(30, 50), roll(50, 70)];
+  check('from a roll it waits for its gear first, but less than the real one (3.1, 2.0, 2.5 s)', R[0] > 2.65 && R[0] < 3.1 && R[1] > 1.3 && R[1] < 2 && R[2] > 1.9 && R[2] < 2.5, R.map(v => v.toFixed(2)).join(' '));
+}
 console.log(bad ? bad + ' FAILED' : 'all ok');
 process.exitCode = bad ? 1 : 0;

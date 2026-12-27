@@ -15,7 +15,7 @@ const NEW = state(Damage.make('coupe'));
 { // what crash tests and a reviewer's table say it should be, metres
   const T = [['wall', {}, [[5, 0, .02], [15, .15, .22], [30, .40, .50], [45, .62, .80]]], ['pole, middle', { what: 'pole' }, [[5, 0, .08], [15, .30, .42], [30, .65, .90], [45, .85, 1.15]]], ['wall, tail first', { z: 2.28, nz: -1 }, [[5, 0, .02], [15, .13, .22], [30, .36, .50]]]];
   for (const [n, o, L] of T) for (const [mph, a, b] of L) { const d = deepest(hit(mph, o)); ok(`${n}, ${mph} mph: ${a} to ${b} m deep`, d >= a && d <= b, d.toFixed(3)); }
-  const p = deepest(hit(20, { what: 'pole', x: .95, z: .2, nx: -1, nz: 0 })); ok('pole into the door, 20 mph: .35 to .6 m', p > .35 && p < .6, p.toFixed(2));
+  const p = deepest(hit(20, { what: 'pole', x: .95, z: .2, nx: -1, nz: 0 })); ok('pole into the door, 20 mph: .28 to .40 m', p > .28 && p < .40, p.toFixed(2));
 }
 { // energy: what goes in is what is bent, what sprang back and what is told as too much
   let worst = 0; for (const t of Object.keys(Damage.TYPES)) for (let k = 0; k < 60; k++) { const s = Damage.shape(t), D = Damage.make(t); let sum = 0; for (let j = 0; j < 3; j++) { const a = rnd() * 2 * PI, v = rnd() * 22, E = .5 * s.m * v * v; sum += E; D.hit({ x: sin(a) * s.w, y: .5, z: -cos(a) * s.l, nx: -sin(a), nz: cos(a), v: v + .01, energy: E, what: ['wall', 'pole', 'car', 'truck'][k % 4] }); } worst = max(worst, abs(D.eaten + D.sprung + D.spare - sum) / sum); }

@@ -14,7 +14,9 @@ const smithing = Dented => {
   const CODE = { 1: P.bonnet, 2: P.lid, 4: P.bumperF, 5: P.bumperR, 6: P.wingFL, 7: P.wingFR, 8: P.doorL, 9: P.doorR };
 
   // Which part of the car a triangle belongs to: painted panels carry their number (models/cars.py), the rest goes by its place. K: { S: Damage.shape, wheel, plates }
-  function parter({ S, wheel: W, twin, plates: h }, parts) {
+  // A lorry's mirrors stand on arms beside the cab (S.cab: half its width) and ahead of the front axle; by the rule for cars the side of a box was a mirror, and a blow tore it off as a sheet
+  function parter({ S, wheel: W, twin, plates: h, box: big }, parts) {
+    const lorry = big && S.l > 3;
     const box = [[9, -9, 9, -9], [9, -9, 9, -9]]; // the lamps, by their colours: from and to, by |x| and y, in front and behind
     for (const { name, vp: q, vc: c } of parts) if (name !== 'glass') for (let i = 0; i < q.length / 3; i++) {
       const X = abs(q[i * 3]), y = q[i * 3 + 1], z = q[i * 3 + 2], a = c[i * 4 + 3], hi = max(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]), lo = min(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]); if (a !== 0 && a !== 26 || X < .30 || y < .5 || abs(z) < S.l - .45 || hi < 60 || hi - lo < 40 && lo < 200) continue;
@@ -24,7 +26,7 @@ const smithing = Dented => {
       const X = abs(x), R = x < 0 ? 0 : 1, axle = z < 0 ? W[0] : twin && z > W[1] + twin / 2 ? W[1] + twin : W[1]; if (X > W[3] - .02 && hypot(y - W[2], z - axle) < W[2] * 1.02) return WHEEL; if (alpha === 45 || alpha === 54 || alpha === 56 || alpha === 58 || alpha === 53) return ON_ROAD;
       if (alpha > 229 && CODE[255 - alpha] !== undefined) return CODE[255 - alpha];
       { const b = box[z < 0 ? 0 : 1]; if (alpha < 229 && alpha !== 51 && abs(z) > S.l - .55 && X > b[0] && X < b[1] && y > b[2] && y < b[3]) return (z < 0 ? P.lampFL : P.lampRL) + R; }
-      if (X > S.w - .03 && y > S.hood - .02 && y < S.roof * .85 && z < -.2 && z > S.fa) return P.mirrorL + R; if (X < .17 && z < -S.l + .16 && abs(y - h[0]) < .09) return P.plateF; if (X < .17 && z > S.l - .22 && abs(y - h[1]) < .09) return P.plateR;
+      if (lorry ? y > S.hood && y < S.roof * .87 && (X > (S.cab || S.w) + .03 && z < S.fa + .4 || X > S.w - .2 && z < -S.l + .03) : X > S.w - .03 && y > S.hood - .02 && y < S.roof * .85 && z < -.2 && z > S.fa) return P.mirrorL + R; if (X < .17 && z < -S.l + .16 && abs(y - h[0]) < .09) return P.plateF; if (X < .17 && z > S.l - .22 && abs(y - h[1]) < .09) return P.plateR;
       if (alpha === 1 || alpha === 50) return P.bumperF; if (z < S.fa - S.r - .02 && y < S.hood - .06) return P.bumperF; if (z > S.ra + S.r + .02 && y < S.high + .12) return P.bumperR; if (alpha > 229 && X > S.w - .16 && z > S.ra - S.r - .25 && y < S.deck) return P.wingRL + R; return SHELL;
     };
   }
@@ -80,7 +82,7 @@ const smithing = Dented => {
           case P.doorL: case P.doorR: return { at: [L * (door[1] - .04), .55, door[0]], axis: [0, L, 0] };
           case P.bumperF: return { at: [s * S.w * .84, S.high, -S.l * .78], axis: [0, 0, s] }; case P.bumperR: return { at: [s * S.w * .84, S.high + .04, S.l * .78], axis: [0, 0, s] };
           case P.wingFL: case P.wingFR: case P.wingRL: case P.wingRR: return { at: [L * S.w * .66, S.hood + .02, w < P.wingRL ? S.fa : S.ra], axis: [0, 0, L] };
-          case P.mirrorL: case P.mirrorR: return { at: [L * (S.w - .10), S.hood + .16, -S.l * .32], axis: [0, 0, -L] };
+          case P.mirrorL: case P.mirrorR: return { at: K.box && S.l > 3 ? [L * (S.cab || S.w), S.hood + .6, -S.l * .85] : [L * (S.w - .10), S.hood + .16, -S.l * .32], axis: [0, 0, -L] };
           case P.plateF: return { at: [s * .13, K.plates[0] + .06, -S.l], axis: [0, 0, s] }; case P.plateR: return { at: [s * .13, K.plates[1] + .06, S.l], axis: [0, 0, s] };
           case P.lampFL: case P.lampFR: return { at: [L * S.w * .6, S.hood - .16, -S.l + .1], axis: [1, 0, 0] }; default: return { at: [0, .5, S.l], axis: [1, 0, 0] }; }
       },
@@ -139,7 +141,7 @@ const Bodies = (() => {
   }
   function teach(type) { // the bench gets to know a type
     const src = SRC[type], parts = src.parts.map(({ mesh, name, turn }) => ({ name, turn, ...fetch(mesh) })), S = Damage.shape(type); known.set(type, 1); if (known.size > KEEP) { const old = known.keys().next().value; known.delete(old); bench({ forget: old }); }
-    bench({ type, parts, K: { S: { ...S, at: null, fa: src.wheel[0], ra: src.wheel[1], r: src.wheel[2] }, wheel: src.wheel, twin: Wear.TWIN[type] || 0, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
+    bench({ type, parts, K: { S: { ...S, at: null, fa: src.wheel[0], ra: src.wheel[1], r: src.wheel[2] }, wheel: src.wheel, twin: Wear.TWIN[type] || 0, plates: Wear.PLATES[type] || [.5, .7], box: /bus|coach|truck|stepvan|garbage|cart|moped/.test(type), steel: /^old/.test(type) } }, parts.flatMap(p => p.raw ? [p.raw, p.ix.buffer] : []));
   }
 
   const colour = (L, k) => { const r = [L[k * 3], L[k * 3 + 1], L[k * 3 + 2]]; return r[0] + r[1] + r[2] > 0 ? r.map(v => Math.round(sqrt(min(1, v)) * 255)) : null; }; // the shader squares it again

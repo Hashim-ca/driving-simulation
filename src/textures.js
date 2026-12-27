@@ -71,7 +71,8 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
   };
   // Something cut out of its picture: rails, letters, signs, murals. A plain limit leaves stairs along every edge, and thin bars go wholly once they are smaller than a pixel. So close by the
   // edge is one pixel wide, and from where a pixel holds more than a point of the picture the share of the pixel that is filled counts itself; coverage makes a soft edge of either
-  Tex.cut = (m, limit = .5) => {
+  // soft: mixed with what is drawn already instead of coverage, which has four steps only: the pickets of a railing across the street jumped between them. For what stands before solid things
+  Tex.cut = (m, limit = .5, soft) => {
     m.shaderChunks.glsl.set('opacityPS', `
       uniform float material_opacity;
       uniform float cut_at; // a number of the material, not of the text: one program for all limits
@@ -83,13 +84,14 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
           vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
           float cutHolds = max(length(dFdx(cutAt)), length(dFdy(cutAt)));
           dAlpha = mix(clamp((cut - cut_at) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
-          dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer
+          ${soft ? '' : 'dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer'}
         #endif
       }`);
     m.setParameter('cut_at', limit);
     if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
-    m.alphaTest = .1;
-    m.alphaToCoverage = true;
+    m.alphaTest = soft ? .02 : .1;
+    m.alphaToCoverage = !soft;
+    if (soft) m.blendType = pc.BLEND_NORMAL; // depth is written all the same: a front railing hides the one behind it
     m.update();
   };
   Tex.part = (t, mask) => { t.parts = split(t, mask); }; // ahead of Tex.slim, as soon as the picture is there (paint.js)
@@ -527,7 +529,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
 
   // ---------- traffic signs: 8 x 4 cells of 128 px. Each face is stretched to fill its cell, and the plate it goes on has the
   // true proportions below (metres), which is what street.js uses. One-way arrows fill the middle 58% of the cell height.
-  const PLATE = { stop: [.762, .762], oneway_r: [.914, .305], oneway_l: [.914, .305], rtl: [.762, .762], ltl: [.762, .762], dne: [.762, .762], ped: [.762, .762], noleft: [.61, .61], noright: [.61, .61], nouturn: [.61, .61], hump: [.61, .61], muni: [.46, .56], bikeway: [.61, .46], tow: [.31, .46], nopark: [.31, .46], p2hr: [.31, .46], load: [.31, .46], hc: [.31, .46], hist: [.46, .46] };
+  const PLATE = { stop: [.762, .762], oneway_r: [.914, .305], oneway_l: [.914, .305], rtl: [.762, .762], ltl: [.762, .762], dne: [.762, .762], ped: [.762, .762], noleft: [.61, .61], noright: [.61, .61], nouturn: [.61, .61], hump: [.61, .61], muni: [.46, .56], bikeway: [.61, .46], tow: [.31, .46], nopark: [.31, .46], p2hr: [.31, .46], load: [.31, .46], hc: [.31, .46], hist: [.46, .46], photo: [.61, .457] };
   const signTex = names => {
     const c = canvas(1024, 512), g = ctx(c); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const RED = 'rgb(176,28,36)', GRN = 'rgb(0,98,62)', K = 'rgb(18,18,20)', YEL = 'rgb(246,186,10)', LIME = 'rgb(201,222,40)', WH = 'rgb(238,238,234)', BLU = 'rgb(20,72,148)';
@@ -559,6 +561,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       else if (n === 'load') { plate(WH, RED, 1.8); T('PASSENGER', -52, 17, RED, 86, 800); T('LOADING', -31, 20, RED, 84, 800); T('ONLY', -8, 22, RED, 70, 800); T('5 MINUTE', 16, 17, RED, 84); T('LIMIT', 33, 17, RED, 70); twoWay(56, RED); }
       else if (n === 'hist') { plate('rgb(92,56,34)', WH, 1.6); T('SOUTH END', -19, 17, WH, 86); T('HISTORIC', 2, 15, WH, 80); T('DISTRICT', 20, 15, WH, 80); }
       else if (n === 'rtl' || n === 'ltl') { const s = n === 'rtl'; plate(WH, K); L(s ? 'RIGHT LANE' : 'LEFT LANE', -27, 15.5, s ? 82 : 74, K); L('MUST', 0, 15.5, 42, K); L(s ? 'TURN RIGHT' : 'TURN LEFT', 27, 15.5, s ? 82 : 74, K); }
+      else if (n === 'photo') { plate(WH, K, 1.6); T('PHOTO', -14, 28, K, 84, 800); T('ENFORCED', 15, 24, K, 86, 800); }
       else if (n === 'hump') { diamond(YEL, K); T('SPEED', -10, 18, K, 56); T('HUMP', 11, 18, K, 54); }
       else { plate(BLU, WH, 1.8); g.strokeStyle = g.fillStyle = WH; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.arc(-7, -58, 6, 0, 7); g.fill(); g.beginPath(); g.moveTo(-6, -46); g.lineTo(-4, -21); g.lineTo(13, -21); g.lineTo(20, -3); g.lineTo(27, -6); g.moveTo(-5, -36); g.lineTo(11, -36); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(-1, -14, 20, -.05, 3.95); g.stroke(); T('PARKING', 25, 18, WH, 84, 800); T('ONLY', 42, 16, WH, 70, 800); T('MINIMUM FINE $250', 61, 11, WH, 86); }
       g.restore();

@@ -3,12 +3,14 @@
 
 Without spots.json: four streets, one place each (--all: two), 16 pictures a place, 4 cm and 1/60 s apart, from behind the car and from the seat, upright and across.
 With spots.json (the list of spots.py: [name, x, y, z, target x, y, z, field of view]): your own places, the camera creeps forward by 4 cm a picture and the world runs.
+An entry of four, [name, x, z, view], drives there like the streets above, along the lane that passes nearest, with the picture across.
 Other cars stand still while the pictures are taken; --traffic lets them drive.
 --keep: all pictures of the clips are kept beside the sheet.
 --fast: 20 cm a picture (27 mph) and twice as many: for things that change over a distance.
 
 Every picture is laid over its neighbours along the way things move (optical flow), so that moving alone does not count. Three faults:
   flash   a spot is brighter or darker than in the picture before AND the one after: flicker, z-fighting, shimmer. In parts per 10,000 of the picture
+          sure: only what flashes whichever of two ways of finding the motion one believes. Where things repeat (ribs, bars) one of them is easily wrong. The places listed are of this kind
   pop     a spot of 12 x 12 pixels changes at once and stays so: a level of detail, something that appears
   jerk    a spot moves by leaps: more than 1.5 pixels forth or back against the pictures before and after
 OUT/film.jpg shows the worst, each as five pictures in a row and the difference; OUT/film.txt says where, how much and which thing it is."""
@@ -67,6 +69,17 @@ def ways(a, b):
     return cv2.resize(flow, (a.shape[1], a.shape[0])) * 2
 
 
+wide = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+wide.setPatchSize(16)
+wide.setPatchStride(5)
+wide.setFinestScale(1)
+
+
+def ways_again(a, b):
+    """The same by larger pieces: the ribs of a metal wall look alike, and the first finder took each for its neighbour."""
+    return wide.calc(b, a, None)
+
+
 def laid_over(a, flow):
     h, w = a.shape
     x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
@@ -102,12 +115,17 @@ def study(name, frames):
     ahead = [ways(grey[k + 1], grey[k]) for k in range(n - 1)]
     step = [differs(grey[k - 1], grey[k], back[k - 1]) for k in range(1, n)]
     other = [differs(grey[k + 1], grey[k], ahead[k]) for k in range(n - 1)]
-    faults, flashing, spread = [], 0, np.zeros((h, w), np.float32)
+    again = [differs(grey[k - 1], grey[k], ways_again(grey[k - 1], grey[k])) for k in range(1, n)]
+    again_other = [differs(grey[k + 1], grey[k], ways_again(grey[k + 1], grey[k])) for k in range(n - 1)]
+    both = lambda a, b: np.where((a > 0) == (b > 0), np.minimum(np.abs(a), np.abs(b)), 0).astype(np.float32)
+    faults, flashing, sure, spread = [], 0, 0, np.zeros((h, w), np.float32)
     for k in range(1, n - 1):
         a, b = step[k - 1], other[k]
-        flash = np.where((a > 0) == (b > 0), np.minimum(np.abs(a), np.abs(b)), 0).astype(np.float32)
+        flash = both(a, b)
         flash[:8], flash[-8:], flash[:, :8], flash[:, -8:] = 0, 0, 0, 0
         flashing += float((flash > 14).mean() * 1e4)
+        flash = np.minimum(flash, both(again[k - 1], again_other[k]))
+        sure += float((flash > 14).mean() * 1e4)
         spread += np.where(flash > 14, flash, 0)
         soft = cv2.blur(flash, (9, 9))
         faults += [('flash', v, k, x, y) for v, x, y in worst(soft, 3, 60)]
@@ -139,7 +157,7 @@ def study(name, frames):
             x, y = x + flow[0], y + flow[1]
         ends.append([float(min(.995, max(.005, x / w))), float(min(.995, max(.005, y / h)))])  # plain numbers: numpy's do not reach the page
     cv2.imwrite(f'{OUT}/heat_{name}.jpg', np.clip(np.stack([grey[-1] * .4, grey[-1] * .4, grey[-1] * .4 + spread * 2], -1), 0, 255).astype(np.uint8))
-    return dict(flash=round(flashing / (n - 2), 2), pop=count['pop'], jerk=count['jerk']), kept[:6], ends
+    return dict(flash=round(flashing / (n - 2), 2), sure=round(sure / (n - 2), 2), pop=count['pop'], jerk=count['jerk']), kept[:6], ends
 
 
 def strip(frames, fault):
@@ -154,7 +172,7 @@ def strip(frames, fault):
 
 clips = []
 if SPOTS:
-    clips = [(spot[0], ('CREEPING', spot[1:8]), (585, 380)) for spot in SPOTS]
+    clips = [(spot[0], ('FILM', [spot[1], spot[2], 0, spot[3]]), ACROSS) if len(spot) == 4 else (spot[0], ('CREEPING', spot[1:8]), (585, 380)) for spot in SPOTS]
 else:
     for name, x, z, view, size in STREETS:
         clips += [(f'{name}{i}', ('FILM', [x, z, i * (20 if FAST else 45), view]), size) for i in ((0, 1) if 'all' in flags or flags.get('only') else (1,))]
@@ -191,7 +209,7 @@ with sync_playwright() as p:
         number, faults, ends = study(name, frames)
         numbers[name] = number
         before = old.get(name)
-        say(f"{name:14s} flash {number['flash']:7.2f}   pop {number['pop']}   jerk {number['jerk']}" + (f"      before: {before['flash']:.2f} {before['pop']} {before['jerk']}" if before else ''))
+        say(f"{name:14s} flash {number['flash']:7.2f}   sure {number['sure']:7.2f}   pop {number['pop']}   jerk {number['jerk']}" + (f"      before: {before['flash']:.2f} {before.get('sure', 0):.2f} {before['pop']} {before['jerk']}" if before else ''))
         if faults:
             page.evaluate('SHARP(1)')
             for fault, thing in zip(faults, page.evaluate('p => WHO(p)', ends)):
@@ -214,4 +232,4 @@ for _, cut, text in sheet[:14]:
     rows += [label, cut]
 if rows:
     cv2.imwrite(OUT + '/film.jpg', np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 88])
-say(f"all: flash {sum(n['flash'] for n in numbers.values()) / max(1, len(numbers)):.2f}, pops {sum(n['pop'] for n in numbers.values())}, jerks {sum(n['jerk'] for n in numbers.values())}; {round(time.time() - BEGAN)} s")
+say(f"all: flash {sum(n['flash'] for n in numbers.values()) / max(1, len(numbers)):.2f}, sure {sum(n['sure'] for n in numbers.values()) / max(1, len(numbers)):.2f}, pops {sum(n['pop'] for n in numbers.values())}, jerks {sum(n['jerk'] for n in numbers.values())}; {round(time.time() - BEGAN)} s")
