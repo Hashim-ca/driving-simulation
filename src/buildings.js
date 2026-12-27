@@ -116,7 +116,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   }
   // called once the engine materials exist; safe to call twice
   Buildings.materials = mats => {
-    if (mats.iron) return; if (window.Heroes && !mats.hero) { Heroes.materials(mats); Tex.slim(mats.hero.diffuseMap, [mats.hero], 'glass'); } const t = ironTex(), m = mats.iron = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .35; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.alphaTest = .4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update(); Tex.slim(t, [m], 'cut'); Tex.cut(m, .4);
+    if (mats.iron) return; if (window.Heroes && !mats.hero) { Heroes.materials(mats); Tex.slim(mats.hero.diffuseMap, [mats.hero], 'glass'); } const t = ironTex(), m = mats.iron = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .35; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = t; m.opacityMap = t; m.opacityMapChannel = 'a'; m.alphaTest = .4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update(); Tex.slim(t, [m], 'cut'); Tex.cut(m, .4, true);
   };
 
   let K, d0, USED, H, shade; // kit, data, set of facade materials
@@ -188,14 +188,17 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     const c = m.shaderChunks.glsl; m.name = 'bars'; m.gloss = .38; m.opacity = .99; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false;
     c.set('litUserDeclarationVS', 'uniform float w_px; varying vec2 vBar;');
     c.set('litUserMainEndVS', `
-      { float k = floor(vertex_color.a * 255.0 + 0.5), side = step(127.5, k), up = step(63.5, k - 128.0 * side), wide = (k - 128.0 * side - 64.0 * up) * 0.0025; vec3 u = vec3(vertex_normal.z, 0.0, -vertex_normal.x), a = mix(vec3(0.0, 1.0, 0.0), u, up), l = mix(u, vec3(0.0, 1.0, 0.0), up), p = vPositionW + a * wide * (0.5 - side);
+      { float k = floor(vertex_color.a * 255.0 + 0.5), side = step(127.5, k), up = step(63.5, k - 128.0 * side), wide = (k - 128.0 * side - 64.0 * up) * 0.0025; float under = step(0.5, -vertex_normal.y); vec3 u = normalize(vec3(vertex_normal.z, 0.0, -vertex_normal.x)), a = under > 0.5 ? vec3(-u.z, 0.0, u.x) : mix(vec3(0.0, 1.0, 0.0), u, up), l = mix(u, vec3(0.0, 1.0, 0.0), up), p = vPositionW + a * wide * (0.5 - side);
         mat4 M = matrix_viewProjection; vec4 P = M * vec4(p, 1.0), A = M * vec4(a, 0.0), L = M * vec4(l, 0.0); vec2 q = 1.0 / vec2(length(vec3(M[0][0], M[1][0], M[2][0])), length(vec3(M[0][1], M[1][1], M[2][1]))) / (w_px * max(P.w, 0.1)); // metres to pixels
         P.xy /= max(P.w, 0.1); vec2 s = (A.xy - P.xy * A.w) * q, t = (L.xy - P.xy * L.w) * q; float n = max(abs(s.x * t.y - s.y * t.x) / max(length(t), 0.001), 2.5); // pixels a metre, across the bar as it lies on the picture
-        side = side * 2.0 - 1.0; vBar = vec2(0.0, 0.5 * wide * n); vBar.x = side * (vBar.y + 1.25); vPositionW = p + a * vBar.x / n; gl_Position = M * vec4(vPositionW, 1.0); }`);
+        side = side * 2.0 - 1.0; vBar = vec2(0.0, 0.5 * wide * n); vBar.x = side * (vBar.y + 1.25); vPositionW = p + a * vBar.x / n; gl_Position = M * vec4(vPositionW, 1.0);
+        if (under > 0.5) { n = max(abs(s.x * t.y - s.y * t.x) / max(length(t), 0.001), 0.01); vBar.y = 0.5 * wide * n; vBar.x = side * (vBar.y + 1.25); vPositionW = p; gl_Position = vec4((P.xy + s / q * vBar.x / n) * max(P.w, 0.1), P.zw); } } /* the underside of a ledge: half of what it is widened by would lie in the wall, so it is moved on the picture instead */`);
     c.set('litUserDeclarationPS', 'varying vec2 vBar;');
-    c.set('opacityPS', 'void getOpacity() { float k = mix(1.15, 0.75, smoothstep(0.35, 0.9, vBar.y)); dAlpha = smoothstep(-k, k, vBar.x + vBar.y) - smoothstep(-k, k, vBar.x - vBar.y); }');
+    c.set('opacityPS', 'void getOpacity() { float k = mix(1.2, 0.8, smoothstep(0.5, 1.4, vBar.y)); dAlpha = smoothstep(-k, k, vBar.x + vBar.y) - smoothstep(-k, k, vBar.x - vBar.y); }');
     m.shaderChunksVersion = '2.24';
   });
+  // The underside of a ledge or a coping, seen from the street a dark line of a centimetre or two. A, B: its edge at the wall, left and right; C, D: the outer edge, right and left; n: out of the wall
+  Buildings.under = (A, B, C, D, nx, nz, c) => { const w = Math.hypot(D[0] - A[0], D[2] - A[2]), Q = buf('bars', (A[0] + B[0]) / 2, (A[2] + B[2]) / 2), at = Q.c.length, k = Math.max(1, Math.min(63, Math.round(w / .0025))); Q.quad(A, B, C, D, c, undefined, c, [nx * .1, -.995, nz * .1]); for (let i = 0; i < 4; i++) Q.c.a[at + i * 4 + 3] = k + (i > 1 ? 128 : 0); };
   let TOP = 1e9; Buildings.sill = 0; const damp = (c, y, top) => [c[0], c[1], c[2], Math.max(0, Math.min(255, (top - y) * 10))];
   class Face {
     constructor(x1, z1, x2, z2) { this.L = Math.hypot(x2 - x1, z2 - z1) || .001; this.x = x2; this.z = z2; this.tx = (x1 - x2) / this.L; this.tz = (z1 - z2) / this.L; this.nx = -this.tz; this.nz = this.tx; this.mx = (x1 + x2) / 2; this.mz = (z1 + z2) / 2; }
@@ -259,7 +262,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     // moulding: prof is a list of [o, y] from the bottom outside, over the top, to the inside; e0 and e1 are mitre factors at u = 0 and u = L, null = square end with a cap
     mould(prof, y, c, e0, e1, mat = 'plain') {
       const B = this.b(mat), n = prof.length, L = this.L, q = i => { const [o, h] = prof[i]; return [this.at(e0 === null ? 0 : -o * e0, y + h, o), this.at(e1 === null ? L : L + o * e1, y + h, o)]; };
-      for (let i = 0; i < n - 1; i++) { const a = q(i), b = q(i + 1), dy = prof[i + 1][1] - prof[i][1], dx = prof[i + 1][0] - prof[i][0]; B.quad(a[0], a[1], b[1], b[0], dx > .02 && dy < dx ? shade(c, .66) : dx < -.02 && Math.abs(dy) < .1 ? shade(c, 1.05) : c); }
+      for (let i = 0; i < n - 1; i++) { const a = q(i), b = q(i + 1), dy = prof[i + 1][1] - prof[i][1], dx = prof[i + 1][0] - prof[i][0]; if (mat === 'plain' && dx > .02 && dx < .15 && Math.abs(dy) < .002) { Buildings.under(a[0], a[1], b[1], b[0], this.nx, this.nz, shade(c, .66)); continue; } B.quad(a[0], a[1], b[1], b[0], dx > .02 && dy < dx ? shade(c, .66) : dx < -.02 && Math.abs(dy) < .1 ? shade(c, 1.05) : c); }
       if (L > 1.2) for (const [e, u, dir] of [[e0, 0, -1], [e1, L, 1]]) if (e === null) { const N = [this.tx * dir, 0, this.tz * dir], s = prof.map(([o, h]) => B.v(...this.at(u, y + h, o), ...N, 0, 0, shade(c, .92))); for (let i = 1; i < n - 1; i++) dir > 0 ? B.i.push(s[0], s[i + 1], s[i]) : B.i.push(s[0], s[i], s[i + 1]); }
     }
   }

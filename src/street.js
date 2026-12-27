@@ -437,7 +437,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         lathe(B, p.x, p.y, p.z, [[.182, 0], [.170, 1.6], [.148, 6], [.11, 12.4]], 7, GREY);
         for (const [u, L] of ARMS) {
           const sink = (chance(p.x, p.z, u) - .5) * .05; box(B, p.x + ax * .82, p.y + u + sink, p.z + az * .82, 2.2, .115, .09, yaw, ARM_WOOD); // an arm that has settled a little
-          cyl(B, [p.x, p.y + u - .85, p.z], [p.x + ax * 1.05, p.y + u, p.z + az * 1.05], .016, .016, 3, shade(GALV, .7), false);
+          { const lean = (x, v, z) => [x + p.off[0] * v, p.y + v, z + p.off[1] * v]; strand([lean(p.x, u - .85, p.z), lean(p.x + ax * 1.05, u, p.z + az * 1.05)], .016, [92, 10]); } // the brace: a flat iron, as thin as a wire from the street
           for (const o of L) lathe(B, p.x + ax * o, p.y + u + .11, p.z + az * o, [[.014, .001], [.014, .035, glaze], [.05, .04, glaze], [.042, .085, glaze], [.022, .09, glaze], [0, .125]], 6, GALV);
         }
         if (i % 3 === 1) for (const e of [-1, 1]) { const x = p.x + (az ? e * .34 : ax * .12), z = p.z + (az ? az * .12 : e * .34); lathe(B, x, p.y + 10.3, z, [[0, 0], [.20, .02], [.215, .06], [.205, .09], [.205, .80], [.22, .82], [.20, .87], [.08, .93], [0, .94]], 9, H('#8f9595')); for (const q of [-.08, .08]) lathe(B, x + q, p.y + 11.2, z, [[.028, .001, glaze], [.034, .06, glaze], [.02, .16, glaze], [0, .17]], 5, glaze); }

@@ -71,7 +71,8 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
   };
   // Something cut out of its picture: rails, letters, signs, murals. A plain limit leaves stairs along every edge, and thin bars go wholly once they are smaller than a pixel. So close by the
   // edge is one pixel wide, and from where a pixel holds more than a point of the picture the share of the pixel that is filled counts itself; coverage makes a soft edge of either
-  Tex.cut = (m, limit = .5) => {
+  // soft: mixed with what is drawn already instead of coverage, which has four steps only: the pickets of a railing across the street jumped between them. For what stands before solid things
+  Tex.cut = (m, limit = .5, soft) => {
     m.shaderChunks.glsl.set('opacityPS', `
       uniform float material_opacity;
       uniform float cut_at; // a number of the material, not of the text: one program for all limits
@@ -83,13 +84,14 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
           vec2 cutAt = {STD_OPACITY_TEXTURE_UV} * vec2(textureSize({STD_OPACITY_TEXTURE_NAME}, 0));
           float cutHolds = max(length(dFdx(cutAt)), length(dFdy(cutAt)));
           dAlpha = mix(clamp((cut - cut_at) / max(fwidth(cut), 0.02) + 0.5, 0.0, 1.0), min(1.0, cut * 1.15), smoothstep(0.6, 1.5, cutHolds));
-          dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer
+          ${soft ? '' : 'dAlpha = floor(dAlpha * 4.0 + 0.5) * 0.25; // whole quarters, or some chips mix two steps in a chequer'}
         #endif
       }`);
     m.setParameter('cut_at', limit);
     if (!m.shaderChunksVersion) m.shaderChunksVersion = '2.24';
-    m.alphaTest = .1;
-    m.alphaToCoverage = true;
+    m.alphaTest = soft ? .02 : .1;
+    m.alphaToCoverage = !soft;
+    if (soft) m.blendType = pc.BLEND_NORMAL; // depth is written all the same: a front railing hides the one behind it
     m.update();
   };
   Tex.part = (t, mask) => { t.parts = split(t, mask); }; // ahead of Tex.slim, as soon as the picture is there (paint.js)

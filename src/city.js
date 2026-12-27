@@ -289,7 +289,7 @@ const City = {};
     const dev = app.graphicsDevice, root = new pc.Entity('city'), T = {}, mats = {};
     // meshes first, each freed before the next, so that the lists of numbers are gone when the pictures are painted; they get their materials after that
     let tris = 0; const groups = { yes: [], no: [] }, made = [], none = new pc.StandardMaterial(); for (const [n, B] of sent || City.packs(bufs)) {
-      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire|rails|bars/.test(n); mi.castShadows = cs; if (n === 'bars') mi.drawBucket = 140; /* before all other things that let through: they lie on the walls, wires and leaves hang in front */ made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
+      const mi = City.meshFrom(B, none, n === 'roof' || n === 'leaf', BARE.test(n)), cs = !/road|walk|paint|grass|sign|text|wire|rails|bars/.test(n); mi.castShadows = cs; if (n === 'bars' || n === 'iron') mi.drawBucket = n === 'bars' ? 140 : 139; /* before all other things that let through: they lie on the walls, wires and leaves hang in front */ made.push([mi, n]); groups[cs ? 'yes' : 'no'].push(mi); tris += B.i.length / 3; City.freeBuf(B); yield;
     }
     yield .82;
     if (window.Lived) Lived.start(dev);
