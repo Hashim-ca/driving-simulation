@@ -41,7 +41,7 @@ Shut on a Tuesday at 13:20, by the hours in OpenStreetMap: Alchemist, Woodbury, 
 Trees, overhead wires, signals and their places, lanes on 4th, King, Bryant and the Embarcadero.
 
 ## Known and not built
-- 639 Bryant: a house of nine storeys in raw concrete ([S] sfyimby.com, 16 January 2026).
+- 639 Bryant / 160 Freelon: a house of nine storeys going up; in January 2026 raw concrete ([S] sfyimby.com, 16 January 2026), in July scaffolding under dark netting to the roof (Panoramax, 17 July 2026; `out_real_fronts_west.md`).
 - 47 % of the office space in the quarter is empty ([S] therealdeal.com, 26 March 2026): whole floors would be dark. Which ones is not known.
 - A trench permit at 555 Bryant from 7 December 2026 ([D] street permits). What stands there was not found.
 - A painted corner with six posts on 4th before King, posts at Sterling, bicycle racks in the parking lane at 155 South Park and 228 Townsend ([D] m48z-6ji4).
