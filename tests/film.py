@@ -3,6 +3,7 @@
 
 Without spots.json: four streets, one place each (--all: two), 16 pictures a place, 4 cm and 1/60 s apart, from behind the car and from the seat, upright and across.
 With spots.json (the list of spots.py: [name, x, y, z, target x, y, z, field of view]): your own places, the camera creeps forward by 4 cm a picture and the world runs.
+An entry of four, [name, x, z, view], drives there like the streets above, along the lane that passes nearest, with the picture across.
 Other cars stand still while the pictures are taken; --traffic lets them drive.
 --keep: all pictures of the clips are kept beside the sheet.
 --fast: 20 cm a picture (27 mph) and twice as many: for things that change over a distance.
@@ -154,7 +155,7 @@ def strip(frames, fault):
 
 clips = []
 if SPOTS:
-    clips = [(spot[0], ('CREEPING', spot[1:8]), (585, 380)) for spot in SPOTS]
+    clips = [(spot[0], ('FILM', [spot[1], spot[2], 0, spot[3]]), ACROSS) if len(spot) == 4 else (spot[0], ('CREEPING', spot[1:8]), (585, 380)) for spot in SPOTS]
 else:
     for name, x, z, view, size in STREETS:
         clips += [(f'{name}{i}', ('FILM', [x, z, i * (20 if FAST else 45), view]), size) for i in ((0, 1) if 'all' in flags or flags.get('only') else (1,))]
