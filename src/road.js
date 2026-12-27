@@ -9,7 +9,7 @@
 // halving of the wave takes the height down by the root of two. Heights of patches and covers are assumed: utility cuts sink by some millimetres, covers more.
 const Road = {};
 {
-  const X0 = -360, Z0 = -310, CS = 4, NX = 350, NZ = 160, KIND = { patches: 1, iron: 2, seams: 3, 'track slabs': 4, 'bus pads': 4, 'concrete lanes': 4, 'site setts': 5, 'steel plates': 7 }, R = [], paved = new Uint8Array(NX * NZ * 2); // paved: one bit for each square metre laid with setts
+  const X0 = -360, Z0 = -310, CS = 4, NX = 350, NZ = 160, KIND = { patches: 1, iron: 2, seams: 3, 'track slabs': 4, 'bus pads': 4, 'concrete lanes': 4, 'site setts': 5, 'steel plates': 7, 'rubber bumps': 10 }, R = [], paved = new Uint8Array(NX * NZ * 2); // paved: one bit for each square metre laid with setts
   let F = null, from, list, n = 0; Road.on = 0; Road.count = () => n || R.length / 8;
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   const box = (x, z, tx, tz, l, w, h, k) => { if (x > X0 && x < X0 + NX * CS && z > Z0 && z < Z0 + NZ * CS) R.push(x, z, tx, tz, l, w, h, k); }; // middle, direction, half length, half width
@@ -18,7 +18,7 @@ const Road = {};
     if (k === 5) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of P) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); } for (let j = Math.floor(c - Z0); j < d - Z0; j++) for (let i = Math.floor(a - X0); i < b - X0; i++) { const px = X0 + i + .5, pz = Z0 + j + .5; let s = 0; for (let q = 0; q < P.length; q++) { const e = P[q], f = P[(q + 1) % P.length]; s += Math.sign((f[0] - e[0]) * (pz - e[1]) - (f[1] - e[1]) * (px - e[0])); } const o = (j >> 2) * NX + (i >> 2); if (Math.abs(s) === P.length && i >= 0 && j >= 0 && i < NX * CS && j < NZ * CS) paved[o * 2 + (j >> 1 & 1)] |= 1 << (j & 1) * 4 + (i & 3); } return; }
     if (P.length > 6) { let r = 0; for (const p of P) r = Math.max(r, Math.hypot(p[0] - x, p[1] - z)); return box(x, z, 1, 0, r, r, r > .2 ? (u < .75 ? -.006 - .014 * u : .004) : -.005, 2); }
     if (P.length !== 4) return; const ax = P[1][0] - P[0][0], az = P[1][1] - P[0][1], l = Math.hypot(ax, az), w = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]); if (l < .02 || w < .02) return;
-    box(x, z, ax / l, az / l, l / 2, w / 2, k === 1 ? (u < .7 ? -.002 - .011 * u : .003 + .005 * (u - .7) / .3) : k === 2 ? -.010 : k === 3 ? -.005 : k === 7 ? .016 : 0, k);
+    box(x, z, ax / l, az / l, l / 2, w / 2, k === 1 ? (u < .7 ? -.002 - .011 * u : .003 + .005 * (u - .7) / .3) : k === 2 ? -.010 : k === 3 ? -.005 : k === 7 ? .016 : k === 10 ? .055 : 0, k);
   };
   // a pothole: middle, direction, half length, half width, how deep in metres; a stretch of cracked, loose skin
   Road.hole = (x, z, t, l, w, deep) => { if (!F) box(x, z, t[0], t[1], l, w, -deep, 8); };

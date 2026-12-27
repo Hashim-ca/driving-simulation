@@ -66,28 +66,6 @@
 }
 },
 {
-"building": "B064",
-"name": "South Park Animal Hospital",
-"kind": "other",
-"street": "South Park",
-"number": "1",
-"status": "unsure",
-"sign": null,
-"signtext": null,
-"awning": null,
-"terrace": false,
-"ghost": false,
-"src": "OpenStreetMap, on-site check 2023-05",
-"checked": "2023-05",
-"place": {
-"kind": 2,
-"x": 264.06,
-"z": -109.48,
-"yaw": 1.5607,
-"w": 5.6
-}
-},
-{
 "building": "B165",
 "name": "SAJJ Mediterranean",
 "kind": "restaurant",
@@ -133,18 +111,18 @@
 },
 {
 "building": "B159",
-"name": "La Kalidad",
-"kind": "cafe",
+"name": "Not open yet (La Kalidad)",
+"kind": "vacant",
 "street": "2nd Street",
 "number": "680A",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "theinfatuation.com 2026-09-01: forthcoming in the former Birdbox space; city business registry (active) since 2026-07; no source says it has opened",
-"checked": "2026-09",
+"src": "DataSF permit of 2026-08-18 for 680A 2nd not finished; not among the openings listed by theinfatuation.com 2026-12-21",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": 263.53,
@@ -418,6 +396,28 @@
 }
 },
 {
+"building": "B175",
+"name": "South Park Animal Hospital",
+"kind": "other",
+"street": "2nd Street",
+"number": "598",
+"status": "open",
+"sign": null,
+"signtext": null,
+"awning": null,
+"terrace": false,
+"ghost": false,
+"src": "city business registry and permits: 598 2nd St, not 1 South Park",
+"checked": "2026-12",
+"place": {
+"kind": 2,
+"x": 263.7,
+"z": -92.5,
+"yaw": 1.5607,
+"w": 5.6
+}
+},
+{
 "building": "B062",
 "name": "GitHub",
 "kind": "office",
@@ -595,18 +595,18 @@
 },
 {
 "building": "B177",
-"name": "Coatue",
-"kind": "office",
+"name": "Vacant (former Coatue)",
+"kind": "vacant",
 "street": "South Park",
 "number": "21",
-"status": "open",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, on-site check 2026-04",
-"checked": "2026-04",
+"src": "city business registry and permits: gone from this address",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": 208.93,
@@ -705,18 +705,18 @@
 },
 {
 "building": "B269",
-"name": "Playstudios",
-"kind": "office",
+"name": "Vacant (former Playstudios)",
+"kind": "vacant",
 "street": "South Park",
 "number": "112",
-"status": "open",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, on-site check 2026-04",
-"checked": "2026-04",
+"src": "city business registry and permits: gone from this address",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": 104.36,
@@ -969,17 +969,17 @@
 },
 {
 "building": "B313",
-"name": "Shawarmaji",
-"kind": "restaurant",
+"name": "Not open yet (Shawarmaji)",
+"kind": "vacant",
 "street": "3rd Street",
 "number": "493",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "city business registry (active) since 2026-12; the former tenant (Flour & Branch) is marked disused in OpenStreetMap 2026-07",
+"src": "city business registry since 2026-12-16, no opening found",
 "checked": "2026-12",
 "place": {
 "kind": 2,
@@ -1317,7 +1317,8 @@
 "z": 65.0,
 "yaw": -1.5701,
 "w": 7
-}
+},
+"shut": "OpenStreetMap hours: from 17:00 (2026-11)"
 },
 {
 "building": "B237",
@@ -1339,7 +1340,8 @@
 "z": 73.0,
 "yaw": -1.5701,
 "w": 7
-}
+},
+"shut": "OpenStreetMap hours: from 16:30 (2026-11)"
 },
 {
 "building": "B210",
@@ -1449,7 +1451,8 @@
 "z": 160.63,
 "yaw": -1.5614,
 "w": 3
-}
+},
+"shut": "OpenStreetMap hours: from 16:00 (2026-11)"
 },
 {
 "building": "B230",
@@ -1625,7 +1628,8 @@
 "z": -226.01,
 "yaw": 1.5649,
 "w": 7
-}
+},
+"shut": "OpenStreetMap hours: from 16:00 (2026-11)"
 },
 {
 "building": "B013",
@@ -1647,7 +1651,8 @@
 "z": -206.97,
 "yaw": 1.6024,
 "w": 6
-}
+},
+"shut": "a night club, hours assumed"
 },
 {
 "building": "B044",
@@ -1691,7 +1696,8 @@
 "z": -139.98,
 "yaw": 1.5921,
 "w": 7.6
-}
+},
+"shut": "OpenStreetMap hours: from 17:00 (2026-11)"
 },
 {
 "building": "B128",
@@ -1915,18 +1921,18 @@
 },
 {
 "building": "B164",
-"name": "United Barbell",
-"kind": "gym",
+"name": "Vacant (former United Barbell)",
+"kind": "vacant",
 "street": "4th Street",
 "number": "681",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, entry edited 2026-11; no city registration found",
-"checked": null,
+"src": "city business registry: closed 2026-06-30",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -264.52,
@@ -1955,7 +1961,8 @@
 "z": 89.0,
 "yaw": -1.5663,
 "w": 6.4
-}
+},
+"shut": "OpenStreetMap hours: Sat and Sun (2026-04)"
 },
 {
 "building": "B161",
@@ -2091,18 +2098,18 @@
 },
 {
 "building": "B009",
-"name": "Palmetto Superfoods",
-"kind": "cafe",
+"name": "Not open yet (Palmetto Superfoods)",
+"kind": "vacant",
 "street": "Bryant Street",
 "number": "531",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "city business registry (active) since 2024-07; lease reported by connectcre.com",
-"checked": null,
+"src": "whatnow.com 2025-10-10: only planned; no restaurant licence",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -108.01,
@@ -2113,18 +2120,18 @@
 },
 {
 "building": "B007",
-"name": "Highwire Coffee",
-"kind": "cafe",
+"name": "Not open yet (Highwire Coffee)",
+"kind": "vacant",
 "street": "Bryant Street",
 "number": "555",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "DataSF permit 555 Bryant suite 100 (coffee shop) issued 2026-07-28; city business registry 2026-07",
-"checked": "2026-07",
+"src": "DataSF permit of 2026-09-23 for 555 Bryant not finished",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -178.8,
@@ -2307,7 +2314,8 @@
 "z": -75.24,
 "yaw": -0.0186,
 "w": 7
-}
+},
+"shut": "OpenStreetMap hours: Wed to Sat (2023)"
 },
 {
 "building": "B253",
@@ -2399,18 +2407,18 @@
 },
 {
 "building": "B227",
-"name": "Divine Yoga Studio",
-"kind": "gym",
+"name": "Vacant (former Divine Yoga Studio)",
+"kind": "vacant",
 "street": "Brannan Street",
 "number": "406",
-"status": "open",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, on-site check 2026-04",
-"checked": "2026-04",
+"src": "city business registry and permits: gone from this address",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -23.59,
@@ -2615,7 +2623,8 @@
 "z": -74.38,
 "yaw": -0.0022,
 "w": 7.6
-}
+},
+"shut": "OpenStreetMap hours: from 17:00 (2026-04)"
 },
 {
 "building": "B124",
@@ -2729,18 +2738,18 @@
 },
 {
 "building": "B148",
-"name": "ColorBloq",
-"kind": "other",
+"name": "Vacant (former ColorBloq)",
+"kind": "vacant",
 "street": "Brannan Street",
 "number": "435",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, entry edited 2026-11",
-"checked": null,
+"src": "city business registry: registration ended 2021-09-30",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -112.02,
@@ -2769,7 +2778,8 @@
 "z": -77.17,
 "yaw": 0.0123,
 "w": 7.6
-}
+},
+"shut": "OpenStreetMap hours: Wed to Sun (2026-09)"
 },
 {
 "building": "W016",
@@ -3165,7 +3175,8 @@
 "z": 118.9,
 "yaw": -0.0017,
 "w": 6.87
-}
+},
+"shut": "OpenStreetMap hours: from 14:00 (2026-05)"
 },
 {
 "building": "B196",
@@ -3213,18 +3224,18 @@
 },
 {
 "building": "B196",
-"name": "Mulberrys Garment Care",
-"kind": "shop",
+"name": "Vacant (former Mulberrys Garment Care)",
+"kind": "vacant",
 "street": "Townsend Street",
 "number": "244",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, entry edited 2023-04",
-"checked": null,
+"src": "city business registry: closed 2025-12-31",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -131.6,
@@ -3561,7 +3572,8 @@
 "z": 224.51,
 "yaw": 0.1303,
 "w": 6.34
-}
+},
+"shut": "OpenStreetMap hours: from 16:00 (2026-11)"
 },
 {
 "building": "B135",
@@ -3719,18 +3731,18 @@
 },
 {
 "building": "B136",
-"name": "CosmoProf",
-"kind": "shop",
+"name": "Not open yet (CosmoProf)",
+"kind": "vacant",
 "street": "King Street",
 "number": "274",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "JLL leasing brochure The Beacon, August 2026; DataSF permit 274 King issued 2026-07-29; city business registry 2026-09",
-"checked": "2026-09",
+"src": "DataSF permit for 274 King signed off on 2026-12-23, a day after the day shown here",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -197.23,
@@ -3829,18 +3841,18 @@
 },
 {
 "building": "B139",
-"name": "Earl of Sandwich",
-"kind": "restaurant",
+"name": "Vacant (former Earl of Sandwich)",
+"kind": "vacant",
 "street": "King Street",
 "number": "213",
-"status": "unsure",
+"status": "closed",
 "sign": null,
 "signtext": null,
 "awning": null,
 "terrace": false,
 "ghost": false,
-"src": "OpenStreetMap, on-site check 2024-09",
-"checked": "2024-09",
+"src": "city business registry: closed 2025-10-01",
+"checked": "2026-12",
 "place": {
 "kind": 2,
 "x": -42.3,
@@ -3935,7 +3947,8 @@
 "z": 275.57,
 "yaw": 3.14,
 "w": 5.6
-}
+},
+"shut": "OpenStreetMap hours: closed on Tuesdays (2023)"
 },
 {
 "building": "B139",

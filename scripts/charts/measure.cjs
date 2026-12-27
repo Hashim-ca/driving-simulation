@@ -39,10 +39,12 @@ const Car = require(at('src/car.js')), plain = { ground: () => 0, surf: () => 0 
   const get = n => { const q = T.find(q => q[0] === n); if (!q) throw new Error('tests/dynamics.js no longer prints: ' + n); return round(q[1]); };
   out.road = { '0-60 mph': get('0-60 mph'), '0-100 km/h': get('0-100 km/h'), '0-200 km/h': get('0-200 km/h'), 'quarter mile': get('quarter mile'), '60-0 mph': get('60-0 mph'), skidpad: get('skidpad, circle of 300 ft') };
 }
+// the filter crash tests are read with: Butterworth of 30 Hz, once forwards and once backwards (Locey 2012, docs/damage.md)
+const smooth = (a, hz) => { const w = Math.tan(Math.PI * hz * DT), k = 1 / (1 + Math.SQRT2 * w + w * w), b = w * w * k, p = 2 * (w * w - 1) * k, q = (1 - Math.SQRT2 * w + w * w) * k, one = a => { let x1 = a[0], x2 = x1, y1 = x1, y2 = x1; return a.map(x => { const y = b * (x + 2 * x1 + x2) - p * y1 - q * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }); }; return one(one(a).reverse()).reverse(); };
 { // crashes: a wall at 35 mph step by step, and how far the nose folds
   const { run, Damage } = require(at('tests/plain.js')), r = run({ seg: [[-60, 0, 60, 0, 0]], at: [0, 2.9, 0], mph: 35, sec: 1 }), a = r.first;
   // speed along the way in, signed: the rebound counts as minus
-  const s = r.rows.map(q => -q.v[1]); out.wall = []; for (let i = Math.max(0, a - 1); i < a + 26; i++) out.wall.push([Math.round((i + 1 - a) * DT * 1000), round(s[i] * MPH, 2), round(i > 0 ? (s[i - 1] - s[i]) / DT / G : 0, 1)]);
+  const s = r.rows.map(q => -q.v[1]), f = smooth(s.map((v, i) => i ? (s[i - 1] - v) / DT / G : 0), 30); out.wall = []; for (let i = Math.max(0, a - 1); i < a + 26; i++) out.wall.push([Math.round((i + 1 - a) * DT * 1000), round(s[i] * MPH, 2), round(f[i], 1)]);
   const S = Damage.shape('coupe'), O = Array.from(S.at), ring = []; for (let i = 0; i < O.length / 7; i++) ring.push([round(O[i * 7]), round(O[i * 7 + 1])]);
   const dent = (mph, what) => { const D = Damage.make('coupe'), v = mph / MPH; D.hit({ x: 0, y: .5, z: -2.28, nx: 0, ny: 0, nz: 1, v, energy: .5 * S.m * v * v, slide: 0, what }); return ring.map(([x, z], i) => [round(x + D.ux[i]), round(z + D.uz[i])]); };
   out.crush = { ring, wall: {}, pole: {} }; for (const m of [15, 30, 45]) { out.crush.wall[m] = dent(m, 'wall'); out.crush.pole[m] = dent(m, 'pole'); }

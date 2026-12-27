@@ -1,6 +1,6 @@
 {
   "note": "Measurements that need a browser or several minutes, written down by hand. Each block says how to take it again.",
-  "crash": { "g": 28.7, "ms": 120, "cars": 86, "crush": [["Murano", 44.7], ["Mustang", 49.9], ["Durango", 50.4], ["Explorer", 55.8]], "ours": 52, "how": "docs/damage.md, 'Held against published tests'; ours: node tests/blows.js" },
+  "crash": { "g": [38.1, 43.5], "at": [47.5, 54.6], "ms": [91, 106], "cars": 317, "crush": [["Murano 2025", 44.7], ["Mustang 2005", 49.9], ["Durango 2019", 50.4], ["Explorer 2002", 55.8], ["Camry 2012", 57.9], ["Fit 2009", 58.4], ["Mustang 2015", 59.4], ["CR-V 2023", 61.1]], "ours": 51, "how": "docs/damage.md, 'Held against published tests': means of small, midsize and large cars; ours: node tests/blows.js" },
   "frame": {
     "how": "tests/scenes/perf.jsx, 26 December 2026, shadows and mirror included",
     "places": [

@@ -132,7 +132,6 @@ if (typeof window !== 'undefined') window.Places = Places;
   const ADDRESS = {
     'Blue Bottle Coffee': 'South Park',
     Farmacy: 'South Park',
-    'South Park Animal Hospital': 'South Park',
     'Kleiner Perkins': 'South Park',
     'State Farm': 'South Park',
     'Golden Goat Coffee': '3rd St',
