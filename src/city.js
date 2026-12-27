@@ -193,11 +193,11 @@ const City = {};
     const done = () => Buildings.settled(); // the last window of each builder
     yield .33; yield* Buildings.build(d, kit, City.used = new Set()); done();
     yield .42; yield* Shops.build(d, kit); done(); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit); done();
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); done(); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); done(); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); done(); trim();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); done(); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit, only); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); done(); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); done(); trim();
   };
 
-  // The ground alone, for a second worker: its meshes go to the page as they are done, then what is left
-  City.floor = function* (d) { yield* City.plan(d, undefined, 'floor'); yield ['floor', 0, Ground.floor()]; };
+  // The ground and the models of the trees, for a second worker: its meshes go to the page as they are done, then what is left
+  City.floor = function* (d) { yield* City.plan(d, undefined, 'floor'); yield ['floor', 0, Ground.floor()]; yield ['trees', 0, yield* Plants.grown()]; };
 
   // What nobody has to wait for: the things on the walls. Worked out while the page paints the city, by the same processor that worked out the city itself
   City.more = function* () { bufs.clear(); quick.clear(); now = null; if (window.Lived) Lived.begin(City.kit); if (window.Walls) yield* Walls.dress(); if (window.Lived) yield* Lived.ground(City.d); for (const [n, B] of City.packs(bufs)) { yield ['mesh', n, City.ship ? cook(B, false, BARE.test(n)) : B]; City.freeBuf(B); } };

@@ -341,6 +341,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   }
   // the square that a model fills in its far picture, in metres
   const span = (B, h) => { const P = B.p.view; let y = h, x = 0; for (let i = 0; i < P.length; i += 4) { y = max(y, P[i + 1]); x = max(x, abs(P[i])); } return max(y, x * 2) * 1.045; };
+  // height and reach: all that planting asks of a model, so that another processor can grow them meanwhile (Plants.grown)
+  const size = s => ({ h: s.h, r: s.r + s.size * .4 }), SIZE = { D: { h: 12.3, r: 4.2 }, U: { h: 5, r: 1.9 }, N: { h: 14, r: 1.7 }, J: { h: 3.2, r: 1.35 } };
   function growTree(s, sd) {
     seed(sd); const N = skeleton(s), P = k => [N[k].x, N[k].y, N[k].z], hi = new Geo(), lo = new Geo(), low = new Geo(), ch = s.h - s.y0, o = [0, s.y0 + ch * .42, 0];
     const flex = p => clamp(pow(max(0, (p[1] - s.y0 * .5) / (s.h - s.y0 * .5)), 1.4) * .55 + hypot(p[0], p[2]) / s.r * .3 * smooth(s.y0 * .6, s.y0, p[1]), 0, 1), wood = p => p[1] < s.y0 ? mix(.92, .8, smooth(s.y0 * .6, s.y0, p[1])) * foot(p) : .78;
@@ -382,7 +384,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const grow = dark ? 1 : grown, more = dark ? 1 : mored; // the dark middles are large enough from the start; code 0: they neither grow nor thin out
       hi.k = [...mid, i < nl ? 1 - grow : .02 + .88 * (i - nl) / max(1, nc - nl)]; hi.card(b, e, side, L, L * wide, cell, k, n, f, f1, l0, l1, splay); if (i >= nl) return; const L1 = L * grow, L2 = L1 * more;
       lo.k = [...mid, i < ns ? 1 - more : .02 + .88 * (i - ns) / (nl - ns)]; lo.card(add(mid, e, -L1 / 2), e, side, L1, L1 * wide, cell, k, n, f, f1, l0, l1, splay); if (i < ns) low.card(add(mid, e, -L2 / 2), e, side, L2, L2 * wide, cell, k, n, f, f1, l0, l1, splay); }); hi.k = lo.k = null;
-    return { hi, lo, low, h: s.h, r: s.r + s.size * .4, far: span(hi, s.h) };
+    return { hi, lo, low, ...size(s), far: span(hi, s.h) };
   }
   // ---------- palms
   function palm(kind) {
@@ -405,7 +407,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
         for (const [B, rows] of [[hi, [0, .62, 1]], [lo, [0, 1]]]) { let last = null; for (const r of rows) { const c = add(add(f0, fd, S * r), up, -un * hang * S * r * r), row = [-1, 0, 1].map(w => { B.lit = r > .5 ? l1 : l0; const v = B.v(add(add(c, s, w * S * .54), up, -un * abs(w) * S * .16), norm(add(add(nn, s, w * .6), d, .5)), (X + 128 + w * 125) / AW, (Y + 254 - r * 252) / AH, k * (r > .5 ? 1.08 : .9), .4 + r * .55); return v; }); if (last) for (let j = 0; j < 2; j++) B.i.push(last[j], last[j + 1], row[j + 1], last[j], row[j + 1], row[j]); last = row; } } hi.lit = lo.lit = null; });
     }
     light = crownLight(cards, big ? 5.6 : 3.2, h + 3, big ? .34 : .30); for (const [B, n, sd] of [[hi, queen ? 7 : date ? 16 : 14, 16], [lo, 8, 8]]) tube(B, ...rooted(line(n), i => rt(i / (n - 1)), B === hi ? [.04, .16, .34, .6] : [.2]), sd, big ? 'palm' : 'fan', p => (date ? .92 : .86) * foot(p), bend, big ? .30 : .55, 0, light); for (const f of todo) f();
-    return { hi, lo, h: big ? 12.3 : queen ? 5 : 14, r: big ? 4.2 : queen ? 1.9 : 1.7, far: span(hi, h) };
+    return { hi, lo, ...SIZE[kind], far: span(hi, h) };
   }
 
   // Mediterranean fan palm: several stems from one foot, each leaning out, brown with old fibre, stiff grey-green fans on thin stalks close above one's head
@@ -420,7 +422,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       }
     });
     light = crownLight(cards, 1.7, 3.2, .30); for (const [line, ty] of tops) for (const [B, n, sd] of [[hi, 6, 9], [lo, 4, 6]]) tube(B, line(n), i => i === n - 1 ? .035 : .070 + .02 * Math.exp(-i / (n - 1) * 5) + (i === n - 2 ? .012 : 0), sd, 'palm', p => .84 * foot(p), () => .02, .4, 0, light); for (const f of todo) f();
-    return { hi, lo, h: 3.2, r: 1.35, far: span(hi, 3.2) };
+    return { hi, lo, ...SIZE.J, far: span(hi, 3.2) };
   }
 
   // ---------- shrubs, grasses and succulents
@@ -668,10 +670,12 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
 
   const grow = function* (models) { for (let i = 0; i < CODES.length; i++) { const k = CODES[i]; models.push(k === 'J' ? clump() : /[DNU]/.test(k) ? palm(k) : growTree(SPEC[k], 100 + i * 17)); yield; } };
   const pictures = function* (models) { const c = yield* paintAtlas(); yield; const far = yield* paintFar(c, models); yield; const cells = r => new Set(Object.keys(CELL).filter(n => r.test(n)).map(n => { const [x, y] = cellXY(CELL[n]); return y / 256 * (AW - BX) / 256 + (x - BX) / 256; })), fronds = cells(/^frond/) /* their gaps are the finest: from the first level on */, sprays = cells(/^[ls]f|^shrub$|^frond|^fan/); return [cutout(c, BX, 256, 'plants', (q, level) => fronds.has(q) ? .64 : sprays.has(q) && level > 1 ? .52 : 0), far]; }; Plants.pictures = function* () { const models = []; yield* grow(models); return yield* pictures(models); }; // for paint.js, which grows its own trees
-  Plants.build = function* (d, kit) {
+  Plants.grown = function* () { const models = []; yield* grow(models); return models.map(bare); };
+  const bare = m => { for (const k of ['hi', 'lo', 'low']) if (m[k] && m[k].plain) m[k] = m[k].plain(); return m; };
+  Plants.build = function* (d, kit, only) { // only 'lists': the other worker grows the models
     const t0 = performance.now(), { buf, addPost } = kit, C = v => v / 100, h = City.h, surf = City.surf;
     // ----- models
-    const models = []; yield; yield* grow(models); const tB = performance.now(); yield;
+    const models = []; yield; if (only === 'lists') models.push(...CODES.map(k => SIZE[k] || size(SPEC[k]))); else yield* grow(models); const tB = performance.now(); yield;
     // ----- walls near a tree, from the building outlines
     const WG = new Map(), key = (x, z) => floor(x / 8) + ',' + floor(z / 8); for (const b of d.b) for (const [a, e, c, f, kind] of b[8]) { if (!kind) continue; const x1 = C(a), z1 = C(e), x2 = C(c), z2 = C(f), n = max(1, Math.ceil(hypot(x2 - x1, z2 - z1) / 4)); for (let i = 0; i <= n; i++) { const k = key(mix(x1, x2, i / n), mix(z1, z2, i / n)); let l = WG.get(k); if (!l) WG.set(k, l = new Set()); l.add([x1, z1, x2, z2].join()); } }
     const wall = (x, z, R) => { let best = R, r = null; const i0 = floor((x - R) / 8), i1 = floor((x + R) / 8), j0 = floor((z - R) / 8), j1 = floor((z + R) / 8); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of WG.get(i + ',' + j) || []) { const [a, b, c, e] = typeof s === 'string' ? s.split(',').map(Number) : s, ex = c - a, ez = e - b, t = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1), 0, 1), dx = a + ex * t - x, dz = b + ez * t - z, q = hypot(dx, dz); if (q < best) { best = q; r = [dx / (q || 1), dz / (q || 1), q]; } } return r; };
@@ -762,7 +766,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // two numbers in one: brightness (below 8) and, in 32 steps, how bare a tree is; warmth (-1 to 1) and, in 16 steps, how dusty
   const tintOf = t => t.tint + 8 * floor((t.bare || 0) * 31.99), warmOf = t => t.warm + 2 * floor((t.dust ?? .10 + .22 * hash2(t.x * 53 | 0, t.z * 53 | 0)) * 15.99); // bushes have no number of their own: it follows from where they stand
   let plan = null; // what was planted, until the meshes stand
-  Plants.save = () => { for (const m of plan.models) for (const k of ['hi', 'lo', 'low']) if (m[k]) m[k] = m[k].plain(); return { ...plan, shrubs: bushes.pack(plan.shrubs), LG: turf.pack(plan.LG) }; };
+  Plants.save = () => { plan.models.forEach(bare); return { ...plan, shrubs: bushes.pack(plan.shrubs), LG: turf.pack(plan.LG) }; };
   Plants.load = function* (o) { const shrubs = bushes.open(o.shrubs); yield; plan = { ...o, shrubs, LG: turf.open(o.LG) }; };
   // 38,000 bushes and the triangles of the lawns go over as rows of numbers: taking them apart one by one would hold the page up for a fifth of a second
   const bushes = {

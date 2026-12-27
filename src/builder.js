@@ -8,7 +8,7 @@
 //   Builder.rest()       generator, last: the meshes nobody had to wait for (City.more). Then the worker is ended
 //   Builder.play(s, c)   generator: paints canvas c with the strokes s that were recorded in the worker
 //
-// Where the phone has cores for it, there are two workers. The second one draws the ground (City.floor), a quarter of the work, while the first one works out only its heights and lists
+// Where the phone has cores for it, there are two workers. The second one draws the ground and grows the trees (City.floor), a third of the work, while the first one works out only its heights and lists
 // and goes on to the houses; and when that is through, it packs the finished meshes for the chip, which the first one hands it over a line of their own (City.hand). The page puts it all
 // together. If one of them breaks, both are given up. Their shelves (keep.js) count only together: they tell each other whether they have one.
 //
@@ -45,15 +45,15 @@ const Builder = { why: '', from: 'built' }; if (typeof document !== 'undefined')
     }).catch(e => fail(String(e && e.message || e))); } return !out;
   };
   Builder.wait = function* () {
-    const t0 = performance.now(), made = {}, got = { mesh: [] }, after = []; let floor = null, all = false; // after: what the first worker sends when it has gone on already and the second is not through
+    const t0 = performance.now(), made = {}, got = { mesh: [] }, after = []; let floor = null, trees = null, all = false; // after: what the first worker sends when it has gone on already and the second is not through
     for (let done = false; !done || split && !all;) {
       if (out) { for (const k in made) made[k].destroy(); box = []; return null; }
       const m = box.shift(); if (!m) { if (quiet > SILENT) { fail('silent'); continue; } yield new Promise(r => { const t = setTimeout(() => { quiet++; r(); }, 1000); ring = () => { clearTimeout(t); ring = null; r(); }; }); continue; }
       if (m.again) { for (const k in made) { made[k].destroy(); delete made[k]; } for (const k in got) delete got[k]; got.mesh = []; hollow = {}; Builder.from = 'built'; Load.why = m.again; console.warn('the finished city could not be used: ' + m.again); continue; } // the worker starts on its own
-      if (m.finished) { all = true; continue; } if (done && !m.two && m.name !== 'floor') { after.push(m); continue; }
-      if (m.ship) { made[m.ship] = City.early(m.o); const w = m.two ? W2 : W; if (w) w.postMessage({ took: m.size }); yield; } else if (m.name === 'later') for (const o of m.v) hollow[o.id] = made[o.id] = City.hollow(o); else if (m.name === 'floor') floor = m.v; else if (m.name === 'mesh') got.mesh.push([m.n, m.v]); else if (m.name) got[m.name] = m.v; else if (m.share) yield m.share * .7; else if (m.done) { done = true; Builder.ms = m.done; }
+      if (m.finished) { all = true; continue; } if (done && !m.two && m.name !== 'floor' && m.name !== 'trees') { after.push(m); continue; }
+      if (m.ship) { made[m.ship] = City.early(m.o); const w = m.two ? W2 : W; if (w) w.postMessage({ took: m.size }); yield; } else if (m.name === 'later') for (const o of m.v) hollow[o.id] = made[o.id] = City.hollow(o); else if (m.name === 'floor') floor = m.v; else if (m.name === 'trees') trees = m.v; else if (m.name === 'mesh') got.mesh.push([m.n, m.v]); else if (m.name) got[m.name] = m.v; else if (m.share) yield m.share * .7; else if (m.done) { done = true; Builder.ms = m.done; }
     }
-    box = [...after, ...box]; if (floor) Object.assign(got.Ground, floor);
+    box = [...after, ...box]; if (floor) Object.assign(got.Ground, floor); if (trees) got.Plants.models = trees;
     out = true; /* the worker goes on with the streets, see Builder.late */ Builder.waited = Math.round(performance.now() - t0); City.made = made; Builder.two = split; return got;
   };
 
