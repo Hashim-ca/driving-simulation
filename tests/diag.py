@@ -14,7 +14,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('CHROME') or None,args=['--enable-precise-memory-info','--js-flags=--expose-gc','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox'])
     pg=b.new_page(viewport={'width':390,'height':844},device_scale_factor=3,is_mobile=True,has_touch=True);pg.add_init_script(HOOK);pg.route('**/fonts.g*/**',lambda r:r.abort())
     pg.on('console',lambda m:print('LOG',m.text[:200]) if m.type=='error' else None)
-    t=time.time();pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html?test',wait_until='commit',timeout=200000);peak=0;tr=[]
+    t=time.time();pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html?test{os.environ.get("QUERY","")}',wait_until='commit',timeout=200000);peak=0;tr=[]
     while time.time()-t<200:
         try:h,r,m=pg.evaluate("[performance.memory.usedJSHeapSize/1e6|0,window.READY,document.getElementById('msg')?.textContent]")
         except Exception:continue

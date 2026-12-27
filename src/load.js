@@ -6,6 +6,8 @@
 //   Load.models(give)              give(name, glb) for each model as soon as it is unpacked, one after the other; what give returns is waited for. Gives back a promise for each bundle
 //                                  (cars, cabin, people, rest): all of it has been given and taken
 //   await Load.model(name)         one of them on its own, for whoever comes late
+//   Load.choose(reports)           once the map is here (reports: Reports.mark): is the finished city worth its bytes on this phone and this line? Then its download begins. Load.guess: what was reckoned
+//   Load.city(d, faces)            the finished city, if it is on its way and fits: a reader of its pieces, for builder.js. Null: the workers build it. Load.why says why
 //   Load.tell = share => {}        how much has come in, 0 to 1. Load.over: a promise, the line is free
 //
 // The downloads themselves begin at the top of index.html (EARLY), before the engine and the scripts have even been read. There the pieces wait until this file is there
@@ -27,6 +29,30 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
   Load.over = Promise.resolve(); if (typeof window !== 'undefined' && window.EARLY) { E().tell = () => Load.tell(Math.min(1, E().got / E().all)); Load.over = Promise.all(Object.values(E().files).map(b => b.over)); }
   // the pieces of a file, one after the other, as they come in: what a stream's reader does
   const pieces = b => ({ read: async () => { while (!b.parts.length && !b.done) await new Promise(r => b.wake = r); if (b.bad) throw b.bad; return b.parts.length ? { done: false, value: b.parts.shift() } : { done: true }; } });
+
+  // Is the finished city worth its bytes? Only if the drive begins at least WIN sooner with it than if the phone builds. How fast the phone is, a small job tells that is like the building itself:
+  // points by squares, distances, sorting. Ten times, the first three to get going, the others timed as one, because Safari's clock has whole milliseconds: 30 ms in all on a fast phone. Building takes BUILD
+  // times as long as one, unpacking UNPACK of that (data/out_start.md has the numbers). How fast the line is, everything tells that came until now. Until this is said nothing of the finished
+  // city is sent for: who builds, pays nothing. ?packed takes it in any case
+  const BUILD = 1400, UNPACK = .15, WIN = 2000;
+  const job = () => { let s = 7, sum = 0, t = 0; for (let k = 0; k < 10; k++) { if (k === 3) t = performance.now(); const m = new Map(), L = []; for (let i = 0; i < 12000; i++) { s = s * 48271 % 2147483647; const x = s / 2147483647 * 900, z = s % 450, q = Math.floor(x / 8) * 4096 + Math.floor(z / 8), l = m.get(q); if (l) { for (let j = 0; j < l.length; j += 2) if (Math.hypot(l[j] - x, l[j + 1] - z) < 3) sum++; l.push(x, z); } else { m.set(q, [x, z]); L.push([q, x, z]); } } L.sort((a, b) => a[0] - b[0]); sum += L.length; } Load.sum = sum; return (performance.now() - t) / 7; };
+  Load.why = 'not asked'; Load.choose = reports => {
+    const e = E(), L = e && e.city; if (!L) { Load.why = 'not to be had'; return false; } if (window.Keep && Keep.has(reports)) { Load.why = 'on the shelf'; e.city = null; return false; } const work = job() * BUILD, rate = e.rate || 1e9, rest = (e.all - e.got) / rate, build = Math.max(rest, work), pack = Math.max(rest + L[0][1] / rate, work * UNPACK) + work * UNPACK / 4;
+    Load.speed = e.rate * 8e-3; /* Mbit/s */ Load.guess = { work: Math.round(work), build: Math.round(build), pack: Math.round(pack) }; if (!/[?&]packed\b/.test(location.search) && pack + WIN > build) { Load.why = 'building is as good'; e.city = null; return false; }
+    Load.why = ''; e.all += L[0][1]; e.files[L[0][0]] = e.open(L[0][0], false, L[0][1]); return true;
+  };
+  // then the reader for it, if it fits: not if the letters are other ones, not if the reports are newer than those it was made with
+  Load.city = (d, faces) => {
+    const L = E() && E().city, no = why => { Load.why = why; if (L) { const b = E().files[L[0][0]]; E().all -= Math.max(0, b.size - b.had); b.left = true; if (b.cut) b.cut.abort(); b.parts.length = 0; } return null; };
+    if (!L) return null; if (faces.split(',').some(s => s !== 'loaded')) return no('other letters'); if (window.Reports && Reports.mark(d.reports) !== CRATE.reports) return no('newer reports');
+    try { new DecompressionStream('deflate-raw'); } catch { return no('cannot unpack'); }
+    // all files as one stream. If one breaks off, it is fetched again and what was handed on already is skipped
+    let at = 0, rd = null, given = 0, tries_ = 0;
+    return { read: async () => { for (; at < L.length;) { const f = L[at][0]; if (at && !rd) await Load.over; /* the second part gives way to all that the drive waits for */ try {
+      if (!rd) { rd = pieces(box(f, tries_)); let skip = given; while (skip) { const r = await rd.read(); if (r.done) throw new Error('shorter than before'); if (r.value.length > skip) { r.value = r.value.slice(skip); skip = 0; given += r.value.length; return r.value; } skip -= r.value.length; } }
+      const r = await rd.read(); if (r.done) { at++; rd = null; given = tries_ = 0; continue; } given += r.value.length; return r.value;
+    } catch (err) { if (++tries_ > 3) throw err; rd = null; await wait(500 << tries_); } } return null; } };
+  };
 
   const work = AHEAD => { // the worker, with the code of unpack.js in front
     const J = {}, rest = []; let out = 0;

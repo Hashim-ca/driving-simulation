@@ -30,6 +30,11 @@ const Keep = {}; if (typeof window !== 'undefined') window.Keep = Keep;
     try { localStorage.setItem(VISITS, JSON.stringify([window.CODEMARK, Math.min(9, before + 1), Math.min(9, ever + 1)])); } catch { }
   };
 
+  // Is the city on the shelf, whole, from this very version and with these reports? A guess the page can make without opening the storage: then nobody need load a finished one (Load.choose)
+  const FULL = 'soma-shelf', name = reports => window.CODEMARK + '|' + reports;
+  Keep.full = reports => { try { if (ever && !TESTING.test(location.search)) localStorage.setItem(FULL, name(reports)); } catch { } };
+  Keep.has = reports => { try { return !TESTING.test(location.search) && localStorage.getItem(FULL) === name(reports); } catch { return false; } };
+
   // 53 bits of a text (cyrb53): a megabyte takes a few milliseconds
   const print = t => {
     if (t === same) return mark;

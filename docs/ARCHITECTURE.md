@@ -9,7 +9,7 @@
 What waits for what (`boot()` in `main.js` is the place to read):
 
 1. **Downloads** begin with a small script at the top of `index.html` (`EARLY`), before the engine is read: the map, the shader texts, then the bundles, six at a time. `load.js` takes the pieces over.
-2. **Workers.** One unpacks the bundles (`load.js`, `unpack.js`), one or two work out the city (`builder.js`): from four processors on a second one draws the ground and packs the finished meshes, which takes the first one, for whom the page waits, about a third of its work off. If a worker is not to be had, the page does the same work itself, with the same result.
+2. **Workers.** One unpacks the bundles (`load.js`, `unpack.js`), one or two work out the city (`builder.js`): from four processors on a second one draws the ground, grows the trees and packs the finished meshes, which takes the first one, for whom the page waits, about a third of its work off. If a worker is not to be had, the page does the same work itself, with the same result. A release may carry the finished city (`CITY` in `scripts/site.mjs`): then a phone that would build for long on a line that is fast unpacks it instead (`Load.choose`, `crate.js`). It begins to drive with the first of two files; the meshes in the second take their places where nobody is looking (`Builder.fill`, `Seen.place`). Whatever goes wrong with the files, the worker builds.
 3. **On the page four tracks take turns**, about 24 ms each (`steps`, `pause`): the city on its way to the graphics chip, the garage (cars, player, cabin, people, trains), the baked light, the first shaders.
 4. Then sky, water, traffic, which need the finished city. Then `City.release` gives back what only building needs, and `warm()` makes the rest of the shaders.
 
@@ -31,6 +31,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `type.js` | Loads the typefaces (`media/fonts/`), and decides how each shop's name is lettered: face, colour, how the sign is made |
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `load.js` | Downloads, the unpacking worker, second tries |
+| `crate.js` | Unpacks the finished city. `scripts/crate.mjs` makes it, `scripts/measure.mjs` measures letters for it. `node tests/crate.js` proves that it is the city a phone builds, `tests/sight.py` that nothing is missing where one looks, `tests/packed.py` that broken files do no harm |
 | `keep.js` | Keeps what the workers have worked out (city, pictures) in the browser, so that the next visit takes it from there. `python3 tests/shelf.py dist` proves it is the same |
 | `pace.js` | What this phone can do, measured by its pictures: a ladder of sharpness, reach of detail, shadow and view, climbed and left one rung at a time. `main.js` spends it (`tune`, `spend`); `node tests/pace.js` plays it through |
 | `gauge.js` | The hidden smoothness gauge: five taps on the street name (or the key G) show pictures a second, hitches, script time and start time of this very phone. `python3 tests/gauge.py dist` tries it |
