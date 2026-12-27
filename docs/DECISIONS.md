@@ -96,7 +96,7 @@ The machine this was built on has no graphics chip, and a software renderer says
 
 It changed the order of the work. On a phone a pixel costs about thirty times what a corner does. Leaves are the worst, because the chip paints every layer of them, so haze and sky light on a leaf are now worked out at the corners of its card. An earlier round of counting took 4th Street from 9.0 texture reads per pixel to 5.7, and the picture changed by less than one step of 255 on average.
 
-A count isn't a frame rate. I still don't have a good set of numbers from real phones. [How to send me yours](../CONTRIBUTING.md)
+A count isn't a frame rate. I still don't have a good set of numbers from real phones.
 
 ## 14. Every file is named after its content
 

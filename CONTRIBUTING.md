@@ -1,10 +1,6 @@
 # Contributing
 
-Bug reports, reports from real phones, facts about the streets and code are all welcome.
-
-## The most useful thing: tell me about your phone
-
-This was built on machines without a graphics chip, so I have very few numbers from real phones. While driving, tap the **street name at the top five times** (or press G). A panel shows frames per second, hitches and how long the start took. Send a screenshot of it with the phone's model and browser.
+To see how the game runs on a phone, tap the **street name at the top five times** while driving (or press G). A panel shows frames per second, hitches and how long the start took.
 
 ## Making a change
 

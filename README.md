@@ -4,11 +4,11 @@ Drive through a real piece of San Francisco in your phone's browser. It's about 
 
 ![A black sports car on 2nd Street in San Francisco's SoMa, brick warehouses and autumn trees on both sides, two people on the pavement](docs/img/2nd-street.jpg)
 
-**▶ [Play it](https://www.hashimkhawaja.com/drive-around-soma)**, best on a phone. It also runs [on your own machine](#quick-start).
+**[Play it](https://www.hashimkhawaja.com/drive-around-soma)**, best on a phone. It also runs [on your own machine](#quick-start).
 
 I made this for fun, out of curiosity, and to find out how far a phone browser can be pushed. The streets, the 517 buildings and the 2,056 trees stand where the city's open data says they stand. Everything you see and hear is computed from that by code, mostly while the page loads. All pictures here come straight out of the game.
 
-I didn't type most of it. I directed AI coding agents, up to fifteen at a time. I set the goals, judged what came back, threw out what wasn't good enough and decided what shipped. How they work here is written down in [AGENTS.md](AGENTS.md), and that may be the most useful file in the repo.
+I didn't type most of it. I directed AI coding agents, up to fifteen at a time. I set the goals, judged what came back, threw out what wasn't good enough and decided what shipped. How they work here is written down in [AGENTS.md](AGENTS.md).
 
 | | |
 |---|---|
@@ -121,7 +121,7 @@ The car is a rigid body on four sprung wheels, stepped 120 times a second, with 
 
 ## What isn't good yet
 
-- I don't have frame rates from real phones, only counts and estimates. If you play it, [send me yours](.github/ISSUE_TEMPLATE/phone-report.md). That's the most useful thing you can do for this project.
+- I don't have frame rates from real phones, only counts and estimates.
 - People hold up from the car. At three meters you can tell they come from a game.
 - It's always the same minute of the same day.
 - Many house fronts are simplified, and I couldn't confirm about 27 of the shops.
@@ -129,7 +129,7 @@ The car is a rigid body on four sprung wheels, stepped 120 times a second, with 
 
 ## Contributing
 
-Please do. [CONTRIBUTING.md](CONTRIBUTING.md) has the few rules, and [AGENTS.md](AGENTS.md) is worth reading even if you're human.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rules, [AGENTS.md](AGENTS.md) the traps.
 
 <details>
 <summary>Changing the 3D models (optional, needs Python 3.13)</summary>
