@@ -80,5 +80,5 @@ Also: nobody enters a crossing in which the player's car or a wreck stands in th
 - The other way: a car stops beyond a free place, backs in, the driver gets out when nobody comes, walks round, one wink, off along the pavement.
 - The way of the wheels: two bends at the rear axle, 4.9 to 8 m of radius at the kerb and 2.3 times as wide at the lane, at most 41 degrees, tried against kerbs, posts and the row before anybody is chosen; if it is tight up to a metre back first.
 - Whoever drives waits for a person who stands in the street by a car's door.
-- Some sixty places are empty from the start, on top of the one in ten that parking() leaves out. One coming or going at a time, 12 to 38 s of rest between two.
+- Three dozen places are empty from the start, on top of the one in five that parking() leaves out. One coming or going at a time, 12 to 38 s of rest between two.
 - Assumed: all times and shares. The doors do not open yet: the person fades beside the car.

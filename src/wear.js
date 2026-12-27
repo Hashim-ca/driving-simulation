@@ -47,7 +47,7 @@ const Wear = { NUM: 4, ROW: 20 };
       } else rim = seldom(.25) ? 1 : 0;
       const work = /van$|pickup$/.test(type); if (seldom(work ? .38 : old ? .12 : .08)) parts |= PARTS.rack; if (parts & PARTS.rack && seldom(work ? .65 : .45)) parts |= PARTS.load;
       if (stands) {
-        if (seldom(.05)) parts |= PARTS.ticket; if (type === 'oldsedan' && rough > .3 && seldom(.03)) parts |= PARTS.cover;
+        seldom(.05); /* it once put a ticket on every twentieth: now they lie where the city writes them, see beats.js */ if (type === 'oldsedan' && rough > .3 && seldom(.03)) parts |= PARTS.cover;
         // forgotten for months: leaves at the wheels, dust thick enough to write in, sometimes a flat tyre, a boot, a bag for a window, a bumper that hangs. None where the street is smart
         if (seldom((old ? .27 : .02) * Math.max(0, rough - .25) * 1.6)) {
           dust = .75 + .25 * dice(); dirt = Math.max(dirt, .6); const w = dice(); if (old) parts |= PARTS.leaves;
