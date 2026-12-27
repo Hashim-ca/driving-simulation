@@ -527,7 +527,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
 
   // ---------- traffic signs: 8 x 4 cells of 128 px. Each face is stretched to fill its cell, and the plate it goes on has the
   // true proportions below (metres), which is what street.js uses. One-way arrows fill the middle 58% of the cell height.
-  const PLATE = { stop: [.762, .762], oneway_r: [.914, .305], oneway_l: [.914, .305], rtl: [.762, .762], ltl: [.762, .762], dne: [.762, .762], ped: [.762, .762], noleft: [.61, .61], noright: [.61, .61], nouturn: [.61, .61], hump: [.61, .61], muni: [.46, .56], bikeway: [.61, .46], tow: [.31, .46], nopark: [.31, .46], p2hr: [.31, .46], load: [.31, .46], hc: [.31, .46], hist: [.46, .46] };
+  const PLATE = { stop: [.762, .762], oneway_r: [.914, .305], oneway_l: [.914, .305], rtl: [.762, .762], ltl: [.762, .762], dne: [.762, .762], ped: [.762, .762], noleft: [.61, .61], noright: [.61, .61], nouturn: [.61, .61], hump: [.61, .61], muni: [.46, .56], bikeway: [.61, .46], tow: [.31, .46], nopark: [.31, .46], p2hr: [.31, .46], load: [.31, .46], hc: [.31, .46], hist: [.46, .46], photo: [.61, .457] };
   const signTex = names => {
     const c = canvas(1024, 512), g = ctx(c); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const RED = 'rgb(176,28,36)', GRN = 'rgb(0,98,62)', K = 'rgb(18,18,20)', YEL = 'rgb(246,186,10)', LIME = 'rgb(201,222,40)', WH = 'rgb(238,238,234)', BLU = 'rgb(20,72,148)';
@@ -559,6 +559,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       else if (n === 'load') { plate(WH, RED, 1.8); T('PASSENGER', -52, 17, RED, 86, 800); T('LOADING', -31, 20, RED, 84, 800); T('ONLY', -8, 22, RED, 70, 800); T('5 MINUTE', 16, 17, RED, 84); T('LIMIT', 33, 17, RED, 70); twoWay(56, RED); }
       else if (n === 'hist') { plate('rgb(92,56,34)', WH, 1.6); T('SOUTH END', -19, 17, WH, 86); T('HISTORIC', 2, 15, WH, 80); T('DISTRICT', 20, 15, WH, 80); }
       else if (n === 'rtl' || n === 'ltl') { const s = n === 'rtl'; plate(WH, K); L(s ? 'RIGHT LANE' : 'LEFT LANE', -27, 15.5, s ? 82 : 74, K); L('MUST', 0, 15.5, 42, K); L(s ? 'TURN RIGHT' : 'TURN LEFT', 27, 15.5, s ? 82 : 74, K); }
+      else if (n === 'photo') { plate(WH, K, 1.6); T('PHOTO', -14, 28, K, 84, 800); T('ENFORCED', 15, 24, K, 86, 800); }
       else if (n === 'hump') { diamond(YEL, K); T('SPEED', -10, 18, K, 56); T('HUMP', 11, 18, K, 54); }
       else { plate(BLU, WH, 1.8); g.strokeStyle = g.fillStyle = WH; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.arc(-7, -58, 6, 0, 7); g.fill(); g.beginPath(); g.moveTo(-6, -46); g.lineTo(-4, -21); g.lineTo(13, -21); g.lineTo(20, -3); g.lineTo(27, -6); g.moveTo(-5, -36); g.lineTo(11, -36); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(-1, -14, 20, -.05, 3.95); g.stroke(); T('PARKING', 25, 18, WH, 84, 800); T('ONLY', 42, 16, WH, 70, 800); T('MINIMUM FINE $250', 61, 11, WH, 86); }
       g.restore();

@@ -1,5 +1,5 @@
 // Shopfronts. Each shop is cut into its wall: frame, bulkhead, glass, recessed door, lit room behind, sign, awning, pavement furniture.
-// d.shops entry: [x_cm, z_cm, yaw, width_cm, name, kind, number, signColour, awningColour, status 0 open 1 unsure 2 closed, terrace 0/1, letterColour]
+// d.shops entry: [x_cm, z_cm, yaw, width_cm, name, kind, number, signColour, awningColour, status 0 open 1 unsure 2 closed for good 3 shut at this hour (Tuesday 13:20): the name stays, the light is off, terrace 0/1, letterColour]
 // Fills City.shops, which the rides use. Needs three materials (Shops.materials) and kit.shopMats = true; without them it falls back to plain colours.
 const Shops = {}; window.Shops = Shops;
 {
@@ -235,7 +235,7 @@ void getOpacity() {
       const film = (a, u, o, cm, maxW, c1, c2 = c1, back) => { if (!name || !X || kind === 'vacant') return; const c = art(st, 9, 9); if (!c) return; let k = cm / c.cm; const [uv, w, t] = c.words; if (w * k > maxW) k = maxW / w; const w2 = w * k / 2, h2 = t * k / 2; for (const [q, da, oo] of back ? [[1, .006 * cm / .1, -.002], [0, 0, 0]] : [[0, 0, 0]]) quad(TX, P(a - w2 + da, u - h2 - da, o + oo + O), P(a + w2 + da, u - h2 - da, o + oo + O), P(a + w2 + da, u + h2 - da, o + oo + O), P(a - w2 + da, u + h2 - da, o + oo + O), q ? [...back, 128] : [...c1, 128], uv, q ? [...back, 128] : [...c2, 128]); return [w2 * 2, h2 * 2]; };
       const glass = (a0, a1, u0, u1, o) => { if (X) quad('text2glass', P(a0, u0, o + O), P(a1, u0, o + O), P(a1, u1, o + O), P(a0, u1, o + O), WHITE); };
 
-      const vac = kind === 'vacant', dark = status === 2 || vac, lit = dark ? .40 : .88, papered = vac && !chance(11, .3), C = i => shade(H(room[i]), lit), pier = small ? .16 : .3, sill = small ? .1 : { gym: .12, bank: .3, market: .55, gallery: .22, bar: .8, club: 1, shop: .4, salon: .4 }[kind] || .5, door = 2.25, bar = head - (head > 2.85 ? .5 : 0);
+      const vac = kind === 'vacant', dark = status > 1 || vac, lit = dark ? .40 : .88, papered = vac && !chance(11, .3), C = i => shade(H(room[i]), lit), pier = small ? .16 : .3, sill = small ? .1 : { gym: .12, bank: .3, market: .55, gallery: .22, bar: .8, club: 1, shop: .4, salon: .4 }[kind] || .5, door = 2.25, bar = head - (head > 2.85 ? .5 : 0);
       // piers, sign band, cornice
       const pc_ = small ? shade(wallC, .92) : frame;
       for (const s of [-1, 1]) box('plain', s < 0 ? -hw : hw - pier, s < 0 ? -hw + pier : hw, low, head + .02, open ? -.12 : -1.9, .07, pc_, 'flr');

@@ -379,7 +379,7 @@ if SHOPS is not None:
         pl=q.get('place')
         if not pl:continue
         vac=q['status']=='closed' or q['kind']=='vacant';nm='' if vac and not q.get('ghost') else re.sub(r'\s*\(.*?\)','',q['name']).strip()[:28];hc=lambda c:hx(c) if (c or '').startswith('#') else -1
-        SHOP.append([cm(pl['x']),cm(pl['z']),round(pl['yaw'],4),cm(pl['w']),nm,'vacant' if vac else q['kind'],str(q.get('number') or '')[:9],hc(q.get('sign')),hc(q.get('awning')),{'open':0,'unsure':1}.get(q['status'],2),1 if q.get('terrace') else 0,hc(q.get('signtext'))])
+        SHOP.append([cm(pl['x']),cm(pl['z']),round(pl['yaw'],4),cm(pl['w']),nm,'vacant' if vac else q['kind'],str(q.get('number') or '')[:9],hc(q.get('sign')),hc(q.get('awning')),3 if q.get('shut') else {'open':0,'unsure':1}.get(q['status'],2),1 if q.get('terrace') and not q.get('shut') else 0,hc(q.get('signtext'))])
 OUT['b']=BOUT;OUT['shops']=SHOP;OUT['bid']=[b['id'] for b in B];OUT['bsite']=[b.get('site',-1) for b in B];OUT['trim']=[hx(b['a']['trim']) if (b['a'].get('trim') or '').startswith('#') else -1 for b in B]
 print('buildings',len(BOUT),dict(stat),'shops',len(SHOP),collections.Counter(s[5] for s in SHOP),collections.Counter(s[9] for s in SHOP))
 # ---------- streets: marks
