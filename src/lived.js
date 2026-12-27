@@ -449,6 +449,11 @@ MARKS();
     add(name); return true;
   };
 
+  // ---------- what was reported to the city (reports.js). Tags on shops and other business houses: each goes to the wall nearest to the reported place. [wall] -> how often
+  let told = null; const reported = F => {
+    if (!told) { told = new Map(); const list = window.Reports ? Reports.shown(City.d.reports, 'tagWall') : [], L = Walls.seen().filter(F => F.L > 3); for (const p of list) { let b = null, m = 40; for (const F of L) { const u = max(1, min(F.L - 1, (p.x - F.x) * F.tx + (p.z - F.z) * F.tz)), x = F.x + F.tx * u, z = F.z + F.tz * u, e = hypot(x - p.x, z - p.z) + (City.surf(x + F.nx * 1.2, z + F.nz * 1.2) === 1 ? 0 : 12); if (e < m) { m = e; b = F; } } if (b) told.set(b, (told.get(b) || 0) + p.n); } }
+    return told.get(F) || 0;
+  };
   // ---------- on a wall: called by walls.js when the wall has been scanned and dressed.
   // W: { F the wall, L its length, near (0 on the street, more behind it), openings, gates, hung (what walls.js hung up: [kind, u, y]), r random numbers, g0 the ground, top, full (top is the roof line),
   //      bare(u0, u1, y0, y1, slack): how far out the bare wall stands there or null, depth(u, y), colour(u, y), P(u, y, o) }
@@ -459,7 +464,8 @@ MARKS();
     const put = (u0, u1, y0, y1, o, name, c, k, crisp, tilt = 0, rows = course) => { const t = tilt * (u1 - u0) / 2; quad(B, [W.P(u0, y0 - t, o + .006), W.P(u1, y0 + t, o + .006), W.P(u1, y1 + t, o + .006), W.P(u0, y1 - t, o + .006)], Lived.uv(name), c, k, crisp, crisp ? rows : null); add(name); };
     const lum = (u, y) => { const c = W.colour(u, y); return c[0] * .3 + c[1] * .55 + c[2] * .15; }, paint = (u, y) => { const c = lum(u, y) < 96 || r() < .16 ? pick(LIGHT) : pick(INK); return [c, c]; };
     const size = () => { const k = r(); return k < .52 ? rr(.24, .55) : k < .90 ? rr(.65, 1.25) : rr(1.6, 2.6); }; // many small ones, a few that take the wall
-    const tended = r() < .34 ? .22 : 1.25; // some owners paint over every week
+    // Tags and big letters stand on the streets only where they were reported; in the alleys, where few people report, half of what there was is still made up [assumed]
+    const real = reported(F), tended = real ? .4 + .25 * min(6, real) : lane ? (r() < .34 ? .1 : .6) : 0; if (real) add('reported wall');
 
     // dirt that hangs from sills, vents and the top of the wall
     const hang = (u0, u1, y, l, gap, name, c, k) => { const p = bare(u0 + .1, u1 - .1, y - gap - l, y - gap, .02); if (p !== null) put(u0, u1, y - l, y, p, name, c, k, false); };
@@ -486,8 +492,8 @@ MARKS();
 
     // big letters, then names round them: one brings the next. Where hands reach
     const spot = (w, h, y0, y1) => { if (w + .3 < L) for (let i = 0; i < 9; i++) { const u = rr(w / 2 + .1, L - w / 2 - .1), y = ground(u) + rr(y0, y1), p = bare(u - w / 2, u + w / 2, y, y + h, .03); if (p !== null) return [u, y, p]; } return null; };
-    if (L > 4 && r() < R * R * L / (lane ? 16 : 34) * tended) { const w = rr(2.3, 3.5), q = spot(w, w / 2, .3, .8); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('throw', 4), lum(q[0], q[1] + .5) < 80 ? FILL[0] : pick(FILL), rr(.75, 1), true, rr(-.04, .04)); }
-    for (let left = floor(L * R ** 1.6 * (lane ? .50 : .20) * tended + r() * .9), miss = 0; left > 0; left--) {
+    if (L > 4 && r() < (real ? .10 * real : R * R * L / (lane ? 16 : 34) * tended)) { const w = rr(2.3, 3.5), q = spot(w, w / 2, .3, .8); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('throw', 4), lum(q[0], q[1] + .5) < 80 ? FILL[0] : pick(FILL), rr(.75, 1), true, rr(-.04, .04)); }
+    for (let left = real ? min(9, 1 + real) : tended ? floor(L * R ** 1.6 * .50 * tended + r() * .9) : 0, miss = 0; left > 0; left--) {
       const w = miss ? rr(.3, .9) : size(), q = spot(w, w / 2, w < .6 ? 1.05 : max(.35, 1.1 - w * .4), w < .6 ? 1.6 : 1.5); if (!q) { if (++miss > 3) break; continue; }
       put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('tag', 16), paint(q[0], q[1] + .2), r() < .55 ? rr(.16, .45) : rr(.6, .95), true, rr(-.10, .10)); // more than half are old and bleached
       for (let m = floor(r() * 4); m > 0; m--) { const v = size() * .7, u = q[0] + rr(-1, 1) * (w + v) * .45, y = q[1] + rr(-.3, .5), p = u - v / 2 > .1 && u + v / 2 < L - .1 ? bare(u - v / 2, u + v / 2, y, y + v / 2, .03) : null; if (p !== null) { put(u - v / 2, u + v / 2, y, y + v / 2, p, some('tag', 16), paint(u, y), rr(.6, 1), true, rr(-.12, .12)); left--; } }
@@ -557,8 +563,8 @@ MARKS();
       for (; left < l; left += rr(3.4, 6.4)) {
         const x = ax + ex * left / l, z = az + ez * left / l, g = inPlay(x, z) && Street.kerbAt(x, z, 0); if (!g) continue;
         const R = Lived.rough(x, z), o = rr(.75, 2.6), X = g.x - g.nx * o, Z = g.z - g.nz * o, k = r();
-        if (k < .40 * R) turned(X, Z, rr(1.2, 1.7), r() < .6 ? 'litter' : 'litter2', PAPER, rr(.7, 1), CRISP);
-        else if (k < .14 + .56 * R) { const w = rr(1.3, 2.4); lay(X, Z, g.nx, g.nz, w, w * .62, r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.5, .9), { crisp: true, flip: r() < .5 }); }
+        if (k < .40 * R) continue; /* paper on the pavement lies where it was reported, see below */
+        if (k < .14 + .56 * R) { const w = rr(1.3, 2.4); lay(X, Z, g.nx, g.nz, w, w * .62, r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.5, .9), { crisp: true, flip: r() < .5 }); }
         else if (k < .24 + .60 * R) turned(X, Z, rr(1, 1.5), r() < .5 ? 'splash' : 'grease', OIL, rr(.25, .6));
       }
       left -= l;
@@ -570,8 +576,36 @@ MARKS();
       if (what === 'wash') { lay(...at(1.1), ...n, 1.7, 2.0, 'wash', WET, .85); continue; }
       if (what === 'wait') { turned(x, z, 1.4, r() < .5 ? 'litter2' : 'litter', PAPER, rr(.7, 1), CRISP); lay(x, z, ...n, 1.1, 1.1, 'splash', COFFEE, rr(.5, .9)); continue; }
       if (what === 'fuel') { for (const a of [-1.5, 1.5]) turned(...at(a, rr(-.6, .6)), rr(1.6, 2.2), 'grease', OIL, rr(.6, .95), { yard: true }); lay(...at(1.5), nz, -nx, 4.6, 2.0, 'tyres', DIRT, .8, { yard: true }); continue; }
-      const wet = /kitchen|bakery|bulk|carts/.test(what); lay(...at(1.0), ...n, min(w, 2.6), 1.8, 'grease', OIL, wet ? rr(.6, .95) : rr(.25, .5)); if (wet) for (let i = 0; i < 2; i++) lay(...at(1.15, rr(-.4, .4) * w), ...n, .7, 2.0, 'foot', OIL, rr(.5, .9));
+      const wet = /kitchen|bakery|bulk|carts|bags/.test(what); lay(...at(1.0), ...n, min(w, 2.6), 1.8, 'grease', OIL, wet ? rr(.6, .95) : rr(.25, .5)); if (wet) for (let i = 0; i < 2; i++) lay(...at(1.15, rr(-.4, .4) * w), ...n, .7, 2.0, 'foot', OIL, rr(.5, .9));
       if (r() < .5) turned(...at(rr(.6, 1.6), rr(-.6, .6) * w), rr(1.3, 1.8), r() < .5 ? 'litter2' : 'litter', PAPER, rr(.7, 1), { crisp: true, flip: r() < .5 });
+    }
+    yield;
+    // loose rubbish that was reported: two or three spills of paper and wrappers within a few steps, more the more often
+    const L_ = k => window.Reports ? Reports.shown(d.reports, k) : [], own = p => stream(p.x * 1.37 + p.z * 7.77 + 911); Lived.lost = 0;
+    for (const p of L_('loose')) {
+      const q = own(p); let n = 0, want = 2 + (p.n > 1) + (p.n > 3); if (!inPlay(p.x, p.z)) { Lived.lost++; continue; }
+      for (let t = 0; t < 60 && n < want; t++) { const g = q() * TAU, e = (n ? 3 : 1) + t * .45, a = p.x + cos(g) * e, b = p.z + sin(g) * e, K_ = Street.kerbAt(a, b, 0); let X = a, Z = b; if (City.surf(a, b) !== 1) { if (!K_) continue; const o = .8 + q() * 1.4; X = K_.x - K_.nx * o; Z = K_.z - K_.nz * o; } const w = 1.2 + q() * .8; if (lay(X, Z, cos(g), sin(g), w, w, q() < .55 ? 'litter' : 'litter2', PAPER, .7 + .3 * q(), CRISP)) { n++; add('reported litter'); } }
+      if (n) add('reported loose'); else Lived.lost++;
+    }
+    yield;
+    // tags on what stands in the street, each on the thing that was named: the nearest one of its kind that has none yet
+    { const ROUND = { lamp: .108, lampS: .108, twin: .134, trolleypole: .128, ocs: .133, signal: .078, signalWide: .132, utility: .196, hydrant: .112, hydrantHP: .142, bin: .325 }, BOX = { cabinet: [.545, .368, .35, 1.45], utilbox: [.578, .334, .14, .92], mailbox: [.285, .272, .36, .92] };
+      const S = (Clutter.told && Clutter.told.things || []).filter(s => ROUND[s[0]] || BOX[s[0]]), used = new Set(), NAMED = { tagPole: /^(lamp|lampS|twin|trolleypole|ocs|signal|signalWide|utility)$/, tagBox: /^(cabinet|utilbox)$/, tagMail: /^mailbox$/, tagHydrant: /^hydrant/, tagBin: /^bin$/ };
+      for (const k in NAMED) for (const p of L_(k)) {
+        const s = S.filter(s => NAMED[k].test(s[0]) && !used.has(s) && hypot(s[1] - p.x, s[3] - p.z) < 45).sort((a, b) => hypot(a[1] - p.x, a[3] - p.z) - hypot(b[1] - p.x, b[3] - p.z))[0]; if (!s) { Lived.lost++; continue; } used.add(s); add('reported ' + k);
+        const q = own(p), B = K.buf('marks', s[1], s[3]), R = ROUND[s[0]], pale = s[0] === 'utility' || k === 'tagBin' || k === 'tagMail' || s[5] && s[5][0] + s[5][1] + s[5][2] < 260, inks = pale ? LIGHT : INK;
+        for (let i = 0, n = min(4, 1 + p.n); i < n; i++) {
+          const c = inks[floor(q() * inks.length)], uv = Lived.uv('tag' + floor(q() * 16)), strong = .7 + .3 * q();
+          if (R) { // round it, in narrow strips
+            const low = /hydrant/.test(s[0]) ? .16 : k === 'tagBin' ? .16 : .95, room = /hydrant/.test(s[0]) ? .30 : k === 'tagBin' ? .55 : 1.0, w = min(R * 2.5, k === 'tagBin' ? .5 : .30), h = w * .52, y = low + (room - h) * (i + q() * .6) / n, g0 = q() * TAU, m = 6, at = (j, u) => { const g = g0 + (j / m - .5) * w / R; return [s[1] + sin(g) * R, s[2] + u, s[3] + cos(g) * R]; };
+            for (let j = 0; j < m; j++) { const a = uv[0] + (uv[2] - uv[0]) * j / m, b = uv[0] + (uv[2] - uv[0]) * (j + 1) / m; quad(B, [at(j, y), at(j + 1, y), at(j + 1, y + h), at(j, y + h)], [a, uv[1], b, uv[3]], [c, c], strong, true); }
+          } else { // on one of its four sides
+            const [ha, ho, y0, y1] = BOX[s[0]], side = (i + floor(q() * 2)) % 4, half = side & 1 ? ho : ha, w = min(half * 1.7, .35 + .5 * q()), h = w * .5, u = (half * 1.9 - w) * (q() - .5), y = y0 + (y1 - y0 - h) * q(), C = cos(s[4]), N = sin(s[4]), [oa, oo] = [[0, 1], [1, 0], [0, -1], [-1, 0]][side], out = side & 1 ? ha : ho, P = (v, t) => { const a = oa * out + oo * v, o = oo * out - oa * v; return [s[1] + C * a + N * o, s[2] + t, s[3] - N * a + C * o]; };
+            quad(B, [P(u - w / 2, y), P(u + w / 2, y), P(u + w / 2, y + h), P(u - w / 2, y + h)], uv, [c, c], strong, true);
+          }
+          add('reported tag');
+        }
+      }
     }
     yield;
     // children on South Park
