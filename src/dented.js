@@ -19,7 +19,7 @@
 // parts keep the normals they were made with, at a sharp ridge each side gets its own. (6) There the paint cracks: that goes into the points as a number, the shader does the rest (look.js: LKHURT).
 // The whole is one function that uses nothing from outside, so that a worker can be made of its text (wreck.js).
 const denting = () => {
-  const { abs, max, min, sqrt, hypot, floor, round, sign, imul } = Math;
+  const { abs, max, min, sqrt, hypot, floor, ceil, round, sign, imul } = Math;
   const clamp = (v, a, b) => max(a, min(b, v));
   const ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const now = g => { for (; ;) { const r = g.next(); if (r.done) return r.value; } };
@@ -704,10 +704,44 @@ const denting = () => {
     return D;
   }
 
+  // ---------- the car from above, as a small picture for the damage card (hurt.js): the metal as it lies now, seen straight down, dents coloured by how far each place has gone, red where a part
+  // is gone or the car used to reach. SEEN: metres to the right, metres ahead and behind, dots to the metre. Drawn twice as fine and halved, so that edges are smooth
+  const SEEN = { x: 1.10, z: 2.42, k: 66 }, AMBER = [255, 176, 32], HOT = [255, 90, 42];
+  const COAT = [[222, 227, 230], [88, 94, 98], [246, 246, 238], [132, 138, 142], [56, 68, 79]]; // by kind; the paint is always light, or nobody would see a black car on a dark card
+  function above(B, S, was) {
+    const k = SEEN.k * 2, W = round(SEEN.x * SEEN.k * 2) * 2, H = round(SEEN.z * SEEN.k * 2) * 2, N = W * H, top = new Float32Array(N).fill(-9), rgb = new Uint8Array(N * 3), whose = new Uint8Array(N).fill(255), { p, q, m, i: I, plan, hurt } = B;
+    const state = w => w < 20 ? S.part[w] : 0, near = w => { const j = plan.sits && plan.sits[w]; return j !== undefined && state(j) > 1 && state(w) < 2 ? j : w; };
+    const fill = (L, a, b, c, dot) => { // the dots of one triangle; none if it is too small to hold one
+      const ax = (L[a] + SEEN.x) * k - .5, ay = (L[a + 2] + SEEN.z) * k - .5, bx = (L[b] + SEEN.x) * k - .5, by = (L[b + 2] + SEEN.z) * k - .5, cx = (L[c] + SEEN.x) * k - .5, cy = (L[c + 2] + SEEN.z) * k - .5;
+      const x0 = max(0, ceil(min(ax, bx, cx))), x1 = min(W - 1, floor(max(ax, bx, cx))), y0 = max(0, ceil(min(ay, by, cy))), y1 = min(H - 1, floor(max(ay, by, cy))); if (x0 > x1 || y0 > y1) return;
+      const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (abs(area) < 1e-6) return; const ux = (by - cy) / area, vx = (cy - ay) / area, E = -1e-3;
+      for (let y = y0; y <= y1; y++) { let u = ((bx - x0) * (cy - y) - (by - y) * (cx - x0)) / area, v = ((cx - x0) * (ay - y) - (cy - y) * (ax - x0)) / area; for (let x = x0; x <= x1; x++, u += ux, v += vx) if (u >= E && v >= E && u + v <= 1 - E) dot(y * W + x, u, v, 1 - u - v); }
+    };
+    if (!was.length) { was[0] = new Uint8Array(N); for (let t = 0; t < B.t; t++) if (!B.rim[t]) fill(q, I[t * 3] * 3, I[t * 3 + 1] * 3, I[t * 3 + 2] * 3, o => { was[0][o] = 1; }); }
+    const torn = new Uint8Array(N); for (let t = 0; t < B.t; t++) { const w = near(B.part[t]); if (w < SKINS && state(w) > 1) fill(q, I[t * 3] * 3, I[t * 3 + 1] * 3, I[t * 3 + 2] * 3, o => { torn[o] = 1; }); } // a bumper lies half under the deck: its whole place is coloured when it hangs or is gone
+    const far = a => hypot(p[a] - q[a], p[a + 1] - q[a + 1], p[a + 2] - q[a + 2]);
+    for (let t = 0; t < B.t; t++) {
+      const w = near(B.part[t]), s = state(w), kind = B.kind[t]; if (B.gone[w] || s === 3 || B.rim[t]) continue;
+      const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3; if (m[a + 1] < -.3 && m[b + 1] < -.3 && m[c + 1] < -.3) continue; /* undersides */ const A = far(a), D = far(b), E = far(c), sa = hurt[a / 3 * 4], sb = hurt[b / 3 * 4], sc = hurt[c / 3 * 4], coat = COAT[kind];
+      let ill = s === 2 ? .75 : s === 1 ? .3 : 0, hot = s === 2 || w >= P.lampFL && w <= P.lampRR && s > 1; if (kind === GLASS) { const g = plan.pane((q[a] + q[b] + q[c]) / 3, (q[a + 2] + q[b + 2] + q[c + 2]) / 3, w); if (S.glass[g] >= 1) { ill = .8; hot = true; } else if (!g && S.glass[0] > .08 && abs(q[a] + q[b] + q[c]) / 3 < .77 - .32 * max(0, (q[a + 2] + q[b + 2] + q[c + 2]) / 3 + .74)) ill = max(ill, .7); /* the panes beside it are no part of the windscreen */ }
+      fill(p, a, b, c, (o, u, v, r) => {
+        const y = p[a + 1] * u + p[b + 1] * v + p[c + 1] * r; if (y <= top[o]) return; top[o] = y; whose[o] = w * 8 + kind & 255;
+        const nx = m[a] * u + m[b] * v + m[c] * r, ny = m[a + 1] * u + m[b + 1] * v + m[c + 1] * r, nz = m[a + 2] * u + m[b + 2] * v + m[c + 2] * r, l = clamp(.34 + .62 * abs(ny) - .16 * nx - .20 * nz, .2, 1.06), d = A * u + D * v + E * r, e = max(ill, .85 * ease(.015, .07, d), .5 * ease(50, 150, sa * u + sb * v + sc * r)), f = hot ? 1 : ease(.08, .22, d);
+        for (let j = 0; j < 3; j++) rgb[o * 3 + j] = min(255, (coat[j] + (AMBER[j] + (HOT[j] - AMBER[j]) * f - coat[j]) * e) * (l + (1 - l) * e * .45));
+      });
+    }
+    const w = W / 2, h = H / 2, out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0, full = 0, past = 0, off = 0; for (let j = 0; j < 4; j++) { const o = (y * 2 + (j >> 1)) * W + x * 2 + (j & 1); off += torn[o]; if (whose[o] !== 255) { const seam = o + W < N && (whose[o + 1] !== whose[o] && whose[o + 1] !== 255 || whose[o + W] !== whose[o] && whose[o + W] !== 255) ? .55 : 1; full++; r += rgb[o * 3] * seam; g += rgb[o * 3 + 1] * seam; b += rgb[o * 3 + 2] * seam; } else if (was[0][o]) past++; }
+      const at = (y * w + x) * 4, ghost = past * .42, all = full + ghost; if (!all) continue; const e = off * .2; out[at] = (r + HOT[0] * ghost) / all; out[at + 1] = (g + HOT[1] * ghost) / all; out[at + 2] = (b + HOT[2] * ghost) / all; out[at + 3] = all / 4 * 255; for (let j = 0; e && j < 3; j++) out[at + j] += (HOT[j] - out[at + j]) * e;
+    }
+    return { w, h, data: out };
+  }
+
   // ---------- the bench on which all this is done, in a worker or on the page. It keeps the body. What it is told: { sources, shade: the triangles of the car and of its shadow, inner: what lies
-  // behind the panels, rehearse: true once, fresh: mend, rest: true to get the whole car, pane: { much, x, struck } for the picture of the cracks alone, jobs: [{ dent } or { scrape, tint, stick }], state, glass: { much, x, struck } }; what it says: what pack gives, the shadow's points, the picture of the cracks
+  // behind the panels, rehearse: true once, fresh: mend, rest: true to get the whole car, pane: { much, x, struck } for the picture of the cracks alone, jobs: [{ dent } or { scrape, tint, stick }], state, glass: { much, x, struck } }; what it says: what pack gives, the shadow's points, the picture of the cracks; and after each body { top: the car from above, whole: true for the good one }
   function bench(say) {
-    let given = {}, B = null, dark = null, inside = false;
+    let given = {}, B = null, dark = null, inside = false, whole = null; const was = [], drawn = (turn, S, rest) => { const top = rest && whole ? { ...whole, data: whole.data.slice() } : above(B, S, was); if (rest && !whole) whole = { ...top, data: top.data.slice() }; say({ turn, top, whole: rest }, [top.data.buffer]); }; // after the body, which must not wait for it
     const ready = () => { if (B) return; B = now(body(given.sources)); dark = given.shade && now(body([given.shade], { ...COUPE, cuts: [] }, true)); inside = false; };
     const furnish = () => { if (inside || !given.inner) return; for (const s of given.inner) B.add(s, s.part ?? INNER); inside = true; };
     const load = r => [r.points, r.of.buffer, r.hem.buffer, ...r.lists.map(l => l.index.buffer), ...r.pieces.flatMap(q => [q.points, q.index.buffer]), ...r.crack ? [r.crack.buffer] : []]; // what is handed over without a copy
@@ -716,7 +750,7 @@ const denting = () => {
       if (d.inner) given.inner = d.inner;
       if (d.fresh) B = null;
       if (d.rest && given.sources) { // the whole car laid out like a broken one: the page keeps it ready, so that the first blow shows at once
-        ready(); furnish(); const none = new Array(20).fill(0), r = pack(B, { part: none, open: none, glass: [0, 0, 0, 0] }); r.rest = true; r.turn = d.turn; say(r, load(r)); return;
+        ready(); furnish(); const none = new Array(20).fill(0), r = pack(B, { part: none, open: none, glass: [0, 0, 0, 0] }); r.rest = true; r.turn = d.turn; say(r, load(r)); drawn(d.turn, { part: none, glass: [0, 0, 0, 0] }, true); return;
       }
       if (d.pane) { const c = cracks(d.pane.much, d.pane.x, d.pane.struck); say({ turn: d.turn, pane: c }, [c.buffer]); return; } // the windscreen by itself, before the long work on the metal: glass breaks in the blow
       if (!given.sources) return;
@@ -730,11 +764,11 @@ const denting = () => {
         const I = []; for (let t = 0; t < dark.t; t++) if (dark.part[t] >= 20 || d.state.part[dark.part[t]] < 2) I.push(dark.i[t * 3], dark.i[t * 3 + 1], dark.i[t * 3 + 2]);
         r.shade = { p: dark.p.slice(0, dark.n * 3), m: dark.m.slice(0, dark.n * 3), c: dark.c.slice(0, dark.n * 4), i: I };
       }
-      r.ms = Date.now() - t0; say(r, load(r));
+      r.ms = Date.now() - t0; say(r, load(r)); drawn(d.turn, d.state, false);
     };
   }
 
-  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, LID, PAGE, body, dent, push, lean, move, scrape, pack, cracks, PANE, bench, now, noise, Body };
+  return { KINDS, PARTS, P, SHELL, INNER, SKINS, PLASTIC, COUPE, STRIDE, LID, PAGE, body, dent, push, lean, move, scrape, pack, cracks, PANE, SEEN, above, bench, now, noise, Body };
 };
 const Dented = denting();
 if (typeof window !== 'undefined') window.Dented = Dented;

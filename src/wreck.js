@@ -11,7 +11,8 @@
 //   Wreck.mend(car)               the car from before
 //   Wreck.lamps(list)             those of a list of lamps (Look.lampsOf) that still burn
 //   Wreck.on                      true while anything is broken
-const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = Wreck;
+//   Wreck.top, Wreck.whole        the car from above as it is and as it was new, { w, h, data } (Dented.above), for the damage card; null until there is one
+const Wreck = { on: false, top: null, whole: null }; if (typeof window !== 'undefined') window.Wreck = Wreck;
 {
   const KINDS = Dented.KINDS, P = Dented.P, STONE = [150, 145, 136], GREY = [96, 98, 100], R2D = 180 / Math.PI;
   const EMPTY = new ArrayBuffer(0);
@@ -209,7 +210,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
 
   // ---------- what comes back from the bench goes to the graphics chip, a step a picture, and then takes over
   function take(r) {
-    if (r.turn !== turn) return; if (r.pane) { Look.crackPicture(r.pane); mats.glass.setParameter('hu_much', 1); Cabin.crack(true); return; } if (r.rest && (Wreck.on || rest)) return;
+    if (r.turn !== turn) return; if (r.top) { if (r.whole) Wreck.whole = r.top; else Wreck.top = r.top; return; } if (r.pane) { Look.crackPicture(r.pane); mats.glass.setParameter('hu_much', 1); Cabin.crack(true); return; } if (r.rest && (Wreck.on || rest)) return;
         coming = { rest: !!r.rest, S: null, go: null }; coming.go = build(r); if (r.rest) rehearse(r);
   }
   function on(D) {
@@ -297,7 +298,7 @@ const Wreck = { on: false }; if (typeof window !== 'undefined') window.Wreck = W
   // ---------- whole again
   const scrap = S => { if (S.shade) S.shade.destroy(); for (const q of S.r.pieces) if (q.mesh) q.mesh.destroy(); letGo(S); };
   function fresh() {
-    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); folding.length = 0; slack = false; share = 1; Wreck.on = false; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
+    turn++; busy = false; waiting = null; if (coming) { while (!coming.go.next().done); scrap(coming.S); coming = null; } gone.fill(0); folding.length = 0; slack = false; share = 1; Wreck.on = false; Wreck.top = null; seen.n = -1; for (const k of ['dents', 'ends', 'part', 'open', 'glass']) seen[k].fill(0);
     for (const k of KINDS) if (kin[k]) { const mi = o.kinds[k]; mi.mesh = kin[k].mesh; mi.material = kin[k].material; Cabin.swap(kin[k].mesh, null); }
     if (window.Damage && Damage.loose) for (const b of Damage.loose) if (b.on && (b.type === 'coupe' || o.car && b.of === o.car.D)) b.on = false; lying(); // what has been put back on the car does not lie on the road as well
     if (shown) letGo(shown); shown = null; if (kin.shade) { const m = o.shade.mesh; o.shade.mesh = kin.shade.mesh; m.destroy(); kin.shade = null; }

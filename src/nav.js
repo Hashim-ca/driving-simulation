@@ -2021,7 +2021,7 @@ window.Nav = Nav;
 #eta{position:absolute;right:var(--r);top:calc(var(--t) + var(--map) + 11px);width:var(--map);height:46px;border-radius:23px;background:var(--glass);align-items:center;padding-left:15px;justify-content:space-between}
 #eta b{display:block;font-weight:600;font-size:18px;line-height:1.05;font-variant-numeric:tabular-nums}#eta i{display:block;font-style:normal;font-size:14px;line-height:1.15;color:#dfe5e8;white-space:nowrap;font-variant-numeric:tabular-nums}#eta button{width:46px;height:46px;display:grid;place-items:center;border-radius:23px;flex:none}#eta button:active{background:#fff;color:${INK}}#eta svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round}
 .guide #toast{top:calc(var(--t) + var(--map) + 72px)}
-@media (orientation:portrait){.hurt #turn .row{top:calc(100% + 122px)}}/* the Repair key has its place there */
+@media (orientation:portrait){#turn .row{top:calc(100% + 56px)}#eta{width:104px;padding-left:13px}#eta button{width:40px}}/* below the one key */
 @media (orientation:portrait) and (max-width:374px){#turn .arrow svg{width:38px;height:38px}#turn b{font-size:23px}#turn i{font-size:15.500px}#turn{padding:8px 11px 9px 7px}#eta{padding-left:12px}}
 @media (orientation:landscape){#turn .row{left:calc(100% + 9px);top:0}#eta{top:var(--t);right:calc(var(--r) + var(--map) + 14px);width:122px}.guide #toast{top:calc(var(--t) + 92px)}#left{max-width:calc(50vw - 120px)}}
 @media (orientation:landscape) and (min-height:700px){#turn .arrow svg{width:58px;height:58px}#turn b{font-size:34px}#turn i{font-size:21px}#eta{width:138px}}`;
