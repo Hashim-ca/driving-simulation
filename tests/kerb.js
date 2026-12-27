@@ -18,7 +18,7 @@ const wheel = (a, b) => cars.filter(s => { const v = packed(s, 8192, 8); return 
 const dirty = s => (s.wear[0] % 64) / 63 > .5 || Math.floor(s.wear[0] / 4096) / 63 > .45; ok('clearly dirty', per(share(cars, dirty)), share(cars, dirty) > 22 && share(cars, dirty) < 50);
 
 // every shape has its colours, wheels, seat, length and board for the plate, and as many colours as shares
-const list = n => new Function('return ' + main.match(new RegExp('const ' + n + ' = (\\{[\\s\\S]*?\\})[;,]'))[1].replace(/SHARE/g, '[1, 2]'))(), PAINT = list('PAINT'), WHEEL = list('WHEEL'), miss = [];
+const list = n => new Function('return ' + main.match(new RegExp('const ' + n + ' = (\\{[\\s\\S]*?\\})[;,]'))[1].replace(/SHARE|SCOOT/g, '[1, 2]'))(), PAINT = list('PAINT'), WHEEL = list('WHEEL'), miss = [];
 for (const t of new Set(cars.map(s => s.type))) { if (!PAINT[t] || !WHEEL[t] || !Sim.TYPES[t] || !Wear.PLATES[t] || !fs.existsSync(path.join(__dirname, '../models/cars', t + '.glb'))) miss.push(t); for (let u = 0; u < 1; u += .01) if (!PAINT[t][Sim.hue(t, u)]) { miss.push(t + ' colour ' + Sim.hue(t, u)); break; } }
 const sky = fs.readFileSync(path.join(SRC, 'sky.js'), 'utf8'); ok('the shade under the cars steps through the fleet row by row', 'Wear.ROW ' + Wear.ROW, Wear.ROW === 16 + Wear.NUM && /ROW = Wear\.ROW/.test(main) && /instancingCount \* Wear\.ROW; for \(let m = 0; m < k; m \+= Wear\.ROW\)/.test(sky));
 ok('shapes without all they need', miss.join(' ') || 'none', !miss.length); process.exit(bad ? 1 : 0);

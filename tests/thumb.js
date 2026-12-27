@@ -1,4 +1,5 @@
 // A clumsy thumb drives real routes: node tests/thumb.js [routes]. It sees the road late, moves in jerks, misses, overshoots, trembles, lifts off and comes back.
+// KNOWS=1: a driver who knows this car; ONLY=slider: without the old wheel.
 // Compares the picture of a wheel that the game had until December 2026 ("wheel") with the slider ("slider"), at 60 and 30 pictures a second.
 const fs = require('fs'), dir = __dirname + '/../src/', Car = require('../src/car.js'), Touch = require(process.env.TOUCH || '../src/touch.js');
 const stub = () => { const f = function () { }, p = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () { } : k === 'length' ? 0 : k === 'then' ? undefined : p, apply: () => p, construct: () => p, set: () => true, has: () => true }); return p; }, S = stub();
@@ -21,6 +22,7 @@ function route(seed) {
   }
 }
 // ---------- the two ways to steer. inv: what the driver has learned, the thumb's place (px) for a wanted share of the lock
+const KNOWS = process.env.KNOWS ? 0 : .0012; // what the driver takes the car's understeer for. The car has hardly any at a gentle turn, so whoever has driven it for a while goes by 0: KNOWS=1
 const wheel = () => { let on = false, x0, s0, t = 0, key; return { down(x) { on = true; x0 = x; s0 = t; }, move(x) { if (on) t = clamp(s0 + (x - x0) / 78, -1, 1); }, up() { on = false; }, read(dt) { if (!on) t *= max(0, 1 - dt * 9); return sign(t) * abs(t) ** 1.25; }, inv: w => sign(w) * abs(w) ** .8 * 78, full: 78 }; };
 const slider = () => { const s = new Touch.Steer(Sim.links), R = Touch.travel(W, H); return { down: x => s.down(x, R), move: x => s.move(x), up: () => s.up(), read: (dt, car) => { return s.read(dt, car); }, s, full: R, inv: (w, v) => { const a = min(1, abs(w) / Touch.most(v)); if (a < .01) return 0; let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; Touch.curve(m, v) < a ? lo = m : hi = m; } return sign(w) * hi * R; } }; };
 
@@ -32,7 +34,7 @@ function drive(make, R, seed, fps, pace) {
     past.push([car.p[0], car.p[2], car.yaw, car.speed, car.o[1]]); if (past.length > lens + 1) past.shift(); const [x, z, yaw, v, w] = past[0]; m.t += DT; tm += DT; wait += DT;
     if (i % 4 === 0) { // the eye: a point ahead on the route, from where the car was a moment ago, turned on in the mind by part of that moment
       const h = yaw + w * delay * .6, px = x - sin(h) * v * delay * .8, pz = z - cos(h) * v * delay * .8, L = max(5.5, v * .85), sp = P.near(px, pz, s - 6, s + 14)[1]; P.at(min(P.len, sp + L), o);
-      const al = wrap(atan2(-(o[0] - px), -(o[1] - pz)) - h), kap = 2 * sin(al) / L, lock = min(.54, atan(2.45 * 14.5 / max(v * v, 1)) + .045 * min(1, v / 12)); const w0 = clamp(-atan(2.45 * kap) * (1 + .0012 * v * v) / lock, -1, 1); aim = clamp((T.inv(w0, v) * learned + w0 * T.full * (1 - learned)) * gain, /* partly learned, partly as if it were a straight line */ -T.full * 1.15, T.full * 1.15);
+      const al = wrap(atan2(-(o[0] - px), -(o[1] - pz)) - h), kap = 2 * sin(al) / L, lock = min(.54, atan(2.45 * 14.5 / max(v * v, 1)) + .045 * min(1, v / 12)); const w0 = clamp(-atan(2.45 * kap) * (1 + KNOWS * v * v) / lock, -1, 1); aim = clamp((T.inv(w0, v) * learned + w0 * T.full * (1 - learned)) * gain, /* partly learned, partly as if it were a straight line */ -T.full * 1.15, T.full * 1.15);
     }
     if (tm > dur && wait > .24 && abs(aim - goal) > max(5, .16 * abs(goal))) { // one jerk of the thumb: it misses by a share of the way
       if (!held) { held = true; cx = X0 + r.n() * 12; thumb = 0; T.down(cx); } from = thumb; const A = aim - thumb; goal = thumb + A * (1.08 + r.n() * .12) + r.n() * 2; dur = .09 + .045 * Math.log2(1 + abs(A) / 6); tm = 0; wait = 0; m.moves++; rest = 0;
@@ -48,7 +50,7 @@ function drive(make, R, seed, fps, pace) {
 }
 module.exports = { Road, route, drive, wheel, slider, Sim, Touch, City, world };
 if (require.main === module) {
-  const N = +process.argv[2] || 24, routes = []; for (let i = 1; routes.length < N; i++) { const R = route(i); if (R) routes.push(R); } console.log(`${N} routes, ${(routes.reduce((a, R) => a + R.P.len, 0) / 1000).toFixed(1)} km, ${routes.reduce((a, R) => a + R.J.length, 0)} turns at junctions`); const kinds = { wheel, slider };
+  const N = +process.argv[2] || 24, routes = []; for (let i = 1; routes.length < N; i++) { const R = route(i); if (R) routes.push(R); } console.log(`${N} routes, ${(routes.reduce((a, R) => a + R.P.len, 0) / 1000).toFixed(1)} km, ${routes.reduce((a, R) => a + R.J.length, 0)} turns at junctions`); const kinds = process.env.ONLY ? { [process.env.ONLY]: { wheel, slider }[process.env.ONLY] } : { wheel, slider };
   for (const pace of [11.2, 15.6]) for (const fps of [60, 30]) for (const [n, make] of Object.entries(kinds)) { const a = {}; routes.forEach((R, i) => { const m = drive(make, R, i + 1, fps, pace); for (const k in m) a[k] = (a[k] || 0) + m[k]; });
     console.log(`${(pace * 2.237).toFixed(0)} mph ${fps} fps ${n.padEnd(16)} off the lane ${(a.off / a.t * 100).toFixed(1).padStart(5)}%  far off ${(a.off2 / a.t * 100).toFixed(1).padStart(5)}%  hits ${String(a.hit).padStart(3)}  stuck ${String(a.stuck).padStart(2)}  corrections/min ${(a.moves / a.t * 60).toFixed(1).padStart(5)}  rms ${Math.sqrt(a.lat / a.t).toFixed(2)} m  sway ${(Math.sqrt(a.g / a.t) / 9.81).toFixed(3)} g  ${a.t.toFixed(0)} s`); }
 }

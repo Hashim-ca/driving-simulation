@@ -14,8 +14,8 @@
 // In a turn, a slide or a crash nothing changes, unless it runs under 27 pictures a second.
 const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
 {
-  // reach: how far detail goes, 1 = as on a middling phone; shade: metres of shadow; far: the view ends early and fewer people are out; smoke: puffs
-  Pace.WORK = [{ reach: .75, shade: 40, far: true, smoke: .45 }, { reach: .88, shade: 40, far: false, smoke: .7 }, { reach: 1, shade: 0, far: false, smoke: 1 }, { reach: 1.3, shade: 0, far: false, smoke: 1 }, { reach: 1.65, shade: 0, far: false, smoke: 1 }];
+  // reach: how far detail goes, 1 = finest models of cars to about 20 m, the middle ones to 58; shade: metres of shadow; far: the view ends early and fewer people are out; smoke: puffs
+  Pace.WORK = [{ reach: .85, shade: 40, far: true, smoke: .45 }, { reach: 1, shade: 40, far: false, smoke: .7 }, { reach: 1.35, shade: 0, far: false, smoke: 1 }, { reach: 1.65, shade: 0, far: false, smoke: 1 }, { reach: 2, shade: 0, far: false, smoke: 1 }];
   const CHIP = [[.75, 0], [1, 0], [1.25, 0], [1.5, 0], [1.5, 1], [1.5, 2], [1.75, 2], [2, 2], [2.25, 2], [2.5, 2], [2.5, 3], [3, 3], [3, 4]]; // the usual ladder: the graphics chip is what has too much to do
   const SCRIPT = [[1, 0], [1.5, 0], [2, 0], [2, 1], [2, 2], [2.5, 2], [2.5, 3], [3, 3], [3, 4]]; // the script is the brake: points cost little
   const GOOD = 17.3, SLOW = 18.6, BAD = 37, AWFUL = 50, DAYS = 2.6e8, LONG = 600;

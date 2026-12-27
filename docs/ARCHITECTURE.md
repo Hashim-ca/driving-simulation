@@ -87,7 +87,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `animals.py` | Dogs, birds, seals |
 | `mkpeople.py` | People. `cast.py` says who they are, `pface.py`, `phair.py`, `pcloth.py` and `pmove.py` make face, hair, clothes and walk, `pstrap.py` keeps the straps of bags on the trunk |
 
-Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
+Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The middle one has panes of real glass and a plain cabin behind them, so that a car does not turn into one with black windows while one looks at it. On a phone the change to it lies at about 27 m (22 to 40, by what the phone can do), the next at about 78 m (`reach` in `main.js`). The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
 
 ## What a picture costs
 

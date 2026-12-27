@@ -217,7 +217,7 @@ def old(name, q):
         if hi and name in ('oldpickup', 'oldvan', 'oldestate'): [cbox(m, M, (s * (c['xw']), a - r - .055, r * .62), (c['w'] * .9, .008, .22), BLACK, 0) for s in (-1, 1) for a in (Ra,)]
         if c.get('mast', 0): e = E(U('cw', -.12)); tube(m, M, [(e[0] * 0 + b.at(*e) - .06, e[0], e[1]), (b.at(*e) - .06, e[0] - .10, e[1] + .72)], .003 if hi else .004, GREY, 3, False)
     if c.get('rails') and q: kk = Mesh(); fs = np.linspace(.0, U and (-1.52 if name != 'oldestate' else -1.80), 5 if hi else 3); er = lambda f: float(np.interp(-f, -b.F[b.U < U('sp'), 2], b.F[b.U < U('sp'), 3])); tube(kk, M, [(b.at(f, er(f)) - .055, f, er(f) + (.055 if 0 < i < len(fs) - 1 else .015)) for i, f in enumerate(fs)], .013, PLASTIC if name == 'oldsuv' else CHROME, 5 if hi else 3, False); both(m, kk)
-    if bed and not hi: cbox(m, M, (0, -1.54, 1.02), (1.42, 1.66, .01), dim(PLASTIC, .6), 0)
+    if bed and not q: cbox(m, M, (0, -1.54, 1.02), (1.42, 1.66, .01), dim(PLASTIC, .6), 0)
     if van and q: cbox(m, M, (0, .56, 1.15), (1.80, .03, 1.45), lin('#6b6458'), 0)
     wheels(m, c, q); base = m; opt = Mesh()
     if not os.environ.get('PLAIN'): options(opt, d, c, q, panes)
