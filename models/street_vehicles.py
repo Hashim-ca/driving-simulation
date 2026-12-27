@@ -311,23 +311,169 @@ def foodtruck():
     for f, r, h in ((-.35, .20, .34), (-1.55, .15, .26)): lt(m, [(-.05, r * 1.15), (.02, r), (h, r), (h + .02, r * 1.35), (h + .10, r * 1.30), (h + .15, r * .5), (h + .16, 0)], 13, lin('#a7abab'), lambda P, f=f: np.stack([P[:, 1], f + P[:, 2], P[:, 0] + 2.94], 1))
     cb(m, (0, .95, 3.06), (1.0, .82, .24), lin('#d5d6d1'), .05); hi() and [cb(m, (0, .95 + .415, 3.00 + i * .035), (.84, .012, .014), lin('#6b7073'), 0, mt) for i in range(5)]; hi() and [cb(m, (s * .86, -.9, 2.965), (.035, 4.0, .03), rub, .008, mt) for s in (1, -1)]
     return m
+# ---------------------------------------------------------------- touring coach
+class Coachwork(Shell):
+    """A Shell whose drawing names the coarsest model it still belongs to (lv: 2 near only, 1 also in the middle one, 0 in all); heights are those of the middle of nose and tail."""
+    def __init__(s, *a, **k): Shell.__init__(s, *a, **k); s.H = lambda h: s.b.uh(h, 'fb', 'rm', 1); s.T = lambda h: s.b.uh(h, 'tb', 're', 1)
+    def pl(s, P, col, r=0., where=0, lv=1, part=g, depth=0.):
+        if Q >= lv: s.b.S(P, part, col, r, lo=True, where=where, **({'depth': depth} if depth and Q else {}))
+    def sd(s, f0, f1, h0, h1, col, r=0., where=0, lv=1, part=g, depth=0.): s.pl([(f0, h0), (f0, h1), (f1, h1), (f1, h0)], col, r, where, lv, part, depth)
+    def jt(s, P, where=0, lv=1, w=.011, col=K.GAP):
+        if Q >= max(lv, 1): s.b.Sgap(P, w * (1 if Q == 2 else 1.5), col, mt, where)
+    def nd(s, h0, h1, v0, v1, col, r=0., rear=False, lv=1, mir=False, part=g, depth=0.):
+        if Q >= lv: X = s.T if rear else s.H; a, z = X(h0), X(h1); s.b.P([(a, v0), (a, v1), (z, v1), (z, v0)], part, col, r, lo=True, mir=mir, **({'depth': depth} if depth and Q else {}))
+    def jp(s, P, rear=False, lv=1, w=.011, col=K.GAP, mir=False):
+        if Q >= max(lv, 1): s.b.Pgap([((s.T if rear else s.H)(h), v) for h, v in P], w * (1 if Q == 2 else 1.5), col, mt, mir)
+    def eye(s, h, v, R, col, rear=False, lv=1, n=12, depth=0., part=g):
+        if Q >= lv: s.b.P(circle((0, 0), 1, n if Q == 2 else 7) * [R, R / s.W] + [(s.T if rear else s.H)(h), v], part, col, 0, lo=True, mir=True, **({'depth': depth} if depth and Q == 2 else {}))
+    def at(s, h, v, off=0., rear=False): return s.b.on((s.T if rear else s.H)(h), v, off)
+def louvres(m, p, u0, u1, h0, h1, n, col, deep=.035):
+    """Slats before a dark hole: each a slanting blade, its outer edge below, and the lip of that edge. p(u, h, off): a point of the surface."""
+    if not Q: return
+    n = n if Q == 2 else max(3, n * 2 // 3); d = (h1 - h0) / n; A, B = [], []
+    for i in range(n):
+        z = h0 + d * i; A.append([p(u0, z + .15 * d, -.002), p(u1, z + .15 * d, -.002), p(u1, z + d * .80, -deep), p(u0, z + d * .80, -deep)]); B.append([p(u0, z + .02 * d, -.004), p(u1, z + .02 * d, -.004), p(u1, z + .15 * d, -.002), p(u0, z + .15 * d, -.002)])
+    e = np.array(p(u0, h0, 1.)) - np.array(p(u0, h0, 0.)); out(m, mt, A, col, 0, lambda c: e + [0, 0, .6]); hi() and out(m, mt, B, dim(col, .8), 0, lambda c: e)
+def cwheels(m, f, x, r, w, rim, pair=False):
+    """The two wheels of an axle: polished disc with a stepped rim, eight hand holes, ten nuts round a hub with its cap; of a pair the disc lies far in."""
+    h = w / 2; n = {2: 16, 1: 12, 0: 8}[Q]; sh = dim(rim, .6); W = Mesh(); y, z = ((h - .135, h - .150) if pair else (h - .040, h - .030)); hb = h - .02 if pair else h + .035
+    if Q == 0: lt(W, [(-h, r * .9), (-h * .8, r), (h * .8, r), (h, r * .6), (h - .04, r * .45), (h - .04, 0)], 0, [K.TYRE] * 3 + [dim(rim, .8), dim(rim, .55)])
+    else:
+        K.lathe(W, mt, [(-h, r * .84), (-h + .03, r), (h - .03, r), (h, r * .90), (h - .004, r * .66), (h - .014, r * .625)] if hi() else [(-h, r * .84), (-h + .03, r), (h - .03, r), (h - .010, r * .625)], n, K.TYRE, None, 45)
+        P = [(h - .014, r * .625, rim), (h - .002, r * .607, rim), (h - .020, r * .585, sh), (y, r * .545, rim), (z, r * .40, rim), (z + .008, r * .225, sh), (hb, r * .205, rim), (hb + .012, r * .10, sh), (hb + .012, 0, sh)] if hi() else [(h - .010, r * .625, rim), (y, r * .55, rim), (z, r * .25, sh), (hb, r * .20, rim), (hb, 0, rim)]
+        K.lathe(W, mt, [q[:2] for q in P], n, [q[2] for q in P[:-1]], None, 38); T = []
+        for i in range(8): # hand holes: dark, longer than high
+            t = i * math.pi / 4 + .2; q = [((y + z) / 2 + .006, (r * .478 + r * .045 * math.cos(v)) * math.sin(t + .17 * math.sin(v)), (r * .478 + r * .045 * math.cos(v)) * math.cos(t + .17 * math.sin(v))) for v in np.linspace(0, 2 * np.pi, 7 if hi() else 4, endpoint=False)]; T += [[q[0], q[j], q[j + 1], q[j + 1]] for j in range(1, len(q) - 1)]
+        out(W, mt, T, lin('#060607'), 0, lambda c: np.array([1, 0, 0]))
+        for i in range(10): # nuts: four faces and a lid
+            t = i * math.pi / 5; c = np.array([0, r * .295 * math.sin(t), r * .295 * math.cos(t)]); a = .0145; x0, x1 = z + .004, z + .030; C = [c + [0, a * u, a * v] for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; e = np.array([1., 0, 0])
+            hi() and out(W, mt, [[C[k] + e * x0, C[(k + 1) % 4] + e * x0, C[(k + 1) % 4] + e * x1, C[k] + e * x1] for k in range(4)], dim(rim, .4), 0, lambda q, c=c: (q - c) * [0, 1, 1]); out(W, mt, [[k + e * (x1 if hi() else z + .008) for k in C]], dim(rim, .75) if hi() else dim(rim, .35), 0, lambda q: e)
+    for s in (1, -1):
+        m.merge(W, (lambda P, s=s: P * np.array([s, 1, 1.]) + np.array([s * x, f, r])), s < 0)
+        if pair and Q: K.lathe(m, mt, [(-w / 2, r * .5), (-w / 2 + .02, r), (w / 2 - .02, r), (w / 2, r * .6)], {2: 14, 1: 8}[Q], K.TYRE, shift((s * (x - w - .035), f, r)), 40)
+def dots(m, p, text, h, H, col):
+    """Words on a screen of small lights, five by seven to a letter; those side by side are one bar."""
+    ABC = dict(C='01110 10001 10000 10000 10000 10001 01110', H='10001 10001 10001 11111 10001 10001 10001', A='01110 10001 10001 11111 10001 10001 10001', R='11110 10001 10001 11110 10100 10010 10001', T='11111 00100 00100 00100 00100 00100 00100', E='11111 10000 10000 11110 10000 10000 11111'); d = H / 7; X0 = (len(text) * 6 - 1) * d / 2; L = []
+    for i, ch in enumerate(text):
+        for r, row in enumerate(ABC[ch].split()):
+            c = 0
+            while c < 5:
+                if row[c] == '0': c += 1; continue
+                e = c
+                while e < 5 and row[e] == '1': e += 1
+                a, z = X0 - (i * 6 + c) * d, X0 - (i * 6 + e) * d + d * .22; y = h + H - r * d; L.append([p(a, y, .004), p(z, y, .004), p(z, y - d * .78, .004), p(a, y - d * .78, .004)]); c = e
+    out(m, g, L, col, 0, lambda c: np.array([0, 1, 0]))
+def headlining(m, S, foot, col):
+    """Inside of a long body above the foot of its windows: sides, roof, back, the panes left open on each side for itself."""
+    b = S.b; st = b.stations(.03, 2.); E = b.tab(st)[:, 2:]; E = E[E[:, 1] > foot + .03]; al = lambda c: np.ones(len(c), bool); no = lambda R: [K.Reg(q.poly, None, q.col) for q in R if q.part == 'glass']
+    dom = np.array(K.Polygon(np.concatenate([[[E[0, 0] + .03, foot]], E, [[E[-1, 0] - .03, foot]]])).buffer(-.010).exterior.coords)[:-1]
+    for sd in (1, -1): k = Mesh(); K.patch(k, b.side, [K.Reg(dom, g, col)] + no([r for w, r in b.sregs if w in (0, sd)]), [], [], seg=1.6, bseg=.05, keep_=al); m.merge(k, None if sd > 0 else MIRX, sd < 0)
+    a, z = S.H(foot), S.T(foot); c = np.concatenate([[a], st[(st > a + .02) & (st < z - .02)], [z]]); W = b.Wr
+    K.patch(m, b.strip, [K.Reg(np.concatenate([np.stack([c, np.full(len(c), W)], 1), np.stack([c[::-1], np.full(len(c), -W)], 1)]), g, col)] + no(b.pregs), [], [(q, v * W) for q in c[1:-1] for v in (-.85, 0, .85)], seg=1.6, bseg=.05, keep_=al)
+ROWS = [3.76 - .8 * i for i in range(12)]                       # backs of the seats; wear.js (PANE, coach) draws the same rows on the simpler models
+JOINTS = [3.912, 2.347, .782, -.782, -2.347, -3.912, -5.477]    # where one side window meets the next
+def coach_room(m, S):
+    """What shows through a coach's tinted panes: floor, side cards, twelve rows of seats with white covers, curtains drawn back to the posts, racks, a few people; ahead the driver's place, the steps behind the door."""
+    if Q < 2: return
+    lo, foot = 1.36, 1.74; trim, cloth, cover, drape = lin('#7a7d80'), lin('#39465a'), lin('#c9c8c2'), lin('#5b6472'); headlining(m, S, foot, lin('#8d8f90'))
+    cb(m, (0, -.60, lo), (2.34, 10.6, .04), DASHG, 0, mt); W = 1.17
+    for s in (1, -1):
+        out(m, mt, [[(s * W, 4.7, lo), (s * W, 4.7, foot + .02), (s * W, -5.95, foot + .02), (s * W, -5.95, lo)]], dim(trim, .7), 0, lambda c, s=s: np.array([-s, 0, 0]))
+        cb(m, (s * .96, -.80, 3.16), (.46, 9.3, .32), lin('#a9aaa8'), 0, mt); cb(m, (s * .70, -.80, 3.03), (.05, 9.3, .03), lin('#dcdad2'), 0, mt)
+        for j in JOINTS[:-1] + [-5.36]: # a bundle of folds each side of a post
+            k = [(s * (1.185 - .035 * (i % 2)), j + .135 - .030 * i) for i in range(10)]; F = [[(*a, 1.79), (*b, 1.79), (*b, 2.93), (*a, 2.93)] for a, b in zip(k, k[1:])]; out(m, mt, F, drape, 0, lambda c, s=s: np.array([s, 0, 0]))
+        for i, f in enumerate(ROWS):
+            for x, near in ((.93, 1), (.47, 0)):
+                xf = rot('x', 11, (s * x, f, lo + .45)); K.cbox(m, mt, (s * x, f, lo + .80), (.43, .12, .78), cloth, 0, xf); K.cbox(m, mt, (s * x, f, lo + 1.115), (.30, .135, .19), cover, 0, xf)
+    # who sits there: a head and shoulders at the window, nobody the same
+    for s, i, coat, hair, skin in ((-1, 1, '#4a5a4c', '#2a211b', '#a87b5b'), (-1, 2, '#7c3a34', '#14100e', '#6b4630'), (1, 3, '#2f3a52', '#6e5a44', '#c39a7c'), (-1, 5, '#85868a', '#18130f', '#8d6243'), (1, 6, '#3a3d42', '#2b2320', '#b98d6e'), (1, 8, '#6f6048', '#0f0d0c', '#5a3a28'), (-1, 9, '#33475c', '#8c8781', '#c7a083')):
+        c = np.array([s * .92, ROWS[i] + .17, lo + .98]); bl(m, c + [0, 0, -.18], (.44, .26, .46), lin(coat), .8, 7, 4); bl(m, c + [0, .015, .15], (.155, .195, .235), lin(skin), 1, 7, 5); bl(m, c + [0, -.015, .185], (.175, .205, .20), lin(hair), .95, 7, 4)
+    # the driver's place
+    cb(m, (0, 5.25, 1.05), (2.2, 1.2, .04), DASHG, 0, mt); cb(m, (-.10, 5.80, 1.36), (1.96, .46, .30), DASHG, .07, mt); cb(m, (-.62, 5.60, 1.55), (.62, .22, .16), DASHG, .05, mt); cb(m, (-.62, 5.485, 1.56), (.46, .012, .10), lin('#1c2c37'), .004, g); cb(m, (-.10, 5.565, 1.47), (.30, .02, .16), lin('#16232c'), .006, g)
+    K.torus(m, mt, (0, 0, 0), .235, .016, lin('#151617'), 18, 5, xf=lambda P: rot('x', -58)(P) + np.array([-.62, 5.42, 1.72])); tb(m, [(-.62, 5.42, 1.72), (-.62, 5.62, 1.42)], .03, DASHG, 6); tb(m, [(-.84, 5.42, 1.72), (-.40, 5.42, 1.72)], .013, lin('#151617'), 4)
+    back = rot('x', 10, (-.62, 4.80, 1.50)); cb(m, (-.62, 5.02, 1.43), (.50, .50, .15), SEATG, .05, mt); K.cbox(m, mt, (-.62, 4.77, 1.80), (.48, .13, .66), SEATG, .05, back); K.cbox(m, mt, (-.62, 4.77, 2.22), (.27, .10, .18), SEATG, .04, back); cb(m, (-.62, 5.02, 1.20), (.36, .36, .30), DASHG, .02, mt)
+    cb(m, (-.62, 4.50, 1.80), (1.0, .04, .88), dim(trim, .6), .02, mt); cb(m, (.86, 4.62, 1.80), (.55, .04, .88), dim(trim, .6), .02, mt); cb(m, (-.56, 5.70, 2.80), (.98, .02, .26), lin('#23282b'), 0, mt)      # low walls behind driver and door; a blind let down a hand
+    for i in range(4): x = 1.02 - .17 * i; z = .44 + .235 * i; cb(m, (x - .26, 5.46, z - .10), (.54, .74, .20), lin('#26282b'), 0, mt); cb(m, (x + .005, 5.46, z), (.025, .72, .02), lin('#b9a13a'), 0, mt)
+    out(m, mt, [[(.30, 5.08, .42), (1.18, 5.08, .42), (1.18, 5.08, 1.40), (.30, 5.08, 1.40)]], dim(trim, .35), 0, lambda c: np.array([0, 1, 0])); out(m, mt, [[(.30, 5.86, .42), (1.18, 5.86, .42), (1.18, 5.86, 1.40), (.30, 5.86, 1.40)]], dim(trim, .35), 0, lambda c: np.array([0, -1, 0])); tb(m, [(1.02, 5.14, 1.0), (.80, 5.14, 1.70), (.80, 5.14, 2.2)], .016, lin('#c9b04a'), 6)
 def coach():
-    """High-floor coach: long dark glass band, luggage doors under the floor, door ahead of the front axle."""
-    k = [('fb', 6.14, .36, .30, 0, 0, .34, 0), ('fl', 6.26, .48, .30, 0, .08, .34, 0), ('fn', 6.30, 1.10, .30, 0, .15, .34, .01), ('cw', 6.24, 1.42, .28, 0, .15, .32, .01), ('wt', 5.72, 3.06, .24, .05, .25, .26, .05), ('rf', 5.42, 3.38, .22, .10, .25, .2, 0), ('rm', 4.95, 3.52, .1, .12, .3, .16, 0),
-         ('rr', -5.85, 3.52, 0, .12, .2, .16, 0), ('tb', -6.16, 3.30, .10, .06, .16, .14, .01), ('rb', -6.30, .80, .10, 0, .08, .14, 0), ('re', -6.22, .36, .10, 0, 0, .14, 0)]
-    S = Shell(k, [(6.3, 1.18), (5.4, 1.265), (0, 1.275), (-6.3, 1.255)], .34, 1.46, (4.05, -2.75), .50, tum=.028, curv=.008, coarse=4); ac = lin('#d9a441')
-    S.end(1.36, 3.30, -1, 1, INK, 0, lo=True); S.end(1.46, 3.02, -.93, .93, PANE, .12, lo=True); S.end(3.08, 3.26, -.52, .52, lin('#0b0c0e'), .03); S.end(.36, .58, -1, 1, TRIM, 0, lo=True, part=mt); S.end(.66, .84, -.58, .58, BLACK, .04, part=mt, depth=.02, lo=True); lampset(S, .98, .74, .20, .12)
-    S.poly([(6.34, 1.42), (5.80, 3.18), (-5.95, 3.18), (-5.95, 1.62), (4.9, 1.62), (5.3, 1.42)], INK, .06, lo=True); n = 7
-    for i in range(n): a = 5.05 - i * 1.55; S.side(a, a - 1.50, 1.70, 3.06, PANE, .05, lo=True, where=-1); S.side(a, a - 1.50, 1.70, 3.06, PANE, .05, lo=i > 0, where=1) if i else None
-    S.poly([(6.05, 1.50), (5.62, 3.0), (5.13, 3.0), (5.13, 1.50)], PANE, .06, where=-1, lo=Q > 0); S.side(5.86, 4.86, .44, 2.94, INK, .05, where=1, lo=True); S.poly([(5.78, .62), (5.78, 2.0), (5.52, 2.84), (4.94, 2.84), (4.94, .62)], PANE, .06, where=1, lo=Q > 0)
-    S.poly([(-3.6, .36), (-5.4, 1.58), (-5.95, 1.58), (-4.15, .36)], ac, 0, lo=True); S.poly([(-4.4, .36), (-6.2, 1.58), (-6.5, 1.58), (-6.5, .36)], ac, 0, lo=True); S.side(4.8, -5.9, 1.50, 1.56, ac, 0, lo=Q > 0)
+    """Three-axle touring coach, 12.5 m, of our own design: smooth sides with bonded glass, luggage doors between the axles, engine behind a louvred lid, big mirrors hung from the roof.
+    Length, height, wheelbase and overhangs as published for a 41 ft coach (data/out_coach.md)."""
+    k = [('fb', 6.04, .36, .30, 0, 0, .34, 0), ('fl', 6.19, .46, .30, .02, .02, .34, 0), ('fn', 6.25, 1.02, .30, .02, .04, .34, .008), ('cw', 6.19, 1.32, .26, .02, .05, .32, .008), ('wt', 5.78, 3.06, .24, .05, .12, .26, .05), ('rf', 5.48, 3.37, .22, .10, .18, .2, 0), ('rm', 5.0, 3.50, .1, .12, .24, .16, 0),
+         ('rr', -5.78, 3.50, 0, .12, .2, .16, 0), ('tb', -6.09, 3.28, .10, .05, .08, .15, .01), ('rb', -6.18, .82, .10, .02, .02, .15, 0), ('re', -6.10, .40, .10, 0, 0, .15, 0)]
+    S = Coachwork(k, [(6.25, 1.165), (5.5, 1.25), (4.6, 1.27), (0, 1.272), (-5.4, 1.27), (-6.2, 1.245)], .36, 1.50, (4.43, -2.37, -3.62), .52, tum=.024, curv=.008, coarse=4); G = eye(); lp = 'lamps'; b = S.b
+    rub, joint, alu, blk, slat = lin('#17181a'), lin('#33363a'), lin('#9ea2a5'), lin('#0b0c0d'), lin('#3a3d40'); amb = lin('#ffb02e'); fA, fB, fC = 4.43, -2.37, -3.62; R = .59
+    # ---- glass: one black band round the coach, the panes set in it with their joints
+    S.nd(1.30, 3.24, -1, 1, INK, 0, lv=0); [S.nd(1.40, 2.84, *sorted((s * .010, s * .935)), SMOKED, .07, lv=0, part=G) for s in (1, -1)]; S.jp([(1.38, 0), (2.86, 0)], w=.014, col=joint)
+    S.pl([(6.34, 1.42), (5.84, 3.10), (-5.62, 3.10), (-5.62, 1.66), (4.86, 1.66), (5.02, 1.42)], INK, .07, lv=0)
+    for a, z in zip([4.86] + JOINTS, JOINTS): # the last pane on each side, and the first beside the door, are shorter
+        a_, z_ = a - .035, z + .035; S.sd(a_, z_, 1.755, 2.965, SMOKED, .055, lv=0, part=G); S.jt([(z, 1.68), (z, 3.08)], w=.012, col=joint)
+    S.pl([(5.93, 1.52), (5.55, 2.88), (4.96, 2.88), (4.96, 1.52)], SMOKED, .06, where=-1, lv=0, part=G); S.jt([(4.90, 1.44), (4.90, 3.08)], w=.012, col=joint); S.jt([(5.45, 1.54), (5.45, 2.86)], where=-1, lv=2, w=.018, col=rub); S.jt([(4.98, 2.02), (5.76, 2.02)], where=-1, lv=2, w=.012, col=rub)
+    # the door: two tall panes in a black frame, its joint, a push plate
+    S.sd(5.90, 5.05, .40, 3.0, INK, .05, where=1, lv=0); S.pl([(5.83, .56), (5.83, 1.62), (5.47, 2.90), (5.12, 2.90), (5.12, 1.62), (5.12, .56)], SMOKED, .05, where=1, lv=0, part=G); S.jt([(5.93, .38), (5.93, 1.66), (5.55, 3.03), (5.035, 3.03), (5.035, .38)], where=1, w=.012); S.sd(5.16, 5.13, 1.06, 1.34, alu, .01, where=1, lv=2)
+    # ---- sides: rub rail, foot in rubber, luggage doors with their latches, service lids, louvres by the engine
+    S.sd(4.90, -6.4, 1.545, 1.580, alu, 0); S.sd(4.90, -6.4, 1.535, 1.545, K.GAP, 0, lv=2, part=mt); S.sd(6.4, -6.4, .30, .455, rub, 0, lv=0, part=mt)
+    for a in (fA, fB, fC): S.pl(circle((a, .532), R + .030, {2: 24, 1: 16, 0: 9}[Q]), rub, 0, lv=1, part=mt)
+    doors = [3.78, 2.12, .46, -1.20]; top, foot = 1.46, .475
+    for f in doors: S.jt([(f, foot), (f, top)])
+    S.jt([(doors[0], top), (doors[-1], top)]); S.jt([(doors[0], foot), (doors[-1], foot)], lv=2, w=.008); S.jt([(-1.20, top), (-1.74, top), (-1.74, .60)]); S.jt([(4.98, top), (4.98, 1.10)], where=-1); S.jt([(6.0, 1.36), (5.0, 1.36)], where=-1, lv=2, w=.007)
+    for a, z in zip(doors, doors[1:]): # a latch sunk in the lower edge of each door: tray, flap, the shade under it
+        f = (a + z) / 2; S.sd(f + .115, f - .115, .545, .665, blk, .018, part=mt, depth=.022); S.sd(f + .095, f - .095, .590, .652, alu, .012, lv=1, depth=.006); hi() and [S.sd(q + .035, q - .035, top - .075, top - .012, dim(PAINT, .80), .006, lv=2) for q in (a - .22, z + .22)]
+    S.jt([(-4.24, .47), (-4.24, top), (-5.86, top), (-5.86, .84)]); S.jt([(-5.10, .47), (-5.10, top)]); S.sd(-4.34, -5.00, .80, 1.38, blk, .025, part=mt, depth=.045); S.sd(-5.20, -5.76, .98, 1.38, blk, .025, where=-1, part=mt, depth=.045)
+    S.sd(-1.35, -1.59, 1.09, 1.33, K.GAP, .025, where=1, lv=2, part=mt); S.sd(-1.357, -1.583, 1.097, 1.323, PAINT, .020, where=1, lv=2)
+    S.jt([(5.5, 3.17), (-5.95, 3.17)], w=.009, col=lin('#26282a'))      # where the roof meets the side
+    for f, c in ((5.98, AMBER), (1.29, AMBER), (-1.03, AMBER), (-5.74, RED)): S.sd(f + .075, f - .075, .50, .55, c, .008) if f < 5 else S.sd(f + .06, f - .06, .56, .61, c, .008)
+    # ---- nose: lamps in deep boxes, a slot with slats, a bumper with its own joint, fog lamps, lids of the towing eyes
+    lamps3(S, .985, .735, .185, .112); Q == 1 and [S.eye(.963, .735 + .185 * i, .066, c) for i, c in ((-.47, lin('#8d959c')), (.36, lin('#777f86')))] + [S.nd(.90, .97, .876, .911, AMBER, 0, mir=True)]; S.nd(.80, 1.03, -.46, .46, blk, .03, lv=0, part=mt, depth=.05); S.jp([(1.21, -.98), (1.21, .98)], w=.009); S.jp([(.725, -.99), (.725, .99)], w=.012); S.nd(.30, .455, -1, 1, rub, 0, lv=0, part=mt)
+    S.nd(.505, .665, .58, .80, blk, .03, mir=True, part=mt, depth=.03); S.eye(.585, .69, .052, lin('#aeb6bc'), depth=.012); S.eye(.585, .69, .030, lin('#59626a'), lv=2, depth=.028)
+    S.nd(.530, .650, .26, .36, K.GAP, .012, mir=True, lv=2, part=mt); S.nd(.536, .644, .265, .355, PAINT, .010, mir=True, lv=2)
+    S.nd(2.90, 3.12, -.56, .56, lin('#08090a'), .03, lv=1)
+    # ---- tail: window in rubber, the lid over the engine with two fields of slats, lamps in their boxes, a tray for the plate
+    S.nd(2.10, 3.04, -.745, .745, lin('#0c0d0e'), .10, rear=True, lv=0, part=mt); S.nd(2.145, 2.995, -.710, .710, SMOKED, .075, rear=True, lv=0, part=G, depth=.012)
+    for e in (1, -1): S.jp([(1.94, e * .775), (.86, e * .775)], True, w=.013)
+    S.jp([(1.94, -.78), (1.94, .78)], True, w=.013); S.jp([(.86, -.78), (.86, .78)], True, w=.013); S.jp([(2.055, -.98), (2.055, .98)], True, w=.008)
+    S.nd(1.50, 1.86, .09, .69, blk, .025, rear=True, mir=True, lv=0, part=mt, depth=.05); S.nd(1.04, 1.24, -.165, .165, dim(PAINT, .72), .02, rear=True, depth=.022); S.nd(1.255, 1.285, -.075, .075, rub, .006, rear=True, part=mt); S.nd(1.257, 1.268, -.055, .055, LAMP, 0, rear=True, lv=2)
+    S.nd(.92, .985, -.11, .11, blk, .012, rear=True, lv=1, part=mt, depth=.02); S.nd(.945, .980, -.085, .085, alu, .008, rear=True, lv=2, depth=.005)      # the lid's latch
+    S.nd(1.00, 1.86, .815, .955, lin('#141517') if Q else K.RED, .03, rear=True, mir=True, lv=0, depth=.024)
+    if Q:
+        for h, c, inner in ((1.765, K.RED, 1), (1.600, AMBER, 0), (1.435, K.RED, 1), (1.270, LAMP, 0)):
+            S.eye(h, .882, .070, lin('#4d5154'), True, lv=2, n=11, depth=.012); S.eye(h, .882, .060, c, True, n=11, depth=.004); S.eye(h, .882, .043, dim(c, .42), True, lv=2, n=9, depth=.020); S.eye(h, .882, .024, K.REDHI if inner else c, True, n=7, depth=.008, part=lp if inner else g)
+        S.nd(1.045, 1.150, .835, .930, lin('#a3141a'), .006, rear=True, mir=True)
+    S.nd(3.13, 3.165, -.17, .17, lin('#6a0c10'), .008, rear=True, lv=1)
+    S.nd(.36, .82, -1, 1, rub, 0, rear=True, lv=0, part=mt)
     if hi():
-        [S.gap([(f, .44), (f, 1.44)]) for f in (3.2, 1.75, .3, -1.15, -2.0, -3.6)]; S.gap([(3.2, 1.44), (-2.0, 1.44)]); [S.side(f + .10, f - .10, .62, .67, BLACK, .01) for f in (2.45, 1.0, -.45)]; [S.side(f + .06, f - .06, .46, .50, AMBER) for f in (5.6, 2.4, -.6, -4.0)]; [S.side(-4.0, -5.6, h, h + .03, TRIM, 0, part=mt) for h in (.72, .82, .92, 1.02)]
-    S.end(1.80, 3.10, -.80, .80, INK, .08, rear=True, lo=True); S.end(.62, 1.60, -.62, .62, dim(PAINT, .85), .04, rear=True); hi() and [S.end(h, h + .035, -.55, .55, TRIM, 0, rear=True, part=mt) for h in np.arange(.75, 1.5, .1)]
-    S.end(.80, 1.70, .80, .93, RED, .03, rear=True, lo=True, mir=True); S.end(1.02, 1.18, .82, .91, AMBER, 0, rear=True, mir=True); S.end(.36, .56, -1, 1, TRIM, 0, rear=True, lo=True, part=mt); m = S.done(.86)
-    axle(m, 4.05, 1.08, .50, .30); axle(m, -2.75, 1.08, .50, .30, True); axle(m, -4.10, 1.08, .50, .30) if 0 else None; wipers(m, S, 1.44, 1.62); cb(m, (0, .4, .46), (1.7, 11, .24), BLACK, 0, mt)
-    for s in (1, -1): Q and tb(m, [(s * 1.12, 5.72, 3.12), (s * 1.34, 6.22, 3.10), (s * 1.38, 6.34, 2.86)], .03, BLACK, 6); cb(m, (s * 1.38, 6.34, 2.55), (.20, .12, .60), BLACK, .04, mt)
-    cb(m, (0, -.6, 3.58), (1.7, 2.6, .20), WHITE, .07); cb(m, (0, 3.4, 3.55), (.8, .8, .10), WHITE, .03); hi() and [K.plate(m, 6.31, .74, 1), K.plate(m, -6.31, .70, -1)]
+        P, w = K.av_text('4127', .062)
+        for p in P: b.P([(S.T(1.967) - y, (x - w / 2 + .72) / b.Wr) for x, y in p], g, lin('#3a3e43'))
+        for q, wh in K.both_sides('4127', 4.43, 1.33, .10): b.S(q, g, lin('#3a3e43'), where=wh)
+    if Q == 1: [S.jp([(1.36, a), (1.48, z)], w=.013, col=BLACK) for a, z in ((.80, .10), (-.05, -.76))]     # wipers
+    b.res = {'al': (), 'bl': (), 'nA': {2: 24, 1: 16, 0: 9}[Q], 'nT': {2: 20, 1: 11, 0: 6}[Q]}; m = S.done(.58); coach_room(m, S)      # no flare round the arches: no rings of points there
+    # ---- slats
+    bk = lambda v, h, o: S.at(h, v, o, True); fr = lambda v, h, o: S.at(h, v, o)
+    [louvres(m, bk, *sorted((s * .10, s * .68)), 1.515, 1.845, 9, slat) for s in (1, -1)]; louvres(m, fr, -.45, .45, .815, 1.015, 5, slat)
+    for s, a, z, h0 in ((1, -4.35, -4.99, .815), (-1, -4.35, -4.99, .815), (-1, -5.21, -5.75, .995)): louvres(m, lambda f, h, o, s=s: (s * (b.at(f, h) + o), f, h), z, a, h0, 1.365, 14 if h0 < .9 else 10, slat)
+    # ---- bumper behind: a step with a tread, rubber corners; lamp over the plate; exhaust; lids of the towing eyes
+    cb(m, (0, -6.13, .625), (2.556, .28, .30), PAINT, .045); cb(m, (0, -6.145, .785), (2.30, .20, .018), rub, 0, mt); Q and cb(m, (0, -6.274, .565), (2.10, .022, .07), rub, .008, mt)
+    if Q: [cb(m, (s * .98, -6.276, .695), (.20, .016, .05), lin('#a3141a'), .004) for s in (1, -1)]
+    if hi(): [cb(m, (s * .52, -6.272, .685), (.13, .010, .075), dim(PAINT, .85), .003) for s in (1, -1)]; [cb(m, (0, -6.105 - .04 * i, .797), (2.2, .010, .008), dim(BLACK, .6), 0, mt) for i in range(4)]
+    tb(m, [(-.84, -5.55, .36), (-.84, -6.10, .34), (-.86, -6.24, .30)], .062, lin('#6f7376'), 9); Q and lt(m, [(0, .050), (.002, 0)], 9, blk, lambda P: np.stack([-.86 + P[:, 2], -6.262 + P[:, 0] * 0, .297 + P[:, 1]], 1) if 0 else np.stack([P[:, 2] - .862, -6.243 - P[:, 0], P[:, 1] + .298], 1))
+    # ---- wheels, axles, flaps, what hangs under the floor
+    rm = lin('#c9ccce'); cwheels(m, fA, 1.10, .52, .31, rm); cwheels(m, fB, 1.10, .52, .29, rm, True); cwheels(m, fC, 1.10, .52, .31, rm)
+    cb(m, (0, .55, .50), (1.70, 6.3, .26), lin('#141517'), 0, mt); cb(m, (0, -5.0, .46), (1.6, 1.9, .22), lin('#141517'), 0, mt)
+    if Q: [K.lathe(m, mt, [(-.80, .05), (-.18, .065), (-.14, .16), (.14, .16), (.18, .065), (.80, .05)], 7, lin('#1b1c1e'), shift((0, f, .52)), 40) for f in (fA, fB, fC)]; [cb(m, (s * 1.06, f, .33), (.36, .014, .40), lin('#141415'), 0, mt) for f in (fA - .64, fC - .64) for s in (1, -1)]
+    # ---- mirrors on arms that come down from the corners of the roof
+    for s in (1, -1):
+        c = s * 1.435; arm = K.spl([(s * 1.09, 5.60, 3.12), (s * 1.26, 5.95, 3.13), (s * 1.40, 6.17, 3.02), (c, 6.21, 2.80)], {2: 8, 1: 4, 0: 2}[Q]); tb(m, arm, .030, rub, 7, mt, False)
+        cb(m, (c, 6.215, 2.52), (.235, .125, .56), rub, .045 if hi() else .036, mt); pane(m, g, [(c - .098, 6.1505, 2.275), (c + .098, 6.1505, 2.275), (c + .098, 6.1505, 2.765), (c - .098, 6.1505, 2.765)], lin('#7f919e')) if Q else None
+        if Q: cb(m, (c, 6.215, 2.105), (.235, .120, .20), rub, .036, mt); pane(m, g, [(c - .094, 6.153, 2.030), (c + .094, 6.153, 2.030), (c + .094, 6.153, 2.180), (c - .094, 6.153, 2.180)], lin('#8899a5')); cb(m, (c, 6.215, 2.225), (.06, .05, .06), rub, 0, mt)
+    # ---- roof: cooler, two hatches, small lamps along the edges, aerial
+    cb(m, (0, .85, 3.565), (1.92, 3.1, .19), dim(PAINT, .96), .06); Q and cb(m, (0, .85, 3.60), (1.94, 2.7, .05), slat, 0, mt)
+    for f in (3.55, -3.55): Q and cb(m, (0, f, 3.512), (.78, .78, .035), lin('#54585b'), 0, mt); cb(m, (0, f, 3.555), (.70, .70, .075), lin('#d9dad6'), .025)
+    if Q: [cb(m, S.at(3.27, v, .006), (.085, .05, .034), AMBER, .008) for v in (-.72, -.13, 0, .13, .72)]; [cb(m, S.at(3.235, v, .006, True), (.085, .03, .034), lin('#a3141a'), .006) for v in (-.74, -.12, 0, .12, .74)]
+    if hi(): lt(m, [(0, .05), (.05, .045), (.075, .02), (.078, 0)], 9, BLACK, lambda P: np.stack([P[:, 1] + .5, P[:, 2] + 4.5, P[:, 0] + 3.49], 1))
+    if hi():
+        for v0, v1 in ((.80, .10), (-.05, -.76)): K.wiper(m, b, S.H(1.37), v0, S.H(1.49), v1, 1, .018)
+        dots(m, lambda x, h, o: S.at(h, x / b.Wr, o), 'CHARTER', 2.945, .13, amb)
+    elif Q: [out(m, g, [[S.at(2.955, v - .035, .004), S.at(2.955, v + .035, .004), S.at(3.065, v + .035, .004), S.at(3.065, v - .035, .004)]], dim(amb, .55), 0, lambda c: np.array([0, 1, 0])) for v in np.linspace(-.27, .27, 7)]
+    K.mplate(m, S.at(.60, 0)[0] * 0 + S.at(.585, 0)[1] + .004, .585, 1, Q and 1, None) if Q else None; K.mplate(m, S.at(1.14, 0, 0, True)[1] + .018, 1.14, -1, Q and 1, None) if Q else None
     return m
 def bus():
     """Low-floor city bus of our own design: one deep windscreen, tall windows to the waist, battery fairing along the roof.
@@ -635,7 +781,7 @@ def kiosk():
     if Q: cb(m, (0, -.082, .98), (.30, .012, .22), INK, .006); tb(m, [(.18, 0, 2.2), (.18, 0, 2.55)], .02, a, 6); cb(m, (.05, 0, 2.58), (.62, .42, .03), lin('#1e2b3d'), .006, g, rot('x', 14, (0, 0, 2.58)))
     return m
 JOBS = dict(boxtruck=boxtruck, stepvan=stepvan, garbage=garbage, coach=coach, bus=bus, foodtruck=foodtruck, cart=cart, moped=moped, moped_r=lambda: moped(True), ebike=ebike, ebike_r=lambda: ebike(True), scooter=scooter, scooter_r=lambda: scooter(1), scooter_h=lambda: scooter(2), cyclist=cyclist, cargobike=cargobike, dock=dock, kiosk=kiosk)
-SEEN = ('garbage', 'foodtruck', 'cart')
+SEEN = ('garbage', 'foodtruck', 'cart', 'coach')
 BIG = ('boxtruck', 'stepvan', 'garbage', 'coach', 'bus', 'foodtruck', 'cart')
 def writer(cos, tol):                                          # the kit's writer with looser welding: smaller files, and the far models shade softly
     d = dict(vars(K)); exec(inspect.getsource(K.write).replace('> .982', f'> {cos}').replace('.14 * k0', f'{tol} * k0').replace('float(x) for x in p', 'round(float(x), 4) for x in p').replace(", generator='SoMa Drive cars.py'", ''), d); return d['write']
