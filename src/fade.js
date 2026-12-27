@@ -7,11 +7,14 @@ const Fade = {};
   const INST = `
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; varying vec4 vInst;
     mat4 getModelMatrix() { vec2 fk = vec2(instance_line3.w, instance_line4.w), fw = floor((abs(fk) + 1.0) / 4.0); vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w); mat4 fm = mat4(vec4(instance_line1.xyz, 0.0), vec4(instance_line2.xyz, 0.0), vec4(instance_line3.xyz, 0.0), vec4(instance_line4.xyz, 1.0)); return matrix_model * fm; }`;
-  const add = (m, decl, k) => { m.setDefine('LT_FREE', ''); /* what fades also moves or stands free: light from all sides, light.js cityFree */ const c = m.shaderChunks.glsl; c.set('litUserDeclarationPS', (c.get('litUserDeclarationPS') || '') + '\n' + decl); c.set('litUserMainStartPS', (c.get('litUserMainStartPS') || '') + '\n' + CUT(k)); m.shaderChunksVersion = m.shaderChunksVersion || '2.24'; };
+  const add = (m, decl, k, start = CUT(k)) => { m.setDefine('LT_FREE', ''); /* what fades also moves or stands free: light from all sides, light.js cityFree */ const c = m.shaderChunks.glsl; c.set('litUserDeclarationPS', (c.get('litUserDeclarationPS') || '') + '\n' + decl); c.set('litUserMainStartPS', (c.get('litUserMainStartPS') || '') + '\n' + start); m.shaderChunksVersion = m.shaderChunksVersion || '2.24'; };
   Fade.init = dev => pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).set('transformInstancingVS', INST); // for every instanced material that has none of its own
   // The paint's green and blue may carry whole fours on top: how far the wheels are steered and turned. wear.js moves every point inside a tyre round its axle: no part, no draw and no bone more
   const coat = [0, 0, 0]; Fade.wheels = (c, steer, turn) => { const k = Math.max(1, Math.min(31, Math.round(steer / .035) + 16)) * 4, n = (Math.floor(turn / 6.2831853 * 256) & 255) * 4; coat[0] = c[0]; coat[1] = c[1] + (c[1] < 0 ? -k : k); coat[2] = c[2] + (c[2] < 0 ? -n : n); return coat; };
-  Fade.inst = (m, how = 'varying') => { if (!m.fades) { m.fades = 1; add(m, how + ' vec4 vInst;', 'vInst.w'); } return m; }; // how: 'flat in' where the corner shader hands it on so (wear.js). // vInst.rgb: paint, vInst.a: code
+  // A phone's chip leaves out what is hidden only behind things without holes, and a program that can leave points out counts as full of them. So vehicles have two: whole (never dissolves) and the
+  // other for the quarter of a second in which one of a group changes (main.js: repaint). Their shadows never dissolve
+  Fade.car = (m, whole) => { if (!m.fades) { m.fades = 1; add(m, 'flat in vec4 vInst;', '', whole ? '' : `#ifdef FORWARD_PASS\n${CUT('vInst.w')}\n#endif`); } return m; };
+  Fade.inst = m => { if (!m.fades) { m.fades = 1; add(m, 'varying vec4 vInst;', 'vInst.w'); } return m; }; // vInst.rgb: paint, vInst.a: code
   Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
   // Things that stand still and fade by distance: whole up to a metres from the eye, gone at b. Whoever stops in between looks at them half faded for minutes, and a pattern of pixels
   // is then a chequer on every pole. So they fade by coverage: a share of the samples inside each pixel, five steps, no pattern.
@@ -27,7 +30,10 @@ const Fade = {};
     m.update();
     return m;
   };
-  Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) L[i].setParameter('fd_k', k); };
+  // the same for things drawn one by one: a copy of a Fade.one paint without the pattern. A mesh instance that starts with it (Fade.both) changes over in Fade.set
+  Fade.whole = m => { const w = m.clone(), c = w.shaderChunks.glsl, s = c.get('litUserMainStartPS'); c.set('litUserMainStartPS', s.replace(CUT('fd_k'), '')); if (c.get('litUserMainStartPS') === s) throw new Error('fade.js: no pattern to leave out'); w.update(); return w; };
+  Fade.both = (mi, whole) => { mi.pair = [whole, mi.material]; mi.material = whole; };
+  Fade.set = (L, k) => { for (let i = 0; i < L.length; i++) { const m = L[i]; m.setParameter('fd_k', k); if (m.pair) { const w = m.pair[k ? 1 : 0]; if (m.material !== w) { m.material = w; m.drawBucket = k ? 90 : 150; /* as in order(), main.js */ } } } };
   // One level of detail for another by distance, but over in a quarter of a second: whoever stops at the wrong distance would else look at a chequer of the two. o keeps its state under key,
   // now is any clock in seconds. Gives the share of the farther one. It changes beyond b and back within a; what was out of sight for a while starts right
   Fade.turn = (o, key, d, a, b, now) => {

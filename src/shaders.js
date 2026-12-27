@@ -22,6 +22,13 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
     if (proto) sharing(); none = !proto || !data; if (!none) data.then(d => { if (d.mark === window.SHADERMARK) D = d; else none = true; }).catch(() => { none = true; });
   };
   const tidy = t => t && t.replace(/\n\s*\n+/g, '\n'); // two of the shadow programs differed by one empty line
+  // What only throws a shadow needs a place and nothing else, but the engine's texts carry the names of all it might look up: five programs that did the same differed in those. If nothing is
+  // cut out, the points' half is one line, and the corners' half loses the lists and numbers it never reads
+  const bare = p => {
+    let v = p._vsource, f = p._fsource; const i = f ? f.indexOf('#define gl_FragColor') : -1; if (!v || i < 0 || !/#define SHADOW_PASS\b/.test(f) || /\bdiscard\b|gl_FragDepth/.test(f) || !/gl_FragColor = vec4\(1\.0\);\s*\}\s*$/.test(f)) return;
+    p._fsource = f.slice(0, f.indexOf('\n', i) + 1) + 'precision highp float;\nvoid main(void) { gl_FragColor = vec4(1.0); }\n'; const often = n => v.split(new RegExp(`\\b${n}\\b`)).length - 1;
+    v = v.replace(/layout\(std140\) uniform ub_material \{([^}]*)\};\n/, (all, names) => names.match(/\w+(?=(\[\w+\])?;)/g).some(n => often(n) > 1) ? all : ''); v = v.replace(/^[ \t]*uniform \w+(?: \w+)? (\w+)(\[\w+\])?;\n/gm, (all, n) => often(n) > 1 ? all : ''); if (often('LT_FREE') === 1) v = v.replace(/^#define LT_FREE.*\n/m, ''); p._vsource = v;
+  };
   const forget = () => { L.clear(); vid.clear(); fid.clear(); targets.clear(); D = null; };
 
   // The engine's own steps, run against a stand-in for the chip that listens or answers from the file
@@ -30,7 +37,7 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
     const { link, finalize, destroy, loseContext, _compileShaderSource: compile } = proto;
     proto._compileShaderSource = function () { return null; }; // the texts are kept (_vsource, _fsource) and looked at in link
     proto.link = function (device, shader) {
-      if (this.glProgram || gl.isContextLost()) return; this._vsource = tidy(this._vsource); this._fsource = tidy(this._fsource); const say = names(); if (!shader.definition.useTransformFeedback) link.call(this, { gl: say.gl, _shaderStats: {} }, shader); const real = () => { this.glProgram = null; this.glVertexShader = compile.call(this, device, this._vsource, true); this.glFragmentShader = compile.call(this, device, this._fsource, false); link.call(this, device, shader); Shaders.made++; };
+      if (this.glProgram || gl.isContextLost()) return; this._vsource = tidy(this._vsource); this._fsource = tidy(this._fsource); bare(this); const say = names(); if (!shader.definition.useTransformFeedback) link.call(this, { gl: say.gl, _shaderStats: {} }, shader); const real = () => { this.glProgram = null; this.glVertexShader = compile.call(this, device, this._vsource, true); this.glFragmentShader = compile.call(this, device, this._fsource, false); link.call(this, device, shader); Shaders.made++; };
       if (shader.definition.useTransformFeedback || free) return real(); lost = false;
       const k = key(id(vid, this._vsource), id(fid, this._fsource), say.places); let r = L.get(k); if (r) { this.glProgram = r.program; if (r.n) Shaders.shared++; else Shaders.taken++; } else { real(); L.set(k, r = { program: this.glProgram, n: 0, k }); }
       r.n++; this.rec = r;
