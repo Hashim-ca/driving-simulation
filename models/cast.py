@@ -60,7 +60,7 @@ CAST=[
    face={'head/head-rectangular':.3,'nose/nose-scale-horiz-incr':.2,'cheek/*-cheek-volume-decr':.4,'eyes/*-eye-bag-incr':.5,'forehead/forehead-nubian-incr':.2,'asym/asym-nose-3-l':.4,'asym/asym-eye-5-r':.3},
    expr={'mouth-corner-puller':.12,'eye-*-slit':0.09},brow=J(w=.036,arch=.018,y=7.45,den=.75),hat=J(kind='beanie',c='#4f3033'),glasses=J(c='#3b2a1e',t=.0020,hh=.0175),
    layers=[J(c='#8f8a7c',ease=.006,cloth_look='knit',collar='crew',hem=.1),J(c='#2f3036',ease=.019,open=([-1,2,3.4,4.6,5.6],[.30,.26,.36,.58,.78]),collar='lapel',ch=.026,cw=.060,cloth_look='wool',inside='#1c1c20',hem=-.3,coat=.30,cflare=.06,cuffpin=.7,buttons='#141416',pockets='flap',cloth=J(shrink=-.045,bend=.35,mass=.35))],
-   bottom=CHINO(c='#4a463f'),shoe=J(c='#2a211b',laces='#1a1512',sole='#1d1916',tread='#141110'),move=J(stride=.69,ab=3,arm=12,lean=5,slouch=5,list=2.2,toeout=8)),
+   bottom=CHINO(c='#4a463f',cut=.65),shoe=J(c='#2a211b',laces='#1a1512',sole='#1d1916',tread='#141110'),move=J(stride=.69,ab=3,arm=12,lean=5,slouch=5,list=2.2,toeout=8)),
  J(n='p10',alt=[('#5f3b3f', '#2c3444'), ('#4a4f58', '#a6a294')],sex='female',h=1.64,years=26,eth={'asian':.85,'caucasian':.15},age={'young':1},wt={'averageweight':.8,'maxweight':.2},skin='#b98762',hair='#1c1310',iris='#2a1910',style='bun',bunk=.95,hairline=8.0,blush=.35,liner=.4,lip='#8f4640',
    face={'head/head-oval':.3,'nose/nose-scale-horiz-incr':.10,'cheek/*-cheek-bones-incr':.2,'eyes/*-eye-scale-incr':.15,'cheek/*-cheek-volume-incr':.2,'mouth/mouth-lowerlip-volume-incr':.25,'asym/asym-brown-2-r':.35,'asym/asym-jaw-1-r':.3},
    expr={'mouth-corner-puller':.16,'eye-*-slit':0.05},brow=J(w=.036,arch=.040,y=7.465),

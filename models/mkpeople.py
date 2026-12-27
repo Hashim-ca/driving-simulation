@@ -393,6 +393,8 @@ def build(c,outdir,work):
     parts[0].neck=J['neck'][1]+.01
     for q in parts:q.neck_=J['neck'][1]
     for q in parts:q.waist=(J['thigh.L'][1]+J['thigh.R'][1])/2-.01
+    for q in parts:
+        if q.name=='pants' and c['bottom'].get('cut'):q.sub([f for f in q.F if q.A['X'][f][:,1].max()<c['bottom']['cut']])          # what a close shirt hides: the waistband showed through it
     settle(c,parts,J,CL)
     hd=skin[0];hd.fold=.9;cover=[pcloth.bvh(q.P if q.mat==0 else q.lP,[list(map(int,f)) for f in(q.F if q.mat==0 else q.lF)]) for q in parts if q.name in('head','hat','brim','hair','sheet','hijab') or q.name[:3]=='eye'];hd.A['up'],hd.A['cav']=pface.occluded(hd.P,hd.F,cover)
     for q in skin[1:]:
