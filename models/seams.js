@@ -12,7 +12,7 @@ const size = (pos, t) => { const [a, c, d] = t.map(i => pos[i]), x = c.map((v, i
 
 { // the step
   const G = part('gloss'), dark = k => Math.max(b[G.C.at(k, 0)], b[G.C.at(k, 1)], b[G.C.at(k, 2)]) < 4 && b[G.C.at(k, 3)] === 0, thin = new Set(), skin = new Map(); let done = 0;
-  for (const t of G.tri) if (t.every(dark)) { const [, long, high] = size(G.pos, t), m = [0, 1, 2].map(c => t.reduce((a, i) => a + G.pos[i][c], 0) / 3); if (high < .0026 && long > .008 && m[1] > .7 && m[2] > .1) for (const i of t) thin.add(i); }
+  for (const t of G.tri) if (t.every(dark)) { const [, long, high] = size(G.pos, t), m = [0, 1, 2].map(c => t.reduce((a, i) => a + G.pos[i][c], 0) / 3); if (high < .0026 && long > .008 && m[1] > .7 && m[2] > .1 && m[2] < 2.0) for (const i of t) thin.add(i); }
   for (const t of G.tri) for (const i of t) if (!thin.has(i)) { const s = skin.get(G.key[i]) || [0, 0, 0]; skin.set(G.key[i], s); for (let c = 0; c < 3; c++) s[c] += get(G.N, i, c); }
   const near = i => { const s = skin.get(G.key[i]); if (s) return s; let best = null, far = 1e-5; for (const [k, v] of skin) { const q = k.split(',').map(x => x / 1e4), d = q.reduce((a, x, c) => a + (x - G.pos[i][c]) ** 2, 0); if (d < far) { far = d; best = v; } } return best; };
   for (const i of thin) { const s = near(i); if (!s) continue; const l = 1 / (Math.hypot(...s) || 1); for (let c = 0; c < 3; c++) put(G.N, i, c, s[c] * l); done++; }
