@@ -17,12 +17,15 @@ Kinds of number: **D** counted from the city's data, **P** published, **A** assu
 - The place in the data is a point for an address, sometimes at the far side of a block or in an alley: it is given to the nearest street within 32 m.
 
 ## In the game
+Which blocks, which kinds of ticket and what they cost come from the city's sums. **How often the officer comes is our choice**, and so is everything the officer does.
+
 | | true or not |
 |---|---|
 | Envelopes under wipers at 13:20: as many on each block as were written since nine on such a day, 17 over the whole map by the numbers and a few less in the game, where a block has no car at the kerb. Before, one old car in twenty had one | D; which car it is, is thrown |
 | Where the officer turns up: in proportion to a block's tickets between 12 and 14 | D |
-| **How often: far too often.** By the numbers one would wait more than an hour on the busiest block to see one ticket written; here a round begins near the player every few minutes on the busy blocks | A |
+| **How often: our choice, and far too often.** By the numbers one would wait more than an hour on the busiest block to see one ticket written; here a round begins near the player every few minutes on the busy blocks | A |
 | What the officer does: looks at the meter, at the windscreen, writes into a hand-held device, steps up to the car, envelope under the wiper; about one car in three gets one | A |
 | The car: three wheels, one seat, amber lamps on the roof, PARKING CONTROL in plain letters. Our own design, no seal, no name of a city | A |
 | The uniform: dark blue, on a figure that walks about in other clothes too | A |
 | The player's car standing for 9 s at a meter, in a loading zone, in a bicycle lane, in a bus stop or where stopping is banned, with the officer within 42 m: the officer comes, writes, and one line says what it costs. Whoever rolls away before gets none; no second one within 14 m | places and fines D, the rest A |
+| The player's ticket is an envelope under the wiper and that one line. Both go when the car drives off. It costs nothing, is counted nowhere and changes nothing in how the car drives | A |
