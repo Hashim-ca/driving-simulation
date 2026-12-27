@@ -1461,8 +1461,8 @@ class MBody(Body):
         no, ta = s.uk['hm'], s.uk.get('rg', s.uk['rr']); en = st[(st < no) | (st > ta)]      # nose and tail turn both ways and get more lines than the roof
         def along(fn, U_): U_ = np.array(U_); br = np.flatnonzero(np.diff(U_) > .5); return [np.stack([z, fn(z)], 1) for z in np.split(U_, br + 1) if len(z) > 1]
         rl = [l for g in (1, -1) for i, t in enumerate(T('rl', None)) for l in along(lambda z: g * Wr * (1 - np.clip(s.rho(z), .01, .95) * (1 - t)), st[1:-1] if lod < 2 or i % 2 == 0 else en[1:-1])]
-        rl += [l for c, U_ in [(c, st) for c in cols] + [(c * g, en) for c in s.c.get('ncols', (.16, .48)) for g in (1, -1)] for l in along(lambda z: np.full(len(z), c * Wr), U_[1:-1])] if lod == 2 else []
-        if lod == 2: w = np.array([-1, *sorted({c * g for c in (*vcols, *s.c.get('ncols', (.16, .48)), 0) for g in (1, -1)}), 1]) * Wr; rl += [np.stack([np.full(len(w) - 2, q), w[1:-1]], 1) for q, d in zip(st[1:-1], np.minimum(np.diff(st)[1:], np.diff(st)[:-1])) if d < .05]      # hold tight edges straight across the car
+        rl += [l for c, U_ in [(c, st) for c in cols] + [(c * g, en) for c in s.c.get('ncols', (.16, .48)) for g in (1, -1)] for l in along(lambda z: np.full(len(z), c * Wr), U_[1:-1])] if lod else []
+        if lod: w = np.array([-1, *sorted({c * g for c in (*vcols, *s.c.get('ncols', (.16, .48)), 0) for g in (1, -1)}), 1]) * Wr; rl += [np.stack([np.full(len(w) - 2, q), w[1:-1]], 1) for q, d in zip(st[1:-1], np.minimum(np.diff(st)[1:], np.diff(st)[:-1])) if d < .05]      # hold tight edges straight across the car
         s.plines += s.cheeks() if lod else []; patch(m, s.strip, [Reg(bd, base, col)] + s.pregs, rl + s.plines, [(a_, c * Wr) for a_, g in zip(st[1:-1], np.minimum(np.diff(st)[1:], np.diff(st)[:-1])) for c in cols] if lod < 2 else [], seg=T('sg', None), bseg=T('bp', None))
         if lod:
             for u0, g in ((0, 1), (s.U[-1], -1)):   # close under the bumpers
@@ -1489,7 +1489,7 @@ def mwheel(r, w, q, style='aero', k=.72, face=BRIGHT, dark=PIANO, rim='gloss', t
         lathe(m, tyre, [(-hw + .012, r * .975), (hw - .026, r), (hw - .001, r * .90), (hw - .012, r * k)], n, [TYRE, dim(TYRE, 1.06), TYRE], smooth=50)
         lathe(m, rim, [(hw - .012, r * k), (hw - .016, R)], n, [face], smooth=0)
     else: lathe(m, tyre, [(-hw + .01, r * .985), (hw - .02, r), (hw - .010, R)], n, [TYRE, TYRE], smooth=0)      # as wide as it is: from behind one saw cars on sticks
-    if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .010, r * .955)], n if q == 2 else 12, dim(BLACK, .6), smooth=0)
+    if q: lathe(m, tyre, [(-hw + .02, 0), (-hw + .010, r * .955)], n if q == 2 else 20, dim(BLACK, .6), smooth=0)
     p = 2 * math.pi / ns
     def fn(P):
         e = np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1); an = np.arctan2(P[:, 0], P[:, 1]); return np.stack([hw - .016 - z['dish'] * (1 - e * e) + .012 * np.exp(-(e / .19) ** 4) + z['crown'] * np.cos(an * ns) * np.sin(np.pi * np.clip((e - .2) / .75, 0, 1)), P[:, 0], P[:, 1]], 1)
@@ -1731,7 +1731,7 @@ def modern(name, q=2):
     elif q: LEAN[0] = 1; av_liner(m, b, U('cw', .02), U('rr', .10) if van or bed else U('rg', -.02), bh(0) - .02, dim(LINER, .45)); mcabin(m, b, c, q); LEAN[0] = 0; [wiper(m, b, ws0 - .012, a, ws0 + .012, z) for a, z in ((.60, -.12), (-.14, -.80))]
     if q and c.get('fin', 1): fin(m, b, U('rr', c.get('finu', -.10)), c.get('fincol', PAINT))
     if c.get('rails') and q: k = Mesh(); fs = np.linspace(-.02, -1.60, 6 if hi else 4); er = lambda f: float(np.interp(-f, -b.F[b.U < U('sp'), 2], b.F[b.U < U('sp'), 3])); tube(k, g, [(b.at(f, er(f)) - .055, f, er(f) + (.046 if 0 < i < len(fs) - 1 else .012)) for i, f in enumerate(fs)], .013, CLAD, 5 if hi else 4, False); both(m, k)
-    if bed and not hi: cbox(m, g, (0, -1.88, 1.262), (1.70, 1.72, .02), dim(CLAD, .6), 0)
+    if bed and not q: cbox(m, g, (0, -1.88, 1.262), (1.70, 1.72, .02), dim(CLAD, .6), 0)
     if van and q: cbox(m, mt, (0, .62, 1.32), (1.78, .03, 1.56), lin('#8b8e92'), 0)
     if q: d.fit = getattr(d, 'fit', []); [fn(m) for fn in d.fit]
     fh, rh = c['plates']; pf = max(D(d.fas(fh + e))[0] for e in (-.076, 0, .076)); pr = min(D(d.tail(rh + e))[0] for e in (-.076, 0, .076)) if c.get('pr') is None else c['pr']; mplate(m, pf + .004, fh, 1, q, c['plate']); mplate(m, pr + c.get('prd', .004), rh, -1, q, c['plate'])

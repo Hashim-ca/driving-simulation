@@ -51,6 +51,7 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 | Trees | `plants.js` | `tests/plants.js` |
 | Light, sky, exposure, shade | `light.js`, `sky.js`, `look.js`, `shade.js`, `ownshade.js` | `tests/exposure.js`, `mirror.js`, `ownshade.js` |
 | Start and downloads | `index.html`, `load.js`, `builder.js`, `paint.js`, `shaders.js`, `keep.js` | `tests/builder.js`, `order.py`, `doctor.mjs` |
+| Sharpness and reach of detail by phone | `pace.js` (what it can do), `tune` and `spend` in `main.js` | `tests/pace.js`; with `?test` nothing changes by itself, `SOMA.pace.work = 0` to `4` sets it |
 | Map and way finding | `nav.js`, `route.js`, `places.js` | `tests/route.js` |
 | Shapes of cars and people | `models/*.py` (needs Python 3.13 and `requirements.txt`) | `models/viewcars.py`, `models/pview.py`, `tests/spots.py` |
 
