@@ -8,7 +8,7 @@
 //
 // Near by a post is a model of detail.js, one draw for all of them. Farther off a post of 8 cm is thinner than a pixel and would glitter, so there it is a ribbon of the kind the overhead wires are made of
 // (Street.wire): what it covers of each pixel is worked out. Both use materials that are there anyway. A plain square one that nobody sees throws the shadow.
-const Posts = {}; if (typeof window !== 'undefined') window.Posts = Posts;
+const Posts = {}; window.Posts = Posts;
 {
   const { sin, cos, hypot, min, max, abs, round } = Math, HIGH = .92, R = .04, WHITE = null, YELLOW = [226, 178, 34];
   // Rows along a bicycle lane: street, way it is ridden, metres from the middle of the lane towards the traffic, from, to (along the street), distance between two.
@@ -63,9 +63,9 @@ const Posts = {}; if (typeof window !== 'undefined') window.Posts = Posts;
     const C = new Uint8Array(n * 16), I = [], N = new Float32Array(n * 24), D = new Uint8Array(n * 32).fill(255), J = [];
     all.forEach((p, i) => {
       // the ribbon is lit as if the sun reached it: in the shade of a house its paint is taken down to what the sky alone gives
-      const lit = Sky.sunny ? min(1, Sky.sunny(p.x, p.z)) : 1, k = round(255 * .93 * Math.sqrt(.32 + .68 * lit)); for (let v = 0; v < 4; v++) { const o = (i * 4 + v) * 4; C[o] = p.tint ? k * .9 : k; C[o + 1] = p.tint ? 255 : 0; C[o + 2] = 200; C[o + 3] = v & 1 ? 255 : 0; } const o = i * 4; I.push(o, o + 1, o + 3, o, o + 3, o + 2);
+      const lit = Sky.sunny ? min(1, Sky.sunny(p.x, p.z)) : 1, k = round(255 * .87 * Math.sqrt(.32 + .68 * lit)); for (let v = 0; v < 4; v++) { const o = (i * 4 + v) * 4; C[o] = p.tint ? k * .9 : k; C[o + 1] = p.tint ? 255 : 0; C[o + 2] = 200; C[o + 3] = v & 1 ? 255 : 0; } const o = i * 4; I.push(o, o + 1, o + 3, o, o + 3, o + 2);
       const s = i * 8; for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; J.push(s + k, s + 4 + k, s + 4 + m, s + k, s + 4 + m, s + m); N[(s + k) * 3] = N[(s + k + 4) * 3] = k === 0 || k === 3 ? -1 : 1; }
-      p.stand = ['flexpost', p.x, p.y, p.z, (p.x * 7.3 + p.z * 3.1) % 6.28, p.tint || [238, 238, 234], 0, 1, 1]; shape(p, i);
+      p.stand = ['flexpost', p.x, p.y, p.z, (p.x * 7.3 + p.z * 3.1) % 6.28, p.tint || [224, 224, 219], 0, 1, 1]; shape(p, i);
     });
     far.mesh.setPositions(far.p); far.mesh.setNormals(far.n); far.mesh.setColors32(C); far.mesh.setIndices(I); shade.mesh.setPositions(shade.p); shade.mesh.setNormals(N); shade.mesh.setColors32(D); shade.mesh.setIndices(J); far.mesh.update(); shade.mesh.update();
     const e = new pc.Entity('posts'), mi = new pc.MeshInstance(far.mesh, City.mats.wire), sh = new pc.MeshInstance(shade.mesh, City.mats.plain); mi.cull = sh.cull = false; e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); City.root.addChild(e);
@@ -73,14 +73,14 @@ const Posts = {}; if (typeof window !== 'undefined') window.Posts = Posts;
     if (window.Detail && Detail.add) Detail.add(all.map(p => p.stand));
   };
   Posts.step = (dt, car) => {
-    if (!Posts.all || !far || !car) return; dt = min(dt, .05); const X = car.p[0] - sin(car.yaw) * (car.aft || 0), Z = car.p[2] - cos(car.yaw) * (car.aft || 0), c = cos(car.yaw), n = sin(car.yaw), v = hypot(car.v[0], car.v[2]), W = car.half[0] + R, L = car.half[1] + R;
+    if (!Posts.all || !car) return; dt = min(dt, .05); const X = car.p[0] - sin(car.yaw) * (car.aft || 0), Z = car.p[2] - cos(car.yaw) * (car.aft || 0), c = cos(car.yaw), n = sin(car.yaw), v = hypot(car.v[0], car.v[2]), W = car.half[0] + R, L = car.half[1] + R;
     for (let i = 0; i < Posts.all.length; i++) {
       const p = Posts.all[i], dx = p.x - X, dz = p.z - Z; if (!p.busy && (abs(dx) > 4 || abs(dz) > 4)) continue;
       const u = dx * c - dz * n, w = -dx * n - dz * c, on = abs(u) < W && abs(w) < L; // u to the right of the car's middle, w ahead of it
       if (on) {
         if (!p.on) { // it goes the way the car goes; at a standstill away from the car
           const q = v > .3 ? v : 1; p.gx = v > .3 ? car.v[0] / q : c * Math.sign(u); p.gz = v > .3 ? car.v[2] / q : -n * Math.sign(u); p.on = p.busy = true; const crook = min(.24, .03 + v * .006), old = hypot(p.rx, p.rz); p.rx = p.gx * max(crook, old); p.rz = p.gz * max(crook, old);
-          if (v > .8) Sound.play('post', min(1, v / 12));
+          if (v > .8 && far) Sound.play('post', min(1, v / 12));
         }
         // how far down: right at the edge of the body it is only pushed aside, further in it lies under the floor
         const deep = min(W - abs(u), L - abs(w)), want = min(1.38, .25 + deep * 3.2), k = min(1, dt * max(9, v * 2.4)); p.lx += (p.gx * want - p.lx) * k; p.lz += (p.gz * want - p.lz) * k; p.vx = p.vz = 0;
@@ -88,7 +88,7 @@ const Posts = {}; if (typeof window !== 'undefined') window.Posts = Posts;
         p.on = false; for (let g = 0; g < 4; g++) { const h = dt / 4; p.vx += ((p.rx - p.lx) * 420 - p.vx * 9) * h; p.vz += ((p.rz - p.lz) * 420 - p.vz * 9) * h; p.lx += p.vx * h; p.lz += p.vz * h; }
         if (hypot(p.vx, p.vz) < .05 && hypot(p.lx - p.rx, p.lz - p.rz) < .004) { p.lx = p.rx; p.lz = p.rz; p.vx = p.vz = 0; p.busy = false; }
       } else continue;
-      shape(p, i); const l = hypot(p.lx, p.lz), s = p.stand; if (l > .001) s[4] = Math.atan2(p.lx, p.lz); s[6] = sin(min(1.45, l)); s[8] = cos(min(1.45, l)); moved = true;
+      if (!far) continue; /* a test, without pictures */ shape(p, i); const l = hypot(p.lx, p.lz), s = p.stand; if (l > .001) s[4] = Math.atan2(p.lx, p.lz); s[6] = sin(min(1.45, l)); s[8] = cos(min(1.45, l)); moved = true;
     }
     if (moved) { moved = false; load(); if (window.Detail && Detail.wake) Detail.wake(); }
   };

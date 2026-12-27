@@ -11,7 +11,7 @@ Looked up on 26 December 2026. It says where the map of 2023 to 2026 and the aer
 | Townsend, Lusk to 3rd | a lane for buses only that turns left, all day; no stopping at the south kerb; the bicycle lane at that kerb, with posts | [S] SFMTA board, 17 March 2020, sfmta.com/media/21489; signs of June 2023 [D] | built. That the lane is red and says ONLY is from the drawing 38522 alone |
 | Townsend | 20 mph since October 2026 | [S] SFMTA list of 12 November 2026, sfmta.com/media/50475; signs [D] | traffic keeps to it |
 | 2nd at Brannan, 2nd at Townsend | four rubber bumps each on the centre lines behind the crossings, 6 ft long, January and November 2025 | [D] m48z-6ji4 | places as listed; black and yellow, 30 x 5.5 cm is [A] |
-| 4th at Bryant, Brannan, Townsend | yellow posts on the noses of the islands, white ones beside | [D] m48z-6ji4 | built |
+| 4th at Bryant, Brannan, Townsend | yellow posts on the noses of the islands, white ones beside | [D] m48z-6ji4 | one yellow and one white at Brannan, one white at Bryant; the other places lie in a lane of our map and are left bare |
 | Brannan, x 405 to 372, westbound | white posts beside the bicycle lane, renewed November 2026 | [D] m48z-6ji4 | built |
 | Bryant, 400 block | boards PHOTO ENFORCED before the speed camera, February 2025, at (47,-245), (51,-265), (-266,-265) | [D] m48z-6ji4, 5jer-gq3v | built |
 | Townsend and 4th, Brannan and the Embarcadero, King at 2nd and 4th | five more boards against turning right on red, December 2025 and January 2026 | [D] m48z-6ji4 | built; the traffic obeys them |
