@@ -21,13 +21,13 @@ const Lab = {}; if (typeof window !== 'undefined') window.Lab = Lab;
   };
 
   Lab.run = async (S, say) => {
-    const app = S.app, dev = app.graphicsDevice, gl = dev.gl, cam = S.cam.camera, sun = app.root.findComponents('light').find(l => l.type === 'directional'), dot = new Uint8Array(4), was = { auto: app.autoRender, ratio: dev.maxPixelRatio, mode: sun.light.shadowUpdateMode, own: OwnShade.draw, mirror: Look.mirror, speed: app.timeScale };
+    const app = S.app, dev = app.graphicsDevice, gl = dev.gl, sun = app.root.findComponents('light').find(l => l.type === 'directional'), dot = new Uint8Array(4), was = { auto: app.autoRender, ratio: dev.maxPixelRatio, mode: sun.light.shadowUpdateMode, own: OwnShade.draw, mirror: Look.mirror, speed: app.timeScale, samples: dev.samples };
     const rows = [], put = (name, ms, more = '') => { rows.push([name, ms, more]); say(table()); }, table = () => `<i>measuring, please do not touch</i>` + rows.map(([n, ms, more]) => `<b>${ms.toFixed(1)}${more}</b><span>${n}</span>`).join('');
     const things = new Map(); for (const l of app.scene.layers.layerList) for (const m of [...l.meshInstances, ...l.shadowCasters]) if (!things.has(m)) things.set(m, kind(m, l.name));
     let out = null; const hidden = [], hide = () => { if (out) for (const [m, k] of things) if (m.visible && out(k)) { m.visible = false; hidden.push(m); } };
     app.autoRender = false; app.timeScale = 0; S.pace.pause(90); Look.mirror = () => { };
     const draw = () => { app.fire('framerender'); hide(); app.render(); for (const m of hidden) m.visible = true; hidden.length = 0; };
-    let own = null; const wait = () => { const had = dev.activeFramebuffer; dev.setFramebuffer(own ? own.impl._glResolveFrameBuffer || own.impl._glFrameBuffer : null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); dev.setFramebuffer(had); };
+    const wait = () => { const had = dev.activeFramebuffer; dev.setFramebuffer(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); dev.setFramebuffer(had); };
     let script = 0; const time = async () => { // milliseconds from the first command until the chip is through
       for (let i = 0; i < WARM; i++) draw(); wait(); const a = [], b = []; for (let i = 0; i < TIMES; i++) { const t = performance.now(); draw(); b.push(performance.now() - t); wait(); a.push(performance.now() - t); if (i === 3) await next(); } script = middle(b); return middle(a);
     };
@@ -42,13 +42,14 @@ const Lab = {}; if (typeof window !== 'undefined') window.Lab = Lab;
       await less('the car\'s own shadow', () => { OwnShade.draw = () => { }; }, () => { OwnShade.draw = was.own; });
       for (const k of ['ground', 'houses', 'trees', 'vehicles', 'people', 'street things', 'sky']) await less(k, () => { out = q => q === k; }, () => { out = null; });
       out = () => true; put('nothing left but the empty picture', await time()); out = null;
-      // the same picture into a store of its own, with four samples a point and with one
-      for (const n of [4, 1]) { const rt = new pc.RenderTarget({ name: 'lab', samples: n, depth: true, colorBuffer: new pc.Texture(dev, { name: 'lab', width: dev.width, height: dev.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: false }) }); cam.renderTarget = own = rt; put(`own store, ${n} sample${n > 1 ? 's' : ''} a point`, await time()); cam.renderTarget = own = null; rt.colorBuffer.destroy(); rt.destroy(); }
+      // how much smoothing the edges costs
+      const samples = async n => { dev.samples = n; dev._defaultFramebufferChanged = true; await next(); };
+      for (const n of [4, 2, 1]) { await samples(n); put(`all of it, ${n} sample${n > 1 ? 's' : ''} a point`, await time()); } await samples(was.samples);
       { const e = S.cam.getPosition(), a = []; for (let i = 0; i < 9; i++) { wait(); const t = performance.now(); was.mirror(e.x, e.y, e.z); wait(); a.push(performance.now() - t); } put('the street mirror, a side or two', middle(a)); }
       { const T = []; let last = 0; await at(1.5); for (let i = 0; i < 60; i++) { const t = await next(); if (last) T.push(t - last); last = t; draw(); } put('beat of the screen at 1.5', middle(T)); }
       { document.body.classList.add('bare'); const T = []; let last = 0; for (let i = 0; i < 60; i++) { const t = await next(); if (last) T.push(t - last); last = t; draw(); } document.body.classList.remove('bare'); put('the same with no buttons over it', middle(T)); }
       rows.push(['draws, thousand triangles', dev._drawCallsPerFrame || 0, `, ${Math.round([...things.keys()].reduce((n, m) => n + (m.visible ? (m.mesh.primitive[0].count / 3) * (m.instancingCount || 1) : 0), 0) / 1000)}`]);
-      say(table().replace(/<i>.*?<\/i>/, `<i>done, take a picture of this<br>${gl.getParameter(gl.SAMPLES)} samples, ${dev.width} x ${dev.height}, ${devicePixelRatio}</i>`));
-    } finally { out = own = null; cam.renderTarget = null; sun.light.shadowUpdateMode = was.mode; OwnShade.draw = was.own; dev.maxPixelRatio = was.ratio; app.resizeCanvas(); app.autoRender = was.auto; app.timeScale = was.speed; Look.mirror = was.mirror; S.pace.pause(2); }
+      say(table().replace(/<i>.*?<\/i>/, `<i>done, take a picture of this<br>${dev.samples} samples of ${dev.maxSamples}, ${dev.width} x ${dev.height}, ${devicePixelRatio}</i>`));
+    } finally { out = null; if (dev.samples !== was.samples) { dev.samples = was.samples; dev._defaultFramebufferChanged = true; } sun.light.shadowUpdateMode = was.mode; OwnShade.draw = was.own; dev.maxPixelRatio = was.ratio; app.resizeCanvas(); app.autoRender = was.auto; app.timeScale = was.speed; Look.mirror = was.mirror; S.pace.pause(2); }
   };
 }
