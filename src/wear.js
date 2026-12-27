@@ -92,7 +92,7 @@ const Wear = { NUM: 4, ROW: 20 };
   const PANE = { sedan: [.70, .27, 1.70, .36], hatch: [.66, .20, 1.75, .36], cross: [.24, .27, 1.95, .36], suv: [.22, .24, 2.05, .38], boxy: [.20, .22, 2.05, .44], pickup: [.30, -.10, .86, .16], van: [0, -.60, -.62, -.66], oldsedan: [.72, .22, 1.45, .36], oldhatch: [.72, .20, 1.70, .36], oldsuv: [.40, .20, 2.05, .36], oldpickup: [.72, .30, .50, .30], oldvan: [0, -.60, -.55, -.58], oldestate: [.72, .20, 2.05, .36],
       robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], shuttle: [.62, 0, 1.62, 1.15], bus: [.55, -9, 5.9, 10.8], coach: [.30, -4.95, 5.95, 10.80], stepvan: [0, -1.30, -1.24, -1.52], boxtruck: [0, -2.42, -2.24, -2.46], garbage: [0, -2.72, -2.68, -3.17], foodtruck: [.30, -1.60, 3.40, -1.77], cart: [.70, .45, .74, .30] },
     CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], shuttle: [.80, .92, 1.78, -1.62], bus: [1.2, 1.56, 2.70, -5.9], coach: [1.2, 1.75, 2.97, -5.8], stepvan: [.95, 1.55, 2.43, -3.05], boxtruck: [.93, 1.34, 2.07, -3.82], garbage: [1.06, 1.36, 2.42, -4.55], foodtruck: [.96, 1.52, 2.42, -2.9], cart: [.60, 1.00, 1.56, -1.05] };
-  Wear.TWIN = { garbage: 1.10, coach: 1.25 }; // lorries with two axles at the back: how far apart
+  Wear.TWIN = { garbage: 1.10, coach: 1.25, cart: -1.04 }; // lorries with two axles at the back: how far apart. The patrol car's one front wheel: where it stands
   Wear.pane = (type, near) => { const p = PANE[type]; return !p ? [.60, -9, 0, 0] : [p[0], p[1], near ? -20 - p[2] : p[2] + 20, p[3]]; }; // near: the model has a cabin of its own
   Wear.cab = type => CAB[type] || [.71, COWL[type] || 1.1, (COWL[type] || 1.1) + .40, (Wear.axles && Wear.axles[type] ? Wear.axles[type][0] : -1.5) + .95];
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
@@ -114,7 +114,7 @@ const Wear = { NUM: 4, ROW: 20 };
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
     attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
     varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
-    uniform vec4 fd_wheel; uniform vec4 wr_type; uniform float wr_twin; // wr_twin: how far behind the rear axle a second one runs, or 0
+    uniform vec4 fd_wheel; uniform vec4 wr_type; uniform float wr_twin; // wr_twin: how far behind the rear axle a second one runs, or 0; less than nothing: where a single wheel stands in the middle at the front
     float wrBits(int v, int from, int mask) { return float(v >> from & mask); } bool wrHas(int v, int from) { return (v >> from & 1) == 1; } // the packed numbers are whole: shifting them out is a third of the work of dividing
     ${STAMP}
     mat4 getModelMatrix() {
@@ -131,8 +131,9 @@ const Wear = { NUM: 4, ROW: 20 };
       #else
         bool loose = false;
       #endif
-      if (abs(p.x) > fd_wheel.w && !loose) {
-        bool fr = p.z < 0.0; fc = vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y + wr_twin * step(fd_wheel.y + 0.5 * wr_twin, p.z)); vec2 fq = p.yz - fc.yz;
+      bool one = wr_twin < 0.0 && p.z < 0.0 && abs(p.x) < 0.095; // its fork stands still
+      if ((one || abs(p.x) > fd_wheel.w) && !loose) {
+        bool fr = p.z < 0.0; float two = max(wr_twin, 0.0); fc = one ? vec3(0.0, fd_wheel.z, wr_twin) : vec3(sign(p.x) * (fd_wheel.w + 0.11), fd_wheel.z, fr ? fd_wheel.x : fd_wheel.y + two * step(fd_wheel.y + 0.5 * two, p.z)); vec2 fq = p.yz - fc.yz;
         inWheel = dot(fq, fq) < fd_wheel.z * fd_wheel.z * 1.02;
         if (inWheel && fw.x + fw.y > 0.0) {
           #ifdef SHADOW_PASS
