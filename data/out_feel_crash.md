@@ -6,7 +6,7 @@ Collected 2026-12-24. **M** measured in a study, **E** assumed or chosen by us.
 | | real | kind | game |
 |---|---|---|---|
 | Part of the closing speed that comes back, bumper to bumper, 0.8 to 5.8 m/s | from .73 at 0.8 m/s down to .20 at 2.9 m/s, falling with speed | M [1] | .29 at 0.8, .12 at 7, .09 at 13 m/s; nothing below .15 m/s. Less than measured at a crawl on purpose: a car that hops off a wall looks like rubber on a screen |
-| Time of the touch, same tests | 98 to 215 ms, not tied to speed | M [1] | 80 to 110 ms at walking pace, 25 ms at 15 mph, one or two steps at 30. Real cars get their long stop by crushing half a metre; ours stay whole, so bumper and wall together give 3 to 7.5 cm |
+| Time of the touch, same tests | 98 to 215 ms, not tied to speed | M [1] | since the car can break (26 Dec): 100 to 130 ms into a wall at any speed, 60 to 85 between two cars (`docs/damage.md`). Without damage, as in the table below: 80 to 110 ms at walking pace, 25 ms at 15 mph, one or two steps at 30 |
 | Peak in such a tap | .6 to 8.8 g | M [1] | 1 to 3 g at walking pace |
 | Belted people sideways, 4 g sled at 6 km/h: head | 27 to 36 cm, furthest after .20 s | M [2] | 1 cm at a tap, 7 at 15 mph, 11 at 30, 16 at 50, after about .10 s. Far smaller, because on a phone the whole picture moves with the head |
 | Friction of paint and plastic on a wall, on another car; a pole bites in | not found openly | E | .34, .26, .55 to .60; less at a crawl with the foot down, so nobody stays stuck |

@@ -43,19 +43,19 @@ const Damage = (() => {
   // ---------- the cars. m kg; l, w half length and width; fa, ra axles (z); r tyre radius; low, high: band of the bumper beam over the road; hood, deck, roof: heights at nose, tail, roof.
   // flank: from where to where its side stands in the way of a bumper, if it is no car (.18 to .80): under the floor of a lorry there is nothing.
   // front, side, rear: [b0, b1]: the speed against a flat wall that leaves no mark (m/s), and how much more speed each metre of crush takes (1/s). engine: -1 in the nose, 1 in the tail, 0 electric
-  const CAR = { m: 1850, l: 2.35, w: .93, fa: -1.40, ra: 1.40, r: .34, low: .41, high: .56, hood: .78, deck: .95, roof: 1.45, front: [2.2, 24], side: [1.2, 27], rear: [2.2, 21], engine: -1 };
+  const CAR = { m: 1850, l: 2.35, w: .93, fa: -1.40, ra: 1.40, r: .34, low: .41, high: .56, hood: .78, deck: .95, roof: 1.45, front: [2.2, 24], side: [1.2, 33], rear: [2.2, 21], engine: -1 };
   const TRUCK = { low: .48, high: .72, hood: 1.2, deck: 2.6, roof: 2.9, r: .40, front: [2.4, 32], side: [1.4, 38], rear: [2.4, 32] };
   const TYPES = {
-    coupe: { m: 1640, l: 2.28, w: .95, fa: -1.2605, ra: 1.1895, r: .35, low: .36, high: .54, hood: .60, deck: .88, roof: 1.29, front: [2.2, 25], side: [1.2, 30], rear: [2.2, 27], engine: 1 },
+    coupe: { m: 1640, l: 2.28, w: .95, fa: -1.2605, ra: 1.1895, r: .35, low: .36, high: .54, hood: .60, deck: .88, roof: 1.29, front: [2.2, 25], side: [1.2, 36], rear: [2.2, 27], engine: 1 },
     sedan: {}, robotaxi: { m: 2250, l: 2.34, roof: 1.56, engine: 0 }, hatch: { m: 1500, l: 2.11, fa: -1.28, ra: 1.28 },
     suv: { m: 2150, l: 2.33, roof: 1.68, hood: .98, low: .45, high: .62 }, cross: { m: 2100, l: 2.38, roof: 1.62, hood: .92, engine: 0 },
     boxy: { m: 1950, l: 2.27, roof: 1.80, hood: 1.02, low: .46, high: .63 },
     pickup: { m: 2300, l: 2.90, w: 1.0, fa: -1.80, ra: 1.85, r: .40, roof: 1.90, hood: 1.10, deck: 1.05, low: .50, high: .70, front: [2.4, 27], rear: [2.0, 24] },
     van: { m: 2500, l: 2.87, w: .99, fa: -1.85, ra: 1.85, r: .36, roof: 2.45, hood: 1.10, deck: 2.4, low: .48, high: .66, front: [2.2, 29], rear: [1.8, 25] },
     robovan: { m: 2500, l: 2.32, w: 1.0, roof: 2.0, hood: 1.1, deck: 1.9, engine: 0 }, shuttle: { m: 2450, l: 1.81, w: .95, fa: -1.15, ra: 1.15, roof: 2.1, hood: 1.4, deck: 1.4, engine: 0 },
-    oldsedan: { m: 1420, front: [1.9, 21], side: [.9, 24], rear: [1.8, 18] }, oldhatch: { m: 1180, l: 2.03, w: .88, fa: -1.25, ra: 1.22, front: [1.9, 22], side: [.9, 24], rear: [1.8, 19] },
+    oldsedan: { m: 1420, front: [1.9, 21], side: [.9, 29], rear: [1.8, 18] }, oldhatch: { m: 1180, l: 2.03, w: .88, fa: -1.25, ra: 1.22, front: [1.9, 22], side: [.9, 29], rear: [1.8, 19] },
     oldsuv: { m: 1540, l: 2.21, w: .92, roof: 1.70, hood: .98, low: .46, high: .62, front: [1.9, 23] }, oldpickup: { m: 1450, l: 2.49, w: .88, roof: 1.65, hood: .98, deck: .95, low: .48, high: .64 },
-    oldvan: { m: 2150, l: 2.70, w: 1.02, roof: 2.0, hood: 1.05, deck: 1.9, low: .47, high: .64 }, oldestate: { m: 1380, l: 2.40, w: .88, front: [1.8, 20], side: [.9, 23], rear: [1.8, 18] },
+    oldvan: { m: 2150, l: 2.70, w: 1.02, roof: 2.0, hood: 1.05, deck: 1.9, low: .47, high: .64 }, oldestate: { m: 1380, l: 2.40, w: .88, front: [1.8, 20], side: [.9, 28], rear: [1.8, 18] },
     bus: { ...TRUCK, m: 13500, l: 6.1, w: 1.3, fa: -3.4, ra: 3.0, r: .48, high: .85, roof: 3.2, engine: 1, flank: [.35, .90] }, coach: { ...TRUCK, m: 15500, l: 6.3, w: 1.28, fa: -3.6, ra: 3.1, r: .50, high: .85, roof: 3.5, engine: 1, flank: [.35, .90] },
     stepvan: { ...TRUCK, m: 5200, l: 3.52, w: 1.06, fa: -2.3, ra: 2.0 }, foodtruck: { ...TRUCK, m: 6200, l: 3.52, w: 1.08, fa: -2.3, ra: 2.0 },
     boxtruck: { ...TRUCK, m: 7000, l: 3.92, w: 1.15, fa: -2.7, ra: 2.1, r: .44, roof: 3.4, flank: [.95, 1.35] }, garbage: { ...TRUCK, m: 15000, l: 4.7, w: 1.23, fa: -3.0, ra: 2.4, r: .52, low: .55, high: .90, roof: 3.5, flank: [.90, 1.35] },
@@ -93,6 +93,7 @@ const Damage = (() => {
     wall: [9, 0, 2.2, 1, 1], glass: [9, 0, 2.2, 1, .35], train: [9, 0, 2.2, 1, 1], rail: [9, 0, 2.2, 1, .8], edge: [9, 0, 2, 1, 0], pole: [.12, .10, 1.35, 2, 1], tree: [.20, .16, 1.35, 2, .95],
     car: [.80, .25, 1.6, 0, 1], van: [.88, .20, 1.6, 0, 1], truck: [1.1, .10, 1.8, 1, 1], kerb: [.3, .1, 2, 0, 1],
   };
+  const SILL = 1.8; // judged by posts into doors at 20 mph: 28 to 40 cm in four reports (docs/damage.md)
   const SCRATCH = { wall: 1, glass: .5, train: .8, pole: 1, tree: .75, rail: 1, car: .6, van: .6, truck: .85, edge: 0, kerb: 1 };
   const VAN = /^(van|robovan|shuttle|cart|oldvan)$/, HEAVY = /^(bus|coach|boxtruck|garbage|stepvan|foodtruck)$/;
   const word = t => HEAVY.test(t) ? 'truck' : VAN.test(t) ? 'van' : 'car';
@@ -171,6 +172,7 @@ const Damage = (() => {
       const narrow = T.half < .3, kind = narrow && tool[3] === 1 ? 2 : tool[3]; if (narrow) T.slope = TOOL.pole[2];
       // where bumper meets bumper the beam holds; above and below it there is only sheet metal
       T.soft = .5 + .5 * (e.over === undefined ? kind || T.half > 5 ? 1 : 1 - ramp(y, s.high, s.high + .35) : clamp(e.over, 0, 1));
+      if (narrow && kind === 2) T.soft *= 1 + SILL * T.nx * T.nx; // a post reaches from the road to the roof: in a flank it does not meet the door alone but sill, roof rail and floor, which a bumper passes over or under
       let q0 = 1e9;
       for (let i = 0; i < STATIONS; i++) if (at[i * 7 + 2] * T.nx + at[i * 7 + 3] * T.nz > .08) q0 = min(q0, face(this, i, at, e));
       if (q0 > 1e8) return 0;

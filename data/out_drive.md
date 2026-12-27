@@ -33,9 +33,9 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 
 | | road | before | now |
 |---|---|---|---|
-| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s |
-| 0-200 km/h | 9.7 s | 9.46 s | 9.32 s |
-| Quarter mile | 10.6 to 10.7 s | 10.77 s | 10.65 s |
+| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s, since 26 Dec 2.74 s |
+| 0-200 km/h | 9.7 s | 9.46 s | 9.32 s, since 26 Dec 9.73 s |
+| Quarter mile | 10.4 to 10.7 s | 10.77 s | 10.65 s, since 26 Dec 10.79 s |
 | 60-0 mph | 28.3 to 31.4 m | 30.1 m | 30.1 m |
 | Skidpad | 1.07 to 1.23 g | 1.14 g | 1.13 g |
 | Pedal down at a stand: 0.9 g after | not published | 0.47 s | 0.23 s |
@@ -51,6 +51,34 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 | Roll | 1.5 deg/g with active bars, more without | 1.7 deg/g | 2.0 deg/g |
 | Dive, squat | not published | 1.9, 1.6 deg | 2.2, 2.0 deg |
 | Load of a front wheel on worn asphalt at 30 mph varies by | | 0 % | 10 % |
+
+## What turns must be spun up too (26 December 2026)
+From 60 mph up the car was too quick: 0 to 200 km/h in 9.33 s, where one test says 9.7 and the maker 10.5. Every loss was looked at, one after the other:
+
+| | in the game | against what is published | verdict |
+|---|---|---|---|
+| Power at the wheels | 398 kW at 6,500 rpm, 9 % lost on the way | 398 kW [15]; the loss is assumed | right |
+| Electric motor | 150 Nm up to 2,550 rpm, then 40 kW | 40 kW, 150 Nm [15]; a tester gives 53 hp for long and 64 for 10 s | right; no curve over revs was found |
+| Gear changes | the push sinks by 58 % for .045 s and overshoots after it | "less than 100 ms" [6] | cost next to nothing, as in a gearbox with two clutches |
+| Air | .528 v2 N | .862 m2 of a car with such a wing | right: the top speed is 193 mph, claimed 194 |
+| Rolling | 180 N at any speed | grows with speed and with the push of the wing: tried with a third more at 200 km/h, it costs .08 s, but the top speed falls to 188 mph | left out |
+| **Wheels, discs, shafts, crank, clutches, motor** | **had no inertia** | textbooks: the car behaves as if (1.04 + .0025 r2) times as heavy, r the whole gear ratio [16] | **the cause** |
+
+Now `spinUp` in `src/car.js` takes that share of the push away while the car gathers speed: 3.3 % of its weight for what turns with the wheels (four wheels with tyre and disc, 1.3 and 2 kg m2 each, 54 kg in all) and .0005 r2 for what turns with the engine (.11 kg m2). Both are **E**. The textbook's .0025 is for ordinary cars with heavy flywheels and automatic gearboxes; with it 200 km/h would take 10.7 s and 60 mph 3.3 s, which no test of this car shows. Nothing was fitted to the 9.7 s alone. The whole run falls into place:
+
+| from a stand | before | now | published |
+|---|---|---|---|
+| 60 mph | 2.67 s | 2.74 s | 2.5, 2.75, 2.8 s; claimed 2.9 |
+| 100 km/h | 2.79 s | 2.87 s | 2.83, 2.9 s; claimed 3.0 |
+| 100 mph | 6.11 s | 6.37 s | 6.1, 6.3 s |
+| 200 km/h | 9.33 s | 9.73 s | 9.7 s; claimed 10.5 |
+| 150 mph | 14.8 s | 15.4 s | 14.5, 15.2 s |
+| 250 km/h | 16.3 s | 16.9 s | 16.8, 17.0 s |
+| quarter mile | 10.65 s, 132 mph | 10.79 s, 130 mph | 10.4 to 10.7 s, 128 to 131 mph; claimed 11.0 |
+| 1 km | 19.55 s, 266 km/h | 19.78 s, 263 km/h | 19.7 s, 264 km/h |
+| 100 to 120, 120 to 140 km/h | .93, 1.02 s | 1.00, 1.06 s | 1.05, 1.14 s [18] |
+
+Published figures: the table in `out_sportscar.md` and its list [17], most of them magazine tests quoted by readers. 100 and 150 mph are now a little slow, by .1 and .2 s. Braking, grip and top speed have not moved.
 
 ## The road under each wheel (src/road.js)
 Asphalt: noise with waves from 8 m to half a metre, each half as long one lower by the root of two, as the road standard ISO 8608 describes roads; its strength lies about where a worn city street does (E). On top the patches, covers, seams, concrete slabs, setts and rails that ground.js draws, at the same spots, with heights that are assumed: patches 2 to 13 mm sunk or up to 8 mm proud, covers up to 20 mm sunk, plates 16 mm proud, rail grooves 9 mm. Steel has a fifth less grip.
@@ -90,6 +118,10 @@ Read 2026-12-24, some as copies stored earlier.
 12. AutoZine on the 992: https://autozine.org/Archive/Porsche/new/992_Carrera.html
 13. Evo, 992 ride and handling: https://www.evo.co.uk/porsche/911/22154/porsche-911-9921-2018-2024-the-911-of-the-digital-age/ride-and-handling
 14. Porsche Club GB, first drive of the GTS: https://www.porscheclubgb.com/News-and-Events/News/2025/June/First-drive-in-the-992-2-GTS
+15. Maker's data sheet, Carrera GTS: see `out_sportscar.md` [3][10]
+16. The mass factor as used in traffic engineering (read 2026-12-26): https://swash17.github.io/SwashSim/ChapterMaxAccel.html
+17. Fastest Laps, figures from magazine tests posted by readers (read 2026-12-26): https://fastestlaps.com/models/porsche-911-carrera-gts-992-facelift
+18. CAR magazine, South Africa (read 2026-12-26; this car needed 3.32 s to 100 km/h): https://www.carmag.co.za/car-reviews/road-tests/how-fast-is-the-porsche-911-carrera-gts-coupe/
 
 ## When the car comes too fast and the wheel is right over (24 Dec, evening)
 A player reported that turns are hard and that at speed the car does not turn. True: with full lock at 60 mph the front tyres are at their limit, and nothing slowed the car.
