@@ -99,8 +99,8 @@ const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
   Reports.what = p => WORDS[p.k] || 'Graffiti';
   Reports.when = p => { const d = new Date(p.day * DAY); return MONTH[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
   Reports.state = p => `Reported ${times(p.n)}. ${p.open ? 'Still open.' : 'The city says fixed.'}`;
-  // for the map: every place with its words. holes: where the potholes came to lie (Ground.holes)
-  Reports.dots = (R, holes = []) => { const H = new Map(holes.map(h => [h[3], h])); return (R ? R.list : []).map(p => { const h = H.get(p.id); return { p, x: h ? h[0] : p.x, z: h ? h[1] : p.z, first: p.k === 'pothole' ? 2 : /^(loose|tag|glass)/.test(p.k) ? 0 : 1 }; }).sort((a, b) => a.first - b.first); };
+  // for the map: every place with its words, moved from the house into the street, at most 7 m from its middle. holes: where the potholes came to lie (Ground.holes)
+  Reports.dots = (R, holes = [], names = []) => { const H = new Map(holes.map(h => [h[3], h])), road = p => { let b = null, m = 60; for (const [, a, c, e, f] of names) { const u = e - a, v = f - c, t = Math.max(0, Math.min(1, ((p.x - a) * u + (p.z - c) * v) / (u * u + v * v || 1))), q = hypot(a + u * t - p.x, c + v * t - p.z); if (q < m) { m = q; b = [a + u * t, c + v * t]; } } const k = Math.min(1, 7 / (m || 1)); return b ? [b[0] + (p.x - b[0]) * k, b[1] + (p.z - b[1]) * k] : [p.x, p.z]; }; return (R ? R.list : []).map(p => { const h = H.get(p.id) || road(p); return { p, x: h[0], z: h[1], first: p.k === 'pothole' ? 2 : /^(loose|tag|glass)/.test(p.k) ? 0 : 1 }; }).sort((a, b) => a.first - b.first); };
   // on the drive: a wheel in a pothole says where and how often it was reported. Each one once, and no more than one a minute
   let rest = 0; const told = new Set(); Reports.step = (dt, car, R, holes, names, say) => {
     if ((rest -= dt) > 0 || !car.wheels || abs(car.speed) < 1.5) return; let hit = false; for (let i = 0; i < 4; i++) if (car.wheels[i].srf === 6) hit = true; if (!hit) return;

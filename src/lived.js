@@ -451,8 +451,9 @@ MARKS();
 
   // ---------- what was reported to the city (reports.js). Tags on shops and other business houses: each goes to the wall nearest to the reported place. [wall] -> how often
   // Called while the list of the walls is still there (clutter.js); Lived.face comes later
-  const told = new Map(), reported = F => told.get(F) || 0; Lived.assign = d => {
-    { told.clear(); const list = window.Reports ? Reports.shown(d.reports, 'tagWall') : [], L = Walls.seen().filter(F => F.L > 3); for (const p of list) { let b = null, m = 40; for (const F of L) { const u = max(1, min(F.L - 1, (p.x - F.x) * F.tx + (p.z - F.z) * F.tz)), x = F.x + F.tx * u, z = F.z + F.tz * u, e = hypot(x - p.x, z - p.z) + (City.surf(x + F.nx * 1.2, z + F.nz * 1.2) === 1 ? 0 : 12); if (e < m) { m = e; b = F; } } if (b) told.set(b, (told.get(b) || 0) + p.n); } }
+  const marked = Lived.marked = [], told = new Map(), reported = F => told.get(F) || 0; Lived.assign = d => {
+    { told.clear(); const list = window.Reports ? Reports.shown(d.reports, 'tagWall') : [], L = Walls.seen().filter(F => F.L > 3); const room = F => { if (F.bare_ === undefined) { let n = 0; for (let i = 1; i < 12; i++) { const u = F.L * i / 12, g = F.ground(u), a = Walls.stands(F, u - .3, g + 1.0), c = Walls.stands(F, u + .3, g + 1.5); if (a && c && a[1] < 3 && c[1] < 3 && abs(a[0] - c[0]) < .03) n++; } F.bare_ = n; } return F.bare_ > 1; }; // glass from end to end cannot be sprayed
+      for (const p of list) { let b = null, m = 40; for (const F of L) { const u = max(1, min(F.L - 1, (p.x - F.x) * F.tx + (p.z - F.z) * F.tz)), x = F.x + F.tx * u, z = F.z + F.tz * u, e = hypot(x - p.x, z - p.z) + (City.surf(x + F.nx * 1.2, z + F.nz * 1.2) === 1 ? 0 : 12); if (e < m && room(F)) { m = e; b = F; } } if (b) told.set(b, (told.get(b) || 0) + p.n); } }
   };
   // ---------- on a wall: called by walls.js when the wall has been scanned and dressed.
   // W: { F the wall, L its length, near (0 on the street, more behind it), openings, gates, hung (what walls.js hung up: [kind, u, y]), r random numbers, g0 the ground, top, full (top is the roof line),
@@ -465,7 +466,7 @@ MARKS();
     const lum = (u, y) => { const c = W.colour(u, y); return c[0] * .3 + c[1] * .55 + c[2] * .15; }, paint = (u, y) => { const c = lum(u, y) < 96 || r() < .16 ? pick(LIGHT) : pick(INK); return [c, c]; };
     const size = () => { const k = r(); return k < .52 ? rr(.24, .55) : k < .90 ? rr(.65, 1.25) : rr(1.6, 2.6); }; // many small ones, a few that take the wall
     // Tags and big letters stand on the streets only where they were reported; in the alleys, where few people report, half of what there was is still made up [assumed]
-    const real = reported(F), tended = real ? .4 + .25 * min(6, real) : lane ? (r() < .34 ? .1 : .6) : 0; if (real) add('reported wall');
+    const real = reported(F), tended = real ? .4 + .25 * min(6, real) : lane ? (r() < .34 ? .1 : .6) : 0; if (real) add('reported wall'); const before = (stat.tag || 0) + (stat.throw || 0);
 
     // dirt that hangs from sills, vents and the top of the wall
     const hang = (u0, u1, y, l, gap, name, c, k) => { const p = bare(u0 + .1, u1 - .1, y - gap - l, y - gap, .02); if (p !== null) put(u0, u1, y - l, y, p, name, c, k, false); };
@@ -491,13 +492,14 @@ MARKS();
     }
 
     // big letters, then names round them: one brings the next. Where hands reach
-    const spot = (w, h, y0, y1) => { if (w + .3 < L) for (let i = 0; i < 9; i++) { const u = rr(w / 2 + .1, L - w / 2 - .1), y = ground(u) + rr(y0, y1), p = bare(u - w / 2, u + w / 2, y, y + h, .03); if (p !== null) return [u, y, p]; } return null; };
+    const spot = (w, h, y0, y1) => { if (w + .3 < L) for (let i = 0; i < (real ? 40 : 9); i++) { const u = rr(w / 2 + .1, L - w / 2 - .1), y = ground(u) + rr(y0, y1), p = bare(u - w / 2, u + w / 2, y, y + h, .03); if (p !== null) return [u, y, p]; } return null; };
     if (L > 4 && r() < (real ? .10 * real : R * R * L / (lane ? 16 : 34) * tended)) { const w = rr(2.3, 3.5), q = spot(w, w / 2, .3, .8); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('throw', 4), lum(q[0], q[1] + .5) < 80 ? FILL[0] : pick(FILL), rr(.75, 1), true, rr(-.04, .04)); }
     for (let left = real ? min(9, 1 + real) : tended ? floor(L * R ** 1.6 * .50 * tended + r() * .9) : 0, miss = 0; left > 0; left--) {
-      const w = miss ? rr(.3, .9) : real ? max(.6, size()) : size(), q = spot(w, w / 2, w < .6 ? 1.05 : max(.35, 1.1 - w * .4), w < .6 ? 1.6 : 1.5); if (!q) { if (++miss > 3) break; continue; }
+      const w = miss ? rr(.3, .9) : real ? max(.6, size()) : size(), q = spot(w, w / 2, w < .6 ? 1.05 : max(.35, 1.1 - w * .4), w < .6 ? 1.6 : 1.5); if (!q) { if (++miss > (real ? 8 : 3)) break; continue; }
       put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w / 2, q[2], some('tag', 16), paint(q[0], q[1] + .2), real ? rr(.7, 1) : r() < .55 ? rr(.16, .45) : rr(.6, .95), true, rr(-.10, .10)); // more than half are old and bleached; what somebody reports is not
       for (let m = floor(r() * 4); m > 0; m--) { const v = size() * .7, u = q[0] + rr(-1, 1) * (w + v) * .45, y = q[1] + rr(-.3, .5), p = u - v / 2 > .1 && u + v / 2 < L - .1 ? bare(u - v / 2, u + v / 2, y, y + v / 2, .03) : null; if (p !== null) { put(u - v / 2, u + v / 2, y, y + v / 2, p, some('tag', 16), paint(u, y), rr(.6, 1), true, rr(-.12, .12)); left--; } }
     }
+    if (real) marked.push(['tagWall', F.mx + F.nx, F.mz + F.nz, (stat.tag || 0) + (stat.throw || 0) - before]);
     if (L > 5 && r() < R * .55 * tended) { const w = rr(1.5, 1.75), q = spot(w, w * .75, .8, 1.15); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + w * .75, q[2], 'torn', TORN, rr(.6, .9), true); } // paper that was pasted and torn off again
     // by doors: stickers at the height of the hand, dirt from hands, black heels and wheels at the bottom
     for (const o of W.openings) if (o.foot && o.w < 5.5) for (const s of [-1, 1]) {
@@ -581,7 +583,7 @@ MARKS();
     }
     yield;
     // loose rubbish that was reported: two or three spills of paper and wrappers within a few steps, more the more often
-    const L_ = k => window.Reports ? Reports.shown(d.reports, k) : [], own = p => stream(p.x * 1.37 + p.z * 7.77 + 911), marked = Lived.marked = [...[...told.keys()].map(F => ['tagWall', F.mx + F.nx, F.mz + F.nz])]; /* for the tests */ Lived.lost = 0;
+    const L_ = k => window.Reports ? Reports.shown(d.reports, k) : [], own = p => stream(p.x * 1.37 + p.z * 7.77 + 911); /* for the tests */ Lived.lost = 0;
     for (const p of L_('loose')) {
       const q = own(p); let n = 0, want = 2 + (p.n > 1) + (p.n > 3); if (!inPlay(p.x, p.z)) { Lived.lost++; continue; }
       for (let t = 0; t < 60 && n < want; t++) { const g = q() * TAU, e = (n ? 3 : 1) + t * .45, a = p.x + cos(g) * e, b = p.z + sin(g) * e, K_ = Street.kerbAt(a, b, 0); let X = a, Z = b; if (City.surf(a, b) !== 1) { if (!K_) continue; const o = .8 + q() * 1.4; X = K_.x - K_.nx * o; Z = K_.z - K_.nz * o; } const w = 1.2 + q() * .8; if (lay(X, Z, cos(g), sin(g), w, w, q() < .55 ? 'litter' : 'litter2', PAPER, .7 + .3 * q(), CRISP)) { n++; add('reported litter'); } }
