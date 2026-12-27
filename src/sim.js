@@ -97,7 +97,7 @@ const Sim = {};
     // Bryant: two lanes for the left turn into 3rd, one for the left turn into 2nd
     R.push({ st: 'Bryant', sg: '+x', p: [[-264, -257.6], [5, -257.6]] }, { st: 'Bryant', sg: '+x', p: [[-264, -260.6], [5, -260.6]] }, { st: 'Bryant', sg: '+x', p: [[5, -259.6], [274, -259.6]] });
     // Townsend: past the raised island between Ritch and Clyde the lane keeps to the right of it
-    for (const r of R) if (r.st === 'Townsend' && r.sg === '+x' && r.p[0][0] < -200) { const e = r.p.filter(q => q[0] < -112 || q[0] > -68), k = e.findIndex(q => q[0] > -68); if (k > 0) r.p = [...e.slice(0, k), [-106, 135.2], [-100, 135.6], [-83, 135.6], [-77, 135.1], ...e.slice(k)]; }
+    for (const r of R) if (r.st === 'Townsend' && r.sg === '+x' && r.p[0][0] < -200) { const e = r.p.filter(q => q[0] < -112 || q[0] > -68), k = e.findIndex(q => q[0] > -68); if (k > 0) r.p = [...e.slice(0, k), [-106, 135.2], [-100, 135.6], [-83, 135.6], [-70, 135.8], [-57, 136.9], [-13, 136.9], [12, 134.3], ...e.slice(k).filter(q => q[0] > 16)]; } /* before 3rd it leaves the middle lane to the buses */
     // same street, same way, but the lines cross: swap the rest and leave out the part where they are too close
     R.forEach((a, i) => R.forEach((b, j) => { if (j <= i || a.st !== b.st || a.sg !== b.sg) return; const A = new Path(a.p), B = new Path(b.p), side = s => { A.at(s, tmp); if (B.far(tmp[0], tmp[1], 8)) return 0; const [q, t] = B.near(tmp[0], tmp[1]); B.at(t, ta); return q > 8 ? 0 : ((ta[0] - tmp[0]) * cos(tmp[2]) - (ta[1] - tmp[1]) * sin(tmp[2])); }; let was = 0, s0 = 0; for (let s = 0; s < A.len; s += 3) { const v = side(s); if (abs(v) < 2.9) continue; if (was && v && v * was < 0) { const m = A.at(s0).slice(), n = A.at(s).slice(), [, u] = B.near(m[0], m[1]), [, w] = B.near(n[0], n[1]); a.p = [...A.cut(0, s0).p, ...B.cut(w, B.len).p]; b.p = [...B.cut(0, u).p, ...A.cut(s, A.len).p]; return; } if (v) { was = v; s0 = s; } } }));
     // King St westbound between 2nd and 4th, threaded between the kerb bulbs and the median islands
@@ -153,7 +153,7 @@ const Sim = {};
   const EMB = [[285, 247], [330, 246.5], [372, 243], [410, 233], [446, 218], [480, 197], [515.9, 165.7], [643.2, 52.6], [760, -51.2], [937.9, -208.6], [985.4, -251.9], [1022.6, -294.8], [1060, -342]], BIKES = [
     ['2nd', '-z', 276, 'z', 226, 2.9, 150, 2.9, 108, 5.8, 50, 6, 4, 6.2, -38, 6.3, -90, 6.4, -145, 6.5, -230, 6.8, -345, 6.8], ['2nd', '+z', 276, 'z', -345, -7.1, -204, -7.1, -90, -7.5, 20, -8.1, 66, -8.1, 110, -8.1],
     ['Brannan', '-x', -61, 'x', 745, -6.8, 567, -6.7, 536, -5.5, 482, -5.5, 475, -6.2, 420, -6.2, 385, -9.3, 312, -9.2, 262, -8.9, 143, -9, 60, -8.7, 16, -8.6, -58, -8.5, -73, -8.2, -400, -8.2], ['Brannan', '+x', -61, 'x', -400, 2.85, -195, 2.85, -42, 2.7, 80, 2.5, 155, 2.3, 262, 2.2, 360, 2.2],
-    ['Townsend', '-x', 132, 'x', 264, -9.3, 72, -9.2, 14, -9.2, -61, -9.3, -126, -9.2, -160, -8.7, -234, -8.7, -258, -9, -400, -9], ['Townsend', '+x', 132, 'x', -400, 2.7, -115, 2.7, -103, 3.9, -82, 3.9, -72, 2.7, 40, 2.6, 110, 2.4, 190, 2.2, 262, 2.2],
+    ['Townsend', '-x', 132, 'x', 264, -9.3, 72, -9.2, 14, -9.2, -61, -9.3, -126, -9.2, -160, -8.7, -234, -8.7, -258, -9, -400, -9], ['Townsend', '+x', 132, 'x', -400, 2.7, -115, 2.7, -103, 3.9, -90, 3.9, -74, 6.9, -18, 6.9, 14, 2.6, 40, 2.6, 110, 2.4, 190, 2.2, 262, 2.2],
     ['King', '+x', 0, EMB, 20, 18.9, 80, 20, 130, 21.3, 208, 20.7, 262, 19, 300, 18.1, 380, 17.9, 418, 19.7, 480, 20.2, 780, 20.3, 985, 20.1], ['King', '-x', 0, EMB, 985, -13.4, 780, -13.9, 480, -13.7, 330, -13.6]];
   let lines = new Map(), laneBy = new Map(); const byBike = (x, z, r) => { const k = floor(x / 4) * 4096 + floor(z / 4); let l = laneBy.get(k); if (l === undefined) { l = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) l.push(...lines.get(k + i * 4096 + j) || []); laneBy.set(k, l); } for (let i = 0; i < l.length; i++) { const p = l[i]; if (hypot(p[0] - x, p[1] - z) < r) return true; } return false; };
   const U = 41, SLIDE = Float64Array.from({ length: U + 8 }, (_, i) => (i - 24) * .15), HOP = Float64Array.from({ length: 6 }, (_, i) => (i * .15) ** 2 * 6), OWN = Float64Array.from({ length: U }, (_, u) => ((u - 20) * .15) ** 2 * .05), shut = new Uint8Array(U + 8);
@@ -194,6 +194,8 @@ const Sim = {};
   }
   // Vans and trucks that stop where they should not, hazard lights on: beside the row, or in the middle turn lane. Places where nothing that drives is in their way: [x, z, heading, type, colour]
   const DOUBLE = [[113, -248.6, -PI / 2, 'van', 0], [-186, -61.9, -PI / 2, 'boxtruck', 2], [204, -61.9, PI / 2, 'van', 2], [-6.2, 80, 0, 'stepvan', 1], [196, 131.1, -PI / 2, 'van', 1], [56, -260.6, -PI / 2, 'stepvan', 0]];
+  // Kerbs where stopping is banned, x0, x1, z0, z1: Townsend from Lusk to 3rd, south side (SFMTA board, 17 March 2020: parking taken away for the bus lane; DataSF: its grey meters are off)
+  const BARRED = [[-90, -11, 137.5, 143]], barred = s => BARRED.some(b => s.x > b[0] && s.x < b[1] && s.z > b[2] && s.z < b[3]);
   // Nobody stands at a hydrant, before a garage door, in a bus stop or on the stripes; in a white zone only with the hazard lights on; one place in ten is free
   const beyond = (s, x, z) => { const dx = x - s.x, dz = z - s.z, fx = -sin(s.yaw), fz = -cos(s.yaw); ta[0] = abs(dx * fx + dz * fz) - TYPES[s.type] / 2; ta[1] = abs(dx * fz - dz * fx) - halfW(s.type); return ta; }; // metres past the ends and past the sides
   function lawful(d, S) {
@@ -204,7 +206,7 @@ const Sim = {};
       s.rough = Sim.rough(s.x, s.z); const dice = k => share(abs(s.x * 12.9898 + s.z * 78.233 + s.col * k) * .43758); if (!s.fix && !s.load && s.type !== 'cart') s.type = kind(dice(37.7), dice(61.3), s.rough);
       if (s.load && s.type === 'pickup' && dice(17.9) < .5) s.type = 'oldpickup'; if (s.load && s.type === 'van' && dice(19.3) < .4 * s.rough) s.type = 'oldvan';
       const l = TYPES[s.type] / 2, fx = -sin(s.yaw), fz = -cos(s.yaw), tiny = l < 1.5, K = window.Street && Street.kerbAt && Street.kerbAt(s.x, s.z); s.kerb = !!K && K.d < 4;
-      if (HYD.some(h => { const q = off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || onZebra(s.x - fx * l, s.z - fz * l, 1.8) || onZebra(s.x, s.z, 1.8) || onZebra(s.x + fx * l, s.z + fz * l, 1.8)) { out.add(s); continue; }
+      if (barred(s) || HYD.some(h => { const q = off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || onZebra(s.x - fx * l, s.z - fz * l, 1.8) || onZebra(s.x, s.z, 1.8) || onZebra(s.x + fx * l, s.z + fz * l, 1.8)) { out.add(s); continue; }
       if (s.kerb) for (const [x, z, r, c] of ZONE) if (hypot(x - s.x, z - s.z) < r + 1.5) { if (c[0] < 100) continue; if (c[0] < 200) out.add(s); else if (!s.fix) s.sig = 3; }
       if (s.fix || s.type === 'cart') { if (TYPES[s.type] > 6.5 && s.type !== 'foodtruck' && s.col % 3 === 1) s.sig = 3; continue; }
       if (s.kerb && s.col % 10 === 7) { out.add(s); continue; }
@@ -228,7 +230,7 @@ const Sim = {};
   const EXTRA = 110;
   function* metered(d) {
     if (!(window.Street && Street.kerbAt)) return; Sim.rough(0, 0, d); /* this half runs on the page, the first perhaps in the worker */ const M = (d.pr && d.pr.meter || []).filter(m => (m[2] === 0 || m[2] === 2) && inMap(C(m[0]), C(m[1]), -4)), ZONE = Street.zones ? Street.zones(d) : [], roads = Sim.lanes; let n = 0;
-    const free = s => { const fx = -sin(s.yaw), fz = -cos(s.yaw), cx = cos(s.yaw), cz = -sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type);
+    const free = s => { if (barred(s)) return false; const fx = -sin(s.yaw), fz = -cos(s.yaw), cx = cos(s.yaw), cz = -sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type);
       for (const a of [-l, 0, l]) { const x = s.x + fx * a, z = s.z + fz * a; for (const b of [-w - .08, 0, w]) if (kerbed(x + cx * b, z + cz * b) || byCar(x + cx * b, z + cz * b, .25)) return false; for (const L of roads) if (L.within(x, z, w + (L.rail ? 1.6 : 1.4))) return false; for (const L of Sim.bikes) if (L.within(x, z, w + .5)) return false; if (onZebra(x, z, a === l ? 8 : 2.2)) return false; }
       if (J.some(j => hypot(j.x - s.x, j.z - s.z) < 17) || ZONE.some(q => hypot(q[0] - s.x, q[1] - s.z) < q[2] + 2.5)) return false;
       if ((window.Ground && Ground.holes || []).some(h => { const q = lawful.off(s, h[0], h[1]); return q[0] < h[2] + .4 && q[1] < h[2] + .3; })) return false; // not over a pothole
