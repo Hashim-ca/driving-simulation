@@ -168,3 +168,6 @@ What this says and what it does not:
 A part that lies on the road met only cars that drive, and a door swung open whatever stood beside it. Now `rid` (damage.js) pushes a part that reaches above the belly of any vehicle, standing or driving, out over the shortest way
 (3 m/s, 7 in the first moment; caught between two it slips out along them), and `Damage.room` says how far a door may swing before its edge would be inside the outline beside it (wreck.js for ours, bodies.js for the others).
 What lies flat under a car, lower than 25 cm, may lie there. Not covered: crumpled sheet that is still fast to its own car. J.
+
+## Lorries (26 Dec)
+Which panel a triangle belongs to goes by its place (`parter` in `src/bodies.js`). By the rule for cars everything far out between bonnet and roof was a mirror, and on a lorry that is the side of its box: a blow tore half a wall off as "mirror". A lorry's mirror is now what stands on arms beside the cab (`cab` in `Damage.TYPES`: half the width of the cab, metres, read off the model) and ahead of 40 cm behind the front axle. Its lamps are found by their colours, so nothing else on a lorry may be glossy red, amber or white near its ends: markers and tape are dull (part `matte`).
