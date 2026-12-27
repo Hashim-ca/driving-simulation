@@ -26,3 +26,17 @@ Garage entrances of The Beacon, east, and of 555 4th are no longer a picture on 
 - Outside the part one can drive in, seen from afar only: 3rd and 4th beyond the freeway (outlines 0, 1, 266, 280), Berry Street and beyond (9, 10, 23).
 - Not houses: roofs and stops of the station and of the streetcar on King (B259 B260 B291 B320, outlines 171, 207, 212, 213, 502 to 504).
 - Already modelled before: W003, W005, W023, the west half of The Beacon, 301 King, the tower of 255 King.
+
+## Gaps one could look through, 26 December 2026
+`tests/holes.js` counted 1.86 looks in a thousand, now 1.10. Looked at in pictures first:
+
+| Place | What one saw | What it was |
+|---|---|---|
+| Station, glass corridor towards 4th and King (x -314, z 197 to 225) | a roof band floating in the air | the side to the plaza was missing: now clear glass in yellow frames, two pairs of doors (places GUESS) |
+| Station, brick walls under the arcade | sky and street through the end of a wall | walls drawn from one side only |
+| Pier 38, south corner | two white posts standing alone | the street side of the corner block was missing |
+| Ballpark, step of the brick front at x 205.6 and its end at the 2nd Street gate | hardly to be seen against dark steel | one wall faced the wrong way, one was missing |
+| Patio fence at 4th and Bryant | nothing wrong: boards with gaps | the inner side was one closed sheet, now boards as well |
+| 200 King, 201 King, corners towards 3rd | slits of 35 cm and a metre | closed |
+
+Left: slits of centimetres, and places behind trees and in lanes.
