@@ -1,12 +1,13 @@
 // Steering and pedals under two thumbs. Only sums: main.js brings the touches in and shows the result, tests/thumb.js drives real routes with it.
 //
 // Steering: the thumb goes down anywhere on the left, that spot is the middle, and TRAVEL of the screen's short side to either side is full lock.
-// From thumb to car: a dead zone, a curve that is soft in the middle, less at speed, a filter against tremor, a limit on how fast it may change.
+// From thumb to car: a hair of a dead zone, a nearly straight line, so that twice the way is twice the turn, a little less lock at speed, where the tires could not follow anyway, and a limit on how fast it may change.
+// A softer middle and a filter against tremor were tried and made a clumsy thumb worse, not calmer: it cannot tell how far it has to go, and sees the car late (data/out_drive.md).
 // Nothing else turns the wheel: no pull towards a lane, no line through a corner. The car goes where the thumb points.
 const Touch = {};
 {
   const { min, max, abs, sign, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-  const K = Touch.K = { TRAVEL: .20, DEAD: .012, SOFT: 0, SOFTER: .35, SLOW: 5, FAST: 16, LEAST: 1, TAU: .006, OUT: 22, CALM: 14, BACK: 18, CRUISE: 13.4, OVER: .40, WELL: .85, CORNER: 7.2, BRUSH: .6 };
+  const K = Touch.K = { TRAVEL: .23, DEAD: .012, SOFT: 0, SOFTER: .1, SLOW: 5, FAST: 16, LEAST: .85, TAU: .006, OUT: 22, CALM: 14, BACK: 18, OVER: .40, WELL: .85, SIDE: .75, BRUSH: .4 };
   Touch.travel = (w, h) => clamp(min(w, h) * K.TRAVEL, 64, 96); // in CSS pixels, each way
   const fast = v => clamp((abs(v) - K.SLOW) / (K.FAST - K.SLOW), 0, 1); // 0 in a junction, 1 on an open road (m/s)
   // share of the travel (-1..1) to share of the lock: a straight line, mixed with a cube the faster the car goes
@@ -14,20 +15,29 @@ const Touch = {};
   Touch.most = v => 1 - (1 - K.LEAST) * fast(v); // full lock in a junction, less of it at speed
 
   Touch.Steer = class {
-    constructor() { this.on = false; this.raw = this.slow = this.wish = this.full = 0; }
+    constructor() { this.on = false; this.raw = this.seen = this.slow = this.wish = this.full = 0; this.R = this.L = 78; this.p0 = -1; }
     down(x, travel) { this.on = true; this.x0 = x; this.R = travel; this.L = clamp(x - 8, travel * .55, travel); this.raw = 0; } // near the edge of the screen the way to the left is shorter, so that full lock stays in reach
-    move(x) { if (this.on) { const d = x - this.x0; this.raw = clamp(d / (d < 0 ? this.L : this.R), -1, 1); } }
+    move(x) { if (this.on) { const d = x - this.x0, u = d / this.R, l = d < 0 ? this.L / this.R : 1; this.raw = clamp(u + (1 - l) * (abs(u) / l) ** 3 * sign(u), -1, 1); } } // and where it is shorter, only its outer part is steeper: around the middle left and right feel the same
     up() { this.on = false; this.raw = 0; }
     key(k) { if (abs(k) > .02) { this.on = this.keyed = true; this.raw = k; } else if (this.keyed) { this.keyed = false; this.up(); } } // an arrow key is a thumb that goes right over and comes back by itself
-    read(dt, car) { // the wish, + to the right
-      const v = car ? car.speed : 0; this.slow += (this.raw - this.slow) * (1 - Math.exp(-dt / K.TAU));
-      const goal = Touch.curve(this.slow, v) * Touch.most(v), out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * fast(v) : K.BACK) * dt; return this.wish = clamp(this.wish + clamp(goal - this.wish, -r, r), -1, 1);
+    read(dt, car) { // the wish, + to the right. In small steps along the way the thumb has come since the last picture, so 30, 60 and 120 pictures a second steer alike
+      const v = car ? car.speed : 0, f = fast(v), n = max(1, Math.ceil(dt * 240 - .01)), h = dt / n, from = this.seen, most = Touch.most(v);
+      for (let i = 1; i <= n; i++) {
+        this.slow += (from + (this.raw - from) * i / n - this.slow) * (1 - Math.exp(-h / K.TAU));
+        const goal = Touch.curve(this.slow, v) * most, out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * f : K.BACK) * h; this.wish = clamp(this.wish + clamp(goal - this.wish, -r, r), -1, 1);
+      }
+      this.seen = this.raw; return this.wish;
     }
-    // The feet. With the thumb well over, the holding gas and no gas at all let the speed come down to what a corner takes, by lifting and braking, the more the faster it comes in; full gas stays full gas
-    feet(dt, car, gas, brake, full, turn = abs(this.raw), far = 0) { // far 0..1: how far the pedal is into the range of plain power
-      const v = car.speed, over = clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1) * (1 - far), goal = K.CRUISE + 3 + (K.CORNER - 2.4 * clamp((this.full - .7) * 2, 0, 1) - K.CRUISE - 3) * over * (2 - over), fast = v - goal; this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
-      const want = over > 0 && !full && !brake && !(car.play > .1) ? clamp(fast * .15, 0, K.BRUSH) : 0, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0 }); F.ease += clamp(want - F.ease, -4 * dt, 5 * dt);
-      F.gas = full || brake || car.play > .1 ? gas : over > 0 ? min(gas, clamp(.10 + (goal - v) * .14, 0, .75)) : gas; if (F.ease > .02) F.gas = 0; F.brake = brake; F.drag = v > 3 && !full && !brake ? F.ease : 0; F.round = full ? 0 : clamp((this.full - .6) * 2, 0, 1); F.grip = full ? 0 : min(1, F.ease * 2 + over); return F;
+    // The feet. What a driver lifts for anyway: when the wheel asks for more side force than SIDE of what the tires have (g), the holding gas goes down, and if that is not enough the brakes help a little, more
+    // the further the wheel is over the limit, never harder than BRUSH, and never quickly. Below that nothing happens at all. Full gas stays full gas; the brake, or a thumb that slides up on Gas, ends it at once
+    feet(dt, car, gas, brake, full, turn = abs(this.raw), far = 0, place = -1) { // far 0..1: how far the pedal is into the range of plain power; place: where the thumb has the pedal, -1 if there is none
+      const v = car.speed, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0, lift: 0, drag: 0, round: 0, grip: 0 }), lock = car.constructor.lock ? car.constructor.lock(v) : .3;
+      this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
+      const side = v * v * Math.tan(abs(this.wish) * min(1, turn / max(.01, abs(this.raw))) * lock) / (2.45 * 9.81), most = K.SIDE - .3 * clamp((this.full - .7) * 2, 0, 1), over = v > 3 ? clamp((side - most) / .25, 0, 1) : 0;
+      if (!over || place < 0) this.p0 = place; else if (this.p0 < 0 || place < this.p0) this.p0 = place; const mine = full || brake || car.play > .1 || place > this.p0 + .05, k = over * (1 - far), want = mine || side <= most ? 0 : clamp((v - v * Math.sqrt(most / side)) * .11, 0, K.BRUSH * clamp((side - most) / .7, 0, 1)) * (1 - far);
+      if (mine) F.ease = F.lift = 0; else { F.ease += clamp(want - F.ease, -4 * dt, 1.6 * dt); F.lift += clamp(k - F.lift, -3 * dt, 4 * dt); }
+      F.gas = gas * (1 - F.lift); F.brake = brake; F.drag = v > 3 ? F.ease : 0; F.round = full ? 0 : clamp((this.full - .6) * 2, 0, 1);
+      F.grip = full ? 0 : min(1, F.ease * 2 + clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1) * (1 - far)); return F;
     }
   };
 

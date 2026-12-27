@@ -144,7 +144,7 @@ A player reported that turns are hard and that at speed the car does not turn. T
 - **What real ones do.** Stability control answers a nose that runs wide with less engine and with the brakes, most on the inner rear wheel (total911.com on PSM; the 911 owner's manual says the car slows and the engine is throttled; patents US 7949454, US 9610933). `PLOW` in `src/car.js` does the same. No grip is added.
 - **What it brings.** Full lock at 60 mph, foot on full gas: 90 degrees need about half the road they did before, and the car leaves the turn near 30 mph instead of 74.
 - **Not touched:** the Drift button, the handbrake, a quarter of the wheel at any speed, city corners at 20 mph. `car.psm = 0` turns it off for tests.
-- **Easing into corners** (`feet` in `src/touch.js`): up to .6 of the brake instead of .3, building up with the excess speed.
+- **Easing into corners** (`feet` in `src/touch.js`): up to .6 of the brake instead of .3, building up with the excess speed. (Changed on 26 December, see below.)
 - **Arrow keys** are a thumb that goes right over; with W down the car goes round a corner on the gas. Full power slides on the keyboard: Space.
 - `tests/players.js` drives every turn of the map with ordinary, late and timid players. Whoever arrives at 50 mph still runs wide in most street corners: that is physics.
 
@@ -161,3 +161,26 @@ Kinds of facts: owner's manuals of 2019 and 2022, the maker's short guide for 20
 - A flick of the steering thumb is the paddle: up is a gear up, down a gear down (`Touch.Flick`: 24 px or more, quicker than .27 px/ms, 1.8 times more along the screen than across, away from where the thumb rests; the way back never counts). Keys X and Z. The dial and the number by the speed show M and the gear.
 - `car.paddle(d)`: down is refused if the engine would pass 7250 rpm, up if it would fall below 950. Six seconds after the last flick the gearbox shifts by itself again, as in the real car's automatic mode; while the car coasts on the engine that clock stands still. Full gas does not kick down in this time. The red line and lugging still shift on their own, so the engine is never hurt.
 - Test: `node tests/gears.js` (flicks at 60 and 120 Hz, two hours of steering without a gear by mistake, what the gearbox takes and refuses).
+
+## The thumb alone (26 December 2026)
+Nothing turns the wheel any more but the thumb (`tests/hands.js`). What could still be made better is how it is read. All numbers simulated, none tried with people. We found no published measurement of a sliding thumb as a steering wheel whose text we could check.
+- **From thumb to picture.** The front wheels have moved in the first picture after the thumb, the view in the second. The wheel follows a quick thumb by some 7 ms, half of the turn is there some 55 ms after half of the thumb's way: that is tires and weight, not waiting. The same at 30, 60 and 120 pictures a second: the way of the thumb between two pictures is walked in steps of 4 ms (largest difference .002 of the lock).
+- **A nearly straight line.** The middle was softer than the rest at speed (a third of a cube). A clumsy thumb then does not go far enough and has to go again. Now a tenth. In exchange a longer way: 90 px each side on a phone 390 px wide (was 78).
+- **Less lock at speed** (.85 from 36 mph on). The tires give their most at .7 to .8 of the lock; what lay beyond only made the nose run wide and stability control brake.
+- **Left and right alike.** Near the edge of the screen the way to the left is shorter. Before, all of it was steeper, so left was up to 1.8 times as sharp as right. Now only its outer part is.
+- **Tried and thrown away:** a middle softer by half or more; a filter that holds back a tremble of one or two pixels: both made the thumb correct more often.
+- One pixel in the middle is about .013 g of side force at 25 to 50 mph, about what one degree of the wheel does in a real car on the road (assumed: general knowledge, no source opened).
+
+### The car's own feet
+With the thumb well over and no full gas the car lifts and brakes for the corner. It did so by the place of the thumb, up to .6 of the brake, within an eighth of a second. Now by what the wheel asks of the tires: nothing at all below .75 g, then first the gas goes, then up to .4 of the brake, coming in over a quarter of a second. Sliding up on Gas, full gas or the brake end it in the same picture. Holding gas for the speed, level road:
+| | before: brakes for, slows by | now |
+|---|---|---|
+| any turn at 15 mph, a left turn at 20 | nothing | nothing |
+| right turn at 25 mph | .72 s, .50 g | .95 s, .45 g |
+| left turn at 25 mph | .42 s, .23 g | .97 s, .15 g |
+| left turn at 30 mph | .95 s, .52 g | 1.30 s, .38 g |
+| bend of 25 m radius at 35 mph | .80 s, .37 g; gas away for 2.6 s | 1.57 s, .12 g; 1.6 s |
+| right turn at 35 mph, much too fast | 1.25 s, .78 g, .8 m wide | 1.73 s, .67 g, 2.1 m wide |
+
+### The camera behind
+On turns of 6.5 to 60 m radius at 12 to 50 mph the place where the car is 1.2 s later is always in an upright picture, the place 2 s ahead is missing in up to 46 % of a tight right turn. The view turns 5 to 25 % faster than the car and only when the wheel does. More look into the bend brought 5 to 10 points and a jerkier picture: left as it was. New: backing up, the lens draws back by 1.5 m and rises by 1 m.
