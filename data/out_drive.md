@@ -33,7 +33,7 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 
 | | road | before | now |
 |---|---|---|---|
-| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s, since 26 Dec 2.75 s |
+| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s, since 26 Dec 2.74 s |
 | 0-200 km/h | 9.7 s | 9.46 s | 9.32 s, since 26 Dec 9.73 s |
 | Quarter mile | 10.4 to 10.7 s | 10.77 s | 10.65 s, since 26 Dec 10.79 s |
 | 60-0 mph | 28.3 to 31.4 m | 30.1 m | 30.1 m |
@@ -68,17 +68,17 @@ Now `spinUp` in `src/car.js` takes that share of the push away while the car gat
 
 | from a stand | before | now | published |
 |---|---|---|---|
-| 60 mph | 2.67 s | 2.75 s | 2.5, 2.75, 2.8 s; claimed 2.9 |
+| 60 mph | 2.67 s | 2.74 s | 2.5 (+ .2 for the first foot it leaves out), 2.75, 2.8 s; claimed 2.9 |
 | 100 km/h | 2.79 s | 2.87 s | 2.83, 2.9 s; claimed 3.0 |
-| 100 mph | 6.11 s | 6.37 s | 6.1, 6.3 s |
+| 100 mph | 6.11 s | 6.37 s | 6.1 (+ .2), 6.3 s |
 | 200 km/h | 9.33 s | 9.73 s | 9.7 s; claimed 10.5 |
-| 150 mph | 14.8 s | 15.4 s | 14.5, 15.2 s |
+| 150 mph | 14.8 s | 15.4 s | 14.5 (+ .2), 15.2 s |
 | 250 km/h | 16.3 s | 16.9 s | 16.8, 17.0 s |
 | quarter mile | 10.65 s, 132 mph | 10.79 s, 130 mph | 10.4 to 10.7 s, 128 to 131 mph; claimed 11.0 |
 | 1 km | 19.55 s, 266 km/h | 19.78 s, 263 km/h | 19.7 s, 264 km/h |
 | 100 to 120, 120 to 140 km/h | .93, 1.02 s | 1.00, 1.06 s | 1.05, 1.14 s [18] |
 
-Published figures: the table in `out_sportscar.md` and its list [17], most of them magazine tests quoted by readers. 100 and 150 mph are now a little slow, by .1 and .2 s. Braking, grip and top speed have not moved.
+Published figures: the table in `out_sportscar.md` and its list [17], most of them magazine tests quoted by readers. 150 mph is now a little slow, by .2 s or more: that is the drag of the wing. Braking, grip and top speed have not moved.
 
 **From a roll** it was quicker still, because every gear was there within five hundredths of a second and first gear let the engine up to 3,300 rpm at any speed. Now a kickdown holds the old gear for .16 s and .12 s more for each gear it goes down (less at a lighter foot, a tenth at the paddle), while the engine runs up; and in a car that already rolls the clutch bites at 1,300 rpm. Both are E, judged by the times below. A slide that was asked for has its gears at once, as before.
 
@@ -92,7 +92,7 @@ Published figures: the table in `out_sportscar.md` and its list [17], most of th
 Half of the wait is left out on purpose: whoever presses a thumb on glass wants an answer. The revs rise at once, the push follows.
 
 **Also nearer to the real one since that evening**
-- The nose dives 1.7 degrees at full braking and rises 1.5 at full gas (before 2.2 and 2.0): `NOD` in `src/car.js`. Weak ground: no figure is published, testers of a sister model only write that it hardly nods. E.
+- The nose dives 2.0 degrees at full braking and rises 1.75 at full gas (before 2.2 and 2.0): `NOD` in `src/car.js`. Weak ground: no figure is published, testers of a sister model only write that it hardly nods. E.
 - The wing rises at 56 mph and goes down at 37 (before 38 and 29); as an air brake it stands up only from 62 mph and .7 g (before 34 and .56). The first pair is published for a sister model without so large a wing, the 62 for a track version, the .7 g is E. In town it now lies still. It is only seen, not felt.
 - Braked to a stop the engine goes out while the car still rolls slower than 4 mph, as the maker says, and not 2.4 s after it stands.
 
