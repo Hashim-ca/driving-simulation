@@ -3,7 +3,7 @@
 The laws are in `src/damage.js`, what they do to the drive is in `src/car.js` (`ail`, `meet_`), and `node tests/damage.js` checks both.
 
 ## How sure this is
-The web search of this round (25 December 2026) gave titles and addresses only, and no page was opened. So **no number here was read from a source on that day.** Each one is marked:
+The web search for this page (25 December 2026) gave titles and addresses only, and no page was opened. So **no number here was read from a source on that day.** Each one is marked:
 
 - **K** general knowledge of crash tests, reconstruction and repair, from memory. Right in kind, good to about a third.
 - **J** judgement: chosen so that the result looks and drives right, or because a drive in the game lasts minutes and not hours.
@@ -51,6 +51,8 @@ A pole into the door at 20 mph: .59.
 ## The blow
 Everything is settled at the first touch (`meetings` in `src/car.js`): the direction, the levers on both bodies, the change of speed and the time. It is then carried out as half a sine of force, in each step the same push on both, with friction along the surface. While it lasts nothing else counts between the two.
 
+Before 26 December each step was solved by itself. Struck off its middle a car could then gain energy, and the other vehicle flew off three to six pictures before ours felt the blow. That is why the whole blow is now one event.
+
 - **Bounce** (K): e = .08 + .26 exp(-v / 3.5), v in m/s: about .3 at a walk, .1 at 20 mph, .08 above 35.
 - **Time**: 2.2 (deep + give) / (v (1 + e)), with 2.6 instead of 2.2 between two cars, kept between .05 and .18 s. give is what folds on both sides, deep what springs back, 5 to 11 cm (J). A car stops in a wall in some 85 ms, at a post in 110 to 150.
 - **Weight** (K): both masses and both turning inertias count. Struck off its middle a car turns away and so weighs less.
@@ -62,7 +64,7 @@ Everything is settled at the first touch (`meetings` in `src/car.js`): the direc
 `node tests/blows.js` holds the change of speed of both bodies within 15 % of a table of 17 crashes. That table, too, is K: an examiner's figures from memory, no page was opened. What the test holds exactly: what one body loses the other gets, no energy comes from nothing, nobody ends up beyond a post or in a house.
 
 ## What gives way
-Every part looks at how deep the outline is pushed in where it is held. Strain .2 is loose, .6 hanging, 1 off. The thresholds are J, set to a judge's table of what 5, 15, 30 and 45 mph do.
+Every part looks at how deep the outline is pushed in where it is held. Strain .2 is loose, .6 hanging, 1 off. The thresholds are J, set to a reviewer's table of what 5, 15, 30 and 45 mph do.
 
 | Part | loose | hanging | off |
 |---|---|---|---|
@@ -98,7 +100,7 @@ Boxes with the size and weight of the part, thrown off with the speed the car ha
 - Traffic plans its way with the uncrushed length.
 - Heat from scraping is not reckoned in the energy sum.
 
-## Two vehicles never stand in one another (26 Dec, 04:40)
+## Two vehicles never stand in one another 
 Found in the last crash film: offset hit on a parked SUV, half a second later its tail came through our windscreen. Two causes. Our car reckoned the other's turning by its own pushes only; one that is held (by a kerb, its tyres, a neighbour)
 turned on in the books and gave way there for ever: now its turning is read from how it really stands (`bodies`, car.js). And the outlines met as circles against a box with a dent: now they meet as they are drawn, station by station
 (`hull`, `clear`, `apart`): the way out is the shortest along the sides of either body, read at 33 places across what they share. During a blow the metal folds as far as the two come closer, a corner that swings in folds what it meets, and

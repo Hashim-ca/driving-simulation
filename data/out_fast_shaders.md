@@ -11,7 +11,7 @@
 - `KHR_parallel_shader_compile` is there in all of them. WebKit bug 251514 (a link blocks) is still open, but the code since Safari 17 compiles the libraries in tasks of their own.
 - Since Safari 17 the graphics process keeps the chip's code for 64 to 96 programs only; at the 97th it forgets the 32 not used for longest. The game had 130 kinds of draw while loading.
 - Another game that sent all links at once and asked only for COMPLETION_STATUS reports 1.9 s to 0.75 s in Safari on a Mac: https://github.com/zhyuka/derekzhou.com/pull/59 (no iPhone figure there either).
-- Not read: https://github.com/Mira190/blue-hour/issues/27 (an iPhone case with 22 s of compiling, by its title); the fetch service was at its limit.
+- Not read: https://github.com/Mira190/blue-hour/issues/27 (an iPhone case with 22 s of compiling, by its title).
 
 ## What was done
 - `shaders.json`: finished texts of all programs, 48 KB gzip. Sent off when the engine stands; then each is drawn with once, a triangle without size into a hidden picture of the same format.

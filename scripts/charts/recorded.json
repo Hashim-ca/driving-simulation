@@ -1,0 +1,26 @@
+{
+  "note": "Measurements that need a browser or several minutes, written down by hand. Each block says how to take it again.",
+  "crash": { "g": 28.7, "ms": 120, "cars": 86, "crush": [["Murano", 44.7], ["Mustang", 49.9], ["Durango", 50.4], ["Explorer", 55.8]], "ours": 52, "how": "docs/damage.md, 'Held against published tests'; ours: node tests/blows.js" },
+  "frame": {
+    "how": "tests/scenes/perf.jsx, 26 December 2026, shadows and mirror included",
+    "places": [
+      { "name": "The Embarcadero", "draws": 155, "triangles": 758000 },
+      { "name": "3rd Street", "draws": 158, "triangles": 394000 },
+      { "name": "South Park", "draws": 150, "triangles": 457000 },
+      { "name": "2nd Street", "draws": 130, "triangles": 343000 },
+      { "name": "4th Street", "draws": 106, "triangles": 279000 },
+      { "name": "King Street", "draws": 101, "triangles": 298000 }
+    ]
+  },
+  "download": {
+    "how": "all files of each build, gzip where a server would",
+    "versions": [
+      { "name": "first prototype", "mb": 4.1 },
+      { "name": "23 Dec, more city", "mb": 18.4 },
+      { "name": "23 Dec, evening", "mb": 14.2 },
+      { "name": "24 Dec, packed", "mb": 10.0, "mark": true },
+      { "name": "26 Dec, damage", "mb": 10.6, "mark": true }
+    ]
+  },
+  "sound": {"kept": 58, "laws": 59, "how": "node tests/acoustics.js DIR && python3 tests/acoustics.py DIR --more, then DIR/curves.json", "speed": {"x": [10.0, 20.0, 30.0, 40.0], "want": [-50.52, -44.83, -38.37, -33.31], "got": [-51.84, -44.08, -38.04, -33.07]}, "far": {"hz": 4000, "x": [7.6, 15.0, 30.0, 60.0], "want": [-0.0, -6.16, -12.57, -19.42], "got": [-0.0, -5.98, -12.09, -18.55]}}
+}

@@ -18,7 +18,7 @@ Not found: a published order table of a 911, attack and release times of horns, 
 
 ## Measured
 tests/engine.js renders fixed speeds and scenes without a browser, tests/orders.py prints the orders.
-Before = live version 2b3e7e0. dB(A) through a small speaker that plays little below 400 Hz. "Half orders" = share of 1.5, 4.5, 7.5; "loose" = share of all other orders between.
+Before = the version of 23 December 2026. dB(A) through a small speaker that plays little below 400 Hz. "Half orders" = share of 1.5, 4.5, 7.5; "loose" = share of all other orders between.
 | Full gas, rpm | loudness before / now | half orders before / now | loose before / now |
 |---|---|---|---|
 | 1,500 | -31.6 / -31.7 | -8 / -7 | -12 / -14 |

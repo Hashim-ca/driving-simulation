@@ -9,7 +9,8 @@ import time
 
 WEBKIT = '--webkit' in sys.argv
 if WEBKIT:
-    os.environ['PLAYWRIGHT_BROWSERS_PATH'] = os.environ.get('WEBKIT_AT', '/tmp/pwb')
+    if os.environ.get('WEBKIT_AT'):  # where WebKit lies, if not where Playwright puts it
+        os.environ['PLAYWRIGHT_BROWSERS_PATH'] = os.environ['WEBKIT_AT']
 
 from playwright.sync_api import sync_playwright  # noqa: E402  (reads the path above)
 

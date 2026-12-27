@@ -3926,38 +3926,6 @@
   "sign": null
  },
  {
-  "name": "Momentic",
-  "address": "177 Townsend St, San Francisco, CA",
-  "street": "Townsend St",
-  "number": "177",
-  "building": null,
-  "x": null,
-  "z": null,
-  "inside": false,
-  "status": "unclear",
-  "confidence": "low",
-  "evidence": "Left out: unit in an apartment building",
-  "source": "https://momentic.ai",
-  "date": "2026-12",
-  "sign": null
- },
- {
-  "name": "Hedra",
-  "address": "188 King St, San Francisco, CA",
-  "street": "King St",
-  "number": "188",
-  "building": null,
-  "x": null,
-  "z": null,
-  "inside": false,
-  "status": "unclear",
-  "confidence": "low",
-  "evidence": "Left out: penthouse in an apartment building",
-  "source": "https://www.hedra.com/terms",
-  "date": "2026-12",
-  "sign": null
- },
- {
   "name": "Aviator",
   "address": "101 Townsend St, San Francisco, CA",
   "street": "Townsend St",

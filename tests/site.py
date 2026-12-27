@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""site.py FOLDER PATH: opens what scripts/site.mjs wrote, as the website serves it (below PATH, e.g. /drive-around-soma), drives off, and lists what was asked for and not there,
+"""site.py FOLDER PATH: opens what scripts/site.mjs wrote, as the website serves it (below PATH, e.g. /soma-drive), drives off, and lists what was asked for and not there,
 what did not come from a folder a browser may keep for good, and errors. Then a second visit: how much comes over the line again."""
 import functools
 import http.server

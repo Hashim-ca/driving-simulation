@@ -5,7 +5,7 @@ import os
 import threading
 
 TICKS = os.sysconf('SC_CLK_TCK')
-CHROME = os.environ.get('CHROME') or '/usr/bin/google-chrome'
+CHROME = os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)  # None: Playwright's own
 CHROME_FLAGS = [
     '--js-flags=--expose-gc', '--enable-precise-memory-info', '--use-gl=angle', '--use-angle=swiftshader',
     '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage',

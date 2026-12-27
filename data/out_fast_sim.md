@@ -25,4 +25,4 @@ All times are processor time in node on the shared machine (2 cores, busy). Trus
 - Meshes straight from the unpacked arrays, past the engine's glb parser: its share looked small in the profile, not tried.
 
 ## How it was compared
-Hashes of standing cars, lanes, rails, bicycle lanes, links, junctions, crossings, loops, doors, scenes and people, and of all cars and people over 20 to 60 s of driving, old against new; the car's state step by step; the roughness of the road at 1.5 million points; buffers sent to WebGL (first piece only, commit bff4ded).
+Hashes of standing cars, lanes, rails, bicycle lanes, links, junctions, crossings, loops, doors, scenes and people, and of all cars and people over 20 to 60 s of driving, old against new; the car's state step by step; the roughness of the road at 1.5 million points; buffers sent to WebGL (first piece only).

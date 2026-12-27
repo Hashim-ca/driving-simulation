@@ -7,7 +7,7 @@
 // the same picture sits a hand's breadth behind, so glass, sashes and doors are truly recessed. OPENINGS and MODULES below
 // repeat the measurements textures.js paints to; if those change there, change them here.
 //
-// SOURCED = from the research files (city assessor, LiDAR, OSM, photos read by the looks owner). GUESS = plausible, not confirmed.
+// SOURCED = from the research files (city assessor, LiDAR, OSM, photos read for data/out_looks.json). GUESS = plausible, not confirmed.
 const Buildings = {}; window.Buildings = Buildings;
 {
   // ---------- facts per building: id, x, z (a point inside), year built, use (I industrial, O office, R retail, M flats, S condos, H hotel),

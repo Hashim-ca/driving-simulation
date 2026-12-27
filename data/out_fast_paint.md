@@ -22,12 +22,12 @@ Found on the way
 - Chrome draws a shape with inward corners inside a clip a little differently on an OffscreenCanvas (edge texels, up to 29 of 255; Art up to 173 at a few points). WebKit does not. paint.js draws one such shape on both sides at the start and leaves those 13 pictures to the page where the marks differ.
 - ads-real: the prints on the billboards are dealt anew at every visit; only `?ads=7` or Ads.seed gives fixed ones.
 
-Proof (24 December, 14:50)
+Proof
 - Every picture of Paint.LIST (45), numbers and texture settings, against the plain drawing on the page: no difference in WebKit 26.6 and Chrome 159, in four ways each: worker, worker that breaks off after 13 pictures, no worker, no typefaces in the worker. In WebKit all 45 come from the worker, in Chrome 32.
-- Whole game, same.py /tmp/base_live against real 68241ff: all pictures the same but the car's moving mirror (wanted) and the engine's helpers for the sky atlas, which are not made any more.
+- Whole game, everything sent to WebGL compared old against new: all pictures the same but the car's moving mirror (wanted) and the engine's helpers for the sky atlas, which are not made any more.
 - mirror.json: all 36 sides and sizes the same as worked out in Chrome. WebKit's own (another software chip) differs from Chrome's by up to 8 of 255 at some texels, so a phone's own differed too.
 
-Gain, processor of the page's main thread, two loads each (path.py, Chrome): building the city 2809 and 3338 ms before, 2294 and 2750 after; sky and water 557 and 629 before, 311 and 279 after: together about 0.8 to 0.9 s, all of it after the city has come from its worker, so on the critical path. In Safari 13 more pictures leave the page, another 0.6 s by the table above. Wall time could not be compared: the machine was busy.
+Gain, processor of the page's main thread, two loads each (Chrome): building the city 2809 and 3338 ms before, 2294 and 2750 after; sky and water 557 and 629 before, 311 and 279 after: together about 0.8 to 0.9 s, all of it after the city has come from its worker, so on the critical path. In Safari 13 more pictures leave the page, another 0.6 s by the table above. Wall time could not be compared: the machine was busy.
 
 Corrected on the way: silence of the worker was counted while the page itself was busy, so on a slow machine it was given up although it was well, and everything was drawn twice. Now only waiting that really passed counts.
 

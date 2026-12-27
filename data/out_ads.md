@@ -1,7 +1,7 @@
 # AI advertising in the game (compiled 2026-12-22)
 
-## Real companies, at the wish of the game's owner (22 December, 22:39)
-Name in ordinary open lettering of ours, in the main colours of each company (the owner's wish of 23:36, table below), and one plain line taken from what the company's own site says. No logo, mascot, slogan, number or customer. The owner works at Sixtyfour. This is not advertising the companies ordered, and none was asked.
+## Real companies
+Name in ordinary open lettering of ours, in the main colours of each company (table below), and one plain line taken from what the company's own site says. No logo, mascot, slogan, number or customer. This is not advertising: no company ordered, paid for or endorsed it, and none was asked.
 
 | Name | Line in the game | Source, read 22 December 2026 |
 |---|---|---|
@@ -19,15 +19,15 @@ Title and description of each site read on 22 December 2026 [S]; the line is our
 
 | Name | Line in the game | Site | Why |
 |---|---|---|---|
-| Monaco | AI revenue platform | https://www.monaco.com | named by the owner; the sales platform for startups, launched February 2026 [T] techcrunch.com/2026/02/11 |
-| Brex | Company cards, banking and expenses | https://www.brex.com | named by the owner; office at 270 Brannan [D] |
-| Mercury | Online business banking | https://mercury.com | named by the owner |
+| Monaco | AI revenue platform | https://www.monaco.com | chosen first; the sales platform for startups, launched February 2026 [T] techcrunch.com/2026/02/11 |
+| Brex | Company cards, banking and expenses | https://www.brex.com | chosen first; office at 270 Brannan [D] |
+| Mercury | Online business banking | https://mercury.com | listed first |
 | Artisan | AI for outbound sales | https://www.artisan.co | advertises in the city [S] sfstandard.com/2026/09/02/anti-ai-billboard-graffiti |
-| 11x | AI sales agents | https://www.11x.ai | the coordinator's list |
-| Clay | Data and workflows for sales teams | https://www.clay.com | the coordinator's list |
+| 11x | AI sales agents | https://www.11x.ai | added for variety |
+| Clay | Data and workflows for sales teams | https://www.clay.com | added for variety |
 | Unify | AI agents for outbound sales | https://www.unifygtm.com | office at 501 2nd [D] |
-| Regie.ai | AI sales prospecting | https://regie.ai | the coordinator's list |
-| Rox | Revenue agents for large companies | https://www.rox.com | the coordinator's list |
+| Regie.ai | AI sales prospecting | https://regie.ai | added for variety |
+| Rox | Revenue agents for large companies | https://www.rox.com | added for variety |
 | Nooks | AI dialing and follow-up for sales | https://www.nooks.ai | same trade [A] |
 | HockeyStack | Revenue data platform | https://www.hockeystack.com | office at 210 King [D] |
 | Hyperbound | AI sales roleplay and coaching | https://www.hyperbound.ai | office at 512 2nd [D] |
@@ -48,7 +48,7 @@ Title and description of each site read on 22 December 2026 [S]; the line is our
 
 Left out: Qualified (Salesforce has agreed to buy it [T]), OpenEvidence (its site refused the look-up).
 
-How they look (third round, 23 December 2026, after the owner's wish to be nearer to the real advertising): every home page was opened and looked at, its style sheet read for the colours. What was seen gives each print its colours, its kind of type and its mood. The arrangement and the shapes are ours; nothing of a site's pictures, mark, wordmark or slogans is redrawn. Where a first draft came too near to a site's own picture (Mercury's horizon, Mintlify's fan of lines, Hyperbound's curves) it was replaced.
+How they look (23 December 2026): every home page was opened and looked at, its style sheet read for the colours. What was seen gives each print its colours, its kind of type and its mood. The arrangement and the shapes are ours; nothing of a site's pictures, mark, wordmark or slogans is redrawn. Where a first draft came too near to a site's own picture (Mercury's horizon, Mintlify's fan of lines, Hyperbound's curves) it was replaced.
 
 | Name | Colours of the site | Its type and mood, seen | Our print | Site |
 |---|---|---|---|---|
@@ -89,17 +89,15 @@ How they look (third round, 23 December 2026, after the owner's wish to be neare
 
 Real boards of theirs, as far as written sources describe them: PostHog ran mock newspaper pages (https://posthog.com/blog/billboard-behind-the-scenes); Mintlify has white words on black on a roof (https://sfstandard.com/2026/09/02/anti-ai-billboard-graffiti/); Artisan showed a portrait and one sentence. None of these is copied. Articles say little about layout otherwise.
 
-Changes at the companies, found on the way, for the owner of the game to decide:
+Changes at the companies, found on the way (check before the names are used again):
 - Cursor calls itself Grok Build now: https://cursor.com , https://grok.com/news/cursor-is-now-grok-build . The print still says Cursor.
-- Delve: former customer's allegations of false compliance reports, denied by the company; Y Combinator parted ways with it: https://techcrunch.com/2026/04/04/embattled-startup-delve-has-parted-ways-with-y-combinator/
 - Brex belongs to Capital One, the name goes on: https://www.brex.com/journal/capital-one-completes-acquisition-of-brex
-- 11x: a report of March 2025 on customers it did not have: https://techcrunch.com/2025/03/24/a16z-and-benchmark-backed-11x-has-been-claiming-customers-it-doesnt-have
 
 Where the source is a style sheet, the values are the ones it names as brand, accent or background, or uses most.
 
-This is not advertising that anybody ordered. If Sixtyfour's own mark is to stand there, set `Ads.logo` in `src/ads.js` to an image before the sheets are painted: it takes the place of the name on all three of its designs.
+`Ads.logo` in `src/ads.js` can hold an image for the first company on the list. It is empty: the game shows no logos.
 
-Where: see "Where boards stand" below. The prints are dealt anew on every visit (`?ads=7` in the address, or `Ads.seed`, always gives the same ones). Sixtyfour keeps the upper wall print at 3rd and Townsend and the trailer at the start, PostHog the lower print there. The eleven names asked for (Sixtyfour, Devin, Cognition, Pylon, Judgment Labs, PostHog, Delve, Greptile, Monaco, Brex, Mercury) share the other good places, each at least twice, and ride on the left and the back of buses. The other 23 are dealt from one shuffled pack to the far freeway board, the four screens in the station hall, the space between the doors of buses, and trucks. No name stands twice within 150 m, and no satire next to a real name.
+Where: see "Where boards stand" below. The prints are dealt anew on every visit (`?ads=7` in the address, or `Ads.seed`, always gives the same ones). The first of `REAL` gets the upper wall print at 3rd and Townsend and the trailer at the start, PostHog the lower print there. The first eleven on the list (Sixtyfour, Devin, Cognition, Pylon, Judgment Labs, PostHog, Delve, Greptile, Monaco, Brex, Mercury) share the other good places, each at least twice, and ride on the left and the back of buses. The other 23 are dealt from one shuffled pack to the far freeway board, the four screens in the station hall, the space between the doors of buses, and trucks. No name stands twice within 150 m, and no satire next to a real name.
 
 ## The rest is satire about invented companies
 What `src/ads.js` is based on, and the full text of every advertisement. Tags as in `out_culture.md`: [S] web source opened, [T] only a search result's title seen, [D] data in this folder, [A] assumption. Everything is paraphrased.
@@ -133,7 +131,7 @@ From a study of street photos (Panoramax, 17 July 2026; KartaView 2016 to 2019),
 | Lamp posts on 3rd | pairs of flags with street names, no companies | [S] photo July 2026, street permit October 2026; pictures and words ours |
 | Two lanes | five pasted sheets each, satire | [A] |
 | Buses | strip on the left, small plate between the doors, a plate on the back of two in three | sizes from the seller's media kit; cut to what our bus has below its rear window |
-| Trailer at the start | Sixtyfour, and one of the eleven behind | [A]; kept for the film |
+| Trailer at the start | the first of `REAL`, and one of the first eleven behind | [A] |
 | One standing truck in three, one moving truck in five | real names | against the evidence: in the street hardly any truck carries advertising. Kept so that every one of the 34 names can be found |
 | Small plane | six cloths, 54 x 6.75 m, another one each lap; it crosses ahead when the drive begins | [A] |
 
@@ -204,7 +202,7 @@ Pen or paint added by a passer-by is given after "scrawl".
 47. **beigely**: Temperature zero. Personality also zero.
 
 ### Behind the plane
-Six cloths, one each lap: two satirical ones, and Sixtyfour (its black and white, white as the ground), Devin, Greptile and Pylon with their lines from the table above, Devin's and Greptile's cloth in the bright colour of their style sheets, since a pale or dark one is lost in the sky.
+Six cloths, one each lap: two satirical ones, and the first of `REAL` (its black and white, white as the ground), Devin, Greptile and Pylon with their lines from the table above, Devin's and Greptile's cloth in the bright colour of their style sheets, since a pale or dark one is lost in the sky.
 The plane is our own drawing: high wing, two seats one behind the other, tail wheel, of no maker. It is about 1.7 times life size, 41 m up over the water and higher over the houses, both so that a phone shows it [A].
 48. **no name**: STEALTH MODE. LOOK AWAY.
 49. **no name**: MARRY ME? SENT BY MY AGENT

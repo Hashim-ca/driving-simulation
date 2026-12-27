@@ -12,7 +12,7 @@ Collected 2026-12-24. **M** measured in a study, **E** assumed or chosen by us.
 | Friction of paint and plastic on a wall, on another car; a pole bites in | not found openly | E | .34, .26, .55 to .60; less at a crawl with the foot down, so nobody stays stuck |
 | Mass of what is struck | | E | 1,850 kg car, 2,400 van, 9,000 truck, or Sim.mass; train and wall do not move |
 
-## Fifteen standard crashes, before (b0ac831) -> now
+## Fifteen standard crashes, before -> now
 `node tests/crash.js [car.js]`, flat ground, no driver reaction beyond what the name says.
 
 | crash (touch, m/s) | stopped after, ms | comes back, m/s | turned after 1.5 s, deg | peak, g | dive / rise, deg | roll, deg | swings pitch, roll | knocks told |

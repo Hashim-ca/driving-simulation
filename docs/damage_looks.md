@@ -1,7 +1,7 @@
 # What a broken car looks like close up, and how ours gets there
 
 **How sure this is.** The search tool gave titles only (see the end), no page was read. What follows is general knowledge of body shops, crash tests and materials, checked against the
-judge's table (depth by speed and obstacle). Numbers are the middle of a range.
+reviewer's table (depth by speed and obstacle). Numbers are the middle of a range.
 
 ## Sheet metal
 | What is true | What it means for us | Where |

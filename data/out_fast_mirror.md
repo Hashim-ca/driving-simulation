@@ -1,5 +1,5 @@
 # The mirror image on the car (24 December 2026)
-Player, iPhone: "Why is there a laggy reflection on the car's body? Sometimes."
+The reflection on the car lagged behind the car now and then.
 
 ## What was wrong
 1. Paint and glass look into a small cube picture of the street (six sides). Two sides were new each frame, so each side jumped 20 times a second.

@@ -1,4 +1,4 @@
-# Trees, round "deep", 25 December 2026
+# Trees (25 December 2026)
 
 ## What was wrong
 Crowns were nine balls of equal size, filled with 760 cards of one metre that all showed the same clump of ovals; the shade inside was painted into the leaf's colour three times over (picture, depth, bough), and the baked light counted the crown a fourth time: near black. Far trees were drawn card by card on a canvas and cut off at the top of their cell: the flat caps.
@@ -23,4 +23,4 @@ Crowns were nine balls of equal size, filled with 760 cards of one metre that al
 Per leaf pixel: one picture read less for the leaf, four shadow reads instead of five to nine.
 
 ## Judgement, not measured
-Season: planes late in December with a fifth of their leaves left, brown; sweetgums thinning; callery pears red. Leaf figures (reflects 6 to 10 %, lets through 4 to 8 %) come from the light owner of this round.
+Season: planes late in December with a fifth of their leaves left, brown; sweetgums thinning; callery pears red. Leaf figures (reflects 6 to 10 %, lets through 4 to 8 %) are the ones the light is reckoned with (`data/out_deep_light.md`).

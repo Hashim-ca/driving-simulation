@@ -2,3 +2,4 @@
 *.glb binary
 *.obj -diff
 src/city.json -diff
+*.pdf binary

@@ -4,7 +4,7 @@ One browser comes back three times. What the workers send at the second visit (w
 and the third visit must be the quicker one. Also: a release that changes neither the city nor its map keeps the shelf, another map empties it, and a page without storage starts as ever."""
 import os, sys, time, functools, threading, http.server
 ENGINE = sys.argv[2] if len(sys.argv) > 2 else 'chromium'
-if ENGINE == 'webkit': os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/tmp/pwb')
+if ENGINE == 'webkit' and os.environ.get('WEBKIT_AT'): os.environ['PLAYWRIGHT_BROWSERS_PATH'] = os.environ['WEBKIT_AT']
 from playwright.sync_api import sync_playwright
 
 HOOK = """(() => {
@@ -55,7 +55,7 @@ def check(name, ok, note=''):
     if not ok: bad.append(name)
 with sync_playwright() as p:
     args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
-    browser = p.webkit.launch() if ENGINE == 'webkit' else p.chromium.launch(executable_path='/usr/bin/google-chrome', args=args)
+    browser = p.webkit.launch() if ENGINE == 'webkit' else p.chromium.launch(executable_path=os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None), args=args)
     context = browser.new_context(viewport={'width': 200, 'height': 430}, has_touch=True, is_mobile=True)
     first, second, third = [visit(context, port) for _ in range(3)]
     count = sum(len(s or []) for s in second['sums'])

@@ -4,17 +4,18 @@
 // Quick, about five minutes: bytes, node tests, one start, 8 places. Full: 20 places, streets, the long tests, Safari's engine too.
 // Cost, about four minutes and as many for the base the first time: bytes, one start, memory, script, draws, triangles and pixel cost at 5 places. A build whose src/shaders.json
 // is old starts slower for that reason alone: it is held against a copy of the base without its file.
-// Results are kept by the build's fingerprint in $DOCTOR_HOME (default /tmp/doctor), so a base is measured once. Pictures lie beside the numbers. Exit code 1 if anything is BAD.
+// Results are kept by the build's fingerprint in $DOCTOR_HOME (default: a folder doctor in the system's temporary folder), so a base is measured once. Pictures lie beside the numbers. Exit code 1 if anything is BAD.
 import { spawnSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.dirname(HERE);
-const HOME = process.env.DOCTOR_HOME || '/tmp/doctor';
-const QUEUE = process.env.DOCTOR_QUEUE || '/tmp/gate/run.sh'; // on a shared machine browsers wait their turn
+const HOME = process.env.DOCTOR_HOME || path.join(tmpdir(), 'doctor');
+const QUEUE = process.env.DOCTOR_QUEUE || ''; // on a shared machine browsers wait their turn: a script that is given the command line and runs it when it may
 const args = process.argv.slice(2), options = args.filter(a => a.startsWith('--')), folders = args.filter(a => !a.startsWith('--'));
 const cost = options.includes('--cost'), quick = options.includes('--quick') || cost, fresh = options.includes('--fresh');
 const only = (options.find(o => o.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -64,7 +65,7 @@ function weigh(dir) {
 
 // All browser parts of one build in one go, so that they wait in the queue only once. The full look takes a place of its own: a job there may last nine minutes
 function visit(dir, home, parts) {
-  const queued = existsSync(QUEUE), file = path.join(HERE, 'doctor/visit.py');
+  const queued = !!QUEUE && existsSync(QUEUE), file = path.join(HERE, 'doctor/visit.py');
   const r = spawnSync(queued ? 'bash' : 'python3', [...queued ? [QUEUE] : [], file, dir, home, ...parts], { encoding: 'utf8', env: { ...process.env, N: '90' }, maxBuffer: 1e8 });
   console.log((r.stdout || '').trimEnd() + (r.stderr || ''));
 }

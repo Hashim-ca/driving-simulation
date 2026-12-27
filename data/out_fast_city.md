@@ -1,4 +1,4 @@
-# The city's geometry, round "fast", 24 December 2026
+# The city's geometry, built faster (24 December 2026)
 
 Numbers come from the shared test machine (2 cores, usually 8 to 12 jobs at once), so shares and alternating runs count, not seconds.
 
@@ -14,9 +14,9 @@ Numbers come from the shared test machine (2 cores, usually 8 to 12 jobs at once
 
 **Checks.** `node tests/builder.js` (in `npm test`) builds the city both ways and compares 281 lists: meshes, strokes, map, walls, heights, state. A new builder state that is not handed over fails there.
 
-**Not known.** Seconds saved on a real iPhone; whether the claude.ai page allows this worker (it is started from a Blob, as in `cabin.js`; if not, the page does the work).
+**Not known.** Seconds saved on a real iPhone; whether a page with strict security rules allows this worker (it is started from a Blob, as in `cabin.js`; if not, the page does the work).
 
-**Tried and left out: the page lays the ground while the worker works** (branch fast-city, e85dfb9 and after). The city comes out the same (283 lists in node, both ways). The worker's own processor time falls from about 3.7 to 4.2 s to about 2.8 s, but the page has to do that part, and the lists behind it (heights, kerbs, layers) are made twice. Release against new build, two alternating loads each on a machine that was not quiet:
+**Tried and left out: the page lays the ground while the worker works**. The city comes out the same (283 lists in node, both ways). The worker's own processor time falls from about 3.7 to 4.2 s to about 2.8 s, but the page has to do that part, and the lists behind it (heights, kerbs, layers) are made twice. Release against new build, two alternating loads each on a machine that was not quiet:
 
 | | Drive starts | City stretch | Processor seconds |
 |---|---|---|---|

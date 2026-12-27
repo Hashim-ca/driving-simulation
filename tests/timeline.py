@@ -23,7 +23,8 @@ F = dict((a[2:].split('=') + [''])[:2] for a in sys.argv[1:] if a.startswith('--
 OUT, BUILDS = [a for a in sys.argv[1:] if not a.startswith('--')][:2]
 WEBKIT = 'webkit' in F
 if WEBKIT:
-    os.environ['PLAYWRIGHT_BROWSERS_PATH'] = os.environ.get('WEBKIT_AT', '/tmp/pwb')
+    if os.environ.get('WEBKIT_AT'):  # where WebKit lies, if not where Playwright puts it
+        os.environ['PLAYWRIGHT_BROWSERS_PATH'] = os.environ['WEBKIT_AT']
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import common  # noqa: E402
