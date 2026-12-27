@@ -173,11 +173,11 @@ const City = {};
   // builder.js runs the first half on a second processor and hands the results over, see City.save; else both run here.
   City.build = (app, d) => { for (const s of [City.steps(app, d), City.last()]) while (!s.next().done); };
   const ready = (d, painted) => { // what both halves stand on
-    City.d = d; if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
+    City.d = d; if (!d.reports) d.reports = Reports.known(); if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
     return City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
   };
   City.steps = function* (app, d) {
-    City.app = app; Tex.device = app.graphicsDevice; Tex.full = true; const far = window.Builder && Builder.go(d), kit = ready(d);
+    City.app = app; Tex.device = app.graphicsDevice; Tex.full = true; if (!d.reports) d.reports = Reports.known(); const far = window.Builder && Builder.go(d), kit = ready(d);
     if (far) { const got = yield* Builder.wait(); apart = !!got; if (got) { yield .7; yield* City.load(got, kit); yield .75; return yield* finish(app, d); } console.warn('builder: ' + Builder.why); }
     yield* City.plan(d, kit); yield .75; return yield* finish(app, d);
   };

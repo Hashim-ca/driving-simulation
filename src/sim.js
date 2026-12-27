@@ -229,13 +229,13 @@ const Sim = {};
   }; Sim.across = across;
 
   // Paid places the list of parked cars leaves out (whole streets had none): a car at two in three of them, where it touches no lane, crossing, door or hydrant
-  const EXTRA = 110;
+  const EXTRA = 110, pitted = s => (window.Ground && Ground.holes || []).some(h => { const q = beyond(s, h[0], h[1]); return q[0] < h[2] + .4 && q[1] < h[2] + .3; }); // over a pothole
   function* metered(d) {
     if (!(window.Street && Street.kerbAt)) return; Sim.rough(0, 0, d); /* this half runs on the page, the first perhaps in the worker */ const M = (d.pr && d.pr.meter || []).filter(m => (m[2] === 0 || m[2] === 2) && inMap(C(m[0]), C(m[1]), -4)), ZONE = Street.zones ? Street.zones(d) : [], roads = Sim.lanes; let n = 0;
     const free = s => { if (noStop(s)) return false; const fx = -sin(s.yaw), fz = -cos(s.yaw), cx = cos(s.yaw), cz = -sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type);
       for (const a of [-l, 0, l]) { const x = s.x + fx * a, z = s.z + fz * a; for (const b of [-w - .08, 0, w]) if (kerbed(x + cx * b, z + cz * b) || byCar(x + cx * b, z + cz * b, .25)) return false; for (const L of roads) if (L.within(x, z, w + (L.rail ? 1.6 : 1.4))) return false; for (const L of Sim.bikes) if (L.within(x, z, w + .5)) return false; if (onZebra(x, z, a === l ? 8 : 2.2)) return false; }
       if (J.some(j => hypot(j.x - s.x, j.z - s.z) < 17) || ZONE.some(q => hypot(q[0] - s.x, q[1] - s.z) < q[2] + 2.5)) return false;
-      if ((window.Ground && Ground.holes || []).some(h => { const q = lawful.off(s, h[0], h[1]); return q[0] < h[2] + .4 && q[1] < h[2] + .3; })) return false; // not over a pothole
+      if (pitted(s)) return false;
       return !lawful.HYD.some(h => { const q = lawful.off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) && !lawful.DOOR.some(g => { const q = lawful.off(s, g[0], g[1]); return q[0] < g[2] + .5 && q[1] < 1.8; }); };
     for (let i = 0; i < M.length && n < EXTRA; i++) { if (i % 12 === 0) yield; const k = i * 389 % M.length; /* all over the map, not one street full */ if (k % 3 === 2) continue; const [X0, Z0] = M[k], x = C(X0), z = C(Z0), K = Street.kerbAt(x, z, 0); if (!K || K.d > 3.9) continue; let o = 1; if (kerbed(K.x + K.nx * .7, K.z + K.nz * .7)) o = -1; const nx = K.nx * o, nz = K.nz * o; if (kerbed(K.x + nx * .7, K.z + nz * .7)) continue;
       const rough = Sim.rough(K.x, K.z), type = kind(k * 37 % 100 / 100, share(k * .618034), rough), m = halfW(type) + .27, s = { x: K.x + nx * m, z: K.z + nz * m, yaw: atan2(-nz, nx), type, col: 0, kerb: true, rough }; if (!unlike(s, Sim.standing, k * 61 % 100 / 100)) continue; let b = 7, h = null; for (const L of roads) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; h = L.at(a, ta)[2]; } } if (h !== null && cos(h - s.yaw) < 0) s.yaw = wrap(s.yaw + PI); if (!free(s)) continue;
@@ -312,7 +312,7 @@ const Sim = {};
       for (const m of j.mv) { m.clr = j.mv.map(n => { if (m === n) return -1; const w = m.bike && n.bike ? 1.15 : m.bike || n.bike ? 1.66 : 1.05 + (m.rail || n.rail ? 1.65 : 1.55); let c = -1; const sib = m.from === n.from; for (let i = 0; i < m.pts.length; i++) { let hit = false; for (let u = 0; u < n.pts.length;) { const q = hypot(n.pts[u][0] - m.pts[i][0], n.pts[u][1] - m.pts[i][1]) - w; if (q < 0) { hit = true; break; } u += max(1, floor(q / .75)); } if (hit) c = i * .75 + .75; else if (sib && !m.meet && c >= 0) break; } if (m.to === n.to) c = 1e3; return c; }); }
     }
     for (const j of J) for (const m of j.mv) if (m.turn === 'R') m.nor = d.signs.some(q => d.sgn[q[0]] === 'nor_red' && hypot(C(q[1]) - j.x, C(q[2]) - j.z) < 27 && abs(wrap(q[3] - m.from.L.at(m.from.b, ta)[2])) < .7); // NO TURN ON RED
-    yield* metered(d); yield; Sim.standing = Sim.standing.filter(s => { if (s.fix ? !staked(s) : !staked(s) && !across(s)) return true; if (s.box) s.box.l = s.box.w = -9; return false; }); block.clear();
+    yield* metered(d); yield; Sim.standing = Sim.standing.filter(s => { if (pitted(s)) { if (s.box) s.box.l = s.box.w = -9; return false; } if (s.fix ? !staked(s) : !staked(s) && !across(s)) return true; if (s.box) s.box.l = s.box.w = -9; return false; }); block.clear();
     yield; for (const L of roads) L.right = !roads.some(o => o !== L && o.st === L.st && o.sg === L.sg && (o.at(o.len / 2, ta), L.at(L.near(ta[0], ta[1])[1], tmp), (ta[0] - tmp[0]) * cos(tmp[2]) - (ta[1] - tmp[1]) * sin(tmp[2]) > 1));
     for (let again = true; again;) { again = false; for (const k of Sim.links) if (k.bike && k.j && !k.mv.length) { again = true; Sim.links.splice(Sim.links.indexOf(k), 1); for (const j of J) for (const m of j.mv) if (m.to === k) m.from.mv = m.from.mv.filter(q => q !== m); break; } } // a bike lane that leads nowhere is not ridden
     for (const k of Sim.links) k.wide = !k.bike && !k.rail && !Sim.standing.some(q => k.L.within(q.x, q.z, halfW(q.type) + 1.33, k.a, k.b)); // a bus fits through
