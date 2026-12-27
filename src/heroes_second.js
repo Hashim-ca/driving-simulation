@@ -121,7 +121,7 @@
   // SOURCED: archinect.com/ldparchitecture/project/one-south-park-san-francisco (corner photo) and whatnow.com/?p=184765 (South Park side, 2025): grey plaster, cream cornice and belt, seven round arches on South
   // Park (third from the left the homes' entrance under a flat canopy, sixth a roll-up gate), three arches in the set-back with a door in the middle one, a wide opening with haunched corners in the return wall, six deep
   // arches further south, medallions between arches, steel sash above, dark set-back top storey. Inside Farmacy (theinfatuation.com review photo): lime slats, white counter, dark green ceiling, green lamps,
-  // menu screens, drinks shelf. GUESS: Farmacy sits behind the set-back arches (address and map point), its sign and tables, the animal hospital's door in the southernmost arch, back walls
+  // menu screens, drinks shelf. GUESS: Farmacy sits behind the set-back arches (address and map point), its sign and tables, back walls
   add('B064', q => {
     const T = 24.9, Y = h => T - h, p = [[228.45, -148.19], [258.67, -148.21], [258.65, -133.31], [264.3, -133.3], [264.03, -106.43], [230.16, -106.52], [230.17, -130.05], [229.5, -130.05]], wallc = [162, 167, 172], cream = [222, 214, 196], steel = [54, 62, 70], y0 = 8.4, w = 2.8, spring = Y(9.65), foot = Y(12.95);
     const [N, C, R, E, S, V1, V2, V3] = p.map((a, i) => W(a, p[(i + 1) % p.length])), up = { D: .16, fr: steel, tv: even(7), th: even(4), fw: .06 };
