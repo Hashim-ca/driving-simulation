@@ -83,7 +83,7 @@ const Hurt = {};
     }
     clear() { this.said = this.look = ''; this.keys = new Set(); this.seen = -1; this.left = this.tick = 0; this.drawn = null; this.show(false); this.open(false); this.text.textContent = ''; }
     show(on) { if (this.on !== on) { this.on = on; this.box.classList.toggle('on', on); } }
-    open(on) { this.left = on ? OPEN : 0; if (this.wide === on) return; this.wide = on; this.box.classList.toggle('open', on); if (this.box.parentNode) this.box.parentNode.classList.toggle('open', on); /* upright, Repair comes with the words */ this.key.setAttribute('aria-expanded', on); }
+    open(on) { this.left = on ? OPEN : 0; if (this.wide === on) return; this.wide = on; this.box.classList.toggle('open', on); this.key.setAttribute('aria-expanded', on); }
     step(dt, car) {
       const D = car.D; if (!D || D.whole) { if (this.said) this.clear(); return; }
       if (this.left > 0 && (this.left -= dt) <= 0) this.open(false); this.tick -= dt; const pic = Wreck.top || Wreck.whole; if (!pic || this.tick > (D.n !== this.seen || pic !== this.drawn ? .25 - PAUSE : 0)) return; // at once after a blow, else four times a second
