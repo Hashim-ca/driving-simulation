@@ -1,6 +1,7 @@
 // Gauge: how fast the game started and how smoothly it runs on this very phone. Hidden: five quick taps on the street name (or the key G) show it, a tap on it takes it away.
 // One picture of it is meant to tell all: where the page runs, on what, how long each step of the start took, what came over the line and what the browser still had, how many
 // programs were made, how the first ten seconds of the drive went and how it goes now.
+// Its button measures what each part of a picture costs on this phone (lab.js).
 //
 //   Gauge.init(name, tell)   name: the element to tap; tell(): what only main.js knows, { engine, ratio, full, steps, start, visit }
 //   Gauge.off()              the drive begins: notes how the start went
@@ -80,18 +81,28 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
       line('steps down in quality', steps),
       line('rung, reach of detail', `${rung}, ${reach.toFixed(2)}`),
       line('draws a picture', engine._drawCallsPerFrame),
+      '<button>Measure this phone, 15 seconds</button>',
     ].join('');
   }
 
   function open() {
     panel = document.createElement('div');
     panel.id = 'gauge';
-    panel.addEventListener('pointerdown', e => { e.stopPropagation(); close(); });
+    panel.addEventListener('pointerdown', e => { e.stopPropagation(); if (busy) return; if (e.target.closest && e.target.closest('button')) measure(); else close(); });
     document.body.append(panel);
     filled = at = hitches = 0;
     last = shown = 0;
   }
+  let busy = false; // the lab has the panel
+  async function measure() { // what a picture costs here, part by part: lab.js
+    if (!window.Lab || !window.SOMA) return;
+    busy = true;
+    try { await Lab.run(SOMA, html => { if (panel) panel.innerHTML = html; }); } catch (e) { if (panel) panel.innerHTML = `<i>${String(e && e.message || e).slice(0, 300)}</i>`; }
+    setTimeout(() => { busy = false; held = true; }, 400);
+  }
+  let held = false; // its table stays until the panel is closed
   function close() {
+    held = false;
     panel.remove();
     panel = null;
   }
@@ -117,7 +128,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
       if (ms < 5000) { worst = Math.max(worst, ms); if (ms > 50) slow++; }
       if (now - begun.all > FIRST) off = 0;
     }
-    if (!panel) return;
+    if (!panel || busy || held) return;
     const now = performance.now(), ms = now - last;
     const first = !last || ms > 5000; // just opened, or the page was away
     last = now;

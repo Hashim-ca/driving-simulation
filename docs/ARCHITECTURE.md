@@ -34,6 +34,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `keep.js` | Keeps what the workers have worked out (city, pictures) in the browser, so that the next visit takes it from there. `python3 tests/shelf.py dist` proves it is the same |
 | `pace.js` | What this phone can do, measured by its pictures: a ladder of sharpness, reach of detail, shadow and view, climbed and left one rung at a time. `main.js` spends it (`tune`, `spend`); `node tests/pace.js` plays it through |
 | `gauge.js` | The hidden smoothness gauge: five taps on the street name (or the key G) show pictures a second, hitches, script time and start time of this very phone. `python3 tests/gauge.py dist` tries it |
+| `lab.js` | What a picture costs on this very phone, part by part: the button in the gauge. Draws the same picture with something left out and waits for the chip each time |
 | `swag.js` | The labels on people's backpacks: company names in plain lettering and a few jokes |
 | `walls.js` | What makes a house front more than a plane: sills, pipes, meters, vents, footings, the relief of doors and shutters, found by scanning each wall |
 | `posts.js` | The slim posts of the bicycle lanes and on the noses of the islands: where they stand, how they bend under the player's car and swing up again. In nobody's list of obstacles |
