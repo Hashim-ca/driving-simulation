@@ -11,7 +11,20 @@
 
 A hand-built building also draws its own street level, because `shops.js` draws nothing there. Lettering goes through `X.K.addText(text, bg, fg, font)`, in ordinary type, never a copied logo.
 
-A garage is `garage(F, middle, width, foot, head, { d, up, c, fr, rv, room })` in `src/heroes_sixth.js`: a frame set back in the opening, a rolling door of leaning slats, and behind it, as far as it stands open (`up`, 0 to 1), a room with beams and lamps.
+A garage is `Buildings.garage(F, middle, width, foot, head, { d, up, c, fr, rv, room })` in `src/buildings.js`: a frame set back in the opening, a rolling door of leaning slats, and behind it, as far as it stands open (`up`, 0 to 1), a room with beams and lamps.
+
+### Doors
+
+Draw the opening and a flat leaf set back in it; the relief comes by itself. Every leaf is written into `Buildings.leaves`, and `doorsOf` in `src/walls.js` hangs slats, panels, frame, lever, kick plate and sill on it, in the material `fine`, which is only there within 54 m.
+
+| Leaf | How it gets into the list |
+|---|---|
+| rolling door | `Buildings.shutter`, or a rectangle of `iron` with the slat picture |
+| painted door with fields | a rectangle of `plain` with the door picture |
+| flush steel door, glass door in a frame | by itself: a bare board of `plain`, .8 to 3.3 m wide, 1.95 to 3.8 m high, foot at the pavement; what lies on it (nothing, or panes) decides which |
+| anything else | `Buildings.leaf(F, kind, a, b, y0, y1, o, c, up)`, kind `slat`, `panel`, `steel`, `glazed`, `leaf` or `entry` |
+
+Windows that look like such a board: set `Buildings.blind = 1` before and `delete` it after. Set a leaf 15 to 60 cm back; a leaf flush with its wall gets rails and a box in front of it, which is right for some rolling doors only. Sizes of slats (7.5 cm), levers, plates and sills, and the share of doors standing open (one in seven), are assumed, not measured.
 
 ## Limits
 
