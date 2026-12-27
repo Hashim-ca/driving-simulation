@@ -188,11 +188,11 @@
   // The first time the tail is seen on a drive, its line of light fills from the middle outwards
   let line = 0, lineT = 0; function ignite(dt) { if (lineT > 1 || state !== 'drive' || veil || camMode === 2) return; lineT += dt / (lineT < .25 ? 1 : .8); const u = Math.max(0, Math.min(1, (lineT - .25) / .75)); line = 1.15 * u * (1.6 - .6 * u); if (u === 1) line = 9; player.brake.setParameter('lk_fill', line); player.lamps.setParameter('lk_fill', line); }
   let day = 1; // how much sun lies on the player's car: the rings in front burn brighter in the shade, and so does the tail light
-  // The wing. In town it lies low and flat; faster than 38 mph or in a slide it comes up and leans into the wind; hard on the brakes from speed it stands up as an air brake.
+  // The wing. In town it lies low and flat; faster than 56 mph or in a slide it comes up and leans into the wind, below 37 it goes down again; hard on the brakes from 62 mph on it stands up as an air brake (data/out_drive.md).
   // Only seen, not felt: the push it gives is in car.js at every speed. PIN: height and place of the pins it turns about, in the model's frame (models/coupe.py prints them)
   const PIN = [1.199, 2.071], fin = { up: -.09, vu: 0, tilt: -.12, vt: 0, high: false, air: false, y: 9 };
   function spoiler(dt) {
-    const f = fin, v = car.speed; f.high = v > (f.high ? 13 : 17) || car.play > .3 && v > 4; f.air = car.braking && !car.reversing && (f.air ? v > 4 : v > 15 && car.accel < -5.5);
+    const f = fin, v = car.speed; f.high = v > (f.high ? 16.7 : 25) || car.play > .3 && v > 4; f.air = car.braking && !car.reversing && (f.air ? v > 4 : v > 28 && car.accel < -7);
     const U = f.air ? .03 : f.high ? 0 : -.09, T = f.air ? .63 : f.high ? .05 : -.12, a = U > f.up ? 16 : 6.5, b = T > f.tilt ? 16 : 6.5; // springs that never swing past: there in a quarter of a second on the way up, slower down
     let x = f.up - U, k = (f.vu + a * x) * dt, e = Math.exp(-a * dt); f.vu = (f.vu - a * k) * e; f.up = U + (x + k) * e; x = f.tilt - T; k = (f.vt + b * x) * dt; e = Math.exp(-b * dt); f.vt = (f.vt - b * k) * e; f.tilt = T + (x + k) * e;
     if (Math.abs(f.up + f.tilt - f.y) < 1e-5) return; f.y = f.up + f.tilt; const c = Math.cos(f.tilt), n = -Math.sin(f.tilt), y = PIN[0] + f.up; player.neck.setLocalPosition(0, f.up, 0); player.blade.setLocalPosition(0, y - PIN[0] * c + PIN[1] * n, PIN[1] - PIN[0] * n - PIN[1] * c); player.blade.setLocalEulerAngles(-f.tilt * R2D, 0, 0);

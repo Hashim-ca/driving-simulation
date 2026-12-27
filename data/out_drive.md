@@ -33,7 +33,7 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 
 | | road | before | now |
 |---|---|---|---|
-| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s, since 26 Dec 2.74 s |
+| 0-60 mph | 2.5 to 2.75 s | 2.77 s | 2.67 s, since 26 Dec 2.75 s |
 | 0-200 km/h | 9.7 s | 9.46 s | 9.32 s, since 26 Dec 9.73 s |
 | Quarter mile | 10.4 to 10.7 s | 10.77 s | 10.65 s, since 26 Dec 10.79 s |
 | 60-0 mph | 28.3 to 31.4 m | 30.1 m | 30.1 m |
@@ -49,7 +49,7 @@ The current rear-driven **Carrera GTS with the hybrid flat six (992.2)**: its en
 | Right angle at 35 mph with the Drift button: room needed ahead | | 25 m | 22 m |
 | Thumb let go in a drift: straight after; faster after 1 s by | | 0.76 s; 2 mph | 0.57 s; 9 mph |
 | Roll | 1.5 deg/g with active bars, more without | 1.7 deg/g | 2.0 deg/g |
-| Dive, squat | not published | 1.9, 1.6 deg | 2.2, 2.0 deg |
+| Dive, squat | not published | 1.9, 1.6 deg | 2.2, 2.0 deg, since 26 Dec less, see below |
 | Load of a front wheel on worn asphalt at 30 mph varies by | | 0 % | 10 % |
 
 ## What turns must be spun up too (26 December 2026)
@@ -68,7 +68,7 @@ Now `spinUp` in `src/car.js` takes that share of the push away while the car gat
 
 | from a stand | before | now | published |
 |---|---|---|---|
-| 60 mph | 2.67 s | 2.74 s | 2.5, 2.75, 2.8 s; claimed 2.9 |
+| 60 mph | 2.67 s | 2.75 s | 2.5, 2.75, 2.8 s; claimed 2.9 |
 | 100 km/h | 2.79 s | 2.87 s | 2.83, 2.9 s; claimed 3.0 |
 | 100 mph | 6.11 s | 6.37 s | 6.1, 6.3 s |
 | 200 km/h | 9.33 s | 9.73 s | 9.7 s; claimed 10.5 |
@@ -79,6 +79,22 @@ Now `spinUp` in `src/car.js` takes that share of the push away while the car gat
 | 100 to 120, 120 to 140 km/h | .93, 1.02 s | 1.00, 1.06 s | 1.05, 1.14 s [18] |
 
 Published figures: the table in `out_sportscar.md` and its list [17], most of them magazine tests quoted by readers. 100 and 150 mph are now a little slow, by .1 and .2 s. Braking, grip and top speed have not moved.
+
+**From a roll** it was quicker still, because every gear was there within five hundredths of a second and first gear let the engine up to 3,300 rpm at any speed. Now a kickdown holds the old gear for .16 s and .12 s more for each gear it goes down (less at a lighter foot, a tenth at the paddle), while the engine runs up; and in a car that already rolls the clutch bites at 1,300 rpm. Both are E, judged by the times below. A slide that was asked for has its gears at once, as before.
+
+| | before | now | published |
+|---|---|---|---|
+| 30 to 50 mph, steady before | 1.12 s | 1.35 s | 2.0 s [3] |
+| 50 to 70 mph | 1.66 s | 2.00 s | 2.5 s [3] |
+| 5 to 60 mph | 2.53 s | 2.72 s | 3.1 s [3] |
+| 30 to 70 mph held in 4th | 4.34 s | 4.53 s | 4.7 s (Autocar) |
+
+Half of the wait is left out on purpose: whoever presses a thumb on glass wants an answer. The revs rise at once, the push follows.
+
+**Also nearer to the real one since that evening**
+- The nose dives 1.7 degrees at full braking and rises 1.5 at full gas (before 2.2 and 2.0): `NOD` in `src/car.js`. Weak ground: no figure is published, testers of a sister model only write that it hardly nods. E.
+- The wing rises at 56 mph and goes down at 37 (before 38 and 29); as an air brake it stands up only from 62 mph and .7 g (before 34 and .56). The first pair is published for a sister model without so large a wing, the 62 for a track version, the .7 g is E. In town it now lies still. It is only seen, not felt.
+- Braked to a stop the engine goes out while the car still rolls slower than 4 mph, as the maker says, and not 2.4 s after it stands.
 
 ## The road under each wheel (src/road.js)
 Asphalt: noise with waves from 8 m to half a metre, each half as long one lower by the root of two, as the road standard ISO 8608 describes roads; its strength lies about where a worn city street does (E). On top the patches, covers, seams, concrete slabs, setts and rails that ground.js draws, at the same spots, with heights that are assumed: patches 2 to 13 mm sunk or up to 8 mm proud, covers up to 20 mm sunk, plates 16 mm proud, rail grooves 9 mm. Steel has a fifth less grip.

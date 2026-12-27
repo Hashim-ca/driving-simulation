@@ -110,7 +110,7 @@ Now each file has a folder named after its own hash, so the browser can keep it 
 
 ## 15. No extra grip
 
-At 60 mph with the wheel all the way over, the car went straight on. More grip would have been a one-line fix and would have broken everything the car is measured against: 0 to 60 in 2.74 s, 60 to 0 in 30.1 m, 1.13 g around a circle, all inside the range of road tests.
+At 60 mph with the wheel all the way over, the car went straight on. More grip would have been a one-line fix and would have broken everything the car is measured against: 0 to 60 in 2.75 s, 60 to 0 in 30.1 m, 1.13 g around a circle, all inside the range of road tests.
 
 Real cars have the same problem and solve it with stability control, so that's what I built. It closes the throttle and brakes the inner rear wheel. A right angle at 60 now takes about half the road it did, and the car leaves it at 30 mph instead of 74. If you come in at 50 you still run wide.
 
