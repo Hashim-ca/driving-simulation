@@ -66,7 +66,7 @@ const Wear = { NUM: 4, ROW: 20 };
   // Thrown from where a car stands, or from a count if it drives: the same parked car looks the same whenever one comes back
   const CLEAN = /^(robotaxi|robovan|shuttle|dock|kiosk|ebike|scooter)$/; let born = 0;
   const shaded = s => { const T = typeof Plants !== 'undefined' && Plants.trees; return !!T && T.some(t => t.h > 3 && Math.abs(t.x - s.x) < 4 && Math.abs(t.z - s.z) < 4); };
-  Wear.of = s => s.v !== undefined ? Wear.give(s.type, bit(++born * .61803399 + s.col * .137), .35, CLEAN.test(s.type) ? 'clean' : 'drives') : Wear.give(s.type, bit(Math.abs(s.x * 12.9898 + s.z * 78.233) * 43.7585), s.rough, CLEAN.test(s.type) ? 'clean' : 'stands', shaded(s));
+  Wear.of = s => s.link !== undefined ? Wear.give(s.type, bit(++born * .61803399 + s.col * .137), .35, CLEAN.test(s.type) ? 'clean' : 'drives') : Wear.give(s.type, bit(Math.abs(s.x * 12.9898 + s.z * 78.233) * 43.7585), s.rough, CLEAN.test(s.type) ? 'clean' : 'stands', shaded(s));
 
   // the row of a broken car: with a body of its own (bodies.js), and, from farther away or when all bodies are taken, the nearest that the shared model can show
   const mine = new Float32Array(4), like = new Float32Array(4); Wear.own = w => { mine.set(w); mine[0] += 262144; const p = mine[3] % 16384; for (const b of [PARTS.hang, PARTS.lost]) if (p & b) mine[3] -= b; /* its bumper is where damage.js has it */ return mine; };
@@ -93,7 +93,7 @@ const Wear = { NUM: 4, ROW: 20 };
       robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], shuttle: [.62, 0, 1.62, 1.15], bus: [.55, -9, 5.9, 10.8], coach: [.30, -9, 5.9, 10.85], stepvan: [0, -1.30, -1.24, -1.52], boxtruck: [0, -2.42, -2.24, -2.46], garbage: [0, -2.72, -2.68, -3.17], foodtruck: [.30, -1.60, 3.40, -1.77], cart: [.70, .45, .74, .30] },
     CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], shuttle: [.80, .92, 1.78, -1.62], bus: [1.2, 1.14, 2.66, -5.9], coach: [1.2, 1.70, 3.04, -5.7], stepvan: [.95, 1.55, 2.43, -3.05], boxtruck: [.93, 1.34, 2.07, -3.82], garbage: [1.06, 1.36, 2.42, -4.55], foodtruck: [.96, 1.52, 2.42, -2.9], cart: [.60, 1.00, 1.56, -1.05] };
   Wear.TWIN = { garbage: 1.10 }; // lorries with two axles at the back: how far apart
-  Wear.pane = (type, near) => { const p = PANE[type]; return !p ? [.60, -9, 0, 0] : [p[0], p[1], near ? -20 : p[2] + 20, p[3]]; }; // near: the model has a cabin of its own
+  Wear.pane = (type, near) => { const p = PANE[type]; return !p ? [.60, -9, 0, 0] : [p[0], p[1], near ? -20 - p[2] : p[2] + 20, p[3]]; }; // near: the model has a cabin of its own
   Wear.cab = type => CAB[type] || [.71, COWL[type] || 1.1, (COWL[type] || 1.1) + .40, (Wear.axles && Wear.axles[type] ? Wear.axles[type][0] : -1.5) + .95];
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
   Wear.ABC = '0123456789ABCDEFGHJKLMNPRSTUVWXYZ';
@@ -232,6 +232,13 @@ const Wear = { NUM: 4, ROW: 20 };
     // Front windows let through at least 70 per cent by law here; behind the pillar a tall car leaves the factory with dark ones; and one in seven has had a film put on
     uniform vec4 wr_pane; uniform vec4 wr_cab;
     float wrLets(vec3 n) { float behind = smoothstep(-0.02, 0.02, vObj.z - wr_pane.y), a = mix(0.60, wr_pane.x * 0.85, behind), side = step(abs(dot(n, normalize(vAlong.xyz))), 0.6); return a * (wrDice(67.0) < 0.14 && abs(wr_pane.z) > 0.01 ? mix(1.0, mix(0.62, 0.38, behind), side) : 1.0); }
+    // near by, the cabin is there, but not the pane on its far side: its inner face is never drawn. What stands in the street beyond would shine through one pane instead of two, and somebody on the pavement seemed to sit in the car.
+    // So the ray is followed to where it leaves the cabin. Through a window it loses there what that pane keeps, and a van has a wall behind its seats
+    float wrBeyond(vec3 v, float lit) {
+      if (wr_pane.z > -1.0 || wr_pane.w > 9.0) return 1.0; vec3 az = normalize(vAlong.xyz), ax = normalize(cross(vec3(0.0, 1.0, 0.0), az)), d = -vec3(dot(v, ax), v.y, dot(v, az)); d += step(abs(d), vec3(1e-4)) * 1e-4;
+      float tx = max(0.0, ((d.x > 0.0 ? wr_cab.x : -wr_cab.x) - vObj.x) / d.x), tz = max(0.0, ((d.z > 0.0 ? -wr_pane.z - 20.0 : wr_cab.w) - vObj.z) / d.z); vec3 q = vObj + d * min(tx, tz);
+      float pane = tx < tz ? mix(0.60, wr_pane.x * 0.8, smoothstep(-0.03, 0.03, q.z - wr_pane.y)) : d.z > 0.0 ? wr_pane.x * 0.8 : 0.60; if (lit > 0.0) pane = mix(pane, 1.0, 0.45); /* lamps on: somebody sits at the wheel: he is on this side of it */ return mix(1.0, pane, smoothstep(wr_cab.y - 0.04, wr_cab.y + 0.04, q.y));
+    }
     float wrMirrors(vec3 n, vec3 v) { float f = 1.0 - clamp(dot(n, v), 0.0, 1.0), g = f * f; f = 0.043 + 0.957 * g * g * f; return 2.0 * f / (1.0 + f); }
     vec4 wrBig, wrFine; float wrUp;`;
   const LOOK = Wear.LOOK = `
