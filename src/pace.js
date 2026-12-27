@@ -23,6 +23,7 @@
 // (2) what each rung would cost is worked out from what this one costs (COST, measured on an iPhone) and the right one is taken at once, up or down, as a trial like every other.
 // But the chip's word is good only one way. One with little to do runs slower to save power: it takes 9 ms for three quarters of a point as well as for two. Under the limit means there is room, always; how much, nobody
 // knows before it has been tried. So below two points to one it climbs every two seconds, and above that it tries the next rung even if the sum says no. Under one and a half it goes only after five bad seconds there.
+// And one that saves the battery is slowed so far that it is busy for 31 of 33 ms and is never late. So whether pictures come in time decides, and the chip's word only tells how far to go.
 const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
 {
   // reach: how far detail goes, 1 = finest models of cars to about 20 m, the middle ones to 58; shade: metres of shadow; far: the view ends early and fewer people are out; smoke: puffs
@@ -30,7 +31,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
   const CHIP = [[1, 0], [1.25, 0], [1.5, 0], [1.5, 1], [1.5, 2], [1.75, 2], [2, 2], [2.25, 2], [2.5, 2], [2.5, 3], [3, 3], [3, 4]]; // the usual ladder: the graphics chip is what has too much to do
   const SCRIPT = [[1, 0], [1.5, 0], [2, 0], [2, 1], [2, 2], [2.5, 2], [2.5, 3], [3, 3], [3, 4]]; // the script is the brake: points cost little
   const AT60 = [17.3, 18.6, 37, 50, 22], AT30 = [35, 38, 50, 68, 42], DAYS = 2.6e8, COOL = 1.2e6, LONG = 600; // milliseconds a picture: good, slow, bad, awful; late is one over the last
-  const COST = r => .42 + .22 * r + .045 * r * r, ROOM60 = 13.5, ROOM30 = 27; // a picture of r points to one against one of two; milliseconds the chip may take: the rest is for what comes over it, and for a warmer hour
+  const COST = r => .42 + .22 * r + .045 * r * r, ROOM60 = 13.5, ROOM30 = 30; // a picture of r points to one against one of two; milliseconds the chip may take: the rest is for what comes over it, and for a warmer hour
   const same = (a, b) => Math.abs(a - b) < .01;
 
   Pace.make = ({ dpr = 1, most = 3, small = true, kept = null, now = 0 }) => {
@@ -41,7 +42,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     let L = ladders[0], i, script = 0, changed = false;
     let sum = 0, n = 0, late = 0, worst = [0, 0, 0], rest = 2, good = 0, slow = 0, bad = 0, held = 0, rough = 0, calm = 0, climbing = true, trial = null, sat = 0;
     const wait = new Map(); // rung (as text) -> [not before this many seconds of driving, how long the next wait is]
-    let time = 0, asked = 0, spent = 0, heard = false, deep = 0, half = false, still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
+    let time = 0, asked = 0, spent = 0, heard = false, deep = 0, toil = 0, half = false, still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
     const name = k => L[k].join(' ');
     const at = (r, w) => { let b = 0; for (let k = 0; k < L.length; k++) if (L[k][0] <= r + .01 && L[k][1] <= w) b = k; return b; };
     const later = (k, first) => { const w = wait.get(name(k)), s = w ? Math.min(LONG, w[1] * 2) : first; wait.set(name(k), [time + s, s]); };
@@ -79,6 +80,8 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
 
     function second(mean, js, busy, late) { // once a second: the average picture, what the script took of it, how many came late
       calm = busy ? 0 : calm + 1;
+      toil = js > (half ? 22 : 11) ? Math.max(0, toil) + 1 : js < (half ? 12 : 7) ? Math.min(0, toil) - 1 : 0; // seconds in a row in which the script was the brake, or below nothing: in which it was not. One crash is no slow script
+      if (script && heard && toil < -9 && !trial) { const [q, w] = L[i]; script = 0; L = ladders[0]; i = Math.max(at(q, w), at(q, 2)); go(i, null); changed = true; return; }
       if (half) { quick = mean < 24 ? quick + 1 : 0; if (quick > 1) { p.saver(false); return; } } // plugged in: 60 again
       else { still = mean > 32 && mean < 35 ? still + 1 : 0; if (still > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01)) { p.saver(true); return; } } // 30, and there is nothing left to give
       if (heard && !spent && mean < AWFUL) return; // the chip has been asked and not answered yet: two seconds
@@ -95,7 +98,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         trial = null;
         if (busy && mean <= BAD) { trial = t; return; }
         if (mean > SLOW && mean > t.was * .9) { // fewer points brought nothing
-          if (js > (half ? 22 : 11) || t.was > BAD && js > 8 && !spent) { if (!script) { const [r] = L[t.from]; script = 1; L = ladders[1]; go(Math.min(at(Math.max(2, r), 1), L.length - 1), null); changed = true; return; } }
+          if (heard ? toil > 3 : js > (half ? 22 : 11) || t.was > BAD && js > 8) { if (!script) { const [r] = L[t.from]; script = 1; L = ladders[1]; go(Math.min(at(Math.max(2, r), 1), L.length - 1), null); changed = true; return; } }
           else { go(t.from, null); held = held ? Math.min(LONG, held * 4) : 60; hold = time + held; if (!half && mean > 32 && mean < 35 && t.was > 32 && t.was < 35) p.saver(true); return; } // held at 30 by the battery saver: the sharp picture costs no smoothness then
         } else changed = true;
       }
@@ -105,7 +108,9 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         const floor = at(1.5, 0), press = bad > (busy ? 7 : 2) || (slow > 3 || rough > 11) && calm; deep = i <= floor && bad ? deep + 1 : 0;
         if (press && spent && i > floor) { const from = i, k = Math.min(i - 1, Math.max(fitting(), floor)); later(i, 30); p.downs++; go(k, { from, was: mean }); return; }
         if (deep > 5 && i > 0) { const from = i; deep = 0; later(i, 20); p.downs++; go(i - 1, { from, was: mean }); return; }
-        if (!spent || spent >= room() || good < 2 || calm < 2) return;
+        if (!spent || good < 2 || calm < 2) return;
+        if (spent >= room() && !half) return;
+        if (spent >= room()) { const k = i + 1, w = wait.get(name(k < L.length ? k : i)); if (k < L.length && good > (i < at(2, 2) ? 4 : 11) && (!w || w[0] <= time)) go(k, { from: i, was: mean, up: true, n: 0 }); return; } // busy all the time and still never late: that is how a chip runs that saves power
         const low = at(2, 2), k = i < low ? Math.min(low, Math.max(i + 1, fitting())) : fitting() > i ? fitting() : good > 11 && i + 1 < L.length ? i + 1 : i, w = wait.get(name(k));
         if (k > i && (i < low || !w || w[0] <= time)) go(k, { from: i, was: mean, up: true, n: 0 });
         return;
