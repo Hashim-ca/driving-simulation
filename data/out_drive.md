@@ -129,7 +129,7 @@ A player reported that turns are hard and that at speed the car does not turn. T
 - **What it brings.** Full lock at 60 mph, foot on full gas: 90 degrees need about half the road they did before, and the car leaves the turn near 30 mph instead of 74.
 - **Not touched:** the Drift button, the handbrake, a quarter of the wheel at any speed, city corners at 20 mph. `car.psm = 0` turns it off for tests.
 - **Easing into corners** (`feet` in `src/touch.js`): up to .6 of the brake instead of .3, building up with the excess speed.
-- **Arrow keys** go through the same helps as the thumb; with W down the car goes round a corner on the gas. Full power slides on the keyboard: Space.
+- **Arrow keys** are a thumb that goes right over; with W down the car goes round a corner on the gas. Full power slides on the keyboard: Space.
 - `tests/players.js` drives every turn of the map with ordinary, late and timid players. Whoever arrives at 50 mph still runs wide in most street corners: that is physics.
 
 ## Five things from the real car's manual, and no more missions (24 Dec, late evening)
