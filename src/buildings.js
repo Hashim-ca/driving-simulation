@@ -175,7 +175,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     for (let i = 0; i < near.length; i++) {
       const f = near[i], sin = f[2], cos = f[3], dx = x - f[0], dz = z - f[1], facing = nx * sin + nz * cos, along = Math.abs(dx * cos - dz * sin);
       const far = facing > .8 && Math.abs(dx * sin + dz * cos) < 3.5 && along < f[4] / 2 + 1.2 ? along * .2 : Math.hypot(dx, dz);
-      if (far < best) { best = far; kind = KIND[f[5]] || 6; }
+      if (far < best) { best = far; kind = (KIND[f[5]] || 6) + (f[6] && f[5] !== 'vacant' && f[5] !== 'garage' ? 8 : 0); /* 8 more: shut at this hour, no lamp on */ }
     }
     return kind;
   };
@@ -742,7 +742,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
-    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind]);
+    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind, , , , status]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind, status === 3]);
     Buildings.doors = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
