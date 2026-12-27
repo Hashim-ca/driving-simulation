@@ -50,7 +50,7 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 | Street furniture, litter | `street.js`, `detail.js`, `posts.js`, `clutter.js`, `lived.js` | `tests/stand.js`, `posts.js`, `walk.js` |
 | Trees | `plants.js` | `tests/plants.js` |
 | Light, sky, exposure, shade | `light.js`, `sky.js`, `look.js`, `shade.js`, `ownshade.js` | `tests/exposure.js`, `mirror.js`, `ownshade.js` |
-| Start and downloads | `index.html`, `load.js`, `builder.js`, `paint.js`, `shaders.js`, `keep.js` | `tests/builder.js`, `order.py`, `doctor.mjs` |
+| Start and downloads | `index.html`, `load.js`, `builder.js`, `paint.js`, `shaders.js`, `keep.js`, `crate.js` | `tests/builder.js`, `crate.js`, `sight.py`, `packed.py`, `order.py`, `doctor.mjs` |
 | Sharpness and reach of detail by phone | `pace.js` (what it can do), `tune` and `spend` in `main.js` | `tests/pace.js`; with `?test` nothing changes by itself, `SOMA.pace.work = 0` to `4` sets it |
 | Map and way finding | `nav.js`, `route.js`, `places.js` | `tests/route.js` |
 | Shapes of cars and people | `models/*.py` (needs Python 3.13 and `requirements.txt`) | `models/viewcars.py`, `models/pview.py`, `tests/spots.py` |
@@ -91,6 +91,7 @@ Say what you didn't check. Timings from a busy machine lie, so alternate old and
 - **Whole numbers in shaders drift.** Pass a kind as a middle of its range and compare with a margin.
 - **A camera inside a house shows a gray plane**, because walls are drawn from outside only. Before hunting a bug, move the camera.
 - **Pose and render in one step.** In a stepped page call `GO(1)` and `SOMA.app.render()` inside one `evaluate`, or the animation has moved on. After moving the camera run some 30 steps: culling belongs to the old place.
+- **A build may carry the finished city** (`models/city*.png`) if one that fits lies in the cache. It is taken only on a slow phone and a fast line, so say which way you measured: `?built` builds, `?packed` unpacks, `Builder.from` tells.
 - **Billboards are dealt anew on every visit.** `?ads=7` in the address deals the same ones: use it for comparisons.
 - **The seat view has its own depth range** (`VERT` in `cabin.js`): anything nearer than 20 cm must use it.
 - **A change of the sky or the sun** needs a new mirror picture (`python3 scripts/light/mirror.py`; `tests/mirror.js` tells) and, for a new hour, a new light bake (`scripts/light/export.py`, then `bake.py`, about an hour).

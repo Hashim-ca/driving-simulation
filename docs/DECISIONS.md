@@ -46,11 +46,13 @@ So the build writes out the final text of every program, the game sends them all
 
 The price is a file, `src/shaders.json`, that goes stale with nearly every code change. The build notices and leaves it out, and the tests fail until it's renewed. All of this comes from reading the source. I haven't measured it on a phone. [Notes](../data/out_fast_shaders.md)
 
-## 6. The city is built on your phone, every time
+## 6. The city is built on your phone, unless the phone is slow and the line is fast
 
 Building 517 houses while the page loads sounds wasteful. Why not ship the finished meshes? I tried it. They're 54 MB of corners and 9 MB of triangles, 22.6 MB after gzip. The map they're made from is about half a megabyte.
 
 On any phone network the recipe wins, so the phone does the cooking. It runs in a worker, and the result stays in the browser's storage for the next visit. What it costs is a slower first start, and code that has to give the same city on the page and in the worker. [Notes](../data/out_fast_city.md)
+
+Then came the first numbers from a real iPhone. Cool, it builds the city in 5 seconds. Saving its battery, it needs 22. So the finished city can travel after all, packed to 11.7 MB, and the first 8.6 are enough to start driving. The phone does a small job to see how fast it is, looks at how fast the line has been so far, and only sends for the finished city if that wins two seconds. A cool phone never pays for it. Whether a release carries it at all is one constant in `scripts/site.mjs`. [Notes](../data/out_start.md)
 
 ## 7. My own compression for the models
 

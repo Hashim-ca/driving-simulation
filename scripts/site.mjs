@@ -7,7 +7,10 @@ import { build } from './build.mjs';
 
 const [out, address] = process.argv.slice(2); if (!out || !address) { console.error('Usage: node scripts/site.mjs <folder> <address>'); process.exit(1); }
 const url = address.replace(/\/$/, ''), path = new URL(url).pathname + '/', about = 'Drive a sports car through a real piece of San Francisco: South Park, the Embarcadero, 2nd to 4th Street. It runs in your phone’s browser, nothing to install.', name = 'SoMa Drive: drive San Francisco in your browser';
-rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); await build({ out });
+// The finished city along with the game? true: a phone that is slow, on a line that is fast, loads up to 11.7 MB more on its first visit and drives sooner (src/load.js, Load.choose);
+// false: every phone builds. CITY=1 or CITY=0 in front of the command says it for one time
+const CITY = process.env.CITY ? process.env.CITY === '1' : false;
+rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); await build({ out, city: CITY });
 for (const f of ['pc.js', 'test.html', 'city.json', 'media/scenes.json', 'media/posters.json']) rmSync(join(out, f), { force: true }); // only for the tests and the build
 // Every file lies in a folder named after its own contents, v-<hash>/, the pictures and typefaces together in one. So a browser may keep each of them for good, and a new version costs
 // only what has really changed: the engine, the baked light, the map, the pictures and every script or model that is as it was are taken from what the phone has. One hash over

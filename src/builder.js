@@ -19,7 +19,7 @@ const Builder = { why: '', from: 'built' }; if (typeof document !== 'undefined')
   const LIMIT = 16e6, SILENT = 40; // bytes under way at most before the worker waits; how often in a row the page waits a second for nothing before it gives the worker up (time in which the page itself was busy says nothing about the worker)
   const ROOT = function (a, b, c) { const n = arguments.length; return n === 2 ? Math.sqrt(a * a + b * b) : n === 3 ? Math.sqrt(a * a + b * b + c * c) : slow.apply(Math, arguments); }; // as in index.html
   const FLOOR = 1e6; // the second worker numbers its meshes from here on
-  let hollow = {}, full = [], rest = false, count = 0; // meshes that come while one drives: their places by number, those that are there but still in sight, whether more will come
+  let hollow = {}, full = [], rest = false, count = 0, marked = ''; // meshes that come while one drives: their places by number, those that are there but still in sight, whether more will come
   let W = null, W2 = null, split = false, print = '', started = 0, asked = false, box = [], ring = null, quiet = 0, out = false; let tell = null, streets = null, told = false;
   const give = v => { if (told) return; told = true; streets = v; if (tell) tell(v); }, end = one => { if (W) W.terminate(); W = null; if (W2 && !one) { W2.terminate(); W2 = null; } give(null); if (ring) ring(); }, fail = why => { if (out) return; out = true; Builder.why = why; end(); };
   // what the worker is made of; scripts/crate.mjs makes the same one
@@ -35,7 +35,7 @@ const Builder = { why: '', from: 'built' }; if (typeof document !== 'undefined')
     } catch (e) { fail(String(e && e.message || e)); }
   })());
   Builder.go = d => {
-    if (out) return false; if (!asked) { asked = true; Builder.start().then(() => { if (!W) return;
+    if (out) return false; if (!asked) { asked = true; marked = window.Reports ? Reports.mark(d.reports) : ''; Builder.start().then(() => { if (!W) return;
       const faces = Type.faces.map(f => f.status).join(), sun = window.Sky && Sky.sunDir, two = !!W2, of = shelf => Keep.ticket(shelf, print, [faces, window.Ads && Ads.seed, sun, two, window.Reports && Reports.mark(d.reports)].join('/')), crate = window.Load ? Load.city(d, faces) : null, all = { d, faces, seed: window.Ads && Ads.seed, chance: Math.random(), sun, search: location.search, two };
       if (crate) { // the finished city: the first worker unpacks it, the second is not needed
         Builder.from = 'crate'; if (W2) { W2.terminate(); W2 = null; } W.postMessage({ ...all, two: false, crate: 1, keep: null });
@@ -66,7 +66,7 @@ const Builder = { why: '', from: 'built' }; if (typeof document !== 'undefined')
     for (; ;) {
       const m = box.shift();
       if (!m) { if (!W || quiet > 8) break; yield new Promise(r => { const t = setTimeout(() => { quiet++; r(); }, 1000); ring = () => { clearTimeout(t); ring = null; r(); }; }); continue; }
-      if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') L.push(['mesh', m.n, m.v]); else if (m.gone) break; else if (m.over) { rest = Object.keys(hollow).length > 0; if (!rest) end(true); /* the second may still be writing down its part; it is ended when it says so */ Builder.restBy = Math.round(performance.now() - t0); City.made = made; return L; }
+      if (m.ship) { made[m.ship] = City.early(m.o); if (W) W.postMessage({ took: m.size }); yield; } else if (m.name === 'mesh') L.push(['mesh', m.n, m.v]); else if (m.gone) break; else if (m.over) { rest = Object.keys(hollow).length > 0; if (!rest) { end(true); if (Builder.from !== 'crate') Keep.full(marked); } /* the second may still be writing down its part; it is ended when it says so */ Builder.restBy = Math.round(performance.now() - t0); City.made = made; return L; }
     }
     end(); for (const k in made) made[k].destroy(); console.warn('builder: the walls stay bare. ' + Builder.why); return [];
   };

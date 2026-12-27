@@ -6,7 +6,7 @@
 //   Load.models(give)              give(name, glb) for each model as soon as it is unpacked, one after the other; what give returns is waited for. Gives back a promise for each bundle
 //                                  (cars, cabin, people, rest): all of it has been given and taken
 //   await Load.model(name)         one of them on its own, for whoever comes late
-//   Load.choose()                  once the map is here: is the finished city worth its bytes on this phone and this line? Then its download begins. Load.guess: what was reckoned
+//   Load.choose(reports)           once the map is here (reports: Reports.mark): is the finished city worth its bytes on this phone and this line? Then its download begins. Load.guess: what was reckoned
 //   Load.city(d, faces)            the finished city, if it is on its way and fits: a reader of its pieces, for builder.js. Null: the workers build it. Load.why says why
 //   Load.tell = share => {}        how much has come in, 0 to 1. Load.over: a promise, the line is free
 //
@@ -36,8 +36,8 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
   // city is sent for: who builds, pays nothing. ?packed takes it in any case
   const BUILD = 1400, UNPACK = .15, WIN = 2000;
   const job = () => { let s = 7, sum = 0, t = 0; for (let k = 0; k < 10; k++) { if (k === 3) t = performance.now(); const m = new Map(), L = []; for (let i = 0; i < 12000; i++) { s = s * 48271 % 2147483647; const x = s / 2147483647 * 900, z = s % 450, q = Math.floor(x / 8) * 4096 + Math.floor(z / 8), l = m.get(q); if (l) { for (let j = 0; j < l.length; j += 2) if (Math.hypot(l[j] - x, l[j + 1] - z) < 3) sum++; l.push(x, z); } else { m.set(q, [x, z]); L.push([q, x, z]); } } L.sort((a, b) => a[0] - b[0]); sum += L.length; } Load.sum = sum; return (performance.now() - t) / 7; };
-  Load.why = 'not asked'; Load.choose = () => {
-    const e = E(), L = e && e.city; if (!L) { Load.why = 'not to be had'; return false; } const work = job() * BUILD, rate = e.rate || 1e9, rest = (e.all - e.got) / rate, build = Math.max(rest, work), pack = Math.max(rest + L[0][1] / rate, work * UNPACK) + work * UNPACK / 4;
+  Load.why = 'not asked'; Load.choose = reports => {
+    const e = E(), L = e && e.city; if (!L) { Load.why = 'not to be had'; return false; } if (window.Keep && Keep.has(reports)) { Load.why = 'on the shelf'; e.city = null; return false; } const work = job() * BUILD, rate = e.rate || 1e9, rest = (e.all - e.got) / rate, build = Math.max(rest, work), pack = Math.max(rest + L[0][1] / rate, work * UNPACK) + work * UNPACK / 4;
     Load.speed = e.rate * 8e-3; /* Mbit/s */ Load.guess = { work: Math.round(work), build: Math.round(build), pack: Math.round(pack) }; if (!/[?&]packed\b/.test(location.search) && pack + WIN > build) { Load.why = 'building is as good'; e.city = null; return false; }
     Load.why = ''; e.all += L[0][1]; e.files[L[0][0]] = e.open(L[0][0], false, L[0][1]); return true;
   };
