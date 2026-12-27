@@ -15,6 +15,7 @@ Photos were only looked at and measured; none is in the project. KA = KartaView 
 | 340 Townsend | K024 | KA 3623224, 3621787, 2016 | red brick, iron arms at the parapet, wide steel windows high up | 8 bays |
 | 360 Townsend | K227 | KA 3623224, 3621787, 1944708, 2016 | beige concrete, deep openings with a dark red slanting half | 7 bays, 4 storeys |
 | 2 Townsend, west tower (1989) | W002 | KA 369989951, 369989959, 2019; 1944667, 4587072, 5010838, 2016 | rose-brown grooved foot of two storeys, pale walls, green window frames, balconies with white bars | 14 storeys on Colin P Kelly, 8 towards Townsend (survey) |
+| 160 Freelon, 639 Bryant (being built) | none (free-standing, x -398 to -374, z -182 to -133) | sfyimby.com, 16 January 2026; sgc.ca.gov, 1 May 2026; Panoramax 96befe1d, 761001d6, e7eedda5, 17 July 2026; city parcel 3777176, permit 202209283327 | in January five storeys of concrete under a yellow crane; by May the last beam; in July the whole house in scaffolding under dark brown netting, a white roof edge above, no crane. So "raw concrete" no longer holds | nine storeys, 27 m and a roof edge of 2 m. That the netting still hangs in December is a GUESS |
 
 Repainted since 2016 and drawn as now: The Beacon (its dark foot at 3rd and the orange bays on King are pale grey in JLL), 685 3rd. For the others nothing newer than the year given was found.
 
@@ -25,3 +26,17 @@ Garage entrances of The Beacon, east, and of 555 4th are no longer a picture on 
 - Outside the part one can drive in, seen from afar only: 3rd and 4th beyond the freeway (outlines 0, 1, 266, 280), Berry Street and beyond (9, 10, 23).
 - Not houses: roofs and stops of the station and of the streetcar on King (B259 B260 B291 B320, outlines 171, 207, 212, 213, 502 to 504).
 - Already modelled before: W003, W005, W023, the west half of The Beacon, 301 King, the tower of 255 King.
+
+## Gaps one could look through, 26 December 2026
+`tests/holes.js` counted 1.86 looks in a thousand, now 1.10. Looked at in pictures first:
+
+| Place | What one saw | What it was |
+|---|---|---|
+| Station, glass corridor towards 4th and King (x -314, z 197 to 225) | a roof band floating in the air | the side to the plaza was missing: now clear glass in yellow frames, two pairs of doors (places GUESS) |
+| Station, brick walls under the arcade | sky and street through the end of a wall | walls drawn from one side only |
+| Pier 38, south corner | two white posts standing alone | the street side of the corner block was missing |
+| Ballpark, step of the brick front at x 205.6 and its end at the 2nd Street gate | hardly to be seen against dark steel | one wall faced the wrong way, one was missing |
+| Patio fence at 4th and Bryant | nothing wrong: boards with gaps | the inner side was one closed sheet, now boards as well |
+| 200 King, 201 King, corners towards 3rd | slits of 35 cm and a metre | closed |
+
+Left: slits of centimetres, and places behind trees and in lanes.
