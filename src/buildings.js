@@ -214,6 +214,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     b(mat) { return buf(mat, this.mx, this.mz); }
     rect(mat, u0, u1, y0, y1, o, c, uv, c2) {
       if (u1 - u0 < .004 || y1 - y0 < .004) return;
+      // a plain board of the size of a door that starts at the pavement: walls.js looks whether it is one
+      if (mat === 'plain' && !c2 && !uv && Buildings.leaves && !Buildings.blind && o < .07 && o > -1.8 && c[3] === undefined && u1 - u0 > .8 && u1 - u0 < 3.3 && y1 - y0 > 1.95 && y1 - y0 < 3.8) { const g = this.ground((u0 + u1) / 2); if (y0 < g + .12 && y0 > g - (o < -.05 ? .75 : .08) && y1 > g + 1.98 && y1 < g + 3.35) leaf(this, 'maybe', u0, u1, Math.max(y0, g), y1, o, c); }
       if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) return this.glass(u0, u1, y0, y1, o, HANG.dark); // dark below, sky-coloured above: how the hand-made buildings paint a pane
       if (mat === 'hero' && uv && uv[1] < .01 && uv[2] < .13) leaf(this, 'panel', u0, u1, y0, y1, o, c); // the painted door of heroes.js
       if (mat === 'iron' && uv && u1 - u0 > 1 && y1 - y0 > .9 && Math.abs(uv[1] - SLAT) < 1e-5) leaf(this, 'slat', u0, u1, y0, y1, o, c);

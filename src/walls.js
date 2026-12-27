@@ -207,8 +207,12 @@ const Walls = {}; window.Walls = Walls;
       for (const [p, r, e, m] of [[a, a + .04, y0, y1], [b - .04, b, y0, y1], [a, b, y1 - .045, y1]]) block(p, r, e, m, o, o + .065, sh(c, .8), 'tb'); const s = dice < .5 ? 1 : -1; if (w < 1.5) lever(s > 0 ? a + .11 : b - .11, y0 + 1.0, o + .04, s); else for (const k of [-1, 1]) lever((a + b) / 2 + k * .1, y0 + 1.0, o + .04, k);
       if (dice * 7 % 1 < .4) block(a + .06, b - .06, y0 + .03, y0 + .22, o + .038, o + .046, METAL, 'tblr'); sill(a, b, y0, o, Math.min(.02, o + .3)); return .04;
     }
+    if (q.kind === 'glazed') { // a door of glass: something to pull it open with, and the sill
+      const two = w > 1.35, s = dice < .5 ? 1 : -1; for (const u of two ? [(a + b) / 2 - .09, (a + b) / 2 + .09] : [s > 0 ? a + .10 : b - .10]) { tube([u, y0 + .82, o + .085], [u, y0 + 1.32, o + .085], .013, METAL, 5, .013, true); for (const y of [.88, 1.26]) tube([u, y0 + y, o], [u, y0 + y, o + .085], .009, METAL, 4); } sill(a, b, y0, o, Math.min(.02, o + .3)); return 0;
+    }
+    if (q.kind === 'steel' && w > 1.5) { const m = (a + b) / 2; leafOf({ ...q, b: m, s: -1 }, o); return leafOf({ ...q, a: m, s: 1 }, o); } // two leaves, their levers side by side
     if (q.kind === 'steel') { // a flush steel door without a picture
-      const c = q.c, s = dice < .5 ? 1 : -1; for (const [p, r, e, m] of [[a, a + .055, y0, y1], [b - .055, b, y0, y1], [a, b, y1 - .055, y1]]) block(p, r, e, m, o, o + .06, sh(c, .8), 'tb'); block(a + .06, b - .06, y0 + .02, y1 - .06, o, o + .03, c, 'b');
+      const c = q.c, s = q.s || (dice < .5 ? 1 : -1); for (const [p, r, e, m] of [[a, a + .055, y0, y1], [b - .055, b, y0, y1], [a, b, y1 - .055, y1]]) block(p, r, e, m, o, o + .06, sh(c, .8), 'tb'); block(a + .06, b - .06, y0 + .02, y1 - .06, o, o + .03, c, 'b');
       lever(s > 0 ? a + .15 : b - .15, y0 + 1.02, o + .03, s); block(a + .09, b - .09, y0 + .04, y0 + .26, o + .03, o + .036, METAL, 'tblr'); sill(a, b, y0, o, 0); return .03;
     }
     if (q.kind === 'leaf') { // the plain steel door of the street picture, 1 m wide: a field above, louvres below
@@ -223,13 +227,19 @@ const Walls = {}; window.Walls = Walls;
     framed(U(.17), U(1.17), Y(.02), Y(2.22), [[U(.30), U(1.04), Y(.42), Y(2.09)]], o + .016, .026, d); block(U(1.31), U(2.37), Y(0), Y(.54), o, o + .035, sh(c, 1.1)); tube([U(1.10), Y(.80), o + .10], [U(1.10), Y(1.35), o + .10], .014, METAL, 6, .014, true); for (const y of [.86, 1.29]) tube([U(1.10), Y(y), o + .03], [U(1.10), Y(y), o + .10], .010, METAL, 4);
     block(U(.20), U(1.14), Y(.03), Y(.22), o + .040, o + .048, METAL, 'tblr'); sill(a, b, y0, o, o + .30); return .04;
   }
+  // Is this board a door? It must lie open to the eye: all of it as a leaf of steel or wood, or with panes on it as a door of glass
+  function board(u, w, y0, y1, o) {
+    let all = 0, bare_ = 0, glass = 0; for (const v of [-.28, 0, .28]) for (let y = y0 + .3; y < Math.min(y1 - .1, y0 + 2); y += CE) { const c = at(u + v * w, y); if (c < 0) return ''; all++; const e = D[c] - o; if (cov[c] || e < -.03 || e > .13) continue; if (M[c] === 3) glass++; else if (M[c] === 1 && e < .04) bare_++; }
+    const beside = [-1, 1].some(s => [.12, .3].every(e => { const c = at(u + s * (w / 2 + e), y0 + 1.4); return c >= 0 && M[c] > 2 && Math.abs(D[c] - o) < .13; })); // a board that a pane follows at once is cladding, no door
+    return bare_ > all * .85 && !beside ? 'steel' : glass > all * .35 && glass + bare_ > all * .8 ? 'glazed' : '';
+  }
   let hang = null; // leaves by squares of 8 m
   function doorsOf(G) {
     if (!hang) { hang = new Map(); for (const q of Buildings.leaves || []) { const m = (q.a + q.b) / 2, k = Math.floor((q.x + q.tx * m) / 8) * 4096 + Math.floor((q.z + q.tz * m) / 8), l = hang.get(k); l ? l.push(q) : hang.set(k, [q]); } delete Buildings.leaves; }
     const W = F, near = new Set(), wallB = B; for (let u = 0; ; u += 4) { const v = Math.min(u, W.L), x = Math.floor((W.x + W.tx * v - W.nx) / 8), z = Math.floor((W.z + W.tz * v - W.nz) / 8); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of hang.get((x + i) * 4096 + z + j) || []) if (!q.done && q.nx * W.nx + q.nz * W.nz > .97) near.add(q); if (v === W.L) break; }
-    for (const q of near) {
+    const hung = []; for (const q of [...near].sort((p, q) => (p.kind === 'maybe') - (q.kind === 'maybe') || q.o - p.o)) {
       const m = (q.a + q.b) / 2, X = q.x + q.tx * m + q.nx * q.o - W.x, Z = q.z + q.tz * m + q.nz * q.o - W.z, u = X * W.tx + Z * W.tz, o = X * W.nx + Z * W.nz, w = q.b - q.a, h = q.y1 - q.y0, g = W.ground(Math.max(0, Math.min(W.L, u)));
-      if (u < 0 || u > W.L || o > .5 || o < -7 || w < .6 || w > 9.5 || h < 1.6 && !q.up || h > 7 || q.y1 < g + 1.7 || q.y0 > g + (q.up ? 3 : .8)) continue; q.done = 1;
+      if (u < 0 || u > W.L || o > .5 || o < -7 || w < .6 || w > 9.5 || h < 1.6 && !q.up || h > 7 || q.y1 < g + 1.7 || q.y0 > g + (q.up ? 3 : .8)) continue; if (hung.some(e => Math.abs(e[0] - u) < (e[1] + w) / 2 - .1 && Math.abs(e[2] - o) < .5)) continue; if (q.kind === 'maybe' && !(q.kind = board(u, w, q.y0, q.y1, o))) { q.kind = 'maybe'; continue; } q.done = 1; hung.push([u, w, o]);
       const c = at(u, q.y0 + h * .55), real = c >= 0 && M[c] && D[c] - o > -.06 && D[c] - o < .16 ? D[c] - o : 0, foot = Math.max(q.y0, q.up ? q.y0 : g - .02);
       F = new Buildings.Face(q.x + q.tx, q.z + q.tz, q.x, q.z); B = K.buf('fine', q.x + q.tx * m, q.z + q.tz * m); const lift = leafOf({ ...q, y0: Math.min(foot, q.y1 - .5) }, q.o + real); F = W; S_('leaf');
       for (let v = u - w / 2; v < u + w / 2; v += CE) for (let y = q.y0; y < q.y1; y += CE) { const e = at(v, y); if (e >= 0 && Math.abs(D[e] - o - real) < .06) D[e] += lift; } // what is sprayed on it lies on its slats
