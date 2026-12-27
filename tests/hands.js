@@ -26,4 +26,17 @@ ok('difference between places under the same thumb', apart, apart === 0);
 // an undamaged car on a level road runs straight by itself
 { const car = new Car({ ground: () => 0, surf: () => 0, h: () => 0, hits: () => null }); car.reset(0, 0, 0); for (let i = 0; i < 120 * 14; i++) car.step({ steer: 0, gas: .25, brake: 0, hand: 0 }, 1 / 120); const far = Math.abs(car.p[2]), side = Math.abs(car.p[0]); ok('metres off the line after ' + far.toFixed(0) + ' m without a hand', side.toFixed(3), far > 100 && side < far * .002); }
 
+// left and right feel the same around the middle, also when the thumb comes down near the edge of the screen, and full lock stays in reach on both sides
+{ const s = new Touch.Steer(), at_ = (x0, d) => { s.down(x0, 90); s.move(x0 + d); return s.raw; }; ok('20 px to the left and to the right, thumb down 60 px from the edge', `${at_(60, -20).toFixed(3)} ${at_(60, 20).toFixed(3)}`, Math.abs(at_(60, -20) + at_(60, 20)) < .03); ok('  full lock to the left in reach', at_(60, -52), at_(60, -52) === -1); }
+
+// 30, 60 and 120 pictures a second: the same movement gives the same wheel
+{ const run = fps => { const s = new Touch.Steer(), car = at(0, 0, 0, 14), L = []; s.down(90, 90); for (let f = 1; f <= fps; f++) { s.move(90 + 50 * Math.sin(f / fps * 9)); s.read(1 / fps, car); if (f % (fps / 30) === 0) L.push(s.wish); } return L; }, A = run(120); let off = 0; for (const f of [30, 60]) run(f).forEach((w, i) => { off = Math.max(off, Math.abs(w - A[i])); }); ok('30, 60 and 120 pictures a second differ by', off.toFixed(4), off < .02); }
+
+// lifting and braking by itself: never in ordinary cornering, gently where the tires run out, and the driver's feet win at once
+{ const Car_ = { constructor: Car, play: 0 }, side = (v, w) => v * v * Math.tan(w * Car.lock(v)) / 2.45 / 9.81; let early = 0, hard = 0, quick = 0;
+  for (const v of [4, 7, 10, 13, 16, 22]) for (let w = .05; w <= 1; w += .05) { const s = new Touch.Steer(), car = { ...Car_, constructor: Car, speed: v }; s.raw = s.wish = w; let was = 0, F; for (let i = 0; i < 40; i++) { F = s.feet(DT, car, .4, 0, false); quick = Math.max(quick, F.drag - was); was = F.drag; } if (side(v, w) < .7 && (F.drag || F.gas < .4)) early++; hard = Math.max(hard, F.drag); }
+  ok('steps in below .7 g', early + ' times', early === 0); ok('hardest brake of its own', hard.toFixed(2), hard <= .4); ok('  comes in over tenths of a second, a picture adds', quick.toFixed(3), quick < .03);
+  const go = (gas, brake, full, place) => { const s = new Touch.Steer(), car = { constructor: Car, play: 0, speed: 16 }; s.raw = s.wish = .9; for (let i = 0; i < 40; i++) s.feet(DT, car, .4, 0, false, .9, 0, .5); const F = s.feet(DT, car, gas, brake, full, .9, 0, place); return F.drag === 0 && F.gas === gas; };
+  ok('gone in the same picture: thumb up on Gas, full gas, brake', [go(.6, 0, false, .6), go(1, 0, true, 1), go(0, .5, false, -1)].join(' '), go(.6, 0, false, .6) && go(1, 0, true, 1) && go(0, .5, false, -1)); }
+
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
