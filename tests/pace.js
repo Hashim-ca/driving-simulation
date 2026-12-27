@@ -8,11 +8,12 @@ function drive(phone, seconds, kept = null, busy = () => false) {
   const beat = t => (typeof phone.saver === 'function' ? phone.saver(t) : phone.saver) ? 1000 / 30 : 1000 / 60, p = Pace.make({ dpr: phone.dpr || 3, most: 3, small: true, kept, now: 1.7e12 }), log = [[0, p.ratio, p.work]];
   let now = 0, seed = 5, slow = 0, store = kept, inTurn = 0;
   if (phone.told) p.saver(true); // the page has counted the beat of the screen while it loaded
-  let ask = 1;
+  let ask = 1, speed = 1; // governed: a chip with little to do runs slower to save power, down to a third, so that it is busy for some nine milliseconds of sixteen whatever it draws
   while (now < seconds * 1000) {
-    const t = now / 1000, step = beat(t), dice = (seed = seed * 16807 % 2147483647) / 2147483647, js = (phone.script || (() => 4))(p.work, t), ms = Math.max(js, phone.chip(p.ratio, p.work, t) * (.93 + .14 * dice)) + (phone.hitch ? phone.hitch(t) : 0);
+    const t = now / 1000, step = beat(t), dice = (seed = seed * 16807 % 2147483647) / 2147483647, js = (phone.script || (() => 4))(p.work, t), chip = phone.chip(p.ratio, p.work, t) * (phone.load ? phone.load(t) : 1) / speed, ms = Math.max(js, chip * (.93 + .14 * dice)) + (phone.hitch ? phone.hitch(t) : 0);
     const took = Math.max(1, Math.ceil(ms / step - .02)) * step; if (took > step * 1.5) slow++;
-    if (phone.asked && t >= ask) { p.chip(phone.chip(p.ratio, p.work, t) * (.95 + .1 * dice) + 2 + (dice > .93 ? 30 : 0)); ask = t + p.ask(); } // the chip itself is asked: two milliseconds of way there and back, and now and then a hiccup
+    if (phone.asked && t >= ask) { p.chip(chip * (.95 + .1 * dice) + 2 + (dice > .93 ? 30 : 0)); ask = t + p.ask(); } // the chip itself is asked: two milliseconds of way there and back, and now and then a hiccup
+    if (phone.governed) speed += (Math.max(.34, Math.min(1, chip * speed / (.52 * step))) - speed) * Math.min(1, took / 400);
     now += took; const at = now / 1000, b = busy(at); p.now = 1.7e12 + now; p.frame(took, js, b);
     const l = log[log.length - 1]; if (l[1] !== p.ratio || l[2] !== p.work) { log.push([at, p.ratio, p.work]); if (b) inTurn++; }
     store = p.keep() || store;
@@ -52,5 +53,14 @@ const has = (a, t, r, w) => { const q = a.at(t); return q[1] >= r - .01 && q[2] 
 { const a = drive({ asked: 1, chip: points(9, 3) }, 300, JSON.stringify({ at60: { t: 1.7e12 - 6e4, r: 1.5, w: 0, s: 0 } })); say('asked: a low note from a minute ago is mended', a, has(a, 20, 2.5, 3) && has(a, 60, 3, 3) && a.slow === 0); }
 { const a = drive({ asked: 1, chip: points(14, 5), saver: true }, 300); say('asked: battery saver', a, has(a, 30, 3, 3) && a.slow === 0); }
 { const a = drive({ asked: 1, chip: late(8, 34, 60, 120, 300) }, 900); say('asked: gets hot, then cools', a, a.at(200)[1] <= 2.01 && a.at(200)[1] >= 1.5 && has(a, 420, 3, 3) && a.log.length <= 24 && a.slow < 1200); }
+// ---------- an iPhone as measured: 6.5 ms for two points to one at full speed, and a chip that slows down when it has little to do: 9 ms at three quarters of a point as well as at two
+const iphone = k => r => 6.5 * k * (.42 + .22 * r + .045 * r * r), base = { asked: 1, governed: 1, script: () => 4 };
+{ const a = drive({ ...base, chip: iphone(1) }, 300); say('iPhone', a, a.log.every(q => q[1] >= 2) && has(a, 30, 3, 3) && a.log.length <= 8 && a.slow < 60); }
+{ const a = drive({ ...base, chip: iphone(1), load: t => t < 6 ? 5 : 1 }, 300); say('iPhone: six heavy seconds at the start', a, a.log.every(q => q[1] >= 1.5) && has(a, 14, 2, 2) && has(a, 60, 2.5, 3)); }
+{ const a = drive({ ...base, chip: iphone(1), hitch: t => t > 40 && t < 44 ? 45 : 0 }, 300, null, t => t > 40 && t < 45); say('iPhone: a crash that takes four seconds', a, a.log.every(q => q[1] >= 1.5) && has(a, 52, 2, 2) && has(a, 100, 2.5, 3)); }
+{ const a = drive({ ...base, chip: iphone(1), load: t => t > 40 && t < 50 ? 6 : 1 }, 300); say('iPhone: ten seconds of something else', a, a.log.every(q => q[1] >= 1.5) && has(a, 58, 2, 2) && has(a, 120, 2.5, 3)); }
+{ const a = drive({ ...base, chip: iphone(1) }, 300, JSON.stringify({ at60: { t: 1.7e12 - 6e4, r: .75, w: 0, s: 0 } })); say('iPhone: a note of three quarters', a, has(a, 8, 2, 2) && has(a, 60, 2.5, 3)); }
+{ const a = drive({ ...base, chip: iphone(1.6) }, 300); say('iPhone, hot', a, a.at(60)[1] >= 1.75 && a.log.every(q => q[1] >= 1.5) && a.log.length <= 14 && a.slow < 500); }
+{ const a = drive({ ...base, chip: iphone(1.6), saver: true }, 300); say('iPhone, hot, battery saver', a, has(a, 30, 2.5, 2) && a.slow < 60); }
 { const p = Pace.make({ dpr: 3, kept: '{"rubbish', now: 0 }), q = Pace.make({ dpr: 3, kept: JSON.stringify({ at60: { t: 0, r: 1, w: 0, s: 0 } }), now: 9e8 }); const ok = p.ratio === 2.5 && q.ratio === 2.5; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'}  rubbish or an old note from the last visit is passed over`); }
 process.exit(wrong ? 1 : 0);

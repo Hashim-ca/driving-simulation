@@ -523,7 +523,7 @@
     const gl = dev.gl, dot = new Uint8Array(4); let from = 0, next = 0;
     app.on('framerender', () => { from = performance.now(); });
     app.on('frameend', () => {
-      if (state !== 'drive' || veil || document.hidden || from < next) return;
+      if (state !== 'drive' || veil || document.hidden || !app.autoRender || from < next) return; /* nothing drawn: map open, or the measuring test */
       const had = dev.activeFramebuffer; dev.setFramebuffer(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); dev.setFramebuffer(had);
       const now = performance.now(); pace.chip(now - from); next = now + pace.ask() * 1000;
     });
@@ -538,7 +538,7 @@
   const measures = () => ({
     engine: app.graphicsDevice, start: took, visit: Keep.visit,
     ratio: Math.min(app.graphicsDevice.maxPixelRatio, devicePixelRatio || 1), full: Math.min(small ? 3 : 2, devicePixelRatio || 1),
-    steps: pace.downs, rung: `${pace.rung() + 1} of ${pace.top + 1}`, reach, chip: pace.spent() ? pace.spent().toFixed(1) + (pace.half() ? ', held at 30' : '') : pace.half() ? 'held at 30' : '-',
+    steps: pace.downs, path: pace.path.join(' · '), rung: `${pace.rung() + 1} of ${pace.top + 1}`, reach, chip: pace.spent() ? pace.spent().toFixed(1) + (pace.half() ? ', held at 30' : '') : pace.half() ? 'held at 30' : '-',
   });
   // The browser's clock tells the time of a picture to the millisecond only, but the screen shows them at even steps. Moving by 16, 17, 17 where the eye sees 16.7 each time is a fine
   // tremble at speed. So a step that is a whole number of screen steps, give or take a little, counts as exactly that; the length of a screen step is learnt from the average.
