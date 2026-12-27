@@ -46,7 +46,7 @@ What comes out, in metres (`tests/damage.js` holds these within bands; the pictu
 | 30 | .45 | .73 | .42 |
 | 45 | .70 | 1.00 | |
 
-A pole into the door at 20 mph: .35.
+A pole into the door at 20 mph: .34.
 
 ## The blow
 Everything is settled at the first touch (`meetings` in `src/car.js`): the direction, the levers on both bodies, the change of speed and the time. It is then carried out as one pulse of force, in each step the same push on both, with friction along the surface. While it lasts nothing else counts between the two.
@@ -129,8 +129,8 @@ Looked up and read on 26 December 2026. "Before" is the half sine of that mornin
 | Wall, 25 mph: peak, length | 22 g, 83 ms | 28 g, 104 ms | 28 to 33 g, 93 to 104 ms (cars) [1] |
 | Post, middle of the nose, 25 and 35 mph | 61, 82 cm | 60, 81 cm | 60, 83 cm, a line through many tests [12] |
 | Post, 22 mph: way in, stands after | 52 cm, 101 ms | 58 cm, 93 ms | 52 cm, 76 ms: one small car of 1987, 873 kg [13] |
-| Post into the door, 20 mph | 57 to 61 cm | 35 to 38 cm | 28, 38, 39, 40 cm [14][15][16] |
-| Sled of the side test, 62 km/h | 26 to 29 cm | 19 to 21 cm | 20, 22, 22, 25 cm [15][17][18] |
+| Post into the door, 20 mph | 57 to 61 cm | 34 to 36 cm | 28, 38, 39, 40 cm [14][15][16] |
+| Sled of the side test, 62 km/h | 26 to 29 cm | 19 to 22 cm | 20, 22, 22, 25 cm [15][17][18] |
 | The same, 53 km/h | 21 to 24 cm | 16 to 18 cm | 19 cm [15] |
 | Two cars, 40 mph closing: bounce | .08 | .12 | .12 [19] |
 | Two cars, square, 25 and 35 mph: length | 50 to 73 ms | 52 to 70 ms | mostly 75 to 125 ms until 30 mph are lost [20] |
