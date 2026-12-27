@@ -532,15 +532,20 @@
     const turn = Math.abs(P.yaw - headed) / Math.max(4, ms) * 1000; headed = P.yaw; busy = car.knock !== knocks ? 3 : turn > .15 && turn < 60 || car.play > .1 ? Math.max(busy, .6) : Math.max(0, busy - ms / 1000); knocks = car.knock; // a turn, a slide, a knock and the three seconds after it
     pace.now = Date.now(); pace.frame(ms, script, busy > 0); if (app.graphicsDevice.maxPixelRatio !== pace.ratio) app.graphicsDevice.maxPixelRatio = pace.ratio; const kept = pace.keep(); if (kept) store.set('soma-pace5', kept);
   }
-  // The chip's own time for a picture. No browser on a phone tells it, but reading one point back makes the page wait until the chip is through. Once in two seconds that costs nothing: the page has nothing
-  // else to do in that time, and as long as the chip keeps up the picture is on the screen as early as ever.
+  // The chip's own time for a picture. No browser on a phone tells it. So now and then a mark is set behind a picture's last command (fenceSync), and the page asks every millisecond or so whether the chip has
+  // come to it. It must never wait for the chip: reading a point back did, and on a phone that saves its battery, where the chip is busy for 31 of 33 ms, every such question made a picture late.
   function clock(dev) {
-    const gl = dev.gl, dot = new Uint8Array(4); let from = 0, next = 0;
+    const gl = dev.gl, line = new MessageChannel(); let from = 0, next = 0, mark = null, begun = 0;
+    const look = () => {
+      if (!mark) return; const now = performance.now(), on = gl.isContextLost() ? -1 : gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED;
+      if (on === false && now - begun < 300) { line.port2.postMessage(0); return; }
+      if (on !== -1) gl.deleteSync(mark); mark = null; next = now + pace.ask() * 1000; if (on === true) pace.chip(now - begun);
+    };
+    line.port1.onmessage = () => setTimeout(look, 1); /* by way of a message: a timer set by a timer waits at least 4 ms */
     app.on('framerender', () => { from = performance.now(); });
     app.on('frameend', () => {
-      if (state !== 'drive' || veil || document.hidden || !app.autoRender || from < next) return; /* nothing drawn: map open, or the measuring test */
-      const had = dev.activeFramebuffer; dev.setFramebuffer(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); dev.setFramebuffer(had);
-      const now = performance.now(); pace.chip(now - from); next = now + pace.ask() * 1000;
+      if (mark || state !== 'drive' || veil || document.hidden || !app.autoRender || from < next) return; /* nothing drawn: map open, or the measuring test */
+      mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!mark) return; begun = from; gl.flush(); setTimeout(look, 4);
     });
   }
   function spend(dt) {
