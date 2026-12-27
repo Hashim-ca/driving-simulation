@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""work.py BUILD[,BUILD...] OUT.json [place:view,...]: what a picture asks of the graphics chip, counted, not timed. Then `work.py --table OUT.json [group|program|pass]`.
+"""work.py BUILD[,BUILD...] OUT.json [place:view,...]: what a picture asks of the graphics chip, counted, not timed. Then `work.py --table OUT.json [group|program|pass]`,
+or `work.py --sizes OUT.json` for how many triangles lie beside the picture, look away, or are smaller than a point, or `work.py --blocks OUT.json`
+for what that costs: blocks of 2 x 2 points, shaded once for each triangle that shows in them.
 
 For every draw: corners worked out x arithmetic a corner, pixels painted x arithmetic and texture reads a pixel. Arithmetic is counted in single numbers from the optimised SPIR-V of the
-very texts the game sends. The parts named in MARKS count for the pixels that go through them; of any other branch both sides are counted. Pixels of solid things count once, where they are still in front at the end: a phone's chip skips what is hidden.
+very texts the game sends. The parts named in MARKS count for the pixels that go through them; of any other branch both sides are counted; the same for corners with CORNERS. Pixels of solid things count once, where they are still in front at the end: a phone's chip skips what is hidden.
 What is pierced, covered or see-through counts as often as it is painted. 390 x 844, one sample a pixel."""
 import collections
 import hashlib
@@ -72,6 +74,23 @@ MARKS = [
     dict(name='car hurt', at=FUNCTION % 'huPaint'),
     dict(name='tyre', at=FUNCTION % 'wrTyre', inside='car paint'),
     dict(name='plate', at=r'(?<=abs\(q\.y\) > 1\.0\) return;)', body=True),
+]
+# WORK_MORE=file.json: a finer list, made by `work.py --marks OUT.json more.json [pattern]` out of the texts of an earlier run: every branch of the shaders of the things that fit the pattern
+if os.environ.get('WORK_MORE'):
+    MARKS = [m for m in MARKS if m['name'] in ('kept', 'not air', 'not a number')] + json.load(open(os.environ['WORK_MORE']))
+# The same for the corners: parts that only some go through
+CORNERS = [
+    dict(name='by a wheel', at=r'if \(\(one \|\| abs\(p\.x\) > fd_wheel\.w\) && !loose\) \{', body=True),
+    dict(name='wheel turned', at=r'if \(inWheel && fw\.x \+ fw\.y > 0\.0\) \{', body=True, inside='by a wheel'),
+    dict(name='on a jack', at=r'if \(off\) \{(?=\s*float e)', body=True),
+    dict(name='smashed', at=r'else if \(flat_ > 6\.5\) \{', body=True),
+    dict(name='flat tyre', at=r'else if \(flat_ > 0\.5\) \{', body=True),
+    dict(name='optional part', at=r'if \(code > -0\.5 && code < 6\.5 \|\| code > 7\.5\) \{', body=True),
+    dict(name='bumper', at=r'if \(panel > 3\.5 && panel < 4\.5\) \{', body=True),
+    dict(name='broken car', at=r'if \(own\) \{(?=\s*float along)', body=True),
+    dict(name='leaf', at=r'if \(leaf > 0\.5 && cw != 0\.0\) \{', body=True),
+    dict(name='held off', at=r'if \(m > 0\.0\) \{(?= float u)', body=True),
+    dict(name='in front of the eye', at=r'if \(P\.w > 1\.0\) \{', body=True),
 ]
 EMPTY = {'float': 'return 0.31;', 'vec2': 'return vec2(0.31, 0.2);', 'vec3': 'return vec3(0.31, 0.2, 0.7);', 'vec4': 'return vec4(0.31, 0.2, 0.7, 0.4);', 'void': ''}
 HEAVY = {'Sin': 8, 'Cos': 8, 'Tan': 12, 'Asin': 14, 'Acos': 14, 'Atan': 14, 'Atan2': 18, 'Pow': 8, 'Exp': 4, 'Exp2': 4, 'Log': 4, 'Log2': 4, 'Sqrt': 3, 'InverseSqrt': 2}
@@ -153,9 +172,9 @@ def has(text, mark):
     return re.search(mark['at'], text) and ('needs' not in mark or re.search(mark['needs'], text))
 
 
-def branches(text):
+def branches(text, kind='frag'):
     """What the pixels pay that go through none of the marked parts, and what each part adds: (arithmetic, reads), {name: (arithmetic, reads)}"""
-    here = [m for m in MARKS if has(text, m)]
+    here = [m for m in (MARKS if kind == 'frag' else CORNERS) if has(text, m)]
     names = {m['name'] for m in here}
 
     def price(on):
@@ -163,14 +182,14 @@ def branches(text):
         for m in here:
             if m['name'] not in on:
                 t = without(t, m)
-        return weigh(t, 'frag')
+        return weigh(t, kind)
     base = price(set())
     out = {}
     for m in here:
         up, n = {'kept', 'not air'}, m
         while 'inside' in n:  # and what that lies in
             up.add(n['inside'])
-            n = next(q for q in MARKS if q['name'] == n['inside'])
+            n = next(q for q in MARKS + CORNERS if q['name'] == n['inside'])
         up = set() if 'first' in m else up & names - {m['name']}
         a, b = price(up | {m['name']}), price(up)
         out[m['name']] = (a[0] - b[0], a[1] - b[1])
@@ -190,9 +209,12 @@ def measure(builds, out, places):
             page.set_default_timeout(400000)
             page.add_init_script(open(HERE + '/doctor/hook.js').read())
             page.add_init_script('window.MARKS = ' + json.dumps([dict(name=m['name'], at=m['at'], needs=m.get('needs'), wrap=m.get('wrap', False)) for m in MARKS]))
+            page.add_init_script('window.CORNERS = ' + json.dumps([dict(name=m['name'], at=m['at']) for m in CORNERS]))
             page.add_init_script(open(HERE + '/work.js').read())
             page.on('pageerror', lambda e: print('PAGE', str(e)[:300], flush=True))
             page.on('console', lambda m: print(m.text[:300], flush=True) if 'WORK' in m.text else None)
+            if os.environ.get('WORK_SOLID'):  # what if these things had no holes?
+                page.add_init_script(f"WORK.solid = new RegExp({json.dumps(os.environ['WORK_SOLID'])})")
             page.goto(common.serve(build) + '/index.html?test&ads=7', wait_until='commit')
             page.wait_for_function('window.READY', polling=200, timeout=200000)
             page.evaluate(open(HERE + '/doctor/page.js').read())
@@ -221,7 +243,87 @@ def cost(row, texts, cache):
             if name in more:
                 ops += n * more[name][0]
                 reads += n * more[name][1]
-    return dict(corners=row['corners'], triangles=row['triangles'], vwork=row['corners'] * v[0], px=px, painted=max(0, row['painted']), pwork=ops, reads=reads, most=px * f[0], v=v[0], f=f[0], t=f[1], holes=bool(holes))
+    each, form = v[0], row.get('shape')
+    if form and form['ways']:
+        base, more = cache.setdefault(('c', row['v']), branches(texts[row['v']], 'vert'))
+        each = base[0] + sum(share * more[name][0] for name, share in form['ways'].items())
+    return dict(corners=row['corners'], triangles=row['triangles'], vwork=row['corners'] * each, px=px, painted=max(0, row['painted']), pwork=ops, reads=reads, most=px * f[0], v=v[0], f=f[0], t=f[1], holes=bool(holes))
+
+
+def marks(file, out, pattern='.'):
+    data = json.load(open(file))
+    texts, seen, found = [], set(), []
+    for b in data:
+        for got in data[b]['places'].values():
+            for row in got['rows']:
+                if row['pass'] == 'picture' and re.search(pattern, row['thing']) and row['f'] not in seen:
+                    seen.add(row['f'])
+                    texts.append(data[b]['texts'][row['f']])
+    head = re.compile(r'(?:\bif \((?:[^(){};]|\((?:[^(){};]|\((?:[^(){};]|\([^(){};]*\))*\))*\))*\)|\belse) \{')
+    for text in texts:
+        blocks = []
+        for m in head.finditer(text):
+            i, depth = m.end(), 1
+            while depth and i < len(text):
+                depth += (text[i] == '{') - (text[i] == '}')
+                i += 1
+            if text[m.end():i].count(';') < 2 or i - m.end() < 60 or re.search(r'\breturn\b|\bdiscard\b', text[m.end():i]):
+                continue
+            for n in (20, 60, 140):  # as much of what follows as makes it the only one
+                at = re.escape(m.group(0)) + '(?=' + re.escape(text[m.end():min(i, m.end() + n)]) + ')'
+                if len(re.findall(at, text)) == 1:
+                    blocks.append((m.start(), i, at, re.sub(r'\s+', ' ', m.group(0) + text[m.end():m.end() + 34])))
+                    break
+        for start, end, at, name in blocks:
+            if any(re.search(f['at'], text) and f['at'] == at for f in found):
+                continue
+            up = [b for b in blocks if b[0] < start and b[1] >= end]
+            found.append(dict(name=name, at=at, body=True, **({'inside': up[-1][3]} if up else {})))
+    names = {}
+    for f in found:  # the same words twice
+        names[f['name']] = names.get(f['name'], 0) + 1
+        if names[f['name']] > 1:
+            f['name'] += f" #{names[f['name']]}"
+    json.dump(found, open(out, 'w'))
+    print(len(texts), 'texts,', len(found), 'branches')
+
+
+def sizes(file, only=None):
+    """How large the triangles are, in points of a picture of 880 x 1680"""
+    data = json.load(open(file))
+    for b in data:
+        sums = {}
+        for place, got in data[b]['places'].items():
+            for row in got['rows']:
+                s = row.get('shape')
+                if s and (not only or place in only.split(',')):
+                    t = sums.setdefault(f"{row['pass'][:7]} {row['thing']}", [0] * 9)
+                    for i, n in enumerate([s['out'], s['back'], s['near'], *s['size']]):
+                        t[i] += n / len(data[b]['places'])
+        total = [sum(t[i] for t in sums.values() ) for i in range(9)]
+        seen = [sum(t[i] for k, t in sums.items() if k.startswith('picture')) for i in range(9)]
+        print(os.path.basename(b), 'thousands:  beside  turned away  at the eye | under 1/4   1/4-1     1-2     2-4    4-16  larger')
+        for k, t in [('all', total), ('picture', seen), *sorted(sums.items(), key=lambda q: -sum(q[1][3:6]) - .3 * sum(q[1][:2]))[:34]]:
+            print(f'{k[:38]:39s}', ' '.join(f'{n / 1e3:8.1f}' for n in t[:3]), '|', ' '.join(f'{n / 1e3:8.1f}' for n in t[3:]))
+
+
+def blocks(file, only=None):
+    """What the chip shades on the lead's phone (880 x 1680, four samples): blocks of 2 x 2 points, once for each triangle that shows in one"""
+    data = json.load(open(file))
+    for b in data:
+        sums, cache, texts, n = {}, {}, data[b]['texts'], len(data[b]['places'])
+        for place, got in data[b]['places'].items():
+            for row in got['rows']:
+                if row.get('blocks') and (not only or place in only.split(',')):
+                    c = cost(row, texts, cache)
+                    each = c['pwork'] / c['px'] if c['px'] else c['f']
+                    t = sums.setdefault(row['thing'], [0, 0, 0])
+                    for i, v in enumerate([row['blocks'] * 4, c['px'] * 880 * 1680 / 390 / 844, row['blocks'] * 4 * each]):
+                        t[i] += v / n
+        total = [sum(t[i] for t in sums.values()) for i in range(3)]
+        print(os.path.basename(b), f'thousand points shaded {total[0] / 1e3:.0f}, that show {total[1] / 1e3:.0f}, million operations {total[2] / 1e6:.0f}')
+        for k, t in sorted(sums.items(), key=lambda q: -q[1][2])[:30]:
+            print(f'{k[:38]:39s} {t[0] / 1e3:8.1f} {t[1] / 1e3:8.1f}   x{t[0] / max(1, t[1]):5.1f}   {t[2] / 1e6:8.1f}')
 
 
 def table(file, by='group', only=None):
@@ -262,7 +364,13 @@ def table(file, by='group', only=None):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == '--table':
+    if sys.argv[1] == '--marks':
+        marks(*sys.argv[2:])
+    elif sys.argv[1] == '--blocks':
+        blocks(*sys.argv[2:])
+    elif sys.argv[1] == '--sizes':
+        sizes(*sys.argv[2:])
+    elif sys.argv[1] == '--table':
         table(*sys.argv[2:])
     else:
         measure(sys.argv[1].split(','), sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else '0:0,0:2,6:0,6:2,10:0,10:2,12:0,12:2,19:0,19:2').split(','))

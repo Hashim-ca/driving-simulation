@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { pack, packMap } from './pack.mjs';
 import { fine } from './fine.mjs';
+import { spare } from './spare.mjs';
 import { engine as trim } from './engine.mjs';
 import { mark, fresh } from './mark.mjs';
 const esbuild = await import('esbuild').catch(() => null); // makes the scripts smaller: a quarter less to download. Without it they go out as they are
@@ -24,7 +25,7 @@ export async function build({ cdn = false, out = at('dist'), quiet = false } = {
   // The cars are one bundle a kind, what is small in one, and the people three: whoever comes back after a release loads only the bundles that changed. All in all that is 2 % more
   const group = { ...(existsSync(at('src/light.json')) ? { light: [['light', readFileSync(at('src/light.json'))]] } : {}), cars: [], cabin: [], people: [], rest: [], late: [] }, LATE = { coupe_in: 'late' }, SMALL = /^(cargobike|cyclist|dock|driver|ebike|kiosk|leaf|moped|pax|scooter|steer)/; // late: fetched after the start, by whoever wants it (Load.model). It does not count for the loading bar
   for (const dir of ['cars', 'people', 'animals', 'trains']) for (const f of readdirSync(at('models', dir)).filter(f => f.endsWith('.glb'))) {
-    let b = fine(readFileSync(at('models', dir, f))); if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'); const g = LATE[n] || (group[n] ? n : dir === 'cars' && !SMALL.test(n) ? 'cars_' + n.replace(/_(mid|lo)$/, '') : dir === 'people' && /^p\d+$/.test(n) ? 'people_' + 'abc'[Math.floor(n.slice(1) / 6)] : dir in group ? dir : 'rest'); (group[g] = group[g] || []).push([n, b]);
+    let b = fine(readFileSync(at('models', dir, f))); if (dir === 'cars' && /_mid\.glb$/.test(f) && !SMALL.test(f)) b = spare(b, { max: .004, tint: 5, bend: .9 }); /* a middle car, seen from 20 m on, loses the triangles nobody can see from there */ if (b.length % 4) b = Buffer.concat([b, Buffer.alloc(4 - b.length % 4, ' ')]); const n = basename(f, '.glb'); const g = LATE[n] || (group[n] ? n : dir === 'cars' && !SMALL.test(n) ? 'cars_' + n.replace(/_(mid|lo)$/, '') : dir === 'people' && /^p\d+$/.test(n) ? 'people_' + 'abc'[Math.floor(n.slice(1) / 6)] : dir in group ? dir : 'rest'); (group[g] = group[g] || []).push([n, b]);
   }
   const key = n => n.replace(/\d+/, d => d.padStart(3, '0')).replace(/_mid$/, '~1').replace(/_lo$/, '~2'), sizes = {}, packs = []; for (const g of ['light', 'cars', ...Object.keys(group).filter(g => g.startsWith('cars_')).sort(), 'cabin', ...Object.keys(group).filter(g => g.startsWith('people')).sort(), 'rest', 'late']) { const L = group[g]; if (!L || !L.length) continue; const { file, size } = await pack(L.sort((a, b) => key(a[0]) < key(b[0]) ? -1 : 1)), f = `models/${g}.${createHash('sha1').update(file).digest('hex').slice(0, 10)}.png`; writeFileSync(join(out, f), file); Object.assign(sizes, size); packs.push({ f, n: file.length, m: L.map(l => l[0]), ...(g === 'late' ? { late: 1 } : {}) }); }
   const meta = JSON.parse(readFileSync(at('models/people/meta.json'))), speeds = []; for (let n = 0; `p${n}` in meta && `p${n}` in sizes; n++) speeds.push(meta['p' + n]); // walking speed of each person

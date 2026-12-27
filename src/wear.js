@@ -112,20 +112,16 @@ const Wear = { NUM: 4, ROW: 20 };
   // wr_type: front and rear axle along the car, tyre radius, inner face; the same as fd_wheel, but for all levels of detail
   Wear.VS = `
     attribute vec4 instance_line1; attribute vec4 instance_line2; attribute vec4 instance_line3; attribute vec4 instance_line4; attribute vec4 instance_line5;
-    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec3 vNew; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
-    varying vec4 vInst; varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp;
+    attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
+    flat out vec4 vInst; flat out vec4 vRow; flat out vec3 vAxis; varying vec2 vLow; // the same for the whole car: handed on as they lie in the buffer, and only pixels unpack them (wrRead). vLow: height over the road, whether the plates are still there
     uniform vec4 fd_wheel; uniform vec4 wr_type; uniform float wr_twin; // wr_twin: how far behind the rear axle a second one runs, or 0; less than nothing: where a single wheel stands in the middle at the front
-    float wrBits(int v, int from, int mask) { return float(v >> from & mask); } bool wrHas(int v, int from) { return (v >> from & 1) == 1; } // the packed numbers are whole: shifting them out is a third of the work of dividing
-    ${STAMP}
+    bool wrHas(int v, int from) { return (v >> from & 1) == 1; } // the packed numbers are whole: shifting them out is a third of the work of dividing
     mat4 getModelMatrix() {
       vec2 fk = vec2(instance_line3.w, instance_line4.w), fw = floor((abs(fk) + 1.0) / 4.0);
       vInst = vec4(instance_line2.w, fk - sign(fk) * fw * 4.0, instance_line1.w);
-      vAlong = vec4(instance_line3.xyz, 0.0);
-      mat3 fm = mat3(instance_line1.xyz, instance_line2.xyz, instance_line3.xyz); vec4 w = instance_line5; ivec3 n = ivec3(w.xzw); // n: the three packed numbers
-      bool own = w.x > 262143.5; vec3 p = own ? aNew : vertex_position.xyz; vNew = p; vHurt = own ? aHurt : vec4(0.0); vWay = own ? aWay : vec4(0.0); vTint = own ? aTint.rgb : vec3(0.0); bool board = !own || aTint.a > 0.5;
-      vWear = vec4(vec3(n.xxx >> ivec3(0, 6, 12) & 63) / 63.0, w.y);
-      int tyres = n.y >> 13 & 7; vWorn = vec4(ivec4(n.y & 31, n.y >> 5 & 7, (n.y >> 8 & 3) + (tyres == 7 ? 4 : 0) + (own ? 8 : 0), (n.y >> 10 & 7) + (n.y >> 13 & 24) + (board ? n.y >> 13 & 224 : 0) + (n.y >> 13 & 1792)));
-      vStamp = wrStamp(w); bool inWheel = false; vec3 fc = vec3(0.0); mat3 wheel = mat3(1.0); vec3 hub = vec3(0.0); bool turned = false; float low = p.y; // a point of a wheel goes to wheel * p + hub
+      mat3 fm = mat3(instance_line1.xyz, instance_line2.xyz, instance_line3.xyz); vec4 w = instance_line5; vRow = w; vAxis = instance_line3.xyz; ivec3 n = ivec3(w.xzw); // n: the three packed numbers
+      bool own = w.x > 262143.5; vec3 p = vertex_position.xyz; vHurt = vWay = vec4(0.0); vTint = vec3(0.0); vLow = vec2(0.0, 1.0); if (own) { p = aNew; vHurt = aHurt; vWay = aWay; vTint = aTint.rgb; vLow.y = aTint.a > 0.5 ? 1.0 : 0.0; } vObj = p;
+      int tyres = n.y >> 13 & 7; bool inWheel = false; vec3 fc = vec3(0.0); mat3 wheel = mat3(1.0); vec3 hub = vec3(0.0); bool turned = false; float low = p.y; // a point of a wheel goes to wheel * p + hub
       #ifdef VERTEX_COLOR
         float a = floor(vertex_color.a * 255.0 + 0.5); bool loose = a > 52.5 && a < 58.5; // a cover and leaves do not turn with the wheels
       #else
@@ -178,7 +174,7 @@ const Wear = { NUM: 4, ROW: 20 };
           if (a > 0.5 && a < 1.5) panel = 4.0; // a lamp or a slot in the front bumper goes with it
           if (flat_ > 6.5 && !own && panel > 0.5 && panel < 1.5) move.y += 0.17 * sin(3.1416 * clamp((p.z - wr_type.x + 0.75) / 1.1, 0.0, 1.0)) * (1.0 - 0.45 * abs(p.x)); // a bonnet folds in the middle
           if (panel > 3.5 && panel < 4.5) {
-            if (wrHas(n.z, 9)) { float e = vWear.w < 0.5 ? 1.0 : -1.0, k = clamp(p.x * e * 0.55 + 0.5, 0.0, 1.0); move.y -= 0.17 * k; move.z -= 0.05 * k; }
+            if (wrHas(n.z, 9)) { float e = w.y < 0.5 ? 1.0 : -1.0, k = clamp(p.x * e * 0.55 + 0.5, 0.0, 1.0); move.y -= 0.17 * k; move.z -= 0.05 * k; }
             if (wrHas(n.z, 13)) gone = true;
           }
           if (wrHas(n.z, 11) && !(code > 6.5 && code < 7.5) && !(code > 8.5 && code < 10.5) && !inWheel) gone = true;
@@ -195,13 +191,14 @@ const Wear = { NUM: 4, ROW: 20 };
           if (!inWheel) low = vertex_position.y; // the engine begins with the bent place
         }
       }
-      vAlong.w = low + move.y; vec3 at = instance_line4.xyz + fm * (move + hub); if (turned) fm = fm * wheel;
+      vLow.x = low + move.y; vec3 at = instance_line4.xyz + fm * (move + hub); if (turned) fm = fm * wheel;
       return mat4(vec4(fm[0], 0.0), vec4(fm[1], 0.0), vec4(fm[2], 0.0), vec4(at, 1.0)); // the fleet's node stands at the middle of the world, unturned: no matrix_model
     }`;
 
   // ---------- the surface. lk_grime: red large blotches, green dust, blue long runs, alpha sparse spots. Along the car and up on sides, nose and tail, along and across on the roof; the one glides into the other
   // the board itself
-  const PLATE = `
+  const PLATE = STAMP + `
+    vec3 vStamp;
     uniform sampler2D lk_abc; uniform vec4 wr_plate; uniform vec4 wr_side;
     float wrChar(float i) { float v = floor((i < 2.5 ? vStamp.x : i < 4.5 ? vStamp.y : vStamp.z) + 0.5), k = i < 2.5 ? i : i < 4.5 ? i - 3.0 : i - 5.0; return mod(floor(v / (k < 0.5 ? 1.0 : k < 1.5 ? 33.0 : 1089.0)), 33.0); }
     bool wrCloth() { return abs(vVertexColor.a * 255.0 - 53.0) < 0.5; } // the cover over a whole car
@@ -215,7 +212,7 @@ const Wear = { NUM: 4, ROW: 20 };
     }
     void wrPlate() {
       bool nose = vObj.z < 0.0; vec2 q = vec2(nose ? -vObj.x : vObj.x, vObj.y - (nose ? wr_plate.x : wr_plate.y)) / vec2(0.1525, 0.076); if (abs(vObj.z) < wr_plate.z || abs(q.x) > 1.0 || abs(q.y) > 1.0) return;
-      float kind = mod(floor((vWorn.w + 0.5) / 32.0), 8.0); if (kind < 0.5 || wrCloth()) return; vec3 c = vec3(0.70, 0.71, 0.70); float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 1.4, 0.5, 1.0);
+      float kind = mod(floor((vWorn.w + 0.5) / 32.0), 8.0); if (kind < 0.5 || wrCloth()) return; vStamp = wrStamp(vRow); vec3 c = vec3(0.70, 0.71, 0.70); float shade = clamp(max(vVertexColor.r, max(vVertexColor.g, vVertexColor.b)) * 1.4, 0.5, 1.0);
       float col = (q.x * 0.5 + 0.5) * 7.6 - 0.3, i = floor(col); vec2 cell = vec2(clamp((fract(col) - 0.5) * 1.06 + 0.5, 0.02, 0.98), clamp((0.42 - q.y) / 1.12, 0.01, 0.99)), dx = dFdx(q), dy = dFdy(q);
       float n = wrChar(clamp(i, 0.0, 6.0)), on = step(0.0, col) * step(col, 7.0) * step(q.y, 0.42) * step(-0.70, q.y); vec2 k = vec2(4.03, -0.893);
       float ink = textureGrad(lk_abc, (vec2(mod(n, 16.0), floor(n / 16.0)) + cell) / vec2(32.0, 16.0), dx * k / vec2(32.0, 16.0), dy * k / vec2(32.0, 16.0)).r * on; ink = clamp((ink - 0.12) * 1.45, 0.0, 1.0); float fine = smoothstep(0.32, 0.75, fwidth(col)); ink = mix(ink, 0.30 * step(abs(q.x), 0.92) * step(abs(q.y + 0.14), 0.56), fine); /* letters smaller than two or three pixels are only their mean */ c = mix(c, vec3(0.008, 0.020, 0.095), ink);
@@ -226,7 +223,12 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.DECL = `
     #define WRECK (vWorn.z > 3.5 && vWorn.z < 7.5)
     #define OWN (vWorn.z > 7.5)
-    varying vec4 vWear; varying vec4 vWorn; varying vec4 vAlong; varying vec3 vStamp; uniform sampler2D lk_grime; uniform vec4 wr_type;
+    flat in vec4 vRow; flat in vec3 vAxis; varying vec2 vLow; vec4 vWear, vWorn, vAlong; uniform sampler2D lk_grime;
+    float wrBits(int v, int from, int mask) { return float(v >> from & mask); }
+    void wrRead() { // the packed numbers of this car, see the top of this file
+      ivec2 n = ivec2(vRow.xz); int tyres = n.y >> 13 & 7; vAlong = vec4(vAxis, vLow.x); vWear = vec4(vec3(n.xxx >> ivec3(0, 6, 12) & 63) / 63.0, vRow.y);
+      vWorn = vec4(ivec4(n.y & 31, n.y >> 5 & 7, (n.y >> 8 & 3) + (tyres == 7 ? 4 : 0) + (vRow.x > 262143.5 ? 8 : 0), (n.y >> 10 & 7) + (n.y >> 13 & 24) + (vLow.y > 0.5 ? n.y >> 13 & 224 : 0) + (n.y >> 13 & 1792)));
+    } uniform vec4 wr_type;
     float wrCoat = 1.0, wrBare = 0.0;
     float wrDice(float k) { return fract(vWear.w * k + 0.137 * k); }
     // glass: how much light one pane lets through. wr_pane: that of the panes behind the pillar between the doors, where this pillar is, where the cabin ends (0: a model with a cabin of its own), where the front seats' backs are.
