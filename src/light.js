@@ -269,6 +269,15 @@ const Light = {}; window.Light = Light;
   const RELIEF = {
     // boards, sheets, mouldings of the shared picture: only never quite plane
     thin: `if (side > 0.5) { vec2 tilt = (a.gb - 0.5) * vec2(0.08, 0.07); LT_LEAN(tilt) }`,
+    // drop siding: boards of 18 cm, each with its own tone and its own ends, the lap a sharp line of shade; paint laid on along the grain. The picture has points of 22 mm: its soft laps are taken out
+    board: `if (side > 0.5) {
+          float px = length(fwidth(q)), near = (1.0 - smoothstep(0.008, 0.028, px)) * (1.0 - smoothstep(0.13, 0.20, ycMask)) /* not over the casing of a window */, row = (1.0 - vUv0.y) * 80.0, b = floor(row), f = row - b, hy = max(fwidth(row), 0.0001) * 0.6 + 0.004, k = ltHash(vec2(b, floor(age * 57.0))); vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.07);
+          float was = clamp((0.0625 - abs(f - 0.0625)) * 8.0 + 0.5, 0.0, 1.0) * near; wall /= pow(1.0 - 0.22 * was, 2.2);
+          float into = dot(n, sky_L), deep = into > 0.05 ? clamp(0.012 * sky_L.y / max(into, 0.12), 0.006, 0.05) : 0.010; m *= 1.0 - near * 0.62 * LT_STRIP(row, 0.0, deep / 0.18, hy);
+          float end_ = u / 4.27 + k * 7.0 + 0.5 * mod(b, 2.0), piece = ltHash(vec2(floor(end_), b)); m *= 1.0 - near * 0.55 * LT_STRIP(end_, 0.0, 0.0007, max(fwidth(u) / 4.27, 0.00001) * 0.6 + 0.0001); m *= 1.0 + (piece - 0.5) * 0.07 * (1.0 - smoothstep(0.02, 0.06, px)); tilt.y += near * ((piece - 0.5) * 0.06 + (f > 0.93 ? -0.35 : 0.0));
+          if (near > 0.0) { vec4 g = textureLod(gd_noise, vec2(q.x * 0.35 + piece * 5.0, q.y * 4.3), max(0.0, log2(px * 900.0))), e = a; float open = smoothstep(0.64, 0.80, g.b) * old; m *= 1.0 + ((g.b - 0.5) * 0.14 + (g.a - 0.5) * 0.16) * near - 0.22 * open * near; tilt.y += (g.b - 0.5) * 0.22 * near; LT_FLAKE }
+          LT_LEAN(tilt)
+        }`,
     // every brick its own colour and its own lean, rounded edges, mortar set back and of its own colour. Counts the bricks of the picture underneath, so both agree
     brick: `if (side > 0.5 && !own) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.008, 0.028, px), tone = 1.0 - smoothstep(0.012, 0.044, px);
@@ -319,7 +328,22 @@ const Light = {}; window.Light = Light;
     // plaster: sand in the finish, the arcs of the trowel, and a wall that was never quite plane. Some houses smooth, some lumpy
     flat: `if (side > 0.5) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), lump = max(mix(0.04, 0.18, smoothstep(0.40, 0.95, fract(age * 7.3))), 0.16 * black);
-          float trowel = black * step(1.4 * wall.r, wall.b); vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.05);
+          float trowel = black * step(1.4 * wall.r, wall.b); vec2 tilt = (a.gb - 0.5) * mix(0.12, 0.30, fract(age * 5.7)); // a wall trowelled by hand swings by a few millimetres a metre: a low sun shows it
+          { // mended places: another plaster under the same paint, or another tin of it. The edge is where the float was lifted
+            vec2 v = vec2(u / 3.4 + age * 9.0, h / 2.7 + age * 5.0), id = floor(v); float z = ltHash(id), z2 = fract(z * 57.3), z3 = fract(z * 191.7);
+            if (z < 0.10 + 0.34 * lived) { vec2 o = abs((v - id - 0.35 - 0.3 * vec2(z2, z3)) * vec2(3.4, 2.7)) - vec2(0.12 + 0.50 * z3, 0.10 + 0.34 * z2); float d = length(max(o, 0.0)) + min(max(o.x, o.y), 0.0) - 0.08 + (a.b - 0.5) * 0.30 + (s.b - 0.5) * 0.05, in_ = smoothstep(0.006 + 0.5 * px, -0.006 - 0.5 * px, d); m *= 1.0 + in_ * (z2 < 0.5 ? 0.11 : -0.12) - 0.06 * near * smoothstep(0.012 + px, 0.0, abs(d)); tilt *= 1.0 - 0.5 * in_; }
+          }
+          { // water comes down from sills and copings in narrow runs, some a hand long, some two metres; the foot stands in splash and dust
+            float run = smoothstep(0.50, 0.72, s.r) * exp(-led / (0.35 + 7.0 * s.g * s.g)) * (0.20 + 0.75 * old), foot = (1.0 - smoothstep(0.04, 0.30 + 0.70 * a.g, h + (s.b - 0.5) * 0.30)) * (0.35 + 0.65 * lived);
+            m *= (1.0 + (a.g - 0.5) * 0.16) * (1.0 + (0.42 * run + 0.24 * foot) * (black > 0.5 ? 0.6 : -1.0)); // and no two square metres took the paint alike
+          }
+          #ifdef LT_CORNERS
+          float bay = mod(floor(vUv0.x * 4.0 + 0.002), 4.0);
+          if (lt_K.z > 0.5 && lt_O.z == 1.8 && px < 0.025 && abs(bay - 2.0) > 0.5) { // a house settles, and plaster tears where it is weakest: from the lower corners of a window outwards and down, a hair or two wide
+            vec2 v = vUv0 * 4.0 + 0.002, id = floor(v), y = (v - id) * lt_S - vec2(bay < 0.5 ? 0.60 : bay < 1.5 ? 0.95 : 0.45, lt_O.y); float broad_ = bay < 0.5 ? 1.8 : bay < 1.5 ? 1.1 : 2.1 /* textures.js: the four bays differ */, right = step(0.5 * broad_, y.x), z = ltHash(id + right * 17.0 + age * 31.0), z2 = fract(z * 57.3); vec2 o = vec2(mix(-y.x, y.x - broad_, right), -y.y);
+            if (z < 0.10 + 0.30 * old && o.y > -0.02 && o.x > -0.10) { float along = length(o), long_ = 0.25 + 0.65 * z2, off = o.x - o.y * (0.35 + 0.8 * z2) - (a.b - 0.5) * 0.10 - (s.b - 0.5) * 0.05, w = 0.0016 * (1.0 - along / long_) + 0.0004; m *= 1.0 - 0.75 * step(along, long_) * min(1.0, w / (0.5 * px + 0.0004)) * smoothstep(w + 0.6 * px + 0.0004, w, abs(off)); }
+          }
+          #endif
           if (px < 0.06) {
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
             tilt += (e.rg - 0.5) * lump * (1.0 - smoothstep(0.03, 0.06, px)) + (vec2(g.b, g.a) - 0.5) * 0.30 * near;
@@ -336,12 +360,22 @@ const Light = {}; window.Light = Light;
     // concrete poured against boards: each board a little prouder, darker, rougher than the next, its grain along it. The boards are those of the picture, 15 cm
     conc: `if (side > 0.5) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), mid = 1.0 - smoothstep(0.012, 0.045, px);
-          vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.04);
+          vec2 tilt = (a.gb - 0.5) * vec2(0.09, 0.07);
+          { // poured in lifts: each day's concrete has its own tone, and where the next one began there is a rough line and a small step. Out of such lines water brings lime, which dries white, or rust
+            float P = 1.9 + 1.2 * fract(age * 3.3), y = (h + (a.b - 0.5) * 0.035 + (s.b - 0.5) * 0.02) / P + 0.35, l = floor(y), f = (y - l) * P, z = ltHash(vec2(l, floor(u / 8.7 + ltHash(vec2(l, 7.0)) * 4.0) + age * 41.0));
+            m *= 1.0 + (z - 0.5) * 0.22; float w = 0.007, e = 0.5 * px + 0.002, line = (clamp((f + e - 0.0) / (2.0 * e), 0.0, 1.0) - clamp((f - 2.0 * w + e) / (2.0 * e), 0.0, 1.0)) * min(1.0, w / e + 0.15); if (h > 0.4) { m *= 1.0 - 0.50 * line; tilt.y += mid * 0.22 * smoothstep(0.016, 0.0, abs(f - 0.022)); }
+            float cu = u / 0.83 + l * 3.7, ci = floor(cu), r = ltHash(vec2(ci, l + age * 23.0)), r2 = fract(r * 57.3), r3 = fract(r * 191.7), low = P - f; // low: how far under the line above
+            if (r > 0.80 - 0.25 * lived) { float x = abs((cu - ci - 0.3 - 0.4 * r2) * 0.83 + (s.b - 0.5) * 0.10), broad = 0.012 + 0.05 * r3 + 0.02 * low, got = smoothstep(broad + 0.5 * px, 0.2 * broad, x) * exp(-low / (0.25 + 1.3 * r2)) * smoothstep(0.0, 0.03, low); wall = mix(wall, r3 < 0.62 ? wall * 0.7 + vec3(0.22, 0.22, 0.21) : wall * vec3(0.66, 0.58, 0.50), got * 0.75); }
+          }
           if (px < 0.06) {
             float b = (1.0 - vUv0.y) * 96.0, id = floor(b), f = b - id, k = ltHash(vec2(id, floor(u / 3.7 + ltHash(vec2(id, 2.0)) * 5.0) + age * 31.0));
             vec4 e = textureLod(gd_noise, q * vec2(0.45, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, vec2(q.x * 0.55 + k * 7.0, q.y * 4.1), max(0.0, log2(px * 500.0)));
-            m *= 1.0 + (k - 0.5) * 0.055 * mid + ((g.r - 0.5) * 0.10 + (g.a - 0.5) * 0.14) * near + (e.b - 0.5) * 0.18 * mid;
-            m *= 1.0 - 0.45 * near * smoothstep(0.80, 0.86, g.b) * step(0.5, a.b); // pores where the air could not get out
+            m *= 1.0 + (k - 0.5) * 0.15 * mid + ((g.r - 0.5) * 0.10 + (g.a - 0.5) * 0.14) * near + (e.b - 0.5) * 0.18 * mid;
+            if (LT_TIES) { // the ties that held the boards: holes in rows, stopped with mortar or not, and what water has drawn out of them
+              vec2 v = vec2(vUv0.x * 20.0, (1.0 - vUv0.y) * 14.4), w = vec2(mod(v.x, 5.0), mod(v.y, 3.6)), o = vec2(abs(w.x - 2.52) > 1.2 ? abs(w.x - 2.52) - 1.8 : abs(w.x - 2.52) - 0.6, abs(w.y - 1.82) - 0.9); float z = ltHash(floor(v / vec2(1.2, 1.8)) + age * 17.0), d = length(o), dn = w.y > 1.82 ? o.y : -o.y;
+              float see = min(1.0, 0.018 / max(px, 0.001)), hole = smoothstep(0.018 + 0.5 * px, 0.018 - 0.5 * px, d) * see; m *= 1.0 - hole * (z < 0.45 ? 0.50 : 0.12); tilt.y += hole * (z < 0.45 ? -0.6 : 0.1) * clamp(dn / 0.018, -1.0, 1.0);
+              float run_ = step(0.62, z) * step(0.0, dn) * exp(-dn * (2.5 + 9.0 * fract(z * 13.7))) * smoothstep(0.016 + px, 0.002, abs(o.x + (g.r - 0.5) * 0.02)) * mid; wall = mix(wall, z > 0.86 ? wall * vec3(0.62, 0.42, 0.28) : wall * 1.0 + 0.05, run_ * 0.6);
+            }
             tilt += (e.rg - 0.5) * 0.14 * mid + vec2(g.a - 0.5, g.b - 0.5) * 0.18 * near;
             tilt.y += mid * ((k - 0.5) * 0.10 + (f < 0.5 ? 1.0 : -1.0) * 0.14 * step(0.62, k) * (1.0 - smoothstep(0.03, 0.10, min(f, 1.0 - f))));
             LT_FLAKE
@@ -359,13 +393,15 @@ const Light = {}; window.Light = Light;
         }`,
   };
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
-  const LEAN = `
+  const LEAN = all => `
+    ${all ? '#define LT_CORNERS // the windows of the picture are known' : ''}
+    #define LT_TIES ${all ? 'lt_K.z < 0.5 && near > 0.0' : 'false'}
     // how much of a pixel, H to each side of X, is covered by a strip that comes back in every cell, from S to S + V: right at any distance, so it neither breaks up nor glitters
     #define LT_STRIP(X, S, V, H) ((floor((X) + (H) - (S)) * (V) + min(fract((X) + (H) - (S)), V) - floor((X) - (H) - (S)) * (V) - min(fract((X) - (H) - (S)), V)) / (2.0 * (H)))
     #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 0.25 : 0.9) * (1.0 + 0.9 * black) * (t.y + 0.35 * t.x), 0.5, 1.8); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
     #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.62 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
-  const ROUGH = ['', 'thin', 'brick', 'flat', 'conc', 'corr'];
+  const ROUGH = ['', 'thin', 'brick', 'flat', 'conc', 'corr', 'board'];
   // kind: a number, or 'walls' for all the fronts with a picture (f_*) in one program: what kind of wall it is then stands in lt_K, and so do its relief, whether the picture has windows,
   // and whether it is a big bare wall. Eleven programs of 50 000 letters each were one and the same but for these; Safari made every one of them anew and kept no more than 96 in all
   const WEATHER = (kind, glazed, pane, rough, all = kind === 'walls') => `${all ? '\n    uniform vec4 lt_K; // kind of wall, relief, 1 windows, 1 big and bare' : ''}${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them\n    uniform vec4 lt_O; // the window in it: left, foot, width, height\n    uniform vec4 lt_N; // lights across and up, use of the rooms, share that glass mirrors head-on' : ''}${rough === 'brick' || all ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
@@ -378,7 +414,7 @@ const Light = {}; window.Light = Light;
     ${LT_ROUGH(kind)}
     float ltRough = 1.0; vec3 ltBump = vec3(0.0); vec3 ltGlow = vec3(0.0); float ltFar = 0.0; vec2 ltTilt = vec2(0.0);
     float ltHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-    ${glazed ? WINDOW + FREE('0.12') : ''}${rough || all ? LEAN : ''}
+    ${glazed ? WINDOW + FREE('0.12') : ''}${rough || all ? LEAN(all) : ''}
     #define LT_UNDER ${all ? '(lt_K.y == 2.0 ? vec3(0.20, 0.085, 0.06) : vec3(0.30, 0.28, 0.245))' : rough === 'brick' ? 'vec3(0.20, 0.085, 0.06)' : 'vec3(0.30, 0.28, 0.245)'} // what shows where paint is gone
     void weather() {
       vec3 p = vPositionW, n = dVertexNormalW; ltC = skyCity(p, n); float h = p.y - ltC.a - 0.15, side = 1.0 - smoothstep(0.5, 0.8, abs(n.y)), glass = 0.0; float u = abs(n.x) > abs(n.z) ? p.z * sign(n.x) : -p.x * sign(n.z); vec2 q = side > 0.5 ? vec2(u, p.y) : p.xz;
@@ -458,7 +494,7 @@ const Light = {}; window.Light = Light;
     const src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + '\n' + s.slice(k); }, KIND = { brick: 1, pbrick: 2, conc: 3, flat: 2, panel: 3, glass: 3, siding: 3, corr: 4 };
     dev.scope.resolve('gd_noise').setValue(Ground.tex.noise);
     for (const k in mats) {
-      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, bars: 0, fine: 0, detail: 0, two: 0, cloth: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || kind !== 6 && /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, all = f && glazed ? 'walls' : 0, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_corr/.test(k) ? 'corr' : /^f_flat|^ground$/.test(k) ? 'flat' : /^f_(panel|siding)|^hero$/.test(k) ? 'thin' : '';
+      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, bars: 0, fine: 0, detail: 0, two: 0, cloth: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || kind !== 6 && /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, all = f && glazed ? 'walls' : 0, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_corr/.test(k) ? 'corr' : /^f_flat|^ground$/.test(k) ? 'flat' : /^f_siding/.test(k) ? 'board' : /^f_panel|^hero$/.test(k) ? 'thin' : '';
       const was = c.get('diffusePS') || src.get('diffusePS'); c.set('diffusePS', '\n#define LT_WEATHER\n' + Light.MAP + Light.DECL + '\nvoid weather();\n' + end(was, '\n  weather();') + WEATHER(all || K, glazed, pane || all, rough)); if (k === 'text2glass') c.set('opacityPS', 'uniform float material_opacity;\nfloat ltShare;\nvoid getOpacity() { float c = abs(dot(normalize(vNormalW), normalize(vPositionW - view_position))), f = 1.0 - c; ltShare = 0.08 + 0.92 * f * f * f * f * f; dAlpha = min(1.0, 0.10 + ltShare); }'); if (glazed) { c.set('metalnessPS', end(c.get('metalnessPS') || src.get('metalnessPS'), ' dMetalness *= 1.0 - ltPane; ')); c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness = mix(dGlossiness, 0.95, ltPane);')); c.set('emissivePS', 'void getEmission() { dEmission = ltGlow; }'); } c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness *= ltRough;'));
       if (f && !glazed) throw new Error('light.js: a front without windows in its picture: ' + k);
       if (all) { m.setParameter('lt_K', [K, ROUGH.indexOf(rough), pane ? 1 : 0, /^f_(flat|conc)_blank$/.test(k) ? 1 : 0]); if (rough !== 'brick') m.setParameter('lt_B', [1, 192]); if (!pane) { m.setParameter('lt_S', [4, 3.6]); m.setParameter('lt_O', [0, 0, 1, 1]); m.setParameter('lt_N', [1, 1, 0, .1]); } }

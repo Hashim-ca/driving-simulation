@@ -252,7 +252,7 @@ const MARKS = () => {
       for (let i = 0; i < 26; i++) blob(rr(4, w - 4), h - 3 - 26 * rnd() ** 2.2, rr(.4, 1.3), ink(rr(0, .5), .8));
     },
     scuff(w, h) { for (let i = 0; i < 60; i++) { const x = rr(6, w - 62), y = h * (.25 + .6 * rnd()), l = rr(8, 54); line(curve([[x, y], [x + l * .5, y + rr(-4, 4)], [x + l, y + rr(-7, 7)]]), rr(.8, 3.4), ink(rr(.3, 1), rr(.25, .7))); } },
-    crack(w, h) { fissure(8, h * .4, .2, w * 1.1, 2.6, 2); fissure(w * .5, h * .5, 1.4, h * .6, 1.8, 1); }, crack2(w, h) { fissure(w * .3, 4, 1.3, h * 1.1, 2.8, 2); fissure(w * .35, h * .5, .1, w * .55, 1.7, 1); },
+    crack(w, h) { fissure(8, h * .4, .2, w * 1.1, 1.8, 2); fissure(w * .5, h * .5, 1.4, h * .6, 1.3, 1); }, crack2(w, h) { fissure(w * .3, 4, 1.3, h * 1.1, 1.9, 2); fissure(w * .35, h * .5, .1, w * .55, 1.2, 1); },
     chalk() { // children were here: squares to hop on, a sun, a house, a dog with too many legs
       const rough = (L, k = 4.4) => { for (let i = 0; i < 3; i++) line(L.map(p => [p[0] + rr(-1, 1), p[1] + rr(-1, 1)]), k * .6, ink(0, .75)); }, S = [];
       const box = (x, y, a, b) => rough([[x, y], [x + a, y], [x + a, y + b], [x, y + b], [x, y]]);
@@ -500,7 +500,7 @@ MARKS();
       if (a !== null) r() < R ? put(u - .2, u + .2, y + 1.12, y + 1.42, a, 'stickers', [PAPER[0], [22, 22, 24]], rr(.7, 1), true) : put(u - .14, u + .14, y + .85, y + 1.4, a, 'run2', DIRT, rr(.2, .5), false);
       if (b !== null) put(u - .3, u + .3, y + .06, y + .5, b, 'scuff', DIRT, rr(.3, .8), false);
     }
-    if (/flat|conc|pbrick|ground$/.test(F.skin)) for (let i = 0, n = floor(L / 9 * (.3 + R) + r()); i < n; i++) { const w = rr(.8, 1.7), h = w * .62, q = spot(w, h, .5, 2.4); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + h, q[2], r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.35, .75), true); } // cracks in plaster and concrete
+    if (/flat|conc|pbrick|ground$/.test(F.skin)) for (let i = 0, n = floor(L / 9 * (.3 + R) + r()); i < n; i++) { const w = rr(.8, 1.7), h = w * .62, q = spot(w, h, .5, 2.4); if (q) put(q[0] - w / 2, q[0] + w / 2, q[1], q[1] + h, q[2], r() < .5 ? 'crack' : 'crack2', SPLIT, rr(.14, .38), true); } // cracks in plaster and concrete
 
     // along the foot: leaves and paper where the wind lets them drop, most in corners; weeds where nobody pulls them
     let calm = r();
