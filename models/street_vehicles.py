@@ -445,7 +445,7 @@ def coach():
         for p in P: b.P([(S.T(1.967) - y, (x - w / 2 + .72) / b.Wr) for x, y in p], g, lin('#3a3e43'))
         for q, wh in K.both_sides('4127', 4.43, 1.33, .10): b.S(q, g, lin('#3a3e43'), where=wh)
     if Q == 1: [S.jp([(1.36, a), (1.48, z)], w=.013, col=BLACK) for a, z in ((.80, .10), (-.05, -.76))]     # wipers
-    b.res = {'al': (), 'bl': (), 'nA': {2: 24, 1: 16, 0: 9}[Q], 'nT': {2: 20, 1: 11, 0: 6}[Q]}; m = S.done(.58); coach_room(m, S)      # no flare round the arches: no rings of points there
+    b.res = {'al': (), 'bl': (), 'nA': {2: 24, 1: 16, 0: 9}[Q], 'nT': {2: 20, 1: 11, 0: 6}[Q], 'nc': 5, **({'rl': (.5,)} if Q == 1 else {})}; m = S.done(.58); coach_room(m, S)      # no flare round the arches: no rings of points there
     # ---- slats
     bk = lambda v, h, o: S.at(h, v, o, True); fr = lambda v, h, o: S.at(h, v, o)
     [louvres(m, bk, *sorted((s * .10, s * .68)), 1.515, 1.845, 9, slat) for s in (1, -1)]; louvres(m, fr, -.45, .45, .815, 1.015, 5, slat)
@@ -544,7 +544,7 @@ def bus():
     if Q:
         for h, c, inner in ((1.795, RED, 1), (1.645, AMBER, 0), (1.495, RED, 1), (1.345, LAMP, 0)): S.eye(h, .924, .052, c, True, n=11, depth=.004); S.eye(h, .924, .036, dim(c, .42), True, lv=2, n=9, depth=.016); S.eye(h, .924, .020, K.REDHI if inner else c, True, n=7, depth=.006, part=lp if inner else g)
         S.nd(1.06, 1.20, .888, .960, lin('#a3141a'), .005, rear=True, mir=True)
-    b.res = {'al': (), 'bl': (), 'nA': {2: 24, 1: 16, 0: 9}[Q], 'nT': {2: 20, 1: 11, 0: 6}[Q]}; m = S.done(.58, lt_); bus_room(m, S)
+    b.res = {'al': (), 'bl': (), 'nA': {2: 24, 1: 16, 0: 9}[Q], 'nT': {2: 20, 1: 11, 0: 6}[Q], 'nc': 5, **({'rl': (.5,)} if Q == 1 else {})}; m = S.done(.58, lt_); bus_room(m, S)
     bk = lambda v, h, o: S.at(h, v, o, True); louvres(m, bk, -.69, .69, .685, 1.03, 8, slat); louvres(m, bk, -.69, .69, 1.415, 1.825, 9, slat)
     for s in (1, -1): [louvres(m, lambda f, h, o, s=s: (s * (b.at(f, h) + o), f, h), -5.75, -4.67, h0, h1, n, slat) for h0, h1, n in ((.835, 1.405, 12), (.43, .67, 5))]
     # ---- wheels, what hangs below, bumper behind, exhaust box, flaps
