@@ -188,13 +188,17 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     const c = m.shaderChunks.glsl; m.name = 'bars'; m.gloss = .38; m.opacity = .99; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false;
     c.set('litUserDeclarationVS', 'uniform float w_px; varying vec2 vBar;');
     c.set('litUserMainEndVS', `
-      { float k = floor(vertex_color.a * 255.0 + 0.5), side = step(127.5, k), up = step(63.5, k - 128.0 * side), wide = (k - 128.0 * side - 64.0 * up) * 0.0025; float under = step(0.5, -vertex_normal.y); vec3 u = normalize(vec3(vertex_normal.z, 0.0, -vertex_normal.x)), a = under > 0.5 ? vec3(-u.z, 0.0, u.x) : mix(vec3(0.0, 1.0, 0.0), u, up), l = mix(u, vec3(0.0, 1.0, 0.0), up), p = vPositionW + a * wide * (0.5 - side);
-        mat4 M = matrix_viewProjection; vec4 P = M * vec4(p, 1.0), A = M * vec4(a, 0.0), L = M * vec4(l, 0.0); vec2 q = 1.0 / vec2(length(vec3(M[0][0], M[1][0], M[2][0])), length(vec3(M[0][1], M[1][1], M[2][1]))) / max(w_px * max(P.w, 0.1), 0.00001); // metres to pixels
-        P.xy /= max(P.w, 0.1); vec2 s = (A.xy - P.xy * A.w) * q, t = (L.xy - P.xy * L.w) * q; float n = max(abs(s.x * t.y - s.y * t.x) / max(length(t), 0.001), 2.5); // pixels a metre, across the bar as it lies on the picture
-        side = side * 2.0 - 1.0; vBar = vec2(0.0, 0.5 * wide * n); vBar.x = side * (vBar.y + 1.25); vPositionW = p + a * vBar.x / n; gl_Position = M * vec4(vPositionW, 1.0);
-        if (under > 0.5) { vec2 e = vec2(-t.y, t.x) / max(length(t), 0.001); n = dot(e, s); vBar.y = 0.5 * wide * abs(n); vBar.x = side * (vBar.y + 1.25); vPositionW = p; gl_Position = vec4(P.xy * max(P.w, 0.1) + e / q * (n < 0.0 ? -vBar.x : vBar.x), P.zw); /* q holds the distance already */ } } /* the underside of a ledge: half of what it is widened by would lie in the wall, so it is moved on the picture instead */`);
-    c.set('litUserDeclarationPS', 'varying vec2 vBar;');
-    c.set('opacityPS', 'void getOpacity() { float k = mix(1.05, 0.75, smoothstep(0.4, 1.2, vBar.y)); dAlpha = smoothstep(-k, k, vBar.x + vBar.y) - smoothstep(-k, k, vBar.x - vBar.y); }');
+      { float k = floor(vertex_color.a * 255.0 + 0.5), side = step(127.5, k), up = step(63.5, k - 128.0 * side), wide = (k - 128.0 * side - 64.0 * up) * 0.0025, under = step(0.5, -vertex_normal.y); side = side * 2.0 - 1.0;
+        vec3 u = normalize(vec3(vertex_normal.z, 0.0, -vertex_normal.x)), a = under > 0.5 ? vec3(-u.z, 0.0, u.x) : mix(vec3(0.0, 1.0, 0.0), u, up), l = mix(u, vec3(0.0, 1.0, 0.0), up); // across the bar and along it
+        vBar = vec2(side * 0.5 * wide, 0.5 * wide); mat4 M = matrix_viewProjection; vec4 P = M * vec4(vPositionW, 1.0);
+        if (P.w > 1.0) { // what is nearer, beside the eye or behind it stays as it is
+          vec4 A = M * vec4(a, 0.0), L = M * vec4(l, 0.0); vec2 q = w_px * vec2(length(vec3(M[0][0], M[1][0], M[2][0])), length(vec3(M[0][1], M[1][1], M[2][1]))), s = (A.xy - P.xy / P.w * A.w) / (q * P.w), t = (L.xy - P.xy / P.w * L.w) / (q * P.w); // q: a pixel, s and t: pixels a metre
+          vec2 e = vec2(-t.y, t.x) / max(length(t), 0.001); float n = dot(e, s), more = min(1.25 / max(abs(n), 0.001), 0.2) * step(1.0, length(t)); // more: a good pixel in metres, never more than 20 cm
+          vBar.x += side * more; if (under < 0.5) { vPositionW += a * side * more; gl_Position = M * vec4(vPositionW, 1.0); }
+          else gl_Position.xy += e * sign(n) * side * more * abs(n) * q * P.w; // the underside of a ledge: half of what it is widened by would lie in the wall, so it is moved on the picture instead, by 1.25 pixels at most
+        } }`);
+    c.set('litUserDeclarationPS', 'varying vec2 vBar;'); // metres from the middle of the bar, half its width
+    c.set('opacityPS', 'void getOpacity() { float px = max(length(vec2(dFdx(vBar.x), dFdy(vBar.x))), 0.00001), x = vBar.x / px, r = vBar.y / px, k = mix(1.05, 0.75, smoothstep(0.4, 1.2, r)); dAlpha = smoothstep(-k, k, x + r) - smoothstep(-k, k, x - r); }');
     m.shaderChunksVersion = '2.24';
   });
   // The underside of a ledge or a coping, seen from the street a dark line of a centimetre or two. A, B: its edge at the wall, left and right; C, D: the outer edge, right and left; n: out of the wall
