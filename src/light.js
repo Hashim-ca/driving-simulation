@@ -83,6 +83,7 @@ const Light = {}; window.Light = Light;
     uniform vec3 lt_hor;
     uniform vec3 lt_zen;
     vec3 ltSunny = vec3(0.0); // what the sun falls on inside: it goes into the colour of the pane, so that the shadows on the wall lie on it as well
+    float ltShut = 0.0; // 1: the shop behind this pane is closed at this hour, no lamp is on
     // use: 0 office, 1 lit home, 2 home, 3 workshop or store, 4 and up: at the street, see ltShop
     vec3 ltRoom(vec2 x, vec2 S, vec2 N, vec3 w, vec3 l, vec2 id, float use, float px) {
       float r = ltHash(id + 11.0), r2 = fract(r * 57.3), r3 = fract(r * 191.7), far = smoothstep(0.05, 0.25, px), office = step(use, 0.5), store = step(2.5, use);
@@ -127,7 +128,7 @@ const Light = {}; window.Light = Light;
     // At street level one looks into a real room behind the whole front: its floor lies as high as the pavement, so what stands in it stays where it is while one drives past.
     // u, h: the place on the glass along the street and above the pavement. kind: Buildings.KIND in buildings.js. By day the first metre has the light of the street, the back wall that of the lamps
     vec3 ltShop(vec2 x, vec2 S, vec3 w, vec3 l, float u, float h, float kind, float r, float px) {
-      float r2 = fract(r * 57.3), r3 = fract(r * 191.7), warm = step(kind, 2.5), bare = step(6.5, kind), on = (1.0 - bare) * step(0.15, r3);
+      float r2 = fract(r * 57.3), r3 = fract(r * 191.7), warm = step(kind, 2.5), bare = step(6.5, kind), on = (1.0 - bare) * step(0.15, r3) * (1.0 - ltShut);
       vec3 day = lt_sky * 0.30 + lt_sun * (0.02 + 0.05 * max(l.z, 0.0)), glow = mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.70, 0.40), warm), fill = glow * on * (warm > 0.5 ? 0.09 : kind > 3.5 && kind < 5.5 ? 0.24 : 0.13) + lt_sky * 0.012 + lt_sun * 0.018 * smoothstep(0.02, 0.3, l.z); // what the sun on the floor throws about the room
       vec3 calm = mix(vec3(0.30, 0.29, 0.27), vec3(0.30, 0.20, 0.13), warm) * (day * 0.16 + fill); if (px > 0.12) return calm; // from there on nobody sees more than a tone
       vec2 k = w.xy / w.z, o = vec2(u, h), sun = l.xy / max(l.z, 0.04), q; float D = 3.0 + 2.4 * r2, sill = h - x.y, top = max(3.3 + 0.8 * r2, sill + S.y + 0.12), zf = k.y < -0.001 ? -h / k.y : 99.0, zc = k.y > 0.001 ? (top - h) / k.y : 99.0, z = min(D, min(zf, zc)), sunny = step(0.05, l.z), cs = 1.0; vec3 c, shine = vec3(0.0);
@@ -213,7 +214,7 @@ const Light = {}; window.Light = Light;
       vec2 L = S / N, g = clamp(x / L, vec2(0.0), N - 0.001), c = floor(g), f = g - c, rim = min(f, 1.0 - f) * L; float edge = min(rim.x, rim.y), near = 1.0 - smoothstep(0.008, 0.035, px), calm = 1.0 - smoothstep(0.045, 0.09, px / min(1.0, min(L.x, L.y))); // from afar the leans rest: what is left is that one pane mirrors more than the next
       float r = ltHash(id + 3.0), r2 = fract(r * 57.3), r3 = fract(r * 191.7), k = ltHash(id * 3.1 + c * 7.0 + 5.0), k2 = fract(k * 91.7), kind = 0.0, house = 0.0;
       if (use > 3.5) { // a front at the street: one house or shop, one room behind all its windows
-        kind = floor((use - 4.0) * 10.0 + 0.5); house = ltHash(vec2(floor((u - x.x + 0.5 * S.x) / 11.0), kind + floor(dot(p.xz, n.xz) * 0.1 + 0.0131))); if (kind < 0.5) kind = house < 0.80 ? 6.0 : 7.0;
+        kind = floor((use - 4.0) * 10.0 + 0.5); ltShut = step(7.5, kind); kind -= 8.0 * ltShut; house = ltHash(vec2(floor((u - x.x + 0.5 * S.x) / 11.0), kind + floor(dot(p.xz, n.xz) * 0.1 + 0.0131))); if (kind < 0.5) kind = house < 0.80 ? 6.0 : 7.0;
         if (hang < 0.5) hang = kind > 6.5 && fract(house * 13.0) < 0.4 ? 4.0 : kind > 5.5 && kind < 6.5 && fract(house * 13.0 + 0.3 * r) < 0.30 ? 3.0 : 0.0; // an empty shop papered up, an office with its blinds down
       }
       // no two lights hang quite alike, putty or gasket holds each its own way; sealed double panes bulge or sink a little; old glass is wavy
