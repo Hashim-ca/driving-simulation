@@ -1,18 +1,17 @@
-// Hurt: says what is broken on the player's car, and what that does to the drive. Hurt.read is a pure sum (tests/hurt.js); Hurt.Card shows it beside the Repair button.
+// Hurt: shows what is broken on the player's car, and says on a tap what that does to the drive. Hurt.read is a pure sum (tests/hurt.js); Hurt.Card shows it beside the Repair button.
 //
 //   Hurt.read(D, car)   D: the wreck (damage.js)   car: { askew, top } of car.js, what it does to the drive
 //                       -> { lines: [{ key, text, bad }], at most three, the worst for the driving first; looks only when nothing worse is there; empty for a scratch
 //                            wheel: [FL, FR, RL, RR], glass: [front, rear], engine, water: [left, right], wing: 0 whole, 1 hurt, 2 broken }
-//   new Hurt.Card(box)  .step(dt, car) every picture: comes when the blow is over, stays OPEN seconds, then only the little car stays; a tap opens it again. .clear() after mending
-//   Hurt.outline(D, level)   the outline of the body from above as it is now, as an SVG path: level 0 all of it, 1 where it is bent, 2 where it is deep in
+//   new Hurt.Card(box)  .step(dt, car) every picture: the car from above, as bent as it is, beside Repair; a tap brings the lines for OPEN seconds, another one sends them away. .clear() after mending
+//   Hurt.draw(canvas, pic, h, D)   the picture: pic of Dented.above, h of Hurt.read
 //
 // A line stands here only if its cause is there: every number below is one that car.js or damage.js reckons with.
 const Hurt = {};
 {
-  const { abs, max, min, hypot, round } = Math, SIDE = ['Front left', 'Front right', 'Rear left', 'Rear right'], OPEN = 5, CALM = .7;
+  const { abs, max, min, hypot, round, PI } = Math, SIDE = ['Front left', 'Front right', 'Rear left', 'Rear right'], OPEN = 6;
   const PARTS = { bumperF: 0, bumperR: 1, bonnet: 2, lid: 3, doorL: 4, doorR: 5, wingFL: 6, wingFR: 7, wingRL: 8, wingRR: 9, mirrorL: 10, mirrorR: 11, lampFL: 12, lampFR: 13, lampRL: 14, lampRR: 15, spoiler: 18, exhaust: 19 };
   const PULL = .006; // rad at the front wheels that the driver holds against: from here on one feels it. car.askew is to the left when the car pulls to the right
-  const BENT = .02, DEEP = .15; // metres: from where on the outline counts as bent, and as deep in
   const depth = (D, i) => hypot(D.ux[i], D.uz[i]);
 
   Hurt.read = (D, car = {}) => {
@@ -65,32 +64,34 @@ const Hurt = {};
     out.wing = max(0, part('spoiler') - 1); return out;
   };
 
-  // The body is drawn with its nose up, 40 units to the metre
-  const at = (D, i) => { const s = D.shape.at, n = D.ux.length, o = (i + n) % n; return `${round((s[o * 7] + D.ux[o]) * 40)} ${round((s[o * 7 + 1] + D.uz[o]) * 40)}`; };
-  Hurt.outline = (D, level = 0) => {
-    const n = D.ux.length; let p = ''; if (!level) { for (let i = 0; i < n; i++) p += (i ? 'L' : 'M') + at(D, i); return p + 'Z'; }
-    const from = level > 1 ? DEEP : BENT, till = level > 1 ? 1e9 : DEEP, on = i => { const d = depth(D, (i + n) % n); return d > from && d <= till; };
-    for (let i = 0; i < n; i++) if (on(i)) p += (on(i - 1) && i ? 'L' + at(D, i) : `M${at(D, i - 1)}L${at(D, i)}`) + (on(i + 1) && i < n - 1 ? '' : 'L' + at(D, i + 1)); return p;
+  // The card: the car from above, nose up, drawn from the bent metal itself (Dented.above, by way of Wreck.top). It stands in one place, comes in the moment of the blow and says nothing by itself;
+  // a tap brings the words. Over the metal go the things one cannot see from above: tires, engine, radiators, and the wing, which is no part of the body
+  const TONE = ['#dfe4e7', '#ffb020', '#ff5a2a'], WHEELS = [[-.80, -1.26], [.80, -1.26], [-.80, 1.19], [.80, 1.19]], PAUSE = .12;
+  Hurt.draw = (canvas, pic, h, D) => {
+    const g = canvas.getContext('2d'), k = pic.w / 2 / 1.10; if (canvas.width !== pic.w) { canvas.width = pic.w; canvas.height = pic.h; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(new ImageData(pic.data, pic.w, pic.h), 0, 0); g.setTransform(k, 0, 0, k, pic.w / 2, pic.h / 2); g.lineWidth = .035; g.strokeStyle = '#101416';
+    const box = (x, y, w, l, turn, tone, a = 1) => { g.save(); g.translate(x, y); g.rotate(turn); g.globalAlpha = a; g.fillStyle = TONE[tone]; g.beginPath(); const r = min(w, l) * .3, X = w / 2, Y = l / 2; g.moveTo(r - X, -Y); g.arcTo(X, -Y, X, Y, r); g.arcTo(X, Y, -X, Y, r); g.arcTo(-X, Y, -X, -Y, r); g.arcTo(-X, -Y, X, -Y, r); g.closePath(); g.fill(); if (a === 1) g.stroke(); g.restore(); };
+    WHEELS.forEach(([x, z], i) => { if (h.wheel[i]) { const w = D.wheel[i]; box(x, z + w.back, .30, .68, max(-.5, min(.5, -w.toe)), h.wheel[i]); } });
+    if (h.engine) box(0, 1.62, .62, .46, 0, h.engine); h.water.forEach((t, i) => { if (!t) return; const x = i ? .60 : -.60, y = -1.74, r = .17; g.fillStyle = TONE[t]; g.beginPath(); g.moveTo(x, y - r * 2.1); g.quadraticCurveTo(x + r, y - r * .9, x + r, y); g.arc(x, y, r, 0, PI); g.quadraticCurveTo(x - r, y - r * .9, x, y - r * 2.1); g.fill(); g.stroke(); }); // a drop where water runs out
+    if (h.wing < 2) box(0, WING.z, WING.w, WING.l, h.wing ? .12 : 0, h.wing); else box(0, WING.z, WING.w, WING.l, 0, 2, .42);
   };
-
-  const TONE = ['', 'light', 'bad'], svg = `<svg viewBox="-54 -108 108 216" aria-hidden="true">${[[-44, -64], [30, -64], [-46, 32], [30, 32]].map(([x, y], i) => `<rect class="w" x="${x}" y="${y}" width="${i > 1 ? 16 : 14}" height="30" rx="5"/>`).join('')}<path class="body"/><path class="edge light"/><path class="edge bad"/>`
-    + '<path class="p" d="M-27-24Q0-38 27-24L22-4Q0-11-22-4Z"/><path class="p" d="M-20 30Q0 35 20 30L25 47Q0 55-25 47Z"/><rect class="e" x="-17" y="56" width="34" height="17" rx="5"/><circle class="r" cx="-23" cy="-74" r="8"/><circle class="r" cx="23" cy="-74" r="8"/><path class="s" d="M-34 82H34"/></svg>';
+  const WING = Hurt.WING = { z: 2.02, w: 1.76, l: .26 };
   Hurt.Card = class {
     constructor(box) {
-      this.box = box; box.innerHTML = `<button aria-label="What is broken" aria-expanded="false">${svg}</button><p role="status"></p>`; this.key = box.firstChild; this.text = box.lastChild; const q = s => [...box.querySelectorAll(s)];
-      this.w = q('.w'); this.p = q('.p'); this.e = q('.e'); this.r = q('.r'); this.s = q('.s'); this.body = q('.body,.edge'); box.onclick = () => { if (this.said) this.open(this.left <= 0); }; this.clear();
+      this.box = box; box.innerHTML = '<button aria-label="What is broken" aria-expanded="false"><canvas width="146" height="320"></canvas></button><p role="status"></p>'; this.key = box.firstChild; this.pic = this.key.firstChild; this.text = box.lastChild;
+      box.onclick = () => { if (this.said) this.open(!this.wide); }; this.clear();
     }
-    clear() { this.said = ''; this.keys = new Set(); this.seen = -1; this.left = this.calm = this.tick = 0; this.shape = null; this.show(false); this.open(false); this.text.textContent = ''; }
+    clear() { this.said = this.look = ''; this.keys = new Set(); this.seen = -1; this.left = this.tick = 0; this.drawn = null; this.show(false); this.open(false); this.text.textContent = ''; }
     show(on) { if (this.on !== on) { this.on = on; this.box.classList.toggle('on', on); } }
-    open(on) { this.left = on ? OPEN : 0; if (this.wide === on) return; this.wide = on; this.box.classList.toggle('open', on); this.key.setAttribute('aria-expanded', on); }
+    open(on) { this.left = on ? OPEN : 0; if (this.wide === on) return; this.wide = on; this.box.classList.toggle('open', on); if (this.box.parentNode) this.box.parentNode.classList.toggle('open', on); /* upright, Repair comes with the words */ this.key.setAttribute('aria-expanded', on); }
     step(dt, car) {
       const D = car.D; if (!D || D.whole) { if (this.said) this.clear(); return; }
-      if (this.left > 0 && (this.left -= dt) <= 0) this.open(false); if (D.n !== this.seen) { this.seen = D.n; this.calm = CALM; } if ((this.calm -= dt) > 0) return; // the blow first, then the words
-      if ((this.tick -= dt) > 0) return; this.tick = .25; const h = Hurt.read(D, car), said = h.lines.map(l => l.text).join('. '); if (!said) return; // a scratch
-      if (this.shape !== D.n) { this.shape = D.n; this.body.forEach((e, i) => e.setAttribute('d', Hurt.outline(D, i))); }
-      const tint = (L, V) => L.forEach((e, i) => { const c = TONE[V[i]]; if (e.dataset.t !== c) { e.dataset.t = c; e.classList.remove('light', 'bad'); if (c) e.classList.add(c); } }); tint(this.w, h.wheel); tint(this.p, h.glass); tint(this.e, [h.engine]); tint(this.r, h.water); tint(this.s, [h.wing]);
-      if (said === this.said) return; const news = h.lines.some(l => !this.keys.has(l.key)); this.said = said; for (const l of h.lines) this.keys.add(l.key); // by itself it opens only for something new, not because a number changed or something was mended by a worse one
-      this.show(true); this.text.replaceChildren(...h.lines.map(l => { const b = document.createElement('span'); b.className = l.bad ? 'bad' : 'light'; b.textContent = l.text; return b; })); if (news) this.open(true);
+      if (this.left > 0 && (this.left -= dt) <= 0) this.open(false); this.tick -= dt; const pic = Wreck.top || Wreck.whole; if (!pic || this.tick > (D.n !== this.seen || pic !== this.drawn ? .25 - PAUSE : 0)) return; // at once after a blow, else four times a second
+      this.tick = .25; this.seen = D.n; const h = Hurt.read(D, car); if (!h.lines.length) return; // a scratch
+      const look = `${h.wheel}${h.engine}${h.water}${h.wing}`; if (pic !== this.drawn || look !== this.look) { this.drawn = pic; this.look = look; Hurt.draw(this.pic, pic, h, D); }
+      const said = h.lines.map(l => l.text).join('. '), news = h.lines.some(l => l.bad && !this.keys.has(l.key)); this.show(true); if (said === this.said) return; this.said = said; for (const l of h.lines) this.keys.add(l.key);
+      this.text.replaceChildren(...h.lines.map(l => { const b = document.createElement('span'); b.className = l.bad ? 'bad' : 'light'; b.textContent = l.text; return b; }));
+      if (news && this.key.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) this.key.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: .3 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); // something new that one feels in the drive
     }
   };
 }

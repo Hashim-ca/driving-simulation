@@ -44,5 +44,4 @@ for (const [x, way] of [[-.7, 'left'], [.7, 'right']]) { const c = make(hit(20, 
   }
   ok('1500 crashes: every line has its cause', !Object.keys(faults).length, `${n} lines ${JSON.stringify(faults)}`); if (list) for (const [t, k] of Object.entries(F).sort((a, b) => b[1] - a[1])) console.log('   ', String(k).padStart(5), t);
 }
-{ const D = Damage.make('coupe'); hit(25, { what: 'pole', x: -.6 })(D); const all = Hurt.outline(D), deep = Hurt.outline(D, 2); ok('the outline is one closed line, the deep place is drawn on it', /^M[-\d L]+Z$/.test(all) && /^M/.test(deep) && !/NaN/.test(all + deep + Hurt.outline(D, 1)) && Hurt.outline(Damage.make('coupe'), 1) === ''); }
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
