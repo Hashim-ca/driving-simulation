@@ -47,7 +47,7 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 | Roads, curbs, paint, lawns | `ground.js` | `tests/flat.js`, `clash.js`, `layers.js`, `potholes.js` |
 | Houses | `buildings.js`, `heroes*.js` (by hand), `walls.js`, windows in `light.js` | `tests/holes.js`, `panes.js`, `clash.js` |
 | Shops, signs, billboards | `shops.js`, `tech.js`, `posters.js`, `ads.js`; lists in `data/` | `tests/check.js map` |
-| Street furniture, litter | `street.js`, `detail.js`, `clutter.js`, `lived.js` | `tests/stand.js`, `walk.js` |
+| Street furniture, litter | `street.js`, `detail.js`, `posts.js`, `clutter.js`, `lived.js` | `tests/stand.js`, `posts.js`, `walk.js` |
 | Trees | `plants.js` | `tests/plants.js` |
 | Light, sky, exposure, shade | `light.js`, `sky.js`, `look.js`, `shade.js`, `ownshade.js` | `tests/exposure.js`, `mirror.js`, `ownshade.js` |
 | Start and downloads | `index.html`, `load.js`, `builder.js`, `paint.js`, `shaders.js`, `keep.js` | `tests/builder.js`, `order.py`, `doctor.mjs` |

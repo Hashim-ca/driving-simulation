@@ -743,6 +743,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       case 'hey': { if (!at || !Sound.voices) break; const o = place(at.x, at.z); if (o.d < 45) shot('hey' + (at.i === undefined ? Math.floor(Math.random() * 3) : at.i % 3), { g: .26 * (s === undefined ? 1 : s) * 4 / Math.max(4, o.d), rate: .95 + Math.random() * .1, pan: o.pan, lp: Math.min(6500, airF(o.d, o.back, blocked(at.x, at.z))), rev: .3 }); break; }
       case 'kerb': { const k = s === undefined ? .5 : clamp(s, 0, 1); shot('kerb', { g: .16 + .6 * k, rate: r(), pan: rn() * .2, bus: C, keep: 1 }); break; }
       case 'thump': { const k = s === undefined ? .4 : clamp(s, 0, 1); shot(pickOf('thump', 3), { g: .06 + .5 * k, rate: r(), pan: rn() * .2, bus: C }); break; }
+      case 'post': { const k = s === undefined ? .4 : clamp(s, 0, 1); shot(pickOf('flop', 3), { g: .10 + .34 * k, rate: 1.25 * r(), pan: rn() * .5, bus: C }); break; } // a plastic post slaps against the bumper
       case 'horn': for (const k of [1, 2]) shot('horn' + k, { g: HORN, dur: s > 0 ? Math.min(3, s) : .38, rev: .5, pan: k * .4 - .6, bus: C, keep: 1 }); break;
       case 'chime': { if (!at) break; const o = place(at.x, at.z); if (o.d < 45) shot('chime' + (s ? 1 : 0), { bus: N.traf, g: .11 * 5 / Math.max(5, o.d) * (1 - mix(o.d, 25, 45)), at: o.d / SPEED, pan: o.pan, lp: airF(o.d, o.back, blocked(at.x, at.z)), rev: .15 }); break; }
       case 'tick': shot('tick', { g: s ? .085 : .06, rate: s ? 1.06 : .84, bus: C }); break; // the relay of the indicators
