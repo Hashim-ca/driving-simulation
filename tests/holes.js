@@ -11,7 +11,7 @@ const { meshes, Sim, City } = require('./world.js')(src);
 const WALL = /^(f_|ground|plain$|hero$|roof$)/; // what has a back that must not be seen
 const S = require('./rays.js')(meshes, m => !m.local && !/^(lamps|wire|leaf|detail)$/.test(m.name));
 
-const LIMIT = 1.9; // what is left are slivers at corners, glass ends of halls and wings behind trees
+const LIMIT = 1.2; // what is left are slivers at corners, glass ends of halls and wings behind trees
 const STEP = 14; // metres between two places on a lane
 const ROUND = 260, UP = 34; // looks round and up
 const FAR = 120;
@@ -58,7 +58,7 @@ const share = through / looks * 1000;
 console.log(share > LIMIT ? 'FAIL' : 'ok  ', `looks through a hole in a wall: ${through} of ${looks}, ${share.toFixed(2)} in a thousand, at most ${LIMIT}; in ${found.size} places`);
 
 // ---------- close by
-const SLITS = 20, CLOSE = 60, FINE = .02;
+const SLITS = 14, CLOSE = 60, FINE = .02;
 const PATH = 1.35; // height of the eye
 const drawn = (t, dx, dy, dz) => S.two[S.mesh[t]] || front(t, dx, dy, dz);
 // one look: 0 nothing, 1 meets a front, 2 slips through. dist: how far, level
