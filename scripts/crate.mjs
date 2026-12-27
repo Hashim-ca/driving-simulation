@@ -112,6 +112,7 @@ async function record(src, media) {
   await new Promise((yes, no) => { w.on('error', no); w.on('message', m => { if (m.fail) return no(new Error(m.fail)); if (m.why) return no(new Error(m.why)); if (m.alive || m.share !== undefined) return; if (m.ship) w.postMessage({ took: m.size }); L.push(m); if (m.over) yes(); }); w.postMessage({ d: map, seed: SEED, chance: .5, sun, search: '', two: false }); }); await w.terminate();
   return { L, map, reports, page: P };
 }
+const START = [668, 52]; // where a drive begins (main.js)
 export const SEED = 3; // how the billboards are dealt in the crate; a phone deals them anew (Ads.again)
 
 const same = (a, b, at = '', met = new Map()) => { // the first difference, or nothing. What is one thing twice in a must be one thing twice in b
@@ -128,7 +129,10 @@ export async function crate({ src = join(here, '../src'), media = join(here, '..
   const file = join(CACHE, 'city-' + H.digest('hex') + '.bin'); if (existsSync(file)) return v8.deserialize(readFileSync(file)); if (!make) return null;
   const say = quiet ? () => { } : s => console.log(s), t0 = Date.now(); say('Working out the city, once for everybody (about half a minute) ...'); const { L, map, reports, page: P } = await record(src, media), t1 = Date.now();
   // the ground first, it says how high everything lies
-  const first = L.findIndex(m => m.name === 'Ground'); L.unshift(L.splice(first, 1)[0]);
+  { // the ground first, it says how high everything lies; then all lists; then the meshes the drive waits for, nearest to the start first; then the word that this is all of it, and what nobody waits for
+    const end = L.findIndex(m => m.done), head = L.slice(0, end), far = m => { const b = m.o.box, x = Math.max(b[0] - START[0], 0, START[0] - b[3]), z = Math.max(b[2] - START[1], 0, START[1] - b[5]); return Math.hypot(x, z); };
+    const rank = m => m.ship ? 2 : m.name === 'Ground' ? 0 : 1; L.splice(0, end, ...head.map((m, i) => [rank(m), m.ship ? far(m) : 0, i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(q => q[3]));
+  }
   const G = page(src); for (const n of ['water', 'reports', 'city', 'ground']) G.run(n); const land = state => { G.W.City.lay(vm.runInContext('v => JSON.parse(v)', G.W)(JSON.stringify(map))); return G.W.Ground.lie(state); };
   G.run('crate'); globalThis.City = G.W.City; const lie = land(L[0].v), blocks = L.map(m => { const raw = m.ship ? mesh(m, lie) : value(m), z = squeeze(raw); return { m, kind: m.ship ? 2 : 1, raw, z, block: Buffer.concat([le(z.length), le(raw.length), Buffer.from([m.ship ? 2 : 1]), z]) }; });
   const files = [{ name: 'city', data: wrap(blocks.map(b => b.block)) }];

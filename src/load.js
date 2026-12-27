@@ -6,6 +6,7 @@
 //   Load.models(give)              give(name, glb) for each model as soon as it is unpacked, one after the other; what give returns is waited for. Gives back a promise for each bundle
 //                                  (cars, cabin, people, rest): all of it has been given and taken
 //   await Load.model(name)         one of them on its own, for whoever comes late
+//   Load.city(d, faces)            the finished city, if it is on its way and fits: a reader of its pieces, for builder.js. Null: the workers build it. Load.why says why
 //   Load.tell = share => {}        how much has come in, 0 to 1. Load.over: a promise, the line is free
 //
 // The downloads themselves begin at the top of index.html (EARLY), before the engine and the scripts have even been read. There the pieces wait until this file is there
@@ -27,6 +28,22 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
   Load.over = Promise.resolve(); if (typeof window !== 'undefined' && window.EARLY) { E().tell = () => Load.tell(Math.min(1, E().got / E().all)); Load.over = Promise.all(Object.values(E().files).map(b => b.over)); }
   // the pieces of a file, one after the other, as they come in: what a stream's reader does
   const pieces = b => ({ read: async () => { while (!b.parts.length && !b.done) await new Promise(r => b.wake = r); if (b.bad) throw b.bad; return b.parts.length ? { done: false, value: b.parts.shift() } : { done: true }; } });
+
+  // Is it worth waiting for? Not if the letters are other ones, not if the reports of this visit are newer than those it was made with, and not on a line so slow that the phone builds faster:
+  // SLOW is about what a phone that saves its battery needed for building (22 s). By now the map is here, so the line has shown what it can do
+  const SLOW = 20000;
+  Load.why = ''; Load.city = (d, faces) => {
+    const L = E() && E().city, no = why => { Load.why = why; if (L) for (const [f] of L) { const b = E().files[f]; E().all -= Math.max(0, b.size - b.had); b.left = true; if (b.cut) b.cut.abort(); b.parts.length = 0; } return null; };
+    if (!L) return no('not sent for'); if (faces.split(',').some(s => s !== 'loaded')) return no('other letters'); if (window.Reports && Reports.mark(d.reports) !== CRATE.reports) return no('newer reports');
+    try { new DecompressionStream('deflate-raw'); } catch { return no('cannot unpack'); }
+    const e = E(), t = performance.now() - (e.first || performance.now()), left = t > 300 ? (e.all - e.got) / (e.got / t) : 0; Load.speed = t > 0 ? e.got / t * 8e-3 : 0; /* Mbit/s */ if (left > SLOW) return no(`slow line, ${Math.round(left / 1000)} s to go`);
+    // all files as one stream. If one breaks off, it is fetched again and what was handed on already is skipped
+    let at = 0, rd = null, given = 0, tries_ = 0;
+    return { read: async () => { for (; at < L.length;) { const f = L[at][0]; try {
+      if (!rd) { rd = pieces(box(f, tries_)); let skip = given; while (skip) { const r = await rd.read(); if (r.done) throw new Error('shorter than before'); if (r.value.length > skip) { r.value = r.value.slice(skip); skip = 0; given += r.value.length; return r.value; } skip -= r.value.length; } }
+      const r = await rd.read(); if (r.done) { at++; rd = null; given = tries_ = 0; continue; } given += r.value.length; return r.value;
+    } catch (err) { if (++tries_ > 3) throw err; rd = null; await wait(500 << tries_); } } return null; } };
+  };
 
   const work = AHEAD => { // the worker, with the code of unpack.js in front
     const J = {}, rest = []; let out = 0;
