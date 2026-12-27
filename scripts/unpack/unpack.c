@@ -166,13 +166,13 @@ EXPORT void put(const int *V, u8 *o, int type, int stride, int count, int n) { /
 }
 // one surface. d: for the points, the corners and every other property seven numbers: what (0 points, 1 corners, 2 normals, 3 joints, 4 colours, 5 place on a picture, 6 other), how many numbers, address, type, stride, and for joints address and stride of the weights
 EXPORT void surface(int all, int nW, const int *d, int kinds) {
-  u32 mark = top; int isF = d[3] == 5126, keep_ = raw(1), K = isF ? raw(16) : 0, nT = keep_ ? all : num(X_HEAD + 2), nP = keep_ ? nW : num(X_HEAD + 3); pb = ints(nP * 3); pv = room(nP * 24);
+  u32 mark = top; int isF = d[3] == 5126, keep_ = raw(1), K = isF ? raw(16) : 0, D = isF ? 1 : 1 + raw(6), nT = keep_ ? all : num(X_HEAD + 2), nP = keep_ ? nW : num(X_HEAD + 3); pb = ints(nP * 3); pv = room(nP * 24);
   node = ints(nW); wnext = ints(nW); head = filled(nP, -1); na = filled(nP, -1); nb = filled(nP, -1); no = filled(nP, -1); ra = filled(nW, -1); rb = filled(nW, -1); ro = filled(nW, -1); rk = filled(nW, 0); rt = filled(nW, -1); tv = ints(all * 3); nw = 0; np = nP;
   if (keep_) { FOR(i, nW) { node[i] = i; na[i] = ra[i] = i - 1; } nw = nW; int l = 0; FOR(i, all * 3) l = tv[i] = l + num(X_KEEP + i % 3); place(isF, K); } else { connect(nT); place(isF, K); mirror(nT, all, isF); loose(nW, isF); }
   { int n = num(X_SWAP), *slot = ints(n + 1), *T = ints(n * 3 + 3), l = 0; FOR(i, n) { l += num(X_SWAP + 1); slot[i] = l; T[i * 3] = tv[l * 3]; T[i * 3 + 1] = tv[l * 3 + 1]; T[i * 3 + 2] = tv[l * 3 + 2]; } FOR(i, n) { int k = num(X_SWAP + 2); FOR(c, 3) tv[slot[i] * 3 + c] = T[k * 3 + c]; for (int q = k * 3; q < (n - i - 1) * 3; q++) T[q] = T[q + 3]; } }
-  int *V = ints(nW * 4); FOR(i, nW) FOR(c, 3) V[i * 3 + c] = pb[node[i] * 3 + c]; put(V, (u8 *)d[2], d[3], d[4], nW, 3); d += 7; put(tv, (u8 *)d[2], d[3], d[4], all * 3, 1); d += 7;
+  int *V = ints(nW * 4); FOR(i, nW) FOR(c, 3) V[i * 3 + c] = pb[node[i] * 3 + c] * D; put(V, (u8 *)d[2], d[3], d[4], nW, 3); d += 7; put(tv, (u8 *)d[2], d[3], d[4], all * 3, 1); d += 7;
   for (; kinds > 2; kinds--, d += 7) {
-    int n = d[1], f = d[3] == 5126; if (d[0] == 2) { int KN = f ? raw(16) : 0; normals(all, V, f ? 1 : 127, f, KN); } else if (d[0] == 3) { int *W = ints(nW * 4); limbs(V, W); put(W, (u8 *)d[5], 5121, d[6], nW, 4); } else if (d[0] == 4) colours(V, n); else if (d[0] == 5) onto(V, raw(12) / 1024.); else plain(V, n, f, n == 2);
+    int n = d[1], f = d[3] == 5126, KU = f && n == 2 ? raw(16) : 0; if (d[0] == 2) { int KN = f ? raw(16) : 0; normals(all, V, f ? 1 : 127, f, KN); } else if (d[0] == 3) { int *W = ints(nW * 4); limbs(V, W); put(W, (u8 *)d[5], 5121, d[6], nW, 4); } else if (d[0] == 4) colours(V, n); else if (d[0] == 5 || KU) { int m = f ? 1 : 1 + raw(6); onto(V, raw(12) / 1024.); FOR(i, nW * 2) V[i] = f ? bitsOf((f64)V[i] / KU) : V[i] * m; } else plain(V, n, f, n == 2);
     put(V, (u8 *)d[2], d[3], d[4], nW, n);
   }
   top = mark;
