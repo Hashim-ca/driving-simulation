@@ -137,10 +137,10 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
       // stretcher and header layouts: brick index and joint coverage for every x
       const lay = [0, 1].map(hd => { const n = hd ? per * 2 : per, w = W / n, id = new Int16Array(W * 2), j = new Float32Array(W * 2); for (const o of [0, 1]) for (let x = 0; x < W; x++) { const u = (x + .5) / w + o * .5, i = Math.floor(u), f = (u - i) * w; id[o * W + x] = i % n; j[o * W + x] = Math.max(0, Math.min(1, jw - f)); } return { id, j }; });
       for (let y = 0; y < Hh; y++) {
-        const c = y / ph | 0, sub = y / ph - c, head = c % 6 === 2, L = lay[head ? 1 : 0], o = (c % 2) * W, bedJ = sub >= .74 ? .60 : 0, top = sub < .25 ? 1.05 : (sub < .5 ? 1 : .955);
+        const c = y / ph | 0, sub = y / ph - c, head = c % 6 === 2, L = lay[head ? 1 : 0], o = (c % 2) * W, bedJ = sub >= .74 ? .92 : 0, top = sub < .25 ? 1.05 : (sub < .5 ? 1 : .955);
         const yy = (y * sy | 0) * 256, wy = (y & 255) << 8;
         for (let x = 0; x < W; x++) {
-          const id = L.id[o + x], h1 = hash(id + (head ? 900 : 0), c), h2 = hash(c, id + 400), m = Math.max(bedJ, L.j[o + x] * .36) /* a joint is 11 mm and a point of the picture up to 30: as much of it as belongs there */, st = big[yy + (x * sx | 0)], w = fine[wy + ((x * 7 + y * 131) & 255)], p = (y * W + x) * 4;
+          const id = L.id[o + x], h1 = hash(id + (head ? 900 : 0), c), h2 = hash(c, id + 400), m = Math.max(bedJ, L.j[o + x] * .8), st = big[yy + (x * sx | 0)], w = fine[wy + ((x * 7 + y * 131) & 255)], p = (y * W + x) * 4;
           if (red) { // kiln variation: mostly mid red, a few burnt, a few pale
             let b = .84 + (h1 - .5) * .2; if (h2 < .06) b *= .80; else if (h2 > .95) b *= 1.09; b = (b * top + w * .02) * (1 + st * .05); const hu = (h2 - .5) * .07;
             const mo = .86 + st * .08, g = 1 - m; put(p, 1, b * g + mo * .98 * m, b * (1 - hu) * g + mo * 1.3 * m, b * (1 - hu * 1.6) * g + mo * 1.44 * m);
@@ -249,7 +249,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
           P.hole(x, y, w, h); P.hung(x + .05, y + .05, w - .1, h - .07, red ? [58, 64, 60] : [196, 192, 182], { split: 1 }); if (rise) P.fadeY(x + .05, y, w - .1, .12, .35, 0);
           P.sill(x - .1, y + h, w + .2, .11, red ? STONE : wallC.map(v => v * .98), .2);
         } else if (pat === 'siding') {
-          const x = .92, y = .72, w = 1.16, h = 1.9; P.r(x - .15, y - .17, w + .3, h + .3, blk(.13)); P.bar(x - .12, y - .14, w + .24, h + .22, [222, 219, 210]); P.r(x - .17, y - .2, w + .34, .07, 'rgb(230,227,218)'); P.fadeY(x - .15, y - .13, w + .3, .06, .3, 0); P.hole(x, y, w, h, .03); P.mask(x, y, w, h, 60); /* no boards on the sash */ P.hung(x + .02, y + .02, w - .04, h - .03, [212, 208, 198]); P.sill(x - .17, y + h + .02, w + .34, .07, [224, 221, 212], .12);
+          const x = .92, y = .72, w = 1.16, h = 1.9; P.r(x - .15, y - .17, w + .3, h + .3, blk(.13)); P.bar(x - .12, y - .14, w + .24, h + .22, [222, 219, 210]); P.r(x - .17, y - .2, w + .34, .07, 'rgb(230,227,218)'); P.fadeY(x - .15, y - .13, w + .3, .06, .3, 0); P.hole(x, y, w, h, .03); P.hung(x + .02, y + .02, w - .04, h - .03, [212, 208, 198]); P.sill(x - .17, y + h + .02, w + .34, .07, [224, 221, 212], .12);
         } else if (pat === 'conc') {
           const x = .68, y = .74, w = 1.64, h = 1.86; P.hole(x, y, w, h); P.sash(x + .05, y + .07, w - .1, h - .09, 4, 5, col, { vents: [[0, 1, 4, 2, 1]] }); P.sill(x - .06, y + h, w + .12, .1, wallC.map(v => v * .97), .2);
         } else if (pat === 'panel') {
@@ -288,7 +288,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
         P.r(x - .06, y0 - .08, w + .12, .1, rgb(tr)); P.r(x - .06, .36, w + .12, .09, rgb(tr, .97)); P.fadeY(x - .03, .45, w + .06, .12, .34, 0); P.r(x - .06, y1 - .06, w + .12, .1, rgb(tr)); P.fadeY(x - .02, y1 + .04, w + .04, .06, .4, .1);
       } else { // blank side walls: downpipes, bricked-up openings, tie holes
         if (red || pat === 'pbrick') { if ((i + j * 3) % 7 === 2) { const x = 1.7, y = .85, w = 1.3, h = 1.9; if (red) arch(P, x, y, w, .16, 2, pat); P.r(x, y, w, h, blk(.10)); P.r(x, y, w, .04, blk(.35)); P.r(x, y, .03, h, blk(.28)); P.r(x + w - .02, y, .02, h, wht(.08)); P.sill(x - .08, y + h, w + .16, .1, red ? STONE : wallC, .2); } if (rand() < .4) P.streak(rr(.4, 4.2), 0, rr(1, 3), rr(.2, .5), .12); if (rand() < .25) P.streak(rr(.4, 4.2), 0, rr(1, 2.4), rr(.1, .3), .13, '224,218,206'); }
-        else if (pat === 'conc' || pat === 'flat') { P.r(0, 0, BW, .015, blk(.2)); P.r(0, .015, BW, .012, wht(.2)); if (pat === 'conc') { for (const x of [.7, 1.9, 3.1, 4.3]) for (const y of [.9, 2.7]) P.r(x, y, .04, .04, blk(.15)); /* the holes of the ties: seen from close by light.js draws them */ } else P.r(0, 0, .014, FL, blk(.13)); if (rand() < .45) P.streak(rr(.4, 4.2), .02, rr(.8, 3), rr(.15, .5), .1); }
+        else if (pat === 'conc' || pat === 'flat') { P.r(0, 0, BW, .015, blk(.2)); P.r(0, .015, BW, .012, wht(.2)); if (pat === 'conc') { for (const x of [.7, 1.9, 3.1, 4.3]) for (const y of [.9, 2.7]) P.r(x, y, .04, .04, blk(.28)); } else P.r(0, 0, .014, FL, blk(.13)); if (rand() < .45) P.streak(rr(.4, 4.2), .02, rr(.8, 3), rr(.15, .5), .1); }
         else if (pat === 'panel') { for (const v of [0, 1.25, 2.5, 3.75]) { P.r(v, 0, .03, FL, blk(.28)); P.r(v + .03, 0, .03, FL, wht(.14)); } P.r(0, 0, BW, .03, blk(.3)); P.r(0, 1.8, BW, .02, blk(.18)); }
         else if (pat === 'corr') { if (rand() < .5) P.streak(rr(.4, 4.6), 0, rr(1, 3), rr(.2, .5), .16, '104,62,34'); }
         if (i === 3) { const x = 4.45; P.r(x + .12, 0, .07, FL, blk(.2)); P.r(x, 0, .12, FL, rgb(wallC, .82)); P.r(x + .02, 0, .035, FL, wht(.18)); P.r(x + .09, 0, .03, FL, blk(.22)); P.r(x - .03, 1.7, .18, .06, rgb(wallC, .6)); }
