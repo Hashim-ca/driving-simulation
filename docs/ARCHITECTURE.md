@@ -101,6 +101,8 @@ Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` far
 
 Rules that came out of it: on a phone pixels cost some thirty times what corners do. Solid things count once, where they are seen; whatever has holes, coverage or lets light through counts as often as it is painted, and that is above all leaves. So the leaf shader takes haze and the light of the open place from the corners of each card (`CORNERS` in `plants.js`). A part of a shader that most pixels do not need stands in an `if`. And nothing is sent that a house hides: `Seen.hidden` for things, `Seen.shades` for their shadows.
 
+**What is sent besides.** Writing a texture that an unfinished picture still reads makes Safari's page wait for the chip, so bones and the cabin's screens take turns between several textures (`bones` in `main.js`, `draw` in `cabin.js`). Lists of cars, shadows and trees that are the same as last time stay where they are (`lists` in `main.js`): of about 38 a picture, 10 to 20 go. The picture for the mirrors is drawn only while one of the three glasses is in view (`Cabin.mirrors`); upright, looking ahead, none is. `python3 tests/rest.py dist` holds the first two.
+
 ## Poking at it
 
 Open `http://localhost:8080/test.html?test`. `SOMA` in the browser console has the car, the simulation and `SOMA.tp(x, z, heading)` to jump anywhere. `?test` also stops the game from lowering its picture quality on slow machines. `SOMA` is there on the normal page too.

@@ -551,7 +551,7 @@ const Look = {}; window.Look = Look;
     const map = Look.rear, pass = new pc.RenderPass(dev), many = FINE * FINEN + DYN * SHELLN, data = new ArrayBuffer(many * 20);
     const I = new Uint16Array(FINE * FINEN * 1.5 + DYN * SHELLI.length); for (let i = 0; i < FINE * FINEN / 4; i++) [0, 1, 2, 0, 2, 3].forEach((k, q) => { I[i * 6 + q] = i * 4 + k; }); for (let i = 0; i < DYN; i++) SHELLI.forEach((k, q) => { I[FINE * FINEN * 1.5 + i * SHELLI.length + q] = FINE * FINEN + i * SHELLN + k; });
     const cars = { f: new Float32Array(data), b: new Int8Array(data), u: new Uint8Array(data), dvb: new pc.VertexBuffer(dev, S.dvb.format, many, { usage: pc.BUFFER_DYNAMIC, data }), dib: new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, I.length, pc.BUFFER_STATIC, I), prim2: { ...S.prim2, count: 0 } };
-    rear = { pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
+    rear = { done: 0, pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
     pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
     pass.execute = () => {
       set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); set.mir_rear.setValue(Math.max(1, Look.lift || 1)); /* the shade in the mirrors is lifted as much as the shade outside */ dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
@@ -559,8 +559,8 @@ const Look = {}; window.Look = Look;
       dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib); set.mir_rear.setValue(0);
     };
   }
-  Look.behind = m => {
-    if (!rear) return;
+  Look.behind = (m, seen) => { // seen: whether a mirror is in the picture at all. The first ones are drawn all the same, so that nothing is new to the chip on the road
+    if (!rear || !seen && rear.done > 2) return; rear.done++;
     const { eye: e, s, t, r, cars, sides } = rear; for (let k = 0; k < 3; k++) { s[k] = m[k] / BACK.x; t[k] = m[4 + k] / BACK.y; r[k] = m[8 + k]; e[k] = m[12 + k] + m[4 + k] * 1.05 + r[k] * .9; }
     sides.length = 0; for (let i = 0; i < 6; i++) { const F = FACES[i][2]; if (!F[1] && F[0] * r[0] + F[2] * r[2] > .16) sides.push(i); } // the lists of what each side of the cube sees: one or two of them hold all that lies behind
     const kept = { f: S.f, b: S.b, u: S.u, dvb: S.dvb, dib: S.dib, prim2: S.prim2 }; Object.assign(S, cars); traffic(e[0], e[2], 0, 0, 0, r); Object.assign(S, kept);
