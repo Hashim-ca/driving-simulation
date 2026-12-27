@@ -44,7 +44,9 @@ with sync_playwright() as p:
     page.set_default_timeout(400000)
     page.on('console', lambda m: errors.append(m.text[:300]) if m.type == 'error' and '404' not in m.text and 'ERR_' not in m.text else None)
     page.on('pageerror', lambda e: errors.append('PAGE ' + str(e)[:300]))
-    page.goto(common.serve(BUILD) + '/index.html?test&ads=7', wait_until='commit')
+    # the clock stands from the very moment the game is ready: else traffic, waves and leaves are some pictures further on in one run than in the next
+    page.add_init_script("{ let v; Object.defineProperty(window, 'READY', { get: () => v, set: x => { v = x; if (x === 1) SOMA.app.off('update'); } }); }")
+    page.goto(common.serve(BUILD) + '/index.html?test&ads=7' + os.environ.get('QUERY', ''), wait_until='commit')
     page.wait_for_function('window.READY', polling=200)
     page.evaluate(STEPPED)
     page.wait_for_timeout(2500)
