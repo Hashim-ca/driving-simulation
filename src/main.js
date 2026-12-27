@@ -598,6 +598,19 @@
     };
   }
 
+  // The bones of people nearby go to the chip as a tiny texture each, every picture. Writing a texture that a picture still being drawn reads makes Safari's page stand still
+  // until the chip has finished it (Texture::replaceRegion in ANGLE for Metal, every Safari up to 26): page and chip then work one after the other instead of side by side.
+  // So every skeleton has four of them and always writes the one that has rested longest.
+  function bones() {
+    const S = pc.SkinInstance.prototype, end = S.destroy;
+    S.uploadBones = function (dev) {
+      const r = this.ring || (this.ring = [this.boneTexture]), t = r[0]; this.turn = (this.turn + 1 | 0) % 4;
+      if (this.turn < r.length) (this.boneTexture = r[this.turn]).upload();
+      else r.push(this.boneTexture = new pc.Texture(dev, { name: 'skin', width: t.width, height: t.height, format: t.format, mipmaps: false, minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST, levels: [this.matrixPalette] })); // all four share the one list of numbers
+    };
+    S.destroy = function () { if (this.ring) for (const t of this.ring) if (t !== this.boneTexture) t.destroy(); this.ring = null; end.call(this); };
+  }
+
   // Screens of 120 or 144 pictures a second: twice the work, a hot phone, and a pace that jumps as soon as one picture is late. On a phone every second one is
   // left out. The clock of the screen decides, not a count: after a late picture the next one is due at once, so the steps stay even.
   function steady() {
@@ -630,7 +643,7 @@
   // four tracks take turns, 24 ms each: the city on its way to the graphics chip, the garage, sky, waves and baked light, the first shaders. Then what needs the finished city: the shade of its roofs, the shore, people and traffic; then the shaders.
   async function boot() {
     try {
-      stage('starting graphics'); Load.hire(); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Resolve.attach(app.graphicsDevice); Shaders.attach(app.graphicsDevice, window.SHADERS && !window.NOSHADERS ? Load.json('shaders.json') : null); early = Shaders.early(); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
+      stage('starting graphics'); Load.hire(); app = new pc.Application($('c'), { graphicsDeviceOptions: { antialias: true, powerPreference: 'high-performance', alpha: true, stencil: false, deviceTypes: [pc.DEVICETYPE_WEBGL2] } }); app.scene.clusteredLightingEnabled = Q.has('clu'); /* one sun and no lamps: every shader is shorter without the light grid */ app.graphicsDevice.samples = Math.min(4, app.graphicsDevice.samples); Resolve.attach(app.graphicsDevice); Shaders.attach(app.graphicsDevice, window.SHADERS && !window.NOSHADERS ? Load.json('shaders.json') : null); early = Shaders.early(); Fade.init(app.graphicsDevice); finish(app.graphicsDevice); lists(app.graphicsDevice.gl); bones(); const ratio = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); app.graphicsDevice.maxPixelRatio = .25; { // reading the page's layout every frame is slow, so the picture size is worked out again only after a change (and once a second to be safe)
         const size = app.updateCanvasSize.bind(app), fit = app.resizeCanvas.bind(app); let old = 1, r = 0, t = 0; app.resizeCanvas = (...a) => { old = 1; return fit(...a); }; app.updateCanvasSize = () => { const n = performance.now(), p = app.graphicsDevice.maxPixelRatio; if (old || p !== r || n - t > 1000) { old = 0; r = p; t = n; size(); } };
       }
       { const d = app.graphicsDevice; if (d.samples > 4) { d.samples = 4; d._defaultFramebufferChanged = true; } } // the engine takes as many samples a point as there are, and some chips have eight
