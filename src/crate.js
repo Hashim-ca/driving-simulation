@@ -104,9 +104,10 @@ const Crate = {}; if (typeof window !== 'undefined') window.Crate = Crate;
     const more = async () => { const v = await read(); if (!v) throw new Error('the city was cut off'); L.push(v); have += v.length; };
     const take = async n => { while (have < n) await more(); have -= n; const o = new Uint8Array(n); for (let k = 0; k < n;) { const f = L[0], m = Math.min(n - k, f.length - off); o.set(f.subarray(off, off + m), k); k += m; off += m; if (off === f.length) { L.shift(); off = 0; } } return o; };
     const flat = async (d, size) => { const o = new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); if (o.length !== size) throw new Error('a block of the city is damaged'); return o; };
-    let left = -1; const block = async () => {
-      if (left < 0) { const h = await take(41); if (h[0] !== 137 || h[37] !== 99 || h[38] !== 105) throw new Error('not a city'); left = 0; }
-      const h = reader(await take(9)), z = h.u32(), size = h.u32(), kind = h.byte(); if (!kind) { L = []; have = off = 0; return null; } return { kind, raw: flat(await take(z), size) };
+    let inside = false; const block = async () => {
+      if (!inside) { if (!have) { const v = await read(); if (!v) return null; L.push(v); have = v.length; } const h = await take(41); if (h[0] !== 137 || h[37] !== 99 || h[38] !== 105) throw new Error('not a city'); inside = true; }
+      const h = reader(await take(9)), z = h.u32(), size = h.u32(), kind = h.byte(); if (kind) return { kind, raw: flat(await take(z), size) };
+      inside = false; await take(4); for (; ;) { const c = await take(8); await take((c[2] << 8 | c[3]) + 4); if (c[5] === 69) break; } /* what makes it a picture, down to IEND */ return block();
     };
     const AHEAD = 3, coming = []; let over = false, bad = null, bell = null, room = null; const ring = () => { if (bell) { bell(); bell = null; } };
     (async () => { // a few blocks ahead: the browser undoes the DEFLATE while the one before is put together

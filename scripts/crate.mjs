@@ -113,6 +113,9 @@ async function record(src, media) {
   return { L, map, reports, page: P };
 }
 const START = [668, 52]; // where a drive begins (main.js)
+// What has to be there when the drive begins: all that reaches to within NEAR metres of it, and what is seen from it or from the first 300 m of the way, though it is farther off: centres of such meshes,
+// measured with tests/sight.py, which also says when the list is out of date. The rest comes in a second file while one drives (Seen.place in main.js); until then an empty mesh keeps its place
+const NEAR = 60, SIGHT = [[480, 92], [855, -194], [151, 22], [91, -45], [49, -143], [281, 260], [-19, 154], [-2, 42], [-88, 208]], LEAST = 2e5; // LEAST: what is smaller than that comes along anyway
 export const SEED = 3; // how the billboards are dealt in the crate; a phone deals them anew (Ads.again)
 
 const same = (a, b, at = '', met = new Map()) => { // the first difference, or nothing. What is one thing twice in a must be one thing twice in b
@@ -132,13 +135,16 @@ export async function crate({ src = join(here, '../src'), media = join(here, '..
   { // the ground first, it says how high everything lies; then all lists; then the meshes the drive waits for, nearest to the start first; then the word that this is all of it, and what nobody waits for
     const end = L.findIndex(m => m.done), head = L.slice(0, end), far = m => { const b = m.o.box, x = Math.max(b[0] - START[0], 0, START[0] - b[3]), z = Math.max(b[2] - START[1], 0, START[1] - b[5]); return Math.hypot(x, z); };
     const rank = m => m.ship ? 2 : m.name === 'Ground' ? 0 : 1; L.splice(0, end, ...head.map((m, i) => [rank(m), m.ship ? far(m) : 0, i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(q => q[3]));
+    // two parts: `rest` holds the meshes the drive does not wait for, `later` is what is said about them in the first
+    const sheet = L.find(m => m.name === 'Ads').v.bufR.ship, wait = m => m.ship && m.ship !== sheet && !m.o.keep && m.size > LEAST && far(m) > NEAR && !SIGHT.some(([x, z]) => Math.abs((m.o.box[0] + m.o.box[3]) / 2 - x) < 4 && Math.abs((m.o.box[2] + m.o.box[5]) / 2 - z) < 4);
+    const rest = L.filter(wait).sort((a, b) => far(a) - far(b)), first = L.filter(m => !wait(m)); first.splice(first.findIndex(m => m.ship), 0, { name: 'later', n: 0, v: rest.map(m => ({ id: m.ship, key: m.o.key, box: m.o.box, size: m.o.q.data.byteLength / m.o.q.n })) }); L.splice(0, L.length, ...first, ...rest, { end: 1 });
   }
   const G = page(src); for (const n of ['water', 'reports', 'city', 'ground']) G.run(n); const land = state => { G.W.City.lay(vm.runInContext('v => JSON.parse(v)', G.W)(JSON.stringify(map))); return G.W.Ground.lie(state); };
   G.run('crate'); globalThis.City = G.W.City; const lie = land(L[0].v), blocks = L.map(m => { const raw = m.ship ? mesh(m, lie) : value(m), z = squeeze(raw); return { m, kind: m.ship ? 2 : 1, raw, z, block: Buffer.concat([le(z.length), le(raw.length), Buffer.from([m.ship ? 2 : 1]), z]) }; });
-  const files = [{ name: 'city', data: wrap(blocks.map(b => b.block)) }];
+  const cut = blocks.findIndex(b => b.m.over) + 1, files = [['city', blocks.slice(0, cut)], ['city_rest', blocks.slice(cut)]].map(([name, L]) => ({ name, data: wrap(L.map(b => b.block)) }));
   // the proof: unpacked by the phone's own code
-  const { Crate } = new Function('window', readFileSync(join(src, 'crate.js'), 'utf8') + '; return { Crate };')(undefined); for (const f of files) { let sent = 0; const data = new Uint8Array(f.data), box = Crate.open(async () => sent >= data.length ? null : data.subarray(sent, sent += 65536), land); for (const [i, b] of blocks.entries()) { const got = await box.next(), d = same(b.m, got, b.m.name || 'mesh ' + b.m.ship); if (d) throw new Error(`crate.mjs: message ${i} does not come back as it was: ${d}`); } if (await box.next()) throw new Error('crate.mjs: more comes out than went in'); }
-  const out = { files, reports, weigh: blocks.map(({ m, z, raw }) => [m.ship ? 'mesh ' + m.o.key : m.name || Object.keys(m)[0], m.n || 0, z.length, m.ship ? m.size : raw.length]) }; say(`City: ${(files.reduce((a, f) => a + f.data.length, 0) / 1e6).toFixed(2)} MB, worked out in ${((t1 - t0) / 1000).toFixed(0)} s, packed and checked in ${((Date.now() - t1) / 1000).toFixed(0)} s`);
+  const { Crate } = new Function('window', readFileSync(join(src, 'crate.js'), 'utf8') + '; return { Crate };')(undefined); { let sent = 0; const data = new Uint8Array(Buffer.concat(files.map(f => f.data))), box = Crate.open(async () => sent >= data.length ? null : data.subarray(sent, sent += 65536), land); for (const [i, b] of blocks.entries()) { const got = await box.next(), d = same(b.m, got, b.m.name || 'mesh ' + b.m.ship); if (d) throw new Error(`crate.mjs: message ${i} does not come back as it was: ${d}`); } if (await box.next()) throw new Error('crate.mjs: more comes out than went in'); }
+  const out = { files, reports, weigh: blocks.map(({ m, z, raw }) => [m.ship ? 'mesh ' + m.o.key : m.name || Object.keys(m)[0], m.n || 0, z.length, m.ship ? m.size : raw.length]) }; say(`City: ${files.map(f => (f.data.length / 1e6).toFixed(2)).join(' + ')} MB, worked out in ${((t1 - t0) / 1000).toFixed(0)} s, packed and checked in ${((Date.now() - t1) / 1000).toFixed(0)} s`);
   mkdirSync(CACHE, { recursive: true }); writeFileSync(file + '.' + process.pid, v8.serialize(out)); renameSync(file + '.' + process.pid, file); return out;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) { const o = await crate(), g = {}; for (const [n, k, z, r] of o.weigh) { const e = g[n] = g[n] || [0, 0, 0]; e[0]++; e[1] += z; e[2] += r; } for (const [n, e] of Object.entries(g).sort((a, b) => b[1][1] - a[1][1])) if (e[1] > 1000) console.log(n.padEnd(14), String(e[0]).padStart(4), (e[1] / 1e6).toFixed(3).padStart(8), 'MB of', (e[2] / 1e6).toFixed(2)); }
