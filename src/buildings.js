@@ -75,18 +75,19 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     conc_punched: [[.68, 1.64, .74, 1.86]], flat_ribbon: [[0, 6, .75, 1.7]], siding_punched: [[.92, 1.16, .72, 1.9]], panel_punched: [[.55, 1.9, .76, 1.98], [.3, 2.4, .76, 1.98]],
     flat_punched: [[.6, 1.8, .74, 1.72], [.95, 1.1, .74, 1.72], [.6, 1.8, .62, 2.62], [.45, 2.1, .74, 1.72]],
   };
-  // street level picture: 16 m x 4.2 m, sidewalk 3.75 m from the top. Holes: [x, width, y from the top, height; 0 = down to the ground]
+  // street level picture: 16 m x 4.2 m, sidewalk 3.75 m from the top. Holes: [x, width, y from the top, height; 0 = down to the ground, how deep if not as the others]
   const GROUND_W = 16, GROUND_H = 4.2, GROUND_F = 3.75;
   const MODULES = {
     entry: { x: 0, w: 4, deep: .75, holes: [[.55, 2.5, .72, 0]] }, sash: { x: 4, w: 4, deep: .24, holes: [[4.45, 3.1, .8, 2.1]] },
-    roll: { x: 8, w: 4, deep: .38, holes: [[8.42, 3.16, .62, 0]] }, util: { x: 12, w: 4, deep: .16, holes: [[12.4, 1.35, 1.0, 1.35], [14.3, 1.0, 1.5, 0]] },
-    door: { x: 14.12, w: 1.36, deep: .3, holes: [[14.3, 1.0, 1.5, 0]] },
+    roll: { x: 8, w: 4, deep: .38, holes: [[8.42, 3.16, .62, 0]] }, util: { x: 12, w: 4, deep: .16, holes: [[12.4, 1.35, 1.0, 1.35], [14.3, 1.0, 1.5, 0, .3]] },
+    door: { x: 14.12, w: 1.36, deep: .32, holes: [[14.3, 1.0, 1.5, 0]] },
   };
 
   // ---------- own picture for ironwork, clay tile, clock faces and lettering (material "iron", cut-out, two-sided)
   // rows tile along u: [top px, bottom px, metres per repeat]; cells: [x, y, w, h]
   const AT = 1024, ROW = { rail: [4, 100, 4], grate: [108, 172, 2], lattice: [180, 276, 4], tile: [284, 412, 4], solar: [420, 516, 4], slat: [524, 588, 4], louvre: [596, 660, 4], mesh: [668, 732, 4] };
   const CELL = { clock: [8, 744, 168, 168], clock2: [184, 744, 168, 168], fan: [360, 744, 168, 84], p38: [540, 744, 236, 60], p26: [540, 812, 236, 60], p28: [784, 744, 236, 60], reds: [784, 812, 236, 60], haslett: [540, 880, 480, 60], gran: [360, 836, 168, 34], bldg: [8, 920, 520, 44], station: [8, 972, 520, 44], park: [540, 948, 480, 68] };
+  const SLAT = 1 - ROW.slat[1] / AT; // where the strip of slats begins
   const rowUv = (r, m0, m1) => { const [a, b, m] = ROW[r]; return [m0 / m, 1 - b / AT, m1 / m, 1 - a / AT]; };
   Buildings.rowUv = rowUv; // for roofs.js
   const cellUv = k => { const [x, y, w, h] = CELL[k]; return [x / AT, 1 - (y + h) / AT, (x + w) / AT, 1 - y / AT]; };
@@ -213,7 +214,11 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     b(mat) { return buf(mat, this.mx, this.mz); }
     rect(mat, u0, u1, y0, y1, o, c, uv, c2) {
       if (u1 - u0 < .004 || y1 - y0 < .004) return;
+      // a plain board of the size of a door that starts at the pavement: walls.js looks whether it is one
+      if (mat === 'plain' && !c2 && !uv && Buildings.leaves && !Buildings.blind && o < .07 && o > -1.8 && c[3] === undefined && u1 - u0 > .8 && u1 - u0 < 3.3 && y1 - y0 > 1.95 && y1 - y0 < 3.8) { const g = this.ground((u0 + u1) / 2); if (y0 < g + .12 && y0 > g - (o < -.05 ? .75 : .08) && y1 > g + 1.98 && y1 < g + 3.35) leaf(this, 'maybe', u0, u1, Math.max(y0, g), y1, o, c); }
       if (mat === 'plain' && c2 && c2[2] > c2[0] + 8 && c2[1] > c[1] * 1.5) return this.glass(u0, u1, y0, y1, o, HANG.dark); // dark below, sky-coloured above: how the hand-made buildings paint a pane
+      if (mat === 'hero' && uv && uv[1] < .01 && uv[2] < .13) leaf(this, 'panel', u0, u1, y0, y1, o, c); // the painted door of heroes.js
+      if (mat === 'iron' && uv && u1 - u0 > 1 && y1 - y0 > .9 && Math.abs(uv[1] - SLAT) < 1e-5) leaf(this, 'slat', u0, u1, y0, y1, o, c);
       if (mat === 'hero' && uv && uv[1] > .593) return this.glass(u0, u1, y0, y1, o, hangs(uv, c)); // or they take one of the panes of the picture in heroes.js
       if (this.pane && mat === 'plain' && this.bar(u0, u1, y0, y1, o, c)) c = worn(c, y1 - y0 > u1 - u0, u0 + u1 + y0);
       // a plain piece as large as a wall is a wall: plaster, with all that belongs to it
@@ -345,7 +350,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     F.up('plain', a, b, y, -d, o + .02, [124, 120, 112]); if (y > low + .01) F.rect('plain', a, b, low - .1, y, o + .02, [116, 112, 104]);
   };
   // a rolling shutter: slats of 7.5 cm, eight to a strip of the picture; the last strip is cut, not squeezed
-  Buildings.shutter = (F, a, b, y0, y1, o, c) => {
+  Buildings.shutter = (F, a, b, y0, y1, o, c, up = 0) => { // up: how far it is rolled up, 0 to 1
+    leaf(F, 'slat', a, b, y0, y1, o, c, up);
     const [u0, v0, u1, v1] = rowUv('slat', 0, b - a);
     for (let y = y1; y > y0 + .01; y -= .6) { const low = Math.max(y0, y - .6); F.rect('iron', a, b, low, y, o, c, [u0, v1 - (v1 - v0) * (y - low) / .6, u1, v1]); }
   };
@@ -362,23 +368,45 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
 
   // ---------- street level: bays of doors, sash, roll-ups between the shopfronts that shops.js draws
   // where people and cars come out: for lived.js and clutter.js. The middle of each door of the street level, on the line of the wall
+  // Every door leaf and every shutter, wherever it is drawn: walls.js gives those that can be seen from a street their relief. [the wall as a line, kind, left, right, foot, head, how far out, colour]
+  function leaf(F, kind, a, b, y0, y1, o, c, up = 0) { if (Buildings.leaves) Buildings.leaves.push({ x: F.x, z: F.z, tx: F.tx, tz: F.tz, nx: F.nx, nz: F.nz, kind, a, b, y0, y1, o, c, up }); }
+  Buildings.leaf = leaf;
   const DOOR = { roll: [8.42, 3.16], entry: [.55, 2.5], door: [14.3, 1.0], util: [14.3, 1.0] };
-  function door(F, name, a, b, g, top, s) { // s: how much taller than drawn
+  function door(F, name, a, b, g, top, s, open) { // s: how much taller than drawn, open: one looks in
     if (!DOOR[name]) return;
     const M = MODULES[name], [x, w] = DOOR[name], k = (b - a) / M.w, p = F.put(a + (x + w / 2 - M.x) * k, g, 0);
-    Buildings.doors.push({ kind: name, x: p[0], z: p[2], nx: F.nx, nz: F.nz, w: w * k, y: g, h: Math.min(3.1, top - g), s });
+    Buildings.doors.push({ kind: name, x: p[0], z: p[2], nx: F.nx, nz: F.nz, w: w * k, y: g, h: Math.min(3.1, top - g), s, open });
   }
   function module(F, name, a, b, top, g, wall, mat, flat) {
-    door(F, name, a, b, g, top, Math.min(1.08, (top - g) / GROUND_F));
+
     const M = MODULES[name], k = (b - a) / M.w, s = Math.min(1.08, (top - g) / GROUND_F), U = x => a + (x - M.x) * k, Y = y => g + (GROUND_F - y) * s, y0 = g - (GROUND_H - GROUND_F) * s, y1 = Y(0), c = tint(mat === 'groundb' ? 'brick' : 'flat', wall), lo = shade(c, .9);
     const uv = (x0, x1, t0, t1) => [x0 / GROUND_W, 1 - t0 / GROUND_H, x1 / GROUND_W, 1 - t1 / GROUND_H], R = (x0, x1, t0, t1, o, q, q2) => F.rect(mat, U(x0), U(x1), Y(t0), Y(t1), o, q, uv(x0, x1, t0, t1), q2);
-    if ((flat || name === 'util') && name !== 'entry') { R(M.x, M.x + M.w, GROUND_H, 0, 0, lo, c); return top - y1 > .02 ? y1 : top; }
-    let x = M.x; for (const [hx, hw, hy, hh] of M.holes) {
-      const e = hh ? hy + hh : GROUND_H, r = hx + hw, D = M.deep; R(x, hx, GROUND_H, 0, 0, lo, c); R(hx, r, hy, 0, 0, c); if (hh) R(hx, r, GROUND_H, e, 0, lo, c); R(hx, r, e, hy, -D, WHITE);
-      F.side(mat, U(hx), Y(e), Y(hy), -D, 0, 1, shade(c, .74), uv(M.x + .02, M.x + .3, e, hy)); F.side(mat, U(r), Y(e), Y(hy), -D, 0, -1, shade(c, .74), uv(M.x + .02, M.x + .3, e, hy)); F.down('plain', U(hx), U(r), Y(hy), -D, 0, shade(wall, .4)); if (hh) F.up('plain', U(hx), U(r), Y(e), -D, .05, shade(wall, .95)); else if (D > .5) F.up('plain', U(hx), U(r), g + .02, -D, .02, [120, 118, 112]); x = r;
+    const dice = Math.sin(F.at((a + b) / 2, 0, 0)[0] * 12.9898 + F.at((a + b) / 2, 0, 0)[2] * 78.233) * 43758.5453, room = name === 'roll' && dice - Math.floor(dice) < OPEN_DOORS ? roomFor(F, U(M.holes[0][0]), U(M.holes[0][0] + M.holes[0][1]), g) : 0; door(F, name, a, b, g, top, s, room > 0);
+    if (flat && name === 'sash') { R(M.x, M.x + M.w, GROUND_H, 0, 0, lo, c); return top - y1 > .02 ? y1 : top; }
+    let x = M.x; for (const [hx, hw, hy, hh, hd] of M.holes) {
+      const e = hh ? hy + hh : GROUND_H, r = hx + hw, D = hd || M.deep; R(x, hx, GROUND_H, 0, 0, lo, c); R(hx, r, hy, 0, 0, c); if (hh) R(hx, r, GROUND_H, e, 0, lo, c); x = r;
+      if (room) { garage(F, (U(hx) + U(r)) / 2, U(r) - U(hx), g, Y(hy), { d: D - .1, up: .45 + (dice * 7 - Math.floor(dice * 7)) * .5, c: [146, 148, 148], fr: [92, 95, 96], rv: shade(wall, .95), room }); F.rect('plain', U(hx), U(r), y0, g - .02, .02, [116, 112, 104]); continue; }
+      R(hx, r, e, hy, -D, WHITE);
+      F.side(mat, U(hx), Y(e), Y(hy), -D, 0, 1, shade(c, .74), uv(M.x + .02, M.x + .3, e, hy)); F.side(mat, U(r), Y(e), Y(hy), -D, 0, -1, shade(c, .74), uv(M.x + .02, M.x + .3, e, hy)); F.down('plain', U(hx), U(r), Y(hy), -D, 0, shade(wall, .4)); if (hh) { F.up('plain', U(hx), U(r), Y(e), -D, .05, shade(wall, .95)); continue; }
+      Buildings.foot(F, U(hx), U(r), g + .02, D, 0, [120, 118, 112]); leaf(F, name === 'roll' ? 'slat' : name === 'entry' ? 'entry' : 'leaf', U(hx), U(r), g + .02, Y(hy), -D, name === 'roll' ? [150, 152, 152] : name === 'entry' ? null : [104, 110, 110]);
     }
     R(x, M.x + M.w, GROUND_H, 0, 0, lo, c); if (top - y1 > .02) return y1; return top;
   }
+  // One rolling door in seven stands open, if there is room for a room behind it: how deep it may be before it meets the other side of the house
+  const OPEN_DOORS = .15; let own = null;
+  function roomFor(F, a, b, g) {
+    if (!own) return 0; const inside = (x, z) => { let c = false; for (const e of own) { const ax = e[0] / 100, az = e[1] / 100, bx = e[2] / 100, bz = e[3] / 100; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+    for (const D of [7, 5.6, 4.4]) if ([a - .2, (a + b) / 2, b + .2].every(u => [D * .3, D * .6, D + 1].every(o => { const p = F.put(u, g, -o); return inside(p[0], p[2]); }))) return D - .5; return 0;
+  }
+  // A garage: steel frame set back in the opening, box and rails of the rolling door, the door itself, and behind it, as far as it stands open (share `up`), the room: floor, walls, beams, lamps, a way on at the back
+  function garage(F, u, w, y, top, { d = .5, up = .5, c = [122, 126, 128], fr = [70, 74, 76], rv = fr, room = 7 } = {}) {
+    const P = 'plain', a = u - w / 2, b = u + w / 2, A = a + .14, Z = b - .14, t = top - .42, foot = y + (t - y) * up, D = -d - room, g = [66, 66, 64], dk = f => shade(g, f); F.side(P, a, y - .4, top, -d, 0, 1, shade(rv, .85)); F.side(P, b, y - .4, top, -d, 0, -1, shade(rv, .85)); F.down(P, a, b, top, -d, 0, shade(rv, .55)); F.up(P, a, b, y - .02, D, .02, [104, 102, 97]);
+    F.block(P, a, A, y - .3, t, -d - .16, -d + .06, fr, 'tbl'); F.block(P, Z, b, y - .3, t, -d - .16, -d + .06, fr, 'tbr'); F.block(P, a, b, t, top, -d - .2, -d + .12, shade(fr, 1.12), 'tlr');
+    Buildings.shutter(F, A, Z, foot, t, -d - .06, c, up < .05 ? 0 : up); F.block(P, A, Z, foot - .1, foot, -d - .08, -d - .01, shade(fr, .8), 'tlr'); if (up < .05) return; { const p = F.put(u, y, -d - .17); if (Buildings.rooms) Buildings.rooms.push({ x: p[0], z: p[2], tx: F.tx, tz: F.tz, nx: F.nx, nz: F.nz, w: w / 2 + .05, d: room }); }
+    F.side(P, a, y - .3, t, D, -d - .16, 1, dk(1.1)); F.side(P, b, y - .3, t, D, -d - .16, -1, dk(1)); F.down(P, a, b, t, D, -d - .16, dk(.75)); F.rect(P, a, b, y - .3, t, D, dk(.9)); F.rect(P, a, b, y, y + 1.1, D + .03, dk(.7)); F.rect(P, u - w * .1, u + w * .3, y, y + 2.2, D + .06, [22, 23, 25]); F.rect(P, u - w * .1, u + w * .3, y + 2.2, y + 2.32, D + .07, [150, 128, 52]);
+    for (const k of [.3, .62, .9]) { const o = -d - room * k; F.block(P, a + .02, b - .02, t - .3, t - .02, o - .12, o + .12, dk(.85), 'tlr'); F.block(P, u - .7, u + .7, t - .37, t - .31, o - .06, o + .06, [226, 228, 214], 'tlr'); } for (const s of [a + .02, b - .3]) F.block(P, s, s + .28, y, t - .3, -d - room * .62 - .14, -d - room * .62 + .14, [120, 112, 70], 'tb');
+  }
+  Buildings.garage = garage;
   function streetLevel(F, S, yb, zones, r) {
     const mat = S.gmat || 'ground', L = F.L, wall = S.base, blank = (a, b) => { if (b - a < .02) return; const g = Math.min(F.ground(a), F.ground(b)); plainWall(F, S.gmat ? 'brick' : S.pat === 'brick' ? 'conc' : S.pat, a, b, g - .5, yb, 0, wall, .86); };
     let u = 0, first = true, prev = ''; const runs = []; for (const [a, b] of zones) { if (a > u) runs.push([u, a]); blank(Math.max(u, a), Math.min(L, b)); u = Math.max(u, b); } if (u < L) runs.push([u, L]);
@@ -743,7 +771,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
     Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind, , , , status]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind, status === 3]);
-    Buildings.doors = [];
+    Buildings.doors = []; Buildings.leaves = []; Buildings.rooms = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
     hook();
@@ -769,7 +797,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     Buildings.list = list; Buildings.sill = 0; const none = { id: '', year: 0, use: '-', feat: '', trim: -1 };
     yield; for (const q of live) {
       yield;
-      if (q.special || Buildings.beyond(q)) continue; const w = q.parent, f = { ...none, ...(facts[w && w.id || q.id || q.sid] || {}), rec: q.rec }; if (q.trim >= 0) f.trim = q.trim; let b = q.b;
+      if (q.special || Buildings.beyond(q)) continue; const w = q.parent, f = { ...none, ...(facts[w && w.id || q.id || q.sid] || {}), rec: q.rec }; if (q.trim >= 0) f.trim = q.trim; let b = q.b; own = b[8];
       if (w) { b = b.slice(); b.src = q.b; b[5] = w.b[5]; b[6] = w.b[6]; b[7] = w.b[7]; } // parts take the material and colour of their complex
       building(b, f, { topAt, shops: d.shops, parts: !!w || q.split, form: q.pitched, group: q.group || w && w.i + 1, roofC: q.roofC, terrace: q.terrace, on: q.on, surveyed: !!q.rec });
       for (const p of q.forms || []) if (!(q.id === 'W012' && p.form.kind === 'shed')) roofForm(p.form.kind, p.P, p.y + .02, /^#/.test(p.form.c || '') ? hexc(p.form.c) : [150, 148, 142]);
