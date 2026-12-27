@@ -392,9 +392,10 @@
       shown += (Math.max(-1, Math.min(1, S.raw)) - shown) * Math.min(1, dt * (S.on ? 40 : 13)); const at = Math.round(shown * 200) / 4; if (was.knob !== at) { was.knob = at; knob.style.transform = `translateX(${at}%)`; } };
   }
   // Mending: the picture closes for a blink, and the car is whole
-  const mended = () => { document.body.classList.remove('hurt'); Smoke.clear(); if (window.Debris) Debris.clear(); }; /* nor does its steam hang before the new car */ let mending = 0; function repair() { if (mending || !Wreck.on) return; const b = $('blink'); b.classList.add('on'); Sound.play('tick', 1); mending = setTimeout(() => { Wreck.mend(car); mended(); requestAnimationFrame(() => { b.classList.remove('on'); mending = 0; }); }, reduce ? 0 : 170); }
+  const mended = () => { document.body.classList.remove('hurt'); if (card) card.clear(); Smoke.clear(); if (window.Debris) Debris.clear(); }; /* nor does its steam hang before the new car */ let mending = 0, card = null; function repair() { if (mending || !Wreck.on) return; const b = $('blink'); b.classList.add('on'); Sound.play('tick', 1); mending = setTimeout(() => { Wreck.mend(car); mended(); requestAnimationFrame(() => { b.classList.remove('on'); mending = 0; }); }, reduce ? 0 : 170); }
   function wreck(dt) {
     Wreck.car = car; Wreck.step(dt, car, camMode === 2); if (Wreck.on !== !!was.hurt) { if (was.hurt) mended(); was.hurt = Wreck.on; document.body.classList.toggle('hurt', Wreck.on); }
+    if (state === 'drive') (card || (card = new Hurt.Card($('hurt')))).step(dt, car); // what is broken, in words: hurt.js
   }
   function unstick() { // nearest traffic lane, facing the right way
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true; tick++; /* seen afresh: no vehicle is half way between two levels of detail */
@@ -481,7 +482,7 @@
     const k = car.care > .15 ? 2 : car.plow > .25 || car.esc > 2500 ? 1 : 0; if (k) { if (k === 2 && aid.k !== 2) Sound.play('warn'); if (aid.t <= 0) aid.p = 0; if (k >= aid.k || aid.t < .3) aid.k = k; aid.t = .8; } else if ((aid.t -= dt) <= 0) aid.k = 0;
     aid.p += dt * 3; const on = aid.t > 0 ? aid.k === 2 || aid.p % 1 < .58 ? aid.k : 0 : 0; if (on !== aid.on) { aid.on = on; const c = $('aid').classList; c.toggle('on', on > 0); c.toggle('care', aid.k === 2); } rig.aid = on; rig.trip += Math.abs(car.speed) * dt / 1609; rig.oil += ((car.run ? 192 + 26 * car.load : 62) - rig.oil) * dt / (car.run ? 110 : 900); /* the oil warms up in some minutes, as it does */
     // after a while on the road, twice at the most: how to ask for the lively twenty seconds
-    const hand = matchMedia('(pointer:coarse)').matches; if (shown2 < 2 && car.speed > 6 && toastT <= 0 && (been += dt) > (shown2 ? 70 : 18)) { been = 0; store.set('soma-gears', String(++shown2)); toast('Shift gears yourself', hand ? 'Flick your steering thumb up or down' : 'X for up, Z for down'); }
+    const hand = matchMedia('(pointer:coarse)').matches; if (was.hurt) return; /* one thing at a time */ if (shown2 < 2 && car.speed > 6 && toastT <= 0 && (been += dt) > (shown2 ? 70 : 18)) { been = 0; store.set('soma-gears', String(++shown2)); toast('Shift gears yourself', hand ? 'Flick your steering thumb up or down' : 'X for up, Z for down'); }
     if (asked < 2 && car.speed > 6 && toastT <= 0 && (rolled += dt) > 40) { rolled = 0; store.set('soma-20', String(++asked)); toast(hand ? 'Tap Gas twice' : 'Press E', '20 seconds of everything the engine has'); }
   }
   // What this phone can do is watched all the time (pace.js) and spent here: on points of the picture, on how far off vehicles and people keep their detail (reach), on the length of

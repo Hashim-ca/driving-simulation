@@ -39,8 +39,8 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 
 | You want to change | Files | Then run |
 |---|---|---|
-| How the car drives | `src/car.js`, `road.js`; thumbs and keys `touch.js` | `tests/check.js`, `dynamics.js`, `gears.js`, `pedal.js`, `endure.js` |
-| Crashes and damage | `damage.js` (laws), `car.js` (contact), `dented.js` `wreck.js` `bodies.js` `broken.js` (looks), `debris.js`, `smoke.js` | `tests/damage.js`, `blows.js`, `crash.js`, `broken.js`, `dented.js` |
+| How the car drives | `src/car.js`, `road.js`; thumbs and keys `touch.js` | `tests/check.js`, `dynamics.js`, `gears.js`, `pedal.js`, `hands.js`, `thumb.js`, `endure.js` |
+| Crashes and damage | `damage.js` (laws), `car.js` (contact), `dented.js` `wreck.js` `bodies.js` `broken.js` (looks), `debris.js`, `smoke.js`; what the player is told `hurt.js` | `tests/damage.js`, `hurt.js`, `blows.js`, `crash.js`, `broken.js`, `dented.js` |
 | Camera and the driver's head | `main.js`, `lurch.js`, `cabin.js` | `tests/feel.js`, `arms.mjs` |
 | Sound | `audio.js` | `tests/sound.js`, `acoustics.js` + `acoustics.py`, `mix.js` |
 | Traffic, signals, people's behavior | `sim.js`, `folk.js`, `life.js` | `tests/clear.js`, `traffic.js`, `folk.js`, `walk.js`, `check.js map` |
