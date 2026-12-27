@@ -101,7 +101,8 @@ function page(src) {
   const f = function () { }, stub = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () { } : k === 'length' ? 0 : k === 'then' ? undefined : stub, apply: () => stub, construct: () => stub, set: () => true, has: () => true });
   const W = { console: { log() { }, warn() { }, error() { } }, document: stub, pc: stub, Tex: stub, Light: stub, Look: stub, Fade: stub, OwnShade: stub, Shade: stub, localStorage: stub, addEventListener() { }, location: { search: '' }, navigator: { hardwareConcurrency: 2, userAgent: 'node' }, matchMedia: () => stub, performance, URLSearchParams, URL, TextDecoder, setTimeout, clearTimeout, Blob }; W.window = W.self = W; vm.createContext(W); return { W, run: n => vm.runInContext(readFileSync(join(src, n + '.js'), 'utf8') + `\n;try { globalThis.${n[0].toUpperCase() + n.slice(1)} ??= ${n[0].toUpperCase() + n.slice(1)}; } catch { }`, W, { filename: n + '.js' }) };
 }
-async function record(src, media) {
+// the messages of the worker. files: it gets the finished city, cut: but only the first part (both for tests/crate.js)
+export async function record(src, media, { seed = SEED, files = null, cut = false } = {}) {
   const P = page(src); for (const n of ['reports', 'reports_list', 'keep', 'crate', 'water', 'city', 'builder', 'sky', 'trains']) P.run(n);
   const code = P.W.Builder.text(SCRIPTS(src).map(n => readFileSync(join(src, n + '.js'), 'utf8')), 'file:///', P.W.Keep.text, P.W.Crate.text);
   const d = JSON.parse(readFileSync(join(src, 'city.json'), 'utf8')), here_ = vm.runInContext('v => JSON.parse(v)', P.W)(JSON.stringify(d)); here_.reports = P.W.Reports.known(); P.W.Trains.prep(here_); const map = v8.deserialize(v8.serialize(JSON.parse(JSON.stringify(here_)))), reports = P.W.Reports.mark(here_.reports), sun = Array.from(P.W.Sky.sunDir); if (sun.length !== 3 || !sun.every(Number.isFinite)) throw new Error('crate.mjs: no sun');
@@ -109,7 +110,8 @@ async function record(src, media) {
     const early = []; p.on('message', m => early.push(m)); globalThis.fonts = { add() { } }; globalThis.FontFace = class { constructor() { this.status = 'loaded'; } async load() { return this; } };
     import(w.measure).then(({ measurer }) => { const make = measurer(w.media); globalThis.OffscreenCanvas = class { getContext() { return make(); } }; p.removeAllListeners('message'); Object.defineProperty(globalThis, 'onmessage', { set: f => { p.on('message', data => f({ data })); for (const data of early) f({ data }); } }); require('vm').runInThisContext(w.code, { filename: 'city-worker.js' }); }).catch(e => p.postMessage({ fail: String(e && e.stack || e) }));`;
   const w = new Worker(boot, { eval: true, workerData: { code, media, measure: new URL('./measure.mjs', import.meta.url).href }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }), L = [];
-  await new Promise((yes, no) => { w.on('error', no); w.on('message', m => { if (m.fail) return no(new Error(m.fail)); if (m.why) return no(new Error(m.why)); if (m.alive || m.share !== undefined) return; if (m.ship) w.postMessage({ took: m.size }); L.push(m); if (m.over) yes(); }); w.postMessage({ d: map, seed: SEED, chance: .5, sun, search: '', two: false }); }); await w.terminate();
+  await new Promise((yes, no) => { w.on('error', no); w.on('message', m => { if (m.fail) return no(new Error(m.fail)); if (m.why && !cut) return no(new Error(m.why)); if (m.alive || m.share !== undefined) return; if (m.ship) w.postMessage({ took: m.size }); L.push(m); if (m.again) no(new Error(m.again)); if (files ? m.end : m.over) yes(); }); w.postMessage({ d: map, seed, chance: .5, sun, search: '', two: false, crate: files ? 1 : 0 });
+    if (files) for (const p of [...files.slice(0, cut ? 1 : 9).map(f => new Uint8Array(f.data)), cut ? 0 : null]) w.postMessage(p === 0 ? { piece: 0, bad: 'cut off' } : { piece: p }); }); await w.terminate();
   return { L, map, reports, page: P };
 }
 const START = [668, 52]; // where a drive begins (main.js)
@@ -118,7 +120,7 @@ const START = [668, 52]; // where a drive begins (main.js)
 const NEAR = 60, SIGHT = [[480, 92], [855, -194], [151, 22], [91, -45], [49, -143], [281, 260], [-19, 154], [-2, 42], [-88, 208]], LEAST = 2e5; // LEAST: what is smaller than that comes along anyway
 export const SEED = 3; // how the billboards are dealt in the crate; a phone deals them anew (Ads.again)
 
-const same = (a, b, at = '', met = new Map()) => { // the first difference, or nothing. What is one thing twice in a must be one thing twice in b
+export const same = (a, b, at = '', met = new Map()) => { // the first difference, or nothing. What is one thing twice in a must be one thing twice in b
   if (Object.is(a, b)) return ''; if (typeof a !== typeof b || !a || !b || typeof a !== 'object') return `${at}: ${String(a).slice(0, 40)} | ${String(b).slice(0, 40)}`;
   if (met.has(a)) return met.get(a) === b ? '' : at + ': two things instead of one'; met.set(a, b);
   if (a instanceof ArrayBuffer) return b instanceof ArrayBuffer && Buffer.from(a).equals(Buffer.from(b)) ? '' : at + ': other bytes';

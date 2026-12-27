@@ -248,16 +248,16 @@ const Ads = {}; window.Ads = Ads;
   let PACK = [], ELEVEN = [], dealt = 0; const deal = () => { const k = PACK[dealt++ % PACK.length]; LOG && LOG.push([k]); return k; }; Ads.dealt = () => dealt; // for the tests: 23 or more means that every name is out
   const newVisit = () => { LOG = []; const at = City.search ?? (typeof location !== 'undefined' ? location.search : ''), q = at ? new URLSearchParams(at).get('ads') : null; luck = (Ads.seed || +q || 1 + Math.floor(Math.random() * 1e6)) % 2147483646 + 1; for (let i = 0; i < 5; i++) chance(); PACK = shuffle(REST); ELEVEN = shuffle(MUST); dealt = 0; };
   // one of the eleven for a place: the least shown so far of those not within 150 m
-  // Everything that was dealt and hung, in its order, so that a finished city (crate.js) can be dealt anew without building the boards again: [name, x, z, not these] and [0, name, x, z, v t or s]
+  // Everything that was dealt and hung, in its order, so that a finished city (crate.js) can be dealt anew without building the boards again: [name, x, z, not these], [0, name, x, z, v t or s], [1, which of Ads.spots]
   let LOG = []; const hung = (k, x, z, how) => { (placed[k] = placed[k] || []).push([x, z, how]); LOG && LOG.push([0, k, x, z, how]); };
-  const prime = (x, z, not = []) => { const k = least(x, z, not); LOG && LOG.push([k, x, z, not]); return k; };
+  const prime = (x, z, not = []) => { const k = least(x, z, not); LOG && LOG.push([k, x, z, not.slice()]); return k; };
   const least = (x, z, not) => { let b = ELEVEN[0], s = 1e9; ELEVEN.forEach((k, i) => { if (not.includes(k)) return; const L_ = placed[k] || [], near = L_.some(p => hypot(p[0] - x, p[1] - z) < 150), v = L_.length * 20 + i + (near ? 500 : 0); if (v < s) { s = v; b = k; } }); return b; };
   // [x, z, looks east 1 or west -1, wide, tall, foot above the ground, one of the eleven?]. The other six on the map beside the freeway cannot be seen from any street here
   // the board behind the filling station at 4th and Bryant (475 4th) was taken down, city permit completed February 2023
   const FREEWAY = [[-127.1, -314.7, -1, 14.6, 4.3, 14, 0]], COLUMNS = [[-55.4, 231, 0], [982.6, -272.8, -.785], [416.9, 255.7, 0]]; // columns: x, z, the way the first panel looks
 
   Ads.build = function* (d, kit) { newVisit();
-    K = kit; B = new City.Buf(); BR = new City.Buf(); Ads.spots = []; const gy = City.ground, h = City.h, hw = City.hw || [], id = k => { const i = d.bid.indexOf(k); return i < 0 ? null : d.b[i]; }, top = k => (id(k) || [0, 0, 0, 0])[3] / 100, note = (n, x, y, z, nx, nz) => Ads.spots.push([n, x, y, z, nx, nz]);
+    K = kit; B = new City.Buf(); BR = new City.Buf(); Ads.spots = []; const gy = City.ground, h = City.h, hw = City.hw || [], id = k => { const i = d.bid.indexOf(k); return i < 0 ? null : d.b[i]; }, top = k => (id(k) || [0, 0, 0, 0])[3] / 100, note = (n, x, y, z, nx, nz) => { LOG && LOG.push([1, Ads.spots.length]); Ads.spots.push([n, x, y, z, nx, nz]); };
     yield;
     { // ---------- 4th Street: two boards on a truss north of 620 (heroes_fourth.js builds the steel, this is its print)
       const F = new Side(-289.6, -13.9, -303.5, -23), G = F.back; for (const [S, n] of [[F, 'raised'], [G, 'greg']]) { print(S, .7, S.L - .7, 7.98, 12.12, .575, n); for (let i = 0; i < 5; i++) { const u = S.L * (i + .5) / 5; tube(S.at(u, 7.4, 1.25), S.at(u, 7.5, 2.3), .024, 4, INK); block(S, u - .26, u + .26, 7.46, 7.61, 2.2, 2.44, ZINC); } add('boards'); } note('4th', -296.5, 10, -18.5, F.nx, F.nz); note('4th back', -296.5, 10, -18.5, -F.nx, -F.nz); }
@@ -404,14 +404,14 @@ const Ads = {}; window.Ads = Ads;
   // Ads.build, over the same places in the same order (tests/crate.js compares the two)
   Ads.again = o => {
     const log = o.log, at = new Map(), old = [], fresh = [], of = k => at.has(k) ? fresh[at.get(k)] : k; for (const k in placed) delete placed[k]; newVisit();
-    for (const e of log) if (e[0]) { const i = old.length; old.push(e[0]); fresh.push(e.length > 1 ? prime(e[1], e[2], e[3].map(of)) : deal()); at.set(e[0], i); } else { const k = of(e[1]); hung(k, e[2], e[3], e[4]); e.push(k); }
+    for (const e of log) if (e[0] === 1) { const s = o.spots[e[1]], w = s[0].split(' '), k = w.pop(); if (at.has(k)) s[0] = [...w, of(k)].join(' '); } else if (e[0]) { const i = old.length; old.push(e[0]); fresh.push(e.length > 1 ? prime(e[1], e[2], e[3].map(of)) : deal()); at.set(e[0], i); } else { const k = of(e[1]); hung(k, e[2], e[3], e[4]); e.push(k); }
     const hangs = log.filter(e => !e[0]), names = [...new Set(hangs.map(e => '@' + e[4] + e[1]))].filter(n => CELL[n]); Object.assign(o, { placed: { ...placed }, deck: [PACK, ELEVEN, dealt, luck], log: LOG });
-    return q => {
+    const PARTS = [0, 1, .018, .982, .04, .96, .02, .98, .2, .4, .6, .8]; /* where on a print a corner can lie: print and the columns in Ads.build */ return q => {
       const u = q.data.buffer || q.data, f = new Float32Array(u, q.data.byteOffset || 0, q.data.byteLength / 4), e = 2e-5;
       for (let i = 0, k = 0; i < q.n; i++, k += 7) {
         const U = f[k + 4], V = f[k + 5], n = names.find(n => { const c = CELL[n]; return U >= c[0] - e && U <= c[2] + e && V >= c[1] - e && V <= c[3] + e; }); if (!n) continue;
         let b = null, r = 400; for (const h of hangs) if (h[4] === n[1] && h[1] === n.slice(2)) { const d = (h[2] - f[k]) ** 2 + (h[3] - f[k + 2]) ** 2; if (d < r) { r = d; b = h; } } if (!b || b[5] === b[1]) continue;
-        const a = CELL[n], c = CELL[n.slice(0, 2) + b[5]], on = v => (Math.round(v * 32768) + 0) / 32768; f[k + 4] = on(U + c[0] - a[0]); f[k + 5] = on(V + c[1] - a[1]);
+        const a = CELL[n], c = CELL[n.slice(0, 2) + b[5]], on = (v, j) => { const w = a[j + 2] - a[j], r = (v - a[j]) / w, s = PARTS.find(s => Math.abs(s - r) * w < 4e-5) ?? r; return (Math.round(Math.fround(c[j] + s * (c[j + 2] - c[j])) * 32768) + 0) / 32768; }; f[k + 4] = on(U, 0); f[k + 5] = on(V, 1);
       }
     };
   };

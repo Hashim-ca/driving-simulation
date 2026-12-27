@@ -24,19 +24,20 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
     if (v[0] === '#') { const c = []; for (let j = 1; j < v.length; j++) c.push(W(v[j])); const o = new Array(c[0].length); for (let i = 0; i < o.length; i++) { const r = o[i] = new Array(c.length); for (let j = 0; j < c.length; j++) r[j] = c[j][i]; } return o; }
     for (let i = 0; i < v.length; i++) if (v[i] && typeof v[i] === 'object') v[i] = W(v[i]); } else if (v) for (const k in v) if (v[k] && typeof v[k] === 'object') v[k] = W(v[k]); return v; };
   let lit; Load.light = new Promise(r => lit = r);
-  Load.json = f => tries(async n => { const b = box(f, n); await b.over; if (b.bad) throw b.bad; const v = Load.whole(b.value); b.value = null; return v; });
+  Load.json = f => tries(async n => { const b = box(f, n); await b.over; if (b.bad) throw b.bad; const t = performance.now(), v = Load.whole(b.value); if (/map/.test(f)) whole = performance.now() - t; b.value = null; return v; });
   Load.over = Promise.resolve(); if (typeof window !== 'undefined' && window.EARLY) { E().tell = () => Load.tell(Math.min(1, E().got / E().all)); Load.over = Promise.all(Object.values(E().files).map(b => b.over)); }
   // the pieces of a file, one after the other, as they come in: what a stream's reader does
   const pieces = b => ({ read: async () => { while (!b.parts.length && !b.done) await new Promise(r => b.wake = r); if (b.bad) throw b.bad; return b.parts.length ? { done: false, value: b.parts.shift() } : { done: true }; } });
 
-  // Is it worth waiting for? Not if the letters are other ones, not if the reports of this visit are newer than those it was made with, and not on a line so slow that the phone builds faster:
-  // SLOW is about what a phone that saves its battery needed for building (22 s). By now the map is here, so the line has shown what it can do
-  const SLOW = 20000;
+  // Is it worth waiting for? Not if the letters are other ones, not if the reports of this visit are newer than those it was made with, and not on a line so slow that the phone builds faster.
+  // By now the map is here, so the line has shown what it can do; and how long the phone took to put the map together says how fast it is: building takes about BUILD times as long (measured: 120 ms
+  // and 7.3 s with two workers), within LEAST and MOST (22 s on a phone that saves its battery)
+  const BUILD = 60, LEAST = 8000, MOST = 22000; let whole = MOST / BUILD;
   Load.why = ''; Load.city = (d, faces) => {
     const L = E() && E().city, no = why => { Load.why = why; if (L) { const b = E().files[L[0][0]]; E().all -= Math.max(0, b.size - b.had); b.left = true; if (b.cut) b.cut.abort(); b.parts.length = 0; } return null; };
     if (!L) return no('not sent for'); if (faces.split(',').some(s => s !== 'loaded')) return no('other letters'); if (window.Reports && Reports.mark(d.reports) !== CRATE.reports) return no('newer reports');
     try { new DecompressionStream('deflate-raw'); } catch { return no('cannot unpack'); }
-    const e = E(), t = performance.now() - (e.first || performance.now()), left = t > 300 ? (e.all - e.got) / (e.got / t) : 0; Load.speed = t > 0 ? e.got / t * 8e-3 : 0; /* Mbit/s */ if (left > SLOW) return no(`slow line, ${Math.round(left / 1000)} s to go`);
+    const e = E(), left = e.rate ? (e.all - e.got) / e.rate : 0, build = Math.max(LEAST, Math.min(MOST, whole * BUILD)); Load.speed = e.rate * 8e-3; /* Mbit/s */ Load.guess = [left, build].map(Math.round); if (left > build) return no(`slow line, ${Math.round(left / 1000)} s to go, building about ${Math.round(build / 1000)}`);
     // all files as one stream. If one breaks off, it is fetched again and what was handed on already is skipped
     let at = 0, rd = null, given = 0, tries_ = 0;
     return { read: async () => { for (; at < L.length;) { const f = L[at][0]; if (at && !rd) await Load.over; /* the second part gives way to all that the drive waits for */ try {

@@ -36,7 +36,7 @@ const Builder = { why: '', from: 'built' }; if (typeof document !== 'undefined')
   })());
   Builder.go = d => {
     if (out) return false; if (!asked) { asked = true; Builder.start().then(() => { if (!W) return;
-      const faces = Type.faces.map(f => f.status).join(), sun = window.Sky && Sky.sunDir, two = !!W2, of = shelf => Keep.ticket(shelf, print, [faces, window.Ads && Ads.seed, sun, two, window.Reports && Reports.mark(d.reports)].join('/')), crate = Load.city(d, faces), all = { d, faces, seed: window.Ads && Ads.seed, chance: Math.random(), sun, search: location.search, two };
+      const faces = Type.faces.map(f => f.status).join(), sun = window.Sky && Sky.sunDir, two = !!W2, of = shelf => Keep.ticket(shelf, print, [faces, window.Ads && Ads.seed, sun, two, window.Reports && Reports.mark(d.reports)].join('/')), crate = window.Load ? Load.city(d, faces) : null, all = { d, faces, seed: window.Ads && Ads.seed, chance: Math.random(), sun, search: location.search, two };
       if (crate) { // the finished city: the first worker unpacks it, the second is not needed
         Builder.from = 'crate'; if (W2) { W2.terminate(); W2 = null; } W.postMessage({ ...all, two: false, crate: 1, keep: null });
         (async () => { for (; ;) { const v = await crate.read(); if (!W) return; quiet = 0; if (!v) return W.postMessage({ piece: null }); W.postMessage({ piece: v }, v.byteLength === v.buffer.byteLength ? [v.buffer] : []); } })().catch(e => { if (W) W.postMessage({ piece: 0, bad: String(e && e.message || e) }); }); return;
