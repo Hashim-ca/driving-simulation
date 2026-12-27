@@ -86,6 +86,8 @@ const denting = () => {
     panel(kind, x, y, z, c) {
       const X = abs(x), f = -z, side = x < 0 ? 0 : 1, small = c.t < 4000;
       if (kind === MATTE && small && (y > .5 && f > 1.12 && f < 2.06 && from(HOOD, X, f) < .009 || X > .74 && y > .2 && y < .92 && (from(FORE, y, f) < .009 || from(AFT, y, f) < .009))) return SEAM; // the dark line in a joint: not there once the joint gapes
+      if (kind === MATTE && small && (X > .80 && z > 1.45 && abs(y - .628) < .010 || X > .60 && z < -1.5 && abs(y - .4712) < .007)) return SEAM; // where the bumpers meet the wings
+      if (kind === GLASS && z > 1.75 && y < .80) return P.lampRL + side; // the cover of the tail lamp
       if (kind === LAMPS || kind === BRAKE) return z > 1.5 ? P.lampRL + side : X > .80 && y > .85 ? P.mirrorL + side : z < -1.5 ? P.lampFL + side : X > .72 && y > .60 && y < .80 && abs(z) < .6 ? P.doorL + side : SHELL; // the last: a line of light in the lining of the door
       if (z < -1.85) { // the headlamp: a tube in the front wing
         const a = X - EYE[0], b = y - EYE[1], d = z - EYE[2], t = a * AXIS[0] + b * AXIS[1] + d * AXIS[2];
