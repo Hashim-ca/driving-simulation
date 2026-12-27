@@ -169,11 +169,80 @@ const Walls = {}; window.Walls = Walls;
     return O;
   }
 
+  // ---------- doors and shutters. From across the street the picture on the leaf is enough; from close by it gets real slats, panels, rails, a sill and something to open it with.
+  // Buildings.leaves tells where they hang (buildings.js), and all of it lies before the picture in the same colours, so that nothing is seen of the change
+  const SILL = [150, 150, 146], IRON = [58, 60, 62], METAL = [126, 128, 126];
+  // slats of 7.5 cm, each round like a real one: the light turns over it by its normals. The dark of the joint is painted into the foot of the slat; as a strip of its own it broke into dots at a few metres
+  function slats(a, b, y0, y1, o, c) {
+    const n = Math.max(1, Math.round((y1 - y0) / .075)), k = (y1 - y0) / n, rows = [[0, .036, -.45, sh(c, .40)], [.30, .038, 0, sh(c, .78)], [1, .016, .60, sh(c, .92)]];
+    for (let i = 0; i < n; i++) {
+      const j = B.p.length / 3; for (const [v, e, up, col] of rows) { const s = Math.sqrt(1 - up * up); for (const u of [a, b]) B.v(...P(u, y0 + (i + v) * k, o + e), F.nx * s, up, F.nz * s, 0, 0, col); }
+      B.i.push(j, j + 1, j + 3, j, j + 3, j + 2, j + 2, j + 3, j + 5, j + 2, j + 5, j + 4); out += 4;
+    }
+  }
+  const lever = (u, y, o, s) => { block(u - .025, u + .025, y - .11, y + .09, o, o + .012, METAL); tube([u, y, o + .01], [u, y, o + .055], .012, METAL, 4); tube([u, y, o + .05], [u + s * .12, y - .004, o + .05], .010, METAL, 4); block(u - .022, u + .022, y + .14, y + .184, o, o + .016, METAL, 'tblr'); };
+  const sill = (a, b, y, o0, o1) => block(a, b, y - .02, y + .022, o0, o1, SILL, 'lr');
+  // stiles and rails round fields [left, right, foot, head] cut out of a leaf
+  function framed(a, b, y0, y1, fields, o, t, c) {
+    const xs = [a, b], ys = [y0, y1]; for (const [p, q, e, f] of fields) { xs.push(p, q); ys.push(e, f); } const X = [...new Set(xs)].sort((p, q) => p - q), Y = [...new Set(ys)].sort((p, q) => p - q);
+    for (let j = 0; j < Y.length - 1; j++) for (let i = 0, from = -1; i < X.length; i++) { const free = i < X.length - 1 && !fields.some(([p, q, e, f]) => X[i] >= p && X[i + 1] <= q && Y[j] >= e && Y[j + 1] <= f); if (free && from < 0) from = i; else if (!free && from >= 0) { plate(X[from], X[i], Y[j], Y[j + 1], o + t, c); from = -1; } }
+    // the inner edges
+    for (const [p, q, e, f] of fields) { quad(P(p, e, o + t), P(p, e, o), P(p, f, o), P(p, f, o + t), sh(c, .72)); quad(P(q, e, o), P(q, e, o + t), P(q, f, o + t), P(q, f, o), sh(c, .72)); quad(P(p, f, o), P(q, f, o), P(q, f, o + t), P(p, f, o + t), sh(c, .5)); quad(P(p, e, o + t), P(q, e, o + t), P(q, e, o), P(p, e, o), sh(c, 1.05)); }
+  }
+  function leafOf(q, o) { // o: how far out the picture really lies
+    const { a, b, y0, y1, up } = q, w = b - a, h = y1 - y0, room = -o, dice = Math.abs(Math.sin((q.x + q.tx * a) * 41.3 + (q.z + q.tz * a) * 17.9) * 9973) % 1;
+    if (q.kind === 'slat') {
+      const c = q.c, open = up > 0, on = room < .12, g = on ? .10 : .06, box = open || h < 2 ? 0 : on ? .34 : Math.min(.30, h * .1), t = y1 - box, foot = y0 + (open ? 0 : .10);
+      slats(a + g, b - g, foot, t, o, c); for (const [p, e] of [[a, a + g], [b - g, b]]) block(p, e, y0, t, o, o + (on ? .10 : .075), sh(c, .60), 'tb');
+      if (box) { const d = on ? .34 : Math.min(.24, room - .03); block(a, b, t, y1, o, o + d, sh(c, .64), on ? '' : 'lrt'); for (let u = a + .02; u < b - .1; u += 1.2) block(u, u + .012, t, y1, o + d, o + d + .006, sh(c, .5), 'tblr'); }
+      if (open) return .04; block(a + g, b - g, y0 + .015, foot, o, o + .055, sh(c, .66), 'lr'); block(a + g, b - g, y0 - .01, y0 + .016, o, o + .045, [30, 30, 30], 'lrt'); // the bar at the foot on its rubber
+      for (const s of [-1, 1]) { const u = (a + b) / 2 + s * w * .27; block(u - .08, u + .08, y0 + .045, y0 + .075, o + .05, o + .085, IRON); } // to lift it by
+      for (const [u, s] of [[a + g + .10, 1], [b - g - .10, -1]]) { block(u - .09, u + .09, y0 + .50, y0 + .55, o + .03, o + .066, METAL); tube([u + s * .05, y0 + .525, o + .06], [u + s * .05, y0 + .525, o + .10], .011, IRON, 5, .011, true); } // bolts that slide into the rails
+      if (dice < .5) block(dice < .25 ? a + .005 : b - g + .005, (dice < .25 ? a + .005 : b - g + .005) + .05, y0 + 1.22, y0 + 1.36, o + (on ? .10 : .075), o + (on ? .12 : .10), [96, 98, 98]); // a key switch
+      if (!on) sill(a, b, y0, o, Math.min(0, o + .5)); return .04;
+    }
+    if (q.kind === 'panel') { // the picture: 128 by 192, glass above, two fields below
+      const c = sh(q.c, .93), U = v => a + w * v / 128, Y = v => y1 - h * v / 192, f = (p, e, r, m) => [U(p), U(p + r), Y(e + m), Y(e)], glass = f(14, 12, 100, 94), L = [f(14, 118, 46, 60), f(68, 118, 46, 60)];
+      framed(a + .035, b - .035, y0 + .015, y1 - .035, [glass, ...L], o + .016, .024, c); for (const [p, r, e, m] of L) { const i = Math.min(.05, (r - p) * .2); block(p + i, r - i, e + i, m - i, o + .004, o + .028, sh(c, 1.02)); }
+      for (const [p, r, e, m] of [[a, a + .04, y0, y1], [b - .04, b, y0, y1], [a, b, y1 - .045, y1]]) block(p, r, e, m, o, o + .065, sh(c, .8), 'tb'); const s = dice < .5 ? 1 : -1; if (w < 1.5) lever(s > 0 ? a + .11 : b - .11, y0 + 1.0, o + .04, s); else for (const k of [-1, 1]) lever((a + b) / 2 + k * .1, y0 + 1.0, o + .04, k);
+      if (dice * 7 % 1 < .4) block(a + .06, b - .06, y0 + .03, y0 + .22, o + .038, o + .046, METAL, 'tblr'); sill(a, b, y0, o, Math.min(.02, o + .3)); return .04;
+    }
+    if (q.kind === 'steel') { // a flush steel door without a picture
+      const c = q.c, s = dice < .5 ? 1 : -1; for (const [p, r, e, m] of [[a, a + .055, y0, y1], [b - .055, b, y0, y1], [a, b, y1 - .055, y1]]) block(p, r, e, m, o, o + .06, sh(c, .8), 'tb'); block(a + .06, b - .06, y0 + .02, y1 - .06, o, o + .03, c, 'b');
+      lever(s > 0 ? a + .15 : b - .15, y0 + 1.02, o + .03, s); block(a + .09, b - .09, y0 + .04, y0 + .26, o + .03, o + .036, METAL, 'tblr'); sill(a, b, y0, o, 0); return .03;
+    }
+    if (q.kind === 'leaf') { // the plain steel door of the street picture, 1 m wide: a field above, louvres below
+      const c = q.c, k = h / 2.25, U = v => a + w * v, l = [U(.12), U(.88), y0 + .49 * k, y0 + 1.09 * k], f = [U(.14), U(.86), y0 + 1.36 * k, y0 + 2.06 * k];
+      framed(a + .05, b - .05, y0 + .015, y1 - .05, [l, f], o + .016, .024, c); block(f[0] + .05, f[1] - .05, f[2] + .05, f[3] - .05, o + .004, o + .030, sh(c, 1.02));
+      for (let i = 0, n = 7, d = (l[3] - l[2]) / n; i < n; i++) { const y = l[2] + i * d; quad(P(l[0], y, o + .036), P(l[1], y, o + .036), P(l[1], y + d * .8, o + .018), P(l[0], y + d * .8, o + .018), c, sh(c, .5)); }
+      for (const [p, r, e, m] of [[a, a + .055, y0, y1], [b - .055, b, y0, y1], [a, b, y1 - .055, y1]]) block(p, r, e, m, o, o + .08, sh(c, .78), 'tb'); lever(b - .13, y0 + 1.0 * k + .16, o + .04, -1);
+      sill(a, b, y0, o, 0); return .04;
+    }
+    // the way in: post, door with a tall pane, side light, light above, as in the picture (2.5 m by 3 m)
+    const U = v => a + w * v / 2.5, Y = v => y0 + (h - .02) * v / 3.03, c = [62, 52, 46], d = [92, 66, 50]; for (const [p, r, e, m] of [[0, .13, 0, 3.03], [1.19, 1.31, 0, 3.03], [2.37, 2.5, 0, 3.03], [0, 2.5, 2.24, 2.36], [0, 2.5, 2.87, 3.03]]) block(U(p), U(r), Y(e), Y(m), o, o + .07, sh(c, e ? 1.05 : .95), 'tb');
+    framed(U(.17), U(1.17), Y(.02), Y(2.22), [[U(.30), U(1.04), Y(.42), Y(2.09)]], o + .016, .026, d); block(U(1.31), U(2.37), Y(0), Y(.54), o, o + .035, sh(c, 1.1)); tube([U(1.10), Y(.80), o + .10], [U(1.10), Y(1.35), o + .10], .014, METAL, 6, .014, true); for (const y of [.86, 1.29]) tube([U(1.10), Y(y), o + .03], [U(1.10), Y(y), o + .10], .010, METAL, 4);
+    block(U(.20), U(1.14), Y(.03), Y(.22), o + .040, o + .048, METAL, 'tblr'); sill(a, b, y0, o, o + .30); return .04;
+  }
+  let hang = null; // leaves by squares of 8 m
+  function doorsOf(G) {
+    if (!hang) { hang = new Map(); for (const q of Buildings.leaves || []) { const m = (q.a + q.b) / 2, k = Math.floor((q.x + q.tx * m) / 8) * 4096 + Math.floor((q.z + q.tz * m) / 8), l = hang.get(k); l ? l.push(q) : hang.set(k, [q]); } delete Buildings.leaves; }
+    const W = F, near = new Set(), wallB = B; for (let u = 0; ; u += 4) { const v = Math.min(u, W.L), x = Math.floor((W.x + W.tx * v - W.nx) / 8), z = Math.floor((W.z + W.tz * v - W.nz) / 8); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of hang.get((x + i) * 4096 + z + j) || []) if (!q.done && q.nx * W.nx + q.nz * W.nz > .97) near.add(q); if (v === W.L) break; }
+    for (const q of near) {
+      const m = (q.a + q.b) / 2, X = q.x + q.tx * m + q.nx * q.o - W.x, Z = q.z + q.tz * m + q.nz * q.o - W.z, u = X * W.tx + Z * W.tz, o = X * W.nx + Z * W.nz, w = q.b - q.a, h = q.y1 - q.y0, g = W.ground(Math.max(0, Math.min(W.L, u)));
+      if (u < 0 || u > W.L || o > .5 || o < -7 || w < .6 || w > 9.5 || h < 1.6 && !q.up || h > 7 || q.y1 < g + 1.7 || q.y0 > g + (q.up ? 3 : .8)) continue; q.done = 1;
+      const c = at(u, q.y0 + h * .55), real = c >= 0 && M[c] && D[c] - o > -.06 && D[c] - o < .16 ? D[c] - o : 0, foot = Math.max(q.y0, q.up ? q.y0 : g - .02);
+      F = new Buildings.Face(q.x + q.tx, q.z + q.tz, q.x, q.z); B = K.buf('fine', q.x + q.tx * m, q.z + q.tz * m); const lift = leafOf({ ...q, y0: Math.min(foot, q.y1 - .5) }, q.o + real); F = W; S_('leaf');
+      for (let v = u - w / 2; v < u + w / 2; v += CE) for (let y = q.y0; y < q.y1; y += CE) { const e = at(v, y); if (e >= 0 && Math.abs(D[e] - o - real) < .06) D[e] += lift; } // what is sprayed on it lies on its slats
+    }
+    B = wallB;
+  }
+  const S_ = k => { const t = Walls.stats; t[k] = (t[k] || 0) + 1; };
+
   // tags, streaks and the rest that lies flat on a wall: lived.js, once everything hangs
   const depth = (u, y) => { const c = at(u, y); return c < 0 || !M[c] || D[c] < -1.2 ? null : D[c]; };
   let doors = null; // the garage doors by squares of 8 m
   function marks(G, openings, top) {
-    if (!doors) { doors = new Map(); for (const q of Buildings.doors || []) if (q.kind === 'roll') { const k = Math.floor(q.x / 8) + ',' + Math.floor(q.z / 8); doors.has(k) ? doors.get(k).push(q) : doors.set(k, [q]); } }
+    if (!doors) { doors = new Map(); for (const q of Buildings.doors || []) if (q.kind === 'roll' && !q.open) { const k = Math.floor(q.x / 8) + ',' + Math.floor(q.z / 8); doors.has(k) ? doors.get(k).push(q) : doors.set(k, [q]); } }
     const gates = new Set();
     for (let u = 0; u < F.L + 4; u += 4) { const x = F.x + F.tx * Math.min(u, F.L), z = F.z + F.tz * Math.min(u, F.L), k = Math.floor(x / 8) + ',' + Math.floor(z / 8); for (const q of doors.get(k) || []) if (q.nx * F.nx + q.nz * F.nz > .99 && Math.abs((q.x - F.x) * F.nx + (q.z - F.z) * F.nz) < .3) gates.add(q); }
     Lived.face({ F, L: F.L, near: G.near, openings, hung: Walls.hung, r, g0, top, full: yb + ny * CE >= F.top - .3, bare, depth, colour: wallAt, P,
@@ -190,9 +259,10 @@ const Walls = {}; window.Walls = Walls;
     for (const q of Buildings.list) { if (q.drop || q.gone || /^(tent|open|fuel|cal|park)$/.test(q.special || '')) continue; for (const e of q.b[8]) { const G = new Buildings.Face(e[0] / 100, e[1] / 100, e[2] / 100, e[3] / 100); if (G.L < 1.5) continue; const n = seen(G, G.L); if (n > (G.low ? 13 : 32)) continue; /* of the walls that only an alley sees, those that stand on it */ G.q = q; G.near = n < 17 ? 0 : n < 26 ? 1 : 2; if (e[4] !== 2 && G.near === 0) G.near = 1; G.top = q.top; G.k = e[4]; G.T = []; list.push(G); for (let u = 0; ; u += 4) { const v = Math.min(u, G.L), x = G.x + G.tx * v, z = G.z + G.tz * v; for (const [a, b] of [[0, 0], [G.nx, G.nz]]) { const k = square(x + a * 2, z + b * 2); if (k < 0) continue; const l = cells[k] || (cells[k] = []); if (!l.includes(G)) l.push(G); } if (v === G.L) break; } } } yield;
     // every triangle that stands on, in or before one of these walls
     const all = [...bufs].filter(([k]) => !/^(road|walk|paint|grass|leaf|wire|rails|wear|roof|fine)/.test(k)).map(([k, b]) => [k.split('|')[0], b]); for (const b of [window.Tech && Tech.buf, window.Posters && Posters.buf, window.Art && Art.buf, window.Ads && Ads.buf, window.Ads && Ads.bufR, window.Lots && Lots.sg, window.Lots && Lots.dc]) if (b) all.push(['sign', b]);
-    const four = () => 4, KIND = n => /^f_.*_blank$/.test(n) ? () => 1 : /^(f_|groundb?$)/.test(n) ? () => 2 : n === 'plain' ? (i, c) => (c >>> 24) < 200 ? 3 : 1 : n === 'hero' ? (i, c, S) => { const u = S.t[i * 2], v = S.t[i * 2 + 1]; return u < .5 && v > .344 && v < .594 ? 1 : 3; } : four; let since = performance.now();
+    const four = () => 4, KIND = n => /^f_.*_blank$/.test(n) ? () => 1 : /^(f_|groundb?$)/.test(n) ? () => 2 : n === 'plain' ? (i, c) => (c >>> 24) < 200 ? 3 : 1 : n === 'hero' ? (i, c, S) => { const u = S.t[i * 2], v = S.t[i * 2 + 1]; return u < .5 && v > .344 && v < .594 ? 1 : 3; } : four; let since = performance.now(), in_ = null;
+    const rooms = new Map(); for (const q of Buildings.rooms || []) for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) { const k = square(q.x + i * 8, q.z + j * 8); if (k >= 0) rooms.has(k) ? rooms.get(k).push(q) : rooms.set(k, [q]); } delete Buildings.rooms; // what stands in a room behind an open door belongs to no wall
     for (const [n, b] of all) { const I = b.i.a, p = b.p.a, nn = b.n.a, one = b.k || 127, N = b.i.length, C = new Uint32Array(b.c.a.buffer, 0, b.p.length / 3), uv = n === 'hero' ? b.t.a : null, src = { P: new City.Col(Float32Array, 288), C: new City.Col(Uint32Array), t: uv && new City.Col(), kind: KIND(n), n, ref: refOf(n), wall: /^f_|^ground|^plain|^hero/.test(n) }; let k0 = -1, l = null; // a copy: the buffers are gone when the walls are dressed
-      for (let t = 0; t < N; t += 3) { const a = I[t] * 3, e = I[t + 1] * 3, c = I[t + 2] * 3, x = (p[a] + p[e] + p[c]) / 3, z = (p[a + 2] + p[e + 2] + p[c + 2]) / 3, k = square(x, z); if (k !== k0) { k0 = k; l = k < 0 ? null : cells[k]; } if (!l) continue; let to = -1; for (let i = 0; i < l.length; i++) { const G = l[i], X = x - G.x, Z = z - G.z, o = X * G.nx + Z * G.nz; if (o < -1.9 || o > 2.6) continue; const u = X * G.tx + Z * G.tz; if (u < -.5 || u > G.L + .5 || Math.abs(nn[a] * G.nx + nn[a + 2] * G.nz) < .25 * one) continue; if (to < 0) { to = src.C.length; for (const v of [I[t], I[t + 1], I[t + 2]]) { src.P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); src.C.push(C[v]); if (uv) src.t.push(uv[v * 2], uv[v * 2 + 1]); } } G.T.push(src, to); } if (!(t & 16383) && performance.now() - since > 8) { yield; since = performance.now(); } } }
+      for (let t = 0; t < N; t += 3) { const a = I[t] * 3, e = I[t + 1] * 3, c = I[t + 2] * 3, x = (p[a] + p[e] + p[c]) / 3, z = (p[a + 2] + p[e + 2] + p[c + 2]) / 3, k = square(x, z); if (k !== k0) { k0 = k; l = k < 0 ? null : cells[k]; in_ = k < 0 ? null : rooms.get(k); } if (!l || in_ && in_.some(q => Math.abs((x - q.x) * q.tx + (z - q.z) * q.tz) < q.w && (x - q.x) * q.nx + (z - q.z) * q.nz > -q.d && (x - q.x) * q.nx + (z - q.z) * q.nz < 0)) continue; let to = -1; for (let i = 0; i < l.length; i++) { const G = l[i], X = x - G.x, Z = z - G.z, o = X * G.nx + Z * G.nz; if (o < -1.9 || o > 2.6) continue; const u = X * G.tx + Z * G.tz; if (u < -.5 || u > G.L + .5 || Math.abs(nn[a] * G.nx + nn[a + 2] * G.nz) < .25 * one) continue; if (to < 0) { to = src.C.length; for (const v of [I[t], I[t + 1], I[t + 2]]) { src.P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); src.C.push(C[v]); if (uv) src.t.push(uv[v * 2], uv[v * 2 + 1]); } } G.T.push(src, to); } if (!(t & 16383) && performance.now() - since > 8) { yield; since = performance.now(); } } }
     for (const G of list) for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i]; if (s.P instanceof City.Col) { s.P = s.P.a; s.C = s.C.a; if (s.t) s.t = s.t.a; } }
     S.sort = Math.round(performance.now() - t0); todo = { kit, list, facts };
   };
@@ -221,8 +291,8 @@ const Walls = {}; window.Walls = Walls;
     if (!todo) return; const { kit, list, facts } = todo, S = Walls.stats, t0 = performance.now(); let since = t0; todo = null; K = kit;
     for (const G of list) {
       if (G.T.length < 4) continue; F = G; g0 = Math.max(F.ground(0), F.ground(F.L)); const low = Math.min(F.ground(0), F.ground(F.L), F.ground(F.L / 2)); yb = low - .3; const e = K.H; void e; const f = facts[G.q.id] ? Object.assign({ }, facts[G.q.id], G.q.wf) : G.q.wf || {}; G.q.wf = f; r = stream(G.x * 3.7 + G.z * 9.1 + G.L); { const m = new Map(); for (let i = 0; i < G.T.length; i += 2) { const S = G.T[i]; let n = 1; while (G.T[i + 2] === S) { i += 2; n++; } if (/^f_|^ground/.test(S.n)) m.set(S.n, (m.get(S.n) || 0) + n); } let b = 0; F.skin = 'plain'; for (const [n, v] of m) if (v > b) { b = v; F.skin = n; } }
-      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (s.wall) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + (G.low ? 6 : HIGH))); /* a wall that only an alley sees is looked at as far as one sees it there */ const O = dress(G.q, f, G.near); if (window.Lived) marks(G, O, Math.min(F.top, yb + ny * CE)); S.faces++; S.tris += out; G.T = G.near3 = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
+      let top = 0; for (let i = 0; i < G.T.length; i += 2) { const s = G.T[i], t = G.T[i + 1]; if (s.wall) for (let q = 0; q < 3; q++) { const y = s.P[(t + q) * 3 + 1]; if (y > top) top = y; } } F.top = Math.min(top, G.top + 1.6); B = K.buf('fine', F.mx, F.mz); out = 0; scan(G.T, Math.min(F.top, g0 + (G.low ? 6 : HIGH))); /* a wall that only an alley sees is looked at as far as one sees it there */ const O = dress(G.q, f, G.near); doorsOf(G); if (window.Lived) marks(G, O, Math.min(F.top, yb + ny * CE)); S.faces++; S.tris += out; G.T = G.near3 = null; if (performance.now() - since > 8) { yield; since = performance.now(); }
     }
-    S.ms = Math.round(performance.now() - t0); D = new Float32Array(0); M = cov = mark = new Uint8Array(0); C = new Uint32Array(0); Q = new Int32Array(0); VU = VY = doors = null;
+    S.ms = Math.round(performance.now() - t0); D = new Float32Array(0); M = cov = mark = new Uint8Array(0); C = new Uint32Array(0); Q = new Int32Array(0); VU = VY = doors = hang = null;
   };
 }
