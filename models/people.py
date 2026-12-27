@@ -278,6 +278,7 @@ def turnhems(p,Q,t=.007):
         for i in f:nb.setdefault(i,set()).update(f)
     for L in loops(F_):
         if len(L)<5 or np.median(kd.query(p.lP[L])[0])>.02:continue
+        if p.name=='pants' and p.lP[L][:,1].mean()>getattr(p,'waist',9):continue          # the waistband lies under a shirt; its dark lining came through as a bar
         if getattr(p,'o',{}).get('_inner') and np.linalg.norm(p.lP[L]-p.lP[L[1:]+L[:1]],axis=1).sum()<.45:continue          # a gap in a shirt, cut where the coat covers it, is no hem: it showed as a black bar
         S=set(L);k=len(L);n=n0+len(P2)
         for i in L:
@@ -359,6 +360,9 @@ def islands(F,uv):
     g={}
     for i in range(len(F)):g.setdefault(fd(i),[]).append(i)
     return [np.array(x) for x in g.values()]
+def squashed(p,ix,a3,a2):
+    """the part of an island whose triangles the unwrapping left without room in the picture: they showed as grey splinters on a shoulder"""
+    A=p.lP[p.lF[ix]];u=p.luv[ix];t3=np.linalg.norm(np.cross(A[:,1]-A[:,0],A[:,2]-A[:,0]),axis=1)/2;e1=u[:,1]-u[:,0];e2=u[:,2]-u[:,0];t2=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0])/2*a3/a2;return t3[t2<.03*t3].sum()/a3
 def pack(parts):
     isl=[];nf=0
     for p in parts:
@@ -369,7 +373,7 @@ def pack(parts):
             ix=use[ix]
             u=p.luv[ix];a3=np.linalg.norm(np.cross(p.lP[p.lF[ix,1]]-p.lP[p.lF[ix,0]],p.lP[p.lF[ix,2]]-p.lP[p.lF[ix,0]]),axis=1).sum()/2
             e1=u[:,1]-u[:,0];e2=u[:,2]-u[:,0];a2=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]).sum()/2
-            if p.name.startswith(('top','pants','hijab','scarf')) and a3>=1.6e-4 and (a2<1e-12 or np.ptp(u.reshape(-1,2),0).max()*math.sqrt(a3/a2)>(.9 if a3<.02 else 1.5)):          # the unwrapping tore it: laid flat on its own plane instead
+            if p.name.startswith(('top','pants','hijab','scarf')) and a3>=1.6e-4 and (a2<1e-12 or squashed(p,ix,a3,a2)>.05 or np.ptp(u.reshape(-1,2),0).max()*math.sqrt(a3/a2)>(.9 if a3<.02 else 1.5)):          # the unwrapping tore it: laid flat on its own plane instead
                 A=p.lP[p.lF[ix]];n_=np.cross(A[:,1]-A[:,0],A[:,2]-A[:,0]).sum(0);n_=n_/(np.linalg.norm(n_)+1e-12);x_=np.cross(n_,[0,1.,0] if abs(n_[1])<.8 else [1.,0,0]);x_/=np.linalg.norm(x_);u=np.stack([A@x_,A@np.cross(n_,x_)],-1);e1=u[:,1]-u[:,0];e2=u[:,2]-u[:,0];a2=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]).sum()/2
             if a2<1e-12 or (a3<1.6e-4 and p.name.startswith(('top','pants','hair','sheet','hijab'))):p.luv[ix]=0;continue
             u=u*math.sqrt(a3/a2)*p.dens*(p.idens(ix) if getattr(p,'idens',None) else 1)          # metres x density
