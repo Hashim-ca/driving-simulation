@@ -11,7 +11,7 @@ const Fade = {};
   Fade.init = dev => pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).set('transformInstancingVS', INST); // for every instanced material that has none of its own
   // The paint's green and blue may carry whole fours on top: how far the wheels are steered and turned. wear.js moves every point inside a tyre round its axle: no part, no draw and no bone more
   const coat = [0, 0, 0]; Fade.wheels = (c, steer, turn) => { const k = Math.max(1, Math.min(31, Math.round(steer / .035) + 16)) * 4, n = (Math.floor(turn / 6.2831853 * 256) & 255) * 4; coat[0] = c[0]; coat[1] = c[1] + (c[1] < 0 ? -k : k); coat[2] = c[2] + (c[2] < 0 ? -n : n); return coat; };
-  Fade.inst = m => { if (!m.fades) { m.fades = 1; add(m, 'varying vec4 vInst;', 'vInst.w'); } return m; }; // vInst.rgb: paint, vInst.a: code
+  Fade.inst = (m, how = 'varying') => { if (!m.fades) { m.fades = 1; add(m, how + ' vec4 vInst;', 'vInst.w'); } return m; }; // how: 'flat in' where the corner shader hands it on so (wear.js). // vInst.rgb: paint, vInst.a: code
   Fade.one = m => { if (!m.fades) { m.fades = 1; add(m, 'uniform float fd_k;', 'fd_k'); m.setParameter('fd_k', 0); m.update(); } return m; }; // things drawn one by one: Fade.set gives each its code
   // Things that stand still and fade by distance: whole up to a metres from the eye, gone at b. Whoever stops in between looks at them half faded for minutes, and a pattern of pixels
   // is then a chequer on every pole. So they fade by coverage: a share of the samples inside each pixel, five steps, no pattern.
