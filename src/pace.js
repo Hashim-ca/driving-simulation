@@ -3,6 +3,7 @@
 //
 //   const p = Pace.make({ dpr, most, small, kept, now })   kept: what p.keep() gave on the last visit, or null
 //   p.frame(ms, script, busy)       once a picture: milliseconds since the last one, those the script took, true in a turn, a slide or just after a knock
+//   p.saver(true)                   the screen shows 30 pictures a second, not 60
 //   p.ratio, p.work                 points of the screen to one of the page; step of WORK
 //   p.pause(s)                      the next seconds do not count (map open, page hidden)
 //   p.keep()                        a string for the next visit once something has changed for good, else null
@@ -12,13 +13,16 @@
 // Every step is a trial. One down that brings nothing is taken back: then the screen itself is held at 30 to save the battery, or the script is the brake and rungs that spare it come first.
 // One up that costs pictures is taken back within a second, and that rung waits: one minute, then two, four, up to ten. So a warm phone goes down in steps, comes back when it has cooled, and nothing swings.
 // In a turn, a slide or a crash nothing changes, unless it runs under 27 pictures a second.
+// A phone that saves its battery shows 30 pictures a second whatever they cost. Then every picture has twice the time, and the limits are those of 30: it is as sharp as the chip can do in that time.
+// Whether it is one is told by the page, which counted the beat of the screen while the game loaded (p.saver), or found out: fewer points bring nothing, or there are none left to give.
+// What held is kept apart for 60 and for 30: a day with an empty battery does not make the next one blurred. A low rung is believed for twenty minutes only; a phone cools.
 const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
 {
   // reach: how far detail goes, 1 = finest models of cars to about 20 m, the middle ones to 58; shade: metres of shadow; far: the view ends early and fewer people are out; smoke: puffs
   Pace.WORK = [{ reach: .85, shade: 40, far: true, smoke: .45 }, { reach: 1, shade: 40, far: false, smoke: .7 }, { reach: 1.35, shade: 0, far: false, smoke: 1 }, { reach: 1.65, shade: 0, far: false, smoke: 1 }, { reach: 2, shade: 0, far: false, smoke: 1 }];
   const CHIP = [[.75, 0], [1, 0], [1.25, 0], [1.5, 0], [1.5, 1], [1.5, 2], [1.75, 2], [2, 2], [2.25, 2], [2.5, 2], [2.5, 3], [3, 3], [3, 4]]; // the usual ladder: the graphics chip is what has too much to do
   const SCRIPT = [[1, 0], [1.5, 0], [2, 0], [2, 1], [2, 2], [2.5, 2], [2.5, 3], [3, 3], [3, 4]]; // the script is the brake: points cost little
-  const GOOD = 17.3, SLOW = 18.6, BAD = 37, AWFUL = 50, DAYS = 2.6e8, LONG = 600;
+  const AT60 = [17.3, 18.6, 37, 50, 22], AT30 = [35, 38, 50, 68, 42], DAYS = 2.6e8, COOL = 1.2e6, LONG = 600; // milliseconds a picture: good, slow, bad, awful; late is one over the last
   const same = (a, b) => Math.abs(a - b) < .01;
 
   Pace.make = ({ dpr = 1, most = 3, small = true, kept = null, now = 0 }) => {
@@ -29,32 +33,41 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     let L = ladders[0], i, script = 0, changed = false;
     let sum = 0, n = 0, late = 0, worst = [0, 0, 0], rest = 2, good = 0, slow = 0, bad = 0, held = 0, rough = 0, calm = 0, climbing = true, trial = null, sat = 0;
     const wait = new Map(); // rung (as text) -> [not before this many seconds of driving, how long the next wait is]
-    let time = 0;
+    let time = 0, half = false, still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
     const name = k => L[k].join(' ');
     const at = (r, w) => { let b = 0; for (let k = 0; k < L.length; k++) if (L[k][0] <= r + .01 && L[k][1] <= w) b = k; return b; };
     const later = (k, first) => { const w = wait.get(name(k)), s = w ? Math.min(LONG, w[1] * 2) : first; wait.set(name(k), [time + s, s]); };
 
     const p = { ratio: 1, work: 2, moves: 0, downs: 0 };
     const go = (k, how) => { i = k; p.ratio = L[k][0]; p.work = L[k][1]; p.moves++; good = slow = bad = rough = 0; rest = .7; trial = how; };
-    let old = null; try { old = kept && JSON.parse(kept); if (!old || now - old.t > DAYS || !(old.r > 0) || !(old.w >= 0)) old = null; } catch { old = null; }
+    let notes = null; try { notes = kept && JSON.parse(kept); } catch { notes = null; } if (!notes || typeof notes !== 'object') notes = {};
+    const start = () => at(small ? 2.5 : 1.6, 2), note = k => { const o = notes[k]; if (!o || now - o.t > DAYS || !(o.r > 0) || !(o.w >= 0)) return null; const T = ladders[0], low = T.findIndex(q => q[0] >= o.r - .01 && q[1] >= o.w), mid = start(); return low >= 0 && low < mid && now - o.t > COOL ? null : o; };
+    const old = note('at60');
     if (old && old.s) { script = 1; L = ladders[1]; }
-    i = old ? at(old.r, old.w) : at(small ? 2.5 : 1.6, 2); p.ratio = L[i][0]; p.work = L[i][1]; p.known = !!old; p.top = L.length - 1;
+    i = old ? at(old.r, old.w) : start(); p.ratio = L[i][0]; p.work = L[i][1]; p.known = !!old; p.top = L.length - 1;
     if (!old && small && i) trial = { from: i - 2 < 0 ? 0 : i - 2, was: 0, up: true, n: 0, first: true }; // a first visit begins with a step up on trial
 
     p.pause = s => { sum = n = late = 0; worst.fill(0); rest = Math.max(rest, s); };
-    p.keep = () => { if (!changed) return null; changed = false; return JSON.stringify({ t: Math.round(p.now || now), r: L[i][0], w: L[i][1], s: script }); };
+    p.keep = () => { if (!changed) return null; changed = false; notes[half ? 'at30' : 'at60'] = { t: Math.round(p.now || now), r: L[i][0], w: L[i][1], s: script }; return JSON.stringify(notes); };
+    p.saver = on => { // from here on by the limits of 30, or again by those of 60
+      if (on === half) return; half = on; [GOOD, SLOW, BAD, AWFUL, LATE] = on ? AT30 : AT60; still = quick = 0; hold = 0; wait.clear(); climbing = true; if (on && script) { const [r, w] = L[i]; script = 0; L = ladders[0]; i = at(r, w); }
+      const o = note(on ? 'at30' : 'at60'), k = Math.max(i, o ? at(o.r, o.w) : start()); if (k !== i) go(k, { from: i, was: 0, up: true, n: 0, first: true }); else trial = null; changed = true;
+    };
+    p.half = () => half;
     p.rung = () => i;
 
     p.frame = (ms, js = 0, busy = false) => {
       if (ms > 1000) { p.pause(1); return; }
       time += ms / 1000; if (rest > 0) { rest -= ms / 1000; return; }
-      sum += ms; n++; sat += js; if (ms > 22) late++; if (ms > worst[0]) { worst[2] = worst[1]; worst[1] = worst[0]; worst[0] = ms; } else if (ms > worst[1]) { worst[2] = worst[1]; worst[1] = ms; } else if (ms > worst[2]) worst[2] = ms;
+      sum += ms; n++; sat += js; if (ms > LATE) late++; if (ms > worst[0]) { worst[2] = worst[1]; worst[1] = worst[0]; worst[0] = ms; } else if (ms > worst[1]) { worst[2] = worst[1]; worst[1] = ms; } else if (ms > worst[2]) worst[2] = ms;
       if (sum < 1000 || n < 5) return;
       const mean = (sum - worst[0] - worst[1] - worst[2]) / (n - 3), work = sat / n, l = late; sum = n = sat = late = 0; worst.fill(0); second(mean, work, busy, l);
     };
 
     function second(mean, js, busy, late) { // once a second: the average picture, what the script took of it, how many came late
       calm = busy ? 0 : calm + 1;
+      if (half) { quick = mean < 24 ? quick + 1 : 0; if (quick > 1) { p.saver(false); return; } } // plugged in: 60 again
+      else { still = mean > 32 && mean < 35 ? still + 1 : 0; if (still > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01)) { p.saver(true); return; } } // 30, and there is nothing left to give
       if (trial) {
         const t = trial;
         if (t.up) {
@@ -68,8 +81,8 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         trial = null;
         if (busy && mean <= BAD) { trial = t; return; }
         if (mean > SLOW && mean > t.was * .9) { // fewer points brought nothing
-          if (t.was > BAD || js > 11) { if (!script) { const [r] = L[t.from]; script = 1; L = ladders[1]; go(Math.min(at(Math.max(2, r), 1), L.length - 1), null); changed = true; return; } }
-          else { go(t.from, null); held = held ? Math.min(LONG, held * 4) : 60; hold = time + held; return; } // held at 30 by the battery saver: the sharp picture costs no smoothness then
+          if (t.was > BAD || js > (half ? 22 : 11)) { if (!script) { const [r] = L[t.from]; script = 1; L = ladders[1]; go(Math.min(at(Math.max(2, r), 1), L.length - 1), null); changed = true; return; } }
+          else { go(t.from, null); held = held ? Math.min(LONG, held * 4) : 60; hold = time + held; if (!half && mean > 32 && mean < 35 && t.was > 32 && t.was < 35) p.saver(true); return; } // held at 30 by the battery saver: the sharp picture costs no smoothness then
         } else changed = true;
       }
       good = mean < GOOD ? good + 1 : 0; slow = mean > SLOW && mean <= BAD ? slow + 1 : 0; bad = mean > AWFUL ? bad + 2 : mean > BAD ? bad + 1 : 0; rough = late > 2 && mean < BAD ? rough + 1 : Math.max(0, rough - 1); // rough: three or more late pictures a second, again and again
@@ -80,7 +93,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         const from = i; later(i, 60); climbing = false; p.downs++; go(i - 1, { from, was: mean }); return;
       }
       const next = i + 1 < L.length && (wait.get(name(i + 1)) || [0])[0] <= time, need = climbing ? 3 : 12;
-      if (!next || good < need || calm < 2 || js > 11 && good < 60) return;
+      if (!next || good < need || calm < 2 || js > (half ? 22 : 11) && good < 60) return;
       go(i + 1, { from: i, was: mean, up: true, n: 0 }); // one rung up
     }
     let hold = 0; // no step down for a phone held at 30 before this

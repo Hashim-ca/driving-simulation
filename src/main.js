@@ -4,7 +4,8 @@
   const Q = new URLSearchParams(location.search), test = Q.has('test');
   const small = Math.min(innerWidth, innerHeight) < 620, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const PEOPLE = META.length, MODELS = window.MODELS || {}, INNER = MODELS.cabin || 0;
-  const pace = Pace.make({ dpr: devicePixelRatio || 1, most: small ? 3 : 2, small, kept: test ? null : store.get('soma-pace4'), now: Date.now() }); // what this phone can do: pace.js, tune() below
+  const pace = Pace.make({ dpr: devicePixelRatio || 1, most: small ? 3 : 2, small, kept: test ? null : store.get('soma-pace5'), now: Date.now() }); // what this phone can do: pace.js, tune() below
+  const beats = [0, 0]; if (!test) { let was = 0; const count = t => { const g = t - was; was = t; if (g > 14 && g < 20) beats[0]++; else if (g > 30 && g < 36) beats[1]++; if (state === 'load' || state === 'menu') requestAnimationFrame(count); }; requestAnimationFrame(count); } // the beat of the screen while the game loads: a phone that saves its battery never comes in under 30 ms
   let app, city, cam, sun, player, car, wheels = [], state = 'load', camMode = 0, muted = store.get('soma-mute') === '1', last = 0, acc = 0, alpha = 1;
   const input = { steer: 0, gas: 0, brake: 0, hand: 0 }, keys = {}, P = { x: 0, z: 0, yaw: 0, speed: 0 }, models = {}, groups = {}, crowd = [];
   const fail = e => { console.error(e); $('msg').className = 'say'; $('msg').textContent = 'The city did not load: ' + (e.message || e) + '. Reload to try again.'; };
@@ -433,7 +434,7 @@
   function start() { if (state !== 'menu') return; for (const e of GO) addEventListener(e, wakeSound, true); state = 'drive'; snap = true; drawMap(); hud = 1; if (!test) { const v = store.get('soma-view'); look(v ? +v || 0 : Cabin.ready ? 2 : 0); if (!v && camMode === 2) intro = 3.6; } if (test) lift(); else veil = { t: performance.now(), last: 0, n: 0, calm: 0 }; }
   // The first pictures of a drive take several times as long as later ones: the browser meets most of the code for the first time. So the game already runs, car held and clock of the
   // opening stopped, while the loading picture still covers it, until eight pictures in a row came on time; 1.5 seconds at the most.
-  let veil = null; function lift() { veil = null; rig.wake = camMode === 2 && !test ? 0 : 9; pace.pause(1); const c = document.body.classList; c.remove('load', 'menu'); c.add('drive');  if (!test) took = performance.now() / 1000; Gauge.off(); Keep.arrived(); }
+  let veil = null; function lift() { veil = null; if (beats[1] > 15 && beats[0] < beats[1] * .1) pace.saver(true); rig.wake = camMode === 2 && !test ? 0 : 9; pace.pause(1); const c = document.body.classList; c.remove('load', 'menu'); c.add('drive');  if (!test) took = performance.now() / 1000; Gauge.off(); Keep.arrived(); }
   function rolling() { const v = veil, t = performance.now(), g = t - v.last; v.last = t; v.n++; v.calm = g < 1300 * screen ? v.calm + 1 : 0; if (v.n > 7 && v.calm > 5 || t - v.t > 1500) lift(); }
   // A drive begins in the view one left it in. Whoever has never chosen one begins in the seat, to learn that there is one, and the lens draws straight back out of the car: with the first touch
   // of a control or after some seconds, whichever comes first. So it never moves by itself while somebody already steers, and it does not turn. Then the key for the views shows itself
@@ -514,7 +515,7 @@
   function tune() {
     const now = performance.now(), ms = now - told; told = now; if (document.hidden || ms > 1000) { pace.pause(1); return; }
     const turn = Math.abs(P.yaw - headed) / Math.max(4, ms) * 1000; headed = P.yaw; busy = car.knock !== knocks ? 3 : turn > .15 && turn < 60 || car.play > .1 ? Math.max(busy, .6) : Math.max(0, busy - ms / 1000); knocks = car.knock; // a turn, a slide, a knock and the three seconds after it
-    pace.now = Date.now(); pace.frame(ms, script, busy > 0); if (app.graphicsDevice.maxPixelRatio !== pace.ratio) app.graphicsDevice.maxPixelRatio = pace.ratio; const kept = pace.keep(); if (kept) store.set('soma-pace4', kept);
+    pace.now = Date.now(); pace.frame(ms, script, busy > 0); if (app.graphicsDevice.maxPixelRatio !== pace.ratio) app.graphicsDevice.maxPixelRatio = pace.ratio; const kept = pace.keep(); if (kept) store.set('soma-pace5', kept);
   }
   function spend(dt) {
     const W = Pace.WORK[pace.work], L = sun.light, C = cam.camera, most = Math.min(shade, W.shade || shade), end = W.far ? 420 : 950, to = Math.max(.7, Math.min(W.reach, small ? 9 : 1.35) * spare); Smoke.level = W.smoke;
