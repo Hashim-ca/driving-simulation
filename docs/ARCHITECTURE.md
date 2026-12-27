@@ -90,6 +90,8 @@ Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` far
 
 `python3 tests/work.py dist out.json`, then `python3 tests/work.py --table out.json group` counts the work of one picture, draw by draw, without a clock: corners times arithmetic, pixels times arithmetic and texture reads. Give two builds with a comma between them to compare. It counts from the texts the game really sends; `MARKS` in it names the parts of a shader that only some pixels go through.
 
+`python3 tests/pieces.py dist reference` counts what of the standing city is drawn from ten places to four sides and fails where it is less than in the reference build (about two minutes for both). The reference must have the same city.
+
 Rules that came out of it: on a phone pixels cost some thirty times what corners do. Solid things count once, where they are seen; whatever has holes, coverage or lets light through counts as often as it is painted, and that is above all leaves. So the leaf shader takes haze and the light of the open place from the corners of each card (`CORNERS` in `plants.js`). A part of a shader that most pixels do not need stands in an `if`. And nothing is sent that a house hides: `Seen.hidden` for things, `Seen.shades` for their shadows.
 
 ## Poking at it
