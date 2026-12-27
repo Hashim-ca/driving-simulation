@@ -61,7 +61,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
   function show() {
     const t = sorted(times), s = sorted(scripts), n = t.length;
     if (!n) return;
-    const { engine, ratio, full, steps, visit, rung, reach } = tell(), b = begun;
+    const { engine, ratio, full, steps, visit, rung, reach, chip } = tell(), b = begun;
     const canvas = engine.canvas, share = Math.round(ratio / full * 100), late = programs() - made;
     panel.innerHTML = `<i>${where()}<br>${phone()}<br>version ${(window.CODEMARK || '?').slice(0, 7)}, visit ${visit}</i>` + [
       ...b ? [
@@ -78,6 +78,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
       line('hitches over 50 ms', hitches),
       line('script a picture, ms', s[Math.floor(n * .5)].toFixed(1)),
       line(share < 99 ? `pixels, ${share} % of full` : 'pixels, all of them', `${canvas.width} x ${canvas.height}, x${ratio.toFixed(2)}`),
+      line('the chip for a picture, ms', chip),
       line('steps down in quality', steps),
       line('rung, reach of detail', `${rung}, ${reach.toFixed(2)}`),
       line('draws a picture', engine._drawCallsPerFrame),

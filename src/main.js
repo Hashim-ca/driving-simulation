@@ -517,6 +517,17 @@
     const turn = Math.abs(P.yaw - headed) / Math.max(4, ms) * 1000; headed = P.yaw; busy = car.knock !== knocks ? 3 : turn > .15 && turn < 60 || car.play > .1 ? Math.max(busy, .6) : Math.max(0, busy - ms / 1000); knocks = car.knock; // a turn, a slide, a knock and the three seconds after it
     pace.now = Date.now(); pace.frame(ms, script, busy > 0); if (app.graphicsDevice.maxPixelRatio !== pace.ratio) app.graphicsDevice.maxPixelRatio = pace.ratio; const kept = pace.keep(); if (kept) store.set('soma-pace5', kept);
   }
+  // The chip's own time for a picture. No browser on a phone tells it, but reading one point back makes the page wait until the chip is through. Once in two seconds that costs nothing: the page has nothing
+  // else to do in that time, and as long as the chip keeps up the picture is on the screen as early as ever.
+  function clock(dev) {
+    const gl = dev.gl, dot = new Uint8Array(4); let from = 0, next = 0;
+    app.on('framerender', () => { from = performance.now(); });
+    app.on('frameend', () => {
+      if (state !== 'drive' || veil || document.hidden || from < next) return;
+      const had = dev.activeFramebuffer; dev.setFramebuffer(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); dev.setFramebuffer(had);
+      const now = performance.now(); pace.chip(now - from); next = now + pace.ask() * 1000;
+    });
+  }
   function spend(dt) {
     const W = Pace.WORK[pace.work], L = sun.light, C = cam.camera, most = Math.min(shade, W.shade || shade), end = W.far ? 420 : 950, to = Math.max(.7, Math.min(W.reach, small ? 9 : 1.35) * spare); Smoke.level = W.smoke;
     reach += Math.max(-.12 * dt, Math.min(.12 * dt, to - reach)); share = Math.max(1, Math.min(1.35, reach * .8)); if (L.shadowDistance !== most) L.shadowDistance = L.shadowDistance > most ? Math.max(most, L.shadowDistance - dt * 5) : Math.min(most, L.shadowDistance + dt * 3);
@@ -527,7 +538,7 @@
   const measures = () => ({
     engine: app.graphicsDevice, start: took, visit: Keep.visit,
     ratio: Math.min(app.graphicsDevice.maxPixelRatio, devicePixelRatio || 1), full: Math.min(small ? 3 : 2, devicePixelRatio || 1),
-    steps: pace.downs, rung: `${pace.rung() + 1} of ${pace.top + 1}`, reach,
+    steps: pace.downs, rung: `${pace.rung() + 1} of ${pace.top + 1}`, reach, chip: pace.spent() ? pace.spent().toFixed(1) + (pace.half() ? ', held at 30' : '') : pace.half() ? 'held at 30' : '-',
   });
   // The browser's clock tells the time of a picture to the millisecond only, but the screen shows them at even steps. Moving by 16, 17, 17 where the eye sees 16.7 each time is a fine
   // tremble at speed. So a step that is a whole number of screen steps, give or take a little, counts as exactly that; the length of a screen step is learnt from the average.
@@ -635,6 +646,7 @@
       }
       { const d = app.graphicsDevice; if (d.samples > 4) { d.samples = 4; d._defaultFramebufferChanged = true; } } // the engine takes as many samples a point as there are, and some chips have eight
       app.setCanvasFillMode(pc.FILLMODE_NONE); /* the style sheet gives the size: the whole screen, also behind the browser's bars */ app.setCanvasResolution(pc.RESOLUTION_AUTO); let asked = 0; { const d = app.graphicsDevice, ask = d.updateClientRect; d.updateClientRect = function () { if (!(asked++ & 63)) ask.call(this); }; } /* the engine measured the page for every picture, which makes the browser lay it out anew; now when it changes, and once a second */ addEventListener('resize', () => { asked = 0; app.resizeCanvas(); }); if (window.ResizeObserver) new ResizeObserver(() => { asked = 0; app.resizeCanvas(); }).observe($('c')); /* a page inside an app may be opened small or wide and grow: the picture follows at once, never stretched */ app.autoRender = false; app.start(); Sky.texts(app); /* before the first material */ if (INNER && !test) Cabin.start(cabinFile);
+      if (!test) clock(app.graphicsDevice);
       stage('downloading');
       programs().catch(() => { }); if (window.Builder) Builder.start(); const garage_ = garage(); garage_.catch(() => { }); Load.over.then(() => window.NETFREE && NETFREE()); const d = await Load.json(MAP[0]); d.reports = await Reports.ready(); await fonts(); $('msg').textContent = 'Building the block'; await pause();
       for (const [n, L] of d.names) for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) names.push([n, l[i] / 100, l[i + 1] / 100, l[i + 2] / 100, l[i + 3] / 100]);
