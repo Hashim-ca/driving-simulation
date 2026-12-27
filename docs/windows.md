@@ -22,6 +22,16 @@ Houses 13 m wide on the other side of a street of 25 m, which is what 2nd, 3rd, 
 
 A pixel wider than 12 cm on the pane gives a tone for the room, wider than 28 cm upstairs; the houses in the mirror lose their windows when a pixel covers 35 cm over there. Everything fades into that before the limit, so nothing pops.
 
+## Bars, posts, ledges
+
+A window bar is 3 to 6 cm wide: across the street that is a pixel or less. The chip looks at four points of a pixel, so such a bar came out as steps and dashes that jumped with every centimetre driven. That was the larger part of the flicker on Brannan.
+
+Whatever lies flat on a wall and is narrower than 16 cm (`Face.rect`), and the undersides of ledges up to 15 cm deep (`Buildings.under`), therefore go into a material of their own, `bars` (buildings.js). Its corners are moved outwards by a good pixel, and the pixel works out what share of it the bar covers. Thinner than a pixel, a bar is spread over two and paler by as much; from close by its edges are as sharp as before. It is mixed with what is drawn already, so it is drawn right after everything solid (`drawBucket` 140) and before wires, glass and smoke. Five meshes for the whole city, one program, no picture, no shadow of its own.
+
+Railings and fire escapes (`iron`) are mixed in the same way instead of by coverage, which has only four steps.
+
+Bars that belong to the picture of a wall (`f_*`) pale into the pane from where the longer side of a pixel covers half a point of the picture; measured by the shorter side they broke into dashes along slanting walls.
+
 ## To try something out
 
 The text between `const WINDOW` and the closing quote compiles alone. A page or a small program that gives it a wall, a camera and the uniforms (`lt_sky` .61 .77 1.06 times the lift of the shade, `lt_sun` 7.4 6.6 5.6 times the same, `lt_hor` 1.25 1.63 2.0, `lt_zen` .22 .58 1.61) shows a change in a second instead of minutes.
