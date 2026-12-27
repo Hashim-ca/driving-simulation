@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from './build.mjs';
 
 const [out, address] = process.argv.slice(2); if (!out || !address) { console.error('Usage: node scripts/site.mjs <folder> <address>'); process.exit(1); }
-const url = address.replace(/\/$/, ''), path = new URL(url).pathname + '/', about = 'Drive through San Francisco’s SoMa in your browser: South Park, the Embarcadero, 2nd to 4th Street.';
+const url = address.replace(/\/$/, ''), path = new URL(url).pathname + '/', about = 'Drive a sports car through a real piece of San Francisco: South Park, the Embarcadero, 2nd to 4th Street. It runs in your phone’s browser, nothing to install.', name = 'SoMa Drive: drive San Francisco in your browser';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); await build({ out });
 for (const f of ['pc.js', 'test.html', 'city.json', 'media/scenes.json', 'media/posters.json']) rmSync(join(out, f), { force: true }); // only for the tests and the build
 // Every file lies in a folder named after its own contents, v-<hash>/, the pictures and typefaces together in one. So a browser may keep each of them for good, and a new version costs
@@ -28,12 +28,14 @@ for (const f of ['pc.js', 'test.html', 'city.json', 'media/scenes.json', 'media/
   const lost = [...done.matchAll(/<script[^>]* src="([^"]+)"/g)].map(m => m[1]).filter(f => !existsSync(at(f))); if (lost.length) throw new Error('site.mjs: not there: ' + lost); writeFileSync(at('index.html'), done);
 }
 for (const f of ['card.jpg', 'icon.png', 'icon-180.png']) copyFileSync(join(dirname(fileURLToPath(import.meta.url)), f), join(out, f));
+// chats and search engines keep a share picture by its address, so a new picture gets a new one
+const card = `card-${createHash('sha1').update(readFileSync(join(out, 'card.jpg'))).digest('hex').slice(0, 8)}.jpg`; copyFileSync(join(out, 'card.jpg'), join(out, card));
 // opened from the Home Screen it runs without the browser's bars
 writeFileSync(join(out, 'app.webmanifest'), JSON.stringify({ id: path, name: 'SoMa Drive', short_name: 'SoMa Drive', start_url: path.replace(/\/$/, ''), scope: path.replace(/\/$/, ''), display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'any', background_color: '#16181a', theme_color: '#16181a', icons: [{ src: path + 'icon-180.png', sizes: '180x180', type: 'image/png' }, { src: path + 'icon.png', sizes: '512x512', type: 'image/png' }] }));
 const head = `<base href="${path}">
 <link rel="manifest" href="${path}app.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="${path}icon-180.png">
 <link rel="canonical" href="${url}"><meta name="description" content="${about}">
-<meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:title" content="SoMa Drive"><meta property="og:description" content="${about}">
-<meta property="og:image" content="${url}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
-const file = join(out, 'index.html'), page = readFileSync(file, 'utf8'), done = page.replace('<title>', () => head + '\n<title>').replace(/<meta name="claude:search"[^>]*>\n?/, ''); if (done === page) throw new Error('index.html has no <title>');
+<meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:title" content="${name}"><meta property="og:site_name" content="SoMa Drive"><meta property="og:description" content="${about}">
+<meta property="og:image" content="${url}/${card}"><meta property="og:image:alt" content="A dark blue sports car on the Embarcadero, palms and the Bay Bridge behind it"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
+const file = join(out, 'index.html'), page = readFileSync(file, 'utf8'), done = page.replace('<title>', () => head + '\n<title>').replace('<title>SoMa Drive</title>', `<title>${name}</title>`).replace(/<meta name="claude:search"[^>]*>\n?/, ''); if (done === page) throw new Error('index.html has no <title>');
 writeFileSync(file, done);
