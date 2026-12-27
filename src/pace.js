@@ -44,7 +44,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     const start = () => at(small ? 2.5 : 1.6, 2), note = k => { const o = notes[k]; if (!o || now - o.t > DAYS || !(o.r > 0) || !(o.w >= 0)) return null; const T = ladders[0], low = T.findIndex(q => q[0] >= o.r - .01 && q[1] >= o.w), mid = start(); return low >= 0 && low < mid && now - o.t > COOL ? null : o; };
     const old = note('at60');
     if (old && old.s) { script = 1; L = ladders[1]; }
-    i = old ? at(old.r, old.w) : start(); p.ratio = L[i][0]; p.work = L[i][1]; p.known = !!old; p.top = L.length - 1;
+    i = old ? Math.max(at(old.r, old.w), script ? 1 : start() - 3) : start(); /* never from the very bottom: whoever is there climbs for a minute */ p.ratio = L[i][0]; p.work = L[i][1]; p.known = !!old; p.top = L.length - 1;
     if (!old && small && i) trial = { from: i - 2 < 0 ? 0 : i - 2, was: 0, up: true, n: 0, first: true }; // a first visit begins with a step up on trial
 
     p.pause = s => { sum = n = late = 0; worst.fill(0); rest = Math.max(rest, s); };
