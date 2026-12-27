@@ -268,29 +268,54 @@ const Light = {}; window.Light = Light;
   const RELIEF = {
     // boards, sheets, mouldings of the shared picture: only never quite plane
     thin: `if (side > 0.5) { vec2 tilt = (a.gb - 0.5) * vec2(0.08, 0.07); LT_LEAN(tilt) }`,
+    // drop siding: boards of 18 cm, each with its own tone and its own ends, the lap a sharp line of shade; paint laid on along the grain. The picture has points of 22 mm: its soft laps are taken out
+    board: `if (side > 0.5) {
+          float px = length(fwidth(q)), near = (1.0 - smoothstep(0.008, 0.028, px)) * (1.0 - smoothstep(0.13, 0.20, ycMask)) /* not over the casing of a window */, row = (1.0 - vUv0.y) * 80.0, b = floor(row), f = row - b, hy = max(fwidth(row), 0.0001) * 0.6 + 0.004, k = ltHash(vec2(b, floor(age * 57.0))); vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.07);
+          float was = clamp((0.0625 - abs(f - 0.0625)) * 8.0 + 0.5, 0.0, 1.0) * near; wall /= pow(1.0 - 0.22 * was, 2.2);
+          float into = dot(n, sky_L), deep = into > 0.05 ? clamp(0.012 * sky_L.y / max(into, 0.12), 0.006, 0.05) : 0.010; m *= 1.0 - near * 0.62 * LT_STRIP(row, 0.0, deep / 0.18, hy);
+          float end_ = u / 4.27 + k * 7.0 + 0.5 * mod(b, 2.0), piece = ltHash(vec2(floor(end_), b)); m *= 1.0 - near * 0.55 * LT_STRIP(end_, 0.0, 0.0007, max(fwidth(u) / 4.27, 0.00001) * 0.6 + 0.0001); m *= 1.0 + (piece - 0.5) * 0.07 * (1.0 - smoothstep(0.02, 0.06, px)); tilt.y += near * ((piece - 0.5) * 0.06 + (f > 0.93 ? -0.35 : 0.0));
+          if (near > 0.0) { vec4 g = textureLod(gd_noise, vec2(q.x * 0.35 + piece * 5.0, q.y * 4.3), max(0.0, log2(px * 900.0))), e = a; float open = smoothstep(0.64, 0.80, g.b) * old; m *= 1.0 + ((g.b - 0.5) * 0.14 + (g.a - 0.5) * 0.16) * near - 0.22 * open * near; tilt.y += (g.b - 0.5) * 0.22 * near; LT_FLAKE }
+          LT_LEAN(tilt)
+        }`,
     // every brick its own colour and its own lean, rounded edges, mortar set back and of its own colour. Counts the bricks of the picture underneath, so both agree
     brick: `if (side > 0.5 && !own) {
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.008, 0.028, px), tone = 1.0 - smoothstep(0.014, 0.052, px);
           vec2 tilt = (a.rg - 0.5) * 0.07;
-          float row = (1.0 - vUv0.y) * lt_B.y, c = floor(row), hd = step(abs(mod(c, 6.0) - 2.0), 0.5), bx = vUv0.x * lt_B.x * (1.0 + hd) + mod(c, 2.0) * 0.5;
-          vec2 id = vec2(floor(bx) + hd * 900.0, c + age * 61.0), f = vec2(bx - floor(bx), row - c);
+          float row = (1.0 - vUv0.y) * lt_B.y, c = floor(row + 0.125), hd = step(abs(mod(c, 6.0) - 2.0), 0.5), bx = vUv0.x * lt_B.x * (1.0 + hd) + mod(c, 2.0) * 0.5, along = dot(p.xz, vec2(n.z, -n.x));
+          vec2 dots = vec2(textureSize(texture_diffuseMap, 0)) / lt_B, cell = vec2(0.212 / (1.0 + hd), 0.075), size = max(vec2(fwidth(vUv0.x) * lt_B.x * (1.0 + hd), fwidth(row)), vec2(0.0001)); // points of the picture a brick and a course; a brick with its joints, in metres; a pixel, in bricks and courses
+          float wide = max(1.05, dots.x * 0.055) / dots.x * (1.0 + hd), way = sign(dFdx(vUv0.x) * dFdx(along) + dFdy(vUv0.x) * dFdy(along)); // the upright joint as it is painted, a share of the brick; whether the picture runs the way the wall does
+          bx -= 0.5 * wide; vec2 id = vec2(floor(bx) + hd * 900.0, c + age * 61.0);
           // a piece that was laid anew, toothed into the old work brick by brick
           vec2 far_ = vec2(floor(floor(bx) / (1.0 + hd)) / 13.0 + ltHash(vec2(c, 5.0)) * 0.12, c / 27.0); float mend = step(0.86, ltHash(floor(far_) + floor(age * 97.0)));
           if (tone > 0.0) {
-            float k = ltHash(id), k2 = ltHash(id + 7.0), len = 0.208 / (1.0 + hd), wob = (k - 0.5) * 0.003;
-            float jx = (f.x < 0.5 ? f.x * len - 0.010 : (1.0 - f.x) * len) + wob, jy = (f.y < 0.37 ? f.y * 0.075 : 0.0555 - f.y * 0.075) + (k2 - 0.5) * 0.004;
-            float soft = 0.0035 + px * 0.6, face = smoothstep(-soft, soft, min(jx, jy)); // how far inside the brick, in metres
+            float k = ltHash(id), k2 = ltHash(id + 7.0), close = 1.0 - smoothstep(0.005, 0.014, px); vec4 g = vec4(0.5);
+            if (close > 0.0) g = textureLod(gd_noise, q * vec2(2.9, 3.3) + (id.yx + vec2(k, k2)) * 0.37, max(0.0, log2(px * 800.0))); // the skin of this one brick: no two take it from the same place
+            vec2 r = vec2(bx, row + 0.125), d = r - floor(r + 0.5); // d: from the middle of the nearest joint
+            // The picture has points of two or three centimetres and its joints are that wide; here they are taken out of it again and drawn as they are, 11 mm
+            vec2 drawn = clamp((0.5 * vec2(wide, 0.25) - abs(d)) * dots / vec2(1.0 + hd, 1.0) + 0.5, 0.0, 1.0) * vec2(0.36, 0.60); float was = max(drawn.x, drawn.y) * tone;
+            vec3 pale = LT_IS(1) ? vec3(1.10, 1.98, 2.44) : vec3(0.72); wall /= pow(mix(vec3(1.0), pow(pale, vec3(0.45)), was), vec3(2.2)); vec3 brick = wall;
+            vec2 w = vec2(0.0100, 0.0110) / cell, at = r + vec2(g.r - 0.5, g.g - 0.5) * vec2(0.007, 0.004) / cell * close + vec2(0.0, (k - 0.5) * 0.0025 / 0.075); // edges that were never sawn
+            vec2 h = size * 0.6 + 0.0009 / cell; float bed = LT_STRIP(at.y, -0.5 * w.y, w.y, h.y), head = LT_STRIP(at.x, -0.5 * w.x, w.x, h.x), face = (1.0 - bed) * (1.0 - head);
+            // the joint lies some 7 mm back: the arris above it, and the one towards the sun, throw their shade into it
+            float into = dot(n, sky_L), slope = 0.007 / max(into, 0.10), run = dot(sky_L.xz, vec2(n.z, -n.x)) * way, sunny = smoothstep(0.02, 0.15, into);
+            vec2 dark = min(vec2(abs(run), sky_L.y) * slope / cell, w); float under = LT_STRIP(at.y, -0.5 * w.y, max(dark.y, 0.001), h.y), beside = LT_STRIP(at.x, run > 0.0 ? 0.5 * w.x - max(dark.x, 0.001) : -0.5 * w.x, max(dark.x, 0.001), h.x) * (1.0 - bed);
             if (LT_IS(1)) {
               vec3 burnt = k < 0.12 ? vec3(0.42, 0.44, 0.52) : k > 0.92 ? vec3(1.14, 1.26, 1.24) : mix(vec3(0.66, 0.60, 0.60), vec3(1.16, 1.12, 1.04), k2);
               burnt = mix(burnt, vec3(1.10, 1.02, 0.94) * (0.93 + 0.14 * k2), mend * 0.8);
-              wall *= mix(vec3(1.0), burnt, max(face, 1.0 - near) * tone);
-              vec3 lime = mix(vec3(0.105, 0.090, 0.075), vec3(0.20, 0.184, 0.157), max(mend, smoothstep(0.45, 0.62, a.b * 0.5 + a.g * 0.5))); // pointed at different times
-              wall = mix(wall, lime * (0.85 + 0.3 * s.b), (1.0 - face) * near * 0.65);
-            } else
-              { float t = max(wall.r, max(wall.g, wall.b)), bare = smoothstep(0.22, 0.42, (t - min(wall.r, min(wall.g, wall.b))) / max(t, 0.01)) * step(wall.b, wall.g); wall *= 1.0 + tone * mix((k2 - 0.5) * 0.15, (k2 - 0.5) * 0.42 - 0.25 * step(k, 0.10), bare); wall = mix(wall, vec3(0.15, 0.135, 0.112), 0.6 * bare * (1.0 - face) * near); } // buff brick is not painted: its bricks differ
-            m *= 1.0 - near * (1.0 - face) * (f.y > 0.70 ? 0.08 : 0.30); // under every brick a line of shade
-            float e = 0.011;
-            tilt += near * (vec2(jx < e ? (f.x < 0.5 ? -1.0 : 1.0) * (1.0 - max(jx, 0.0) / e) : 0.0, jy < e ? (f.y < 0.37 ? 1.0 : -1.0) * (1.0 - max(jy, 0.0) / e) : 0.0) * 0.55 * (LT_IS(1) ? 1.0 : 0.28) * smoothstep(-0.004, 0.0, min(jx, jy)) + (vec2(k, k2) - 0.5) * (LT_IS(1) ? 0.09 : 0.05));
+              burnt *= 1.0 + (step(0.55, k2) * (r.x - floor(r.x) - 0.5) * (k - 0.5) * 0.9 + (g.b - 0.5) * 0.30 + (g.a - 0.5) * 0.60) * close; // one end nearer to the fire, sand, the drag of the wire
+              burnt *= 1.0 - 0.45 * close * smoothstep(0.76, 0.84, g.b); // pits
+              brick *= mix(vec3(1.0), burnt, tone);
+              vec3 lime = mix(vec3(0.105, 0.090, 0.075), vec3(0.20, 0.184, 0.157), max(mend, smoothstep(0.45, 0.62, a.b * 0.5 + a.g * 0.5))) * (0.85 + 0.3 * s.b); // pointed at different times
+              brick = mix(brick, lime * 0.9, close * 0.20 * step(0.86, fract(k * 91.7)) * smoothstep(0.40, 0.66, g.g)); // smeared over the brick by the trowel
+              wall = mix(mix(wall * pale, lime, 0.65 * near) * (1.0 + (g.a - 0.5) * 0.5 * close), brick, face);
+            } else {
+              float t = max(wall.r, max(wall.g, wall.b)), bare = smoothstep(0.22, 0.42, (t - min(wall.r, min(wall.g, wall.b))) / max(t, 0.01)) * step(wall.b, wall.g); // buff brick is not painted: its bricks differ
+              brick *= 1.0 + tone * mix((k2 - 0.5) * 0.15, (k2 - 0.5) * 0.42 - 0.25 * step(k, 0.10), bare); brick *= 1.0 + ((g.b - 0.5) * 0.20 + (g.a - 0.5) * mix(0.16, 0.36, bare)) * close;
+              wall = mix(mix(wall * 0.94, vec3(0.15, 0.135, 0.112), 0.6 * bare * near), brick, face);
+            }
+            m *= 1.0 - tone * mix((0.30 * (1.0 - face) + 0.20 * under), 0.62 * clamp(under + beside, 0.0, 1.0), sunny);
+            vec2 e = d * cell, in_ = max(abs(e) - 0.0052, 0.0), arris = sign(e) * (1.0 - smoothstep(vec2(0.0), vec2(0.0055), in_)) * step(0.004, abs(e)); // rounded edges
+            tilt += near * face * (vec2(-arris.x * way, arris.y) * (LT_IS(1) ? 0.55 : 0.28) + (vec2(k, k2) - 0.5) * (LT_IS(1) ? 0.10 : 0.05)) + (g.gb - 0.5) * 0.36 * close;
           }
           LT_LEAN(tilt)
         }`,
@@ -302,6 +327,7 @@ const Light = {}; window.Light = Light;
             vec4 e = textureLod(gd_noise, q * vec2(0.53, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, q * vec2(3.1, 3.3), max(0.0, log2(px * 800.0)));
             tilt += (e.rg - 0.5) * lump * (1.0 - smoothstep(0.03, 0.06, px)) + (vec2(g.b, g.a) - 0.5) * 0.30 * near;
             m *= 1.0 + ((g.b - 0.5) * 0.24 + (g.a - 0.5) * 0.18) * near + (e.b - 0.5) * 0.12 * (1.0 - smoothstep(0.02, 0.06, px));
+            float close = 1.0 - smoothstep(0.0025, 0.0065, px); if (close > 0.0) { vec4 i = textureLod(gd_noise, q * vec2(7.9, 8.3), max(0.0, log2(px * 2050.0))); float rough = 0.55 + 0.9 * fract(age * 31.3); tilt += (vec2(i.b, i.a) - 0.5) * 0.85 * rough * close; m *= 1.0 + ((i.b - 0.5) * 0.45 + (i.a - 0.5) * 0.55) * rough * close; } // the sand that the float has left standing, a millimetre or two
             if (trowel > 0.0) { // plaster laid on by hand under blue-black paint (Marlowe, 500 Brannan): the edge where the trowel was lifted, a line that catches light with its shade below
               vec4 r = textureLod(gd_noise, q * vec2(0.41, 0.83) + vec2(q.y * 0.13, 0.4), max(3.0, log2(px * 210.0)));
               vec2 w = (r.rg - 0.5) * 11.0 + (e.b - 0.5) * 1.1; vec2 up = exp(-w * w * 9.0), low = exp(-(w + 0.55) * (w + 0.55) * 7.0);
@@ -319,7 +345,16 @@ const Light = {}; window.Light = Light;
             float b = (1.0 - vUv0.y) * 96.0, id = floor(b), f = b - id, k = ltHash(vec2(id, floor(u / 3.7 + ltHash(vec2(id, 2.0)) * 5.0) + age * 31.0));
             vec4 e = textureLod(gd_noise, q * vec2(0.45, 0.61) + n.xz * 0.21, max(0.0, log2(px * 145.0))), g = textureLod(gd_noise, vec2(q.x * 0.55 + k * 7.0, q.y * 4.1), max(0.0, log2(px * 500.0)));
             m *= 1.0 + (k - 0.5) * 0.055 * mid + ((g.r - 0.5) * 0.10 + (g.a - 0.5) * 0.14) * near + (e.b - 0.5) * 0.18 * mid;
-            m *= 1.0 - 0.45 * near * smoothstep(0.80, 0.86, g.b) * step(0.5, a.b); // pores where the air could not get out
+float close = 1.0 - smoothstep(0.0025, 0.0065, px); if (close > 0.0) { vec4 i = textureLod(gd_noise, q * vec2(7.9, 8.3), max(0.0, log2(px * 2050.0))); tilt += (vec2(i.b, i.a) - 0.5) * 0.20 * close; m *= 1.0 + ((i.b - 0.5) * 0.20 + (i.a - 0.5) * 0.40) * close; } // sand and cement
+            if (near > 0.0) { // pores where the air could not get out, 3 to 12 mm, more of them under the top of a pour
+              vec2 v = q * 13.0, w = floor(v); float z = ltHash(w), z2 = fract(z * 57.3), r = 0.0015 + 0.0045 * z2 * z2 * z2; vec2 o = (v - w - 0.2 - 0.6 * vec2(fract(z * 91.7), fract(z * 311.7))) / 13.0; float d = length(o), hole = step(z, 0.16 + 0.34 * a.b) * near * min(1.0, r / max(px, 0.0005)) * smoothstep(r + 0.5 * px, r - 0.5 * px, d);
+              m *= 1.0 - 0.60 * hole; tilt.y += hole * 0.5 * clamp(-o.y / r, -1.0, 1.0);
+            }
+            if (LT_TIES) { // the ties that held the boards: holes in rows, stopped with mortar or not, and what water has drawn out of them
+              vec2 v = vec2(vUv0.x * 20.0, (1.0 - vUv0.y) * 14.4), w = vec2(mod(v.x, 5.0), mod(v.y, 3.6)), o = vec2(abs(w.x - 2.52) > 1.2 ? abs(w.x - 2.52) - 1.8 : abs(w.x - 2.52) - 0.6, abs(w.y - 1.82) - 0.9); float z = ltHash(floor(v / vec2(1.2, 1.8)) + age * 17.0), d = length(o), dn = w.y > 1.82 ? o.y : -o.y;
+              float see = min(1.0, 0.018 / max(px, 0.001)), hole = smoothstep(0.018 + 0.5 * px, 0.018 - 0.5 * px, d) * see; m *= 1.0 - hole * (z < 0.45 ? 0.72 : 0.12); tilt.y += hole * (z < 0.45 ? -0.6 : 0.1) * clamp(dn / 0.018, -1.0, 1.0);
+              float run_ = step(0.62, z) * step(0.0, dn) * exp(-dn * (2.5 + 9.0 * fract(z * 13.7))) * smoothstep(0.016 + px, 0.002, abs(o.x + (g.r - 0.5) * 0.02)) * mid; wall = mix(wall, z > 0.86 ? wall * vec3(0.62, 0.42, 0.28) : wall * 1.0 + 0.05, run_ * 0.6);
+            }
             tilt += (e.rg - 0.5) * 0.14 * mid + vec2(g.a - 0.5, g.b - 0.5) * 0.18 * near;
             tilt.y += mid * ((k - 0.5) * 0.10 + (f < 0.5 ? 1.0 : -1.0) * 0.14 * step(0.62, k) * (1.0 - smoothstep(0.03, 0.10, min(f, 1.0 - f))));
             LT_FLAKE
@@ -337,11 +372,14 @@ const Light = {}; window.Light = Light;
         }`,
   };
   // the lean of the surface, from along the wall and upwards into the world; and paint that has come off in scales, most near the ground, on the few houses nobody looks after
-  const LEAN = `
+  const LEAN = all => `
+    #define LT_TIES ${all ? 'lt_K.z < 0.5 && near > 0.0' : 'false'}
+    // how much of a pixel, H to each side of X, is covered by a strip that comes back in every cell, from S to S + V: right at any distance, so it neither breaks up nor glitters
+    #define LT_STRIP(X, S, V, H) ((floor((X) + (H) - (S)) * (V) + min(fract((X) + (H) - (S)), V) - floor((X) - (H) - (S)) * (V) - min(fract((X) - (H) - (S)), V)) / (2.0 * (H)))
     #define LT_LEAN(t) { float graze = dot(n, sky_L); t *= graze > 0.0 ? min(1.0, 0.22 + 1.3 * graze) : 1.0; } /* light that only just touches a wall would make mountains of its lumps */ ltBump = vec3(n.z * t.x, t.y, -n.x * t.x); m *= clamp(1.0 + (dot(n, sky_L) > 0.0 ? 0.25 : 0.9) * (1.0 + 0.9 * black) * (t.y + 0.35 * t.x), 0.5, 1.8); /* in the shade it is the sky that shows the lumps: what leans up sees more of it */
     #define LT_FLAKE if (flaked > 0.0) { float wet = max(exp(-2.4 * max(h, 0.0)), 0.62 * (1.0 - smoothstep(0.0, 0.55, led))), d = a.g * 0.62 + e.b * 0.26 + g.b * 0.12 + 0.34 * wet - 0.92, off = flaked * smoothstep(0.0, 0.010 + 0.6 * px, d); wall = mix(wall, LT_UNDER * (0.85 + 0.3 * g.r), off * 0.8); }`;
   const LT_ROUGH = kind => kind && kind !== 7 && window.Lived ? Lived.DECL : ''; // how rough the place is: lived.js
-  const ROUGH = ['', 'thin', 'brick', 'flat', 'conc', 'corr'];
+  const ROUGH = ['', 'thin', 'brick', 'flat', 'conc', 'corr', 'board'];
   // kind: a number, or 'walls' for all the fronts with a picture (f_*) in one program: what kind of wall it is then stands in lt_K, and so do its relief, whether the picture has windows,
   // and whether it is a big bare wall. Eleven programs of 50 000 letters each were one and the same but for these; Safari made every one of them anew and kept no more than 96 in all
   const WEATHER = (kind, glazed, pane, rough, all = kind === 'walls') => `${all ? '\n    uniform vec4 lt_K; // kind of wall, relief, 1 windows, 1 big and bare' : ''}${pane ? '\n    uniform vec2 lt_S; // width and height of a window bay in metres, the same program for all of them\n    uniform vec4 lt_O; // the window in it: left, foot, width, height\n    uniform vec4 lt_N; // lights across and up, use of the rooms, share that glass mirrors head-on' : ''}${rough === 'brick' || all ? '\n    uniform vec2 lt_B; // bricks along and courses up in one picture' : ''}
@@ -354,7 +392,7 @@ const Light = {}; window.Light = Light;
     ${LT_ROUGH(kind)}
     float ltRough = 1.0; vec3 ltBump = vec3(0.0); vec3 ltGlow = vec3(0.0); float ltFar = 0.0; vec2 ltTilt = vec2(0.0);
     float ltHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-    ${glazed ? WINDOW + FREE('0.12') : ''}${rough || all ? LEAN : ''}
+    ${glazed ? WINDOW + FREE('0.12') : ''}${rough || all ? LEAN(all) : ''}
     #define LT_UNDER ${all ? '(lt_K.y == 2.0 ? vec3(0.20, 0.085, 0.06) : vec3(0.30, 0.28, 0.245))' : rough === 'brick' ? 'vec3(0.20, 0.085, 0.06)' : 'vec3(0.30, 0.28, 0.245)'} // what shows where paint is gone
     void weather() {
       vec3 p = vPositionW, n = dVertexNormalW; ltC = skyCity(p, n); float h = p.y - ltC.a - 0.15, side = 1.0 - smoothstep(0.5, 0.8, abs(n.y)), glass = 0.0; float u = abs(n.x) > abs(n.z) ? p.z * sign(n.x) : -p.x * sign(n.z); vec2 q = side > 0.5 ? vec2(u, p.y) : p.xz;
@@ -434,7 +472,7 @@ const Light = {}; window.Light = Light;
     const src = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), end = (s, add) => { const k = s.lastIndexOf('}'); return s.slice(0, k) + add + '\n' + s.slice(k); }, KIND = { brick: 1, pbrick: 2, conc: 3, flat: 2, panel: 3, glass: 3, siding: 3, corr: 4 };
     dev.scope.resolve('gd_noise').setValue(Ground.tex.noise);
     for (const k in mats) {
-      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, bars: 0, fine: 0, detail: 0, two: 0, cloth: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || kind !== 6 && /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, all = f && glazed ? 'walls' : 0, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_corr/.test(k) ? 'corr' : /^f_flat|^ground$/.test(k) ? 'flat' : /^f_(panel|siding)|^hero$/.test(k) ? 'thin' : '';
+      const m = mats[k], f = /^f_(\w+?)_/.exec(k), kind = f ? KIND[f[1]] || 3 : { ground: 5, groundb: 5, hero: 6, plain: 0, bars: 0, fine: 0, detail: 0, two: 0, cloth: 0, iron: 0, text2glass: 7 }[k]; if (kind === undefined || !m) continue; const c = m.shaderChunks.glsl, K = kind === 5 ? k === 'groundb' ? 1 : 2 : kind, glazed = k === 'plain' || k === 'text2glass' || kind !== 6 && /ycMask/.test(c.get('diffusePS') || ''), pane = f && glazed && !/_blank$/.test(k), BAY = { punched: 3, grid: 4.4, ribbon: 6, curtain: 3.4, bay: 3.6, arched: 3.4 }, all = f && glazed ? 'walls' : 0, rough = /^f_p?brick|^groundb$/.test(k) ? 'brick' : /^f_conc/.test(k) ? 'conc' : /^f_corr/.test(k) ? 'corr' : /^f_flat|^ground$/.test(k) ? 'flat' : /^f_siding/.test(k) ? 'board' : /^f_panel|^hero$/.test(k) ? 'thin' : '';
       const was = c.get('diffusePS') || src.get('diffusePS'); c.set('diffusePS', '\n#define LT_WEATHER\n' + Light.MAP + Light.DECL + '\nvoid weather();\n' + end(was, '\n  weather();') + WEATHER(all || K, glazed, pane || all, rough)); if (k === 'text2glass') c.set('opacityPS', 'uniform float material_opacity;\nfloat ltShare;\nvoid getOpacity() { float c = abs(dot(normalize(vNormalW), normalize(vPositionW - view_position))), f = 1.0 - c; ltShare = 0.08 + 0.92 * f * f * f * f * f; dAlpha = min(1.0, 0.10 + ltShare); }'); if (glazed) { c.set('metalnessPS', end(c.get('metalnessPS') || src.get('metalnessPS'), ' dMetalness *= 1.0 - ltPane; ')); c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness = mix(dGlossiness, 0.95, ltPane);')); c.set('emissivePS', 'void getEmission() { dEmission = ltGlow; }'); } c.set('glossPS', end(c.get('glossPS') || src.get('glossPS'), '\n  dGlossiness *= ltRough;'));
       if (f && !glazed) throw new Error('light.js: a front without windows in its picture: ' + k);
       if (all) { m.setParameter('lt_K', [K, ROUGH.indexOf(rough), pane ? 1 : 0, /^f_(flat|conc)_blank$/.test(k) ? 1 : 0]); if (rough !== 'brick') m.setParameter('lt_B', [1, 192]); if (!pane) { m.setParameter('lt_S', [4, 3.6]); m.setParameter('lt_O', [0, 0, 1, 1]); m.setParameter('lt_N', [1, 1, 0, .1]); } }
