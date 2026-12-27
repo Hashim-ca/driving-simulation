@@ -46,7 +46,8 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `hurt.js` | Shows what is broken on the player's car: the bent metal itself from above (`Dented.above`, drawn in the worker), dents coloured by depth, lost parts red. A tap says in words what that does to the drive. `node tests/hurt.js` holds every line to its cause |
 | `touch.js` | Steering slider and pedals under two thumbs, and what a key does to a pedal. `node tests/pedal.js` holds speeds with a trembling thumb, `node tests/thumb.js` drives routes; numbers in `data/out_feel_feel.md` |
 | `road.js` | What lies in the road under each wheel: worn asphalt, patches, covers, slabs, rails, in millimetres. Felt, not seen |
-| `sim.js` | Signals, traffic, buses, trains, pedestrians |
+| `sim.js` | Signals, traffic, buses, trains, pedestrians, parking control |
+| `beats.js` | Where and when parking tickets are written: sums by block and hour from the city's open data. Written by `npm run tickets`, not by hand |
 | `folk.js` | How people move when the player's car comes too close: quick steps, a jump clear, a start, a look, gestures. Worked out for each picture from feet that stand still, no stored clips. Who does what is decided in `sim.js`; facts and tests in `data/out_feel_folk.md` |
 | `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
 | `city.js` | Turns `city.json` into the world and calls the builders below |
