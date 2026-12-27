@@ -55,10 +55,10 @@
     name(F, '411', 5.7, .8, g + 2.2, '#b9bcbc', '#33383a', '700 70px Overpass,Arial,sans-serif', .03); F.block(P, 1.75, L, g + 3.25, g + 3.37, 0, .1, sh(c, 1.05), 'l'); F.block(P, 1.62, 1.78, lo, T, 0, .06, sh(c, 1.03), 'b');
     const I = F.b('iron'), a = K.X.rowUv('tile', 0, L), t = hexc('#a34f35'); I.quad(F.at(0, T - .05, .3), F.at(L, T - .05, .3), F.at(L, T + .65, -.35), F.at(0, T + .65, -.35), t, a, t); F.down(P, 0, L, T - .07, 0, .3, sh(c, .6)); F.block(P, 0, L, T - .12, T - .02, .24, .32, sh(c, .95)); F.b(P).quad(F.at(L, T - .5, -.35), F.at(0, T - .5, -.35), F.at(0, T + .65, -.35), F.at(L, T + .65, -.35), sh(c, .8)); for (const [u, s] of [[0, 1], [L, -1]]) { const k = [F.at(u, T - .05, -.35), F.at(u, T - .05, .3), F.at(u, T + .65, -.35)]; F.b(P).quad(k[s > 0 ? 0 : 1], k[s > 0 ? 1 : 0], k[2], k[2], sh(c, .9)); } });
 
-  // ============================== THE BRANNAN, south side: two towers of 2000 to 2002 facing each other over a garden ==============================
+  // ============================== THE BRANNAN, south side: 219, 229 and 239: three towers of 2001 round a garden (sfhighrises.com) ==============================
   // SOURCED (KA 2284511 to 2284518, KC 5010755, 5010757, KE 6106237, 6106281, 6106815): tan concrete with fine joints and a peach band between the windows, the corners toward the street of glass on ledges, narrow windows in
   // pairs, curved balconies in the notch of the street front, a terrace round the first six floors on the garden side, four top floors with a corner of steel and glass behind rails under a slatted roof, their walls pale from the
-  // last two up; pale street floor with piers, a glass canopy round the garden corner. Six middle floors at 239, five at 229. GUESS: the sides toward the bay and the ballpark
+  // last two up; pale street floor with piers, a glass canopy round the garden corner. Six middle floors at 239, five at 219. GUESS: the sides toward the bay and the ballpark
   const TAN = hexc('#bba896'), PEACH = hexc('#cbab8b'), PALE = hexc('#d8d2c7'), WHI = hexc('#d6d2ca'), LED = hexc('#a09384'), FR = hexc('#c9ccca'), STL = hexc('#8a9090'), DARK = hexc('#3a4146');
   // floors of one side. it: ['n', middle] narrow window, ['g', a, b] wide glass, ['c', a, b, end] glass that goes round the corner at `end` (0 left, 1 right), ['l', a, b] loggia, ['q', a, b] door of a curved balcony. peach: band between the windows
   function floors(F, it, y0, fh, j0, j1, n, { peach = 0 } = {}) {
@@ -67,8 +67,8 @@
     const ys = y0 + j0 * fh, ye = y0 + j1 * fh, yw = y0 + Math.max(j0, Math.min(j1, n - 2)) * fh; for (const [p, r, c] of [[ys, yw, TAN], [yw, ye, WHI]]) if (r - p > .1) holed(F, 'flat', 0, L, p, r, hs.filter(h => h[2] < r && h[2] + h[3] > p).map(h => [h[0], h[1], Math.max(h[2], p), Math.min(h[2] + h[3], r) - Math.max(h[2], p)]), c);
     const solid = gaps(L, cut), full = gaps(L, cut.filter(c => c[2] !== 'n' && c[2] !== 'g')); for (let j = j0; j < j1; j++) { const y = y0 + j * fh, w = j >= n - 2 ? WHI : TAN; if (peach && j < n - 2) for (const [a, b] of solid) F.rect(P, a, b, y + .62, y + 1.14, .004, PEACH); for (const [a, b] of full) F.rect(P, a, b, y - .03, y + .03, .004, sh(w, .84)); }
     it.forEach(([k, a, b, end], i) => { for (let j = j0; j < j1; j++) { const y = y0 + j * fh, w = j >= n - 2 ? WHI : TAN;
-      if (k === 'n') win(F, a - .41, a + .41, y + .62, 2, [1], FR, { rv: w, low: j > 8 ? [] : [0], t: .055 });
-      else if (k === 'g') { win(F, a, b, y + .62, 2, [.45, 1, 1], FR, { rv: w, low: [0], d: .1 }); F.block(P, a - .08, b + .08, y + .34, y + .6, 0, .14, LED); }
+      if (k === 'n') win(F, a - .41, a + .41, y + .62, 2, [1], FR, { rv: w, low: j > 6 ? [] : [0], t: .055, ...(j > 8 ? { bare: 1, d: .03 } : 0) });
+      else if (k === 'g') { win(F, a, b, y + .62, 2, [.45, 1, 1], FR, { rv: w, low: j > 8 ? [] : [0], d: j > 8 ? .03 : .1, bare: j > 8 }); F.block(P, a - .08, b + .08, y + .34, y + .6, 0, .14, LED); }
       else if (k === 'c' && j < n - 4) win(F, a, b, y + .62, 2, end ? [.45, 1, 1] : [1, 1, .45], FR, { rv: LED, low: [end ? 0 : 2], d: .05 });
       else if (k === 'c') { win(F, a, b, y + .1, fh - .2, [1, 1, 1], STL, { d: .05, t: .07, bare: 1 }); const p = end ? a : a - .5, r = end ? b : b; F.block(P, p, r, y - .12, y + .1, 0, .5, STL); iron(F, 'rail', p, r, y + .1, y + 1.1, .47, [150, 156, 156]); F.block(P, p, r, y + 1.08, y + 1.14, .43, .5, STL); for (const u of [end ? a + .04 : b - .04, (a + b) / 2]) F.block(P, u - .04, u + .04, y + .1, y + fh - .12, .41, .49, STL, 'tb'); }
       else if (k === 'q') win(F, a, b, y + .1, 2.3, [1, 1, 1], FR, { rv: w, d: .16 });
@@ -113,7 +113,7 @@
   function slats4(F, a, b, G, c, y, left) { for (let i = 0; i < 7; i++) { const u = a + (b - a) * i / 6; F.block(P, u - .035, u + .035, y + .62, y + .78, -.2, 1.35, FR, 'l'.slice(1)); } for (const o of [.45, .9, 1.35]) F.block(P, left ? a - 1.4 : a, left ? b : b + 1.4, y + .78, y + .86, o - .05, o + .05, FR); const e = left ? G.L : c + 4.8, s = left ? c : 0; for (let i = 0; i < 7; i++) { const u = s + (e - s) * i / 6; G.block(P, u - .035, u + .035, y + .62, y + .78, -.2, 1.35, FR); } for (const o of [.45, .9, 1.35]) G.block(P, s, e, y + .78, y + .86, o - .05, o + .05, FR); }
   const blades = (F, a, b, y0, y1) => { for (let i = 0; i < 5; i++) { const u = a + (b - a) * i / 4; F.block(P, u - .05, u + .05, y0 + (i * 3 % 5) * .5, y1, .55, .95, [206, 208, 204]); } };
 
-  // 229 Brannan with its low wing at 219: the mirror image of 239, one floor less. Porch on the garden side and the low walls at the corner after the survey (GUESS: their looks); the wing by the same pattern (GUESS)
+  // 219 Brannan with its low wing: the mirror image of 239, one floor less. Porch on the garden side and the low walls at the corner after the survey (GUESS: their looks); the wing by the same pattern (GUESS)
   const pt = (F, u, o = 0) => { const p = F.at(u, 0, 0); return [p[0] + F.nx * o, p[2] + F.nz * o]; };
   // box standing out over all floors, glass round its left corner
   function box(F, a, b, o, y0, fh, j0, j1, n) { const A = Fc(pt(F, b, o), pt(F, a, o)), D = Fc(pt(F, a, o), pt(F, a, 0)), R = Fc(pt(F, b, 0), pt(F, b, o)), y1 = y0 + j1 * fh; floors(A, [['c', 0, A.L - .9, 0]], y0, fh, j0, j1, n + 9); floors(D, [['c', .12, D.L, 1]], y0, fh, j0, j1, n + 9); W(R, 'flat', 0, R.L, y0 + j0 * fh, y1, sh(TAN, .97));
@@ -136,6 +136,11 @@
     K.X.lid('roof', [[x2, -49.73], [484.07, -49.89], [484.15, -48.95], [x1, -48.85], [x1, -25.6], [x2, -25.68]], lid, [172, 172, 168]); q.hide = 20; top([...ptsOf(WU, [WU.L, 0]), ...ptsOf(NU, [0]), ...ptsOf(N2, [N2.L, 0]), ...ptsOf(EA, [0]), ...ptsOf(SO, [0])], lid, WHI);
     { const p = [[466.8, -40.1], [466.8, -29.6], [489.3, -29.6], [489.3, -40.1], [466.8, -40.1]]; for (const f of Heroes.faces(p)) { W(f, 'flat', 0, f.L, lid - .1, 57.9, sh(WHI, .92)); iron(f, 'louvre', 1.2, f.L - 1.2, lid + 1, 57.1, .04, STL); } K.X.lid(P, p.slice(0, 4), 57.9, [168, 170, 168]); }
     slats4(WU, 0, 4.4, NU, NU.L - 4.8, lid, 1); blades(NU, NU.L - 3.8, NU.L - .4, B0 + 10 * fh, lid + .8); });
+
+  // 229 Brannan, the tower at the back of the garden. SOURCED: that it belongs to the three (sfhighrises.com), outline and roof (survey). GUESS: its walls, by the pattern of the two at the street
+  def('W039', q => { const n = 16, B0 = 9.6, lid = 57.2, fh = (lid - B0) / n, A = E(q, 26), L = A.L; floors(A, [['c', L - 4.4, L, 1], ['n', L - 5.6], ['n', L - 7], ['q', L - 11.6, L - 8.8], ['n', L - 13.2], ['n', L - 14.6], ['c', 0, 4.4, 0]], B0, fh, 0, n, n, { peach: 1 }); for (let j = 1; j < n; j++) round(A, L - 10.2, 2.1, 1.4, B0 + j * fh, 0);
+    ledge(ptsOf(A, [4.48, 0]), Array.from({ length: n - 4 }, (_, j) => B0 + j * fh)); ledge(ptsOf(A, [L, L - 4.48]), Array.from({ length: n - 4 }, (_, j) => B0 + j * fh)); street(A, [2.6, 6.6, 10.6, 14.6, 18].map(u => [u, 2.4]), B0); q.b[8].forEach((e, i) => { if (i !== 26) back(E(q, i), B0, fh, n, .3, 3.4); });
+    K.X.lidOf('roof', q.b, lid, [172, 172, 168]); const p = q.b[8].map(e => [e[0] / 100, e[1] / 100]); top(p.concat([p[0]]), lid, WHI); { const p = [[424.8, -10.6], [424.8, 3.4], [436.8, 3.4], [436.8, -10.6], [424.8, -10.6]]; for (const f of Heroes.faces(p)) { W(f, 'flat', 0, f.L, lid - .1, 61.3, sh(WHI, .92)); iron(f, 'louvre', 1.2, f.L - 1.2, lid + 1, 60.5, .04, STL); } K.X.lid(P, p.slice(0, 4), 61.3, [168, 170, 168]); } });
 
   // ============================== BRYANT ==============================
   // 461 2nd, the low wing of the Clocktower lofts, 1907. SOURCED (KN 556630142 to 556630158): three storeys of white plaster, grey flat piers, white fields between them set back, grey foot; windows in three parts between sage posts with white
