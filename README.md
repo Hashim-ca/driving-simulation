@@ -21,7 +21,7 @@ I didn't type most of it. I directed AI coding agents, up to fifteen at a time. 
 
 **Sound without a single recording.** The engine, the tires and the echo between houses are math. A test holds them against 59 published laws of acoustics. The first run kept 36, now it's 58.
 
-**Crashes that add up.** 282 test crashes check in every physics step that no energy appears from nowhere. Into a wall at 35 mph the nose ends up 51 cm shorter and the force peaks at 40 g. Real cars: 45 to 61 cm, 38 to 44 g on average.
+**Crashes that add up.** 282 test crashes check in every physics step that no energy appears from nowhere. Into a wall at 35 mph the nose ends up 51 cm shorter and the force peaks at 42 g. Real cars: 45 to 61 cm, 38 to 44 g on average.
 
 **You can't hit anyone.** People see you coming, step back or jump. A test drove at them on purpose 2,000 times and touched nobody.
 

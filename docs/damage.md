@@ -54,8 +54,8 @@ Everything is settled at the first touch (`meetings` in `src/car.js`): the direc
 Before 26 December each step was solved by itself. Struck off its middle a car could then gain energy, and the other vehicle flew off three to six pictures before ours felt the blow. That is why the whole blow is now one event.
 
 - **Shape** (fitted to P): three swells, one over the other (`PULSE`): bumper and crash boxes, then the frame and what lies behind it, then the metal that springs back. Half a sine, as it was before, has too little to choose: with the right depth its peak came out a quarter too low and it ended too soon. Against a post the force comes later, because at first only a narrow strip holds.
-- **Bounce**: e = .14 + .22 exp(-v / 3.5) against walls and posts, .12 instead of .14 between two cars, v in m/s (P from 25 mph up; at a walk less than was measured, on purpose: see [knocks](../data/out_feel_crash.md)).
-- **Time**: not chosen, it follows. The two come closer by what folds on both sides plus what springs back (P: a fifth of the whole at 35 mph, 5 to 11 cm), and the shape says how long that takes. Kept between .05 and .18 s. Into a wall the car stands after some 75 ms and is free of it after 95 to 100. Where two cars share less than a meter of width their corners slip past each other before all their metal is used up, so there the way is capped (J).
+- **Bounce**: e = .14 + .22 exp(-v / 3.5) against walls and posts, .08 instead of .14 between two cars (measured .12: with that the two turn into each other at the corners), v in m/s (P from 25 mph up against walls; at a walk less than was measured, on purpose: see [knocks](../data/out_feel_crash.md)).
+- **Time**: not chosen, it follows. The two come closer by what folds on both sides plus what springs back (5 to 8 cm, less than the fifth of the way that was measured, because it is not drawn: J), and the shape says how long that takes. Kept between .05 and .18 s. Into a wall the car stands after some 72 ms and is free of it after 92. Where two cars share less than a meter of width their corners slip past each other before all their metal is used up, so there the time is capped at 90 ms (J).
 - **Weight** (K): both masses and both turning inertias count. Struck off its middle a car turns away and so weighs less.
 - **Friction** (J): .4 between cars that fold into each other, 1 in the groove of a post, .26 to .34 for paint on paint or plaster.
 - **A post** is left only the way the car came in. It never bends or breaks.
@@ -105,42 +105,43 @@ Boxes with the size and weight of the part, thrown off with the speed the car ha
 Found in the last crash film: offset hit on a parked SUV, half a second later its tail came through our windscreen. Two causes. Our car reckoned the other's turning by its own pushes only; one that is held (by a kerb, its tyres, a neighbour)
 turned on in the books and gave way there for ever: now its turning is read from how it really stands (`bodies`, car.js). And the outlines met as circles against a box with a dent: now they meet as they are drawn, station by station
 (`hull`, `clear`, `apart`): the way out is the shortest along the sides of either body, read at 33 places across what they share. During a blow the metal folds as far as the two come closer, a corner that swings in folds what it meets, and
-`FULL` (8 cm) is the room beyond that. The blow lasts as long as the way the metal gives allows (ROOM + give); longer would mean drawing one in the other. Until the evening of 26 December the way that lay behind the two when the touch was noticed, up to 13 cm, was forgotten, so a blow against the tail of a parked car at 35 mph was over in 53 ms. Now it takes 68.
+`FULL` (8 cm) is the room beyond that. The blow lasts as long as the way the metal gives allows (ROOM + give); longer would mean drawing one in the other. Until the evening of 26 December the way that lay behind the two when the touch was noticed, up to 13 cm, was forgotten, so a blow against the tail of a parked car at 35 mph was over in 53 ms. Now it takes 66.
 Held by tests/blows.js: 282 crashes, overlap of the drawn outlines in every step. Not counted: sheet of a side that stands ahead of a nose that is gone.
 
 ## Held against published tests
-Looked up and read on 26 December 2026. "Before" is the half sine of that morning. `tests/blows.js` holds the "now" column inside the published one; `npm run charts` draws it.
+Looked up and read on 26 December 2026. "Before" is the half sine of that morning. `tests/blows.js` holds the walls, the doors and the sled inside the published figures; `npm run charts` draws it.
 
 | Wall, whole width, 35 mph | before | now | published |
 |---|---|---|---|
-| Peak, through a 30 Hz filter | 31 g | 40 g | 43.5, 40.6, 38.1 g: means of 130 small, 130 midsize, 57 large cars [1] |
-| Length, until 5 % of the peak | 83 ms | 100 ms | 91, 99, 106 ms, the same cars [1] |
-| Highest force after | 46 ms | 50 ms | 48, 52, 55 ms [1] |
-| The car stands after | 69 ms | 75 ms | 68 to 79 ms, eight cars [2] |
-| It is free of the wall after | 83 ms | 100 ms | 77, 88, 92 ms [3][4][5] |
+| Peak, through a 30 Hz filter | 31 g | 42 g | 43.5, 40.6, 38.1 g: means of 130 small, 130 midsize, 57 large cars [1] |
+| Length, until 5 % of the peak | 83 ms | 92 ms | 91, 99, 106 ms, the same cars [1] |
+| Highest force after | 46 ms | 46 ms | 48, 52, 55 ms [1] |
+| The car stands after | 69 ms | 72 ms | 68 to 79 ms, eight cars [2] |
+| It is free of the wall after | 83 ms | 92 ms | 77, 88, 92 ms [3][4][5] |
 | It comes back with | 8 % of its speed | 14 % | 15.2 % (spread 2.8), passenger cars [6]; 14 % [1] |
-| How far it goes in | 60 cm | 62 cm | 62 cm (a van) [7], 75 cm (a sedan) [8] |
+| How far it goes in | 54 cm | 59 cm | 62 cm (a van) [7], 75 cm (a sedan) [8] |
 | How much shorter it stays | 52 cm | 51 cm | 45, 58, 58, 59, 61 cm [9][4][10][3][5]; 50, 50, 56 cm [11] |
-| Stays shorter by, of the way in | .87 | .82 | .76 to .83, seven tests [7]; .65 [8] |
+| Stays shorter by, of the way in | .97 | .87 | .76 to .83, seven tests [7]; .65 [8] |
 
 | Other crashes | before | now | published |
 |---|---|---|---|
-| Wall, 30 mph: peak, length | 27 g, 83 ms | 34 g, 100 ms | 36 to 38 g, 94 to 100 ms (cars) [1] |
-| Wall, 25 mph: peak, length | 22 g, 83 ms | 28 g, 104 ms | 28 to 33 g, 93 to 104 ms (cars) [1] |
+| Wall, 30 mph: peak, length | 27 g, 83 ms | 35 g, 92 ms | 36 to 38 g, 94 to 100 ms (cars) [1] |
+| Wall, 25 mph: peak, length | 22 g, 83 ms | 29 g, 100 ms | 28 to 33 g, 93 to 104 ms (cars) [1] |
 | Post, middle of the nose, 25 and 35 mph | 61, 82 cm | 60, 81 cm | 60, 83 cm, a line through many tests [12] |
-| Post, 22 mph: way in, stands after | 52 cm, 101 ms | 58 cm, 93 ms | 52 cm, 76 ms: one small car of 1987, 873 kg [13] |
+| Post, 22 mph: way in, stands after | 52 cm, 101 ms | 55 cm, 99 ms | 52 cm, 76 ms: one small car of 1987, 873 kg [13] |
 | Post into the door, 20 mph | 57 to 61 cm | 34 to 36 cm | 28, 38, 39, 40 cm [14][15][16] |
 | Sled of the side test, 62 km/h | 26 to 29 cm | 19 to 22 cm | 20, 22, 22, 25 cm [15][17][18] |
 | The same, 53 km/h | 21 to 24 cm | 16 to 18 cm | 19 cm [15] |
-| Two cars, 40 mph closing: bounce | .08 | .12 | .12 [19] |
-| Two cars, square, 25 and 35 mph: length | 50 to 73 ms | 52 to 70 ms | mostly 75 to 125 ms until 30 mph are lost [20] |
+| Two cars, 40 mph closing: bounce | .08 | .08 | .12 [19] |
+| Two cars, square, 25 and 35 mph: length | 50 to 73 ms | 51 to 68 ms | mostly 75 to 125 ms until 30 mph are lost [20] |
 
 What this says and what it does not:
 - An often quoted mean, 28.7 g and 120 ms at 35 mph (Glass 2002, 86 vehicles, quoted in [1]), was made by laying all curves over each other and averaging them point by point. Peaks at different moments wash out that way, and the sum is longer than any of its parts. No single car stops like that, so it is not what the game is held against any more.
 - The published cars carry their engine in front, where it is stopped by the wall early. Ours has it behind. **No pulse of a rear-engined car was found**; it gets the pulse of the others. Three swells are a fit, not a recording: the names given to them are J.
 - The sled of the side test is 1,368 kg with a face of aluminum honeycomb. The test in the game gives its energy to the nose of a sedan.
 - Two cars still part a little too soon. A longer blow would need more way, and there is none: the two would be drawn inside each other.
-- What springs back is not drawn: for three or four hundredths of a second the nose stands up to 11 cm deep in the wall.
+- What springs back is not drawn: for three or four hundredths of a second the nose stands up to 11 cm deep in the wall (18 when it strikes at 20 degrees and 70 mph). That is why it is kept smaller than measured.
+- Against a post the car stands later than the one small car that was found, 99 ms and not 76. A pulse that fits it exactly would peak higher than a wall.
 - **Not found:** force and length of the pulse in a side hit or against a post (reports print depths only), depth of offset hits, posts beside the middle, anything on the tail at these speeds.
 
 1. Locey et al. 2012, 1,094 full frontal tests: https://pmc.ncbi.nlm.nih.gov/articles/PMC3503406
