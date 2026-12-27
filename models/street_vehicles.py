@@ -423,8 +423,8 @@ def coach():
     S.jt([(5.5, 3.17), (-5.95, 3.17)], w=.009, col=lin('#26282a'))      # where the roof meets the side
     for f, c in ((5.98, AMBER), (1.29, AMBER), (-1.03, AMBER), (-5.74, RED)): S.sd(f + .075, f - .075, .50, .55, c, .008) if f < 5 else S.sd(f + .06, f - .06, .56, .61, c, .008)
     # ---- nose: lamps in deep boxes, a slot with slats, a bumper with its own joint, fog lamps, lids of the towing eyes
-    lamps3(S, .985, .735, .185, .112); Q == 1 and [S.eye(.963, .735 + .185 * i, .066, c) for i, c in ((-.47, lin('#8d959c')), (.36, lin('#777f86')))] + [S.nd(.90, .97, .876, .911, AMBER, 0, mir=True)]; S.nd(.80, 1.03, -.46, .46, blk, .03, lv=0, part=mt, depth=.05); S.jp([(1.21, -.98), (1.21, .98)], w=.009); S.jp([(.725, -.99), (.725, .99)], w=.012); S.nd(.30, .455, -1, 1, rub, 0, lv=0, part=mt)
-    S.nd(.505, .665, .58, .80, blk, .03, mir=True, part=mt, depth=.03); S.eye(.585, .69, .052, lin('#aeb6bc'), depth=.012); S.eye(.585, .69, .030, lin('#59626a'), lv=2, depth=.028)
+    lamps3(S, .985, .735, .185, .112); Q == 1 and [S.eye(.963, .735 + .185 * i, .066, c) for i, c in ((-.47, lin('#8d959c')), (.36, lin('#777f86')))] + [S.nd(.90, .97, .876, .911, AMBER, 0, mir=True)]; S.nd(.80, 1.03, -.46, .46, blk, .03, lv=0, part=mt, depth=.05); S.jp([(1.21, -.98), (1.21, .98)], w=.009); S.jp([(.725, -.99), (.725, .99)], w=.012); S.nd(.30, .490, -1, 1, rub, 0, lv=0, part=mt)
+    S.nd(.510, .665, .58, .80, blk, .03, mir=True, part=mt, depth=.03); S.eye(.585, .69, .052, lin('#aeb6bc'), depth=.012); S.eye(.585, .69, .030, lin('#59626a'), lv=2, depth=.028)
     S.nd(.530, .650, .26, .36, K.GAP, .012, mir=True, lv=2, part=mt); S.nd(.536, .644, .265, .355, PAINT, .010, mir=True, lv=2)
     S.nd(2.90, 3.12, -.56, .56, lin('#08090a'), .03, lv=1)
     # ---- tail: window in rubber, the lid over the engine with two fields of slats, lamps in their boxes, a tray for the plate
@@ -477,7 +477,7 @@ def coach():
     return m
 def rider(m, c, coat, hair, skin, legs=None):
     """Somebody behind tinted glass: head, hair, shoulders, and legs if they stand. c: base of the neck."""
-    c = np.array(c, float); bl(m, c + [0, 0, -.33], (.44, .26, .62) if legs else (.44, .26, .46), lin(coat), .8, 7, 4); bl(m, c + [0, .015, .15], (.155, .195, .235), lin(skin), 1, 7, 5); bl(m, c + [0, -.015, .185], (.175, .205, .20), lin(hair), .95, 7, 4)
+    c = np.array(c, float); bl(m, c + [0, 0, -.27] if legs else c + [0, 0, -.19], (.43, .25, .66) if legs else (.43, .25, .50), lin(coat), .62, 8, 5); bl(m, c + [0, .015, .15], (.155, .195, .235), lin(skin), 1, 7, 5); bl(m, c + [0, -.015, .185], (.175, .205, .20), lin(hair), .95, 7, 4)
     if legs: cb(m, c + [0, 0, -.98], (.32, .20, .76), lin(legs), 0, mt)
 def driver_place(m, x, f, lo, hip, dash, W, trim):
     """Platform, seat, wheel, dials and the low wall behind a bus driver. f: seat, lo: floor, hip: height of the seat, dash: where the dashboard ends in front."""
@@ -489,13 +489,13 @@ def bus_room(m, S):
     """A city bus from inside: low floor, a step up behind the rear door, seats, yellow poles and rails, people sitting and standing."""
     if Q < 2: return
     lo, foot, W = .40, 1.52, 1.18; trim, blue, yel, pale = lin('#8b8e90'), lin('#2c4a78'), lin('#d6a722'), lin('#b9bbb8'); headlining(m, S, foot, lin('#a6a8a7'))
-    for a, z, w, h in ((5.70, 4.16, 2.34, lo), (4.16, 2.94, 1.10, lo), (2.94, -1.90, 2.34, lo), (-1.90, -2.34, 2.34, .70), (-2.34, -3.56, 1.10, .70), (-3.56, -5.90, 2.34, .70)): cb(m, (0, (a + z) / 2, h), (w, a - z, .05), lin('#3a3c3f'), 0, mt)      # narrow between the wheels
+    for a, z, w, h in ((5.70, 4.51, 2.34, lo), (4.51, 3.29, 1.10, lo), (3.29, -1.90, 2.34, lo), (-1.90, -2.69, 2.34, .70), (-2.69, -3.91, 1.10, .70), (-3.91, -5.90, 2.34, .70)): cb(m, (0, (a + z) / 2, h), (w, a - z, .05), lin('#3a3c3f'), 0, mt)      # narrow between the wheels
     cb(m, (0, -5.60, 1.20), (2.3, .5, 1.1), dim(trim, .5), 0, mt)
     for s in (1, -1):
-        for a, z, h in ((4.44, 1.30, 1.10), (-.18, -5.9, 1.10)) if s > 0 else ((5.7, -5.9, 1.10), (5.7, 4.2, lo), (1.6, -.5, lo)): out(m, mt, [[(s * W, a, h), (s * W, a, foot + .02), (s * W, z, foot + .02), (s * W, z, h)]], dim(trim, .8), 0, lambda c, s=s: np.array([-s, 0, 0]))
+        for a, z, h in ((4.44, 1.30, 1.10), (-.18, -5.9, 1.10)) if s > 0 else ((5.7, -5.9, 1.10), (5.7, 4.51, lo), (1.6, -.5, lo)): out(m, mt, [[(s * W, a, h), (s * W, a, foot + .02), (s * W, z, foot + .02), (s * W, z, h)]], dim(trim, .8), 0, lambda c, s=s: np.array([-s, 0, 0]))
         cb(m, (s * 1.02, -.6, 2.80), (.34, 9.6, .16), pale, 0, mt); cb(m, (s * .80, -.6, 2.77), (.06, 9.6, .03), lin('#ecebe2'), 0, mt); tb(m, [(s * .46, 4.3, 2.36), (s * .46, -5.0, 2.36)], .017, yel, 5, mt, False)
         for f in (4.32, 2.36, 1.36, -.24, -1.84, -3.44): tb(m, [(s * .46, f, lo if f > -1.9 else .72), (s * .46, f, 2.80)], .017, yel, 5, mt, False)
-        cb(m, (s * .88, 3.55, 1.12), (.60, 1.24, .06), dim(trim, .7), .02, mt)                       # over the front wheels
+        cb(m, (s * .88, 3.90, 1.12), (.60, 1.24, .06), dim(trim, .7), .02, mt)                       # over the front wheels
         for f in [2.96, 2.16] * (s < 0) + [1.36, .56] * (s < 0) + [-1.04, -1.84, -2.64, -3.44, -4.24, -5.04]:
             h = lo if f > -1.9 else .72; xf = rot('x', 9, (s * .93, f, h + .45))
             for x in (.96, .54): K.cbox(m, mt, (s * x, f, h + .76), (.41, .06, .56), blue, .030, xf); cb(m, (s * x, f + .22, h + .43), (.41, .42, .06), blue, 0, mt)
@@ -509,8 +509,8 @@ def bus():
     Colours as every city bus here wears them: silver grey, red along the roof and red at the foot (data/out_real_truth.md). No sign of the operator."""
     k = [('fb', 5.98, .28, .28, 0, 0, .34, 0), ('fl', 6.08, .38, .28, .02, .02, .34, 0), ('fn', 6.10, .98, .28, .02, .04, .34, .01), ('cw', 6.06, 1.10, .28, .02, .04, .34, .01), ('wt', 5.86, 2.62, .24, .05, .09, .30, .03), ('rf', 5.70, 2.92, .22, .10, .14, .22, 0), ('rm', 5.35, 3.02, .1, .13, .2, .16, 0),
          ('rr', -5.80, 3.02, 0, .13, .16, .16, 0), ('tb', -6.04, 2.84, .08, .05, .08, .10, 0), ('rb', -6.10, .60, .08, .02, .02, .10, 0), ('re', -6.06, .32, .08, 0, 0, .10, 0)]
-    S = Coachwork(k, [(6.1, 1.20), (5.3, 1.27), (0, 1.275), (-6.1, 1.265)], .29, 1.10, (3.55, -2.95), .48, tum=.015, curv=.006, coarse=4); b = S.b; G = eye(); lp = 'lamps'
-    dk, lt_, amb, rub, blk, slat, joint = lin('#b8282a'), lin('#adada8'), lin('#ffb02e'), lin('#17181a'), lin('#0b0c0d'), lin('#3a3d40'), lin('#33363a'); line_ = dim(lt_, .16); fr_, bk_, R = 3.55, -2.95, .55
+    S = Coachwork(k, [(6.1, 1.20), (5.3, 1.27), (0, 1.275), (-6.1, 1.265)], .29, 1.10, (3.90, -3.30), .48, tum=.015, curv=.006, coarse=4); b = S.b; G = eye(); lp = 'lamps'
+    dk, lt_, amb, rub, blk, slat, joint = lin('#b8282a'), lin('#adada8'), lin('#ffb02e'), lin('#17181a'), lin('#0b0c0d'), lin('#3a3d40'), lin('#33363a'); line_ = dim(lt_, .16); fr_, bk_, R = 3.90, -3.30, .55
     # ---- sides from the foot up: red skirt, grey, the black band with its panes, red under the roof
     S.sd(6.3, -6.4, .28, .74, dk, 0, lv=0); S.sd(6.3, -6.4, .28, .345, rub, 0, lv=0, part=mt); S.sd(6.3, -6.4, 2.80, 3.06, dk, 0, lv=0)
     S.pl([(6.2, 1.30), (6.2, 2.80), (-5.24, 2.80), (-5.24, 1.50), (4.86, 1.50), (5.06, 1.30)], INK, .05, lv=0)
@@ -526,8 +526,8 @@ def bus():
         S.jt([(a + .012, .33), (a + .012, 2.79), (z - .012, 2.79), (z - .012, .33)], 1, w=.010)
     # ---- lids in the skirt, a filler, louvres by the engine, side lamps, the number
     for f in (2.60, 1.45): S.jt([(f, .36), (f, .73)], -1, col=dim(dk, .15))
-    for f in (4.62, 2.60, -1.62, -3.88, -4.55): S.jt([(f, .36), (f, 1.49)], -1 if f in (4.62, 2.60, -1.62) else 0, lv=2 if f in (4.62, -1.62) else 1, w=.008, col=line_)
-    [S.jt([(p, .745), (q, .745)], wh, lv=2, w=.007, col=dim(dk, .2)) for p, q, wh in ((5.05, -6.0, -1), (4.44, 1.32, 1), (-.20, -6.0, 1))]; S.jt([(-3.88, 1.05), (-4.55, 1.05)], lv=2, w=.007, col=line_); S.jt([(-5.86, .36), (-5.86, 1.49)], w=.008, col=line_)
+    for f in (4.62, 2.60, -2.30, -3.98, -4.55): S.jt([(f, .36), (f, 1.49)], -1 if f in (4.62, 2.60, -2.30) else 0, lv=2 if f in (4.62, -2.30) else 1, w=.008, col=line_)
+    [S.jt([(p, .745), (q, .745)], wh, lv=2, w=.007, col=dim(dk, .2)) for p, q, wh in ((5.05, -6.0, -1), (4.44, 1.32, 1), (-.20, -6.0, 1))]; S.jt([(-3.98, 1.05), (-4.55, 1.05)], lv=2, w=.007, col=line_); S.jt([(-5.86, .36), (-5.86, 1.49)], w=.008, col=line_)
     S.sd(-4.66, -5.76, .82, 1.42, blk, .025, part=mt, depth=.04); S.sd(-4.66, -5.76, .42, .68, blk, .02, part=mt, depth=.04); S.sd(-4.05, -4.32, .82, 1.00, K.GAP, .02, where=1, lv=2, part=mt); S.sd(-4.057, -4.313, .827, .993, lt_, .016, where=1, lv=2); [S.sd(f + .03, f - .03, .60, .64, blk, .006, lv=2, part=mt) for f in (2.02, -4.21)]
     for f, c in ((5.95, AMBER), (2.42, AMBER), (-1.80, AMBER), (-5.93, RED)): S.sd(f + .055, f - .055, .60, .645, c, .006)
     S.sd(4.30, 3.56, 2.42, 2.655, lin('#08090a'), .02, where=1)      # the sign behind the first pane
