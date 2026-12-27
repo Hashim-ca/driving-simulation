@@ -273,7 +273,7 @@ const Light = {}; window.Light = Light;
     board: `if (side > 0.5) {
           float px = length(fwidth(q)), near = (1.0 - smoothstep(0.008, 0.028, px)) * (1.0 - smoothstep(0.13, 0.20, ycMask)) /* not over the casing of a window */, row = (1.0 - vUv0.y) * 80.0, b = floor(row), f = row - b, hy = max(fwidth(row), 0.0001) * 0.6 + 0.004, k = ltHash(vec2(b, floor(age * 57.0))); vec2 tilt = (a.gb - 0.5) * vec2(0.05, 0.07);
           float was = clamp((0.0625 - abs(f - 0.0625)) * 8.0 + 0.5, 0.0, 1.0) * near; wall /= pow(1.0 - 0.22 * was, 2.2);
-          float into = dot(n, sky_L), deep = into > 0.05 ? clamp(0.012 * sky_L.y / max(into, 0.12), 0.006, 0.05) : 0.010; m *= 1.0 - near * 0.62 * LT_STRIP(row, 0.0, deep / 0.18, hy);
+          float into = dot(n, sky_L), deep = into > 0.05 ? clamp(0.012 * sky_L.y / max(into, 0.12), 0.006, 0.05) : 0.010; m *= 1.0 + 0.022 * near; m *= 1.0 - near * 0.62 * LT_STRIP(row, 0.0, deep / 0.18, hy);
           float end_ = u / 4.27 + k * 7.0 + 0.5 * mod(b, 2.0), piece = ltHash(vec2(floor(end_), b)); m *= 1.0 - near * 0.55 * LT_STRIP(end_, 0.0, 0.0007, max(fwidth(u) / 4.27, 0.00001) * 0.6 + 0.0001); m *= 1.0 + (piece - 0.5) * 0.07 * (1.0 - smoothstep(0.02, 0.06, px)); tilt.y += near * ((piece - 0.5) * 0.06 + (f > 0.93 ? -0.35 : 0.0));
           if (near > 0.0) { vec4 g = textureLod(gd_noise, vec2(q.x * 0.35 + piece * 5.0, q.y * 4.3), max(0.0, log2(px * 900.0))), e = a; float open = smoothstep(0.64, 0.80, g.b) * old; m *= 1.0 + ((g.b - 0.5) * 0.14 + (g.a - 0.5) * 0.16) * near - 0.22 * open * near; tilt.y += (g.b - 0.5) * 0.22 * near; LT_FLAKE }
           LT_LEAN(tilt)
@@ -335,7 +335,7 @@ const Light = {}; window.Light = Light;
           }
           { // water comes down from sills and copings in narrow runs, some a hand long, some two metres; the foot stands in splash and dust
             float run = smoothstep(0.50, 0.72, s.r) * exp(-led / (0.35 + 7.0 * s.g * s.g)) * (0.20 + 0.75 * old), foot = (1.0 - smoothstep(0.04, 0.30 + 0.70 * a.g, h + (s.b - 0.5) * 0.30)) * (0.35 + 0.65 * lived);
-            m *= (1.0 + (a.g - 0.5) * 0.16) * (1.0 + (0.42 * run + 0.24 * foot) * (black > 0.5 ? 0.6 : -1.0)); // and no two square metres took the paint alike
+            m *= (1.028 + (a.g - 0.5) * 0.16) * (1.0 + (0.42 * run + 0.24 * foot) * (black > 0.5 ? 0.6 : -1.0)); // and no two square metres took the paint alike. 1.028: what the stains take away, the clean parts have more (tests/walls.py)
           }
           #ifdef LT_CORNERS
           float bay = mod(floor(vUv0.x * 4.0 + 0.002), 4.0);
@@ -362,8 +362,8 @@ const Light = {}; window.Light = Light;
           float px = length(fwidth(q)), near = 1.0 - smoothstep(0.006, 0.022, px), mid = 1.0 - smoothstep(0.012, 0.045, px);
           vec2 tilt = (a.gb - 0.5) * vec2(0.09, 0.07);
           { // poured in lifts: each day's concrete has its own tone, and where the next one began there is a rough line and a small step. Out of such lines water brings lime, which dries white, or rust
-            float P = 1.9 + 1.2 * fract(age * 3.3), y = (h + (a.b - 0.5) * 0.035 + (s.b - 0.5) * 0.02) / P + 0.35, l = floor(y), f = (y - l) * P, z = ltHash(vec2(l, floor(u / 8.7 + ltHash(vec2(l, 7.0)) * 4.0) + age * 41.0));
-            m *= 1.0 + (z - 0.5) * 0.22; float w = 0.007, e = 0.5 * px + 0.002, line = (clamp((f + e - 0.0) / (2.0 * e), 0.0, 1.0) - clamp((f - 2.0 * w + e) / (2.0 * e), 0.0, 1.0)) * min(1.0, w / e + 0.15); if (h > 0.4) { m *= 1.0 - 0.50 * line; tilt.y += mid * 0.22 * smoothstep(0.016, 0.0, abs(f - 0.022)); }
+            float P = 1.9 + 1.2 * fract(age * 3.3), y = (h + (a.b - 0.5) * 0.035 + (s.b - 0.5) * 0.02) / P + 0.35, l = floor(y), f = (y - l) * P, z = ltHash(vec2(l, floor(u / 5.3 + ltHash(vec2(l, 7.0)) * 4.0) + age * 41.0));
+            m *= 1.008 + (z - 0.5) * 0.18; float w = 0.007, e = 0.5 * px + 0.002, line = (clamp((f + e - 0.0) / (2.0 * e), 0.0, 1.0) - clamp((f - 2.0 * w + e) / (2.0 * e), 0.0, 1.0)) * min(1.0, w / e + 0.15); if (h > 0.4) { m *= 1.0 - 0.50 * line; tilt.y += mid * 0.22 * smoothstep(0.016, 0.0, abs(f - 0.022)); }
             float cu = u / 0.83 + l * 3.7, ci = floor(cu), r = ltHash(vec2(ci, l + age * 23.0)), r2 = fract(r * 57.3), r3 = fract(r * 191.7), low = P - f; // low: how far under the line above
             if (r > 0.80 - 0.25 * lived) { float x = abs((cu - ci - 0.3 - 0.4 * r2) * 0.83 + (s.b - 0.5) * 0.10), broad = 0.012 + 0.05 * r3 + 0.02 * low, got = smoothstep(broad + 0.5 * px, 0.2 * broad, x) * exp(-low / (0.25 + 1.3 * r2)) * smoothstep(0.0, 0.03, low); wall = mix(wall, r3 < 0.62 ? wall * 0.7 + vec3(0.22, 0.22, 0.21) : wall * vec3(0.66, 0.58, 0.50), got * 0.75); }
           }
