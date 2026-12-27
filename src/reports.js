@@ -84,7 +84,8 @@ const Reports = {}; if (typeof window !== 'undefined') window.Reports = Reports;
     asked = get();
     asked.catch(() => { });
   };
-  Reports.ready = async () => {
+  Reports.ready = async () => Reports.now = await answer(); // now: the list this visit goes by
+  const answer = async () => {
     if (!asked) return Reports.known(); let T; try { return await Promise.race([asked, new Promise((_, no) => { T = setTimeout(no, 0, new Error('late')); })]); } catch { return Reports.known(); } finally { clearTimeout(T); }
   };
   // ---------- in words, and few of them. Street and cross street, never a number
