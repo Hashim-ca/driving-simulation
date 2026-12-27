@@ -32,6 +32,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `main.js` | Engine setup, player, camera, pickups, controls, minimap |
 | `load.js` | Downloads, the unpacking worker, second tries |
 | `keep.js` | Keeps what the workers have worked out (city, pictures) in the browser, so that the next visit takes it from there. `python3 tests/shelf.py dist` proves it is the same |
+| `pace.js` | What this phone can do, measured by its pictures: a ladder of sharpness, reach of detail, shadow and view, climbed and left one rung at a time. `main.js` spends it (`tune`, `spend`); `node tests/pace.js` plays it through |
 | `gauge.js` | The hidden smoothness gauge: five taps on the street name (or the key G) show pictures a second, hitches, script time and start time of this very phone. `python3 tests/gauge.py dist` tries it |
 | `swag.js` | The labels on people's backpacks: company names in plain lettering and a few jokes |
 | `walls.js` | What makes a house front more than a plane: sills, pipes, meters, vents, footings, found by scanning each wall |
@@ -41,6 +42,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `resolve.js` | Resolves the `#include` and `#if` lines of a shader before the engine does, without copying the text each time |
 | `shaders.js` | Begins all shader programs as soon as the engine stands, from their finished texts in `shaders.json` (`npm run shaders` renews it); programs with the same text are made once |
 | `car.js` | The player's car: rigid body on four sprung wheels, tire curve, load transfer, wing, engine and 8-speed gearbox, stability control and slides on request, 120 steps a second. `node tests/dynamics.js` prints what it does at the limit; the road figures are in `data/out_drive.md` and `data/out_widebody.md`; `node tests/endure.js` drives it wildly for twenty minutes |
+| `hurt.js` | Says in plain words what is broken on the player's car and what that does to the drive, and draws the car from above with the broken places coloured, beside the Repair button. `node tests/hurt.js` holds every line to its cause |
 | `touch.js` | Steering slider and pedals under two thumbs, and what a key does to a pedal. `node tests/pedal.js` holds speeds with a trembling thumb, `node tests/thumb.js` drives routes; numbers in `data/out_feel_feel.md` |
 | `road.js` | What lies in the road under each wheel: worn asphalt, patches, covers, slabs, rails, in millimetres. Felt, not seen |
 | `sim.js` | Signals, traffic, buses, trains, pedestrians |
@@ -85,7 +87,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `animals.py` | Dogs, birds, seals |
 | `mkpeople.py` | People. `cast.py` says who they are, `pface.py`, `phair.py`, `pcloth.py` and `pmove.py` make face, hair, clothes and walk, `pstrap.py` keeps the straps of bags on the trunk |
 
-Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
+Cars come in three levels: `name.glb` near, `name_mid.glb` and `name_lo.glb` farther away. The middle one has panes of real glass and a plain cabin behind them, so that a car does not turn into one with black windows while one looks at it. On a phone the change to it lies at about 27 m (22 to 40, by what the phone can do), the next at about 78 m (`reach` in `main.js`). The scripts give the same file every time, so a change in a `.glb` always means a change in a script.
 
 ## What a picture costs
 

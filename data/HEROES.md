@@ -11,6 +11,8 @@
 
 A hand-built building also draws its own street level, because `shops.js` draws nothing there. Lettering goes through `X.K.addText(text, bg, fg, font)`, in ordinary type, never a copied logo.
 
+A garage is `garage(F, middle, width, foot, head, { d, up, c, fr, rv, room })` in `src/heroes_sixth.js`: a frame set back in the opening, a rolling door of leaning slats, and behind it, as far as it stands open (`up`, 0 to 1), a room with beams and lamps.
+
 ## Limits
 
 - 4,000 to 12,000 triangles per building, no new textures, at most 3 extra materials in view. `plain` with vertex color is the cheapest.

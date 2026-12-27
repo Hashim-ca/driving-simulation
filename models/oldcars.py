@@ -134,7 +134,7 @@ FACE = dict(oldsedan=f_oldsedan, oldhatch=f_oldhatch, oldsuv=f_oldsuv, oldpickup
 # ---------------------------------------------------------------- wheels: painted steel, and a cover that may be gone
 def cover(r, w, q, k, kind):
     """The wheel's cover, a pressed disc of silver plastic in front of the steel wheel."""
-    m = Mesh(); part = f'm{PART["hub"]}'; R = r * k; X = w / 2 + .002; n = (9, 14, 22)[q]; dish = .010; ns = dict(seven=7, nine=9, dish=0)[kind]
+    m = Mesh(); part = f'm{PART["hub"]}'; R = r * k; X = w / 2 + .002; n = (9, 18, 22)[q]; dish = .010; ns = dict(seven=7, nine=9, dish=0)[kind]
     fn = lambda P: (lambda e: np.stack([X - dish * (1 - e * e) + 0, P[:, 0], P[:, 1]], 1))(np.clip(np.hypot(P[:, 0], P[:, 1]) / R, 0, 1)); regs = [Reg(circle((0, 0), R, n), part, HUBCAP)]; pol = lambda L: [(R * e * math.sin(a), R * e * math.cos(a)) for e, a in L]
     if q:
         for i in range(ns):
@@ -154,7 +154,7 @@ def old(name, q):
     c = dict(OLD[name]); c['res'] = RES if q == 2 else {}; hi = q == 2; amp, hv0 = c['dome']; r = c['r']; van, bed, spoil = c.get('van'), c.get('bed'), c.get('spoil')
     def bump(b, u, v):      # the bonnet's raised middle
         w = hv0 + .12 * np.clip((u - b.uk['fn']) / (b.uk['cw'] - b.uk['fn']), 0, 1); k = amp * (1 - _ss((np.abs(v) - w) / .06)) * _ss((u - b.uk['fn'] - .04) / .25) * (1 - _ss((u - b.uk['cw'] + .18) / .15)); return np.stack([np.zeros_like(u), k], 1)
-    b = MBody(c, q, bump); d = Draw(b, c, q); U, D, E, S, P, Pl, Sl, Fa, Ra, rk = d.U, d.D, d.E, d.S, d.P, d.Pl, d.Sl, d.Fa, d.Ra, d.rk; ha = r + .012; rho = lambda u: float(b.rho(u)); GL = 'glass' if hi else G
+    b = MBody(c, q, bump); d = Draw(b, c, q); U, D, E, S, P, Pl, Sl, Fa, Ra, rk = d.U, d.D, d.E, d.S, d.P, d.Pl, d.Sl, d.Fa, d.Ra, d.rk; ha = r + .012; rho = lambda u: float(b.rho(u)); GL = 'glass' if q else G
     if not hi and q == 0: door_quads(d, c)
     if c.get('clad'): [S(0, circle((a, ha), b.R + c['clad'], (9, 16, 24)[q]), M, PLASTIC, depth=-.004) for a in c['ax']]
     S(0, [(Fa - b.R + .02, rk + c['sill']), (Fa - b.R, .05), (Ra + b.R, .05), (Ra + b.R - .02, rk + c['sill'])], M, PLASTIC)
@@ -210,14 +210,15 @@ def old(name, q):
     fh, rh = c['plates']; pf = max(D(d.fas(fh + e))[0] for e in (-.076, 0, .076)); pr = min(D(d.tail(rh + e))[0] for e in (-.076, 0, .076)) if c.get('pr') is None else c['pr']; kp = Mesh(); mplate(kp, pf + .004, fh, 1, min(q, 1), ''); mplate(m, pr + .004, rh, -1, min(q, 1), '')
     for part, L in kp.p.items(): m.p.setdefault('n1' if part == G else f'm{PART["front"]}', []).extend(L)
     if hi: av_liner(m, b, U('cw', .02), U('rr', .10) if van or bed else U('rg', -.02), bh(0) - .02, dim(lin('#8a8478'), .5)); mcabin(m, b, c, q)
+    elif q: cars.LEAN[0] = 1; av_liner(m, b, U('cw', .02), U('rr', .10) if van or bed else U('rg', -.02), bh(0) - .02, dim(lin('#8a8478'), .5)); mcabin(m, b, c, q); cars.LEAN[0] = 0
     if q:
         wiper(m, b, ws0 - .012, .58, ws0 + .014, -.14); wiper(m, b, ws0 - .012, -.16, ws0 + .014, -.80); cbox(m, M, (0, (Fa + Ra) / 2, rk + .05), (1.10, Fa - Ra + .5, .10), BLACK, 0); cbox(m, M, (0, D(U('fm'))[0] - .17, c['bump'][0] - .11), (1.36, .08, .15), dim(GREY, .5), 0); cbox(m, M, (0, D(U('fm'))[0] - .24, rk + .22), (1.24, .04, .36), dim(BLACK, .6), 0)
         tube(m, M, [(-.52, Ra - b.R - .1, rk + .02), (-.52, D(U('rd'))[0] + .02, rk + .02)], .024, dim(GREY, .45), 6 if hi else 4)
         if hi and name in ('oldpickup', 'oldvan', 'oldestate'): [cbox(m, M, (s * (c['xw']), a - r - .055, r * .62), (c['w'] * .9, .008, .22), BLACK, 0) for s in (-1, 1) for a in (Ra,)]
         if c.get('mast', 0): e = E(U('cw', -.12)); tube(m, M, [(e[0] * 0 + b.at(*e) - .06, e[0], e[1]), (b.at(*e) - .06, e[0] - .10, e[1] + .72)], .003 if hi else .004, GREY, 3, False)
     if c.get('rails') and q: kk = Mesh(); fs = np.linspace(.0, U and (-1.52 if name != 'oldestate' else -1.80), 5 if hi else 3); er = lambda f: float(np.interp(-f, -b.F[b.U < U('sp'), 2], b.F[b.U < U('sp'), 3])); tube(kk, M, [(b.at(f, er(f)) - .055, f, er(f) + (.055 if 0 < i < len(fs) - 1 else .015)) for i, f in enumerate(fs)], .013, PLASTIC if name == 'oldsuv' else CHROME, 5 if hi else 3, False); both(m, kk)
-    if bed and not hi: cbox(m, M, (0, -1.54, 1.02), (1.42, 1.66, .01), dim(PLASTIC, .6), 0)
-    if van and hi: cbox(m, M, (0, .56, 1.15), (1.80, .03, 1.45), lin('#6b6458'), 0)
+    if bed and not q: cbox(m, M, (0, -1.54, 1.02), (1.42, 1.66, .01), dim(PLASTIC, .6), 0)
+    if van and q: cbox(m, M, (0, .56, 1.15), (1.80, .03, 1.45), lin('#6b6458'), 0)
     wheels(m, c, q); base = m; opt = Mesh()
     if not os.environ.get('PLAIN'): options(opt, d, c, q, panes)
     return base, opt

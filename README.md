@@ -21,7 +21,7 @@ I didn't type most of it. I directed AI coding agents, up to fifteen at a time. 
 
 **Sound without a single recording.** The engine, the tires and the echo between houses are math. A test holds them against 59 published laws of acoustics. The first run kept 36, now it's 58.
 
-**Crashes that add up.** 282 test crashes check in every physics step that no energy appears from nowhere. Into a wall at 35 mph the car folds 52 cm and peaks at 30 g. Real cars average 29.
+**Crashes that add up.** 282 test crashes check in every physics step that no energy appears from nowhere. Into a wall at 35 mph the nose ends up 51 cm shorter and the force peaks at 40 g. Real cars: 45 to 61 cm, 38 to 44 g on average.
 
 **You can't hit anyone.** People see you coming, step back or jump. A test drove at them on purpose 2,000 times and touched nobody.
 
@@ -43,7 +43,7 @@ Four minutes of hard driving, one dot every tenth of a second. Braking takes gri
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/charts/friction-circle-dark.svg"><img src="docs/charts/friction-circle-light.svg" width="640" alt="Four minutes of hard driving, one dot every tenth of a second"></picture>
 
-Into a wall at 35 mph, next to published crash tests. Peak and depth match. The stop is too short.
+Into a wall at 35 mph, next to published crash tests of real cars in gray.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/charts/crash-pulse-dark.svg"><img src="docs/charts/crash-pulse-light.svg" width="640" alt="Into a wall at 35 mph, next to published crash tests"></picture>
 

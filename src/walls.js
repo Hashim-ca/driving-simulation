@@ -84,7 +84,7 @@ const Walls = {}; window.Walls = Walls;
   // a free place w wide and h high whose middle lies near u, foot between ya and yb
   const place = (u, w, h, y0, m = .06) => { const lim = Math.min(4, F.L * .3); for (let k = 0; k * .25 < lim; k++) for (const s of k ? [1, -1] : [1]) { const c = u + s * k * .25, o = bare(c - w / 2 - m, c + w / 2 + m, y0 - m, y0 + h + m); if (o !== null) return [c, o]; } return null; };
   const paint = c => { const v = C[c]; return [v & 255, v >> 8 & 255, v >> 16 & 255]; }, wallAt = (u, y) => { // the paint at this place, or beside it where there is a window: the colours of glass are no colours (Face.glass in buildings.js)
-    const c = at(u, y); if (c < 0) return [150, 146, 138]; if (M[c] !== 3) return paint(c); const row = c - c % nu;
+    const c = at(u, y); if (c < 0) return [150, 146, 138]; if (M[c] && M[c] !== 3) return paint(c); /* 0: the wall ends below, what lies in C there is the wall before */ const row = c - c % nu;
     for (let k = 1; k * CE < 5; k++) for (const q of [c - k, c + k]) if (q >= row && q < row + nu && M[q] === 1) return paint(q);
     return [118, 115, 108];
   };
