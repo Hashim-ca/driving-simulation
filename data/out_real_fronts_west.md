@@ -15,6 +15,7 @@ Photos were only looked at and measured; none is in the project. KA = KartaView 
 | 340 Townsend | K024 | KA 3623224, 3621787, 2016 | red brick, iron arms at the parapet, wide steel windows high up | 8 bays |
 | 360 Townsend | K227 | KA 3623224, 3621787, 1944708, 2016 | beige concrete, deep openings with a dark red slanting half | 7 bays, 4 storeys |
 | 2 Townsend, west tower (1989) | W002 | KA 369989951, 369989959, 2019; 1944667, 4587072, 5010838, 2016 | rose-brown grooved foot of two storeys, pale walls, green window frames, balconies with white bars | 14 storeys on Colin P Kelly, 8 towards Townsend (survey) |
+| 160 Freelon, 639 Bryant (being built) | none (free-standing, x -398 to -374, z -182 to -133) | sfyimby.com, 16 January 2026; sgc.ca.gov, 1 May 2026; Panoramax 96befe1d, 761001d6, e7eedda5, 17 July 2026; city parcel 3777176, permit 202209283327 | in January five storeys of concrete under a yellow crane; by May the last beam; in July the whole house in scaffolding under dark brown netting, a white roof edge above, no crane. So "raw concrete" no longer holds | nine storeys, 27 m and a roof edge of 2 m. That the netting still hangs in December is a GUESS |
 
 Repainted since 2016 and drawn as now: The Beacon (its dark foot at 3rd and the orange bays on King are pale grey in JLL), 685 3rd. For the others nothing newer than the year given was found.
 
