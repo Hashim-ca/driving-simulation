@@ -197,7 +197,7 @@ const Sim = {};
   const DOUBLE = [[113, -248.6, -PI / 2, 'van', 0], [-186, -61.9, -PI / 2, 'boxtruck', 2], [204, -61.9, PI / 2, 'van', 2], [-6.2, 80, 0, 'stepvan', 1], [196, 131.1, -PI / 2, 'van', 1], [56, -260.6, -PI / 2, 'stepvan', 0]];
   // Kerbs where stopping is banned, x0, x1, z0, z1: Townsend from Lusk to 3rd, south side (SFMTA board, 17 March 2020: parking taken away for the bus lane; DataSF: its grey meters are off)
   // ... and the hatched ends of the floating row on 3rd between Townsend and King (sfmta.com/media/38522)
-  const BARRED = [[-90, -11, 137.5, 143], [1.5, 9.5, 142, 154.5], [1.5, 9.5, 167, 190], [1.5, 9.5, 209, 232], [5.4, 9.5, 142, 232], [1.5, 9.5, 274, 320]], barred = s => BARRED.some(b => s.x > b[0] && s.x < b[1] && s.z > b[2] && s.z < b[3]);
+  const BARRED = [[-90, -11, 137.5, 143], [1.5, 9.5, 142, 154.5], [1.5, 9.5, 167, 190], [1.5, 9.5, 209, 232], [5.4, 9.5, 142, 232], [1.5, 9.5, 274, 320]], noStop = s => BARRED.some(b => s.x > b[0] && s.x < b[1] && s.z > b[2] && s.z < b[3]);
   // Nobody stands at a hydrant, before a garage door, in a bus stop or on the stripes; in a white zone only with the hazard lights on; one place in five is free
   const beyond = (s, x, z) => { const dx = x - s.x, dz = z - s.z, fx = -sin(s.yaw), fz = -cos(s.yaw); ta[0] = abs(dx * fx + dz * fz) - TYPES[s.type] / 2; ta[1] = abs(dx * fz - dz * fx) - halfW(s.type); return ta; }; // metres past the ends and past the sides
   function lawful(d, S) {
@@ -208,7 +208,7 @@ const Sim = {};
       s.rough = Sim.rough(s.x, s.z); const dice = k => share(abs(s.x * 12.9898 + s.z * 78.233 + s.col * k) * .43758); if (!s.fix && !s.load && s.type !== 'cart') s.type = kind(dice(37.7), dice(61.3), s.rough);
       if (s.load && s.type === 'pickup' && dice(17.9) < .5) s.type = 'oldpickup'; if (s.load && s.type === 'van' && dice(19.3) < .4 * s.rough) s.type = 'oldvan';
       const l = TYPES[s.type] / 2, fx = -sin(s.yaw), fz = -cos(s.yaw), tiny = l < 1.5, K = window.Street && Street.kerbAt && Street.kerbAt(s.x, s.z); s.kerb = !!K && K.d < 4;
-      if (barred(s) || HYD.some(h => { const q = off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || onZebra(s.x - fx * l, s.z - fz * l, 1.8) || onZebra(s.x, s.z, 1.8) || onZebra(s.x + fx * l, s.z + fz * l, 1.8)) { out.add(s); continue; }
+      if (noStop(s) || HYD.some(h => { const q = off(s, h[0], h[1]); return q[0] < 4.7 && q[1] < 3.3; }) || DOOR.some(g => { const q = off(s, g[0], g[1]); return q[0] < g[2] && q[1] < 1.6; }) || onZebra(s.x - fx * l, s.z - fz * l, 1.8) || onZebra(s.x, s.z, 1.8) || onZebra(s.x + fx * l, s.z + fz * l, 1.8)) { out.add(s); continue; }
       if (s.kerb) for (const [x, z, r, c] of ZONE) if (hypot(x - s.x, z - s.z) < r + 1.5) { if (c[0] < 100) continue; if (c[0] < 200) out.add(s); else if (!s.fix) s.sig = 3; }
       if (s.fix || s.type === 'cart') { if (TYPES[s.type] > 6.5 && s.type !== 'foodtruck' && s.col % 3 === 1) s.sig = 3; continue; }
       if (s.kerb && s.col % 5 === 2) { out.add(s); continue; } // that Tuesday a fifth fewer meters were paid at 13:20 than on ordinary ones (DataSF imvp-dq3v)
@@ -232,7 +232,7 @@ const Sim = {};
   const EXTRA = 110;
   function* metered(d) {
     if (!(window.Street && Street.kerbAt)) return; Sim.rough(0, 0, d); /* this half runs on the page, the first perhaps in the worker */ const M = (d.pr && d.pr.meter || []).filter(m => (m[2] === 0 || m[2] === 2) && inMap(C(m[0]), C(m[1]), -4)), ZONE = Street.zones ? Street.zones(d) : [], roads = Sim.lanes; let n = 0;
-    const free = s => { if (barred(s)) return false; const fx = -sin(s.yaw), fz = -cos(s.yaw), cx = cos(s.yaw), cz = -sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type);
+    const free = s => { if (noStop(s)) return false; const fx = -sin(s.yaw), fz = -cos(s.yaw), cx = cos(s.yaw), cz = -sin(s.yaw), l = TYPES[s.type] / 2, w = halfW(s.type);
       for (const a of [-l, 0, l]) { const x = s.x + fx * a, z = s.z + fz * a; for (const b of [-w - .08, 0, w]) if (kerbed(x + cx * b, z + cz * b) || byCar(x + cx * b, z + cz * b, .25)) return false; for (const L of roads) if (L.within(x, z, w + (L.rail ? 1.6 : 1.4))) return false; for (const L of Sim.bikes) if (L.within(x, z, w + .5)) return false; if (onZebra(x, z, a === l ? 8 : 2.2)) return false; }
       if (J.some(j => hypot(j.x - s.x, j.z - s.z) < 17) || ZONE.some(q => hypot(q[0] - s.x, q[1] - s.z) < q[2] + 2.5)) return false;
       if ((window.Ground && Ground.holes || []).some(h => { const q = lawful.off(s, h[0], h[1]); return q[0] < h[2] + .4 && q[1] < h[2] + .3; })) return false; // not over a pothole
