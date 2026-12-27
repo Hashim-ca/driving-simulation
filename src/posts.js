@@ -59,7 +59,8 @@ const Posts = {}; window.Posts = Posts;
   const load = () => { far.mesh.setPositions(far.p); far.mesh.setNormals(far.n); far.mesh.update(); shade.mesh.setPositions(shade.p); shade.mesh.update(); };
   Posts.init = app => {
     const all = Posts.all = Posts.place(), n = all.length, dev = app.graphicsDevice; if (!n) return;
-    far = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 12), n: new Float32Array(n * 12) }; shade = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 24) }; far.mesh.clear(true); shade.mesh.clear(true); // filled again whenever a post bends: City.release empties the script's copy of all that is marked as still
+    far = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 12), n: new Float32Array(n * 12) }; shade = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 24) };
+    far.mesh.clear(true); shade.mesh.clear(true); // written again whenever a post bends: City.release empties the page's copy of every buffer that is marked as still
     const C = new Uint8Array(n * 16), I = [], N = new Float32Array(n * 24), D = new Uint8Array(n * 32).fill(255), J = [];
     all.forEach((p, i) => {
       // the ribbon is lit as if the sun reached it: in the shade of a house its paint is taken down to what the sky alone gives
