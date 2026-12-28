@@ -219,6 +219,8 @@ def measure(builds, out, places):
             page.wait_for_function('window.READY', polling=200, timeout=200000)
             page.evaluate(open(HERE + '/doctor/page.js').read())
             page.evaluate('() => { const d = SOMA.app.graphicsDevice; d.samples = 1; d._defaultFramebufferChanged = true; }')  # one sample a pixel can be counted
+            if os.environ.get('WORK_AT'):  # other places: [[x, z, yaw], ...], numbered from 100
+                page.evaluate('L => L.forEach((p, i) => { PLACES[100 + i] = p; })', json.loads(os.environ['WORK_AT']))
             got = {}
             for q in places:
                 i, v = map(int, q.split(':'))
