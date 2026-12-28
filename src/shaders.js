@@ -3,6 +3,7 @@
 //   Shaders.attach(device, data)   before the first shader is made; data: a promise of shaders.json, or null
 //   Shaders.early()                generator for the time while the city is built. One step now and then: it never holds the page for long, and it may stop anywhere.
 //                                  It gives 1 if there is nothing to do but wait for the chip, 2 if the file is not here yet
+//   Shaders.hurry = true            nothing else is left to do: early() no longer makes way
 //   Shaders.done()                 after the warm-up: throws away what only the start needs
 //
 // Safari hands compileShader and linkProgram to its graphics process and goes on at once; only a question (is it linked? where is this uniform?) waits, and then for all that was
@@ -93,8 +94,8 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
       }
       if (now() < rest) { yield 1; continue; } if (mark) { if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && now() < rest + 3000) { yield 1; continue; } gl.deleteSync(mark); mark = null; }
       const r = sent[0], t = now(); if (par && !gl.getProgramParameter(r.program, COMPLETE)) { rest = now() + 8; if (now() - t > 12) room = Math.max(3, room - 1); else room = Math.min(16, room + 1); yield 1; continue; }
-      if (over()) return; if (!r.found && !ask(r)) { L.delete(r.k); own.delete(r); sent.shift(); yield; continue; } const w = now() - t; gap = w > 6 ? Math.min(120, gap * 1.6) : Math.max(8, gap * .9);
-      if (r.pipes.length) { draw(r, r.pipes.shift()); if (apple) rest = now() + gap; else mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } if (!r.pipes.length) sent.shift(); yield;
+      if (over()) return; if (!r.found && !ask(r)) { L.delete(r.k); own.delete(r); sent.shift(); yield; continue; } const w = now() - t; gap = w > 6 ? Math.min(60, gap * 1.6) : Math.max(8, gap * .9);
+      if (r.pipes.length) { draw(r, r.pipes.shift()); if (apple) rest = Shaders.hurry ? 0 : now() + gap; else mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } if (!r.pipes.length) sent.shift(); yield;
     }
     Shaders.all = 1;
   };

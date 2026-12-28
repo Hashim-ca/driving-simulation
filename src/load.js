@@ -81,7 +81,7 @@ const Load = { tell: () => { } }; if (typeof window !== 'undefined') window.Load
     const kinds = {}, line = []; let busy = 0; const seat = () => busy < 3 ? (busy++, null) : new Promise(r => line.push(r)), leave = () => { if (line.length) line.shift()(); else busy--; };
     const one = p => tries(async n => { await seat(); try { await unpack(box(p.f, n), mine); } finally { leave(); } await turn; /* the worker is done up to two models before the page is */ const miss = p.m.find(n => !got.has(n)); if (miss) throw new Error('no model ' + miss); }).catch(e => { if (p.m[0] === 'light') return lit([]); if (p.m[0] !== 'cabin') throw e; return give('cabin', null); }); // without the cabin the game still runs
     for (const p of PACKS) if (!p.late) { const k = p.f.match(/([a-z]+)\w*\.\w+\.\w+$/)[1]; (kinds[k] = kinds[k] || []).push(one(p)); }
-    const all = {}; for (const k in kinds) (all[k] = Promise.all(kinds[k])).catch(() => { }); Promise.allSettled(Object.values(all)).then(() => { if (man) { man.w.terminate(); man = false; } }); return all;
+    const all = {}; for (const k in kinds) (all[k] = Promise.all(kinds[k])).catch(() => { }); Promise.allSettled(Object.values(all)).then(() => { if (man) { man.w.terminate(); man = null; } }); return all;
   };
-  Load.model = name => tries(async () => { let v = null; const p = PACKS.find(p => p.m.includes(name)); await Unpack.pack({ getReader: () => pieces(box(p.f, true)) }, async (n, glb) => { if (n === name) v = glb; }); if (!v) throw new Error('no model ' + name); return v; });
+  Load.model = name => tries(async () => { let v = null; const p = PACKS.find(p => p.m.includes(name)), had = man; if (!had) Load.hire(); /* a worker for this one: somebody is driving */ try { await unpack(box(p.f, true), async (n, glb) => { if (n === name) v = glb; }); } finally { if (!had && man && !man.jobs.size) { man.w.terminate(); man = null; } } if (!v) throw new Error('no model ' + name); return v; });
 }

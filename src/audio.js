@@ -310,27 +310,43 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // How loud the groups of the world are, against how they stand beside each other in a real street, and by how many dB they step back at full gas
   const LEVEL = { bed: [.25, 7], traf: [.35, 6], world: [.80, 0] };
-  function graph() {
-    const n = N = {}, D = A.destination;
+  // The sound engine's parts and wires, some thirty of them a step: all in one go it held up the picture for a fifth of a second just as the first thumb came down. N is there when all is
+  function* graph() {
+    const n = {}, D = A.destination;
+    yield;
     n.master = gain(muted ? 0 : 1, D); n.mg = par(n.master.gain, muted ? 0 : 1);
     // soft clip: straight up to .64, then bends to .86 and never past it: with what a converter adds between two samples that stays 1 dB under full scale
+    yield;
     const clip = A.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < .64 ? a : .64 + .22 * Math.tanh((a - .64) / .22)); } clip.curve = cv; clip.connect(n.master);
+    yield;
     const dyn = (th, kn, ra, at, re, to) => { const c = A.createDynamicsCompressor(); c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; c.connect(to); return c; };
+    yield;
     n.lim = dyn(-7, 2, 20, .002, .14, gain(.5 * .735, clip)); // .5 because the clip curve spans +-2; the rest takes back the node's built-in make-up gain
+    yield;
     n.comp = dyn(-19, 12, 2, .015, .22, gain(.80, n.lim));
+    yield;
     n.sum = filt('highpass', 36, .6, n.comp);
+    yield;
     n.ui = gain(.5, n.sum); n.carD = gain(1, n.sum); n.cd = par(n.carD.gain, 1); n.car = gain(1, n.carD); /* carD: dips for a moment after a hit */ hitGraph(n);
+    yield;
     n.wlp = filt('highshelf', 1000, 1, null); /* glass and steel keep out some 6 dB of the lows and over 30 above 1 kHz */ n.wg = gain(1, n.sum); n.wlp.connect(n.wg); n.wf = par(n.wlp.gain, 0); n.wl = par(n.wg.gain, 1);
     // street reverb: a few slaps between facades about 25 m apart, then a short diffuse tail
+    yield;
     const sr = A.sampleRate, L = Math.round(sr * .38), ir = A.createBuffer(2, L, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / sr; lp += (rn() - lp) * lerp(.55, .12, Math.min(1, t / .5)); d[i] = lp * Math.exp(-t / .26) * Math.min(1, t / .03, (L - i) / sr / .08) * .5; } [[.031, .5], [.047, .4], [.074, .55], [.098, .3], [.149, .34], [.222, .2]].forEach(([t, g], k) => { const i0 = Math.round((t + c * .0061 * (k % 2 ? 1 : -1)) * sr); for (let i = 0; i < sr * .004; i++) d[i0 + i] += g * rn() * Math.exp(-i / sr / .0012); }); }
+    yield;
     const cvl = A.createConvolver(); cvl.normalize = true; cvl.buffer = ir; n.rev = gain(1, cvl); const rg = gain(.5, n.wlp); cvl.connect(rg); n.rg = par(rg.gain, .5);
+    yield;
     n.lev = {}; for (const k in LEVEL) { const v = LEVEL[k][0], b = n[k] = gain(1.7 * v, n.wlp), e = b.rv = gain(v, n.rev); n.lev[k] = [par(b.gain, 1.7 * v), par(e.gain, v)]; } // the engine's own echo comes back through n.wlp too, so the groups are turned down here and not there
 
     // shared noise
+    yield;
     const sp = n.split = A.createChannelSplitter(4), mg = n.st = A.createChannelMerger(2), mg2 = n.st2 = A.createChannelMerger(2); sp.connect(mg, 0, 0); sp.connect(mg, 1, 1); sp.connect(mg2, 2, 0); sp.connect(mg2, 3, 1); n.noise = new Loop('noise', sp); n.noise.out.channelCount = 4; n.noise.out.channelCountMode = 'explicit'; n.noise.out.channelInterpretation = 'discrete';
+    yield;
     const band = (type, f, q, from, to) => { const b = filt(type, f, q), g = gain(0, to); from.connect(b); b.connect(g); return { f: par(b.frequency, f), g: par(g.gain, 0), b }; };
     // player's car
+    yield;
     const osc = parts => { const im = new Float32Array(64), re = new Float32Array(64); for (const [k, v] of parts) im[k] = v; const w = A.createPeriodicWave(re, im, { disableNormalization: true }); return () => { const o = A.createOscillator(); o.setPeriodicWave(w); return o; }; };
+    yield;
     n.six = new Six(); { // loops -> drive -> saturation -> tone -> loudness -> car, and from there to the street's walls and its reverb
       const ex = n.exO = gain(0, n.car), er = gain(.15, n.rev), tone = filt('lowpass', 1400, .6, ex), post = gain(1, tone), sh = A.createWaveShaper(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1); c[i] = (Math.tanh(x * 3 + .25) - Math.tanh(.25)) * .8; } sh.curve = c; sh.connect(post); const pre = gain(.33, sh), cv = n.pipe = pipes(); cv.connect(pre); n.six.mix.connect(cv); ex.connect(er);
       // The gas itself, and the metal around it: a hiss that comes in puffs. Noise that never repeats, let through by the pulses of the loops, which turn the gate by themselves; and the ticks of the injectors out of the loops
@@ -339,22 +355,35 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       // the air box hears both banks as one, so the half orders drop out and the plain chord of a six is left
       const io = gain(0, n.car), form = filt('bandpass', 420, 1.5, io), edge = filt('bandpass', 1150, 1.3, io), one = gain(1), ir_ = gain(.10, n.rev), rough = gain(1.4, n.rev); /* no front is smooth: each throw also scatters */ one.channelCount = 1; one.channelCountMode = 'explicit'; n.six.mix.connect(one); one.connect(form); one.connect(edge); io.connect(ir_); n.inV = par(io.gain, 0); n.inF = par(form.frequency, 420);
       n.wall = [-1, 1].map(s => { const d = A.createDelay(.26), l = filt('lowpass', s < 0 ? 2900 : 2300, .4), g = gain(0), p = panner(n.car); d.delayTime.value = .06; if (p.pan) p.n.pan.value = .85 * s; ex.connect(d); io.connect(d); d.connect(l); l.connect(g); g.connect(p.n); g.connect(rough); if (n.walls) { const [o] = n.walls, a = gain(1.95, o), b = gain(1.95, d); g.connect(a); n.wallL.connect(b); } else n.wallL = g; /* what one side sends back goes on to the other, and so on, weaker each time */ (n.walls = n.walls || []).push(d); return { t: par(d.delayTime, .06), g: par(g.gain, 0), d: 99, at: 99, mute: 0, off: s < 0 ? 0 : .003 }; }); /* off: no two house fronts are alike, and nobody hears both at the very same moment */ }
+    yield;
     n.turbo = new Loop(osc([[1, .5], [2, .08]]), n.car); n.motor = new Loop(osc([[1, .5], [2, .26], [3, .07], [4, .10]]), n.car); n.spool = band('bandpass', 2600, 1.2, n.st2, n.car);
+    yield;
     n.leak = band('bandpass', 3300, .45, n.st2, n.hit); n.roar = band('bandpass', 210, .55, n.st, n.car); n.roarQ = par(n.roar.b.Q, .55); n.hiss = band('bandpass', 950, .6, n.st, n.car); n.wind = band('bandpass', 420, .4, n.st2, n.car); n.hum = band('bandpass', 400, 3.4, n.st2, n.car);
+    yield;
     n.whis = band('bandpass', 1250, 1.1, n.st, n.car); n.gear = new Loop(osc([[1, .5], [2, .30], [3, .12], [5, .05]]), n.car); n.rub = new Loop('rub', n.car); n.setts = new Loop('setts', n.car);
+    yield;
     const sq = [0, 1].map(() => panner(n.car)); n.sqP = sq.map(q => q.pan); n.squeal = new Loop('squeal', sq[0].n); n.squeal2 = new Loop('squeal', sq[1].n); n.horn = [1, 2].map(k => { const p = panner(n.car); if (p.pan) p.n.pan.value = k * .4 - .6; return new Loop('horn' + k, p.n); }); const hs = gain(4.5, n.rev); for (const h of n.horn) { h.out.connect(hs); for (const d of n.walls) h.out.connect(d); } const ss = gain(.2, n.rev); n.squeal.out.connect(ss); n.squeal2.out.connect(ss);
+    yield;
     { const e = gain(.35, n.rev), w = gain(.30); n.hx.connect(e); n.hx.connect(w); for (const d of n.walls) w.connect(d); } // a bang comes back from the houses, from each side after its own time
     // the horn of somebody's alarm, and somebody else's locked wheels
+    yield;
     { const v = (what, g) => { const p = panner(n.world), air = filt('lowpass', 9000, -3, p.n), send = gain(g, n.world.rv); air.connect(send); return { p, air: par(air.frequency, 9000), l: new Loop(what, air), who: null, k: 0 }; }; n.alarm = v('horn', .4); n.skid = v('squeal', .25); }
     // passing vehicles
+    yield;
     n.slots = [0, 1, 2, 3, 0].map(ch => { const p = panner(n.traf), air = filt('lowpass', 9000, -3, p.n), m = air, send = gain(.16, n.traf.rv); air.connect(send); const f = filt('bandpass', 900, .5), g = gain(0, m); sp.connect(f, ch); f.connect(g); return { even: ch > 1 ? 1.13 : 1, /* the plain channels are a decibel weaker than the stony ones */ car: null, next: null, p, air: par(air.frequency, 9000), eng: new Loop('ice', m), tf: par(f.frequency, 900), tg: par(g.gain, 0), w: 0, t: 0, d: 0, dop: 1, occ: 0, rpm: 750, v: 0 }; });
     // train
+    yield;
     { const p = panner(n.traf), air = filt('lowpass', 9000, -3, p.n), m = air, send = gain(.2, n.traf.rv); air.connect(send); n.train = { p, air: par(air.frequency, 9000), roll: new Loop('rail', m), hum: new Loop('ev', m), fl: new Loop('flange', m), car: null, dop: 1, d: 0, occ: 0, yaw: 0 }; }
     // ambience
+    yield;
     n.city = new Loop('city', n.bed); n.fwP = panner(n.bed); n.fwy = band('lowpass', 520, .4, n.st, n.fwP.n); { const h = filt('highpass', 95, .5, n.fwP.n); n.fwy.b.disconnect(); const g = gain(0, h); n.fwy.b.connect(g); n.fwy.g = par(g.gain, 0); }
+    yield;
     n.sea = band('bandpass', 380, .35, n.st2, n.bed); n.lapP = panner(n.bed); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.bed); n.mur = new Loop('murmur', n.murP.n);
+    yield;
     n.sigP = panner(n.bed); n.walk = new Loop('walk', n.sigP.n); n.loc = new Loop('locate', n.sigP.n); n.walk.sync = n.loc.sync = true; const sg = gain(.12, n.bed.rv); n.sigP.n.connect(sg);
+    yield;
     n.t = { lion: 6, gull: 4, bird: 1.5, siren: 45 + Math.random() * 60, pick: 0 };
+    n.master.gain.value = muted ? 0 : 1; n.mg.v = n.master.gain.value; N = n;
   }
 
   const city = () => typeof City !== 'undefined' ? City : null, sim = () => typeof Sim !== 'undefined' ? Sim : null; // top-level consts are not on window
@@ -705,10 +734,11 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     for (const k in LEVEL) { const [v, dB] = LEVEL[k], g = v * Math.pow(10, -dB * work / 20) * (k === 'bed' ? H.city : 1), q = N.lev[k]; set(q[0], 1.7 * g, .06); set(q[1], g, .06); }
   }
 
-  let turn = 0, cost = 0, seen = 0, lastT = 0, stall = 0;
+  let making = null, turn = 0, cost = 0, seen = 0, lastT = 0, stall = 0;
   Sound.update = (dt, o) => {
     if (!lie) survey();
     if (!A) { build(o && o.state === 'menu' ? 5 : 3); return; } // before the first touch: get the bank ready, make no sound
+    if (making && !N) { try { const t = performance.now(); while (!making.next().done && performance.now() - t < 1.5); } catch (e) { console.warn('Sound off: ' + e); A = making = null; todo = []; } return; } making = null; /* a step or two a picture */
     build(3); if (!N || muted || (A.state !== 'running' && !force)) return;
     const t0 = performance.now(); now = A.currentTime; if (now === lastT) { if ((stall += dt) < .5) return; } else stall = 0; lastT = now; dt = clamp(dt || .016, .001, .1);
     try {
@@ -723,9 +753,9 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const wake = () => { if (!A || force || muted || held) return; if (stall > 1.2 && A.state === 'running') { stall = 0; A.suspend().then(() => A.resume()).catch(() => { }); return; } if (A.state !== 'running') { const p = A.resume(); if (p) p.catch(() => { }); } }; // also clears iOS 'interrupted' on the next touch
   Sound.start = (m, ctx) => { // ctx: an OfflineAudioContext, for tests only
     muted = !!m; if (A) { Sound.mute(muted); return; }
-    try { const K = window.AudioContext || window.webkitAudioContext; if (!ctx && !K) return; force = !!ctx; A = ctx || new K(); if (force) build(1e6); graph(); if (!force) { for (const e of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(e, wake, { passive: true }); A.onstatechange = () => { if (A.state !== 'running') stall = 0; if (A.state === 'suspended') wake(); }; /* stopping takes a moment: whoever comes back, or turns the sound on again, before it is done would sit in silence */ } if (muted) { if (!force && A.suspend) A.suspend().catch(() => { }); } else wake(); } catch (e) { console.warn('Sound off: ' + e); A = null; N = null; todo = []; }
+    try { const K = window.AudioContext || window.webkitAudioContext; if (!ctx && !K) return; force = !!ctx; A = ctx || new K(); if (force) build(1e6); making = graph(); if (force) while (!making.next().done); else making.next(); if (!force) { for (const e of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(e, wake, { passive: true }); A.onstatechange = () => { if (A.state !== 'running') stall = 0; if (A.state === 'suspended') wake(); }; /* stopping takes a moment: whoever comes back, or turns the sound on again, before it is done would sit in silence */ } if (muted) { if (!force && A.suspend) A.suspend().catch(() => { }); } else wake(); } catch (e) { console.warn('Sound off: ' + e); A = null; N = null; todo = []; }
   };
-  Sound.mute = m => { muted = !!m; if (!N) return; now = A.currentTime; N.master.gain.cancelScheduledValues(now); N.master.gain.setTargetAtTime(muted ? 0 : 1, now, .03); if (force) return; if (muted) setTimeout(() => { if (muted && A) A.suspend().catch(() => { }); }, 250); else wake(); };
+  Sound.mute = m => { muted = !!m; if (!N) { if (A && !force) muted ? setTimeout(() => { if (muted && A) A.suspend().catch(() => { }); }, 250) : wake(); return; } now = A.currentTime; N.master.gain.cancelScheduledValues(now); N.master.gain.setTargetAtTime(muted ? 0 : 1, now, .03); if (force) return; if (muted) setTimeout(() => { if (muted && A) A.suspend().catch(() => { }); }, 250); else wake(); };
   Sound.voices = false; // startled voices of passers-by: built, but silent until somebody has listened to them and found them real
   Sound.running = () => !!A && A.state === 'running';
   Sound.pause = p => { held = !!p; if (!A || force) return; if (held) A.suspend().catch(() => { }); else wake(); };

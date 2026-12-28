@@ -4,6 +4,7 @@
 // Its button measures what each part of a picture costs on this phone (lab.js).
 //
 //   Gauge.init(name, tell)   name: the element to tap; tell(): what only main.js knows, { engine, ratio, full, steps, start, visit }
+//   Gauge.note(what, ms)     a part of the start that somebody waited for
 //   Gauge.off()              the drive begins: notes how the start went
 //   Gauge.frame(script)      once a picture, with the milliseconds the script took. After the first ten seconds it costs nothing while the gauge is hidden
 //
@@ -21,6 +22,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
   // ---------- the start, noted once
   const STEPS = [['starting graphics', 'page and scripts'], ['building the city', 'map'], ['sky and water', 'city'], ['people and cars', 'sky'], ['warming up', 'people, cars'], ['first picture', 'warm-up']]; // [the step that ends it, its name]
   const FIRST = 10000; // milliseconds of the drive that are watched in any case
+  const notes = [], lates = []; Gauge.note = (what, ms) => { notes.push(`${what} ${(ms / 1000).toFixed(1)}`); };
   let begun = null, off = 0, before = 0, worst = 0, slow = 0, made = 0;
 
   function lines() { // bytes over the line and bytes the browser had kept
@@ -70,8 +72,10 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
         line('MB from the net', b.told ? `${mb(b.net)} in ${sec(b.last)} s` : 'not told'),
         line('MB kept by the browser', b.told ? mb(b.kept) : 'not told'),
         line('city built by', b.city),
+        notes.length ? `<i>warm-up: ${notes.join(' &middot; ')}</i>` : '',
         line('programs, made while driving', `${made}, ${late}`),
         line('first 10 s: worst ms, over 50', `${worst.toFixed(0)}, ${slow}`),
+        lates.length ? `<i>second, ms (script): ${lates.slice().sort((a, b) => b[1] - a[1]).slice(0, 7).sort((a, b) => a[0] - b[0]).map(([t, ms, s]) => `${t.toFixed(1)}, ${ms.toFixed(0)} (${s.toFixed(0)})`).join(' &middot; ')}</i>` : '',
       ] : [],
       line('pictures a second now', (1000 / t[n >> 1]).toFixed(0)),
       line('slowest 1 in 100, worst', `${(1000 / t[Math.floor(n * .99)]).toFixed(0)}, ${(1000 / t[n - 1]).toFixed(0)}`),
@@ -127,7 +131,7 @@ const Gauge = {}; if (typeof window !== 'undefined') window.Gauge = Gauge;
     if (off) {
       const now = performance.now(), ms = now - before;
       before = now;
-      if (ms < 5000) { worst = Math.max(worst, ms); if (ms > 50) slow++; }
+      if (ms < 5000) { worst = Math.max(worst, ms); if (ms > 50) { slow++; lates.push([(now - begun.all) / 1000, ms, script]); } }
       if (now - begun.all > FIRST) off = 0;
     }
     if (!panel || busy || held) return;
