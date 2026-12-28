@@ -111,7 +111,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
       if (spent && spent < room() * 1.12 && (bad > 1 || slow > 3 || rough > 11)) { bad = slow = rough = 0; return; } // slow, but not the chip: fewer points would bring nothing
       if (heard) { // too much for it: at once to what it can do, but not under one and a half points for a few heavy seconds
         const floor = at(1.5, 0), press = bad > (busy ? 7 : 2) || (slow > 3 || rough > 11) && calm; deep = i <= floor && bad ? deep + 1 : 0;
-        if (press && spent && i > floor) { const from = i, k = Math.min(i - 1, Math.max(fitting(Math.min(spent, mean)), at(L[i][0] * .76, 2), floor)); /* not more than a quarter of the sharpness at once: that is hardly seen */ later(i, 30); p.downs++; go(k, { from, was: mean }); return; }
+        if (press && spent && i > floor) { const from = i, k = Math.min(i - 1, Math.max(fitting(Math.min(spent, mean)), L.findIndex(q => q[0] >= L[i][0] * .76), floor)); /* not more than a quarter of the sharpness at once: that is hardly seen */ later(i, 30); p.downs++; go(k, { from, was: mean }); return; }
         if (deep > 5 && i > 0) { const from = i; deep = 0; later(i, 20); p.downs++; go(i - 1, { from, was: mean }); return; }
         if (!spent || good < 2 || calm < 2) return;
         if (spent >= room() && !half) return;

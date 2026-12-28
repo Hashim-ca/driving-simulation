@@ -11,8 +11,11 @@
 // are sent off (shaders.json, written by scripts/shaders.py), and then each is drawn with once, a triangle without any size into a hidden picture of the same format, while the page
 // is busy with the city. When the engine asks for a program it gets the ready one, but only if its two texts and the places of the attributes are the same letter by letter;
 // everything else is made as ever. So a stale file costs time and nothing else.
+// In Safari every question waits until the graphics process has done all that was sent before, the making of a program's code too, a fifth of a second each on a phone that saves its battery. Asked in
+// between, the page stood still with it, and city, people and cars stood behind. So there all questions come first; then the draws go off at the rate the chip was seen to take them (each), a second's
+// worth ahead, and only every twelfth is waited for, when it should be through. Not all at once: pictures sent after them would pile up in memory.
 // The engine also makes a program anew for every material, even if the texts are the same: 19 of 119. They now share one, and with it the engine's memory of what its uniforms hold.
-const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !== 'undefined') window.Shaders = Shaders;
+const Shaders = { cost: [], each: 0, made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !== 'undefined') window.Shaders = Shaders;
 {
   let dev, gl, proto = null, make, ask, D = null, none = false, lost = false, free = false, zero = null, blocks = null; const L = new Map(), targets = new Map(), vid = new Map(), fid = new Map(), own = new Set(); // L: programs by their texts
   const COMPLETE = 0x91B1, key = (v, f, places) => v + '|' + f + '|' + Object.keys(places).sort().map(n => n + places[n]).join(), id = (M, t) => { let i = M.get(t); if (i === undefined) M.set(t, i = M.size); return i; };
@@ -84,18 +87,25 @@ const Shaders = { made: 0, taken: 0, shared: 0, drawn: 0 }; if (typeof window !=
   Shaders.early = function* () {
     while (!D) { if (none || lost || free) return; yield 2; } const par = !!dev.extParallelShaderCompile, bit = Math.min(innerWidth, innerHeight) < 620 ? 1 : 2 /* phone or big screen, as in main.js */; lost = false;
     const pipes = new Map(); for (const p of D.pipes) if (p[0] & bit) pipes.has(p[1]) ? pipes.get(p[1]).push(p) : pipes.set(p[1], [p]); const vs = new Map(), fs = new Map(), todo = D.progs.map((q, i) => ({ q, i })).filter(e => e.q[0] & bit), sent = [];
-    let room = 6, rest = 0, gap = 24, mark = null; const apple = /Apple/.test(navigator.vendor); /* in Safari even a fence is a question that waits, so there the clock decides */ const now = () => performance.now(), over = () => lost || !D || free;
-    for (let at = 0; at < todo.length || sent.length;) {
+    let room = 6, rest = 0, gap = 24, mark = null, each = 0, due = 0, since = 0; const ready = []; const apple = /Apple/.test(navigator.vendor); /* in Safari even a fence is a question that waits, so there the clock decides */ const now = () => performance.now(), over = () => lost || !D || free;
+    for (let at = 0; at < todo.length || sent.length || ready.length;) {
       if (over()) return;
-      if (at < todo.length && sent.length < room) {
+      if (at < todo.length && (apple || sent.length < room)) {
         const { q, i } = todo[at++], [, v, f, a, u, all, l] = q, V = text(v), F = text(f), k = key(id(vid, V), id(fid, F), a); if (L.has(k)) { yield; continue; }
         if (!vs.has(v)) vs.set(v, make(gl.VERTEX_SHADER, V)); if (!fs.has(f)) fs.set(f, make(gl.FRAGMENT_SHADER, F)); const p = gl.createProgram(); gl.attachShader(p, vs.get(v)); gl.attachShader(p, fs.get(f)); for (const n in a) gl.bindAttribLocation(p, a[n], n); gl.linkProgram(p);
-        const r = { program: p, parts: [vs.get(v), fs.get(f)], n: 0, k, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
+        const r = { i, program: p, parts: [vs.get(v), fs.get(f)], n: 0, k, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
+      }
+      if (!sent.length) { // Safari: all is asked, now the draws. due: when the chip should be through with what it has
+        const t = now(), slow = Shaders.drawn < 3 || since >= 12 || Shaders.hurry /* nobody waits for the page then, and each one's time is known */; if (!Shaders.hurry && each && due - t > (slow ? 0 : 1000)) { yield 1; continue; }
+        const r = ready[0]; draw(r, r.pipes.shift()); gl.flush(); if (!r.pipes.length) ready.shift(); since++;
+        if (slow) { gl.getProgramParameter(r.program, gl.ACTIVE_UNIFORM_BLOCKS); /* LINK_STATUS is known to the page, this one is not */ const w = now() - t; if (Shaders.hurry) Shaders.cost.push([r.i, w]); each = !each ? w : w < each ? (each + w) / 2 : Math.min(500, each + (w - each) / since); each = Math.max(2, each); Shaders.each = each; since = 0; due = now(); } else due = Math.max(due, t) + each;
+        yield; continue;
       }
       if (now() < rest) { yield 1; continue; } if (mark) { if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && now() < rest + 3000) { yield 1; continue; } gl.deleteSync(mark); mark = null; }
-      const r = sent[0], t = now(); if (par && !gl.getProgramParameter(r.program, COMPLETE)) { rest = now() + 8; if (now() - t > 12) room = Math.max(3, room - 1); else room = Math.min(16, room + 1); yield 1; continue; }
+      const r = sent[0], t = now(); if (par && !gl.getProgramParameter(r.program, COMPLETE)) { const w = now() - t; rest = now() + (apple ? Math.max(8, Math.min(400, w * 3)) /* the question itself had to wait: the next one later */ : 8); if (w > 12) room = Math.max(3, room - 1); else room = Math.min(16, room + 1); yield 1; continue; }
       if (over()) return; if (!r.found && !ask(r)) { L.delete(r.k); own.delete(r); sent.shift(); yield; continue; } const w = now() - t; gap = w > 6 ? Math.min(60, gap * 1.6) : Math.max(8, gap * .9);
-      if (r.pipes.length) { draw(r, r.pipes.shift()); if (apple) rest = Shaders.hurry ? 0 : now() + gap; else mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } if (!r.pipes.length) sent.shift(); yield;
+      if (apple) { sent.shift(); if (r.pipes.length) ready.push(r); yield; continue; }
+      if (r.pipes.length) { draw(r, r.pipes.shift()); mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } if (!r.pipes.length) sent.shift(); yield;
     }
     Shaders.all = 1;
   };
