@@ -4,7 +4,7 @@
 //   const p = Pace.make({ dpr, most, small, kept, now })   kept: what p.keep() gave on the last visit, or null
 //   p.frame(ms, script, busy)       once a picture: milliseconds since the last one, those the script took, true in a turn, a slide or just after a knock
 //   p.chip(ms)                      now and then: how long the chip really took for a picture, from the first command until it was through (main.js, clock)
-//   p.saver(true)                   the screen shows 30 pictures a second, not 60
+//   p.saver(true)                   the screen shows 30 pictures a second, not 60; p.saver(24): 24
 //   p.ratio, p.work                 points of the screen to one of the page; step of WORK
 //   p.pause(s)                      the next seconds do not count (map open, page hidden)
 //   p.keep()                        a string for the next visit once something has changed for good, else null
@@ -24,6 +24,8 @@
 // But the chip's word is good only one way. One with little to do runs slower to save power: it takes 9 ms for three quarters of a point as well as for two. Under the limit means there is room, always; how much, nobody
 // knows before it has been tried. So below two points to one it climbs every two seconds, and above that it tries the next rung even if the sum says no. Under one and a half it goes only after five bad seconds there.
 // And one that saves the battery is slowed so far that it is busy for 31 of 33 ms and is never late. So whether pictures come in time decides, and the chip's word only tells how far to go.
+// Some phones hold a page at 24 (a hot one that saves its battery, Safari 27): 42 ms is no whole number of beats of 60 or of 30, so whoever sees it again and again knows. The limits of 30 are stretched to it.
+// A chip that is late works on two pictures at once, and its answer holds the wait for the one before. Then the time between two pictures is what one costs: the smaller of the two counts.
 const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
 {
   // reach: how far detail goes, 1 = finest models of cars to about 20 m, the middle ones to 58; shade: metres of shadow; far: the view ends early and fewer people are out; smoke: puffs
@@ -42,7 +44,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     let L = ladders[0], i, script = 0, changed = false;
     let sum = 0, n = 0, late = 0, worst = [0, 0, 0], rest = 2, good = 0, slow = 0, bad = 0, held = 0, rough = 0, calm = 0, climbing = true, trial = null, sat = 0;
     const wait = new Map(); // rung (as text) -> [not before this many seconds of driving, how long the next wait is]
-    let time = 0, asked = 0, spent = 0, heard = false, deep = 0, toil = 0, half = false, still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
+    let time = 0, asked = 0, spent = 0, heard = false, deep = 0, toil = 0, half = false, hold24 = false, odd = 0, even = 0, slim = [0, 0], still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
     const name = k => L[k].join(' ');
     const at = (r, w) => { let b = 0; for (let k = 0; k < L.length; k++) if (L[k][0] <= r + .01 && L[k][1] <= w) b = k; return b; };
     const later = (k, first) => { const w = wait.get(name(k)), s = w ? Math.min(LONG, w[1] * 2) : first; wait.set(name(k), [time + s, s]); };
@@ -59,22 +61,24 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     p.pause = s => { sum = n = late = 0; worst.fill(0); rest = Math.max(rest, s); };
     p.keep = () => { if (!changed) return null; changed = false; notes[half ? 'at30' : 'at60'] = { t: Math.round(p.now || now), r: L[i][0], w: L[i][1], s: script }; return JSON.stringify(notes); };
     p.saver = on => { // from here on by the limits of 30, or again by those of 60
-      if (on === half) return; half = on; [GOOD, SLOW, BAD, AWFUL, LATE] = on ? AT30 : AT60; still = quick = 0; hold = 0; wait.clear(); climbing = true; if (on && script) { const [r, w] = L[i]; script = 0; L = ladders[0]; i = at(r, w); }
+      const w24 = on === 24; on = !!on; if (on === half && w24 === hold24) return; if (on && half) { hold24 = w24; [GOOD, SLOW, BAD, AWFUL, LATE] = AT30.map(m => m * (w24 ? 1.25 : 1)); good = slow = bad = rough = 0; trial = null; wait.clear(); climbing = true; return; }
+      half = on; hold24 = w24; [GOOD, SLOW, BAD, AWFUL, LATE] = on ? AT30.map(m => m * (w24 ? 1.25 : 1)) : AT60; still = quick = 0; hold = 0; wait.clear(); climbing = true; if (on && script) { const [r, w] = L[i]; script = 0; L = ladders[0]; i = at(r, w); }
       const o = note(on ? 'at30' : 'at60'), k = Math.max(i, o ? at(o.r, o.w) : start()); if (k !== i) go(k, { from: i, was: 0, up: true, n: 0, first: true }); else { trial = null; p.ratio = L[i][0]; p.work = L[i][1]; } changed = true;
     };
-    p.half = () => half;
+    p.half = () => half; p.beat = () => hold24 ? 24 : half ? 30 : 60;
     // the chip's own time, the middle of the last three answers: one that fell into a hiccup says nothing
     const told = [0, 0, 0]; p.chip = ms => { if (!(ms > 0) || ms > 400) return; heard = true; told[asked++ % 3] = ms; spent = asked > 2 ? Math.max(Math.min(told[0], told[1]), Math.min(Math.max(told[0], told[1]), told[2])) : 0; };
     p.spent = () => spent;
     p.ask = () => asked < 3 || spent >= room() || i < at(2, 2) ? .5 : 2; // seconds until the chip should be asked again
-    const room = () => half ? ROOM30 : ROOM60, fitting = () => { let b = 0; for (let k = 0; k < L.length; k++) if (spent * COST(L[k][0]) / COST(L[i][0]) * (1 + .03 * (L[k][1] - L[i][1])) <= room() && L[k][0] * L[k][0] <= 2.6 * L[i][0] * L[i][0]) b = k; return b; };
+    const room = () => half ? hold24 ? ROOM30 * 1.25 : ROOM30 : ROOM60, fitting = (spent = p.spent()) => { let b = 0; for (let k = 0; k < L.length; k++) if (spent * COST(L[k][0]) / COST(L[i][0]) * (1 + .03 * (L[k][1] - L[i][1])) <= room() && L[k][0] * L[k][0] <= 2.6 * L[i][0] * L[i][0]) b = k; return b; };
     p.rung = () => i;
 
     p.frame = (ms, js = 0, busy = false) => {
       if (ms > 1000) { p.pause(1); return; }
       time += ms / 1000; if (rest > 0) { rest -= ms / 1000; return; }
-      sum += ms; n++; sat += js; if (ms > LATE) late++; if (ms > worst[0]) { worst[2] = worst[1]; worst[1] = worst[0]; worst[0] = ms; } else if (ms > worst[1]) { worst[2] = worst[1]; worst[1] = ms; } else if (ms > worst[2]) worst[2] = ms;
+      sum += ms; n++; sat += js; if (ms > 39 && ms < 44.5) slim[0]++; else if (ms > 30 && ms < 36.5) slim[1]++; if (ms > LATE) late++; if (ms > worst[0]) { worst[2] = worst[1]; worst[1] = worst[0]; worst[0] = ms; } else if (ms > worst[1]) { worst[2] = worst[1]; worst[1] = ms; } else if (ms > worst[2]) worst[2] = ms;
       if (sum < 1000 || n < 5) return;
+      odd = slim[0] > n * .75 ? odd + 1 : 0; even = slim[1] > n * .75 ? even + 1 : 0; slim[0] = slim[1] = 0; const step = odd > 1 && !hold24 ? 24 : even > 1 && hold24 ? true : 0; if (step) { sum = n = sat = late = 0; worst.fill(0); p.saver(step); return; }
       const mean = (sum - worst[0] - worst[1] - worst[2]) / (n - 3), work = sat / n, l = late; sum = n = sat = late = 0; worst.fill(0); second(mean, work, busy, l);
     };
 
@@ -107,7 +111,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
       if (spent && spent < room() * 1.12 && (bad > 1 || slow > 3 || rough > 11)) { bad = slow = rough = 0; return; } // slow, but not the chip: fewer points would bring nothing
       if (heard) { // too much for it: at once to what it can do, but not under one and a half points for a few heavy seconds
         const floor = at(1.5, 0), press = bad > (busy ? 7 : 2) || (slow > 3 || rough > 11) && calm; deep = i <= floor && bad ? deep + 1 : 0;
-        if (press && spent && i > floor) { const from = i, k = Math.min(i - 1, Math.max(fitting(), floor)); later(i, 30); p.downs++; go(k, { from, was: mean }); return; }
+        if (press && spent && i > floor) { const from = i, k = Math.min(i - 1, Math.max(fitting(Math.min(spent, mean)), at(L[i][0] * .76, 2), floor)); /* not more than a quarter of the sharpness at once: that is hardly seen */ later(i, 30); p.downs++; go(k, { from, was: mean }); return; }
         if (deep > 5 && i > 0) { const from = i; deep = 0; later(i, 20); p.downs++; go(i - 1, { from, was: mean }); return; }
         if (!spent || good < 2 || calm < 2) return;
         if (spent >= room() && !half) return;

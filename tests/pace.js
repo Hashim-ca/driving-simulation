@@ -5,14 +5,14 @@ const Pace = new Function(fs.readFileSync(path.join(__dirname, '../src/pace.js')
 
 // chip(points, work, seconds), script(work, seconds): milliseconds for a picture. The screen shows 60 a second, or 30 to save the battery.
 function drive(phone, seconds, kept = null, busy = () => false) {
-  const beat = t => (typeof phone.saver === 'function' ? phone.saver(t) : phone.saver) ? 1000 / 30 : 1000 / 60, p = Pace.make({ dpr: phone.dpr || 3, most: 3, small: true, kept, now: 1.7e12 }), log = [[0, p.ratio, p.work]];
+  const beat = t => phone.beat ? 1000 / phone.beat(t) : (typeof phone.saver === 'function' ? phone.saver(t) : phone.saver) ? 1000 / 30 : 1000 / 60, p = Pace.make({ dpr: phone.dpr || 3, most: 3, small: true, kept, now: 1.7e12 }), log = [[0, p.ratio, p.work]];
   let now = 0, seed = 5, slow = 0, store = kept, inTurn = 0;
   if (phone.told) p.saver(true); // the page has counted the beat of the screen while it loaded
   let ask = 1, speed = 1; // governed: a chip with little to do runs slower to save power, down to a third, so that it is busy for some nine milliseconds of sixteen whatever it draws
   while (now < seconds * 1000) {
     const t = now / 1000, step = beat(t), dice = (seed = seed * 16807 % 2147483647) / 2147483647, js = (phone.script || (() => 4))(p.work, t), chip = phone.chip(p.ratio, p.work, t) * (phone.load ? phone.load(t) : 1) / speed, ms = Math.max(js, chip * (.93 + .14 * dice)) + (phone.hitch ? phone.hitch(t) : 0);
     const took = Math.max(1, Math.ceil(ms / step - .02)) * step; if (took > step * 1.5) slow++;
-    if (phone.asked && t >= ask && !(phone.mute && phone.mute(t))) { p.chip(chip * (.95 + .1 * dice) + 2 + (dice > .93 ? 30 : 0)); ask = t + p.ask(); } // the chip itself is asked: two milliseconds of way there and back, and now and then a hiccup
+    if (phone.asked && t >= ask && !(phone.mute && phone.mute(t))) { p.chip(chip * (.95 + .1 * dice) * (phone.queue && ms > step ? 1.9 : 1) + 2 + (dice > .93 ? 30 : 0)); ask = t + p.ask(); } // the chip itself is asked: two milliseconds of way there and back, and now and then a hiccup
     if (phone.governed) speed += (Math.max(.34, Math.min(1, chip * speed / ((phone.fill || .52) * step))) - speed) * Math.min(1, took / 400);
     now += took; const at = now / 1000, b = busy(at); p.now = 1.7e12 + now; p.frame(took, js, b);
     const l = log[log.length - 1]; if (l[1] !== p.ratio || l[2] !== p.work) { log.push([at, p.ratio, p.work]); if (b) inTurn++; }
@@ -63,6 +63,9 @@ const iphone = k => r => 6.5 * k * (.42 + .22 * r + .045 * r * r), base = { aske
 { const a = drive({ ...base, chip: iphone(1.6) }, 300); say('iPhone, hot', a, a.at(60)[1] >= 1.75 && a.log.every(q => q[1] >= 1.5) && a.log.length <= 14 && a.slow < 500); }
 { const a = drive({ ...base, chip: iphone(1.6), saver: true }, 300); say('iPhone, hot, battery saver', a, has(a, 30, 2.5, 2) && a.slow < 60); }
 { const a = drive({ ...base, chip: iphone(1), script: w => 13 + w * 4 }, 300); say('iPhone: a script that is slow for good', a, a.at(60)[1] >= 2 && a.at(60)[2] <= 1 && a.log.length <= 16); }
+// a page held at 24, from the start and only later; and a heavy place at 30: from all points to what fits, by small steps
+{ const hot = { ...base, chip: iphone(1.6), fill: .75, beat: () => 24 }, a = drive(hot, 200), b = drive({ ...hot, beat: t => t < 40 ? 30 : 24 }, 300), c = drive({ ...hot, beat: t => t < 60 ? 24 : 30 }, 300); for (const [n, q] of [['from the start', a], ['after 40 s', b], ['30 again after 60 s', c]]) say('iPhone held at 24: ' + n, q, q.log.every(v => v[1] >= 2) && has(q, 130, 3, 3) && q.log.length <= 9); }
+{ const a = drive({ ...base, saver: true, told: true, fill: .9, queue: 1, chip: (r, w, t) => iphone(t > 32 ? 4.2 : 2)(r) }, 200); const f = a.log.map((v, k) => k ? v[1] / a.log[k - 1][1] : 1); say('iPhone, battery saver: a heavy place', a, f.every(v => v > .7) && a.at(60)[1] >= 1.75 && a.log.every(v => v[1] >= 1.75) && a.log.length <= 14); }
 // saving its battery it keeps the chip so slow that it is busy for 31 of 33 ms; two heavy seconds in which the script takes long as well are not a slow script
 const saver = { ...base, chip: iphone(1), saver: true, told: true, fill: .9 };
 { const a = drive(saver, 300); say('iPhone, battery saver', a, has(a, 30, 3, 3) && a.log.every(q => q[1] >= 2) && a.log.length <= 8 && a.slow < 60); }

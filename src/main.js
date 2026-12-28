@@ -5,7 +5,7 @@
   const small = Math.min(innerWidth, innerHeight) < 620, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const PEOPLE = META.length, MODELS = window.MODELS || {}, INNER = MODELS.cabin || 0;
   const pace = Pace.make({ dpr: devicePixelRatio || 1, most: small ? 3 : 2, small, kept: test ? null : store.get('soma-pace5'), now: Date.now() }); // what this phone can do: pace.js, tune() below
-  const beats = [0, 0]; if (!test) { let was = 0; const count = t => { const g = t - was; was = t; if (g > 14 && g < 20) beats[0]++; else if (g > 30 && g < 36) beats[1]++; if (state === 'load' || state === 'menu') requestAnimationFrame(count); }; requestAnimationFrame(count); } // the beat of the screen while the game loads: a phone that saves its battery never comes in under 30 ms
+  const beats = [0, 0, 0]; if (!test) { let was = 0; const count = t => { const g = t - was; was = t; if (g > 14 && g < 20) beats[0]++; else if (g > 30 && g < 36) beats[1]++; else if (g > 39 && g < 44.5) beats[2]++; if (state === 'load' || state === 'menu') requestAnimationFrame(count); }; requestAnimationFrame(count); } // the beat of the screen while the game loads: a phone that saves its battery never comes in under 30 ms
   let app, city, cam, sun, player, car, wheels = [], state = 'load', camMode = 0, muted = store.get('soma-mute') === '1', last = 0, acc = 0, alpha = 1;
   const input = { steer: 0, gas: 0, brake: 0, hand: 0 }, keys = {}, P = { x: 0, z: 0, yaw: 0, speed: 0 }, models = {}, groups = {}, crowd = [];
   const fail = e => { console.error(e); $('msg').className = 'say'; $('msg').textContent = 'The city did not load: ' + (e.message || e) + '. Reload to try again.'; };
@@ -449,7 +449,7 @@
   function start() { if (state !== 'menu') return; for (const e of GO) addEventListener(e, wakeSound, true); state = 'drive'; snap = true; drawMap(); hud = 1; if (!test) { const v = store.get('soma-view'); look(v ? +v || 0 : Cabin.ready ? 2 : 0); if (!v && camMode === 2) intro = 3.6; } if (test) lift(); else veil = { t: performance.now(), last: 0, n: 0, calm: 0 }; }
   // The first pictures of a drive take several times as long as later ones: the browser meets most of the code for the first time. So the game already runs, car held and clock of the
   // opening stopped, while the loading picture still covers it, until eight pictures in a row came on time; 1.5 seconds at the most.
-  let veil = null; function lift() { veil = null; if (beats[1] > 15 && beats[0] < beats[1] * .1) pace.saver(true); rig.wake = camMode === 2 && !test ? 0 : 9; pace.pause(1); const c = document.body.classList; c.remove('load', 'menu'); c.add('drive');  if (!test) took = performance.now() / 1000; Gauge.off(); Keep.arrived(); }
+  let veil = null; function lift() { veil = null; { const [a, b, c] = beats; if (c > 15 && c > b * 2 && a < c * .1) pace.saver(24); else if (b > 15 && a < b * .1) pace.saver(true); } rig.wake = camMode === 2 && !test ? 0 : 9; pace.pause(1); const c = document.body.classList; c.remove('load', 'menu'); c.add('drive');  if (!test) took = performance.now() / 1000; Gauge.off(); Keep.arrived(); }
   function rolling() { const v = veil, t = performance.now(), g = t - v.last; v.last = t; v.n++; v.calm = g < 1300 * screen ? v.calm + 1 : 0; if (v.n > 7 && v.calm > 5 || t - v.t > 1500) lift(); }
   // A drive begins in the view one left it in. Whoever has never chosen one begins in the seat, to learn that there is one, and the lens draws straight back out of the car: with the first touch
   // of a control or after some seconds, whichever comes first. So it never moves by itself while somebody already steers, and it does not turn. Then the key for the views shows itself
@@ -558,7 +558,7 @@
   const measures = () => ({
     engine: app.graphicsDevice, start: took, visit: Keep.visit,
     ratio: Math.min(app.graphicsDevice.maxPixelRatio, devicePixelRatio || 1), full: Math.min(small ? 3 : 2, devicePixelRatio || 1),
-    steps: pace.downs, path: pace.path.join(' · '), rung: `${pace.rung() + 1} of ${pace.top + 1}`, reach, chip: pace.spent() ? pace.spent().toFixed(1) + (pace.half() ? ', held at 30' : '') : pace.half() ? 'held at 30' : '-',
+    steps: pace.downs, path: pace.path.join(' · '), rung: `${pace.rung() + 1} of ${pace.top + 1}`, reach, chip: pace.spent() ? pace.spent().toFixed(1) + (pace.half() ? ', held at ' + pace.beat() : '') : pace.half() ? 'held at ' + pace.beat() : '-',
   });
   // The browser's clock tells the time of a picture to the millisecond only, but the screen shows them at even steps. Moving by 16, 17, 17 where the eye sees 16.7 each time is a fine
   // tremble at speed. So a step that is a whole number of screen steps, give or take a little, counts as exactly that; the length of a screen step is learnt from the average.
