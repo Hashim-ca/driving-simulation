@@ -66,8 +66,7 @@ window.Nav = Nav;
     U: 'M28 34V15a8 8 0 0 0-16 0v13M5 21l7 8 7-8',
     end: 'M20 34V20M20 20a7 7 0 1 0-.01 0',
   };
-  const KEYS = { goals: 'soma-goals' },
-    DAY = { hour: 'numeric', minute: '2-digit' };
+  const KEYS = { goals: 'soma-goals' };
   const shelf = {
     get: () => {
       try {
@@ -92,7 +91,8 @@ window.Nav = Nav;
   };
   const icon = (d, box = 24, w = 1.8) =>
     `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true" style="stroke-width:${w}"><path d="${d}"/></svg>`;
-  const clock = s => new Date(Date.now() + s * 1000).toLocaleTimeString('en-US', DAY).replace(/\s?[AP]M$/i, '');
+  // The sun stands at 13:20, so the clocks of the town start there and run on while one drives
+  const clock = Nav.time = (s = 0) => { const m = Math.floor(800 + (performance.now() / 1000 + s) / 60), h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
 
   let D = null,
     O = null,

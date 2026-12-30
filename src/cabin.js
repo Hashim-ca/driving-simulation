@@ -439,7 +439,7 @@ const Cabin = {}; window.Cabin = Cabin;
 
   // ---------- the two screens
   const FONT = (w, s) => `${w} ${s}px Overpass,"Highway Gothic",Arial,sans-serif`, put = (g, s, x, y, f, c, a = 'left', max) => { g.font = f; g.fillStyle = c; g.textAlign = a; max ? g.fillText(s, x, y, max) : g.fillText(s, x, y); }, box = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  const clock = () => { const d = new Date(), h = d.getHours() % 12 || 12; return h + ':' + String(d.getMinutes()).padStart(2, '0'); }, WIND = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
+  const clock = () => { return Nav.time ? Nav.time() : '1:20'; }, WIND = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
   const INK = '#e9edf0', DIM = '#8d979f', HOT = '#ff7a3c', COOL = '#6fc3d8';
   function arrow(g, x, y, r, a) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -r); g.lineTo(r * .72, r * .8); g.lineTo(0, r * .42); g.lineTo(-r * .72, r * .8); g.closePath(); g.fill(); g.restore(); }
   const arch = e => .125 + .42 * Math.abs(e) ** 2.2; // the scale of revs follows the wheel's rim, which hides the corners
