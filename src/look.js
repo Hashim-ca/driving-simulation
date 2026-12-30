@@ -389,11 +389,11 @@ const Look = {}; window.Look = Look;
 
   // ---------- the mirror cube
   const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]]; // what goes right, up and into each side of a cube map
-  const REACH = 125, REACH2 = 420, STEP = 12; // metres: the simple city reaches this far, high houses farther; its lists are made anew after so many
+  const REACH = 125, REACH2 = 420, STEP = 12, BACKWARD = 400; // metres: the simple city reaches this far, high houses farther; its lists are made anew after so many. The inside mirror looks one way only and is looked at straight: there low houses, trees and cars stand as far as BACKWARD, or King Street would end in an empty sky
   const SKY = 0, GROUND = 1, WALL = 2, CROWN = 3, SHELL = 4;
   const VS = `
-    attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; varying vec3 vP; varying vec4 vN; varying vec4 vC;
-    void main(void) { vN = vec4(aNor.xyz, 1.0 + min(aNor.w, 0.0)); vC = aCol; vec3 v = aCol.a < 0.02 ? aPos : aPos - mir_eye; float far = length(v.xz); v.y -= aNor.w > 0.5 ? 260.0 * smoothstep(${REACH2 - 40}.0, ${REACH2}.0, far) : 60.0 * smoothstep(${REACH - 20}.0, ${REACH}.0, far); /* what comes into reach rises out of the ground far off, it does not pop up */ vP = v + mir_eye; float w = dot(v, mir_r); gl_Position = vec4(dot(v, mir_s), dot(v, mir_t), aCol.a < 0.02 ? w * 0.99999 : w * 1.0004 - 0.5, w); }`;
+    attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; uniform float mir_rear; varying vec3 vP; varying vec4 vN; varying vec4 vC;
+    void main(void) { float reach = mir_rear > 0.5 ? ${BACKWARD}.0 : ${REACH}.0; vN = vec4(aNor.xyz, 1.0 + min(aNor.w, 0.0)); vC = aCol; vec3 v = aCol.a < 0.02 ? aPos : aPos - mir_eye; float far = length(v.xz); v.y -= aNor.w > 0.5 ? 260.0 * smoothstep(${REACH2 - 40}.0, ${REACH2}.0, far) : 60.0 * smoothstep(reach - 20.0, reach, far); /* what comes into reach rises out of the ground far off, it does not pop up */ vP = v + mir_eye; float w = dot(v, mir_r); gl_Position = vec4(dot(v, mir_s), dot(v, mir_t), aCol.a < 0.02 ? w * 0.99999 : w * 1.0004 - 0.5, w); }`;
   const FS = () => `
     ${Sky.glsl.HAZEFN} ${Sky.glsl.SKYCOL} ${Sky.glsl.MAP}
     varying vec3 vP; varying vec4 vN; varying vec4 vC; uniform vec3 mir_eye; uniform sampler2D mir_surf; uniform vec4 mir_surfR;
@@ -445,7 +445,7 @@ const Look = {}; window.Look = Look;
     const G = 8, gx0 = -460, gz0 = -420, gw = 204, gh = 108; /* fine enough for a street that is cut into a slope: at 24 m its banks closed over it */ for (let j = 0; j <= gh; j++) for (let i = 0; i <= gw; i++) { const x = gx0 + i * G, z = gz0 + j * G; v(x, City.h(x, z), z, 0, 1, 0, [.09, .09, .09], GROUND); }
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { at(gx0 + (i + .5) * G, gz0 + (j + .5) * G); const k = 8 + j * (gw + 1) + i; tri(k, k + 1, k + gw + 2, k, k + gw + 2, k + gw + 1); } yield;
     // walls: the outline of every building
-    for (const q of Buildings.list || []) { if (q.drop || q.gone || !q.b[8] || /^(open|park|fuel)$/.test(q.special || '')) continue; const y0 = q.b[2] / 100 - 1, y1 = q.b[3] / 100, col = lin(q.b[7] || 0x9a9488).map(w => Math.max(.05, Math.min(.6, w))); for (const e of q.b[8]) { const x0 = e[0] / 100, z0 = e[1] / 100, x1 = e[2] / 100, z1 = e[3] / 100, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1.2) continue; const nx = (z1 - z0) / L, nz = -(x1 - x0) / L; // the same side as class Face in buildings.js
+    for (const q of Buildings.list || []) { const ballpark = q.special === 'park' && q.b[8].length > 40; if (q.drop || q.gone || !q.b[8] || !ballpark && /^(open|park|fuel)$/.test(q.special || '')) continue; const y0 = q.b[2] / 100 - 1, y1 = ballpark ? y0 + 19 /* its brick front on King Street, not the stands behind */ : q.b[3] / 100, col = lin(q.b[7] || 0x9a9488).map(w => Math.max(.05, Math.min(.6, w))); if (ballpark) col.splice(0, 3, .23, .10, .07); for (const e of q.b[8]) { const x0 = e[0] / 100, z0 = e[1] / 100, x1 = e[2] / 100, z1 = e[3] / 100, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1.2) continue; const nx = (z1 - z0) / L, nz = -(x1 - x0) / L; // the same side as class Face in buildings.js
         const cell = at((x0 + x1) / 2, (z0 + z1) / 2); high = y1 - y0 > 24 ? 127 : 0; const k = v(x0, y0, z0, nx, 0, nz, col, WALL); v(x1, y0, z1, nx, 0, nz, col, WALL); v(x1, y1, z1, nx, 0, nz, col, WALL); v(x0, y1, z0, nx, 0, nz, col, WALL); if (high) tall.push(into = { i: [], high }); high = 0; tri(k, k + 1, k + 2, k, k + 2, k + 3); into = cell; } } yield;
     // crowns
     for (const t of Plants.trees || []) { if (t.h < 2) continue; at(t.x, t.z); const palm = /[DNU]/.test(t.code), r = palm ? 1.9 : Math.min(4.2, Math.max(1, t.h * .30)), y = t.y + t.h * (palm ? .92 : .66), h = palm ? .9 : t.h * .34, col = palm ? [.07, .085, .035] : /[PQEKR]/.test(t.code) || t.warm > .35 ? [.145, .088, .036] : t.code === 'C' ? [.062, .088, .026] : [.042, .062, .024], KIND = palm ? CROWN + .25 : CROWN, k = v(t.x, y + h * 1.05, t.z, 0, 1, 0, col, KIND); v(t.x, palm ? y - .9 : y - h * .90, t.z, 0, -1, 0, col, KIND);
@@ -507,7 +507,7 @@ const Look = {}; window.Look = Look;
     front(-w * .53, w * .53, nose - .20, nose - .07, .010, GRILLE); front(-w * .55, w * .55, nose - .225, nose - .205, .012, old ? CHROME : GRILLE); front(-w * .62, w * .62, .29, .41, .010, GRILLE); front(-.153, .153, .44, .592, .020, BOARD);
   }
   // A parked car that was pushed away: out of the still picture (the player's car may stand where it stood: inside its shell the paint went black) and in with those that move. Back in its place, the other way round
-  Look.gone = s => { const L = s.lk, c = L && L.at; if (!S || !c) return; if (!c.all) c.all = c.i; (c.out || (c.out = new Set()))[s.gone || s.place ? 'add' : 'delete'](L.k); const O = [...c.out]; c.i = O.length ? c.all.filter(i => !O.some(k => i >= k && i < k + SHELLN)) : c.all; S.x = 1e9; };
+  Look.gone = s => { const L = s.lk, c = L && L.at; if (!S || !c) return; if (!c.all) c.all = c.i; (c.out || (c.out = new Set()))[s.gone || s.place ? 'add' : 'delete'](L.k); const O = [...c.out]; c.i = O.length ? c.all.filter(i => !O.some(k => i >= k && i < k + SHELLN)) : c.all; S.x = 1e9; if (rear) rear.x = 1e9; };
   const DYN = 20, near = []; let at = 0, still = 0; const lay = (x, y, z, a, b, c, col) => { const f = at * 5, k = at * 20; S.f[f] = x; S.f[f + 1] = y; S.f[f + 2] = z; S.b[k + 12] = a * 127; S.b[k + 13] = b * 127; S.b[k + 14] = c * 127; S.b[k + 15] = still; for (let q = 0; q < 3; q++) S.u[k + 16 + q] = Math.sqrt(col[q]) * 255; S.u[k + 19] = SHELL * 40; at++; };
   // the cars that drive nearby, where they will be `ahead` seconds from now; (vx, vz): how fast the player drives, metres a second. The paint moves what it sees in the cube against the
   // player's own motion, which is wrong for a car that keeps pace: it would shiver. So such a car is marked as if it stood far away, and one that stands still as what it is
@@ -551,18 +551,27 @@ const Look = {}; window.Look = Look;
     const map = Look.rear, pass = new pc.RenderPass(dev), many = FINE * FINEN + DYN * SHELLN, data = new ArrayBuffer(many * 20);
     const I = new Uint16Array(FINE * FINEN * 1.5 + DYN * SHELLI.length); for (let i = 0; i < FINE * FINEN / 4; i++) [0, 1, 2, 0, 2, 3].forEach((k, q) => { I[i * 6 + q] = i * 4 + k; }); for (let i = 0; i < DYN; i++) SHELLI.forEach((k, q) => { I[FINE * FINEN * 1.5 + i * SHELLI.length + q] = FINE * FINEN + i * SHELLN + k; });
     const cars = { f: new Float32Array(data), b: new Int8Array(data), u: new Uint8Array(data), dvb: new pc.VertexBuffer(dev, S.dvb.format, many, { usage: pc.BUFFER_DYNAMIC, data }), dib: new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, I.length, pc.BUFFER_STATIC, I), prim2: { ...S.prim2, count: 0 } };
-    rear = { done: 0, pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), sides: [] };
+    const J = new Uint32Array(BACKCAP);
+    rear = { done: 0, pass, cars, eye: new Float32Array(3), s: new Float32Array(3), t: new Float32Array(3), r: new Float32Array(3), x: 1e9, z: 0, fx: 0, fz: 0, I: J, ib: new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT32, BACKCAP, pc.BUFFER_DYNAMIC, J.buffer), prim: { ...S.prim2, count: 0 } };
     pass.init(new pc.RenderTarget({ name: 'inside mirror', colorBuffer: map, depth: true, samples: 4 })); pass.setClearColor(new pc.Color(0, 0, 0, 0)); pass.setClearDepth(1); pass.name = 'inside mirror'; pass.colorOps.genMipmaps = true;
     pass.execute = () => {
       set.mir_s.setValue(rear.s); set.mir_t.setValue(rear.t); set.mir_r.setValue(rear.r); set.mir_eye.setValue(rear.eye); set.mir_rear.setValue(Math.max(1, Look.lift || 1)); /* the shade in the mirrors is lifted as much as the shade outside */ dev.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.DEFAULT, pc.CULLFACE_NONE);
       if (cars.prim2.count) { dev.setVertexBuffer(cars.dvb); dev.setShader(S.shader); dev.draw(cars.prim2, cars.dib); }
-      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); for (const i of rear.sides) dev.draw(S.prim[i], S.ib); set.mir_rear.setValue(0);
+      dev.setVertexBuffer(S.vb); dev.setShader(S.shader); dev.draw(rear.prim, rear.ib); set.mir_rear.setValue(0);
     };
+  }
+  // everything that stands behind, in a wedge a little wider than the glass shows, nearest first: it hides the rest. Made anew after STEP metres or a turn of six degrees
+  const BACKCAP = 150000, behind = [];
+  function wedge(e, m) {
+    const fx = m[8], fz = m[10], sx = m[0], sz = m[2], W = BACK.x + .22; if (Math.hypot(e[0] - rear.x, e[2] - rear.z) < STEP && fx * rear.fx + fz * rear.fz > .9945) return; rear.x = e[0]; rear.z = e[2]; rear.fx = fx; rear.fz = fz; behind.length = 0;
+    for (const c of S.list) { const dx = c.x - e[0], dz = c.z - e[2], far = Math.hypot(Math.max(0, Math.abs(dx) - c.a), Math.max(0, Math.abs(dz) - c.c)); if (far > Math.max(c.r, BACKWARD) + STEP) continue; let out = false; for (let k = -1; k < 2; k += 2) { const X = fx * W + sx * k, Z = fz * W + sz * k; if (X * dx + Z * dz + Math.abs(X) * c.a + Math.abs(Z) * c.c + (STEP + 2) * Math.hypot(X, Z) < 0) out = true; } if (!out) { c.d = far; behind.push(c); } }
+    behind.sort((a, b) => a.d - b.d); const I = rear.I; let n = 0; for (const c of behind) if (n + c.i.length <= BACKCAP - 36) { I.set(c.i, n); n += c.i.length; } else Look.stats.lostBehind = (Look.stats.lostBehind || 0) + 1;
+    I.set(S.box, n); n += 36; rear.prim.count = n; rear.ib.unlock(0, n * 4); Look.stats.behind = n / 3; behind.length = 0;
   }
   Look.behind = (m, seen) => { // seen: whether a mirror is in the picture at all. The first ones are drawn all the same, so that nothing is new to the chip on the road
     if (!rear || !seen && rear.done > 2) return; rear.done++;
-    const { eye: e, s, t, r, cars, sides } = rear; for (let k = 0; k < 3; k++) { s[k] = m[k] / BACK.x; t[k] = m[4 + k] / BACK.y; r[k] = m[8 + k]; e[k] = m[12 + k] + m[4 + k] * 1.05 + r[k] * .9; }
-    sides.length = 0; for (let i = 0; i < 6; i++) { const F = FACES[i][2]; if (!F[1] && F[0] * r[0] + F[2] * r[2] > .16) sides.push(i); } // the lists of what each side of the cube sees: one or two of them hold all that lies behind
+    const { eye: e, s, t, r, cars } = rear; for (let k = 0; k < 3; k++) { s[k] = m[k] / BACK.x; t[k] = m[4 + k] / BACK.y; r[k] = m[8 + k]; e[k] = m[12 + k] + m[4 + k] * 1.05 + r[k] * .9; }
+    wedge(e, m);
     const kept = { f: S.f, b: S.b, u: S.u, dvb: S.dvb, dib: S.dib, prim2: S.prim2 }; Object.assign(S, cars); traffic(e[0], e[2], 0, 0, 0, r); Object.assign(S, kept);
     rear.pass.render();
   };

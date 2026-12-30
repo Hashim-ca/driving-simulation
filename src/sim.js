@@ -254,14 +254,16 @@ const Sim = {};
     for (let n = 0; n < 5; n++) { let m = .01, mx = 0, mz = 0; for (const a of [l, 0, -l]) for (const b of [w, -w]) { const x = s.x + fx * a - fz * b, z = s.z + fz * a + fx * b, k = K(x, z); if (!k || k.d > 2.2) continue; const u = (x - k.x) * k.nx + (z - k.z) * k.nz, need = .24 + .14 * abs(k.nx * fx + k.nz * fz) - u; if (abs(u) + .12 > k.d && need > m) { m = need; mx = k.nx * need; mz = k.nz * need; } } if (!mx && !mz) return; s.x += mx; s.z += mz; if (s.box) { s.box.x = s.x; s.box.z = s.z; } }
   }
   // a parked car faces the way its side of the street drives, and leaves the last 20 feet before a crossing free
+  function face(s) {
+    let b = 6.5, h = 0; for (const L of Sim.lanes) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; h = L.at(a, ta)[2]; } } if (b === 6.5) return false; const c = cos(h - s.yaw); if (abs(c) < .8) return false; if (c < 0) s.yaw = wrap(s.yaw + PI); return true;
+  }
   function heed(s) {
-    let b = 6.5, h = 0; for (const L of Sim.lanes) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; h = L.at(a, ta)[2]; } } if (b === 6.5) return; const c = cos(h - s.yaw); if (abs(c) < .8) return; if (c < 0) s.yaw = wrap(s.yaw + PI);
-    const fx = -sin(s.yaw), fz = -cos(s.yaw), l = TYPES[s.type] / 2; for (let o = 1; o < 6; o += 2) if (onZebra(s.x + fx * (l + o), s.z + fz * (l + o), 2.6)) { s.out = 1; if (s.box) s.box.l = s.box.w = -9; return; }
+    if (!face(s)) return; const fx = -sin(s.yaw), fz = -cos(s.yaw), l = TYPES[s.type] / 2; for (let o = 1; o < 6; o += 2) if (onZebra(s.x + fx * (l + o), s.z + fz * (l + o), 2.6)) { s.out = 1; if (s.box) s.box.l = s.box.w = -9; return; }
   }
   // cars drawn a little far out are moved up to the kerb, so that trucks and bicycles have their width
   function* settle(d) {
     const L = Sim.lanes.map(l => [l, 1.36]).concat(Sim.bikes.map(l => [l, .47])); let n = 0;
-    for (const s of Sim.standing) { if (s.fix) continue; if (++n % 40 === 0) yield; if (s.kerb) heed(s); if (s.out) continue; const w = halfW(s.type), fx = -sin(s.yaw), fz = -cos(s.yaw), l = TYPES[s.type] / 2 - .1, gap = (x, z) => { let g = 9, d = 0; for (let i = 0; i < L.length; i++) { const P = L[i][0], m = L[i][1]; if (!P.far(x, z, l + w + m)) for (let o = -l, k = 0; k < 3; o = k++ ? l : 0) { const px = x + fx * o, pz = z + fz * o, [q, at] = P.near(px, pz, 0, P.len, w + m); if (q - w - m < g) { g = q - w - m; P.at(at, ta); d = (ta[0] - x) * -fz + (ta[1] - z) * fx; } } } return [g, d]; };
+    for (const s of Sim.standing) { if (s.fix) { if (s.kerb && s.type !== 'moped') face(s); /* vans at the kerb: on a one-way street those on the left as well */ continue; } if (++n % 40 === 0) yield; if (s.kerb) heed(s); if (s.out) continue; const w = halfW(s.type), fx = -sin(s.yaw), fz = -cos(s.yaw), l = TYPES[s.type] / 2 - .1, gap = (x, z) => { let g = 9, d = 0; for (let i = 0; i < L.length; i++) { const P = L[i][0], m = L[i][1]; if (!P.far(x, z, l + w + m)) for (let o = -l, k = 0; k < 3; o = k++ ? l : 0) { const px = x + fx * o, pz = z + fz * o, [q, at] = P.near(px, pz, 0, P.len, w + m); if (q - w - m < g) { g = q - w - m; P.at(at, ta); d = (ta[0] - x) * -fz + (ta[1] - z) * fx; } } } return [g, d]; };
       let [g, d] = gap(s.x, s.z); if (g >= 0) continue; const a = d > 0 ? -1 : 1, rx = -fz * a, rz = fx * a; let x = s.x, z = s.z; for (let u = 0; u < 12 && g < 0; u++) { const nx = x + rx * .09, nz = z + rz * .09; if ([-l, 0, l].some(o => kerbed(nx + fx * o + rx * (w + .06), nz + fz * o + rz * (w + .06)))) break; x = nx; z = nz; g += .09; } s.x = x; s.z = z; if (s.box) { s.box.x = x; s.box.z = z; } }
   }
   // The first half of the road network: who stands where at the kerb, bicycle lanes, lanes and rails. It needs nothing of the page, so builder.js has it worked out on the

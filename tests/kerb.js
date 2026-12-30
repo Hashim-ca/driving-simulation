@@ -10,6 +10,9 @@ ok('pairs of the same shape and colour within 40 m', twins, twins === 0);
 const plates = new Map(); let same = 0; for (const s of cars) { const t = Wear.number(s.wear); if (t.length !== 7 || plates.has(t)) same++; plates.set(t, s); } ok('number plates that two cars share, or that are not whole', same, same === 0);
 
 const staked = parked.filter(Sim.staked); ok('cars with a tree or a post standing in them', staked.map(s => s.type + ' ' + s.x.toFixed(0) + ',' + s.z.toFixed(0)).join(' ') || 0, !staked.length);
+// on a one-way street the left kerb faces the same way as the right one, delivery trucks too
+const against = parked.filter(s => { if (!s.kerb || s.type === 'moped') return false; let b = 6.5, h = null; for (const L of Sim.lanes) { if (L.rail || L.far(s.x, s.z, b)) continue; const [q, a] = L.near(s.x, s.z, 0, L.len, b); if (q < b) { b = q; h = L.at(a, [0, 0, 0])[2]; } } return h !== null && Math.cos(h - s.yaw) < -.8; });
+ok('vehicles at the kerb that face against their side of the street', against.map(s => s.type + ' ' + s.x.toFixed(0) + ',' + s.z.toFixed(0)).join(' ') || 0, !against.length);
 const mouths = parked.filter(s => !s.fix && Sim.across(s)); ok('cars across the mouth of an alley', mouths.map(s => s.type + ' ' + s.x.toFixed(0) + ',' + s.z.toFixed(0)).join(' ') || 0, !mouths.length);
 const rough = cars.filter(s => s.rough > .7), smart = cars.filter(s => s.rough < .2), broken = s => packed(s, 8192, 8) || packed(s, 256, 4) > 2 || ['boot', 'bag', 'hang', 'cover'].some(k => has(s, k));
 ok('older shapes, all streets', per(share(cars, old)), share(cars, old) > 30 && share(cars, old) < 50); ok('... in the alleys and on Bryant', per(share(rough, old)), share(rough, old) > share(smart, old) + 12); ok('... by the ballpark and the water', per(share(smart, old)), share(smart, old) < 40);
