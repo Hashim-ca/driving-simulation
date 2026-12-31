@@ -14,12 +14,14 @@ function moved(L, x, y, z, a, q) { // where wrPedal puts it: height and place al
   return t < 1 ? mix([y, z], thigh, t) : t < 2 ? mix(thigh, shin, t - 1) : mix(shin, sole, t - 2);
 }
 for (const type in LEGS) for (const lod of ['', '_mid', '_lo']) {
-  const L = LEGS[type]; let still = 0, tear = 0, slip = 0, wrong = 0, n = 0;
+  const L = LEGS[type], lie = [], at = (c, side) => { let y0 = 9, y1 = -9, z0 = 9, z1 = -9; for (const { P, C } of read(`${root}/models/cars/${type}${lod}.glb`)) for (let i = 0; i < P.length / 3; i++) if (C[i * 4 + 3] === c && (!side || P[i * 3] * side > 0)) { y0 = min(y0, P[i * 3 + 1]); y1 = max(y1, P[i * 3 + 1]); z0 = min(z0, P[i * 3 + 2]); z1 = max(z1, P[i * 3 + 2]); } return [(y0 + y1) / 2, (z0 + z1) / 2]; }, off = (p, y, z) => lie.push(hypot(p[0] - y, p[1] - z));
+  off(at(58), L[2], L[3]); if (lod === '_lo') for (const s of [1, -1]) { const k = s > 0 ? 8 : 12; off(at(47, s), L[0], L[1]); off(at(49, s), L[k], L[k + 1]); off(at(55, s), L[k + 2], L[k + 3]); } // the plain figure has a ring of corners round every joint
+  let still = 0, tear = 0, slip = 0, wrong = 0, n = 0;
   for (const { P, C, I } of read(`${root}/models/cars/${type}${lod}.glb`)) { const code = i => { const a = C[i * 4 + 3]; return a > 43 && a < 59 && a !== 51 && a !== 53 ? a : 0; };
     for (let i = 0; i < P.length / 3; i++) if (code(i)) { n++; const m = moved(L, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], code(i), 0); still = max(still, hypot(m[0] - P[i * 3 + 1], m[1] - P[i * 3 + 2])); }
     for (let k = 0; k < 24; k++) { const q = k * PI / 12, M = i => code(i) ? moved(L, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], code(i), q) : [P[i * 3 + 1], P[i * 3 + 2]];
       for (const s of [1, -1]) { const a = moved(L, s, L[2] + L[4] * s, L[3] + L[5] * s, 57, q), b = moved(L, s, L[2] + L[4] * s, L[3] + L[5] * s, 58, q); slip = max(slip, hypot(a[0] - b[0], a[1] - b[1])); } // the foot against its crank
       for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + (e + 1) % 3]; if (!code(a) && !code(b) || code(a) === 58 && code(b) === 58) continue; const dx = P[a * 3] - P[b * 3], u = M(a), v = M(b); tear = max(tear, hypot(dx, u[0] - v[0], u[1] - v[1]) - hypot(dx, P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])); } } }
-  if (!n) wrong++; ok(`${type}${lod}, corners of legs and cranks ${n}, none: files`, wrong, 0); ok('     moved while the cranks stand as they were made, mm', still * 1000, .5); ok('     the foot off its pedal, cm', slip * 100, 1.5); ok('     an edge longer than it was made, cm', tear * 100, 10); // cloth over the lap, between two thighs that go opposite ways, gives 6 to 9.4 cm; a wrong number in the table gives far more
+  if (!n) wrong++; ok(`${type}${lod}, corners of legs and cranks ${n}, none: files`, wrong, 0); ok('     cranks and joints from where Wear.LEGS has them, cm', max(...lie) * 100, 3); ok('     moved while the cranks stand as they were made, mm', still * 1000, .5); ok('     the foot off its pedal, cm', slip * 100, 1.5); ok('     an edge longer than it was made, cm', tear * 100, 10); // cloth over the lap, between two thighs that go opposite ways, gives 6 to 9.4 cm
 }
 if (bad) { console.log(`${bad} FAILED`); process.exitCode = 1; } else console.log('all ok');
