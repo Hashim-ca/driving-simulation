@@ -54,7 +54,8 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     return new pc.Texture(dev, { name: 'grey sky', width: w, height: h, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [data] });
   }
 
-  // What shiny things mirror (sky.js, mirrors): sky above the roofs, grey fronts, a grey street; softer at every level. Colours as roots, a shared factor in alpha
+  // What shiny things mirror (sky.js, mirrors): sky above the roofs, grey fronts, a grey street; softer at every level. Colours as roots, a shared factor in alpha; that one is rounded down, or the
+  // strongest colour would not fit its byte and come out as nothing
   function mirror(L) {
     const side = 128, levels = [], wall = mix(NONE, L.high, .30), road = mix(NONE, L.high, .16);
     const FACES = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]];
@@ -70,7 +71,7 @@ if (typeof window !== 'undefined') window.Weather = Weather;
             const front = wall[k] + (road[k] - wall[k]) * down, over = L.low[k] + (L.high[k] - L.low[k]) * Math.max(0, y);
             root[k] = Math.sqrt(front + (over - front) * sky);
           }
-          const a = Math.ceil((1 - (Math.max(1, root[0], root[1], root[2]) - 1) / 7) * 255) / 255, o = (j * n + i) * 4;
+          const a = Math.floor((1 - (Math.max(1, root[0], root[1], root[2]) - 1) / 7) * 255) / 255, o = (j * n + i) * 4;
           for (let k = 0; k < 3; k++) out[o + k] = root[k] / (8 - 7 * a) * 255 + .5;
           out[o + 3] = a * 255 + .5;
         }
