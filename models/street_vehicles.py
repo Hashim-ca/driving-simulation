@@ -808,13 +808,14 @@ def person(m, hip, neck, hands, feet, skin, top, pant, shoe, head='helmet', hair
     if bag is not None:                                        # courier's square bag or a rucksack on the back
         c, s, col = bag; c = hip + ax * c - nr * -(-.115 - s[1] / 2) if 0 else hip + ax * c - nr * (.082 + s[1] / 2 + bend); a = math.degrees(math.atan2(d[1], d[2])); k = Mesh(); cb(k, (0, 0, 0), s, col, .035, mt); hi() and [cb(k, (0, -s[1] / 2 - .004, z), (s[0] * .8, .01, .022), lin('#d9dcd8'), 0, mt) for z in (-s[2] * .22, s[2] * .25)]; m.merge(k, lambda P: rot('x', -a)(P) + c); hi() and [tb(m, [neck + [t * .105, -.06, .0], hip + ax * .80 + nr * (.108 - bend * .6) + [t * .125, 0, 0], hip + ax * .42 + nr * (.112 - bend) + [t * .150, 0, 0]], .014, INK, 5) for t in (1, -1)]
 SK = [lin(c) for c in ('#b98763', '#8a5a3c', '#d9ab86', '#6b4630')]
-def bw(m, f, r, w=.042, sp=12, rim=lin('#9da2a6'), hub=.03, h=None):          # spoked wheel
+def bw(m, f, r, w=.042, sp=12, rim=lin('#9da2a6'), hub=.03, h=None, turn=False):          # spoked wheel. turn: somebody rides, so that the spokes go round (wear.js); a tyre and its rim are the same all round
+    spoke = rim + np.array([0, 0, 0, 59 / 255]) if turn else rim
     mv = shift((0, f, h if h is not None else r)); t = w * .5
     if Q == 0: lt(m, [(-t, r * .86), (-t, r), (t, r), (t, r * .86)], 9, RUB, mv); lt(m, [(t, r * .86), (-t, r * .86)], 9, rim, mv); return
     lt(m, [(-t * .7, r - 1.8 * t), (-t, r - t), (-t * .55, r - .12 * t), (0, r), (t * .55, r - .12 * t), (t, r - t), (t * .7, r - 1.8 * t)] if hi() else [(-t, r - 1.8 * t), (-t * .7, r), (t * .7, r), (t, r - 1.8 * t)], 40, RUB, mv, mt, 60); lt(m, [(t * .7, r - 1.8 * t), (t * .5, r - 2.7 * t), (-t * .5, r - 2.7 * t), (-t * .7, r - 1.8 * t)], 40, rim, mv, mt, 60)
     if hi(): lt(m, [(-.045, 0), (-.045, hub), (.045, hub), (.045, 0)], 10, TRIM, mv)
     for i in range(sp if hi() else 5):
-        a = 2 * math.pi * i / (sp if hi() else 5); x = .035 if i % 2 else -.035; q = lambda R, b: np.array([0, f + R * math.sin(b), (h if h is not None else r) + R * math.cos(b)]); p0, p1 = q(hub * .8, a + .8) + [x, 0, 0], q(r - 2.5 * t, a); e = np.cross(p1 - p0, [1, 0, 0]); e *= (.0030 if hi() else .005) / np.linalg.norm(e); z = [p0 - e, p0 + e, p1 + e, p1 - e]; m.quads(mt, [z, z[::-1]], rim, 0)
+        a = 2 * math.pi * i / (sp if hi() else 5); x = .035 if i % 2 else -.035; q = lambda R, b: np.array([0, f + R * math.sin(b), (h if h is not None else r) + R * math.cos(b)]); p0, p1 = q(hub * .8, a + .8) + [x, 0, 0], q(r - 2.5 * t, a); e = np.cross(p1 - p0, [1, 0, 0]); e *= (.0030 if hi() else .005) / np.linalg.norm(e); z = [p0 - e, p0 + e, p1 + e, p1 - e]; m.quads(mt, [z, z[::-1]], spoke, 0)
 def bars(m, f, h, w=.30, back=.10, rise=.02, col=RUB):
     out = []
     for s in (1, -1): tb(m, [(0, f, h), (s * w * .5, f + .01, h + rise * .7), (s * w * .8, f - back * .5, h + rise), (s * w, f - back, h + rise)], .0115, STEEL, 7, mt, False); tb(m, [(s * w * .74, f - back * .4, h + rise), (s * w * 1.04, f - back * 1.08, h + rise)], .017, col, 8); Q and tb(m, [(s * w * .62, f + .035, h + rise), (s * w * .95, f - back * .45, h + rise - .012)], .005, STEEL, 4); out.append((s * w * .90, f - back * .78, h + rise + .012))
@@ -839,7 +840,7 @@ def soft(P, times=2):                                            # an outline wi
     return [tuple(p) for p in P]
 def ebike(rider=False):
     """Share e-bike of our own: one deep swept frame beam with the battery inside, ivory with marigold panels, small front tray."""
-    m = Mesh(); F, R, r = .58, -.53, .335; iv, ac, alu = lin('#ece7da'), lin('#e8a21c'), lin('#a7acb0'); near = hi() and not rider; [bw(m, f, r, .052, 24 if near else 14, alu if Q else lin('#33373b')) for f in (F, R)]
+    m = Mesh(); F, R, r = .58, -.53, .335; iv, ac, alu = lin('#ece7da'), lin('#e8a21c'), lin('#a7acb0'); near = hi() and not rider; [bw(m, f, r, .052, 24 if near else 14, alu if Q else lin('#33373b'), turn=rider) for f in (F, R)]
     beam = [(.44, .86), (.36, .90), (.10, .555), (-.10, .46), (-.24, .46), (-.27, .36), (-.20, .245), (-.02, .235), (.18, .36), (.36, .60)]; panel = [(.33, .74), (.29, .78), (.08, .50), (-.03, .44), (-.02, .34), (.12, .42)]
     if hi(): ch(m, soft(beam), .043, .016, iv, g, smooth=50); [ch(m, soft(panel, 1), .0035, .002, ac, g, s * .0435, None, 50) for s in (1, -1)]
     elif Q: ex(m, beam, -.040, .040, iv, g, 50); ex(m, panel, -.044, .044, ac, g, 50)
@@ -863,7 +864,7 @@ def ebike(rider=False):
     rides(m, 'p8', (0, -.285, .985), 14, hn, ft, (SK[2], lin('#3f5570'), lin('#4a5669'), lin('#8f8877'), lin('#2a211c')), 'helmet', pedal=(L := [])); leg_numbers('ebike_r', -.10, .30, 1.35, L); return m
 def cyclist():
     """Own bicycle: diamond frame, dropped shoulders, helmet; frame and helmet take the paint colour."""
-    m = Mesh(); F, R, r = .56, -.47, .34; bw(m, F, r, .034, 14); bw(m, R, r, .034, 14); H0, H1, S, B = np.array((0, .375, .72)), np.array((0, .335, .885)), np.array((0, -.20, .83)), np.array((0, -.055, .275)); fr = PAINT
+    m = Mesh(); F, R, r = .56, -.47, .34; bw(m, F, r, .034, 14, turn=True); bw(m, R, r, .034, 14, turn=True); H0, H1, S, B = np.array((0, .375, .72)), np.array((0, .335, .885)), np.array((0, -.20, .83)), np.array((0, -.055, .275)); fr = PAINT
     for a, b, q in ((H1 - [0, 0, .03], S - [0, 0, .06], .0165), (H0, B, .021), (S, B, .017), (H0 - [0, 0, .02], H1 + [0, 0, .03], .022)): tb(m, [a, b], q, fr, 10, g)
     for s in (1, -1): tb(m, [(s * .030, .385, .70), (s * .046, .46, .50), (s * .048, F, r)], [.014, .013, .010], fr, 8, g); tb(m, [(s * .030, -.085, .275), (s * .058, R, r)], .010, fr, 6, g); tb(m, [(s * .014, -.195, .80), (s * .058, R, r)], .0085, fr, 6, g)
     tb(m, [S - [0, 0, .03], S + [0, -.035, .13]], .0135, CHROME, 8); saddle(m, -.255, .975, .27, .145); tb(m, [H1, (0, .325, .95), (0, .41, .985)], .015, INK, 8); hn = bars(m, .41, .985, .275, .05, .0); ft = pedals(m, -.055, .275, .75, turn=True); lt(m, [(.03, 0), (.035, .042), (.045, .042), (.05, 0)], 12, STEEL, shift((0, R, r))); cb(m, (0, -.245, .87), (.032, .022, .045), RED, .006); cb(m, (0, .455, .975), (.04, .035, .035), DRL, .008)
@@ -871,7 +872,7 @@ def cyclist():
     rides(m, 'p7', (0, -.262, 1.030), 36, hn, ft, (SK[2], lin('#46545c'), lin('#17181c'), lin('#8d4a38'), lin('#33211a')), 'helmet', pedal=(L := [])); leg_numbers('cyclist', -.055, .275, .75, L); return m
 def cargobike():
     """Front-loader cargo bike: long wheelbase, box ahead of the bars, courier in a hi-vis vest."""
-    m = Mesh(); F, R, rf, r = 1.17, -.75, .26, .33; fr = PAINT; bw(m, F, rf, .055, 12, h=rf); bw(m, R, r, .055, 14); mud(m, F, rf + .035, -1.1, 1.0, .036, INK, rf); mud(m, R, r + .035, -1.6, .6, .036, INK, r)
+    m = Mesh(); F, R, rf, r = 1.17, -.75, .26, .33; fr = PAINT; bw(m, F, rf, .055, 12, h=rf, turn=True); bw(m, R, r, .055, 14, turn=True); mud(m, F, rf + .035, -1.1, 1.0, .036, INK, rf); mud(m, R, r + .035, -1.6, .6, .036, INK, r)
     tb(m, [(0, .82, .62), (0, .70, .30), (0, .30, .24), (0, -.28, .28)], .027, fr, 10, g); tb(m, [(0, -.28, .28), (0, -.44, .84)], .020, fr, 10, g); tb(m, [(0, .02, .92), (0, .04, .60), (0, .12, .27)], .022, fr, 10, g); tb(m, [(0, -.39, .66), (0, .03, .74)], .018, fr, 8, g)
     for s in (1, -1): tb(m, [(s * .04, .86, .60), (s * .055, 1.02, .52), (s * .055, F, rf)], .013, fr, 8, g); tb(m, [(s * .03, -.30, .28), (s * .058, R, r)], .011, fr, 6, g); tb(m, [(s * .015, -.42, .78), (s * .058, R, r)], .009, fr, 6, g)
     b0 = lin('#c39a63'); ex(m, [(.86, .98), (.16, .98), (.20, .36), (.76, .36)], -.29, .29, b0, mt, 0); cb(m, (0, .51, 1.0), (.64, .78, .05), INK, .015, mt); hi() and [cb(m, (s * .295, .50, .72), (.008, .52, .10), WHITE, 0, mt) for s in (1, -1)]; cb(m, (0, .872, .80), (.05, .03, .05), DRL, .008)
