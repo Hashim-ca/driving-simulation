@@ -314,6 +314,7 @@ const Smoke = {}; window.Smoke = Smoke;
   // ---------- one step
   Smoke.step = (dt, car, body, eye, cars) => {
     if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp)); tracks(car); tyres(dt, car, B, vx, vz); knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye); vents(dt, eye);
+    if (!n && !nb && !last && !mi.visible) { full *= Math.max(0, 1 - dt * 5); big += (.36 - big) * Math.min(1, dt * .8); Smoke.cover = 0; Smoke.count = 0; Smoke.drawn = 0; return; }
     // the car's frame: across, up, behind. The wake lies along the way the car moves, not along its body, and is as wide as the car looks from ahead
     const ax = B[0], ay = B[1], az = B[2], ux = B[4], uy = B[5], uz = B[6], bx = B[8], by = B[9], bz = B[10], cx = B[12], cy = B[13], cz = B[14], dx = sp > .5 ? vx / sp : -bx, dz = sp > .5 ? vz / sp : -bz, cs = Math.abs(dx * bx + dz * bz), sn = Math.abs(dx * ax + dz * az), wide = 1.02 * cs + 2.2 * sn, long = 2.22 * cs + 1.02 * sn, S = Sky.sunDir, red = car.braking ? 1 : .1;
     const f = car.w.ground, gust = 1 + .5 * Math.sin(clock * .7) + .3 * Math.sin(clock * 1.9 + 1), curl = Math.min(3, sp * .18), stir = .32 + Math.min(1.5, sp * .085), T1 = clock * 1.1, T2 = clock * 2.3; let m = n, mass = 0, mid = 0, lit = 0; turn = (turn + 1) % 6;
