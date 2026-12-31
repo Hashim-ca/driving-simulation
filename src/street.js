@@ -79,8 +79,11 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         rlShine = bright / max(all, 0.001); dAlpha = min(all, 1.0) * (1.0 - smoothstep(0.12, 0.50, px));
       }`);
     c.set('diffusePS', 'void getAlbedo() { dAlbedo = rlColour; }'); c.set('metalnessPS', 'void getMetalness() { dMetalness = 0.75 * rlShine; }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = 0.22 + 0.34 * rlShine; }');
+    // Paint on the road is drawn a little nearer to the eye than it lies (RANK in ground.js), by more the higher the eye: from behind the car the red lane swallowed the rails. So they are, by one step more
+    c.set('litUserDeclarationVS', 'uniform float gd_near;'); c.set('litUserMainEndVS', 'gl_Position.z -= 0.0167 * gd_near;'); m.setParameter('gd_near', Street.nearest || .45); Street.steel = m;
     m.shaderChunksVersion = '2.24'; m.update(); return m;
   };
+  Street.near = n => { Street.nearest = n; if (Street.steel) Street.steel.setParameter('gd_near', n); };
   // The faces of the signs after years in the sun. Alpha of a corner: how old. Red and yellow bleach first, dust settles towards the lower edge, rain draws rust down from the bolts
   Street.sheeting = m => {
     const c = m.shaderChunks.glsl, was = c.get('diffusePS') || pc.ShaderChunks.get(City.app.graphicsDevice, pc.SHADERLANGUAGE_GLSL).get('diffusePS'), end = was.lastIndexOf('}');
