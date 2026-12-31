@@ -51,7 +51,7 @@ const Wear = { NUM: 4, ROW: 20 };
         // forgotten for months: leaves at the wheels, dust thick enough to write in, sometimes a flat tyre, a boot, a bag for a window, a bumper that hangs. None where the street is smart
         if (seldom((old ? .27 : .02) * Math.max(0, rough - .25) * 1.6)) {
           dust = .75 + .25 * dice(); dirt = Math.max(dirt, .6); const w = dice(); if (old) parts |= PARTS.leaves;
-          if (w < .28 || !old) flat = 1 + Math.floor(dice() * 4); else if (w < .31) flat = 5 + Math.floor(dice() * 2); else if (w < .54) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
+          if (w < .28 || !old) flat = 1 + Math.floor(dice() * 4); else if (w < .31) flat = 5 + Math.floor(dice() * 2); else if (w < .521 /* .54 with 980 cars at the kerb; now there are 1067, and no more break-ins for that */) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
         }
         if (/^old(sedan|hatch|suv)$/.test(type) && rough > .7 && seldom(.016)) { flat = 7; dent = 3; dust = Math.max(dust, .6); parts = parts & ~(PARTS.boot | PARTS.bag | PARTS.hang | PARTS.lost | PARTS.cover) | PARTS.leaves | PARTS.ticket; } // hit something, was left here, and has its notice
       }
@@ -87,7 +87,7 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.plate = type => { const h = Wear.PLATES[type]; return h ? [...h, Sim.TYPES[type] / 2 - .42, COWL[type] || 1.1] : [9, 9, 99, 1.1]; };
   const COWL = { sedan: .97, cross: 1.12, suv: 1.17, hatch: 1.05, boxy: 1.25, pickup: 1.31, van: 1.23, oldsedan: .96, oldhatch: 1.02, oldsuv: 1.10, oldpickup: 1.07, oldvan: 1.20, oldestate: .94 }; // where the windscreen begins
   // the flat part of a side where a firm writes its name
-  const NOWHERE = [90, 91, 90, 91]; Wear.side = type => ({ van: [-.55, 2.35, 1.10, 2.15], oldvan: [-.25, 2.10, .93, 1.76], pickup: [-1.12, -.14, .74, 1.08], oldpickup: [-.95, -.02, .70, .985] })[type] || NOWHERE;
+  const NOWHERE = [90, 91, 90, 91]; Wear.side = type => ({ van: [-.22, 2.02, 1.31, 2.15] /* above the rail of the sliding door (1.22 to 1.26), which went through the last line */, oldvan: [-.25, 2.10, .93, 1.76], pickup: [-1.12, -.14, .74, 1.08], oldpickup: [-.95, -.02, .70, .985] })[type] || NOWHERE;
   // glass: what the panes behind the middle pillar let through, that pillar, the end of the cabin, the backs of the front seats
   const PANE = { sedan: [.70, .27, 1.70, .36], hatch: [.66, .20, 1.75, .36], cross: [.24, .27, 1.95, .36], suv: [.22, .24, 2.05, .38], boxy: [.20, .22, 2.05, .44], pickup: [.30, -.10, .86, .16], van: [0, -.60, -.62, -.66], oldsedan: [.72, .22, 1.45, .36], oldhatch: [.72, .20, 1.70, .36], oldsuv: [.40, .20, 2.05, .36], oldpickup: [.72, .30, .50, .30], oldvan: [0, -.60, -.55, -.58], oldestate: [.72, .20, 2.05, .36],
       robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], shuttle: [.62, 0, 1.62, 1.15], bus: [.55, -9, 5.9, 10.8], coach: [.30, -4.95, 5.95, 10.80], stepvan: [0, -1.30, -1.24, -1.52], boxtruck: [0, -2.42, -2.24, -2.46], garbage: [0, -2.72, -2.68, -3.17], foodtruck: [.30, -1.60, 3.40, -1.77], cart: [.70, .45, .74, .30] },
