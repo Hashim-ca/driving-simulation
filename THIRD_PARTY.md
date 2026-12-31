@@ -24,6 +24,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `bark` | sea lions at Pier 39, San Francisco | [vanoosbree, 274299](https://freesound.org/people/vanoosbree/sounds/274299/) | CC0 |
 | `gong` | the bell of a tram in Edinburgh | [AmazingRolo, 448366](https://freesound.org/people/AmazingRolo/sounds/448366/) | CC0 |
 | `horn` | the horn of a parked saloon car | [marcelweiss, 505322](https://freesound.org/people/marcelweiss/sounds/505322/) | CC0 |
+| `squeal` | the tires of a saloon car driven round in circles | [audible-edge, 71739](https://freesound.org/people/audible-edge/sounds/71739/) | CC0 |
 
 ## Only for building and testing, not included
 

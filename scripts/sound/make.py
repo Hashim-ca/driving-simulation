@@ -25,6 +25,7 @@ RECIPES = [
     ('bark', '274299_5062315', 41.55, 44.35, dict(hp=220, lp=6000, quiet=(231.6, 232.6), fade=(.06, .30))),   # sea lions at Pier 39, San Francisco
     ('gong', '448366_456', 1.484, 2.08, dict(hp=350, quiet=(7.5, 8.5), fade=(.003, .16))),   # the bell of a tram
     ('horn', '505322_7236652', 2.36, 2.96, dict(hp=300, loop=.5, join=.08, tones=1)),   # the horn of a parked car, 420 and 510 Hz
+    ('squeal', '71739_995351', 7.45, 10.65, dict(hp=520, quiet=(15.4, 16.3), pitch=.90, even=1, loop=3., join=.4)),   # one long slide of a front-wheel-drive saloon on asphalt; its engine lies below the filter
 ]
 
 def source(key):

@@ -19,7 +19,7 @@ I didn't type most of it. I directed AI coding agents, up to fifteen at a time. 
 
 **Safari forgets shaders.** It keeps the compiled code of at most 96 programs and drops 32 of them at the 97th, which freezes the picture while you drive. The game had more than that. Now it stays below 96, and all of them are finished before you can move.
 
-**An engine without a recording.** The engine, the tires and the echo between houses are math. Only some of the birds and animals are [recordings](THIRD_PARTY.md#recordings). A test holds them against 59 published laws of acoustics. The first run kept 36, now it's 58.
+**An engine without a recording.** The engine, the road under the tires and the echo between houses are math. A few things around it, such as birds, bells, horns and the squeal of tires, are [recordings](THIRD_PARTY.md#recordings). A test holds them against 59 published laws of acoustics. The first run kept 36, now it's 58.
 
 **Crashes that add up.** 282 test crashes check in every physics step that no energy appears from nowhere. Into a wall at 35 mph the nose ends up 51 cm shorter and the force peaks at 42 g. Real cars: 45 to 61 cm, 38 to 44 g on average.
 
