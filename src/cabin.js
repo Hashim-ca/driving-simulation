@@ -493,11 +493,11 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // two textures a screen, by turns: written is the one no picture has read since the last change, because Safari's page waits for the chip when it writes one still being read (see bones in main.js)
   const draw = (s, C) => { if (!(s.n === 'screen0' ? dial : nav)(s, C)) return; const t = s.u; s.u = s.t; s.t = t; t.upload(); s.m.setParameter('cb_pic', t); };
-  let tick = 0, turn = 0, rev = 0, seen = null, told = 0;
+  let tick = 0, turn = 0, rev = 0, seen = null, told = 0; const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   Cabin.step = (dt, show, C) => {
     seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { swing = C.car.steer * 9; tugged = (C.car.tug || 0) * 9; for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
-    const was = swing; { const t = (C.car.tug || 0) * 9; swing += (C.car.steer * 9 - t - (swing - tugged)) * Math.min(1, dt * 18) + t - tugged; tugged = t; } /* a knock tugs the rim round at once, hands and all */ moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
+    const was = swing; { const t = (C.car.tug || 0) * 9 + (calm ? 0 : C.car.rim || 0); swing += (C.car.steer * 9 - t - (swing - tugged)) * Math.min(1, dt * 18) + t - tugged; tugged = t; } /* a knock or pothole tugs the rim round at once, hands and all */ moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
     rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; const wk = C.wake; scr[0].m.setParameter('cb_rev', wk < 1.4 ? [ss(.28, .74, wk) * (1 - ss(.78, 1.32, wk)), 0, 0, wk < .12 ? 0 : 1] /* the bar runs up and back once */ : [rev, hot, 0, 1]); if (C.car.knock !== told) { told = C.car.knock; draw(scr[0], C); } /* after a knock the speed is right in the same picture */ if ((tick += dt) > .055) { tick = 0; draw(scr[wk < 1.8 ? 0 : turn ^= 1], C); } return true;
   };
 
