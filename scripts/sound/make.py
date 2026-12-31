@@ -20,6 +20,7 @@ RECIPES = [
     ('chirp1', '404663_7707368', 10.80, 11.06, dict(hp=1800, quiet=(8.95, 9.25), fade=(.005, .05))),
     ('chirp2', '404663_7707368', 14.68, 14.96, dict(hp=1800, quiet=(8.95, 9.25), fade=(.005, .05))),
     ('bark', '274299_5062315', 41.55, 44.35, dict(hp=220, lp=6000, quiet=(231.6, 232.6), fade=(.06, .30))),   # sea lions at Pier 39, San Francisco
+    ('gong', '448366_456', 1.484, 2.08, dict(hp=350, quiet=(7.5, 8.5), fade=(.003, .16))),   # the bell of a tram
 ]
 
 def source(key):

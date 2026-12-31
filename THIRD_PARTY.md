@@ -22,6 +22,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `gull0`, `gull1`, `gull2` | two gulls calling in a city | [mycompasstv, 738675](https://freesound.org/people/mycompasstv/sounds/738675/) | CC0 |
 | `chirp0`, `chirp1`, `chirp2` | house sparrows in a bush | [straget, 404663](https://freesound.org/people/straget/sounds/404663/) | CC0 |
 | `bark` | sea lions at Pier 39, San Francisco | [vanoosbree, 274299](https://freesound.org/people/vanoosbree/sounds/274299/) | CC0 |
+| `gong` | the bell of a tram in Edinburgh | [AmazingRolo, 448366](https://freesound.org/people/AmazingRolo/sounds/448366/) | CC0 |
 
 ## Only for building and testing, not included
 

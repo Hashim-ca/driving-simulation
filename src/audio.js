@@ -261,7 +261,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // Recordings (media/sound, made by scripts/sound/make.py, where each is brought to the loudness of the sound whose name it bears; authors and terms: THIRD_PARTY.md). Fetched one after the other, some seconds
   // after the start, unpacked by the browser beside the picture. Until one is there, and wherever it does not come, the synthesised one plays; what is playing at that moment plays on
-  const REAL = ['chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark'], got = []; let next = 0, rest = 6, busy = false;
+  const REAL = ['chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong'], got = []; let next = 0, rest = 6, busy = false;
   const unpack = d => new Promise((yes, no) => { const p = A.decodeAudioData(d, yes, no); if (p && p.then) p.then(yes, no); }); // Safari long knew only the first form
   function recordings(dt) {
     if (busy || force || next >= REAL.length || todo.length || (rest -= dt) > 0 || typeof fetch === 'undefined' || (navigator.connection && navigator.connection.saveData)) return;
