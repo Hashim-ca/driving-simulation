@@ -65,6 +65,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `lots.js`, `lots_data.js` | Parking lots and garage entrances |
 | `plants.js` | Trees, palms, shrubs, grass ([plants.md](plants.md): measured colours, and traps) |
 | `animals.js`, `trains.js`, `water.js`, `sky.js` | What their names say |
+| `weather.js` | Fog on request: other numbers and small pictures for sky, haze, ambient light and mirrors, no other shader. `Weather.wet` is the one number for a wet road. `node tests/weather.js` |
 | `smoke.js` | Tyre smoke, exhaust vapour of the player and traffic, their shadows (one draw); rubber on the road (one more). `smoke_puffs.js` holds the four puffs, made by `scripts/smoke/bake.py` |
 | `look.js` | Car paint, glass and lamps, and the moving picture of the street they mirror (how it stays smooth: `data/out_fast_mirror.md`) |
 | `cabin.js` | The inside of the player's car in the driver's-seat view: materials, sun patches, hands, screens, the driver's head. Loads after the first picture |

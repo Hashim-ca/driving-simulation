@@ -615,15 +615,16 @@ const Look = {}; window.Look = Look;
     // sun nothing opens, and the shade is as dark as it is. The glare of the low sun before the lens closes the eye by up to four tenths
     const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.45, Math.max(0, -.54 * Math.log2(.30 * Math.max(.1, open) + .02)));
     Look.lit = lit;
-    const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, q = dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z);
-    if (cut) now = mean = q;
+    const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, shut = !!Sky.flat, q = shut ? .45 * dark : dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z); // under a closed sky (weather.js) nothing lies in the sun, and the eye opens a little in a narrow street
+    if (cut || shut !== !!Look.shut) now = mean = q;
+    Look.shut = shut;
     mean += (q - mean) * (1 - Math.exp(-dt / 2)); // the light of the last two seconds
     // As a phone does while it films: a sunny crossing or the shade of one house is let be; once it turns it goes all the way, never faster than half a stop a second
     const e = mean - now;
     if (Math.abs(e) > .45) turning = true; else if (Math.abs(e) < .06 && Math.abs(q - now) < .45) turning = false;
     now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
     // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
-    const whole = now > 0 ? now * .2 : now;
+    const whole = now > 0 ? now * (shut ? .4 : .2) : now;
     app.scene.exposure = Math.pow(2, whole);
     Light.lift(Look.lift = Math.pow(2, now - whole));
   };
