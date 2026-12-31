@@ -42,7 +42,13 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   c = make(0); let squat = 0; for (let i = 0; i < 240; i++) { c.step({ steer: 0, gas: 1, brake: 0 }, dt); squat = Math.max(squat, pitch(c)); }
   ok('full-gas squat (plain physics)', squat, 1.2, 2.3, 'deg');
   c = make(40); c.psm = 0; let rg = 0, rn = 0; run(c, t => { if (t > 1.2) { const g = Math.abs(c.o[1] * Math.hypot(c.v[0], c.v[2]) / 9.81); if (g > .5) { rg += Math.abs(roll(c)) / g; rn++; } } return { steer: .72, gas: Math.max(0, Math.min(.9, .3 + 17.9 - c.speed)) }; }, 3);
-  ok('steady-state cornering roll per g (plain physics)', rg / rn, 1.4, 2.4, 'deg/g'); }
+  ok('steady-state cornering roll per g (plain physics)', rg / rn, 1.4, 2.4, 'deg/g');
+  // understeer gradient on a 100 m circle up to ~0.5 g (excess steering over Ackermann WB/R, per g; 911: ~0.9-1.0 deg/g)
+  const us = []; for (const mph of [20, 45]) { let lo = 0, hi = 1, g = 0, ex = 0; for (let k = 0; k < 9; k++) { const s = (lo + hi) / 2, V = mph / MPH; c = make(mph); c.psm = 0; run(c, (t, q) => ({ steer: s, gas: Math.max(0, Math.min(.9, .2 + (V - q.speed) * .5)) }), 4); const sp = Math.hypot(c.v[0], c.v[2]), R = Math.abs(c.o[1]) > 1e-4 ? sp / c.o[1] : 1e9; g = c.o[1] * sp / 9.81; ex = (Math.abs(c.steer) - 2.45 / R) * D; R > 100 || R < 0 ? lo = s : hi = s; } us.push([g, ex]); }
+  ok('understeer gradient up to 0.5 g, 100 m circle (plain physics)', (us[1][1] - us[0][1]) / Math.max(.05, us[1][0] - us[0][0]), 0.4, 1.8, 'deg/g');
+  // lift-off oversteer at 60 mph near the limit: tail comes round when lifting off the gas
+  c = make(60); c.psm = 0; run(c, () => ({ steer: .55, gas: .45 }), 1.5); const b0 = Math.abs(c.slid) * D, b1 = run(c, () => ({ steer: .55, gas: 0 }), 1.5);
+  ok('lift-off oversteer at 60 mph (tail comes round, plain physics)', b1 - b0, 2.0, 14.0, 'deg'); }
 { // default-mode bit-for-bit fingerprint: ensures plain-physics edits never silently alter default driving
   const h = crypto.createHash('sha1'); let s = 7; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   const c = new Car(flat); c.reset(0, 0, 0); let I = { steer: 0, gas: 0, brake: 0 };
