@@ -5,10 +5,11 @@
 //   Light.tint(x, z)      0..1, how red the light is that comes back to the ground: 1/2 = as sunlight, less = bluer (sky.js keeps it in its city map)
 //   Light.open(x, z)      light from sky and walls on the ground at a place, 1 = the whole sky
 //   Light.DECL            shader code: vec3 cityLight(place, normal) for walls and ground, cityFree(...) for whatever moves (a material with LT_FREE), cityCrown(...) for leaves; needs skyCity() from sky.js
+//   Light.probes(dev)     generator, sends the four daylight and two streetlamp layers when the city is ready
 //   Light.surfaces(mats)  weather for the city's materials
 //
 // lt_g: the ground, 0.64 m a point. lt_w: walls and open air, 2 m, in eight layers that lie closer together near the street. Both hold two numbers as
-// square roots: the share of the sky that is seen, and the light thrown back. lt_p: probes, 3 m, four pictures of four numbers: 0 the sky at a person's height, mean and direction;
+// square roots: the share of the sky that is seen, and the light thrown back. lt_p: probes, 3 m, four baked layers and two from the street lamps: 0 the sky at a person's height, mean and direction;
 // 1 returned light, the same; 2 its colour on walls and in the air; 3 at the height of tree crowns, with no tree there: sky from above and from the side, returned light from the side and from below. src/light.json: {sizes, d: planes in base64}, written by
 // scripts/light/bake.py; the build packs it once more, tighter and quicker to unpack (scripts/pack.mjs).
 const Light = {}; window.Light = Light;
@@ -16,6 +17,51 @@ const Light = {}; window.Light = Light;
   const parse = o => { if (!o) return null; const n = new Uint32Array(o, 0, 1)[0], d = JSON.parse(new TextDecoder().decode(new Uint8Array(o, 4, n))); let at = 4 + (n + 3 & ~3); for (const [k, l] of [['G', d.gw * d.gh * 2], ['W', d.ww * d.wh * d.wl * 2], ['T', d.tw * d.th], ['Q', d.pw * d.ph * d.by.length]]) { d[k] = new Uint8Array(o.slice(at, at + l)); at += l; } return d; };
   const file = Load.light.then(box => { const o = box.pop(); if (!o) { console.warn('the baked light did not load'); return; } Light.data = parse(o); Light.here = true; }); // without it the world is lit the plain way
   const prev = [];
+  // The light from street lamps on the ground and 4.5 m up. Two more layers of the three-metre probes, no extra texture unit.
+  // Each holds the sum of the directions towards the lamps, weighted by light, and the total strength. A head outside the
+  // picture still lights the street. The wall turned away stays dark. Assumed outputs and cutoff, data/out_street_glow.md.
+  function addHead(planes, d, L, k) {
+    const { pw: w, ph: h, ps: s, x0, z0 } = d;
+    const x = L[k], y = L[k + 1], z = L[k + 2], kind = L[k + 3], height = y - City.h(x, z);
+    const power = kind === 0 ? (height > 8 ? 62 : 36) : height > 7 ? 28 : 11;
+    const i0 = Math.max(0, Math.floor((x - 26 - x0) / s)), i1 = Math.min(w, Math.ceil((x + 26 - x0) / s));
+    const j0 = Math.max(0, Math.floor((z - 26 - z0) / s)), j1 = Math.min(h, Math.ceil((z + 26 - z0) / s));
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      const X = x0 + s * (i + .5), Z = z0 + s * (j + .5), dx = x - X, dz = z - Z, r = dx * dx + dz * dz;
+      if (r >= 676) continue;
+      const t = 4 * (j * w + i);
+      for (let b = 0; b < 2; b++) {
+        const dy = height - b * 4.5;
+        if (dy < .35 || r > dy * dy * 13) break;
+        const q = r + dy * dy, inv = 1 / Math.sqrt(q);
+        const u = Math.max(0, Math.min(1, (dy * inv - .23) * 3.2, (676 - r) / 300));
+        const e = Math.min(1.45, power * u * u * (3 - 2 * u) / (q + 9)), a = planes[b], f = 127 * e * inv;
+        a[t] += f * dx;
+        a[t + 1] += f * dy;
+        a[t + 2] += f * dz;
+        a[t + 3] += 127 * e;
+      }
+    }
+  }
+  function* streetGlow(d, L) {
+    const count = 4 * d.pw * d.ph, planes = [new Uint8ClampedArray(count), new Uint8ClampedArray(count)];
+    const dark = new Uint32Array(Uint8Array.of(128, 0, 128, 0).buffer)[0]; // signed x and z, positive y and strength
+    for (const a of planes) new Uint32Array(a.buffer).fill(dark);
+    for (let k = 0; k < L.length; k += 4) {
+      if (!(k & 31)) yield;
+      addHead(planes, d, L, k);
+    }
+    return planes.map(p => new Uint8Array(p.buffer));
+  }
+  // The first light bake arrives while Street is still being built. Send the probes as soon as the lamps are known.
+  let pending;
+  Light.probes = function* (dev) {
+    if (!pending) return;
+    const d = pending; pending = null;
+    const n = d.pw * d.ph * 4, levels = [0, 1, 2, 3].map(i => d.Q.subarray(i * n, i * n + n));
+    levels.push(...(yield* streetGlow(d, d.lamps && window.Street && Street.lights || [])));
+    d.put(2, 'lt_p', new pc.Texture(dev, { ...d.o, format: pc.PIXELFORMAT_RGBA8, name: 'light probes', width: d.pw, height: d.ph, arrayLength: levels.length, levels: [levels] }));
+  };
   const bind = (dev, D) => {
     const set = (n, v) => dev.scope.resolve(n).setValue(v), E = pc.ADDRESS_CLAMP_TO_EDGE; let d = D, G, W;
     if (!d) { console.warn('no baked light'); d = { x0: 0, z0: 0, gs: 4, gw: 4, gh: 4, ws: 4, ww: 4, wh: 4, wl: 8, ps: 4, pw: 4, ph: 4 }; }
@@ -26,7 +72,9 @@ const Light = {}; window.Light = Light;
     const put = (i, name, tex) => { const old = prev[i]; set(name, prev[i] = Tex.sent(tex)); if (old) old.destroy(); };
     put(0, 'lt_g', new pc.Texture(dev, { ...o, name: 'light ground', width: d.gw, height: d.gh, levels: [G] }));
     put(1, 'lt_w', new pc.Texture(dev, { ...o, name: 'light walls', width: d.ww, height: d.wh, depth: d.wl, volume: true, addressW: E, levels: [W] }));
-    { const n = d.pw * d.ph * 4; put(2, 'lt_p', new pc.Texture(dev, { ...o, format: pc.PIXELFORMAT_RGBA8, name: 'light probes', width: d.pw, height: d.ph, arrayLength: 4, levels: [[0, 1, 2, 3].map(i => Q.subarray(i * n, i * n + n))] })); G = W = Q = d.G = d.W = d.Q = null; /* on the chip now: what lives on here (open, tint) would keep them */ set('lt_pr', [d.x0, d.z0, 1 / (d.pw * d.ps), 1 / (d.ph * d.ps)]); }
+    pending = { x0: d.x0, z0: d.z0, pw: d.pw, ph: d.ph, ps: d.ps, Q, put, o, lamps: !!D };
+    G = W = Q = d.G = d.W = d.Q = null;
+    set('lt_pr', [d.x0, d.z0, 1 / (d.pw * d.ps), 1 / (d.ph * d.ps)]);
     set('lt_gr', [d.x0, d.z0, 1 / (d.gw * d.gs), 1 / (d.gh * d.gs)]); set('lt_wr', [d.x0, d.z0, 1 / (d.ww * d.ws), 1 / (d.wh * d.ws)]);
     { const w = d.ww * d.ws / (d.tw || 1), h = d.wh * d.ws / (d.th || 1); Light.tint = D ? (x, z) => { const u = Math.max(0, Math.min(d.tw - 1.001, (x - d.x0) / w - .5)), v = Math.max(0, Math.min(d.th - 1.001, (z - d.z0) / h - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.tw + i; return ((T[q] * (1 - a) + T[q + 1] * a) * (1 - b) + (T[q + d.tw] * (1 - a) + T[q + d.tw + 1] * a) * b) / 63; } : () => .5; }
   };
@@ -35,7 +83,7 @@ const Light = {}; window.Light = Light;
     const t0 = performance.now(), D = Light.data; Light.data = null; yield; bind(app.graphicsDevice, D); yield; Light.ms = Math.round(performance.now() - t0);
   };
   // Replaces the baked light on the graphics chip with another hour's bake, freeing the previous textures so VRAM does not grow
-  Light.swap = (app, buf) => { const D = parse(buf); if (!D) return false; bind(app.graphicsDevice, D); return true; };
+  Light.swap = (app, buf) => { const D = parse(buf); if (!D) return false; bind(app.graphicsDevice, D); const work = Light.probes(app.graphicsDevice); while (!work.next().done); return true; };
 
   // The light in the shade as the camera shows it: k times as strong as it is, while sun and sky stay as they are. A phone lifts the shade by itself and does not open for the whole picture, or
   // the sky and the sunlit end of the street would bleach (look.js says how much)
@@ -57,6 +105,16 @@ const Light = {}; window.Light = Light;
     #define LT_DECL
       uniform sampler2D lt_g; uniform highp sampler3D lt_w; uniform mediump sampler2DArray lt_p; uniform vec4 lt_gr; uniform vec4 lt_wr; uniform vec4 lt_pr; uniform vec3 lt_sky; uniform vec3 lt_sun; float ltPane = 0.0; float ltOpen = 1.0; vec3 ltBack = vec3(0.0); vec4 ltC = vec4(0.0);
       vec4 ltProbe(vec2 p, float k) { return textureLod(lt_p, vec3((p - lt_pr.xy) * lt_pr.zw, k), 0.0); }
+      uniform float lt_night;
+      vec3 ltStreet(vec3 p, vec3 n) {
+        float h = p.y - ltC.a;
+        if (lt_night < 0.5 || h >= 9.0 || ltPane > 0.999) return vec3(0.0);
+        vec4 a = ltProbe(p.xz, 4.0);
+        if (h > 0.2) a = mix(a, ltProbe(p.xz, 5.0), clamp((h - 0.2) / 4.3, 0.0, 1.0));
+        vec3 e = a.xyz * (255.0 / 127.0) - vec3(128.0 / 127.0, 0.0, 128.0 / 127.0);
+        float beam = max(0.0, dot(n, e)) + 0.10 * a.w;
+        return vec3(1.0, 0.66, 0.36) * beam * (1.0 - smoothstep(4.5, 9.0, h)) * (1.0 - ltPane);
+      }
       vec3 ltHue(vec2 c) { c *= vec2(1.8, 1.5); vec2 k = c * c; return vec3(mix(1.0, k.x, k.x > 1.0 ? 0.38 : 0.85), 1.0, min(1.0, mix(1.0, k.y, 0.85))); } // colour of returned light against the sun's, green = 1: scripts/light/bake.py
       vec2 ltAt(vec3 p, vec3 n, float h) {
         vec2 g = vec2(0.0), w = vec2(0.0); if (abs(n.y) > 0.1) g = textureLod(lt_g, (p.xz - lt_gr.xy) * lt_gr.zw, 0.0).rg; if (n.y < 0.996 || h > 0.8) w = textureLod(lt_w, vec3((p.xz + n.xz * 1.1 - lt_wr.xy) * lt_wr.zw, (1.7 * log2(1.0 + max(h, 0.0) / 1.5) + 0.5) * 0.125), 0.0).rg; /* efficiency: upright walls do without the ground's picture, level ground without the walls': either counts for less than a hundredth there */ g = mix(g, g * g, 0.85) * vec2(1.197, 0.46); w = mix(w, w * w, 0.85) * vec2(1.19, 0.46); // open places as baked, 1 = the whole sky over level ground; the darker a place, the more it is lifted, as a phone does with the shade
@@ -65,12 +123,12 @@ const Light = {}; window.Light = Light;
       float skyOpen(vec3 p, vec3 n) { vec2 e = ltAt(p, n, p.y - skyCity(p, n).a - 0.15); return min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); }
       vec3 cityLightAt(vec3 p, vec3 n) { // ltC, the city map at this spot, has been read
         vec4 c = ltC; float h = p.y - c.a - 0.15; vec2 e = ltAt(p, n, h); e *= 1.0 - 0.45 * (1.0 - abs(n.y)) * exp(-6.0 * max(h, 0.0)); // the last hand's breadth above the pavement
-        ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 k = vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4)); if (n.y < 0.996) k = mix(ltHue(ltProbe(p.xz + n.xz * 1.5, 2.0).rg), k, max(n.y, 0.0)); vec3 b = lt_sun * e.y * k; ltBack = b * 1.25 * (1.0 - ltOpen); ltOpen *= 1.0 - ltPane; ltBack *= 1.0 - ltPane; /* a window pane brings its own mirror image, see ltWindow */ return lt_sky * e.x + b; // ltBack: what a pane sees instead of the sky, the walls across the street
+        ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 k = vec3(exp2(c.b * 1.6 - 0.8), 1.0, exp2(1.2 - c.b * 2.4)); if (n.y < 0.996) k = mix(ltHue(ltProbe(p.xz + n.xz * 1.5, 2.0).rg), k, max(n.y, 0.0)); vec3 b = lt_sun * e.y * k; ltBack = b * 1.25 * (1.0 - ltOpen); ltOpen *= 1.0 - ltPane; ltBack *= 1.0 - ltPane; /* a window pane brings its own mirror image, see ltWindow */ return lt_sky * e.x + b + ltStreet(p, n); // ltBack: what a pane sees instead of the sky, the walls across the street
       }
       // whatever moves or stands free: light from all sides at that place, so that the side turned to a sunlit wall or away from the sky tells
       vec3 cityFree(vec3 p, vec3 n) {
         vec4 a = ltProbe(p.xz, 0.0), b = ltProbe(p.xz, 1.0); vec2 e = vec2(mix(a.x, a.x * a.x, 0.85) * 1.19, mix(b.x, b.x * b.x, 0.85) * 0.46); float s = dot(a.yzw - 0.5, n) * 2.5, t = dot(b.yzw - 0.5, n) * 2.5; e *= max(vec2(0.06), 1.0 + vec2(s, t));
-        ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 l = lt_sun * e.y * ltHue(ltProbe(p.xz, 2.0).ba); ltBack = l * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + l;
+        ltOpen = mix(0.05, 1.0, min(1.0, e.x * mix(1.9, 1.05, max(0.0, n.y)))); vec3 l = lt_sun * e.y * ltHue(ltProbe(p.xz, 2.0).ba); ltBack = l * 1.25 * (1.0 - ltOpen); return lt_sky * e.x + l + ltStreet(p, n);
       }
       // the same for leaves, by the vertex: light of the open place at the height of a crown, no tree counted
       vec3 crownLight(vec4 d, vec2 hue, vec3 n) { float u = max(n.y, 0.0), v = max(-n.y, 0.0); return lt_sky * mix(d.y, d.x, u) * (1.0 - 0.9 * v) + lt_sun * mix(mix(d.z, d.w, v), d.z * 0.6, u) * vec3(hue.x, 1.0, hue.y); }
@@ -92,7 +150,6 @@ const Light = {}; window.Light = Light;
   const WINDOW = `
     uniform vec3 lt_hor;
     uniform vec3 lt_zen;
-    uniform float lt_night;
     vec3 ltSunny = vec3(0.0); // what the sun falls on inside: it goes into the colour of the pane, so that the shadows on the wall lie on it as well
     float ltShut = 0.0; // 1: the shop behind this pane is closed at this hour, no lamp is on
     // use: 0 office, 1 lit home, 2 home, 3 workshop or store, 4 and up: at the street, see ltShop

@@ -419,7 +419,7 @@ const Look = {}; window.Look = Look;
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
           float shop = 1.0 - smoothstep(3.9, 4.1, h); float along = dot(vP.xz, vec2(-n.z, n.x)); vec2 g = vec2(along / mix(3.1, 4.6, shop), h / 3.9), w = vec2(fwidth(along) / 3.8, fwidth(h) / 3.9) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
-          al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
+          ltPane = glass; al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
           if (mir_rear > 0.5) { vec2 id = floor(g); float q = mirHash(vec3(id, floor(vP.x * 0.02 + vP.z * 0.03))); al = mix(al, mix(vec3(0.012, 0.015, 0.018), vec3(0.30, 0.29, 0.26), step(0.80, q) * 0.7), glass * 0.85); al *= 1.0 - 0.45 * k.x * smoothstep(0.03, 0.0, abs(fract(g.y) - 1.0 + b.y)) * step(4.4, h); al *= 0.90 + 0.20 * mirNoise(vP * vec3(0.5, 0.12, 0.5)); }
            refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y)); if (mir_rear > 0.5) refl *= 0.25 + 0.75 * smoothstep(0.25, 0.65, r.y); // low down a pane shows the houses over the way, not the sky
         }
@@ -432,7 +432,8 @@ const Look = {}; window.Look = Look;
         float sun = kind > 2.5 && kind < 3.5 ? 0.35 + 0.45 * max(0.0, dot(n, sky_sun.xyz)) : max(0.0, dot(n, sky_sun.xyz));
         if (kind > 3.5 && mir_rear > 0.5) { al *= smoothstep(0.10, 0.34, h); vec3 r = reflect(d, n); refl = skyHaze(vec3(r.x, abs(r.y), r.z)) * (0.02 + 0.12 * pow(1.0 - abs(dot(d, n)), 5.0)); } // cars: dark below the sills, a breath of sky on the sides
         vec2 e = ltAt(vP, n, h - 0.15); float open = min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); // skyOpen() of light.js, without reading the city map once more
-        c = al * (sky_sunRGB * sun * lit + sky_amb * max(mir_rear, 1.0) * open * (0.72 + 0.28 * n.y)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
+        ltC = city; // let the same lamps fall on the road behind and on the streets reflected in the paint
+        c = al * (sky_sunRGB * sun * lit + sky_amb * max(mir_rear, 1.0) * open * (0.72 + 0.28 * n.y) + ltStreet(vP, n)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
       c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.66, 1.0, min(mir_rear, 1.0))); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
     }`;
@@ -676,7 +677,7 @@ const Look = {}; window.Look = Look;
     // sun nothing opens, and the shade is as dark as it is. The glare of the low sun before the lens closes the eye by up to four tenths
     const dim = Math.min(1, Math.max(0, (.70 - lit) / .62)), dark = Math.min(1.45, Math.max(0, -.54 * Math.log2(.30 * Math.max(.1, open) + .02)));
     Look.lit = lit;
-    const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, shut = !!Sky.flat, night = typeof Weather !== 'undefined' && Weather.night > 0, q = night ? .25 : shut ? .45 * dark : dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z); // under a closed sky (weather.js) nothing lies in the sun; at night the eye stays dark so lamps and windows stand out
+    const into = Math.max(0, (X * D[0] + Z * D[2]) / Math.hypot(D[0], D[2])) ** 6, shut = !!Sky.flat, night = typeof Weather !== 'undefined' && Weather.night > 0, q = night ? .8 + .58 * dark : shut ? .45 * dark : dim * dim * (3 - 2 * dim) * dark - .4 * into * Sky.sunny(eye.x, eye.z); // under a closed sky (weather.js) nothing lies in the sun; at night adapt to how much sky the surrounding street admits
     if (cut || shut !== !!Look.shut || night !== !!Look.night) now = mean = q;
     Look.shut = shut; Look.night = night;
     mean += (q - mean) * (1 - Math.exp(-dt / 2)); // the light of the last two seconds

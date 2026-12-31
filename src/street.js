@@ -39,8 +39,17 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec3 sky_L; uniform vec3 lt_sky; uniform vec3 lt_sun; uniform float w_px;
         varying vec3 vLit; varying vec3 vAcross; varying float vR; varying float vSee;
         void main(void) {
-          vec3 e = aPosition - view_position, t = normalize(aAlong); float d = length(e), px = max(w_px * d, 0.00001), side = aKind.a * 2.0 - 1.0; e /= max(d, 0.001);
-          vec3 s = cross(t, e); s = s / max(length(s), 0.02); float R = aKind.b * 0.051 / px * 1.15, wide = R + 1.0; vR = R;
+          vec3 e = aPosition - view_position, t = normalize(aAlong); float d = length(e), px = max(w_px * d, 0.00001), side = sign(aKind.a - 0.5); e /= max(d, 0.001);
+          vec3 s = cross(t, e); s = s / max(length(s), 0.02); float R = aKind.b * 0.051 / px * 1.15;
+          // Wires use 0 and 255. Posts use 64 and 191. Keep their soft fringe
+          // inside the near tube and recover full width before it fades at 41 m.
+          if (aKind.a > 0.1 && aKind.a < 0.9) {
+            // The tube has 14 sides, so its inner radius is 0.0405 * cos(pi / 14).
+            // Allow for the 0.65 px soft edge and for the tube shearing as it bends.
+            float inside = max(0.4 * R, 0.0394 / px - 0.70) * length(s.xz);
+            R = mix(inside, R, smoothstep(19.0, 40.0, d));
+          }
+          float wide = R + 1.0; vR = R;
           vec3 paint = aKind.r * aKind.r * mix(vec3(1.0), vec3(1.06, 0.80, 0.62), aKind.g);
           vec3 l = sky_L - t * dot(sky_L, t), v = -e + t * dot(e, t); float up = length(l), turn = acos(clamp(dot(l, v) / max(up * length(v), 0.001), -1.0, 1.0));
           float sun = 0.25 * (sin(turn) + (3.14159 - turn) * cos(turn)) * up, h = dot(t, normalize(sky_L - e)), glint = pow(max(0.0, 1.0 - h * h), 90.0) * step(0.17, aKind.r) * step(aKind.g, 0.3) * step(aKind.b, 0.17); // along a wire, not on its beads and clamps

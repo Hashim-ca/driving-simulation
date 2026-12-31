@@ -387,6 +387,32 @@ const Sky = {}; window.Sky = Sky;
         #define skyOpen(p, n) cityLightAt(p, n) // look.js multiplies this very text by the shade on a car's own body
       #endif
       uniform float lt_dark;
+      uniform highp vec4 beam_origin;
+      uniform highp vec4 beam_axis;
+      uniform highp vec4 beam_across;
+      vec3 dippedBeam(vec3 p, vec3 n) {
+        vec3 ray = p - beam_origin.xyz;
+        float f = dot(ray, beam_axis.xyz);
+        if (f <= 0.05 || f >= 64.0) return vec3(0.0);
+        float side = dot(ray, beam_across.xyz);
+        float drop = -dot(ray, cross(beam_across.xyz, beam_axis.xyz));
+        // A low cut toward opposing traffic and a wider spread onto the right verge.
+        float cut = mix(0.014, 0.004, smoothstep(-0.02, 0.14, side / f));
+        float down = drop / f;
+        // Keep a finite penumbra on nearby bodywork instead of painting a thin stripe.
+        float edge = 0.125 * (1.0 - smoothstep(3.0, 12.0, f)) / f;
+        float lobe = smoothstep(cut - 0.019 - edge, cut + 0.016 + edge, down) * (1.0 - smoothstep(0.08, 0.34, down));
+        float spread = 0.46 + f * 0.235;
+        vec2 u = (vec2(side - 0.027 * f) + vec2(0.632, -0.632)) / spread;
+        vec2 v = u * u;
+        vec2 lamps = vec2(beam_axis.w, beam_across.w) / (1.0 + v * (1.8 + v));
+        float reach = 1.0 - smoothstep(40.0, 64.0, f);
+        float d2 = max(0.01, dot(ray, ray)), facing = max(0.0, -dot(ray,n) * inversesqrt(d2));
+        float intensity = 4800.0 / (d2 + 170.0) * (lamps.x + lamps.y) * lobe * reach;
+        float e = intensity * facing;
+        float knee = 0.24 + 0.40 * (1.0 - abs(n.y)) * (1.0 - smoothstep(5.0, 15.0, f));
+        return vec3(1.0, 0.96, 0.87) * (e / (1.0 + knee * e));
+      }
       void addAmbient(vec3 worldNormal) {
         #ifndef LT_WEATHER
           ltC = skyCity(vPositionW, dVertexNormalW); // light.js has read it already for walls that show weather
@@ -395,6 +421,7 @@ const Sky = {}; window.Sky = Sky;
           // the shade is lifted (light.js), but black paint, tyres and doorways stay black in it
           float ltTone = max(litArgs_albedo.r, max(litArgs_albedo.g, litArgs_albedo.b));
           dDiffuseLight += processEnvironment(skyOpen(vPositionW, worldNormal)) * vec3(0.93, 1.0, 1.11) * mix(lt_dark, 1.0, smoothstep(0.02, 0.08, ltTone));
+          if (beam_origin.w > 0.0) dDiffuseLight += dippedBeam(vPositionW, worldNormal);
         #else
           dDiffuseLight += light_globalAmbient;
         #endif
@@ -433,6 +460,7 @@ const Sky = {}; window.Sky = Sky;
     const t0 = performance.now();
     const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), chunks = pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL), fit = fogFit();
     yield* Sky.early(app);
+    yield* Light.probes(dev);
     const t1 = performance.now(), map = yield* cityMap(app, small), t2 = performance.now(); set('sky_city', map.tex); set('sky_cityR', map.rect); Light.surfaces(City.mats, dev); if (window.Plants && Plants.lit) Plants.lit(chunks); yield; Sky.stats = { parts: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round), mapMB: map.mb, SUNLIGHT, skyLight, amb: shadeTint(skyLight), farGround, fit };
 
     Sky.stats.ms = performance.now() - t0; const m = Math.max(...SUNLIGHT), sun = new pc.Entity('sun'); sun.addComponent('light', { type: 'directional', color: new pc.Color(...SUNLIGHT.map(v => enc(v / m) / 255)), intensity: m, castShadows: true, shadowDistance: small ? 58 : 85, shadowResolution: 2048, shadowBias: .02, normalOffsetBias: .02, shadowType: pc.SHADOW_PCF5_16F, numCascades: 1 });

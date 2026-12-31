@@ -244,9 +244,20 @@
     for (let i = 0; i < player.high.length; i++) { const q = player.high[i]; q.p[1] = y + q.y * c - q.z * n; q.p[2] = PIN[1] + q.y * n + q.z * c; } // the glow of the third brake lamp goes with it
   }
   const RUN = [[.075, .032, 1.8], [.15, .13, .60]], BACKUP = [.097, .142, .187, .232], OUTLETS = { at: [[-.338, .456, 2.201], [.338, .456, 2.201]], dir: [0, .02, 1], r: .068 }; /* the mouths of the exhaust pipes in the model's frame, for smoke.js: models/coupe.py prints them */
-  const POOL = { X: 0.1, Z: 0.1, fx: 0.1, fz: 0.1, k: 0.1 }, pool = (d, w, l, r, g, b) => { const q = POOL; Look.pool(q.X + q.fx * d, q.Z + q.fz * d, q.fx, q.fz, w, l, r * q.k, g * q.k, b * q.k); };
+  const BACKUP_GLOW = [[.045, .017, 1.5], [.10, .07, .22]];
+  // A pooled patch represents two lamps. A bent lamp stays lit, a hanging or lost one goes dark.
+  function poolPower(D, rear) {
+    if (!D) return 1;
+    const P = Damage.P, p = D.part;
+    return (p[rear ? P.lampRL : P.lampFL] > 1 ? 0 : .5) + (p[rear ? P.lampRR : P.lampFR] > 1 ? 0 : .5);
+  }
+  const POOL = { X: 0.1, Z: 0.1, fx: 0.1, fz: 0.1, k: 0.1 };
+  function pool(d, w, l, r, g, b) {
+    const q = POOL, k = q.k * poolPower(car.D, d < 0);
+    if (k) Look.pool(q.X + q.fx * d, q.Z + q.fz * d, q.fx, q.fz, w, l, r * k, g * k, b * k);
+  }
   const SIG_K = ['0x', '0z', '1x', '1z'], SIG_C = [['g', .08, .92, .48], ['y', 1.0, .62, .05], ['r', 1.0, .10, .06]];
-  function streetLights(V) { // at night, warm halos on visible streetlight luminaires, pools beneath, and subtle halos on active traffic signals
+  function streetLights(V) { // the halos only. Lighted walls, road and cars use the fixed lamp positions in light.js.
     if (!Weather.night) return;
     const L = window.Street && Street.lights;
     if (L && L.length) for (let i = 0; i < L.length; i += 4) {
@@ -256,10 +267,6 @@
       const d = Math.sqrt(q) || 1, fade = Math.min(1, (125 - d) / 40), warm = L[i + 3] > .5;
       const r = fade * (warm ? 1.15 : 1.05), g = fade * (warm ? .78 : .82), b = fade * (warm ? .34 : .46);
       Look.lamp(x, y, z, warm ? .62 : .75, warm ? .62 : .55, r * .65, g * .65, b * .65, dz / d, -dx / d, V.x, V.y, V.z);
-      if (q < 5184) {
-        const pf = Math.min(1, (72 - d) / 24);
-        Look.pool(x, z, 0, 1, 5.4, 5.4, pf * (warm ? .17 : .15), pf * (warm ? .115 : .110), pf * (warm ? .048 : .060));
-      }
     }
     const H = window.Street && Street.heads, lamps = City.lamps;
     if (H && H.length && lamps) for (let i = 0; i < H.length; i += 7) {
@@ -279,13 +286,27 @@
       }
     }
   }
+  // Dipped beams in the rendered body's frame, including nose dive and roll.
+  const origin = new Float32Array(4), axis = new Float32Array(4), across = new Float32Array(4);
+  function headlights(m, night) {
+    const D = car && car.D, scope = app.graphicsDevice.scope;
+    if (!night && !origin[3]) return;
+    for (let i = 0; i < 3; i++) {
+      origin[i] = m[12 + i] + .606 * m[4 + i] - 2.012 * m[8 + i];
+      axis[i] = -m[8 + i]; across[i] = m[i];
+    }
+    origin[3] = night;
+    axis[3] = D && D.part[Damage.P.lampFL] > 1 ? 0 : 1;
+    across[3] = D && D.part[Damage.P.lampFR] > 1 ? 0 : 1;
+    scope.resolve('beam_origin').setValue(origin);
+    scope.resolve('beam_axis').setValue(axis);
+    scope.resolve('beam_across').setValue(across);
+  }
   function extras(m, V) { // the player's own: a white bar each side under the light line while reversing; the indicators; what its lamps throw on the road where no sun is
     { const dim = (1 - day) * (1 - day), nt = Weather.night || 0, fx = -m[8], fz = -m[10], X = m[12], Z = m[14];
+      headlights(m, nt);
       if (nt > 0) {
         POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = nt;
-        pool(5.5, 2.2, 4.6, .38, .37, .33);
-        pool(14, 3.6, 9.5, .24, .235, .21);
-        pool(26, 5.0, 13, .11, .105, .092);
         if (camMode !== 2) {
           if (lit) { pool(-2.9, 1.9, 2.4, .095, .007, .005); pool(-2.4, 1.25, 1.0, .13, .009, .006); }
           else pool(-2.6, 1.4, 1.3, .035, .003, .002);
@@ -293,7 +314,10 @@
         }
       } else if (camMode !== 2 && dim > .03) { POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = dim; if (lit) { pool(-2.9, 1.7, 2.3, .020, .0012, .0009); pool(-2.4, 1.15, .9, .026, .0015, .001); } else pool(-2.5, 1.2, 1.1, .005, .0003, .0003); /* by day even in the shade the sky outshines a brake lamp on the road: a breath of red, no carpet */ if (car.reversing) pool(-3.0, 1.4, 1.6, .06, .06, .056); pool(4.9, 1.6, 3.2, .035, .035, .033); } }
     if (camMode === 2) return;
-    if (car.reversing) for (const e of [-1, 1]) for (const a of BACKUP) { const p = a * e, x = m[0] * p + m[4] * .696 + m[8] * 2.165 + m[12], y = m[1] * p + m[5] * .696 + m[9] * 2.165 + m[13], z = m[2] * p + m[6] * .696 + m[10] * 2.165 + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l, h = Math.hypot(dx, dz) || 1; if (f > .1) for (const [w, u, g] of [[.045, .017, 1.5], [.10, .07, .22]]) Look.lamp(x, y, z, w, u, f * g, f * g * .98, f * g * .93, dz / h, -dx / h, V.x, V.y, V.z); }
+    if (car.reversing) for (let e = -1; e <= 1; e += 2) {
+      if (car.D && car.D.part[e < 0 ? Damage.P.lampRL : Damage.P.lampRR] > 1) continue;
+      for (const a of BACKUP) { const p = a * e, x = m[0] * p + m[4] * .696 + m[8] * 2.165 + m[12], y = m[1] * p + m[5] * .696 + m[9] * 2.165 + m[13], z = m[2] * p + m[6] * .696 + m[10] * 2.165 + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l, h = Math.hypot(dx, dz) || 1; if (f > .1) for (const [w, u, g] of BACKUP_GLOW) Look.lamp(x, y, z, w, u, f * g, f * g * .98, f * g * .93, dz / h, -dx / h, V.x, V.y, V.z); }
+    }
     if (car.sig) blink(m, player.eyes, car.sig, V.x, V.y, V.z, car.sigOn, 1.35);
     if (car.sigOn) { const far = .555 + .075 * Math.floor((stalk.time * 1.45 % 1) / .05); /* it runs outwards in eight quick steps, then stands */ for (const q of player.run) { const p = q.p; if (!(car.sig & (p[0] > 0 ? 1 : 2)) || Math.abs(p[0]) > far) continue; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l + Math.sign(p[0]) * (m[0] * dx + m[1] * dy + m[2] * dz) / l * .5, h = Math.hypot(dx, dz) || 1; if (f > .05) for (const [w, u, g] of RUN) Look.lamp(x, y, z, w, u, g, g * .60, g * .02, dz / h, -dx / h, V.x, V.y, V.z); } } // behind, the outer quarter of the light line turns amber
   }
@@ -325,7 +349,10 @@
       return;
     }
     glow(m, T.glow, Weather.night ? (on ? 1.15 : .58) : on ? .62 : Sky.flat ? .30 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : Weather.night ? 1.45 : Sky.flat ? .85 : .30 /* in rain and fog everybody drives with lights: Vehicle Code 24400 */, V.x, V.y, V.z);
-    if (Weather.night && d < 55) { const fx = -m[8], fz = -m[10], k = Math.min(1, (55 - d) / 18); Look.pool(m[12] + fx * 6.5, m[14] + fz * 6.5, fx, fz, 2.1, 5.2, .20 * k, .195 * k, .17 * k); }
+    if (Weather.night && d < 55) {
+      const fx = -m[8], fz = -m[10], k = Math.min(1, (55 - d) / 18) * poolPower(s.dmg, false);
+      if (k) Look.pool(m[12] + fx * 6.5, m[14] + fz * 6.5, fx, fz, 2.1, 5.2, .20 * k, .195 * k, .17 * k);
+    }
   }
   function vehicle(s, m) {
     // Observe changes even out of view. Multiple passes for the same frame read the same clock.
@@ -613,7 +640,7 @@
   const SKIES = { clear: 'Clear', morning: 'Morning fog', golden: 'Golden hour', night: 'Night', wetnight: 'Wet night', fog: 'Fog', rain: 'Rain' };
   const air = name => { const p = Weather.set(name); $('air').setAttribute('aria-label', 'Weather: ' + Weather.name); return p; };
   function weather(name) {
-    if (changing) return;
+    if (window.READY !== 1 || changing) return; // V is already bound while the initial sky is loading
     const b = $('blink');
     b.classList.add('on');
     changing = setTimeout(async () => {

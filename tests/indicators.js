@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const source = require('node:fs').readFileSync(require.resolve('../src/main.js'), 'utf8');
 // Read the rendering functions before the page boots, as in driver.js.
-const { trafficBlink, vehicle, blink, glow } = new Function(source.replace(/^\{$/m, '{ return { trafficBlink, vehicle, blink, glow };'))();
+const { trafficBlink, vehicle, blink, glow, poolPower } = new Function(source.replace(/^\{$/m, '{ return { trafficBlink, vehicle, blink, glow, poolPower };'))();
 const make = x => Object.seal({ type: 'van', x, z: -25, sig: 2, n: 1, alarm: 0, blinkTrip: -1, blinkSide: 0, blinkAt: 0, blinkHz: 0 });
 for (const hz of [20, 30, 60, 120]) {
   const a = make(7), b = make(15), start = 43.1;
@@ -72,18 +72,20 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   const m = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 276, 3, 99, 1];
   const V = { x: 0, y: 4.3, z: 99 }, Weather = {}, Sky = {}, KIT = {}, lights = [], pools = [];
   const helper = source.slice(source.indexOf('  const riderPair ='), source.indexOf('  function vehicle('));
-  const render = vm.runInNewContext(helper + '\n' + glow + '\n(' + vehicle + ')', {
+  const Damage = require('../src/damage.js'), blind = source.slice(source.indexOf('  let dead ='), source.indexOf('  function glow('));
+  const render = vm.runInNewContext(blind + poolPower + helper + '\n' + glow + '\n(' + vehicle + ')', {
     Weather, Sky, KIT, Seen: { V, inView: () => true, hidden: () => false, shades: () => false },
     Look: { lamp: (...args) => lights.push(args), pool: (...args) => pools.push(args) },
-    zoom: 1, step: 0, tick: 0, RIDE: {}, dead: null, worn: null, Wear: { STRIDE: {}, of: () => [0, 0, 0] }, put() {}, blind: () => false
+    Damage, Bodies: { of: () => null, soon: () => true }, Broken: { past() {} },
+    zoom: 1, step: 0, tick: 0, RIDE: {}, worn: null, Wear: { STRIDE: {}, of: () => [0, 0, 0] }, put() {}
   });
   const car = [-.7, .7].flatMap(x => [true, false].map(red => ({ red, p: [x, .65, red ? 2 : -2], w: .1, h: .05 })));
-  function view(type, distance, { night = 1, br = 0, thin = 1, parked = false, link = {} } = {}) {
+  function view(type, distance, { night = 1, br = 0, thin = 1, parked = false, link = {}, dmg } = {}) {
     const bike = type !== 'van';
     KIT[type] = { end: 115, L: [[null, 100, 115]], col: [[[1, 1, 1]]], glow: bike ? [] : car };
     lights.length = pools.length = 0;
     Weather.night = night; Sky.flat = !!night; V.x = m[12] + distance;
-    render({ type, bike, link: parked ? undefined : link, x: m[12], y: m[13], z: m[14], col: 0, br, thin }, m);
+    render({ type, bike, link: parked ? undefined : link, x: m[12], y: m[13], z: m[14], col: 0, br, thin, dmg }, m);
     for (const args of [...lights, ...pools]) assert.ok(args.every(Number.isFinite), type + ' has finite lights');
   }
   // Lens centres in models/street_vehicles.py, expressed as distance along the bike and height.
@@ -138,6 +140,22 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   assert.ok(night > day && pools[0][4] > 1 && pools[0][5] > 4.5, 'a van keeps its two rear lamps and wide throw');
   view('van', 12, { br: 1 });
   assert.ok(lights[0][5] > night, 'braking still brightens the van tail lamps');
+
+  // A damaged van mid-fade. View from ahead to check the surviving side as well as the patch.
+  const dmg = Damage.make('van'), P = Damage.P;
+  view('van', -45);
+  const pair = pools[0];
+  dmg.part[P.lampRL] = dmg.part[P.lampRR] = 3;
+  for (const [left, right, count] of [[1, 1, 2], [2, 0, 1], [0, 3, 1], [2, 3, 0]]) {
+    dmg.part[P.lampFL] = left; dmg.part[P.lampFR] = right;
+    view('van', -45, { dmg });
+    assert.equal(lights.length, count);
+    if (count === 1) assert.equal(lights[0][2] < m[14], left > 1, 'surviving front lens');
+    assert.deepEqual(pools, count ? [pair.map((v, i) => i < 6 ? v : v * count / 2)] : [], 'van pool follows the front pair');
+  }
+  dmg.mend();
+  view('van', -45, { dmg });
+  assert.deepEqual(pools, [pair], 'repair restores the original pool');
 
   // Check the actual glow vertices. The road slopes along x. The rider is 40 cm
   // inside a raised path, so sampling the road under two corners sinks the beam.

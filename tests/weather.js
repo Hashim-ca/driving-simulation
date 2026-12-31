@@ -37,6 +37,14 @@ const now = () => JSON.stringify([...names].filter(([n]) => n in BASE).map(([n, 
 const before = now();
 Weather.prepare(app);
 Weather.prepare(app);
+// The shortcut is live during shader warm-up. A delayed click must not overwrite the saved sky.
+const main = fs.readFileSync(__dirname + '/../src/main.js', 'utf8');
+const pending = [], saved = {}, button = { classList: { add() {}, remove() {} }, setAttribute() {} };
+const press = new Function('window', 'Weather', '$', 'setTimeout', 'requestAnimationFrame', 'store', 'toast', 'reduce',
+  main.slice(main.indexOf('  let changing ='), main.indexOf('  // Mending:')) + '\nreturn () => weather(Weather.next());')(
+  win, Weather, () => button, f => pending.push(f), f => f(), { set(k, v) { saved[k] = v; } }, () => {}, false);
+press();
+ok('V during warm-up queues no weather or preference change', !pending.length);
 Weather.init(app);
 ok('to remember the clear sky changes nothing', now() === before && !shaded.length);
 ok('the game begins in clear weather, on a dry road', Weather.name === 'clear' && Weather.wet === 0);
@@ -52,10 +60,16 @@ const gSun = scope.resolve('sky_sun').value, gCol = scope.resolve('sky_sunRGB').
 ok('golden sun is low in the west and warm', gSun[1] > .12 && gSun[1] < .18 && gSun[0] < -.95 && gCol[0] > gCol[2] * 2.5, gSun.slice(0, 3).map(v => v.toFixed(3)).join(' '));
 ok('golden hour keeps real sun shadows and swaps its own baked light', sun.shadowUpdateMode === 2 && sun.intensity > 3 && swapped.at(-1) === 'buf:light_golden' && aimed.length === 1 && swept.length === 1);
 ok('golden mirror has all 8 levels and 6 faces', gCube.length === 8 && gCube.every(l => l.length === 6) && gCube[7][0].length === 4);
+const goldenSun = Sky.sunny;
 ok('lt_night is off in golden hour', Weather.night === 0 && scope.resolve('lt_night').value === 0);
 Weather.set(Weather.next());
 ok('night comes after golden hour: dark sky, no sun, lit windows on', Weather.name === 'night' && Weather.night === 1 && scope.resolve('lt_night').value === 1 && Sky.flat && sun.intensity === 0 && sun.shadowUpdateMode === 0 && scope.resolve('lt_zen').value[2] < .15 && scope.resolve('lt_zen').value[2] > scope.resolve('lt_zen').value[0]);
 ok('the road is dry at night', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
+await Weather.set('golden');
+ok('back from night restores golden exposure without another sweep or probe upload',
+  Sky.sunny === goldenSun && Sky.sunny() > 0 && !Sky.flat && swept.length === 1 && swapped.length === 1 &&
+  scope.resolve('sky_env').value.levels === gCube && scope.resolve('lt_night').value === 0);
+Weather.set('night');
 Weather.set(Weather.next());
 ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_light[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 Weather.set(Weather.next());
@@ -112,5 +126,14 @@ for (const sky of ['golden', 'night', 'wetnight', 'fog', 'rain', 'clear']) {
   ok('drops only fall under a rain sky', drops.enabled === falling);
   ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +falling);
 }
+const count = swapped.length, late = Weather.set('golden');
+Weather.set('night');
+await late;
+ok('a late golden bake cannot replace night', !Sky.sunny() && Weather.night === 1 && swapped.length === count);
+win.READY = 1;
+press(); press();
+ok('only one change can be pending after startup', pending.length === 1);
+await pending.shift()?.();
+ok('the first accepted press advances from the selected night sky', Weather.name === 'wetnight' && saved['soma-weather'] === 'wetnight');
 process.exit(bad ? 1 : 0);
 })();

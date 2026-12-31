@@ -34,7 +34,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   const NAMES = ['sky_f0', 'sky_f1', 'sky_f2', 'sky_sun', 'sky_sunRGB', 'sky_amb', 'sky_ground', 'lt_hor', 'lt_zen', 'sky_lut', 'sky_env'];
   const NONE = [0, 0, 0];
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  let app, dev, sun, clear, own = [], baked = 'light', swept = 'clear', seq = 0;
+  let app, dev, sun, clear, own = [], baked = 'light', swept = 'clear', sweptSun, seq = 0;
   const made = {};
 
   const scope = name => dev.scope.resolve(name);
@@ -145,7 +145,9 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
       } catch (e) { console.warn('light bake ' + want + ' did not load', e); }
     }
     if (token !== seq) return;
-    if (Sky.sweep && swept !== mode) { Sky.sweep(sunDir); swept = mode; }
+    // Overcast skies replace the exposure sampler with zero but leave the shadow map in place.
+    if (Sky.sweep && swept !== mode) { Sky.sweep(sunDir); swept = mode; sweptSun = Sky.sunny; }
+    else if (swept === mode && sweptSun) Sky.sunny = sweptSun;
   }
 
   // The table the sky is read from (sky.js, SKYCOL): the same light at every bearing. The shader multiplies by the phase of clear air, which is taken out here

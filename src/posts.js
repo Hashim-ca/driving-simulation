@@ -53,25 +53,25 @@ const Posts = {}; window.Posts = Posts;
   // both far shapes of post i, as it leans now
   const shape = (p, i) => {
     const t = tip(p), F = far.p, N = far.n, S = shade.p;
-    for (let e = 0; e < 2; e++) for (let k = 0; k < 2; k++) { const o = (i * 4 + e * 2 + k) * 3, h = e ? HIGH : .02; F[o] = p.x + t[0] * h; F[o + 1] = p.y + t[1] * h; F[o + 2] = p.z + t[2] * h; N[o] = t[0]; N[o + 1] = t[1]; N[o + 2] = t[2]; }
+    for (let e = 0; e < 2; e++) for (let k = 0; k < 2; k++) { const o = (i * 4 + e * 2 + k) * 3, h = e ? (far.paired ? .894 : HIGH) : .02; /* stop below the rounded cap */ F[o] = p.x + t[0] * h; F[o + 1] = p.y + t[1] * h; F[o + 2] = p.z + t[2] * h; N[o] = t[0]; N[o + 1] = t[1]; N[o + 2] = t[2]; }
     for (let e = 0; e < 2; e++) for (let k = 0; k < 4; k++) { const o = (i * 8 + e * 4 + k) * 3, h = e ? HIGH : 0, u = k === 0 || k === 3 ? -.034 : .034, w = k < 2 ? -.034 : .034; S[o] = p.x + t[0] * h + u; S[o + 1] = p.y + t[1] * h; S[o + 2] = p.z + t[2] * h + w; }
   };
   const load = () => { far.mesh.setPositions(far.p); far.mesh.setNormals(far.n); far.mesh.update(); shade.mesh.setPositions(shade.p); shade.mesh.update(); };
   Posts.init = app => {
     const all = Posts.all = Posts.place(), n = all.length, dev = app.graphicsDevice; if (!n) return;
-    far = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 12), n: new Float32Array(n * 12) }; shade = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 24) };
+    far = { paired: !!(window.Detail && Detail.add), mesh: new pc.Mesh(dev), p: new Float32Array(n * 12), n: new Float32Array(n * 12) }; shade = { mesh: new pc.Mesh(dev), p: new Float32Array(n * 24) };
     far.mesh.clear(true); shade.mesh.clear(true); // written again whenever a post bends: City.release empties the page's copy of every buffer that is marked as still
     const C = new Uint8Array(n * 16), I = [], N = new Float32Array(n * 24), D = new Uint8Array(n * 32).fill(255), J = [];
     all.forEach((p, i) => {
       // the ribbon is lit as if the sun reached it: in the shade of a house its paint is taken down to what the sky alone gives
-      const lit = Sky.sunny ? min(1, Sky.sunny(p.x, p.z)) : 1, k = round(255 * .87 * Math.sqrt(.32 + .68 * lit)); for (let v = 0; v < 4; v++) { const o = (i * 4 + v) * 4; C[o] = p.tint ? k * .9 : k; C[o + 1] = p.tint ? 255 : 0; C[o + 2] = 200; C[o + 3] = v & 1 ? 255 : 0; } const o = i * 4; I.push(o, o + 1, o + 3, o, o + 3, o + 2);
+      const lit = Sky.sunny ? min(1, Sky.sunny(p.x, p.z)) : 1, k = round(255 * .87 * Math.sqrt(.32 + .68 * lit)); for (let v = 0; v < 4; v++) { const o = (i * 4 + v) * 4; C[o] = p.tint ? k * .9 : k; C[o + 1] = p.tint ? 255 : 0; C[o + 2] = 200; C[o + 3] = far.paired ? (v & 1 ? 191 : 64) : (v & 1 ? 255 : 0); /* mark a paired post for Street.wire */ } const o = i * 4; I.push(o, o + 1, o + 3, o, o + 3, o + 2);
       const s = i * 8; for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; J.push(s + k, s + 4 + k, s + 4 + m, s + k, s + 4 + m, s + m); N[(s + k) * 3] = N[(s + k + 4) * 3] = k === 0 || k === 3 ? -1 : 1; }
       p.stand = ['flexpost', p.x, p.y, p.z, (p.x * 7.3 + p.z * 3.1) % 6.28, p.tint || [224, 224, 219], 0, 1, 1]; shape(p, i);
     });
     far.mesh.setPositions(far.p); far.mesh.setNormals(far.n); far.mesh.setColors32(C); far.mesh.setIndices(I); shade.mesh.setPositions(shade.p); shade.mesh.setNormals(N); shade.mesh.setColors32(D); shade.mesh.setIndices(J); far.mesh.update(); shade.mesh.update();
     const e = new pc.Entity('posts'), mi = new pc.MeshInstance(far.mesh, City.mats.wire), sh = new pc.MeshInstance(shade.mesh, City.mats.plain); mi.cull = sh.cull = false; e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); City.root.addChild(e);
     sh.node = new pc.GraphNode(); sh.castShadow = true; app.scene.layers.getLayerById(pc.LAYERID_WORLD).addShadowCasters([sh]);
-    if (window.Detail && Detail.add) Detail.add(all.map(p => p.stand));
+    if (far.paired) Detail.add(all.map(p => p.stand));
   };
   Posts.step = (dt, car) => {
     if (!Posts.all || !car) return; dt = min(dt, .05); const X = car.p[0] - sin(car.yaw) * (car.aft || 0), Z = car.p[2] - cos(car.yaw) * (car.aft || 0), c = cos(car.yaw), n = sin(car.yaw), v = hypot(car.v[0], car.v[2]), W = car.half[0] + R, L = car.half[1] + R;
