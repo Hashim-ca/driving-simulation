@@ -31,6 +31,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `rail` | VTA light rail train passing on steel rails | [Zott820, 655704](https://freesound.org/people/Zott820/sounds/655704/) | CC0 |
 | `flange` | Dublin Luas tram wheels squealing around a bend | [iainmccurdy, 702682](https://freesound.org/people/iainmccurdy/sounds/702682/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: cut, filtered and looped |
 | `city` | distant downtown traffic ambience | [ListenTonyBoy, 325506](https://freesound.org/people/ListenTonyBoy/sounds/325506/) | CC0 |
+| `step0`..`step3` | footsteps on concrete | [gokalp_gonen, 640531](https://freesound.org/people/gokalp_gonen/sounds/640531/) | CC0 |
 
 ## Only for building and testing, not included
 

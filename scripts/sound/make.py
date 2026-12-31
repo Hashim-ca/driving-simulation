@@ -33,6 +33,10 @@ RECIPES = [
     ('rail', '655704_2558531', 7.60, 11.90, dict(hp=65, lp=4200, quiet=(1.0, 4.0), even=1, loop=3.6, join=.45)),   # light rail steel wheels rolling on rail; quiet subtracts the crossing bell
     ('flange', '702682_3655844', 22.60, 27.10, dict(hp=1200, lp=6200, quiet=(2.0, 5.0), even=1, loop=3.8, join=.45)),   # tram wheel flange squealing on a curve
     ('city', '325506_5600514', 2.00, 11.20, dict(hp=55, lp=3600, even=1, loop=8.0, join=1.0, kbps=32)),   # distant downtown traffic bed, smooth loop
+    ('step0', '640531_4897512', 1.33, 1.53, dict(hp=180, fade=(.002, .04))),   # four single footsteps on concrete
+    ('step1', '640531_4897512', 3.99, 4.19, dict(hp=180, fade=(.002, .04))),
+    ('step2', '640531_4897512', 5.85, 6.05, dict(hp=180, fade=(.002, .04))),
+    ('step3', '640531_4897512', 21.91, 22.11, dict(hp=180, fade=(.002, .04))),
 ]
 
 def source(key):
