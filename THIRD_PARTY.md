@@ -43,6 +43,8 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `horn1`, `horn2` | dual-tone fanfare car horn (405 and 505 Hz) | [DeVern, 349922](https://freesound.org/people/DeVern/sounds/349922/) | CC0 |
 | `ev` | electric vehicle traction and pedestrian warning hum | [claytonkb, 794230](https://freesound.org/people/claytonkb/sounds/794230/) | CC0 |
 | `rain` | steady street rain ambience | [Duesenbert, 443424](https://freesound.org/people/Duesenbert/sounds/443424/) | CC0 |
+| `clink0`..`clink2` | cars passing over an iron manhole cover | [kyles, 452520](https://freesound.org/people/kyles/sounds/452520/) | CC0 |
+| `joint0`..`joint2` | cars crossing concrete expansion joints | [alexdarek, 697981](https://freesound.org/people/alexdarek/sounds/697981/) | CC0 |
 
 ## Only for building and testing, not included
 

@@ -50,6 +50,12 @@ RECIPES = [
     ('horn2', '349922_2866779', 2.50, 3.00, dict(hp=350, pitch=1.278, loop=.32, join=.05, tones=1)),   # fanfare horn high note (505 Hz)
     ('ev', '794230_15503341', 2.50, 5.10, dict(hp=140, lp=4500, even=1, loop=2.0, join=.25, tones=1)),   # EV traction and low-speed pedestrian warning (AVAS) chord
     ('rain', '443424_5637638', 1.00, 8.00, dict(hp=550, lp=5200, even=1, loop=6.0, join=.8, kbps=32)),   # steady street rain ambience
+    ('clink0', '452520_612689', 37.25, 37.45, dict(hp=180, fade=(.002, .04))),   # cars passing over a loose iron manhole cover
+    ('clink1', '452520_612689', 35.25, 35.45, dict(hp=180, fade=(.002, .04))),
+    ('clink2', '452520_612689', 33.00, 33.20, dict(hp=180, fade=(.002, .04))),
+    ('joint0', '697981_10586310', 28.25, 28.39, dict(hp=90, fade=(.002, .03))),   # tyres crossing concrete expansion joints
+    ('joint1', '697981_10586310', .04, .18, dict(hp=90, fade=(.002, .03))),
+    ('joint2', '697981_10586310', 63.50, 63.64, dict(hp=90, fade=(.002, .03))),
 ]
 
 def source(key):
