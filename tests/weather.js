@@ -49,6 +49,10 @@ const gSun = scope.resolve('sky_sun').value, gCol = scope.resolve('sky_sunRGB').
 ok('golden sun is low in the west and warm', gSun[1] > .12 && gSun[1] < .18 && gSun[0] < -.95 && gCol[0] > gCol[2] * 2.5, gSun.slice(0, 3).map(v => v.toFixed(3)).join(' '));
 ok('golden hour keeps real sun shadows and swaps its own baked light', sun.shadowUpdateMode === 2 && sun.intensity > 3 && swapped.at(-1) === 'buf:light_golden' && aimed.length === 1 && swept.length === 1);
 ok('golden mirror has all 8 levels and 6 faces', gCube.length === 8 && gCube.every(l => l.length === 6) && gCube[7][0].length === 4);
+ok('lt_night is off in golden hour', Weather.night === 0 && scope.resolve('lt_night').value === 0);
+Weather.set(Weather.next());
+ok('night comes after golden hour: dark sky, no sun, lit windows on', Weather.name === 'night' && Weather.night === 1 && scope.resolve('lt_night').value === 1 && Sky.flat && sun.intensity === 0 && sun.shadowUpdateMode === 0 && scope.resolve('lt_zen').value[2] < .15 && scope.resolve('lt_zen').value[2] > scope.resolve('lt_zen').value[0]);
+ok('the road is dry at night', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 Weather.set(Weather.next());
 const fog = scope.resolve('sky_sun').value;
 ok('fog: less than 1000 m to see, more than 200', 3.912 / fog[3] < 1000 && 3.912 / fog[3] > 200, Math.round(3.912 / fog[3]) + ' m');
@@ -92,12 +96,12 @@ for (let i = 0; i < 90; i++) Weather.step(1 / 60, eye);
 ok('none under a bridge', drops.mesh.material.p.wx_much < .01);
 await Weather.set(Weather.next());
 ok('the clear horizon is restored', bay.p.far_high.data === 'clear horizon');
-ok('and back: every number and picture is the one it was', now() === before && sun.intensity === 5 && sun.shadowUpdateMode === 2 && Weather.wet === 0 && scope.resolve('wx_wet').value === 0 && !Sky.flat && bay.p.uSky.data === 'sky of its own' && swapped.at(-1) === 'buf:light' && swept.length === 2);
+ok('and back: every number and picture is the one it was', now() === before && sun.intensity === 5 && sun.shadowUpdateMode === 2 && Weather.wet === 0 && Weather.night === 0 && scope.resolve('wx_wet').value === 0 && scope.resolve('lt_night').value === 0 && !Sky.flat && bay.p.uSky.data === 'sky of its own' && swapped.at(-1) === 'buf:light' && swept.length === 2);
 ok('and no drops', !drops.enabled && added.length === 1);
 ok('the light in the shade as well', shaded.at(-1)[0] === Light.plain.sky && shaded.at(-1)[1] === Light.plain.sun);
 ok('normal traffic spacing returns after rain', Sim.wet === false);
 win.SOMA_WET = true;
-for (const sky of ['golden', 'fog', 'rain', 'clear']) {
+for (const sky of ['golden', 'night', 'fog', 'rain', 'clear']) {
   await Weather.set(sky);
   ok('drops only fall under a rain sky', drops.enabled === (sky === 'rain'));
   ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +(sky === 'rain'));

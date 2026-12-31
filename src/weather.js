@@ -1,15 +1,16 @@
-// Weather: the same streets under another sky. The game starts in the clear afternoon it was made for; golden hour, fog and rain are for whoever asks for them.
+// Weather: the same streets under another sky. The game starts in the clear afternoon it was made for; golden hour, night, fog and rain are for whoever asks for them.
 //
 //   Weather.init(app)      after the sky stands: remembers the clear sky
-//   Weather.set(name)      'clear', 'golden', 'fog' or 'rain'; returns a promise when a light bake is swapped on demand
+//   Weather.set(name)      'clear', 'golden', 'night', 'fog' or 'rain'; returns a promise when a light bake is swapped on demand
 //   Weather.next()         the name that follows the present one
 //   Weather.name           what it is now
 //   Weather.step(dt, eye)  every picture: lets the rain fall round the eye; nothing to do in other weather
 //   Weather.wet            wet roads under rain or after it. The drying preset samples Ground.wet at each tyre.
+//   Weather.night          0 by day, 1 at night/dusk: drives lit windows, streetlights and headlights
 //
 // Nothing here is a program of its own: the falling drops share the one of the lamps' glow (look.js). Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
-// So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes fog cheaper than sun.
-const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'golden', 'fog', 'rain'] };
+// So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes night and fog cheaper than sun.
+const Weather = { name: 'clear', wet: 0, night: 0, NAMES: ['clear', 'golden', 'night', 'fog', 'rain'] };
 if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = window.SOMA_WET ? 1 : 0; }
 {
   // 22 December, 16:00 PST, San Francisco (54 min before sunset at 16:54 PST, NOAA solar ephemeris with refraction): altitude 8.25 deg, azimuth 231.74 deg
@@ -18,6 +19,8 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   // low, high: the light of the sky at the horizon and overhead, in the units of sky.js. top: how much of the light of the open sky reaches the ground. back: what walls and street throw back.
   // The levels are chosen so that a phone's picture comes out as in photos of a grey day: sky about 210 of 255, concrete about 130 [assumed, by eye]
   const LOOKS = {
+    // 22 December, ~17:30 PST (36 min after sunset): deep twilight-indigo sky, warm sodium/LED street-level bounce, lit windows and streetlights
+    night: { see: 3500, night: 1, low: [.082, .098, .158], high: [.026, .044, .105], top: [.120, .155, .250], back: [.44, .30, .16] },
     fog: { see: 600, low: [1.27, 1.34, 1.40], high: [1.63, 1.70, 1.77], top: [1.58, 1.65, 1.72], back: [.75, .75, .72] },
     // light rain, a millimetre or two an hour: some 4 km to see, clouds a third darker than fog with light coming through
     rain: { see: 4000, wet: 1, low: [1.17, 1.25, 1.34], high: [1.45, 1.54, 1.64], top: [1.38, 1.47, 1.57], back: [.65, .66, .65] },
@@ -34,7 +37,9 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     // Only falling rain calls for the live reflection on grass. A drying road has a separate material.
     const rain = L && L.wet || 0;
     Weather.wet = typeof window !== 'undefined' && window.SOMA_WET ? 1 : rain;
+    Weather.night = L && L.night || 0;
     scope('wx_wet').setValue(rain);
+    scope('lt_night').setValue(Weather.night);
     if (typeof Sim !== 'undefined') Sim.wet = Weather.wet > 0;
   }
 
@@ -154,7 +159,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   // What shiny things mirror (sky.js, mirrors): sky above the roofs, grey fronts, a grey street; softer at every level. Colours as roots, a shared factor in alpha; that one is rounded down, or the
   // strongest colour would not fit its byte and come out as nothing
   function mirror(L) {
-    const side = 128, levels = [], wall = mix(NONE, L.high, .30), road = mix(NONE, L.high, .16);
+    const side = 128, levels = [], wall = mix(NONE, L.night ? L.back : L.high, L.night ? .22 : .30), road = mix(NONE, L.night ? L.back : L.high, L.night ? .10 : .16);
     const FACES = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]];
     const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     for (let n = side, l = 0; n >= 1; n >>= 1, l++) {
@@ -349,6 +354,8 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     scope('lt_zen').setValue(L.high);
     scope('sky_lut').setValue(T.table);
     scope('sky_env').setValue(T.mirror);
+    Sky.sunColor = NONE;
+    Sky.skyLight = L.top;
     Light.shade(dev, L.top, L.back);
     for (const o of own) o.m.setParameter(o.name, T.horizon[o.name]);
     sun.intensity = 0;

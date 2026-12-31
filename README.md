@@ -112,7 +112,7 @@ To play on your phone, join the same Wi-Fi and open the "On your phone" address 
 | Big map, choose where to go | tap the round map | |
 | Sound | speaker button | M |
 | Plain physics, no help in corners and slides (off at first) | hold the arrow button | T |
-| Weather: clear, golden hour, fog or rain | cloud button | V |
+| Weather: clear, golden hour, night, fog or rain | cloud button | V |
 
 <br clear="right">
 
@@ -132,7 +132,7 @@ The car is a rigid body on four sprung wheels, stepped 120 times a second, with 
 
 - I don't have frame rates from real phones, only counts and estimates.
 - People hold up from the car. At three meters you can tell they come from a game.
-- It's mostly the same minute of the same day. You can call in golden hour, fog or rain, but there is no night yet.
+- It's mostly the same minute of the same day, though you can switch to golden hour, night, fog or rain.
 - Many house fronts are simplified, and I couldn't confirm about 27 of the shops.
 - The sound is checked by programs. Nobody with trained ears has judged it.
 

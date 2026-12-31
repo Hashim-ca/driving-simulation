@@ -245,8 +245,36 @@
   }
   const RUN = [[.075, .032, 1.8], [.15, .13, .60]], BACKUP = [.097, .142, .187, .232], OUTLETS = { at: [[-.338, .456, 2.201], [.338, .456, 2.201]], dir: [0, .02, 1], r: .068 }; /* the mouths of the exhaust pipes in the model's frame, for smoke.js: models/coupe.py prints them */
   const POOL = { X: 0.1, Z: 0.1, fx: 0.1, fz: 0.1, k: 0.1 }, pool = (d, w, l, r, g, b) => { const q = POOL; Look.pool(q.X + q.fx * d, q.Z + q.fz * d, q.fx, q.fz, w, l, r * q.k, g * q.k, b * q.k); };
+  function streetLights(V) { // at night, warm halos on visible streetlight luminaires and pools on the street beneath
+    const L = window.Street && Street.lights;
+    if (!L || !L.length || !Weather.night) return;
+    for (let i = 0; i < L.length; i += 4) {
+      const x = L[i], y = L[i + 1], z = L[i + 2], dx = V.x - x, dz = V.z - z, q = dx * dx + dz * dz;
+      if (q > 15625) continue;
+      if (!Seen.inView(x, y, z, 3)) continue;
+      const d = Math.sqrt(q) || 1, fade = Math.min(1, (125 - d) / 40), warm = L[i + 3] > .5;
+      const r = fade * (warm ? 1.15 : 1.05), g = fade * (warm ? .78 : .82), b = fade * (warm ? .34 : .46);
+      Look.lamp(x, y, z, warm ? .62 : .75, warm ? .62 : .55, r * .65, g * .65, b * .65, dz / d, -dx / d, V.x, V.y, V.z);
+      if (q < 5184) {
+        const pf = Math.min(1, (72 - d) / 24);
+        Look.pool(x, z, 0, 1, 5.4, 5.4, pf * (warm ? .17 : .15), pf * (warm ? .115 : .110), pf * (warm ? .048 : .060));
+      }
+    }
+  }
   function extras(m, V) { // the player's own: a white bar each side under the light line while reversing; the indicators; what its lamps throw on the road where no sun is
-    { const dim = (1 - day) * (1 - day), fx = -m[8], fz = -m[10], X = m[12], Z = m[14]; if (dim > .03) { POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = dim; if (lit) { pool(-2.9, 1.7, 2.3, .020, .0012, .0009); pool(-2.4, 1.15, .9, .026, .0015, .001); } else pool(-2.5, 1.2, 1.1, .005, .0003, .0003); /* by day even in the shade the sky outshines a brake lamp on the road: a breath of red, no carpet */ if (car.reversing) pool(-3.0, 1.4, 1.6, .06, .06, .056); pool(4.9, 1.6, 3.2, .035, .035, .033); } }
+    { const dim = (1 - day) * (1 - day), nt = Weather.night || 0, fx = -m[8], fz = -m[10], X = m[12], Z = m[14];
+      if (nt > 0) {
+        POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = nt;
+        pool(5.5, 2.2, 4.6, .38, .37, .33);
+        pool(14, 3.6, 9.5, .24, .235, .21);
+        pool(26, 5.0, 13, .11, .105, .092);
+        if (camMode !== 2) {
+          if (lit) { pool(-2.9, 1.9, 2.4, .095, .007, .005); pool(-2.4, 1.25, 1.0, .13, .009, .006); }
+          else pool(-2.6, 1.4, 1.3, .035, .003, .002);
+          if (car.reversing) pool(-3.0, 1.5, 1.8, .16, .16, .14);
+        }
+      } else if (camMode !== 2 && dim > .03) { POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = dim; if (lit) { pool(-2.9, 1.7, 2.3, .020, .0012, .0009); pool(-2.4, 1.15, .9, .026, .0015, .001); } else pool(-2.5, 1.2, 1.1, .005, .0003, .0003); /* by day even in the shade the sky outshines a brake lamp on the road: a breath of red, no carpet */ if (car.reversing) pool(-3.0, 1.4, 1.6, .06, .06, .056); pool(4.9, 1.6, 3.2, .035, .035, .033); } }
+    if (camMode === 2) return;
     if (car.reversing) for (const e of [-1, 1]) for (const a of BACKUP) { const p = a * e, x = m[0] * p + m[4] * .696 + m[8] * 2.165 + m[12], y = m[1] * p + m[5] * .696 + m[9] * 2.165 + m[13], z = m[2] * p + m[6] * .696 + m[10] * 2.165 + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l, h = Math.hypot(dx, dz) || 1; if (f > .1) for (const [w, u, g] of [[.045, .017, 1.5], [.10, .07, .22]]) Look.lamp(x, y, z, w, u, f * g, f * g * .98, f * g * .93, dz / h, -dx / h, V.x, V.y, V.z); }
     if (car.sig) blink(m, player.eyes, car.sig, V.x, V.y, V.z, car.sigOn, 1.35);
     if (car.sigOn) { const far = .555 + .075 * Math.floor((stalk.time * 1.45 % 1) / .05); /* it runs outwards in eight quick steps, then stands */ for (const q of player.run) { const p = q.p; if (!(car.sig & (p[0] > 0 ? 1 : 2)) || Math.abs(p[0]) > far) continue; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l + Math.sign(p[0]) * (m[0] * dx + m[1] * dy + m[2] * dz) / l * .5, h = Math.hypot(dx, dz) || 1; if (f > .05) for (const [w, u, g] of RUN) Look.lamp(x, y, z, w, u, g, g * .60, g * .02, dz / h, -dx / h, V.x, V.y, V.z); } } // behind, the outer quarter of the light line turns amber
@@ -257,7 +285,7 @@
     const T = KIT[s.type], V = Seen.V, dx = s.x - V.x, dz = s.z - V.z, q = dx * dx + dz * dz, d = Math.sqrt(q) * zoom; if (d >= T.end && q > 14400) return;
     const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = !Sky.flat && q < 14400 && Seen.shades(s.x, s.y - .3, s.z, T.r, T.h + .3); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
     if (s.v !== undefined && step > 0) { const a = (s.v - (s.v0 ?? s.v)) / step; s.v0 = s.v; s.br = a < -.9 || Math.abs(s.v) < .3 ? .3 : Math.max(0, (s.br || 0) - step); } const runs = s.link !== undefined, /* a parked one that was pushed has a speed, but nobody in it */ on = runs ? s.br > 0 ? 1 : 0 : s.run ? 1 : 2; let c = T.col[s.col % T.col.length][on]; const own = c, bent = s.dmg ? Bodies.of(s) : null; dead = s.dmg || null; // standing cars are dark, slowing ones brake
-    if (see && on < 2 && d < 90) glow(m, T.glow, on ? .62 : Sky.flat ? .30 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : Sky.flat ? .85 : .30 /* in rain and fog everybody drives with lights: Vehicle Code 24400 */, V.x, V.y, V.z); // flash: full beam, twice
+    if (see && on < 2 && d < 90) { glow(m, T.glow, Weather.night ? (on ? 1.15 : .58) : on ? .62 : Sky.flat ? .30 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : Weather.night ? 1.45 : Sky.flat ? .85 : .30 /* in rain and fog everybody drives with lights: Vehicle Code 24400 */, V.x, V.y, V.z); if (Weather.night && d < 55) { const fx = -m[8], fz = -m[10], k = Math.min(1, (55 - d) / 18); Look.pool(m[12] + fx * 6.5, m[14] + fz * 6.5, fx, fz, 2.1, 5.2, .20 * k, .195 * k, .17 * k); } } // flash: full beam, twice
     if (see && s.sig && d < 110) s.alarm ? blink(m, T.glow, 3, V.x, V.y, V.z, Sim.t > s.since && (Sim.t - s.since) % .9 < .45, 1.2) : blink(m, T.glow, s.sig, V.x, V.y, V.z, flashing);
     if (s.wearT !== s.type || s.wearN !== s.col) { s.wear = Wear.of(s); s.wearT = s.type; s.wearN = s.col; s.tint = T.col[s.col % T.col.length][0].map(Math.abs); } worn = s.wear; dead = null; if (s.dmg ? !s.dmg.car : Math.floor(s.wear[2] / 8192) % 8 === 7 && q < 8000) Broken.past(s); if (s.dmg && !bent && !Bodies.soon(s)) worn = Wear.hurt(s.wear, s.dmg);
     if (Wear.STRIDE[s.type] && d < 70 && runs) { s.spin = ((s.spin ?? s.f * 97) + (s.a > -.4 ? s.v * step / Wear.STRIDE[s.type] : 0)) % 6.2831853; c = Fade.wheels(c, 0, s.spin); } // legs and cranks go round, and rest while the brakes are on
@@ -292,7 +320,7 @@
     { const V = Seen.V, A = around; if (Math.abs(V.x - A.x) + Math.abs(V.z - A.z) > 8 || Math.abs(zoom - A.zoom) > .03) { A.x = V.x; A.z = V.z; A.zoom = zoom; A.length = 0; for (const L of [parked, scoot]) for (const s of L) { const r = Math.max(120, KIT[s.type].end / zoom * 1.05) + 9, dx = s.x - V.x, dz = s.z - V.z; if (dx * dx + dz * dz < r * r) A.push(s); } } for (let i = 0; i < A.length; i++) vehicle(A[i], A[i].m); } // of what stands still, only what is near is looked at
     let all = 0; for (const k in groups) { const g = groups[k], S = g.S; const F = g.F, any = g.n + (F ? F.n : 0); if (any) all += any * (g.tris || (g.tris = g.mis.reduce((a, mi) => a + mi.mesh.primitive[0].count / 3, 0))); if (g.n && g.cut !== g.was) repaint(g); for (const mi of g.mis) { mi.instancingCount = g.n; if (mi.off !== undefined) mi.visible = !mi.off && g.n > 0; } if (F) { for (const mi of F.mis) { mi.instancingCount = F.n; mi.visible = F.n > 0; } for (const mi of g.mis) mi.visible = g.n > 0; if (F.n) F.vb.unlock(0, F.n * ROW * 4); } if (g.e.enabled !== any > 0) g.e.enabled = any > 0; if (g.n) g.vb.unlock(0, g.n * ROW * 4); if (!S) continue; for (const mi of S.mis) { mi.instancingCount = S.n; mi.visible = S.n > 0 && !mi.off; } if (S.n) S.vb.unlock(0, S.n * ROW * 4); }
     if (all > FULLEST) spare = Math.max(.55, spare - .1 * step); else if (all < FULLEST * .8 && spare < 1) spare = Math.min(1, spare + .04 * step);
-    if (player && player.glow) { const V = Seen.V; if (camMode !== 2) glow(player.children[0].getWorldTransform().data, player.glow, lit ? .16 + .46 * (1 - day) : .03, /* by day a lamp has hardly any halo: it is only red */ .14 + .26 * (1 - day), V.x, V.y, V.z, line, .85); if (camMode !== 2) extras(player.children[0].getWorldTransform().data, V); Look.lamps(); const at = player.getPosition(), far = Math.hypot(at.x - V.x, at.z - V.z) > 60; /* from where the car is drawn, not from its last step */ far ? Look.mirror(V.x, City.ground(V.x, V.z), V.z) : Look.mirror(at.x, at.y - car.ride, at.z); if (camMode === 2) { const m = player.children[0].getWorldTransform(); Look.behind(m.data, Cabin.mirrors(m, cam, app.graphicsDevice.width / app.graphicsDevice.height)); } }
+    if (player && player.glow) { const V = Seen.V; if (camMode !== 2) glow(player.children[0].getWorldTransform().data, player.glow, Weather.night ? (lit ? 1.25 : .45) : lit ? .16 + .46 * (1 - day) : .03, /* by day a lamp has hardly any halo: it is only red */ Weather.night ? 1.35 : .14 + .26 * (1 - day), V.x, V.y, V.z, line, .85); extras(player.children[0].getWorldTransform().data, V); streetLights(V); Look.lamps(); const at = player.getPosition(), far = Math.hypot(at.x - V.x, at.z - V.z) > 60; /* from where the car is drawn, not from its last step */ far ? Look.mirror(V.x, City.ground(V.x, V.z), V.z) : Look.mirror(at.x, at.y - car.ride, at.z); if (camMode === 2) { const m = player.children[0].getWorldTransform(); Look.behind(m.data, Cabin.mirrors(m, cam, app.graphicsDevice.width / app.graphicsDevice.height)); } }
   }
 
   // ---------- people
@@ -534,7 +562,7 @@
   }
   // Another weather comes while the picture is closed for a blink. It is remembered; whoever has never asked for one has the clear afternoon
   let changing = 0;
-  const SKIES = { clear: 'Clear', golden: 'Golden hour', fog: 'Fog', rain: 'Rain' };
+  const SKIES = { clear: 'Clear', golden: 'Golden hour', night: 'Night', fog: 'Fog', rain: 'Rain' };
   const air = name => { const p = Weather.set(name); $('air').setAttribute('aria-label', 'Weather: ' + Weather.name); return p; };
   function weather(name) {
     if (changing) return;
