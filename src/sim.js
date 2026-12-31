@@ -94,7 +94,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   let play, J = [], n0 = 0;
   const inMap = (x, z, m = 0) => x > play[0] - m && x < play[1] + m && z > play[2] - m && z < play[3] + m;
   const kerbed = (x, z) => City.kerbed(x, z);
-  const clearRoad = (x, z, yaw, w = 1) => { const c = cos(yaw) * w, s = sin(yaw) * w; if (kerbed(x, z) || kerbed(x + c, z - s) || kerbed(x - c, z + s)) return false; let ok = true; City.nearPosts && things(x, z, p => { if (hypot(p[0] - x, p[1] - z) < w + p[2] + .1) ok = false; }); return ok; };
+  const clearRoad = (x, z, yaw, w = 1, bike = false) => { const c = cos(yaw) * w, s = sin(yaw) * w; if (!(bike && raised(x, z)) && (kerbed(x, z) || kerbed(x + c, z - s) || kerbed(x - c, z + s))) return false; let ok = true; City.nearPosts && things(x, z, p => { if (hypot(p[0] - x, p[1] - z) < w + p[2] + .1) ok = false; }); return ok; };
 
   const zAt = (p, x) => { for (let i = 0; i + 1 < p.length; i++) if ((p[i][0] - x) * (p[i + 1][0] - x) <= 0) return p[i][1] + (p[i + 1][1] - p[i][1]) * (x - p[i][0]) / ((p[i + 1][0] - p[i][0]) || 1); return 0; };
   const atZ = (p, z) => zAt(p.map(q => [q[1], q[0]]), z), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -317,12 +317,57 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     for (const L of roads) { yield; let moved = false; const P = [], O = [], n = Math.ceil(L.len / 3); for (let i = 0; i <= n; i++) { L.at(i / n * L.len, tmp); let o = 0; for (const R of rl) { if (R.far(tmp[0], tmp[1], 2.75)) continue; const [q, s] = R.near(tmp[0], tmp[1], 0, R.len, 2.75); if (q > 2.75) continue; R.at(s, ta); const h = abs(sin(ta[2] - tmp[2])); if (h > .3) continue; const side = sign((tmp[0] - ta[0]) * cos(tmp[2]) - (tmp[1] - ta[1]) * sin(tmp[2])) || 1; o = side * (2.75 - q); moved = true; } P.push(tmp.slice()); O.push(o); }
       if (moved) { const q = P.map((p, i) => { let o = 0, w = 0; for (let k = -4; k <= 4; k++) { const v = O[clamp(i + k, 0, n)]; if (abs(v) > abs(o)) o = v; w++; } return [p[0] + cos(p[2]) * o, p[1] - sin(p[2]) * o, p[2], o]; }), s = q.map((p, i) => { const a = q[max(0, i - 2)], b = q[min(n, i + 2)], o = (a[3] + p[3] * 2 + b[3]) / 4; return [P[i][0] + cos(p[2]) * o, P[i][1] - sin(p[2]) * o]; }); const N = new Path(s); L.p = N.p; L.s = N.s; L.len = N.len; } }
   }
+  // 2nd northbound. The street survey in ground.js (2nd, G and T) paints a raised track.
+  // Keep the asphalt line for siting the posts, then follow the green strip. [z,x] in
+  // metres, allowing for the boxes at -40 and 4 and the poles at -168 and 86. The tapers are estimates.
+  // Each row begins and ends at the old road position, so those points give z alone.
+  const SECOND = [
+    [[-248], [-239, 284.1], [-177, 284.1], [-169, 283.43], [-167, 283.43], [-159, 284.0], [-154, 284.0], [-145, 283.35], [-85, 283.4], [-76]],
+    [[-55], [-48, 283.5], [-42, 283.14], [-38, 283.14], [-31, 283.6], [-9, 283.5], [2, 282.85], [6, 282.85], [14, 283.42], [29, 283.45], [50, 283.25], [78, 283.25], [85, 282.7], [87, 282.7], [94, 283.15], [110, 283.4], [115, 283.4], [124]]
+  ];
+  // A quarter metre between samples. The zeroes outside the painted stretches leave
+  // every other bicycle lane on the road. No search through the survey while riding.
+  const firstZ = -250, samples = 4 * (126 - firstZ), trackX = new Float32Array(samples), rise = new Float32Array(samples);
+  const raised = (x, z) => {
+    if (x < 281 || x > 285) return false;
+    const i = Math.round((z - firstZ) * 4); return i >= 0 && i < samples && abs(x - trackX[i]) < .82;
+  };
+  function secondTrack(L) {
+    if (L.st !== '2nd' || L.sg !== '-z') return L;
+    const p = L.p.map(([x, z]) => {
+      for (const row of SECOND) if (z > row[0][0] && z < row[row.length - 1][0]) {
+        let i = 1; while (row[i][0] < z) i++;
+        const a = row[i - 1], b = row[i], u = i === 1 ? x : a[1], v = i === row.length - 1 ? x : b[1];
+        return [u + (v - u) * ease((z - a[0]) / (b[0] - a[0])), z];
+      }
+      return [x, z];
+    });
+    const raw = new Float32Array(samples);
+    for (let j = 1, i = samples - 1; i >= 0; i--) {
+      const z = firstZ + i * .25;
+      if (!SECOND.some(row => z >= row[0][0] && z <= row[row.length - 1][0])) continue;
+      while (j < p.length - 1 && p[j][1] > z) j++;
+      const a = p[j - 1], b = p[j]; if (a[1] < z || b[1] > z) continue;
+      const x = trackX[i] = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]);
+      // The green mesh spans the whole stripe even where we pass a pole on
+      // the road side of its centre. Match ground.js area2 at these detours.
+      const s = z - 1.4, paint = s >= -178 && s <= -162 || s >= -47 && s <= -26 || s >= -9 && s <= 29;
+      if (paint) raw[i] = .168; // height of the strip between its vertices, above the kerb ramp
+      else if (kerbed(x, z)) raw[i] = City.ground(x, z) - road(x, z);
+    }
+    // Give the wheel a short ramp wherever the sampled kerb ends abruptly.
+    for (let i = 5; i < samples - 5; i++) for (let j = -5; j <= 5; j++) rise[i] += raw[i + j] * (6 - abs(j)) / 36;
+    return Object.assign(new Path(p), { st: L.st, sg: L.sg, dir: L.dir, ax: L.ax, bike: 1 });
+  }
   function* network(d) {
     if (given) { play = d.play; J = []; zebras(d); placed(d); yield; } else yield* first(d); const rl = Sim.rails, roads = Sim.lanes.filter(L => !L.rail);
+    // Sim.bikes is the road reservation used for posts, parking and loading.
+    // Adjust only the paths used by moving riders. Keep the buffer on the road.
+    trackX.fill(0); rise.fill(0);
     const X = (d.x || []).map(x => [C(x[0]), C(x[1]), C(x[2]), C(x[3])]);
     const crossings = (P, a, b, g) => { const o = []; for (const x of X) { if (abs(x[0] - g.x) + abs(x[1] - g.z) > 110) continue; for (let i = 0; i + 1 < P.p.length; i++) { if (P.s[i + 1] < a || P.s[i] > b) continue; const p = P.p[i], q = P.p[i + 1], ex = q[0] - p[0], ez = q[1] - p[1], fx = x[2] - x[0], fz = x[3] - x[1], D = ex * fz - ez * fx; if (abs(D) < 1e-6) continue; const t = ((x[0] - p[0]) * fz - (x[1] - p[1]) * fx) / D, u = ((x[0] - p[0]) * ez - (x[1] - p[1]) * ex) / D; if (t >= 0 && t <= 1 && u >= -.04 && u <= 1.04) { const s = P.s[i] + t * (P.s[i + 1] - P.s[i]); if (s >= a && s <= b) o.push(s); } } } return o.sort((p, q) => p - q); };
     // where each lane passes each signal
-    const ALL = Sim.lanes.concat(Sim.bikes), cuts = new Map(ALL.map(L => [L, []]));
+    const ALL = Sim.lanes.concat(Sim.bikes.map(secondTrack)), cuts = new Map(ALL.map(L => [L, []]));
     for (const [i, s] of City.signals.entries()) {
       yield;
       const j = { i, s, x: s.x, z: s.z, act: [], mv: [], ins: [], outs: [] }; J.push(j);
@@ -373,7 +418,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     else {
       const ax = -sin(k.h), az = -cos(k.h), bx = -sin(o.oh), bz = -cos(o.oh), D = ax * bz - az * bx; if (abs(D) < .3) return null; const dx = o.ox - k.px, dz = o.oz - k.pz, t = (dx * bz - dz * bx) / D, u = (dx * az - dz * ax) / D; // meet at A + a t = B + b u
       if (t < 2.5 || u > -2.5) return null; const th = abs(wrap(o.oh - k.h)), tan = Math.tan(th / 2); let R = min(min(t, -u) / tan - .01, turn === 'R' ? 10 : 14), ok = false;
-      for (; R > (k.L.bike ? 2.4 : 4.6) && !ok; R -= 1.2) { const T = R * tan, X = [k.px + ax * t, k.pz + az * t], p = [[k.px, k.pz], [X[0] - ax * T, X[1] - az * T]], sg = turn === 'R' ? -1 : 1, cx = p[1][0] - cos(k.h) * R * sg, cz = p[1][1] + sin(k.h) * R * sg; for (let i = 1; i < 10; i++) { const a = k.h + sg * th * i / 10; p.push([cx + cos(a) * R * sg, cz - sin(a) * R * sg]); } p.push([X[0] + bx * T, X[1] + bz * T], [o.ox, o.oz]); P = new Path(p); ok = true; for (let s = 0; s < P.len; s += 1.5) { P.at(s, tmp); if (!clearRoad(tmp[0], tmp[1], tmp[2], k.L.bike ? .45 : 1.05)) { ok = false; break; } } lim = Math.sqrt(2.2 * R); }
+      for (; R > (k.L.bike ? 2.4 : 4.6) && !ok; R -= 1.2) { const T = R * tan, X = [k.px + ax * t, k.pz + az * t], p = [[k.px, k.pz], [X[0] - ax * T, X[1] - az * T]], sg = turn === 'R' ? -1 : 1, cx = p[1][0] - cos(k.h) * R * sg, cz = p[1][1] + sin(k.h) * R * sg; for (let i = 1; i < 10; i++) { const a = k.h + sg * th * i / 10; p.push([cx + cos(a) * R * sg, cz - sin(a) * R * sg]); } p.push([X[0] + bx * T, X[1] + bz * T], [o.ox, o.oz]); P = new Path(p); ok = true; for (let s = 0; s < P.len; s += 1.5) { P.at(s, tmp); if (!clearRoad(tmp[0], tmp[1], tmp[2], k.L.bike ? .45 : 1.05, k.L.bike)) { ok = false; break; } } lim = Math.sqrt(2.2 * R); }
       if (!ok) return null;
     }
     const m = { j, from, to, turn, P, len: P.len, lim, cars: [], rail: k.L.rail, bike: k.L.bike, ax: k.ax, meet: false, st: k.L.st, at: (s, q) => P.at(s, q), cap: null }; { const n = Math.ceil(m.len / 4); if (turn === 'S') { m.cap = []; for (let i = 0; i <= n; i++) { const s = i / n * m.len; P.at(clamp(s - 6, 0, m.len), ta); P.at(clamp(s + 6, 0, m.len), tb); m.cap.push(min(lim, Math.sqrt((m.rail ? 1.1 : 1.8) / max(abs(wrap(tb[2] - ta[2])) / 12, 1e-3)))); } } else m.cap = Array(n + 1).fill(lim); }
@@ -453,7 +498,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
       if (!van && (n.bus ? !(n.mv.some(m => m.turn === 'R') && left < 85 && rnd() < .10) : q.ends ? !(c.goal < 0 && left < 170 && rnd() < .16) : !(crept && rnd() < .7 || gains(c, k, n) > .35))) continue;
       c.lc = { on: 0, t: 1.1 + rnd() * .6, to: n, right: q.right, d, s: 0, off: 0, from: null, back: 0, k: null }; return; }
   }
-  function pose(c) { const w = c.len * (c.type === 'lrv' ? .33 : .30); along(c, c.s + w, ta); along(c, c.s - w, tb); if (c.pick) { aside(c, c.s + w, ta); aside(c, c.s - w, tb); } if (c.lc && c.lc.on) { slide(c, c.s + w, ta); slide(c, c.s - w, tb); } const dx = ta[0] - tb[0], dz = ta[1] - tb[1]; c.x = (ta[0] + tb[0]) / 2; c.z = (ta[1] + tb[1]) / 2; c.yaw = atan2(-dx, -dz); if (c.live && (c.off || c.yo)) { c.x += cos(c.yaw) * c.off; c.z -= sin(c.yaw) * c.off; c.yaw -= c.yo; ta[0] = c.x - sin(c.yaw) * w; ta[1] = c.z - cos(c.yaw) * w; tb[0] = c.x + sin(c.yaw) * w; tb[1] = c.z + cos(c.yaw) * w; } if (LEAN[c.type] || c.type === 'lrv') { const a = road(ta[0], ta[1]), b = road(tb[0], tb[1]); c.y = (a + b) / 2; c.pitch = atan2(a - b, hypot(dx, dz) || 1); } else { City.rest(c.x, c.z, c.yaw, c.len, halfW(c.type), road, stand); c.y = stand[0]; c.pitch = stand[1]; c.roll = stand[2]; if (c.live) { c.roll += c.sr; c.pitch += c.sp; } } }
+  function pose(c) { const w = c.len * (c.type === 'lrv' ? .33 : .30); along(c, c.s + w, ta); along(c, c.s - w, tb); if (c.pick) { aside(c, c.s + w, ta); aside(c, c.s - w, tb); } if (c.lc && c.lc.on) { slide(c, c.s + w, ta); slide(c, c.s - w, tb); } const dx = ta[0] - tb[0], dz = ta[1] - tb[1]; c.x = (ta[0] + tb[0]) / 2; c.z = (ta[1] + tb[1]) / 2; c.yaw = atan2(-dx, -dz); if (c.live && (c.off || c.yo)) { c.x += cos(c.yaw) * c.off; c.z -= sin(c.yaw) * c.off; c.yaw -= c.yo; ta[0] = c.x - sin(c.yaw) * w; ta[1] = c.z - cos(c.yaw) * w; tb[0] = c.x + sin(c.yaw) * w; tb[1] = c.z + cos(c.yaw) * w; } if (LEAN[c.type] || c.type === 'lrv') { const surface = c.bike ? riderHeight : road, a = surface(ta[0], ta[1]), b = surface(tb[0], tb[1]); c.y = (a + b) / 2; c.pitch = atan2(a - b, hypot(dx, dz) || 1); } else { City.rest(c.x, c.z, c.yaw, c.len, halfW(c.type), road, stand); c.y = stand[0]; c.pitch = stand[1]; c.roll = stand[2]; if (c.live) { c.roll += c.sr; c.pitch += c.sp; } } }
   // A wheel that meets a pothole drops and the body rocks on its springs: a push from each axle that passes over one, then a damped swing. Only for vehicles near the player; PITS keeps the holes by squares of 8 m
   let PITS = null; const pits = (x, z) => { if (!PITS) { PITS = new Map(); for (const h of window.Ground && Ground.holes || []) { const k = floor(h[0] / 8) * 4096 + floor(h[1] / 8); PITS.has(k) ? PITS.get(k).push(h) : PITS.set(k, [h]); } } return PITS.get(floor(x / 8) * 4096 + floor(z / 8)); };
   // And it leans: the nose goes down by some 2.4 degrees for each g of braking and comes up again as it stands still, the body leans out of a bend by 3 degrees for each g; a lorry less
@@ -464,6 +509,16 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     if (abs(c.rkr) + abs(c.rkp) < 2e-4 && abs(c.rkR) + abs(c.rkP) < 2e-3) c.rkr = c.rkp = c.rkR = c.rkP = 0; c.roll += c.rkr; c.pitch += c.rkp;
   }
   const stand = [0, 0, 0], road = (x, z) => window.Ground && Ground.height ? Ground.height(x, z) : City.h(x, z); // the road as it is drawn
+  const riderHeight = (x, z) => {
+    const h = road(x, z); if (x < 280 || x > 287 || z < firstZ || z >= 125) return h;
+    const u = (z - firstZ) * 4, i = floor(u), t = u - i;
+    const lift = rise[i] + (rise[i + 1] - rise[i]) * t;
+    if (!lift) return h;
+    // A rider steering off the track crosses its edge a wheel at a time. The
+    // recovery clearance is a yes/no check and would drop the wheel in one frame.
+    const dx = x - trackX[i] - (trackX[i + 1] - trackX[i]) * t;
+    return h + lift * ease(clamp((dx + 1.22) / .8, 0, 1));
+  };
 
   const AUTO = Sim.AUTO = { robotaxi: 1, robovan: 1, shuttle: 1 }; // driverless: they hold the limit, never beat a yellow they could stop for
   const firm = c => AUTO[c.type] ? 1.7 : c.type === 'lrv' ? 1.8 : LONG[c.type] ? 2 : 2.7; // braking a driver accepts for a yellow light
@@ -728,12 +783,12 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   function meets(x, z, yaw, l, w, q, ql, qw) { const dx = q.x - x, dz = q.z - z; if (abs(dx) + abs(dz) > (l + ql) * 1.5 + 2) return false; const a = -sin(yaw), b = -cos(yaw), e = -sin(q.yaw), f = -cos(q.yaw), c = abs(a * e + b * f), s = abs(a * f - b * e); return abs(dx * a + dz * b) < l + ql * c + qw * s && abs(dx * b - dz * a) < w + ql * s + qw * c && abs(dx * e + dz * f) < ql + l * c + w * s && abs(dx * f - dz * e) < qw + l * s + w * c; }
   let POSTS = false, px_ = 0, pz_ = 0, pr_ = 0; const post_ = p => { if (!POSTS && hypot(p[0] - px_, p[1] - pz_) < p[2] + pr_) POSTS = true; };
   let STOP = 0, WHO = null; // what the last free() or fits() met: 1 a kerb, 2 a wall or post, 3 a parked car (BOX), 4 a car in traffic (WHO)
-  function free(x, z, yaw, l, w) { // neither kerb nor post nor parked car
-    STOP = 0; const a = -sin(yaw), b = -cos(yaw), lk = l * .72, wk = max(.2, w - .14); for (let i = -1; i < 2; i++) { const u = x + a * lk * i, v = z + b * lk * i; if (kerbed(u - b * wk, v + a * wk) || kerbed(u + b * wk, v - a * wk)) { STOP = 1; return false; } STOP = 3; if (i && (byCar(x + a * l * i - b * w, z + b * l * i + a * w, .02) || byCar(x + a * l * i + b * w, z + b * l * i - a * w, .02))) return false; if (byCar(x + a * (l - w) * i, z + b * (l - w) * i, w + .04)) return false; px_ = x + a * (l - w) * i; pz_ = z + b * (l - w) * i; pr_ = w + .02; POSTS = false; if (City.nearPosts) things(px_, pz_, post_); if (POSTS) { STOP = 2; return false; } STOP = 0; } return true;
+  function free(x, z, yaw, l, w, bike) { // neither kerb nor post nor parked car
+    STOP = 0; const a = -sin(yaw), b = -cos(yaw), lk = l * .72, wk = max(.2, w - .14); for (let i = -1; i < 2; i++) { const u = x + a * lk * i, v = z + b * lk * i; if ((kerbed(u - b * wk, v + a * wk) || kerbed(u + b * wk, v - a * wk)) && !(bike && raised(u, v))) { STOP = 1; return false; } STOP = 3; if (i && (byCar(x + a * l * i - b * w, z + b * l * i + a * w, .02) || byCar(x + a * l * i + b * w, z + b * l * i - a * w, .02))) return false; if (byCar(x + a * (l - w) * i, z + b * (l - w) * i, w + .04)) return false; px_ = x + a * (l - w) * i; pz_ = z + b * (l - w) * i; pr_ = w + .02; POSTS = false; if (City.nearPosts) things(px_, pz_, post_); if (POSTS) { STOP = 2; return false; } STOP = 0; } return true;
   }
   const spot = [0, 0, 0]; function spotOf(c, s, off, yo) { along(c, s, spot); if (c.pick) aside(c, s, spot); spot[0] += cos(spot[2]) * off; spot[1] -= sin(spot[2]) * off; spot[2] -= yo; return spot; }
   function fits(c) { // may it stand where it stands now?
-    const p = spotOf(c, c.s, c.off, c.yo), x = p[0], z = p[1], y = p[2], l = c.len / 2, w = halfW(c.type); if (c.s < .05 || !free(x, z, y, l, w) || (c.bike || !(c.lv || c.ps || c.lw)) && meets(x, z, y, l + .15, w + .15, you, 2.28, .95)) return false; for (const q of Sim.cars) if (q !== c && q.link && meets(x, z, y, l + .04, w + .04, q, q.len / 2, halfW(q.type))) { STOP = 4; WHO = q; return false; } return true;
+    const p = spotOf(c, c.s, c.off, c.yo), x = p[0], z = p[1], y = p[2], l = c.len / 2, w = halfW(c.type); if (c.s < .05 || !free(x, z, y, l, w, c.bike) || (c.bike || !(c.lv || c.ps || c.lw)) && meets(x, z, y, l + .15, w + .15, you, 2.28, .95)) return false; for (const q of Sim.cars) if (q !== c && q.link && meets(x, z, y, l + .04, w + .04, q, q.len / 2, halfW(q.type))) { STOP = 4; WHO = q; return false; } return true;
   }
   function scrapes(c) { if (abs(c.x - you.x) + abs(c.z - you.z) > c.len + 6) return false; const p = spotOf(c, c.s, c.off, c.yo); return meets(p[0], p[1], p[2], c.len / 2 + .03, halfW(c.type) + .03, you, 2.28, .95); }
   function turn(c, ds, v, hard) { // the front wheels: towards the wanted line, no tighter than a car can and its tyres like
