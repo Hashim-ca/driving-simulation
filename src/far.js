@@ -611,7 +611,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
     ${haze}
     ${grain}
     varying vec3 vP; varying vec3 vN; varying vec4 vC; varying vec3 vF; varying vec4 vK; varying vec3 vG;
-    uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform vec3 sky_amb; uniform vec3 far_high; uniform sampler2D far_fronts;
+    uniform vec3 view_position; uniform vec3 sky_sunRGB; uniform vec3 sky_amb; uniform vec3 far_high; uniform sampler2D far_fronts; uniform float lt_night;
     void main(void) {
       vec3 v = vP - view_position, n = normalize(vN); float l = length(v); vec3 d = v / l;
       float sunny = max(0.0, dot(n, sky_sun.xyz)) * smoothstep(-1.5, 1.5, vP.y - vF.z);
@@ -628,6 +628,7 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         float hit = max(0.0, dot(r, sky_sun.xyz)); hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; // the sun in panes that do not all stand quite true: a lobe some five degrees wide
         c += glass * (0.66 + 0.75 * some) * (vG * (light * 0.26 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
       }
+      if (lt_night > 0.0) c += glass * lt_night * step(0.56, some) * mix(vec3(1.0, 0.78, 0.48), vec3(0.95, 0.90, 0.78), step(0.75, some)) * (0.28 + 0.35 * some);
       // the air between: it takes contrast away, blue first, and puts its own light in
       vec3 clear = exp(-l * sky_sun.w * 0.32 * vec3(0.80, 1.0, 1.32));
       c = mix(skyHaze(v), c, clear) * mix(1.0, pow(getExposure(), -0.8), smoothstep(0.0, 0.30, d.y)); // when the eye opens for a shaded street, the towers in the sun must not bleach: as the sky above them (sky.js)
