@@ -390,7 +390,7 @@ if (window.Detail) {
     const stand = (P, kind, a, o, turn, tint, size) => { const [x, z] = P(a, o); City.stand(kind, x, City.ground(x, z), z, P.yaw + turn, tint, size); add(kind); };
     // one thing, its plain shape, its shade, its posts
     const thing = (P, kind, a) => {
-      const T = THING[kind], o = T.o || .05, paint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' || kind === 'seat' ? pick(CRATES) : [128, 128, 128], way = T.o ? rr(-1, 1) : 0, turn = .09 * way + .38 * way ** 5, [x, z] = P(a, o), y = City.ground(x, z); // most stand fairly straight, now and then one was just let go of
+      const T = THING[kind], o = T.o || .05, paint = /^cart/.test(kind) ? CART[cart++ % 3] : kind === 'dumpster' ? pick(STEELS) : kind === 'sofa' || kind === 'armchair' || kind === 'officechair' ? pick(CLOTH) : kind === 'crates' || kind === 'seat' ? pick(CRATES) : [128, 128, 128], way = T.o ? rr(-1, 1) : 0, turn = .09 * way + .38 * way ** 5, [x, z] = P(a, o), y = City.ground(x, z); // most stand fairly straight, now and then one was just let go of
       const age = hash(x * 3.1 + z), grey = paint[0] * .3 + paint[1] * .55 + paint[2] * .15, tint = paint.map(v => round((v + (grey * 1.12 + 8 - v) * .38 * age) * (.86 + .26 * hash(z * 2.3 - x)))); // no two bleached alike
       City.stand(kind, x, y, z, P.yaw + turn, tint, T.size || (SOFT.test(kind) ? [.95 + .12 * hash(x - z), .93 + .13 * hash(x + z * 1.7)] : undefined)); add(kind);
       if (T.box) { const c = cos(turn), n = sin(turn); Clutter.plain(kit, (i, k) => T.o ? P(a + i * c + k * n, o - i * n + k * c) : P(a + i, o + k), y, ...T.box, T.c === 'tint' ? tint : T.c); }
