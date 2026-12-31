@@ -30,3 +30,7 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 
 ## Bike lanes ridden
 Centre lines come from the paint survey in ground.js: 2nd both ways (southbound ends at Townsend), Brannan both ways (eastbound to about x 360), Townsend both ways between 4th and 2nd and on to the west, Embarcadero both ways.
+
+## Where they drive to
+- Each car has a way out of the map as its goal and keeps to it: `Route.fields` (route.js) works out once how many seconds every lane is from every way out, and at each junction the driver takes the turn with the least; he changes into the lane it needs 95 to 195 m ahead of the line. Whoever misses his lane takes another goal that lies ahead rather than drive round the block.
+- Weights [A], judged from the size of the streets, no counts: Bay Bridge ramp at Sterling 20, King west to I-280 past the station 20, 3rd to downtown 19, King and the Embarcadero north 17, 2nd north 8, Brannan west 6, Townsend west 5, 4th south to Mission Bay 5.

@@ -3,6 +3,7 @@
 //   Route.build({ Sim, d, names })          the network, once, when the map is first opened (a few milliseconds). d: names, arr, signs, sgn, play of the city map
 //   Route.goal(net, place)                  where a car can stop for a place { x, z, nx, nz, street }: a list of spots on lanes, best first
 //   Route.find(net, { x, z, yaw }, goal)    the fastest way there as { pts, s, steps, len, time }, or null
+//   Route.fields(Sim.links, ends)           for the traffic: seconds from every lane to each way out of the map
 //   Route.follow(route, { x, z, yaw })      how far along the car is; off: it has left the route
 //
 // Roads are the lanes the traffic drives on (Sim.links), without the bus lanes, the tracks and the bicycle lanes, plus the alleys, where no traffic drives in the game.
@@ -779,6 +780,34 @@ if (typeof window !== 'undefined') window.Route = Route;
     if (last && row.some(o => o.exits.some(q => q.pocket))) signs.push({ L: false, S: false, R: true, ok: exit.turn === 'R' }); // the lane of its own, right of the bus lane
     return signs;
   }
+
+  // For the traffic (sim.js), which has no time to search: from every stretch of lane the seconds to each way out of the map, worked out once and backwards from its end.
+  // links: Sim.links. ends: for each goal the stretches it ends on. Every link gets k.eta[goal], and every movement m.eta[goal]: what it takes by that turn. Infinity: no way there
+  const SHIFTED = 5; // seconds a change of lane costs
+  Route.fields = (links, ends) => {
+    const K = links.filter(k => !k.rail && !k.bike);
+    for (const k of K) {
+      k.eta = ends.map(E => (E.includes(k) ? k.len / k.lim : Infinity));
+      for (const m of k.mv) m.eta = ends.map(() => Infinity);
+    }
+    for (let again = true; again; ) {
+      again = false;
+      for (const k of K)
+        for (let g = 0; g < ends.length; g++) {
+          let t = k.eta[g];
+          for (const m of k.mv) {
+            if (m.only || (k.bus && m.turn !== 'R')) continue; // for buses
+            m.eta[g] = WAIT[m.turn] + m.len / m.lim + m.to.eta[g];
+            t = min(t, k.len / k.lim + m.eta[g]);
+          }
+          for (const q of k.side) if (!q.k.bus) t = min(t, q.k.eta[g] + SHIFTED);
+          if (t < k.eta[g] - 0.01) {
+            k.eta[g] = t;
+            again = true;
+          }
+        }
+    }
+  };
 
   // ---------- on the way
   // Finds the car on the line, a little behind and well ahead of where it last was. at: metres done; off: seconds it has been away from it. dt: seconds since the last look
