@@ -222,6 +222,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       if (mat === 'hero' && uv && uv[1] < .01 && uv[2] < .13) leaf(this, 'panel', u0, u1, y0, y1, o, c); // the painted door of heroes.js
       if (mat === 'iron' && uv && u1 - u0 > 1 && y1 - y0 > .9 && Math.abs(uv[1] - SLAT) < 1e-5) leaf(this, 'slat', u0, u1, y0, y1, o, c);
       if (mat === 'hero' && uv && uv[1] > .593) return this.glass(u0, u1, y0, y1, o, hangs(uv, c)); // or they take one of the panes of the picture in heroes.js
+      if (mat === 'hero' && uv && uv[0] > .499 && uv[1] > .34 && uv[3] < .594) return this.glass(u0, u1, y0, y1, o, HANG.dark, 0, KIND.bar); // or the strip with the bottles: hung in three windows it was three times the same bar, also in a grocery. Now one room behind them all; where nobody knows the place it is a bar
       if (this.pane && mat === 'plain' && this.bar(u0, u1, y0, y1, o, c)) c = worn(c, y1 - y0 > u1 - u0, u0 + u1 + y0);
       // a plain piece as large as a wall is a wall: plaster, with all that belongs to it
       if (mat === 'plain' && !uv && !c2 && o < .35 && u1 - u0 > 1.5 && y1 - y0 > 1.5 && (u1 - u0) * (y1 - y0) > 14) { mat = 'f_flat_blank'; uv = [u0 / 20, y0 / 14.4, u1 / 20, y1 / 14.4]; c = tint('flat', c); }
@@ -231,10 +232,10 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
       this.b(mat).wall(this.x + this.tx * u0 + this.nx * o, this.z + this.tz * u0 + this.nz * o, this.x + this.tx * u1 + this.nx * o, this.z + this.tz * u1 + this.nz * o, y0, y1, this.nx, 0, this.nz, c, uv, c2 || c); }
     // What kind of place lies behind a pane at the street: Buildings.kinds, from the list of shops. The corner colours are full, so light.js reads it from the upright part of the normal: n / 127, half a degree a step
     // One pane. Panes side by side in one plane, with no more than a post between them, are one window: the same room lies behind them
-    // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow
-    glass(u0, u1, y0, y1, o, hang, grid) {
+    // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow. kind: what the place is if the list of shops doesn't know
+    glass(u0, u1, y0, y1, o, hang, grid, kind = 0) {
       const q = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1), B = this.b('plain'), at = B.c.length;
-      B.wall(this.x + this.tx * u0 + this.nx * q, this.z + this.tz * u0 + this.nz * q, this.x + this.tx * u1 + this.nx * q, this.z + this.tz * u1 + this.nz * q, y0, y1, this.nx, kindAt(this.at((u0 + u1) / 2, y0, 0), this.nx, this.nz) / 127, this.nz, NOTHING);
+      B.wall(this.x + this.tx * u0 + this.nx * q, this.z + this.tz * u0 + this.nz * q, this.x + this.tx * u1 + this.nx * q, this.z + this.tz * u1 + this.nz * q, y0, y1, this.nx, (kindAt(this.at((u0 + u1) / 2, y0, 0), this.nx, this.nz) || kind) / 127, this.nz, NOTHING);
       let w = this.pane; if (!hang) hang = Buildings.use; const one = { B, at, u0, u1, y0, y1, hang };
       if (!grid && w && !w.grid && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
       else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1, grid };
