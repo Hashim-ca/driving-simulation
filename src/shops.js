@@ -184,7 +184,7 @@ void getOpacity() {
     // Shops.fronts: what posters.js needs to dress the glass. word: [a0, a1, u0, u1] is taken by the shop's own lettering on the glass
     yield; for (const [X0, Z0, yaw, W, name0, type, num, sc, aw, status, terrace, fgc] of d.shops) { const name = Type.full(name0);
       yield;
-      let x = X0 / 100, z = Z0 / 100, nx = Math.sin(yaw), nz = Math.cos(yaw), tx = nz, tz = -nx; const w = W / 100, hw = w / 2, id = hash(name0 + X0 + type), pick = n => Math.floor(id / 7) % n, chance = (k, p) => (Math.floor(id / k) % 100) < p * 100;
+      let x = X0 / 100, z = Z0 / 100, nx = Math.sin(yaw), nz = Math.cos(yaw), tx = nz, tz = -nx; const red = name0 === "Red's Java House"; if (red) { x -= tx * .56; z -= tz * .56; } /* its end wall is 6 m long: the front stuck out beyond the corner, one post of it alone in the open */ const w = red ? 5.8 : W / 100, hw = w / 2, id = hash(name0 + X0 + type), pick = n => Math.floor(id / 7) % n, chance = (k, p) => (Math.floor(id / k) % 100) < p * 100;
       const hero = Object.keys(window.Heroes ? Heroes.list : {}).some(k => { const q = (Buildings.byId || {})[k]; return q && x > q.x0 - 1 && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + 1; });
       const kind = type === 'garage' && !hero && Buildings.pumps(X0, Z0) ? 'market' : type; // where one pays for petrol: a small shop, no door for cars
       if (!hero) { // the list is measured on the map outline; where the drawn wall stands in front, behind or at a small angle, the shop moves onto it
