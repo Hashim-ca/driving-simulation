@@ -30,6 +30,8 @@ RECIPES = [
     ('flap', '104954_161750', .06, 2.16, dict(hp=180, fade=(.01, .5))),   # pigeons taking off
     ('siren', '635734_612689', 69.60, 86.60, dict(hp=420, lp=2400, quiet=(67.6, 69.4), fade=(3., 5.), whole=1, kbps=32)),   # a fire engine passes one block away, with its air horn
     ('tick', '240128_2527354', 9., 33., dict(clicks=(.02, .045), hp=350, fade=(.001, .015))),   # the relay of the indicators: the mean of some forty clicks of one kind, which leaves nothing of the rest
+    ('rail', '655704_2558531', 7.60, 11.90, dict(hp=65, lp=4200, quiet=(1.0, 4.0), even=1, loop=3.6, join=.45)),   # light rail steel wheels rolling on rail; quiet subtracts the crossing bell
+    ('flange', '702682_3655844', 22.60, 27.10, dict(hp=1200, lp=6200, quiet=(2.0, 5.0), even=1, loop=3.8, join=.45)),   # tram wheel flange squealing on a curve
 ]
 
 def source(key):

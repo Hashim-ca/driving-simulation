@@ -28,6 +28,8 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `tick` | the indicator relay of a 1985 Ford Escort | [escortmarius, 240128](https://freesound.org/people/escortmarius/sounds/240128/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: the mean of 24 clicks |
 | `flap` | pigeons taking off in a park | [Glaneur de sons, 104954](https://freesound.org/people/Glaneur%20de%20sons/sounds/104954/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: cut and filtered |
 | `siren` | a fire engine passes one block away | [kyles, 635734](https://freesound.org/people/kyles/sounds/635734/) | CC0 |
+| `rail` | VTA light rail train passing on steel rails | [Zott820, 655704](https://freesound.org/people/Zott820/sounds/655704/) | CC0 |
+| `flange` | Dublin Luas tram wheels squealing around a bend | [iainmccurdy, 702682](https://freesound.org/people/iainmccurdy/sounds/702682/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: cut, filtered and looped |
 
 ## Only for building and testing, not included
 
