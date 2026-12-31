@@ -273,7 +273,8 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const thin = b => { const d = b.getChannelData(0), n = d.length >> 2, o = A.createBuffer(1, n, b.sampleRate / 4), e = o.getChannelData(0); for (let i = 0, j = 0; i < n; i++, j += 4) e[i] = (d[j] + d[j + 1] + d[j + 2] + d[j + 3]) * .25; return o; }; // seventeen seconds with nothing above 2.4 kHz: a quarter of the memory will do
   function recordings(dt) {
     if (busy || force || next >= REAL.length || todo.length || (rest -= dt) > 0 || typeof fetch === 'undefined' || (navigator.connection && navigator.connection.saveData)) return;
-    const name = REAL[next++]; busy = true; rest = .5; const done = () => { busy = false; };
+    if (cost > 2 && rest > -3) return; // wait for a calm frame before kicking off another decode
+    const name = REAL[next++]; busy = true; rest = 1.2; const done = () => { busy = false; };
     fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = LOOP[name] ? (name === 'city' || name === 'lap' || name === 'murmur' || name === 'rain' ? thin(round(b, LOOP[name])) : round(b, LOOP[name])) : name === 'siren' ? thin(b) : prompt(b); raw[name] = null; got.push(name); }).then(done, done);
   }
 
@@ -674,6 +675,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // vehicles: which are electric is a guess by colour index
   const HEAVY = { bus: 1, coach: 1, garbage: 1, boxtruck: 1, stepvan: 1 }, kind = c => (Sim.AUTO || {})[c.type] || c.type === 'cart' || (c.type === 'sedan' && c.col % 3 === 0) ? 'ev' : c.type === 'bus' ? 'bus' : c.type === 'stepvan' ? (c.col % 2 ? 'ev' : 'diesel') : HEAVY[c.type] ? 'diesel' : 'ice';
+  const TOP_C = new Array(7), TOP_S = new Float64Array(7), USED = new Array(5), R_BUS = [[2.6, 620], [6, 270], [10, 170], [99, 115]], R_CAR = [[4.2, 480], [7.6, 290], [11.5, 205], [99, 150]];
   const mem = new WeakMap(), memo = c => { let m = mem.get(c); if (!m) mem.set(c, m = { v: c.v, a: 0, wait: 0, stuck: 0, honk: 0, gong: 0, last: 0, x: c.x, z: c.z }); return m; };
   function traffic(dt, P, turn) {
     const S = sim(), n = N; if (!S || !S.cars) return; n.t.pick -= dt;
@@ -685,21 +687,36 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       if (HEAVY[c.type] && c.type !== 'stepvan') { if (c.v > 3) m.roll = 1; if (m.roll && c.v < .25) { m.roll = 0; const o = place(...along(c, 5)); shot(pickOf('air', 2), { bus: N.traf, rate: .92 + Math.random() * .16, g: .24 * 7 / Math.max(7, o.d), at: o.d / SPEED, pan: o.pan, lp: airF(o.d, o.back, blocked(c.x, c.z)), rev: .3, keep: 1 }); } }
       honk(c, m, dt, P);
     }
-    // give the five channels to the five loudest vehicles
+    // give the five channels to the five loudest vehicles (reused top-7 selection, zero allocations)
     if (n.t.pick < 0) {
-      n.t.pick = .16; const score = c => (HEAVY[c.type] ? 2.2 : 1) * (.35 + Math.min(c.v, 14) * .1) / (4 + memo(c).d), L = S.cars.filter(c => c.type !== 'lrv' && !c.bike && memo(c).d < 95).sort((a, b) => score(b) - score(a)), keep = L.slice(0, 7), top = L.slice(0, 5);
-      for (const s of n.slots) if (s.car && memo(s.car).d > 105) s.car = null; const used = n.slots.map(s => s.t > 0 ? s.next : s.car);
-      for (const c of top) if (!used.includes(c)) { const s = n.slots.find(s => !s.car && s.t <= 0) || n.slots.find(s => s.t <= 0 && !keep.includes(s.car)); if (s) { s.next = c; s.t = s.car ? .16 : .001; used.push(c); } }
+      n.t.pick = .16; let tn = 0;
+      for (const c of S.cars) {
+        if (c.type === 'lrv' || c.bike) continue; const d = memo(c).d; if (d >= 95) continue;
+        const sc = (HEAVY[c.type] ? 2.2 : 1) * (.35 + Math.min(c.v, 14) * .1) / (4 + d);
+        if (tn < 7 || sc > TOP_S[tn - 1]) { let k = tn < 7 ? tn++ : 6; while (k > 0 && sc > TOP_S[k - 1]) { TOP_S[k] = TOP_S[k - 1]; TOP_C[k] = TOP_C[k - 1]; k--; } TOP_S[k] = sc; TOP_C[k] = c; }
+      }
+      for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (s.car && memo(s.car).d > 105) s.car = null; USED[i] = s.t > 0 ? s.next : s.car; }
+      const nTop = tn < 5 ? tn : 5;
+      for (let j = 0; j < nTop; j++) {
+        const c = TOP_C[j]; let has = false; for (let i = 0; i < 5; i++) if (USED[i] === c) { has = true; break; }
+        if (has) continue;
+        let pick = null;
+        for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (!s.car && s.t <= 0) { pick = s; break; } }
+        if (!pick) for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (s.t > 0) continue; let kept = false; for (let k = 0; k < tn; k++) if (TOP_C[k] === s.car) { kept = true; break; } if (!kept) { pick = s; break; } }
+        if (pick) { pick.next = c; pick.t = pick.car ? .16 : .001; for (let i = 0; i < 5; i++) if (n.slots[i] === pick) { USED[i] = c; break; } }
+      }
     }
-    n.slots.forEach((s, i) => {
+    for (let i = 0; i < 5; i++) {
+      const s = n.slots[i];
       if (s.t > 0 && (s.t -= dt) <= 0) { s.t = 0; s.car = s.next; s.d = 0; s.vr = 0; s.type = null; s.occ = 0; }
-      const c = s.car; if (!c || s.t > 0) { s.eng.set(0, 1, .03); set(s.tg, 0, .03); return; }
+      const c = s.car; if (!c || s.t > 0) { s.eng.set(0, 1, .03); set(s.tg, 0, .03); continue; }
       if (s.type !== c.type) { s.type = c.type; s.eng.swap(kind(c)); s.k = kind(c); s.d = 0; s.rpm = 750; } // re-entering cars change body
-      const m = memo(c), [x, z] = c.type === 'bus' ? along(c, 5.6) : [c.x, c.z], o = place(x, z), dd = Math.hypot(o.d, E.y - c.y - .5); if (s.d && Math.abs(dd - s.d) > 6) s.d = 0; const dop = doppler(s, dd, dt); if (turn % 10 === i) s.occT = blocked(x, z); s.occ += ((s.occT || 0) - s.occ) * Math.min(1, dt * 4);
+      const m = memo(c); let x = c.x, z = c.z; if (c.type === 'bus') { const q = along(c, 5.6); x = q[0]; z = q[1]; }
+      const o = place(x, z), dd = Math.hypot(o.d, E.y - c.y - .5); if (s.d && Math.abs(dd - s.d) > 6) s.d = 0; const dop = doppler(s, dd, dt); if (turn % 10 === i) s.occT = blocked(x, z); s.occ += ((s.occT || 0) - s.occ) * Math.min(1, dt * 4);
       const near = 5 / Math.max(5, dd) * (1 - mix(dd, 65, 98)) * (1 - .62 * s.occ), v = c.v, push = clamp(m.a / 1.8, 0, 1), bus = !!HEAVY[c.type], big = c.type === 'pickup' || c.type === 'van'; if (s.p.pan) set(s.p.pan, o.pan, .05); set(s.air, airF(dd, o.back, s.occ), .1);
-      let rate, g; s.w += -s.w * Math.min(1, dt / .9) + Math.sqrt(Math.min(1, dt / .9) * 2) * rn() * 1.22; /* no engine turns quite evenly */ if (s.k === 'bus') { rate = .80 + .024 * v + .08 * push; g = .030 + .15 * mix(v, 0, 8) + .10 * push; } else if (s.k === 'ev') { rate = Math.max(.12, v * .23); g = .0035 * mix(v, .2, 3) * (1 - .6 * mix(v, 6, 12)) * (.6 + push); } else { const R = bus ? [[2.6, 620], [6, 270], [10, 170], [99, 115]] : [[4.2, 480], [7.6, 290], [11.5, 205], [99, 150]], want = Math.max(bus ? 620 : 720, v * R.find(r => v < r[0])[1] * (1 + push * .15)); s.rpm += (want - s.rpm) * Math.min(1, dt * 5); rate = s.rpm / (bus ? 1000 : 1500) * (big ? .86 : 1); g = (bus ? .30 : big ? .10 : .075) * (1.25 + .5 * push); } if (s.k !== 'ev') { rate *= 1 + .009 * (1 - .6 * mix(v, 1, 7)) * clamp(s.w, -2.4, 2.4); g *= 1 + .07 * clamp(s.w, -2.4, 2.4); } /* a motor is tied to its wheels, a petrol engine at a light to nothing */
+      let rate, g; s.w += -s.w * Math.min(1, dt / .9) + Math.sqrt(Math.min(1, dt / .9) * 2) * rn() * 1.22; /* no engine turns quite evenly */ if (s.k === 'bus') { rate = .80 + .024 * v + .08 * push; g = .030 + .15 * mix(v, 0, 8) + .10 * push; } else if (s.k === 'ev') { rate = Math.max(.12, v * .23); g = .0035 * mix(v, .2, 3) * (1 - .6 * mix(v, 6, 12)) * (.6 + push); } else { const R = bus ? R_BUS : R_CAR; let rk = R[3][1]; for (let k = 0; k < 4; k++) if (v < R[k][0]) { rk = R[k][1]; break; } const want = Math.max(bus ? 620 : 720, v * rk * (1 + push * .15)); s.rpm += (want - s.rpm) * Math.min(1, dt * 5); rate = s.rpm / (bus ? 1000 : 1500) * (big ? .86 : 1); g = (bus ? .30 : big ? .10 : .075) * (1.25 + .5 * push); } if (s.k !== 'ev') { rate *= 1 + .009 * (1 - .6 * mix(v, 1, 7)) * clamp(s.w, -2.4, 2.4); g *= 1 + .07 * clamp(s.w, -2.4, 2.4); } /* a motor is tied to its wheels, a petrol engine at a light to nothing */
       s.eng.set(g * near * 1.7, rate * dop, .05); const u = v / 11; set(s.tg, s.even * near * (bus ? .85 : .30) * Math.pow(u, 1.95), .05); /* 38 log10 of the speed, with the engine the curve of the US road administration (docs/sound.md) */ set(s.tf, (bus ? 700 : 940) * dop * (1 + v * .008), .05);
-    });
+    }
     train(dt, best, turn);
   }
   function train(dt, c, turn) {
