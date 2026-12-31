@@ -4,7 +4,7 @@ Read the whole page before you change anything. Most of it was learned by breaki
 
 ## What this is
 
-A driving game of a real piece of San Francisco (SoMa, South Park, South Beach) that runs in a **phone browser** ([play it](https://www.hashimkhawaja.com/drive-around-soma)): PlayCanvas 2.24.2 on WebGL2, plain JavaScript, no framework, no bundler. Cars and people are made by Python scripts. Streets, houses, textures and every sound are made by code while the game loads. There are no photos, samples or bought models in it, and there won't be. The target is Safari on an iPhone.
+A driving game of a real piece of San Francisco (SoMa, South Park, South Beach) that runs in a **phone browser** ([play it](https://www.hashimkhawaja.com/drive-around-soma)): PlayCanvas 2.24.2 on WebGL2, plain JavaScript, no framework, no bundler. Cars and people are made by Python scripts. Streets, houses, textures and nearly every sound are made by code while the game loads. There are no photos or bought models in it. Recordings of real things are welcome for sounds since 31 December 2026 (the owner's wish): only CC0 or CC BY, through `scripts/sound/make.py`, credited in THIRD_PARTY.md, and always with the synthesized sound to fall back on. The target is Safari on an iPhone.
 
 Good means that it looks and behaves like the real place on an ordinary afternoon (22 December, 13:20). If you can choose between adding something and removing something false, remove.
 
@@ -39,11 +39,11 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 
 | You want to change | Files | Then run |
 |---|---|---|
-| How the car drives | `src/car.js`, `road.js`; thumbs and keys `touch.js` | `tests/check.js`, `dynamics.js`, `gears.js`, `pedal.js`, `hands.js`, `thumb.js`, `endure.js` |
+| How the car drives | `src/car.js`, `road.js`; thumbs and keys `touch.js` | `tests/check.js`, `real.js`, `dynamics.js`, `gears.js`, `pedal.js`, `hands.js`, `thumb.js`, `endure.js` |
 | Crashes and damage | `damage.js` (laws), `car.js` (contact), `dented.js` `wreck.js` `bodies.js` `broken.js` (looks), `debris.js`, `smoke.js`; what the player is told `hurt.js` | `tests/damage.js`, `hurt.js`, `blows.js`, `crash.js`, `broken.js`, `dented.js` |
 | Camera and the driver's head | `main.js`, `lurch.js`, `cabin.js` | `tests/feel.js`, `arms.mjs` |
 | Sound | `audio.js` | `tests/sound.js`, `acoustics.js` + `acoustics.py`, `mix.js` |
-| Traffic, signals, people's behavior | `sim.js`, `folk.js`, `life.js` | `tests/clear.js`, `riders.js`, `traffic.js`, `folk.js`, `walk.js`, `check.js map` |
+| Traffic, signals, people's behavior | `sim.js`, `folk.js`, `life.js` | `tests/clear.js`, `riders.js`, `traffic.js`, `flow.js`, `folk.js`, `walk.js`, `check.js map` |
 | Roads, curbs, paint, lawns | `ground.js` | `tests/flat.js`, `clash.js`, `layers.js`, `potholes.js` |
 | Houses | `buildings.js`, `heroes*.js` (by hand), `walls.js`, windows and the surface of walls in `light.js` (`RELIEF`) | `tests/holes.js`, `panes.js`, `clash.js`; `walls.py` (is a wall as bright near by as it was?) |
 | Shops, signs, billboards | `shops.js`, `tech.js`, `posters.js`, `ads.js`; lists in `data/` | `tests/check.js map` |
@@ -64,7 +64,7 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 3. **`src/shaders.json` must fit the code.** Nearly every change in `src/` makes it stale; `node scripts/mark.mjs` says so, the build then leaves it out (right, but slower to start) and `npm test` stops at its first step. Renew it last, once: `npm run shaders` (needs Playwright). In a team only one person does that, after joining.
 4. **After moving or adding anything on a pavement**, and after changing houses at the street: `node tests/walk.js --write`. It writes what stands in people's way into `src/city.json` (`ways`). Without it people walk through things.
 5. **People are never hit, hurt or shown hurt.** They see the car, hesitate, step back, jump clear; if that is not enough the car is braked (`Sim.save`). `node tests/clear.js` holds it.
-6. **Own designs only.** No maker's body, face, badge or interior; no logos; no photographs, textures, samples or models from elsewhere. Published *numbers* (sizes, weights, gear ratios) are facts and welcome. Real places appear in ordinary lettering.
+6. **Own designs only.** No maker's body, face, badge or interior; no logos; no photographs, textures or models from elsewhere; sounds see above. Published *numbers* (sizes, weights, gear ratios) are facts and welcome. Real places appear in ordinary lettering.
 7. **Facts need sources.** Notes in `data/` and `docs/` mark every number: measured, published, or assumed. Never write down private residents.
 8. **Nothing pops, flickers or floats.** What appears or changes detail while driving goes through `src/fade.js`. Two surfaces need at least 15 mm between them, more if seen from afar.
 9. **Peak memory while loading under 230 MB** (`tests/diag.py`); phones close the page otherwise. No garbage per frame in anything that runs while driving.

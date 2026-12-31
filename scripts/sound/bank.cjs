@@ -1,0 +1,4 @@
+// Writes the synthesized sounds as raw 32-bit floats, for scripts/sound/make.py, which brings the recordings to the same loudness. Usage: node scripts/sound/bank.cjs FOLDER name name ...
+const fs = require('fs'), path = require('path'), vm = require('vm'), [, , out, ...names] = process.argv; fs.mkdirSync(out, { recursive: true });
+const w = { performance, console, Math, Float32Array, setTimeout, addEventListener() { }, document: { currentScript: null } }; w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(__dirname, '../../src/audio.js'), 'utf8') + ';window.S=Sound', w);
+const raw = w.S._bank(); for (const n of names) { const a = raw[n]; if (!a) { console.error('no such sound: ' + n); process.exit(1); } fs.writeFileSync(path.join(out, `${n}.${a[0].sr || 32000}.f32`), Buffer.from(a[0].buffer, a[0].byteOffset, a[0].byteLength)); }

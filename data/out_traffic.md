@@ -19,8 +19,8 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 - Food truck permits: none marked approved or issued inside the map [D foodtrucks.json]. The three trucks in the game stand at assumed spots.
 
 ## Mix used (sim.js)
-- A choice, not a count: far more driverless and electric cars than ordinary ones, so that the street looks like the near future of this neighbourhood.
-- Moving, %: robotaxi 22, robotaxi van 9, small shuttle 9, electric crossover 22, electric sedan 16, SUV 5, hatchback 3, van 3, boxy 2, pickup 2, parcel step van 2, box truck 1, garbage truck 1, coach 1, electric moped 2. No petrol motorcycles: very rare here, by local knowledge. City buses are added on 3rd St as before. No taxis in taxi yellow.
+- A choice, not a count, steered by the facts above.
+- Moving, % (31 December 2026): robotaxi 6, robotaxi van 2, small shuttle 1, crossover 16, sedan 15, SUV 9, hatchback 6, van 5, pickup 4, boxy 2, parcel step van 3, box truck 2, garbage truck 1, coach 1, electric moped 1; from 1985 to 2012: SUV 8, sedan 8, hatchback 5, pickup 2, van 2, estate 1. Driverless together 9 [A]: before, 36 in a hundred of the draw and a third of those seen were driverless, far more than a fleet of some 1,000 in the whole Bay Area can put on these few streets; 9 is still several times its share of the city, because they gather here. City buses are added on 3rd, 4th and Bryant as before. No taxis in taxi yellow. How it is counted: `node tests/flow.js`.
 - At the kerb, %: electric crossover 36, electric sedan 28, SUV 12, hatchback 8, pickup 4, van 4, boxy 4, robotaxi 2, robotaxi van 2.
 - Bike lanes, %: own bicycles 38, share e-bikes 28, stand-up scooters 28 (3 in 7 riders with a helmet), cargo bikes 6; about one rider for every three motor vehicles.
 - Trucks at the kerb stand at yellow and red meters; box trucks and step vans take turns at the red ones. Electric mopeds stand nose out at the black meters, about 7 in 10 spaces tried.
@@ -30,3 +30,7 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 
 ## Bike lanes ridden
 Centre lines come from the paint survey in ground.js: 2nd both ways (southbound ends at Townsend), Brannan both ways (eastbound to about x 360), Townsend both ways between 4th and 2nd and on to the west, Embarcadero both ways.
+
+## Where they drive to
+- Each car has a way out of the map as its goal and keeps to it: `Route.fields` (route.js) works out once how many seconds every lane is from every way out, and at each junction the driver takes the turn with the least; he changes into the lane it needs 95 to 195 m ahead of the line. Whoever misses his lane takes another goal that lies ahead rather than drive round the block.
+- Weights [A], judged from the size of the streets, no counts: Bay Bridge ramp at Sterling 20, King west to I-280 past the station 20, 3rd to downtown 19, King and the Embarcadero north 17, 2nd north 8, Brannan west 6, Townsend west 5, 4th south to Mission Bay 5.

@@ -93,32 +93,45 @@ const Animals = {}; window.Animals = Animals;
   const root = (x, y, z, yaw, pitch, roll, s = 1) => { euler(base, yaw + Math.PI, pitch, roll); for (let i = 0; i < 9; i++) base[i] *= s; base[9] = x; base[10] = y; base[11] = z; };
   function emit(s, tint) {
     if (nv + s.n > VMAX || ni + s.i.length > IMAX) return; const c = s.c[tint % s.c.length], P = s.p, Q = s.q;
-    for (let k = 0; k < 8; k++) { const m = M8[k], sc = 127 / (Math.hypot(m[0], m[1], m[2]) || 1); for (let i = s.start[k], e = s.start[k + 1]; i < e; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = Q[i * 3], b = Q[i * 3 + 1], g = Q[i * 3 + 2], o = (nv + i) * 5, w = o * 4 + 12; f32[o] = m[0] * x + m[3] * y + m[6] * z + m[9]; f32[o + 1] = m[1] * x + m[4] * y + m[7] * z + m[10]; f32[o + 2] = m[2] * x + m[5] * y + m[8] * z + m[11]; i8[w] = (m[0] * a + m[3] * b + m[6] * g) * sc; i8[w + 1] = (m[1] * a + m[4] * b + m[7] * g) * sc; i8[w + 2] = (m[2] * a + m[5] * b + m[8] * g) * sc; u8[w + 4] = c[i * 4]; u8[w + 5] = c[i * 4 + 1]; u8[w + 6] = c[i * 4 + 2]; u8[w + 7] = 255; } }
-    const I = s.i; for (let i = 0; i < I.length; i++) u16[ni + i] = I[i] + nv; nv += s.n; ni += I.length; list = Math.imul(list ^ s.id, 16777619);
+    for (let k = 0; k < 8; k++) {
+      const a0 = s.start[k], e = s.start[k + 1]; if (a0 === e) continue;
+      const m = M8[k], m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8], m9 = m[9], m10 = m[10], m11 = m[11], sc = 127 / (Math.hypot(m0, m1, m2) || 1);
+      for (let i = a0, p3 = a0 * 3, c4 = a0 * 4, o = (nv + a0) * 5; i < e; i++, p3 += 3, c4 += 4, o += 5) {
+        const x = P[p3], y = P[p3 + 1], z = P[p3 + 2], a = Q[p3], b = Q[p3 + 1], g = Q[p3 + 2], w = o * 4 + 12;
+        f32[o] = m0 * x + m3 * y + m6 * z + m9; f32[o + 1] = m1 * x + m4 * y + m7 * z + m10; f32[o + 2] = m2 * x + m5 * y + m8 * z + m11;
+        i8[w] = (m0 * a + m3 * b + m6 * g) * sc; i8[w + 1] = (m1 * a + m4 * b + m7 * g) * sc; i8[w + 2] = (m2 * a + m5 * b + m8 * g) * sc;
+        u8[w + 4] = c[c4]; u8[w + 5] = c[c4 + 1]; u8[w + 6] = c[c4 + 2]; u8[w + 7] = 255;
+      }
+    }
+    const I = s.i, baseV = nv; for (let i = 0, len = I.length; i < len; i++) u16[ni + i] = I[i] + baseV; nv += s.n; ni += I.length; list = Math.imul(list ^ s.id, 16777619);
   }
-  const same = a => { for (const k of a) M8[k].set(M8[0]); };
   // is it worth drawing, and how finely
   const fwd = { x: 0, z: -1 }; let cx = 0, cy = 0, cz = 0;
   const seen = (x, z, r) => { const a = x - cx, b = z - cz; return a * fwd.x + b * fwd.z > -r; };
   // in the picture, or throwing a shadow into it (h: height above the ground)
-  const drawn = (x, y, z, r) => { const S = City.seen; if (!S) return seen(x, z, r); const d = Math.abs(x - cx) + Math.abs(z - cz); if (S.inView(x, y, z, r + d * .05)) return true; const h = Math.max(0, y - City.h(x, z)); return S.casts(x, y, z, r, h + 1); };
+  const drawn = (x, y, z, r) => { const S = City.seen; if (!S) return seen(x, z, r); const d = Math.abs(x - cx) + Math.abs(z - cz); if (S.inView(x, y, z, r + d * .05) && !S.hidden(x, z, r, y + 1)) return true; const h = Math.max(0, y - City.h(x, z)); return S.casts(x, y, z, r, h + 1); };
   const pick = (name, x, y, z, near) => { const q = (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2; near *= small ? 1.7 : 2.2; return kinds[q < near * near ? name : name + '_lo'] || kinds[name]; };
 
   // ---------- drawing each kind of bird
   const WING = { pigeon: { r: [.030, .010, 0], w: [.150, .012, .02], n: 13 }, gull: { r: [.045, .014, 0], w: [.27, .022, .06], n: 30 }, pelican: { r: [.08, .03, .02], w: [.46, .04, .12], n: 45 } };
+  const OPT = { look: 0, head: 0, lean: 0, step: 0, bob: 0, mesh: null, dry: 0 }, NO_OPT = {};
+  const setOpt = (look = 0, head = 0, lean = 0, step = 0, bob = 0, mesh = null, dry = 0) => { OPT.look = look; OPT.head = head; OPT.lean = lean; OPT.step = step; OPT.bob = bob; OPT.mesh = mesh; OPT.dry = dry; return OPT; };
   // flap: a = shoulder lift, b = extra bend at the wrist (radians, up positive), sweep folds the hand back
   function drawFly(kind, b, a, w, sweep = 0) {
     if (!seen(b.x, b.z, 3) || !drawn(b.x, b.y, b.z, 1.6)) return; const J = WING[kind], s = pick(kind + '_fly', b.x, b.y, b.z, J.n); root(b.x, b.y, b.z, b.yaw, -b.pitch, b.roll, b.s || 1); M8[0].set(base); joint(M8[1], base, 0, .015, .1, b.look || 0, -(b.nod || 0), 0);
-    for (const g of [1, -1]) { const k = g > 0 ? 2 : 4; joint(M8[k], base, g * J.r[0], J.r[1], J.r[2], 0, 0, g * a); joint(M8[k + 1], M8[k], g * J.w[0], J.w[1], J.w[2], g * sweep, 0, g * w); } same([6, 7]); emit(s, b.tint || 0);
+    joint(M8[2], base, J.r[0], J.r[1], J.r[2], 0, 0, a); joint(M8[3], M8[2], J.w[0], J.w[1], J.w[2], sweep, 0, w);
+    joint(M8[4], base, -J.r[0], J.r[1], J.r[2], 0, 0, -a); joint(M8[5], M8[4], -J.w[0], J.w[1], J.w[2], -sweep, 0, -w);
+    M8[6].set(M8[0]); M8[7].set(M8[0]); emit(s, b.tint || 0);
   }
-  function drawStand(kind, b, o = {}) { // o: lean (body pitch down), head, look, bob, step
+  function drawStand(kind, b, o = NO_OPT) { // o: lean (body pitch down), head, look, bob, step
     if (!seen(b.x, b.z, 1) || !drawn(b.x, b.y, b.z, .8)) return; const J = STAND[kind], s = pick(o.mesh || kind + '_stand', b.x, b.y, b.z, J.n); root(b.x, b.y, b.z, b.yaw, b.tilt || 0, 0, b.s || 1); joint(M8[0], base, 0, J.hip, 0, 0, o.lean || 0, 0); joint(M8[1], M8[0], 0, J.neck[0], J.neck[1], o.look || 0, o.head || 0, 0);
     if (o.bob) for (let r = 0; r < 3; r++) M8[1][9 + r] += M8[0][6 + r] * o.bob; const st = o.step || 0; joint(M8[6], base, J.leg, J.hip, 0, 0, -st, 0); joint(M8[7], base, -J.leg, J.hip, 0, 0, st, 0); M8[2].set(M8[0]); M8[4].set(M8[0]); if (o.dry) { joint(M8[2], M8[0], .03, .42, 0, 0, 0, o.dry); joint(M8[4], M8[0], -.03, .42, 0, 0, 0, -o.dry); } M8[3].set(M8[2]); M8[5].set(M8[4]); emit(s, b.tint || 0);
   }
   const STAND = { pigeon: { hip: .068, neck: [.155, .050], leg: .022, n: 12 }, gull: { hip: .151, neck: [.241, .095], leg: .030, n: 17 }, cormorant: { hip: .12, neck: [.43, .045], leg: .038, n: 26 } };
 
   // a flight from one place to another along a cubic curve; q runs 0 to 1
-  const curve = (b, q) => { const p = b.path, u = 1 - q, A = u * u * u, B = 3 * u * u * q, D = 3 * u * q * q, E = q * q * q, f = k => A * p[k] + B * p[3 + k] + D * p[6 + k] + E * p[9 + k], g = k => 3 * u * u * (p[3 + k] - p[k]) + 6 * u * q * (p[6 + k] - p[3 + k]) + 3 * q * q * (p[9 + k] - p[6 + k]); b.x = f(0); b.y = f(1); b.z = f(2); return [g(0), g(1), g(2)]; };
+  const VEL = [0, 0, 0];
+  const curve = (b, q) => { const p = b.path, u = 1 - q, A = u * u * u, B = 3 * u * u * q, D = 3 * u * q * q, E = q * q * q, u2 = 3 * u * u, uq = 6 * u * q, q2 = 3 * q * q; b.x = A * p[0] + B * p[3] + D * p[6] + E * p[9]; b.y = A * p[1] + B * p[4] + D * p[7] + E * p[10]; b.z = A * p[2] + B * p[5] + D * p[8] + E * p[11]; VEL[0] = u2 * (p[3] - p[0]) + uq * (p[6] - p[3]) + q2 * (p[9] - p[6]); VEL[1] = u2 * (p[4] - p[1]) + uq * (p[7] - p[4]) + q2 * (p[10] - p[7]); VEL[2] = u2 * (p[5] - p[2]) + uq * (p[8] - p[5]) + q2 * (p[11] - p[8]); return VEL; };
   const face = (b, v, dt, k = 9) => { const h = Math.hypot(v[0], v[2]); if (h > .05) { const w = Math.atan2(-v[0], -v[2]), dy = wrap(w - b.yaw), t = dy * Math.min(1, dt * k); b.yaw += t; b.roll = mix(b.roll || 0, clamp(-dy * 1.1, -.9, .9), Math.min(1, dt * 5)); } b.climb = Math.atan2(v[1], h); };
   // no building between two points at the heights flown
   const clear = (p) => { const b = { path: p }; for (let q = .04; q < 1; q += .08) { curve(b, q); if (roof(b.x, b.z) + .8 > b.y && !(q > .85)) return false; } return true; };
@@ -176,22 +189,22 @@ const Animals = {}; window.Animals = Animals;
       } else if (f.ledge && !f.up && (f.cool += dt) > f.stay) { f.stay = rng(18, 45); flush(f, P, { x: f.x, z: f.z }); }
       let flying = false;
       for (const b of f.b) {
-        if (b.st === 'wait') { flying = true; if ((b.t -= dt) < 0) { b.st = 'fly'; b.q = 0; b.phase = rnd(); } drawStand('pigeon', b, { look: 0, head: -.2 }); continue; }
+        if (b.st === 'wait') { flying = true; if ((b.t -= dt) < 0) { b.st = 'fly'; b.q = 0; b.phase = rnd(); } drawStand('pigeon', b, setOpt(0, -.2)); continue; }
         if (b.st === 'fly') {
           flying = true; const s = b.q, rate = (.55 + .9 * Math.sin(Math.PI * Math.min(1, s * 1.05 + .12))) / b.T; b.q += rate * dt; if (b.q >= 1) { b.st = 'idle'; b.t = rng(.3, 2); [b.x, b.y, b.z] = b.path.slice(9); b.roll = 0; b.yaw = b.ledge ? b.yaw0 : b.yaw; if (f.ledge) b.yaw = b.yaw0; drawStand('pigeon', b); continue; }
           const v = curve(b, b.q); face(b, v, dt); const land = ease(clamp((b.q - .80) / .15, 0, 1)), up = 1 - ease(clamp(b.q / .25, 0, 1)); b.pitch = mix(clamp(b.climb * .55, -.3, .6), .75, Math.max(land, up * .7)); b.y += .10 + over(b, dt, ease(clamp((b.q - .06) / .2, 0, 1)) * ease(clamp((1 - b.q) / .12, 0, 1)));
           if (!f.ledge && b.q > .62 && b.q < .86 && !nobody(b.path[9], b.path[11], 2.6)) { // somebody has walked to where it wanted to come down: once more up and round to a free place
             let e = null; for (let t = 0; t < 14 && !e; t++) { const a = rnd() * TAU, d = rng(5, 13), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (standable(x, z, .3) && nobody(x, z, 4)) e = [x, City.ground(x, z), z]; }
-            if (e) { const l = Math.hypot(...v) || 1, D = Math.hypot(e[0] - b.x, e[2] - b.z); b.path = [b.x, b.y - .10 - b.lift, b.z, b.x + v[0] / l * 5, b.y + 2.5, b.z + v[2] / l * 5, e[0] - v[0] / l * 2, e[1] + 6, e[2] - v[2] / l * 2, ...e]; b.T = (D + 9) / 8.5 + .8; b.q = 0; }
+            if (e) { const l = Math.hypot(v[0], v[1], v[2]) || 1, D = Math.hypot(e[0] - b.x, e[2] - b.z); b.path = [b.x, b.y - .10 - b.lift, b.z, b.x + v[0] / l * 5, b.y + 2.5, b.z + v[2] / l * 5, e[0] - v[0] / l * 2, e[1] + 6, e[2] - v[2] / l * 2, ...e]; b.T = (D + 9) / 8.5 + .8; b.q = 0; }
           }
           // beats: about 8 a second leaving and landing, 6 in level flight, with short glides
           b.phase += dt * (up > .2 || land > .2 ? 8.5 : 6.2); const gl = land < .1 && up < .1 && Math.sin(time * 1.7 + b.i * 1.3) > .55, w = b.phase * TAU, amp = gl ? 0 : mix(.75, 1.15, Math.max(up, land)); drawFly('pigeon', b, gl ? .30 : .18 + amp * Math.sin(w), gl ? -.10 : .55 * amp * Math.sin(w - 1.15) - .12, gl ? .1 : .30 * Math.max(0, -Math.cos(w - .6)) * amp); continue;
         }
-        b.t -= dt; let o = { look: b.look || 0 };
+        b.t -= dt; let o = setOpt(b.look || 0);
         if (b.t <= 0) { const k = rnd(); if (f.ledge) { b.st = 'idle'; b.t = rng(1, 4); b.look = rng(-1, 1); } else if (k < .46) { b.st = 'walk'; const s = flockSeat(f); b.gx = s[0]; b.gz = s[2]; b.v = rng(.22, .42); b.t = rng(1, 3.5); } else if (k < .85) { b.st = 'peck'; b.t = b.T = (1 + Math.floor(rnd() * 3)) * .62; } else { b.st = 'idle'; b.t = rng(.5, 2); b.look = rng(-1, 1); } }
         if (b.st === 'walk') { const dx = b.gx - b.x, dz = b.gz - b.z, l = Math.hypot(dx, dz); if (l < .06) b.t = 0; else { const dy = wrap(Math.atan2(-dx, -dz) - b.yaw); b.yaw += clamp(dy, -dt * 7, dt * 7); const v = b.v * Math.max(0, Math.cos(dy)), nx = b.x - Math.sin(b.yaw) * v * dt, nz = b.z - Math.cos(b.yaw) * v * dt; if (City.surf(nx, nz) > 0) { b.x = nx; b.z = nz; } else b.t = 0; b.y = City.ground(b.x, b.z); b.phase = (b.phase + v * dt / .085) % 2; // one head thrust per step: the head stays still in space, then snaps forward
-              const h = b.phase % 1; o = { step: .5 * Math.sin(b.phase * Math.PI), bob: h < .6 ? mix(.016, -.016, h / .6) : mix(-.016, .016, (h - .6) / .4), lean: .06 }; } }
-        else if (b.st === 'peck') { const k = Math.pow(Math.max(0, Math.sin((b.T - b.t) / .62 * Math.PI)), .7); o = { lean: .80 * k, head: 1.22 * k, look: 0 }; }
+              const h = b.phase % 1; o = setOpt(0, 0, .06, .5 * Math.sin(b.phase * Math.PI), h < .6 ? mix(.016, -.016, h / .6) : mix(-.016, .016, (h - .6) / .4)); } }
+        else if (b.st === 'peck') { const k = Math.pow(Math.max(0, Math.sin((b.T - b.t) / .62 * Math.PI)), .7); o = setOpt(0, 1.22 * k, .80 * k); }
         drawStand('pigeon', b, o);
       }
       if (f.up && !flying) f.up = false;
@@ -207,12 +220,13 @@ const Animals = {}; window.Animals = Animals;
   }
   const sit = (g, p) => { if (g.p) g.p.by = null; g.p = p; p.by = g; g.st = 'perch'; g.x = p.x; g.y = p.y; g.z = p.z; g.yaw = p.yaw; g.roll = 0; g.t = rng(14, 50); g.look = 0; g.lt = rng(.5, 3); };
   const spawnGull = (g, P) => { const a = Math.atan2(-Math.cos(P.yaw), -Math.sin(P.yaw)) + rng(-1, 1), r = rng(70, 105); g.x = P.x + Math.cos(a) * r; g.z = P.z + Math.sin(a) * r; g.y = Math.max(rng(20, 38), roof(g.x, g.z) + 8); g.yaw = rnd() * TAU; g.st = 'soar'; g.t = 0; g.v = 10; g.roll = 0; g.climb = 0; if (g.p) { g.p.by = null; g.p = null; } };
+  const GULL_AHEAD = [0, 9, 20, 34], PEL_AHEAD = [0, 12, 26, 42];
   function gullStep(dt, P) {
     for (const g of gulls) {
       const r = Math.hypot(g.x - P.x, g.z - P.z);
       if (g.st === 'perch') {
         if (r > 105) { const p = perchFor(g, P, 22, 85, true); if (p) sit(g, p); else spawnGull(g, P); continue; }
-        if ((g.lt -= dt) < 0) { g.want = rng(-1.5, 1.5); g.lt = rng(.8, 4); g.preen = rnd() < .15 ? 1 : 0; } g.look = mix(g.look, g.want || 0, Math.min(1, dt * 7)); g.pr = mix(g.pr || 0, g.preen || 0, Math.min(1, dt * 4)); drawStand('gull', g, { look: g.look + g.pr * 1.6, head: g.pr * .9, lean: .02 * Math.sin(time * 1.3 + g.i) });
+        if ((g.lt -= dt) < 0) { g.want = rng(-1.5, 1.5); g.lt = rng(.8, 4); g.preen = rnd() < .15 ? 1 : 0; } g.look = mix(g.look, g.want || 0, Math.min(1, dt * 7)); g.pr = mix(g.pr || 0, g.preen || 0, Math.min(1, dt * 4)); drawStand('gull', g, setOpt(g.look + g.pr * 1.6, g.pr * .9, .02 * Math.sin(time * 1.3 + g.i)));
         if ((g.t -= dt) < 0 || (g.p.low && (r < 5 + Math.abs(P.speed) || !nobody(g.x, g.z, 2.6)))) { g.p.by = null; g.p = null; g.st = 'soar'; g.v = 5; g.climb = .5; g.t = 3; g.up = 1.6; if (!nobody(g.x, g.z, 7)) { const [ax, az] = awayFrom(g.x, g.z, P); g.yaw = Math.atan2(-ax, -az); } const a = g.yaw; g.tx = g.x - Math.sin(a) * 40; g.tz = g.z - Math.cos(a) * 40; g.y += .15; } continue;
       }
       if (g.st === 'land') {
@@ -223,27 +237,34 @@ const Animals = {}; window.Animals = Animals;
         g.t = rng(4, 9); if (rnd() < .16) { const p = perchFor(g, g, 14, 45, false); if (p) { const y = p.y, dx = p.x - g.x, dz = p.z - g.z, D = Math.hypot(dx, dz), fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw), path = [g.x, g.y, g.z, g.x + fx * D * .4, g.y - 1, g.z + fz * D * .4, p.x - dx / D * 7, y + 1.2, p.z - dz / D * 7, p.x, y, p.z]; if (clear(path)) { g.st = 'land'; g.q = 0; g.T = (D + Math.abs(g.y - y)) / 8.5 + .8; g.path = path; g.p = p; p.by = g; continue; } } }
         const a = rnd() * TAU, R = rng(10, 60); g.tx = P.x - Math.sin(P.yaw) * 22 + Math.cos(a) * R; g.tz = P.z - Math.cos(P.yaw) * 22 + Math.sin(a) * R; g.ty = rng(12, 30); }
       const want = Math.atan2(-(g.tx - g.x), -(g.tz - g.z)), dy = clamp(wrap(want - g.yaw), -1, 1), wr = clamp(dy * .8, -.62, .62); g.w = mix(g.w || 0, wr, Math.min(1, dt * 1.6)); g.yaw += g.w * dt; g.roll = mix(g.roll, Math.atan(g.w * g.v / 9.8) * 1.25, Math.min(1, dt * 4)); g.v = mix(g.v, 9.8 + 1.5 * Math.sin(time * .4 + g.i), Math.min(1, dt * .7));
-      const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw); let floor = 0; for (const s of [0, 9, 20, 34]) floor = Math.max(floor, roof(g.x + fx * s, g.z + fz * s)); floor = inWater(g.x, g.z) && floor < 1 ? waterY + 4 : Math.max(floor + 5, 10); const ty = Math.max(g.ty || 18, floor), vy = clamp((ty - g.y) * .45, -1.6, 2.6); g.climb = mix(g.climb, vy, Math.min(1, dt * 1.4)); g.y = Math.max(g.y + g.climb * dt, roof(g.x, g.z) + 1.2); g.x += fx * g.v * dt; g.z += fz * g.v * dt; g.pitch = Math.atan2(g.climb, g.v) + .03; g.y += over(g, dt) * Math.min(1, dt * 2.5);
+      const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw); let floor = 0; for (let j = 0; j < 4; j++) { const s = GULL_AHEAD[j]; floor = Math.max(floor, roof(g.x + fx * s, g.z + fz * s)); } floor = inWater(g.x, g.z) && floor < 1 ? waterY + 4 : Math.max(floor + 5, 10); const ty = Math.max(g.ty || 18, floor), vy = clamp((ty - g.y) * .45, -1.6, 2.6); g.climb = mix(g.climb, vy, Math.min(1, dt * 1.4)); g.y = Math.max(g.y + g.climb * dt, roof(g.x, g.z) + 1.2); g.x += fx * g.v * dt; g.z += fz * g.v * dt; g.pitch = Math.atan2(g.climb, g.v) + .03; g.y += over(g, dt) * Math.min(1, dt * 2.5);
       g.fl = mix(g.fl || 0, g.up > 0 || g.climb > .55 || Math.sin(time * .9 + g.i * 2.1) > .62 ? 1 : 0, Math.min(1, dt * 3)); if (g.up > 0) g.up -= dt; g.ph = (g.ph || 0) + dt * (g.up > 0 ? 3.6 : 2.9); const w = g.ph * TAU, a = g.fl; g.look = clamp(g.w, -.4, .4); drawFly('gull', g, mix(.20 + .02 * Math.sin(time * 1.1 + g.i), .16 + .52 * Math.sin(w), a), mix(-.34, -.16 + .42 * Math.sin(w - 1.1), a), mix(.10, .05 + .16 * Math.max(0, -Math.cos(w - .5)), a));
     }
   }
 
   // ---------- brown pelicans, one behind another, low over the water
-  const pel = { b: [], trail: [], on: false };
+  const PEL_MAX = 400, pel = { b: [], trail: new Float64Array(PEL_MAX * 7), head: 0, count: 0, on: false };
   function waterPoint(P, r0, r1, off) { if (!shore.length) return null; for (let t = 0; t < 30; t++) { const s = shore[Math.floor(rnd() * shore.length)], o = rng(off[0], off[1]), x = s.x + s.nx * o + rng(-6, 6), z = s.z + s.nz * o + rng(-6, 6), r = Math.hypot(x - P.x, z - P.z); if (r > r0 && r < r1 && inWater(x, z) && inWater(x + 4, z) && inWater(x - 4, z) && inWater(x, z + 4) && inWater(x, z - 4) && roof(x, z) < 1) return { x, z }; } return null; }
   function pelicans(dt, P) {
-    const L = pel.lead; if (!L || Math.hypot(L.x - P.x, L.z - P.z) > 230) { const s = waterPoint(P, 60, 210, [25, 70]); if (!s) return; pel.lead = { x: s.x, z: s.z, y: waterY + 2, yaw: rnd() * TAU, w: 0, climb: 0, t: 0 }; pel.trail = []; return; }
+    const L = pel.lead; if (!L || Math.hypot(L.x - P.x, L.z - P.z) > 230) { const s = waterPoint(P, 60, 210, [25, 70]); if (!s) return; pel.lead = { x: s.x, z: s.z, y: waterY + 2, yaw: rnd() * TAU, w: 0, climb: 0, t: 0 }; pel.head = pel.count = 0; return; }
     if ((L.t -= dt) < 0 || Math.hypot(L.tx - L.x, L.tz - L.z) < 14) { const s = waterPoint(P, 10, 170, [18, 80]); if (s) { L.tx = s.x; L.tz = s.z; } else { L.tx = L.x + 50; L.tz = L.z; } L.t = 14; }
-    const dy = clamp(wrap(Math.atan2(-(L.tx - L.x), -(L.tz - L.z)) - L.yaw), -1, 1); L.w = mix(L.w, dy * .42, Math.min(1, dt)); L.yaw += L.w * dt; const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw), V = 10.5; let top = 0; for (const s of [0, 12, 26, 42]) { const x = L.x + fx * s, z = L.z + fz * s; top = Math.max(top, roof(x, z) > 1 ? roof(x, z) + 4 : inWater(x, z) ? waterY + 1.6 : City.h(x, z) + 9); }
-    L.climb = mix(L.climb, clamp((top - L.y) * .7, -1.6, 3.4), Math.min(1, dt * 1.5)); L.y = Math.max(waterY + .75, L.y + L.climb * dt); L.x += fx * V * dt; L.z += fz * V * dt; pel.trail.unshift([time, L.x, L.y, L.z, L.yaw, L.w, L.climb]); if (pel.trail.length > 400) pel.trail.pop();
-    pel.b.forEach((b, i) => { const t0 = time - i * .24; let k = pel.k0 || 0; const T = pel.trail; let a = 0, c = T.length - 1; while (c - a > 1) { const m = (a + c) >> 1; T[m][0] >= t0 ? a = m : c = m; } const s = T[a]; if (!s || time - T[T.length - 1][0] < i * .24) return; const e = (i % 2 ? .35 : -.25) * i * .5; b.x = s[1] - Math.sin(s[4]) * 0 + Math.cos(s[4]) * e; b.z = s[3] - Math.sin(s[4]) * e; b.y = s[2] + .12 * Math.sin(time * .8 + i); b.yaw = s[4]; b.roll = Math.atan(s[5] * V / 9.8) * 1.2; b.pitch = Math.atan2(s[6], V) + .02; // a few beats, then a long glide, passed down the line
-      const cyc = (time - i * .42) % 6.5, on = ease(clamp(Math.min(cyc, 2.4 - cyc) * 2.5, 0, 1)), up = s[6] > .7 ? 1 : on, w = (time - i * .42) * 2.5 * TAU; drawFly('pelican', b, mix(.05, .10 + .48 * Math.sin(w), up), mix(-.10, -.10 + .34 * Math.sin(w - 1.1), up), .06); });
+    const dy = clamp(wrap(Math.atan2(-(L.tx - L.x), -(L.tz - L.z)) - L.yaw), -1, 1); L.w = mix(L.w, dy * .42, Math.min(1, dt)); L.yaw += L.w * dt; const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw), V = 10.5; let top = 0; for (let j = 0; j < 4; j++) { const s = PEL_AHEAD[j], x = L.x + fx * s, z = L.z + fz * s; top = Math.max(top, roof(x, z) > 1 ? roof(x, z) + 4 : inWater(x, z) ? waterY + 1.6 : City.h(x, z) + 9); }
+    L.climb = mix(L.climb, clamp((top - L.y) * .7, -1.6, 3.4), Math.min(1, dt * 1.5)); L.y = Math.max(waterY + .75, L.y + L.climb * dt); L.x += fx * V * dt; L.z += fz * V * dt;
+    const T = pel.trail, h0 = pel.head, o0 = h0 * 7; T[o0] = time; T[o0 + 1] = L.x; T[o0 + 2] = L.y; T[o0 + 3] = L.z; T[o0 + 4] = L.yaw; T[o0 + 5] = L.w; T[o0 + 6] = L.climb; pel.head = (h0 + 1) % PEL_MAX; if (pel.count < PEL_MAX) pel.count++;
+    const cnt = pel.count, oldest = ((pel.head - cnt) % PEL_MAX + PEL_MAX) % PEL_MAX, oldestT = T[oldest * 7];
+    for (let i = 0; i < pel.b.length; i++) {
+      const b = pel.b[i], t0 = time - i * .24; if (!cnt || time - oldestT < i * .24) continue;
+      let a = 0, c = cnt - 1; while (c - a > 1) { const m = (a + c) >> 1, idx = ((h0 - m) % PEL_MAX + PEL_MAX) % PEL_MAX; T[idx * 7] >= t0 ? a = m : c = m; }
+      const q = (((h0 - a) % PEL_MAX + PEL_MAX) % PEL_MAX) * 7, sy = T[q + 4], e = (i % 2 ? .35 : -.25) * i * .5;
+      b.x = T[q + 1] + Math.cos(sy) * e; b.z = T[q + 3] - Math.sin(sy) * e; b.y = T[q + 2] + .12 * Math.sin(time * .8 + i); b.yaw = sy; b.roll = Math.atan(T[q + 5] * V / 9.8) * 1.2; b.pitch = Math.atan2(T[q + 6], V) + .02; // a few beats, then a long glide, passed down the line
+      const cyc = (time - i * .42) % 6.5, on = ease(clamp(Math.min(cyc, 2.4 - cyc) * 2.5, 0, 1)), up = T[q + 6] > .7 ? 1 : on, w = (time - i * .42) * 2.5 * TAU; drawFly('pelican', b, mix(.05, .10 + .48 * Math.sin(w), up), mix(-.10, -.10 + .34 * Math.sin(w - 1.1), up), .06);
+    }
   }
 
   // ---------- cormorants on the pilings
   const corm = [];
   function cormorants(dt, P) {
-    for (const b of corm) { const p = b.p, r = Math.hypot(p.x - P.x, p.z - P.z); if (r > 170) continue; if ((b.t -= dt) < 0) { b.t = rng(1.5, 6); b.want = rng(-1.2, 1.2); } b.look = mix(b.look, b.want, Math.min(1, dt * 4)); b.x = p.x; b.y = p.y; b.z = p.z; b.yaw = p.yaw; drawStand('cormorant', b, { look: b.look, head: .05 * Math.sin(time + b.i), mesh: b.dry ? 'cormorant_dry' : null, dry: b.dry ? .05 + .06 * Math.sin(time * 2.2 + b.i) * (Math.sin(time * .5 + b.i) > .3 ? 1 : .15) : 0 }); }
+    for (const b of corm) { const p = b.p, r = Math.hypot(p.x - P.x, p.z - P.z); if (r > 170) continue; if ((b.t -= dt) < 0) { b.t = rng(1.5, 6); b.want = rng(-1.2, 1.2); } b.look = mix(b.look, b.want, Math.min(1, dt * 4)); b.x = p.x; b.y = p.y; b.z = p.z; b.yaw = p.yaw; drawStand('cormorant', b, setOpt(b.look, .05 * Math.sin(time + b.i), 0, 0, 0, b.dry ? 'cormorant_dry' : null, b.dry ? .05 + .06 * Math.sin(time * 2.2 + b.i) * (Math.sin(time * .5 + b.i) > .3 ? 1 : .15) : 0)); }
   }
 
   // ---------- harbour seals and one sea lion: head, sometimes the back, just above the surface

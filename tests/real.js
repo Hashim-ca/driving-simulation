@@ -1,0 +1,19 @@
+// Plain physics (car.real = 1): nothing helps that a real car does not have. And without it the car must drive as ever.   node tests/real.js
+const Car = require('../src/car.js'), dt = 1 / 120, MPH = 2.237, D = 57.2958, flat = { ground: () => 0, surf: () => 0 };
+let bad = 0; const ok = (name, v, lo, hi, unit = '') => { const good = v >= lo && v <= hi; if (!good) bad++; console.log((good ? 'ok   ' : 'FAIL ') + name.padEnd(62), v.toFixed(2), unit, ` [${lo}..${hi}]`); };
+const make = (mph, real = 1) => { const c = new Car(flat); c.real = real; c.reset(0, 0, 0); for (let i = 0; i < 60; i++) c.step({ steer: 0, gas: 0, brake: 1 }, dt); c.v = [0, 0, -mph / MPH]; for (const w of c.wheels) w.l = 0; return c; };
+const run = (c, f, s) => { let most = 0; for (let i = 0; i < s / dt; i++) { c.step({ steer: 0, gas: 0, brake: 0, ...f(i * dt, c) }, dt); most = Math.max(most, Math.abs(c.slid) * D); } return most; };
+
+ok('off unless asked for', new Car(flat).real, 0, 0);
+{ let c = make(0), t = 0; while (c.speed * MPH < 60) { c.step({ steer: 0, gas: 1, brake: 0 }, dt); t += dt; } ok('0-60 mph (published 2.5 to 2.9)', t, 2.5, 2.9, 's'); }
+{ const c = make(60), z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt); ok('60-0 mph (measured 28.3 to 31.4)', z - c.p[2], 28.3, 32, 'm'); }
+{ // the most side force at 40 mph, held for a second, with the help for town corners asked for: it must not count
+  const side = real => { const c = make(40, real); let g = 0, n = 0; c.psm = 0; run(c, t => { if (t > 1) { g += c.o[1] * Math.hypot(c.v[0], c.v[2]) / 9.81; n++; } return { steer: .72, gas: Math.max(0, Math.min(.9, .3 + 17.9 - c.speed)), grip: 1 }; }, 3); return g / n; };
+  const g = side(1); ok('side force at 40 mph (skidpad of the real one 1.07 to 1.12)', g, .95, 1.2, 'g'); ok('  the arcade layer adds', side(0) / g, 1.0, 1.2, 'x'); }
+ok('full gas, wheel hard over: stability control holds the tail', run(make(40), () => ({ steer: 1, gas: 1 }), 3), 0, 13, 'deg');
+{ const c = make(30); ok('control off (Drift), full gas: the rear wheels break away', run(c, t => ({ steer: .7, gas: 1, drift: 1 }), 2), 12, 60, 'deg'); ok('  let go: straight again two seconds later', (run(c, () => ({}), 2), Math.abs(c.slid) * D), 0, 3, 'deg'); }
+{ // an hour of random thumbs without the Drift button
+  let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
+  for (let i = 0; i < 120 * 3600; i++) { if (i % 60 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? r() : 0, brake: r() > .8 ? r() : 0 }; c.step(I, dt); if (!isFinite(c.v[0])) { bad++; break; } if (c.speed < -3 && c.gear > 0) { spins++; c = make(40); } }
+  ok('spins in an hour of random thumbs', spins, 0, 0); }
+console.log(bad ? 'FAILED' : 'plain physics ok'); process.exit(bad ? 1 : 0);

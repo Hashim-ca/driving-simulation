@@ -118,6 +118,8 @@ A light stop used to end with a jerk of .25 g, twice as hard as the braking just
 - A flick from one side to the other within 0.45 s above 25 mph starts a slide without any button; off the gas it ends by itself.
 - The push out of a slide.
 
+**All of these can be switched off** (31 December 2026): `car.real = 1`, key T or the reset button held down; off at first. Then nothing adds grip, lets the rear tyres go, turns the car or brakes less than asked. Stability control, traction control and ABS stay; the Drift button only switches the first two off. A rear wheel that spins then loses its side grip by the combined slip of both directions (best slip along the tyre .10, **E**; the usual way to put two Pacejka curves together). Same car otherwise: 0-60 mph 2.84 s, 60-0 mph 30.1 m, 1.08 g at 40 mph. `node tests/real.js` holds it. Without the switch every number of the drive is the same to the last bit as before.
+
 ## Sources
 Read 2026-12-24, some as copies stored earlier.
 1. Edmunds, 2026 911 Turbo S tested: https://www.edmunds.com/car-news/2026-porsche-911-turbo-s-track-tested.html
