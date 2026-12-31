@@ -43,8 +43,11 @@ ok('the game begins in clear weather, on a dry road', Weather.name === 'clear' &
 (async () => {
 Weather.set('snow');
 ok('a weather there is not is not taken', Weather.name === 'clear' && now() === before);
+Weather.set(Weather.next());
+const mSun = scope.resolve('sky_sun').value, mF2 = scope.resolve('sky_f2').value;
+ok('morning coastal fog comes first after clear: real 08:30 PST sun over the bay, warm forward haze, no shadow pass', Weather.name === 'morning' && Sky.flat && Weather.wet === 0 && Weather.night === 0 && mSun[2] > .95 && mSun[1] > .15 && mSun[1] < .21 && 3.912 / mSun[3] < 600 && mF2[0] > mF2[2] * 1.8 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 await Weather.set(Weather.next());
-ok('golden hour comes first after clear', Weather.name === 'golden' && !Sky.flat && Weather.wet === 0);
+ok('golden hour comes after morning fog', Weather.name === 'golden' && !Sky.flat && Weather.wet === 0);
 const gSun = scope.resolve('sky_sun').value, gCol = scope.resolve('sky_sunRGB').value, gCube = scope.resolve('sky_env').value.levels;
 ok('golden sun is low in the west and warm', gSun[1] > .12 && gSun[1] < .18 && gSun[0] < -.95 && gCol[0] > gCol[2] * 2.5, gSun.slice(0, 3).map(v => v.toFixed(3)).join(' '));
 ok('golden hour keeps real sun shadows and swaps its own baked light', sun.shadowUpdateMode === 2 && sun.intensity > 3 && swapped.at(-1) === 'buf:light_golden' && aimed.length === 1 && swept.length === 1);

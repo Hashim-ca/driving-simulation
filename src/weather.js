@@ -10,15 +10,19 @@
 //
 // Nothing here is a program of its own: the falling drops share the one of the lamps' glow (look.js). Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes night and fog cheaper than sun.
-const Weather = { name: 'clear', wet: 0, night: 0, NAMES: ['clear', 'golden', 'night', 'wetnight', 'fog', 'rain'] };
+const Weather = { name: 'clear', wet: 0, night: 0, NAMES: ['clear', 'morning', 'golden', 'night', 'wetnight', 'fog', 'rain'] };
 if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = window.SOMA_WET ? 1 : 0; }
 {
+  // 22 December, 08:30 PST, San Francisco (68 min after sunrise at 07:22 PST, NOAA with refraction): altitude 10.27 deg, azimuth 130.58 deg, shining over the bay
+  const MORNING_SUN = [0.0791, 0.1783, 0.9808];
   // 22 December, 16:00 PST, San Francisco (54 min before sunset at 16:54 PST, NOAA solar ephemeris with refraction): altitude 8.25 deg, azimuth 231.74 deg
   const GOLDEN = { alt: 8.25, az: 231.74, light: 'light_golden' };
   // see: how far one sees, metres (contrast down to 2 %, Koschmieder: 3.912 / see). Fog begins below 1000 m, by definition of the weather services; on a street with traffic 600 m is a light one.
   // low, high: the light of the sky at the horizon and overhead, in the units of sky.js. top: how much of the light of the open sky reaches the ground. back: what walls and street throw back.
   // The levels are chosen so that a phone's picture comes out as in photos of a grey day: sky about 210 of 255, concrete about 130 [assumed, by eye]
   const LOOKS = {
+    // 08:30 PST coastal bay fog: ~480 m visibility, cool silver-blue mist opposite the sun, warm golden-peach forward scatter toward the bay
+    morning: { see: 480, sun: MORNING_SUN, low: [1.14, 1.21, 1.29], high: [1.46, 1.54, 1.66], top: [1.42, 1.48, 1.56], back: [.86, .78, .66], f1: [.18, .12, .04], f2: [.85, .64, .34], glow: [.42, .31, .16] },
     // 22 December, ~17:30 PST (36 min after sunset): deep twilight-indigo sky, warm sodium/LED street-level bounce, lit windows and streetlights
     night: { see: 3500, night: 1, low: [.082, .098, .158], high: [.026, .044, .105], top: [.120, .155, .250], back: [.44, .30, .16] },
     // rainy night: wet asphalt mirrors streetlights, headlights and lit shopfronts; falling drops catch the street glow
@@ -146,12 +150,13 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
 
   // The table the sky is read from (sky.js, SKYCOL): the same light at every bearing. The shader multiplies by the phase of clear air, which is taken out here
   function table(L) {
-    const w = 48, h = 64, data = new Uint16Array(w * h * 4), half = pc.FloatPacking.float2Half, S = clear.sky_sun, flat = Math.hypot(S[0], S[2]);
-    for (let j = 0; j < h / 2; j++) {
-      const up = (j / (h / 2 - 1)) ** 2 * Math.PI / 2, c = mix(L.low, L.high, Math.sin(up));
+    const w = 48, h = 64, halfH = h / 2, data = new Uint16Array(w * h * 4), half = pc.FloatPacking.float2Half, S = L.sun || clear.sky_sun, flat = Math.hypot(S[0], S[2]);
+    for (let j = 0; j < halfH; j++) {
+      const up = (j / (halfH - 1)) ** 2 * Math.PI / 2, su = Math.sin(up), c = mix(L.low, L.high, su), gFade = Math.exp(-su * 3.5);
       for (let i = 0; i < w; i++) {
-        const toSun = Math.cos(up) * Math.cos(i / (w - 1) * Math.PI) * flat + Math.sin(up) * S[1], phase = .0596831 * (1 + toSun * toSun);
+        const toSun = Math.cos(up) * Math.cos(i / (w - 1) * Math.PI) * flat + su * S[1], phase = .0596831 * (1 + toSun * toSun);
         for (let k = 0; k < 3; k++) data[(j * w + i) * 4 + k] = half(c[k] / phase);
+        if (L.glow) for (let k = 0; k < 3; k++) data[((j + halfH) * w + i) * 4 + k] = half(L.glow[k] * gFade);
       }
     }
     const E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
@@ -347,11 +352,11 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
       Sky.sunny = clear.sunny;
       return;
     }
-    const T = made[name] || (made[name] = { table: table(L), mirror: mirror(L), horizon: horizon(L) }), S = clear.sky_sun;
+    const T = made[name] || (made[name] = { table: table(L), mirror: mirror(L), horizon: horizon(L) }), S = L.sun || clear.sky_sun;
     if (!own.length) own = owners();
     scope('sky_f0').setValue(L.low);
-    scope('sky_f1').setValue(NONE);
-    scope('sky_f2').setValue(NONE);
+    scope('sky_f1').setValue(L.f1 || NONE);
+    scope('sky_f2').setValue(L.f2 || NONE);
     scope('sky_sun').setValue([S[0], S[1], S[2], 3.912 / L.see]);
     scope('sky_sunRGB').setValue(NONE);
     scope('sky_amb').setValue(L.top);
