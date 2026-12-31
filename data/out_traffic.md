@@ -26,7 +26,7 @@ Tags: [S] web source opened, [D] City/OSM data in this folder, [A] assumption or
 - Trucks at the kerb stand at yellow and red meters; box trucks and step vans take turns at the red ones. Electric mopeds stand nose out at the black meters, about 7 in 10 spaces tried.
 - Scooters stand in rows of 1 to 5 beside every second City rack, in rows of 3 to 6 set back from the corners of the grid, and in seven corrals (spots [A], checked against lanes, bike lanes, crosswalks and parked cars). Six in ten rows are yellow, the rest orange; one scooter in six stands askew.
 - Driverless cars [A]: hold 99% of the limit, keep 2.6 m and 1.7 s behind others, stop 2 m before the line, wait for people who only stand at a crossing without a signal (7 s at most), pull in at 86 clear kerb stretches with hazard lights for 9 to 14 s. All shapes, names and markings are our own.
-- Not modelled: ambulances, fire engines, dockless bikes left loose.
+- Not modelled: double-parked trucks (traffic here cannot overtake, one would block the street), ambulances, fire engines, dockless bikes left loose.
 
 ## Bike lanes ridden
 Centre lines come from the paint survey in ground.js: 2nd both ways (southbound ends at Townsend), Brannan both ways (eastbound to about x 360), Townsend both ways between 4th and 2nd and on to the west, Embarcadero both ways.
@@ -38,6 +38,3 @@ Centre lines come from the paint survey in ground.js: 2nd both ways (southbound 
 
 ## People far away
 - The crowd reaches 81 m. Beyond that `Sim.far` keeps 34 (phone) or 48 people on the pavements up to 235 m, each a place and a pace, drawn as 70 triangles with the cars' plain material: 3 draws, under 1,000 triangles, no program more, 0.02 ms a step. Somebody of the crowd takes over on the spot from the one who is seen there.
-
-## Double-parking
-- Vans stop in the lane for 50 to 90 s, private cars (somebody gets in or out) for 14 to 30 s [A; a delivery really takes some 20 minutes, see above], hazard lights on. Only on Bryant, King and 3rd, in the outer lane, where a second lane leads the same way, beside a kerb or a parked row without a gap, never in the red lane; two at a time in the whole map. Some six an hour near the player. Who comes up behind stops 6.5 m short and goes round as soon as the next lane is free: held up 12 to 15 s on average.
