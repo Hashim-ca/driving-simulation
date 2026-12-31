@@ -51,7 +51,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `sim.js` | Signals, traffic, buses, trains, pedestrians, parking control |
 | `beats.js` | Where and when parking tickets are written: sums by block and hour from the city's open data. Written by `npm run tickets`, not by hand |
 | `folk.js` | How people move when the player's car comes too close: quick steps, a jump clear, a start, a look, gestures. Worked out for each picture from feet that stand still, no stored clips. Who does what is decided in `sim.js`; facts and tests in `data/out_feel_folk.md` |
-| `audio.js` | All sound, synthesized in code: engine, tires, city, trains |
+| `audio.js` | Engine, wet and dry tires, city and trains. Wildlife and the tram bell use recordings with synthesized fallbacks |
 | `city.js` | Turns `city.json` into the world and calls the builders below |
 | `ground.js` | Roads, paint, kerbs, sidewalks, tracks, seawall |
 | `buildings.js` | Ordinary buildings, from footprint, height and material |

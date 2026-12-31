@@ -200,16 +200,35 @@
       if (d > 0) { const x = .62, y = 1.62, V = Seen.V; Look.lamp(m[0] * x + m[4] * y + m[12], m[1] * x + m[5] * y + m[13], m[2] * x + m[6] * y + m[14], .85 * d, .10, .30 * d, .29 * d, .26 * d, m[8], m[10], V.x, V.y, V.z); } }
     if (sit && R.wheel) { const [x, y, z] = R.wheel, a = s.steer || 0, ca = Math.cos(a), sa = Math.sin(a), ct = .91, st = -.415, o = seatM; for (let i = 0; i < 3; i++) { const X = m[i], Y = m[4 + i], Z = m[8 + i]; o[i] = X * ca + Y * ct * sa + Z * st * sa; o[4 + i] = -X * sa + Y * ct * ca + Z * st * ca; o[8 + i] = -Y * st + Z * ct; o[12 + i] = m[12 + i] + X * x + Y * y + Z * z; } o[3] = o[7] = o[11] = 0; o[15] = 1; put(K.steer, o, code, WHITE); }
   }
-  function blink(m, L, sig, ex, ey, ez, on = Sim.t * 1.45 % 1 < .52, big = 1) { // indicators: the light of the outer lamps in amber, front and back
+  // Each car has its own flasher. Assume 82–92 flashes per minute around the player's 87.
+  // Use the vehicle's position once per trip to vary the rate without drawing from the traffic generator.
+  function trafficBlink(s, t) {
+    if (!s.sig || s.alarm) { s.blinkSide = 0; return false; }
+    const trip = s.n || 0; // put and pullOut reuse the same object for a new vehicle
+    if (s.blinkTrip !== trip) {
+      s.blinkTrip = trip;
+      s.blinkHz = 1.37 + .16 * (Math.abs(s.x + Math.SQRT2 * s.z + trip) * .6180339 % 1);
+      s.blinkSide = 0;
+    }
+    if (s.blinkSide !== s.sig || t < s.blinkAt) { s.blinkSide = s.sig; s.blinkAt = t; }
+    return (t - s.blinkAt) * s.blinkHz % 1 < .52;
+  }
+  function blink(m, L, sig, ex, ey, ez, on, big = 1) { // indicators: the light of the outer lamps in amber, front and back
     if (!on) return; for (const q of L) { const p = q.p; if (blind(q) || Math.abs(p[0]) < .3 || !(sig & (p[0] > 0 ? 1 : 2))) continue; const sd = p[0] > 0 ? .06 : -.06, X = p[0] + sd, x = m[0] * X + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * X + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * X + m[6] * p[1] + m[10] * p[2] + m[14], dx = ex - x, dy = ey - y, dz = ez - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l * (q.red ? 1 : -1); if (f < -.1) continue; const k = Math.min(1, .55 + f) * Math.min(1, 1.4 - l / 110), h = Math.hypot(dx, dz) || 1; if (k > .02) for (const w of [.10 * big, .26 * big]) Look.lamp(x, y, z, w, w * .8, k * 1.0, k * .40, k * .02, dz / h, -dx / h, ex, ey, ez); }
   }
-  // The player's indicators work themselves. Rolling on the slow part of the pedal, or on none, a turn of the wheel sets them; they flash three times at least and stop
-  // when the wheel is straight again, as a real stalk does. Full gas, a slide or reversing: none
-  let sigT = 0, sigUp = 0, sigOff = 0, panic = 0; /* a full stop from speed: the hazard lights come on by themselves until it drives off */ function signal(dt) {
-    const v = Math.abs(car.speed), hold = Math.abs(car.sn), side = car.sn > 0 ? 2 : 1, calm = state === 'drive' && !(input.gas > .97) && !(car.play > .1) && !(input.drift > 0) && !car.reversing && v > .4 && v < 17, was = car.sigOn;
-    if (v > 14 && car.braking && car.accel < -8.5) panic = 1; else if (panic && (input.gas > .1 && v < 14 || !car.braking && v > 6)) panic = 0; if (panic && v < 1.2) { if (car.sig !== 3) { car.sig = 3; sigT = 0; } sigT += dt; }
-    else if (!calm) { car.sig = 0; sigUp = 0; } else { sigUp = hold > .26 ? sigUp + dt : 0; if (sigUp > .16 && car.sig !== side) { car.sig = side; sigT = 0; sigOff = 0; } if (car.sig) { sigT += dt; sigOff = hold < .14 ? sigOff + dt : 0; if (sigOff > .45 && sigT > 2.05) car.sig = 0; } }
-    car.sigOn = !!car.sig && sigT * 1.45 % 1 < .52; if (car.sigOn !== !!was) Sound.play('tick', car.sigOn ? 1 : 0);
+  // Show the same indication on the stalk, the dash and the lamps. Traffic reads it through P.sig, even before we start steering.
+  const stalk = new Touch.Stalk();
+  function signal(dt) {
+    if (state !== 'drive') return;
+    const prev = car.sig, lit = car.sigOn;
+    car.sig = stalk.step(dt, car, input, input.direct);
+    car.sigOn = !!car.sig && stalk.time * 1.45 % 1 < .52;
+    if (car.sigOn !== !!lit) Sound.play('tick', car.sigOn ? 1 : 0);
+    if (car.sig !== prev) {
+      $('leftSignal').setAttribute('aria-pressed', !!(car.sig & 2));
+      $('rightSignal').setAttribute('aria-pressed', !!(car.sig & 1));
+    }
+    if (car.sigOn !== lit) $('stalk').classList.toggle('lit', car.sigOn);
   }
   // The first time the tail is seen on a drive, its line of light fills from the middle outwards
   let line = 0, lineT = 0; function ignite(dt) { if (lineT > 1 || state !== 'drive' || veil || camMode === 2) return; lineT += dt / (lineT < .25 ? 1 : .8); const u = Math.max(0, Math.min(1, (lineT - .25) / .75)); line = 1.15 * u * (1.6 - .6 * u); if (u === 1) line = 9; player.brake.setParameter('lk_fill', line); player.lamps.setParameter('lk_fill', line); }
@@ -230,14 +249,16 @@
     { const dim = (1 - day) * (1 - day), fx = -m[8], fz = -m[10], X = m[12], Z = m[14]; if (dim > .03) { POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = dim; if (lit) { pool(-2.9, 1.7, 2.3, .020, .0012, .0009); pool(-2.4, 1.15, .9, .026, .0015, .001); } else pool(-2.5, 1.2, 1.1, .005, .0003, .0003); /* by day even in the shade the sky outshines a brake lamp on the road: a breath of red, no carpet */ if (car.reversing) pool(-3.0, 1.4, 1.6, .06, .06, .056); pool(4.9, 1.6, 3.2, .035, .035, .033); } }
     if (car.reversing) for (const e of [-1, 1]) for (const a of BACKUP) { const p = a * e, x = m[0] * p + m[4] * .696 + m[8] * 2.165 + m[12], y = m[1] * p + m[5] * .696 + m[9] * 2.165 + m[13], z = m[2] * p + m[6] * .696 + m[10] * 2.165 + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l, h = Math.hypot(dx, dz) || 1; if (f > .1) for (const [w, u, g] of [[.045, .017, 1.5], [.10, .07, .22]]) Look.lamp(x, y, z, w, u, f * g, f * g * .98, f * g * .93, dz / h, -dx / h, V.x, V.y, V.z); }
     if (car.sig) blink(m, player.eyes, car.sig, V.x, V.y, V.z, car.sigOn, 1.35);
-    if (car.sigOn) { const far = .555 + .075 * Math.floor((sigT * 1.45 % 1) / .05); /* it runs outwards in eight quick steps, then stands */ for (const q of player.run) { const p = q.p; if (!(car.sig & (p[0] > 0 ? 1 : 2)) || Math.abs(p[0]) > far) continue; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l + Math.sign(p[0]) * (m[0] * dx + m[1] * dy + m[2] * dz) / l * .5, h = Math.hypot(dx, dz) || 1; if (f > .05) for (const [w, u, g] of RUN) Look.lamp(x, y, z, w, u, g, g * .60, g * .02, dz / h, -dx / h, V.x, V.y, V.z); } } // behind, the outer quarter of the light line turns amber
+    if (car.sigOn) { const far = .555 + .075 * Math.floor((stalk.time * 1.45 % 1) / .05); /* it runs outwards in eight quick steps, then stands */ for (const q of player.run) { const p = q.p; if (!(car.sig & (p[0] > 0 ? 1 : 2)) || Math.abs(p[0]) > far) continue; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l + Math.sign(p[0]) * (m[0] * dx + m[1] * dy + m[2] * dz) / l * .5, h = Math.hypot(dx, dz) || 1; if (f > .05) for (const [w, u, g] of RUN) Look.lamp(x, y, z, w, u, g, g * .60, g * .02, dz / h, -dx / h, V.x, V.y, V.z); } } // behind, the outer quarter of the light line turns amber
   }
   function vehicle(s, m) {
+    // Observe changes even out of view. Multiple passes for the same frame read the same clock.
+    const flashing = (s.sig || s.blinkSide) && trafficBlink(s, Sim.t);
     const T = KIT[s.type], V = Seen.V, dx = s.x - V.x, dz = s.z - V.z, q = dx * dx + dz * dz, d = Math.sqrt(q) * zoom; if (d >= T.end && q > 14400) return;
     const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = !Sky.flat && q < 14400 && Seen.shades(s.x, s.y - .3, s.z, T.r, T.h + .3); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
     if (s.v !== undefined && step > 0) { const a = (s.v - (s.v0 ?? s.v)) / step; s.v0 = s.v; s.br = a < -.9 || Math.abs(s.v) < .3 ? .3 : Math.max(0, (s.br || 0) - step); } const runs = s.link !== undefined, /* a parked one that was pushed has a speed, but nobody in it */ on = runs ? s.br > 0 ? 1 : 0 : s.run ? 1 : 2; let c = T.col[s.col % T.col.length][on]; const own = c, bent = s.dmg ? Bodies.of(s) : null; dead = s.dmg || null; // standing cars are dark, slowing ones brake
     if (see && on < 2 && d < 90) glow(m, T.glow, on ? .62 : Sky.flat ? .30 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : Sky.flat ? .85 : .30 /* in rain and fog everybody drives with lights: Vehicle Code 24400 */, V.x, V.y, V.z); // flash: full beam, twice
-    if (see && s.sig && d < 110) s.alarm ? blink(m, T.glow, 3, V.x, V.y, V.z, Sim.t > s.since && (Sim.t - s.since) % .9 < .45, 1.2) : blink(m, T.glow, s.sig, V.x, V.y, V.z);
+    if (see && s.sig && d < 110) s.alarm ? blink(m, T.glow, 3, V.x, V.y, V.z, Sim.t > s.since && (Sim.t - s.since) % .9 < .45, 1.2) : blink(m, T.glow, s.sig, V.x, V.y, V.z, flashing);
     if (s.wearT !== s.type || s.wearN !== s.col) { s.wear = Wear.of(s); s.wearT = s.type; s.wearN = s.col; s.tint = T.col[s.col % T.col.length][0].map(Math.abs); } worn = s.wear; dead = null; if (s.dmg ? !s.dmg.car : Math.floor(s.wear[2] / 8192) % 8 === 7 && q < 8000) Broken.past(s); if (s.dmg && !bent && !Bodies.soon(s)) worn = Wear.hurt(s.wear, s.dmg);
     if (Wear.STRIDE[s.type] && d < 70 && runs) { s.spin = ((s.spin ?? s.f * 97) + (s.a > -.4 ? s.v * step / Wear.STRIDE[s.type] : 0)) % 6.2831853; c = Fade.wheels(c, 0, s.spin); } // legs and cranks go round, and rest while the brakes are on
     if (cast) { shadM.set(m); const low = bent && q < 260; if (low) worn = Wear.own(s.wear); for (let i = 0; i < 3; i++) { shadM[i] *= .955; shadM[4 + i] *= .97; shadM[8 + i] *= .985; } put(low ? bent.g.S : T.S, shadM, 0, c); worn = s.wear; if (s.dmg && !bent && !Bodies.soon(s)) worn = Wear.hurt(s.wear, s.dmg); } if (!see) return;
@@ -408,6 +429,66 @@
     Nav.rim(g, n, my, k * MS); }
 
   // ---------- controls
+  // A tap signals, a hold in the seat looks at the mirror until the finger lifts. Check in real time, even on a slow phone.
+  function signals(grab) {
+    let active = null, way = 0, timer = 0, long = false;
+    const press = (id, side) => {
+      if (active !== null || held || state !== 'drive') return;
+      active = id; way = side;
+      if (camMode === 2) {
+        intro = 0; // stay in the seat for this drive. Only the camera and settings buttons save a preference.
+        // A second finger may be panning the view. That blocks a glance but must not turn a hold into a tap.
+        timer = setTimeout(() => { long = true; if (camMode === 2 && orb.id === null) orb.mirror = way; }, 220);
+      }
+    };
+    const end = (id, ok) => {
+      if (active !== id || active === null) return;
+      clearTimeout(timer);
+      if (ok && !long) stalk.tap(way);
+      active = null; long = false; orb.mirror = 0;
+    };
+    const button = (el, side) => {
+      el.addEventListener('pointerdown', e => { if (e.button) return; grab(el, e); press(e.pointerId, side); });
+      el.addEventListener('pointerup', e => end(e.pointerId, true));
+      el.addEventListener('pointercancel', e => end(e.pointerId, false));
+      el.addEventListener('lostpointercapture', e => end(e.pointerId, false));
+      el.onclick = e => { if (!e.detail && active === null && !held && state === 'drive') stalk.tap(side); }; // keyboard and voice
+    };
+    button($('leftSignal'), 2); button($('rightSignal'), 1);
+    addEventListener('keydown', e => {
+      if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'Comma' || e.code === 'Period')) press(e.code, e.code === 'Comma' ? 2 : 1);
+    });
+    addEventListener('keyup', e => end(e.code, true));
+    const cancel = () => end(active, false);
+    addEventListener('blur', cancel); addEventListener('pagehide', cancel); document.addEventListener('visibilitychange', cancel);
+    return cancel;
+  }
+  function options(mode, view) {
+    const box = $('setup'), form = $('choices'), fields = form.elements, wet = !!window.SOMA_WET;
+    const update = () => {
+      $('pedalHelp').textContent = fields.driving.value === '1' ? 'Direct throttle. You control corner speed and signals.' : 'Gas holds speed. The car eases off and signals in turns.';
+      $('apply').textContent = (fields.road.value === 'wet') === wet ? 'Resume' : 'Reload drive';
+    };
+    mode(store.get('soma-sim') === '1');
+    $('options').onclick = () => {
+      if (held || state !== 'drive') return;
+      fields.driving.value = input.direct ? '1' : '0';
+      fields.road.value = wet ? 'wet' : 'dry';
+      fields.view.value = String(camMode);
+      update(); box.showModal(); hold(true);
+    };
+    form.onchange = update;
+    $('discard').onclick = () => box.close();
+    box.onclose = () => hold(false);
+    form.onsubmit = e => {
+      e.preventDefault();
+      const direct = fields.driving.value === '1', rain = fields.road.value === 'wet';
+      mode(direct); store.set('soma-sim', direct ? '1' : '0');
+      view(+fields.view.value);
+      box.close();
+      if (rain !== wet) RoadWeather.set(rain);
+    };
+  }
   function controls() {
     const hold = (el, k) => { let p = null; el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } p = e.pointerId; input[k] = 1; el.classList.add('on'); }); const up = e => { if (e.pointerId === p) { p = null; input[k] = 0; el.classList.remove('on'); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); }; hold($('horn'), 'hn');
     // Two thumbs, see touch.js. They are followed on the whole window, so one that slides out of its corner keeps its job; a newer finger in the same corner takes over, so a touch whose end the browser never told cannot stay
@@ -426,16 +507,25 @@
     };
     const land = e => { const g = gas.getBoundingClientRect(), b = brk.getBoundingClientRect(); F.down(e.clientX, e.clientY, e.timeStamp, { mid: (b.right + g.left) / 2, top: (b.top + slip.getBoundingClientRect().bottom) / 2, way: Touch.reach(innerWidth, innerHeight), foot: innerHeight }, P.speed); press(); }; // the page's layout is read once, when the thumb comes down
     const offS = () => { sid = null; S.up(); st.classList.remove('on'); }, offP = t => { pid = null; F.up(t); press(); }, off = () => { offS(); offP(); orb.id = null; }, grab = (el, e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } };
+    const cancel = signals(grab), view = m => {
+      cancel(); intro = 0; pull = 0;
+      look(m); store.set('soma-view', String(m)); orb.y = orb.p = orb.v = orb.returning = 0;
+      $('cam').classList.remove('here');
+    };
+    options(direct => { S.direct = F.direct = input.direct = direct; kg = kb = input.key = 0; }, view);
     // A finger on the open picture walks round the car, or turns the driver's head. It lets go by itself once the car drives on
-    $('ui').addEventListener('pointerdown', e => { if (orb.id !== null || e.target.closest('#steer,#ped,button')) return; e.preventDefault(); orb.id = e.pointerId; orb.x = e.clientX; orb.yy = e.clientY; orb.t = 0; orb.v = 0; });
+    $('ui').addEventListener('pointerdown', e => { if (orb.id !== null || orb.mirror || e.target.closest('#steer,#ped,button')) return; e.preventDefault(); orb.returning = 0; orb.id = e.pointerId; orb.x = e.clientX; orb.yy = e.clientY; orb.t = 0; orb.v = 0; });
     addEventListener('pointermove', e => { if (e.pointerId !== orb.id) return; const k = 4.2 / Math.min(innerWidth, 560), a = (e.clientX - orb.x) * k; const w = camMode === 2 ? 1 : -1; orb.y += a * w; orb.v = orb.v * .6 + a * w * 24; orb.p += (e.clientY - orb.yy) * k * .55; orb.x = e.clientX; orb.yy = e.clientY; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === orb.id) { orb.id = null; orb.t = 0; } });
     st.addEventListener('pointerdown', e => { grab(st, e); sid = e.pointerId; thumbs = true; S.down(e.clientX, Touch.travel(innerWidth, innerHeight)); W.down(e.clientX, e.clientY, e.timeStamp); st.classList.add('on'); }); ped.addEventListener('pointerdown', e => { grab(ped, e); pid = e.pointerId; land(e); });
     addEventListener('pointermove', e => { if (e.pointerId === sid) { S.move(e.clientX); const f = W.move(e.clientX, e.clientY, e.timeStamp); if (f) gears(f); } else if (e.pointerId === pid) { F.move(e.clientX, e.clientY, e.timeStamp, P.speed); press(); } }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === sid) offS(); if (e.pointerId === pid) offP(e.type === 'pointerup' ? e.timeStamp : 0); });
     for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { if (!e.touches.length) off(); }); addEventListener('blur', off); addEventListener('pagehide', off); document.addEventListener('visibilitychange', off);
-    addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyC') $('cam').click(); if (e.code === 'KeyR') $('reset').click(); if (e.code === 'KeyM') $('mute').click(); if (e.code === 'KeyV') $('air').click(); if (e.code === 'KeyE') F.twice = true; if (e.code === 'KeyX') gears(1); if (e.code === 'KeyZ') gears(-1); if (e.code === 'Enter' && state === 'menu') start(); }); addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+    addEventListener('keydown', e => { if (e.repeat || held) return;
+      if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey) { $('options').click(); return; }
+      // Space always drifts, even just after a toolbar click. Enter activates a focused button.
+      keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyC') $('cam').click(); if (e.code === 'KeyR') $('reset').click(); if (e.code === 'KeyM') $('mute').click(); if (e.code === 'KeyV') $('air').click(); if (e.code === 'KeyE') F.twice = true; if (e.code === 'KeyX') gears(1); if (e.code === 'KeyZ') gears(-1); if (e.code === 'Enter' && state === 'menu') start(); }); addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
     for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault()); $('ui').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-    { const T = $('tools'), M = $('more'); let t = 0; const open = on => { T.classList.toggle('open', on); M.setAttribute('aria-expanded', on); }, wait = () => { clearTimeout(t); t = setTimeout(open, 3500, false); }; M.onclick = () => { open(!T.classList.contains('open')); wait(); }; T.addEventListener('pointerdown', wait); } /* upright, one key holds the other four */
-    $('cam').onclick = () => { look([2, 0, 1][camMode]); intro = 0; /* from behind the car straight into the seat, then from high up */ store.set('soma-view', String(camMode)); orb.y = orb.p = orb.v = 0; $('cam').classList.remove('here'); }; $('mute').onclick = () => { muted = !muted; store.set('soma-mute', muted ? '1' : '0'); Sound.mute(muted); $('mute').setAttribute('aria-pressed', muted); $('mute').classList.toggle('off', muted); }; $('mute').classList.toggle('off', muted); $('reset').onclick = () => { unstick(); if (Wreck.on) { Wreck.mend(car); mended(); } }; $('mend').onclick = repair; $('air').onclick = () => weather(Weather.next());
+    { const T = $('tools'), M = $('more'); let t = 0; const open = on => { T.classList.toggle('open', on); M.setAttribute('aria-expanded', on); }, wait = () => { clearTimeout(t); t = setTimeout(open, 3500, false); }; M.onclick = () => { open(!T.classList.contains('open')); wait(); }; T.addEventListener('pointerdown', wait); } /* upright, one key holds the other five */
+    $('cam').onclick = () => view([2, 0, 1][camMode]); $('mute').onclick = () => { muted = !muted; store.set('soma-mute', muted ? '1' : '0'); Sound.mute(muted); $('mute').setAttribute('aria-pressed', muted); $('mute').classList.toggle('off', muted); }; $('mute').classList.toggle('off', muted); $('reset').onclick = () => { cancel(); stalk.reset(); unstick(); if (Wreck.on) { Wreck.mend(car); mended(); } }; $('mend').onclick = repair; $('air').onclick = () => weather(Weather.next());
     document.addEventListener('visibilitychange', () => Sound.pause(document.hidden || held));
     input.held = () => sid !== null || pid !== null;
     input.read = dt => { const k = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); if (k) thumbs = false; input.key = (input.key || 0) + ((k - (input.key || 0)) * Math.min(1, dt * 7)); if (sid === null) S.key(input.key); const t = S.read(dt, car); if (F.twice) { F.twice = false; if (state === 'drive') { car.enliven(); hud = 1; asked = 9; store.set('soma-20', '9'); } }
@@ -466,8 +556,30 @@
   function unstick() { // nearest traffic lane, facing the right way
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true; tick++; /* seen afresh: no vehicle is half way between two levels of detail */
   }
-  const orb = { id: null, x: 0, yy: 0, y: 0, p: 0, v: 0, t: 0 }; // y: how far round, radians; p: up and down; t: since the finger left
-  function roam(dt) {
+  const orb = { id: null, mirror: 0, returning: 0, side: 0, phase: 0, y0: 0, p0: 0, x: 0, yy: 0, y: 0, p: 0, v: 0, t: 0 }; // y: how far round, radians; p: up and down; t: since the finger left
+  // The baked trim ends just behind the driver's head (cabin.py, vis). Keep the outer
+  // corner of a wide or tilted view inside it, including when looking into a bend.
+  function seatYaw(yaw, pitch, wide, fov) {
+    const t = Math.tan(fov * Math.PI / 360);
+    const half = Math.atan2(wide * t, Math.cos(pitch) - t * Math.abs(Math.sin(pitch)));
+    const limit = Math.max(0, 1.49 - half); // allow another 4.6 degrees for body movement
+    return Math.min(limit, Math.max(-limit, yaw));
+  }
+  function roam(dt, wide, head) {
+    if (head && (orb.mirror || orb.returning)) {
+      // Turn between the visible bearings. On wide screens the cabin edge is reached well before a full turn.
+      const { yaw, pitch, fov } = head;
+      if (!orb.returning || orb.side !== orb.mirror) {
+        orb.y0 = seatYaw(yaw + orb.y, pitch + orb.p, wide, fov) - yaw;
+        orb.p0 = orb.p; orb.phase = orb.v = 0; orb.side = orb.mirror;
+      }
+      // Allow a quarter second each way, easing into and out of the movement. Follow the mirror even as the driver looks into a bend.
+      const t = orb.phase = reduce ? 1 : Math.min(1, orb.phase + dt * 4), k = t * t * (3 - 2 * t);
+      const goal = orb.mirror ? seatYaw(orb.mirror === 2 ? .62 : -1, pitch, wide, fov) - yaw : 0;
+      orb.y = orb.y0 * (1 - k) + goal * k; orb.p = orb.p0 * (1 - k);
+      orb.returning = !!orb.mirror || t < 1;
+      return;
+    }
     const seat = camMode === 2, held = orb.id !== null, m = seat ? 1 : Math.PI; if (!held) { orb.t += dt; orb.y += orb.v * dt; orb.v = Math.max(-3.5, Math.min(3.5, orb.v)) * Math.exp(-dt * 9); }
     orb.y = seat ? Math.max(-m, Math.min(m, orb.y)) : orb.y - Math.round(orb.y / (2 * m)) * 2 * m; orb.p = Math.max(seat ? -.45 : -.55, Math.min(seat ? .45 : 1, orb.p));
     if (!held && orb.t > (Math.abs(P.speed) > 6 ? 1.1 : 1.6) && (Math.abs(P.speed) > 2 || input.gas > .1)) { const k = Math.exp(-dt * 3.4); orb.y *= k; orb.p *= k; if (Math.abs(orb.y) < .004) orb.y = 0; if (Math.abs(orb.p) < .004) orb.p = 0; }
@@ -516,10 +628,12 @@
     stand(dt, a);
     player.children[0].setLocalEulerAngles(car.pitch * .2, 0, car.roll * .2); // the body leans, dives and squats as its springs do, and a fifth more, for the links the springs do not show
     spoiler(dt); ignite(dt); if (state !== 'drive') { menuT += dt * (reduce ? 0 : 1); const g = 2.55 + Math.sin(menuT * .07) * .5, r = port ? 8.2 : 6.9; cam.setPosition(x + Math.sin(g) * r, y + 1.10, z + Math.cos(g) * r); cam.lookAt(x, y + (port ? 0 : .45), z); cam.camera.fov = port ? 54 : 40; chase.clear(y); const px = 2 * Math.tan(cam.camera.fov / 2 / R2D) / app.graphicsDevice.height; (wPx || (wPx = app.graphicsDevice.scope.resolve('w_px'))).setValue(px); if (City.mats.wire) City.mats.wire.setParameter('w_px', px); return; }
-    roam(dt); cockpit(dt); { const w = 2 * Math.tan(cam.camera.fov / 2 / R2D) / app.graphicsDevice.height; (wPx || (wPx = app.graphicsDevice.scope.resolve('w_px'))).setValue(w); if (City.mats.wire) City.mats.wire.setParameter('w_px', w); } /* what a pixel covers a metre away, for wires and whatever else must not get thinner than one */
+    cockpit(dt); { const w = 2 * Math.tan(cam.camera.fov / 2 / R2D) / app.graphicsDevice.height; (wPx || (wPx = app.graphicsDevice.scope.resolve('w_px'))).setValue(w); if (City.mats.wire) City.mats.wire.setParameter('w_px', w); } /* what a pixel covers a metre away, for wires and whatever else must not get thinner than one */
     { const dim = camMode === 2 ? .78 : 0; if (player.paint && player.dim !== dim) { player.paint.setParameter('lk_dim', player.dim = dim); Wreck.paint.setParameter('lk_dim', dim); } } // from the seat a hood full of bare sky looks like a hole in the car
     { const near = camMode === 2 ? .2 : .45; if (cam.camera.nearClip !== near) { cam.camera.nearClip = near; Ground.near(near); } } // depth is spent close to the lens: starting at 12 cm, two panes 2 cm apart took turns 200 m down the street. In the seat 20 cm, for what stands beside the door is 35 cm deep at the edge of the picture, less when the head sways: the cabin, which comes nearer, keeps a depth of its own (cabin.js)
-    if (camMode === 2) { const v = Cabin.view(dt, car, wide, reduce); cp.set(v.p[0], v.p[1], v.p[2]); player.children[0].getWorldTransform().transformPoint(cp, cp); cam.setPosition(cp); qa.setFromEulerAngles((v.pitch + orb.p) * R2D, (v.yaw + orb.y) * R2D, (v.roll || 0) * R2D); cam.setRotation(EU.copy(player.getRotation()).mul(qa)); cam.camera.fov = v.fov; return; }
+    const v = camMode === 2 ? Cabin.view(dt, car, wide, reduce) : null;
+    roam(dt, wide, v);
+    if (v) { const pitch = v.pitch + orb.p; cp.set(v.p[0], v.p[1], v.p[2]); player.children[0].getWorldTransform().transformPoint(cp, cp); cam.setPosition(cp); qa.setFromEulerAngles(pitch * R2D, seatYaw(v.yaw + orb.y, pitch, wide, v.fov) * R2D, (v.roll || 0) * R2D); cam.setRotation(EU.copy(player.getRotation()).mul(qa)); cam.camera.fov = v.fov; return; }
     if (snap || reduce) late.clear(car); else late.step(dt, car); // a knock: the car stops or is thrown aside, the camera comes up behind with its weight, nods once and falls back
     const vx = car.v[0], vz = car.v[2], sp = Math.hypot(vx, vz); { const goal = P.speed < -.8 && !camMode ? 1 : 0; camera.rev = snap ? 0 : camera.rev + (goal - camera.rev) * (1 - Math.exp(-dt * (goal ? 2.2 : 3))); } /* backing up, the lens draws back and rises a little: it still looks ahead, but the road behind the bumper is in the picture */ let want = car.yaw; if (sp > 5 && P.speed > 0) { let d = Math.atan2(-vx, -vz) - want; d = Math.atan2(Math.sin(d), Math.cos(d)); want += d * (.35 + .33 * car.play); } if (!reduce) { const lead = Math.max(-1.6, Math.min(1.6, P.speed * Math.tan(car.steer) / 2.45)), w = car.o[1] + (lead - car.o[1]) * .6; bend += (w - bend) * (1 - Math.exp(-dt * 9)); want += Math.max(-.35, Math.min(.35, bend * .38)) * (1 - Math.min(1, car.play * 2)) * Math.min(1, sp / 6) * (P.speed > 0 ? 1 : 0); } /* the lens swings to the outside of a bend and looks into it, so the street one turns into is in the picture before the car is */ cy = chase.turn(dt, want, snap);
     // the lens hangs at roof height: low enough to see the rear tyres stand on the road. From higher up the bumper hides them and the car seems to float. How it follows: lurch.js, Chase
@@ -729,11 +843,11 @@
       parked = [];
       const PG = new Map(), K = (x, z) => Math.floor(x / 14) * 4096 + Math.floor(z / 14);
       const three = (s, f, vx, vz) => { const w = Math.min(1.3, Sim.halfW(s.type) - .03), l = (Sim.TYPES[s.type] || 4.6) / 2 - w, sx = -Math.sin(s.yaw), sz = -Math.cos(s.yaw), n = l > 4 ? 7 : l > 2.3 ? 5 : 3; for (let i = 0; i < n; i++) { const o = l * (i / (n - 1) * 2 - 1); f(s.x + sx * o, s.z + sz * o, w, vx, vz, s); } };
-      Road.rails(Sim.rails); Road.sort(); car = new Car({ road: Road, ground: City.ground, surf: City.surf, near: City.near, nearPosts: City.nearPosts, bounds: d.play, others: (x, z, f) => { const a = Math.floor(x / 14), b = Math.floor(z / 14); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = PG.get((a + i) * 4096 + b + j); if (l) for (const s of l) if (Math.abs(s.x - x) + Math.abs(s.z - z) < 11) three(s, f, s.vx || 0, s.vz || 0); } Trains.near(x, z, f); for (const s of Sim.cars) if (s.type !== 'lrv' && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) s.vx === undefined ? three(s, f, -Math.sin(s.yaw) * s.v, -Math.cos(s.yaw) * s.v) : three(s, f, s.vx, s.vz); },
+      Road.rails(Sim.rails); Road.sort(); car = new Car({ road: Road, wet: window.SOMA_WET ? Ground.wet : null, ground: City.ground, surf: City.surf, near: City.near, nearPosts: City.nearPosts, bounds: d.play, others: (x, z, f) => { const a = Math.floor(x / 14), b = Math.floor(z / 14); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = PG.get((a + i) * 4096 + b + j); if (l) for (const s of l) if (Math.abs(s.x - x) + Math.abs(s.z - z) < 11) three(s, f, s.vx || 0, s.vz || 0); } Trains.near(x, z, f); for (const s of Sim.cars) if (s.type !== 'lrv' && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) s.vx === undefined ? three(s, f, -Math.sin(s.yaw) * s.v, -Math.cos(s.yaw) * s.v) : three(s, f, s.vx, s.vz); },
         glass: City.glass, mass: Sim.mass, long: t => Sim.TYPES[t], leant: Sim.leant, shoved: Sim.shoved, struck: (s, dv, nx, nz, x, z, told) => { if (Sim.struck) Sim.struck(s, dv, nx, nz, x, z, told); else if (s.link || s.s !== undefined) { s.wait = 2.2; s.v = 0; } } }); if (window.Damage) { car.D = Damage.make('coupe'); if (!car.tint && player.paint) { const c = player.paint.diffuse; car.tint = [c.r, c.g, c.b]; } car.w.me = car; car.w.cars = Sim.cars; } /* the car can break (damage.js); what falls off is run over by all */
-      await pause(); await steps(Sim.steps(d, small ? 26 : 34, FOLK), 'folk', 0, .5); await pause(); let turn = 0; for (const s of Sim.standing.map(({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough }) => ({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough, vx: 0, vz: 0, alarm: 0, since: 0 }))) { if (!(++turn & 127)) await pause(); if (Sim.blocks(s.x, s.z, s.yaw, s.type)) continue; parked.push(s); if (s.box) s.box.who = s; const k = K(s.x, s.z); PG.has(k) ? PG.get(k).push(s) : PG.set(k, [s]); }
+      await pause(); await steps(Sim.steps(d, small ? 26 : 34, FOLK), 'folk', 0, .5); await pause(); let turn = 0; for (const s of Sim.standing.map(({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough }) => ({ x, z, y, yaw, pitch, roll, type, col, sig, box, rough, vx: 0, vz: 0, alarm: 0, since: 0, blinkTrip: -1, blinkSide: 0, blinkAt: 0, blinkHz: 0 }))) { if (!(++turn & 127)) await pause(); if (Sim.blocks(s.x, s.z, s.yaw, s.type)) continue; parked.push(s); if (s.box) s.box.who = s; const k = K(s.x, s.z); PG.has(k) ? PG.get(k).push(s) : PG.set(k, [s]); }
       prams(); await pause(); await steps(Trains.init(app, d, res, { small }), 'folk', .5, .8); for (const k in res) if (res[k]) res[k].flat = null; res = null; await pause(); makeMap(d); await pause(); Posts.init(app); await pause(); await steps(City.last(), 'folk', .8, .8); Seen.init(); await pause(); app.on('look', b => { if (state !== 'load') { Seen.look(b); fleet(); Plants.pick(); } }); await pause(); await steps(Look.build(parked, s => { const c = KIT[s.type]; return c ? c.col[s.col % c.col.length][0].map(Math.abs) : [.3, .3, .3]; }), 'folk', .8, 1); await pause();
-      Edge.init(app, app.root, d.play); Smoke.outlets = OUTLETS; Smoke.init(app); Debris.init(app);
+      Edge.init(app, app.root, d.play); Smoke.outlets = OUTLETS; Smoke.init(app); Debris.init(app); Weather.prepare(app);
       P.x = 650; P.z = 26; unstick(); { // open on the Embarcadero by Bayside Village, heading for the bridge
         const L = Sim.lanes.filter(l => !l.rail && l.st === 'King' && l.dir > 0)[1]; if (L) { let b = 1e9, o = [0, 0, 0], q; for (let s = 0; s < L.len; s += 3) { L.at(s, o); const r = Math.hypot(o[0] - 668, o[1] - 52); if (r < b) { b = r; q = o.slice(); } } car.reset(...q); } }
       try { const [t, x, z, yaw] = JSON.parse(sessionStorage.getItem('soma.place')); if (!test && Date.now() - t < 18e5 && [x, z, yaw].every(Number.isFinite)) car.reset(x, z, yaw); } catch { } /* where the car stood when the phone closed the page, see index.html */ window.PLACE = () => state === 'drive' && [car.p[0], car.p[2], car.yaw];

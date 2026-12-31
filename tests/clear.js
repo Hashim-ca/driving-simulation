@@ -7,6 +7,7 @@ const DT = 1 / 120, FPS = 60, speeds = [1.377, 1.237, 1.354, 1.275, 1.281, 1.069
 const wallOn = (a, b, c, d) => { let hit = false; for (let t = 0; t <= 1; t += .08) { const x = a + (c - a) * t, z = b + (d - b) * t; if (!City.open(x, z)) return true; world.near(x, z, q => { const ex = q[2] - q[0], ez = q[3] - q[1], u = max(0, min(1, ((x - q[0]) * ex + (z - q[1]) * ez) / (ex * ex + ez * ez || 1))); if (hypot(x - q[0] - ex * u, z - q[1] - ez * u) < 1) hit = true; }); if (hit) return true; world.nearPosts(x, z, q => { if (hypot(x - q[0], z - q[1]) < q[2] + 1) hit = true; }); if (hit) return true; world.others(x, z, (X, Z, w) => { if (hypot(x - X, z - Z) < w + 1) hit = true; }); if (hit) return true; } return false; };
 const KIND = ['straight', 'chasing', 'reverse', 'sideways', 'swerve', 'queue'], S = {}, all = { n: 0, touched: 0, pushed: 0, wild: 0, jumps: 0, steps: 0, care: 0, careT: 0, T: 0, wall: 0, clash: 0, fast: 0 }, bad = []; let least = 9, ms = 0, steps = 0, worst = 0, topV = 0;
 const P = { x: 0, z: 0, yaw: 0, speed: 0 }; let tries = 0, want = null, long = 0; // a kind that finds no clear run-up is looked for a while, or the lines and tables would never have their turn
+const walker = { ...Sim.peds[0] }; // an unassigned pedestrian for the crossing check below
 while (all.n < N && tries++ < N * 400) {
   if (tries % 40 === 1 || all.n % 12 === 0 && all.at !== all.n) { all.at = all.n; const q = L[Math.floor(rnd() * L.length)].at(20 + rnd() * 30); P.x = q[0]; P.z = q[1]; P.yaw = q[2]; P.speed = 0; if (want === 'queue' && rnd() < .5 && Sim.lines[0]) { const o = rnd() < .5; P.x = o ? 4 : 30; P.z = o ? -96 : -104; } P.vx = P.vz = 0; Sim.placeAll(P); for (let i = 0; i < 30; i++) Sim.pedStep(1 / 30, P, speeds); }
   if (!want || ++long > 500) { want = KIND[Math.floor(rnd() * KIND.length)]; long = 0; } const kind = want, T = Sim.peds.filter(q => q.on && (kind !== 'queue' || q.line || q.scene)), q = T[Math.floor(rnd() * T.length)]; if (!q) continue; const v = (5 + rnd() * (kind === 'reverse' ? 17 : 55)) / 2.237, ttc = (kind === 'sideways' ? .9 : 1.2) + rnd() * (kind === 'sideways' ? .7 : 1.8), dir = rnd() * 2 * PI, d = v * ttc + 2.3, off = kind === 'swerve' ? 2.5 + rnd() * 2 : 0, x = q.x - sin(dir) * d + cos(dir) * off, z = q.z - cos(dir) * d - sin(dir) * off;
@@ -24,6 +25,33 @@ while (all.n < N && tries++ < N * 400) {
   Sim.peds.forEach((o, i) => { const k = (o.nth || 0) - acts[i]; if (k > 0) { all.steps += k; st.steps += k; } if (o.jumped) { st.jumps += o.jumped; all.jumps += o.jumped; o.jumped = 0; } });
 }
 function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
+// A lone pedestrian has looked both ways on Bryant. At 36 m even a car backing at 6.2 m/s
+// can reach the stripes before the crossing is clear, beyond the four seconds checked by safe().
+{
+  const assert = require('node:assert/strict');
+  const w = Sim.walks.find(w => w.sig && w.end0 && w.end1 && w.len <= 25 && w.cars.some(([k]) => k.turn === 'S' && k.to.st === 'Bryant'));
+  const [k, s] = w.cars.find(([k]) => k.turn === 'S' && k.to.st === 'Bryant');
+  for (const l of [...Sim.links, ...Sim.J.flatMap(j => j.mv)]) l.cars.length = 0;
+  Sim.scenes.length = Sim.lines.length = 0;
+  Sim.t = 0;
+  assert.equal(Sim.walkLeft(w.sig, w.ax), 0, 'the walk sign is off');
+  function decision(speed, turn, distance = 36) {
+    const [x, z, yaw] = k.to.at(distance - (k.len - s));
+    const q = { ...walker, on: true, mode: 'kerb', w, e: 0, x: w.x, z: w.z, look: 0 };
+    w.on.length = w.wait[0].length = 0;
+    w.wait[0].push(q);
+    Sim.peds.splice(0, Sim.peds.length, q);
+    Sim.pedStep(1 / FPS, { x, z, yaw: yaw + turn, speed }, speeds);
+    return q.mode;
+  }
+  assert.equal(decision(6.2, PI), 'kerb', 'waits for an approaching car');
+  assert.equal(decision(-6.2, 0), 'kerb', 'waits for a reversing car');
+  assert.equal(decision(0, 0, 25), 'kerb', 'waits for a nearby stopped car');
+  assert.equal(decision(0, 0), 'cross', 'can cross with the car stationary further away');
+  assert.equal(decision(6.2, 0), 'cross', 'can cross when the car drives away');
+  assert.equal(decision(-6.2, PI), 'cross', 'can cross when the car backs away');
+  console.log('ok   looks for approaching cars in either gear');
+}
 console.log(`${all.n} approaches, ${(all.T / 60).toFixed(0)} minutes, ${N} wanted`); for (const k of KIND) if (S[k]) { const t = S[k]; console.log(`  ${k.padEnd(9)} ${String(t.n).padStart(5)}  nearest ${t.least.toFixed(2)} m  touched ${t.touched}  helped along ${t.pushed}  moves ${t.steps} of them jumps ${t.jumps}`); }
 console.log(`nearest of all ${least.toFixed(3)} m; pictures in which someone was helped along by more than 1 cm ${all.pushed}, by more than 9 cm ${all.wild} (in ${all.w ? all.w.size : 0} approaches); fastest person ${topV.toFixed(1)} m/s, pictures above 5.6 m/s ${all.fast}; in a wall ${all.wall}; the car braked by itself ${(all.careT / all.T * 100).toFixed(1)}% of the time`); console.log(`pedStep ${(ms / steps).toFixed(3)} ms a picture, worst ${worst.toFixed(1)} ms`); for (const b of bad) console.log('  ' + b);
 const fail = all.touched > 0 || (all.w ? all.w.size : 0) > max(1, all.n * .02); console.log(fail ? 'FAIL' : 'ok   nobody was touched'); process.exit(fail ? 1 : 0);

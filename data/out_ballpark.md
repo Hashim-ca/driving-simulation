@@ -44,8 +44,16 @@ The O'Doul and Willie Mays gate nodes sit 15 to 45 m outside the stadium outline
   - Along 3rd St: (17.6,287.6) (18.0,291.0) (18.4,295.2)
 - Plaza surface is concrete. Bounds are about x 8 to 75, z 269 to 310. [OSM way 26786711]
 
+## The name above the east wall, 31 December 2026
+
+The [South Beach photograph](https://rayrealtor.com/neighborhoods/china-basin) looks across the lawn past the red Sea Change sculpture toward 2nd Street. The name stands against open steelwork to the left of the clock tower. A driver coming along King from Townsend sees this end of the park across the palms, at a more oblique angle. The [Port's elevated view](https://www.sfport.com/sites/default/files/styles/square/public/images/2021-10/SeaChange_drone2%20%281%29.jpg?itok=yk6x05YU) shows the roof edge beneath the letters.
+
+**Estimate from the ground photo.** On the 1,024 px wide image the letters span about 145 px across a roughly 235 px wall. Using the model's 42.5 m wall gives a width of about 26 m. The capitals are about 17 px high, or 3 m on that scale. Perspective and the roof setback make both figures approximate. In `src/buildings.js`, the existing plain lettering fills about 95% of its cell across and 58% vertically. A 27.4 × 5.2 m rectangle gives those letter sizes. The bottom of the capitals sits about 1.7 m above the roof. The setback, five posts and two rails are assumptions. The photographs are references only.
+
+**Geometry check.** Building the park alone before and after gave 58 extra triangles in the existing iron and plain buffers. The face points toward +x and clears the nearest rail by 30 mm. Of 225 rays to the lettering through the cached static city, all cleared from the lawn at (411, 295) at 1.6 m and 189 cleared from King at (425, 224) at 1.2 m. This omits instanced tree crowns. For a visual check from the lawn use `["East",411,1.6,295,288,16,309,25]` with `tests/spots.py`.
+
 ## Not confirmed
-Arch layout, exact clock-tower positions, light-tower heights, window and trim colours, sign lettering.
+Arch layout, exact clock-tower positions, light-tower heights, window and trim colours, exact sign dimensions.
 
 ## Sources
 - [SABR] https://sabr.org/bioproj/park/oracle-park-san-francisco/

@@ -103,6 +103,9 @@ To play on your phone, join the same Wi-Fi and open the "On your phone" address 
 | Drift | hold Drift and steer | Space |
 | Shift gears yourself | flick the steering thumb up or down | X up, Z down |
 | Lively for 20 seconds | tap Gas twice | E |
+| Signal before a turn or merge | tap a turn arrow | comma left, period right |
+| Check a door mirror in the cockpit | hold a turn arrow | hold comma or period |
+| Driving settings | sliders in the toolbar | P |
 | Horn | horn button | H |
 | Camera: behind, high, driver's seat | camera button | C |
 | Repair, and back on the road | arrow button | R |
@@ -113,11 +116,15 @@ To play on your phone, join the same Wi-Fi and open the "On your phone" address 
 
 <br clear="right">
 
+Open **Driving settings** to pick a view, driving mode and road conditions. Assisted driving holds a speed and helps through corners. In **Direct**, sliding the gas sets the throttle directly. You control the approach speed and signal before steering. For the least assistance, combine Direct controls with **Plain physics** (T or hold Reset). The emergency stop for people stays on.
+
+In plain physics, fog makes normal roads slightly damp. Choose **After rain** and reload to drive the same streets with scattered wet patches. Watch the spray from passing cars and leave yourself more room to stop. On a busy block a [delivery van](data/out_delivery.md) may stop with its hazards on. Check the mirror and signal early to find a gap.
+
 ## How it works
 
 The map is one file, baked from OpenStreetMap, city open data and lidar ([data/](data/README.md)). While the page loads, a worker turns it into streets and houses. 201 houses are modeled one by one, the rest come from their outline, height, age and material.
 
-The car is a rigid body on four sprung wheels, stepped 120 times a second, with a tire curve, a turbo engine and eight gears. Traffic keeps to lanes and signals and reacts to what you do. The light is that of 22 December at 13:20, with the sun where it really stood.
+The car is a rigid body on four sprung wheels, stepped 120 times a second, with a tire curve, a turbo engine and eight gears. Traffic keeps to lanes and signals and reacts to what you do. The light is that of 22 December at 13:20, with the sun where it really stood. [After rain](data/out_rain.md), the road and the tires read the same map of wet patches.
 
 [ARCHITECTURE.md](docs/ARCHITECTURE.md) says what each file does. The research behind the numbers, with sources, is indexed in [docs/](docs/README.md). [The book](docs/SoMa_Drive_The_Book.pdf) (PDF) tells the whole story, wrong turns included.
 

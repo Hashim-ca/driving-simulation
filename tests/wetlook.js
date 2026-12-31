@@ -1,0 +1,95 @@
+// node tests/wetlook.js. A wheel and a patch of road should agree on where it rained.
+// Use PlayCanvas's textures, materials and shader keys without building a city or opening a browser.
+'use strict';
+const assert = require('node:assert/strict'), fs = require('node:fs');
+const lib = { exports: {} };
+new Function('module', 'exports', fs.readFileSync(__dirname + '/../node_modules/playcanvas/build/playcanvas.min.js', 'utf8'))(lib, lib.exports);
+const pc = { ...lib.exports, Entity: class { addComponent() {} } }, lang = pc.SHADERLANGUAGE_GLSL;
+const source = ['sky', 'ground'].map(name => fs.readFileSync(__dirname + '/../src/' + name + '.js', 'utf8')).join('\n');
+const load = new Function('pc', 'Tex', 'City', 'window', 'Light', 'OwnShade', 'fetch', source);
+function make(wet) {
+  const dev = new pc.NullGraphicsDevice(), app = { graphicsDevice: dev, root: { addChild() {} }, scene: { sky: {}, fog: {} } };
+  const win = { SOMA_WET: wet }, Tex = new Proxy({}, { get: () => () => null });
+  new Function('window', 'pc', fs.readFileSync(__dirname + '/../src/look.js', 'utf8'))(win, pc);
+  load(pc, Tex, { d: {}, packs: () => [] }, win, { DECL: '' }, { glsl: () => '' }, undefined);
+  win.Sky.texts(app);
+  const g = win.Ground;
+  assert.equal(g.wet(0, 0), 0); // before the city is ready
+  // Ground.save().seed in the packed city and either worker path, December 2026.
+  // Keep the patch locations fixed for the braking comparison even when the city changes.
+  g.load({ seed: 1468961969, above: { decks: [], M: [] }, dips: new Map(), cooked: [], ms: 0 });
+  for (const _ of g.finish(app)) { }
+  const noise = g.mats.road.getParameter('gd_noise').data, bytes = noise.lock();
+  noise.unlock();
+  noise.releaseSources(); // the running game drops texture sources once they are on the chip
+  return { g, bytes, dev };
+}
+const dry = make(false), rain = make(true);
+assert.deepEqual(rain.bytes, dry.bytes);
+for (const k of ['road', 'paint', 'walk']) {
+  const a = dry.g.mats[k], b = rain.g.mats[k];
+  assert.equal(a.getShaderChunks(lang).key, b.getShaderChunks(lang).key, 'weather must not add programs');
+  const reflection = b.getShaderChunks(lang).get('reflectionEnvPS');
+  assert.equal(reflection.match(/samplerCube mir_map/g).length, 1, 'one cube for rain and drying streets');
+  assert.match(reflection, /wetStreet/);
+  assert.match(reflection, /gd_rain/);
+  assert.match(b.getShaderChunks(lang).get('reflectionEnvPS'), /samplerCube sky_env/);
+  assert.equal(a.getParameter('gd_rain').data, 0);
+  assert.equal(b.getParameter('gd_rain').data, 1);
+}
+// Sample the tile as the shader does at the nearest level, including negative world
+// coordinates and both edges of the repeat. Work per channel before mixing the colours.
+const pixel = (x, y, c) => rain.bytes[4 * ((y & 255) * 256 + (x & 255)) + c] / 255;
+function onScreen(x, z) {
+  const u = 10 * x + 3 * z - .5, v = -3 * x + 11 * z - .5, i = Math.floor(u), j = Math.floor(v);
+  const mix = (a, b, t) => a + (b - a) * t, sample = c => {
+    const row = y => mix(pixel(i, y, c), pixel(i + 1, y, c), u - i);
+    return mix(row(j), row(j + 1), v - j);
+  };
+  const h = .50 * sample(0) + .12 * sample(1) + .38 * sample(2);
+  const t = Math.min(1, Math.max(0, (h - .31) / (.68 - .31)));
+  return mix(.12, 1, t * t * (3 - 2 * t));
+}
+let damp = 0, pools = 0, count = 0;
+for (const x of [-277, 0, 276, 668]) for (let n = -1200; n < 1200; n++) {
+  const z = n * .137, w = rain.g.wet(x, z);
+  assert.equal(dry.g.wet(x, z), 0);
+  assert.ok(Math.abs(w - onScreen(x, z)) < 1e-12);
+  assert.ok(Math.abs(w - rain.g.wet(x, z - .00001)) < .001);
+  if (w < .3) damp++;
+  if (w > .86) pools++;
+  count++;
+}
+assert.ok(damp > count * .03 && pools > count * .03 && pools < count * .4);
+console.log('ok', count, 'positions,', damp, 'drying,', pools, 'standing water, same programs in both weathers');
+
+// Start on different patches of the city's water field. A flat test road isolates the pull
+// of unequal grip at the four wheels from slopes, potholes, metal plates and kerbs.
+const Car = require('../src/car.js'), dt = 1 / 120, foot = { brake: 1, gas: 0, steer: 0 };
+function brake(x, z, wet, care = 0) {
+  const car = new Car({ ground: () => 0, surf: () => 0, wet });
+  car.reset(x, z, 0);
+  for (let i = 0; i < 120; i++) car.step(foot, dt);
+  car.v[2] = -60 / 2.237; car.care = care;
+  let drift = 0, yaw = 0;
+  for (let i = 0; i < 1200; i++) {
+    car.step(foot, dt);
+    drift = Math.max(drift, Math.abs(car.p[0] - x));
+    yaw = Math.max(yaw, Math.abs(car.yaw) * 180 / Math.PI);
+    if (car.speed < .1) return { metres: z - car.p[2], drift, yaw };
+  }
+  assert.fail(`did not stop at ${x}, ${z}`);
+}
+const save = brake(0, 0, null, 1), stops = [];
+assert.ok(save.metres > 28 && save.metres < 32);
+for (let i = 0; i < 48; i++) {
+  const x = -150 + i * 53 % 880, z = -300 + i * 71 % 520;
+  const stop = brake(x, z, rain.g.wet), emergency = brake(x, z, rain.g.wet, 1);
+  assert.ok(Math.abs(emergency.metres - save.metres) < 1e-8, `emergency stop changed at ${x}, ${z}`);
+  assert.ok(stop.drift < .35 && stop.yaw < 1.25, `pulled sideways at ${x}, ${z}`);
+  stops.push(stop.metres);
+}
+const lo = Math.min(...stops), hi = Math.max(...stops), average = stops.reduce((a, b) => a + b) / stops.length;
+assert.ok(lo > 37 && hi < 44 && hi - lo > 2 && Math.abs(average - 40.21) < .75);
+console.log('ok', stops.length, 'stops from 60 mph in metres, min / mean / max', lo.toFixed(2), average.toFixed(2), hi.toFixed(2), 'emergency', save.metres.toFixed(2));
+rain.dev.destroy(); dry.dev.destroy();

@@ -5,12 +5,12 @@
 //   Weather.next()         the name that follows the present one
 //   Weather.name           what it is now
 //   Weather.step(dt, eye)  every picture: lets the rain fall round the eye; nothing to do in other weather
-//   Weather.wet            0 to 1, how wet the road is: the one number for looks, grip and sound
+//   Weather.wet            wet roads under rain or after it. The drying preset samples Ground.wet at each tyre.
 //
-// Nothing here but the falling drops is a shader, and theirs is made when rain is first asked for. Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
+// Nothing here but the falling drops is a shader, and theirs is warmed behind the loading screen. Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes fog cheaper than sun.
 const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'fog', 'rain'] };
-if (typeof window !== 'undefined') window.Weather = Weather;
+if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = window.SOMA_WET ? 1 : 0; }
 {
   // see: how far one sees, metres (contrast down to 2 %, Koschmieder: 3.912 / see). Fog begins below 1000 m, by definition of the weather services; on a street with traffic 600 m is a light one.
   // low, high: the light of the sky at the horizon and overhead, in the units of sky.js. top: how much of the light of the open sky reaches the ground. back: what walls and street throw back.
@@ -28,9 +28,18 @@ if (typeof window !== 'undefined') window.Weather = Weather;
 
   const scope = name => dev.scope.resolve(name);
 
+  function surface(L) {
+    // Only falling rain calls for the live reflection on grass. A drying road has a separate material.
+    const rain = L && L.wet || 0;
+    Weather.wet = typeof window !== 'undefined' && window.SOMA_WET ? 1 : rain;
+    scope('wx_wet').setValue(rain);
+    if (typeof Sim !== 'undefined') Sim.wet = Weather.wet > 0;
+  }
+
   Weather.init = a => {
     app = a;
     dev = app.graphicsDevice;
+    surface(null);
     sun = app.root.findByName('sun').light;
     clear = {};
     for (const name of NAMES) {
@@ -89,17 +98,21 @@ if (typeof window !== 'undefined') window.Weather = Weather;
   }
 
   // The bay and the far towers keep a picture of the sky of their own
-  function owners(L) {
+  function horizon(L) {
     const E = pc.ADDRESS_CLAMP_TO_EDGE, half = pc.FloatPacking.float2Half, c = mix(L.low, L.high, .5);
     const plain = new pc.Texture(dev, { name: 'grey', width: 1, height: 1, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, addressU: E, addressV: E, levels: [new Uint16Array([...c.map(half), half(1)])] });
+    return { uSky: plain, far_high: c };
+  }
+  // Save each original once. Fog and rain need different pictures when switching directly between them.
+  function owners() {
     const found = new Set(), out = [];
     for (const r of app.root.findComponents('render')) for (const q of r.meshInstances) {
       const m = q.material;
       if (!m || found.has(m)) continue;
       found.add(m);
-      for (const [name, grey] of [['uSky', plain], ['far_high', c]]) {
+      for (const name of ['uSky', 'far_high']) {
         const p = m.getParameter(name);
-        if (p) out.push({ m, name, was: p.data, grey });
+        if (p) out.push({ m, name, was: p.data });
       }
     }
     return out;
@@ -108,7 +121,17 @@ if (typeof window !== 'undefined') window.Weather = Weather;
   // ---------- the drops: one mesh of thin quads in a box that goes with the eye. Every drop keeps its place in the world while the eye drives through; what leaves the box on one side comes in on the other.
   // Light rain has drops of about 1.5 mm, which fall at 5.5 m/s (Gunn and Kinzer, 1949). A phone's camera holds the shutter open for some 1/45 of a second under a dark sky, and the way they go against the eye in that time is the streak
   const BOX = [15, 9, 15], FALL = 5.5, SHUTTER = 1 / 45, SMALL = 1200, LARGE = 1900;
+  const wind = [.7, -FALL, .5];
   let rain = null;
+
+  // Let warm() see the disabled mesh too. The first switch to rain must not link a program while driving.
+  Weather.prepare = a => {
+    if (rain) return;
+    app = a;
+    dev = app.graphicsDevice;
+    rain = drops();
+    rain.e.enabled = false;
+  };
 
   function drops() {
     const n = Math.min(innerWidth, innerHeight) < 620 ? SMALL : LARGE, at = new Float32Array(n * 12), end = new Float32Array(n * 8), idx = new Uint16Array(n * 6);
@@ -162,21 +185,23 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     mi.drawOrder = 9;
     e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false });
     app.root.addChild(e);
-    return { e, m, fell: [0, 0, 0], way: [0, -FALL * SHUTTER, 0], was: null, much: 1 };
+    return { e, m, fell: [0, 0, 0], way: [0, -FALL * SHUTTER, 0], was: [0, 0, 0], first: true, much: 1 };
   }
 
   Weather.step = (dt, eye) => {
     if (!rain || !rain.e.enabled) return;
-    const { fell, way, m } = rain, wind = [.7, -FALL, .5], was = rain.was || (rain.was = [eye.x, eye.y, eye.z]), now = [eye.x, eye.y, eye.z];
+    const { fell, way, m, was } = rain;
     // under a bridge none falls: there the ground sees little of the sky
     const open = Math.max(0, Math.min(1, (Light.open(eye.x, eye.z) - .12) / .15));
     rain.much += (open - rain.much) * Math.min(1, dt * 6);
     for (let k = 0; k < 3; k++) {
-      const v = dt > 0 ? (now[k] - was[k]) / dt : 0;
+      const now = k === 0 ? eye.x : k === 1 ? eye.y : eye.z;
+      const v = !rain.first && dt > 0 ? (now - was[k]) / dt : 0;
       fell[k] = (fell[k] + wind[k] * dt) % (BOX[k] * 64);
       way[k] += ((wind[k] - Math.max(-40, Math.min(40, v))) * SHUTTER - way[k]) * Math.min(1, dt * 12);
-      was[k] = now[k];
+      was[k] = now;
     }
+    rain.first = false;
     m.setParameter('wx_fell', fell);
     m.setParameter('wx_way', way);
     m.setParameter('wx_much', rain.much * .8);
@@ -188,10 +213,10 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     if (!clear || name === Weather.name || !Weather.NAMES.includes(name)) return;
     Weather.name = name;
     const L = LOOKS[name];
-    Weather.wet = L && L.wet || 0;
-    scope('wx_wet').setValue(Weather.wet);
-    if (Weather.wet && !rain) rain = drops();
-    if (rain) { rain.e.enabled = Weather.wet > 0; rain.was = null; }
+    surface(L);
+    const falling = !!(L && L.wet);
+    if (falling && !rain) rain = drops();
+    if (rain) { rain.e.enabled = falling; rain.first = true; }
     if (!L) {
       for (const n of NAMES) scope(n).setValue(clear[n]);
       Light.shade(dev, clear.light.sky, clear.light.sun);
@@ -202,8 +227,8 @@ if (typeof window !== 'undefined') window.Weather = Weather;
       Sky.flat = false;
       return;
     }
-    const T = made[name] || (made[name] = { table: table(L), mirror: mirror(L) }), S = clear.sky_sun;
-    if (!own.length) own = owners(L);
+    const T = made[name] || (made[name] = { table: table(L), mirror: mirror(L), horizon: horizon(L) }), S = clear.sky_sun;
+    if (!own.length) own = owners();
     scope('sky_f0').setValue(L.low);
     scope('sky_f1').setValue(NONE);
     scope('sky_f2').setValue(NONE);
@@ -216,7 +241,7 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     scope('sky_lut').setValue(T.table);
     scope('sky_env').setValue(T.mirror);
     Light.shade(dev, L.top, L.back);
-    for (const o of own) o.m.setParameter(o.name, o.grey);
+    for (const o of own) o.m.setParameter(o.name, T.horizon[o.name]);
     sun.intensity = 0;
     sun.shadowUpdateMode = pc.SHADOWUPDATE_NONE;
     Sky.sunny = () => 0;
