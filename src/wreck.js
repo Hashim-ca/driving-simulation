@@ -91,7 +91,7 @@ const Wreck = { on: false, top: null, whole: null }; if (typeof window !== 'unde
   const write = (buffer, from, bytes) => { const gl = GL(), at = gl.COPY_WRITE_BUFFER; gl.bindBuffer(at, buffer.impl.bufferId); gl.bufferSubData(at, from, bytes); gl.bindBuffer(at, null); };
   function* build(r) {
     const S = { r, vb: null, mesh: {}, users: 0, dirty: new Uint8Array(Math.ceil(r.count / Dented.PAGE)), up: 0 }, bytes = new Uint8Array(r.points); coming.S = S;
-    const vb = S.vb = new pc.VertexBuffer(dev, fmt, r.count, { data: EMPTY }), gl = GL(); vb.storage = EMPTY; vb.impl.bufferId = gl.createBuffer(); // the engine would make a copy full of zeros first
+    const vb = S.vb = new pc.VertexBuffer(dev, fmt, 0), gl = GL(); vb.numVertices = r.count; vb.numBytes = r.count * fmt.size; vb.storage = EMPTY; vb.impl.bufferId = gl.createBuffer(); // the engine would make a copy full of zeros first
     gl.bindBuffer(gl.ARRAY_BUFFER, vb.impl.bufferId); gl.bufferData(gl.ARRAY_BUFFER, bytes.length, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     for (let at = 0; at < bytes.length; at += MEG) { write(vb, at, bytes.subarray(at, Math.min(bytes.length, at + MEG))); S.up = at + MEG; yield; }
     let sum = 0; for (let i = 0; i < KINDS.length; i++) { const L = r.lists[i].index; S.mesh[KINDS[i]] = solid(vb, r.count, L); sum += L.byteLength; if (sum > MEG / 2) { sum = 0; yield; } }

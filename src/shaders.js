@@ -93,7 +93,7 @@ const Shaders = { cost: [], each: 0, made: 0, taken: 0, shared: 0, drawn: 0 }; i
       if (at < todo.length && (apple || sent.length < room)) {
         const { q, i } = todo[at++], [, v, f, a, u, all, l] = q, V = text(v), F = text(f), k = key(id(vid, V), id(fid, F), a); if (L.has(k)) { yield; continue; }
         if (!vs.has(v)) vs.set(v, make(gl.VERTEX_SHADER, V)); if (!fs.has(f)) fs.set(f, make(gl.FRAGMENT_SHADER, F)); const p = gl.createProgram(); gl.attachShader(p, vs.get(v)); gl.attachShader(p, fs.get(f)); for (const n in a) gl.bindAttribLocation(p, a[n], n); gl.linkProgram(p);
-        const r = { i, program: p, parts: [vs.get(v), fs.get(f)], n: 0, k, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); yield; continue;
+        const r = { i, program: p, parts: [vs.get(v), fs.get(f)], n: 0, k, table: { u, all, l, a }, sizes: new Map(), pipes: pipes.get(i) || [] }; for (let j = 0; j < u.length; j += 3) r.sizes.set(u[j], u[j + 2]); L.set(k, r); own.add(r); sent.push(r); if (at === todo.length) D.lines = D.texts = null; yield; continue;
       }
       if (!sent.length) { // Safari: all is asked, now the draws. due: when the chip should be through with what it has
         const t = now(), slow = Shaders.drawn < 3 || since >= 12 || Shaders.hurry /* nobody waits for the page then, and each one's time is known */; if (!Shaders.hurry && each && due - t > (slow ? 0 : 1000)) { yield 1; continue; }
