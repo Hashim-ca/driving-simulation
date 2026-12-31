@@ -35,7 +35,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `lap` | small waves lapping against a concrete pier | [bruno.auzet, 838025](https://freesound.org/people/bruno.auzet/sounds/838025/) | CC0 |
 | `setts` | tyres rolling over cobblestones | [orlandorizo, 591078](https://freesound.org/people/orlandorizo/sounds/591078/) | CC0 |
 | `door` | car door closing | [AardsReal, 842580](https://freesound.org/people/AardsReal/sounds/842580/) | CC0 |
-| `locate` | accessible pedestrian signal 880 Hz locator tone | [jasonlee3071, 865865](https://freesound.org/people/jasonlee3071/sounds/865865/) | CC0 |
+| `locate`, `walk` | accessible pedestrian signal 880 Hz locator tone and 10 Hz walk tick | [jasonlee3071, 865865](https://freesound.org/people/jasonlee3071/sounds/865865/) | CC0 |
 | `murmur` | downtown crowd murmur | [Garuda1982, 580050](https://freesound.org/people/Garuda1982/sounds/580050/) | CC0 |
 | `ice` | petrol car engine idling | [GiocoSound, 401552](https://freesound.org/people/GiocoSound/sounds/401552/) | CC0 |
 | `diesel` | diesel truck engine idling | [ibirdfilm, 128160](https://freesound.org/people/ibirdfilm/sounds/128160/) | CC0 |
