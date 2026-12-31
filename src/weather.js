@@ -1,14 +1,14 @@
-// Weather: the same streets under another sky. The game starts in the clear afternoon it was made for; fog is for whoever asks for it.
+// Weather: the same streets under another sky. The game starts in the clear afternoon it was made for; fog and rain are for whoever asks for them.
 //
 //   Weather.init(app)      after the sky stands: remembers the clear sky
-//   Weather.set(name)      'clear' or 'fog'; at once, so whoever calls hides the change (main.js, #blink)
+//   Weather.set(name)      'clear', 'fog' or 'rain'; at once, so whoever calls hides the change (main.js, #blink)
 //   Weather.next()         the name that follows the present one
 //   Weather.name           what it is now
 //   Weather.wet            0 to 1, how wet the road is: the one number for looks, grip and sound
 //
 // Nothing here is a shader. Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes fog cheaper than sun.
-const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'fog'] };
+const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'fog', 'rain'] };
 if (typeof window !== 'undefined') window.Weather = Weather;
 {
   // see: how far one sees, metres (contrast down to 2 %, Koschmieder: 3.912 / see). Fog begins below 1000 m, by definition of the weather services; on a street with traffic 600 m is a light one.
@@ -16,6 +16,8 @@ if (typeof window !== 'undefined') window.Weather = Weather;
   // The levels are chosen so that a phone's picture comes out as in photos of a grey day: sky about 210 of 255, concrete about 130 [assumed, by eye]
   const LOOKS = {
     fog: { see: 600, low: [1.27, 1.34, 1.40], high: [1.63, 1.70, 1.77], top: [1.58, 1.65, 1.72], back: [.75, .75, .72] },
+    // light rain, a millimetre or two an hour: some 4 km to see, clouds a third darker than fog with light coming through
+    rain: { see: 4000, wet: 1, low: [1.17, 1.25, 1.34], high: [1.45, 1.54, 1.64], top: [1.38, 1.47, 1.57], back: [.65, .66, .65] },
   };
   const NAMES = ['sky_f0', 'sky_f1', 'sky_f2', 'sky_sun', 'sky_sunRGB', 'sky_amb', 'sky_ground', 'lt_hor', 'lt_zen', 'sky_lut', 'sky_env'];
   const NONE = [0, 0, 0];
@@ -108,6 +110,8 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     if (!clear || name === Weather.name || !Weather.NAMES.includes(name)) return;
     Weather.name = name;
     const L = LOOKS[name];
+    Weather.wet = L && L.wet || 0;
+    scope('wx_wet').setValue(Weather.wet);
     if (!L) {
       for (const n of NAMES) scope(n).setValue(clear[n]);
       Light.shade(dev, clear.light.sky, clear.light.sun);

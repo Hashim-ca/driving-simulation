@@ -44,7 +44,10 @@ for (let j = 0; j < 32; j++) for (let i = 0; i < 48; i++) {
 }
 ok('the sky is the same all round and lighter overhead', Math.abs(low - 1.34) < .01 && Math.abs(high - 1.70) < .01, low.toFixed(2) + ' to ' + high.toFixed(2));
 ok('the bay mirrors the grey sky', bay.p.uSky.data !== 'sky of its own');
+ok('the road is dry in fog', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 Weather.set(Weather.next());
-ok('and back: every number and picture is the one it was', now() === before && sun.intensity === 5 && sun.shadowUpdateMode === 2 && Sky.sunny === sunny && !Sky.flat && bay.p.uSky.data === 'sky of its own');
+ok('rain: the road is wet, and one sees farther than in fog', Weather.name === 'rain' && Weather.wet === 1 && scope.resolve('wx_wet').value === 1 && 3.912 / scope.resolve('sky_sun').value[3] > 2000);
+Weather.set(Weather.next());
+ok('and back: every number and picture is the one it was', now() === before && sun.intensity === 5 && sun.shadowUpdateMode === 2 && Weather.wet === 0 && scope.resolve('wx_wet').value === 0 && Sky.sunny === sunny && !Sky.flat && bay.p.uSky.data === 'sky of its own');
 ok('the light in the shade as well', shaded.at(-1)[0] === Light.plain.sky && shaded.at(-1)[1] === Light.plain.sun);
 process.exit(bad ? 1 : 0);

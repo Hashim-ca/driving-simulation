@@ -391,6 +391,15 @@ const Look = {}; window.Look = Look;
   const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]]; // what goes right, up and into each side of a cube map
   const REACH = 125, REACH2 = 420, STEP = 12, BACKWARD = 400; // metres: the simple city reaches this far, high houses farther; its lists are made anew after so many. The inside mirror looks one way only and is looked at straight: there low houses, trees and cars stand as far as BACKWARD, or King Street would end in an empty sky
   const SKY = 0, GROUND = 1, WALL = 2, CROWN = 3, SHELL = 4;
+  // The same for a wet road: what stands along the ray that p throws back. The farther from where the picture was taken, the less it knows; there the sky picture takes over (dry)
+  Look.WET = `
+    uniform samplerCube mir_map; uniform vec3 mir_now; uniform vec3 mir_off;
+    vec3 wetStreet(vec3 p, vec3 r, float gloss, vec3 dry) {
+      vec3 o = p - mir_now, m; float near = 1.0 - smoothstep(22.0, 45.0, length(o.xz)); if (near <= 0.0) return dry;
+      o += mir_off; r.y = max(r.y, 0.01); float t = min(13.0 / max(length(r.xz), 0.05), 60.0);
+      vec3 w = r * t + o; m = abs(w); t = min(t * ${NEAR.toFixed(1)} / (max(textureLod(mir_map, w, 2.5).a, 0.002) * max(m.x, max(m.y, m.z))), 200.0);
+      vec3 c = textureLod(mir_map, r * t + o, clamp((1.0 - gloss) * 9.0, 1.0, 5.0)).rgb; return mix(dry, processEnvironment(c * c * ${RANGE}.0), near);
+    }`;
   const VS = `
     attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; uniform float mir_rear; varying vec3 vP; varying vec4 vN; varying vec4 vC;
     void main(void) { float reach = mir_rear > 0.5 ? ${BACKWARD}.0 : ${REACH}.0; vN = vec4(aNor.xyz, 1.0 + min(aNor.w, 0.0)); vC = aCol; vec3 v = aCol.a < 0.02 ? aPos : aPos - mir_eye; float far = length(v.xz); v.y -= aNor.w > 0.5 ? 260.0 * smoothstep(${REACH2 - 40}.0, ${REACH2}.0, far) : 60.0 * smoothstep(reach - 20.0, reach, far); /* what comes into reach rises out of the ground far off, it does not pop up */ vP = v + mir_eye; float w = dot(v, mir_r); gl_Position = vec4(dot(v, mir_s), dot(v, mir_t), aCol.a < 0.02 ? w * 0.99999 : w * 1.0004 - 0.5, w); }`;

@@ -768,7 +768,17 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     vec2 gHash(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
     float gKind() { return floor(vVertexColor.a * 255.0 + 0.5); }
     // how much of the finest grain a pixel of px metres can show: some twelve metres round the eye. Only there it is read
-    float gNear(float px) { return 1.0 - smoothstep(0.0060, 0.0240, px); }`;
+    float gNear(float px) { return 1.0 - smoothstep(0.0060, 0.0240, px); }
+    // Rain (weather.js). Water fills the pores: what is rough and drinks it, soak, falls to little more than half its light; its lumps drown and it shines. In the hollows it stands as a film
+    uniform float wx_wet;
+    void gWet(vec2 p, float px, float soak, inout vec3 c) {
+      if (wx_wet <= 0.0) return;
+      vec4 n = textureLod(gd_noise, p * vec2(0.023, 0.019) + 0.7, 0.0), k = textureLod(gd_noise, p * 0.21 + 0.1, max(0.0, log2(px * 54.0)));
+      float film = wx_wet * smoothstep(0.51, 0.58, n.r * 0.50 + n.b * 0.25 + k.b * 0.25);
+      c *= (1.0 - soak * wx_wet) * (1.0 - 0.20 * film);
+      gG = mix(mix(gG, 0.70, 0.85 * wx_wet), 0.97, film);
+      gN *= (1.0 - 0.50 * wx_wet) * (1.0 - 0.97 * film);
+    }`;
   // gd_road, gd_map (walk): r brightness, gb slope, a shine (textures.js, pack)
   // What the years have done to the roadway, drawn only where a piece of road is marked for it (Ground.build, MENDED). The mark sits in the corners of the triangles:
   //   alpha 200 + 3 * what + which way the street runs (0 along z, 1 along x, 2 the slant)     uv1  metres from the middle, across and along, and the half size (see WIDE)
@@ -897,6 +907,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         ink *= (0.76 + 0.26 * f.r - 0.20 * wear) * (1.0 - 0.34 * dirt * (0.6 + 0.8 * f.r)) * mix(1.0, top, k < 2.5 ? 0.22 : 0.45) * (1.0 - 0.30 * run * f.b);
         float cover = i.x * i.y * film * (0.96 - wear * 0.10); c = mix(c, ink, cover); gN *= 1.0 - 0.5 * cover; gG = mix(gG, k < 2.5 ? 0.40 - 0.1 * wear : 0.26, cover);
       #endif
+      gWet(p, px, 0.42, c);
       dAlbedo = material_diffuse * c;
     }`;
   const JOINT = `
@@ -964,7 +975,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         m *= 1.0 - 0.42 * damp - 0.20 * film; gG = mix(mix(gG, 0.42, damp), 0.96, film); gN *= 1.0 - 0.96 * film;
       }
       if (turn > 0.0) { float ct = cos(e.y), sn = sin(e.y); vec2 g = (wt.gb - 0.5) * turn; gN += vec3(ct * g.x - sn * g.y, 0.0, sn * g.x + ct * g.y); }
-      dAlbedo = material_diffuse * c * m;
+      c *= m;
+      gWet(p, length(fwidth(p)), 0.36, c);
+      dAlbedo = material_diffuse * c;
     }`;
   // grass and soil, and what is rare: planks, rubber, pools, decks, the Ribbon, gravel, courts, bricks, steel plates, the seawall
   const GRASS = HEAD + JOINT + `
@@ -1035,7 +1048,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
   Ground.floor = () => ({ cooked, parts }); // what the other worker hands over; the page puts it with the rest
   Ground.form = w1 => { const F = pc.TYPE_FLOAT32; return [[pc.SEMANTIC_POSITION, 3, F], [pc.SEMANTIC_COLOR, 4, pc.TYPE_UINT8, 1], ...w1 ? [[pc.SEMANTIC_TEXCOORD0, 4, F]] : [[pc.SEMANTIC_TEXCOORD0, 2, F], [pc.SEMANTIC_TEXCOORD1, 2, F], [pc.SEMANTIC_NORMAL, 4, pc.TYPE_INT16, 1]]]; }; // what the numbers of a corner are
   Ground.finish = function* (app) {
-    const T0 = performance.now(), dev = app.graphicsDevice, noise = noiseTex(dev); yield;
+    const T0 = performance.now(), dev = app.graphicsDevice, noise = noiseTex(dev); dev.scope.resolve('wx_wet').setValue(0); yield;
     const pic = function* (n, ...a) { yield; return window.Paint && (yield* Paint.ready(n, ...a)) || Tex[n](...a); }, road = yield* pic('roadTex'), crack = yield* pic('crackTex'), walk = yield* pic('walkTex'), grass = yield* pic('grassTex'), grey = yield* pic('greyTex', 'road grey', 206); Ground.tex = { road: grey, walk: yield* pic('greyTex', 'walk grey', 236, 1), grass, noise }; yield;
     const water = (window.Water && Water.level !== undefined ? Water.level : -.4).toFixed(2);
     // Where two layers share a place within a few millimetres the eye must always see the same one on top: each kind is lifted by some millimetres (RANK), as an eye 1.2 m above
@@ -1051,8 +1064,13 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         #endif
       }`;
     const LIFT = 'gl_Position.z -= 0.00167 * gd_near * gRank(floor(vertex_color.a * 255.0 + 0.5), fract(vertex_texCoord1.x));';
+    // on a wet road the street stands upside down: look.js
+    const wetReflection = dry => dry.replace('vec3 calcReflection', Look.WET + '\nvec3 calcDry').replace('void addReflection', `
+      vec3 calcReflection(vec3 r, float gloss) { vec3 c = calcDry(r, gloss); return wx_wet > 0.0 ? wetStreet(vPositionW, r, gloss, c) : c; }
+      void addReflection`);
     const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road); if (chunk === ROAD) { m.setParameter('gd_crack', crack); m.setParameter('gd_sun', window.Sky && Sky.sunDir || [-.92, .35, .17]); }
       const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = gA; }');
+      if (window.Look && Look.WET) c.set('reflectionEnvPS', wetReflection(pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).get('reflectionEnvPS')));
       if (bias) { c.set('litUserDeclarationVS', (defs || '') + RANKED); c.set('litUserMainEndVS', LIFT); m.setParameter('gd_near', NEAR); }
       m.update(); return m; };
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
