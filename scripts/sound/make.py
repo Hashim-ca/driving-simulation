@@ -6,6 +6,9 @@
     python3 scripts/sound/make.py gull0      one
 
 Sources, authors and terms: THIRD_PARTY.md. A recipe: name, source on freesound.org (number_owner), begin and end in seconds, options:
+  loop     length of a loop, seconds: the piece must be longer by `join`, over which its end is blended into its beginning. The file carries a tenth of a second more of it at both ends, because browsers disagree
+           about the first milliseconds of an mp3; src/audio.js (LOOP) cuts the loop out of the middle      pitch   played faster or slower, to lie where the synthesized one lies
+  even     takes out the slow swelling and fading (a quarter of a second and more): how loud it is, the game says
   hp, lp   filters, Hz      quiet  (begin, end) of a stretch with nothing but background: its spectrum is taken off      fade  (in, out) seconds
 """
 import os, subprocess, sys, tempfile, urllib.request
@@ -21,6 +24,7 @@ RECIPES = [
     ('chirp2', '404663_7707368', 14.68, 14.96, dict(hp=1800, quiet=(8.95, 9.25), fade=(.005, .05))),
     ('bark', '274299_5062315', 41.55, 44.35, dict(hp=220, lp=6000, quiet=(231.6, 232.6), fade=(.06, .30))),   # sea lions at Pier 39, San Francisco
     ('gong', '448366_456', 1.484, 2.08, dict(hp=350, quiet=(7.5, 8.5), fade=(.003, .16))),   # the bell of a tram
+    ('horn', '505322_7236652', 2.36, 2.96, dict(hp=300, loop=.5, join=.08, tones=1)),   # the horn of a parked car, 420 and 510 Hz
 ]
 
 def source(key):
@@ -35,8 +39,13 @@ def cleaned(x, noise):  # takes the steady background off, band by band; what is
     W, H = 1024, 256; f, t, X = signal.stft(x, SR, nperseg=W, noverlap=W - H); _, _, N = signal.stft(noise, SR, nperseg=W, noverlap=W - H); p = (np.abs(N) ** 2).mean(1, keepdims=True)
     g = np.clip(1 - 2.5 * p / (np.abs(X) ** 2 + 1e-15), .01, 1) ** .5; g = signal.convolve2d(g, np.ones((3, 3)) / 9, mode='same', boundary='symm'); return signal.istft(X * g, SR, nperseg=W, noverlap=W - H)[1][:len(x)]
 
-def loud(x, sr=SR):  # A-weighted, the loudest 60 ms
-    f = np.fft.rfftfreq(len(x), 1 / sr) + 1e-9; a = 1.2589 * 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2)); y = np.fft.irfft(np.fft.rfft(x) * a, len(x)); n = min(len(y), int(.06 * sr)); c = np.cumsum(np.r_[0, y ** 2]); return np.sqrt((c[n:] - c[:-n]).max() / n)
+def looped(y, L, J, tones):  # J seconds of the end blended into the beginning; for tones the start is moved until both lie in step
+    n, j = int(round(L * SR)), int(J * SR); best = 0
+    if tones: best = max(range(0, len(y) - n - j), key=lambda i: np.dot(y[i:i + j], y[i + n:i + n + j]) / np.sqrt(np.dot(y[i:i + j], y[i:i + j]) * np.dot(y[i + n:i + n + j], y[i + n:i + n + j])))
+    y = y[best:best + n + j]; t = np.arange(j) / j; o = y[:n].copy(); o[:j] = y[:j] * (t if tones else np.sqrt(t)) + y[n:] * (1 - t if tones else np.sqrt(1 - t)); return o
+
+def loud(x, sr=SR, whole=False):  # A-weighted, the loudest 60 ms, or all of it
+    f = np.fft.rfftfreq(len(x), 1 / sr) + 1e-9; a = 1.2589 * 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2)); y = np.fft.irfft(np.fft.rfft(x) * a, len(x)); n = len(y) - 1 if whole else min(len(y), int(.06 * sr)); c = np.cumsum(np.r_[0, y ** 2]); return np.sqrt((c[n:] - c[:-n]).max() / n)
 
 def main():
     want = [r for r in RECIPES if len(sys.argv) < 2 or r[0] in sys.argv[1:]]; os.makedirs(OUT, exist_ok=True); total = 0
@@ -47,9 +56,14 @@ def main():
             for kind, k in (('highpass', 'hp'), ('lowpass', 'lp')):
                 if k in o: s = signal.butter(4, o[k], kind, fs=SR, output='sos'); y = signal.sosfiltfilt(s, y); n = signal.sosfiltfilt(s, n) if n is not None else None
             if n is not None: y = cleaned(y, n)
-            y = y[int(pad * SR):int(pad * SR) + int((t1 - t0) * SR)]; a, b = (int(v * SR) for v in o['fade']); y[:a] *= np.linspace(0, 1, a); y[-b:] *= np.linspace(1, 0, b) ** 2
-            f = next(f for f in os.listdir(tmp) if f.startswith(name + '.')); sr = int(f.split('.')[1]); synth = np.fromfile(os.path.join(tmp, f), np.float32).astype(float); y *= loud(synth, sr) / loud(y); top = np.abs(y).max()
+            y = y[int(pad * SR):int(pad * SR) + int((t1 - t0) * SR)]
+            if 'pitch' in o: y = signal.resample(y, int(len(y) / o['pitch']))
+            if 'even' in o: e = np.sqrt(signal.fftconvolve(np.pad(y, SR, mode='reflect') ** 2, np.hanning(SR // 4) / np.hanning(SR // 4).sum(), 'same'))[SR:-SR]; y *= e.mean() / e
+            if 'loop' in o: y = looped(y, o['loop'], o['join'], 'tones' in o)
+            else: a, b = (int(v * SR) for v in o['fade']); y[:a] *= np.linspace(0, 1, a); y[-b:] *= np.linspace(1, 0, b) ** 2
+            f = next(f for f in os.listdir(tmp) if f.startswith(name + '.')); sr = int(f.split('.')[1]); synth = np.fromfile(os.path.join(tmp, f), np.float32).astype(float); y *= loud(synth, sr, 'loop' in o) / loud(y, SR, 'loop' in o); top = np.abs(y).max()
             if top > .98: y *= .98 / top
+            if 'loop' in o: y = np.r_[y[-SR // 10:], y, y[:SR * 3 // 20]]
             file = os.path.join(OUT, name + '.mp3'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', '64k', file], input=y.astype(np.float32).tobytes(), check=True)
             size = os.path.getsize(file); total += size; print(f'{name:8} {len(y) / SR:5.2f} s  {size / 1024:5.1f} KB  peak {np.abs(y).max():.2f} (synthesized {np.abs(synth).max():.2f})  held down by {max(0, 20 * np.log10(top / .98)):.1f} dB')
     print(f'{total / 1024:.0f} KB')
