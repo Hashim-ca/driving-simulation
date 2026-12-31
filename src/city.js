@@ -193,7 +193,7 @@ const City = {};
     const done = () => Buildings.settled(); // the last window of each builder
     yield .33; yield* Buildings.build(d, kit, City.used = new Set()); done();
     yield .42; yield* Shops.build(d, kit); done(); cutting = false; for (const B of bufs.values()) B.plain(); yield; if (window.Tech) yield* Tech.build(d, kit); if (window.Lots) yield* Lots.build(d, kit); done();
-    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); done(); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit, only); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); done(); if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); done(); trim();
+    yield .47; yield* Street.build(d, kit); if (window.Posters) yield* Posters.build(d, kit); if (window.Art) yield* Art.build(d, kit); if (window.Ads) yield* Ads.build(d, kit); done(); yield .54; const trim = () => { for (const B of bufs.values()) for (const q of 'pntci') B[q].trim(); }; trim(); yield; yield* Plants.build(d, kit, only); if (City.app) yield* Plants.finish(City.app); yield .73; yield* Buildings.landmarks(d, kit); done(); if (window.Lots) { yield* Lots.open([...bufs.values()]); done(); } if (window.Walls) yield* Walls.gather(d, kit, bufs); if (window.Clutter) yield* Clutter.build(d, kit); done(); trim();
   };
 
   // The ground and the models of the trees, for a second worker: its meshes go to the page as they are done, then what is left

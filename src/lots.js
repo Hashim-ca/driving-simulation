@@ -56,6 +56,28 @@ const Lots = {}; window.Lots = Lots;
     F(27, 700); g.fillStyle = 'rgba(224,225,218,.66)'; g.textAlign = 'center'; for (let i = 0; i < 10; i++) g.fillText(i, 9.6 + i * 19.2, 497); return cv;
   };
 
+  // A garage entrance in a wall somebody else drew: everything between the jambs is cut out, be it wall, window or sill (each triangle is split along the six sides of a box and only
+  // what lies outside is kept), and the room of Buildings.garage is put in. F: the wall as a Face, u: middle of the opening on it, y0 to top: its height
+  const cutBox = (bufs, F, u, w, y0, top, deep) => {
+    const S = p => (p[0] - F.x) * F.tx + (p[2] - F.z) * F.tz, O = p => (p[0] - F.x) * F.nx + (p[2] - F.z) * F.nz, a = u - w / 2, b = u + w / 2, SIDES = [p => a - S(p), p => S(p) - b, p => y0 - p[1], p => p[1] - top, p => -deep - O(p), p => O(p) - .3]; let n = 0; // each is positive outside
+    const mid = F.put(u, y0, 0); for (const B of bufs) {
+      const I = B.i, P = B.p.a, N = B.n.a, T = B.t.a, C = B.c.a, bare = B.bare, end = I.length, get = k => { const v = [P[k * 3], P[k * 3 + 1], P[k * 3 + 2], N[k * 3], N[k * 3 + 1], N[k * 3 + 2], bare ? 0 : T[k * 2], bare ? 0 : T[k * 2 + 1], C[k * 4], C[k * 4 + 1], C[k * 4 + 2], C[k * 4 + 3]]; v.k = k; return v; }, out = [];
+      for (let t = 0; t < end; t += 3) {
+        const i = I.a[t], x = P[i * 3] - mid[0], z = P[i * 3 + 2] - mid[2]; if (x * x + z * z > 1600) continue; const V = [get(i), get(I.a[t + 1]), get(I.a[t + 2])];
+        if (SIDES.some(f => f(V[0]) > -1e-4 && f(V[1]) > -1e-4 && f(V[2]) > -1e-4)) continue; if (N[i * 3 + 1] > (B.k === 1 ? .7 : 89) && (V[0][1] + V[1][1] + V[2][1]) / 3 < y0 + 1 && O(V[0]) + O(V[1]) + O(V[2]) > -.1) continue; // the pavement stays
+        let rest = V; for (const f of SIDES) { const IN = [], EX = []; rest.forEach((p, k) => { const q = rest[(k + 1) % rest.length], g = f(p), h = f(q); (g > 0 ? EX : IN).push(p); if (g > 0 !== h > 0) { const m = g / (g - h), c = p.map((v, e) => v + (q[e] - v) * m); IN.push(c); EX.push(c); } }); if (EX.length > 2) out.push(EX); rest = IN; if (rest.length < 3) break; }
+        I.a[t + 1] = I.a[t + 2] = i; n++;
+      }
+      for (const poly of out) { const k = poly.map(v => v.k !== undefined ? v.k : (B.v(v[0], v[1], v[2], v[3] / (B.k === 1 ? 1 : 127), v[4] / (B.k === 1 ? 1 : 127), v[5] / (B.k === 1 ? 1 : 127), v[6], v[7], [v[8], v[9], v[10], v[11]].map(Math.round)))); for (let e = 1; e + 1 < k.length; e++) I.push(k[0], k[e], k[e + 1]); }
+    }
+    return n;
+  };
+  // after the last house stands: the hand-made ones come late (Buildings.landmarks)
+  Lots.open = function* (bufs) {
+    for (const g of window.GARAGES || []) {
+      if (g.how === 'cut') { const F = new Buildings.Face(g.x + g.nz * 6, g.z - g.nx * 6, g.x - g.nz * 6, g.z + g.nx * 6), y = Math.min(F.ground(6 - g.w / 2), F.ground(6 + g.w / 2)); g.cutN = cutBox(bufs, F, 6, g.w, y - .5, y + 3.05, 7.9); if (Buildings.leaves) Buildings.leaves = Buildings.leaves.filter(q => !(Math.abs((q.x - g.x) * F.tx + (q.z - g.z) * F.tz) < g.w / 2 && Math.abs((q.x - g.x) * g.nx + (q.z - g.z) * g.nz) < 1.5)); Buildings.garage(F, 6, g.w, y, y + 3.05, { d: .3, up: .97, c: [128, 131, 132] }); yield; }
+    }
+  };
   Lots.build = function* (d, kit) {
     if (!window.LOTS) return; const { buf, box, cyl, H, addPost, addSeg } = kit, SG = new City.Buf(), D = new City.Buf(), W3 = [255, 255, 255], STEEL = H('#8b9195'), DARK = H('#33393d'), CONC = H('#b4afa4'), YEL = H('#d9a51f');
     const up = (x, z) => City.surf(x, z) ? .15 : 0, gy = (x, z) => Ground.height(x, z) + up(x, z);
@@ -91,10 +113,10 @@ const Lots = {}; window.Lots = Lots;
     };
     yield; for (const g of window.GARAGES) {
       const { x, z, nx, nz, w } = g, yaw = Math.atan2(nx, nz), y = Math.min(gy(x + nx * 1.2, z + nz * 1.2), gy(x + nx * .3, z + nz * .3)), P = frame(x, y, z, yaw), B = buf('plain', x, z), T = buf('two', x, z), hi = 3.05, clr = g.c ? (+g.c.split("'")[0] + parseInt(g.c.split('-')[1]) / 12) * .3048 : 2.13, top = Math.max(hi, clr + .35), TR = H('#c9c5ba');
-      if (g.how !== 'sign') { /* 'room': the building has a real opening with a room behind it (garage() in heroes_fifth.js) */ if (g.how === 'wall') SG.quad(P(-w / 2, 0, .16), P(w / 2, 0, .16), P(w / 2, top, .16), P(-w / 2, top, .16), W3, uv('ramp')); for (const s of [-1, 1]) { box(B, ...P(s * (w / 2 + .14), -.1, .17), .3, top + .1, .42, yaw, TR); box(B, ...P(s * (w / 2 + .14), 0, .4), .32, 1.05, .05, yaw, YEL); } box(B, ...P(0, top, .17), w + .58, .62, .42, yaw, TR); }
-      const o = g.how !== 'sign' ? .40 : .55, sh = g.how === 'sign' ? null : top + .03, k = g.k === 'public' ? 'gpublic' : g.k; if (sh !== null) { const sw = Math.min(w * .8, k === 'gpublic' ? 2.2 : 2.6), hh = .55; box(B, ...P(0, sh, o - .02), sw + .06, hh, .04, yaw, DARK); face(P, -sw / 2, sw / 2, sh + .02, sh + hh - .02, o + .03, k); }
+      if (g.how === 'cut') for (const s of [-1, 1]) box(B, ...P(s * (w / 2 + .17), 0, .22), .22, 1.0, .22, yaw, YEL); else if (g.how !== 'sign') { /* 'room': the building has a real opening with a room behind it (garage() in heroes_fifth.js) */ if (g.how === 'wall') SG.quad(P(-w / 2, 0, .16), P(w / 2, 0, .16), P(w / 2, top, .16), P(-w / 2, top, .16), W3, uv('ramp')); for (const s of [-1, 1]) { box(B, ...P(s * (w / 2 + .14), -.1, .17), .3, top + .1, .42, yaw, TR); box(B, ...P(s * (w / 2 + .14), 0, .4), .32, 1.05, .05, yaw, YEL); } box(B, ...P(0, top, .17), w + .58, .62, .42, yaw, TR); }
+      const o = g.how === 'cut' ? .06 : g.how !== 'sign' ? .40 : .55, sh = g.how === 'sign' ? null : top + .03, k = g.k === 'public' ? 'gpublic' : g.k; if (sh !== null) { const sw = Math.min(w * .8, k === 'gpublic' ? 2.2 : 2.6), hh = .55; box(B, ...P(0, sh, o - .02), sw + .06, hh, .04, yaw, DARK); face(P, -sw / 2, sw / 2, sh + .02, sh + hh - .02, o + .03, k); }
       { // height bar on chains, striped, with the clearance where it is known
-        const bw = Math.min(2.6, w * .56), b = .34, oo = o + .32; for (const s of [-1, 1]) { const q = P(s * (bw / 2 - .2), clr + b, oo), e = P(s * (bw / 2 - .2), top + .02, oo); cyl(B, q, e, .012, .012, 3, STEEL, false); { const w0 = g.how === 'sign' ? 0 : o - .05; /* the arm reaches back to the wall */ box(B, ...P(s * (bw / 2 - .2), top + .02, (w0 + oo + .05) / 2), .05, .05, oo + .05 - w0, yaw, STEEL); } } box(B, ...P(0, clr, oo), bw, b, .05, yaw, YEL); face(P, -bw / 2, bw / 2, clr, clr + b, oo + .042, g.c || 'low'); }
+        const bw = Math.min(2.6, w * .56), b = .34, oo = o + .32; for (const s of [-1, 1]) { const q = P(s * (bw / 2 - .2), clr + b, oo), e = P(s * (bw / 2 - .2), top + .02, oo); cyl(B, q, e, .012, .012, 3, STEEL, false); { const w0 = g.how === 'sign' || g.how === 'cut' ? 0 : o - .05; /* the arm reaches back to the wall */ box(B, ...P(s * (bw / 2 - .2), top + .02, (w0 + oo + .05) / 2), .05, .05, oo + .05 - w0, yaw, STEEL); } } box(B, ...P(0, clr, oo), bw, b, .05, yaw, YEL); face(P, -bw / 2, bw / 2, clr, clr + b, oo + .042, g.c || 'low'); }
       if (g.k !== 'resident') { // blade sign, convex mirror, amber lamp
         const s = w / 2 + .55, b = P(s, 2.9, .55), F = frame(b[0], b[1], b[2], yaw + Math.PI / 2), R = frame(b[0], b[1], b[2], yaw - Math.PI / 2); box(B, ...P(s, 2.88, .55), .06, .88, .88, yaw, DARK); face(F, -.42, .42, 0, .84, .044, 'p'); face(R, -.42, .42, 0, .84, .044, 'p'); box(B, ...P(s, 3.3, .1), .05, .05, .3, yaw, STEEL); }
       { const m = P(-(w / 2 + .5), 2.5, .45), B2 = buf('plain', ...[m[0], m[2]]), c = P(-(w / 2 + .5), 2.5, .02); cyl(B2, c, m, .02, .02, 4, STEEL, false); for (const [a, b, r, c] of [[.45, .5, .33, '#d9641f']]) cyl(B2, P(-(w / 2 + .5), 2.5, a), P(-(w / 2 + .5), 2.5, b), r, r, 16, H(c)); dome(B2, P, -(w / 2 + .5), 2.5, .505, .30); box(B2, ...P(-(w / 2 + .5), 2.05, .12), .22, .2, .14, yaw, H('#e39b1c')); }
