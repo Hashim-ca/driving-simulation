@@ -23,7 +23,7 @@ const Shaders = { cost: [], each: 0, made: 0, taken: 0, shared: 0, drawn: 0 }; i
   Shaders.attach = (device, data) => {
     dev = device; gl = dev.gl; const o = dev.createShaderImpl; dev.canvas.addEventListener('webglcontextlost', () => { lost = true; forget(); });
     try { proto = Object.getPrototypeOf(o.call(dev, { device: { gl: { isContextLost: () => true } }, definition: { vshader: '', fshader: '' } })); if (!['link', 'finalize', 'destroy', 'loseContext', '_compileShaderSource'].every(k => typeof proto[k] === 'function')) proto = null; } catch { proto = null; }
-    if (proto) sharing(); none = !proto || !data; if (!none) data.then(d => { if (d.mark === window.SHADERMARK) D = d; else none = true; }).catch(() => { none = true; });
+    if (proto) sharing(); none = !proto || !data; if (!none) data.then(d => { if (d.mark === window.SHADERMARK) { outputs(d.lines, dev.maxColorAttachments, /^(osx|ios)$/.test(pc.platform.name)); D = d; } else none = true; }).catch(() => { none = true; });
   };
   const tidy = t => t && t.replace(/\n\s*\n+/g, '\n'); // two of the shadow programs differed by one empty line
   // What only throws a shadow needs a place and nothing else, but the engine's texts carry the names of all it might look up: five programs that did the same differed in those. If nothing is
@@ -65,8 +65,31 @@ const Shaders = { cost: [], each: 0, made: 0, taken: 0, shared: 0, drawn: 0 }; i
     make = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
   }
 
+  // A cache captured on another GPU can have four, six or eight colour attachments.
+  // Match PlayCanvas's defines and output locations on this device, including Apple's removal of unused outputs.
+  function outputs(lines, count, apple) {
+    const declarations = [], locations = [];
+    for (let i = 0; i < count; i++) {
+      declarations.push(`#define COLOR_ATTACHMENT_${i}`, `#define outType_${i} vec4`);
+      if (i && i < 8 && !apple) locations.push(`layout(location = ${i}) out highp outType_${i} pcFragColor${i};`);
+    }
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (l === '#define COLOR_ATTACHMENT_0') lines[i] = declarations.join('\n');
+      else if (l.startsWith('#define COLOR_ATTACHMENT_') || l.startsWith('#define outType_')) lines[i] = null;
+      else if (l === '@colours') lines[i] = locations.length ? locations.join('\n') : null;
+    }
+  }
   function text(i) { // a text of the file as this device has it: what it can do stands in a few lines at the top
-    const R = D.texts[i], out = []; for (let k = 0; k < R.length; k += 2) for (let j = R[k], e = j + R[k + 1]; j < e; j++) { const l = D.lines[j]; if (l.charCodeAt(0) !== 64) out.push(l); else if (l === '@caps') dev.capsDefines.forEach((v, n) => out.push(`#define ${n} ${v}`.trimEnd())); else if (l === '@multi') { if (dev.supportsMultiDraw) out.push('#extension GL_ANGLE_multi_draw : enable'); } else if (l === '@colours') { if (!/^(osx|ios)$/.test(pc.platform.name)) for (let c = 1; c < 8; c++) out.push(`layout(location = ${c}) out highp outType_${c} pcFragColor${c};`); } } return out.join('\n');
+    const R = D.texts[i], out = [];
+    for (let k = 0; k < R.length; k += 2) for (let j = R[k], e = j + R[k + 1]; j < e; j++) {
+      const l = D.lines[j];
+      if (l === null) continue;
+      if (l.charCodeAt(0) !== 64) out.push(l);
+      else if (l === '@caps') dev.capsDefines.forEach((v, n) => out.push(`#define ${n} ${v}`.trimEnd()));
+      else if (l === '@multi' && dev.supportsMultiDraw) out.push('#extension GL_ANGLE_multi_draw : enable');
+    }
+    return out.join('\n');
   }
   function target(t) { // a small picture of the same format as the one the program will draw to
     const k = JSON.stringify(t); let f = targets.get(k); if (f !== undefined) return f; if (t === 0) return targets.set(k, null).get(k); f = gl.createFramebuffer(); dev.setFramebuffer(f); f.rb = [];
