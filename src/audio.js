@@ -1,11 +1,11 @@
-// Sound, all synthesised with Web Audio: no samples, nothing downloaded.
+// Sound, synthesised with Web Audio. A few recordings of real things take the place of their synthesised twins once the drive is under way: see REAL. Nothing waits for them.
 //   Sound.start(muted)      call from a tap; the only place an AudioContext is made
 //   Sound.update(dt, {car, input, P, state, cam})   every frame, also in the menu (it builds the sound bank there, silently)
 //   Sound.play(name, strength)   'kerb', 'thump' (0..1), 'horn', 'confirm', 'tap', 'warn', 'tick' (1 on, 0 off), 'soon' and 'there' (guidance), 'chime' (1 doors open, 0 closed, {x, z})
 //                                'land' (0..1, {x, z}: two feet come down), 'hey' (0..1, {x, z, i}: a startled voice; only if Sound.voices is on)
 //   Knocks and scrapes need no call: update() reads car.knocks and Sim.cries, and gives the traffic Sim.onHorn, Sim.onAlarm, Sim.onSkid
 //   Sound.mute(bool), Sound.pause(bool)
-//   Sound.stats()           {voices, max, bank, ms, state} for checking
+//   Sound.stats()           {voices, max, bank, real, ms, state} for checking
 // Inputs from the car: the signals listed at the top of car.js. Optional, used when present: input.horn (held), Animals.debug.
 //
 // How it is put together
@@ -257,6 +257,16 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   }
   function buf(name) { // Float32Arrays become AudioBuffers once there is a context
     if (B[name]) return B[name]; const d = raw[name]; if (!d || !A) return null; const b = A.createBuffer(d.length, d[0].length, d[0].sr || SR); d.forEach((c, i) => b.getChannelData(i).set(c)); raw[name] = null; return B[name] = b;
+  }
+
+  // Recordings (media/sound, made by scripts/sound/make.py, where each is brought to the loudness of the sound whose name it bears; authors and terms: THIRD_PARTY.md). Fetched one after the other, some seconds
+  // after the start, unpacked by the browser beside the picture. Until one is there, and wherever it does not come, the synthesised one plays; what is playing at that moment plays on
+  const REAL = ['chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark'], got = []; let next = 0, rest = 6, busy = false;
+  const unpack = d => new Promise((yes, no) => { const p = A.decodeAudioData(d, yes, no); if (p && p.then) p.then(yes, no); }); // Safari long knew only the first form
+  function recordings(dt) {
+    if (busy || force || next >= REAL.length || todo.length || (rest -= dt) > 0 || typeof fetch === 'undefined' || (navigator.connection && navigator.connection.saveData)) return;
+    const name = REAL[next++]; busy = true; rest = .5; const done = () => { busy = false; };
+    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = b; raw[name] = null; got.push(name); }).then(done, done);
   }
 
   // ============================================================ graph
@@ -744,7 +754,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     try {
       if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) { const k = o.car, dx = c.x - k.p[0], dz = c.z - k.p[2]; E.inside = Math.hypot(dx, c.y - k.p[1], dz) < 1.5 ? 1 : 0; E.front = !E.inside && -dx * Math.sin(k.yaw || 0) - dz * Math.cos(k.yaw || 0) > 1.5 ? 1 : 0; } }
       set(N.wf, E.inside ? -29 * (1 - .5 * Math.min(1, K_.open || 0)) : 0, .08); N.noise.set(1, 1 + .015 * clamp(me.o[0], -2, 2), .3); /* never at quite the same speed, or one hears the same second and a half of asphalt come round */ turn++; contacts(dt, o.car, o.state); ailing(dt, o.car, o.state); set(N.wl, E.inside ? .5 : 1, .08);
-      player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); bad = 0;
+      player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); if (o.state === 'drive') recordings(dt); bad = 0;
     } catch (e) { if (++bad === 1) console.warn('Sound: ' + (e.stack || e)); if (bad > 30) { muted = true; N.master.gain.value = 0; } }
     liveMax = Math.max(liveMax, live); const ms = performance.now() - t0; cost += (ms - cost) * .03; seen = Math.max(seen, ms);
   };
@@ -784,7 +794,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       default: shot('c_ok', { g: .28, bus: U, keep: 1 });
     } } catch (e) { console.warn('Sound: ' + e); }
   };
-  Sound.stats = () => ({ voices: live, max: liveMax, bank: Object.keys(BANK).length - todo.length + '/' + Object.keys(BANK).length, ms: +cost.toFixed(3), worst: +seen.toFixed(2), state: A ? A.state : 'none', sea: Math.round(sea.d) });
+  Sound.stats = () => ({ voices: live, max: liveMax, bank: Object.keys(BANK).length - todo.length + '/' + Object.keys(BANK).length, real: got.length + '/' + REAL.length, ms: +cost.toFixed(3), worst: +seen.toFixed(2), state: A ? A.state : 'none', sea: Math.round(sea.d) });
   if (typeof document === 'undefined') for (const name of todo) { const g = BANK[name](); let r; do r = g.next(); while (!r.done); const a = r.value; postMessage({ name, a, sr: a[0].sr }, a.map(c => c.buffer)); } // as a worker
   Sound._nodes = () => N; Sound._pick = pick; // tests
   Sound._bank = () => { build(1e6); return raw; }; // tests: the rendered buffers

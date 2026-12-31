@@ -1,6 +1,6 @@
 # What comes from others
 
-Everything not on this page (code, cars, trains, animals, clothing, houses, textures, sounds, posters, charts) was made for this project and is under the [MIT license](LICENSE). The map data has a license of its own: [LICENSE-DATA.md](LICENSE-DATA.md). Nothing in the game contains photographs, recordings, or models and textures from other works.
+Everything not on this page (code, cars, trains, animals, clothing, houses, textures, nearly all sounds, posters, charts) was made for this project and is under the [MIT license](LICENSE). The map data has a license of its own: [LICENSE-DATA.md](LICENSE-DATA.md). Nothing in the game contains photographs, or models and textures from other works. A few sounds are recordings by others, all listed under [Recordings](#recordings).
 
 ## In the game that players load
 
@@ -12,6 +12,16 @@ Everything not on this page (code, cars, trains, animals, clothing, houses, text
 | Ground heights (lidar) | `src/city.json` (`h`) | US Geological Survey | public domain |
 | Base mesh, skeleton and weights that the people are shaped from | `models/mh/`, and inside `models/people/*.glb`, `models/cars/cabin.glb` (hands) | [MakeHuman](http://www.makehumancommunity.org) | assets CC0, see `models/mh/LICENSE.ASSETS.md`. No MakeHuman program code (AGPL) is here |
 | Seventeen typefaces, cut down to the letters used | `media/fonts/*.woff2` | see below | SIL OFL 1.1, one Apache 2.0; texts in `media/fonts/licenses/` |
+
+## Recordings
+
+In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/make.py` from the files on [Freesound](https://freesound.org). CC0 is the [Creative Commons public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/): no credit is asked for, it is given all the same.
+
+| Files | What | From | Terms |
+|---|---|---|---|
+| `gull0`, `gull1`, `gull2` | two gulls calling in a city | [mycompasstv, 738675](https://freesound.org/people/mycompasstv/sounds/738675/) | CC0 |
+| `chirp0`, `chirp1`, `chirp2` | house sparrows in a bush | [straget, 404663](https://freesound.org/people/straget/sounds/404663/) | CC0 |
+| `bark` | sea lions at Pier 39, San Francisco | [vanoosbree, 274299](https://freesound.org/people/vanoosbree/sounds/274299/) | CC0 |
 
 ## Only for building and testing, not included
 

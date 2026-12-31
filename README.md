@@ -1,12 +1,12 @@
 # SoMa Drive
 
-Drive through a real piece of San Francisco in your phone's browser. It's about 10 MB, and there isn't a single photo or sound recording in it.
+Drive through a real piece of San Francisco in your phone's browser. It's about 10 MB, and there isn't a single photo in it.
 
 ![A black sports car on 2nd Street in San Francisco's SoMa, brick warehouses and autumn trees on both sides, two people on the pavement](docs/img/2nd-street.jpg)
 
 **[Play it](https://www.hashimkhawaja.com/drive-around-soma)**, best on a phone. It also runs [on your own machine](#quick-start).
 
-I made this for fun, out of curiosity, and to find out how far a phone browser can be pushed. The streets, the 517 buildings and the 2,056 trees stand where the city's open data says they stand. Everything you see and hear is computed from that by code, mostly while the page loads. All pictures here come straight out of the game.
+I made this for fun, out of curiosity, and to find out how far a phone browser can be pushed. The streets, the 517 buildings and the 2,056 trees stand where the city's open data says they stand. Nearly everything you see and hear is computed from that by code, mostly while the page loads. All pictures here come straight out of the game.
 
 I didn't type most of it. I directed AI coding agents, up to fifteen at a time. I set the goals, judged what came back, threw out what wasn't good enough and decided what shipped. How they work here is written down in [AGENTS.md](AGENTS.md).
 
@@ -19,7 +19,7 @@ I didn't type most of it. I directed AI coding agents, up to fifteen at a time. 
 
 **Safari forgets shaders.** It keeps the compiled code of at most 96 programs and drops 32 of them at the 97th, which freezes the picture while you drive. The game had more than that. Now it stays below 96, and all of them are finished before you can move.
 
-**Sound without a single recording.** The engine, the tires and the echo between houses are math. A test holds them against 59 published laws of acoustics. The first run kept 36, now it's 58.
+**An engine without a recording.** The engine, the tires and the echo between houses are math. Only some of the birds and animals are [recordings](THIRD_PARTY.md#recordings). A test holds them against 59 published laws of acoustics. The first run kept 36, now it's 58.
 
 **Crashes that add up.** 282 test crashes check in every physics step that no energy appears from nowhere. Into a wall at 35 mph the nose ends up 51 cm shorter and the force peaks at 42 g. Real cars: 45 to 61 cm, 38 to 44 g on average.
 
