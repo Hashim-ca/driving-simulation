@@ -51,7 +51,7 @@ const Wear = { NUM: 4, ROW: 20 };
         // forgotten for months: leaves at the wheels, dust thick enough to write in, sometimes a flat tyre, a boot, a bag for a window, a bumper that hangs. None where the street is smart
         if (seldom((old ? .27 : .02) * Math.max(0, rough - .25) * 1.6)) {
           dust = .75 + .25 * dice(); dirt = Math.max(dirt, .6); const w = dice(); if (old) parts |= PARTS.leaves;
-          if (w < .28 || !old) flat = 1 + Math.floor(dice() * 4); else if (w < .31) flat = 5 + Math.floor(dice() * 2); else if (w < .54) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
+          if (w < .28 || !old) flat = 1 + Math.floor(dice() * 4); else if (w < .31) flat = 5 + Math.floor(dice() * 2); else if (w < .521 /* .54 with 980 cars at the kerb; now there are 1067, and no more break-ins for that */) parts |= PARTS.bag; else if (w < .72) parts |= dice() < .7 ? PARTS.hang : PARTS.lost; else if (w < .82) parts |= PARTS.boot | PARTS.ticket; else dent = 3;
         }
         if (/^old(sedan|hatch|suv)$/.test(type) && rough > .7 && seldom(.016)) { flat = 7; dent = 3; dust = Math.max(dust, .6); parts = parts & ~(PARTS.boot | PARTS.bag | PARTS.hang | PARTS.lost | PARTS.cover) | PARTS.leaves | PARTS.ticket; } // hit something, was left here, and has its notice
       }
