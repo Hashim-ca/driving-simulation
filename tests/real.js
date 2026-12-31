@@ -5,7 +5,7 @@ const make = (mph, real = 1) => { const c = new Car(flat); c.real = real; c.rese
 const run = (c, f, s) => { let most = 0; for (let i = 0; i < s / dt; i++) { c.step({ steer: 0, gas: 0, brake: 0, ...f(i * dt, c) }, dt); most = Math.max(most, Math.abs(c.slid) * D); } return most; };
 
 ok('off unless asked for', new Car(flat).real, 0, 0);
-{ let c = make(0), t = 0; while (c.speed * MPH < 60) { c.step({ steer: 0, gas: 1, brake: 0 }, dt); t += dt; } ok('0-60 mph (published 2.5 to 2.9)', t, 2.5, 2.9, 's'); }
+{ let c = make(0), t = 0, t100 = 0; while (c.speed * MPH < 100) { c.step({ steer: 0, gas: 1, brake: 0 }, dt); t += dt; if (!t100 && c.speed * MPH >= 60) t100 = t; } ok('0-60 mph (published 2.5 to 2.9)', t100, 2.5, 2.9, 's'); ok('0-100 mph (published 6.1 to 6.6)', t, 6.1, 6.7, 's'); }
 { const c = make(60), z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt); ok('60-0 mph (measured 28.3 to 31.4)', z - c.p[2], 28.3, 32, 'm'); }
 { // the most side force at 40 mph, held for a second, with the help for town corners asked for: it must not count
   const side = real => { const c = make(40, real); let g = 0, n = 0; c.psm = 0; run(c, t => { if (t > 1) { g += c.o[1] * Math.hypot(c.v[0], c.v[2]) / 9.81; n++; } return { steer: .72, gas: Math.max(0, Math.min(.9, .3 + 17.9 - c.speed)), grip: 1 }; }, 3); return g / n; };
