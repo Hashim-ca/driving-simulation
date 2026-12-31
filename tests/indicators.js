@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const source = require('node:fs').readFileSync(require.resolve('../src/main.js'), 'utf8');
 // Read the rendering functions before the page boots, as in driver.js.
-const { trafficBlink, vehicle, blink } = new Function(source.replace(/^\{$/m, '{ return { trafficBlink, vehicle, blink };'))();
+const { trafficBlink, vehicle, blink, glow } = new Function(source.replace(/^\{$/m, '{ return { trafficBlink, vehicle, blink, glow };'))();
 const make = x => Object.seal({ type: 'van', x, z: -25, sig: 2, n: 1, alarm: 0, blinkTrip: -1, blinkSide: 0, blinkAt: 0, blinkHz: 0 });
 for (const hz of [20, 30, 60, 120]) {
   const a = make(7), b = make(15), start = 43.1;
@@ -66,6 +66,116 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   }
 }
 
+// Follow the actual vehicle pass to Look.lamp and Look.pool. Turn across the street
+// and ride towards -x, so a lamp misplaced in world space cannot pass the check.
+{
+  const m = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 276, 3, 99, 1];
+  const V = { x: 0, y: 4.3, z: 99 }, Weather = {}, Sky = {}, KIT = {}, lights = [], pools = [];
+  const helper = source.slice(source.indexOf('  const riderPair ='), source.indexOf('  function vehicle('));
+  const render = vm.runInNewContext(helper + '\n' + glow + '\n(' + vehicle + ')', {
+    Weather, Sky, KIT, Seen: { V, inView: () => true, hidden: () => false, shades: () => false },
+    Look: { lamp: (...args) => lights.push(args), pool: (...args) => pools.push(args) },
+    zoom: 1, step: 0, tick: 0, RIDE: {}, dead: null, worn: null, Wear: { STRIDE: {}, of: () => [0, 0, 0] }, put() {}, blind: () => false
+  });
+  const car = [-.7, .7].flatMap(x => [true, false].map(red => ({ red, p: [x, .65, red ? 2 : -2], w: .1, h: .05 })));
+  function view(type, distance, { night = 1, br = 0, thin = 1, parked = false, link = {} } = {}) {
+    const bike = type !== 'van';
+    KIT[type] = { end: 115, L: [[null, 100, 115]], col: [[[1, 1, 1]]], glow: bike ? [] : car };
+    lights.length = pools.length = 0;
+    Weather.night = night; Sky.flat = !!night; V.x = m[12] + distance;
+    render({ type, bike, link: parked ? undefined : link, x: m[12], y: m[13], z: m[14], col: 0, br, thin }, m);
+    for (const args of [...lights, ...pools]) assert.ok(args.every(Number.isFinite), type + ' has finite lights');
+  }
+  // Lens centres in models/street_vehicles.py, expressed as distance along the bike and height.
+  const mounts = {
+    cyclist: [.245, .87, .455, .975], cargobike: [1.115, .50, .872, .80], ebike_r: [.905, .52, .805, .80],
+    scooter_r: [.604, .182, .465, 1.066], scooter_h: [.604, .182, .465, 1.066]
+  };
+  for (const [type, [rear, tail, front, head]] of Object.entries(mounts)) {
+    view(type, 12, { night: 0 });
+    assert.equal(lights.length + pools.length, 0, type + ' in clear daylight');
+    for (const behind of [true, false]) {
+      view(type, behind ? 12 : -12);
+      assert.ok(lights.length > 0, type + ' lamp visible end on');
+      for (const [x, y, z, w, h, r, g, b] of lights) {
+        assert.ok(Math.abs(x - m[12] - (behind ? rear : -front)) < .09 && Math.abs(y - m[13] - (behind ? tail : head)) < .09 &&
+          Math.abs(z - m[14]) < .05 && w > 0 && h > 0, type + ' light follows its lens');
+        assert.ok(behind ? r > 4 * Math.max(g, b) : Math.min(r, g, b) > .6 * Math.max(r, g, b), type + ' red behind, white ahead');
+      }
+      assert.equal(pools.length, 1, type + ' projects one patch');
+      const [x, z, fx, fz, w, l, r, g, b] = pools[0];
+      assert.ok(x < m[12] - front && z === m[14] && fx === -1 && fz === 0, type + ' beam aims ahead from either view');
+      assert.ok(w > 0 && w < 1 && l > 1.5 && l < 4.5 && Math.min(r, g, b) > 0, type + ' narrow, short beam');
+    }
+    view(type, 12, { parked: true });
+    assert.equal(lights.length + pools.length, 0, type + ' parked');
+  }
+  view('cyclist', 12);
+  const rear = lights[0][5], power = pools[0][6];
+  view('cyclist', 12, { br: 1 });
+  assert.equal(lights[0][5], rear, 'the bike has a steady tail light even during braking');
+  view('cyclist', 12, { thin: .5 });
+  assert.ok(lights[0][5] > 0 && lights[0][5] < rear && pools[0][6] > 0 && pools[0][6] < power, 'rider and beam fade together');
+  for (const state of [{ thin: 0 }, { link: null }]) {
+    view('cyclist', 12, state);
+    assert.equal(lights.length + pools.length, 0, 'no light left when a cyclist disappears');
+  }
+  view('cyclist', 54);
+  assert.ok(pools[0][6] > 0 && pools[0][6] < power, 'headlamp patch fades before the cutoff');
+  view('cyclist', 55);
+  assert.ok(!pools.length && lights.length, 'at 55 m the lamp remains but the patch is gone');
+  view('cyclist', 84);
+  assert.ok(lights[0][5] > 0 && lights[0][5] < rear, 'distant lens fades');
+  view('cyclist', 90);
+  assert.equal(lights.length + pools.length, 0, 'lights culled at 90 m');
+
+  view('van', 12, { night: 0 });
+  assert.equal(lights.length, 2); assert.equal(pools.length, 0);
+  const day = lights[0][5];
+  view('van', 12);
+  assert.equal(lights.length, 2); assert.equal(pools.length, 1);
+  const night = lights[0][5];
+  assert.ok(night > day && pools[0][4] > 1 && pools[0][5] > 4.5, 'a van keeps its two rear lamps and wide throw');
+  view('van', 12, { br: 1 });
+  assert.ok(lights[0][5] > night, 'braking still brightens the van tail lamps');
+
+  // Check the actual glow vertices. The road slopes along x. The rider is 40 cm
+  // inside a raised path, so sampling the road under two corners sinks the beam.
+  const look = require('node:fs').readFileSync(require.resolve('../src/look.js'), 'utf8');
+  let kerb = 98.6;
+  const ground = x => 3 + .04 * (x - 276), surface = (x, z) => ground(x) + (z >= kerb ? .15 : 0);
+  const batch = { D: new Float32Array(72), n: 0 };
+  const City = { h: ground, ground: surface }, Sim = { riderHeight: ground };
+  const pool = vm.runInNewContext(look.slice(look.indexOf('  Look.pool ='), look.indexOf('  Look.lamps =')) + '\nLook.pool', {
+    Look: {}, glow: batch, MAXG: 2, Sky: {}, City, Sim
+  });
+  for (const [type, edge] of [['cyclist', 98.6], ['cyclist', 99.4], ['van', 98.6]]) {
+    kerb = edge;
+    view(type, 12);
+    batch.n = 0; pool(...pools[0]);
+    assert.equal(batch.n, 1);
+    for (let i = 0; i < 36; i += 9) {
+      const [x, y, z] = batch.D.subarray(i, i + 3);
+      if (type === 'cyclist') assert.ok(Math.abs(y - surface(x, m[14]) - .045) < .015, 'beam follows the centre of a raised or at-grade track');
+      else assert.ok(Math.abs(y - surface(x, z) - .035) < .001, 'van still samples the road under each corner');
+    }
+  }
+  // A crest between the corners and a painted strip above a kerb cut. A second
+  // patch must not move the first four vertices in the shared glow batch.
+  const first = batch.D.slice(0, 36);
+  view('cyclist', 12);
+  const [cx, cz] = pools[0];
+  City.h = City.ground = x => ground(x) - .03 * Math.abs(x - cx);
+  for (const paint of [0, .168]) {
+    Sim.riderHeight = (x, z) => City.h(x, z) + paint;
+    batch.n = 1; pool(...pools[0]);
+    assert.equal(batch.n, 2);
+    assert.deepEqual(batch.D.slice(0, 36), first);
+    const mid = (batch.D[37] + batch.D[55]) * .5;
+    assert.ok(Math.abs(mid - Sim.riderHeight(cx, cz) - .045) < .001, 'beam clears a crest and raised paint');
+  }
+}
+
 // Draw the cockpit dial on the same screen across changes, including its cached dark phase.
 {
   const cabin = require('node:fs').readFileSync(require.resolve('../src/cabin.js'), 'utf8');
@@ -88,4 +198,4 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
     assert.deepEqual(arrows.sort(), expected, 'the dash shows the same sides as the lamps');
   }
 }
-console.log('ok   independent traffic flashers, mirror passes, recycling, rear lamps and dashboard arrows');
+console.log('ok   independent traffic flashers, mirror passes, recycling, rear lamps, rider lights and dashboard arrows');

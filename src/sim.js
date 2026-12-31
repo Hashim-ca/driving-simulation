@@ -516,7 +516,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     if (abs(c.rkr) + abs(c.rkp) < 2e-4 && abs(c.rkR) + abs(c.rkP) < 2e-3) c.rkr = c.rkp = c.rkR = c.rkP = 0; c.roll += c.rkr; c.pitch += c.rkp;
   }
   const stand = [0, 0, 0], road = (x, z) => window.Ground && Ground.height ? Ground.height(x, z) : City.h(x, z); // the road as it is drawn
-  const riderHeight = (x, z) => {
+  const riderHeight = Sim.riderHeight = (x, z) => {
     const h = road(x, z); if (x < 280 || x > 287 || z < firstZ || z >= 125) return h;
     const u = (z - firstZ) * 4, i = floor(u), t = u - i;
     const lift = rise[i] + (rise[i + 1] - rise[i]) * t;

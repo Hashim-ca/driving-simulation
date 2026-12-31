@@ -186,8 +186,8 @@
   const pose4 = (x, y, z, yaw, pitch, roll) => { EU.setFromEulerAngles(pitch * R2D, yaw * R2D, 0); V3.set(x, y, z); M.setTRS(V3, EU, ONE); const m = M.data; if (roll) { const c = Math.cos(roll), s = Math.sin(roll); for (let q = 0; q < 3; q++) { const a = m[q], b = m[4 + q]; m[q] = a * c + b * s; m[4 + q] = b * c - a * s; } } return m; }; // roll: two wheels lean into a bend
   let parked, scoot = null, tick = 0, step = 0; const around = Object.assign([], { x: 1e9, z: 1e9, zoom: 0 });
   let dead = null; const blind = q => dead && dead.part[Damage.P.lampFL + (q.red ? 2 : 0) + (q.p[0] < 0 ? 0 : 1)] > 1; // a lamp that is broken gives no light
-  function glow(m, L, back, front, ex, ey, ez, wide = 9, ends = 0) { // the light that spills round lit lamps that look at the eye
-    for (const q of L) { if (blind(q)) continue; if (q.red && Math.abs(q.p[0]) > wide) continue; const p = q.p, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = ex - x, dy = ey - y, dz = ez - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l * (q.red ? 1 : -1); if (f < .15) continue; const k = f * f * (q.red ? back * (1 - ends * Math.max(0, Math.min(1, (Math.abs(p[0]) - .45) / .35))) /* no light past the edge of the body */ : front) * Math.min(1, 1.3 - l / 90); if (k < .01) continue; const h = Math.hypot(dx, dz) || 1; Look.lamp(x, y, z, q.w + .13, q.h + .15, k * (q.red ? .85 : .5), k * (q.red ? .07 : .5), k * (q.red ? .04 : .47), dz / h, -dx / h, ex, ey, ez); }
+  function glow(m, L, back, front, ex, ey, ez, wide = 9, ends = 0, halo = 1) { // the light that spills round lit lamps that look at the eye
+    for (const q of L) { if (blind(q)) continue; if (q.red && Math.abs(q.p[0]) > wide) continue; const p = q.p, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = ex - x, dy = ey - y, dz = ez - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l * (q.red ? 1 : -1); if (f < .15) continue; const k = f * f * (q.red ? back * (1 - ends * Math.max(0, Math.min(1, (Math.abs(p[0]) - .45) / .35))) /* no light past the edge of the body */ : front) * Math.min(1, 1.3 - l / 90); if (k < .01) continue; const h = Math.hypot(dx, dz) || 1; Look.lamp(x, y, z, q.w + .13 * halo, q.h + .15 * halo, k * (q.red ? .85 : .5), k * (q.red ? .07 : .5), k * (q.red ? .04 : .47), dz / h, -dx / h, ex, ey, ez); }
   }
   const shadM = new Float32Array(16), seatM = new Float32Array(16);
   // ---------- inside a driverless car, near by: passengers, the steering wheel turning by itself, the pod's doors. Seats: x, y, z, 1 = facing back
@@ -297,13 +297,43 @@
     if (car.sig) blink(m, player.eyes, car.sig, V.x, V.y, V.z, car.sigOn, 1.35);
     if (car.sigOn) { const far = .555 + .075 * Math.floor((stalk.time * 1.45 % 1) / .05); /* it runs outwards in eight quick steps, then stands */ for (const q of player.run) { const p = q.p; if (!(car.sig & (p[0] > 0 ? 1 : 2)) || Math.abs(p[0]) > far) continue; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dx = V.x - x, dy = V.y - y, dz = V.z - z, l = Math.hypot(dx, dy, dz) || 1, f = (m[8] * dx + m[9] * dy + m[10] * dz) / l + Math.sign(p[0]) * (m[0] * dx + m[1] * dy + m[2] * dz) / l * .5, h = Math.hypot(dx, dz) || 1; if (f > .05) for (const [w, u, g] of RUN) Look.lamp(x, y, z, w, u, g, g * .60, g * .02, dz / h, -dx / h, V.x, V.y, V.z); } } // behind, the outer quarter of the light line turns amber
   }
+  // Look.lampsOf finds pairs on opposite sides of a car. The small lenses here
+  // sit on the centre line. Local coordinates and half sizes from street_vehicles.py.
+  const riderPair = (fy, fz, fw, fh, ry, rz, rw, rh) => [
+    { p: [0, fy, fz], w: fw, h: fh, red: false }, { p: [0, ry, rz], w: rw, h: rh, red: true }
+  ];
+  const scooterLights = riderPair(1.066, -.466, .013, .013, .182, .613, .026, .013);
+  const RIDER_LIGHTS = {
+    cyclist: riderPair(.975, -.473, .020, .018, .870, .256, .016, .022),
+    cargobike: riderPair(.800, -.887, .025, .025, .500, 1.125, .030, .020),
+    ebike_r: riderPair(.800, -.820, .050, .023, .520, .915, .035, .020),
+    scooter_r: scooterLights, scooter_h: scooterLights
+  };
+  function roadLights(s, m, T, V, d, on) {
+    if (s.bike && Weather.night) {
+      const pair = RIDER_LIGHTS[s.type];
+      if (!s.link || !pair) return;
+      // Steady even when pedalling stops. Fade with the rider and at the visibility limit.
+      const k = (s.thin < 1 ? s.thin : 1) * Math.min(1, (90 - d) / 18);
+      if (k <= 0) return;
+      glow(m, pair, .82 * k, 1.22 * k, V.x, V.y, V.z, 9, 0, .48);
+      if (d < 55) {
+        const fx = -m[8], fz = -m[10], power = k * Math.min(1, (55 - d) / 18);
+        // Downward aim and falloff are estimates. See data/out_rider_lights.md.
+        Look.pool(m[12] + fx * 4.5, m[14] + fz * 4.5, fx, fz, .60, 2.5, .090 * power, .089 * power, .084 * power, 1);
+      }
+      return;
+    }
+    glow(m, T.glow, Weather.night ? (on ? 1.15 : .58) : on ? .62 : Sky.flat ? .30 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : Weather.night ? 1.45 : Sky.flat ? .85 : .30 /* in rain and fog everybody drives with lights: Vehicle Code 24400 */, V.x, V.y, V.z);
+    if (Weather.night && d < 55) { const fx = -m[8], fz = -m[10], k = Math.min(1, (55 - d) / 18); Look.pool(m[12] + fx * 6.5, m[14] + fz * 6.5, fx, fz, 2.1, 5.2, .20 * k, .195 * k, .17 * k); }
+  }
   function vehicle(s, m) {
     // Observe changes even out of view. Multiple passes for the same frame read the same clock.
     const flashing = (s.sig || s.blinkSide) && trafficBlink(s, Sim.t);
     const T = KIT[s.type], V = Seen.V, dx = s.x - V.x, dz = s.z - V.z, q = dx * dx + dz * dz, d = Math.sqrt(q) * zoom; if (d >= T.end && q > 14400) return;
     const see = d < T.end && Seen.inView(s.x, s.y + 1, s.z, T.r) && !Seen.hidden(s.x, s.z, T.r, s.y + T.h), cast = !Sky.flat && q < 14400 && Seen.shades(s.x, s.y - .3, s.z, T.r, T.h + .3); if (!see && !cast) return; if (!m) m = pose4(s.x, s.y, s.z, s.yaw, s.pitch, s.roll);
     if (s.v !== undefined && step > 0) { const a = (s.v - (s.v0 ?? s.v)) / step; s.v0 = s.v; s.br = a < -.9 || Math.abs(s.v) < .3 ? .3 : Math.max(0, (s.br || 0) - step); } const runs = s.link !== undefined, /* a parked one that was pushed has a speed, but nobody in it */ on = runs ? s.br > 0 ? 1 : 0 : s.run ? 1 : 2; let c = T.col[s.col % T.col.length][on]; const own = c, bent = s.dmg ? Bodies.of(s) : null; dead = s.dmg || null; // standing cars are dark, slowing ones brake
-    if (see && on < 2 && d < 90) { glow(m, T.glow, Weather.night ? (on ? 1.15 : .58) : on ? .62 : Sky.flat ? .30 : .10, s.flash > 0 && s.flash % .31 > .13 ? 1.5 : Weather.night ? 1.45 : Sky.flat ? .85 : .30 /* in rain and fog everybody drives with lights: Vehicle Code 24400 */, V.x, V.y, V.z); if (Weather.night && d < 55) { const fx = -m[8], fz = -m[10], k = Math.min(1, (55 - d) / 18); Look.pool(m[12] + fx * 6.5, m[14] + fz * 6.5, fx, fz, 2.1, 5.2, .20 * k, .195 * k, .17 * k); } } // flash: full beam, twice
+    if (see && on < 2 && d < 90) roadLights(s, m, T, V, d, on);
     if (see && s.sig && d < 110) s.alarm ? blink(m, T.glow, 3, V.x, V.y, V.z, Sim.t > s.since && (Sim.t - s.since) % .9 < .45, 1.2) : blink(m, T.glow, s.sig, V.x, V.y, V.z, flashing);
     if (s.wearT !== s.type || s.wearN !== s.col) { s.wear = Wear.of(s); s.wearT = s.type; s.wearN = s.col; s.tint = T.col[s.col % T.col.length][0].map(Math.abs); } worn = s.wear; dead = null; if (s.dmg ? !s.dmg.car : Math.floor(s.wear[2] / 8192) % 8 === 7 && q < 8000) Broken.past(s); if (s.dmg && !bent && !Bodies.soon(s)) worn = Wear.hurt(s.wear, s.dmg);
     if (Wear.STRIDE[s.type] && d < 70 && runs) { s.spin = ((s.spin ?? s.f * 97) + (s.a > -.4 ? s.v * step / Wear.STRIDE[s.type] : 0)) % 6.2831853; c = Fade.wheels(c, 0, s.spin); } // legs and cranks go round, and rest while the brakes are on
