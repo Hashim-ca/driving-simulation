@@ -604,7 +604,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity) {
       vec3 sun = max(dDiffuseLight - plShade, vec3(0.0)); vec3 own = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)) * vec3(1.12, 1.10, 0.66); /* the leaf's own colour, deeper and a little warmer; more than this and a crown against the sun glows like neon */
       float alive = smoothstep(0.75, 1.10, albedo.g / (albedo.r + 0.001)); /* dry leaves are dull */
-      if (plLeaf > 0.5) sun *= mix(0.80, 1.00 + 1.45 * smoothstep(0.20, 0.50, plTap.r), alive) * (1.0 + 0.9 * plThin * smoothstep(0.20, 0.50, plTap.r)); // one blade takes the sun full, its neighbour hardly
+      if (plLeaf > 0.5) sun *= mix(0.80, 1.05 + 1.05 * smoothstep(0.20, 0.50, plTap.r), alive) * (1.0 + 0.35 * plThin * smoothstep(0.20, 0.50, plTap.r)); /* with 1.45 and 0.9 single blades stood in the crown like flakes of lime */ // one blade takes the sun full, its neighbour hardly
       float flat_ = smoothstep(0.36, 0.60, plTap.r) * (1.0 - 1.4 * vDust.x) * alive, nh = max(dot(dNormalW, normalize(dViewDirW - dLightDirNormW)), 0.0), glint = plLeaf * (0.008 + 0.15 * flat_) * nh * nh * nh, sky = plLeaf * (0.003 + 0.022 * flat_); vec3 hue = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)); // light between leaves has their colour
       return albedo * (plShade * mix(vec3(1.0), hue * 1.12, plLeaf * 0.85) + sun * mix(vec3(1.0), own, plThin * 0.8)) + sun * glint + plShade * vec3(1.0, 1.0, 0.9) * sky;
     }`;
