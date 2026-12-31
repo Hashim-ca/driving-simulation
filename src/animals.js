@@ -110,7 +110,7 @@ const Animals = {}; window.Animals = Animals;
   const seen = (x, z, r) => { const a = x - cx, b = z - cz; return a * fwd.x + b * fwd.z > -r; };
   // in the picture, or throwing a shadow into it (h: height above the ground)
   const drawn = (x, y, z, r) => { const S = City.seen; if (!S) return seen(x, z, r); const d = Math.abs(x - cx) + Math.abs(z - cz); if (S.inView(x, y, z, r + d * .05) && !S.hidden(x, z, r, y + 1)) return true; const h = Math.max(0, y - City.h(x, z)); return S.casts(x, y, z, r, h + 1); };
-  const pick = (name, x, y, z, near) => { const q = (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2; near *= small ? 1.7 : 2.2; return kinds[q < near * near ? name : name + '_lo'] || kinds[name]; };
+  const pick = (name, x, y, z, near) => { const q = (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2; near *= (small ? 1.25 : 2.0) * Math.min(1.15, window.SOMA ? SOMA.reach : 1); return kinds[q < near * near ? name : name + '_lo'] || kinds[name]; };
 
   // ---------- drawing each kind of bird
   const WING = { pigeon: { r: [.030, .010, 0], w: [.150, .012, .02], n: 13 }, gull: { r: [.045, .014, 0], w: [.27, .022, .06], n: 30 }, pelican: { r: [.08, .03, .02], w: [.46, .04, .12], n: 45 } };
@@ -124,6 +124,7 @@ const Animals = {}; window.Animals = Animals;
     M8[6].set(M8[0]); M8[7].set(M8[0]); emit(s, b.tint || 0);
   }
   function drawStand(kind, b, o = NO_OPT) { // o: lean (body pitch down), head, look, bob, step
+    if (small && kind === 'pigeon' && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > 5625) return;
     if (!seen(b.x, b.z, 1) || !drawn(b.x, b.y, b.z, .8)) return; const J = STAND[kind], s = pick(o.mesh || kind + '_stand', b.x, b.y, b.z, J.n); root(b.x, b.y, b.z, b.yaw, b.tilt || 0, 0, b.s || 1); joint(M8[0], base, 0, J.hip, 0, 0, o.lean || 0, 0); joint(M8[1], M8[0], 0, J.neck[0], J.neck[1], o.look || 0, o.head || 0, 0);
     if (o.bob) for (let r = 0; r < 3; r++) M8[1][9 + r] += M8[0][6 + r] * o.bob; const st = o.step || 0; joint(M8[6], base, J.leg, J.hip, 0, 0, -st, 0); joint(M8[7], base, -J.leg, J.hip, 0, 0, st, 0); M8[2].set(M8[0]); M8[4].set(M8[0]); if (o.dry) { joint(M8[2], M8[0], .03, .42, 0, 0, 0, o.dry); joint(M8[4], M8[0], -.03, .42, 0, 0, 0, -o.dry); } M8[3].set(M8[2]); M8[5].set(M8[4]); emit(s, b.tint || 0);
   }
@@ -264,7 +265,8 @@ const Animals = {}; window.Animals = Animals;
   // ---------- cormorants on the pilings
   const corm = [];
   function cormorants(dt, P) {
-    for (const b of corm) { const p = b.p, r = Math.hypot(p.x - P.x, p.z - P.z); if (r > 170) continue; if ((b.t -= dt) < 0) { b.t = rng(1.5, 6); b.want = rng(-1.2, 1.2); } b.look = mix(b.look, b.want, Math.min(1, dt * 4)); b.x = p.x; b.y = p.y; b.z = p.z; b.yaw = p.yaw; drawStand('cormorant', b, setOpt(b.look, .05 * Math.sin(time + b.i), 0, 0, 0, b.dry ? 'cormorant_dry' : null, b.dry ? .05 + .06 * Math.sin(time * 2.2 + b.i) * (Math.sin(time * .5 + b.i) > .3 ? 1 : .15) : 0)); }
+    const far = small ? 135 : 170;
+    for (const b of corm) { const p = b.p, r = Math.hypot(p.x - P.x, p.z - P.z); if (r > far) continue; if ((b.t -= dt) < 0) { b.t = rng(1.5, 6); b.want = rng(-1.2, 1.2); } b.look = mix(b.look, b.want, Math.min(1, dt * 4)); b.x = p.x; b.y = p.y; b.z = p.z; b.yaw = p.yaw; drawStand('cormorant', b, setOpt(b.look, .05 * Math.sin(time + b.i), 0, 0, 0, b.dry ? 'cormorant_dry' : null, b.dry ? .05 + .06 * Math.sin(time * 2.2 + b.i) * (Math.sin(time * .5 + b.i) > .3 ? 1 : .15) : 0)); }
   }
 
   // ---------- harbour seals and one sea lion: head, sometimes the back, just above the surface
@@ -372,7 +374,7 @@ const Animals = {}; window.Animals = Animals;
     if ((wt -= dt) < 0) { wt = .5; nearWater = false; for (const s of shore) if (Math.abs(s.x - P.x) < 190 && Math.abs(s.z - P.z) < 190) { nearWater = true; break; } }
     boom.r = 0; if (P.knocks) { if (boom.n < 0 || P.knock < boom.n) boom.n = P.knock; for (; boom.n < P.knock; boom.n++) { const k = P.knocks[boom.n % P.knocks.length], g = Math.max(Math.abs(k.dv), Math.abs(k.v) * .7); if (g > 2 && k.what !== 'kerb') { boom.r = Math.min(45, 8 + g * 5); boom.x = k.x; boom.z = k.z; } } } if (P.horn && !boom.beep) { boom.r = Math.max(boom.r, 13); boom.x = P.x; boom.z = P.z; } boom.beep = P.horn; // a loud crash, or the horn close by: pigeons go up
     for (const g of dogs) dogStep(g, dt, P); pigeons(dt, P, state); gullStep(dt, P); if (nearWater) { pelicans(dt, P); cormorants(dt, P); sealStep(dt, P); }
-    mesh.primitive[0].count = ni; meshI.visible = ni > 0; if (ni) { vb.unlock(0, nv * STRIDE); if (list !== sent) { sent = list; ib.unlock(); } } /* the triangle list goes whole, and only when it is another one: sent in part, Safari waits for the graphics chip in the middle of the picture to read it back */ Animals.stats = { tris: ni / 3, verts: nv };
+    mesh.primitive[0].count = ni; meshI.visible = ni > 0; if (ni) { vb.unlock(0, nv * STRIDE); if (list !== sent) { sent = list; const gl = app.graphicsDevice.gl; if (gl && ib.impl && ib.impl.bufferId) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib.impl.bufferId); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ib.storage, gl.DYNAMIC_DRAW); } else ib.unlock(); } } /* the triangle list goes whole via bufferData orphaning, and only when it is another one: sent in part, Safari waits for the graphics chip in the middle of the picture to read it back */ Animals.stats = { tris: ni / 3, verts: nv };
   };
   Animals.debug = { lamps, ledges, inWater, sit, spawnGull, settle, adopt, dogs, flocks, gulls, pel, seals, corm, piles, shore, kinds, flush: P => flocks.forEach(f => flush(f, P, P)), roof: (x, z) => roof(x, z) };
 }
