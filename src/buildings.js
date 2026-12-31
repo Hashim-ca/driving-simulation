@@ -145,8 +145,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   const settle = (o, nx, nz, base, a0, w, y0, y1, written) => {
     const g = Math.round((nz > 0 ? nx : 2.5 - nx) * 300), a1 = a0 + w, want = base + o; let d = want; if (many > 24000) { flats = new Map(); many = 0; }
     for (let t = 0; t < 3; t++) { let hit = 0; const k = Math.floor(d * 50); for (let q = k - 1; q <= k + 1; q++) { const L = flats.get(q * 4096 + g); if (!L) continue; const i = under(L, d, a0, a1, y0, y1); if (i >= 0) { d = L.r[i] + (d - L.r[i] > -.0005 ? .018 : -.018); hit = 1; break; } } if (!hit) break; }
-    // a board that had moved forward itself (a bar of the window lay in its way) left its lettering behind it, and hung blank in the window: what was meant to lie before a surface goes before it
-    if (written) for (let k = Math.floor(d * 50), q = k; q < k + 4; q++) { const L = flats.get(q * 4096 + g); if (L) for (let i = 0, r = L.r; i < r.length; i += 6) if (r[i] > d - .013 && r[i] < d + .06 && r[i + 5] < want && Math.min(a1, r[i + 2]) - Math.max(a0, r[i + 1]) > .012 && Math.min(y1, r[i + 4]) - Math.max(y0, r[i + 3]) > .012) d = r[i] + .018; }
+    // a board that had moved forward itself (a bar of the window lay in its way) left its lettering behind it, and hung blank in the window: what was meant to lie before a surface goes before it. The same where the lettering was given a hair less than the board it is painted on: a name plate at 32 mm with its name at 22 showed no name
+    if (written) for (let k = Math.floor(d * 50), q = k; q < k + 4; q++) { const L = flats.get(q * 4096 + g); if (L) for (let i = 0, r = L.r; i < r.length; i += 6) if (r[i] > d - .013 && r[i] < d + .06 && r[i + 5] < want + .013 && Math.min(a1, r[i + 2]) - Math.max(a0, r[i + 1]) > .012 && Math.min(y1, r[i + 4]) - Math.max(y0, r[i + 3]) > .012) d = r[i] + .018; }
     const k = Math.floor(d * 50) * 4096 + g; let L = flats.get(k); if (!L) flats.set(k, L = { r: [], bins: new Map() }); const at = L.r.length; L.r.push(d, a0, a1, y0, y1, want); for (let b = Math.floor(a0 / BIN), e = Math.floor(a1 / BIN); b <= e; b++) { const l = L.bins.get(b); l ? l.push(at) : L.bins.set(b, [at]); } many++; return d - base;
   };
   // dirt gathers under whatever sheds rain: the alpha of a wall's colour says how far down it is from the parapet, or from the window sill right above (255 = 25 m or more). light.js draws the runs
@@ -165,6 +165,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   // Which shop a pane belongs to: the one whose front it stands in, or, round the corner of a house, the nearest within 8 m. 0 = nobody knows
   const KIND = { bar: 1, restaurant: 1, club: 1, cafe: 2, shop: 3, market: 4, gym: 5, office: 6, salon: 6, bank: 6, hotel: 6, gallery: 6, other: 6, garage: 7, vacant: 7 };
   Buildings.fronts = [];
+  // A hand-made house that knows what is behind its glass says so before it lays the panes, Buildings.room('market'), and the list isn't asked; true: shut, no lamp on; nothing: the list again. Every house begins without
+  let here = 0; Buildings.room = (kind, shut) => { here = kind ? KIND[kind] + (shut && KIND[kind] < 7 ? 8 : 0) : 0; };
   // Asked for each of 18 000 panes: so the fronts lie in squares of 8 m, each in all that it can reach, in their order (of two that are equally near the first one counts)
   let laid = null, count = 0, cells = null; const REACH = 8;
   const kindAt = ([x, , z], nx, nz) => {
@@ -206,6 +208,38 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   });
   // The underside of a ledge or a coping, seen from the street a dark line of a centimetre or two. A, B: its edge at the wall, left and right; C, D: the outer edge, right and left; n: out of the wall
   Buildings.under = (A, B, C, D, nx, nz, c) => { const w = Math.hypot(D[0] - A[0], D[2] - A[2]), Q = buf('bars', (A[0] + B[0]) / 2, (A[2] + B[2]) / 2), at = Q.c.length, k = Math.max(1, Math.min(63, Math.round(w / .0025))); Q.quad(A, B, C, D, c, undefined, c, [nx * .1, -.995, nz * .1]); for (let i = 0; i < 4; i++) Q.c.a[at + i * 4 + 3] = k + (i > 1 ? 128 : 0); };
+  // Signs on hand-made houses. Those houses are drawn last, long after the shops and the offices, so whoever wants to know what its sign would hang behind leaves it here: some places [x, z], and what to do with the triangles round each
+  let waiting = []; Buildings.late = (places, hang) => { waiting.push([places, hang]); };
+  Buildings.hung = function* (kit) { const L = waiting; waiting = []; const T = yield* Buildings.around(kit, L.flatMap(l => l[0])); let n = 0; for (const [p, hang] of L) { hang(...T.slice(n, n + p.length)); n += p.length; } };
+  // What stands round each of some places [x, z], up to 2.6 m off, for whoever hangs a sign there and wants it seen. For each place a list of triangles: nine numbers and what it is, 0 anything, 1 a wall, 2 glass
+  Buildings.around = function* (kit, places) {
+    // small triangles are found by their first corner, in squares of 4 m; for what is longer the few places are asked that lie in the squares of 16 m it crosses
+    const { min, max, floor } = Math, out = places.map(() => []), S = 4, G = 16, X0 = -480, Z0 = -480, W = 440, H = 260, M = 110, cells = new Map(), wide = new Map(), full = new Uint8Array(W * H), seen = new Set(), add = (m, k, n) => { const l = m.get(k); l ? l.push(n) : m.set(k, [n]); };
+    places.forEach(([x, z], n) => { const c = floor((x - X0) / S), r = floor((z - Z0) / S); for (let i = max(0, c - 2); i <= min(W - 1, c + 2); i++) for (let j = max(0, r - 2); j <= min(H - 1, r + 2); j++) { full[j * W + i] = 1; add(cells, j * W + i, n); } add(wide, floor((z - Z0) / G) * M + floor((x - X0) / G), n); });
+    const put = (l, P, C, m, a, b, c, x0, x1, z0, z1) => { for (const n of l) { const p = places[n]; if (p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1) out[n].push(P[a], P[a + 1], P[a + 2], P[b], P[b + 1], P[b + 2], P[c], P[c + 1], P[c + 2], m === 'plain' ? C[a / 3 * 4 + 3] < 200 ? 2 : 0 : /^(f_|ground)/.test(m) ? 1 : 0); } };
+    for (const [x, z] of places) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const m of [...USED, 'ground', 'groundb', 'plain', 'hero', 'two', 'iron']) {
+      const B = kit.buf(m, x + i * 130, z + j * 130); if (seen.has(B)) continue; seen.add(B); if (!B.i.length) continue; yield; const P = B.p.a, I = B.i.a, C = B.c.a;
+      for (let t = 0, n = B.i.length; t < n; t += 3) {
+        const a = I[t] * 3, c = I[t + 2] * 3, ax = P[a], az = P[a + 2], dx = P[c] - ax, dz = P[c + 2] - az, far = dx > S || dx < -S || dz > S || dz < -S, k = ((az - Z0) / S | 0) * W + ((ax - X0) / S | 0); if (!far && !full[k]) continue;
+        const b = I[t + 1] * 3, x0 = min(ax, P[b], P[c]) - 2.6, x1 = max(ax, P[b], P[c]) + 2.6, z0 = min(az, P[b + 2], P[c + 2]) - 2.6, z1 = max(az, P[b + 2], P[c + 2]) + 2.6; if (!far) { put(cells.get(k), P, C, m, a, b, c, x0, x1, z0, z1); continue; }
+        for (let r = floor((z0 - Z0) / G), e = floor((z1 - Z0) / G); r <= e; r++) for (let q = floor((x0 - X0) / G), f = floor((x1 - X0) / G); q <= f; q++) { const l = wide.get(r * M + q); if (l) put(l, P, C, m, a, b, c, x0, x1, z0, z1); }
+      }
+    }
+    return out;
+  };
+  // Of those the outermost that faces the street before a piece of wall: u0 to u1 along it from x, z (to the right for who looks at it), y0 to y1 high, between `from` and `to` out of it. [how far out, what it is in the middle, whether it is one flat piece] or null
+  Buildings.ahead = (T, x, z, nx, nz, u0, u1, y0, y1, from, to) => {
+    let far = -1e9, mid = -1e9, what = 0; const each = new Float64Array(15).fill(-1e9);
+    for (let t = 0; t < T.length; t += 10) {
+      const p = [0, 3, 6].map(k => { const dx = T[t + k] - x, dz = T[t + k + 2] - z; return [dx * nz - dz * nx, T[t + k + 1], dx * nx + dz * nz]; }), [a, b, c] = p, d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (d < 1e-6) continue; // its back, or edge on
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const u = u0 + (u1 - u0) * i / 4 - a[0], y = y0 + (y1 - y0) * j / 2 - a[1], v = (u * (c[1] - a[1]) - y * (c[0] - a[0])) / d, w = ((b[0] - a[0]) * y - (b[1] - a[1]) * u) / d; if (v < 0 || w < 0 || v + w > 1) continue;
+        const o = a[2] + (b[2] - a[2]) * v + (c[2] - a[2]) * w; if (o < from || o > to) continue; if (o > far) far = o; if (o > each[i * 3 + j]) each[i * 3 + j] = o; if (i === 2 && j === 1 && o > mid) { mid = o; what = T[t + 9]; } }
+    }
+    return far > -1e8 ? [far, what, far - Math.min(...each) < .03] : null;
+  };
+  // whether a box in the same measures, o0 to o1 out of the wall, is free
+  Buildings.free = (T, x, z, nx, nz, u0, u1, y0, y1, o0, o1) => { for (let t = 0; t < T.length; t += 10) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9, e = 1e9, f = -1e9; for (let k = 0; k < 9; k += 3) { const dx = T[t + k] - x, dz = T[t + k + 2] - z, u = dx * nz - dz * nx, o = dx * nx + dz * nz, y = T[t + k + 1]; a = Math.min(a, u); b = Math.max(b, u); c = Math.min(c, y); d = Math.max(d, y); e = Math.min(e, o); f = Math.max(f, o); } if (a < u1 && b > u0 && c < y1 && d > y0 && e < o1 && f > o0) return false; } return true; };
   let TOP = 1e9; Buildings.sill = 0; const damp = (c, y, top) => [c[0], c[1], c[2], Math.max(0, Math.min(255, (top - y) * 10))];
   class Face {
     constructor(x1, z1, x2, z2) { this.L = Math.hypot(x2 - x1, z2 - z1) || .001; this.x = x2; this.z = z2; this.tx = (x1 - x2) / this.L; this.tz = (z1 - z2) / this.L; this.nx = -this.tz; this.nz = this.tx; this.mx = (x1 + x2) / 2; this.mz = (z1 + z2) / 2; }
@@ -235,7 +269,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     // grid: [lights across, up] where the one who draws it knows them; otherwise they are counted by the bars that follow. kind: what the place is if the list of shops doesn't know
     glass(u0, u1, y0, y1, o, hang, grid, kind = 0) {
       const q = settle(lift(o), this.nx, this.nz, this.x * this.nx + this.z * this.nz, this.x * this.tx + this.z * this.tz + u0, u1 - u0, y0, y1), B = this.b('plain'), at = B.c.length;
-      B.wall(this.x + this.tx * u0 + this.nx * q, this.z + this.tz * u0 + this.nz * q, this.x + this.tx * u1 + this.nx * q, this.z + this.tz * u1 + this.nz * q, y0, y1, this.nx, (kindAt(this.at((u0 + u1) / 2, y0, 0), this.nx, this.nz) || kind) / 127, this.nz, NOTHING);
+      B.wall(this.x + this.tx * u0 + this.nx * q, this.z + this.tz * u0 + this.nz * q, this.x + this.tx * u1 + this.nx * q, this.z + this.tz * u1 + this.nz * q, y0, y1, this.nx, (here || kindAt(this.at((u0 + u1) / 2, y0, 0), this.nx, this.nz) || kind) / 127, this.nz, NOTHING);
       let w = this.pane; if (!hang) hang = Buildings.use; const one = { B, at, u0, u1, y0, y1, hang };
       if (!grid && w && !w.grid && Math.abs(w.o - o) < .002 && Math.abs(w.y0 - y0) < .02 && Math.abs(w.y1 - y1) < .02 && Math.abs(w.u1 - u0) < .16 && u1 - w.u0 < 9) { w.all.push(one); w.across.push((w.u1 + u0) / 2); w.u1 = u1; }
       else w = this.pane = { o, u0, u1, y0, y1, all: [one], across: [], up: [], tone: 1, grid };
@@ -773,7 +807,8 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.save = () => ({ raised: Buildings.raised, bents: Buildings.bents, stats: Buildings.stats, list: Buildings.list.map(({ i, id, drop, gone, special, hide, solid, c, b }) => { const o = City.d.b[i], same = o && b === o; return { i, id, drop, gone, special, hide, solid, c, b: same ? null : b.map((v, k) => o && v && typeof v === 'object' && v === o[k] ? null : v) }; }) });
   Buildings.load = (o, kit) => { K = kit; H = kit.H; shade = kit.shade; Object.assign(Buildings, o); for (const q of o.list) { const m = City.d.b[q.i]; q.b = q.b ? q.b.map((v, k) => v === null && m ? m[k] : v) : m; } hook(); };
   Buildings.build = function* (d, kit, used) {
-    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind, , , , status]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind, status === 3]);
+    waiting = []; const pumps = d.bid ? d.b.filter((b, i) => SPECIAL[d.bid[i]] === 'fuel').map(b => b[8].reduce((s, e) => [s[0] + e[0] / b[8].length, s[1] + e[1] / b[8].length], [0, 0])) : []; Buildings.pumps = (x, z) => pumps.some(p => Math.hypot(p[0] - x, p[1] - z) < 3000); // in centimetres, as the list has them
+    Buildings.fronts = (d.shops || []).map(([x, z, yaw, w, , kind, , , , status]) => [x / 100, z / 100, Math.sin(yaw), Math.cos(yaw), w / 100, kind === 'garage' && Buildings.pumps(x, z) ? 'market' : kind, status === 3]); // beside pumps a garage is the small shop where one pays
     Buildings.doors = []; Buildings.leaves = []; Buildings.rooms = [];
     const survey = {}; for (const r of d.site && d.site.buildings || []) if (r.id) for (const k of String(r.id).split('/')) survey[k.trim()] = mergeRec(survey[k.trim()], r);
     K = kit; d0 = d; USED = used; H = kit.H; shade = kit.shade; for (const k in window.Heroes ? Heroes.list : {}) SPECIAL[k] = 'hero';  const list = [], byId = Buildings.byId = {};
@@ -1033,7 +1068,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
     }
     // Microcosmic, the kinetic sculpture on the 4th and Brannan platform: 40 ft pole, moving part about 14 x 17 ft. SOURCED size, simplified form
     { const x = -279, z = -99, y = h(x, z) + .86, B = buf('plain', x, z), s = H('#c4c9cc'); cyl(B, [x, y, z], [x, y + 11.2, z], .16, .08, 8, s, false); for (let i = 0; i < 9; i++) { const a = i * .7, r = 1.2 + (i % 3) * .5, yy = y + 10.4 + Math.sin(i * 1.9) * 1.6; cyl(B, [x, y + 11, z], [x + Math.cos(a) * r, yy, z + Math.sin(a) * r], .03, .03, 4, s, false); for (let k = 0; k < 10; k++) { const p = v => [x + Math.cos(a) * r + Math.cos(v) * .5 * Math.cos(a), yy + Math.sin(v) * .5, z + Math.sin(a) * r + Math.cos(v) * .5 * Math.sin(a)]; cyl(B, p(k * .628), p(k * .628 + .628), .035, .035, 4, s, false); } } }
-    yield; ballpark(d); yield; caltrain(d); yield; piers(); for (const q of Buildings.list) { if (q.drop) continue; if (q.special) yield; { const u = (facts[q.id] || {}).use; Buildings.use = /[MSH]/.test(u) ? HANG.home : u === 'I' ? HANG.store : HANG.dark; } if (q.special === 'clock') clockTower(q); if (q.special === 'fuel') fuel(q); if (q.special === 'quincy') quincy(q); if (q.special === 'hero') { TOP = q.b[3] / 100; Heroes.draw(q, { Face, buf, K, rowUv, lidOf, lid, ring, plainWall, fixtures, tint, PROFILE }); TOP = 1e9; } if (q.special === 'tent') { const p = (q.rec.roof || [])[0]; if (p) { const P = clean(p.p), g = City.h(...q.c); roofForm('barrel', P, g + .1, [236, 239, 242], +p.top); } } if (q.special === 'open') { const r = q.rec, p = (r.roof || [])[0], P = p && p.p ? clean(p.p) : clean(q.b[8].map(v => [v[0] / 100, v[1] / 100])); openRoof(P, City.h(...q.c) + .15, p ? +p.top : 3.8, /platform/i.test(r.id) && p.kind !== 'barrel' ? 'platform' : p ? p.kind : 'flat', p && hexOk(p.c) ? hexc(p.c) : [176, 208, 204]); } }
+    yield; ballpark(d); yield; caltrain(d); yield; piers(); for (const q of Buildings.list) { if (q.drop) continue; if (q.special) yield; Buildings.room(); { const u = (facts[q.id] || {}).use; Buildings.use = /[MSH]/.test(u) ? HANG.home : u === 'I' ? HANG.store : HANG.dark; } if (q.special === 'clock') clockTower(q); if (q.special === 'fuel') fuel(q); if (q.special === 'quincy') quincy(q); if (q.special === 'hero') { TOP = q.b[3] / 100; Heroes.draw(q, { Face, buf, K, rowUv, lidOf, lid, ring, plainWall, fixtures, tint, PROFILE }); TOP = 1e9; } if (q.special === 'tent') { const p = (q.rec.roof || [])[0]; if (p) { const P = clean(p.p), g = City.h(...q.c); roofForm('barrel', P, g + .1, [236, 239, 242], +p.top); } } if (q.special === 'open') { const r = q.rec, p = (r.roof || [])[0], P = p && p.p ? clean(p.p) : clean(q.b[8].map(v => [v[0] / 100, v[1] / 100])); openRoof(P, City.h(...q.c) + .15, p ? +p.top : 3.8, /platform/i.test(r.id) && p.kind !== 'barrel' ? 'platform' : p ? p.kind : 'flat', p && hexOk(p.c) ? hexc(p.c) : [176, 208, 204]); } }
     closeSlits();
     tally('landmarks'); Buildings.bents = freeway(d); tally('freeway');
   };

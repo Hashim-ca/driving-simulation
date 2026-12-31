@@ -261,6 +261,7 @@ const Walls = {}; window.Walls = Walls;
 
   let todo = null; // the walls and their triangles, between the two halves
   Walls.gather = function* (d, kit, bufs) {
+    yield* Buildings.hung(kit); // all houses stand now
     K = kit; const t0 = performance.now(), S = Walls.stats = { faces: 0, tris: 0 }, facts = Buildings.facts || {}, none = {}, list = [], CX = 64, CZ = 64, CN = 128, cells = new Array(256 * CN).fill(null), square = (x, z) => { const a = x / G8 + CX, b = z / G8 + CZ; return a < 0 || b < 0 || a >= 256 || b >= CN ? -1 : (a | 0) * CN + (b | 0); }; // squares of 8 m, -512 to 1536 by -512 to 512
     // the streets as points, by squares of 8 m
     const road = new Array(256 * CN).fill(null), ways = d.lanes.map(L => L.slice(2)), main = ways.length; for (const [, L] of d.names) ways.push(...L); // the lanes traffic uses, and every alley
