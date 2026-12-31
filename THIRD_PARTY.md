@@ -26,6 +26,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `horn` | the horn of a parked saloon car | [marcelweiss, 505322](https://freesound.org/people/marcelweiss/sounds/505322/) | CC0 |
 | `squeal` | the tires of a saloon car driven round in circles | [audible-edge, 71739](https://freesound.org/people/audible-edge/sounds/71739/) | CC0 |
 | `tick` | the indicator relay of a 1985 Ford Escort | [escortmarius, 240128](https://freesound.org/people/escortmarius/sounds/240128/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: the mean of 24 clicks |
+| `flap` | pigeons taking off in a park | [Glaneur de sons, 104954](https://freesound.org/people/Glaneur%20de%20sons/sounds/104954/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: cut and filtered |
 
 ## Only for building and testing, not included
 

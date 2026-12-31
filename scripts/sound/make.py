@@ -27,6 +27,7 @@ RECIPES = [
     ('gong', '448366_456', 1.484, 2.08, dict(hp=350, quiet=(7.5, 8.5), fade=(.003, .16))),   # the bell of a tram
     ('horn', '505322_7236652', 2.36, 2.96, dict(hp=300, loop=.5, join=.08, tones=1)),   # the horn of a parked car, 420 and 510 Hz
     ('squeal', '71739_995351', 7.45, 10.65, dict(hp=520, quiet=(15.4, 16.3), pitch=.90, even=1, loop=3., join=.4)),   # one long slide of a front-wheel-drive saloon on asphalt; its engine lies below the filter
+    ('flap', '104954_161750', .06, 2.16, dict(hp=180, fade=(.01, .5))),   # pigeons taking off
     ('tick', '240128_2527354', 9., 33., dict(clicks=(.02, .045), hp=350, fade=(.001, .015))),   # the relay of the indicators: the mean of some forty clicks of one kind, which leaves nothing of the rest
 ]
 
