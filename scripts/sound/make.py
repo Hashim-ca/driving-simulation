@@ -39,6 +39,7 @@ RECIPES = [
     ('step3', '640531_4897512', 21.91, 22.11, dict(hp=180, fade=(.002, .04))),
     ('lap', '838025_11519060', 1.80, 10.80, dict(hp=140, lp=4200, loop=8.0, join=1.0, kbps=32)),   # small bay waves lapping against a concrete pier
     ('setts', '591078_6411813', 1.20, 4.30, dict(hp=90, lp=3600, even=1, loop=2.6, join=.35)),   # tyres rolling over stone setts
+    ('door', '842580_13307919', .17, .54, dict(hp=45, fade=(.002, .06))),   # a car door closing
 ]
 
 def source(key):

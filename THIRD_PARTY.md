@@ -34,6 +34,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `step0`..`step3` | footsteps on concrete | [gokalp_gonen, 640531](https://freesound.org/people/gokalp_gonen/sounds/640531/) | CC0 |
 | `lap` | small waves lapping against a concrete pier | [bruno.auzet, 838025](https://freesound.org/people/bruno.auzet/sounds/838025/) | CC0 |
 | `setts` | tyres rolling over cobblestones | [orlandorizo, 591078](https://freesound.org/people/orlandorizo/sounds/591078/) | CC0 |
+| `door` | car door closing | [AardsReal, 842580](https://freesound.org/people/AardsReal/sounds/842580/) | CC0 |
 
 ## Only for building and testing, not included
 
