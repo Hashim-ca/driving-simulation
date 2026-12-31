@@ -1,5 +1,5 @@
 // Plain physics (car.real = 1): nothing helps that a real car does not have. And without it the car must drive as ever.   node tests/real.js
-const Car = require('../src/car.js'), dt = 1 / 120, MPH = 2.237, D = 57.2958, flat = { ground: () => 0, surf: () => 0 };
+const Car = require('../src/car.js'), crypto = require('crypto'), dt = 1 / 120, MPH = 2.237, D = 57.2958, flat = { ground: () => 0, surf: () => 0 };
 let bad = 0; const ok = (name, v, lo, hi, unit = '') => { const good = v >= lo && v <= hi; if (!good) bad++; console.log((good ? 'ok   ' : 'FAIL ') + name.padEnd(62), v.toFixed(2), unit, ` [${lo}..${hi}]`); };
 const make = (mph, real = 1) => { const c = new Car(flat); c.real = real; c.reset(0, 0, 0); for (let i = 0; i < 60; i++) c.step({ steer: 0, gas: 0, brake: 1 }, dt); c.v = [0, 0, -mph / MPH]; for (const w of c.wheels) w.l = 0; return c; };
 const run = (c, f, s) => { let most = 0; for (let i = 0; i < s / dt; i++) { c.step({ steer: 0, gas: 0, brake: 0, ...f(i * dt, c) }, dt); most = Math.max(most, Math.abs(c.slid) * D); } return most; };
@@ -33,6 +33,22 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
 { // overheated tyres (155 C) lose grip in plain physics
   const stopT = (real, T) => { const c = make(60, real); for (const w of c.wheels) w.T = T; const z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt); return z - c.p[2]; };
   ok('60-0 with overheated 155 C tyres (plain physics)', stopT(1, 155) / stopT(1, 80), 1.12, 1.30, 'x'); }
+{ // suspension, pitch, roll and load transfer audit (911 GT/GTS targets: ~2 deg dive, ~1.75 deg squat, ~2 deg/g roll, ~60 % front load under braking)
+  const pitch = c => Math.asin(c.fwd[1]) * D, roll = c => Math.asin(c.rot([1, 0, 0])[1]) * D;
+  let c = make(60), dive = 0, fShare = 0;
+  for (let i = 0; i < 240; i++) { c.step({ steer: 0, gas: 0, brake: 1 }, dt); if (c.speed > 5) { dive = Math.max(dive, -pitch(c)); const n = c.wheels.map(w => w.load), s = n[0] + n[1] + n[2] + n[3]; if (s > 1000) fShare = Math.max(fShare, (n[0] + n[1]) / s * 100); } }
+  ok('braking dive from 60 mph (plain physics)', dive, 1.5, 2.5, 'deg');
+  ok('front axle load share under hard braking (peak, 911 target ~60-67 %)', fShare, 56, 68, '%');
+  c = make(0); let squat = 0; for (let i = 0; i < 240; i++) { c.step({ steer: 0, gas: 1, brake: 0 }, dt); squat = Math.max(squat, pitch(c)); }
+  ok('full-gas squat (plain physics)', squat, 1.2, 2.3, 'deg');
+  c = make(40); c.psm = 0; let rg = 0, rn = 0; run(c, t => { if (t > 1.2) { const g = Math.abs(c.o[1] * Math.hypot(c.v[0], c.v[2]) / 9.81); if (g > .5) { rg += Math.abs(roll(c)) / g; rn++; } } return { steer: .72, gas: Math.max(0, Math.min(.9, .3 + 17.9 - c.speed)) }; }, 3);
+  ok('steady-state cornering roll per g (plain physics)', rg / rn, 1.4, 2.4, 'deg/g'); }
+{ // default-mode bit-for-bit fingerprint: ensures plain-physics edits never silently alter default driving
+  const h = crypto.createHash('sha1'); let s = 7; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
+  const c = new Car(flat); c.reset(0, 0, 0); let I = { steer: 0, gas: 0, brake: 0 };
+  for (let i = 0; i < 120 * 30; i++) { if (i % 50 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? (r() > .8 ? 1 : r()) : 0, brake: r() > .75 ? r() : 0, drift: r() > .8 ? 1 : 0, hand: r() > .95 ? 1 : 0, grip: r() > .6 ? r() : 0, round: r() > .9 ? 1 : 0 }; c.step(I, dt); if (i % 60 === 0) h.update(new Float64Array([...c.p, ...c.v, ...c.o, ...c.q, c.rpm])); }
+  const got = h.digest('hex'), want = '068f707391e30c92a721fc0c78e776bd609e10af';
+  const same = got === want; if (!same) console.log('     default fingerprint got:', got); ok('default-mode bit-for-bit fingerprint unchanged', same ? 1 : 0, 1, 1); }
 { // an hour of random thumbs without the Drift button
   let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   for (let i = 0; i < 120 * 3600; i++) { if (i % 60 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? r() : 0, brake: r() > .8 ? r() : 0 }; c.step(I, dt); if (!isFinite(c.v[0])) { bad++; break; } if (c.speed < -3 && c.gear > 0) { spins++; c = make(40); } }
