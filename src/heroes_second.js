@@ -455,9 +455,98 @@
     q.hide = 12.1; // two roofs; the lower one is the least there is
     const T = 19.7, T2 = 12.3, br = Bk([150, 82, 60]), cr = [226, 216, 190], bl = [66, 86, 112], up = { D: .2, fr: bl, fw: .07, kv: [.5], kw: .06 }, u3 = { D: .18, fr: [80, 90, 98], fw: .07, kv: [.5], kw: .06, kh: [.3] };
     const bay = (F, m, w, y0, y1, n) => { F.block(P, m - w / 2, m + w / 2, y0, y1, 0, .45, bl); for (let i = 0; i < n; i++) { const h = (y1 - y0) / n, a = y0 + i * h + .35, b = y0 + (i + 1) * h - .1; F.rect(H, m - w / 2 + .15, m + w / 2 - .15, a, b, .465, WHT, pane('office', w, b - a)); for (let k = 1; k < 4; k++) F.rect(P, m - w / 2 + k * w / 4 - .03, m - w / 2 + k * w / 4 + .03, a, b, .48, bl); F.rect(P, m - w / 2 + .1, m + w / 2 - .1, a + .62 * (b - a), a + .62 * (b - a) + .06, .481, bl); } };
-    const p1 = [[289, 92.3], [289, 36.1], [330.8, 36.1], [330.8, 114], [293, 114], [293, 92.3]]; ez(q, p1, { T, pat: 'brick', col: br, up: u3, noRoof: 1, face: F => { if (W2_(F)) { const low = F.L > 40, n = Math.round(F.L / 3.7); return { n, w: 1.5, rows: low ? [[9.4, 1.6], [12.9, 1.6], [16.3, 1.5]] : [[13.4, 1.5], [16.3, 1.5]], skip: k => low ? k % 5 === 2 : k > n - 3, ground: (F, U) => { if (!low) return [[], 0]; const G = []; for (let i = 0; i < n; i++) if (i % 5 !== 2) { const g = gd(F, U(i)); G.push(hole(U(i), 1.6, Math.max(g + .6, 5.4), 7.6 - Math.max(g + .6, 5.4))); } return [G, () => { for (const h of G) win(F, h, u3, br); }]; }, after: (F, U) => { if (low) { belt(F, 8.35, 8.6, .1, sh(br, .85)); for (let i = 2; i < n; i += 5) { bay(F, U(i), 3.3, 8.9, 18.4, 3); F.rect(P, U(i) - 1.2, U(i) + 1.2, gd(F, U(i)) - .3, 7.8, .02, bl); F.rect(H, U(i) - 1, U(i) + 1, gd(F, U(i)), 7.5, .035, WHT, pane('dark', 2, 2.8)); } } else bay(F, F.L - 2.6, 4.6, 12.9, 18.9, 2); belt(F, T - .3, T, .12, br); } }; } return S2_(F) && F.L > 20 ? { n: 10, w: 1.5, rows: [[13.4, 1.5], [16.3, 1.5]], skip: k => !k, after: F => { bay(F, 2.6, 4.6, 12.9, 18.9, 2); belt(F, T - .3, T, .12, br); } } : N2(F) ? { n: 9, w: 1.5, rows: [[9.4, 1.6], [12.9, 1.6], [16.3, 1.5]] } : 0; } });
+    // On Second the darker brick stands proud up to a belt. Each shallow arch spans a pair of lights with a wide steel centre post.
+    const west = F => {
+      const long = F.L > 40, n = long ? 15 : 6, red = sh(br, .82), d = .18, foot = long ? 8.6 : 12.3, beltY = 15.72;
+      return { n, rows: [], ground: (F, U) => {
+        const holes = [], ground = [], groups = long ? [U(2), U(7), U(12)] : [6.65], arches = [];
+        const muntin = (h, u) => F.rect(P, u - .025, u + .025, h.y + .084, h.t - .07, -u3.D + .035, bl);
+        for (const m of groups) {
+          const panel = hole(m, 12.4, foot, beltY - foot), arch = hole(m, 5.75, long ? 9 : 12.55, long ? 6.09 : 2.54, .38);
+          holes.push(panel); arches.push(arch);
+          const cuts = [arch];
+          for (const sign of [-1, 1]) {
+            for (const outer of [false, true]) {
+              if (!long && outer && sign < 0) continue;
+              const u = m + sign * (outer ? 7.65 : 4.67);
+              for (const y of long ? [9.4, 12.65, 16.12] : [12.65, 16.12]) {
+                const h = hole(u, 1.36, y, 1.87), raised = !outer && y < beltY;
+                (raised ? cuts : holes).push(h);
+                reveal(F, h, u3.D + (raised ? d : 0), raised ? red : br, raised ? d : 0);
+                if (outer && y > foot + 1) { glaze(F, h, { ...u3, kv: [] }); muntin(h, u); }
+                else glaze(F, h, u3);
+              }
+            }
+            const h = hole(m + sign * 1.6, 2.55, 16.12, 1.87);
+            holes.push(h); win(F, h, { ...u3, fr: bl, kh: [.55] }, br);
+            muntin(h, h.a + .64); muntin(h, h.b - .64);
+          }
+          const { a, b } = panel;
+          wall(F, 'brick', red, a, b, foot, beltY, cuts, d);
+          F.side(P, a, foot, beltY, 0, d, -1, red); F.side(P, b, foot, beltY, 0, d, 1, red);
+          F.down(P, a, b, foot, 0, d, sh(red, .7));
+          F.block(P, a - .08, b + .08, beltY, beltY + .2, 0, d + .15, red);
+        }
+        if (long) for (let i = 0; i < n; i++) if (i % 5 !== 2) {
+          const y = Math.max(gd(F, U(i)) + .6, 5.4);
+          ground.push(hole(U(i), 1.6, y, 7.6 - y));
+        }
+        return [[...holes, ...ground], () => {
+          for (const h of ground) win(F, h, u3, br);
+          if (long) belt(F, 8.35, 8.6, .1, sh(br, .85));
+          for (const h of arches) {
+            const m = (h.a + h.b) / 2, depth = .14;
+            reveal(F, h, depth + d, red, d);
+            // Glazing runs behind the arch. The steel divider between floors fits flush so it also closes the gap at a grazing angle.
+            F.rect(H, h.a, h.b, 12.55, top(h), -depth, WHT, pane('home', h.b - h.a, top(h) - 12.55));
+            if (long) {
+              for (const u of [h.a, m]) F.rect(H, u, u + m - h.a, h.y, 11.94, -depth, WHT, pane('home', m - h.a, 11.94 - h.y));
+              F.rect(P, h.a, h.b, 11.94, 12.55, -depth, bl);
+            }
+            F.rect(P, m - .26, m + .26, h.y, top(h), -.06, bl);
+            for (const u of [-1.94, -1.08, 1.08, 1.94]) F.rect(P, m + u - .027, m + u + .027, h.y, top(h), -.11, bl);
+            for (const y of long ? [9.95, 10.95, 13.33, 14.16] : [13.33, 14.16]) F.rect(P, h.a, h.b, y - .03, y + .03, -.09, bl);
+            if (long) {
+              const g = gd(F, m);
+              F.rect(P, m - 1.2, m + 1.2, g - .3, 7.8, .02, bl);
+              F.rect(H, m - 1, m + 1, g, 7.5, .035, WHT, pane('dark', 2, 2.8));
+            }
+          }
+          if (!long) bay(F, F.L - 2.6, 4.6, 12.9, 18.9, 2);
+          belt(F, T - .3, T, .12, br);
+        }];
+      } };
+    };
+    const p1 = [[289, 92.3], [289, 36.1], [330.8, 36.1], [330.8, 114], [293, 114], [293, 92.3]]; ez(q, p1, { T, pat: 'brick', col: br, up: u3, noRoof: 1, face: F => { if (W2_(F)) return west(F); return S2_(F) && F.L > 20 ? { n: 10, w: 1.5, rows: [[13.4, 1.5], [16.3, 1.5]], skip: k => !k, after: F => { bay(F, 2.6, 4.6, 12.9, 18.9, 2); belt(F, T - .3, T, .12, br); } } : N2(F) ? { n: 9, w: 1.5, rows: [[9.4, 1.6], [12.9, 1.6], [16.3, 1.5]] } : 0; } });
     const lidq = (x0, x1, z0, z1, y) => B_('roof').quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [176, 172, 164], [x0 / 6, z1 / 6, x1 / 6, z0 / 6], [176, 172, 164], [0, 1, 0]); lidq(289, 330.8, 36.1, 92.3, T - .1); lidq(293, 330.8, 92.3, 114, T - .1); lidq(289, 330.8, 92.3, 117.9, T2 - .2);
-    const p2 = [[330.86, 117.9], [289, 117.9], [289, 92.3], [330.86, 92.3]]; ez(q, p2, { T: T2, pat: 'flat', col: cr, up, noRoof: 1, face: F => { const s = S2_(F); if (!s && !W2_(F)) return 0; const n = s ? 9 : 6, door = s ? 1 : 4; return { n, l: .7, r: .7, w: 0, rows: [], ground: (F, U, bw) => { const A = [], G = []; for (let i = 0; i < n; i++) { A.push(hole(U(i), 1.55, 8.15, 1.7)); const g = gd(F, U(i)); G.push({ a: U(i) - bw * .38, b: U(i) + bw * .38, y: g - .3, t: g + 2.75, r: 0, d: i === door }); } return [[...A, ...G], () => { for (const h of A) win(F, h, up, cr); for (const h of G) glassy(F, h.a, h.b, h.y + (h.d ? .3 : .6), h.t, bl, { rc: cr, D: .25, n: 3, tr: [1.1, 2.0], kind: 'office' }); for (const h of G) if (!h.d) F.rect(P, h.a, h.b, h.y - .4, h.y + .6, -.02, cr); }]; }, after: (F, U, bw) => { belt(F, 10.55, 10.75, .1, cr); belt(F, 10.75, 11.0, .22, cr); belt(F, 11.35, 11.6, .4, cr); for (let u = .3; u < F.L; u += .42) F.block(P, u - .1, u + .1, 11.05, 11.32, .02, .28, cr); for (let i = 0; i <= n; i++) { const u = Math.max(.35, Math.min(F.L - .35, .7 + i * bw)); F.block(P, u - .33, u + .33, gd(F, u) - 1.5, 10.55, 0, .16, cr, 'b'); } const m = U(door), y = gd(F, m) + 3.25; F.block(P, m - bw * .72, m + bw * .72, y, y + .3, .1, 1.7, bl); if (s) fin(F, [[8, T2], [8.01, T2 + .5], [10.5, T2 + 1.5], [13, T2 + .5], [13.01, T2]], T2 - .05, 'flat', cr, sh(cr, 1.03)); } }; } });
+    // 88 Townsend, Second Street return. The old depot climbs to the north. Four small openings there, then three display windows and the corner pair. See data/out_88_townsend.md.
+    const cream = [204, 196, 178], second = (F, U) => {
+      const upper = [], foot = [], wide = [], entry = [];
+      for (let i = 0; i < 6; i++) {
+        const m = U(i);
+        for (const u of [m - .88, m + .88]) {
+          upper.push(hole(u, 1.2, 7.85, 2.08));
+          if (i < 2) foot.push(hole(u, .74, 4.68, .87));
+          if (i === 5) entry.push(hole(u, 1.16, gd(F, u), 2.73));
+        }
+        if (i >= 2 && i <= 4) wide.push(hole(m, 2.98, 4.01, 2.28));
+      }
+      return [[...upper, ...foot, ...wide, ...entry], () => {
+        for (const h of upper) win(F, h, { ...up, kh: [.66] }, cream);
+        for (const h of foot) win(F, h, { D: .28, fr: bl, fw: .055, kind: 'dark' }, cream);
+        for (const h of wide) glassy(F, h.a, h.b, h.y, h.t, bl, { rc: cream, D: .25, n: 5, tr: [1.82], kind: 'office' });
+        for (const h of entry) glassy(F, h.a, h.b, h.y, h.t, bl, { rc: cream, D: .27, n: 2, tr: [1.04, 2.09] });
+      }];
+    };
+    const p2 = [[330.86, 117.9], [289, 117.9], [289, 92.3], [330.86, 92.3]]; ez(q, p2, { T: T2, pat: 'flat', col: cr, up, noRoof: 1, face: F => { const s = S2_(F); if (!s && !W2_(F)) return 0; const n = s ? 9 : 6, door = s ? 1 : 5, paint = s ? cr : cream;
+      return { n, col: paint, l: .7, r: .7, w: 0, rows: [], ground: s ? (F, U, bw) => { const A = [], G = []; for (let i = 0; i < n; i++) { A.push(hole(U(i), 1.55, 8.15, 1.7)); const g = gd(F, U(i)); G.push({ a: U(i) - bw * .38, b: U(i) + bw * .38, y: g - .3, t: g + 2.75, r: 0, d: i === door }); } return [[...A, ...G], () => { for (const h of A) win(F, h, up, cr); for (const h of G) glassy(F, h.a, h.b, h.y + (h.d ? .3 : .6), h.t, bl, { rc: cr, D: .25, n: 3, tr: [1.1, 2.0], kind: 'office' }); for (const h of G) if (!h.d) F.rect(P, h.a, h.b, h.y - .4, h.y + .6, -.02, cr); }]; } : second,
+        after: (F, U, bw) => { belt(F, 10.55, 10.75, .1, paint); belt(F, 10.75, 11.0, .22, paint); belt(F, 11.35, 11.6, .4, paint); for (let u = .3; u < F.L; u += .42) F.block(P, u - .1, u + .1, 11.05, 11.32, .02, .28, paint); for (let i = 0; i <= n; i++) { const u = Math.max(.35, Math.min(F.L - .35, .7 + i * bw)); F.block(P, u - .33, u + .33, gd(F, u) - 1.5, 10.55, 0, .16, paint, 'b'); }
+          const m = U(door), y = gd(F, m) + 3.25, half = s ? bw * .72 : 1.91;
+          F.block(P, m - half, m + half, y, y + .3, s ? .1 : 0, 1.7, bl);
+          if (s) fin(F, [[8, T2], [8.01, T2 + .5], [10.5, T2 + 1.5], [13, T2 + .5], [13.01, T2]], T2 - .05, 'flat', cr, sh(cr, 1.03));
+          else for (const u of [m - 1.58, m + 1.58]) X.K.cyl(F.b(P), F.at(u, y + .27, 1.58), F.at(u, y + 1.88, -.02), .017, .017, 4, [132, 134, 130], false);
+        } };
+    } });
   });
   // B179, 101 Townsend St, Cloudflare: three storeys, slate ground floor under a stone band, mid-grey above with wide steel windows; El Porteno behind a doorway with a small steel canopy and a ramp, its name in the window (the orange blades at the corner are in tech.js)
   add('B179', q => {
@@ -469,14 +558,83 @@
       after: F => { belt(F, y2, y2 + .3, .12, bd); belt(F, y2 + .3, y2 + .5, .3, bd); belt(F, T - .75, T - .5, .14, bd); belt(F, T - .5, T - .15, .34, bd); } });
     ez(q, ringOf(q), { T, pat: 'flat', col: c, up, cap: bd, face: F => E2(F) ? side(7, 1) : N2(F) ? side(5, 0) : 0 });
   });
-  // B159, 680 2nd St, Chronicle Books: tan brick in nine bays with flat piers, round ornaments and a toothed band under the parapet, the name in spaced white letters on it; shop glass over two bays, ribbed steel canopy over the north door
+  // B159, 680 2nd St, Chronicle Books. SOURCED: seven bays, the two-bay shop, high window and curved entrance canopy (KQED, Publishers Weekly and LoopNet).
+  // GUESS: sizes from the 38 m wall, handles, shelves and colour. See data/out_chronicle.md.
   add('B159', q => {
-    const T = 14.6, c = [172, 130, 94], fr = [66, 70, 74], n = 9, up = { D: .22, fr, fw: .07, kv: [.33, .67], kw: .05, kh: [.5] };
-    ez(q, ringOf(q), { T, pat: 'pbrick', col: c, up, face: F => E2(F) && F.L > 30 ? { n, l: .3, r: .3, w: 0, rows: [], ground: (F, U, bw) => { const G = [], hw = bw / 2 - .42; for (let i = 0; i < n; i++) { const g = gd(F, U(i)), k = i < 2 ? 'win' : i === 7 ? 'small' : i > 4 ? 'shop' : i === 8 ? 'door' : 'rest', t = 10.2; if (k === 'win') G.push({ a: U(i) - hw, b: U(i) + hw, y: 8.2, t, r: 0, k }, { a: U(i) - hw, b: U(i) + hw, y: g + .9, t: 7.3, r: 0, k }); else if (k === 'small') G.push({ a: U(i) - 1.25, b: U(i) + 1.25, y: 8.7, t, r: 0, k }); else G.push({ a: U(i) - hw, b: U(i) + hw, y: g - .3, t, r: 0, k, i }); } return [G, () => { for (const h of G) { if (h.k === 'win' || h.k === 'small') { win(F, h, up, c); continue; } const g = h.y + .3, m = (h.a + h.b) / 2; const last = h.i === 8; glassy(F, h.a, h.b, g, h.t, fr, { D: .22, rc: c, n: 3, tr: [2.35, 4.1], rm: h.k === 'shop' ? RM.white : last ? RM.white : RM.dim, dp: 4.5 }); if (h.k === 'shop' && !last) { for (let s = 0; s < 4; s++) { lbox(F, h.a + .2, h.b - .2, g + .4 + s * .5, g + .44 + s * .5, -4.1, -3.7, [176, 140, 100], 'lr'); for (let b = 0; b < 12; b++) { const u = h.a + .35 + b * (h.b - h.a - .7) / 12; F.rect(LIT, u, u + .2, g + .44 + s * .5, g + .78 + s * .5, -3.8, [[186, 60, 52], [52, 104, 150], [232, 200, 90], [70, 130, 100], [230, 226, 214]][(b * 3 + s) % 5], DOT); } } text(F, m, g + 2.0, 2.9, 'CHRONICLE BOOKS', '#3a4448', '#f2f2ee', '700 38px Overpass,Arial,sans-serif', -.17, .2); }
-      if (h.k === 'rest') F.block(P, h.a, h.b, g + 2.75, g + 3.0, -.2, .05, [52, 44, 38]); } }]; },
-      after: (F, U, bw) => { for (let i = 0; i <= n; i++) { const u = Math.max(.32, Math.min(F.L - .32, .3 + i * bw)); pier(F, 'pbrick', u - .32, u + .32, gd(F, u) - .6, 12.35, .1, c); } belt(F, 10.5, 10.7, .1, sh(c, .85)); belt(F, 12.35, 12.6, .14, sh(c, .86)); for (let u = .2; u < F.L; u += .5) F.block(P, u - .09, u + .09, 12.12, 12.35, 0, .12, sh(c, .92)); for (let i = 0; i < n; i++) for (const r of [.62, .4]) { const k = { a: U(i) - r, b: U(i) + r }; for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283, b = (j + 1) / 12 * 6.283; bar(F, [U(i) + Math.cos(a) * r, 11.4 + Math.sin(a) * r], [U(i) + Math.cos(b) * r, 11.4 + Math.sin(b) * r], .07, .02, sh(c, .82)); } }
-        text(F, F.L / 2, 13.55, 25, 'C H R O N I C L E   B O O K S', '#a98060', '#ecebe4', '700 40px "Arial Narrow",Overpass,Arial,sans-serif', .03, 1.55);
-        const m = U(8), B = F.b(P); for (let k = 0; k < 9; k++) { const u = m - 2 + k * .5, q1 = [148, 152, 152]; B.quad(F.at(u, 9.35, 1.7), F.at(u + .46, 9.35, 1.7), F.at(u + .46, 9.95, .05), F.at(u, 9.95, .05), k & 1 ? q1 : sh(q1, .84)); B.quad(F.at(u + .46, 9.33, 1.7), F.at(u, 9.33, 1.7), F.at(u, 9.93, .05), F.at(u + .46, 9.93, .05), sh(q1, .5)); } } }
+    const T = 14.6, c = [172, 130, 94], fr = [66, 70, 74], n = 7, up = { D: .22, fr, fw: .07, kv: [.33, .67], kw: .05, kh: [] };
+    // Facing the building from 2nd, the first bay is at the Townsend end.
+    function front(F, U, bw) {
+      const G = [], hw = bw / 2 - .42, cut = (a, b, y, t, k) => G.push({ a, b, y, t, k, r: 0 });
+      for (let i = 0; i < 2; i++) {
+        const a = U(i) - hw, b = U(i) + hw, g = gd(F, U(i));
+        cut(a, b, 8.2, 10.2, 'win');
+        if (!i) cut(a, b, g + .9, 7.3, 'win');
+        else { cut(a, U(i), g + .35, 7.3, 'win'); cut(U(i) + .74, b, g + .9, 7.3, 'win'); }
+      }
+      const entry = (a, b, t, k, m) => {
+        const g = level(F, m - .86, m + .86, .22);
+        G.push({ a, b, y: g - .4, t, k, m, g, r: 0 });
+      };
+      entry(U(2) - hw, U(2) + hw, 9.15, '680A', U(2) - .55);
+      entry(U(3) - hw, U(4) + hw, 10.2, 'shop', U(4) + .84);
+      cut(U(5) - 1.43, U(5) + 1.43, 8.35, 10.2, 'win');
+      // The directory at z 54.48 must have brick behind it. The door itself is at z 51.61.
+      entry(U(6) - hw + .46, U(6) + hw, 10.2, 'door', U(6) + .58);
+      return [G, () => {
+        for (const h of G) {
+          if (h.k === 'win') { win(F, h, up, c); continue; }
+          const { a, b, m, g, t } = h, shop = h.k === 'shop', head = g + 2.26, left = m - .86, right = m + .86;
+          reveal(F, { ...h, y: g }, .22, c);
+          glassy(F, a, b, head, t, fr, { D: .22, bare: 1, n: shop ? 6 : 3, tr: [h.k === '680A' ? .65 : 1.35], rm: RM.dim });
+          for (const [p, r] of [[a, left], [right, b]]) {
+            if (shop) F.rect(GL, p, r, g, head, -.22, WHT);
+            else glassy(F, p, r, g, head, fr, { D: .22, bare: 1, n: 1, rm: RM.dim });
+          }
+          door2(F, left, right, g, 2.26, -.22, fr, shop ? 'shop' : '');
+          if (!shop) continue;
+          // Glazed display and books on the left. Keep the way to the doors clear.
+          room(F, a, b, g, head, .23, 3.1, RM.dim);
+          for (let j = 1; j < 6; j++) {
+            const u = a + j * (b - a) / 6;
+            if (u < left - .1 || u > right + .1) F.rect(P, u - .03, u + .03, g, head, -.19, fr);
+          }
+          const cover = [[150, 62, 52], [52, 93, 138], [196, 161, 90], [63, 116, 97], [203, 198, 185]];
+          for (const u of [a + .2, left - .36]) lbox(F, u, u + .06, g, g + 1.67, -1.2, -.8, [108, 82, 65], 'lr');
+          for (let s = 0; s < 3; s++) {
+            const y = g + .38 + .45 * s;
+            lbox(F, a + .26, left - .36, y, y + .04, -1.2, -.8, [134, 102, 78], 'lr');
+            for (let j = 0; j < 20; j++) {
+              const u = a + .29 + j * .275;
+              F.rect(LIT, u, u + .22, y + .04, y + .33 + .03 * ((j + s) % 3), -.85, cover[(j * 3 + s) % 5], DOT);
+            }
+          }
+          text(F, a + 2.22, g + 1.98, 3.36, 'CHRONICLE BOOKS', '#3a4448', '#f2f2ee', '700 38px Overpass,Arial,sans-serif', -.14, .22);
+        }
+      }];
+    }
+    function finish(F, U, bw) {
+      for (let i = 0; i <= n; i++) {
+        const u = Math.max(.32, Math.min(F.L - .32, .3 + i * bw));
+        pier(F, 'pbrick', u - .32, u + (i === 6 ? .84 : .32), i === 4 ? 10.5 : gd(F, u) - .6, 12.35, .1, c);
+      }
+      belt(F, 10.5, 10.7, .14, sh(c, .85)); belt(F, 12.35, 12.6, .14, sh(c, .86));
+      for (let u = .2; u < F.L; u += .5) F.block(P, u - .09, u + .09, 12.12, 12.35, 0, .12, sh(c, .92));
+      for (let i = 0; i < n; i++) for (const r of [.62, .4]) for (let j = 0; j < 12; j++) {
+        const a = j / 12 * 6.283, b = (j + 1) / 12 * 6.283;
+        bar(F, [U(i) + Math.cos(a) * r, 11.4 + Math.sin(a) * r], [U(i) + Math.cos(b) * r, 11.4 + Math.sin(b) * r], .07, .02, sh(c, .82));
+      }
+      text(F, F.L / 2, 13.55, 25, 'C H R O N I C L E   B O O K S', '#a98060', '#ecebe4', '700 40px "Arial Narrow",Overpass,Arial,sans-serif', .03, 1.55);
+      // Dark steel bows curving up to the street. The two stays meet above the north door.
+      const m = U(6), B = F.b(P), steel = [54, 60, 66], bow = (u, t, d = 0) => F.at(m + u, 9.64 + .52 * t * t + d, .04 + t * 1.66);
+      for (let j = 0; j < 3; j++) {
+        const a = j / 3, b = (j + 1) / 3;
+        B.quad(bow(-2, a), bow(2, a), bow(2, b), bow(-2, b), [54, 58, 62]);
+        B.quad(bow(-2, b, .04), bow(2, b, .04), bow(2, a, .04), bow(-2, a, .04), [116, 120, 122]);
+        for (let k = -2; k <= 2; k++) X.K.cyl(B, bow(k, a), bow(k, b), .075, .075, 5, steel, false);
+      }
+      for (const s of [-1, 1]) X.K.cyl(B, F.at(m, 11.45, .08), bow(s * 2, 1), .025, .025, 5, steel, false);
+    }
+    ez(q, ringOf(q), { T, pat: 'pbrick', col: c, up, face: F => E2(F) && F.L > 30 ? { n, l: .3, r: .3, w: 0, rows: [], ground: front, after: finish }
       : S2_(F) && F.L > 6 ? { n: 3, w: 2.2, rows: [[8.4, 1.7]], flat: 1 } : 0 });
   });
   // B191, 650-660 2nd St: six storeys of grey concrete, very wide blue-black steel windows, black fire escape down the south bay, dark ground floor with green frames
