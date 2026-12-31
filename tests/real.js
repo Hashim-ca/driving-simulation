@@ -26,6 +26,13 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   const d = make(60, 0); d.brakeT = 620; const z0 = d.p[2]; while (d.speed > .05) d.step({ steer: 0, gas: 0, brake: 1 }, dt);
   ok('60-0 with hot rotors 620 C (plain physics, fades)', (z - c.p[2]) / 30.11, 1.05, 1.25, 'x');
   ok('60-0 with hot rotors 620 C (default mode, unchanged)', (z0 - d.p[2]) / 30.11, 0.99, 1.01, 'x'); }
+{ // low-speed turning circle (published 911 GT3/GTS: ~10.5 m diameter = 5.25 m radius, no artificial over-lock in plain physics)
+  const rad = real => { const c = make(8, real); run(c, () => ({ steer: 1, gas: .15, round: 1 }), 4); return Math.hypot(c.v[0], c.v[2]) / Math.max(.01, Math.abs(c.o[1])); };
+  ok('turning radius at 8 mph, CoM (outer circle ~10.3 m, published 10.5)', rad(1), 4.0, 5.5, 'm');
+  ok('  wider than default town over-lock', rad(1) / rad(0), 1.05, 1.45, 'x'); }
+{ // overheated tyres (155 C) lose grip in plain physics
+  const stopT = (real, T) => { const c = make(60, real); for (const w of c.wheels) w.T = T; const z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt); return z - c.p[2]; };
+  ok('60-0 with overheated 155 C tyres (plain physics)', stopT(1, 155) / stopT(1, 80), 1.12, 1.30, 'x'); }
 { // an hour of random thumbs without the Drift button
   let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   for (let i = 0; i < 120 * 3600; i++) { if (i % 60 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? r() : 0, brake: r() > .8 ? r() : 0 }; c.step(I, dt); if (!isFinite(c.v[0])) { bad++; break; } if (c.speed < -3 && c.gear > 0) { spins++; c = make(40); } }
