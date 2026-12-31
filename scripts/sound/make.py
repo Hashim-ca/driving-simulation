@@ -49,6 +49,7 @@ RECIPES = [
     ('horn1', '349922_2866779', 1.48, 1.98, dict(hp=300, pitch=1.025, loop=.36, join=.06, tones=1)),   # fanfare horn low note (405 Hz)
     ('horn2', '349922_2866779', 2.50, 3.00, dict(hp=350, pitch=1.278, loop=.32, join=.05, tones=1)),   # fanfare horn high note (505 Hz)
     ('ev', '794230_15503341', 2.50, 5.10, dict(hp=140, lp=4500, even=1, loop=2.0, join=.25, tones=1)),   # EV traction and low-speed pedestrian warning (AVAS) chord
+    ('rain', '443424_5637638', 1.00, 8.00, dict(hp=550, lp=5200, even=1, loop=6.0, join=.8, kbps=32)),   # steady street rain ambience
 ]
 
 def source(key):

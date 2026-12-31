@@ -42,6 +42,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `bus` | Orion VII city bus engine idling | [chungus43A, 733370](https://freesound.org/people/chungus43A/sounds/733370/) | CC0 |
 | `horn1`, `horn2` | dual-tone fanfare car horn (405 and 505 Hz) | [DeVern, 349922](https://freesound.org/people/DeVern/sounds/349922/) | CC0 |
 | `ev` | electric vehicle traction and pedestrian warning hum | [claytonkb, 794230](https://freesound.org/people/claytonkb/sounds/794230/) | CC0 |
+| `rain` | steady street rain ambience | [Duesenbert, 443424](https://freesound.org/people/Duesenbert/sounds/443424/) | CC0 |
 
 ## Only for building and testing, not included
 

@@ -143,6 +143,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     *city() { const sr = 16000, ch = []; for (let c = 0; c < 2; c++) { const a = len(9.3 + .15, sr), H = bq('hp', 55, .6, sr), B = bq('bp', 210, .5, sr); let s = 0, l = 0, m = 0; for (let i = 0; i < a.length; i++) { const n = rn(); s += (rn() - s) * .0004; l += (n - l) * .10; m += (l - m) * .62; a[i] = (H(m) * 1.3 + B(n) * .16) * (1 + clamp(s * 9, -.4, .5)); if (!(i & 4095)) yield; } ch.push(rms(seam(a, 2400), .2)); } ch[0].sr = sr; return ch; },
     // small waves against pilings and rock: slaps, wash, and bubbles
     *lap() { const SR = 16000, a = len(11, SR), S = bq('bp', 420, .5, SR), H = bq('bp', 2100, .6, SR); for (let i = 0; i < a.length; i++) { const t = i / SR, n = rn(), w = .5 + .5 * Math.sin(TAU * t / 3.67 + Math.sin(TAU * t / 11) * 1.3); a[i] = S(n) * (.10 + .22 * w * w) + H(n) * .05 * w * w; if (!(i & 4095)) yield; } for (let k = 0; k < 17; k++) { const t = (k + r01() * .7) * .62 % 10.4, g = .35 + r01() * .65; puff(a, t, 'bp', 360 + r01() * 380, .9, .07 + r01() * .09, g, .018, true, SR); puff(a, t + .02, 'bp', 1500 + r01() * 1500, .7, .05, g * .3, .02, true, SR); for (let b = 0; b < 7; b++) { const f = 380 + r01() * 900; ding(a, (t + .03 + r01() * .45) % 10.5, f, .012 + r01() * .02, .16 * g * r01(), f * 1.5, true, SR); } if (k % 6 === 5) yield; } const o = rms(seam(a, 4800), .2); o.sr = SR; return [o]; },
+    *rain() { const sr = 16000, a = len(6.5, sr), H = bq('hp', 550, .6, sr), L = bq('lp', 5600, .5, sr); for (let i = 0; i < a.length; i++) { a[i] = L(H(rn())) * .6; if (!(i & 4095)) yield; } for (let k = 0; k < 140; k++) puff(a, r01() * 6.2, 'bp', 1400 + r01() * 3200, 1.2, .003 + r01() * .004, .18 + r01() * .35, .0004, true, sr); const o = rms(seam(a, 3200), .2); o.sr = sr; return [o]; },
 
     // ---------- one-shots
     // a wheel drops or strikes: the tyre slaps, the air in it answers (215 Hz), the strut and the shell take the rest
@@ -262,7 +263,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // Recordings (media/sound, made by scripts/sound/make.py, where each is brought to the loudness of the sound whose name it bears; authors and terms: THIRD_PARTY.md). Fetched one after the other, some seconds
   // after the start, unpacked by the browser beside the picture. Until one is there, and wherever it does not come, the synthesised one plays; what is playing at that moment plays on
-  const REAL = ['tick', 'chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong', 'horn', 'squeal', 'flap', 'siren', 'rail', 'flange', 'city', 'step0', 'step1', 'step2', 'step3', 'lap', 'setts', 'door', 'locate', 'murmur', 'ice', 'diesel', 'bus', 'walk', 'horn1', 'horn2', 'ev'], LOOP = { horn: .5, squeal: 3, rail: 3.6, flange: 3.8, city: 8, lap: 8, setts: 2.6, locate: 1, murmur: 8, ice: 1.2, diesel: 2, bus: 3, walk: 1, horn1: .36, horn2: .32, ev: 2 }, /* seconds */ got = []; let next = 0, rest = 6, busy = false;
+  const REAL = ['tick', 'chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong', 'horn', 'squeal', 'flap', 'siren', 'rail', 'flange', 'city', 'step0', 'step1', 'step2', 'step3', 'lap', 'setts', 'door', 'locate', 'murmur', 'ice', 'diesel', 'bus', 'walk', 'horn1', 'horn2', 'ev', 'rain'], LOOP = { horn: .5, squeal: 3, rail: 3.6, flange: 3.8, city: 8, lap: 8, setts: 2.6, locate: 1, murmur: 8, ice: 1.2, diesel: 2, bus: 3, walk: 1, horn1: .36, horn2: .32, ev: 2, rain: 6 }, /* seconds */ got = []; let next = 0, rest = 6, busy = false;
   const unpack = d => new Promise((yes, no) => { const p = A.decodeAudioData(d, yes, no); if (p && p.then) p.then(yes, no); }); // Safari long knew only the first form
   // a loop comes with more of itself at both ends, for the browsers do not agree where an mp3 begins: exactly one round is cut out of the middle
   const round = (b, L) => { const n = Math.round(L * b.sampleRate), o = A.createBuffer(1, n, b.sampleRate); o.getChannelData(0).set(b.getChannelData(0).subarray(Math.round(.08 * b.sampleRate)).subarray(0, n)); return o; };
@@ -272,7 +273,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function recordings(dt) {
     if (busy || force || next >= REAL.length || todo.length || (rest -= dt) > 0 || typeof fetch === 'undefined' || (navigator.connection && navigator.connection.saveData)) return;
     const name = REAL[next++]; busy = true; rest = .5; const done = () => { busy = false; };
-    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = LOOP[name] ? (name === 'city' || name === 'lap' || name === 'murmur' ? thin(round(b, LOOP[name])) : round(b, LOOP[name])) : name === 'siren' ? thin(b) : prompt(b); raw[name] = null; got.push(name); }).then(done, done);
+    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = LOOP[name] ? (name === 'city' || name === 'lap' || name === 'murmur' || name === 'rain' ? thin(round(b, LOOP[name])) : round(b, LOOP[name])) : name === 'siren' ? thin(b) : prompt(b); raw[name] = null; got.push(name); }).then(done, done);
   }
 
   // ============================================================ graph
@@ -394,7 +395,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     yield;
     n.city = new Loop('city', n.bed); n.fwP = panner(n.bed); n.fwy = band('lowpass', 520, .4, n.st, n.fwP.n); { const h = filt('highpass', 95, .5, n.fwP.n); n.fwy.b.disconnect(); const g = gain(0, h); n.fwy.b.connect(g); n.fwy.g = par(g.gain, 0); }
     yield;
-    n.sea = band('bandpass', 380, .35, n.st2, n.bed); n.lapP = panner(n.bed); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.bed); n.mur = new Loop('murmur', n.murP.n);
+    n.sea = band('bandpass', 380, .35, n.st2, n.bed); n.lapP = panner(n.bed); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.bed); n.mur = new Loop('murmur', n.murP.n); n.rain = new Loop('rain', n.bed); n.rainIn = band('bandpass', 2400, .9, n.st2, n.car);
     yield;
     n.sigP = panner(n.bed); n.walk = new Loop('walk', n.sigP.n); n.loc = new Loop('locate', n.sigP.n); n.walk.sync = n.loc.sync = true; const sg = gain(.12, n.bed.rv); n.sigP.n.connect(sg);
     yield;
@@ -740,6 +741,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     n.t.bird -= dt; if (n.t.bird < 0) { const dx = Math.max(5 - E.x, 0, E.x - 270), dz = Math.max(-182 - E.z, 0, E.z + 138), pk = Math.hypot(dx, dz), inP = 1 - mix(pk, 0, 45); n.t.bird = lerp(16, 2, inP) * (.4 + Math.random() * 1.2); const a = Math.random() * TAU, d = 7 + Math.random() * 22 + Math.min(pk, 45) * .6, o = place(E.x + Math.cos(a) * d, E.z + Math.sin(a) * d); shot(inP > .3 && Math.random() < .22 ? 'finch' : 'chirp' + Math.floor(Math.random() * 3), { bus: n.bed, g: .052 * 9 / Math.max(9, d), rate: .9 + Math.random() * .25, pan: o.pan, lp: airF(d, 0, 0), rev: .15 }); }
     // the city further off, and the elevated freeway north of Bryant
     { const W = me.far; for (const w of W) if ((w.t += dt) > w.d) { w.t = -Math.random() * 5; w.d = 3.5 + Math.random() * 6; w.g = .25 + 1.1 * Math.random() * Math.random(); } /* somebody drives by two streets away */ let far = .8; for (const w of W) if (w.t > 0) { const h = Math.sin(Math.PI * w.t / w.d); far += w.g * h * h * h; } n.city.set(.031 * far, .97 + .03 * me.o[0] * .3, .3); } const fd = Math.max(0, E.z + 345), fw = place(E.x, -365), near = 55 / (55 + fd); set(n.fwy.g, .30 * near * near + .012, .5); set(n.fwy.f, lerp(380, 1100, near), .5); if (n.fwP.pan) set(n.fwP.pan, fw.pan * .55, .3);
+    { const rw = typeof Weather !== 'undefined' ? clamp(Weather.wet || 0, 0, 1) : 0, openR = rw * (1 - .7 * under); n.rain.set(openR ? .095 * openR : 0, 1, .35); set(n.rainIn.g, openR && E.inside ? .055 * openR * (1 + .15 * me.o[1]) : 0, .15); if (openR && E.inside) set(n.rainIn.f, 2200 + Math.abs(P && P.speed || 0) * 28, .15); }
     if (state !== 'drive') return;
     n.t.siren -= dt; if (n.t.siren < 0) { n.t.siren = 130 + Math.random() * 190; const q = Math.random() < .5 ? [-320, 35] : [1140, -469], o = place(q[0], q[1]); /* from Fire Station 8 on Bluxome or Station 35 on the Embarcadero */ shot('siren', { bus: n.bed, g: .035 + Math.random() * .03, pan: o.pan * .8, rate: .96 + Math.random() * .08, lp: 1300, rev: .5 }); }
   }
