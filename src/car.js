@@ -89,7 +89,10 @@ class Car {
     this.meet = Array.from({ length: 6 }, () => ({ on: false, who: null, what: 0, nx: 0, nz: 0, vin: .1, deep: .1, back: .1, phase: 0, turn: 0, seen: .1, age: .1, form: 0, reach: .1, max: .1, rx: .1, rz: .1, nw: .1, nu: .1, vx: .1, vz: .1, ran: .1, give: 0, trav: 0, T: 0, t: 0, e: 0, hold: 0, dep: 0, was: 0, way: 0, gone: 0, qx: 0, qz: 0, ax: 0, az: 0, hx: 0, hz: 0, held: false, hu: 0, hw: 0, au: 0, aw: 0, px: 0, pz: 0, b: null, sum: .1, rec: null })); // things the car is in touch with
     this.released = false; this.reset(0, 0, 0);
   }
+  // The steering wheel seen from either camera. The 9:1 ratio is an animation choice. Kerb tugs and the optional rim vibration are immediate.
+  handwheel(calm) { return (this.column + this.tug) * 9 + (calm ? 0 : this.rim); }
   reset(x, z, yaw) {
+    this.column = 0;
     const s = Math.sin(yaw), c = Math.cos(yaw), h = (a, b) => this.gh(x + a * c + b * s, z - a * s + b * c); // lay the car on the ground under its wheels
     const fl = h(-.8, FZ), fr = h(.8, FZ), bl = h(-.8, RZ), br = h(.8, RZ), p = Math.atan2(fl + fr - bl - br, 2 * 2.45), r = Math.atan2(fr + br - fl - bl, 2 * 1.6);
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(p / 2), sp = Math.sin(p / 2), cr = Math.cos(r / 2), sr = Math.sin(r / 2);
@@ -228,6 +231,8 @@ class Car {
       this.heave += ((v[1] - vy0) / dt - this.heave) * Math.min(1, dt * 45);
       this.shook += ((rough - this.tremor) * 1900 - this.shook * 38) * dt + (hit > this.edge + .15 ? hit * .157 : 0) + sk;
       this.tremor = Math.max(-.008, Math.min(.008, this.tremor + this.shook * dt)); this.edge = hit;
+      // Ease the hands on the same clock as the tyres. At 120 Hz this gives the old 60 fps delay of about 39 ms. Visual only.
+      this.column += (this.steer - this.tug - this.column) * Math.min(1, dt * 21);
       const kickR = on > 1 && as > 2 ? (W[0].jolt - W[1].jolt) * Math.min(1, as / 12) : 0;
       this.rimV += (-this.rim * 900 - this.rimV * 28) * dt + (Math.abs(kickR) > .22 ? kickR * 1.4 : 0);
       this.rim = Math.max(-.18, Math.min(.18, this.rim + this.rimV * dt)); // visual-only steering-wheel rim kick in cabin view; never alters car.steer

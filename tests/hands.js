@@ -32,6 +32,21 @@ ok('difference between places under the same thumb', apart, apart === 0);
 // 30, 60 and 120 pictures a second: the same movement gives the same wheel
 { const run = fps => { const s = new Touch.Steer(), car = at(0, 0, 0, 14), L = []; s.down(90, 90); for (let f = 1; f <= fps; f++) { s.move(90 + 50 * Math.sin(f / fps * 9)); s.read(1 / fps, car); if (f % (fps / 30) === 0) L.push(s.wish); } return L; }, A = run(120); let off = 0; for (const f of [30, 60]) run(f).forEach((w, i) => { off = Math.max(off, Math.abs(w - A[i])); }); ok('30, 60 and 120 pictures a second differ by', off.toFixed(4), off < .02); }
 
+// Both camera views sample the same wheel. The hands ease into a turn, but a kerb or a jolt at the rim acts at once.
+{
+  const car = new Car({ ground: () => 0, surf: () => 0 }), hold = { steer: .5, brake: 1 };
+  for (let i = 0; i < 12; i++) car.step(hold, 1 / 120);
+  const first = car.handwheel();
+  ok('wheel follows the turn without snapping to lock', first.toFixed(3), first > 0 && first < 9 * car.steer);
+  for (let i = 0; i < 120; i++) car.step(hold, 1 / 120);
+  const steady = car.handwheel();
+  ok('held wheel settles at the model ratio', steady.toFixed(3), Math.abs(steady - 9 * car.steer) < .001);
+  car.tug = .015; car.rim = .125;
+  ok('immediate tug and optional rim kick', car.handwheel().toFixed(3), Math.abs(car.handwheel() - steady - .26) < 1e-6 && Math.abs(car.handwheel(true) - steady - .135) < 1e-6);
+  car.reset(0, 0, 0);
+  ok('reset centres the hands', car.handwheel(), car.handwheel() === 0);
+}
+
 // lifting and braking by itself: never in ordinary cornering, gently where the tires run out, and the driver's feet win at once
 { const Car_ = { constructor: Car, play: 0 }, side = (v, w) => v * v * Math.tan(w * Car.lock(v)) / 2.45 / 9.81; let early = 0, hard = 0, quick = 0;
   for (const v of [4, 7, 10, 13, 16, 22]) for (let w = .05; w <= 1; w += .05) { const s = new Touch.Steer(), car = { ...Car_, constructor: Car, speed: v }; s.raw = s.wish = w; let was = 0, F; for (let i = 0; i < 40; i++) { F = s.feet(DT, car, .4, 0, false); quick = Math.max(quick, F.drag - was); was = F.drag; } if (side(v, w) < .7 && (F.drag || F.gas < .4)) early++; hard = Math.max(hard, F.drag); }

@@ -45,6 +45,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     Weather.wet = typeof window !== 'undefined' && window.SOMA_WET ? 1 : rain;
     Weather.night = L && L.night || 0;
     scope('wx_wet').setValue(rain);
+    scope('cb_rain').setValue(Weather.wet); // beads on the unwiped glass during a shower and after it
     scope('lt_night').setValue(Weather.night);
     if (typeof Sim !== 'undefined') Sim.wet = Weather.wet > 0;
   }
@@ -228,6 +229,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     if (rain) return;
     app = a;
     dev = app.graphicsDevice;
+    scope('cb_rain').setValue(Weather.wet); // the cabin can warm up before Weather.init
     rain = drops();
     rain.e.enabled = false;
   };

@@ -681,7 +681,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const HEAVY = { bus: 1, coach: 1, garbage: 1, boxtruck: 1, stepvan: 1 }, kind = c => (Sim.AUTO || {})[c.type] || c.type === 'cart' || (c.type === 'sedan' && c.col % 3 === 0) ? 'ev' : c.type === 'bus' ? 'bus' : c.type === 'stepvan' ? (c.col % 2 ? 'ev' : 'diesel') : HEAVY[c.type] ? 'diesel' : 'ice';
   const TOP_C = new Array(7), TOP_S = new Float64Array(7), USED = new Array(5), R_BUS = [[2.6, 620], [6, 270], [10, 170], [99, 115]], R_CAR = [[4.2, 480], [7.6, 290], [11.5, 205], [99, 150]];
   const mem = new WeakMap(), memo = c => { let m = mem.get(c); if (!m) mem.set(c, m = { v: c.v, a: 0, wait: 0, stuck: 0, honk: 0, gong: 0, last: 0, x: c.x, z: c.z }); return m; };
-  function traffic(dt, P, turn) {
+  function traffic(dt, P, turn, field) {
     const S = sim(), n = N; if (!S || !S.cars) return; n.t.pick -= dt;
     let best = null, bd = 1e9;
     for (const c of S.cars) { const m = memo(c); m.a += (clamp((c.v - m.v) / Math.max(dt, .004), -8, 8) - m.a) * Math.min(1, dt * 5); const was = m.v; m.v = c.v; const d = Math.hypot(c.x - E.x, c.z - E.z); m.d = d;
@@ -719,7 +719,19 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       const o = place(x, z), dd = Math.hypot(o.d, E.y - c.y - .5); if (s.d && Math.abs(dd - s.d) > 6) s.d = 0; const dop = doppler(s, dd, dt); if (turn % 10 === i) s.occT = blocked(x, z); s.occ += ((s.occT || 0) - s.occ) * Math.min(1, dt * 4);
       const near = 5 / Math.max(5, dd) * (1 - mix(dd, 65, 98)) * (1 - .62 * s.occ), v = c.v, push = clamp(m.a / 1.8, 0, 1), bus = !!HEAVY[c.type], big = c.type === 'pickup' || c.type === 'van'; if (s.p.pan) set(s.p.pan, o.pan, .05); set(s.air, airF(dd, o.back, s.occ), .1);
       let rate, g; s.w += -s.w * Math.min(1, dt / .9) + Math.sqrt(Math.min(1, dt / .9) * 2) * rn() * 1.22; /* no engine turns quite evenly */ if (s.k === 'bus') { rate = .80 + .024 * v + .08 * push; g = .030 + .15 * mix(v, 0, 8) + .10 * push; } else if (s.k === 'ev') { rate = Math.max(.12, v * .23); g = .0035 * mix(v, .2, 3) * (1 - .6 * mix(v, 6, 12)) * (.6 + push); } else { const R = bus ? R_BUS : R_CAR; let rk = R[3][1]; for (let k = 0; k < 4; k++) if (v < R[k][0]) { rk = R[k][1]; break; } const want = Math.max(bus ? 620 : 720, v * rk * (1 + push * .15)); s.rpm += (want - s.rpm) * Math.min(1, dt * 5); rate = s.rpm / (bus ? 1000 : 1500) * (big ? .86 : 1); g = (bus ? .30 : big ? .10 : .075) * (1.25 + .5 * push); } if (s.k !== 'ev') { rate *= 1 + .009 * (1 - .6 * mix(v, 1, 7)) * clamp(s.w, -2.4, 2.4); g *= 1 + .07 * clamp(s.w, -2.4, 2.4); } /* a motor is tied to its wheels, a petrol engine at a light to nothing */
-      s.eng.set(g * near * 1.7, rate * dop, .05); const u = v / 11; set(s.tg, s.even * near * (bus ? .85 : .30) * Math.pow(u, 1.95), .05); /* 38 log10 of the speed, with the engine the curve of the US road administration (docs/sound.md) */ set(s.tf, (bus ? 700 : 940) * dop * (1 + v * .008), .05);
+      // The moving tyre hiss follows the two rear tracks that throw spray (smoke.js).
+      // Keep the engine, panning and Doppler shift. The extra gain and brightness are estimates.
+      let spray = 0;
+      if (v > 3 && dd < 32) {
+        let film = typeof Weather !== 'undefined' && Weather.wet ? .60 : 0;
+        if (typeof field === 'function') {
+          const a = Math.sin(c.yaw), b = Math.cos(c.yaw), rear = (S.TYPES[c.type] || 4.6) * .32, half = bus ? 1.04 : .83;
+          const X = c.x + a * rear, Z = c.z + b * rear;
+          film = .5 * (field(X - b * half, Z + a * half) + field(X + b * half, Z - a * half));
+        }
+        spray = film * mix(v, 3, 12) * (1 - mix(dd, 18, 32));
+      }
+      s.eng.set(g * near * 1.7, rate * dop, .05); const u = v / 11; set(s.tg, s.even * near * (bus ? .85 : .30) * Math.pow(u, 1.95) * (1 + .30 * spray), .05); /* 38 log10 of the speed, with the engine the curve of the US road administration (docs/sound.md) */ set(s.tf, (bus ? 700 : 940) * dop * (1 + v * .008) * (1 + .50 * spray), .05);
     }
     train(dt, best, turn);
   }
@@ -786,7 +798,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     try {
       if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) { const k = o.car, dx = c.x - k.p[0], dz = c.z - k.p[2]; E.inside = Math.hypot(dx, c.y - k.p[1], dz) < 1.5 ? 1 : 0; E.front = !E.inside && -dx * Math.sin(k.yaw || 0) - dz * Math.cos(k.yaw || 0) > 1.5 ? 1 : 0; } }
       set(N.wf, E.inside ? -29 * (1 - .5 * Math.min(1, K_.open || 0)) : 0, .08); N.noise.set(1, 1 + .015 * clamp(me.o[0], -2, 2), .3); /* never at quite the same speed, or one hears the same second and a half of asphalt come round */ turn++; contacts(dt, o.car, o.state); ailing(dt, o.car, o.state); set(N.wl, E.inside ? .5 : 1, .08);
-      player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); if (o.state === 'drive') recordings(dt); bad = 0;
+      player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn, o.car?.w?.wet); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); if (o.state === 'drive') recordings(dt); bad = 0;
     } catch (e) { if (++bad === 1) console.warn('Sound: ' + (e.stack || e)); if (bad > 30) { muted = true; N.master.gain.value = 0; } }
     liveMax = Math.max(liveMax, live); const ms = performance.now() - t0; cost += (ms - cost) * .03; seen = Math.max(seen, ms);
   };

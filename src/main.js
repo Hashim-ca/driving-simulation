@@ -709,8 +709,9 @@
   const about = (e, q, c) => { q.transformVector(c, v0); e.setLocalRotation(q); e.setLocalPosition(c.x - v0.x, c.y - v0.y, c.z - v0.z); };
   const rig = { car: null, P, input, oil: 62, trip: 0, street: '', aid: 0, wake: 9 }; // wake: seconds since the ignition came on, for the dial
   function cockpit(dt) {
-    rig.car = car; rig.street = was.street || ''; if (rig.wake < 9) rig.wake += dt; if (Cabin.step(dt, camMode === 2, rig) && camMode === 2 || Math.abs(car.steer * 9 - swing) < .002) return; // from outside, through the glass: only the wheel turns
-    swing += (car.steer * 9 - swing) * Math.min(1, dt * 18); qc.setFromAxisAngle(COL, swing * R2D); about(cabin.steer, qc, HUB);
+    rig.car = car; rig.street = was.street || ''; if (rig.wake < 9) rig.wake += dt; if (Cabin.step(dt, camMode === 2, rig) && camMode === 2) return; // from outside, through the glass: only the wheel turns
+    const angle = car.handwheel(reduce); if (Math.abs(angle - swing) < .002) return;
+    swing = angle; qc.setFromAxisAngle(COL, swing * R2D); about(cabin.steer, qc, HUB);
   }
   // The wheels as they stand. They lean in at the top (camber: 1.2 and 1.9 degrees, more as the spring goes in), the front ones turn about an axis that leans back by 8 degrees, and
   // the tread is pressed flat on the road (look.js: LKTYRE). A picture sixty times a second cannot show a rim that turns fast: past 9 mph it turns no faster for the eye and smears into a disc

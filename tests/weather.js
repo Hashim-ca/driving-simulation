@@ -37,6 +37,7 @@ const now = () => JSON.stringify([...names].filter(([n]) => n in BASE).map(([n, 
 const before = now();
 Weather.prepare(app);
 Weather.prepare(app);
+ok('dry glass is ready before cabin warm-up', scope.resolve('cb_rain').value === 0);
 // The shortcut is live during shader warm-up. A delayed click must not overwrite the saved sky.
 const main = fs.readFileSync(__dirname + '/../src/main.js', 'utf8');
 const pending = [], saved = {}, button = { classList: { add() {}, remove() {} }, setAttribute() {} };
@@ -71,6 +72,7 @@ ok('back from night restores golden exposure without another sweep or probe uplo
   scope.resolve('sky_env').value.levels === gCube && scope.resolve('lt_night').value === 0);
 Weather.set('night');
 Weather.set(Weather.next());
+ok('beads on the glass at wet night', scope.resolve('cb_rain').value === 1);
 ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_light[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 Weather.set(Weather.next());
 const fog = scope.resolve('sky_sun').value;
@@ -94,8 +96,10 @@ ok('the sky is the same all round and lighter overhead', Math.abs(low - 1.34) < 
 ok('the bay mirrors the grey sky', bay.p.uSky.data !== 'sky of its own');
 ok('a single disabled mesh is ready to warm before it rains', added.length === 1 && !added[0].enabled);
 const fogBay = bay.p.uSky.data, fogHorizon = bay.p.far_high.data;
+ok('leaving wet night for fog clears dry-preset glass', scope.resolve('cb_rain').value === 0);
 ok('the road is dry in fog', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 Weather.set(Weather.next());
+ok('rain puts beads back on the glass', scope.resolve('cb_rain').value === 1);
 ok('rain: the road is wet, and one sees farther than in fog', Weather.name === 'rain' && Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === 1 && 3.912 / scope.resolve('sky_sun').value[3] > 2000);
 const rainBay = bay.p.uSky.data, rainHorizon = bay.p.far_high.data;
 ok('rain darkens the bay and the distant towers together', rainBay.levels[0][0] < fogBay.levels[0][0] && rainHorizon[0] < fogHorizon[0]);
@@ -123,6 +127,7 @@ win.SOMA_WET = true;
 for (const sky of ['golden', 'night', 'wetnight', 'fog', 'rain', 'clear']) {
   await Weather.set(sky);
   const falling = sky === 'rain' || sky === 'wetnight';
+  ok('the margins stay beaded after a shower under ' + sky, scope.resolve('cb_rain').value === 1);
   ok('drops only fall under a rain sky', drops.enabled === falling);
   ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +falling);
 }

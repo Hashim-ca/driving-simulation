@@ -1271,7 +1271,19 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   function safe(w, q, P, need) { // before stepping off the kerb
     for (const [k, s] of w.cars) for (const c of k.cars) { const g = s - c.s - c.len / 2; if (g < c.v * c.v / 4.4 + 2.2 && g > -c.len - 1.2 && (c.v > .25 || g < .4)) return false; }
     for (const [k, s] of w.cars) if (k.turn) for (const c of k.from.cars) if (c.go && c.mv === k) { const g = k.from.len - c.s + s - c.len / 2; if (g < c.v * c.v / 4.4 + 2.2) return false; }
-    const vx = -sin(P.yaw) * P.speed, vz = -cos(P.yaw) * P.speed; for (let t = 0; t <= 4; t += .5) { const dx = P.x + vx * t - w.x, dz = P.z + vz * t - w.z, u = dx * w.ux + dz * w.uz, v = abs(dx * w.uz - dz * w.ux); if (u > -2 && u < w.len + 2 && v < 3.4) return abs(P.speed) < .3 && v > 2.8; } return true;
+    // A fast car can cross the whole strip in half a second. Find the part of
+    // its next four seconds between the ends of the crossing, then check both
+    // sides of the strip. In a slide the motion can differ from the heading.
+    const vx = P.vx ?? -sin(P.yaw) * P.speed, vz = P.vz ?? -cos(P.yaw) * P.speed, dx = P.x - w.x, dz = P.z - w.z;
+    const u = dx * w.ux + dz * w.uz, du = vx * w.ux + vz * w.uz, v = dx * w.uz - dz * w.ux, dv = vx * w.uz - vz * w.ux;
+    let start = 0, end = 4;
+    if (du) {
+      const a = (-2 - u) / du, b = (w.len + 2 - u) / du;
+      start = max(start, min(a, b)); end = min(end, max(a, b));
+      if (start >= end) return true;
+    } else if (u <= -2 || u >= w.len + 2) return true;
+    const a = v + dv * start, b = v + dv * end;
+    return vx * vx + vz * vz < .09 ? min(a, b) > 2.8 || max(a, b) < -2.8 : min(a, b) >= 3.4 || max(a, b) <= -3.4;
   }
   const street = (dx, dz, P) => { const fx = -sin(P.yaw), fz = -cos(P.yaw), a = dx * fx + dz * fz; return a > -6 && abs(dx * fz - dz * fx) < 13 + a * .2; };
   // who is met where (models/cast.py; data/out_techfolk.md): runners along the water and King Street, the pushchair near the ballpark, the water and South Park, the road worker not in the park,

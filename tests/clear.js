@@ -35,14 +35,17 @@ function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
   Sim.scenes.length = Sim.lines.length = 0;
   Sim.t = 0;
   assert.equal(Sim.walkLeft(w.sig, w.ax), 0, 'the walk sign is off');
-  function decision(speed, turn, distance = 36) {
-    const [x, z, yaw] = k.to.at(distance - (k.len - s));
+  function approach(player) {
     const q = { ...walker, on: true, mode: 'kerb', w, e: 0, x: w.x, z: w.z, look: 0 };
     w.on.length = w.wait[0].length = 0;
     w.wait[0].push(q);
     Sim.peds.splice(0, Sim.peds.length, q);
-    Sim.pedStep(1 / FPS, { x, z, yaw: yaw + turn, speed }, speeds);
+    Sim.pedStep(1 / FPS, player, speeds);
     return q.mode;
+  }
+  function decision(speed, turn, distance = 36) {
+    const [x, z, yaw] = k.to.at(distance - (k.len - s));
+    return approach({ x, z, yaw: yaw + turn, speed });
   }
   assert.equal(decision(6.2, PI), 'kerb', 'waits for an approaching car');
   assert.equal(decision(-6.2, 0), 'kerb', 'waits for a reversing car');
@@ -51,6 +54,21 @@ function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
   assert.equal(decision(6.2, 0), 'cross', 'can cross when the car drives away');
   assert.equal(decision(-6.2, PI), 'cross', 'can cross when the car backs away');
   console.log('ok   looks for approaching cars in either gear');
+  // The light says WALK. From 45 m the player passes the stripes at 2.25 s,
+  // about 5 m short at two seconds and 5 m beyond at two and a half.
+  Sim.t = 32;
+  assert.ok(Sim.walkLeft(w.sig, w.ax) > 20);
+  for (const d of [30, 35, 40, 45, 50]) {
+    const [x, z, yaw] = k.from.at(k.from.len + s - d);
+    assert.equal(approach({ x, z, yaw, speed: 20 }), 'kerb', 'waits for traffic from ' + d + ' m');
+    // Beyond 45 m a pedestrian behind the driver may leave the simulation.
+    if (d <= 40) assert.equal(approach({ x, z, yaw: yaw + PI, speed: 20 }), 'cross', 'can cross when traffic moves away');
+    assert.equal(approach({ x, z, yaw, speed: -6.2 }), 'cross', 'can cross when the car backs away');
+  }
+  const [x, z, yaw] = k.from.at(k.from.len + s - 45), vx = -sin(yaw) * 20, vz = -cos(yaw) * 20;
+  assert.equal(approach({ x, z, yaw: yaw + PI / 2, speed: 0, vx, vz }), 'kerb', 'waits for a sliding car');
+  assert.equal(approach({ x, z, yaw: yaw + PI / 2, speed: 0, vx: -vx, vz: -vz }), 'cross', 'slide away is clear');
+  console.log('ok   checks the whole approach before stepping off on WALK');
 }
 console.log(`${all.n} approaches, ${(all.T / 60).toFixed(0)} minutes, ${N} wanted`); for (const k of KIND) if (S[k]) { const t = S[k]; console.log(`  ${k.padEnd(9)} ${String(t.n).padStart(5)}  nearest ${t.least.toFixed(2)} m  touched ${t.touched}  helped along ${t.pushed}  moves ${t.steps} of them jumps ${t.jumps}`); }
 console.log(`nearest of all ${least.toFixed(3)} m; pictures in which someone was helped along by more than 1 cm ${all.pushed}, by more than 9 cm ${all.wild} (in ${all.w ? all.w.size : 0} approaches); fastest person ${topV.toFixed(1)} m/s, pictures above 5.6 m/s ${all.fast}; in a wall ${all.wall}; the car braked by itself ${(all.careT / all.T * 100).toFixed(1)}% of the time`); console.log(`pedStep ${(ms / steps).toFixed(3)} ms a picture, worst ${worst.toFixed(1)} ms`); for (const b of bad) console.log('  ' + b);
