@@ -593,7 +593,7 @@ const Look = {}; window.Look = Look;
   };
 
   // ---------- glow round lit lamps, one draw for all
-  let glow; const MAXG = 180;
+  let glow; const MAXG = 360;
   // the see-through things of one place are drawn in the order they were made: this comes after the shade under the cars (Sky.build), or that would dim the lamps
   // One program for the glow (alpha 1 at the corners) and the drops of rain (alpha 0, weather.js)
   Look.glowing = () => new pc.ShaderMaterial({
