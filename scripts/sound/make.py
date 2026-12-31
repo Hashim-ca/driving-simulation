@@ -44,6 +44,7 @@ RECIPES = [
     ('murmur', '580050_2061858', 1.00, 10.20, dict(hp=200, lp=3800, even=1, loop=8.0, join=1.0, kbps=32)),   # distant crowd murmur near busy corners
     ('ice', '401552_5820033', .10, 3.00, dict(hp=45, lp=4200, pitch=1.8, even=1, loop=1.2, join=.18, tones=1)),   # four-cylinder petrol car engine idle, pitched to 1500 rpm base
     ('diesel', '128160_1372389', 1.00, 5.20, dict(hp=40, lp=4200, pitch=1.45, even=1, loop=2.0, join=.25, tones=1)),   # diesel truck engine idling, pitched to 1000 rpm base
+    ('bus', '733370_12024110', .20, 4.80, dict(hp=40, lp=4200, pitch=1.2, even=1, loop=3.0, join=.35, tones=1)),   # Orion VII hybrid city bus engine idling
 ]
 
 def source(key):

@@ -39,6 +39,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `murmur` | downtown crowd murmur | [Garuda1982, 580050](https://freesound.org/people/Garuda1982/sounds/580050/) | CC0 |
 | `ice` | petrol car engine idling | [GiocoSound, 401552](https://freesound.org/people/GiocoSound/sounds/401552/) | CC0 |
 | `diesel` | diesel truck engine idling | [ibirdfilm, 128160](https://freesound.org/people/ibirdfilm/sounds/128160/) | CC0 |
+| `bus` | Orion VII city bus engine idling | [chungus43A, 733370](https://freesound.org/people/chungus43A/sounds/733370/) | CC0 |
 
 ## Only for building and testing, not included
 
