@@ -24,7 +24,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     Street.inBld = (x, z) => { const L = BG.at(x, z); for (let q = 0; q < L.length; q++) { const h = L[q]; if (x < h[2] || x > h[3] || z < h[4] || z > h[5]) continue; const V = h[0], I = h[1]; for (let i = 0; i < I.length; i += 3) if (inTri(V, I[i], I[i + 1], I[i + 2], x, z)) return true; } return false; };
     if (KG) Street.kerbAt = (x, z, isl = 1) => { let b = null, bd = 1e9; for (const k of KG.at(x, z)) { if (!isl && k.P.isl) continue; const t = Math.max(0, Math.min(1, ((x - k.x1) * (k.x2 - k.x1) + (z - k.z1) * (k.z2 - k.z1)) / (k.l * k.l))), px = k.x1 + (k.x2 - k.x1) * t, pz = k.z1 + (k.z2 - k.z1) * t, D = Math.hypot(x - px, z - pz); if (D < bd) { bd = D; b = { k, t, x: px, z: pz, nx: k.nx, nz: k.nz, d: D, s: k.P.s[k.i] + t * k.l }; } } return b; };
   };
-  Street.save = () => ({ houses: maps.houses, kerbs: maps.kerbs, track: Street.track, ramps: Street.ramps, lights: Street.lights }); Street.load = o => { maps = o; Street.track = o.track; Street.ramps = o.ramps; Street.lights = o.lights || []; ask(); }; // handing over from the other processor, see City.save
+  Street.save = () => ({ houses: maps.houses, kerbs: maps.kerbs, track: Street.track, ramps: Street.ramps, lights: Street.lights, heads: Street.heads }); Street.load = o => { maps = o; Street.track = o.track; Street.ramps = o.ramps; Street.lights = o.lights || []; Street.heads = o.heads || []; ask(); }; // handing over from the other processor, see City.save
 
   // ---------- two materials that only this file needs (city.js makes them on the page)
   // Wires. A wire of 12 mm is thinner than a pixel from ten metres on. So a ribbon is laid that is always wide enough to be drawn, and what it covers of each pixel is worked out: no steps,
@@ -251,7 +251,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     const near = (p, x, z) => { let b = [1e9]; for (let i = 0; i + 1 < p.length; i++) { const [a, c] = p[i], ex = p[i + 1][0] - a, ez = p[i + 1][1] - c, l = ex * ex + ez * ez || 1e-6, t = Math.max(0, Math.min(1, ((x - a) * ex + (z - c) * ez) / l)), D = Math.hypot(x - a - ex * t, z - c - ez * t); if (D < b[0]) { const q = Math.sqrt(l); b = [D, a + ex * t, c + ez * t, ex / q, ez / q]; } } return b; };
     const heading = (n, x, z) => { let b = [1e9]; for (const [m, L] of roads) if (m === n) for (const p of L) { const q = near(p, x, z); if (q[0] < b[0]) b = q; } return b; };
     const MAIN = { 276: '2nd St', '-1': '3rd St', '-277': '4th St' }, CROSS = { '-256': 'Bryant St', '-63': 'Brannan St', 129: 'Townsend St', 250: 'King St', '-161': 'South Park' };
-    City.signals = d.sig.map(([x, z, t], i) => ({ x, z, t, ph: i % 2 })); City.lampBuf = {};
+    City.signals = d.sig.map(([x, z, t], i) => ({ x, z, t, ph: i % 2 })); City.lampBuf = {}; const heads = Street.heads = [];
     const lamp = k => City.lampBuf[k] || (City.lampBuf[k] = new Buf());
     const junctions = d.sig.map(([x, z, t], i) => {
       let U = [1, 0], V = [0, 1], nu = CROSS[z], nv = MAIN[x];
@@ -283,6 +283,8 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
         if (small) { const L = lamp(key + c); for (const a of [-.045, .045]) disc(L, P, a, u - .02, .116, .034, 6, shade(LC[c], .25)); } // bicycle symbol: two wheels
       });
       City.stand(plated ? 'vheadPlate' : 'vhead', x, y, z, yaw, null, small ? [.74, .686] : undefined);
+      const front = P(0, 0, .14);
+      heads.push(front[0], front[1], front[2], sin(yaw), cos(yaw), s, (+key[0]) * 2 + (key[1] === 'z' ? 1 : 0));
       note('head', ...P(0, 0, 0), .3, y + H3, { yaw, key });
     };
     const SEG = [[-.5, .5, .4, .5], [.4, .5, 0, .5], [.4, .5, -.5, 0], [-.5, .5, -.5, -.4], [-.5, -.4, -.5, 0], [-.5, -.4, 0, .5], [-.5, .5, -.05, .05]], DIG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];

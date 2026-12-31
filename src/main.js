@@ -245,10 +245,11 @@
   }
   const RUN = [[.075, .032, 1.8], [.15, .13, .60]], BACKUP = [.097, .142, .187, .232], OUTLETS = { at: [[-.338, .456, 2.201], [.338, .456, 2.201]], dir: [0, .02, 1], r: .068 }; /* the mouths of the exhaust pipes in the model's frame, for smoke.js: models/coupe.py prints them */
   const POOL = { X: 0.1, Z: 0.1, fx: 0.1, fz: 0.1, k: 0.1 }, pool = (d, w, l, r, g, b) => { const q = POOL; Look.pool(q.X + q.fx * d, q.Z + q.fz * d, q.fx, q.fz, w, l, r * q.k, g * q.k, b * q.k); };
-  function streetLights(V) { // at night, warm halos on visible streetlight luminaires and pools on the street beneath
+  const SIG_K = ['0x', '0z', '1x', '1z'], SIG_C = [['g', .08, .92, .48], ['y', 1.0, .62, .05], ['r', 1.0, .10, .06]];
+  function streetLights(V) { // at night, warm halos on visible streetlight luminaires, pools beneath, and subtle halos on active traffic signals
+    if (!Weather.night) return;
     const L = window.Street && Street.lights;
-    if (!L || !L.length || !Weather.night) return;
-    for (let i = 0; i < L.length; i += 4) {
+    if (L && L.length) for (let i = 0; i < L.length; i += 4) {
       const x = L[i], y = L[i + 1], z = L[i + 2], dx = V.x - x, dz = V.z - z, q = dx * dx + dz * dz;
       if (q > 15625) continue;
       if (!Seen.inView(x, y, z, 3)) continue;
@@ -258,6 +259,23 @@
       if (q < 5184) {
         const pf = Math.min(1, (72 - d) / 24);
         Look.pool(x, z, 0, 1, 5.4, 5.4, pf * (warm ? .17 : .15), pf * (warm ? .115 : .110), pf * (warm ? .048 : .060));
+      }
+    }
+    const H = window.Street && Street.heads, lamps = City.lamps;
+    if (H && H.length && lamps) for (let i = 0; i < H.length; i += 7) {
+      const x = H[i], y = H[i + 1], z = H[i + 2], dx = V.x - x, dz = V.z - z, q = dx * dx + dz * dz;
+      if (q > 13225) continue;
+      const d = Math.sqrt(q) || 1, face = (dx * H[i + 3] + dz * H[i + 4]) / d;
+      if (face < .25) continue;
+      const s = H[i + 5];
+      if (!Seen.inView(x, y + s * 1.5, z, 1.2)) continue;
+      const pre = SIG_K[H[i + 6]];
+      for (let c = 0; c < 3; c++) {
+        const e = lamps[pre + SIG_C[c][0]];
+        if (!e || !e.enabled) continue;
+        const k = .48 * Math.min(1, (115 - d) / 35) * face, w = s * 1.45;
+        Look.lamp(x, y + s * (c + .5), z, w, w, k * SIG_C[c][1], k * SIG_C[c][2], k * SIG_C[c][3], dz / d, -dx / d, V.x, V.y, V.z);
+        break;
       }
     }
   }
