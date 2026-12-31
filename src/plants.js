@@ -897,7 +897,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       if (k && E) {
         const r = S.models[t.m].r * t.sx + 1, top = t.y + t.h + 1;
         if (k & 1 && E.hidden(t.x, t.z, r, top)) k &= 2;
-        if (k & 2 && !E.shades(t.x, t.y, t.z, r, t.h + 1)) k &= 1;
+        if (k & 2 && (typeof Sky !== 'undefined' && Sky.flat || !E.shades(t.x, t.y, t.z, r, t.h + 1))) k &= 1;
       }
       if (k !== t.on) { t.on = k; news = true; }
     }
