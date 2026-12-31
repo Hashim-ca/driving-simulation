@@ -1308,7 +1308,9 @@ const Sim = {};
     if (q.last) { q.last -= dt; if (q.last < 0) q.last = 0; } else for (const o of q.L.doors) if (abs(o.d - q.d) < .5) { q.last = 4; if (rnd() < .74) { q.mode = 'kerb'; q.w = o.w; q.e = o.e; q.slot = o.w.wait[o.e].length; o.w.wait[o.e].push(q); q.lat = .35 + rnd() * .6; q.t = 0; } break; }
   }
   function abreast(q, o, fx, fz, s) { // is there space beside the other one, here and for the next few steps? Asked four times a second; back beside only once it has been free for a while
-    if ((q.ask = (q.ask || 0) - 1) > 0) return q.wide; q.ask = 14 + q.i % 5; let ok = true; for (const e of [.3, 1.1, 1.9, 2.7]) if (!open(o.x - fz * .72 * s + fx * e, o.z + fx * .72 * s + fz * e)) { ok = false; break; } q.free = ok ? (q.free || 0) + 1 : 0; return q.wide = ok && (q.wide || q.free > 3);
+    if ((q.ask = (q.ask || 0) - 1) > 0) return q.wide; q.ask = 14 + q.i % 5; let ok = true; for (const e of [.3, 1.1, 1.9, 2.7]) if (!open(o.x - fz * .72 * s + fx * e, o.z + fx * .72 * s + fz * e)) { ok = false; break; }
+    if (ok) for (const p of Sim.peds) { if (p === q || p === o || !p.on || p.lead === o || p.mate === o || p === q.third) continue; const x = p.x - o.x + fz * .72 * s, z = p.z - o.z - fx * .72 * s, a = x * fx + z * fz; if (a > -.4 && a < 4.5 && abs(z * fx - x * fz) < .8 && o.v - (p.v || 0) * cos(p.yaw - o.yaw) > .3) { ok = false; break; } } // somebody comes towards this place, or stands in it: one lets them by behind the other
+    q.free = ok ? (q.free || 0) + 1 : 0; return q.wide = ok && (q.wide || q.free > 3);
   }
   function beside(q, base) { // next to the other one, or a step behind where it is narrow
     const o = q.lead; if (!o || !o.on || o.held) { part(q); join(q); return; } const fx = -sin(o.yaw), fz = -cos(o.yaw), s = q.flank, wide = o.mode === 'cross' || abreast(q, o, fx, fz, s), a = wide ? (q.back ? .36 : .69 + own(q, 3) * .10) * s : 0, /* side by side, but never level */ late = (own(q, 4) + .25 * Math.sin(Sim.t * .23 + q.i)) * .5, b = q.back ? wide ? o.v * .5 - 1.0 : -1.8 : wide ? o.v * .5 + late : -.95; W.tx = o.x - fz * a + fx * b; W.tz = o.z + fx * a + fz * b;

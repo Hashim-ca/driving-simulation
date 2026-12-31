@@ -5,7 +5,7 @@
 const fs = require('fs'), args = process.argv.slice(2), verbose = args.includes('-v'), write = args.includes('--write'), src = args.find(a => a[0] !== '-');
 const { meshes, Sim, City, d } = require('./world.js')(src);
 const S = require('./rays.js')(meshes, m => !m.local && !/^(lamps|wire|rails|leaf|walk|road|marks|ground)$/.test(m.name)), B = d.play, tmp = [0, 0, 0], HIGH = [.3, .6, 1, 1.5];
-const LIMIT = .5, RUB = 10; // looks in a thousand that may meet something; seconds in a thousand that may be spent rubbing along something, over four walks: one walk alone says anything from 8 to 12 for the same city
+const LIMIT = .5, RUB = 10; // looks in a thousand that may meet something; seconds in a thousand that may be spent rubbing along something, over eight walks: one walk alone says anything from 8 to 12 for the same city, four still 8.3 to 10.4
 
 function ways(learn) {
   const found = new Map(), points = new Map(); let looks = 0, hits = 0;
@@ -40,7 +40,7 @@ const none = Sim.loops.reduce((a, L) => a + L.free.filter(f => f === null).lengt
 
 // ---------- and now they walk, with the player driving along at 25 mph
 const lanes = Sim.lanes.filter(l => !l.rail && l.len > 60), P = { x: 0, z: 0, yaw: 0, speed: 0, vx: 0, vz: 0 }, speeds = [1.377, 1.237, 1.354, 1.275, 1.281, 1.069, 1.4, 2.49, 1.211, 1.228, 1.214, 1.296, 1.3, 1.291, 1.346, 1.251, 1.198, 1.253]; let T = 0; Sim.walked = Sim.rubbed = 0;
-for (const from of [0, 3, 7, 11]) { T = 0; for (let k = from; T < 600; k++) { const l = lanes[k * 37 % lanes.length]; l.at(l.len / 2, tmp); P.x = tmp[0]; P.z = tmp[1]; P.yaw = tmp[2]; if (P.x < B[0] || P.x > B[1]) continue; Sim.placeAll(P); for (let i = 0; i < 30 * 60; i++, T += 1 / 60) Sim.pedStep(1 / 60, P, speeds); } }
+for (const from of [0, 3, 7, 11, 15, 19, 23, 27]) { T = 0; for (let k = from; T < 600; k++) { const l = lanes[k * 37 % lanes.length]; l.at(l.len / 2, tmp); P.x = tmp[0]; P.z = tmp[1]; P.yaw = tmp[2]; if (P.x < B[0] || P.x > B[1]) continue; Sim.placeAll(P); for (let i = 0; i < 30 * 60; i++, T += 1 / 60) Sim.pedStep(1 / 60, P, speeds); } }
 const a = hits / looks * 1000, b = Sim.rubbed / Sim.walked * 1000;
 console.log(a > LIMIT ? 'FAIL' : 'ok  ', `things in people's way: ${hits} of ${looks} looks, ${a.toFixed(2)} in a thousand, at most ${LIMIT}; in ${found.size} places. ${none} of ${len} metres of pavement are too narrow`);
 console.log(b > RUB ? 'FAIL' : 'ok  ', `${Math.round(Sim.walked)} s walked, ${Sim.rubbed.toFixed(1)} s along something: ${b.toFixed(2)} in a thousand, at most ${RUB}`);
