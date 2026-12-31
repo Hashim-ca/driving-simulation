@@ -21,7 +21,7 @@ const Touch = {};
     up() { this.on = false; this.raw = 0; }
     key(k) { if (abs(k) > .02) { this.on = this.keyed = true; this.raw = k; } else if (this.keyed) { this.keyed = false; this.up(); } } // an arrow key is a thumb that goes right over and comes back by itself
     read(dt, car) { // the wish, + to the right. In small steps along the way the thumb has come since the last picture, so 30, 60 and 120 pictures a second steer alike
-      const v = car ? car.speed : 0, f = fast(v), n = max(1, Math.ceil(dt * 240 - .01)), h = dt / n, from = this.seen, most = Touch.most(v);
+      if (car && car.real !== Touch.real) car.real = Touch.real; const v = car ? car.speed : 0, f = fast(v), n = max(1, Math.ceil(dt * 240 - .01)), h = dt / n, from = this.seen, most = Touch.most(v);
       for (let i = 1; i <= n; i++) {
         this.slow += (from + (this.raw - from) * i / n - this.slow) * (1 - Math.exp(-h / K.TAU));
         const goal = Touch.curve(this.slow, v) * most, out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * f : K.BACK) * h; this.wish = clamp(this.wish + clamp(goal - this.wish, -r, r), -1, 1);
@@ -98,5 +98,18 @@ const Touch = {};
       return o;
     }
   };
+}
+// Plain physics (car.real, see car.js) is off until somebody asks for it: key T, or the reset button held down for most of a second. Remembered for the next visit; ?real in the address turns it on once
+Touch.real = 0;
+if (typeof document !== 'undefined' && typeof addEventListener === 'function' && document.getElementById('reset')) {
+  const KEY = 'soma-real', $ = id => document.getElementById(id), HOLD = 700; let hide = 0, wait = 0, eaten = false;
+  try { Touch.real = /[?&]real\b/.test(location.search) || localStorage.getItem(KEY) === '1' ? 1 : 0; } catch { }
+  const swap = () => {
+    if (!document.body.classList.contains('drive')) return; Touch.real ^= 1; try { localStorage.setItem(KEY, String(Touch.real)); } catch { }
+    $('tA').textContent = Touch.real ? 'Plain physics' : 'Easy handling'; $('tB').textContent = Touch.real ? 'Only what the real car has. Drift switches its stability control off.' : 'A little help in corners and slides.'; $('toast').classList.add('on'); clearTimeout(hide); hide = setTimeout(() => $('toast').classList.remove('on'), 3600);
+  };
+  addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) swap(); });
+  const b = $('reset'), stop = () => clearTimeout(wait); b.addEventListener('pointerdown', () => { eaten = false; stop(); wait = setTimeout(() => { eaten = true; swap(); }, HOLD); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, stop);
+  addEventListener('click', e => { if (eaten && b.contains(e.target)) { eaten = false; e.stopPropagation(); e.preventDefault(); } }, true); // a long press does not also put the car back
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = Touch;

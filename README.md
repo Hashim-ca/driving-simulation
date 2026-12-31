@@ -108,6 +108,7 @@ To play on your phone, join the same Wi-Fi and open the "On your phone" address 
 | Repair, and back on the road | arrow button | R |
 | Big map, choose where to go | tap the round map | |
 | Sound | speaker button | M |
+| Plain physics, no help in corners and slides (off at first) | hold the arrow button | T |
 
 <br clear="right">
 
