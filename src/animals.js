@@ -64,11 +64,11 @@ const Animals = {}; window.Animals = Animals;
   }
 
   // ---------- the shared dynamic mesh
-  const VMAX = 10000, IMAX = 45000, STRIDE = 20; let vb, ib, mesh, meshI, f32, i8, u8, u16, nv = 0, ni = 0, list = 0, sent = -1; // list: a number for which shapes are in the mesh, in order
+  const VMAX = 10000, IMAX = 45000, STRIDE = 20; let vb, ib, mesh, meshI, f32, i8, u8, u32, u16, nv = 0, ni = 0, list = 0, sent = -1, frameN = 0; // list: a number for which shapes are in the mesh, in order
   const kinds = {};
   function dynamicMesh() {
     const dev = app.graphicsDevice, fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }]);
-    vb = new pc.VertexBuffer(dev, fmt, VMAX, { usage: pc.BUFFER_DYNAMIC }); ib = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, IMAX, pc.BUFFER_DYNAMIC); const b = vb.lock(); f32 = new Float32Array(b); i8 = new Int8Array(b); u8 = new Uint8Array(b); u16 = new Uint16Array(ib.lock());
+    vb = new pc.VertexBuffer(dev, fmt, VMAX, { usage: pc.BUFFER_DYNAMIC }); ib = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, IMAX, pc.BUFFER_DYNAMIC); const b = vb.lock(); f32 = new Float32Array(b); i8 = new Int8Array(b); u8 = new Uint8Array(b); u32 = new Uint32Array(b); u16 = new Uint16Array(ib.lock());
     mesh = new pc.Mesh(dev); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = ib; mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
     const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .34; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.update();
     meshI = new pc.MeshInstance(mesh, m); meshI.cull = false; meshI.visible = false; /* until the first birds are placed */ const e = new pc.Entity('birds'); e.addComponent('render', { meshInstances: [meshI], castShadows: true }); app.root.addChild(e);
@@ -123,10 +123,23 @@ const Animals = {}; window.Animals = Animals;
     joint(M8[4], base, -J.r[0], J.r[1], J.r[2], 0, 0, -a); joint(M8[5], M8[4], -J.w[0], J.w[1], J.w[2], -sweep, 0, -w);
     M8[6].set(M8[0]); M8[7].set(M8[0]); emit(s, b.tint || 0);
   }
+  function emitCopy(s, buf) {
+    if (nv + s.n > VMAX || ni + s.i.length > IMAX) return;
+    u32.set(buf, nv * 5);
+    const I = s.i, baseV = nv; for (let i = 0, len = I.length; i < len; i++) u16[ni + i] = I[i] + baseV;
+    nv += s.n; ni += I.length; list = Math.imul(list ^ s.id, 16777619);
+  }
   function drawStand(kind, b, o = NO_OPT) { // o: lean (body pitch down), head, look, bob, step
-    if (small && kind === 'pigeon' && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > 5625) return;
-    if (!seen(b.x, b.z, 1) || !drawn(b.x, b.y, b.z, .8)) return; const J = STAND[kind], s = pick(o.mesh || kind + '_stand', b.x, b.y, b.z, J.n); root(b.x, b.y, b.z, b.yaw, b.tilt || 0, 0, b.s || 1); joint(M8[0], base, 0, J.hip, 0, 0, o.lean || 0, 0); joint(M8[1], M8[0], 0, J.neck[0], J.neck[1], o.look || 0, o.head || 0, 0);
+    const dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz;
+    if (small && kind === 'pigeon' && d2 > 5625) return;
+    if (!seen(b.x, b.z, 1) || !drawn(b.x, b.y, b.z, .8)) return;
+    const J = STAND[kind], s = pick(o.mesh || kind + '_stand', b.x, b.y, b.z, J.n);
+    const slow = d2 > 400 && !o.step && !(o.head && kind === 'pigeon');
+    if (slow && b._v && b._s === s && b._x === b.x && b._y === b.y && b._z === b.z && b._w === b.yaw && ((frameN + b.i) & 3) !== 0) { emitCopy(s, b._v); return; }
+    const nv0 = nv;
+    root(b.x, b.y, b.z, b.yaw, b.tilt || 0, 0, b.s || 1); joint(M8[0], base, 0, J.hip, 0, 0, o.lean || 0, 0); joint(M8[1], M8[0], 0, J.neck[0], J.neck[1], o.look || 0, o.head || 0, 0);
     if (o.bob) for (let r = 0; r < 3; r++) M8[1][9 + r] += M8[0][6 + r] * o.bob; const st = o.step || 0; joint(M8[6], base, J.leg, J.hip, 0, 0, -st, 0); joint(M8[7], base, -J.leg, J.hip, 0, 0, st, 0); M8[2].set(M8[0]); M8[4].set(M8[0]); if (o.dry) { joint(M8[2], M8[0], .03, .42, 0, 0, 0, o.dry); joint(M8[4], M8[0], -.03, .42, 0, 0, 0, -o.dry); } M8[3].set(M8[2]); M8[5].set(M8[4]); emit(s, b.tint || 0);
+    if (slow && nv === nv0 + s.n) { if (!b._v || b._v.length !== s.n * 5) b._v = new Uint32Array(s.n * 5); b._v.set(u32.subarray(nv0 * 5, nv * 5)); b._s = s; b._x = b.x; b._y = b.y; b._z = b.z; b._w = b.yaw; }
   }
   const STAND = { pigeon: { hip: .068, neck: [.155, .050], leg: .022, n: 12 }, gull: { hip: .151, neck: [.241, .095], leg: .030, n: 17 }, cormorant: { hip: .12, neck: [.43, .045], leg: .038, n: 26 } };
 
@@ -368,7 +381,7 @@ const Animals = {}; window.Animals = Animals;
   };
   let started = false; const boom = { n: -1, r: 0, x: .5, z: .5 };
   Animals.step = function (dt, P, camPos, state) {
-    if (!ready || !window.Sim && typeof Sim === 'undefined') return; dt = Math.min(dt, .066); time += dt; nv = ni = 0; list = 2166136261; cam = cam || app.root.findByName('cam'); cx = camPos.x; cy = camPos.y; cz = camPos.z; if (cam) { const f = cam.forward, l = Math.hypot(f.x, f.z) || 1; fwd.x = f.x / l; fwd.z = f.z / l; }
+    if (!ready || !window.Sim && typeof Sim === 'undefined') return; frameN++; dt = Math.min(dt, .066); time += dt; nv = ni = 0; list = 2166136261; cam = cam || app.root.findByName('cam'); cx = camPos.x; cy = camPos.y; cz = camPos.z; if (cam) { const f = cam.forward, l = Math.hypot(f.x, f.z) || 1; fwd.x = f.x / l; fwd.z = f.z / l; }
     if (!started) { started = true; flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 7, i ? 60 : 17, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else { spawnGull(g, P); g.x = P.x + rng(-50, 50); g.z = P.z + rng(-50, 50); g.y = Math.max(rng(16, 30), roof(g.x, g.z) + 6); } }); }
     if (Math.hypot(P.x - (Animals.lx ?? P.x), P.z - (Animals.lz ?? P.z)) > 30) { flocks.forEach((f, i) => { const s = flockSpot(f, P, i ? 16 : 8, i ? 60 : 20, false); if (s) settle(f, s); }); gulls.forEach((g, i) => { const p = i % 5 < 3 ? perchFor(g, P, 8, 70, false) : null; if (p) sit(g, p); else spawnGull(g, P); }); } Animals.lx = P.x; Animals.lz = P.z; // the car was moved
     if ((wt -= dt) < 0) { wt = .5; nearWater = false; for (const s of shore) if (Math.abs(s.x - P.x) < 190 && Math.abs(s.z - P.z) < 190) { nearWater = true; break; } }
