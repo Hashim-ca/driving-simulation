@@ -121,3 +121,48 @@ assert.equal(inspect('?test&wet&ads=7', null, true), true);
 assert.equal(inspect('?wet=0', '1'), false);
 assert.equal(inspect('', null, true), false);
 console.log('ok   60 mph stop (m) dry, damp, wet, wet steel', ...[dry, damp, wet, steel].map(x => x.toFixed(2)));
+
+// The real instanced vapour draw on an empty, level road. Keep the engine off
+// so the only clouds are water thrown by tyres. Positions in metres.
+const smoke = new Function('window', 'pc', 'Image', 'Sim', 'Sky', 'Ground', 'Weather',
+  require('node:fs').readFileSync(__dirname + '/../src/smoke.js', 'utf8') + '\nreturn Smoke;');
+function wake(name, { speed = 16, level = 1, on = true, surface = 0, field, cars, work = 0 } = {}) {
+  const weather = { name, wet: +(!!field || name === 'rain' || name === 'wetnight') };
+  class Material { setParameter() {} update() {} }
+  const pc = {
+    Mesh: class { setPositions() {} setIndices() {} update() {} }, Entity: class { addComponent(k, o) { this.mi = o.meshInstances[0]; } },
+    ShaderMaterial: Material, Texture: class {}, VertexFormat: class { static getDefaultInstancingFormat() {} },
+    VertexBuffer: class { unlock() {} }, MeshInstance: class { setInstancing() {} },
+  };
+  const S = smoke(
+    { Weather: weather }, pc, class {}, { TYPES: { sedan: 4.6 } }, { sunDir: [0, 1, 0], glsl: { MAP: '' } }, { tex: {} }, weather);
+  S.init({ graphicsDevice: { width: 844, height: 390, scope: { resolve: () => ({ setValue() {} }) } },
+    root: { addChild() {} }, systems: { camera: { cameras: [] } } }, 'test');
+  const car = new Car({ ...flat, wet: field }), eye = { x: 0, y: 2, z: 8 };
+  const pose = { data: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, body = { getWorldTransform: () => pose };
+  S.level = level;
+  car.run = 0; car.v[2] = -speed;
+  for (const w of car.wheels) Object.assign(w, { on, grass: surface === 2, srf: surface, wet: field ? field(w.x, w.z) : 0, work });
+  let peak = 0;
+  for (let i = 0; i < 60; i++) {
+    car.p[2] = pose.data[14] = -speed * i / 60; eye.z = car.p[2] + 8;
+    S.step(1 / 60, car, body, eye, cars);
+    peak = Math.max(peak, S.drawn);
+  }
+  return { peak, track: S.rub.mi.visible, heat: S.surf[0] };
+}
+const near = { x: 1, z: -4, v: 14, type: 'sedan', yaw: 0 };
+const rainWake = wake('rain').peak, darkWake = wake('wetnight').peak, low = wake('wetnight', { level: .45 }).peak;
+const trafficWake = wake('rain', { speed: 0, cars: [near] }).peak;
+assert.ok(rainWake > 0 && rainWake === darkWake && trafficWake > 0);
+assert.ok(low > 0 && low < darkWake && darkWake < 60);
+assert.equal(wake('clear').peak, 0);
+assert.equal(wake('night', { speed: 0, cars: [near] }).peak, 0);
+assert.equal(wake('fog').peak, 0);
+assert.equal(wake('rain', { field: () => 0, cars: [near] }).peak, 0);
+assert.ok(wake('clear', { field: () => .6 }).peak > 0);
+for (const options of [{ on: false }, { surface: 1 }, { surface: 2 }, { speed: 2 }]) assert.equal(wake('rain', options).peak, 0);
+assert.equal(wake('wetnight', { speed: 0, cars: [{ ...near, bike: true }, { ...near, type: 'lrv' }, { ...near, x: 42 }, { ...near, v: 0 }] }).peak, 0);
+const slide = wake('clear', { work: 18000 }), shower = wake('rain', { work: 18000 });
+assert.ok(slide.track && !shower.track && slide.heat > shower.heat);
+console.log('ok   spray instances at 16 m/s in rain, wet night, low detail, nearby car', rainWake, darkWake, low, trafficWake);

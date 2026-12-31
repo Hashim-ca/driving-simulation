@@ -138,10 +138,14 @@ const Smoke = {}; window.Smoke = Smoke;
   }
   let used = 0; const O3 = [0, 0, 0], H3 = [0, 0, 0], V3 = [0, 0, 0];
   function send(q) { rubV.unlock(q * 64, 64); }
-  function tracks(car) {
+  // The drying preset has a reading per tyre. In light rain on a plain road
+  // use a uniform film for the spray and rubber only. Like the mapped road,
+  // the pavement and grass throw no spray. Strength is a visual estimate.
+  const film = (w, rain) => !rain ? w.wet : w.on && !w.grass && w.srf !== 1 ? rain : 0;
+  function tracks(car, rain) {
     let any = false; for (let k = 0; k < 4; k++) {
       const w = car.wheels[k], e = last4[k]; V3[0] = w.x; V3[1] = 0; V3[2] = w.z; car.turn(V3[0], 0, V3[2], O3); const x = car.p[0] + O3[0], z = car.p[2] + O3[2], arm = O3, vx = car.v[0] + car.o[1] * arm[2], vz = car.v[2] - car.o[1] * arm[0], v = Math.hypot(vx, vz);
-      const E = w.on && !w.grass ? (1 - .78 * w.wet) * w.work / Math.max(v, 1.2) : 0; let a = E > 700 ? .74 * (1 - Math.exp(-(E - 700) / 3400)) : 0; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
+      const E = w.on && !w.grass ? (1 - .78 * film(w, rain)) * w.work / Math.max(v, 1.2) : 0; let a = E > 700 ? .74 * (1 - Math.exp(-(E - 700) / 3400)) : 0; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
       if (!a && !e.on || d > 4) { e.on = !!a && d > 4; if (e.on) { e.x = x; e.z = z; e.y = car.w.ground(x, z); e.a = 0; e.s = 0; e.q = -1; e.nx = e.nz = 0; } else { e.x = x; e.z = z; } continue; }
       if (!e.on) { e.on = true; e.x = x; e.z = z; e.y = car.w.ground(x, z); e.a = 0; e.w = 0; e.s = 0; e.q = -1; e.nx = e.nz = 0; continue; } if (d < .03) continue;
       // across the way it slides. A tyre 30 cm wide with a print 14 cm long, turned against its way, wipes a strip as wide as it looks from ahead
@@ -191,13 +195,13 @@ const Smoke = {}; window.Smoke = Smoke;
     puff(x, y, z, vx * along + side * rightX, .52 + rand() * .78, vz * along + side * rightZ,
       .33 + .29 * rand(), .10 + rand() * .07, strength * (.012 + .015 * rand()), -.85, .36 + .24 * rand(), 1);
   }
-  function tyres(dt, car, B, vx, vz) {
+  function tyres(dt, car, B, vx, vz, rain) {
     const sp = Math.hypot(vx, vz), lean = full > 1 ? full : 1, S = Smoke.surf;
     for (let k = 0; k < 4; k++) {
-      const w = car.wheels[k], kw = w.on ? w.work / 1000 : 0, rub = w.grass ? 0 : kw * (1 - .82 * w.wet); S[k] += dt * (rub * .5 / .85 - (S[k] - 25) * (.10 + sp * .006)); const hot = S[k] + rub * 3.4; // skin of the tread, and the contact patch: degrees
+      const w = car.wheels[k], water = film(w, rain), kw = w.on ? w.work / 1000 : 0, rub = w.grass ? 0 : kw * (1 - .82 * water); S[k] += dt * (rub * .5 / .85 - (S[k] - 25) * (.10 + sp * .006)); const hot = S[k] + rub * 3.4; // skin of the tread, and the contact patch: degrees
       const sn = Math.sin(w.front ? w.st : car.rear), cs = Math.cos(w.front ? w.st : car.rear), back = w.z + car.aft + .13, now = place(B, w.x + sn * .13, .05, back, W), ox = at0[k * 3], oy = at0[k * 3 + 1], oz = at0[k * 3 + 2]; at0[k * 3] = now[0]; at0[k * 3 + 1] = now[1]; at0[k * 3 + 2] = now[2];
-      if (w.wet > .14 && sp > 2 && n < N - 12 && Math.hypot(now[0] - ox, now[2] - oz) < 4) {
-        const strength = w.wet * step(2, 13, sp) * (w.front ? .58 : 1), side = w.x < 0 ? -1 : 1;
+      if (water > .14 && sp > 2 && n < N - 12 && Math.hypot(now[0] - ox, now[2] - oz) < 4) {
+        const strength = water * step(2, 13, sp) * (w.front ? .58 : 1), side = w.x < 0 ? -1 : 1;
         const count = dt * Math.min(39, sp * 2.7) * strength * Smoke.level / lean;
         mist[k] += count;
         while (mist[k] >= 1) {
@@ -217,14 +221,14 @@ const Smoke = {}; window.Smoke = Smoke;
     }
   }
   // Only nearby traffic needs a wake. Emit from the trailing wheels, in the same wet patches that the player feels.
-  function passingSpray(dt, cars, eye, wet) {
+  function passingSpray(dt, cars, eye, wet, rain) {
     if (!cars || n >= N - 24) return;
     for (let i = 0; i < cars.length && n < N - 24; i++) {
       const s = cars[i], v = s.v, dx = s.x - eye.x, dz = s.z - eye.z;
       if (!(v > 3) || s.bike || s.type === 'lrv' || dx * dx + dz * dz > 32 * 32) continue;
       const a = Math.sin(s.yaw), b = Math.cos(s.yaw), half = (Sim.TYPES[s.type] || 4.6) * .32;
       const side = (rand() < .5 ? -1 : 1) * (BIG.test(s.type) ? 1.04 : .83);
-      const x = s.x + a * half + b * side, z = s.z + b * half - a * side, water = wet(x, z);
+      const x = s.x + a * half + b * side, z = s.z + b * half - a * side, water = rain || wet(x, z);
       const strength = step(3, 12, v) * water * (1 - step(18, 32, Math.hypot(dx, dz)));
       if (rand() < 18 * dt * strength * Smoke.level) spray(x, (s.y || 0) + .1, z, -a * v, -b * v, b * side, -a * side, .35 + strength * .48);
     }
@@ -345,7 +349,10 @@ const Smoke = {}; window.Smoke = Smoke;
 
   // ---------- one step
   Smoke.step = (dt, car, body, eye, cars) => {
-    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp)); tracks(car); tyres(dt, car, B, vx, vz); if (typeof car.w.wet === 'function') passingSpray(dt, cars, eye, car.w.wet); knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye); vents(dt, eye);
+    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp));
+    const wet = typeof car.w.wet === 'function' ? car.w.wet : null, rain = !wet && window.Weather && Weather.wet ? .60 : 0;
+    tracks(car, rain); tyres(dt, car, B, vx, vz, rain); if (wet || rain) passingSpray(dt, cars, eye, wet, rain);
+    knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye); vents(dt, eye);
     if (!n && !nb && !last && !mi.visible) { full *= Math.max(0, 1 - dt * 5); big += (.36 - big) * Math.min(1, dt * .8); Smoke.cover = 0; Smoke.count = 0; Smoke.drawn = 0; return; }
     // the car's frame: across, up, behind. The wake lies along the way the car moves, not along its body, and is as wide as the car looks from ahead
     const ax = B[0], ay = B[1], az = B[2], ux = B[4], uy = B[5], uz = B[6], bx = B[8], by = B[9], bz = B[10], cx = B[12], cy = B[13], cz = B[14], dx = sp > .5 ? vx / sp : -bx, dz = sp > .5 ? vz / sp : -bz, cs = Math.abs(dx * bx + dz * bz), sn = Math.abs(dx * ax + dz * az), wide = 1.02 * cs + 2.2 * sn, long = 2.22 * cs + 1.02 * sn, S = Sky.sunDir, red = car.braking ? 1 : .1;

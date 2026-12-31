@@ -366,6 +366,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     for (let i = 5; i < samples - 5; i++) for (let j = -5; j <= 5; j++) rise[i] += raw[i + j] * (6 - abs(j)) / 36;
     return Object.assign(new Path(p), { st: L.st, sg: L.sg, dir: L.dir, ax: L.ax, bike: 1 });
   }
+  let riderPaths;
   function* network(d) {
     if (given) { play = d.play; J = []; zebras(d); placed(d); yield; } else yield* first(d); const rl = Sim.rails, roads = Sim.lanes.filter(L => !L.rail);
     // Sim.bikes is the road reservation used for posts, parking and loading.
@@ -408,6 +409,8 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     yield* vary(Sim.standing); block.clear();
     for (const k of Sim.links) k.thru = k.wide; for (let again = true; again;) { again = false; for (const k of Sim.links) if (k.thru && k.j) { const S = k.mv.find(m => m.turn === 'S'); if (!S || !S.to.thru) { k.thru = false; again = true; } } } // from here a long vehicle can leave the map without turning a corner
     Sim.links = Sim.links.filter(k => k.len > 3); // speeds allowed by bends, and stations
+    // Only routes that survived the cuts, including their turns and crossings.
+    riderPaths = Sim.links.filter(k => k.bike).flatMap(k => [k, ...k.mv]);
     yield; for (const k of Sim.links) { const n = Math.ceil(k.len / 4); k.cap = []; for (let i = 0; i <= n; i++) { const s = i / n * k.len; k.at(s - 6, ta); k.at(s + 6, tb); const c = abs(wrap(tb[2] - ta[2])) / 12; k.cap.push(min(k.lim, Math.sqrt((k.rail ? 1.1 : 1.8) / max(c, 1e-3)))); } for (let i = n - 1; i >= 0; i--) k.cap[i] = min(k.cap[i], Math.sqrt(k.cap[i + 1] ** 2 + 2 * 1.4 * k.len / n)); k.entry = !Sim.links.concat(...J.map(j => j.mv)).some(m => m.to === k); }
     for (const h of City.hw || []) if (h[0] === 'stop') for (const k of Sim.links) { if (k.rail || k.bike || !k.wide || !(k.st === '3rd' ? k.L.right : k.st === '4th' ? k.sg !== '-z' && k.L.sg === '+z' : k.st === 'Townsend' && k.L.sg === '+x')) continue; const [q, s] = k.L.near(h[1], h[3], k.a, k.b); if (q < 7 && s - k.a > 14 && k.b - s > 4) (k.halt = k.halt || []).push(s - k.a - 5); } // the pole stands by the front door
     yield; for (const k of Sim.links) { k.side = []; if (k.rail || k.bike || k.len < 60) continue; k.at(k.len * .6, tmp); for (const o of Sim.links) { if (o === k || o.rail || o.bike || o.j !== k.j || o.st !== k.st || o.L.sg !== k.L.sg || o.len < 60) continue; const [q, at] = o.L.near(tmp[0], tmp[1], o.a, o.b); if (q < 2.4 || q > 4.6) continue; o.L.at(at, ta); k.side.push({ k: o, right: (ta[0] - tmp[0]) * cos(tmp[2]) - (ta[1] - tmp[1]) * sin(tmp[2]) > 0, ends: !o.mv.some(m => m.turn === 'S') && k.mv.some(m => m.turn === 'S') }); } } // the lanes beside this one. ends: only for turning off
@@ -673,10 +676,35 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   // A car that can only limp leaves the stream: hazard lights on, lane by lane to the right, and at the first gap in the row to the kerb; if there is none in this block it turns into the side street.
   // There it stays with its lights blinking, and the others drive past it (stands). Where nobody sees it any more it is taken off the road
   const stands = c => c.bad && c.pick && c.pick.limp && c.pick.t >= 0 && c.pick.off > 1.9 || c.pk && c.pk.on && c.pk.kind === 'in' && c.off > 1.9, PULL = 9, hv = [0, 0, 0];
+  // Crossing a cycle track after yielding is fine. Standing on it for good strands
+  // the riders. Check both ends, including the tail when the car stops a little early.
+  const SHORT_STOP = 1.2;
+  function blocksRiders(x, z, cx, cz, half, w) {
+    const r = w + .40 + .12 + .08; // cargo bike, the space in others(), estimated sampling allowance
+    const rear = half + SHORT_STOP, span = rear + half + .30, n = Math.ceil(span * 2); // allow .30 m roll past the mark
+    for (const path of riderPaths) {
+      const L = path.L || path.P, a = path.a ?? 0, b = path.b ?? L.len;
+      if (L.far(x, z, rear + r) || !L.within(x, z, rear + r, a, b)) continue;
+      for (let i = 0; i <= n; i++) {
+        const t = span * i / n - rear;
+        if (L.within(x + cz * t, z - cx * t, r, a, b)) return true;
+      }
+    }
+    return false;
+  }
   function haven(c, k) { // the next place at the kerb where it fits
     if (!k.L || !k.L.right || LONG[c.type] || c.type === 'lrv') return null; const half = c.len / 2, w = halfW(c.type), p = { s: 0, off: 0, I: PULL };
     for (let s = c.s + PULL + 4 + c.v * c.v / 2.2; s < k.len - half - 7; s += 1.5) {
-      k.at(s, hv); const cx = cos(hv[2]), cz = -sin(hv[2]); let u = .8; while (u < 6 && !kerbed(hv[0] + cx * u, hv[1] + cz * u)) u += .1; if (u > 5.9 || u < w + .4) continue; p.s = s; p.off = max(0, u - w - .30); if (onZebra(hv[0] + cx * p.off, hv[1] + cz * p.off, half + 1.5)) continue; let ok = true;
+      k.at(s, hv); const cx = cos(hv[2]), cz = -sin(hv[2]); let u = .8; while (u < 6 && !kerbed(hv[0] + cx * u, hv[1] + cz * u)) u += .1; if (u > 5.9 || u < w + .4) continue; p.s = s; p.off = max(0, u - w - .30);
+      const x = hv[0] + cx * p.off, z = hv[1] + cz * p.off;
+      if (onZebra(x, z, half + 1.5) || blocksRiders(x, z, cx, cz, half, w)) continue;
+      let ok = true;
+      // Two damaged drivers can choose the same gap before either arrives.
+      // Leave room to stop behind the first one, or to pull in beyond it.
+      for (const q of k.cars) if (q !== c && q.pick?.limp && q.pick.k === k) {
+        const d = s - q.pick.s;
+        if (abs(d) < half + q.len / 2 + SHORT_STOP + (d > 0 ? PULL : c.s0)) { ok = false; break; }
+      }
       for (let t = -PULL - 3; ok && t <= half + .5; t += 1) { k.at(clamp(s + t, 0, k.len), hv); const f = t > 0 ? p.off : shiftAt(p, s + t), a = hv[0] + cos(hv[2]) * f, b = hv[1] - sin(hv[2]) * f; if (f < .05) continue; if (byCar(a, b, w + .16) || kerbed(a + cos(hv[2]) * (w + .08), b - sin(hv[2]) * (w + .08))) ok = false; else { POSTS = false; px_ = a; pz_ = b; pr_ = w + .1; if (City.nearPosts) things(a, b, post_); if (POSTS) ok = false; } for (const q of Sim.cars) if (ok && q !== c && q.link && q.v < .5 && q.link !== k && hypot(q.x - a, q.z - b) < w + halfW(q.type)) ok = false; if (ok) for (const L of Sim.rails) if (L.within(a, b, 2.5)) ok = false; }
       if (ok) return { k, s, off: p.off, I: PULL, t: -1, limp: 1, step: 0, plan: 1 }; }
     return null;
@@ -686,7 +714,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     if (onRoad && !c.pick && !c.pass && !c.lc && !c.go && !c.off && (c.seek !== k || c.lame > c.when)) { c.seek = k; c.when = c.lame + 3; const p = haven(c, k); if (p) c.pick = p; }
   }
   function pullOver(c, k) {
-    const p = c.pick, g = p.s - c.s; if (k !== p.k) { c.pick = null; return; } if (p.t >= 0 || c.bad) return; c.sig = 3; take(max(.3, g + 2.4), 0); if (g < 1.2 && c.v < .15) { p.t = 0; c.v = 0; c.live = 1; c.bad = c.wreck = 1; c.badT = 1; c.haz = 0; c.stay = 1e5; }
+    const p = c.pick, g = p.s - c.s; if (k !== p.k) { c.pick = null; return; } if (p.t >= 0 || c.bad) return; c.sig = 3; take(max(.3, g + 2.4), 0); if (g < SHORT_STOP && c.v < .15) { p.t = 0; c.v = 0; c.live = 1; c.bad = c.wreck = 1; c.badT = 1; c.haz = 0; c.stay = 1e5; }
   }
   function pullIn(c, k, dt, P) { // to the kerb with the hazard lights on, a rider out or in, and back into the lane
     const p = c.pick, g = p.s - c.s; if (k !== p.k) { c.pick = null; c.door = 0; return; }
@@ -903,6 +931,14 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   function lets(c, half) {
     const p = c.pick; if (p.t >= 0 || p.s - c.s > PULL + 6 + c.v * c.v / 5) return; const w = halfW(c.type), v = max(c.v, 1.5); let g = 99;
     for (const q of Sim.cars) { if (!q.bike || !q.link || abs(q.x - c.x) > 26 || abs(q.z - c.z) > 26 || meets(c.x, c.z, c.yaw, half, w, q, q.len / 2 + q.v * 1.5, halfW(q.type) + .1)) continue;
+      // When accelerating the nose swings out faster than the constant-speed
+      // forecast. Wait for a rider passing on the right (estimated .8 s and .5 m).
+      const closing = q.v - c.v;
+      if (closing > .5 && cos(c.yaw - q.yaw) > .8) {
+        const a = -sin(c.yaw), b = -cos(c.yaw), x = q.x - c.x, z = q.z - c.z;
+        const side = z * a - x * b, forward = x * a + z * b, span = half + q.len / 2;
+        if (side > 0 && side < p.off + w + halfW(q.type) && forward > -span - .8 * closing && forward < span + .5) g = min(g, p.s - c.s - PULL - .5);
+      }
       for (let t = .3; t < 2.6; t += .3) { const d = min(v * t, p.s - c.s); if (d >= g) break; along(q, q.s + q.v * t, tb); far_.x = tb[0]; far_.z = tb[1]; far_.yaw = tb[2]; const o = spotOf(c, c.s + d, 0, 0); if (meets(o[0], o[1], o[2], half + .3, w + .2, far_, q.len / 2 + .3, halfW(q.type))) { g = d; break; } } }
     if (g < 99) take(max(.4, g - .6), 0);
   }
