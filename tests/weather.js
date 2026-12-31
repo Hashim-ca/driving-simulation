@@ -31,6 +31,12 @@ ok('the sun stays where it is, but does not shine', fog.slice(0, 3).join() === B
 ok('no shadow map is drawn for it', sun.shadowUpdateMode === 0);
 const cube = scope.resolve('sky_env').value.levels, sky = scope.resolve('sky_lut').value.levels[0];
 ok('the mirror has all its levels and faces', cube.length === 8 && cube.every(l => l.length === 6) && cube[7][0].length === 4);
+let odd = 0;
+for (const face of cube[0]) for (let o = 0; o < face.length; o += 4) {
+  const k = 8 - 7 * face[o + 3] / 255, [r, g, b] = [0, 1, 2].map(c => (face[o + c] / 255 * k) ** 2);
+  if (!(r <= g + .02 && g <= b + .02 && b < r * 1.3)) odd++;
+}
+ok('the mirror is grey, a shade blue, at every point', odd === 0, odd);
 let low = 1e9, high = 0;
 for (let j = 0; j < 32; j++) for (let i = 0; i < 48; i++) {
   const up = (j / 31) ** 2 * Math.PI / 2, C = Math.cos(up) * Math.cos(i / 47 * Math.PI) * Math.hypot(.8, .4) + Math.sin(up) * .447, v = sky[(j * 48 + i) * 4 + 1] / 1000 * .0596831 * (1 + C * C);
