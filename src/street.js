@@ -273,7 +273,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
       box(B, ...P(0, 0, 0), w * 2, H3, .19, yaw, HEAD); B.quad(P(-w, 0, -.095), P(w, 0, -.095), P(w, 0, .095), P(-w, 0, .095), HEAD);
       if (plated) { plate(B, P, -.265, .265, -.092, H3 + .092, .02, HEAD); back(B, P, -.265, .265, -.092, H3 + .092, .015, HEAD); }
       ['g', 'y', 'r'].forEach((c, q) => {
-        const u = s * (q + .5); disc(B, P, 0, u, .105, r, 9, H({ g: '#28493e', y: '#6b5026', r: '#552925' }[c])); // unlit: the tint shows in the sun, under grey dust
+        const u = s * (q + .5); disc(B, P, 0, u, .105, r, 9, H({ g: '#18241f', y: '#30271a', r: '#2b1a18' }[c])); // unlit: nearly black behind its hood, only a breath of the tint in the sun. Three times as light, a red signal looked as if the amber were on as well
         disc(lamp(key + c), P, 0, u, .112, r * .97, 14, LC[c], true);
         const A = small ? 4 : 8, l = small ? .13 : .25, v = r + .012; // the visor: a tube open below, cut back towards its lower edges
         for (let k = 0; k < A; k++) {
