@@ -45,6 +45,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `rain` | steady street rain ambience | [Duesenbert, 443424](https://freesound.org/people/Duesenbert/sounds/443424/) | CC0 |
 | `clink0`..`clink2` | cars passing over an iron manhole cover | [kyles, 452520](https://freesound.org/people/kyles/sounds/452520/) | CC0 |
 | `joint0`..`joint2` | cars crossing concrete expansion joints | [alexdarek, 697981](https://freesound.org/people/alexdarek/sounds/697981/) | CC0 |
+| `splash` | water puddle splash | [cookies+policy, 563021](https://freesound.org/people/cookies+policy/sounds/563021/) | CC0 |
 
 ## Only for building and testing, not included
 

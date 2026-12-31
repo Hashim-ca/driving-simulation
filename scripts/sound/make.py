@@ -56,6 +56,7 @@ RECIPES = [
     ('joint0', '697981_10586310', 28.25, 28.39, dict(hp=90, fade=(.002, .03))),   # tyres crossing concrete expansion joints
     ('joint1', '697981_10586310', .04, .18, dict(hp=90, fade=(.002, .03))),
     ('joint2', '697981_10586310', 63.50, 63.64, dict(hp=90, fade=(.002, .03))),
+    ('splash', '563021_10713160', .26, .74, dict(hp=220, fade=(.003, .10))),   # wheel splashing through a wet puddle
 ]
 
 def source(key):
