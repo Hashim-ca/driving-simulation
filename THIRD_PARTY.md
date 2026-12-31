@@ -25,6 +25,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `gong` | the bell of a tram in Edinburgh | [AmazingRolo, 448366](https://freesound.org/people/AmazingRolo/sounds/448366/) | CC0 |
 | `horn` | the horn of a parked saloon car | [marcelweiss, 505322](https://freesound.org/people/marcelweiss/sounds/505322/) | CC0 |
 | `squeal` | the tires of a saloon car driven round in circles | [audible-edge, 71739](https://freesound.org/people/audible-edge/sounds/71739/) | CC0 |
+| `tick` | the indicator relay of a 1985 Ford Escort | [escortmarius, 240128](https://freesound.org/people/escortmarius/sounds/240128/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: the mean of 24 clicks |
 
 ## Only for building and testing, not included
 

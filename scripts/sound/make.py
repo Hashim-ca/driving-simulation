@@ -8,6 +8,7 @@
 Sources, authors and terms: THIRD_PARTY.md. A recipe: name, source on freesound.org (number_owner), begin and end in seconds, options:
   loop     length of a loop, seconds: the piece must be longer by `join`, over which its end is blended into its beginning. The file carries a tenth of a second more of it at both ends, because browsers disagree
            about the first milliseconds of an mp3; src/audio.js (LOOP) cuts the loop out of the middle      pitch   played faster or slower, to lie where the synthesized one lies
+  whole    loudness of all of it, not of the loudest moment      clicks   (before, after) seconds around each of many clicks
   even     takes out the slow swelling and fading (a quarter of a second and more): how loud it is, the game says
   hp, lp   filters, Hz      quiet  (begin, end) of a stretch with nothing but background: its spectrum is taken off      fade  (in, out) seconds
 """
@@ -26,6 +27,7 @@ RECIPES = [
     ('gong', '448366_456', 1.484, 2.08, dict(hp=350, quiet=(7.5, 8.5), fade=(.003, .16))),   # the bell of a tram
     ('horn', '505322_7236652', 2.36, 2.96, dict(hp=300, loop=.5, join=.08, tones=1)),   # the horn of a parked car, 420 and 510 Hz
     ('squeal', '71739_995351', 7.45, 10.65, dict(hp=520, quiet=(15.4, 16.3), pitch=.90, even=1, loop=3., join=.4)),   # one long slide of a front-wheel-drive saloon on asphalt; its engine lies below the filter
+    ('tick', '240128_2527354', 9., 33., dict(clicks=(.02, .045), hp=350, fade=(.001, .015))),   # the relay of the indicators: the mean of some forty clicks of one kind, which leaves nothing of the rest
 ]
 
 def source(key):
@@ -45,6 +47,12 @@ def looped(y, L, J, tones):  # J seconds of the end blended into the beginning; 
     if tones: best = max(range(0, len(y) - n - j), key=lambda i: np.dot(y[i:i + j], y[i + n:i + n + j]) / np.sqrt(np.dot(y[i:i + j], y[i:i + j]) * np.dot(y[i + n:i + n + j], y[i + n:i + n + j])))
     y = y[best:best + n + j]; t = np.arange(j) / j; o = y[:n].copy(); o[:j] = y[:j] * (t if tones else np.sqrt(t)) + y[n:] * (1 - t if tones else np.sqrt(1 - t)); return o
 
+def clicked(y, before, after):  # finds the clicks, takes every other one (on and off sound different), lays them over each other to the sample
+    e = np.convolve(np.abs(signal.sosfiltfilt(signal.butter(4, 1500, 'highpass', fs=SR, output='sos'), y)), np.ones(96) / 96, 'same'); at, _ = signal.find_peaks(e, height=np.median(np.sort(e)[-SR // 4:]), distance=int(.2 * SR)); d = np.diff(at) / SR
+    a, b = int(before * SR), int(after * SR); L = [y[i - a - 64:i + b + 64] for i, g in zip(at[1:], d) if g < .29 and i > a + 64 and i + b + 64 < len(y)]; m = L[0][64:-64]
+    for _ in range(4): m = np.mean([l[k:k + a + b] for l in L for k in [int(np.argmax(np.correlate(l, m, 'valid')))]], axis=0)
+    print(f'{len(L)} clicks'); return m
+
 def loud(x, sr=SR, whole=False):  # A-weighted, the loudest 60 ms, or all of it
     f = np.fft.rfftfreq(len(x), 1 / sr) + 1e-9; a = 1.2589 * 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2)); y = np.fft.irfft(np.fft.rfft(x) * a, len(x)); n = len(y) - 1 if whole else min(len(y), int(.06 * sr)); c = np.cumsum(np.r_[0, y ** 2]); return np.sqrt((c[n:] - c[:-n]).max() / n)
 
@@ -60,12 +68,13 @@ def main():
             y = y[int(pad * SR):int(pad * SR) + int((t1 - t0) * SR)]
             if 'pitch' in o: y = signal.resample(y, int(len(y) / o['pitch']))
             if 'even' in o: e = np.sqrt(signal.fftconvolve(np.pad(y, SR, mode='reflect') ** 2, np.hanning(SR // 4) / np.hanning(SR // 4).sum(), 'same'))[SR:-SR]; y *= e.mean() / e
+            if 'clicks' in o: y = clicked(y, *o['clicks'])
             if 'loop' in o: y = looped(y, o['loop'], o['join'], 'tones' in o)
             else: a, b = (int(v * SR) for v in o['fade']); y[:a] *= np.linspace(0, 1, a); y[-b:] *= np.linspace(1, 0, b) ** 2
-            f = next(f for f in os.listdir(tmp) if f.startswith(name + '.')); sr = int(f.split('.')[1]); synth = np.fromfile(os.path.join(tmp, f), np.float32).astype(float); y *= loud(synth, sr, 'loop' in o) / loud(y, SR, 'loop' in o); top = np.abs(y).max()
+            f = next(f for f in os.listdir(tmp) if f.startswith(name + '.')); sr = int(f.split('.')[1]); synth = np.fromfile(os.path.join(tmp, f), np.float32).astype(float); w = 'loop' in o or 'whole' in o; y *= loud(synth, sr, w) / loud(y, SR, w); top = np.abs(y).max()
             if top > .98: y *= .98 / top
             if 'loop' in o: y = np.r_[y[-SR // 10:], y, y[:SR * 3 // 20]]
-            file = os.path.join(OUT, name + '.mp3'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', '64k', file], input=y.astype(np.float32).tobytes(), check=True)
+            file = os.path.join(OUT, name + '.mp3'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', f"{o.get('kbps', 64)}k", file], input=y.astype(np.float32).tobytes(), check=True)
             size = os.path.getsize(file); total += size; print(f'{name:8} {len(y) / SR:5.2f} s  {size / 1024:5.1f} KB  peak {np.abs(y).max():.2f} (synthesized {np.abs(synth).max():.2f})  held down by {max(0, 20 * np.log10(top / .98)):.1f} dB')
     print(f'{total / 1024:.0f} KB')
 
