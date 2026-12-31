@@ -549,18 +549,18 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const TOOT = { tap: .18, long: .9, panic: .9 }, awake = () => N && !muted && (A.state === 'running' || force);
   function onHorn(c, kind) {
     if (!awake() || Math.hypot(c.x - E.x, c.z - E.z) > 110) return; now = A.currentTime; if (kind === 'two') { toot(c, .15, 0); toot(c, .20, .27); return; } if (kind !== 'chirp') { toot(c, (TOOT[kind] || .3) * (.92 + Math.random() * .16), 0); return; }
-    const o = place(c.x, c.z), g = .16 * 6 / Math.max(6, o.d), lp = airF(o.d, o.back, blocked(c.x, c.z)); shot('horn2', { g, rate: 1.32, dur: .09, at: o.d / SPEED, pan: o.pan, lp, rev: .3, keep: 1 }); shot('horn2', { g, rate: 1.58, dur: .11, at: .13 + o.d / SPEED, pan: o.pan, lp, rev: .3, keep: 1 });
+    const o = place(c.x, c.z), oc = blocked(c.x, c.z), g = .16 * 6 / Math.max(6, o.d) * (1 - .55 * oc), lp = airF(o.d, o.back, oc); shot('horn2', { g, rate: 1.32, dur: .09, at: o.d / SPEED, pan: o.pan, lp, rev: .3, keep: 1 }); shot('horn2', { g, rate: 1.58, dur: .11, at: .13 + o.d / SPEED, pan: o.pan, lp, rev: .3, keep: 1 });
   }
   // A pushed car runs into the next one, a kerb or a post: the same layers as the player's own knocks, at its place, later and duller with the distance. One at a time
   let bumped = 0; function onBump(x, z, e, what) {
-    if (!awake()) return; now = A.currentTime; const o = place(x, z); if (o.d > 90 || now - bumped < .09) return; bumped = now; const at = o.d / SPEED, g = .62 * Math.pow(Math.min(e, 9), .5) * 5 / Math.max(5, o.d) * (E.inside ? .7 : 1), lp = Math.min(airF(o.d, o.back, blocked(x, z)), 2600 + 1500 * e), p = o.pan;
+    if (!awake()) return; now = A.currentTime; const o = place(x, z); if (o.d > 90 || now - bumped < .09) return; bumped = now; const at = o.d / SPEED, oc = blocked(x, z), g = .62 * Math.pow(Math.min(e, 9), .5) * 5 / Math.max(5, o.d) * (1 - .55 * oc) * (E.inside ? .7 : 1), lp = Math.min(airF(o.d, o.back, oc), 2600 + 1500 * e), p = o.pan;
     if (what === 'kerb') { lay(pick('rim'), g * .8, lp, .95, p, at); return; } lay(pick('knock'), g * .8, lp, .9, p, at); if (e > .8) lay(pick(what === 'pole' ? 'post' : 'sheet'), g * .7 * mix(e, .8, 4), lp, .92, p, at + .002); if (e > 2.2) lay(pick('crush'), g * .6 * mix(e, 2, 6), lp, 1.04, p, at + .004); if (e > 2.8) lay(pick('glass'), g * .3, lp, 1, p, at + .02);
   }
   function onAlarm(s, on) { if (N) { const a = N.alarm; if (on) a.who = s; else if (a.who === s) a.who = null; } }
   function onSkid(c, k) { if (N) { const q = N.skid; if (q.who === c || (k > 0 && (!q.who || k > q.k * 1.3))) { q.who = k > 0 ? c : null; q.k = k; } } }
   function others(dt) {
     const S = sim(); if (!S) return; if (S.onHorn !== onHorn) { S.onHorn = onHorn; S.onAlarm = onAlarm; S.onSkid = onSkid; S.onBump = onBump; }
-    for (let i = 0; i < 2; i++) { const v = i ? N.skid : N.alarm, c = v.who; if (!c) { v.l.set(0, 1, .02); continue; } const o = place(c.x, c.z), near = 6 / Math.max(6, o.d) * (1 - mix(o.d, 80, 120)); if (v.p.pan) set(v.p.pan, o.pan, .05); set(v.air, airF(o.d, o.back, 0), .1);
+    for (let i = 0; i < 2; i++) { const v = i ? N.skid : N.alarm, c = v.who; if (!c) { v.l.set(0, 1, .02); v.occ = 0; continue; } const o = place(c.x, c.z); if (turn % 10 === 7 + i) v.occT = blocked(c.x, c.z); v.occ = (v.occ || 0) + ((v.occT || 0) - (v.occ || 0)) * Math.min(1, dt * 4); const near = 6 / Math.max(6, o.d) * (1 - mix(o.d, 80, 120)) * (1 - .6 * v.occ); if (v.p.pan) set(v.p.pan, o.pan, .05); set(v.air, airF(o.d, o.back, v.occ), .1);
       if (i) v.l.set(near * .26 * Math.min(1, v.k), .93 + .10 * v.k, .03); else v.l.set(((S.t || 0) - (c.since || 0)) % .9 < .45 ? near * .20 : 0, 1.09, .012); }
     if (S.cries && S.cry !== undefined) { if (H.cry === undefined || S.cry < H.cry || S.cry - H.cry > 4) H.cry = S.cry; for (; H.cry < S.cry; H.cry++) { const q = S.cries[H.cry % 4]; if (q) Sound.play(q.kind === 'land' ? 'land' : 'hey', q.g === undefined ? 1 : q.g, q); } }
   }
@@ -716,7 +716,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     m.honk -= dt; if (c.hush > 0) { m.stuck = 0; return; } const hx = -Math.sin(c.yaw), hz = -Math.cos(c.yaw), dx = P.x - c.x, dz = P.z - c.z, al = dx * hx + dz * hz, la = Math.abs(dx * hz - dz * hx);
     if (c.v < .15 && al > 0 && al < 11 && la < 2 && Math.abs(P.speed) < .5) { let red = 0; if (city() && City.signals && Sim.light && c.L) for (const s of City.signals) if (Math.abs(s.x - c.x) + Math.abs(s.z - c.z) < 42 && Sim.light(s, (c.link && c.link.ax) || c.L.ax) !== 'g') red = 1; m.stuck = red ? 0 : m.stuck + dt; } else m.stuck = 0; if (m.stuck > 5 && m.honk < 0) { m.honk = 9 + Math.random() * 11; m.stuck = 1; toot(c, .22, 0); if (Math.random() < .4) toot(c, .4, .38); }
   }
-  function toot(c, dur, at) { const o = place(c.x, c.z), r = ({ bus: .74, van: .86, pickup: .84, suv: .95, sedan: 1.04, hatch: 1.12 }[c.type] || 1) * (1 + (c.col % 5 - 2) * .012); shot('horn', { g: .60 * 6 / Math.max(6, o.d), rate: r, dur, at: at + o.d / SPEED, pan: o.pan, lp: airF(o.d, o.back, blocked(c.x, c.z)), rev: .4, keep: 1 }); }
+  function toot(c, dur, at) { const o = place(c.x, c.z), oc = blocked(c.x, c.z), r = ({ bus: .74, van: .86, pickup: .84, suv: .95, sedan: 1.04, hatch: 1.12 }[c.type] || 1) * (1 + (c.col % 5 - 2) * .012); shot('horn', { g: .60 * 6 / Math.max(6, o.d) * (1 - .55 * oc), rate: r, dur, at: at + o.d / SPEED, pan: o.pan, lp: airF(o.d, o.back, oc), rev: .4, keep: 1 }); }
 
   const walkT = {}, walking = (s, ax, t) => t > .4 && (Sim.walkLeft ? Sim.walkLeft(s, ax) > 15 : t < 9); // Walk ends while there is still time to finish crossing
   function street(dt, P, state) { // signals, people, birds, water, weather
