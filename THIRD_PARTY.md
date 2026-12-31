@@ -30,6 +30,7 @@ In `media/sound/`, cut, cleaned and brought to one loudness by `scripts/sound/ma
 | `siren` | a fire engine passes one block away | [kyles, 635734](https://freesound.org/people/kyles/sounds/635734/) | CC0 |
 | `rail` | VTA light rail train passing on steel rails | [Zott820, 655704](https://freesound.org/people/Zott820/sounds/655704/) | CC0 |
 | `flange` | Dublin Luas tram wheels squealing around a bend | [iainmccurdy, 702682](https://freesound.org/people/iainmccurdy/sounds/702682/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); changed: cut, filtered and looped |
+| `city` | distant downtown traffic ambience | [ListenTonyBoy, 325506](https://freesound.org/people/ListenTonyBoy/sounds/325506/) | CC0 |
 
 ## Only for building and testing, not included
 
