@@ -534,14 +534,14 @@
   }
   // Another weather comes while the picture is closed for a blink. It is remembered; whoever has never asked for one has the clear afternoon
   let changing = 0;
-  const SKIES = { clear: 'Clear', fog: 'Fog', rain: 'Rain' };
-  const air = name => { Weather.set(name); $('air').setAttribute('aria-label', 'Weather: ' + Weather.name); };
+  const SKIES = { clear: 'Clear', golden: 'Golden hour', fog: 'Fog', rain: 'Rain' };
+  const air = name => { const p = Weather.set(name); $('air').setAttribute('aria-label', 'Weather: ' + Weather.name); return p; };
   function weather(name) {
     if (changing) return;
     const b = $('blink');
     b.classList.add('on');
-    changing = setTimeout(() => {
-      air(name);
+    changing = setTimeout(async () => {
+      try { await air(name); } catch { }
       store.set('soma-weather', name);
       toast(SKIES[name]);
       requestAnimationFrame(() => { b.classList.remove('on'); changing = 0; });

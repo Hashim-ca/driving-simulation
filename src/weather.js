@@ -1,7 +1,7 @@
-// Weather: the same streets under another sky. The game starts in the clear afternoon it was made for; fog and rain are for whoever asks for them.
+// Weather: the same streets under another sky. The game starts in the clear afternoon it was made for; golden hour, fog and rain are for whoever asks for them.
 //
 //   Weather.init(app)      after the sky stands: remembers the clear sky
-//   Weather.set(name)      'clear', 'fog' or 'rain'; at once, so whoever calls hides the change (main.js, #blink)
+//   Weather.set(name)      'clear', 'golden', 'fog' or 'rain'; returns a promise when a light bake is swapped on demand
 //   Weather.next()         the name that follows the present one
 //   Weather.name           what it is now
 //   Weather.step(dt, eye)  every picture: lets the rain fall round the eye; nothing to do in other weather
@@ -9,9 +9,11 @@
 //
 // Nothing here is a program of its own: the falling drops share the one of the lamps' glow (look.js). Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes fog cheaper than sun.
-const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'fog', 'rain'] };
+const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'golden', 'fog', 'rain'] };
 if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = window.SOMA_WET ? 1 : 0; }
 {
+  // 22 December, 16:00 PST, San Francisco (54 min before sunset at 16:54 PST, NOAA solar ephemeris with refraction): altitude 8.25 deg, azimuth 231.74 deg
+  const GOLDEN = { alt: 8.25, az: 231.74, light: 'light_golden' };
   // see: how far one sees, metres (contrast down to 2 %, Koschmieder: 3.912 / see). Fog begins below 1000 m, by definition of the weather services; on a street with traffic 600 m is a light one.
   // low, high: the light of the sky at the horizon and overhead, in the units of sky.js. top: how much of the light of the open sky reaches the ground. back: what walls and street throw back.
   // The levels are chosen so that a phone's picture comes out as in photos of a grey day: sky about 210 of 255, concrete about 130 [assumed, by eye]
@@ -23,7 +25,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   const NAMES = ['sky_f0', 'sky_f1', 'sky_f2', 'sky_sun', 'sky_sunRGB', 'sky_amb', 'sky_ground', 'lt_hor', 'lt_zen', 'sky_lut', 'sky_env'];
   const NONE = [0, 0, 0];
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  let app, dev, sun, clear, own = [];
+  let app, dev, sun, clear, own = [], baked = 'light', swept = 'clear', seq = 0;
   const made = {};
 
   const scope = name => dev.scope.resolve(name);
@@ -48,13 +50,96 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     }
     clear.light = { sky: Light.plain.sky, sun: Light.plain.sun };
     clear.intensity = sun.intensity;
+    clear.color = sun.color ? [sun.color.r, sun.color.g, sun.color.b] : null;
+    clear.sunDir = Sky.sunDir;
+    clear.sunColor = Sky.sunColor;
+    clear.skyLight = Sky.skyLight;
     clear.sunny = Sky.sunny;
     clear.update = sun.shadowUpdateMode;
   };
 
+  // Directional sky cubemap for another hour, built on the CPU (no extra shaders) and downsampled through 8 mip levels
+  function sunMirror(G) {
+    const side = 128, RAD = Math.PI / 180, S = G.sun, SC = G.sunColor, SK = G.skyLight;
+    const FACES = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]];
+    const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const wall = [.40, .36, .31], road = [.17, .165, .155], amb = c => SK[c] * .62 + SC[c] * .055;
+    const packFace = (lin, n) => {
+      const out = new Uint8Array(n * n * 4);
+      for (let i = 0; i < n * n; i++) {
+        const r = Math.sqrt(Math.max(0, lin[i * 3])), g = Math.sqrt(Math.max(0, lin[i * 3 + 1])), b = Math.sqrt(Math.max(0, lin[i * 3 + 2]));
+        const a = Math.floor((1 - (Math.max(1, r, g, b) - 1) / 7) * 255) / 255, k = 8 - 7 * a, o = i * 4;
+        out[o] = r / k * 255 + .5; out[o + 1] = g / k * 255 + .5; out[o + 2] = b / k * 255 + .5; out[o + 3] = a * 255 + .5;
+      }
+      return out;
+    };
+    let cur = FACES.map(face => {
+      const lin = new Float32Array(side * side * 3);
+      for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+        const d = face((i + .5) / side * 2 - 1, (j + .5) / side * 2 - 1), l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        const x = d[0] / l, y = d[1] / l, z = d[2] / l, az = Math.atan2(z, x), o = G.seen(x, Math.max(y, .001), z);
+        const e = Math.atan2(y, Math.hypot(x, z)) / RAD, roof = 9 + 13 * Math.abs(Math.sin(az * 2)) + 3 * Math.sin(az * 7 + 1);
+        const facing = Math.max(0, -(Math.abs(x) > Math.abs(z) ? Math.sign(x) * S[0] : Math.sign(z) * S[2])), sunny = facing * step(-6, 10, e);
+        const t = step(roof - 2, roof + 2, e), g = step(-14, -3, e), idx = (j * side + i) * 3;
+        for (let c = 0; c < 3; c++) {
+          const w = wall[c] * (amb(c) * .85 + SC[c] * sunny * .62), f = road[c] * (amb(c) + SC[c] * S[1] * .42);
+          lin[idx + c] = Math.min(6, (f + (w - f) * g) * (1 - t) + o[c] * t);
+        }
+      }
+      return lin;
+    });
+    const levels = [cur.map(f => packFace(f, side))];
+    for (let n = side >> 1; n >= 1; n >>= 1) {
+      cur = cur.map(src => {
+        const dst = new Float32Array(n * n * 3), s = n * 2;
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          const o = (j * n + i) * 3, a = (j * 2 * s + i * 2) * 3, b = a + 3, c = a + s * 3, d = c + 3;
+          for (let k = 0; k < 3; k++) dst[o + k] = (src[a + k] + src[b + k] + src[c + k] + src[d + k]) * .25;
+        }
+        return dst;
+      });
+      levels.push(cur.map(f => packFace(f, n)));
+    }
+    const E = pc.ADDRESS_CLAMP_TO_EDGE;
+    return new pc.Texture(dev, {
+      name: 'golden mirror', cubemap: true, width: side, height: side, format: pc.PIXELFORMAT_RGBA8, mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E, levels,
+    });
+  }
+
+  function sunHorizon(G) {
+    const N = 96, a = new Uint16Array(N * N * 4), half = pc.FloatPacking.float2Half, E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      let x = (i + .5) / N * 2 - 1, z = (j + .5) / N * 2 - 1, r = Math.hypot(x, z);
+      if (r > .985) { x *= .985 / r; z *= .985 / r; r = .985; }
+      const y = (1 - r * r) / (1 + r * r), k = 2 / (1 + r * r), c = G.seen(x * k, Math.max(y, .001), z * k), o = (j * N + i) * 4;
+      a[o] = half(c[0]); a[o + 1] = half(c[1]); a[o + 2] = half(c[2]); a[o + 3] = half(1);
+    }
+    const uSky = new pc.Texture(dev, { name: 'golden watersky', width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [a] });
+    return { uSky, far_high: G.seen(-.2, .55, .8) };
+  }
+
+  function buildGolden() {
+    const G = Sky.at(GOLDEN.alt, GOLDEN.az), E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
+    const table = new pc.Texture(dev, { name: 'golden sky', width: 48, height: 64, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [G.lutData()] });
+    return { G, table, mirror: sunMirror(G), horizon: sunHorizon(G) };
+  }
+
+  async function swapLight(want, sunDir, mode, token) {
+    if (baked !== want && typeof Load !== 'undefined' && Load.model && Light.swap) {
+      try {
+        const buf = await Load.model(want);
+        if (token !== seq) return;
+        if (Light.swap(app, buf)) baked = want;
+      } catch (e) { console.warn('light bake ' + want + ' did not load', e); }
+    }
+    if (token !== seq) return;
+    if (Sky.sweep && swept !== mode) { Sky.sweep(sunDir); swept = mode; }
+  }
+
   // The table the sky is read from (sky.js, SKYCOL): the same light at every bearing. The shader multiplies by the phase of clear air, which is taken out here
   function table(L) {
-    const w = 48, h = 64, data = new Uint16Array(w * h * 4), half = pc.FloatPacking.float2Half, S = Sky.sunDir, flat = Math.hypot(S[0], S[2]);
+    const w = 48, h = 64, data = new Uint16Array(w * h * 4), half = pc.FloatPacking.float2Half, S = clear.sky_sun, flat = Math.hypot(S[0], S[2]);
     for (let j = 0; j < h / 2; j++) {
       const up = (j / (h / 2 - 1)) ** 2 * Math.PI / 2, c = mix(L.low, L.high, Math.sin(up));
       for (let i = 0; i < w; i++) {
@@ -206,19 +291,49 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   Weather.set = name => {
     if (!clear || name === Weather.name || !Weather.NAMES.includes(name)) return;
     Weather.name = name;
-    const L = LOOKS[name];
+    const token = ++seq, L = LOOKS[name];
     surface(L);
     const falling = !!(L && L.wet);
     if (falling && !rain) rain = drops();
     if (rain) { rain.e.enabled = falling; rain.first = true; }
+    if (name === 'golden') {
+      const T = made.golden || (made.golden = buildGolden()), G = T.G, m = Math.max(...G.sunColor);
+      if (!own.length) own = owners();
+      scope('sky_f0').setValue(G.fit[0]);
+      scope('sky_f1').setValue(G.fit[1]);
+      scope('sky_f2').setValue(G.fit[2]);
+      scope('sky_sun').setValue([...G.sun, G.haze]);
+      scope('sky_sunRGB').setValue(G.sunColor);
+      scope('sky_amb').setValue(G.amb);
+      scope('sky_ground').setValue(G.farGround);
+      scope('lt_hor').setValue(G.hor);
+      scope('lt_zen').setValue(G.zen);
+      scope('sky_lut').setValue(T.table);
+      scope('sky_env').setValue(T.mirror);
+      Sky.sunColor = G.sunColor;
+      Sky.skyLight = G.skyLight;
+      Light.shade(dev, G.amb, G.back);
+      for (const o of own) o.m.setParameter(o.name, T.horizon[o.name]);
+      if (sun.color) sun.color.set(...G.sunColor.map(v => G.enc(v / m) / 255));
+      sun.intensity = m;
+      sun.shadowUpdateMode = clear.update;
+      Sky.flat = false;
+      if (Sky.aim) Sky.aim(G.sun);
+      return swapLight(GOLDEN.light, G.sun, 'golden', token);
+    }
     if (!L) {
       for (const n of NAMES) scope(n).setValue(clear[n]);
+      Sky.sunColor = clear.sunColor;
+      Sky.skyLight = clear.skyLight;
       Light.shade(dev, clear.light.sky, clear.light.sun);
       for (const o of own) o.m.setParameter(o.name, o.was);
+      if (sun.color && clear.color) sun.color.set(...clear.color);
       sun.intensity = clear.intensity;
       sun.shadowUpdateMode = clear.update;
-      Sky.sunny = clear.sunny;
       Sky.flat = false;
+      if (Sky.aim) Sky.aim(clear.sunDir);
+      if (baked !== 'light' || swept !== 'clear') return swapLight('light', clear.sunDir, 'clear', token);
+      Sky.sunny = clear.sunny;
       return;
     }
     const T = made[name] || (made[name] = { table: table(L), mirror: mirror(L), horizon: horizon(L) }), S = clear.sky_sun;
