@@ -87,6 +87,7 @@ Two rules that were learnt the hard way. A worker is done before the page is: wa
 | `cabin.py` | The cabin as the driver sees it, with its baked light. Measures the windows on `coupe.glb`, so run it again when the body changes |
 | `hand.py` | The driver's hands for `cabin.py`: the MakeHuman hand with joints that bend within a person's limits, solved so that it closes on the wheel and the selector, and a small picture of its creases, veins and nails. The file holds the grip on the rim; the game turns fifteen finger bones to get to the other poses |
 | `street_vehicles.py` | Bus, trucks, coach, scooters, bikes, riders |
+| `riders.py` | Takes finished people from `people/`, bends them on to the bikes, scooters and the moped, and bakes their colours into the vehicle, so a rider costs no extra draw. After rebuilding people, run `street_vehicles.py cyclist cargobike ebike_r moped_r scooter_r scooter_h` |
 | `trains.py` | Light rail car and commuter train |
 | `animals.py` | Dogs, birds, seals |
 | `mkpeople.py` | People. `cast.py` says who they are, `pface.py`, `phair.py`, `pcloth.py` and `pmove.py` make face, hair, clothes and walk, `pstrap.py` keeps the straps of bags on the trunk |
