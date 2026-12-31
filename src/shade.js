@@ -92,6 +92,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     attribute vec3 aSun;
     uniform mat4 matrix_viewProjection;
     uniform vec3 view_position;
+    uniform float gd_near;
     varying vec4 vB;
     varying vec3 vS;
     varying float vD;
@@ -100,6 +101,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
       vS = aSun;
       vD = distance(aPosition, view_position);
       gl_Position = matrix_viewProjection * vec4(aPosition, 1.0);
+      gl_Position.z -= 0.0167 * gd_near; // as LIFT in ground.js, twice as much as paint has: else lines and arrows lie bright on the shade under a car
     }`;
   const FRAGMENT = `
     varying vec4 vB;
@@ -142,6 +144,11 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     }`;
 
   let material = null;
+  let close = .45;
+  Shade.near = n => { // the camera's near plane has moved
+    close = n;
+    if (material) material.setParameter('gd_near', n);
+  };
   Shade.material = () => {
     if (material) return material;
     const m = material = new pc.ShaderMaterial({ uniqueName: 'skyContact', attributes: { aPosition: pc.SEMANTIC_POSITION, aBox: pc.SEMANTIC_TEXCOORD0, aSun: pc.SEMANTIC_TEXCOORD1 }, vertexGLSL: VERTEX, fragmentGLSL: FRAGMENT });
@@ -150,6 +157,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     m.cull = pc.CULLFACE_NONE;
     m.depthBias = -3;
     m.slopeDepthBias = -3;
+    m.setParameter('gd_near', close);
     m.update();
     return m;
   };

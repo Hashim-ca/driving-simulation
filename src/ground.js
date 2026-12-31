@@ -45,6 +45,7 @@ const Ground = {}; window.Ground = Ground;
   Ground.near = n => { // the camera's near plane has moved
     NEAR = n;
     for (const name of ['paint', 'walk', 'grass']) if (Ground.mats) Ground.mats[name].setParameter('gd_near', n);
+    if (window.Shade && Shade.near) Shade.near(n);
   };
   Ground.lie = o => { G = City.d.h; F2 = City.fine; sub = o.sub.slice(); gx = o.gx.slice(); gz = o.gz.slice(); return { height: ht, slope: nrm }; }; // for crate.js: heights and slopes from what Ground.save left
   Ground.height = ht; // road surface exactly as drawn (within 2 cm of City.h where wheels go)
