@@ -93,6 +93,13 @@ const Wear = { NUM: 4, ROW: 20 };
       robotaxi: [.40, .18, 1.80, .40], robovan: [.40, 0, 1.90, .50], shuttle: [.62, 0, 1.62, 1.15], bus: [.55, -9, 5.9, 10.8], coach: [.30, -4.95, 5.95, 10.80], stepvan: [0, -1.30, -1.24, -1.52], boxtruck: [0, -2.42, -2.24, -2.46], garbage: [0, -2.72, -2.68, -3.17], foodtruck: [.30, -1.60, 3.40, -1.77], cart: [.70, .45, .74, .30] },
     CAB = { robotaxi: [.71, 1.04, 1.46, -.60], robovan: [.76, 1.0, 1.62, -.8], shuttle: [.80, .92, 1.78, -1.62], bus: [1.2, 1.56, 2.70, -5.9], coach: [1.2, 1.75, 2.97, -5.8], stepvan: [.95, 1.55, 2.43, -3.05], boxtruck: [.93, 1.34, 2.07, -3.82], garbage: [1.06, 1.36, 2.42, -4.55], foodtruck: [.96, 1.52, 2.42, -2.9], cart: [.60, 1.00, 1.56, -1.05] };
   Wear.TWIN = { garbage: 1.10, coach: 1.25, cart: -1.04 }; // lorries with two axles at the back: how far apart. The patrol car's one front wheel: where it stands
+  // Whoever pedals: metres they ride while the cranks turn by one radian (75 turns a minute at the pace they keep), and where their joints are in the model, height and place along the bike (minus:
+  // ahead): the right hip, the middle of the cranks; the right pedal from there; knee and ankle, right then left. models/street_vehicles.py prints these numbers when it makes the bikes
+  Wear.STRIDE = { cyclist: .69, ebike_r: .81, cargobike: .59 };
+  Wear.LEGS = {
+    cyclist: [1.03, .262, .275, .055, .1244, -.1159, 0, 0, .9132, -.1057, .5214, .0333, .6659, .1265, .2726, .2651],
+    ebike_r: [.985, .285, .3, .1, .0372, -.1659, 0, 0, .8638, -.1248, .4592, .0283, .651, .0203, .3848, .3601],
+    cargobike: [1.035, .495, .28, .28, .0989, -.1383, 0, 0, .9007, .0918, .5009, .2359, .6637, .2857, .3031, .5125] };
   Wear.pane = (type, near) => { const p = PANE[type]; return !p ? [.60, -9, 0, 0] : [p[0], p[1], near ? -20 - p[2] : p[2] + 20, p[3]]; }; // near: the model has a cabin of its own
   Wear.cab = type => CAB[type] || [.71, COWL[type] || 1.1, (COWL[type] || 1.1) + .40, (Wear.axles && Wear.axles[type] ? Wear.axles[type][0] : -1.5) + .95];
   // what a board says, as the shader works it out: kind 1 an older number (4 to 7), 2 a newer one, 3 the pattern that began in 2026, 4 a firm's van or truck
@@ -115,6 +122,17 @@ const Wear = { NUM: 4, ROW: 20 };
     attribute vec3 aNew; attribute vec4 aHurt; attribute vec4 aWay; attribute vec4 aTint; uniform vec4 bk_wheel[4]; varying vec4 vHurt; varying vec4 vWay; varying vec3 vTint; // a car with a body of its own (bodies.js): where each point was when it was new, what has happened to it; its wheels: toe, camber, back, how far that corner has come down
     flat out vec4 vInst; flat out vec4 vRow; flat out vec3 vAxis; varying vec2 vLow; // the same for the whole car: handed on as they lie in the buffer, and only pixels unpack them (wrRead). vLow: height over the road, whether the plates are still there
     uniform vec4 fd_wheel; uniform vec4 wr_type; uniform float wr_twin; // wr_twin: how far behind the rear axle a second one runs, or 0; less than nothing: where a single wheel stands in the middle at the front
+    uniform vec4 wr_leg[4]; // Wear.LEGS, or nothing but zeros
+    vec2 wrSpin(vec2 v, vec2 r) { return vec2(r.x * v.x + r.y * v.y, r.x * v.y - r.y * v.x); } // height and place along the car, turned as a wheel that rolls ahead turns; r: cosine and sine
+    vec4 wrPedal(vec2 p, float side, float a, vec2 r) { // where a point of a rider's leg (alpha a, see CODE in models/riders.py) is when the cranks have gone round by r, and by how much it is turned itself
+      vec2 mid = wr_leg[0].zw; if (a > 57.5) return vec4(mid + wrSpin(p - mid, r), r); // the cranks
+      vec2 hip = wr_leg[0].xy, foot = wr_leg[1].xy * side, knee = side > 0.0 ? wr_leg[2].xy : wr_leg[3].xy, ankle = side > 0.0 ? wr_leg[2].zw : wr_leg[3].zw, u = knee - hip, v = ankle - knee;
+      vec2 step_ = wrSpin(foot, r) - foot, d = ankle + step_ - hip; float uu = dot(u, u), vv = dot(v, v), far = length(d), l = min(far, 0.998 * (sqrt(uu) + sqrt(vv))); d /= far; // the foot goes with its pedal as far as the leg is long
+      float x = (uu - vv + l * l) / (2.0 * l); vec2 u1 = d * x + vec2(-d.y, d.x) * sqrt(max(uu - x * x, 0.0)), v1 = d * l - u1; // the knee bends ahead
+      vec2 ru = vec2(dot(u, u1), u1.x * u.y - u1.y * u.x) / uu, rv = vec2(dot(v, v1), v1.x * v.y - v1.y * v.x) / vv, k1 = hip + u1;
+      float t = 0.25 * (a - 43.0 - step(51.5, a) - step(53.5, a)); vec4 thigh = vec4(hip + wrSpin(p - hip, ru), ru), shin = vec4(k1 + wrSpin(p - knee, rv), rv), sole = vec4(p + k1 + v1 - ankle, 1.0, 0.0);
+      vec4 o = t < 1.0 ? mix(vec4(p, 1.0, 0.0), thigh, t) : t < 2.0 ? mix(thigh, shin, t - 1.0) : mix(shin, sole, t - 2.0); o.zw = normalize(o.zw); return o;
+    }
     bool wrHas(int v, int from) { return (v >> from & 1) == 1; } // the packed numbers are whole: shifting them out is a third of the work of dividing
     mat4 getModelMatrix() {
       vec2 fk = vec2(instance_line3.w, instance_line4.w), fw = floor((abs(fk) + 1.0) / 4.0);
@@ -139,6 +157,11 @@ const Wear = { NUM: 4, ROW: 20 };
           wheel = mat3(d, 0.0, -e, e * s, c, d * s, e * c, -s, d * c); hub = fc - wheel * fc; low = c * fq.x - s * fq.y + fc.y; turned = true;
         }
       }
+      #ifdef VERTEX_COLOR
+        if (wr_leg[0].x > 0.0 && a > 43.5 && a < 58.5 && a != 51.0) { // whoever rides turns the pedals
+          float q = fw.y * 0.02454369; vec4 o = wrPedal(p.yz, sign(p.x), a, vec2(cos(q), sin(q))); a = 0.0; wheel = mat3(1.0, 0.0, 0.0, 0.0, o.z, -o.w, 0.0, o.w, o.z); hub = vec3(0.0, o.xy - (wheel * p).yz); low = o.x; turned = true;
+        }
+      #endif
       vec3 move = vec3(0.0);
       #ifndef SHADOW_PASS
         if (inWheel && low < 0.014) { move.y = 0.006 - low; move.x = sign(p.x) * 0.006 * (1.0 - low / 0.014); } // the weight of the car: a tyre stands on a flat foot, not on a point
@@ -348,7 +371,7 @@ const Wear = { NUM: 4, ROW: 20 };
   Wear.fit = (m, dev) => {
     m.shaderChunks.glsl.set('transformInstancingVS', Wear.VS); LINES().forEach((k, i) => m.setAttribute('instance_line' + (i + 1), k));
     m.setParameter('bk_wheel[0]', new Float32Array(16)); m.setParameter('bk_glass', [0, 0, 0, 0]);
-    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('wr_twin', 0); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.setParameter('wr_pane', Wear.pane()); m.setParameter('wr_cab', [.7, 9, 9, 0]); m.update(); return m;
+    m.setParameter('fd_wheel', [0, 0, 0, 9]); m.setParameter('wr_type', [0, 0, 0, 9]); m.setParameter('wr_twin', 0); m.setParameter('wr_leg[0]', new Float32Array(16)); m.setParameter('lk_grime', grime(dev)); m.setParameter('lk_abc', letters(dev)); m.setParameter('wr_plate', [9, 9, 99, 1.1]); m.setParameter('wr_side', NOWHERE); m.setParameter('wr_pane', Wear.pane()); m.setParameter('wr_cab', [.7, 9, 9, 0]); m.update(); return m;
   };
 
   // ---------- the letters of the plates, as strokes on a grid of 4 by 8: thirty-three signs and the word on top

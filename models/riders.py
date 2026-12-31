@@ -11,6 +11,11 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GLB = {}
 def lin(c): return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 to = lambda v: np.array([-v[0], v[2], v[1]], float)                             # from the vehicle's frame to the person's: x = the person's left, y up, z forward
 back = lambda P: np.stack([-P[..., 0], P[..., 2], P[..., 1]], -1)
+# Whoever pedals has legs that turn in the vertex shader (wear.js: wrPedal). Which part of the leg a corner belongs to stands in its alpha, a number from 0 to 3: 0 the seat, 1 the thigh, 2 the shin,
+# 3 the foot and the pedal under it, between them the bends of hip, knee and ankle, in quarters. 51 and 53 are left out, they mean something else there. CRANK: what goes round with the pedals
+CODE = np.array([0, 44, 45, 46, 47, 48, 49, 50, 52, 54, 55, 56, 57]) / 255; CRANK = 58 / 255
+code = lambda t: CODE[np.clip(np.round(np.asarray(t) * 4), 0, 12).astype(int)]
+LIMB = {'thigh.L': 1, 'thigh.R': 1, 'shin.L': 2, 'shin.R': 2, 'foot.L': 3, 'foot.R': 3, 'toe.L': 3, 'toe.R': 3}
 class Person:
     def __init__(s, name):
         G = s.G = pseat.Glb(f'{HERE}/people/{name}.glb'); g = G.g; nd = g['nodes']; s.idx = {n['name']: i for i, n in enumerate(nd)}
@@ -34,8 +39,8 @@ class Person:
         P = {}
         for n in s.order: P[n] = P[s.par[n]] + D[s.par[n]] @ (s.J[n] - s.J[s.par[n]]) if n in s.par else root + D['hips'] @ (s.J['hips'] - s.hm)
         return P
-def rider(m, part, who, hip, lean, hands, feet, near=True, look=6., toes=12., knees=.18, elbows=.55, helmet=None, turn=0.):
-    """hip: the middle between the joints of the thighs; lean: degrees the back leans forward; hands, feet: right then left, the middle of the grip and the top of the pedal"""
+def rider(m, part, who, hip, lean, hands, feet, near=True, look=6., toes=12., knees=.18, elbows=.55, helmet=None, turn=0., pedal=None):
+    """hip: the middle between the joints of the thighs; lean: degrees the back leans forward; hands, feet: right then left, the middle of the grip and the top of the pedal. pedal: a list, if the legs shall turn; hip, knee and ankle of the right leg and the left one go into it"""
     S = GLB.setdefault(who, None) or GLB.__setitem__(who, Person(who)) or GLB[who]; J, par = S.J, S.par; root = to(hip); D = {n: np.eye(3) for n in S.order}
     D['hips'] = Rx(lean * .62 - 6); D['spine'] = D['hips'] @ Rx(lean * .16 + 3); D['chest'] = D['spine'] @ Rx(lean * .22 + 3); D['neck'] = D['chest'] @ Rx(-lean * .30); D['head'] = Ry(turn) @ Rx(look); D['lids'] = D['head'] @ Rx(3); D['eyes'] = D['head']; D['shoulder.L'] = D['shoulder.R'] = D['chest']
     for s, sg, h, f in (('R', -1, hands[0], feet[0]), ('L', 1, hands[1], feet[1])):
@@ -44,6 +49,7 @@ def rider(m, part, who, hip, lean, hands, feet, near=True, look=6., toes=12., kn
         kn = ik(hj, an, *S.leg[s], ex(sg * knees, .35, 1)); side = ex(1, 0, 0)
         for n, a, b, ja, jb in (('thigh.', hj, kn, 'thigh.', 'shin.'), ('shin.', kn, an, 'shin.', 'foot.')): D[n + s] = frame(b - a, side) @ frame(J[jb + s] - J[ja + s], side).T
         D['foot.' + s] = Rx(toes); D['toe.' + s] = D['foot.' + s] @ Rx(-4)
+        if pedal is not None: pedal.append([back(q) for q in (hj, kn, an)])
     P = S.place(D, root)
     for s, sg, h in (('R', -1, hands[0]), ('L', 1, hands[1])):
         g = to(h); A = P['arm.' + s]; u = unit(ex(-sg * .10, -.30, 1)); tg = g - u * .078 + ex(0, .030, 0); rest = unit(J['hand.' + s] - J['forearm.' + s]); d = tg - A; L = sum(S.arm[s]) * .985
@@ -53,13 +59,15 @@ def rider(m, part, who, hip, lean, hands, feet, near=True, look=6., toes=12., kn
         D['forearm.' + s] = rot(ax, tw * .7) @ B; D['hand.' + s] = R; D['arm.' + s] = rot(E - A, tw * .1) @ D['arm.' + s]
     P = S.place(D, root); top = None; mesh = next(i for i, q in enumerate(S.G.g['meshes']) if (q.get('name') == 'lod') != near)
     for V, N, C, JJ, WW, I, hair in S.prims(mesh):
-        o, q = np.zeros_like(V, float), np.zeros_like(V, float); prop = np.zeros(len(V), bool); head = np.zeros(len(V))
+        o, q = np.zeros_like(V, float), np.zeros_like(V, float); prop = np.zeros(len(V), bool); head = np.zeros(len(V)); limb = np.zeros(len(V))
         for k in range(4):
-            for j in np.unique(JJ[:, k]): t = JJ[:, k] == j; n = S.jn[j]; w = WW[t, k:k + 1]; M = S.ibm[j]; o[t] += w * ((V[t] @ M[:3, :3].T + M[:3, 3]) @ D[n].T + P[n]); q[t] += w * (N[t] @ np.linalg.inv(M[:3, :3]) @ D[n].T); prop[t] |= (n == 'prop') & (w[:, 0] > .3); head[t] += w[:, 0] * (n in ('head', 'lids', 'eyes'))
+            for j in np.unique(JJ[:, k]): t = JJ[:, k] == j; n = S.jn[j]; w = WW[t, k:k + 1]; M = S.ibm[j]; o[t] += w * ((V[t] @ M[:3, :3].T + M[:3, 3]) @ D[n].T + P[n]); q[t] += w * (N[t] @ np.linalg.inv(M[:3, :3]) @ D[n].T); prop[t] |= (n == 'prop') & (w[:, 0] > .3); head[t] += w[:, 0] * (n in ('head', 'lids', 'eyes')); limb[t] += w[:, 0] * LIMB.get(n, 0)
         keep = ~prop[I].any(1)                                               # a cup or a telephone stays at home
         H = (o - P['head']) @ D['head']                                       # the head as it stands on its neck
         if not hair: h = H[head > .95]; top = ex(0, h[:, 1].max(), (h[:, 2].min() + h[:, 2].max() - .02) / 2)
         elif helmet is not None: keep &= H[I][..., 1].max(1) < top[1] - .075      # hair that a helmet covers
-        q /= np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None]; C = np.clip(C, 0, 1); m.add(part, back(o[I[keep]]), back(q[I[keep]]), C[I[keep]])
+        q /= np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None]; C = np.clip(C, 0, 1)
+        if pedal is not None: C = np.c_[C[:, :3], code(np.where(limb < 1.2, np.minimum(limb, np.abs(o[:, 0]) / .05), limb))]      # between the thighs, which move against each other, the cloth stays with the seat
+        m.add(part, back(o[I[keep]]), back(q[I[keep]]), C[I[keep]])
     if helmet is not None:                                                    # on top of the head, half way between nose and nape
         T = D['head']; helmet(m, back(P['head'] + T @ top), lambda Q: back((np.stack([-Q[..., 0], Q[..., 2], Q[..., 1]], -1)) @ T.T))

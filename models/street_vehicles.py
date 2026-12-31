@@ -768,14 +768,15 @@ def helm(m, head, hd, helmet=PAINT, strap=.088):
         bl(m, hd + [0, -.018, .024], (.244, .280, .262), helmet, .90, 14, 10, g, warp=lambda X: np.stack([X[:, 0], np.where(X[:, 2] < .32, np.minimum(X[:, 1], .38), X[:, 1]), X[:, 2]], 1)); Q and bl(m, hd + [0, .104, .048], (.200, .060, .070), INK, .7, 10, 5, g); hi() and [tb(m, [hd + [s * (strap + .012), .02, -.04], hd + [s * .066, .045, -.105], hd + [0, .058, -.128]], .006, INK, 4) for s in (1, -1)]
 def rides(m, who, seat, lean, hands, feet, far, head=None, helmet=PAINT, **k):
     """Somebody from the pavement (riders.py) near by and at middle distance; far off the plain figure in the same colours. seat: the middle between the hip joints. far: skin, top, trousers, shoes, hair, bag"""
+    import riders; pedal = k.get('pedal')
     if Q:
-        import riders
         def put(m, crown, turn):                               # crown: the highest point of the head; the helmet sits on it and turns with it
             o = Mesh(); helm(o, head, np.zeros(3), helmet, .080); m.merge(o, lambda P: turn(P - (0, .004, .137 if head == 'helmet' else .146)) + crown)
         return riders.rider(m, mt, who, seat, lean, hands, feet, Q == 2, helmet=put if head else None, **k)
-    a = math.radians(lean); person(m, seat, (0, seat[1] + .50 * math.sin(a), seat[2] + .50 * math.cos(a)), hands, feet, *far[:4], head or 'hair', hair=far[4], helmet=helmet, bag=far[5] if len(far) > 5 else None, bend=.02)
-def person(m, hip, neck, hands, feet, skin, top, pant, shoe, head='helmet', hair=lin('#2a211c'), helmet=PAINT, knee=(.25, 1, .15), elbow=.75, bag=None, sleeve=True, look=0., bend=.05, gloves=None, hood=None):
-    """A seated or standing rider. hands, feet: right then left. head: helmet | full | jet | hair | cap"""
+    if pedal is not None: riders.rider(Mesh(), mt, who, seat, lean, hands, feet, False, **k)      # only for where its joints are: the plain figure has them in the same places
+    a = math.radians(lean); person(m, seat, (0, seat[1] + .50 * math.sin(a), seat[2] + .50 * math.cos(a)), hands, feet, *far[:4], head or 'hair', hair=far[4], helmet=helmet, bag=far[5] if len(far) > 5 else None, bend=.02, legs=pedal)
+def person(m, hip, neck, hands, feet, skin, top, pant, shoe, head='helmet', hair=lin('#2a211c'), helmet=PAINT, knee=(.25, 1, .15), elbow=.75, bag=None, sleeve=True, look=0., bend=.05, gloves=None, hood=None, legs=None):
+    """A seated or standing rider. legs: hip, knee and ankle, right then left, of one who pedals. hands, feet: right then left. head: helmet | full | jet | hair | cap"""
     hip, neck = np.array(hip, float), np.array(neck, float); ax = neck - hip; L = np.linalg.norm(ax); d = ax / L; nr = np.array((0, d[2], -d[1])); n = {2: 11, 1: 7, 0: 5}[Q]; R, C = [], []
     prof = ((-.04, .150, .108), (.0, .172, .126), (.05, .177, .130), (.22, .160, .116), (.45, .165, .118), (.68, .188, .122), (.84, .190, .108), (.94, .125, .085), (1.0, .066, .064)) if Q else ((-.18, .12, .09), (.03, .172, .125), (.45, .165, .118), (.82, .19, .11), (1.0, .07, .064)); th = np.linspace(0, 2 * np.pi, n, endpoint=False)
     for t, a, b in prof: c = hip + ax * t + nr * (-bend * 4 * max(t, 0) * (1 - t)); R.append(c + np.sin(th)[:, None] * [a, 0, 0] + np.cos(th)[:, None] * nr * b)
@@ -795,8 +796,15 @@ def person(m, hip, neck, hands, feet, skin, top, pant, shoe, head='helmet', hair
     for s, h, f in zip((1, -1), hands, feet):
         h, f = np.array(h, float), np.array(f, float); sh = neck + np.array([s * .168, 0, 0]) - d * .075; e = ik(sh, h, .285, .265, (s * elbow, -.25, -.75)); Q and bl(m, sh + [-s * .006, 0, .002], (.125, .128, .122), top, 1, 9, 6)
         tb(m, [sh, sh + (e - sh) * .5, e], [.058, .051, .044], top, 8, mt, False); c = top if sleeve else skin; Q and bl(m, e, (.090, .090, .090), c, 1, 7, 5) if hi() else None; wr = h - (h - e) / np.linalg.norm(h - e) * .055; tb(m, [e, e + (wr - e) * .45, wr], [.044, .040, .030 if c is skin else .035], c, 8, mt, False); Q and bl(m, h, (.068, .098, .056), gloves if gloves is not None else skin, .85, 7, 5)
-        hp = hip + np.array([s * .084, 0, 0]) - d * .050; an = f + np.array([0, -.045, .085]); k = ik(hp, an, .435, .425, (s * knee[0], knee[1], knee[2])); tb(m, [hp - (k - hp) * .03, hp + (k - hp) * .06, hp + (k - hp) * .30, hp + (k - hp) * .8, k], [.070, .090, .090, .064, .058], pant, 8 if Q < 2 else 10, mt, False); hi() and bl(m, k, (.118, .118, .118), pant, 1, 7, 5); tb(m, [k, k + (an - k) * .3, k + (an - k) * .85, an], [.057, .057, .043, .044], pant, 8, mt)
+        hp = hip + np.array([s * .084, 0, 0]) - d * .050; an = f + np.array([0, -.045, .085]); k = ik(hp, an, .435, .425, (s * knee[0], knee[1], knee[2])); whole = m
+        if legs: hp, k, an = legs[0 if s > 0 else 1]; m = Mesh()
+        tb(m, [hp - (k - hp) * .03, hp + (k - hp) * .06, hp + (k - hp) * .30, hp + (k - hp) * .8, k], [.070, .090, .090, .064, .058], pant, 8 if Q < 2 else 10, mt, False); hi() and bl(m, k, (.118, .118, .118), pant, 1, 7, 5); tb(m, [k, k + (an - k) * .3, k + (an - k) * .85, an], [.057, .057, .043, .044], pant, 8, mt)
         bl(m, f + [0, .028, .044], (.092, .262, .086), shoe, .68, 9, 5); Q and cb(m, f + [0, .028, .008], (.090, .262, .020), WHITE, .006, mt)
+        if legs:                                               # which end of which bone each corner belongs to: riders.py, CODE
+            import riders
+            for L in m.p.values():
+                for P, N, C in L: j = np.linalg.norm(P[..., None, :] - np.array([hp, k, an, f]), axis=-1).argmin(-1); C[..., 3] = riders.code(np.array([1, 1.5, 2.5, 3])[j])
+            whole.merge(m); m = whole
     if bag is not None:                                        # courier's square bag or a rucksack on the back
         c, s, col = bag; c = hip + ax * c - nr * -(-.115 - s[1] / 2) if 0 else hip + ax * c - nr * (.082 + s[1] / 2 + bend); a = math.degrees(math.atan2(d[1], d[2])); k = Mesh(); cb(k, (0, 0, 0), s, col, .035, mt); hi() and [cb(k, (0, -s[1] / 2 - .004, z), (s[0] * .8, .01, .022), lin('#d9dcd8'), 0, mt) for z in (-s[2] * .22, s[2] * .25)]; m.merge(k, lambda P: rot('x', -a)(P) + c); hi() and [tb(m, [neck + [t * .105, -.06, .0], hip + ax * .80 + nr * (.108 - bend * .6) + [t * .125, 0, 0], hip + ax * .42 + nr * (.112 - bend) + [t * .150, 0, 0]], .014, INK, 5) for t in (1, -1)]
 SK = [lin(c) for c in ('#b98763', '#8a5a3c', '#d9ab86', '#6b4630')]
@@ -811,9 +819,15 @@ def bars(m, f, h, w=.30, back=.10, rise=.02, col=RUB):
     out = []
     for s in (1, -1): tb(m, [(0, f, h), (s * w * .5, f + .01, h + rise * .7), (s * w * .8, f - back * .5, h + rise), (s * w, f - back, h + rise)], .0115, STEEL, 7, mt, False); tb(m, [(s * w * .74, f - back * .4, h + rise), (s * w * 1.04, f - back * 1.08, h + rise)], .017, col, 8); Q and tb(m, [(s * w * .62, f + .035, h + rise), (s * w * .95, f - back * .45, h + rise - .012)], .005, STEEL, 4); out.append((s * w * .90, f - back * .78, h + rise + .012))
     return out
-def pedals(m, f, h, ph, R=.17, w=.095):
-    lt(m, [(.040, .088), (.048, .088), (.048, .045), (.048, 0)], 16, STEEL, shift((0, f, h))); o = []
-    for s, t in ((1, ph), (-1, ph + math.pi)): p = np.array((s * .068, f + R * math.sin(t), h + R * math.cos(t))); tb(m, [(s * .055, f, h), p], .010, STEEL, 6); cb(m, p + [s * .055, 0, 0], (.095, .075, .022), RUB, .006, mt); o.append(p + [s * .055, 0, .012])
+PEDALS = {}                                                      # name: the numbers wear.js turns the legs with (Wear.LEGS), printed when the bikes are made
+def leg_numbers(name, f, h, ph, legs, R=.17):
+    """Heights and places along the bike (minus: ahead) of the right hip and the crank's middle; the right pedal from there; knee and ankle, right then left"""
+    y = lambda p: [round(float(p[2]), 4), round(-float(p[1]), 4)]; o = [y(legs[0][0]) + [h, -f], [round(R * math.cos(ph), 4), round(-R * math.sin(ph), 4), 0, 0], y(legs[0][1]) + y(legs[0][2]), y(legs[1][1]) + y(legs[1][2])]; assert PEDALS.setdefault(name, o) == o; Q == 2 and print(name, 'legs', sum(o, []))
+def pedals(m, f, h, ph, R=.17, w=.095, turn=False):
+    """turn: somebody rides, so that cranks and pedals go round (riders.py, CODE)"""
+    import riders; a = np.array([0, 0, 0, riders.CRANK if turn else 0]); b = np.array([0, 0, 0, riders.CODE[-1] if turn else 0])
+    lt(m, [(.040, .088), (.048, .088), (.048, .045), (.048, 0)], 16, STEEL + a, shift((0, f, h))); o = []
+    for s, t in ((1, ph), (-1, ph + math.pi)): p = np.array((s * .068, f + R * math.sin(t), h + R * math.cos(t))); tb(m, [(s * .055, f, h), p], .010, STEEL + a, 6); cb(m, p + [s * .055, 0, 0], (.095, .075, .022), RUB + b, .006, mt); o.append(p + [s * .055, 0, .012])
     return o
 def mud(m, f, r, a0, a1, w, col, h=None):
     n = {2: 10, 1: 5, 0: 3}[Q]; h = r - .035 if h is None else h; c = [(f + r * math.sin(t), h + r * math.cos(t)) for t in np.linspace(a0, a1, n)]; Z = [[(-w, *p), (w, *p), (w, *q), (-w, *q)] for p, q in zip(c, c[1:])]; m.quads(g, Z, col, 60); m.quads(g, [z[::-1] for z in Z], dim(col, .45), 60)
@@ -833,7 +847,7 @@ def ebike(rider=False):
     tb(m, [(0, -.215, .42), (0, -.245, .60)], .030, iv, 14, g); tb(m, [(0, -.24, .58), (0, -.285, .85)], .015, CHROME, 12); saddle(m, -.31, .885); tb(m, [(0, .43, .70), (0, .375, .93), (0, .345, 1.05)], [.034, .032, .018], iv, 14, g)
     for s in (1, -1): tb(m, [(s * .035, .44, .72), (s * .050, .50, .52), (s * .050, F, r)], .015, iv, 10, g); tb(m, [(s * .035, -.18, .30), (s * .060, R, r)], .015, iv, 9, g); tb(m, [(s * .020, -.24, .58), (s * .060, R, r)], .010, iv, 8, g) if Q else None
     if Q: [ex(m, [(R + .30 * math.sin(t), r + .30 * math.cos(t)) for t in np.linspace(-1.2, 1.0, 22 if hi() else 9)] + [(R + .10, r + .02), (R - .10, r + .02)], s * .056 - .003, s * .056 + .003, ac, g, 0) for s in (1, -1)]
-    [fender(m, f, .366, r, a, b, .034, iv, .024) if Q else mud(m, f, .368, a, b, .034, iv, r) for f, a, b in ((F, -1.15, .65), (R, -1.65, .70))]; hn = bars(m, .345, 1.04, .30, .15, .02); ft = pedals(m, -.10, .30, 1.35 if rider else .9)
+    [fender(m, f, .366, r, a, b, .034, iv, .024) if Q else mud(m, f, .368, a, b, .034, iv, r) for f, a, b in ((F, -1.15, .65), (R, -1.65, .70))]; hn = bars(m, .345, 1.04, .30, .15, .02); ft = pedals(m, -.10, .30, 1.35 if rider else .9, turn=rider)
     y = .66; cb(m, (0, y, .80), (.30, .26, .018), RUB, .007, mt)
     for s in (1, -1): cb(m, (s * .150, y, .86), (.012, .27, .13), RUB, .005, mt)
     cb(m, (0, y + .13, .86), (.31, .012, .13), RUB, .005, mt); cb(m, (0, y - .13, .92), (.31, .012, .25), RUB, .005, mt); cb(m, (0, y + .145, .80), (.10, .03, .045), DRL, .01); cb(m, (0, -.905, .52), (.07, .02, .04), RED, .006); lt(m, [(-.055, 0), (-.055, .078), (-.048, .085), (.048, .085), (.055, .078), (.055, 0)], 24, TRIM, shift((0, R, r)))
@@ -846,23 +860,23 @@ def ebike(rider=False):
         for s in (1, -1): tb(m, [(s * .20, .335, 1.055), (s * .10, .44, 1.02), (s * .03, .455, .92), (s * .045, .47, .66), (s * .052, .55, .44)], .003, INK, 5); [lt(m, [(-.0015, 0), (-.0015, .006), (.0015, .006), (.0015, 0)], 8, STEEL, shift((s * .048, f, h))) for f, h in ((.30, .745), (.0, .40), (.11, .45))]
         bl(m, (.10, .352, 1.075), (.034, .034, .024), CHROME, 1, 12, 7, g); tb(m, [(0, -.262, .70), (0, -.266, .712)], .0215, INK, 14, mt)
     if not rider: tb(m, [(-.05, -.28, .30), (-.15, -.31, .010)], .011, TRIM, 8); return m
-    rides(m, 'p8', (0, -.285, .985), 14, hn, ft, (SK[2], lin('#3f5570'), lin('#4a5669'), lin('#8f8877'), lin('#2a211c')), 'helmet'); return m
+    rides(m, 'p8', (0, -.285, .985), 14, hn, ft, (SK[2], lin('#3f5570'), lin('#4a5669'), lin('#8f8877'), lin('#2a211c')), 'helmet', pedal=(L := [])); leg_numbers('ebike_r', -.10, .30, 1.35, L); return m
 def cyclist():
     """Own bicycle: diamond frame, dropped shoulders, helmet; frame and helmet take the paint colour."""
     m = Mesh(); F, R, r = .56, -.47, .34; bw(m, F, r, .034, 14); bw(m, R, r, .034, 14); H0, H1, S, B = np.array((0, .375, .72)), np.array((0, .335, .885)), np.array((0, -.20, .83)), np.array((0, -.055, .275)); fr = PAINT
     for a, b, q in ((H1 - [0, 0, .03], S - [0, 0, .06], .0165), (H0, B, .021), (S, B, .017), (H0 - [0, 0, .02], H1 + [0, 0, .03], .022)): tb(m, [a, b], q, fr, 10, g)
     for s in (1, -1): tb(m, [(s * .030, .385, .70), (s * .046, .46, .50), (s * .048, F, r)], [.014, .013, .010], fr, 8, g); tb(m, [(s * .030, -.085, .275), (s * .058, R, r)], .010, fr, 6, g); tb(m, [(s * .014, -.195, .80), (s * .058, R, r)], .0085, fr, 6, g)
-    tb(m, [S - [0, 0, .03], S + [0, -.035, .13]], .0135, CHROME, 8); saddle(m, -.255, .975, .27, .145); tb(m, [H1, (0, .325, .95), (0, .41, .985)], .015, INK, 8); hn = bars(m, .41, .985, .275, .05, .0); ft = pedals(m, -.055, .275, .75); lt(m, [(.03, 0), (.035, .042), (.045, .042), (.05, 0)], 12, STEEL, shift((0, R, r))); cb(m, (0, -.245, .87), (.032, .022, .045), RED, .006); cb(m, (0, .455, .975), (.04, .035, .035), DRL, .008)
+    tb(m, [S - [0, 0, .03], S + [0, -.035, .13]], .0135, CHROME, 8); saddle(m, -.255, .975, .27, .145); tb(m, [H1, (0, .325, .95), (0, .41, .985)], .015, INK, 8); hn = bars(m, .41, .985, .275, .05, .0); ft = pedals(m, -.055, .275, .75, turn=True); lt(m, [(.03, 0), (.035, .042), (.045, .042), (.05, 0)], 12, STEEL, shift((0, R, r))); cb(m, (0, -.245, .87), (.032, .022, .045), RED, .006); cb(m, (0, .455, .975), (.04, .035, .035), DRL, .008)
     if hi(): [tb(m, [(.045, -.055, .275 + z), (.045, R, r + z * .5)], .004, STEEL, 4) for z in (.085, -.085)]; tb(m, [(.0, .16, .52), (.0, .235, .60)], .036, lin('#cfd4d6'), 10); [tb(m, [(0, .45, .97), (s * .03, .50, .86), (s * .03, .45, .72)], .004, INK, 4) for s in (1, -1)]
-    rides(m, 'p7', (0, -.262, 1.030), 36, hn, ft, (SK[2], lin('#46545c'), lin('#17181c'), lin('#8d4a38'), lin('#33211a')), 'helmet'); return m
+    rides(m, 'p7', (0, -.262, 1.030), 36, hn, ft, (SK[2], lin('#46545c'), lin('#17181c'), lin('#8d4a38'), lin('#33211a')), 'helmet', pedal=(L := [])); leg_numbers('cyclist', -.055, .275, .75, L); return m
 def cargobike():
     """Front-loader cargo bike: long wheelbase, box ahead of the bars, courier in a hi-vis vest."""
     m = Mesh(); F, R, rf, r = 1.17, -.75, .26, .33; fr = PAINT; bw(m, F, rf, .055, 12, h=rf); bw(m, R, r, .055, 14); mud(m, F, rf + .035, -1.1, 1.0, .036, INK, rf); mud(m, R, r + .035, -1.6, .6, .036, INK, r)
     tb(m, [(0, .82, .62), (0, .70, .30), (0, .30, .24), (0, -.28, .28)], .027, fr, 10, g); tb(m, [(0, -.28, .28), (0, -.44, .84)], .020, fr, 10, g); tb(m, [(0, .02, .92), (0, .04, .60), (0, .12, .27)], .022, fr, 10, g); tb(m, [(0, -.39, .66), (0, .03, .74)], .018, fr, 8, g)
     for s in (1, -1): tb(m, [(s * .04, .86, .60), (s * .055, 1.02, .52), (s * .055, F, rf)], .013, fr, 8, g); tb(m, [(s * .03, -.30, .28), (s * .058, R, r)], .011, fr, 6, g); tb(m, [(s * .015, -.42, .78), (s * .058, R, r)], .009, fr, 6, g)
     b0 = lin('#c39a63'); ex(m, [(.86, .98), (.16, .98), (.20, .36), (.76, .36)], -.29, .29, b0, mt, 0); cb(m, (0, .51, 1.0), (.64, .78, .05), INK, .015, mt); hi() and [cb(m, (s * .295, .50, .72), (.008, .52, .10), WHITE, 0, mt) for s in (1, -1)]; cb(m, (0, .872, .80), (.05, .03, .05), DRL, .008)
-    tb(m, [(0, -.44, .82), (0, -.475, .93)], .0135, CHROME, 8); saddle(m, -.50, .965); tb(m, [(0, .02, .92), (0, -.02, 1.04)], .016, INK, 8); hn = bars(m, -.02, 1.05, .30, .13, .02); ft = pedals(m, -.28, .28, .95); cb(m, (0, -.20, .30), (.10, .20, .13), INK, .03, mt); cb(m, (0, -1.115, .50), (.06, .02, .04), RED, .006)
-    rides(m, 'p4', (0, -.495, 1.035), 15, hn, ft, (SK[2], lin('#2a3240'), lin('#6b604f'), lin('#3a3a3c'), lin('#1c1715'), (.52, (.28, .13, .40), lin('#26282d'))), 'helmet', WHITE); return m
+    tb(m, [(0, -.44, .82), (0, -.475, .93)], .0135, CHROME, 8); saddle(m, -.50, .965); tb(m, [(0, .02, .92), (0, -.02, 1.04)], .016, INK, 8); hn = bars(m, -.02, 1.05, .30, .13, .02); ft = pedals(m, -.28, .28, .95, turn=True); cb(m, (0, -.20, .30), (.10, .20, .13), INK, .03, mt); cb(m, (0, -1.115, .50), (.06, .02, .04), RED, .006)
+    rides(m, 'p4', (0, -.495, 1.035), 15, hn, ft, (SK[2], lin('#2a3240'), lin('#6b604f'), lin('#3a3a3c'), lin('#1c1715'), (.52, (.28, .13, .40), lin('#26282d'))), 'helmet', WHITE, pedal=(L := [])); leg_numbers('cargobike', -.28, .28, .95, L); return m
 def ch(m, poly, w, b, col, part=g, x=0., side=None, smooth=40):
     """An outline (f,h) of half width w with its edges broken by b; side: another colour for the two flanks."""
     P = np.array(poly, float); a = (P[:, 0] * np.roll(P[:, 1], -1) - P[:, 1] * np.roll(P[:, 0], -1)).sum(); P = P if a > 0 else P[::-1]; n = len(P)
