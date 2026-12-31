@@ -13,19 +13,29 @@
 // scripts/light/bake.py; the build packs it once more, tighter and quicker to unpack (scripts/pack.mjs).
 const Light = {}; window.Light = Light;
 {
-  const file = Load.light.then(box => { const o = box.pop(); if (!o) { console.warn('the baked light did not load'); return; } const n = new Uint32Array(o, 0, 1)[0], d = Light.data = JSON.parse(new TextDecoder().decode(new Uint8Array(o, 4, n))); let at = 4 + (n + 3 & ~3); for (const [k, l] of [['G', d.gw * d.gh * 2], ['W', d.ww * d.wh * d.wl * 2], ['T', d.tw * d.th], ['Q', d.pw * d.ph * d.by.length]]) { d[k] = new Uint8Array(o.slice(at, at + l)); at += l; } Light.here = true; }); // without it the world is lit the plain way
-  let built = false; Light.build = function* (app) {
-    if (built) return; built = true; if (!Light.here) yield file; // main.js begins this beside the city; sky.js, which needs it, finds it done
-    const dev = app.graphicsDevice, set = (n, v) => dev.scope.resolve(n).setValue(v), D = Light.data, t0 = performance.now(), E = pc.ADDRESS_CLAMP_TO_EDGE; let d = D, G, W; Light.data = null; if (!d) { console.warn('no baked light'); d = { x0: 0, z0: 0, gs: 4, gw: 4, gh: 4, ws: 4, ww: 4, wh: 4, wl: 8, ps: 4, pw: 4, ph: 4 }; }
-    G = d.G || new Uint8Array(d.gw * d.gh * 2); W = d.W || new Uint8Array(d.ww * d.wh * d.wl * 2); const T = d.T; let Q = d.Q || new Uint8Array(256).map((_, i) => i < 64 ? [155, 128, 230, 128][i & 3] : i < 128 ? [70, 128, 128, 128][i & 3] : i < 192 ? [142, 170, 142, 170][i & 3] : [220, 155, 70, 70][i & 3]); if (!D) for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; } yield;
+  const parse = o => { if (!o) return null; const n = new Uint32Array(o, 0, 1)[0], d = JSON.parse(new TextDecoder().decode(new Uint8Array(o, 4, n))); let at = 4 + (n + 3 & ~3); for (const [k, l] of [['G', d.gw * d.gh * 2], ['W', d.ww * d.wh * d.wl * 2], ['T', d.tw * d.th], ['Q', d.pw * d.ph * d.by.length]]) { d[k] = new Uint8Array(o.slice(at, at + l)); at += l; } return d; };
+  const file = Load.light.then(box => { const o = box.pop(); if (!o) { console.warn('the baked light did not load'); return; } Light.data = parse(o); Light.here = true; }); // without it the world is lit the plain way
+  const prev = [];
+  const bind = (dev, D) => {
+    const set = (n, v) => dev.scope.resolve(n).setValue(v), E = pc.ADDRESS_CLAMP_TO_EDGE; let d = D, G, W;
+    if (!d) { console.warn('no baked light'); d = { x0: 0, z0: 0, gs: 4, gw: 4, gh: 4, ws: 4, ww: 4, wh: 4, wl: 8, ps: 4, pw: 4, ph: 4 }; }
+    G = d.G || new Uint8Array(d.gw * d.gh * 2); W = d.W || new Uint8Array(d.ww * d.wh * d.wl * 2); const T = d.T; let Q = d.Q || new Uint8Array(256).map((_, i) => i < 64 ? [155, 128, 230, 128][i & 3] : i < 128 ? [70, 128, 128, 128][i & 3] : i < 192 ? [142, 170, 142, 170][i & 3] : [220, 155, 70, 70][i & 3]); if (!D) for (const A of [G, W]) for (let i = 0; i < A.length; i += 2) { A[i] = A === G ? 200 : 155; A[i + 1] = 70; }
     { const q = 8, w = Math.ceil(d.gw / q), h = Math.ceil(d.gh / q), A = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (Math.min(d.gh - 1, j * q + 4) * d.gw + Math.min(d.gw - 1, i * q + 4)) * 2; A[j * w + i] = Math.min(255, (1.3 * (G[k] / 255) ** 2 + 2.6 * .45 * (G[k + 1] / 255) ** 2) * 160); }
       Light.open = (x, z) => { const i = Math.floor((x - d.x0) / d.gs / q), j = Math.floor((z - d.z0) / d.gs / q); return i < 0 || j < 0 || i >= w || j >= h ? 1 : A[j * w + i] / 160; }; } // light from sky and walls on the ground there, 1 = the whole sky: for the exposure
-    const o = { format: pc.PIXELFORMAT_RG8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E }; yield;
-    set('lt_g', Tex.sent(new pc.Texture(dev, { ...o, name: 'light ground', width: d.gw, height: d.gh, levels: [G] }))); yield; set('lt_w', Tex.sent(new pc.Texture(dev, { ...o, name: 'light walls', width: d.ww, height: d.wh, depth: d.wl, volume: true, addressW: E, levels: [W] }))); { const n = d.pw * d.ph * 4; set('lt_p', Tex.sent(new pc.Texture(dev, { ...o, format: pc.PIXELFORMAT_RGBA8, name: 'light probes', width: d.pw, height: d.ph, arrayLength: 4, levels: [[0, 1, 2, 3].map(i => Q.subarray(i * n, i * n + n))] }))); G = W = Q = d.G = d.W = d.Q = null; /* on the chip now: what lives on here (open, tint) would keep them */ set('lt_pr', [d.x0, d.z0, 1 / (d.pw * d.ps), 1 / (d.ph * d.ps)]); }
+    const o = { format: pc.PIXELFORMAT_RG8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: E, addressV: E };
+    const put = (i, name, tex) => { const old = prev[i]; set(name, prev[i] = Tex.sent(tex)); if (old) old.destroy(); };
+    put(0, 'lt_g', new pc.Texture(dev, { ...o, name: 'light ground', width: d.gw, height: d.gh, levels: [G] }));
+    put(1, 'lt_w', new pc.Texture(dev, { ...o, name: 'light walls', width: d.ww, height: d.wh, depth: d.wl, volume: true, addressW: E, levels: [W] }));
+    { const n = d.pw * d.ph * 4; put(2, 'lt_p', new pc.Texture(dev, { ...o, format: pc.PIXELFORMAT_RGBA8, name: 'light probes', width: d.pw, height: d.ph, arrayLength: 4, levels: [[0, 1, 2, 3].map(i => Q.subarray(i * n, i * n + n))] })); G = W = Q = d.G = d.W = d.Q = null; /* on the chip now: what lives on here (open, tint) would keep them */ set('lt_pr', [d.x0, d.z0, 1 / (d.pw * d.ps), 1 / (d.ph * d.ps)]); }
     set('lt_gr', [d.x0, d.z0, 1 / (d.gw * d.gs), 1 / (d.gh * d.gs)]); set('lt_wr', [d.x0, d.z0, 1 / (d.ww * d.ws), 1 / (d.wh * d.ws)]);
     { const w = d.ww * d.ws / (d.tw || 1), h = d.wh * d.ws / (d.th || 1); Light.tint = D ? (x, z) => { const u = Math.max(0, Math.min(d.tw - 1.001, (x - d.x0) / w - .5)), v = Math.max(0, Math.min(d.th - 1.001, (z - d.z0) / h - .5)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.tw + i; return ((T[q] * (1 - a) + T[q + 1] * a) * (1 - b) + (T[q + d.tw] * (1 - a) + T[q + d.tw + 1] * a) * b) / 63; } : () => .5; }
-    Light.ms = Math.round(performance.now() - t0);
   };
+  let built = false; Light.build = function* (app) {
+    if (built) return; built = true; if (!Light.here) yield file; // main.js begins this beside the city; sky.js, which needs it, finds it done
+    const t0 = performance.now(), D = Light.data; Light.data = null; yield; bind(app.graphicsDevice, D); yield; Light.ms = Math.round(performance.now() - t0);
+  };
+  // Replaces the baked light on the graphics chip with another hour's bake, freeing the previous textures so VRAM does not grow
+  Light.swap = (app, buf) => { const D = parse(buf); if (!D) return false; bind(app.graphicsDevice, D); return true; };
 
   // The light in the shade as the camera shows it: k times as strong as it is, while sun and sky stay as they are. A phone lifts the shade by itself and does not open for the whole picture, or
   // the sky and the sunlit end of the street would bleach (look.js says how much)
