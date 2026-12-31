@@ -12,12 +12,15 @@ ok('off unless asked for', new Car(flat).real, 0, 0);
   const g = side(1); ok('side force at 40 mph (skidpad of the real one 1.07 to 1.12)', g, .95, 1.2, 'g'); ok('  the arcade layer adds', side(0) / g, 1.0, 1.2, 'x'); }
 ok('full gas, wheel hard over: stability control holds the tail', run(make(40), () => ({ steer: 1, gas: 1 }), 3), 0, 13, 'deg');
 { const c = make(30); ok('control off (Drift), full gas: the rear wheels break away', run(c, t => ({ steer: .7, gas: 1, drift: 1 }), 2), 12, 60, 'deg'); ok('  let go: straight again two seconds later', (run(c, () => ({}), 2), Math.abs(c.slid) * D), 0, 3, 'deg'); }
-{ // slick surfaces in plain physics only: paint, steel (rails/covers/plates), concrete, setts
-  const stop = (real, on, paint) => { const w = { ground: () => 0, surf: () => 0, road: { p: [0, 0, 0], y: [0], on, paint, feel() { this.on = on; this.paint = paint; } } }, c = new Car(w); c.real = real; c.reset(0, 0, 0); for (let i = 0; i < 60; i++) c.step({ steer: 0, gas: 0, brake: 1 }, dt); c.v = [0, 0, -60 / MPH]; for (const q of c.wheels) q.l = 0; const z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt); return z - c.p[2]; };
-  const dry = stop(1, 0, 0), pnt = stop(1, 0, 1), stl = stop(1, 5, 0), defDry = stop(0, 0, 0), defPnt = stop(0, 0, 1);
+{ // slick surfaces in plain physics only: paint, steel (rails/covers/plates), concrete, setts, and damp/wet roads (Weather.wet)
+  const stop = (real, on, paint, wet = 0) => { const w = { ground: () => 0, surf: () => 0, wet, road: { p: [0, 0, 0], y: [0], on, paint, feel() { this.on = on; this.paint = paint; } } }, c = new Car(w); c.real = real; c.reset(0, 0, 0); for (let i = 0; i < 60; i++) c.step({ steer: 0, gas: 0, brake: 1 }, dt); c.v = [0, 0, -60 / MPH]; for (const q of c.wheels) q.l = 0; const z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt); return z - c.p[2]; };
+  const dry = stop(1, 0, 0), pnt = stop(1, 0, 1), stl = stop(1, 5, 0), damp = stop(1, 0, 0, .22), dampPnt = stop(1, 0, 1, .22), defDry = stop(0, 0, 0), defPnt = stop(0, 0, 1), defWet = stop(0, 0, 0, 1);
   ok('60-0 on painted lines (plain physics, longer than asphalt)', pnt / dry, 1.15, 1.30, 'x');
   ok('60-0 on steel rail/cover (plain physics, longer than paint)', stl / pnt, 1.20, 1.45, 'x');
-  ok('60-0 on painted lines (default mode, unchanged)', defPnt / defDry, 1.00, 1.00, 'x'); }
+  ok('60-0 on damp fog asphalt (plain physics, longer than dry)', damp / dry, 1.02, 1.10, 'x');
+  ok('60-0 on damp painted lines (plain physics, longer than dry paint)', dampPnt / pnt, 1.06, 1.18, 'x');
+  ok('60-0 on painted lines (default mode, unchanged)', defPnt / defDry, 1.00, 1.00, 'x');
+  ok('60-0 on wet road (default mode, unchanged)', defWet / defDry, 1.00, 1.00, 'x'); }
 { // an hour of random thumbs without the Drift button
   let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   for (let i = 0; i < 120 * 3600; i++) { if (i % 60 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? r() : 0, brake: r() > .8 ? r() : 0 }; c.step(I, dt); if (!isFinite(c.v[0])) { bad++; break; } if (c.speed < -3 && c.gear > 0) { spins++; c = make(40); } }
