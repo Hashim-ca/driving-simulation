@@ -430,7 +430,7 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
     }
 
     // ---------- wooden utility poles and their lines
-    yield; { const W = H('#6d5a46'), U = []; for (const [X, Z] of pr.pole || []) { const p = stay(C(X), C(Z), .55, .2); if (p && !U.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 8)) { leaning(p, .024); claim('utility', p, .2, 12.4); U.push(p); } }
+    yield; { const W = H('#6d5a46'), U = [], ROOFED = [[-231.3, -244.5]]; /* the upper floors of a house modelled by hand reach over the pavement to the kerb there: arms came out of its panes */ for (const [X, Z] of pr.pole || []) { if (ROOFED.some(q => Math.hypot(q[0] - C(X), q[1] - C(Z)) < 1)) continue; const p = stay(C(X), C(Z), .55, .2); if (p && !U.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 8)) { leaning(p, .024); claim('utility', p, .2, 12.4); U.push(p); } }
       const link = []; U.forEach((p, i) => { for (const [ax, s] of [[0, 1], [1, 1]]) { let b = null, bd = 48; U.forEach((q, j) => { if (i === j) return; const dx = q.x - p.x, dz = q.z - p.z, a = (ax ? dz : dx) * s, o = Math.abs(ax ? dx : dz); if (a > 6 && a < bd && o < 3) { bd = a; b = q; } }); if (b) { link.push([p, b]); const yaw = ax ? 0 : Math.PI / 2; p.yaw2 = p.yaw2 ?? yaw; b.yaw2 = b.yaw2 ?? yaw; } } });
       // As they stand on Brannan (street photos of 17 July 2026): some twelve metres of grey weathered wood, the arms reaching out over the street only, braced from below, cans of transformers, and the thick bundle of telephone cable hung lowest
       const GREY = H('#766d61'), side = p => { const x = p.yaw2 ? 0 : 1, z = 1 - x, g = City.surf(p.x + x * 3, p.z + z * 3) && !City.surf(p.x - x * 3, p.z - z * 3) ? -1 : 1; return [x * g, z * g]; }, ARMS = [[12, [.3, 1, 1.7]], [9.7, [.45, 1.45]]];
