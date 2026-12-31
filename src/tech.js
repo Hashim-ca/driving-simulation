@@ -24,7 +24,7 @@ window.Tech = {};
   };
 
   Tech.build = function* (d, kit) {
-    if (!window.TECH) return; const B = new City.Buf(), cv = document.createElement('canvas'), g = cv.getContext('2d'), WHITE = [255, 255, 255]; cv.width = W; cv.height = 2048;
+    if (!window.TECH) return; const B = new City.Buf(), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), WHITE = [255, 255, 255]; cv.width = W; cv.height = 2048;
     // ---------- one picture: cells packed in rows, see-through where nothing is drawn
     let cx = 0, cy = 0, rowH = 0; const cell = (w, h) => { if (cx + w > W) { cx = 0; cy += rowH; rowH = 0; } const r = [cx, cy, w, h]; cx += w; rowH = Math.max(rowH, h); return cy + h <= cv.height ? r : null; }, uv = ([x, y, w, h]) => [(x + .5) / W, 1 - (y + h - .5) / cv.height, (x + w - .5) / W, 1 - (y + .5) / cv.height];
     // one line of lettering: capitals cap high, baseline y, at most w wide, at 0 left or .5 centred

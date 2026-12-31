@@ -92,7 +92,7 @@ W049,488,-240,1916,O;W050,611,7,1989,R,ab,e9dfcb;W051,860,-283,0,I;W052,475,-235
   Buildings.rowUv = rowUv; // for roofs.js
   const cellUv = k => { const [x, y, w, h] = CELL[k]; return [x / AT, 1 - (y + h) / AT, (x + w) / AT, 1 - y / AT]; };
   function ironTex() {
-    const c = Tex.canvas(AT), k = Tex.canvas(AT), g = c.getContext('2d'), m = k.getContext('2d'); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const c = Tex.canvas(AT), k = Tex.canvas(AT), g = c.getContext('2d', { willReadFrequently: true }), m = k.getContext('2d', { willReadFrequently: true }); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     g.fillStyle = '#fff'; g.fillRect(0, 0, AT, AT); m.fillStyle = '#000'; m.fillRect(0, 0, AT, AT);
     const bar = (x, y, w, h) => { m.fillStyle = '#fff'; m.fillRect(x, y, w, h); }, solid = (a, b) => bar(0, a - 3, AT, b - a + 6), px = AT / 4;
     // guard rail 1.07 m high: top and bottom rails, posts at 1.33 m, pickets at 111 mm
