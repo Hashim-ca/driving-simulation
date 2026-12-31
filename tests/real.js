@@ -53,7 +53,11 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   const h = crypto.createHash('sha1'); let s = 7; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   const c = new Car(flat); c.reset(0, 0, 0); let I = { steer: 0, gas: 0, brake: 0 };
   for (let i = 0; i < 120 * 30; i++) { if (i % 50 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? (r() > .8 ? 1 : r()) : 0, brake: r() > .75 ? r() : 0, drift: r() > .8 ? 1 : 0, hand: r() > .95 ? 1 : 0, grip: r() > .6 ? r() : 0, round: r() > .9 ? 1 : 0 }; c.step(I, dt); if (i % 60 === 0) h.update(new Float64Array([...c.p, ...c.v, ...c.o, ...c.q, c.rpm])); }
-  const got = h.digest('hex'), want = '068f707391e30c92a721fc0c78e776bd609e10af';
+  // V8's original pow (Node 22 in CI) and std::pow (Node 24 on Linux) differ by a last bit.
+  // Probe the maths independently of Car so each runtime still has exactly one accepted trace.
+  // Reproduce the former on Node 24 with node --no-use-std-math-pow tests/real.js.
+  const originalPow = Math.pow(.5, 1.5) === .35355339059327373;
+  const got = h.digest('hex'), want = originalPow ? '17899b244dc704437b73e9067cfd16e633bb9930' : '068f707391e30c92a721fc0c78e776bd609e10af';
   const same = got === want; if (!same) console.log('     default fingerprint got:', got); ok('default-mode bit-for-bit fingerprint unchanged', same ? 1 : 0, 1, 1); }
 { // an hour of random thumbs without the Drift button
   let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;

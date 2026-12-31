@@ -18,15 +18,18 @@ let bridge = false;
 const BASE = { sky_f0: [.85, 1.18, 1.62], sky_f1: [-.9, -1.1, -1.3], sky_f2: [6.8, 7.4, 7.4], sky_sun: [-.8, .447, .4, 2.3e-4], sky_sunRGB: [5, 4.4, 3.6], sky_amb: [.6, .77, 1.06], sky_ground: [.3, .32, .35], lt_hor: [1.3, 1.6, 2], lt_zen: [.3, .6, 1.5], sky_lut: { name: 'lut' }, sky_env: { name: 'env' } };
 for (const n in BASE) scope.resolve(n).setValue(BASE[n]);
 const sun = { intensity: 5, shadowUpdateMode: 2 }, sunny = () => .7, shaded = [];
-const bay = { p: { uSky: { data: 'sky of its own' } }, getParameter(n) { return this.p[n]; }, setParameter(n, data) { this.p[n] = { data }; } };
+const bay = { p: { uSky: { data: 'sky of its own' }, far_high: { data: 'clear horizon' } }, getParameter(n) { return this.p[n]; }, setParameter(n, data) { this.p[n] = { data }; } };
 const app = { graphicsDevice: { scope }, root: { addChild: e => added.push(e), findByName: () => ({ light: sun }), findComponents: () => [{ meshInstances: [{ material: bay }] }] } };
 const Light = { open: () => bridge ? .02 : .8, plain: { sky: [.6, .77, 1.06], sun: [7, 6, 5] }, shade: (dev, sky, light) => shaded.push([sky, light]) }, Sky = { sunDir: [-.8, .447, .4], sunny };
-const Weather = new Function('pc', 'Light', 'Sky', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')(pc, Light, Sky, 390, 844);
+const Sim = {}, win = {};
+const Weather = new Function('pc', 'Light', 'Sky', 'Sim', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')(pc, Light, Sky, Sim, win, 390, 844);
 
 let bad = 0;
 const ok = (what, good, value = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', what, value); };
 const now = () => JSON.stringify([...names].filter(([n]) => n in BASE).map(([n, v]) => [n, v.value]));
 const before = now();
+Weather.prepare(app);
+Weather.prepare(app);
 Weather.init(app);
 ok('to remember the clear sky changes nothing', now() === before && !shaded.length);
 ok('the game begins in clear weather, on a dry road', Weather.name === 'clear' && Weather.wet === 0);
@@ -52,10 +55,17 @@ for (let j = 0; j < 32; j++) for (let i = 0; i < 48; i++) {
 }
 ok('the sky is the same all round and lighter overhead', Math.abs(low - 1.34) < .01 && Math.abs(high - 1.70) < .01, low.toFixed(2) + ' to ' + high.toFixed(2));
 ok('the bay mirrors the grey sky', bay.p.uSky.data !== 'sky of its own');
-ok('no drops are made before it rains', added.length === 0);
+ok('a single disabled mesh is ready to warm before it rains', added.length === 1 && !added[0].enabled);
+const fogBay = bay.p.uSky.data, fogHorizon = bay.p.far_high.data;
 ok('the road is dry in fog', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 Weather.set(Weather.next());
-ok('rain: the road is wet, and one sees farther than in fog', Weather.name === 'rain' && Weather.wet === 1 && scope.resolve('wx_wet').value === 1 && 3.912 / scope.resolve('sky_sun').value[3] > 2000);
+ok('rain: the road is wet, and one sees farther than in fog', Weather.name === 'rain' && Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === 1 && 3.912 / scope.resolve('sky_sun').value[3] > 2000);
+const rainBay = bay.p.uSky.data, rainHorizon = bay.p.far_high.data;
+ok('rain darkens the bay and the distant towers together', rainBay.levels[0][0] < fogBay.levels[0][0] && rainHorizon[0] < fogHorizon[0]);
+Weather.set('fog');
+ok('fog returns to the same sky textures', bay.p.uSky.data === fogBay && bay.p.far_high.data === fogHorizon);
+Weather.set('rain');
+ok('rain reuses its own horizon', bay.p.uSky.data === rainBay && bay.p.far_high.data === rainHorizon);
 const drops = added[0], eye = { x: 0, y: 2, z: 0 };
 ok('the drops are one mesh, and their corners fit numbers of two bytes', added.length === 1 && drops.enabled && drops.mesh.mesh.last < 65536, drops.mesh.mesh.n);
 for (let i = 0; i < 60; i++) { eye.x += 15 / 60; Weather.step(1 / 60, eye); }
@@ -66,7 +76,15 @@ bridge = true;
 for (let i = 0; i < 90; i++) Weather.step(1 / 60, eye);
 ok('none under a bridge', drops.mesh.material.p.wx_much < .01);
 Weather.set(Weather.next());
+ok('the clear horizon is restored', bay.p.far_high.data === 'clear horizon');
 ok('and back: every number and picture is the one it was', now() === before && sun.intensity === 5 && sun.shadowUpdateMode === 2 && Weather.wet === 0 && scope.resolve('wx_wet').value === 0 && Sky.sunny === sunny && !Sky.flat && bay.p.uSky.data === 'sky of its own');
 ok('and no drops', !drops.enabled && added.length === 1);
 ok('the light in the shade as well', shaded.at(-1)[0] === Light.plain.sky && shaded.at(-1)[1] === Light.plain.sun);
+ok('normal traffic spacing returns after rain', Sim.wet === false);
+win.SOMA_WET = true;
+for (const sky of ['fog', 'rain', 'clear']) {
+  Weather.set(sky);
+  ok('drops only fall under a rain sky', drops.enabled === (sky === 'rain'));
+  ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +(sky === 'rain'));
+}
 process.exit(bad ? 1 : 0);

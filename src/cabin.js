@@ -218,7 +218,7 @@ const Cabin = {}; window.Cabin = Cabin;
     #include "gammaPS"
     #define TONE_CABIN
     #include "tonemappingPS"
-    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform float cb_rain; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${NOISE} ${Look.CRACK}
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
@@ -243,6 +243,28 @@ const Cabin = {}; window.Cabin = Cabin;
         c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
       }
       vec3 col = vec3(0.0); if (solid > 0.0 || a > 0.0 || c.r + c.g + c.b > 0.0) { col = mix(gammaCorrectOutput(toneMap(c * cb_gain)), vec3(0.012), frit); a = mix(a, 1.0, frit); } // most of the pane is clear: nothing to work out 
+      // A shower has passed. Beads cling to the unwiped margins and the door glass, anchored in pane coordinates.
+      // Leave the swept view clear. A bright rim faces the sky, a dark lip faces the road. No copy of the screen.
+      if (cb_rain > 0.5 && solid < 1.0) {
+        vec2 pane = side < 0.5 ? vec2(vP.x, (vP.z + 0.95) * 1.25) : vP.zy;
+        float arc = min(length(pane - vec2(-0.42, -0.04)), length(pane - vec2(0.20, -0.04)));
+        float edge = side > 0.5 ? 0.66 : max(1.0 - smoothstep(0.014, 0.072, d), smoothstep(0.635, 0.67, arc));
+        vec2 cell = pane * 56.0;
+        float aa = clamp(0.5 * length(fwidth(cell)), 0.023, 0.28);
+        if (edge > 0.01) {
+          vec2 id = floor(cell);
+          float h = cbHash(id), size = cbHash(id + 19.3);
+          vec2 s = fract(cell) - (0.22 + 0.56 * vec2(fract(h * 57.0), fract(h * 89.0)));
+          s.y *= 1.03 - 0.29 * size;
+          float radius = 0.047 + 0.10 * size * size;
+          float bead = (1.0 - smoothstep(radius - aa, radius + aa, length(s))) * step(0.38, h) * edge;
+          float light = smoothstep(-0.02, 0.065, s.y - s.x * 0.33);
+          vec3 tint = mix(vec3(0.043, 0.059, 0.072), vec3(0.75, 0.86, 0.95) + vOut * 0.15, light);
+          float alpha = bead * (0.37 + 0.16 * light);
+          col = col * (1.0 - alpha) + tint * alpha;
+          a += alpha * (1.0 - a);
+        }
+      }
       if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) { // the window is out: crumbs of a few millimetres stay in its seal, here more, there none
         vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * vP.yz * 260.0, i = floor(q); float k = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), m = fract(k * 57.31), more = smoothstep(-0.5, 0.9, sin(vP.z * 23.0 + vP.y * 31.0) + 0.5 * sin(vP.z * 61.0));
         float in_ = 1.0 - smoothstep(-w, w, d - 0.009 - 0.011 * k * k * more); vec3 crumb = (cb_a0 * 0.22 + cb_sunC * vOut * max(0.0, cb_sun.y) * 0.10 * m * m) * vec3(0.72, 0.86, 0.80) * (0.15 + 0.85 * m * m);
@@ -271,7 +293,7 @@ const Cabin = {}; window.Cabin = Cabin;
     const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n.replace(/\d$/, '') /* the name stands in the shader's text: the two screens share one program */, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), '#define SKIN\n varying float vThin;\n' + FRAG, { ...base, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.setParameter('cb_hand[0]', m === solid ? NEAR : new Float32Array(8)); m.alphaToCoverage = true; } arm.setParameter('cb_skin', skin);
     scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), [t, u] = [0, 1].map(() => { const t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.keep = true; t.setSource(c); return t; }); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_detail', detail); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1.25); return { n, c, g, t, u, m, w, h, key: '' }; });
-    const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.setParameter('cb_detail', detail); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; glass.bare = true; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.setParameter('cb_car', car_.data); m.setParameter('cb_sunM', look); m.setParameter('cb_sun', s3); m.setParameter('cb_sunC', Sky.sunColor); m.setParameter('cb_a0', AMB[0]); m.setParameter('cb_a1', AMB[1]); m.setParameter('cb_a2', AMB[2]); m.setParameter('cb_shade', 0); m.setParameter('cb_eye', eye); m.setParameter('cb_gain', Cabin.gain); m.update(); }
+    const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.setParameter('cb_detail', detail); glass.setParameter('cb_rain', window.SOMA_WET ? 1 : 0); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; glass.bare = true; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.setParameter('cb_car', car_.data); m.setParameter('cb_sunM', look); m.setParameter('cb_sun', s3); m.setParameter('cb_sunC', Sky.sunColor); m.setParameter('cb_a0', AMB[0]); m.setParameter('cb_a1', AMB[1]); m.setParameter('cb_a2', AMB[2]); m.setParameter('cb_shade', 0); m.setParameter('cb_eye', eye); m.setParameter('cb_gain', Cabin.gain); m.update(); }
     ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mi.setParameter('cb_worn', k === 'wheel' ? 1 : 0); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; glasses = glassOf(G.parts.static); ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
   })());
@@ -472,7 +494,7 @@ const Cabin = {}; window.Cabin = Cabin;
     warn.forEach(([i, c], n) => sign(g, i, (n % 2 ? w - 78 : 78) + (n % 2 ? -34 : 34) * (n >> 1), 134, 28, c));
     const live = car ? car.vivid : 0; put(g, String(mph), w / 2, 188, FONT(800, 112), '#ffffff', 'center'); put(g, live > 0 ? String(Math.ceil(live)) : 'MPH', w / 2, live > 0 ? 217 : 214, FONT(live > 0 ? 800 : 700, live > 0 ? 25 : 17), live > 0 ? HOT : DIM, 'center'); if (C && C.aid) sign(g, 0, 182, 118, 46, C.aid === 2 ? RED : AMB_);
     box(g, w / 2 + 112, 100, 54, 42, 8); const pop = STICK.pop > 0; if (pop) { g.fillStyle = HOT; g.fill(); } g.strokeStyle = gear === 'R' || pop ? HOT : '#4a555d'; g.lineWidth = 2; g.stroke(); put(g, gear, w / 2 + 139, 131, FONT(800, 27), pop ? '#101416' : gear === 'R' ? HOT : INK, 'center');
-    if (car && car.sigOn) { g.fillStyle = '#4fe08a'; const L = car.sig === 2; arrow(g, w / 2 + (L ? -84 : 84), 116, 19, L ? -Math.PI / 2 : Math.PI / 2); }
+    if (car && car.sigOn) { g.fillStyle = '#4fe08a'; if (car.sig & 2) arrow(g, w / 2 - 84, 116, 19, -Math.PI / 2); if (car.sig & 1) arrow(g, w / 2 + 84, 116, 19, Math.PI / 2); }
     put(g, 'OIL', 62, 171, FONT(700, 13), DIM); put(g, Math.round(oil) + '\u00b0F', 192, 171, FONT(700, 15), INK, 'right'); g.fillStyle = '#273038'; box(g, 62, 176, 130, 8, 4); g.fill(); g.fillStyle = oil < 150 ? COOL : INK; box(g, 62, 176, 130 * clamp((oil - 50) / 200, .06, 1), 8, 4); g.fill(); put(g, 'TRIP', 62, 216, FONT(700, 13), DIM); put(g, trip.toFixed(1) + ' mi', 192, 217, FONT(800, 21), INK, 'right');
     const x0 = w - 186, bw = 146; put(g, 'POWER', x0, 170, FONT(700, 13), DIM); g.fillStyle = '#273038'; box(g, x0, 176, bw, 8, 4); g.fill(); g.fillStyle = push < 0 ? '#63d08f' : COOL; const c0 = x0 + bw * .35; push < 0 ? g.fillRect(c0 + push * bw * .35, 176, -push * bw * .35, 8) : g.fillRect(c0, 176, push * bw * .65, 8); g.fillStyle = INK; g.fillRect(c0 - 1, 173, 2, 14);
     put(g, 'BOOST', x0, 205, FONT(700, 13), DIM); for (let i = 0; i < 12; i++) { g.fillStyle = i / 12 < boost ? i > 9 ? HOT : INK : '#273038'; g.fillRect(x0 + i * (bw / 12), 211, bw / 12 - 2.5, 8); }

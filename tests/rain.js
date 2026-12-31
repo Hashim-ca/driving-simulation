@@ -1,0 +1,123 @@
+// Load the same four tyres, then brake hard at the same mark. No camera or renderer required.
+const assert = require('node:assert/strict'), Car = require('../src/car.js'), dt = 1 / 120;
+const flat = { ground: () => 0, surf: () => 0 };
+function brake(wet, care = 0, plate = 0, start = 60 / 2.237, end = .1, plain = false, paint = 0, rotor = 30) {
+  const road = { p: [0, 0, 0], y: [0], on: plate, paint, feel() {} };
+  const car = new Car({ ...flat, wet, road });
+  car.real = +plain;
+  const foot = { brake: 1, steer: 0, gas: 0 };
+  for (let i = 0; i < 120; i++) car.step(foot, dt);
+  const z0 = car.p[2]; car.v[2] = -start; car.care = care; car.brakeT = rotor;
+  for (let i = 0; i < 1200; i++) {
+    const v = -car.v[2], z = car.p[2];
+    car.step(foot, dt);
+    if (-car.v[2] < end) return z0 - z + (z - car.p[2]) * (v - end) / (v + car.v[2]);
+  }
+  throw new Error('braking failed to stop the car');
+}
+const dry = brake(), damp = brake(() => .5), wet = brake(() => 1), steel = brake(() => 1, 0, 5);
+assert.equal(brake(() => 0), dry);
+// Match the speeds used in the Tyre Reviews road test, not the distances at a different start speed.
+// Tolerances are for this original coupe. The comparable car and track are described in data/out_rain.md.
+const trackDry = brake(null, 0, 0, 100 / 3.6, 5 / 3.6, true), trackWet = brake(() => 1, 0, 0, 80 / 3.6, 5 / 3.6, true);
+assert.ok(Math.abs(trackDry - 33.1) < 1.5 && Math.abs(trackWet - 33.65) < 1);
+console.log('ok   matched speed windows in plain physics (m) dry 100–5 / wet 80–5 km/h', trackDry.toFixed(2), trackWet.toFixed(2));
+assert.ok(dry > 28 && dry < 32 && damp > dry && wet > damp && Math.abs(wet - 50.74) < 1);
+assert.ok(steel > wet);
+const slick = (water, on, paint, care = 0) => brake(() => water, care, on, 60 / 2.237, .1, true, paint);
+const paint = slick(1, 0, 1), rail = slick(1, 5, 0);
+assert.ok(wet < paint && paint < rail && rail === slick(1, 5, 1), 'wet paint and steel keep their separate limits');
+assert.equal(slick(1, 0, 1, 1), slick(0, 0, 1, 1), 'safety braking on paint keeps its dry force');
+assert.equal(slick(1, 5, 0, 1), slick(0, 5, 0, 1), 'safety braking on steel keeps its dry force');
+assert.equal(brake(() => 1, 1), brake(null, 1)); // do not weaken the emergency stop
+// A driver may already be pressing hard when the pedestrian safeguard starts to intervene.
+const hot = care => brake(() => 1, care, 0, 60 / 2.237, .1, true, 0, 780);
+for (const care of [.25, .5, 1]) assert.equal(hot(care), brake(null, care, 0, 60 / 2.237, .1, true));
+// A caller can supply uniform dampness, or the driver can choose a drying road.
+// A patch reading wins even when fog is on and the global weather also says wet.
+const plainStop = (field, care = 0) => brake(field, care, 0, 60 / 2.237, .1, true);
+const waterOnly = plainStop(() => 1), plainDry = plainStop(() => 0);
+global.Weather = { name: 'fog', wet: 1 };
+try {
+  assert.equal(plainStop(() => 1), waterOnly);
+  assert.equal(plainStop(() => 0), plainDry);
+  assert.equal(plainStop(null), plainStop(1));
+  assert.equal(plainStop(0), plainDry);
+  assert.equal(plainStop(null, 1), plainStop(0, 1));
+  global.Weather.wet = 0;
+  assert.equal(plainStop(null), plainStop(.22));
+} finally { delete global.Weather; }
+const split = new Car({ ...flat, wet: x => x < 0 ? .8 : 0 });
+for (let i = 0; i < 120; i++) split.step({ brake: 1 }, dt);
+for (const w of split.wheels) assert.equal(w.wet, w.x < 0 ? .8 : 0);
+split.p[1] += 3; split.step({ brake: 0 }, dt);
+assert.ok(split.wheels.every(w => !w.on && !w.wet));
+split.brakeT = 620; split.reset(0, 0, 0);
+assert.equal(split.brakeT, 30);
+assert.ok(split.wheels.every(w => !w.wet && !w.loss));
+
+// Fixed boundary down the road, initially between the wheels. Let each tyre sample the ground as the car moves.
+function splitStop(side, plain, care = 0) {
+  const car = new Car({ ...flat, wet: x => x * side > 0 ? 1 : 0 });
+  car.real = +plain;
+  const foot = { brake: 1, gas: 0, steer: 0 };
+  for (let i = 0; i < 120; i++) car.step(foot, dt);
+  const start = car.p[2];
+  car.v[2] = -60 / 2.237; car.care = care;
+  let drift = 0, yaw = 0;
+  for (let i = 0; i < 1200; i++) {
+    car.step(foot, dt);
+    drift = Math.max(drift, Math.abs(car.p[0]));
+    yaw = Math.max(yaw, Math.abs(car.yaw) * 180 / Math.PI);
+    if (Math.hypot(car.v[0], car.v[2]) < .1) return { distance: start - car.p[2], x: car.p[0], drift, yaw };
+  }
+  throw new Error('failed to stop on split asphalt');
+}
+for (const plain of [false, true]) {
+  const l = splitStop(-1, plain), r = splitStop(1, plain);
+  assert.ok(l.x > 0 && r.x < 0 && Math.abs(l.x + r.x) < .05, 'pulls slightly toward the dry side');
+  for (const stop of [l, r]) {
+    assert.ok(stop.distance > 39 && stop.distance < 47 && stop.drift < 1.35 && stop.yaw < 3.5, 'bounded drift and yaw');
+  }
+  assert.deepEqual(splitStop(-1, plain, 1), splitStop(0, plain, 1), 'care keeps dry braking on split asphalt');
+  console.log('ok   60 mph split asphalt', plain ? 'plain' : 'normal', 'peak drift (m) / yaw (degrees)', Math.max(l.drift, r.drift).toFixed(2), Math.max(l.yaw, r.yaw).toFixed(2));
+}
+
+// Repeat a steady turn at the same speed. As in dynamics.js, turn stability control
+// off here to isolate the tyres. Average over the settled last two seconds.
+function circle(water) {
+  const car = new Car({ ...flat, wet: () => water }), target = 40 / 2.237;
+  car.psm = 0;
+  for (let i = 0; i < 120; i++) car.step({ steer: 0, gas: 0, brake: 1 }, dt);
+  car.v[2] = -target;
+  let speed = 0, lateral = 0;
+  for (let i = 0; i < 600; i++) {
+    const v = Math.hypot(car.v[0], car.v[2]);
+    car.step({ steer: 1, gas: Math.min(1, Math.max(0, .2 + .5 * (target - v))), brake: 0 }, dt);
+    if (i >= 360) { speed += v; lateral += v * car.o[1]; }
+  }
+  speed /= 240; lateral /= 240;
+  assert.ok(Math.abs(speed - target) < .2, 'compare at the same speed');
+  return speed * speed / lateral;
+}
+const radii = [0, .5, 1].map(circle);
+assert.ok(radii[0] > 25 && radii[1] > radii[0] * 1.05 && radii[2] > radii[1] * 1.05 && Math.abs(radii[2] - 47.22) < 1.5);
+console.log('ok   40 mph turn radius (m) dry, damp, wet', ...radii.map(x => x.toFixed(2)));
+
+// Follow a shared link, then switch back with storage denied. Keep other URL options.
+const vm = require('node:vm'), code = require('node:fs').readFileSync(__dirname + '/../src/roadweather.js', 'utf8');
+function inspect(search, value, unavailable) {
+  const page = { location: new URL('https://example.org/drive-around-soma' + search), URLSearchParams, URL, window: {},
+    localStorage: { getItem() { if (unavailable) throw Error(); return value; }, setItem() { if (unavailable) throw Error(); } } };
+  page.location.replace = url => { page.to = new URL(url); };
+  vm.runInNewContext(code + '\nRoadWeather.set(!window.SOMA_WET)', page);
+  assert.equal(page.location.searchParams.get('ads'), page.to.searchParams.get('ads'));
+  assert.equal(page.to.searchParams.get('wet'), page.window.SOMA_WET ? '0' : '1');
+  return page.window.SOMA_WET;
+}
+assert.equal(inspect('', '1'), true);
+assert.equal(inspect('?test', '1'), false);
+assert.equal(inspect('?test&wet&ads=7', null, true), true);
+assert.equal(inspect('?wet=0', '1'), false);
+assert.equal(inspect('', null, true), false);
+console.log('ok   60 mph stop (m) dry, damp, wet, wet steel', ...[dry, damp, wet, steel].map(x => x.toFixed(2)));

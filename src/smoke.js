@@ -28,7 +28,7 @@ const Smoke = {}; window.Smoke = Smoke;
   const order = new Uint16Array(N), SH = 40, BITS = 140, data = new Float32Array((N + SH + BITS) * 12), WIND = [.55, 0, .34], BIG = /^(boxtruck|stepvan|garbage|bus|coach)$/;
   const OUTLETS = { at: [[-.338, .388, 2.222], [.338, .388, 2.222]], dir: [0, .02, 1], r: .084 }; // the tail pipes in the car's frame, unless main.js says otherwise (Smoke.outlets)
   let nb = 0, steam = 0, ahead = 0, big = .36, app, mi, vb, n = 0, rnd = 7, clock = 0, turn = 0, full = 0, owe = 0, was = 0, jet = 0, shift; const rand = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, clamp = (v, a, b) => v < a ? a : v > b ? b : v, step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-  Smoke.level = 1; Smoke.surf = [35, 35, 35, 35]; Smoke.pipe = 30; Smoke.clear = () => { n = nb = 0; steam = 0; told.fill(0); Smoke.surf.fill(35); }; const due = [0, 0, 0, 0], at0 = new Float32Array(12), W = new Float32Array(3), H = new Float32Array(3), inv = new Float32Array(16), eyeC = new Float32Array(3);
+  Smoke.level = 1; Smoke.surf = [35, 35, 35, 35]; Smoke.pipe = 30; Smoke.clear = () => { n = nb = 0; steam = 0; mist.fill(0); told.fill(0); Smoke.surf.fill(35); }; const due = [0, 0, 0, 0], at0 = new Float32Array(12), W = new Float32Array(3), H = new Float32Array(3), inv = new Float32Array(16), eyeC = new Float32Array(3);
 
   // ---------- one more puff. When all places are taken the oldest goes, which by then can hardly be seen
   function puff(x, y, z, vx, vy, vz, life, r, m, heat, spread, kind) {
@@ -141,7 +141,7 @@ const Smoke = {}; window.Smoke = Smoke;
   function tracks(car) {
     let any = false; for (let k = 0; k < 4; k++) {
       const w = car.wheels[k], e = last4[k]; V3[0] = w.x; V3[1] = 0; V3[2] = w.z; car.turn(V3[0], 0, V3[2], O3); const x = car.p[0] + O3[0], z = car.p[2] + O3[2], arm = O3, vx = car.v[0] + car.o[1] * arm[2], vz = car.v[2] - car.o[1] * arm[0], v = Math.hypot(vx, vz);
-      const E = w.on && !w.grass ? w.work / Math.max(v, 1.2) : 0; let a = E > 700 ? .74 * (1 - Math.exp(-(E - 700) / 3400)) : 0; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
+      const E = w.on && !w.grass ? (1 - .78 * w.wet) * w.work / Math.max(v, 1.2) : 0; let a = E > 700 ? .74 * (1 - Math.exp(-(E - 700) / 3400)) : 0; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
       if (!a && !e.on || d > 4) { e.on = !!a && d > 4; if (e.on) { e.x = x; e.z = z; e.y = car.w.ground(x, z); e.a = 0; e.s = 0; e.q = -1; e.nx = e.nz = 0; } else { e.x = x; e.z = z; } continue; }
       if (!e.on) { e.on = true; e.x = x; e.z = z; e.y = car.w.ground(x, z); e.a = 0; e.w = 0; e.s = 0; e.q = -1; e.nx = e.nz = 0; continue; } if (d < .03) continue;
       // across the way it slides. A tyre 30 cm wide with a print 14 cm long, turned against its way, wipes a strip as wide as it looks from ahead
@@ -183,11 +183,30 @@ const Smoke = {}; window.Smoke = Smoke;
 
   // ---------- what makes smoke
   const place = (B, x, y, z, O) => { O[0] = B[0] * x + B[4] * y + B[8] * z + B[12]; O[1] = B[1] * x + B[5] * y + B[9] * z + B[13]; O[2] = B[2] * x + B[6] * y + B[10] * z + B[14]; return O; }; // from the car's frame to the world
+  // Cool spray in the existing vapour draw. Eject water at the outside shoulder and let the wake shear it off.
+  // Rates follow distance travelled, including the fraction of the way between the last two pictures.
+  const mist = new Float32Array(4);
+  function spray(x, y, z, vx, vz, rightX, rightZ, strength) {
+    const side = .8 + 2.2 * rand(), along = .06 + .23 * rand();
+    puff(x, y, z, vx * along + side * rightX, .52 + rand() * .78, vz * along + side * rightZ,
+      .33 + .29 * rand(), .10 + rand() * .07, strength * (.012 + .015 * rand()), -.85, .36 + .24 * rand(), 1);
+  }
   function tyres(dt, car, B, vx, vz) {
     const sp = Math.hypot(vx, vz), lean = full > 1 ? full : 1, S = Smoke.surf;
     for (let k = 0; k < 4; k++) {
-      const w = car.wheels[k], kw = w.on ? w.work / 1000 : 0, rub = w.grass ? 0 : kw; S[k] += dt * (rub * .5 / .85 - (S[k] - 25) * (.10 + sp * .006)); const hot = S[k] + rub * 3.4; // skin of the tread, and the contact patch: degrees
+      const w = car.wheels[k], kw = w.on ? w.work / 1000 : 0, rub = w.grass ? 0 : kw * (1 - .82 * w.wet); S[k] += dt * (rub * .5 / .85 - (S[k] - 25) * (.10 + sp * .006)); const hot = S[k] + rub * 3.4; // skin of the tread, and the contact patch: degrees
       const sn = Math.sin(w.front ? w.st : car.rear), cs = Math.cos(w.front ? w.st : car.rear), back = w.z + car.aft + .13, now = place(B, w.x + sn * .13, .05, back, W), ox = at0[k * 3], oy = at0[k * 3 + 1], oz = at0[k * 3 + 2]; at0[k * 3] = now[0]; at0[k * 3 + 1] = now[1]; at0[k * 3 + 2] = now[2];
+      if (w.wet > .14 && sp > 2 && n < N - 12 && Math.hypot(now[0] - ox, now[2] - oz) < 4) {
+        const strength = w.wet * step(2, 13, sp) * (w.front ? .58 : 1), side = w.x < 0 ? -1 : 1;
+        const count = dt * Math.min(39, sp * 2.7) * strength * Smoke.level / lean;
+        mist[k] += count;
+        while (mist[k] >= 1) {
+          mist[k]--;
+          const u = Math.min(1, mist[k] / count), out = side * (.10 + .08 * rand());
+          spray(now[0] + (ox - now[0]) * u + B[0] * out, now[1] + (oy - now[1]) * u + .04, now[2] + (oz - now[2]) * u + B[2] * out,
+            vx, vz, B[0] * side, B[2] * side, (.38 + .62 * strength) / Math.max(.5, Smoke.level));
+        }
+      }
       const rate = w.grass ? Math.min(.8, kw / 30) : Math.min(1.8, rub / 45) * step(135, 270, hot); if (rate < .015) { due[k] = Math.min(due[k], .9); continue; } if (Math.hypot(now[0] - ox, now[2] - oz) > 4) continue;
       const many = clamp(20 + 28 * Math.sqrt(rate), 0, 50) * Smoke.level / lean, side = w.x < 0 ? -1 : 1, weak = Math.max(0, 1 - rate * 1.6), sl = Math.hypot(w.tx, w.tz); due[k] += dt * many; const c = Math.floor(due[k]); due[k] -= c; // each puff carries its share of the smoke, so fewer puffs are thicker ones
       for (let i = 0; i < c; i++) {
@@ -195,6 +214,19 @@ const Smoke = {}; window.Smoke = Smoke;
         const b = arch ? .45 + rand() * .3 : .06 + rand() * .26, th = arch ? .10 : (.34 + rand() * .42) * (1 - .35 * jet), out = arch ? side * (.3 + rand() * 1.1) : side * ((rand() - .62) * (.7 + sl * .10) - jet * rand() * 5.5), /* a tyre that spins on the spot blows a good part in under the tail */ up = arch ? .5 + rand() * 1.1 : .12 + rand() * .45, h = arch ? .22 + rand() * .30 : rand() * .07, bk = arch ? .16 + rand() * .16 : rand() * .10;
         const o = puff(x + B[0] * off + B[8] * bk, y + h, z + B[2] * off + B[10] * bk, vx * b + w.tx * th + B[0] * out + (rand() - .5) * j, up, vz * b + w.tz * th + B[2] * out + (rand() - .5) * j, (old ? 2.3 + 1.7 * Math.min(1, rate) + rand() * 1.3 : .5 + rand() * .5) * (w.grass ? .5 : 1), (.10 + rand() * .06) * (1 + 1.3 * weak), 25 / many * rate * (.6 + rand() * .8) * (old ? 1.4 : .9) * (arch ? .38 : .95), w.grass ? 0 : .35 + .45 * Math.min(1.4, hot / 260), (old ? .50 + rand() * .80 : .40 + rand() * .50) * (arch ? 1.35 : 1), 0); if (w.grass) p[o + LOOK] += 16;
       }
+    }
+  }
+  // Only nearby traffic needs a wake. Emit from the trailing wheels, in the same wet patches that the player feels.
+  function passingSpray(dt, cars, eye, wet) {
+    if (!cars || n >= N - 24) return;
+    for (let i = 0; i < cars.length && n < N - 24; i++) {
+      const s = cars[i], v = s.v, dx = s.x - eye.x, dz = s.z - eye.z;
+      if (!(v > 3) || s.bike || s.type === 'lrv' || dx * dx + dz * dz > 32 * 32) continue;
+      const a = Math.sin(s.yaw), b = Math.cos(s.yaw), half = (Sim.TYPES[s.type] || 4.6) * .32;
+      const side = (rand() < .5 ? -1 : 1) * (BIG.test(s.type) ? 1.04 : .83);
+      const x = s.x + a * half + b * side, z = s.z + b * half - a * side, water = wet(x, z);
+      const strength = step(3, 12, v) * water * (1 - step(18, 32, Math.hypot(dx, dz)));
+      if (rand() < 18 * dt * strength * Smoke.level) spray(x, (s.y || 0) + .1, z, -a * v, -b * v, b * side, -a * side, .35 + strength * .48);
     }
   }
   // the exhaust of our car, and of the traffic. v: how fast it leaves, m: how much of it can be seen
@@ -313,7 +345,7 @@ const Smoke = {}; window.Smoke = Smoke;
 
   // ---------- one step
   Smoke.step = (dt, car, body, eye, cars) => {
-    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp)); tracks(car); tyres(dt, car, B, vx, vz); knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye); vents(dt, eye);
+    if (!mi || !dt) return; clock += dt; const B = body.getWorldTransform().data, v = car.v, vx = v ? v[0] : 0, vz = v ? v[2] : 0, sp = Math.hypot(vx, vz); jet = clamp((car.over || 0) / 11, 0, 1) * (1 - step(3, 9, sp)); tracks(car); tyres(dt, car, B, vx, vz); if (typeof car.w.wet === 'function') passingSpray(dt, cars, eye, car.w.wet); knocks(dt, car, B, vx, vz); pipes(dt, car, B, vx, vz, cars, eye); vents(dt, eye);
     if (!n && !nb && !last && !mi.visible) { full *= Math.max(0, 1 - dt * 5); big += (.36 - big) * Math.min(1, dt * .8); Smoke.cover = 0; Smoke.count = 0; Smoke.drawn = 0; return; }
     // the car's frame: across, up, behind. The wake lies along the way the car moves, not along its body, and is as wide as the car looks from ahead
     const ax = B[0], ay = B[1], az = B[2], ux = B[4], uy = B[5], uz = B[6], bx = B[8], by = B[9], bz = B[10], cx = B[12], cy = B[13], cz = B[14], dx = sp > .5 ? vx / sp : -bx, dz = sp > .5 ? vz / sp : -bz, cs = Math.abs(dx * bx + dz * bz), sn = Math.abs(dx * ax + dz * az), wide = 1.02 * cs + 2.2 * sn, long = 2.22 * cs + 1.02 * sn, S = Sky.sunDir, red = car.braking ? 1 : .1;

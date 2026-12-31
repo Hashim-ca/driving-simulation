@@ -606,8 +606,11 @@ const Look = {}; window.Look = Look;
     const foot = City.ground(x, z), high = y - foot, eye = ey - foot, dx = ex - x, dz = ez - z, l = Math.sqrt(dx * dx + dz * dz);
     if (high < .1 || eye < .3 || l < 1 || l > 80 || glow.n > MAXG - 60) return;
     const t = high / (high + eye), away = l * (1 - t), long = Math.max(.6, Math.min(7, away * away * .085 / eye));
-    const steep = eye / Math.sqrt(away * away + eye * eye), k = (.04 + .75 * (1 - steep) ** 5) * Weather.wet; // looked down upon water throws back a twentieth, along it most
-    Look.pool(x + dx * t, z + dz * t, dx / l, dz / l, w * 1.25, long, r * k, g * k, b * k);
+    const px = x + dx * t, pz = z + dz * t;
+    const film = window.SOMA_WET ? Ground.wet(px, pz) : Weather.wet;
+    if (!film) return;
+    const steep = eye / Math.sqrt(away * away + eye * eye), k = (.04 + .75 * (1 - steep) ** 5) * film; // looked down upon water throws back a twentieth, along it most
+    Look.pool(px, pz, dx / l, dz / l, w * 1.25, long, r * k, g * k, b * k);
   };
   // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
   Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez) => { if (glow.n >= MAXG) return; if (window.Weather && Weather.wet) inRoad(x, y, z, w, r, g, b, ex, ey, ez); const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };

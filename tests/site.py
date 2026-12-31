@@ -39,18 +39,30 @@ server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Sit
 server.daemon_threads = True
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as p:
-    browser = common.launch(p)
-    context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    # Use a fresh ordinary profile. Chromium private windows can refuse an 8 MiB object
+    # even with immutable caching. Check every versioned asset across both visits.
+    context = p.chromium.launch_persistent_context(
+        '', executable_path=common.CHROME, args=common.CHROME_FLAGS,
+        viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     for visit in (1, 2):
         asked.clear()
         page = context.new_page()
         page.set_default_timeout(300000)
         page.on('pageerror', lambda e: bad.append('error: ' + str(e)[:200]))
-        page.goto(f'http://127.0.0.1:{server.server_port}{PATH}', wait_until='commit')
+        # A shared link on a cold phone, then the ordinary address in the same browser.
+        query = '?wet&real' if visit == 1 else ''
+        page.goto(f'http://127.0.0.1:{server.server_port}{PATH}{query}', wait_until='commit')
         page.wait_for_function("window.READY && document.body.classList.contains('drive')", polling=200)
         page.touchscreen.tap(200, 400)
         page.wait_for_timeout(4000)
         why = page.evaluate('[Builder.why, String(READY)]')
+        road = page.evaluate('[SOMA_WET, !!Touch.real, !!Weather.wet]')
+        if road != [visit == 1] * 3:
+            bad.append(f'wrong road or physics on visit {visit}: {road}')
+        programs = page.evaluate('({made: Shaders.made, taken: Shaders.taken, odd: Shaders.odd || 0, left: Shaders.left || 0})')
+        print(f'  wet road, plain physics and weather flag: {road}, shader programs: {programs}')
+        if programs['made'] or programs['odd'] or not 90 < programs['taken'] < 96:
+            bad.append(f'unexpected program compilation on visit {visit}: {programs}')
         lost = [a for a in asked if a[1] >= 400 and 'favicon' not in a[0]]
         loose = [a[0] for a in asked if a[1] < 400 and not a[0].startswith(PATH + '/v-')]
         print(f'visit {visit}: {len(asked)} files asked for, not there: {lost}, not for good: {loose}, worker: {why}')
@@ -60,6 +72,6 @@ with sync_playwright() as p:
         bad += [f'asked for once more: {a}' for a in again]
         before |= {a[0] for a in asked}
         page.close()
-    browser.close()
+    context.close()
 print('SITE', 'BAD ' + '; '.join(bad) if bad else 'ok')
 sys.exit(1 if bad else 0)

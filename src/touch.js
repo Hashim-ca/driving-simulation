@@ -32,12 +32,58 @@ const Touch = {};
     // the further the wheel is over the limit, never harder than BRUSH, and never quickly. Below that nothing happens at all. Full gas stays full gas; the brake, or a thumb that slides up on Gas, ends it at once
     feet(dt, car, gas, brake, full, turn = abs(this.raw), far = 0, place = -1) { // far 0..1: how far the pedal is into the range of plain power; place: where the thumb has the pedal, -1 if there is none
       const v = car.speed, F = this.foot || (this.foot = { gas: 0, brake: 0, ease: 0, lift: 0, drag: 0, round: 0, grip: 0 }), lock = car.constructor.lock ? car.constructor.lock(v) : .3;
+      // Simulation leaves the pedals and grip to the car. Its own stability control and braking for people still work.
+      if (this.direct) { this.full = F.ease = F.lift = F.drag = F.round = F.grip = 0; this.p0 = -1; F.gas = gas; F.brake = brake; return F; }
       this.full = turn > .85 ? this.full + dt : 0; // held right over for more than a corner takes: turning round, so slower and tighter
       const side = v * v * Math.tan(abs(this.wish) * min(1, turn / max(.01, abs(this.raw))) * lock) / (2.45 * 9.81), most = K.SIDE - .3 * clamp((this.full - .7) * 2, 0, 1), over = v > 3 ? clamp((side - most) / .25, 0, 1) : 0;
       if (!over || place < 0) this.p0 = place; else if (this.p0 < 0 || place < this.p0) this.p0 = place; const mine = full || brake || car.play > .1 || place > this.p0 + .05, k = over * (1 - far), want = mine || side <= most ? 0 : clamp((v - v * Math.sqrt(most / side)) * .11, 0, K.BRUSH * clamp((side - most) / .7, 0, 1)) * (1 - far);
       if (mine) F.ease = F.lift = 0; else { F.ease += clamp(want - F.ease, -4 * dt, 1.6 * dt); F.lift += clamp(k - F.lift, -3 * dt, 4 * dt); }
       F.gas = gas * (1 - F.lift); F.brake = brake; F.drag = v > 3 ? F.ease : 0; F.round = full ? 0 : clamp((this.full - .6) * 2, 0, 1);
       F.grip = full ? 0 : min(1, F.ease * 2 + clamp((turn - K.OVER) / (K.WELL - K.OVER), 0, 1) * (1 - far)); return F;
+    }
+  };
+
+  // The same stalk feeds the lamps, the dash and the driver in the next lane. A tap can come long before the wheel moves,
+  // even at a red light. Only time spent rolling counts towards a forgotten signal. 1 right, 2 left, 3 both.
+  Touch.Stalk = class {
+    constructor() { this.reset(); }
+    reset() { this.panic = false; this.clear(); }
+    clear() { this.side = this.time = this.up = this.straight = this.rolling = 0; this.manual = this.turned = this.cancelled = false; }
+    tap(side) {
+      if (this.side === 3) return;
+      this.cancelled = this.side === side;
+      this.side = this.cancelled ? 0 : side;
+      this.manual = !this.cancelled; this.turned = false;
+      this.time = this.up = this.straight = this.rolling = 0;
+    }
+    step(dt, car, input, direct) {
+      const v = abs(car.speed), lock = abs(car.sn), way = car.sn > 0 ? 2 : 1;
+      if (v > 14 && car.braking && car.accel < -8.5) this.panic = true;
+      else if (this.panic && (input.gas > .1 && v < 14 || !car.braking && v > 6)) this.panic = false;
+      if (this.panic && v < 1.2) {
+        if (this.side !== 3) { this.clear(); this.side = 3; }
+      } else if (this.side === 3 || car.reversing) this.reset();
+      else if (this.manual) {
+        if (v > .4) {
+          this.rolling += dt;
+          if (way === this.side && lock > .18) this.turned = true;
+        }
+        if (this.rolling > 10 && lock < .14) this.clear();
+      } else {
+        if (lock < .14) this.cancelled = false;
+        // The original automatic signals are still there in assisted driving.
+        if (direct || this.cancelled || input.gas > .97 || car.play > .1 || input.drift || v <= .4 || v >= 17) this.side = this.up = 0;
+        else {
+          this.up = lock > .26 ? this.up + dt : 0;
+          if (this.up > .16 && this.side !== way) { this.side = way; this.time = this.straight = 0; }
+        }
+      }
+      if (this.side) {
+        this.time += dt;
+        this.straight = lock < .14 && (!this.manual || this.turned && v > .4) ? this.straight + dt : 0;
+        if (this.side !== 3 && this.straight > .45 && this.time > 2.05) this.clear();
+      }
+      return this.side;
     }
   };
 
@@ -73,7 +119,7 @@ const Touch = {};
     down(x, y, t, G, v) { this.t0 = t; if (x >= G.mid && t - this.tapT < 280 && hypot(x - this.tapX, y - this.tapY) < 44 && t - this.two > 1400) { this.two = t; this.twice = true; } this.tapT = -1e9; this.G = G; this.x = this.x0 = x; this.y = this.y0 = y; this.t = t; this.vx = this.vy = 0; this.edge = G.mid; this.enter(x < G.mid ? y < G.top ? 'drift' : 'brake' : 'gas', v, false); }
     enter(k, v, slid) { // slid: came over from the other pedal without leaving the glass
       const was = this.on; this.on = k; this.held = 0; this.own = this.flat = false; this.y0 = this.y; this.x0 = this.x; this.slid = slid;
-      if (k === 'gas') { this.p = was === 'drift' ? 1 : place(max(v, F.PACE)); const room = max(24, min(this.p * this.G.way, this.G.foot - this.y - 16)); this.dn = this.p / room; this.up_ = 1 / this.G.way; this.p0 = this.p; this.first = 0; }
+      if (k === 'gas') { this.p = was === 'drift' ? 1 : this.direct ? F.TOUCH : place(max(v, F.PACE)); const room = max(24, min(this.p * this.G.way, this.G.foot - this.y - 16)); this.dn = this.p / room; this.up_ = 1 / this.G.way; this.p0 = this.p; this.first = 0; }
       else if (k === 'brake') { this.b = this.b0 = F.TOUCH; this.own = slid; if (slid) this.rush(); }
       this.edge = this.G.mid + (k === 'gas' ? -8 : 8); if (!slid) this.edge = k === 'gas' ? min(this.edge, this.x - F.GRIP) : max(this.edge, this.x + F.GRIP); // whoever lands near the line does not change over by rolling the thumb
     }
@@ -84,16 +130,17 @@ const Touch = {};
       if (this.on !== 'gas' && !left) return this.enter('gas', v, true); if (this.on === 'drift' && y > this.G.top + 7) return this.enter('brake', v, true);
       if (this.on === 'gas') {
         const up = this.first ? (1 - this.first) / (this.G.way - F.FIRST) : this.up_, at = () => { const d = this.y0 - y; return d <= 0 ? this.p0 + d * this.dn : this.first ? d < F.FIRST ? d / F.FIRST * this.first : this.first + (d - F.FIRST) * up : this.p0 + d * up; }; let r = at();
-        if (this.vy < -F.STAB && this.y0 - y > 30 && r < 1) { this.p0 = r = 1; this.y0 = y; this.dn = this.up_; this.first = 0; } // a flick upwards is the floor at once
+        if (!this.direct && this.vy < -F.STAB && this.y0 - y > 30 && r < 1) { this.p0 = r = 1; this.y0 = y; this.dn = this.up_; this.first = 0; } // a flick upwards is the floor at once
         if (r > 1 + F.SLACK * up) this.y0 -= (r - 1) / up - F.SLACK; // past either end the pedal comes along with the thumb, so the way back begins soon after it turns round
-        else if (r <= 0) { this.y0 = this.p0 ? y : max(this.y0, y - F.REST); this.p0 = 0; this.dn = this.up_; this.first = max(F.FIRST * this.up_, min(.9, place(v) + F.PLAY * this.up_)); } // foot off, wherever that is, down to the edge of the glass: the first bit of the way up again takes the pedal to where it holds the speed the car has by then, as a new touch does; the rest of the way is as long as ever, so all of it is never a surprise
+        else if (r <= 0) { this.y0 = this.p0 ? y : max(this.y0, y - F.REST); this.p0 = 0; this.dn = this.up_; this.first = this.direct ? 0 : max(F.FIRST * this.up_, min(.9, place(v) + F.PLAY * this.up_)); } // foot off, wherever that is, down to the edge of the glass: the first bit of the way up again takes the pedal to where it holds the speed the car has by then, as a new touch does; the rest of the way is as long as ever, so all of it is never a surprise
         r = at();
         const e = F.PLAY / this.G.way; this.p = clamp(clamp(this.p, r - e, r + e), 0, 1); // a hair of play, as a cable has: trembling moves nothing, and a real movement is there at once
+        if (this.direct && (r <= 0 || r >= 1)) this.p = clamp(r, 0, 1); // at either stop, no play and no residual throttle
       } else if (this.on === 'brake') { if (this.slid && this.held < .13) return this.rush(); const d = this.y0 - y + (this.slid ? (this.x0 - x) * .8 : 0); if (!this.own && abs(d) > 5) { this.own = true; this.b0 = this.b - d / F.DEEP; } if (this.own) { const r = this.b0 + d / F.DEEP, e = F.PLAY / F.DEEP; this.b = clamp(clamp(this.b, r - e, r + e), 0, 1); if (r > 1 + F.SLACK / F.DEEP) this.b0 -= r - 1 - F.SLACK / F.DEEP; if (r < .06 - F.SLACK / F.DEEP) this.b0 += .06 - F.SLACK / F.DEEP - r; this.b = max(this.b, .06); } }
     }
     up(t = 0) { if (this.on === 'gas' && !this.slid && t - this.t0 < 200 && abs(this.p - this.p0) < .06) { this.tapT = t; this.tapX = this.x; this.tapY = this.y; } this.on = ''; this.p = this.b = 0; }
     read(dt, car) { // what the pedals ask for now
-      const o = this.out, v = car.speed; o.gas = o.brake = o.drift = 0; this.held += dt; if (this.on === 'gas') { this.flat = this.p >= (this.flat ? .90 : F.FLOOR); o.gas = this.flat ? 1 : Touch.gas(min(this.p, F.FLOOR - .001), v); } else if (this.on === 'drift') o.drift = 1;
+      const o = this.out, v = car.speed; o.gas = o.brake = o.drift = 0; this.held += dt; if (this.on === 'gas') { this.flat = this.p >= (this.flat ? .90 : F.FLOOR); o.gas = this.direct ? this.p : this.flat ? 1 : Touch.gas(min(this.p, F.FLOOR - .001), v); } else if (this.on === 'drift') o.drift = 1;
       else if (this.on === 'brake') { if (!this.own) this.b = max(this.b, F.TOUCH + (F.PRESS - F.TOUCH) * clamp(this.held / F.SQUEEZE, 0, 1)); /* a thumb that only presses squeezes the brake in: a dab is light, holding it stops the car well */ o.brake = car.gear < 0 && v < .5 ? Touch.back(this.b, v) : this.b; }
       return o;
     }
@@ -105,11 +152,12 @@ if (typeof document !== 'undefined' && typeof addEventListener === 'function' &&
   const KEY = 'soma-real', $ = id => document.getElementById(id), HOLD = 700; let hide = 0, wait = 0, eaten = false;
   try { Touch.real = /[?&]real\b/.test(location.search) || localStorage.getItem(KEY) === '1' ? 1 : 0; } catch { }
   const swap = () => {
-    if (!document.body.classList.contains('drive')) return; Touch.real ^= 1; try { localStorage.setItem(KEY, String(Touch.real)); } catch { }
+    if (!document.body.classList.contains('drive') || $('setup')?.open) return; Touch.real ^= 1; try { localStorage.setItem(KEY, String(Touch.real)); } catch { }
     $('tA').textContent = Touch.real ? 'Plain physics' : 'Easy handling'; $('tB').textContent = Touch.real ? 'Only what the real car has. Drift switches its stability control off.' : 'A little help in corners and slides.'; $('toast').classList.add('on'); clearTimeout(hide); hide = setTimeout(() => $('toast').classList.remove('on'), 3600);
   };
   addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) swap(); });
   const b = $('reset'), stop = () => clearTimeout(wait); b.addEventListener('pointerdown', () => { eaten = false; stop(); wait = setTimeout(() => { eaten = true; swap(); }, HOLD); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, stop);
+  addEventListener('blur', stop); addEventListener('pagehide', stop);
   addEventListener('click', e => { if (eaten && b.contains(e.target)) { eaten = false; e.stopPropagation(); e.preventDefault(); } }, true); // a long press does not also put the car back
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = Touch;

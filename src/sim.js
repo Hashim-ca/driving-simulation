@@ -4,7 +4,7 @@
 // them. A vehicle asks for its movement before it is too late to stop, and gets it only on green, with room beyond the
 // junction and with nobody in a movement whose path comes too close. That is what keeps bodies apart; the lights make
 // it look natural. Between junctions vehicles follow the one ahead.
-const Sim = {};
+const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
 {
   const C = v => v / 100, { min, max, abs, hypot, sign, floor, atan2, sin, cos, PI } = Math, wrap = a => atan2(sin(a), cos(a)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -365,7 +365,7 @@ const Sim = {};
   // ---------- vehicles
   Sim.init = (d, traffic, crowd) => { for (const _ of Sim.steps(d, traffic, crowd)); };
   Sim.steps = function* (d, traffic, crowd) { // the same in small steps, so the page can breathe while loading
-    Sim.t = 0; Sim.d = d; Sim.cars = []; if (typeof Builder !== 'undefined' && Builder.late) { let got = Builder.late(); if (got && got.then) yield got.then(v => { got = v; }); Sim.take(got); } yield* network(d); trips(); places(d); yield; Sim.J = J; const R = Sim.links.filter(k => !k.rail && !k.bike && k.len > 30), tot = R.reduce((a, k) => a + k.len, 0);
+    Sim.t = nextParcel = 0; blind.until = -1; Sim.d = d; Sim.cars = []; if (typeof Builder !== 'undefined' && Builder.late) { let got = Builder.late(); if (got && got.then) yield got.then(v => { got = v; }); Sim.take(got); } yield* network(d); trips(); places(d); yield; Sim.J = J; const R = Sim.links.filter(k => !k.rail && !k.bike && k.len > 30), tot = R.reduce((a, k) => a + k.len, 0);
     for (let i = 0; i < traffic; i++) { let u = ((i * .6180339) % 1) * tot, k = R[0]; for (const r of R) { k = r; if ((u -= r.len) < 0) break; } const c = make((n => i % 9 === 4 ? 'bus' : Sim.pick(n))(floor(rnd() * 100))); let ok = false; for (let t = 0; t < 40 && !ok; t++) { const l = c.type === 'bus' ? busLink() || k : t < 4 ? k : R[floor(rnd() * R.length)]; ok = put(c, l, 8 + rnd() * max(0, l.len - 20)); } if (!ok) hide(c); }
     wanted = Math.round(traffic * .15); { const B = Sim.links.filter(k => k.bike && k.len > 24); if (B.length) for (let i = 0; i < Math.round(traffic * .34); i++) { const c = make(pickRider()); c.bike = 1; c.top = top(c); let ok = false; for (let t = 0; t < 30 && !ok; t++) { const k = B[floor(rnd() * B.length)]; ok = put(c, k, 4 + rnd() * max(0, k.len - 14)); } if (!ok) hide(c); } }
     for (const L of Sim.rails) { const K = Sim.links.filter(k => k.L === L), n = L.len > 900 ? 2 : 1; for (let i = 0; i < n; i++) { const c = make('lrv'), k = K.reduce((a, b) => { const v = q => abs(q.a + q.len / 2 - L.len * (i + (L.dir > 0 ? .32 : .55)) / n) - (q.len > 60 ? 200 : 0); return v(b) < v(a) ? b : a; }); c.home = L; put(c, k, min(k.len - 12, k.len / 2)); } }
@@ -385,7 +385,7 @@ const Sim = {};
   const lineOf = k => { for (let g = 0; k && g < 6; g++) { if (k.mv.some(m => m.turn === 'L' && m.to.st === 'Townsend')) return true; const S = k.mv.find(m => m.turn === 'S'); k = S && S.to; } return false; }; // does this lane lead to the turn into Townsend?
   const busWay = k => k.mv.find(m => m.only) || k.st === '4th' && k.mv.find(m => m.turn === 'L' && m.to.st === 'Townsend') || k.st === 'Bryant' && k.mv.find(m => m.turn === 'L' && m.to.st === '3rd') || k.mv.find(m => m.turn === 'S') || k.mv[0];
   const top = c => ({ cyclist: 5.4, ebike_r: 6.4, scooter_r: 5.6, scooter_h: 5.4, cargobike: 4.6 }[c.type] || 20) * (.88 + rnd() * .22); // riders keep to a riding pace, m/s
-  const make = type => { const c = { L: null, link: null, s: 0, v: 0, a: 0, type, len: TYPES[type], col: hue(type, rnd()), f: .93 + rnd() * .1, x: 1e5, z: 1e5, y: 0, yaw: 0, pitch: 0, wait: 0, dwell: 0, mv: null, go: false, trail: [], held: 0, stn: null, no: false, n: 0, home: null, tr: null, bike: 0, top: 20, roll: 0, pax: 0, sig: 0, door: 0, steer: 0, pick: null, lc: null, think: 0, born: 1, rest: 0, shy: 0, hold: 0, red: false, vx: 0, vz: 0, live: 0, off: 0, yo: 0, want: 0, lv: 0, ps: 0, lw: 0, sr: 0, srv: 0, sp: 0, spv: 0, bad: 0, badT: 0, haz: 0, stay: 0, hurt: 0, brk: 0, see: 0, rt: 0, told: 0, scare: 0, blind: 0, bide: 0, rev: 0, jam: 0, skd: 0, hush: 0, flash: 0, pass: null, lame: 0, when: 0, seek: null, s0: 2.1, T: 1.25, wits: .5, look: 0, nice: false, nosy: 7, behind: 0, let: 0, lets: 0, shut: 0, beeped: 0, pk: null, goal: -1, due: 0 }; Sim.cars.push(c); return c; };
+  const make = type => { const c = { L: null, link: null, s: 0, v: 0, a: 0, type, len: TYPES[type], col: hue(type, rnd()), f: .93 + rnd() * .1, x: 1e5, z: 1e5, y: 0, yaw: 0, pitch: 0, wait: 0, dwell: 0, mv: null, go: false, trail: [], held: 0, stn: null, no: false, n: 0, home: null, tr: null, bike: 0, top: 20, roll: 0, pax: 0, sig: 0, blinkTrip: -1, blinkSide: 0, blinkAt: 0, blinkHz: 0, door: 0, steer: 0, pick: null, lc: null, think: 0, born: 1, rest: 0, shy: 0, hold: 0, red: false, vx: 0, vz: 0, live: 0, off: 0, yo: 0, want: 0, lv: 0, ps: 0, lw: 0, sr: 0, srv: 0, sp: 0, spv: 0, bad: 0, badT: 0, haz: 0, stay: 0, hurt: 0, brk: 0, see: 0, rt: 0, told: 0, scare: 0, blind: 0, bide: 0, rev: 0, jam: 0, skd: 0, hush: 0, flash: 0, pass: null, lame: 0, when: 0, seek: null, s0: 2.1, T: 1.25, wits: .5, look: 0, nice: false, nosy: 7, behind: 0, let: 0, lets: 0, shut: 0, beeped: 0, pk: null, goal: -1, due: 0 }; Sim.cars.push(c); return c; };
   const hide = c => { leave(c); c.link = null; c.x = c.z = 1e5; c.v = 0; };
   const leave = c => { c.pk = null; if (c.lc) { c.lc = null; const i = SHIFT.indexOf(c); if (i >= 0) SHIFT.splice(i, 1); } if (c.link) { const a = c.link.cars, i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } if (c.mv) drop(c); };
   const drop = (c, m = c.mv) => { const a = m && m.j.act, i = a ? a.findIndex(q => q.c === c && q.m === m) : -1; if (i >= 0) a.splice(i, 1); };
@@ -403,10 +403,16 @@ const Sim = {};
   const aside = (c, s, o) => { const f = shiftAt(c.pick, s); o[0] += cos(o[2]) * f; o[1] -= sin(o[2]) * f; };
   // Changing lanes: the indicator goes on, and a good second later, if there is still room, the car belongs to the other lane and comes over in some three seconds
   const slide = (c, s, o) => { const l = c.lc, f = l.off * (1 - ease((s - l.s) / l.d)); o[0] += cos(o[2]) * f; o[1] -= sin(o[2]) * f; }, SHIFT = [];
+  const DELIVERY_VIEW = 78; // assumed distance in metres over which a delivery draws attention and backs up traffic
   function roomIn(c, k, n, s) { // may c come into lane n at s?
     for (const o of n.cars) { const d = o.s - s, l = (o.len + c.len) / 2; if (d >= 0 ? d - l < 5 + max(0, c.v - o.v) * 2.4 : -d - l < 5 + o.v * .8 + max(0, o.v - c.v) * 3) return false; if (o.lc && abs(d) < 26) return false; }
     for (const q of SHIFT) if (q !== c && q.lc.from === n && abs(q.s + q.lc.back - s) < 26) return false; // nor while somebody who is leaving that lane still has his body in it
-    const i = k.cars.indexOf(c), a = k.cars[i - 1], b = k.cars[i + 1]; if (a && a.s - c.s - (a.len + c.len) / 2 < 4 + max(0, c.v - a.v) * 2 || b && c.s - b.s - (b.len + c.len) / 2 < 3 + b.v * .9 + max(0, b.v - c.v) * 3) return false; if (c.behind > 1) { const al = -(me.x - c.x) * sin(c.yaw) - (me.z - c.z) * cos(c.yaw) - c.len / 2 - 2.28; return al > 3.5 + max(0, c.v - me.v) * 2.5 && !n.L.within(me.x, me.z, 2.3); } return hypot(me.x - c.x, me.z - c.z) > 17 + me.v * 1.2;
+    const i = k.cars.indexOf(c), a = k.cars[i - 1], b = k.cars[i + 1];
+    // A queue can stop short too. Leave room for the entire lane change before reaching the vehicle ahead.
+    if (a && a.s - c.s < (a.len + c.len) / 2 + c.lc.d + 1) {
+      for (let j = i - 1; j >= 0 && k.cars[j].s - a.s < DELIVERY_VIEW; j--) if (k.cars[j].pick?.delivery) return false;
+    }
+    if (a && a.s - c.s - (a.len + c.len) / 2 < 4 + max(0, c.v - a.v) * 2 || b && c.s - b.s - (b.len + c.len) / 2 < 3 + b.v * .9 + max(0, b.v - c.v) * 3) return false; if (c.behind > 1) { const al = -(me.x - c.x) * sin(c.yaw) - (me.z - c.z) * cos(c.yaw) - c.len / 2 - 2.28; return al > 3.5 + max(0, c.v - me.v) * 2.5 && !n.L.within(me.x, me.z, 2.3); } return hypot(me.x - c.x, me.z - c.z) > 17 + me.v * 1.2;
   }
   const lane_ = (k, g) => { let t = 1e5; for (const m of k.mv) if (m.eta && m.eta[g] < t) t = m.eta[g]; return t; }; // seconds to a goal by what this lane allows at its end
   // Is it worth it? MOBIL (Kesting, Treiber, Helbing 2007): what he gains in m/s2 by going over, less a part of what the one behind him there loses, more or less of it by how considerate he is
@@ -421,9 +427,12 @@ const Sim = {};
       n.at(s, tb); l.off = (ta[0] - tb[0]) * cos(tb[2]) - (ta[1] - tb[1]) * sin(tb[2]); l.from = k; l.back = c.s - s; k.cars.splice(k.cars.indexOf(c), 1); c.link = l.k = n; c.L = n.L; c.s = l.s = s; l.on = 1; c.trail = [null, null]; let i = 0; while (i < n.cars.length && n.cars[i].s > s) i++; n.cars.splice(i, 0, c); const h = c.rest; route(c); c.rest = h; if (n.bus) c.mv = n.mv.find(m => m.turn === 'R') || c.mv; SHIFT.push(c); return; }
     if ((c.think -= dt) > 0 || !k.side.length || c.go || c.v < (c.lame ? 1.4 : c.behind > 1.5 ? 1.8 : 4) || c.live || c.pick || c.pk || c.bad || c.pass || c.dwell > 0 || LONG[c.type] || c.s < c.len) return; c.think = .8 + rnd() * .8; const left = k.len - c.s, d = max(15, c.v * 3), crept = c.behind > 1.5 + 2 * c.wits; if (left < d + 26) return;
     if (c.lame) { const q = k.side.find(q => q.right && !q.k.bus); if (q) c.lc = { on: 0, t: 1 + toss() * .5, to: q.k, right: true, d, s: 0, off: 0, from: null, back: 0, k: null }; return; } // lane by lane to the right
+    // Hazard lamps ahead: go left early, while there is still enough road. A right turn, a bus lane or no gap: queue in the usual way.
+    const a = k.cars[k.cars.indexOf(c) - 1], van = a?.pick?.delivery && a.sig === 3 && a.pick.s - c.s < DELIVERY_VIEW && a.pick.end - a.pick.t > 4;
     for (const q of k.side) { const n = q.k; if (!k.mv.some(m => m.turn === 'S') && n.mv.some(m => m.turn === 'S')) continue; // who stands in a turning lane means to turn
+      if (van && (q.right || n.bus || q.ends || !c.mv || c.mv.turn !== 'S' || a.s - c.s < d + c.v * 1.2 + (a.len + c.len) / 2 + 1)) continue;
       if (c.goal >= 0) { const g = lane_(k, c.goal) - lane_(n, c.goal); if (g < (left < 130 ? -3 : -12)) continue; /* that lane leads elsewhere */ if (g > 4 && left < (n.bus ? 85 : 95 + 100 * c.wits)) { c.lc = { on: 0, t: 1.1 + rnd() * .6, to: n, right: q.right, d, s: 0, off: 0, from: null, back: 0, k: null }; return; } /* the lane his turn needs, some a block ahead, some late */ if (n.bus) continue; }
-      if (n.bus ? !(n.mv.some(m => m.turn === 'R') && left < 85 && rnd() < .10) : q.ends ? !(c.goal < 0 && left < 170 && rnd() < .16) : !(crept && rnd() < .7 || gains(c, k, n) > .35)) continue;
+      if (!van && (n.bus ? !(n.mv.some(m => m.turn === 'R') && left < 85 && rnd() < .10) : q.ends ? !(c.goal < 0 && left < 170 && rnd() < .16) : !(crept && rnd() < .7 || gains(c, k, n) > .35))) continue;
       c.lc = { on: 0, t: 1.1 + rnd() * .6, to: n, right: q.right, d, s: 0, off: 0, from: null, back: 0, k: null }; return; }
   }
   function pose(c) { const w = c.len * (c.type === 'lrv' ? .33 : .30); along(c, c.s + w, ta); along(c, c.s - w, tb); if (c.pick) { aside(c, c.s + w, ta); aside(c, c.s - w, tb); } if (c.lc && c.lc.on) { slide(c, c.s + w, ta); slide(c, c.s - w, tb); } const dx = ta[0] - tb[0], dz = ta[1] - tb[1]; c.x = (ta[0] + tb[0]) / 2; c.z = (ta[1] + tb[1]) / 2; c.yaw = atan2(-dx, -dz); if (c.live && (c.off || c.yo)) { c.x += cos(c.yaw) * c.off; c.z -= sin(c.yaw) * c.off; c.yaw -= c.yo; ta[0] = c.x - sin(c.yaw) * w; ta[1] = c.z - cos(c.yaw) * w; tb[0] = c.x + sin(c.yaw) * w; tb[1] = c.z + cos(c.yaw) * w; } if (LEAN[c.type] || c.type === 'lrv') { const a = road(ta[0], ta[1]), b = road(tb[0], tb[1]); c.y = (a + b) / 2; c.pitch = atan2(a - b, hypot(dx, dz) || 1); } else { City.rest(c.x, c.z, c.yaw, c.len, halfW(c.type), road, stand); c.y = stand[0]; c.pitch = stand[1]; c.roll = stand[2]; if (c.live) { c.roll += c.sr; c.pitch += c.sp; } } }
@@ -467,12 +476,75 @@ const Sim = {};
     const K = Sim.links; for (let t = 0; t < 6; t++) { let k, s; if (c.type === 'lrv') { k = K.find(k => k.L === c.home && k.entry); s = 2; if (t) return; } else { k = c.type === 'bus' ? busLink() : K[floor(rnd() * K.length)]; if (c.bike) for (let g = 0; g < 40 && !k.bike; g++) k = K[floor(rnd() * K.length)]; if (!k || k.rail || !k.bike !== !c.bike || k.len < 26) continue; s = k.entry && rnd() < .5 ? 3 : 10 + rnd() * (k.len - 30); } if (s < 0) continue; k.at(s, tmp); if (!unseen(tmp[0], tmp[1], P) || (c.type !== 'lrv' && hypot(tmp[0] - P.x, tmp[1] - P.z) > 330 && t < 5)) continue; if (c.type !== 'bus' && c.type !== 'lrv') { c.type = c.bike ? pickRider() : Sim.pick(floor(rnd() * 100)); if (c.bike) c.top = top(c); c.roll = 0; c.len = TYPES[c.type]; c.col = hue(c.type, rnd()); } if (put(c, k, s)) return; }
   }
 
+  // A courier trying a full block. One of the ordinary cars arriving up the road can be a van, never an extra vehicle.
+  // At a full kerb only: no bus stop, crossing, corner, or need to cross the bike lane. The van stays in its own lane.
+  // Times and clearances are estimates (data/out_delivery.md).
+  let nextParcel = 0;
+  function parcelAt(k, s) {
+    if (Sim.t < nextParcel || !k.L.right || k.bus || k.halt || k.rail || k.bike || !k.j || k.len - s < 80 || k.cars.some(c => c.pk || c.pick || c.bad)) return 0;
+    for (let at = max(55, s + 40); at < min(s + 77, k.len - 38); at += 3) {
+      k.at(at, ta); const x = ta[0], z = ta[1], h = ta[2];
+      if (!inMap(x, z, -9) || !byCar(x + 3.35 * cos(h), z - 3.35 * sin(h), .45) || BOX.l < 2 || BOX.who?.sat || BOX.who?.run || BOX.who?.gone || onZebra(x, z, 13)) continue;
+      // Check front and rear too. A cycle track can curve in sharply even on a straight road.
+      let clear = true;
+      for (const B of Sim.bikes) {
+        if (B.far(x, z, 6)) continue;
+        for (let i = -3; i <= 3; i++) { k.at(at + i, ta); if (B.within(ta[0], ta[1], 2.25)) { clear = false; break; } }
+        if (!clear) break;
+      }
+      if (clear) return at;
+    }
+    return 0;
+  }
+  function delivery(c, k, dt) {
+    const p = c.pick, g = p.s - c.s;
+    if (p.k !== k || c.bad || c.lame || c.dmg || p.t < 0 && Sim.t > p.by) { c.pick = null; return; }
+    if (p.t >= 0 || g < 6 && c.v < 2.5) { blind.k = k; blind.x = c.x; blind.z = c.z; blind.until = Sim.t + 2; }
+    if (p.t < 0) {
+      c.sig = g > 46 ? 0 : g > 32 ? 1 : 3;
+      take(max(.3, g + 2.15), 0);
+      if (g < 1.2 && c.v < .12) p.t = 0;
+      return;
+    }
+    if (c.call > 0 && p.t > 3) p.end = min(p.end, p.t + 3 + c.wits); // called from behind, finish looking for the address
+    if ((p.t += dt) >= p.end) { c.pick = null; return; }
+    c.sig = p.end - p.t > 1.5 ? 3 : 2;
+    take(.3, 0);
+  }
+  // A van hides the pavement. Ease off in the next lane, and brake for someone stepping out in front of the van.
+  // Keep watching for at least two seconds after departure, including the van's own driver.
+  // Someone already in the road has to finish crossing, even if they stop for a moment.
+  const blind = { k: null, x: 0, z: 0, until: -1 };
+  function besideVan(c, k, half, vmax) {
+    if (k.st !== blind.k.st || k.L.sg !== blind.k.L.sg) return vmax;
+    const a = -sin(c.yaw), b = -cos(c.yaw), dx = blind.x - c.x, dz = blind.z - c.z, d = dx * a + dz * b, side = dz * a - dx * b;
+    if (d < -10 || d > 40 || abs(side) > 5) return vmax;
+    if (k !== blind.k && d > -6) vmax = min(vmax, Math.sqrt(c.nosy * c.nosy + 3.2 * max(0, d - 8)));
+    for (const q of Sim.peds) if (q.on) emerging(c, q, half, a, b, false);
+    for (const q of Sim.cars) if (q.bike && q.link) emerging(c, q, half, a, b, true);
+    return vmax;
+  }
+  function emerging(c, q, half, a, b, bike) {
+    if (abs(q.x - blind.x) + abs(q.z - blind.z) > 13) return;
+    const x = q.x - c.x, z = q.z - c.z, turn = sin(c.yaw - q.yaw), front = bike ? q.len * .5 : 0;
+    const gap = x * a + z * b - half - front * abs(cos(c.yaw - q.yaw)), side = z * a - x * b;
+    const w = halfW(c.type) + .48 + front * abs(turn), across = q.v * turn;
+    if (gap < -.2 || abs(side) > w + 1.25 * abs(across)) return;
+    // The front might clear the crossing just as a rider reaches the side of the car. Wait for a gap for the rear too.
+    const clear = min(1.25, (gap + c.len + front * 2) / max(1, c.v));
+    if (abs(side) < w || side * across < 0 && abs(side) - abs(across) * clear < w) {
+      take(max(.3, gap - .5), 0);
+      blind.until = max(blind.until, Sim.t + .5);
+    }
+  }
   // The street one drives along is never left empty: when few vehicles are on it ahead, one that nobody can see is brought in there, far off, where it dissolves into view a few dots wide
   const AHEAD = [140, 235]; let wanted = 5;
   function company(P, now) { // now: nothing has been shown yet
-    let n = 0, c = null, far = 0; const fx = -sin(P.yaw), fz = -cos(P.yaw); for (const q of Sim.cars) { if (q.bike || q.type === 'lrv' || q.type === 'bus') continue; const dx = q.x - P.x, dz = q.z - P.z, a = dx * fx + dz * fz; if (q.link && a > 8 && a < AHEAD[1] && abs(dx * fz - dz * fx) < 14 + a * .06) { n++; continue; } const r = q.link ? hypot(dx, dz) : 1e4; if (r > far && r > 70 && !(q.pick && q.pick.t > 0) && (!q.link || unseen(q.x, q.z, P) && q.link.L && !(q.mv && q.mv.j.act.some(o => o.c === q)))) { far = r; c = q; } } if (n >= wanted || !c) return;
+    let n = 0, c = null, far = 0; const fx = -sin(P.yaw), fz = -cos(P.yaw); for (const q of Sim.cars) { if (q.bike || q.type === 'lrv' || q.type === 'bus') continue; const dx = q.x - P.x, dz = q.z - P.z, a = dx * fx + dz * fz; if (q.link && a > 8 && a < AHEAD[1] && abs(dx * fz - dz * fx) < 14 + a * .06) { n++; continue; } const r = q.link ? hypot(dx, dz) : 1e4; if (r > far && r > 70 && (!q.link || !q.pk && !q.bad && !q.pick && unseen(q.x, q.z, P) && q.link.L && !(q.mv && q.mv.j.act.some(o => o.c === q)))) { far = r; c = q; } } if (n >= wanted || !c) return;
     for (let t = 0; t < 3; t++) { const d = now ? 26 + rnd() * 150 : AHEAD[0] + rnd() * (AHEAD[1] - AHEAD[0]), u = (rnd() - .5) * 22, x = P.x + fx * d + fz * u, z = P.z + fz * d - fx * u; let b = 4, k = null, s = 0; for (const q of Sim.links) { if (q.rail || q.bike || q.len < 26) continue; const B = q.box; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue; const [e, at] = q.L.near(x, z, q.a, q.b, b); if (e < b) { b = e; k = q; s = at - q.a; } } if (!k || s < 9 || k.len - s < 12) continue;
-      const type = c.type, len = c.len; c.type = Sim.pick(floor(rnd() * 100)); c.len = TYPES[c.type]; if (put(c, k, s)) { c.col = hue(c.type, rnd()); c.roll = 0; c.born = !now && shown(c.x, c.z, P, 3, 3) ? .01 : 1; return; } c.type = type; c.len = len; }
+      const type = c.type, len = c.len, at = parcelAt(k, s), usual = Sim.pick(floor(rnd() * 100)); c.type = at ? 'van' : usual; c.len = TYPES[c.type]; if (put(c, k, s)) {
+        if (at) { c.pick = { k, s: at, off: 0, t: -1, delivery: true, by: Sim.t + 28, end: (k.side.length ? 13 : 7) + 5 * c.wits }; nextParcel = Sim.t + 65 + 35 * c.wits; }
+        c.col = hue(c.type, rnd()); c.roll = 0; c.born = !now && shown(c.x, c.z, P, 3, 3) ? .01 : 1; return; } c.type = type; c.len = len; }
   }
 
   const A = { gap: .5, lead: .5, hard: .5, who: null }, take = (g, v, who = null) => { if (g < A.gap) { A.gap = g; A.lead = v; A.who = who; } if ((who !== you || you.still > .2) && g < A.hard) A.hard = g; }; // the nearest thing ahead of the vehicle being stepped, and its speed. hard: without the player's car while it moves
@@ -497,10 +569,11 @@ const Sim = {};
     // people in a crosswalk on the way
     if (k.xw) for (const w of k.xw) { const g = w.s - c.s - half - 1.9; if (g > -1.2 && g < 40 && (au || c.nice && !w.X.sig && !c.bike && !k.rail ? polite(c, w, g, dt) : w.X.busy(w, g / max(c.v, 1))) && (g > .3 || c.v < 1)) take(au ? max(.3, g + .7) : g + 1.6, 0); }
     if (onRoad && m && m.xw && c.go) for (const w of m.xw) { const g = base + w.s - half - 1.9; if (g < 40 && (au ? polite(c, w, g, dt) : w.X.busy(w, g / max(c.v, 1)))) take(au ? max(.3, g + .7) : g + 1.6, 0); }
-    if (!c.bike && !k.rail) c.sig = m && m.turn && m.turn !== 'S' && base < 38 ? m.turn === 'R' ? 1 : 2 : 0; if (onRoad && !c.bike && !k.rail) { changeLane(c, k, dt); if (c.lc) c.sig = c.lc.right ? 1 : 2; if (c.link !== k) { pose(c); return; } } if (au) { c.rest -= dt; if (c.pick) { pullIn(c, k, dt, P); if (c.pick && c.pick.t < 0) vmax = min(vmax, .5 + Math.sqrt(2.6 * max(0, c.pick.s - c.s))); } } else if (c.pick) { pullOver(c, k); if (c.pick && !c.bad) vmax = min(vmax, .5 + Math.sqrt(2.2 * max(0, c.pick.s - c.s))); } // indicators: 1 right, 2 left, 3 both
+    if (!c.bike && !k.rail) c.sig = m && m.turn && m.turn !== 'S' && base < 38 ? m.turn === 'R' ? 1 : 2 : 0; if (onRoad && !c.bike && !k.rail) { changeLane(c, k, dt); if (c.lc) c.sig = c.lc.right ? 1 : 2; if (c.link !== k) { pose(c); return; } } if (au) { c.rest -= dt; if (c.pick) { pullIn(c, k, dt, P); if (c.pick && c.pick.t < 0) vmax = min(vmax, .5 + Math.sqrt(2.6 * max(0, c.pick.s - c.s))); } } else if (c.pick) { if (c.pick.delivery) delivery(c, k, dt); else pullOver(c, k); if (c.pick && !c.bad) vmax = min(vmax, .5 + Math.sqrt(2.2 * max(0, c.pick.s - c.s))); } // indicators: 1 right, 2 left, 3 both
     const dx = P.x - c.x, dz = P.z - c.z, reach = 50 + half, near = abs(dx) < reach && abs(dz) < reach && hypot(dx, dz) < reach; if (near) { if (!k.rail) mind(c, k, half, dt); if (!c.blind && !(c.pass && c.pass.who.includes(you) && you.v < .5)) player(c, half, P, pfx, pfz, pvx, pvz); } else if (c.live && !c.bad) { c.brk = c.see = c.scare = 0; if (!c.pass) c.want = 0; }
     if (c.pk) vmax = slows(c, k, vmax); if (FOOT.on) person_(c, half); if (ODD.length || c.live) others(c, half); if (c.live) { vmax = min(vmax, trouble(c, k, half, dt, P, onRoad)); if (!c.link) return; } if (near && onRoad) patience(c, k, half, dt); if (c.call > 0) vmax = giveWay(c, k, half, dt, P, vmax); if (near && !k.rail && !c.bike) { if (onRoad && (P.sig === 1 || P.sig === 2) && !c.bad && !c.pass) vmax = letIn(c, k, half, dt, P, vmax); else c.let = c.lets = 0; if (SIGHT.t > 0 && !c.bad) vmax = gape(c, vmax); if (A.who === you && A.gap < 16 && you.v > .8 && you.v < vmax - 2.5) c.behind += dt; else if (c.behind > 0) c.behind = max(0, c.behind - dt * .7); if (!onRoad && A.who === you && you.still > 2 && c.v < .2) beep(c, dt, 2.5); }
     if (HURT && c.dmg && !c.bad) { const t = Broken.top(c.dmg); if (t < 12) { vmax = min(vmax, max(t, .5)); limp(c, k, dt, P, onRoad); if (!c.link) return; } }
+    if (Sim.t <= blind.until && onRoad && !k.rail && !c.bike) vmax = besideVan(c, k, half, vmax);
     if (c.type === 'bus' && k.halt) for (const s of k.halt) { const g = s - c.s; if (g > -1 && g < 60 && c.stn !== s) { if (g < .7 && c.v < .5) { c.stn = s; c.dwell = 7 + rnd() * 7; } else take(g + 1.9, 0); } } // a bus serves its stop
     // stations
     if (c.home) { const here = onRoad ? k.a + c.s : k.from.b + c.s; for (const q of c.home.stn) { const g = q.s - here; if (g > -1 && g < 70 && c.stn !== q) { if (g < .7 && c.v < .5) { c.stn = q; c.dwell = 12 + rnd() * 6; } else take(g + 1.9, 0); } } }
@@ -588,8 +661,14 @@ const Sim = {};
   function player(c, half, P, pfx, pfz, pvx, pvz) { // the player's car, wherever this vehicle is about to be, now and half a second on
     const w = halfW(c.type) + 1.12, look = min(40, c.v * 3 + 7); for (let s = half + .4; s < half + look; s += 1.2) { along(c, c.s + s, tmp); if (c.pick) aside(c, c.s + s, tmp); if (c.lc && c.lc.on) slide(c, c.s + s, tmp); if (c.live) slant(c, c.s + s, tmp); let hit = false; for (let t = 0; t < 1; t += .5) { const ex = tmp[0] - P.x - pvx * t, ez = tmp[1] - P.z - pvz * t, al = clamp(ex * pfx + ez * pfz, -1.46, 1.46); if (hypot(ex - pfx * al, ez - pfz * al) < w) hit = true; } if (hit) { const hx = -sin(c.yaw), hz = -cos(c.yaw); take(s - half - .6, max(0, pvx * hx + pvz * hz), you); break; } }
   }
+  // Assumption after rain: allow up to .35 s more behind a vehicle, fading to zero at a crawl.
+  // Keep the same standing gaps, braking limits and response to pedestrians, riders and signals.
+  const WET_HEADWAY = .35;
   function drive(c, vmax, bc, dt) {
-    const au = AUTO[c.type], gap = A.gap, lead = A.lead, own = c.type !== 'lrv', amax = c.type === 'lrv' ? 1.0 : LONG[c.type] ? 1.1 : c.bike ? 1.2 : au ? 1.5 : 1.9, s0 = A.who && A.who !== you && own ? c.s0 : au ? 2.6 : 2.1, want = s0 + max(0, c.v * c.T + c.v * (c.v - lead) / (2 * Math.sqrt(amax * bc))), free = c.v < vmax ? 1 - Math.pow(c.v / max(vmax, .1), 4) : -min(1.2, (c.v - vmax) * .9), acc = amax * (gap > 900 ? free : min(free, 1 - (want / max(gap, .2)) ** 2));
+    const au = AUTO[c.type], gap = A.gap, lead = A.lead, own = c.type !== 'lrv';
+    const following = Sim.wet && own && !c.bike && c.v > 2 && (A.who === you || A.who?.link && !A.who.bike && !A.who.link.rail);
+    const headway = following ? c.T + WET_HEADWAY * min(1, (c.v - 2) / 8) : c.T;
+    const amax = c.type === 'lrv' ? 1.0 : LONG[c.type] ? 1.1 : c.bike ? 1.2 : au ? 1.5 : 1.9, s0 = A.who && A.who !== you && own ? c.s0 : au ? 2.6 : 2.1, want = s0 + max(0, c.v * headway + c.v * (c.v - lead) / (2 * Math.sqrt(amax * bc))), free = c.v < vmax ? 1 - Math.pow(c.v / max(vmax, .1), 4) : -min(1.2, (c.v - vmax) * .9), acc = amax * (gap > 900 ? free : min(free, 1 - (want / max(gap, .2)) ** 2));
     if (c.v < .03 && own && !c.live) { if (acc < .3) { c.v = 0; c.a = 0; return; } if ((c.look += dt) < wake(c)) { c.v = 0; c.a = 0; return; } } else if (c.v > 1.5 && c.look) { c.look = 0; if (!c.bike && !au) c.wits = toss(); } // nobody creeps after a hand's breadth, and nobody is off at the very moment there is room
     // ease on and off the pedals; only an emergency is sudden
     let to = max(-8, acc); if (to > -3.2 || gap > 25) to = max(to, -3.2); if (A.who === you && !c.brk) { const o = max(0, c.v - lead); to = max(to, -1.8 - 1.05 * o * o / max(.3, gap - 1.2)); } /* somebody has cut in: gently, if that will do */ if (c.brk) to = min(to, -c.brk); const jk = to < c.a ? (to < -3.5 ? 40 : au ? 4 : 7) : to > 0 && c.a < 0 ? 9 /* a foot comes off the brake much quicker than it presses the gas */ : au ? 2.4 : 3.5; c.a += clamp(to - c.a, -jk * dt, jk * dt); if (gap < s0 && c.v < .6 && lead < .3) { c.v = max(0, c.v - 2 * dt); c.a = min(0, c.a); } c.v = max(0, c.v + c.a * dt); if (c.v === 0) c.a = max(0, c.a);
@@ -898,8 +977,12 @@ const Sim = {};
     if (g.step === 6) { if ((g.w -= dt) > 0) { if (g.w < 1.2) s.run = 1; return; } s.run = 1; s.sig = 2; const to = -Math.atan(g.l * .6 / g.R) * 14 * (g.rv ? .1 : 1); s.steer = (s.steer || 0) + clamp(-to - (s.steer || 0), -9 * dt, 9 * dt); if (g.w > -1.7 || (g.ask -= dt) > 0) return; g.ask = .3; if (g.t > 100) { s.sig = 0; s.run = 0; endGo('no gap'); return; } if (quiet(s.x, s.z, 0) && gapFree(g, w)) { const c = takeCar(P); if (c) pullOut(g, s, c); } return; }
     if (g.c.pk !== g) { g.kind = ''; endGo('broke off'); }
   }
-  function takeCar(P) { let b = null, far = 0; for (const q of Sim.cars) { if (q.bike || q.type === 'lrv' || q.type === 'bus' || q.pick && q.pick.t > 0 || q.pk || q.bad) continue; const r = q.link ? hypot(q.x - P.x, q.z - P.z) : 1e4; if (r > far && r > 70 && (!q.link || unseen(q.x, q.z, P) && q.link.L && !(q.mv && q.mv.j.act.some(o => o.c === q)))) { far = r; b = q; } } return b; }
-  const LOOKS = ['wear', 'wearT', 'wearN', 'tint', 'lod', 'lf', 'lo', 'fr', 'spin', 'steer'], same = (to, from) => { for (const k of LOOKS) to[k] = from[k]; };
+  function takeCar(P) { let b = null, far = 0; for (const q of Sim.cars) { if (q.bike || q.type === 'lrv' || q.type === 'bus' || q.link && q.pick || q.pk || q.bad) continue; const r = q.link ? hypot(q.x - P.x, q.z - P.z) : 1e4; if (r > far && r > 70 && (!q.link || unseen(q.x, q.z, P) && q.link.L && !(q.mv && q.mv.j.act.some(o => o.c === q)))) { far = r; b = q; } } return b; }
+  const LOOKS = ['wear', 'wearT', 'wearN', 'tint', 'lod', 'lf', 'lo', 'fr', 'spin', 'steer', 'blinkSide', 'blinkAt', 'blinkHz'];
+  const same = (to, from) => { // the same car at the kerb or in traffic: its signal keeps flashing through the transfer
+    for (const k of LOOKS) to[k] = from[k];
+    to.blinkTrip = from.blinkHz ? to.n || 0 : -1;
+  };
   function pullOut(g, s, c) { // the parked one becomes one of the traffic
     leave(c); calm(c); Object.assign(c, { type: s.type, col: s.col, len: TYPES[s.type], link: g.k, L: g.k.L, s: g.at, v: 0, a: 0, n: (c.n || 0) + 1, stn: null, dwell: 0, wait: 0, pick: null, lc: null, think: 6, sig: 2, door: 0, hold: 0, shy: 7, rest: 9, born: 1, thin: 1, trail: [null, null], pax: 0, live: 1, off: g.off, yo: g.y0, want: 0, pk: g, y: s.y, rkr: 0, rkp: 0, rkR: 0, rkP: 0, v0: 0, br: .3 }); nature(c); errand(c); same(c, s); let i = 0; while (i < g.k.cars.length && g.k.cars[i].s > c.s) i++; g.k.cars.splice(i, 0, c); route(c); g.c = c; g.u = 0; g.v = 0; g.back = g.rv > 0; g.step = 7; g.w = 0; s.sat = s.run = s.sig = 0; lift(s); s.steer = undefined; Sim.going.out++; pose(c);
   }
@@ -1364,7 +1447,7 @@ const Sim = {};
   const bold = q => !q.pram && !q.mate && !q.lead && own(q, 9) > .2;
   function dares(q, w, T, dt, P) {
     if (!bold(q) || w.len > 25) return false; q.look = (q.look ?? 1.2) - dt; if (q.look > 0) return false; q.look = .5 + rnd(); const L = T + 2, x = w.x + w.ux * w.len / 2, z = w.z + w.uz * w.len / 2;
-    { const dx = x - P.x, dz = z - P.z, r = hypot(dx, dz), al = -dx * sin(P.yaw) - dz * cos(P.yaw); if (r < 30 || al > 0 && abs(P.speed) > .3 && r < max(9, abs(P.speed)) * L * 1.2 && al > r * .5) return false; }
+    { const dx = x - P.x, dz = z - P.z, r = hypot(dx, dz), al = (-dx * sin(P.yaw) - dz * cos(P.yaw)) * (P.speed < 0 ? -1 : 1); if (r < 30 || al > 0 && abs(P.speed) > .3 && r < max(9, abs(P.speed)) * L * 1.2 && al > r * .5) return false; }
     for (const [k, s] of w.cars) { for (const c of k.cars) { const g = s - c.s; if (g > -c.len && g - c.len / 2 < max(c.v, 7) * L) return false; } for (const m of k.turn ? [k.from] : J.flatMap(j => j.mv.filter(m => m.to === k))) for (const c of m.cars) { const g = m.len - c.s + s; if ((m !== k.from || c.mv === k) && g < max(c.v, 7) * L) return false; } }
     watch(q, .8); return true;
   }

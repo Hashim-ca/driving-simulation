@@ -5,6 +5,7 @@
 // Street hardware draws the crossing ramps, drains and manholes. If it sets Street.kerbBy = 'ground' and skips them, they are drawn here
 // instead: ramps really cut into the sidewalk, cast covers and gutter grates.
 // Ground.holes: potholes [x, z, half width, number of the report]. Ground.stats after the build: {tris, meshes, ms, parts}.
+// Ground.wet(x,z): after rain, how much water lies under a tyre (0..1). Same field as the shader, zero on a dry day.
 const Ground = {}; window.Ground = Ground;
 {
   const C = v => v / 100, UP = .15, FLAG = .9144, TILE = 240, clamp = (v, a, b) => v < a ? a : v > b ? b : v, span = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z); // Math.hypot guards against numbers that never come here, and takes many times as long
@@ -753,11 +754,28 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
     }
   }
 
+  // The street is drying in patches. Read the existing noise tile twice over: once here for
+  // the tyres and once in gRain for the picture. Use the chip's half-pixel convention, also
+  // across the seam on the negative side of the origin. No separate map or worker payload.
+  let rainTile = null;
+  const waterAt = (x, z) => {
+    const i = ((z & 255) * 256 + (x & 255)) * 4;
+    return (.50 * rainTile[i] + .12 * rainTile[i + 1] + .38 * rainTile[i + 2]) / 255;
+  };
+  Ground.wet = (x, z) => {
+    if (!rainTile) return 0;
+    const u = x * 10 + z * 3 - .5, v = z * 11 - x * 3 - .5, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j;
+    const a = waterAt(i, j) * (1 - s) + waterAt(i + 1, j) * s, b = waterAt(i, j + 1) * (1 - s) + waterAt(i + 1, j + 1) * s;
+    const q = clamp((a * (1 - t) + b * t - .31) / .37, 0, 1);
+    return .12 + .88 * q * q * (3 - 2 * q);
+  };
+
   // ---------- textures: r, g smooth noise, b medium noise, a fine white noise; all tile
   function noiseTex(dev) {
     const N = 256, out = new Uint8Array(N * N * 4), f = (base, oct, c, gain) => { const v = new Float32Array(N * N); let amp = 1, tot = 0; for (let o = 0, m = base; o < oct && m <= N; o++, m *= 2, amp *= gain) { const L = new Float32Array(m * m).map(() => rand()); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x * m / N, w = y * m / N, a = u | 0, b = w | 0, p = u - a, q = w - b, s = p * p * (3 - 2 * p), t = q * q * (3 - 2 * q), a1 = (a + 1) % m, b1 = (b + 1) % m; v[y * N + x] += amp * ((L[b * m + a] * (1 - s) + L[b * m + a1] * s) * (1 - t) + (L[b1 * m + a] * (1 - s) + L[b1 * m + a1] * s) * t); } tot += amp; } let lo = 1e9, hi = -1e9; for (const q of v) { lo = Math.min(lo, q); hi = Math.max(hi, q); } for (let i = 0; i < N * N; i++) out[i * 4 + c] = 255 * (v[i] - lo) / (hi - lo); };
     f(4, 6, 0, .55); f(4, 5, 1, .6); f(16, 4, 2, .7); f(128, 2, 3, 1);
-    const t = new pc.Texture(dev, { name: 'groundNoise', width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT }); t.lock().set(out); t.unlock(); return t;
+    const t = new pc.Texture(dev, { name: 'groundNoise', width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT });
+    const bytes = t.lock(); bytes.set(out); rainTile = window.SOMA_WET ? bytes : null; t.unlock(); return t;
   }
 
   // ---------- shaders. Each works out colour, normal and gloss together in getAlbedo; the other chunks hand the results on.
@@ -779,6 +797,46 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       gG = mix(mix(gG, 0.70, 0.85 * wx_wet), 0.97, film);
       gN *= (1.0 - 0.50 * wx_wet) * (1.0 - 0.97 * film);
     }`;
+  // One more read of groundNoise after rain. It is fixed to the city so it meets itself at
+  // painted lines, patches and the edges of tiles. Blur the field when one pixel covers many
+  // stones. The amounts, shine and drying rates here are artistic choices.
+  const RAIN = `
+    uniform float gd_rain;
+    float gBasin;
+    float gRain(vec2 p, float px) {
+      vec3 n = textureLod(gd_noise, mat2(10.0, -3.0, 3.0, 11.0) * p / 256.0, log2(max(1.0, px * 10.0))).rgb;
+      // The two longer waves describe depressions several metres across. The finer blue
+      // channel still matters at the contact patch, but not every wet stone holds a pool.
+      gBasin = 0.12 + 0.88 * smoothstep(0.31, 0.68, dot(n.rg, vec2(0.75, 0.25)));
+      return 0.12 + 0.88 * smoothstep(0.31, 0.68, dot(n, vec3(0.50, 0.12, 0.38)));
+    }
+    float gTrack, gRunoff;
+    void gWater(inout vec3 albedo, float damp, float pool, float darken) {
+      // Water soaks into the stone first, then covers its peaks. A pool has a horizontal
+      // surface even on a crowned road. Preserve the pools already drawn in real hollows.
+      // Grit still stands above a shallow rim. Delay the mirror finish and the flattening
+      // of the surface there, leaving both the dry stone and the deep centre unchanged.
+      float film = max(pool * (0.65 + 0.35 * pool), smoothstep(0.78, 0.93, gG));
+      albedo *= (1.0 - damp * darken) * (1.0 - 0.16 * pool);
+      gN = mix(gN * (1.0 - 0.72 * damp), vec3(0.0, 1.0, 0.0) - dVertexNormalW, 0.98 * film);
+      gG = max(gG, mix(0.20 + 0.39 * damp, 0.93, film));
+    }`;
+  // The paint and glass already have a moving picture of this block (look.js). Reuse it for
+  // the street, correcting for where it was taken. Below the surface the picture gives way
+  // to the local light, as it does far away. The engine takes care of the Fresnel term.
+  const RAIN_MIRROR = `
+      if (gd_rain > 0.5) {
+        vec3 o = vPositionW - mir_now + mir_off;
+        float dist = length(o), weight = smoothstep(0.30, 0.76, gloss) * (1.0 - smoothstep(13.0, 46.0, dist));
+        if (weight > 0.0) {
+          // A film broken by grit blurs the street. Only standing water sees distinct windows.
+          float span = 14.0 + 0.4 * dist, blur = 4.2 - 2.8 * smoothstep(0.42, 0.94, gloss);
+          vec3 seen = textureLod(mir_map, o + r * span, blur).rgb;
+          vec3 street = processEnvironment(seen * seen * 8.0);
+          c = mix(c, street, 0.93 * weight);
+        }
+        return c;
+      }`;
   // gd_road, gd_map (walk): r brightness, gb slope, a shine (textures.js, pack)
   // What the years have done to the roadway, drawn only where a piece of road is marked for it (Ground.build, MENDED). The mark sits in the corners of the triangles:
   //   alpha 200 + 3 * what + which way the street runs (0 along z, 1 along x, 2 the slant)     uv1  metres from the middle, across and along, and the half size (see WIDE)
@@ -835,7 +893,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       }
     }
   #endif`;
-  const ASPHALT = `
+  const ASPHALT = RAIN + `
     vec3 asphalt(vec2 p, vec3 tone, vec4 uv, float al, float px, out vec4 c) { // c: sand and the holes between stones, for the paint as well
       bool cut = al > 199.5, sq = fract(al * 0.5) > 0.25; vec2 q = uv.zw, l_ = vec2(0.0), hs = vec2(1.0); // the street's own frame from the corners (Ground.frame): x across, y along it
       float what = 9.0, way = 0.0, own = 0.0, size = 0.0, in_ = 0.0;
@@ -886,6 +944,17 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         g = gBack(qg, way);
       }
       #endif
+      gTrack = tr;
+      if (gd_rain > 0.5) {
+        // Long hollows along the paving joints and the inside edge of a sunken repair.
+        // The same noise already used for wear runs lengthwise in each street's frame.
+        float line = abs(seam + 0.95 * (b.r - 0.5) + 0.09 * (b.b - 0.5));
+        float low = 1.0 - smoothstep(0.09, 0.92, line);
+        low = max(low, smoothstep(0.0, 0.06, rim) * (1.0 - smoothstep(0.08, 0.34, rim)));
+        // Away from moving traffic, towards the gutter. A missing lane has uv.x = 9.
+        float verge = 0.49 * smoothstep(1.42, 2.90, abs(uv.x)) * (1.0 - step(6.0, abs(uv.x)));
+        gRunoff = 0.36 * max(low, verge) + 0.16 * (b.g - 0.5);
+      }
       gN = vec3(g.x, 0.0, g.y);
       return tone * (l * m) * vec3(1.0225 - 0.045 * b.g, 1.0, 0.97 + 0.055 * b.g);
     }`;
@@ -906,14 +975,25 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         else if (k > 2.5) { vec4 y = texture2D(gd_noise, p * 0.043), z = texture2D(gd_noise, vUv0 * vec2(0.31, 0.021) + 0.3); ink *= (0.72 + 0.40 * y.r + 0.24 * z.b) * (1.0 - 0.26 * run * z.r); ink = mix(ink, vec3(dot(ink, vec3(0.3, 0.6, 0.1))) * 1.25, 0.16 + 0.22 * y.g); }
         ink *= (0.76 + 0.26 * f.r - 0.20 * wear) * (1.0 - 0.34 * dirt * (0.6 + 0.8 * f.r)) * mix(1.0, top, k < 2.5 ? 0.22 : 0.45) * (1.0 - 0.30 * run * f.b);
         float cover = i.x * i.y * film * (0.96 - wear * 0.10); c = mix(c, ink, cover); gN *= 1.0 - 0.5 * cover; gG = mix(gG, k < 2.5 ? 0.40 - 0.1 * wear : 0.26, cover);
+        gTrack = run;
       #endif
-      gWet(p, px, 0.42, c);
+      if (gd_rain > 0.5) {
+        // Traffic clears two tracks. The crown stays dark and damp, while water that
+        // drains into a lower strip can stand high enough to mirror the street.
+        float wet = gRain(p, px);
+        // Let the waterline follow the same stones that interrupt the striping. Their
+        // two scales of relief already fade out as the pixel grows beyond a few cm.
+        float level = 0.48 * mix(wet, gBasin, 0.55) + gRunoff - 0.035 * gTrack + dot(f.rb - 0.5, vec2(0.032, 0.060));
+        float fuzz = 0.075 + min(0.12, px * 0.35);
+        float pool = smoothstep(0.65 - fuzz, 0.65 + fuzz, level);
+        gWater(c, wet * (1.0 - 0.16 * gTrack), pool, 0.53);
+      } else gWet(p, px, 0.42, c);
       dAlbedo = material_diffuse * c;
     }`;
   const JOINT = `
       #define JOINT(d, w, s) (clamp(1.0 - (d) / max(w, s), 0.0, 1.0) * min(1.0, (w) / (s) * 1.4))
       #define EVERY(x, l) (abs(fract((x) / (l) + 0.5) - 0.5) * (l))`;
-  const WALK = HEAD + JOINT + (window.Lived ? Lived.DECL : '') + `
+  const WALK = HEAD + RAIN + JOINT + (window.Lived ? Lived.DECL : '') + `
     void getAlbedo() {
       vec2 p = vPositionW.xz, u = vUv0, e = vUv1; float k = gKind(); vec3 c = vVertexColor.rgb; vec2 gx = dFdx(u), gy = dFdy(u), fw = max(abs(gx) + abs(gy), vec2(1e-4));
       vec4 b = texture2D(gd_noise, p * 0.071 + 0.4), f = texture2D(gd_noise, p * 0.55); bool flags = k < 12.5 && k != 11.0, yard = k < 10.5 && e.x > 7.5 && p.x < 292.0, bare = yard || k > 18.5 && k < 20.5; vec2 id = floor(u), v = u;
@@ -975,9 +1055,17 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
         m *= 1.0 - 0.42 * damp - 0.20 * film; gG = mix(mix(gG, 0.42, damp), 0.96, film); gN *= 1.0 - 0.96 * film;
       }
       if (turn > 0.0) { float ct = cos(e.y), sn = sin(e.y); vec2 g = (wt.gb - 0.5) * turn; gN += vec3(ct * g.x - sn * g.y, 0.0, sn * g.x + ct * g.y); }
-      c *= m;
-      gWet(p, length(fwidth(p)), 0.36, c);
-      dAlbedo = material_diffuse * c;
+      if (gd_rain > 0.5) {
+        float wet = gRain(p, length(fwidth(p))), pool = 0.0;
+        if (k == 25.0) {
+          // Runoff collects at the foot of the kerb, thinning towards the traffic.
+          float edge = 0.41 * wet + 0.12 * e.y + 0.27 * (b.b - 0.5) + 0.14 * (f.b - 0.5) - u.y;
+          pool = smoothstep(-0.045 - fw.y, 0.045 + fw.y, edge);
+          wet = max(wet, smoothstep(-0.16, 0.0, edge));
+        } else if (flags || k == 24.0) wet *= 0.68;
+        gWater(c, wet, pool, 0.39);
+      } else gWet(p, length(fwidth(p)), 0.36, c);
+      dAlbedo = material_diffuse * c * m;
     }`;
   // grass and soil, and what is rare: planks, rubber, pools, decks, the Ribbon, gravel, courts, bricks, steel plates, the seawall
   const GRASS = HEAD + JOINT + `
@@ -1065,12 +1153,16 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       }`;
     const LIFT = 'gl_Position.z -= 0.00167 * gd_near * gRank(floor(vertex_color.a * 255.0 + 0.5), fract(vertex_texCoord1.x));';
     // on a wet road the street stands upside down: look.js
-    const wetReflection = dry => dry.replace('vec3 calcReflection', Look.WET + '\nvec3 calcDry').replace('void addReflection', `
-      vec3 calcReflection(vec3 r, float gloss) { vec3 c = calcDry(r, gloss); return wx_wet > 0.0 ? wetStreet(vPositionW, r, gloss, c) : c; }
+    const wetReflection = (dry, patches) => dry.replace('vec3 calcReflection', window.Look.WET + '\nvec3 calcDry').replace('void addReflection', `
+      vec3 calcReflection(vec3 r, float gloss) { vec3 c = calcDry(r, gloss);
+      ${patches ? RAIN_MIRROR : ''}
+      return wx_wet > 0.0 ? wetStreet(vPositionW, r, gloss, c) : c; }
       void addReflection`);
     const std = (map, chunk, bias, defs) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.metalness = 0; m.gloss = .2; m.diffuseVertexColor = true; m.vertexColorGamma = true; m.diffuseMap = map; m.aoMap = noise; m.aoMapUv = 1; m.aoIntensity = 1; m.depthBias = bias; m.slopeDepthBias = bias; m.shaderChunksVersion = '2.24'; m.setParameter('gd_map', map); m.setParameter('gd_noise', noise); m.setParameter('gd_road', road); if (chunk === ROAD) { m.setParameter('gd_crack', crack); m.setParameter('gd_sun', window.Sky && Sky.sunDir || [-.92, .35, .17]); }
       const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('diffusePS', (defs || '') + chunk.replace(/WATER/g, `(${water})`)); c.set('normalMapPS', 'void getNormal() { dNormalW = normalize(dVertexNormalW + gN); }'); c.set('glossPS', 'void getGlossiness() { dGlossiness = gG + 0.0000001; }'); c.set('aoPS', 'void getAO() { dAo = gA; }');
-      if (window.Look && Look.WET) c.set('reflectionEnvPS', wetReflection(pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).get('reflectionEnvPS')));
+      const patches = chunk === ROAD || chunk === WALK;
+      if (patches) m.setParameter('gd_rain', rainTile ? 1 : 0);
+      if (window.Look && window.Look.WET) c.set('reflectionEnvPS', wetReflection(pc.ShaderChunks.get(dev, pc.SHADERLANGUAGE_GLSL).get('reflectionEnvPS'), patches));
       if (bias) { c.set('litUserDeclarationVS', (defs || '') + RANKED); c.set('litUserMainEndVS', LIFT); m.setParameter('gd_near', NEAR); }
       m.update(); return m; };
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
