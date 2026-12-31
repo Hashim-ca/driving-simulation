@@ -7,7 +7,7 @@
 //   Weather.step(dt, eye)  every picture: lets the rain fall round the eye; nothing to do in other weather
 //   Weather.wet            wet roads under rain or after it. The drying preset samples Ground.wet at each tyre.
 //
-// Nothing here but the falling drops is a shader, and theirs is warmed behind the loading screen. Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
+// Nothing here is a program of its own: the falling drops share the one of the lamps' glow (look.js). Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes fog cheaper than sun.
 const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'fog', 'rain'] };
 if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = window.SOMA_WET ? 1 : 0; }
@@ -133,6 +133,18 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     rain.e.enabled = false;
   };
 
+  // Part of the lamps' glow (look.js), so that rain needs no program more: Safari forgets a third of them at the 97th. seed: where in the box; corner: -1 or 1 across, 0 or 1 along. Gives the place, and in fade how much is seen
+  Weather.DROP = `
+    uniform vec3 view_position; uniform vec3 wx_fell; uniform vec3 wx_way; uniform vec3 wx_light; uniform float wx_much; uniform vec4 uScreenSize;
+    vec3 dropAt(vec3 seed, vec2 corner, out float fade) {
+      vec3 box = vec3(${BOX.map(v => v.toFixed(1)).join(', ')}), p = (fract(seed + (wx_fell - view_position) / box) - 0.5) * box;
+      float d = length(p); vec3 edge = abs(p) * 2.0 / box, across = normalize(cross(wx_way, p) + vec3(1e-5)); // the flat side always to the eye
+      vec4 c = matrix_viewProjection * vec4(p + view_position, 1.0);
+      float wide = 0.0014, pixel = 1.2 * max(c.w, 0.1) * uScreenSize.w; // never thinner than a pixel; what it is made wider it loses in strength
+      fade = smoothstep(2.0, 3.4, d) * (1.0 - smoothstep(0.75, 0.98, max(edge.x, max(edge.y, edge.z)))) * min(1.0, wide / pixel + 0.18) * wx_much; // none before the lens, none inside the car
+      return p + view_position + across * corner.x * max(wide, pixel) + wx_way * corner.y;
+    }`;
+
   function drops() {
     const n = Math.min(innerWidth, innerHeight) < 620 ? SMALL : LARGE, at = new Float32Array(n * 12), end = new Float32Array(n * 8), idx = new Uint16Array(n * 6);
     let seed = 7;
@@ -149,29 +161,11 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     const mesh = new pc.Mesh(dev);
     mesh.setPositions(at);
     mesh.setUvs(0, end);
+    mesh.setColors32(new Uint8Array(n * 16));
     mesh.setIndices(idx);
     mesh.update();
     mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
-    const m = new pc.ShaderMaterial({
-      uniqueName: 'rain',
-      attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0 },
-      vertexGLSL: `
-        attribute vec3 aPosition; attribute vec2 aUv;
-        uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec3 wx_fell; uniform vec3 wx_way; uniform vec4 uScreenSize;
-        varying float vA; varying float vX;
-        void main(void) {
-          vec3 box = vec3(${BOX.map(v => v.toFixed(1)).join(', ')}), p = (fract(aPosition + (wx_fell - view_position) / box) - 0.5) * box;
-          float d = length(p); vec3 edge = abs(p) * 2.0 / box, across = normalize(cross(wx_way, p) + vec3(1e-5)); // the flat side always to the eye
-          vec4 c = matrix_viewProjection * vec4(p + view_position, 1.0);
-          float wide = 0.0014, pixel = 1.2 * max(c.w, 0.1) * uScreenSize.w; // never thinner than a pixel; what it is made wider it loses in strength
-          vA = smoothstep(2.0, 3.4, d) * (1.0 - smoothstep(0.75, 0.98, max(edge.x, max(edge.y, edge.z)))) * min(1.0, wide / pixel + 0.18); // none before the lens, none inside the car
-          vX = aUv.x;
-          gl_Position = matrix_viewProjection * vec4(p + view_position + across * aUv.x * max(wide, pixel) + wx_way * aUv.y, 1.0);
-        }`,
-      fragmentGLSL: `
-        uniform vec3 wx_light; uniform float wx_much; varying float vA; varying float vX;
-        void main(void) { gl_FragColor = vec4(wx_light, vA * wx_much * (1.0 - vX * vX)); }`,
-    });
+    const m = Look.glowing(); // the program of the lamps' glow, which knows drops by the colour's last number: no program of their own
     m.setParameter('wx_light', [.88, .90, .92]);
     m.setParameter('wx_fell', [0, 0, 0]);
     m.setParameter('wx_way', [0, -FALL * SHUTTER, 0]);

@@ -595,10 +595,28 @@ const Look = {}; window.Look = Look;
   // ---------- glow round lit lamps, one draw for all
   let glow; const MAXG = 180;
   // the see-through things of one place are drawn in the order they were made: this comes after the shade under the cars (Sky.build), or that would dim the lamps
+  // One program for the glow (alpha 1 at the corners) and the drops of rain (alpha 0, weather.js)
+  Look.glowing = () => new pc.ShaderMaterial({
+    uniqueName: 'lampGlow', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR },
+    vertexGLSL: `
+      attribute vec3 aPosition; attribute vec2 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec2 vU; varying vec4 vC;
+      ${Weather.DROP}
+      void main(void) {
+        vU = aUv; vC = aCol; vec3 p = aPosition;
+        if (aCol.a < 0.5) { float fade; p = dropAt(aPosition, aUv, fade); vC = vec4(wx_light, -fade); }
+        gl_Position = matrix_viewProjection * vec4(p, 1.0);
+      }`,
+    fragmentGLSL: `
+      varying vec2 vU; varying vec4 vC;
+      void main(void) {
+        if (vC.a < 0.5) { gl_FragColor = vec4(vC.rgb, -vC.a * (1.0 - vU.x * vU.x)); return; }
+        float r = dot(vU, vU), k = max(0.0, 1.0 - r); k *= k; gl_FragColor = vec4(vC.rgb * (0.4 * k * k + 0.6 * k * k * k * k), 1.0);
+      }`,
+  });
   Look.glows = function () {
     const D = new Float32Array(MAXG * 4 * 9), idx = new Uint16Array(MAXG * 6); for (let i = 0; i < MAXG; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     const mesh = new pc.Mesh(dev), vb = new pc.VertexBuffer(dev, new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_FLOAT32 }]), MAXG * 4, { usage: pc.BUFFER_DYNAMIC, data: D }); mesh.vertexBuffer = vb; mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, MAXG * 6, pc.BUFFER_STATIC, idx); mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
-    const m = new pc.ShaderMaterial({ uniqueName: 'lampGlow', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec2 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec2 vU; varying vec4 vC; void main(void) { vU = aUv; vC = aCol; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: 'varying vec2 vU; varying vec4 vC; void main(void) { float r = dot(vU, vU), k = max(0.0, 1.0 - r); k *= k; gl_FragColor = vec4(vC.rgb * (0.4 * k * k + 0.6 * k * k * k * k), 1.0); }' });
+    const m = Look.glowing();
     m.blendType = pc.BLEND_ADDITIVE; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.update(); const mi = new pc.MeshInstance(mesh, m); mi.cull = false; mi.drawOrder = 5; const e = new pc.Entity('glow'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); glow = { D, vb, mesh, e, n: 0 };
   };
   // A lamp in a wet road: it lies where the ray from the eye is thrown back, and the rougher the road the longer it is drawn out towards the eye: by some two degrees up and down

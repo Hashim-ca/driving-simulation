@@ -7,7 +7,7 @@ const names = new Map();
 const scope = { resolve: n => { if (!names.has(n)) names.set(n, new Vec(n)); return names.get(n); } };
 class Texture { constructor(dev, o) { Object.assign(this, o); } }
 const added = [];
-class Mesh { setPositions(v) { this.n = v.length / 12; } setUvs() { } setIndices(v) { this.last = Math.max(...v); } update() { } }
+class Mesh { setPositions(v) { this.n = v.length / 12; } setUvs() { } setColors32(v) { this.marked = v.every(q => q === 0); } setIndices(v) { this.last = Math.max(...v); } update() { } }
 class Material { constructor() { this.p = {}; } setParameter(n, v) { this.p[n] = Array.isArray(v) ? v.slice() : v; } update() { } }
 class Entity { constructor(name) { this.name = name; this.enabled = true; } addComponent(kind, o) { this.mesh = o.meshInstances[0]; } }
 const pc = {
@@ -22,7 +22,7 @@ const bay = { p: { uSky: { data: 'sky of its own' }, far_high: { data: 'clear ho
 const app = { graphicsDevice: { scope }, root: { addChild: e => added.push(e), findByName: () => ({ light: sun }), findComponents: () => [{ meshInstances: [{ material: bay }] }] } };
 const Light = { open: () => bridge ? .02 : .8, plain: { sky: [.6, .77, 1.06], sun: [7, 6, 5] }, shade: (dev, sky, light) => shaded.push([sky, light]) }, Sky = { sunDir: [-.8, .447, .4], sunny };
 const Sim = {}, win = {};
-const Weather = new Function('pc', 'Light', 'Sky', 'Sim', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')(pc, Light, Sky, Sim, win, 390, 844);
+const Weather = new Function('Look', 'pc', 'Light', 'Sky', 'Sim', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')({ glowing: () => new Material() }, pc, Light, Sky, Sim, win, 390, 844);
 
 let bad = 0;
 const ok = (what, good, value = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', what, value); };
@@ -69,6 +69,7 @@ ok('rain reuses its own horizon', bay.p.uSky.data === rainBay && bay.p.far_high.
 const drops = added[0], eye = { x: 0, y: 2, z: 0 };
 ok('the drops are one mesh, and their corners fit numbers of two bytes', added.length === 1 && drops.enabled && drops.mesh.mesh.last < 65536, drops.mesh.mesh.n);
 for (let i = 0; i < 60; i++) { eye.x += 15 / 60; Weather.step(1 / 60, eye); }
+ok('they are drawn by the program of the lamps, marked as drops', drops.mesh.mesh.marked);
 const p = drops.mesh.material.p, way = p.wx_way;
 ok('to one who drives they come from ahead, and still fall', way[0] < -.2 && way[1] < -.08, way.map(v => v.toFixed(2)).join(' '));
 ok('they fall 5.5 m a second', Math.abs(p.wx_fell[1] + 5.5) < .1, p.wx_fell[1].toFixed(2));
