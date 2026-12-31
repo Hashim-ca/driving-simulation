@@ -377,10 +377,10 @@
   // B080, 543-545 2nd St: one white storey behind a plain parapet; Cadre in a deep recess on the left, e2vc behind a black-framed window on the right with its name in grey over it
   add('B080', q => {
     const T = 16.6, c = [224, 223, 218], fr = [38, 40, 42];
-    ez(q, ringOf(q), { T, pat: 'flat', col: c, up: { fr }, face: F => W2_(F) && F.L > 5 ? { n: 0, rows: [], ground: F => { const a = 1.1 - (F.L < 12 ? .3 : 0), y = gd(F, 3), wide = F.L > 12; return [[{ a, b: 6.6, y: y - .6, t: y + 2.75, r: 0 }], () => {
+    ez(q, ringOf(q), { T, pat: 'flat', col: c, up: { fr }, face: F => W2_(F) && F.L > 8 /* the left half only: the outline has an edge for each */ ? { n: 0, rows: [], ground: F => { const a = 1.1 - (F.L < 12 ? .3 : 0), y = gd(F, 3), wide = F.L > 12; return [[{ a, b: 6.6, y: y - .6, t: y + 2.75, r: 0 }], () => {
       F.side(P, a, y - .3, y + 2.75, -2.2, 0, 1, sh(c, .8)); F.side(P, 6.6, y - .3, y + 2.75, -2.2, 0, -1, sh(c, .8)); F.down(P, a, 6.6, y + 2.75, -2.2, 0, sh(c, .66)); F.up(P, a, 6.6, y, -2.2, .02, [150, 147, 140]); glassy(F, a, 3.2, y, y + 2.75, fr, { D: 2.15, bare: 1, n: 2, rm: RM.white, dp: 5 }); F.rect(P, 3.2, 6.6, y, y + 2.75, -2.15, [214, 218, 214]); for (let k = 1; k < 3; k++) F.rect(P, 3.2 + k * 1.13 - .015, 3.2 + k * 1.13 + .015, y, y + 2.75, -2.14, sh(c, .7));
       text(F, 4.4, y + 3.6, 2.6, 'Cadre', '#e0dfda', '#b0433f', 'italic 600 54px Georgia,serif', .02, .42); if (wide) 0; }]; }, after: F => { belt(F, T - .5, T - .42, .03, sh(c, .85)); } } : 0 });
-    const F = W([288.1, -152.9], [288.1, -159.6]), y = gd(F, 3); // the right half
+    const F = W([288.06, -152.88], [288.06, -159.64]), y = gd(F, 3); // the right half, on the wall itself: 4 cm behind it the name was not to be seen
     F.rect(P, .3, 1.35, y, y + 2.7, .02, fr); F.rect(H, .42, 1.23, y + .1, y + 2.6, .03, WHT, pane('dark', .8, 2.5)); F.rect(P, 1.9, 6.4, y + .3, y + 2.8, .012, fr); F.glass(2, 6.3, y + .4, y + 2.7, .03, Buildings.HANG.dark, [3, 1]); for (const u of [3.43, 4.87]) F.rect(P, u - .035, u + .035, y + .35, y + 2.75, .05, fr); F.rect(P, 2, 6.3, y + 2.0, y + 2.07, .052, fr);
     text(F, 4.3, y + 3.45, 2.6, 'e2vc', '#e0dfda', '#5d6166', '600 60px Overpass,Arial,sans-serif', .02, .5);
   });
