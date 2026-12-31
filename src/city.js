@@ -174,7 +174,7 @@ const City = {};
   City.build = (app, d) => { for (const s of [City.steps(app, d), City.last()]) while (!s.next().done); };
   City.lay = d => { City.d = d; if (Array.isArray(d.h.d)) d.h.d = Int16Array.from(d.h.d); terrace(d); }; // the heights
   const ready = (d, painted) => { // what both halves stand on
-    City.lay(d); if (!d.reports) d.reports = Reports.known(); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d');
+    City.lay(d); if (!d.reports) d.reports = Reports.known(); tc = document.createElement('canvas'); tc.width = 2048; tc.height = TH; tg = tc.getContext('2d', { willReadFrequently: true });
     return City.kit = { buf, box, cyl, shade, H, hex, rand, addPost, addSeg, addText, Buf, KIND, shopMats: true };
   };
   City.steps = function* (app, d) {

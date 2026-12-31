@@ -823,7 +823,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const GR = 26, LR = 30; // radii of streamed grass and litter
 
   Plants.materials = function (mats) { // soil for wells and beds
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); seed(99); g.fillStyle = '#6a5a49'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const x = R() * 256, y = R() * 256, a = R() * 3.14, l = 1 + R() * 5, q = [[96, 80, 62], [70, 58, 46], [122, 104, 82], [48, 40, 32], [146, 130, 108]][floor(R() * 5)]; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = rgb(q, .8 + R() * .4); g.globalAlpha = .75; g.fillRect(-l / 2, -1, l, 1 + R() * 1.6); g.restore(); }
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); seed(99); g.fillStyle = '#6a5a49'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const x = R() * 256, y = R() * 256, a = R() * 3.14, l = 1 + R() * 5, q = [[96, 80, 62], [70, 58, 46], [122, 104, 82], [48, 40, 32], [146, 130, 108]][floor(R() * 5)]; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = rgb(q, .8 + R() * .4); g.globalAlpha = .75; g.fillRect(-l / 2, -1, l, 1 + R() * 1.6); g.restore(); }
     mats.walk_soil = new pc.StandardMaterial(); const m = mats.walk_soil; m.useMetalness = true; m.metalness = 0; m.gloss = .12; m.diffuseMap = Tex.tex(c); m.diffuseVertexColor = true; m.vertexColorGamma = true; m.depthBias = -1; m.slopeDepthBias = -1; m.update();
   };
 

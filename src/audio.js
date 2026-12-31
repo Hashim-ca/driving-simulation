@@ -261,12 +261,17 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // Recordings (media/sound, made by scripts/sound/make.py, where each is brought to the loudness of the sound whose name it bears; authors and terms: THIRD_PARTY.md). Fetched one after the other, some seconds
   // after the start, unpacked by the browser beside the picture. Until one is there, and wherever it does not come, the synthesised one plays; what is playing at that moment plays on
-  const REAL = ['chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong'], got = []; let next = 0, rest = 6, busy = false;
+  const REAL = ['tick', 'chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong', 'horn', 'squeal', 'flap', 'siren'], LOOP = { horn: .5, squeal: 3 }, /* seconds */ got = []; let next = 0, rest = 6, busy = false;
   const unpack = d => new Promise((yes, no) => { const p = A.decodeAudioData(d, yes, no); if (p && p.then) p.then(yes, no); }); // Safari long knew only the first form
+  // a loop comes with more of itself at both ends, for the browsers do not agree where an mp3 begins: exactly one round is cut out of the middle
+  const round = (b, L) => { const n = Math.round(L * b.sampleRate), o = A.createBuffer(1, n, b.sampleRate); o.getChannelData(0).set(b.getChannelData(0).subarray(Math.round(.08 * b.sampleRate)).subarray(0, n)); return o; };
+  // the browser may leave up to a twentieth of a second of nothing at the beginning: a click has to come with its lamp
+  const prompt = b => { const d = b.getChannelData(0), end = Math.min(d.length - 2, b.sampleRate * .1); let i = 0; while (i < end && Math.abs(d[i]) < .02) i++; if (i >= end) return b; i = Math.max(0, i - Math.round(b.sampleRate * .001)); const o = A.createBuffer(1, d.length - i, b.sampleRate); o.getChannelData(0).set(d.subarray(i)); return o; };
+  const thin = b => { const d = b.getChannelData(0), n = d.length >> 2, o = A.createBuffer(1, n, b.sampleRate / 4), e = o.getChannelData(0); for (let i = 0, j = 0; i < n; i++, j += 4) e[i] = (d[j] + d[j + 1] + d[j + 2] + d[j + 3]) * .25; return o; }; // seventeen seconds with nothing above 2.4 kHz: a quarter of the memory will do
   function recordings(dt) {
     if (busy || force || next >= REAL.length || todo.length || (rest -= dt) > 0 || typeof fetch === 'undefined' || (navigator.connection && navigator.connection.saveData)) return;
     const name = REAL[next++]; busy = true; rest = .5; const done = () => { busy = false; };
-    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = b; raw[name] = null; got.push(name); }).then(done, done);
+    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = LOOP[name] ? round(b, LOOP[name]) : name === 'siren' ? thin(b) : prompt(b); raw[name] = null; got.push(name); }).then(done, done);
   }
 
   // ============================================================ graph
