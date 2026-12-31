@@ -87,7 +87,8 @@ def main():
             if 'pitch' in o: y = signal.resample(y, int(len(y) / o['pitch']))
             if 'even' in o: e = np.sqrt(signal.fftconvolve(np.pad(y, SR, mode='reflect') ** 2, np.hanning(SR // 4) / np.hanning(SR // 4).sum(), 'same'))[SR:-SR]; y *= e.mean() / e
             if 'clicks' in o: y = clicked(y, *o['clicks'])
-            if 'loop' in o: y = looped(y, o['loop'], o['join'], 'tones' in o)
+            if 'repeat' in o: a, b = (int(v * SR) for v in o['fade']); y[:a] *= np.linspace(0, 1, a); y[-b:] *= np.linspace(1, 0, b) ** 2; step = int(round(o['loop'] * SR / o['repeat'])); z = np.zeros(int(round(o['loop'] * SR))); [z.__setitem__(slice(k * step, k * step + min(len(y), step)), y[:min(len(y), step)]) for k in range(o['repeat'])]; y = z
+            elif 'loop' in o: y = looped(y, o['loop'], o['join'], 'tones' in o)
             else: a, b = (int(v * SR) for v in o['fade']); y[:a] *= np.linspace(0, 1, a); y[-b:] *= np.linspace(1, 0, b) ** 2
             f = next(f for f in os.listdir(tmp) if f.startswith(name + '.')); sr = int(f.split('.')[1]); synth = np.fromfile(os.path.join(tmp, f), np.float32).astype(float); w = 'loop' in o or 'whole' in o; y *= loud(synth, sr, w) / loud(y, SR, w); top = np.abs(y).max()
             if top > .98: y *= .98 / top
