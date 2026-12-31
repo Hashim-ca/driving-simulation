@@ -40,6 +40,8 @@ RECIPES = [
     ('lap', '838025_11519060', 1.80, 10.80, dict(hp=140, lp=4200, loop=8.0, join=1.0, kbps=32)),   # small bay waves lapping against a concrete pier
     ('setts', '591078_6411813', 1.20, 4.30, dict(hp=90, lp=3600, even=1, loop=2.6, join=.35)),   # tyres rolling over stone setts
     ('door', '842580_13307919', .17, .54, dict(hp=45, fade=(.002, .06))),   # a car door closing
+    ('locate', '865865_7413715', 1.75, 2.85, dict(hp=650, lp=4500, quiet=(1.0, 1.6), loop=1.0, join=.08)),   # accessible pedestrian signal 880 Hz 1 Hz locator tone
+    ('murmur', '580050_2061858', 1.00, 10.20, dict(hp=200, lp=3800, even=1, loop=8.0, join=1.0, kbps=32)),   # distant crowd murmur near busy corners
 ]
 
 def source(key):
