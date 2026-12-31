@@ -87,7 +87,7 @@ const Light = {}; window.Light = Light;
     // use: 0 office, 1 lit home, 2 home, 3 workshop or store, 4 and up: at the street, see ltShop
     vec3 ltRoom(vec2 x, vec2 S, vec2 N, vec3 w, vec3 l, vec2 id, float use, float px) {
       float r = ltHash(id + 11.0), r2 = fract(r * 57.3), r3 = fract(r * 191.7), far = smoothstep(0.05, 0.25, px), office = step(use, 0.5), store = step(2.5, use);
-      vec3 calm = vec3(0.020, 0.0195, 0.019) + 0.045 * step(0.52, r) * office; if (px > 0.28) return calm; // a window of five pixels: a tone
+      vec3 calm = vec3(0.020, 0.0195, 0.019) + 0.014 * step(0.52, r) * office; if (px > 0.28) return calm; // a window of five pixels: a tone
       w = vec3(abs(w.x) < 0.001 ? 0.001 : w.x, abs(w.y) < 0.001 ? 0.001 : w.y, w.z);
       float foot = S.y > 2.53 ? 0.1 : 0.85, wide = S.x + 1.0 + 2.4 * r3, D = 3.4 + 3.4 * r2;
       vec2 R = vec2(wide, S.y + foot + 0.35), o = vec2((wide - S.x) * r2, foot), P = x + o, e = (step(0.0, w.xy) * R - P) / w.xy;
@@ -106,7 +106,7 @@ const Light = {}; window.Light = Light;
       }
       else { c = r2 < 0.5 ? vec3(0.13, 0.13, 0.14) : r2 < 0.8 ? vec3(0.27, 0.19, 0.12) : vec3(0.30, 0.29, 0.27); cs = l.y / max(l.z, 0.1); }
       // nothing stands in it: whatever was drawn here looked cut from paper, and by day one sees hardly more than the dark
-      vec3 light = on * lamp * mix(0.30, 0.42, office) + vec3(0.40, 0.43, 0.46) * exp(-0.42 * q.z);
+      vec3 light = on * lamp * mix(0.06, 0.16, office) + vec3(0.40, 0.43, 0.46) * exp(-0.42 * q.z);
       if (l.z > 0.04) { // the sun through the window: a patch on the floor or the wall, with the shadows of the bars in it
         vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), k) * smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
         v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = 0.40 * c * v.x * v.y * min(cs, 1.6);
@@ -129,7 +129,7 @@ const Light = {}; window.Light = Light;
     // u, h: the place on the glass along the street and above the pavement. kind: Buildings.KIND in buildings.js. By day the first metre has the light of the street, the back wall that of the lamps
     vec3 ltShop(vec2 x, vec2 S, vec3 w, vec3 l, float u, float h, float kind, float r, float px) {
       float r2 = fract(r * 57.3), r3 = fract(r * 191.7), warm = step(kind, 2.5), bare = step(6.5, kind), on = (1.0 - bare) * step(0.15, r3) * (1.0 - ltShut);
-      vec3 day = lt_sky * 0.30 + lt_sun * (0.02 + 0.05 * max(l.z, 0.0)), glow = mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.70, 0.40), warm), fill = glow * on * (warm > 0.5 ? 0.09 : kind > 3.5 && kind < 5.5 ? 0.24 : 0.13) + lt_sky * 0.012 + lt_sun * 0.018 * smoothstep(0.02, 0.3, l.z); // what the sun on the floor throws about the room
+      vec3 day = lt_sky * 0.30 + lt_sun * (0.02 + 0.05 * max(l.z, 0.0)), glow = mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.70, 0.40), warm), fill = glow * on * (warm > 0.5 ? 0.020 : kind > 3.5 && kind < 5.5 ? 0.075 : 0.043) /* lamps against the sky in the shade of a street, 9000 lux: a bar has 230, a market 900, an office 500 */ + lt_sky * 0.012 + lt_sun * 0.018 * smoothstep(0.02, 0.3, l.z); // what the sun on the floor throws about the room
       vec3 calm = mix(vec3(0.30, 0.29, 0.27), vec3(0.30, 0.20, 0.13), warm) * (day * 0.16 + fill); if (px > 0.12) return calm; // from there on nobody sees more than a tone
       vec2 k = w.xy / w.z, o = vec2(u, h), sun = l.xy / max(l.z, 0.04), q; float D = 3.0 + 2.4 * r2, sill = h - x.y, top = max(3.3 + 0.8 * r2, sill + S.y + 0.12), zf = k.y < -0.001 ? -h / k.y : 99.0, zc = k.y > 0.001 ? (top - h) / k.y : 99.0, z = min(D, min(zf, zc)), sunny = step(0.05, l.z), cs = 1.0; vec3 c, shine = vec3(0.0);
       #define LT_IN(Z) (sunny * ltBox(x + (k + sun) * (Z) - 0.5 * S, 0.5 * S, 0.03 + 0.06 * (Z) + px))

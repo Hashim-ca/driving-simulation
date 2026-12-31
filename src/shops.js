@@ -111,8 +111,8 @@ void getOpacity() {
     dAlpha = vVertexColor.a > 0.75 ? 1.0 : mix(edge, min(1.0, cutA * 1.15), smoothstep(0.6, 1.5, holds));
 }
 `;
-  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to a quarter
-  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.24, 1.0, smoothstep(0.70, 1.0, shine));\n}\n';
+  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to an eighth: 500 lux from the lamps and as much from the window, against 9000 on the street
+  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.125, 1.0, smoothstep(0.70, 1.0, shine));\n}\n';
   // Print and paint that have hung in the sun and the rain: the colours a little paler, in one place more than in another, and dust that has run down
   const AGED = `
     { vec3 n = normalize(vNormalW); float u = dot(vPositionW.xz, vec2(n.z, -n.x)), sun = max(0.0, dot(n, sky_L)), grey = dot(dAlbedo, vec3(0.30, 0.55, 0.15));
