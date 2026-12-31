@@ -39,10 +39,11 @@ const Sky = {}; window.Sky = Sky;
   }
   // What a phone makes of the sky next to a sunlit street: half as bright again as it is higher up, and bluer (measured in photos, data/out_real_light.md). For what is
   // seen and mirrored, never for the light on things. It goes into the tables, so it costs nothing in the picture.
-  // The blue of the air is made deeper from some eight degrees up, the white glare of the haze round the sun is not
+  // The blue of the air is made deeper from some eight degrees up, the white glare of the haze round the sun is not. How deep: in 343 street photos of these blocks the deepest quarter of a clear sky
+  // has .10 to .43 times as much red as blue (the middle .27, one in ten below .16); a clear winter day belongs to the deep end: .17
   const seenAs = (y, glare) => {
     const t = step(.02, .30, y), g = 1.22 + .50 * step(.02, .45, y);
-    return glare ? [g, g * mix(1, 1.08, t), g * mix(1.04, 1.16, t)] : [g * mix(1, .60, t), g * mix(1, .97, t), g * mix(1.04, 1.42, t)];
+    return glare ? [g, g * mix(1, 1.08, t), g * mix(1.04, 1.16, t)] : [g * mix(1, .84, t), g * mix(1, .98, t), g * mix(1.04, 1.32, t)];
   };
   const tinted = (T, glare) => {
     const o = new Float32Array(T.length);
