@@ -48,6 +48,7 @@ RECIPES = [
     ('walk', '865865_7413715', 1.79, 1.87, dict(hp=650, lp=4500, quiet=(1.0, 1.6), fade=(.002, .02), repeat=10, loop=1.0, join=0)),   # 10 Hz rapid-tick walk signal built from a single recorded 880 Hz APS pulse
     ('horn1', '349922_2866779', 1.48, 1.98, dict(hp=300, pitch=1.025, loop=.36, join=.06, tones=1)),   # fanfare horn low note (405 Hz)
     ('horn2', '349922_2866779', 2.50, 3.00, dict(hp=350, pitch=1.278, loop=.32, join=.05, tones=1)),   # fanfare horn high note (505 Hz)
+    ('ev', '794230_15503341', 2.50, 5.10, dict(hp=140, lp=4500, even=1, loop=2.0, join=.25, tones=1)),   # EV traction and low-speed pedestrian warning (AVAS) chord
 ]
 
 def source(key):
