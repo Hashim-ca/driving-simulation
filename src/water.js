@@ -221,7 +221,21 @@ void main() { float u = clamp(vQ.x, -1.0, 1.0); vec3 n = normalize(vS * u + vT *
     { const g = 2.2; for (const u of [-11.5, 11.5]) beam(S, at(0, u, g), at(0, u, 44.4), 6.4, 11, conc, 4.6, 7.5, [AX[0], 0, AX[1]]); block(0, 7.6, 27.6, 41.6, 44.8, conc); block(0, 5, 22, 21, 23.6, conc); block(0, 12.6, 31, -1, g + 1.6, conc); }
     // two bents on the way up to the anchorage (assumed), then the anchorage itself, x 699-751
     for (const s of [-87, -172]) { const y = road(s) - DEP; for (const u of [-9.5, 9.5]) beam(S, at(s, u * 1.12, 1), at(s, u, y), 2.6, 3.2, steel, 2.2, 2.6, [AX[0], 0, AX[1]]); for (const g of [-1, 1]) beam(S, at(s, -g * 10.4, 4), at(s, g * 9.5, y - 2), 1.2, 1.2, steel); beam(S, at(s, -9.5, y - .9), at(s, 9.5, y - .9), 2.6, 1.8, steel); }
-    { const a = -307, b = -255, y = road(b) - DEP; block((a + b) / 2, b - a, 31, -1, y + .6, conc); for (const u of [-12.5, 12.5]) beam(S, at(a, u, road(a) - 5), at(b, u, road(b) - 5), 2, 10.6, conc); sect(a, b, -11.5, 11.5, -1.5, 0, deck, under); sect(a, b, -11.5, 11.5, -9.9, -8.6, deck, under); }
+    { const a = -307, b = -255, y = road(b) - DEP; block((a + b) / 2, b - a, 31, -1, y + .6, conc); for (const u of [-12.5, 12.5]) beam(S, at(a, u, road(a) - 5), at(b, u, road(b) - 5), 2, 10.6, conc); sect(a, b, -11.5, 11.5, -1.5, 0, deck, under); sect(a, b, -11.5, 11.5, -9.9, -8.6, deck, under);
+      // What Bryant Street looks at from 60 m: its long sides and the end. ASSUMED, as such blocks of the 1930s are: poured in lifts of 2.4 m between boards 2.6 m wide, flat buttresses, a coping, and rain that has run down from it
+      const thrown = (i, j) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); }, seam = [88, 89, 84];
+      const wall = (P, len, y0, hi, out, side, u) => { // P(t, h, o): t metres along the foot, at the height h, o in front of it
+        const N = Math.round(len / 2.6), w = len / N, wet = i => .30 * thrown(i, u) ** 2 * (thrown(i, 3) > .3 ? 1 : .2), rows = Math.ceil((Math.max(hi(0), hi(len)) - y0) / 2.4);
+        const tone = (i, h, top) => 1 - wet(i) * Math.exp((h - top) / 4.5) - .10 * Math.exp(-h / 3) + .05 * (thrown(i, 9) - .5);
+        const face = (p, c, n) => { const k = S.p.length / 3; p.forEach((q, i) => { S.p.push(...q); S.n.push(...n); S.c.push(conc[0] * c[i], conc[1] * c[i], conc[2] * c[i], 255); }); S.i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+        for (let i = 0; i < N; i++) { const s0 = i * w, s1 = s0 + w, t0 = hi(s0), t1 = hi(s1); for (let j = 0; j < rows; j++) { const h = y0 + j * 2.4, p0 = Math.min(t0, h + 2.4), p1 = Math.min(t1, h + 2.4), k = 1 + .07 * (thrown(i + 31, j + u) - .5); if (h >= Math.min(t0, t1)) break; face([P(s0, h, 0), P(s1, h, 0), P(s1, p1, 0), P(s0, p0, 0)], [k * tone(i, h, t0), k * tone(i + 1, h, t1), k * tone(i + 1, p1, t1), k * tone(i, p0, t0)], out); if (j) line(L, P(s0, h, .08), P(s1, h, .08), .022, seam); }
+          if (i) line(L, P(s0, y0, .08), P(s0, t0, .08), .016, seam); }
+        for (let i = 0; i <= N; i += 4) { const m = Math.min(len - .75, Math.max(.75, i * w)), s0 = m - .75, s1 = m + .75, t = Math.min(hi(s0), hi(s1)) - .5, c = [tone(i, y0, t), tone(i, y0, t), tone(i, t, t), tone(i, t, t)].map(v => v * 1.03), o = .45; face([P(s0, y0, o), P(s1, y0, o), P(s1, t, o), P(s0, t, o)], c, out); for (const [q, e] of [[s0, -1], [s1, 1]]) face([P(q, y0, 0), P(q, y0, o), P(q, t, o), P(q, t, 0)], c, side.map(v => v * e)); face([P(s0, t, 0), P(s1, t, 0), P(s1, t, o), P(s0, t, o)], c, [0, 1, 0]); }
+        beam(S, P(0, hi(0) - .1, .05), P(len, hi(len) - .1, .05), .9, .6, [128, 129, 122]);
+      };
+      for (const g of [-1, 1]) { const out = [-AX[1] * g, 0, AX[0] * g], side = [AX[0], 0, AX[1]]; wall((t, h, o) => at(a + t, (15.62 + o) * g, h), b - a, 0, () => y + .3, out, side, 15); wall((t, h, o) => at(a + t, (13.62 + o) * g, h), b - a, y + .6, t => road(a + t) + .3, out, side, 13); }
+      wall((t, h, o) => at(a - .12 - o, t - 15.6, h), 31.2, 0, () => y + .3, [-AX[0], 0, -AX[1]], [-AX[1], 0, AX[0]], 7); // the end towards the city
+      }
     return [S, L];
   }
 
