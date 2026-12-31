@@ -4,9 +4,10 @@
 //   Weather.set(name)      'clear', 'fog' or 'rain'; at once, so whoever calls hides the change (main.js, #blink)
 //   Weather.next()         the name that follows the present one
 //   Weather.name           what it is now
+//   Weather.step(dt, eye)  every picture: lets the rain fall round the eye; nothing to do in other weather
 //   Weather.wet            0 to 1, how wet the road is: the one number for looks, grip and sound
 //
-// Nothing here is a shader. Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
+// Nothing here but the falling drops is a shader, and theirs is made when rain is first asked for. Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes fog cheaper than sun.
 const Weather = { name: 'clear', wet: 0, NAMES: ['clear', 'fog', 'rain'] };
 if (typeof window !== 'undefined') window.Weather = Weather;
@@ -104,6 +105,83 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     return out;
   }
 
+  // ---------- the drops: one mesh of thin quads in a box that goes with the eye. Every drop keeps its place in the world while the eye drives through; what leaves the box on one side comes in on the other.
+  // Light rain has drops of about 1.5 mm, which fall at 5.5 m/s (Gunn and Kinzer, 1949). A phone's camera holds the shutter open for some 1/45 of a second under a dark sky, and the way they go against the eye in that time is the streak
+  const BOX = [15, 9, 15], FALL = 5.5, SHUTTER = 1 / 45, SMALL = 1200, LARGE = 1900;
+  let rain = null;
+
+  function drops() {
+    const n = Math.min(innerWidth, innerHeight) < 620 ? SMALL : LARGE, at = new Float32Array(n * 12), end = new Float32Array(n * 8), idx = new Uint16Array(n * 6);
+    let seed = 7;
+    const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) {
+      const p = [chance(), chance(), chance()];
+      for (let k = 0; k < 4; k++) {
+        at.set(p, (i * 4 + k) * 3);
+        end[(i * 4 + k) * 2] = k === 1 || k === 2 ? 1 : -1;
+        end[(i * 4 + k) * 2 + 1] = k > 1 ? 1 : 0;
+      }
+      idx.set([0, 1, 2, 0, 2, 3].map(v => i * 4 + v), i * 6);
+    }
+    const mesh = new pc.Mesh(dev);
+    mesh.setPositions(at);
+    mesh.setUvs(0, end);
+    mesh.setIndices(idx);
+    mesh.update();
+    mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
+    const m = new pc.ShaderMaterial({
+      uniqueName: 'rain',
+      attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0 },
+      vertexGLSL: `
+        attribute vec3 aPosition; attribute vec2 aUv;
+        uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec3 wx_fell; uniform vec3 wx_way; uniform vec4 uScreenSize;
+        varying float vA; varying float vX;
+        void main(void) {
+          vec3 box = vec3(${BOX.map(v => v.toFixed(1)).join(', ')}), p = (fract(aPosition + (wx_fell - view_position) / box) - 0.5) * box;
+          float d = length(p); vec3 edge = abs(p) * 2.0 / box, across = normalize(cross(wx_way, p) + vec3(1e-5)); // the flat side always to the eye
+          vec4 c = matrix_viewProjection * vec4(p + view_position, 1.0);
+          float wide = 0.0014, pixel = 1.2 * max(c.w, 0.1) * uScreenSize.w; // never thinner than a pixel; what it is made wider it loses in strength
+          vA = smoothstep(2.0, 3.4, d) * (1.0 - smoothstep(0.75, 0.98, max(edge.x, max(edge.y, edge.z)))) * min(1.0, wide / pixel + 0.18); // none before the lens, none inside the car
+          vX = aUv.x;
+          gl_Position = matrix_viewProjection * vec4(p + view_position + across * aUv.x * max(wide, pixel) + wx_way * aUv.y, 1.0);
+        }`,
+      fragmentGLSL: `
+        uniform vec3 wx_light; uniform float wx_much; varying float vA; varying float vX;
+        void main(void) { gl_FragColor = vec4(wx_light, vA * wx_much * (1.0 - vX * vX)); }`,
+    });
+    m.setParameter('wx_light', [.88, .90, .92]);
+    m.setParameter('wx_fell', [0, 0, 0]);
+    m.setParameter('wx_way', [0, -FALL * SHUTTER, 0]);
+    m.setParameter('wx_much', .5);
+    m.blendType = pc.BLEND_NORMAL;
+    m.depthWrite = false;
+    m.cull = pc.CULLFACE_NONE;
+    m.update();
+    const mi = new pc.MeshInstance(mesh, m), e = new pc.Entity('rain');
+    mi.cull = false;
+    mi.drawOrder = 9;
+    e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false });
+    app.root.addChild(e);
+    return { e, m, fell: [0, 0, 0], way: [0, -FALL * SHUTTER, 0], was: null, much: 1 };
+  }
+
+  Weather.step = (dt, eye) => {
+    if (!rain || !rain.e.enabled) return;
+    const { fell, way, m } = rain, wind = [.7, -FALL, .5], was = rain.was || (rain.was = [eye.x, eye.y, eye.z]), now = [eye.x, eye.y, eye.z];
+    // under a bridge none falls: there the ground sees little of the sky
+    const open = Math.max(0, Math.min(1, (Light.open(eye.x, eye.z) - .12) / .15));
+    rain.much += (open - rain.much) * Math.min(1, dt * 6);
+    for (let k = 0; k < 3; k++) {
+      const v = dt > 0 ? (now[k] - was[k]) / dt : 0;
+      fell[k] = (fell[k] + wind[k] * dt) % (BOX[k] * 64);
+      way[k] += ((wind[k] - Math.max(-40, Math.min(40, v))) * SHUTTER - way[k]) * Math.min(1, dt * 12);
+      was[k] = now[k];
+    }
+    m.setParameter('wx_fell', fell);
+    m.setParameter('wx_way', way);
+    m.setParameter('wx_much', rain.much * .8);
+  };
+
   Weather.next = () => Weather.NAMES[(Weather.NAMES.indexOf(Weather.name) + 1) % Weather.NAMES.length];
 
   Weather.set = name => {
@@ -112,6 +190,8 @@ if (typeof window !== 'undefined') window.Weather = Weather;
     const L = LOOKS[name];
     Weather.wet = L && L.wet || 0;
     scope('wx_wet').setValue(Weather.wet);
+    if (Weather.wet && !rain) rain = drops();
+    if (rain) { rain.e.enabled = Weather.wet > 0; rain.was = null; }
     if (!L) {
       for (const n of NAMES) scope(n).setValue(clear[n]);
       Light.shade(dev, clear.light.sky, clear.light.sun);
