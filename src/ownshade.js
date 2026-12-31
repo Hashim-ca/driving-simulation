@@ -19,40 +19,43 @@ if (typeof window !== 'undefined') window.OwnShade = OwnShade;
     const flat = Math.hypot(sun[0], sun[2]), x = [sun[2] / flat, 0, -sun[0] / flat];
     return [x, [sun[1] * x[2] - sun[2] * x[1], sun[2] * x[0] - sun[0] * x[2], sun[0] * x[1] - sun[1] * x[0]], sun];
   };
-  const vec = v => `vec3(${v.map(q => q.toFixed(7)).join(', ')})`;
 
-  OwnShade.glsl = sun => {
-    const [x, y, z] = axes(sun);
-    return `
+  OwnShade.glsl = () => `
     uniform highp sampler2DShadow os_map;
     uniform vec3 os_c; uniform vec4 os_r; // the middle of the car; the part of the map it covers as it stands now: only there is anything to read
+    uniform vec3 os_x; uniform vec3 os_y; uniform vec3 os_z; // the map's axes, updated when the sun moves
     float ownShade(vec3 p, vec3 n) {
       vec3 d = p - os_c;
       if (dot(d, d) > ${FAR}.0) return 1.0;
       d += n * 0.012;
-      vec2 at = vec2(dot(d, ${vec(x)}), dot(d, ${vec(y)})) * ${(.5 / HALF).toFixed(7)} + 0.5;
+      vec2 at = vec2(dot(d, os_x), dot(d, os_y)) * ${(.5 / HALF).toFixed(7)} + 0.5;
       if (any(lessThan(at, os_r.xy)) || any(greaterThan(at, os_r.zw))) return 1.0;
-      float z = 0.5 - (dot(d, ${vec(z)}) + ${BIAS}) * ${(.5 / DEEP).toFixed(7)};
+      float z = 0.5 - (dot(d, os_z) + ${BIAS}) * ${(.5 / DEEP).toFixed(7)};
       vec2 uv = at * ${SIZE}.0, b = floor(uv + 0.5), f = uv + 0.5 - b, lo = 3.0 - 2.0 * f, hi = 1.0 + 2.0 * f; // four reads, weighted as a tent over three points
       vec2 p0 = (b - 0.5 + (2.0 - f) / lo - 1.0) / ${SIZE}.0, p1 = (b - 0.5 + f / hi + 1.0) / ${SIZE}.0;
       return (lo.x * lo.y * texture(os_map, vec3(p0, z)) + hi.x * lo.y * texture(os_map, vec3(p1.x, p0.y, z))
         + lo.x * hi.y * texture(os_map, vec3(p0.x, p1.y, z)) + hi.x * hi.y * texture(os_map, vec3(p1, z))) / 16.0;
     }`;
-  };
 
-  let pass = null, car = null, home = null, axis = null, room = null;
+  let pass = null, car = null, home = null, axis = null, room = null, axU = null;
   const toMap = new Float32Array(16), middle = [0, -9999, 0];
   const AWAY = [0, -9999, 0]; // no car, no shadow
   const part = [.01, .01, .99, .99];
 
+  OwnShade.aim = sun => {
+    axis = axes(sun);
+    if (axU) for (let k = 0; k < 3; k++) axU[k].setValue(axis[k]);
+  };
+
   OwnShade.init = (dev, sun, instance) => {
     car = instance;
-    axis = axes(sun);
     const map = new pc.Texture(dev, {
       name: 'own shade', width: SIZE, height: SIZE, format: pc.PIXELFORMAT_DEPTH16, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR,
       addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, compareOnRead: true, compareFunc: pc.FUNC_LESSEQUAL,
     });
     const scope = dev.scope, place = scope.resolve('os_place'), view = scope.resolve('os_view');
+    axU = ['os_x', 'os_y', 'os_z'].map(n => scope.resolve(n));
+    OwnShade.aim(sun);
     home = scope.resolve('os_c');
     room = scope.resolve('os_r');
     room.setValue(part);

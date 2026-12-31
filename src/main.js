@@ -169,7 +169,7 @@
         if (!must && !all && solid && last.x < 1e8) { let near = 1e9; for (const q of full.cells || [s]) { const d = off(q); if (d < near && !(s.end && d > s.end) && (box(q) || s.mi.castShadows && sun_.set && sun_.hs > 0 && falls(q))) near = d; } if (near < 1e9 && near > 60) return false; }
         s.cells = full.cells; s.blocks = full.blocks; last.x = 1e9; fresh = true; } City.fill(m, full); return true;
     }
-    return { init, eye, look, place, inView, hidden, casts, shades, V, still, get solid() { return solid; }, get round() { return round; }, set all(v) { all = v; round++; } }; // all = true draws everything, for tests
+    return { init, eye, look, place, inView, hidden, casts, shades, V, still, resetSun() { sun_.set = false; fresh = true; }, get solid() { return solid; }, get round() { return round; }, set all(v) { all = v; round++; } }; // all = true draws everything, for tests
   })();
 
   Sim.onDoor = (c, open) => Sound.play('chime', open, { x: c.x, z: c.z }); // a driverless car's doors begin to open or to close

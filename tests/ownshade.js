@@ -17,16 +17,23 @@ Own.init({ scope, setDrawStates() { }, setVertexBuffer() { }, setShader() { }, d
 Own.on = true;
 Own.draw();
 const mul = (A, p) => [0, 1, 2].map(r => A[r] * p[0] + A[r + 4] * p[1] + A[r + 8] * p[2] + A[r + 12]);
-const [X, Y, Z] = [...text.matchAll(/dot\(d, vec3\(([^)]*)\)\)/g)].map(m => m[1].split(',').map(Number)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const across = +text.match(/\* (0\.\d+) \+ 0\.5;/)[1], deep = +text.match(/\+ 0\.045\) \* (0\.\d+);/)[1];
 let worst = 0;
-for (const p of [[0, 0, 0], [.9, .1, 2.2], [-.9, 1.2, -2.2], [0, 1.3, 1.9]]) {
-  const drawn = mul(values.os_view, mul(values.os_place, p)).map(v => v * .5 + .5), w = mul(M, p), d = w.map((v, i) => v - values.os_c[i]);
-  const read = [dot(d, X) * across + .5, dot(d, Y) * across + .5, .5 - dot(d, Z) * deep];
-  worst = Math.max(worst, ...read.map((v, i) => Math.abs(v - drawn[i])));
-  if (read.slice(0, 2).some(v => v < .02 || v > .98)) worst = 9; // the car must fit
-  if (read.slice(0, 2).some((v, k) => v < values.os_r[k] || v > values.os_r[k + 2])) worst = 9; // and lie in the part that is read
-}
+const check = () => {
+  const [X, Y, Z] = [values.os_x, values.os_y, values.os_z];
+  for (const p of [[0, 0, 0], [.9, .1, 2.2], [-.9, 1.2, -2.2], [0, 1.3, 1.9]]) {
+    const drawn = mul(values.os_view, mul(values.os_place, p)).map(v => v * .5 + .5), w = mul(M, p), d = w.map((v, i) => v - values.os_c[i]);
+    const read = [dot(d, X) * across + .5, dot(d, Y) * across + .5, .5 - dot(d, Z) * deep];
+    worst = Math.max(worst, ...read.map((v, i) => Math.abs(v - drawn[i])));
+    if (read.slice(0, 2).some(v => v < .02 || v > .98)) worst = 9; // the car must fit
+    if (read.slice(0, 2).some((v, k) => v < values.os_r[k] || v > values.os_r[k + 2])) worst = 9; // and lie in the part that is read
+  }
+};
+check();
+Own.aim([-.9832, .1436, -.1129].map((v, _, a) => v / Math.hypot(...a)));
+Own.draw();
+check();
 const good = worst < 2e-4 && car.visible === false;
 console.log(good ? 'ok  ' : 'WRONG', `what is drawn and what is read are the same place, to ${(worst * 6400).toFixed(3)} mm; the car has left the city's map: ${!car.visible}`);
 process.exit(good ? 0 : 1);

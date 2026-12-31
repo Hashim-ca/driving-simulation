@@ -13,30 +13,18 @@ const Sky = {}; window.Sky = Sky;
   // ---------- where the sun is
   // 13:20: azimuth 198.4 deg, altitude 26.55 deg, refraction in it. geo.py's axes: +x points to azimuth 45.19, +z to 135.19. A house 12 m high throws 24 m of shade: 21 m
   // across the numbered streets, 11 m across the named ones, so that nearly every street has a sunlit side. The baked light (scripts/light) and mirror.json belong to this direction
-  const ALT = 26.55 * RAD, AZ = 198.38, AX = 45.19, SUN = [Math.cos(ALT) * Math.cos((AZ - AX) * RAD), Math.sin(ALT), Math.cos(ALT) * Math.cos((AZ - AX - 90) * RAD)], SUNH = Math.hypot(SUN[0], SUN[2]);
+  const AX = 45.19, dirOf = (altDeg, azDeg) => { const a = altDeg * RAD; return [Math.cos(a) * Math.cos((azDeg - AX) * RAD), Math.sin(a), Math.cos(a) * Math.cos((azDeg - AX - 90) * RAD)]; };
 
   // ---------- atmosphere (red, green, blue at 680, 550, 440 nm); clear winter air with a light haze
   const RG = 6371e3, RT = 6451e3, HR = 8000, HM = 1200, AOD = .07, G = .76, BR = [5.8e-6, 13.5e-6, 33.1e-6], BO = [.65e-6, 1.88e-6, .085e-6], BM = [680, 550, 440].map(l => AOD * Math.pow(l / 550, -1.2) / HM);
   // camera: exposure of the sunlight, and white balance most of the way to neutral for sun + sky together
   const EXPO = 7.2, WB = [.86, 1.02, 1.20], K = WB.map(v => v * EXPO), HAZE = 2.3e-4; // HAZE: extinction per metre, the clear air after rain, about 17 km
   const phaseR = c => .75 * (1 + c * c) / (4 * Math.PI), phaseM = c => 3 / (8 * Math.PI) * (1 - G * G) * (1 + c * c) / ((2 + G * G) * Math.pow(1 + G * G - 2 * G * c, 1.5));
-  const NA = 48, NE = 32, LR = new Float32Array(NA * NE * 3), LM = new Float32Array(NA * NE * 3); // sky tables: azimuth from the sun 0..180, elevation 0..90 (squared spacing)
-  let SUNLIGHT;
-  {
-    const NH = 28, NM = 48, TT = new Float32Array(NH * NM * 3), out = (r, m) => -r * m + Math.sqrt(r * r * m * m - r * r + RT * RT);
-    const den = (h, k) => { k[0] = Math.exp(-h / HR); k[1] = Math.exp(-h / HM); k[2] = Math.max(0, 1 - Math.abs(h - 25e3) / 15e3); return k; }, k = [0, 0, 0], ext = (a, c) => Math.exp(-(BR[c] * a[0] + BM[c] * 1.08 * a[1] + BO[c] * a[2]));
-    const depth = (r, mu, n) => { const L = out(r, mu), a = [0, 0, 0]; let p = 0; for (let i = 0; i < n; i++) { const q = L * ((i + 1) / n) ** 2, t = (p + q) / 2, d = q - p; p = q; den(Math.sqrt(r * r + t * t + 2 * r * t * mu) - RG, k); a[0] += k[0] * d; a[1] += k[1] * d; a[2] += k[2] * d; } return a; };
-    for (let i = 0; i < NH; i++) for (let j = 0; j < NM; j++) { const h = 80e3 * (i / (NH - 1)) ** 2.5, a = depth(RG + h + 1, j / (NM - 1) * .9, 16); for (let c = 0; c < 3; c++) TT[(i * NM + j) * 3 + c] = ext(a, c); }
-    const sunAt = (h, mu, o) => { const u = Math.min(NH - 1.001, Math.pow(Math.max(0, h) / 80e3, .4) * (NH - 1)), v = clamp(mu / .9, 0, .9999) * (NM - 1), i = u | 0, j = v | 0, a = u - i, b = v - j, q = (i * NM + j) * 3; for (let c = 0; c < 3; c++) o[c] = mix(mix(TT[q + c], TT[q + 3 + c], b), mix(TT[q + NM * 3 + c], TT[q + NM * 3 + 3 + c], b), a); return o; };
-    const T0 = [0, 1, 2].map(c => ext(depth(RG + 5, SUN[1], 60), c)); let U = [0, 0, 0]; const R = [0, 0, 0], M = [0, 0, 0], s = [0, 0, 0];
-    const ray = (el, az, n) => { // single scattering along a view ray, plus an even glow U standing in for light scattered more than once
-      const dx = Math.cos(el) * Math.cos(az), dy = Math.sin(el), dz = Math.cos(el) * Math.sin(az), L = out(RG + 5, dy), od = [0, 0, 0]; R.fill(0); M.fill(0); let p = 0;
-      for (let i = 0; i < n; i++) { const q = L * ((i + 1) / n) ** 2, t = (p + q) / 2, d = q - p; p = q; const x = dx * t, y = RG + 5 + dy * t, z = dz * t, r = Math.hypot(x, y, z), h = r - RG; den(h, k); sunAt(h, (x * SUNH + y * SUN[1]) / r, s); for (let c = 0; c < 3; c++) { const v = Math.exp(-(BR[c] * (od[0] + k[0] * d / 2) + BM[c] * 1.08 * (od[1] + k[1] * d / 2) + BO[c] * (od[2] + k[2] * d / 2))) * d, g = U[c] * Math.exp(-h / 12e3); R[c] += v * (BR[c] * k[0] * (s[c] + g / .06) + BM[c] * k[1] * g / .06); M[c] += v * BM[c] * k[1] * s[c]; } for (let j = 0; j < 3; j++) od[j] += k[j] * d; }
-    };
-    for (let pass = 0; pass < 3; pass++) { const E = [0, 0, 0], B = [0, 0, 0]; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const el = (i + .5) / 8 * Math.PI / 2, az = (j + .5) / 8 * Math.PI, w = Math.cos(el) * Math.PI / 16 * Math.PI / 4, C = Math.cos(el) * Math.cos(az) * SUNH + Math.sin(el) * SUN[1]; ray(el, az, 12); for (let c = 0; c < 3; c++) { const l = R[c] * phaseR(C) + M[c] * phaseM(C); E[c] += l * w * Math.sin(el); B[c] += l * w / (4 * Math.PI); } } U = B.map((v, c) => v + .12 * (E[c] + T0[c] * SUN[1]) / (2 * Math.PI)); }
-    for (let j = 0; j < NE; j++) for (let i = 0; i < NA; i++) { ray(Math.max(.004, (j / (NE - 1)) ** 2 * Math.PI / 2), i / (NA - 1) * Math.PI, 26); for (let c = 0; c < 3; c++) { LR[(j * NA + i) * 3 + c] = R[c] * Math.PI * K[c]; LM[(j * NA + i) * 3 + c] = M[c] * Math.PI * K[c]; } }
-    SUNLIGHT = T0.map((v, c) => Math.pow(v, .72) * .92 * EXPO * [.945, .97, 1.02][c] * .965); // slightly less orange than three single wavelengths give; the camera's white: level concrete in the sun comes out neutral, as phones make it (data/out_real_light.md)
-  }
+  const NA = 48, NE = 32, NH = 28, NM = 48, TT = new Float32Array(NH * NM * 3), out = (r, m) => -r * m + Math.sqrt(Math.max(0, r * r * m * m - r * r + RT * RT));
+  const den = (h, k) => { k[0] = Math.exp(-h / HR); k[1] = Math.exp(-h / HM); k[2] = Math.max(0, 1 - Math.abs(h - 25e3) / 15e3); return k; }, ext = (a, c) => Math.exp(-(BR[c] * a[0] + BM[c] * 1.08 * a[1] + BO[c] * a[2]));
+  const depth = (r, mu, n, k = [0, 0, 0]) => { const L = out(r, mu), a = [0, 0, 0]; let p = 0; for (let i = 0; i < n; i++) { const q = L * ((i + 1) / n) ** 2, t = (p + q) / 2, d = q - p; p = q; den(Math.sqrt(r * r + t * t + 2 * r * t * mu) - RG, k); a[0] += k[0] * d; a[1] += k[1] * d; a[2] += k[2] * d; } return a; };
+  for (let i = 0; i < NH; i++) for (let j = 0; j < NM; j++) { const h = 80e3 * (i / (NH - 1)) ** 2.5, a = depth(RG + h + 1, j / (NM - 1) * .9, 16); for (let c = 0; c < 3; c++) TT[(i * NM + j) * 3 + c] = ext(a, c); }
+  const sunAt = (h, mu, o) => { const u = Math.min(NH - 1.001, Math.pow(Math.max(0, h) / 80e3, .4) * (NH - 1)), v = clamp(mu / .9, 0, .9999) * (NM - 1), i = u | 0, j = v | 0, a = u - i, b = v - j, q = (i * NM + j) * 3; for (let c = 0; c < 3; c++) o[c] = mix(mix(TT[q + c], TT[q + 3 + c], b), mix(TT[q + NM * 3 + c], TT[q + NM * 3 + 3 + c], b), a); return o; };
   // What a phone makes of the sky next to a sunlit street: half as bright again as it is higher up, and bluer (measured in photos, data/out_real_light.md). For what is
   // seen and mirrored, never for the light on things. It goes into the tables, so it costs nothing in the picture.
   // The blue of the air is made deeper from some eight degrees up, the white glare of the haze round the sun is not. How deep: in 343 street photos of these blocks the deepest quarter of a clear sky
@@ -53,25 +41,45 @@ const Sky = {}; window.Sky = Sky;
     }
     return o;
   };
-  const ONE = [1, 1, 1];
-  const clear = (x, y, z, o, air = ONE, glare = ONE) => { // clear sky radiance, y >= 0, unit direction; air, glare: how the two parts are coloured, see seenAs
-    const h = Math.hypot(x, z) || 1e-6, u = Math.acos(clamp((x * SUN[0] + z * SUN[2]) / (h * SUNH), -1, 1)) / Math.PI * (NA - 1), v = Math.sqrt(Math.asin(clamp(y, 0, 1)) / (Math.PI / 2)) * (NE - 1), i = Math.min(NA - 2, u | 0), j = Math.min(NE - 2, v | 0), a = u - i, b = v - j, q = (j * NA + i) * 3, C = x * SUN[0] + y * SUN[1] + z * SUN[2], pr = phaseR(C), pm = Math.min(3.2, phaseM(C)), f = T => c => mix(mix(T[q + c], T[q + 3 + c], a), mix(T[q + NA * 3 + c], T[q + NA * 3 + 3 + c], a), b), r = f(LR), m = f(LM); for (let c = 0; c < 3; c++) o[c] = r(c) * pr * air[c] + m(c) * pm * glare[c]; return o;
-  };
-  const FAR = [.20, .195, .18]; // distant rooftops and streets, average colour
-  const skyLight = [0, 0, 0]; { const o = [0, 0, 0]; for (let i = 0; i < 10; i++) for (let j = 0; j < 20; j++) { const el = (i + .5) / 10 * Math.PI / 2, az = j / 20 * 2 * Math.PI, w = Math.sin(el) * Math.cos(el) * Math.PI / 20 * Math.PI / 10; clear(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), o); for (let c = 0; c < 3; c++) skyLight[c] += o[c] * w / Math.PI; } }
-    const shadeTint = (o, k = 1.2, hue = .52) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue is left there. In photos of these streets concrete goes from 165 165 158 in the sun to 64 81 103 (Canon) or 97 108 121 in the shade
-  const farGround = FAR.map((a, c) => a * (skyLight[c] + SUNLIGHT[c] * SUN[1] * .5));
-  Sky.radiance = (x, y, z) => { const l = Math.hypot(x, y, z) || 1, o = [0, 0, 0]; x /= l; y /= l; z /= l; if (y >= 0) return clear(x, y, z, o); const h = Math.hypot(x, z) || 1e-6; clear(x / h, .012, z / h, o); const t = Math.exp(HAZE * 14 / y); return o.map((v, c) => mix(v, farGround[c], t)); };
-  Sky.seen = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return y > 0 ? clear(x / l, y / l, z / l, [0, 0, 0], seenAs(y / l), seenAs(y / l, 1)) : Sky.radiance(x, y, z); }; // the same as the dome shows it
+  const ONE = [1, 1, 1], FAR = [.20, .195, .18]; // distant rooftops and streets, average colour
+  const shadeTint = (o, k = 1.2, hue = .52) => { const l = .2126 * o[0] + .7152 * o[1] + .0722 * o[2]; return o.map(v => k * mix(l, v, hue)); }; // k: a phone lifts the shade a little; hue: how much of the sky's blue is left there. In photos of these streets concrete goes from 165 165 158 in the sun to 64 81 103 (Canon) or 97 108 121 in the shade
   const enc = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, v), 1 / 2.4) - .055);
-  Sky.color = (x, y, z) => Sky.radiance(x, y, z).map(enc); Sky.sunColor = SUNLIGHT; Sky.sunDir = SUN; Sky.skyLight = skyLight;
 
-  // Haze colour by direction, fitted so the fog of the city meets the sky at the horizon: a + b*c + d*((1+c)/2)^6, c = cosine to the sun's azimuth
-  const fogFit = () => {
-    const m = [0, 0, 0].map(() => [0, 0, 0]), Y = [0, 0, 0].map(() => [0, 0, 0]), o = [0, 0, 0], h = SUN[0] / SUNH, g = SUN[2] / SUNH, det = q => q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]);
-    for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI, x = Math.cos(a), y = Math.sin(a), b = [1, x, ((1 + x) / 2) ** 6]; clear((h * x - g * y) * .9998, .02, (g * x + h * y) * .9998, o); const w = 1 / (.1 + o[1]); for (let r = 0; r < 3; r++) { for (let q = 0; q < 3; q++) m[r][q] += b[r] * b[q] * w; for (let c = 0; c < 3; c++) Y[r][c] += b[r] * o[c] * w; } }
-    const D = det(m); return [0, 1, 2].map(k => { const f = [0, 1, 2].map(c => det(m.map((r, i) => r.map((v, j) => j === k ? Y[i][c] : v))) / D), l = .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; return f.map((v, c) => mix(l, v, .65) * [1.56, 1.68, 1.80][c]); }); // droplets scatter all colours alike; the pale blue is the one phones show over a clear bay
+  // Full atmosphere for any sun altitude and azimuth (degrees): tables, sunlight, ambient, haze fit, and horizon/zenith sky averages
+  Sky.at = (altDeg, azDeg, haze = HAZE) => {
+    const S = dirOf(altDeg, azDeg), SH = Math.hypot(S[0], S[2]), LR = new Float32Array(NA * NE * 3), LM = new Float32Array(NA * NE * 3);
+    const k = [0, 0, 0], T0 = [0, 1, 2].map(c => ext(depth(RG + 5, S[1], 60, k), c)); let U = [0, 0, 0]; const R = [0, 0, 0], M = [0, 0, 0], s = [0, 0, 0];
+    const ray = (el, az, n) => { // single scattering along a view ray, plus an even glow U standing in for light scattered more than once
+      const dx = Math.cos(el) * Math.cos(az), dy = Math.sin(el), dz = Math.cos(el) * Math.sin(az), L = out(RG + 5, dy), od = [0, 0, 0]; R.fill(0); M.fill(0); let p = 0;
+      for (let i = 0; i < n; i++) { const q = L * ((i + 1) / n) ** 2, t = (p + q) / 2, d = q - p; p = q; const x = dx * t, y = RG + 5 + dy * t, z = dz * t, r = Math.hypot(x, y, z), h = r - RG; den(h, k); sunAt(h, (x * SH + y * S[1]) / r, s); for (let c = 0; c < 3; c++) { const v = Math.exp(-(BR[c] * (od[0] + k[0] * d / 2) + BM[c] * 1.08 * (od[1] + k[1] * d / 2) + BO[c] * (od[2] + k[2] * d / 2))) * d, g = U[c] * Math.exp(-h / 12e3); R[c] += v * (BR[c] * k[0] * (s[c] + g / .06) + BM[c] * k[1] * g / .06); M[c] += v * BM[c] * k[1] * s[c]; } for (let j = 0; j < 3; j++) od[j] += k[j] * d; }
+    };
+    for (let pass = 0; pass < 3; pass++) { const E = [0, 0, 0], B = [0, 0, 0]; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const el = (i + .5) / 8 * Math.PI / 2, az = (j + .5) / 8 * Math.PI, w = Math.cos(el) * Math.PI / 16 * Math.PI / 4, C = Math.cos(el) * Math.cos(az) * SH + Math.sin(el) * S[1]; ray(el, az, 12); for (let c = 0; c < 3; c++) { const l = R[c] * phaseR(C) + M[c] * phaseM(C); E[c] += l * w * Math.sin(el); B[c] += l * w / (4 * Math.PI); } } U = B.map((v, c) => v + .12 * (E[c] + T0[c] * S[1]) / (2 * Math.PI)); }
+    for (let j = 0; j < NE; j++) for (let i = 0; i < NA; i++) { ray(Math.max(.004, (j / (NE - 1)) ** 2 * Math.PI / 2), i / (NA - 1) * Math.PI, 26); for (let c = 0; c < 3; c++) { LR[(j * NA + i) * 3 + c] = R[c] * Math.PI * K[c]; LM[(j * NA + i) * 3 + c] = M[c] * Math.PI * K[c]; } }
+    const sunColor = T0.map((v, c) => Math.pow(v, .72) * .92 * EXPO * [.945, .97, 1.02][c] * .965); // slightly less orange than three single wavelengths give; the camera's white: level concrete in the sun comes out neutral, as phones make it (data/out_real_light.md)
+    const clear = (x, y, z, o, air = ONE, glare = ONE) => {
+      const h = Math.hypot(x, z) || 1e-6, u = Math.acos(clamp((x * S[0] + z * S[2]) / (h * SH), -1, 1)) / Math.PI * (NA - 1), v = Math.sqrt(Math.asin(clamp(y, 0, 1)) / (Math.PI / 2)) * (NE - 1), i = Math.min(NA - 2, u | 0), j = Math.min(NE - 2, v | 0), a = u - i, b = v - j, q = (j * NA + i) * 3, C = x * S[0] + y * S[1] + z * S[2], pr = phaseR(C), pm = Math.min(3.2, phaseM(C)), f = T => c => mix(mix(T[q + c], T[q + 3 + c], a), mix(T[q + NA * 3 + c], T[q + NA * 3 + 3 + c], a), b), r = f(LR), m = f(LM); for (let c = 0; c < 3; c++) o[c] = r(c) * pr * air[c] + m(c) * pm * glare[c]; return o;
+    };
+    const skyLight = [0, 0, 0]; { const o = [0, 0, 0]; for (let i = 0; i < 10; i++) for (let j = 0; j < 20; j++) { const el = (i + .5) / 10 * Math.PI / 2, az = j / 20 * 2 * Math.PI, w = Math.sin(el) * Math.cos(el) * Math.PI / 20 * Math.PI / 10; clear(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), o); for (let c = 0; c < 3; c++) skyLight[c] += o[c] * w / Math.PI; } }
+    const farGround = FAR.map((a, c) => a * (skyLight[c] + sunColor[c] * S[1] * .5));
+    const radiance = (x, y, z) => { const l = Math.hypot(x, y, z) || 1, o = [0, 0, 0]; x /= l; y /= l; z /= l; if (y >= 0) return clear(x, y, z, o); const h = Math.hypot(x, z) || 1e-6; clear(x / h, .012, z / h, o); const t = Math.exp(haze * 14 / y); return o.map((v, c) => mix(v, farGround[c], t)); };
+    const seen = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return y > 0 ? clear(x / l, y / l, z / l, [0, 0, 0], seenAs(y / l), seenAs(y / l, 1)) : radiance(x, y, z); };
+    // Haze colour by direction, fitted so the fog of the city meets the sky at the horizon: a + b*c + d*((1+c)/2)^6, c = cosine to the sun's azimuth
+    const fit = (() => {
+      const m = [0, 0, 0].map(() => [0, 0, 0]), Y = [0, 0, 0].map(() => [0, 0, 0]), o = [0, 0, 0], h = S[0] / SH, g = S[2] / SH, det = q => q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]);
+      for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI, x = Math.cos(a), y = Math.sin(a), b = [1, x, ((1 + x) / 2) ** 6]; clear((h * x - g * y) * .9998, .02, (g * x + h * y) * .9998, o); const w = 1 / (.1 + o[1]); for (let r = 0; r < 3; r++) { for (let q = 0; q < 3; q++) m[r][q] += b[r] * b[q] * w; for (let c = 0; c < 3; c++) Y[r][c] += b[r] * o[c] * w; } }
+      const D = det(m); return [0, 1, 2].map(k => { const f = [0, 1, 2].map(c => det(m.map((r, i) => r.map((v, j) => j === k ? Y[i][c] : v))) / D), l = .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; return f.map((v, c) => mix(l, v, .65) * [1.56, 1.68, 1.80][c]); }); // droplets scatter all colours alike; the pale blue is the one phones show over a clear bay
+    })();
+    const avg = el => { const o = [0, 0, 0], q = [0, 0, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; clear(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), o, seenAs(Math.sin(el)), seenAs(Math.sin(el), 1)); for (let c = 0; c < 3; c++) q[c] += Math.min(2.2, o[c]) / 12; } return q; };
+    const lutData = () => { const a = new Uint16Array(NA * NE * 2 * 4); [tinted(LR), tinted(LM, 1)].forEach((T, h) => { for (let q = 0; q < NA * NE; q++) for (let c = 0; c < 4; c++) a[(h * NA * NE + q) * 4 + c] = pc.FloatPacking.float2Half(c < 3 ? T[q * 3 + c] : 1); }); return a; };
+    const lSun = .2126 * sunColor[0] + .7152 * sunColor[1] + .0722 * sunColor[2];
+    return { sun: S, sunH: SH, haze, sunColor, skyLight, amb: shadeTint(skyLight), back: sunColor.map(v => mix(lSun, v, .85) * 1.5), farGround, fit, hor: avg(.06), zen: avg(1), LR, LM, lutData, clear, radiance, seen, enc };
   };
+
+  const NOON = Sky.at(26.55, 198.38);
+  const SUN = NOON.sun, SUNH = NOON.sunH, LR = NOON.LR, LM = NOON.LM, SUNLIGHT = NOON.sunColor, skyLight = NOON.skyLight, farGround = NOON.farGround, clear = NOON.clear;
+  Sky.radiance = NOON.radiance; Sky.seen = NOON.seen; Sky.color = (x, y, z) => NOON.radiance(x, y, z).map(enc);
+  Sky.sunColor = SUNLIGHT; Sky.sunDir = SUN; Sky.skyLight = skyLight;
+  const fogFit = () => NOON.fit;
 
   // ---------- shaders
   const HAZEFN = `
@@ -222,7 +230,7 @@ const Sky = {}; window.Sky = Sky;
     const quad = (M, m, x0, x1, z0, z1, y) => { // under a car. M from m on: a placed box; its floor plan is x0..x1, z0..z1
       if (n >= MAXQ) return;
       const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, g = Math.min(.8, hx, hz);
-      const sx = (M[m] * SUN[0] + M[m + 2] * SUN[2]) / SUN[1], sz = (M[m + 8] * SUN[0] + M[m + 10] * SUN[2]) / SUN[1], sun = lit(M[m + 12], M[m + 14]);
+      const S = Sky.sunDir, sx = (M[m] * S[0] + M[m + 2] * S[2]) / S[1], sz = (M[m + 8] * S[0] + M[m + 10] * S[2]) / S[1], sun = lit(M[m + 12], M[m + 14]);
       let o = n++ * 40;
       for (let i = 0; i < 4; i++, o += 10) {
         const p = SA[i] * (hx + g), q = SB[i] * (hz + g), X = cx + p, Z = cz + q;
@@ -259,7 +267,7 @@ const Sky = {}; window.Sky = Sky;
       n = 0; fleet = fleet || app.root.findByName('fleet'); player = player || app.root.findByName('player');
       if (player && !body) { const b = player.findByName('body'); if (b && b.render && b.render.meshInstances[0]) { body = b; plan = planOf(b.render.meshInstances.slice(0, 1)); } }
       if (body) { // laid on the road point by point, not on the body: a squatting car would push one end of it into the road, and at a kerb one flat sheet would hang in the air
-        const M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * SUN[0] + rz * SUN[2]) / SUN[1], sz = (-rz * SUN[0] + rx * SUN[2]) / SUN[1];
+        const S = Sky.sunDir, M = body.getWorldTransform().data, l = Math.hypot(M[0], M[2]) || 1, rx = M[0] / l, rz = M[2] / l, x = M[12], z = M[14], sx = (rx * S[0] + rz * S[2]) / S[1], sz = (-rz * S[0] + rx * S[2]) / S[1];
         F.x = x; F.z = z; F.rx = rx; F.rz = rz; F.sx = sx; F.sz = sz; F.lit = lit(x, z); lay(0, -.02, .925, 2.13, .8, 6, 9, 0); for (let i = 0; i < 4; i++) { const t = TYRES[i]; lay(t[0], t[1], t[2], t[3], .13, 1, 1, 1); }
       }
       if (fleet) for (const g of fleet.children) { const a = g.enabled && g.render && g.render.meshInstances[0]; if (!a || !a.instancingData) continue; const B = g.plan || (g.plan = planOf(g.render.meshInstances)); if (B[0] === B[1]) continue; const M = a.instancingData.vertexBuffer.storage, k = a.instancingCount * Wear.ROW; for (let m = 0; m < k; m += Wear.ROW) { const far = (M[m + 12] - c.x) ** 2 + (M[m + 14] - c.z) ** 2; if (M[m + 3] >= 0 && far < 48400) quad(M, m, B[0], B[1], B[2], B[3], far < 3600 ? .03 : .03 + (Math.sqrt(far) - 60) * .0006); } } // far cars too, a little higher, or they stand on stilts
@@ -279,14 +287,40 @@ const Sky = {}; window.Sky = Sky;
     R.length = 0; for (const m of roofs) City.drop(m.mesh);
     for (const m of leaves) { yield; const p = geo(m)[0]; for (let i = 0; i < p.length; i += 6) { const a = Math.floor((p[i] - x0) / RS), b = Math.floor((p[i + 2] - z0) / RS); if (a > 0 && b > 0 && a < W - 1 && b < D - 1) for (const o of [0, 1, -1, W, -W]) { const k = b * W + a + o; if (p[i + 1] > T[k]) T[k] = p[i + 1]; } } City.drop(m.mesh); }
     const slope = SUN[2] / -SUN[0], drop = RS / -SUN[0] * SUN[1]; for (let k = -Math.ceil(Math.abs(slope) * W) - 1; k < D + Math.abs(slope) * W + 1; k++) { if (!(k & 63)) yield; let b = -50, t = -50; for (let i = 0; i < W; i++) { const j = Math.round(k - slope * i); b -= drop; t -= drop; if (j < 0 || j >= D) { b = t = -50; continue; } const q = j * W + i; if (B[q] > b) b = B[q]; if (T[q] > t) t = T[q]; HB[q] = b; HT[q] = t; } }
+    // Keep compact height grids (~1 MB on phones) so switching the sun's hour can re-sweep shadows in place with zero extra GPU memory
+    const encH = y => y <= -10 ? 0 : Math.min(255, Math.round((y + 10) * 1.4)), B8 = new Uint8Array(W * D), T8 = new Uint8Array(W * D);
+    for (let i = 0; i < W * D; i++) { B8[i] = encH(B[i]); T8[i] = encH(T[i]); }
     City.free(B); City.free(T);
     const CS = 6, cw = Math.ceil(W * RS / CS) + 1, cd = Math.ceil(D * RS / CS) + 1, V = new Float32Array(cw * cd), GY = new Float32Array(cw * cd); for (let j = 0; j < cd; j++) for (let i = 0; i < cw; i++) { if (!i && !(j & 15)) yield; const x = x0 + i * CS, z = z0 + j * CS; GY[j * cw + i] = City.h(x, z); V[j * cw + i] = Light.tint(x, z); }
     const lerpC = (A, i, j) => { const u = Math.min(cw - 1.001, i * RS / CS), v = Math.min(cd - 1.001, j * RS / CS), a = u | 0, b = v | 0, q = b * cw + a; return mix(mix(A[q], A[q + 1], u - a), mix(A[q + cw], A[q + cw + 1], u - a), v - b); }, half = pc.FloatPacking.float2Half, out = new Uint16Array(W * D * 4);
     for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) { if (!i && !(j & 31)) yield; const k = j * W + i; out[k * 4] = half(HB[k]); out[k * 4 + 1] = half(HT[k]); out[k * 4 + 2] = half(lerpC(V, i, j)); out[k * 4 + 3] = half(lerpC(GY, i, j)); }
     Sky.forget = () => { City.free(HB); Sky.shadeAt = Sky.forget = null; }; Sky.shadeAt = (x, y, z) => { const i = Math.floor((x - x0) / RS), j = Math.floor((z - z0) / RS); return i < 0 || j < 0 || i >= W || j >= D || HB[j * W + i] < y ? 1 : 0; };
-    { const q = Math.max(1, Math.round(3 / RS)), w = Math.ceil(W / q), d = Math.ceil(D / q), a = new Uint8Array(w * d); for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const k = Math.min(D - 1, j * q) * W + Math.min(W - 1, i * q), y = City.h(x0 + i * q * RS, z0 + j * q * RS) + 1.2; a[j * w + i] = HB[k] < y ? HT[k] < y ? 255 : 120 : 0; }
-      Sky.sunny = (x, z) => { const i = Math.floor((x - x0) / RS / q), j = Math.floor((z - z0) / RS / q); return i < 0 || j < 0 || i >= w || j >= d ? 1 : a[j * w + i] / 255; }; } // 1 in the sun, 0 in the shade of a building, between under a tree
-    const tex = Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'cityshade', width: W, height: D, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [out] })); for (const a of [HT, V, GY]) City.free(a); return { tex, rect: [x0, z0, 1 / (W * RS), 1 / (D * RS)], mb: W * D * 8 / 1e6 };
+    const makeSunny = (hb, ht) => { const q = Math.max(1, Math.round(3 / RS)), w = Math.ceil(W / q), d = Math.ceil(D / q), a = new Uint8Array(w * d); for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const k = Math.min(D - 1, j * q) * W + Math.min(W - 1, i * q), y = City.h(x0 + i * q * RS, z0 + j * q * RS) + 1.2; a[j * w + i] = hb[k] < y ? ht[k] < y ? 255 : 120 : 0; }
+      return (x, z) => { const i = Math.floor((x - x0) / RS / q), j = Math.floor((z - z0) / RS / q); return i < 0 || j < 0 || i >= w || j >= d ? 1 : a[j * w + i] / 255; }; };
+    Sky.sunny = makeSunny(HB, HT); // 1 in the sun, 0 in the shade of a building, between under a tree
+    const tex = Tex.sent(new pc.Texture(app.graphicsDevice, { name: 'cityshade', width: W, height: D, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [out] })); for (const a of [HT, V]) City.free(a);
+    Sky.sweep = (S, tint = Light.tint) => {
+      const hb = new Float32Array(W * D).fill(-50), ht = new Float32Array(W * D).fill(-50), sl = S[2] / -S[0], dr = RS / -S[0] * S[1];
+      for (let k = -Math.ceil(Math.abs(sl) * W) - 1; k < D + Math.abs(sl) * W + 1; k++) {
+        let b = -50, t = -50;
+        for (let i = 0; i < W; i++) {
+          const j = Math.round(k - sl * i);
+          b -= dr; t -= dr;
+          if (j < 0 || j >= D) { b = t = -50; continue; }
+          const q = j * W + i, bv = B8[q] ? B8[q] / 1.4 - 10 : -50, tv = T8[q] ? T8[q] / 1.4 - 10 : -50;
+          if (bv > b) b = bv;
+          if (tv > t) t = tv;
+          hb[q] = b; ht[q] = t;
+        }
+      }
+      const V2 = new Float32Array(cw * cd);
+      for (let j = 0; j < cd; j++) for (let i = 0; i < cw; i++) V2[j * cw + i] = tint(x0 + i * CS, z0 + j * CS);
+      const buf = new Uint16Array(W * D * 4);
+      for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) { const k = j * W + i; buf[k * 4] = half(hb[k]); buf[k * 4 + 1] = half(ht[k]); buf[k * 4 + 2] = half(lerpC(V2, i, j)); buf[k * 4 + 3] = half(lerpC(GY, i, j)); }
+      tex.levels = [buf]; tex.upload(); Tex.sent(tex);
+      Sky.sunny = makeSunny(hb, ht);
+    };
+    return { tex, rect: [x0, z0, 1 / (W * RS), 1 / (D * RS)], mb: W * D * 8 / 1e6 };
   }
 
   // ---------- light from the sky, the lit and shaded walls of a street, and the ground
@@ -411,18 +445,31 @@ const Sky = {}; window.Sky = Sky;
 
     // Shadow map: a box fixed in size and snapped to whole texels, laid ahead of the camera, so edges never crawl. It is long
     // along the sun's azimuth because low sun flattens the ground in that direction. Beyond it the city map takes over.
-    const ground = contacts(app), bounds = new pc.BoundingBox(), hx = -SUN[0] / SUNH, hz = -SUN[2] / SUNH; let far = 0; app.on('framerender', () => {
+    const ground = contacts(app), bounds = new pc.BoundingBox(); let far = 0;
+    Sky.aim = S => {
+      Sky.sunDir = S;
+      sun.setPosition(0, 0, 0);
+      sun.lookAt(-S[0], -S[1], -S[2]);
+      sun.rotateLocal(90, 0, 0);
+      set('sky_L', S);
+      set('pl_sun', S);
+      if (window.Ground && Ground.mats && Ground.mats.road) Ground.mats.road.setParameter('gd_sun', S);
+      if (window.OwnShade && OwnShade.aim) OwnShade.aim(S);
+      if (window.City && City.seen && City.seen.resetSun) City.seen.resetSun();
+    };
+    app.on('framerender', () => {
       const cam = app.systems.camera.cameras[0]; if (!cam) return;
+      const S = Sky.sunDir, SH = Math.hypot(S[0], S[2]), hx = -S[0] / SH, hz = -S[2] / SH;
       const c = cam.entity.getPosition(), f = cam.entity.forward, l = Math.hypot(f.x, f.z) || 1, H = sun.light.shadowDistance * .50, a = (f.x * hx + f.z * hz) / l, b = (-f.x * hz + f.z * hx) / l;
       const u = a * H * 1.55, v = b * H * .64, y = City.h(c.x, c.z) + H * .22, m = bounds.center;
       m.set(c.x + hx * u - hz * v, y, c.z + hz * u + hx * v);
-      { const z = -(m.x * SUN[0] + m.y * SUN[1] + m.z * SUN[2]), k = Math.ceil(z / 24) * 24 - z; m.x -= SUN[0] * k; m.y -= SUN[1] * k; m.z -= SUN[2] * k; } // the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl
+      { const z = -(m.x * S[0] + m.y * S[1] + m.z * S[2]), k = Math.ceil(z / 24) * 24 - z; m.x -= S[0] * k; m.y -= S[1] * k; m.z -= S[2] * k; } // the depth range moves in steps of 24 m along the light: were it to slide, the rounding of depths would make leaf shadows crawl
       // The engine asks for a box along the axes of the world and makes the map as wide as that box looks from the sun. This one looks 2 H wide and high whatever the direction, and is as deep as it can be:
       // on the ground 2 H across the light and more than twice that along it
-      const ex = H / Math.abs(hz);
-      bounds.halfExtents.set(ex, Math.max(0, (H - Math.abs(hx) * SUN[1] * ex) / SUNH), 0);
+      if (Math.abs(hz) < .25) { const ez = H / Math.abs(hx); bounds.halfExtents.set(0, Math.max(0, (H - Math.abs(hz) * S[1] * ez) / SH), ez); }
+      else { const ex = H / Math.abs(hz); bounds.halfExtents.set(ex, Math.max(0, (H - Math.abs(hx) * S[1] * ex) / SH), 0); }
       sun.light.shadowBounds = bounds; app.fire('look', bounds); OwnShade.draw(); ground(c); if (far !== cam.farClip) set('sky_far', far = cam.farClip); // 'look': main.js picks what this view and this shadow box need
     });
-    let time = 0; const wind = [0, 0]; return { sun, dome, sunDir: SUN, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
+    let time = 0; const wind = [0, 0]; return { sun, dome, get sunDir() { return Sky.sunDir; }, update(c, dt) { time += dt; wind[0] = time * .00022; wind[1] = time * .00009; set('sky_wind', wind); } };
   };
 }
