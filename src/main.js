@@ -512,7 +512,7 @@
   } const late = new Lurch(Lurch.CHASE); camera.k = 1; camera.up = camera.rev = 0; const chase = new Lurch.Chase();
 
   // once a texture is on the GPU its copy in script memory is only wasted (saves about 170 MB)
-  let sweepT = 0; const sweep = dt => { if ((sweepT += dt) < 2.5) return; sweepT = 0; for (const t of app.graphicsDevice.textures) if (!t._needsUpload && !t.cubemap && !t.keep && t.impl && t._levels && t._levels.length && ArrayBuffer.isView(t._levels[0]) && t._levels[0].length > 2e5) t._levels = t._levels.map(() => null); };
+  let sweepT = 0; const sweep = dt => { if ((sweepT += dt) < 2.5) return; sweepT = 0; for (const t of app.graphicsDevice.textures) { if (t._needsUpload || t.cubemap || t.keep || !t.impl || !t._levels || !t._levels.length) continue; const s = t._levels[0]; if (!s) continue; if (ArrayBuffer.isView(s) && s.length > 2e5) t._levels = t._levels.map(() => null); else if (typeof HTMLCanvasElement !== 'undefined' && s instanceof HTMLCanvasElement) { s.width = s.height = 0; t._levels = t._levels.map(() => null); } else if (typeof HTMLImageElement !== 'undefined' && s instanceof HTMLImageElement) t._levels = t._levels.map(() => null); } };
   // ---------- frame
   let lit = null, hud = 0, rolled = 0, been = 0, asked = +(store.get('soma-20') || 0), shown2 = +(store.get('soma-gears') || 0);
   // The sign that the car is helping, as the real one's in the dial: it blinks while stability control works and for a moment after, and stands still, in red, when the car brakes for somebody. Not for the
