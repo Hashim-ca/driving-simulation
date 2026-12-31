@@ -41,7 +41,7 @@ const TEX = () => { // a function, so that paint.js can take its text into a wor
     return Tex.sent(new pc.Texture(Tex.device, o));
   };
   // a texture made with its pixels is on the GPU as soon as the constructor returns: let go of the copy in script memory at once
-  Tex.sent = t => { if (!t._needsUpload && t.releaseSources) { if (City.free) for (const l of t._levels || []) if (ArrayBuffer.isView(l)) City.free(l); t.releaseSources(); } return t; };
+  Tex.sent = t => { if (!t._needsUpload && t.releaseSources) { if (City.free) for (const l of t._levels || []) { if (ArrayBuffer.isView(l)) City.free(l); else if (Array.isArray(l)) for (const f of l) if (ArrayBuffer.isView(f)) City.free(f); } t.releaseSources(); } return t; };
   // a small copy of a person's picture in script memory, taken before the picture goes: trains.js colours its frozen passengers with it, then main.js drops it
   let flatC = null; Tex.flat = t => { const s = t._levels && t._levels[0], w = 128, h = 112; if (!s || ArrayBuffer.isView(s)) return null; try { if (!flatC) { const c = document.createElement('canvas'); c.width = w; c.height = h; flatC = c.getContext('2d', { willReadFrequently: true }); } flatC.imageSmoothingQuality = 'high'; flatC.drawImage(s, 0, 0, w, h); return { w, h, d: flatC.getImageData(0, 0, w, h).data }; } catch (e) { return null; } };
   // pictures that came inside a model file: free the decoded image, and let all people share one copy of the hair strands (the same picture in every file)
