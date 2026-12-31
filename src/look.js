@@ -2,7 +2,7 @@
 //
 //   Look.init(app)            before the first vehicle material is made
 //   Look.material(kind, o)    'gloss' | 'matte' | 'glass' | 'lamps'; o: {inst, metal, wheel, inside}
-//   Look.build(cars, colour)  generator: the simple city that paint and glass mirror; cars = parked ones
+//   Look.build(cars, colour, soil)  generator: the simple city that paint and glass mirror; cars = parked ones, soil = the surveyed surfaces (d.site.ground)
 //   Look.step(dt, P, eye, f)  exposure: the eye opens in the shade of buildings and closes in the sun
 //   Look.behind(m)            the picture for the inside mirror, straight back from the car with the matrix m; only while one sits inside
 //   Look.mirror(x, y, z, all) called before a picture is drawn, with the place on the road under the car: renders some sides of the mirror cube
@@ -406,7 +406,7 @@ const Look = {}; window.Look = Look;
       if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
         vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skySunAt(city, vP.y), h = vP.y - city.a;
-        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.6, 0.95, s)); if (mir_rear > 0.5) al *= 0.94 + 0.12 * mirNoise(vec3(vP.xz * 0.7, 3.0)); }
+        if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.215, 0.153, 0.093), smoothstep(0.56, 0.70, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.80, 0.97, s)); if (mir_rear > 0.5) al *= 0.94 + 0.12 * mirNoise(vec3(vP.xz * 0.7, 3.0)); }
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
           float shop = 1.0 - smoothstep(3.9, 4.1, h); float along = dot(vP.xz, vec2(-n.z, n.x)); vec2 g = vec2(along / mix(3.1, 4.6, shop), h / 3.9), w = vec2(fwidth(along) / 3.8, fwidth(h) / 3.9) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
@@ -435,7 +435,7 @@ const Look = {}; window.Look = Look;
     set = Object.fromEntries(['mir_map', 'mir_now', 'mir_off', 'mir_eye', 'mir_s', 'mir_t', 'mir_r', 'mir_rear'].map(k => [k, dev.scope.resolve(k)])); set.mir_map.setValue(cubes[1]); dev.scope.resolve('hu_much').setValue(0); set.mir_now.setValue(now3); set.mir_off.setValue(off); set.mir_rear.setValue(0);
   };
 
-  Look.build = function* (cars, colour) {
+  Look.build = function* (cars, colour, soil = {}) {
     const V = new City.Col(), N = new City.Col(Int8Array), C = new City.Col(Uint8Array), cells = new Map(), CELL = 48, tall = [], q8 = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(v) * 255))); let into; // positions, normals, colours; triangles by city cell
     const at = (x, z) => { const k = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); into = cells.get(k); if (!into) cells.set(k, into = { i: [] }); return into; };
     let high = 0; const v = (x, y, z, a, b, c, col, kind) => { V.push(x, y, z); N.push(Math.round(a * 127), Math.round(b * 127), Math.round(c * 127), high); C.push(q8(col[0]), q8(col[1]), q8(col[2]), kind * 40); return V.length / 3 - 1; }, tri = (...i) => into.i.push(...i), lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(w => Math.pow(w / 255, 2.2));
@@ -461,6 +461,9 @@ const Look = {}; window.Look = Look;
     const fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_UINT8, normalize: true }]), vb = new pc.VertexBuffer(dev, fmt, n, { data: D }), CAP = 90000, I = new Uint32Array(CAP);
     // which ground is road, kerbed or grass: one byte per 1.5 m
     const sw = 916, sh = 416, sx = -350, sz = -300, SS = 1.5, surf = new Uint8Array(sw * sh); for (let j = 0; j < sh; j++) { for (let i = 0; i < sw; i++) surf[j * sw + i] = City.surf(sx + (i + .5) * SS, sz + (j + .5) * SS) * 127; if (!(j & 63)) yield; }
+    // bare soil lies between pavement and grass on the scale: the hill under the bridge was one pale pavement in the mirror. Every triangle of it, square by square
+    for (const t of ['dirt', 'gravel', 'planting']) if (soil[t]) { const [Q, J] = soil[t]; for (let k = 0; k < J.length; k += 3) { const [a, b, c, e, f, g] = [0, 1, 2].flatMap(q => [(Q[J[k + q] * 2] / 100 - sx) / SS - .5, (Q[J[k + q] * 2 + 1] / 100 - sz) / SS - .5]), D = (c - a) * (g - b) - (f - a) * (e - b); if (Math.abs(D) < .02) continue;
+      for (let j = Math.max(0, Math.ceil(Math.min(b, e, g))), jn = Math.min(sh - 1, Math.max(b, e, g)); j <= jn; j++) for (let i = Math.max(0, Math.ceil(Math.min(a, c, f))), n = Math.min(sw - 1, Math.max(a, c, f)); i <= n; i++) { const u = ((i - a) * (g - b) - (f - a) * (j - b)) / D, w = ((c - a) * (j - b) - (i - a) * (e - b)) / D; if (u >= 0 && w >= 0 && u + w <= 1 && surf[j * sw + i] === 127) surf[j * sw + i] = 190; } } } yield;
     const st = Tex.sent(new pc.Texture(dev, { name: 'mirror ground', width: sw, height: sh, format: pc.PIXELFORMAT_R8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [surf] })); dev.scope.resolve('mir_surf').setValue(st); dev.scope.resolve('mir_surfR').setValue([sx, sz, 1 / (sw * SS), 1 / (sh * SS)]);
     const shader = pc.ShaderUtils.createShader(dev, { uniqueName: 'streetMirror', attributes: { aPos: pc.SEMANTIC_POSITION, aNor: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: VS, fragmentGLSL: FS() });
     const dynD = new ArrayBuffer(DYN * SHELLN * 20), dvb = new pc.VertexBuffer(dev, fmt, DYN * SHELLN, { usage: pc.BUFFER_DYNAMIC, data: dynD }), dyI = new Uint16Array(DYN * SHELLI.length); for (let i = 0; i < DYN; i++) SHELLI.forEach((w, q) => dyI[i * SHELLI.length + q] = i * SHELLN + w);

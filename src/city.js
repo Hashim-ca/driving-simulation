@@ -129,6 +129,8 @@ const City = {};
     }
   };
   const cellOf = (x, z) => { const i = (x - GX) / GS + .5, j = (z - GZ) / GS + .5; return i >= 0 && j >= 0 && i < GW && j < GH ? (j | 0) * GW + (i | 0) : -1; };
+  // where the heavy planters stand on King Street, along the ballpark: ground.js builds the boxes, plants.js what grows in them
+  City.tubs = d => { const T = (d.trees || []).map(t => [t[0] / 100, t[1] / 100]).filter(t => Math.abs(t[1] - 271) < 3), o = [], z = 271.1; for (let x = 156, i = 0; x < 259; x += i % 3 === 2 ? 7.4 : 2.9, i++) if (City.surf(x, z) === 1 && City.surf(x, z - .85) === 1 && !T.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.5)) o.push([x, z, i]); return o; };
   City.surf = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] & 3; }; // 0 road, 1 kerbed, 2 grass
   City.kerbed = (x, z) => { const u = (x - GX) / GS, v = (z - GZ) / GS, i = Math.round(u), j = Math.round(v); return i >= 0 && j >= 0 && i < GW && j < GH && (grid[j * GW + i] >> (u > i ? 1 : 0) + (v > j ? 2 : 0) + 4 & 1) === 1; };
   City.layer = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : grid[k] >> 2 & 3; }; City.setLayer = (x, z) => { const k = cellOf(x, z); if (k >= 0) grid[k] |= 4; }; // what lies on top of the kerbed ground there, see the end of Ground.build
