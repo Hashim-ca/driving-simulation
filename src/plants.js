@@ -764,6 +764,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     for (const q of [WG, PK, KEY, edgeN, hedgeAt]) q.clear(); City.free(BG);
     // the planted court of 577 2nd St, a bay open to the street: x, z, breadth, height. That it is planted: street photo; which plants, and how high: GUESS
     const COURT = [[290.2, -110.2, 1.15, 1.9], [290.3, -108.7, 1.3, 2.3], [290.2, -107.2, 1.1, 1.7], [289.5, -109.5, .8, .7], [289.5, -107.9, .75, .65]]; COURT.forEach(([x, z, s, t], i) => shrubs.push({ kind: 'shrub', x, y: City.ground(288.3, z) - .02, z, yaw: i * 1.7, sx: s, sy: t, tint: .9 + i % 3 * .08, warm: 0 }));
+    // the planters along the ballpark (City.tubs): three kinds each, mixed anew. GUESS
+    for (const [x, z, i] of City.tubs(d)) for (let k = 0; k < 4; k++) { const q = (i * 5 + k * 3) % 7 / 7, kind = ['shrub', 'rosemary', 'sedge', 'shrub', 'strap', 'rosemary', 'shrub'][(i * 3 + k) % 7], big = kind === 'shrub'; shrubs.push({ kind, x: x - .62 + .41 * k, y: City.ground(x, z) + .70, z: z + (k & 1 ? .13 : -.13), yaw: (i * 1.3 + k * 2.1) % 6.28 /* from 8 on it means: fading in */, sx: (big ? .50 : .62) + .14 * q, sy: (big ? .42 : .60) + .24 * q, tint: .84 + .3 * q, warm: 0 }); }
     Plants.beds = shrubs.map(q => [q.x, q.z]); // where something grows by the ground: clutter.js puts nothing there, and forgets the list
     for (const b of shrubs) for (const k of ['x', 'y', 'z', 'yaw', 'sx', 'sy', 'tint', 'warm']) b[k] = (Math.round(b[k] * 1024) + 0) / 1024; // half a millimetre: packs to a fifth
     plan = { models, trees, shrubs, LG, cover, PLANK, up, stats: { trees: trees.length, yard: yardN, shrubs: shrubs.length, wells: wells.length, ...out }, ms: [tB - t0, performance.now() - tB] };
