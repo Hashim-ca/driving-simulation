@@ -261,7 +261,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // Recordings (media/sound, made by scripts/sound/make.py, where each is brought to the loudness of the sound whose name it bears; authors and terms: THIRD_PARTY.md). Fetched one after the other, some seconds
   // after the start, unpacked by the browser beside the picture. Until one is there, and wherever it does not come, the synthesised one plays; what is playing at that moment plays on
-  const REAL = ['tick', 'chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong', 'horn', 'squeal', 'flap', 'siren', 'rail', 'flange', 'city', 'step0', 'step1', 'step2', 'step3'], LOOP = { horn: .5, squeal: 3, rail: 3.6, flange: 3.8, city: 8 }, /* seconds */ got = []; let next = 0, rest = 6, busy = false;
+  const REAL = ['tick', 'chirp0', 'chirp1', 'chirp2', 'gull0', 'gull1', 'gull2', 'bark', 'gong', 'horn', 'squeal', 'flap', 'siren', 'rail', 'flange', 'city', 'step0', 'step1', 'step2', 'step3', 'lap', 'setts'], LOOP = { horn: .5, squeal: 3, rail: 3.6, flange: 3.8, city: 8, lap: 8, setts: 2.6 }, /* seconds */ got = []; let next = 0, rest = 6, busy = false;
   const unpack = d => new Promise((yes, no) => { const p = A.decodeAudioData(d, yes, no); if (p && p.then) p.then(yes, no); }); // Safari long knew only the first form
   // a loop comes with more of itself at both ends, for the browsers do not agree where an mp3 begins: exactly one round is cut out of the middle
   const round = (b, L) => { const n = Math.round(L * b.sampleRate), o = A.createBuffer(1, n, b.sampleRate); o.getChannelData(0).set(b.getChannelData(0).subarray(Math.round(.08 * b.sampleRate)).subarray(0, n)); return o; };
@@ -271,7 +271,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   function recordings(dt) {
     if (busy || force || next >= REAL.length || todo.length || (rest -= dt) > 0 || typeof fetch === 'undefined' || (navigator.connection && navigator.connection.saveData)) return;
     const name = REAL[next++]; busy = true; rest = .5; const done = () => { busy = false; };
-    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = LOOP[name] ? (name === 'city' ? thin(round(b, LOOP[name])) : round(b, LOOP[name])) : name === 'siren' ? thin(b) : prompt(b); raw[name] = null; got.push(name); }).then(done, done);
+    fetch(`media/sound/${name}.mp3`, { priority: 'low' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(unpack).then(b => { B[name] = LOOP[name] ? (name === 'city' || name === 'lap' ? thin(round(b, LOOP[name])) : round(b, LOOP[name])) : name === 'siren' ? thin(b) : prompt(b); raw[name] = null; got.push(name); }).then(done, done);
   }
 
   // ============================================================ graph
