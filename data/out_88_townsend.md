@@ -2,8 +2,8 @@
 
 This is the west side of B147, also known as 699 Second. The model in
 `src/heroes_second.js` keeps the footprint, grade, six bays, piers and cornice
-of the cream building. The brick addition uses the existing floor levels
-and roofline. The separate wall facing Townsend is unchanged.
+of the cream building. The brick addition above and the separate wall facing
+Townsend are unchanged.
 
 ## Visible in photographs
 
@@ -16,11 +16,6 @@ and roofline. The separate wall facing Townsend is unchanged.
 - [NoeHill, South End Historic District](https://noehill.com/sf/landmarks/sf_south_end.asp)
   shows the same sequence in its [4 November 2023 photo](https://noehill.com/sf/landmarks/soma/88_townsend_street.jpg).
   The record identifies the two surviving exterior walls of the 1882 warehouse.
-- Above the warehouse, both photographs show a darker brick surround with
-  a shallow arched opening, a wide blue steel divider and narrower windows
-  on either side. A projecting course marks the change to lighter brick.
-  The two wider windows directly above the arch sit side by side. This
-  pattern recurs along Second Street to the north.
 
 ## Estimates used for the model
 
@@ -35,12 +30,4 @@ corner where each threshold follows the grade.
 The pane divisions, shades, recess depths (20 to 28 cm), tie dimensions and
 plaster colour are estimates. The cream paint on Second is slightly darker
 to preserve detail in the simulated afternoon sun. The canopy keeps its
-1.7 m projection and 3.25 m nominal clearance.
-
-For the brick addition we fitted the pattern to the three existing bay
-centres on the long wall and once over the warehouse. This repetition and
-the lower parts hidden by trees and the old roof are estimates. Each dark
-brick surround spans 12.4 m and projects 18 cm. The opening spans 5.75 m
-with a 38 cm rise. The broad windows above it are 2.55 m across, the
-flanking windows 1.36 m. The colours, depths and steelwork dimensions
-are also estimates. No photos are stored.
+1.7 m projection and 3.25 m nominal clearance. No photos are stored.

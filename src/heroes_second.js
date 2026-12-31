@@ -455,69 +455,7 @@
     q.hide = 12.1; // two roofs; the lower one is the least there is
     const T = 19.7, T2 = 12.3, br = Bk([150, 82, 60]), cr = [226, 216, 190], bl = [66, 86, 112], up = { D: .2, fr: bl, fw: .07, kv: [.5], kw: .06 }, u3 = { D: .18, fr: [80, 90, 98], fw: .07, kv: [.5], kw: .06, kh: [.3] };
     const bay = (F, m, w, y0, y1, n) => { F.block(P, m - w / 2, m + w / 2, y0, y1, 0, .45, bl); for (let i = 0; i < n; i++) { const h = (y1 - y0) / n, a = y0 + i * h + .35, b = y0 + (i + 1) * h - .1; F.rect(H, m - w / 2 + .15, m + w / 2 - .15, a, b, .465, WHT, pane('office', w, b - a)); for (let k = 1; k < 4; k++) F.rect(P, m - w / 2 + k * w / 4 - .03, m - w / 2 + k * w / 4 + .03, a, b, .48, bl); F.rect(P, m - w / 2 + .1, m + w / 2 - .1, a + .62 * (b - a), a + .62 * (b - a) + .06, .481, bl); } };
-    // On Second the darker brick stands proud up to a belt. Each shallow arch spans a pair of lights with a wide steel centre post.
-    const west = F => {
-      const long = F.L > 40, n = long ? 15 : 6, red = sh(br, .82), d = .18, foot = long ? 8.6 : 12.3, beltY = 15.72;
-      return { n, rows: [], ground: (F, U) => {
-        const holes = [], ground = [], groups = long ? [U(2), U(7), U(12)] : [6.65], arches = [];
-        const muntin = (h, u) => F.rect(P, u - .025, u + .025, h.y + .084, h.t - .07, -u3.D + .035, bl);
-        for (const m of groups) {
-          const panel = hole(m, 12.4, foot, beltY - foot), arch = hole(m, 5.75, long ? 9 : 12.55, long ? 6.09 : 2.54, .38);
-          holes.push(panel); arches.push(arch);
-          const cuts = [arch];
-          for (const sign of [-1, 1]) {
-            for (const outer of [false, true]) {
-              if (!long && outer && sign < 0) continue;
-              const u = m + sign * (outer ? 7.65 : 4.67);
-              for (const y of long ? [9.4, 12.65, 16.12] : [12.65, 16.12]) {
-                const h = hole(u, 1.36, y, 1.87), raised = !outer && y < beltY;
-                (raised ? cuts : holes).push(h);
-                reveal(F, h, u3.D + (raised ? d : 0), raised ? red : br, raised ? d : 0);
-                if (outer && y > foot + 1) { glaze(F, h, { ...u3, kv: [] }); muntin(h, u); }
-                else glaze(F, h, u3);
-              }
-            }
-            const h = hole(m + sign * 1.6, 2.55, 16.12, 1.87);
-            holes.push(h); win(F, h, { ...u3, fr: bl, kh: [.55] }, br);
-            muntin(h, h.a + .64); muntin(h, h.b - .64);
-          }
-          const { a, b } = panel;
-          wall(F, 'brick', red, a, b, foot, beltY, cuts, d);
-          F.side(P, a, foot, beltY, 0, d, -1, red); F.side(P, b, foot, beltY, 0, d, 1, red);
-          F.down(P, a, b, foot, 0, d, sh(red, .7));
-          F.block(P, a - .08, b + .08, beltY, beltY + .2, 0, d + .15, red);
-        }
-        if (long) for (let i = 0; i < n; i++) if (i % 5 !== 2) {
-          const y = Math.max(gd(F, U(i)) + .6, 5.4);
-          ground.push(hole(U(i), 1.6, y, 7.6 - y));
-        }
-        return [[...holes, ...ground], () => {
-          for (const h of ground) win(F, h, u3, br);
-          if (long) belt(F, 8.35, 8.6, .1, sh(br, .85));
-          for (const h of arches) {
-            const m = (h.a + h.b) / 2, depth = .14;
-            reveal(F, h, depth + d, red, d);
-            // Glazing runs behind the arch. The steel divider between floors fits flush so it also closes the gap at a grazing angle.
-            F.rect(H, h.a, h.b, 12.55, top(h), -depth, WHT, pane('home', h.b - h.a, top(h) - 12.55));
-            if (long) {
-              for (const u of [h.a, m]) F.rect(H, u, u + m - h.a, h.y, 11.94, -depth, WHT, pane('home', m - h.a, 11.94 - h.y));
-              F.rect(P, h.a, h.b, 11.94, 12.55, -depth, bl);
-            }
-            F.rect(P, m - .26, m + .26, h.y, top(h), -.06, bl);
-            for (const u of [-1.94, -1.08, 1.08, 1.94]) F.rect(P, m + u - .027, m + u + .027, h.y, top(h), -.11, bl);
-            for (const y of long ? [9.95, 10.95, 13.33, 14.16] : [13.33, 14.16]) F.rect(P, h.a, h.b, y - .03, y + .03, -.09, bl);
-            if (long) {
-              const g = gd(F, m);
-              F.rect(P, m - 1.2, m + 1.2, g - .3, 7.8, .02, bl);
-              F.rect(H, m - 1, m + 1, g, 7.5, .035, WHT, pane('dark', 2, 2.8));
-            }
-          }
-          if (!long) bay(F, F.L - 2.6, 4.6, 12.9, 18.9, 2);
-          belt(F, T - .3, T, .12, br);
-        }];
-      } };
-    };
-    const p1 = [[289, 92.3], [289, 36.1], [330.8, 36.1], [330.8, 114], [293, 114], [293, 92.3]]; ez(q, p1, { T, pat: 'brick', col: br, up: u3, noRoof: 1, face: F => { if (W2_(F)) return west(F); return S2_(F) && F.L > 20 ? { n: 10, w: 1.5, rows: [[13.4, 1.5], [16.3, 1.5]], skip: k => !k, after: F => { bay(F, 2.6, 4.6, 12.9, 18.9, 2); belt(F, T - .3, T, .12, br); } } : N2(F) ? { n: 9, w: 1.5, rows: [[9.4, 1.6], [12.9, 1.6], [16.3, 1.5]] } : 0; } });
+    const p1 = [[289, 92.3], [289, 36.1], [330.8, 36.1], [330.8, 114], [293, 114], [293, 92.3]]; ez(q, p1, { T, pat: 'brick', col: br, up: u3, noRoof: 1, face: F => { if (W2_(F)) { const low = F.L > 40, n = Math.round(F.L / 3.7); return { n, w: 1.5, rows: low ? [[9.4, 1.6], [12.9, 1.6], [16.3, 1.5]] : [[13.4, 1.5], [16.3, 1.5]], skip: k => low ? k % 5 === 2 : k > n - 3, ground: (F, U) => { if (!low) return [[], 0]; const G = []; for (let i = 0; i < n; i++) if (i % 5 !== 2) { const g = gd(F, U(i)); G.push(hole(U(i), 1.6, Math.max(g + .6, 5.4), 7.6 - Math.max(g + .6, 5.4))); } return [G, () => { for (const h of G) win(F, h, u3, br); }]; }, after: (F, U) => { if (low) { belt(F, 8.35, 8.6, .1, sh(br, .85)); for (let i = 2; i < n; i += 5) { bay(F, U(i), 3.3, 8.9, 18.4, 3); F.rect(P, U(i) - 1.2, U(i) + 1.2, gd(F, U(i)) - .3, 7.8, .02, bl); F.rect(H, U(i) - 1, U(i) + 1, gd(F, U(i)), 7.5, .035, WHT, pane('dark', 2, 2.8)); } } else bay(F, F.L - 2.6, 4.6, 12.9, 18.9, 2); belt(F, T - .3, T, .12, br); } }; } return S2_(F) && F.L > 20 ? { n: 10, w: 1.5, rows: [[13.4, 1.5], [16.3, 1.5]], skip: k => !k, after: F => { bay(F, 2.6, 4.6, 12.9, 18.9, 2); belt(F, T - .3, T, .12, br); } } : N2(F) ? { n: 9, w: 1.5, rows: [[9.4, 1.6], [12.9, 1.6], [16.3, 1.5]] } : 0; } });
     const lidq = (x0, x1, z0, z1, y) => B_('roof').quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [176, 172, 164], [x0 / 6, z1 / 6, x1 / 6, z0 / 6], [176, 172, 164], [0, 1, 0]); lidq(289, 330.8, 36.1, 92.3, T - .1); lidq(293, 330.8, 92.3, 114, T - .1); lidq(289, 330.8, 92.3, 117.9, T2 - .2);
     // 88 Townsend, Second Street return. The old depot climbs to the north. Four small openings there, then three display windows and the corner pair. See data/out_88_townsend.md.
     const cream = [204, 196, 178], second = (F, U) => {
