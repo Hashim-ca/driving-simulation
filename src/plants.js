@@ -902,26 +902,26 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       if (k !== t.on) { t.on = k; news = true; }
     }
     if (!news) return;
-    const lists = [S.near, S.midG, S.lowG, S.cast]; for (const L of lists) for (const g of L) g.n = 0;
+    const lists = S.lists || (S.lists = [S.near, S.midG, S.lowG, S.cast]); for (const L of lists) for (const g of L) g.n = 0;
     // The kind whose nearest tree is nearest goes first: then its crown hides the others before they are shaded, not only those of its own kind
-    const next = [88, 63, 50], last = [71, 52, 41];
+    let n0 = 88, n1 = 63, n2 = 50;
     for (const t of N) {
       if (t.on & 1) {
         const k = t.q < NEAR[2] * NEAR[2] ? 0 : t.q < MID[2] * MID[2] ? 1 : 2, g = lists[k][t.m];
-        if (!g.n) { if (g.mi.drawBucket !== next[k]) g.mi.drawBucket = next[k]; if (next[k] > last[k]) next[k]--; }
+        if (!g.n) { const b = k === 0 ? n0 : k === 1 ? n1 : n2; if (g.mi.drawBucket !== b) g.mi.drawBucket = b; if (k === 0) { if (n0 > 71) n0--; } else if (k === 1) { if (n1 > 52) n1--; } else if (n2 > 41) n2--; }
         push(g, t);
       }
       if (t.on & 2) push(S.cast[t.m], t);
     }
     for (const L of lists) for (const g of L) flush(g);
   };
-  const windV = [0, 0, 0, 0], camV = [0, 0, 0]; let first = true;
+  const windV = [0, 0, 0, 0], camV = [0, 0, 0], fwd2 = [0, 0], right2 = [0, 0], cam4 = [0, 0, 0, 0]; let first = true, plWind = null, plCam = null;
   Plants.update = function (dt, c, P) {
-    if (!S) return; if (first) { first = false; S.budget = 999; const yes = City.app.root.findByName('yes'); if (yes) for (const mi of yes.render.meshInstances) if (mi.material === City.mats.leaf) { mi.visible = false; mi.castShadows = false; } } // the shadow markers have done their work
-    S.t += dt; const w = 1 + .5 * sin(S.t * .21) * sin(S.t * .083 + 1); windV[0] = .20 * w; windV[1] = .13 * w; windV[2] = 0; windV[3] = S.t % 6283.185; camV[0] = c.x; camV[1] = c.y; camV[2] = c.z; const sc = S.dev.scope; sc.resolve('pl_wind').setValue(windV); sc.resolve('pl_cam').setValue(camV);
-    const cam = City.app.systems.camera.cameras[0]; if (!cam) return; const v = cam.entity.forward, l = hypot(v.x, v.z) || 1, fx = v.x / l, fz = v.z / l, o = S.cam; const first2 = !o; let filled = false; if (S.queue.length) { { const [k, a, b] = S.queue.shift(); if (!S.tiles.has(k)) S.tiles.set(k, grassTile(a, b)); } filled = !S.queue.length; }
+    if (!S) return; if (first) { first = false; S.budget = 999; plWind = S.dev.scope.resolve('pl_wind'); plCam = S.dev.scope.resolve('pl_cam'); const yes = City.app.root.findByName('yes'); if (yes) for (const mi of yes.render.meshInstances) if (mi.material === City.mats.leaf) { mi.visible = false; mi.castShadows = false; } } // the shadow markers have done their work
+    S.t += dt; const w = 1 + .5 * sin(S.t * .21) * sin(S.t * .083 + 1); windV[0] = .20 * w; windV[1] = .13 * w; windV[2] = 0; windV[3] = S.t % 6283.185; camV[0] = c.x; camV[1] = c.y; camV[2] = c.z; plWind.setValue(windV); plCam.setValue(camV);
+    const cam = City.app.systems.camera.cameras[0]; if (!cam) return; const v = cam.entity.forward, l = hypot(v.x, v.z) || 1, fx = v.x / l, fz = v.z / l, o = S.cam; const first2 = !o; let filled = false; if (S.queue.length) { { const q = S.queue.shift(); if (!S.tiles.has(q[0])) S.tiles.set(q[0], grassTile(q[1], q[2])); } filled = !S.queue.length; }
     const move = !o || hypot(c.x - o[0], c.z - o[1]) > 1.2 || fx * o[2] + fz * o[3] < .9965, late = S.pending && S.t - S.done > .7, part = first2 ? 3 : (move || late ? 1 : 0) | (filled || S.half ? 2 : 0); if (!part) return; S.half = move && part === 1;
-    const t = performance.now(), asp = cam.aspectRatio, tan = Math.tan(cam.fov * PI / 360) * asp * 1.12 + .12; refresh(c, [fx, fz], [-fz, fx], tan, part); if (part & 1) S.done = S.t; S.budget = 0; if (move) S.cam = [c.x, c.z, fx, fz]; let tri = 0, dr = 0; for (const g of S.all) if (g.mi.visible) { dr++; tri += g.tris * g.mi.instancingCount; } let sh = 0, sd = 0; for (const g of S.cast) if (g.n) { sd++; sh += g.tris * g.n; } Object.assign(Plants.stats, { draws: dr, tris: tri, shadowDraws: sd, shadowTris: sh, refreshMs: performance.now() - t, tufts: S.grassG.n, litter: S.litA.n + S.litB.n });
+    const t = performance.now(), asp = cam.aspectRatio, tan = Math.tan(cam.fov * PI / 360) * asp * 1.12 + .12; fwd2[0] = fx; fwd2[1] = fz; right2[0] = -fz; right2[1] = fx; refresh(c, fwd2, right2, tan, part); if (part & 1) S.done = S.t; S.budget = 0; if (move) { cam4[0] = c.x; cam4[1] = c.z; cam4[2] = fx; cam4[3] = fz; S.cam = cam4; } let tri = 0, dr = 0; for (const g of S.all) if (g.mi.visible) { dr++; tri += g.tris * g.mi.instancingCount; } let sh = 0, sd = 0; for (const g of S.cast) if (g.n) { sd++; sh += g.tris * g.n; } const st = Plants.stats; st.draws = dr; st.tris = tri; st.shadowDraws = sd; st.shadowTris = sh; st.refreshMs = performance.now() - t; st.tufts = S.grassG.n; st.litter = S.litA.n + S.litB.n;
   };
   Plants.recam = () => { S.cam = null; S.budget = 999; }; // for tests: refresh at once wherever the camera is
 };

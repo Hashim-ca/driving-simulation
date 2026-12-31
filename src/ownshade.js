@@ -83,7 +83,7 @@ if (typeof window !== 'undefined') window.OwnShade = OwnShade;
   OwnShade.draw = (always = false) => {
     if (!pass || !OwnShade.on && !always) return;
     if (OwnShade.on) car.visible = false; // no longer in the city's map
-    if (!car.node.enabled) { home.setValue(AWAY); return; }
+    if (!car.node.enabled || typeof Sky !== 'undefined' && Sky.flat && !always) { home.setValue(AWAY); return; }
     const M = car.node.getWorldTransform().data;
     // The middle goes to 0: numbers of six hundred metres would leave the chip only a twentieth of a millimetre, and the edge would tremble again
     middle[0] = M[12] + M[4] * .6;
