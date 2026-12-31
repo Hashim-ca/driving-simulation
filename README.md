@@ -112,7 +112,7 @@ To play on your phone, join the same Wi-Fi and open the "On your phone" address 
 | Big map, choose where to go | tap the round map | |
 | Sound | speaker button | M |
 | Plain physics, no help in corners and slides (off at first) | hold the arrow button | T |
-| Weather: clear, golden hour, night, fog or rain | cloud button | V |
+| Weather: clear, golden hour, night, wet night, fog or rain | cloud button | V |
 
 <br clear="right">
 

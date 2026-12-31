@@ -562,7 +562,7 @@
   }
   // Another weather comes while the picture is closed for a blink. It is remembered; whoever has never asked for one has the clear afternoon
   let changing = 0;
-  const SKIES = { clear: 'Clear', golden: 'Golden hour', night: 'Night', fog: 'Fog', rain: 'Rain' };
+  const SKIES = { clear: 'Clear', golden: 'Golden hour', night: 'Night', wetnight: 'Wet night', fog: 'Fog', rain: 'Rain' };
   const air = name => { const p = Weather.set(name); $('air').setAttribute('aria-label', 'Weather: ' + Weather.name); return p; };
   function weather(name) {
     if (changing) return;

@@ -10,7 +10,7 @@
 //
 // Nothing here is a program of its own: the falling drops share the one of the lamps' glow (look.js). Sky, haze, ambient light and mirrors read numbers and small pictures that every program looks up by name (sky.js, light.js), and these are what changes.
 // So no program is made while driving, and clear weather is to the last bit what it was. Under a closed sky there is no sun: its shadows need not be drawn, which makes night and fog cheaper than sun.
-const Weather = { name: 'clear', wet: 0, night: 0, NAMES: ['clear', 'golden', 'night', 'fog', 'rain'] };
+const Weather = { name: 'clear', wet: 0, night: 0, NAMES: ['clear', 'golden', 'night', 'wetnight', 'fog', 'rain'] };
 if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = window.SOMA_WET ? 1 : 0; }
 {
   // 22 December, 16:00 PST, San Francisco (54 min before sunset at 16:54 PST, NOAA solar ephemeris with refraction): altitude 8.25 deg, azimuth 231.74 deg
@@ -21,6 +21,8 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   const LOOKS = {
     // 22 December, ~17:30 PST (36 min after sunset): deep twilight-indigo sky, warm sodium/LED street-level bounce, lit windows and streetlights
     night: { see: 3500, night: 1, low: [.082, .098, .158], high: [.026, .044, .105], top: [.120, .155, .250], back: [.44, .30, .16] },
+    // rainy night: wet asphalt mirrors streetlights, headlights and lit shopfronts; falling drops catch the street glow
+    wetnight: { see: 2600, night: 1, wet: 1, low: [.068, .082, .132], high: [.022, .036, .085], top: [.105, .135, .220], back: [.40, .28, .15] },
     fog: { see: 600, low: [1.27, 1.34, 1.40], high: [1.63, 1.70, 1.77], top: [1.58, 1.65, 1.72], back: [.75, .75, .72] },
     // light rain, a millimetre or two an hour: some 4 km to see, clouds a third darker than fog with light coming through
     rain: { see: 4000, wet: 1, low: [1.17, 1.25, 1.34], high: [1.45, 1.54, 1.64], top: [1.38, 1.47, 1.57], back: [.65, .66, .65] },
@@ -300,7 +302,11 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     surface(L);
     const falling = !!(L && L.wet);
     if (falling && !rain) rain = drops();
-    if (rain) { rain.e.enabled = falling; rain.first = true; }
+    if (rain) {
+      rain.e.enabled = falling;
+      rain.first = true;
+      if (falling) rain.m.setParameter('wx_light', L.night ? [.38, .36, .34] : [.88, .90, .92]);
+    }
     if (name === 'golden') {
       const T = made.golden || (made.golden = buildGolden()), G = T.G, m = Math.max(...G.sunColor);
       if (!own.length) own = owners();

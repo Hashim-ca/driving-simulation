@@ -54,6 +54,8 @@ Weather.set(Weather.next());
 ok('night comes after golden hour: dark sky, no sun, lit windows on', Weather.name === 'night' && Weather.night === 1 && scope.resolve('lt_night').value === 1 && Sky.flat && sun.intensity === 0 && sun.shadowUpdateMode === 0 && scope.resolve('lt_zen').value[2] < .15 && scope.resolve('lt_zen').value[2] > scope.resolve('lt_zen').value[0]);
 ok('the road is dry at night', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 Weather.set(Weather.next());
+ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_light[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
+Weather.set(Weather.next());
 const fog = scope.resolve('sky_sun').value;
 ok('fog: less than 1000 m to see, more than 200', 3.912 / fog[3] < 1000 && 3.912 / fog[3] > 200, Math.round(3.912 / fog[3]) + ' m');
 ok('the sun stays where it is, but does not shine', fog.slice(0, 3).join() === BASE.sky_sun.slice(0, 3).join() && sun.intensity === 0 && Sky.sunny() === 0);
@@ -101,10 +103,11 @@ ok('and no drops', !drops.enabled && added.length === 1);
 ok('the light in the shade as well', shaded.at(-1)[0] === Light.plain.sky && shaded.at(-1)[1] === Light.plain.sun);
 ok('normal traffic spacing returns after rain', Sim.wet === false);
 win.SOMA_WET = true;
-for (const sky of ['golden', 'night', 'fog', 'rain', 'clear']) {
+for (const sky of ['golden', 'night', 'wetnight', 'fog', 'rain', 'clear']) {
   await Weather.set(sky);
-  ok('drops only fall under a rain sky', drops.enabled === (sky === 'rain'));
-  ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +(sky === 'rain'));
+  const falling = sky === 'rain' || sky === 'wetnight';
+  ok('drops only fall under a rain sky', drops.enabled === falling);
+  ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +falling);
 }
 process.exit(bad ? 1 : 0);
 })();
