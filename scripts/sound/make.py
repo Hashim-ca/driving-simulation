@@ -43,6 +43,7 @@ RECIPES = [
     ('locate', '865865_7413715', 1.75, 2.85, dict(hp=650, lp=4500, quiet=(1.0, 1.6), loop=1.0, join=.08)),   # accessible pedestrian signal 880 Hz 1 Hz locator tone
     ('murmur', '580050_2061858', 1.00, 10.20, dict(hp=200, lp=3800, even=1, loop=8.0, join=1.0, kbps=32)),   # distant crowd murmur near busy corners
     ('ice', '401552_5820033', .10, 3.00, dict(hp=45, lp=4200, pitch=1.8, even=1, loop=1.2, join=.18, tones=1)),   # four-cylinder petrol car engine idle, pitched to 1500 rpm base
+    ('diesel', '128160_1372389', 1.00, 5.20, dict(hp=40, lp=4200, pitch=1.45, even=1, loop=2.0, join=.25, tones=1)),   # diesel truck engine idling, pitched to 1000 rpm base
 ]
 
 def source(key):
