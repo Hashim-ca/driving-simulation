@@ -21,6 +21,11 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   ok('60-0 on damp painted lines (plain physics, longer than dry paint)', dampPnt / pnt, 1.06, 1.18, 'x');
   ok('60-0 on painted lines (default mode, unchanged)', defPnt / defDry, 1.00, 1.00, 'x');
   ok('60-0 on wet road (default mode, unchanged)', defWet / defDry, 1.00, 1.00, 'x'); }
+{ // brake fade after repeated hard stops in plain physics only (single stop unaffected)
+  const c = make(60); c.brakeT = 620; const z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt);
+  const d = make(60, 0); d.brakeT = 620; const z0 = d.p[2]; while (d.speed > .05) d.step({ steer: 0, gas: 0, brake: 1 }, dt);
+  ok('60-0 with hot rotors 620 C (plain physics, fades)', (z - c.p[2]) / 30.11, 1.05, 1.25, 'x');
+  ok('60-0 with hot rotors 620 C (default mode, unchanged)', (z0 - d.p[2]) / 30.11, 0.99, 1.01, 'x'); }
 { // an hour of random thumbs without the Drift button
   let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   for (let i = 0; i < 120 * 3600; i++) { if (i % 60 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? r() : 0, brake: r() > .8 ? r() : 0 }; c.step(I, dt); if (!isFinite(c.v[0])) { bad++; break; } if (c.speed < -3 && c.gear > 0) { spins++; c = make(40); } }
