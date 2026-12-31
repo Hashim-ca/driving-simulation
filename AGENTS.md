@@ -43,7 +43,7 @@ Then **look at the pictures.** Numbers don't prove a look. `tests/shot.py` print
 | Crashes and damage | `damage.js` (laws), `car.js` (contact), `dented.js` `wreck.js` `bodies.js` `broken.js` (looks), `debris.js`, `smoke.js`; what the player is told `hurt.js` | `tests/damage.js`, `hurt.js`, `blows.js`, `crash.js`, `broken.js`, `dented.js` |
 | Camera and the driver's head | `main.js`, `lurch.js`, `cabin.js` | `tests/feel.js`, `arms.mjs` |
 | Sound | `audio.js` | `tests/sound.js`, `acoustics.js` + `acoustics.py`, `mix.js` |
-| Traffic, signals, people's behavior | `sim.js`, `folk.js`, `life.js` | `tests/clear.js`, `riders.js`, `traffic.js`, `folk.js`, `walk.js`, `check.js map` |
+| Traffic, signals, people's behavior | `sim.js`, `folk.js`, `life.js` | `tests/clear.js`, `riders.js`, `traffic.js`, `flow.js`, `folk.js`, `walk.js`, `check.js map` |
 | Roads, curbs, paint, lawns | `ground.js` | `tests/flat.js`, `clash.js`, `layers.js`, `potholes.js` |
 | Houses | `buildings.js`, `heroes*.js` (by hand), `walls.js`, windows and the surface of walls in `light.js` (`RELIEF`) | `tests/holes.js`, `panes.js`, `clash.js`; `walls.py` (is a wall as bright near by as it was?) |
 | Shops, signs, billboards | `shops.js`, `tech.js`, `posters.js`, `ads.js`; lists in `data/` | `tests/check.js map` |
