@@ -83,14 +83,14 @@ const mSun = scope.resolve('sky_sun').value, mF2 = scope.resolve('sky_f2').value
 const toward = reflected(...mSun), away = reflected(-mSun[0], mSun[1], -mSun[2]);
 ok('morning waves facing the sun catch a warmer glow than waves facing away',
   toward[0] > away[0] + .4 && toward[0] - away[0] > 2 * (toward[2] - away[2]));
-ok('morning coastal fog comes first after clear: real 08:30 PST sun over the bay, warm forward haze, no shadow pass', Weather.name === 'morning' && Sky.flat && Weather.wet === 0 && Weather.night === 0 && mSun[2] > .95 && mSun[1] > .15 && mSun[1] < .21 && 3.912 / mSun[3] < 600 && mF2[0] > mF2[2] * 1.8 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
+ok('morning mist comes first after clear: more than 1000 m to see (mist, not fog) and less than 2000, real 08:30 PST sun over the bay, warm forward haze, no shadow pass', Weather.name === 'morning' && Sky.flat && Weather.wet === 0 && Weather.night === 0 && mSun[2] > .95 && mSun[1] > .15 && mSun[1] < .21 && 3.912 / mSun[3] > 1000 && 3.912 / mSun[3] < 2000 && mF2[0] > mF2[2] * 1.8 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 // The table is the same left and right of the sun, the pale band of SKYCOL is not: some 6 % are left, two or three steps of 255
 ok('in the morning the sky meets the haze at the horizon, all round', meets() < .07, meets().toFixed(3));
 ok('at half past eight', clock(0) === '8:30');
 await Weather.set(Weather.next());
 ok('at four, and a drive of five minutes counts', clock(0) === '4:00' && clock(5) === '4:05');
 { const q = seen(90, 0).haze; ok('across the low sun the haze is pale, not teal', q[0] > .9 * q[2] && q[1] < 1.1 * q[2], q.map(v => v.toFixed(2)).join(' ')); }
-ok('golden hour comes after morning fog', Weather.name === 'golden' && !Sky.flat && Weather.wet === 0);
+ok('golden hour comes after the morning', Weather.name === 'golden' && !Sky.flat && Weather.wet === 0);
 const gSun = scope.resolve('sky_sun').value, gCol = scope.resolve('sky_sunRGB').value, gCube = scope.resolve('sky_env').value.levels;
 ok('golden sun is low in the west and warm', gSun[1] > .12 && gSun[1] < .18 && gSun[0] < -.95 && gCol[0] > gCol[2] * 2.5, gSun.slice(0, 3).map(v => v.toFixed(3)).join(' '));
 ok('golden hour keeps real sun shadows and swaps its own baked light', sun.shadowUpdateMode === 2 && sun.intensity > 3 && swapped.at(-1) === 'buf:light_golden' && aimed.length === 1 && swept.length === 1);

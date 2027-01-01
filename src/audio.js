@@ -774,7 +774,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   // Rain, fog and night. What a change of weather does to a sound takes two seconds: sky.tc is the time constant for all that hangs on it
   const sky = { name: null, at: -9, on: -9, tc: .05, rain: 0, fog: 0, night: 0 };
   function outlook() {
-    const W = typeof Weather !== 'undefined' ? Weather : null, name = W ? W.name : 'clear'; if (name !== sky.name) { if (sky.name !== null) sky.at = now; sky.name = name; sky.rain = name === 'rain' || name === 'wetnight' ? 1 : 0; sky.fog = name === 'fog' || name === 'morning' ? 1 : 0; sky.night = name === 'night' || name === 'wetnight' ? 1 : 0; if (sky.fog) for (const h of PIERS) h.t = h.first; }
+    const W = typeof Weather !== 'undefined' ? Weather : null, name = W ? W.name : 'clear'; if (name !== sky.name) { if (sky.name !== null) sky.at = now; sky.name = name; sky.rain = name === 'rain' || name === 'wetnight' ? 1 : 0; sky.fog = name === 'fog' ? 1 : 0; /* in the morning one sees 1500 m: no horn sounds in mist */ sky.night = name === 'night' || name === 'wetnight' ? 1 : 0; if (sky.fog) for (const h of PIERS) h.t = h.first; }
     sky.tc = now - sky.at < 2.5 ? .6 : .05;
   }
   // The fog signals of the Bay Bridge nearest to South Beach. Places and patterns: Coast Guard Light List VI, 2022, nos. 4420 and 4425 [published; the pattern read off the order of the remarks]:

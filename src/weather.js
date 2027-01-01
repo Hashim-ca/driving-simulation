@@ -25,8 +25,9 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   // The levels are chosen so that a phone's picture comes out as in photos of a grey day: sky about 210 of 255, concrete about 130 [assumed, by eye]
   const NONE = [0, 0, 0], DUSK = [-.935, .017, -.355];
   const LOOKS = {
-    // 08:30 PST coastal bay fog: ~480 m visibility, cool silver-blue mist opposite the sun, warm golden-peach forward scatter toward the bay
-    morning: { see: 480, sun: MORNING_SUN, low: [1.14, 1.21, 1.29], high: [1.46, 1.54, 1.66], top: [1.42, 1.48, 1.56], back: [.86, .78, .66], f1: [.18, .12, .04], f2: [.85, .64, .34], fade: [1.6, 1.6, 1.6], glow: [.25, .19, .10] },
+    // 08:30 PST, mist over the bay that is lifting: one sees 1500 m (mist, not fog, by definition of the weather services) [assumed], so the bridge and the towers stand in it in layers.
+    // Overhead it is thin and pale blue, towards the sun peach, away from it cool [by eye]
+    morning: { see: 1500, sun: MORNING_SUN, low: [1.13, 1.15, 1.18], high: [1.04, 1.26, 1.62], top: [1.36, 1.44, 1.56], back: [.90, .78, .62], f1: [.20, .12, .02], f2: [.95, .66, .30], fade: [1.6, 1.6, 1.6], glow: [.32, .21, .08] },
     // 22 December, ~17:30 PST (36 min after sunset): deep twilight-indigo sky, warm sodium/LED street-level bounce, lit windows and streetlights. The sun is 7.1 deg under the horizon at azimuth 246:
     // a band of orange is left there, paler above it, gone some 15 deg up and to the sides [colours and brightness assumed]
     night: { see: 3500, night: 1, sun: DUSK, f1: NONE, f2: [.30, .12, -.05], fade: [13, 8, 5], glow: [.20, .085, .012], low: [.082, .098, .158], high: [.026, .044, .105], top: [.120, .155, .250], back: [.44, .30, .16] },
