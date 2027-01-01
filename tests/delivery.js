@@ -250,3 +250,29 @@ slideIn(60);
   assert.equal(accepts({ yaw, speed: 0 }), true);
   console.log('ok   right turn on red waits for a sliding car');
 }
+
+// Four cars are stopped on Bryant at the red light. A crossover signals left
+// while the step van in front brakes for the queue. The other lane is empty.
+function signalQueue(hz, queued) {
+  reset();
+  const cross = through(k).ax === 'x' ? 'z' : 'x';
+  Sim.t = 0;
+  while (Sim.t < 70 && (Sim.light(k.j.s, cross) !== 'g' || Sim.walkLeft(k.j.s, cross) < 10)) Sim.t++;
+  assert.equal(Sim.light(k.j.s, through(k).ax), 'r');
+  const stop = k.len - 3.5;
+  if (queued) for (const d of [0, 8, 16, 24]) enter(k, stop - d, 0, 'sedan');
+  enter(k, stop - 33, queued ? 2 : 10, 'sedan');
+  const lead = enter(k, stop - 50, queued ? 6 : 10, 'stepvan'), rear = enter(k, stop - 70, 10, 'cross');
+  for (const c of Sim.cars) { c.a = 0; c.T = 1.25; c.s0 = 2.1; c.think = 60; }
+  rear.lc = { on: 0, t: 1.4, to: left, right: false, d: 30, s: 0, off: 0, from: null, back: 0, k: null };
+  for (let i = 0; i < 6 * hz; i++) {
+    Sim.step(1 / hz, P);
+    if (queued) {
+      assert.ok(rear.link === k, 'cancels a lane change through a braking queue');
+      assert.ok(lead.s - rear.s > (lead.len + rear.len) / 2 + 1, 'stays clear of the step van');
+    }
+  }
+  if (!queued) assert.ok(rear.link === left, 'can still merge when the same gap is moving');
+}
+for (const hz of [30, 60]) { signalQueue(hz, true); signalQueue(hz, false); }
+console.log('ok   leaves room to change lanes alongside a queue at red');

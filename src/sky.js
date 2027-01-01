@@ -20,6 +20,7 @@ const Sky = {}; window.Sky = Sky;
   // camera: exposure of the sunlight, and white balance most of the way to neutral for sun + sky together
   const EXPO = 7.2, WB = [.86, 1.02, 1.20], K = WB.map(v => v * EXPO), HAZE = 2.3e-4; // HAZE: extinction per metre, the clear air after rain, about 17 km
   const phaseR = c => .75 * (1 + c * c) / (4 * Math.PI), phaseM = c => 3 / (8 * Math.PI) * (1 - G * G) * (1 + c * c) / ((2 + G * G) * Math.pow(1 + G * G - 2 * G * c, 1.5));
+  Sky.phaseM = phaseM; // forward scattering for the morning sky reflected in the bay
   const NA = 48, NE = 32, NH = 28, NM = 48, TT = new Float32Array(NH * NM * 3), out = (r, m) => -r * m + Math.sqrt(Math.max(0, r * r * m * m - r * r + RT * RT));
   const den = (h, k) => { k[0] = Math.exp(-h / HR); k[1] = Math.exp(-h / HM); k[2] = Math.max(0, 1 - Math.abs(h - 25e3) / 15e3); return k; }, ext = (a, c) => Math.exp(-(BR[c] * a[0] + BM[c] * 1.08 * a[1] + BO[c] * a[2]));
   const depth = (r, mu, n, k = [0, 0, 0]) => { const L = out(r, mu), a = [0, 0, 0]; let p = 0; for (let i = 0; i < n; i++) { const q = L * ((i + 1) / n) ** 2, t = (p + q) / 2, d = q - p; p = q; den(Math.sqrt(r * r + t * t + 2 * r * t * mu) - RG, k); a[0] += k[0] * d; a[1] += k[1] * d; a[2] += k[2] * d; } return a; };

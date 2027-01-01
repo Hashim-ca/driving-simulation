@@ -220,6 +220,9 @@ const Cabin = {}; window.Cabin = Cabin;
     #include "tonemappingPS"
     ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform float cb_rain; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
     ${NOISE} ${Look.CRACK}
+    // The coupe has one wiper. Measure the tip's reach from the arm socket in car space,
+    // so the slope of the glass counts too (models/coupe.py, loose, 0.721 m to the tip).
+    float cbWiper(vec3 p) { return distance(p, vec3(-0.480, 0.843, -1.065)) - 0.721; }
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
       float solid = 1.0 - smoothstep(0.0085 - w, 0.0085 + w, d + side * 0.0015);
@@ -233,8 +236,8 @@ const Cabin = {}; window.Cabin = Cabin;
         // Looking towards the sun the film of dust on the glass lights up; the wipers have left it thinner where they pass, in faint arcs
         float to = max(dot(v, cb_sun), 0.0), glare = to * to; glare *= glare; glare *= glare; glare = vOut * (0.5 * glare * glare - 0.05); // the sixteenth power; nothing is reckoned farther than 30 degrees from the sun
         if (glare > 0.0) {
-          vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25); float r1 = length(q - vec2(-0.42, -0.04)), r2 = length(q - vec2(0.20, -0.04)), arc = min(r1, r2);
-          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0), 2.5).a, /* blurred: single grains twinkled in the sky like snow */ swept = 1.0 - 0.45 * smoothstep(0.66, 0.64, arc);
+          vec2 q = vec2(vP.x, (vP.z + 0.95) * 1.25);
+          float film = texture(cb_detail, vec3(q * vec2(4.3, 7.0), 1.0), 2.5).a, /* blurred: single grains twinkled in the sky like snow */ swept = mix(0.55, 1.0, smoothstep(-0.010, 0.010, cbWiper(vP)));
           c += cb_sunC * glare * swept * (0.45 + film * film * 1.1) * 0.017;
         }
       }
@@ -247,8 +250,7 @@ const Cabin = {}; window.Cabin = Cabin;
       // Leave the swept view clear. A bright rim faces the sky, a dark lip faces the road. No copy of the screen.
       if (cb_rain > 0.5 && solid < 1.0) {
         vec2 pane = side < 0.5 ? vec2(vP.x, (vP.z + 0.95) * 1.25) : vP.zy;
-        float arc = min(length(pane - vec2(-0.42, -0.04)), length(pane - vec2(0.20, -0.04)));
-        float edge = side > 0.5 ? 0.66 : max(1.0 - smoothstep(0.014, 0.072, d), smoothstep(0.635, 0.67, arc));
+        float edge = side > 0.5 ? 0.66 : max(1.0 - smoothstep(0.014, 0.072, d), smoothstep(-0.018, 0.018, cbWiper(vP)));
         vec2 cell = pane * 56.0;
         float aa = clamp(0.5 * length(fwidth(cell)), 0.023, 0.28);
         if (edge > 0.01) {

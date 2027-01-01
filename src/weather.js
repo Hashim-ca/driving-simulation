@@ -119,22 +119,22 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     });
   }
 
-  function sunHorizon(G) {
-    const N = 96, a = new Uint16Array(N * N * 4), half = pc.FloatPacking.float2Half, E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
+  // Inverse of skyAt in water.js. The centre looks straight up, the rim along the horizon.
+  function waterSky(N, seen) {
+    const a = new Uint16Array(N * N * 4), half = pc.FloatPacking.float2Half, E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       let x = (i + .5) / N * 2 - 1, z = (j + .5) / N * 2 - 1, r = Math.hypot(x, z);
       if (r > .985) { x *= .985 / r; z *= .985 / r; r = .985; }
-      const y = (1 - r * r) / (1 + r * r), k = 2 / (1 + r * r), c = G.seen(x * k, Math.max(y, .001), z * k), o = (j * N + i) * 4;
+      const y = (1 - r * r) / (1 + r * r), k = 2 / (1 + r * r), c = seen(x * k, Math.max(y, .001), z * k), o = (j * N + i) * 4;
       a[o] = half(c[0]); a[o + 1] = half(c[1]); a[o + 2] = half(c[2]); a[o + 3] = half(1);
     }
-    const uSky = new pc.Texture(dev, { name: 'golden watersky', width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [a] });
-    return { uSky, far_high: G.seen(-.2, .55, .8) };
+    return new pc.Texture(dev, { name: 'water sky', width: N, height: N, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [a] });
   }
 
   function buildGolden() {
     const G = Sky.at(GOLDEN.alt, GOLDEN.az), E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
     const table = new pc.Texture(dev, { name: 'golden sky', width: 48, height: 64, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [G.lutData()] });
-    return { G, table, mirror: sunMirror(G), horizon: sunHorizon(G) };
+    return { G, table, mirror: sunMirror(G), horizon: { uSky: waterSky(96, G.seen), far_high: G.seen(-.2, .55, .8) } };
   }
 
   async function swapLight(want, sunDir, mode, token) {
@@ -199,9 +199,18 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
 
   // The bay and the far towers keep a picture of the sky of their own
   function horizon(L) {
-    const E = pc.ADDRESS_CLAMP_TO_EDGE, half = pc.FloatPacking.float2Half, c = mix(L.low, L.high, .5);
-    const plain = new pc.Texture(dev, { name: 'grey', width: 1, height: 1, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, addressU: E, addressV: E, levels: [new Uint16Array([...c.map(half), half(1)])] });
-    return { uSky: plain, far_high: c };
+    // A tilted wave sees a different part of the sky. Only the morning glow
+    // needs finer steps: the same forward scattering as table() and sky.js.
+    const uSky = waterSky(L.glow ? 32 : 16, (x, y, z) => {
+      const c = mix(L.low, L.high, y);
+      if (L.glow) {
+        const S = L.sun, t = x * S[0] + y * S[1] + z * S[2];
+        const f = Math.exp(-3.5 * y) * Math.min(3.2, Sky.phaseM(t));
+        for (let i = 0; i < 3; i++) c[i] += L.glow[i] * f;
+      }
+      return c;
+    });
+    return { uSky, far_high: mix(L.low, L.high, .5) };
   }
   // Save each original once. Fog and rain need different pictures when switching directly between them.
   function owners() {

@@ -26,7 +26,7 @@ const realSky = (() => {
   return vm.runInContext(fs.readFileSync(__dirname + '/../src/sky.js', 'utf8') + '\n;Sky', W);
 })();
 const Light = { open: () => bridge ? .02 : .8, plain: { sky: [.6, .77, 1.06], sun: [7, 6, 5] }, shade: (dev, sky, light) => shaded.push([sky, light]), swap: (a, b) => { swapped.push(b); return true; } };
-const Sky = { sunDir: [-.8, .447, .4], sunColor: [5, 4.4, 3.6], skyLight: [.39, .65, 1.11], sunny, at: realSky.at, aim: s => { Sky.sunDir = s; aimed.push(s); }, sweep: s => { swept.push(s); Sky.sunny = () => .4; } };
+const Sky = { sunDir: [-.8, .447, .4], sunColor: [5, 4.4, 3.6], skyLight: [.39, .65, 1.11], sunny, at: realSky.at, phaseM: realSky.phaseM, aim: s => { Sky.sunDir = s; aimed.push(s); }, sweep: s => { swept.push(s); Sky.sunny = () => .4; } };
 const Load = { model: async n => 'buf:' + n };
 const Sim = {}, win = {};
 const Weather = new Function('Look', 'Load', 'pc', 'Light', 'Sky', 'Sim', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')({ glowing: () => new Material() }, Load, pc, Light, Sky, Sim, win, 390, 844);
@@ -35,6 +35,19 @@ let bad = 0;
 const ok = (what, good, value = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', what, value); };
 const now = () => JSON.stringify([...names].filter(([n]) => n in BASE).map(([n, v]) => [n, v.value]));
 const before = now();
+// Look up a ray in the bay's sky disc as water.js does. Use the nearest
+// texel here. The real sampler interpolates the waves between them.
+function reflected(x, y, z) {
+  const t = bay.p.uSky.data;
+  const at = v => Math.min(t.width - 1, Math.floor((v / (1 + y) + 1) * .5 * t.width));
+  const i = 4 * (at(z) * t.width + at(x));
+  return [...t.levels[0].slice(i, i + 3)].map(v => v / 1000);
+}
+function reflectsSky() {
+  const low = scope.resolve('lt_hor').value, high = scope.resolve('lt_zen').value;
+  return [0, .5, 1].every(up => reflected(Math.sqrt(1 - up * up), up, 0).every((v, i) =>
+    Math.abs(v - low[i] - (high[i] - low[i]) * up) < .08 * Math.abs(high[i] - low[i]) + .001));
+}
 Weather.prepare(app);
 Weather.prepare(app);
 ok('dry glass is ready before cabin warm-up', scope.resolve('cb_rain').value === 0);
@@ -54,6 +67,9 @@ Weather.set('snow');
 ok('a weather there is not is not taken', Weather.name === 'clear' && now() === before);
 Weather.set(Weather.next());
 const mSun = scope.resolve('sky_sun').value, mF2 = scope.resolve('sky_f2').value;
+const toward = reflected(...mSun), away = reflected(-mSun[0], mSun[1], -mSun[2]);
+ok('morning waves facing the sun catch a warmer glow than waves facing away',
+  toward[0] > away[0] + .4 && toward[0] - away[0] > 2 * (toward[2] - away[2]));
 ok('morning coastal fog comes first after clear: real 08:30 PST sun over the bay, warm forward haze, no shadow pass', Weather.name === 'morning' && Sky.flat && Weather.wet === 0 && Weather.night === 0 && mSun[2] > .95 && mSun[1] > .15 && mSun[1] < .21 && 3.912 / mSun[3] < 600 && mF2[0] > mF2[2] * 1.8 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 await Weather.set(Weather.next());
 ok('golden hour comes after morning fog', Weather.name === 'golden' && !Sky.flat && Weather.wet === 0);
@@ -66,6 +82,7 @@ ok('lt_night is off in golden hour', Weather.night === 0 && scope.resolve('lt_ni
 Weather.set(Weather.next());
 ok('night comes after golden hour: dark sky, no sun, lit windows on', Weather.name === 'night' && Weather.night === 1 && scope.resolve('lt_night').value === 1 && Sky.flat && sun.intensity === 0 && sun.shadowUpdateMode === 0 && scope.resolve('lt_zen').value[2] < .15 && scope.resolve('lt_zen').value[2] > scope.resolve('lt_zen').value[0]);
 ok('the road is dry at night', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
+ok('at night the bay reflects a bright horizon and dark sky overhead', reflectsSky());
 await Weather.set('golden');
 ok('back from night restores golden exposure without another sweep or probe upload',
   Sky.sunny === goldenSun && Sky.sunny() > 0 && !Sky.flat && swept.length === 1 && swapped.length === 1 &&
@@ -73,6 +90,7 @@ ok('back from night restores golden exposure without another sweep or probe uplo
 Weather.set('night');
 Weather.set(Weather.next());
 ok('beads on the glass at wet night', scope.resolve('cb_rain').value === 1);
+ok('wet night keeps its own reflected sky gradient', reflectsSky());
 ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_light[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 Weather.set(Weather.next());
 const fog = scope.resolve('sky_sun').value;
@@ -96,12 +114,14 @@ ok('the sky is the same all round and lighter overhead', Math.abs(low - 1.34) < 
 ok('the bay mirrors the grey sky', bay.p.uSky.data !== 'sky of its own');
 ok('a single disabled mesh is ready to warm before it rains', added.length === 1 && !added[0].enabled);
 const fogBay = bay.p.uSky.data, fogHorizon = bay.p.far_high.data;
+ok('fog turns the reflected gradient the other way up', reflectsSky());
 ok('leaving wet night for fog clears dry-preset glass', scope.resolve('cb_rain').value === 0);
 ok('the road is dry in fog', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 Weather.set(Weather.next());
 ok('rain puts beads back on the glass', scope.resolve('cb_rain').value === 1);
 ok('rain: the road is wet, and one sees farther than in fog', Weather.name === 'rain' && Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === 1 && 3.912 / scope.resolve('sky_sun').value[3] > 2000);
 const rainBay = bay.p.uSky.data, rainHorizon = bay.p.far_high.data;
+ok('rain reflects its own overcast sky', reflectsSky());
 ok('rain darkens the bay and the distant towers together', rainBay.levels[0][0] < fogBay.levels[0][0] && rainHorizon[0] < fogHorizon[0]);
 Weather.set('fog');
 ok('fog returns to the same sky textures', bay.p.uSky.data === fogBay && bay.p.far_high.data === fogHorizon);

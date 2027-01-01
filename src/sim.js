@@ -477,12 +477,18 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   // Changing lanes: the indicator goes on, and a good second later, if there is still room, the car belongs to the other lane and comes over in some three seconds
   const slide = (c, s, o) => { const l = c.lc, f = l.off * (1 - ease((s - l.s) / l.d)); o[0] += cos(o[2]) * f; o[1] -= sin(o[2]) * f; }, SHIFT = [];
   const DELIVERY_VIEW = 78; // assumed distance in metres over which a delivery draws attention and backs up traffic
+  const SHARE_LANE = .7; // fraction of the manoeuvre spent partly in the original lane
   function roomIn(c, k, n, s) { // may c come into lane n at s?
     for (const o of n.cars) { const d = o.s - s, l = (o.len + c.len) / 2; if (d >= 0 ? d - l < 5 + max(0, c.v - o.v) * 2.4 : -d - l < 5 + o.v * .8 + max(0, o.v - c.v) * 3) return false; if (o.lc && abs(d) < 26) return false; }
     for (const q of SHIFT) if (q !== c && q.lc.from === n && abs(q.s + q.lc.back - s) < 26) return false; // nor while somebody who is leaving that lane still has his body in it
     const i = k.cars.indexOf(c), a = k.cars[i - 1], b = k.cars[i + 1];
-    // A queue can stop short too. Leave room for the entire lane change before reaching the vehicle ahead.
+    // On changing lanes the driver starts following traffic in the new lane.
+    // First check where the old leader would stop under ordinary braking
+    // (2 m/s²), or its current braking if harder. Keep a metre to spare.
     if (a && a.s - c.s < (a.len + c.len) / 2 + c.lc.d + 1) {
+      const gap = a.s - c.s - (a.len + c.len) / 2;
+      if (gap + a.v * a.v / (2 * max(2, -a.a)) < c.lc.d * SHARE_LANE + 1) return false;
+      // A delivery queue can stop short. Allow for the entire manoeuvre.
       for (let j = i - 1; j >= 0 && k.cars[j].s - a.s < DELIVERY_VIEW; j--) if (k.cars[j].pick?.delivery) return false;
     }
     if (a && a.s - c.s - (a.len + c.len) / 2 < 4 + max(0, c.v - a.v) * 2 || b && c.s - b.s - (b.len + c.len) / 2 < 3 + b.v * .9 + max(0, b.v - c.v) * 3) return false; if (c.behind > 1) { const al = -(me.x - c.x) * sin(c.yaw) - (me.z - c.z) * cos(c.yaw) - c.len / 2 - 2.28; return al > 3.5 + max(0, c.v - me.v) * 2.5 && !n.L.within(me.x, me.z, 2.3); } return hypot(me.x - c.x, me.z - c.z) > 17 + me.v * 1.2;
@@ -758,7 +764,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   const tail = n => { let i = n.cars.length; while (i > 0 && stands(n.cars[i - 1])) i--; return n.cars[i - 1]; }; // the last one in a lane, but for those at the kerb
   function ahead(c, k, m, onRoad, base, i) { // who is ahead: on this link, then along the way through the junction and beyond
     if (c.pass) while (i > 0 && (k.cars[i - 1].s < c.s || c.pass.who.includes(k.cars[i - 1]))) i--; while (i > 0 && stands(k.cars[i - 1])) i--; if (i > 0) { const a = k.cars[i - 1], g = a.s - c.s - (a.len + c.len) / 2; take(a.bad && a.badT > 1 && a.v < .5 ? max(min(g, 2), g - 3) : a.pk && a.pk.kind === 'in' ? max(min(g, 2), g - 8.5) : g, a.v, a); } /* further back from one that has broken down: so there is room to get round it */
-    for (const q of SHIFT) if (q !== c && q.lc && q.lc.from === k && q.s - q.lc.s < q.lc.d * .7) { const g = q.s + q.lc.back - c.s; if (g > 0) take(g - (q.len + c.len) / 2, q.v); } // whoever is just leaving this lane
+    for (const q of SHIFT) if (q !== c && q.lc && q.lc.from === k && q.s - q.lc.s < q.lc.d * SHARE_LANE) { const g = q.s + q.lc.back - c.s; if (g > 0) take(g - (q.len + c.len) / 2, q.v); } // whoever is just leaving this lane
     if (!m || !(base < 80)) return;
     for (const q of m.j.act) { if (q.c === c || q.c.link !== q.m) continue; const s = q.c.s; if (q.m === m ? onRoad : q.m.from === m.from && s - q.c.len / 2 < q.m.clr[m.i] + .5) { if (base + s > 0) take(base + s - (q.c.len + c.len) / 2, q.c.v); } else if (!onRoad && q.m !== m && q.m.to === m.to && q.m.from !== m.from && m.len - c.s > q.m.len - s) take(m.len - c.s - (q.m.len - s) - (q.c.len + c.len) / 2, q.c.v); }
     const b = tail(m.to); if (b) take(base + m.len + b.s - (b.len + c.len) / 2, b.v);
