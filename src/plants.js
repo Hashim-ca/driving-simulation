@@ -817,8 +817,9 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   // leaves is green: so the inside of a crown is dark green and never black. From below comes what the pavement throws back
   Plants.lit = chunks => {
     const probe = Light.DECL.includes('cityCrown('), AMB = corners => Light.MAP + Light.DECL + `
+      uniform float pl_grey; // 1 under a closed sky by day: light comes from all sides and through the leaves, so the inside of a crown is not as dark as against the sun [ASSUMED, by eye]
       void addAmbient(vec3 worldNormal) {
-        ltC = ${corners ? 'vCity' : 'skyCity(vPositionW, dVertexNormalW)'}; vec3 a; if (plLeaf > 0.5) { a = ${corners ? 'crownLight(vCrown, vHue, worldNormal) * 1.55' : probe ? 'cityCrown(vPositionW, worldNormal) * 1.55' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
+        ltC = ${corners ? 'vCity' : 'skyCity(vPositionW, dVertexNormalW)'}; vec3 a; if (plLeaf > 0.5) { a = ${corners ? 'crownLight(vCrown, vHue, worldNormal) * 1.55' : probe ? 'cityCrown(vPositionW, worldNormal) * 1.55' : 'max(cityLightAt(vPositionW, worldNormal) * 1.6, lt_sky * mix(0.22, 0.54, 0.5 + 0.5 * worldNormal.y) + lt_sun * 0.030)'} * vec3(plOpen, pow(plOpen, 0.88), plOpen) * mix(0.70, 1.15, plOpen) * mix(1.0, 3.2 - 1.9 * plOpen, pl_grey); ltOpen = 0.6; ltBack = vec3(0.0); } else a = cityLightAt(vPositionW, worldNormal) * mix(0.35, 1.0, plOpen); ltOpen *= plOpen; ltBack *= plOpen;
         dDiffuseLight += processEnvironment(a); plShade = dDiffuseLight;
       }`, seep = SEEP(Light.MAP);
     for (const m of new Set(S.all.map(g => g.mi.material))) { const c = m.getShaderChunks(pc.SHADERLANGUAGE_GLSL); c.set('ambientPS', AMB(m.corners)); c.set('shadowPCF5PS', seep); m.update(); }

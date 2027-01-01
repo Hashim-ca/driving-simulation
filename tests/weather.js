@@ -119,7 +119,7 @@ ok('wet night keeps its own reflected sky gradient', reflectsSky());
 ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_sky[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 Weather.set(Weather.next());
 const fog = scope.resolve('sky_sun').value;
-ok('by day the plane flies again', Ads.plane.enabled && clock(0) === '1:20');
+ok('in fog nobody tows a banner either', !Ads.plane.enabled && clock(0) === '1:20');
 ok('fog: less than 1000 m to see, more than 200', 3.912 / fog[3] < 1000 && 3.912 / fog[3] > 200, Math.round(3.912 / fog[3]) + ' m');
 ok('the sun stays where it is, but does not shine', fog.slice(0, 3).join() === BASE.sky_sun.slice(0, 3).join() && sun.intensity === 0 && Sky.sunny() === 0);
 ok('no shadow map is drawn for it', sun.shadowUpdateMode === 0);

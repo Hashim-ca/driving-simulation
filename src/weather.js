@@ -51,7 +51,8 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     scope('wx_wet').setValue(rain);
     scope('cb_rain').setValue(Weather.wet); // beads on the unwiped glass during a shower and after it
     scope('lt_night').setValue(Weather.night);
-    if (typeof Ads !== 'undefined' && Ads.plane) Ads.plane.enabled = !Weather.night; // nobody tows a banner in the dark
+    scope('pl_grey').setValue(L && !L.night ? 1 : 0); // leaves under a closed sky (plants.js)
+    if (typeof Ads !== 'undefined' && Ads.plane) Ads.plane.enabled = !L; // nobody tows a banner in the dark, in rain or in fog
     if (typeof Sim !== 'undefined') Sim.wet = Weather.wet > 0;
   }
 
