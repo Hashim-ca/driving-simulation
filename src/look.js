@@ -247,10 +247,17 @@ const Look = {}; window.Look = Look;
   const FRESNEL = `
     float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
     vec3 getFresnel(float cosTheta, float gloss, vec3 specularity) { float f = pow5(1.0 - saturate(cosTheta));
-      #if LK == 2
+      #if LK == 2 && defined(LKWEAR)
+        return vec3(wrFaces(cosTheta, wrLets(dNormalW)));
+      #elif LK == 2
         float once = 0.043 + 0.957 * f; return vec3(2.0 * once / (1.0 + once)); // a pane mirrors twice, at its outer and its inner face
       #endif
       vec3 all_ = specularity + (max(vec3(gloss * gloss), specularity) - specularity) * f;
+      #if LK == 0 && defined(LKWEAR)
+        // Under lacquer no light arrives flatter than 42 degrees from straight on (Snell, n = 1.5), so what lies there never gains at a flat angle, and plain colour in resin has no face of its own: only its metal shines. With both, a pale blur lay over every upper door
+        all_ = mix(all_, specularity * lkMetal, lkPaint * wrCoat);
+        if (LKHARD) { float one = 0.052 + 0.948 * f; all_ = vec3((wrFaces(cosTheta, vVertexColor.a < 0.0137 ? 0.0 : wrLets(dNormalW)) - one) / max(1.0 - one, 0.001)); all_ = max(all_, vec3(0.0)); } // the lacquer's face is the outer one of the pane, this the inner one. Black glass has none
+      #endif
       #if LK < 2 && defined(LKOWN)
         all_ *= 1.0 - 0.65 * lkMatte * (1.0 - lkRim); // rubber and grained plastic are full of pores: with the sun behind the eye they mirrored as much as they are light, and looked brown
       #endif
@@ -270,9 +277,9 @@ const Look = {}; window.Look = Look;
     float lkLod(vec3 r, float gloss) { vec3 dx = dFdx(r), dy = dFdy(r); return clamp(max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7), 1.0, LKSIZE - 1.0); } // never the first copy: it is drawn without smooth edges, and a flat door enlarges its steps. The second one is the mean of four
     // 0 where the ray reached the sky (alpha 0), 1 on what stands within some 50 m. Glass and clear coat mirror every colour of light alike: the blue of the sky stays blue in them
     float lkBuilt(float a) { return smoothstep(0.0, 0.05, a); }
-    // What stands opposite is in truth broken up by windows, sky and shade: less of one colour and less of one brightness than the simple city, so a pane does not turn red or white all over
-    vec3 lkPane(vec3 c, float a) { float l = dot(c, vec3(0.3, 0.55, 0.15)); float g = mix(0.50, 1.0, smoothstep(0.06, 0.45, abs(dot(dNormalW, dViewDirW)))); return mix(vec3(l), c, mix(1.0, 0.22, lkBuilt(a))) * 0.80 * g / (1.0 + 0.55 * l); } // dimmer and with little colour: one brick house, taken whole, turned the windows of every car in the street red
-    vec3 lkPane(vec3 c) { return lkPane(c, 1.0); } // for what is seen through a cabin (wear.js)
+    // What a pane mirrors. How much of it is Fresnel's business (wrFaces in wear.js), so nothing is dimmed here: squeezed and halved at flat angles, roofs, walls and sky were one grey. Only some colour goes out of houses: one brick house, taken whole, turned the windows of every car in the street red
+    vec3 lkPane(vec3 c, float a) { float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, mix(1.0, 0.45, lkBuilt(a))); }
+    vec3 lkPane(vec3 c) { float l = dot(c, vec3(0.3, 0.55, 0.15)); float g = mix(0.50, 1.0, smoothstep(0.06, 0.45, abs(dot(dNormalW, dViewDirW)))); return mix(vec3(l), c, 0.22) * 0.80 * g / (1.0 + 0.55 * l); } // for what is seen through a cabin (wear.js): dimmer and with little colour
     vec3 lkShown(vec3 c, vec3 r) {
       float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, lkRoad(r))) : 1.0; // the car shades the road beside it
       return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45) * (1.0 - lk_dim));
@@ -282,7 +289,7 @@ const Look = {}; window.Look = Look;
       vec3 calcReflection(vec3 r, float gloss) { // the lacquer, asked for first
         vec3 o = lkFrom(), q = dReflDirW, w; float soft = 0.0;
         #ifdef LKWEAR
-          { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 1.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); if (LKHARD) soft = wr_pane.w > 9.0 ? 1.7 : 2.8; /* the flat sheets of a bus show the street across, a car's bent panes only its light and dark */ } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
+          { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 0.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); if (LKHARD) soft = wr_pane.w > 9.0 ? 1.7 : 2.0; /* lacquer and glass are mirrors: 1.4 degrees a point here. With 2.8 and 3.0 the houses over the way ran into one tone */ } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
         #endif
         float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
         vec4 s = textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)); vec3 sharp = lkShown(s.rgb, r);

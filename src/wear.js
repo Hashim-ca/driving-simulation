@@ -269,7 +269,9 @@ const Wear = { NUM: 4, ROW: 20 };
       float tx = max(0.0, ((d.x > 0.0 ? wr_cab.x : -wr_cab.x) - vObj.x) / d.x), tz = max(0.0, ((d.z > 0.0 ? -wr_pane.z - 20.0 : wr_cab.w) - vObj.z) / d.z); vec3 q = vObj + d * min(tx, tz);
       float pane = tx < tz ? mix(0.60, wr_pane.x * 0.8, smoothstep(-0.03, 0.03, q.z - wr_pane.y)) : d.z > 0.0 ? wr_pane.x * 0.8 : 0.60; if (lit > 0.0) pane = mix(pane, 1.0, 0.45); /* lamps on: somebody sits at the wheel: he is on this side of it */ return mix(1.0, pane, smoothstep(wr_cab.y - 0.04, wr_cab.y + 0.04, q.y));
     }
-    float wrMirrors(vec3 n, vec3 v) { float f = 1.0 - clamp(dot(n, v), 0.0, 1.0), g = f * f; f = 0.043 + 0.957 * g * g * f; return 2.0 * f / (1.0 + f); }
+    // what a pane mirrors: its outer face, and its inner one seen through the tint twice. t: what the pane lets through straight on; clear glass lets 0.92 through, the rest goes at its faces
+    float wrFaces(float c, float t) { float f = 1.0 - clamp(c, 0.0, 1.0), g = f * f; f = 0.043 + 0.957 * g * g * f; t = min(t / 0.92, 1.0); t *= t; return f + (1.0 - f) * (1.0 - f) * f * t / (1.0 - f * f * t); }
+    float wrMirrors(vec3 n, vec3 v) { return wrFaces(dot(n, v), wrLets(n)); }
     vec4 wrBig, wrFine; float wrUp;`;
   const LOOK = Wear.LOOK = `
     void wrLook() { wrUp = smoothstep(0.30, 0.88, normalize(vNormalW).y); vec2 uv = vec2(vObj.z + (1.0 - wrUp) * vObj.x, vObj.y + wrUp * vObj.x) + vWear.w * vec2(37.0, 17.0); wrBig = texture2D(lk_grime, uv * 0.40); wrFine = texture2D(lk_grime, uv.yx * 1.9 + 0.37); }`;
