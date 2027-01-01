@@ -1,5 +1,5 @@
 # Loads the built game, drives in four places and fails on any script or shader error: python3 tests/gate.py dist out_folder
-import sys,json,time,base64,threading,functools,http.server
+import sys,os,json,time,base64,threading,functools,http.server
 from playwright.sync_api import sync_playwright
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None;srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=sys.argv[1]));threading.Thread(target=srv.serve_forever,daemon=True).start()
 bad=[]
