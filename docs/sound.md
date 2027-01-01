@@ -8,6 +8,14 @@ All sound is worked out in `src/audio.js`; there is no recording in the game and
 
 ## The laws
 
+### A car passing in traffic
+
+The [FHWA noise guide](https://www.fhwa.dot.gov/environMent/noise/regulations_and_guidance/polguide/polguide02.cfm) gives about 6 dB loss per doubling of distance for one point source. The 3 dB rule for a continuous line of traffic would underestimate the change for a single passing car.
+
+In `tests/sound.js` two identical sedans travel at 13.4 m/s on dry pavement. The same tyre channel switches from the car 30 m away horizontally to the one 5 m away. The test ear is 1.6 m up and the model places the source at 0.5 m. The expected rise in direct gain is 20 log10(√(30² + 1.1²) / √(5² + 1.1²)), about 15.36 dB. The 0.1 dB tolerance checks the calculation. Reflections, shielding and the phone speaker can change what a listener hears.
+
+Five channels are a phone budget. Giving an existing sound a 10% advantage in selection is a tuning choice to avoid repeated fades when cars nearly tie. It does not amplify the signal.
+
 Levels are compared, never absolute: a phone has no fixed loudness. "Opened" means the figure was read on the page itself on 26 December 2026 by a program that reads pages; "not opened" means that it is quoted from knowledge of the document.
 
 | Key | Law | Figures | Source |

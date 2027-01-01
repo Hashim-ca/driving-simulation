@@ -84,10 +84,13 @@ async function room() {
   sb.Sim.cars.push(passing);
   for (let i = 0; i < 20; i++) pass('clear');
   ok('a near tie keeps all five traffic sounds steady', n.slots.every(s => s.car && s.car !== passing && !s.t), true);
+  const far = n.slots.find(s => s.car.x === 30).tg.v;
   passing.x = 5;
   for (let i = 0; i < 24; i++) pass('clear');
   const gain = n.slots.find(s => s.car === passing)?.tg.v || 0;
   ok(`the closest pass gets a channel in traffic (tyre gain ${gain.toFixed(3)})`, gain > dry.gain && !n.slots.some(s => s.car?.x === 30), true);
+  const rise = 20 * Math.log10(gain / far);
+  ok(`the same channel follows the distance to the tyres (${rise.toFixed(2)} dB closer)`, Math.abs(rise - 20 * Math.log10(Math.hypot(30, 1.1) / Math.hypot(5, 1.1))) < .1, true);
 }
 // ---- the weather: comes and goes without a click, drops fall by chance, a deck keeps them off, small birds sleep at night, horns on the bay only in fog, the wiper only when it moves
 async function weather() {
