@@ -31,6 +31,21 @@ const area = o => {
 };
 for (const k in MOST) { const o = growTree(SPEC[k], 100 + CODES.indexOf(k) * 17).hi.plain(), a = area(o); say(a <= MOST[k] && o.tris < 2700, `${k}: ${a.toFixed(0)} m2 of leaves (at most ${MOST[k]}), ${o.tris} triangles`); }
 
+// ----- planes late in December (data/out_winter_canopy.md): nearly bare; the few leaves are olive to brown, never orange, and hold on in patches
+{
+  const cols = JSON.parse(text.match(/S\('twPlaneLf', .*?cols: (\[\[.*?\]\])/)[1]), gr = cols.map(c => c[1] / c[0]), br = cols.map(c => c[2] / c[0]);
+  say(Math.min(...gr) > .8 && Math.max(...gr) < 1 && Math.max(...br) < .65, `plane leaves: green to red ${Math.min(...gr).toFixed(2)} to ${Math.max(...gr).toFixed(2)} (photos of 8 to 26 December .69 to 1.12)`);
+  for (const [k, most] of [['P1', 0], ['P2', .15], ['P3', .40], ['Q', .25]]) {
+    const o = growTree(SPEC[k], 100 + CODES.indexOf(k) * 17).lo.plain(), at = [], on = [];
+    for (let i = 0; i < o.i.length; i += 6) { const q = o.i[i], u = o.t[q * 2] * AW - BX, v = o.t[q * 2 + 1]; if (u < 0) continue; at.push([0, 1, 2].map(c => o.p[q * 4 + c])); on.push(u > 256 && u < 512 && v < .25); }
+    const share = on.filter(Boolean).length / on.length; let same = 0;
+    on.forEach((leafed, i) => { if (!leafed) return; let best = 1e9, who = 0; at.forEach((p, j) => { const d = Math.hypot(p[0] - at[i][0], p[1] - at[i][1], p[2] - at[i][2]); if (d > 1e-3 && d < best) { best = d; who = j; } }); if (on[who]) same++; });
+    say(share <= most && (!most || share > .04 && same / on.filter(Boolean).length > share * 1.5), `${k}: ${(share * 100).toFixed(0)} % of the sprays still have leaves${most ? `, beside another such spray ${(same / on.filter(Boolean).length * 100).toFixed(0)} times in 100` : ''}`);
+  }
+}
+
+say(/plThin = T \/ max\(R \+ T, 0\.001\)/.test(text), 'a twig turned from the sun does not divide nothing by nothing');
+
 // ----- trunks: no foot wider than three times its trunk, and only crowns give way to walls and traffic (a trunk by the kerb was once drawn up into a curtain)
 for (const k of CODES.filter(k => SPEC[k])) {
   const o = growTree(SPEC[k], 100 + CODES.indexOf(k) * 17).hi.plain(); let wide = 0;
