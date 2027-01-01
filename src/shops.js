@@ -111,8 +111,9 @@ void getOpacity() {
     dAlpha = vVertexColor.a > 0.75 ? 1.0 : mix(edge, min(1.0, cutA * 1.15), smoothstep(0.6, 1.5, holds));
 }
 `;
-  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to an eighth: 500 lux from the lamps and as much from the window, against 9000 on the street
-  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); dEmission *= mix(0.125, 1.0, smoothstep(0.70, 1.0, shine));\n}\n';
+  // By day a room has far less light than the street: what does not shine by itself (lamps, tubes) goes down to an eighth: 500 lux from the lamps and as much from the window, against 9000 on the street.
+  // At night the eye is open and the same lamps fill the room, a little warm beside the blue sky; rooms of closed shops are painted dark and stay so [assumed, by eye]
+  const DIM = '    float shine = max(dEmission.r, max(dEmission.g, dEmission.b)); shine = smoothstep(0.70, 1.0, shine); dEmission *= mix(0.125, 1.0, shine);\n    if (lt_night > 0.5) dEmission *= mix(10.0, 2.5, shine) * vec3(1.0, 0.90, 0.74);\n}\n';
   // Print and paint that have hung in the sun and the rain: the colours a little paler, in one place more than in another, and dust that has run down
   const AGED = `
     { vec3 n = normalize(vNormalW); float u = dot(vPositionW.xz, vec2(n.z, -n.x)), sun = max(0.0, dot(n, sky_L)), grey = dot(dAlbedo, vec3(0.30, 0.55, 0.15));
@@ -133,7 +134,7 @@ void getOpacity() {
     const i = mats.text2in = new pc.StandardMaterial(); i.useLighting = false; i.useSkybox = false; i.diffuse = new pc.Color(0, 0, 0); i.emissive = new pc.Color(1, 1, 1); i.emissiveMap = t; i.emissiveVertexColor = true; i.vertexColorGamma = true; i.update(); Tex.slim(t, [mats.text2, i], 'cut');
     { const at = (n, q) => City.app.graphicsDevice.scope.resolve(n).setValue(q), hue = mats.text2.getParameter('yc_hue'); at('lt_shelf', mats.text2.diffuseMap); at('lt_shelfH', hue && hue.data); } // the painted rooms also hang at the back of what light.js shows behind the glass of the hand-made houses
    
-    for (const [m, chunk, out] of [[mats.text2, 'diffusePS', 'dAlbedo'], [i, 'emissivePS', 'dEmission']]) { const c = m.shaderChunks.glsl, s = c.get(chunk), o = s.replace(/(\w+) \*= (saturate\(vVertexColor\.[^;]+);/, '$1 = vVertexColor.a > 0.25 && vVertexColor.a < 0.75 ? $2 : $1 * $2;'); if (o === s) console.error('signs: engine chunk has changed', chunk); c.set(chunk, out === 'dEmission' ? o.slice(0, o.lastIndexOf('}')) + DIM : o); c.set('opacityPS', CUT); m.alphaTest = .3; m.alphaToCoverage = true; m.update(); } Shops.aged(mats.text2);
+    for (const [m, chunk, out] of [[mats.text2, 'diffusePS', 'dAlbedo'], [i, 'emissivePS', 'dEmission']]) { const c = m.shaderChunks.glsl, s = c.get(chunk), o = s.replace(/(\w+) \*= (saturate\(vVertexColor\.[^;]+);/, '$1 = vVertexColor.a > 0.25 && vVertexColor.a < 0.75 ? $2 : $1 * $2;'); if (o === s) console.error('signs: engine chunk has changed', chunk); c.set(chunk, out === 'dEmission' ? Light.MAP + Light.DECL + '\n' + o.slice(0, o.lastIndexOf('}')) + DIM : o); c.set('opacityPS', CUT); m.alphaTest = .3; m.alphaToCoverage = true; m.update(); } Shops.aged(mats.text2);
     mats.text2glass = std(m => { m.diffuse = new pc.Color(.05, .06, .065); m.diffuseVertexColor = false; m.metalness = 0; m.gloss = .93; m.useMetalnessSpecularColor = false; m.specularityFactor = 1; m.refractionIndex = 1 / 3.4; m.opacity = .30; m.blendType = pc.BLEND_NORMAL; m.opacityFadesSpecular = false; m.depthWrite = false; });
   };
 
