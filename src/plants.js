@@ -6,7 +6,7 @@
 // Everything is drawn in code; no outside art. One 3584 x 1024 atlas holds bark, twigs, leaves, fronds and grass.
 //
 // Seasonal state is horticultural judgement for a mild coastal winter: planes, lindens, plums, cherries and poplars bare or nearly so, planes with
-// some tan leaves and seed balls; ginkgos dropped, with yellow litter; sweetgums and callery pears still holding red leaves; Chinese elm half
+// a few olive and brown leaves and seed balls; ginkgos dropped, with yellow litter; sweetgums and callery pears still holding red leaves; Chinese elm half
 // green; ficus, magnolia, Brisbane box, tristania, olive, Victorian box and New Zealand Christmas tree full.
 const Plants = {}; window.Plants = Plants;
 const PLANTS = () => { // a function, so that paint.js can take its text into a worker
@@ -155,9 +155,10 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const o = (y * BX + x) * 4; D[o] = clamp(r * k, 0, 255); D[o + 1] = clamp(gg * k, 0, 255); D[o + 2] = clamp(b * k, 0, 255); D[o + 3] = 255;
     }
     g.putImageData(im, 0, 0); City.free(D);
-    const S = (n, o) => spray(g, CELL[n], o), tan = [[108, 85, 59], [92, 73, 52], [118, 95, 64], [80, 63, 48]];
+    const S = (n, o) => spray(g, CELL[n], o);
     S('twPlane', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 7, len: 212, min: 1.7, balls: 7 });
-    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [...tan, [98, 90, 54]], L: 18, w: 1, per: 7, clump: .46, droop: 1 });
+    // What a plane still carries in the last third of December: few leaves, olive to yellow-green with brown edges or wholly brown, 12 to 16 cm long (data/out_winter_canopy.md)
+    S('twPlaneLf', { twig: [78, 70, 60], tw: 6, dep: 2, kids: 6, len: 208, min: 1.7, balls: 5, kind: 'plane', cols: [[82, 77, 46], [92, 86, 51], [70, 66, 41], [90, 74, 53], [76, 63, 47]], L: 28, w: 1, per: 2, clump: .30, droop: 1 });
     S('twElm', { twig: [59, 52, 45], tw: 5, dep: 3, kids: 4, len: 205, min: 1.5, ang: .7 });
     yield; S('twFine', { twig: [67, 58, 50], tw: 5, dep: 2, kids: 7, len: 205, min: 1.6, ang: .65 });
     yield; S('twUp', { twig: [72, 62, 50], tw: 5, dep: 2, kids: 7, len: 215, min: 1.6, ang: .38 });
@@ -293,12 +294,13 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const SHAPE = { round: t => sqrt(max(0, 1 - pow(abs(2 * t - 1), 2.2))), oval: t => pow(sin(PI * pow(t, .8)), .7), broad: t => pow(sin(PI * pow(t, 1.15)), .6), cone: t => t < .14 ? t / .14 : pow(1 - (t - .14) / .86, .85), vase: t => .25 + .75 * pow(sin(PI * min(1, t * .82)), 1.1) * (t > .97 ? .6 : 1), column: t => pow(sin(PI * pow(t, .55)), .5) };
   // h height, y0 clear trunk, r crown radius, lead how far a central leader runs, rt trunk radius, cells pictures of the cards, size m, n cards. Leafy crowns: ns sprigs that break the outline, boughs how many
   // masses, wide their half width (share of r, least and most), long how much longer than wide, lift how steeply they rise, thin how much of the light a leaf stops (1 a dense evergreen)
+  // last: the picture of a spray that still has its leaves late in December, and the share of the sprays that do. They hold on in patches near the ends of the branches, not evenly
   const SPEC = {
     P1: { h: 9.5, y0: 3.1, r: 3.1, shape: 'oval', lead: .7, pts: 330, rt: .16, bark: 'plane', cells: ['twPlane'], size: 1.25, n: 330, ao: .8, up: .25 },
-    P2: { h: 9.5, y0: 3, r: 3.3, shape: 'broad', lead: .55, pts: 330, rt: .17, bark: 'plane', cells: ['twPlane', 'twPlaneLf', 'twPlane'], size: 1.25, n: 330, ao: .74, up: .2 },
-    P3: { h: 9.5, y0: 2.9, r: 3, shape: 'round', lead: .6, pts: 330, rt: .16, bark: 'plane', cells: ['twPlaneLf', 'twPlaneLf', 'twPlane'], size: 1.25, n: 340, ao: .7, up: .2 },
+    P2: { h: 9.5, y0: 3, r: 3.3, shape: 'broad', lead: .55, pts: 330, rt: .17, bark: 'plane', cells: ['twPlane'], last: ['twPlaneLf', .12], size: 1.25, n: 330, ao: .74, up: .2 },
+    P3: { h: 9.5, y0: 2.9, r: 3, shape: 'round', lead: .6, pts: 330, rt: .16, bark: 'plane', cells: ['twPlane'], last: ['twPlaneLf', .26], size: 1.25, n: 340, ao: .7, up: .2 },
     E: { h: 14, y0: 3.6, r: 5.8, shape: 'broad', lead: .25, pts: 420, rt: .36, bark: 'furrow', cells: ['twElm'], size: 1.75, n: 400, ao: .78, up: .25, droop: .25 },
-    Q: { h: 14, y0: 4.2, r: 5.2, shape: 'broad', lead: .4, pts: 420, rt: .36, bark: 'plane', cells: ['twPlane', 'twPlane', 'twPlaneLf'], size: 1.75, n: 400, ao: .76, up: .2 },
+    Q: { h: 14, y0: 4.2, r: 5.2, shape: 'broad', lead: .4, pts: 420, rt: .36, bark: 'plane', cells: ['twPlane'], last: ['twPlaneLf', .16], size: 1.75, n: 400, ao: .76, up: .2 },
     C: { h: 8.5, y0: 2.6, r: 3.3, shape: 'broad', lead: .2, pts: 300, rt: .15, bark: 'peel', cells: ['lfElm'], size: 1.15, n: 230, ns: 230, sprig: 'lfElm', boughs: 11, wide: [.34, .54], long: 1.35, droop: .5, thin: .5 },
     F1: { h: 8, y0: 2.6, r: 2.9, shape: 'round', lead: .3, pts: 300, rt: .19, bark: 'smooth', root: 1, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 186, ns: 396, boughs: 16, wide: [.40, .62], long: 1.08, glow: 0.32 },
     F2: { h: 8, y0: 2.5, r: 3.1, shape: 'broad', lead: .2, pts: 300, rt: .2, bark: 'smooth', root: 1, cells: ['lfFicus', 'lfFicus2'], core: 1, sprig: 'sfFicus', size: 1.08, n: 186, ns: 384, boughs: 15, wide: [.40, .60], long: 1.12, glow: 0.32 },
@@ -359,7 +361,8 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       const a = R() * 3.14 + i * 1.57, d = norm([cos(a) * .6 + c.ax[0], .5 + R() * .5, sin(a) * .6 + c.ax[2]]), L = c.r * 1.75, b = [c.x, c.y, c.z].map((v, q) => v - d[q] * L * .34);
       place(b, d, L, i ? 'lfFicus2' : 'lfFicus', 1, 0); /* always the picture with the smallest leaves: these sprays are twice as large as the others, and with their own the leaves were a foot long */ const q = cards[cards.length - 1]; q.k = q.k.map(v => v * .72); q.dark = true;
     }
-    for (let i = 0, g = 0; cards.length < s.n && g < 4000; i++, g++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; if (leafy && near(p)[0] < .55 && R() < .7) continue; /* hardly a leaf grows in the dark middle */ let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]); place(p, e, s.size * (leafy ? 1.13 : 1) * (.78 + R() * .44), s.cells[i % s.cells.length], leafy ? .98 : .92, m); }
+    const held = new Set(); if (s.last) { const patch = ([p, , m]) => sin(p[0] * 1.3 + 1.7 * sin(p[2] * .9)) + sin(p[1] * 1.1 + p[2] * .8) + hypot(p[0], p[2]) / s.r - (m === 1 ? 9 : 0); site.slice().sort((a, b) => patch(b) - patch(a)).slice(0, Math.round(site.length * s.last[1])).forEach(q => held.add(q)); }
+    for (let i = 0, g = 0; cards.length < s.n && g < 4000; i++, g++) { const [p, d, m] = site[i % site.length], out = norm(add(p, o, -1)), rnd = [R() - .5, R() - .5, R() - .5]; if (leafy && near(p)[0] < .55 && R() < .7) continue; /* hardly a leaf grows in the dark middle */ let e = norm(add(add(add(d, out, .5), rnd, m ? 1.7 : .7), [0, 1, 0], (s.up || 0) * .5 - (leafy ? .15 : 0) - (s.droop || 0))); if (leafy && e[1] < -.75) e = norm([e[0], -.4, e[2]]); place(p, e, s.size * (leafy ? 1.13 : 1) * (.78 + R() * .44), held.has(site[i % site.length]) ? s.last[0] : s.cells[i % s.cells.length], leafy ? .98 : .92, m); }
     const nl = leafy ? s.n : 170, ns = leafy ? 84 : 64;
     if (leafy) for (let i = 0, g = 0; i < s.ns && g < 9000; g++) { // sprigs on the skin of the boughs, reaching out of it by a hand or two; none where another bough covers the place
       const c = N.lobes[g % N.lobes.length], y = R() * 2 - 1, a = R() * 6.2832, w = sqrt(1 - y * y), v = [cos(a) * w, y, sin(a) * w], m = dot3(v, c.ax) * (c.l / c.r - 1), p = [0, 1, 2].map(k => [c.x, c.y, c.z][k] + (v[k] + c.ax[k] * m) * c.r * (.78 + pow(R(), 2.2) * .44)); if (p[1] < s.y0 * .92 || near(p)[1] !== c || v[1] < -.6 && R() < .5 || !N.some(n => n.y > s.y0 * .8 && abs(n.x - p[0]) + abs(n.y - p[1]) + abs(n.z - p[2]) < .95)) continue; /* a twig must be there to carry it */ const L = s.size * (.54 + R() * .28); place(p, add(add(add(facing(p, c), [0, 1, 0], .35 + (s.up || 0) * .8 - (s.droop || 0) * 1.3), c.ax, .4), [R() - .5, R() - .5, R() - .5], 1.1), L, s.sprig, .98, 0, true); i++; }
@@ -561,13 +564,13 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
     }`;
   const FRAG_DECL = o => (o.corners ? FROM_CORNERS : '') + 'varying vec4 vPl; varying vec2 vDust; uniform vec3 pl_sun;';
   const DIFFUSE = leafX => `
-    uniform vec3 material_diffuse; float plLeaf; float plOpen; float plThin = 0.0; vec3 plShade = vec3(0.0);
+    uniform vec3 material_diffuse; float plLeaf; float plOpen; float plWood; float plThin = 0.0; vec3 plShade = vec3(0.0);
     void getAlbedo() {
-      dAlbedo = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).{STD_DIFFUSE_TEXTURE_CHANNEL} * material_diffuse; plOpen = 1.0;
+      dAlbedo = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).{STD_DIFFUSE_TEXTURE_CHANNEL} * material_diffuse; plOpen = 1.0; plWood = smoothstep(0.38, 0.52, dAlbedo.b / (max(dAlbedo.r, dAlbedo.g) + 0.001)); // a twig on a card is grey, a leaf has hardly any blue. No light comes through a twig
       #ifdef STD_DIFFUSE_VERTEX
         dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL}); plOpen = vVertexColor.a;
       #endif
-      plLeaf = ${leafX}; float w = plLeaf * vPl.y; dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w); dAlbedo.b *= 1.0 + 0.34 * plLeaf * smoothstep(0.95, 1.20, dAlbedo.g / (dAlbedo.r + 0.001)); // the tone curve (sky.js) deepens colours: without this green leaves come out yellow, 2.5 times as much green as blue on screen where photos have 2
+      plLeaf = ${leafX}; float w = plLeaf * vPl.y * (1.0 - plWood); dAlbedo *= vPl.x * (1.0 + vec3(0.55, 0.12, -0.30) * w); dAlbedo.b *= 1.0 + 0.34 * plLeaf * smoothstep(0.95, 1.20, dAlbedo.g / (dAlbedo.r + 0.001)); // the tone curve (sky.js) deepens colours: without this green leaves come out yellow, 2.5 times as much green as blue on screen where photos have 2
       dAlbedo = mix(dAlbedo, dot(dAlbedo, vec3(0.36, 0.48, 0.16)) * vec3(1.16, 1.04, 0.86), vDust.x); // dust
     }`;
   // How a leaf takes the sun. A blade sends back about as much as it lets through, and what comes through is yellower. Leaves lie every way, so with the sun behind the eye one sees blades lit
@@ -575,7 +578,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
   const LAMBERT = `
     float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
       float d = dot(worldNormal, -lightDirNorm); if (plLeaf < 0.5) return max(d, 0.0);
-      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.13 + 0.78 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */; plThin = T / (R + T); return R + T;
+      float b = 0.5 + 0.5 * dot(dViewDirW, lightDirNorm), R = clamp(0.50 + 0.58 * d, 0.0, 1.08) * (1.0 - 0.62 * b), T = (0.13 + 0.78 * b * b * b) * clamp(0.9 - 0.25 * d, 0.0, 1.0) * mix(0.40, 1.0, smoothstep(0.75, 1.10, dAlbedo.g / (dAlbedo.r + 0.001))) /* a dry leaf lets little through */ * (1.0 - plWood); plThin = T / max(R + T, 0.001); /* a twig turned from the sun gets neither: 0 / 0 once made white brooms of them */ return R + T;
     }`;
   // The far pictures of trees get no cast shadows. Without this every tree beyond 120 m stood in full sun, also in the shade of a row of houses: the same height of the shade as in SEEP, and the
   // side of the crown that is turned away (vPl.z). Their light from the sky is that of the middle of a crown
@@ -606,7 +609,7 @@ const PLANTS = () => { // a function, so that paint.js can take its text into a 
       float alive = smoothstep(0.75, 1.10, albedo.g / (albedo.r + 0.001)); /* dry leaves are dull */
       if (plLeaf > 0.5) sun *= mix(0.80, 1.05 + 1.05 * smoothstep(0.20, 0.50, plTap.r), alive) * (1.0 + 0.35 * plThin * smoothstep(0.20, 0.50, plTap.r)); /* with 1.45 and 0.9 single blades stood in the crown like flakes of lime */ // one blade takes the sun full, its neighbour hardly
       float flat_ = smoothstep(0.36, 0.60, plTap.r) * (1.0 - 1.4 * vDust.x) * alive, nh = max(dot(dNormalW, normalize(dViewDirW - dLightDirNormW)), 0.0), glint = plLeaf * (0.008 + 0.15 * flat_) * nh * nh * nh, sky = plLeaf * (0.003 + 0.022 * flat_); vec3 hue = sqrt(albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.0001)); // light between leaves has their colour
-      return albedo * (plShade * mix(vec3(1.0), hue * 1.12, plLeaf * 0.85) + sun * mix(vec3(1.0), own, plThin * 0.8)) + sun * glint + plShade * vec3(1.0, 1.0, 0.9) * sky;
+      return albedo * (plShade * mix(vec3(1.0), hue * 1.12, plLeaf * 0.85) + sun * mix(vec3(1.0), own, plThin * mix(0.3, 0.8, alive))) + sun * glint + plShade * vec3(1.0, 1.0, 0.9) * sky;
     }`;
   const OPACITY = (fade) => `
     uniform float material_opacity; uniform float material_alphaDitherScale; vec4 plTap; vec3 plDx; vec3 plDy;
