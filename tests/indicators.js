@@ -227,6 +227,13 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
     glow.n = 301; cast(.72);
     assert.equal(patch, null, 'leave the last slots for lights');
   }
+  // By day the road mirrors a bright sky too: whatever lamp it is, its streak is a quarter of the one at night.
+  {
+    const got = [], begin = look.indexOf('  Look.lamp ='), run = night => { got.length = 0; const Look = {};
+      vm.runInNewContext(look.slice(begin, look.indexOf('\n', begin)), { Look, glow: { n: 0, D: new Float32Array(400) }, MAXG: 9, window: { Weather: 1 }, Weather: { wet: 1, night }, inRoad: (...a) => got.push(a[4]), Math });
+      Look.lamp(0, 1, 0, .2, .2, 1, .5, .1, 1, 0, 0, 1, 20); return got[0]; };
+    assert.equal(run(1), 1); assert.equal(run(0), .25);
+  }
   let kerb = 98.6;
   const ground = x => 3 + .04 * (x - 276), surface = (x, z) => ground(x) + (z >= kerb ? .15 : 0);
   const batch = { D: new Float32Array(72), n: 0 };
