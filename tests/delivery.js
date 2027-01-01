@@ -53,7 +53,9 @@ function run(hz, occupied, call = false) {
   let start = -1, end = -1, gap = Infinity;
   for (let i = 0; i < 41 * hz; i++) {
     if (call && p.t >= 4 && !P.horn) { [P.x, P.z, P.yaw] = k.at(van.s - 15); P.horn = 1; }
+    const lane = rear.link, x = rear.x;
     Sim.step(1 / hz, P);
+    if (lane === k && rear.link === left) assert.ok(Math.abs(rear.x - x - rear.v / hz) < .05, 'keeps moving as the lane change starts on Bryant');
     if (van.pick === p) {
       if (van.sig === 3 && van.v > 3) lamps = true;
       if (van.a < -.5) braking = true;
