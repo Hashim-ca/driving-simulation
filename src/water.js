@@ -32,7 +32,7 @@ uniform sampler2D uSky; uniform vec3 view_position; uniform vec3 sky_f0; uniform
 vec3 skyAt(vec3 d) { return texture2D(uSky, d.xz / (1.0 + max(d.y, 0.0)) * .5 + .5).rgb; }
 vec3 hazeAt(vec3 d) { float c = dot(d.xz, sky_sun.xz) / max(1e-4, length(d.xz) * length(sky_sun.xz)), k = .5 + .5 * c; k *= k * k; return max(vec3(0.0), sky_f0 + c * sky_f1 + k * k * sky_f2); }
 vec3 finish(vec3 c, vec3 d, float dist, float strength) { // haze, tone curve, a grain of dither against banding
-  c = mix(hazeAt(d), c, exp(-dist * strength * sky_sun.w * vec3(.80, 1.0, 1.32))); // blue goes first
+  c = mix(hazeAt(d), c, exp(-dist * sky_sun.w * mix(strength * vec3(.80, 1.0, 1.32), vec3(1.0), smoothstep(.002, .005, sky_sun.w)))); // blue goes first, in fog all alike and by its whole strength (far.js)
   return gammaCorrectOutput(toneMap(c)) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.0;
 }`;
 

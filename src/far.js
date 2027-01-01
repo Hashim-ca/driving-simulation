@@ -628,9 +628,15 @@ const Far = {}; if (typeof window !== 'undefined') window.Far = Far;
         float hit = max(0.0, dot(r, sky_sun.xyz)); hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; hit *= hit; // the sun in panes that do not all stand quite true: a lobe some five degrees wide
         c += glass * (0.66 + 0.75 * some) * (vG * (light * 0.26 + sky_amb * 0.25) + air * f + sky_sunRGB * hit * f * 9.0 * step(vF.z, vP.y));
       }
-      if (lt_night > 0.0) c += glass * lt_night * step(0.56, some) * mix(vec3(1.0, 0.78, 0.48), vec3(0.95, 0.90, 0.78), step(0.75, some)) * (0.28 + 0.35 * some);
-      // the air between: it takes contrast away, blue first, and puts its own light in
-      vec3 clear = exp(-l * sky_sun.w * 0.32 * vec3(0.80, 1.0, 1.32));
+      if (lt_night > 0.0) { // a room is one bay of one floor: on or off, and no two equally bright. Whole groups of floors are busier than others. Too small to be told apart they become their mean
+        vec2 bay = vF.xy * vec2(8.0, 16.0), id = floor(bay), w = fwidth(bay);
+        vec3 h = fract(vec3(id.xyx) * vec3(0.1031, 0.1030, 0.0973)); h += dot(h, h.yzx + 33.33); h = fract((h.xxy + h.yzz) * h.zyx);
+        float busy = mix(0.20, 0.62, smoothstep(0.46, 0.64, some)), small = smoothstep(0.3, 0.8, max(w.x, w.y)); // share of lit rooms [assumed]
+        vec3 room = step(1.0 - busy, h.x) * (0.28 + 1.60 * h.y * h.y) * mix(vec3(1.0, 0.76, 0.46), vec3(1.0, 0.93, 0.80), step(0.45, h.z));
+        c += glass * glass * lt_night * mix(room, busy * 0.81 * vec3(1.0, 0.85, 0.65), small);
+      }
+      // the air between: it takes contrast away, blue first, and puts its own light in. Fog dims all colours alike and by all of its strength: 600 m to see are 600 m for a tower too
+      vec3 clear = exp(-l * sky_sun.w * mix(0.32 * vec3(0.80, 1.0, 1.32), vec3(1.0), smoothstep(0.002, 0.005, sky_sun.w)));
       c = mix(skyHaze(v), c, clear) * mix(1.0, pow(getExposure(), -0.8), smoothstep(0.0, 0.30, d.y)); // when the eye opens for a shaded street, the towers in the sun must not bleach: as the sky above them (sky.js)
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)) + grain(), 1.0);
     }`;

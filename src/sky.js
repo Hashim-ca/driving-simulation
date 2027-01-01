@@ -104,6 +104,7 @@ const Sky = {}; window.Sky = Sky;
       #if (FOG != NONE) && defined(SKY_FOGV)
         return mix(color, vHaze.rgb, vHaze.a);
       #elif (FOG != NONE) && defined(LIT_NONE_SLICE_MODE)
+        if (!(color.r + color.g + color.b >= 0.0)) color = vec3(0.30); // no number (see TONE): the grey that stands in for it lies in the haze as well, or poles and blade signs far off in fog are set with black dashes
         vec3 v = vPositionW - view_position; float l = length(v);
         float a = 1.0 - exp(-l * sky_sun.w) * (1.0 - smoothstep(0.86, 1.0, l / sky_far));
         return mix(color, skyHaze(v) * dBlendModeFogFactor, a);
