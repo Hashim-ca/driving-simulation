@@ -117,6 +117,21 @@ async function weather() {
   const H = of(/^foghorn/, 0, END); ok(`horns in the fog (${H.map(t => t.toFixed(1)).join(' ')} s)`, H.length >= 6 && H.every(t => t > 111 && t < 193), true);
   ok('small birds by day only', of(/^(chirp|finch)/, 110, 190).length > 0 && none(/^(chirp|finch)/, 80.1, 110) && none(/^(chirp|finch)/, 190.1, END), true);
 }
+// ---- foot off, fuel cut: nothing burns any more, so the hiss of the engine streams instead of coming in puffs, as loud as before, and it comes and goes without a jump. data/out_engine_overrun.md
+async function overrun() {
+  const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, sb = { performance, console, Math: Object.create(Math), setTimeout, addEventListener() {}, document: {} };
+  for (const k of Object.getOwnPropertyNames(Math)) sb.Math[k] = Math[k]; let sd = 7; sb.Math.random = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
+  const S = sb.Sound, LONG = 1.6, Q = [800, 2500, 4500, 6500].flatMap(r => [1, .1, 0].map(l => [r, l])), END = Q.length * LONG, ctx = new Offline(2, END * SR, SR), car = { p: [0, 0, 0], yaw: 0, speed: 0, rpm: 800, cog: 1, load: 0, shift: 0, on: 4, o: [0, 0, 0] }, eye = { x: 0, y: 1.6, z: 6 }, cam = { getPosition: () => eye, forward: { x: 0, y: 0, z: -1 } };
+  S._bank(); S.start(false, ctx); const n = S._nodes(); n.exO.disconnect(); n.master.disconnect(); n.sum.disconnect(); n.exO.connect(ctx.destination);
+  for (let f = 0; f < END * 60; f++) { const t = f / 60; [car.rpm, car.load] = Q[Math.min(Q.length - 1, Math.floor(t / LONG))]; ctx.until(t); S.update(1 / 60, { car, input: {}, P: { x: 0, z: 0, yaw: 0, speed: 0 }, state: 'drive', cam }); }
+  ctx.until(END); const e = new Float32Array(END * SR), w = 2 * Math.PI * 2500 / SR, al = Math.sin(w) / Math.SQRT2, c = Math.cos(w), a0 = 1 + al; for (const X of ctx.res) { let y = X; for (let k = 0; k < 2; k++) { const o = new Float32Array(y.length); for (let i = 2; i < o.length; i++) o[i] = ((1 + c) * (y[i] / 2 - y[i - 1] + y[i - 2] / 2) + 2 * c * o[i - 1] - (1 - al) * o[i - 2]) / a0; y = o; } for (let i = 0; i < e.length; i++) e[i] += y[i] * y[i]; } // what lies above 2.5 kHz, its power
+  const level = (a, b) => { let s = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i++) s += e[i]; return 10 * Math.log10(s / (b - a) / SR); };
+  const puffs = k => { const [r] = Q[k], W = .2 * SR, M = []; for (let m = 0; m < 5; m++) { const i0 = Math.round((k * LONG + .55 + m * .2) * SR); let s = 0, x = 0, y = 0; for (let i = 0; i < W; i++) { const h = 1 - Math.cos(2 * Math.PI * i / W), v = e[i0 + i] * h, p = 2 * Math.PI * r / 20 * i / SR; s += v; x += v * Math.cos(p); y += v * Math.sin(p); } M.push(2 * Math.hypot(x, y) / s); } return M.reduce((a, b) => a + b) / 5; }; // how deep the hiss swings at the firing note: 0 a stream, 1 and more puffs
+  for (const k of [3, 6, 9]) { const [full, light, shut] = [0, 1, 2].map(i => puffs(k + i)), t = (k + 2) * LONG, rest = level(t + .6, t + LONG); let jump = -99; for (let u = .05; u < .6; u += .025) jump = Math.max(jump, level(t + u, t + u + .025) - Math.max(rest, level(t - .5, t)));
+    ok(`${Q[k][0]} rpm: the hiss comes in puffs under load (${full.toFixed(2)}, light foot ${light.toFixed(2)}) and streams on the overrun (${shut.toFixed(2)})`, full > .9 && light > .75 && shut < .6 * full && shut < .6 * light, true); ok(`${Q[k][0]} rpm: lifting off makes no burst of hiss (${jump.toFixed(1)} dB over the louder of before and after)`, jump < 2, true); }
+  const idle = puffs(2); ok(`idling still breathes in puffs (${idle.toFixed(2)})`, idle > .75, true);
+}
 (async () => {
   const start = () => Sound.start(false); addEventListener('touchend', start); touch(); await wait(60); L.touchend.splice(L.touchend.indexOf(start), 1); ok('first finger-up', CTX.state, 'running');
   Sound.pause(true); await wait(150); ok('game left', CTX.state, 'suspended'); Sound.pause(false); await wait(100); ok('game back', CTX.state, 'running');
@@ -124,6 +139,6 @@ async function weather() {
   CTX.state = 'interrupted'; CTX.onstatechange(); touch(); await wait(100); ok('touched after a phone call', CTX.state, 'running');
   Sound.mute(true); await wait(450); ok('switched off', CTX.state, 'suspended'); Sound.pause(true); Sound.pause(false); touch(); await wait(200); ok('switched off, left and back', CTX.state, 'suspended');
   Sound.mute(false); await wait(100); ok('switched on', CTX.state, 'running'); Sound.mute(true); await wait(270); Sound.mute(false); await wait(200); ok('off and on again at once', CTX.state, 'running');
-  await contacts(); await crash(); await room(); await weather();
+  await overrun(); await contacts(); await crash(); await room(); await weather();
   console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
