@@ -28,6 +28,7 @@ The grip lost to a film already had two parts: one at any speed (25 % on asphalt
 
 - [A] That split. The sources give its direction: stiffness kept at a thin film, lost with speed and depth. They do not give its size for this tyre or this film. The game's loss at 70 km/h (43 %) is far more than VTI's (about 9 %), so its water counts as deeper.
 - [A] The same rule on wet steel and setts, with their own shares.
+- [M] Grass uses a separate grip limit. Applying the pavement correction there increased side force by 20.6 % in the first step of the 40 mph gentle bend when uniform rain began. Excluding grass keeps that step identical to the dry run. This preserves the existing grass model. The track measurements cover asphalt only.
 - No grip is added: no wet limit, no braking force and no dry number changed. Traction, ABS and the safety stop for people are untouched.
 
 ## Before and after

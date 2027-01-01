@@ -191,7 +191,7 @@ class Car {
       const film = this.care > 0 ? 0 : w.wet, thin = lies === 5 ? .37 : lies === 4 ? .29 : .25, loss = film ? thin + .22 * Math.min(1, avf / 24) : 0;
       w.loss = loss * film;
       // A thin film makes the rubber slide sooner but no softer: the limit comes at a smaller angle. Only what grows with speed, water wedged under the tread, costs stiffness too (data/out_wet_grip.md).
-      const early = film ? 1 - thin * film : 1 - .18 * wet_;
+      const early = film ? 1 - thin * film : srf === 2 ? 1 : 1 - .18 * wet_;
       const over_ = N / w.n0 - 1, sf_ = mock ? (lies === 5 ? .80 : lies === 4 ? .94 : 1) : (lies === 5 ? .62 * (1 - .32 * wet_) : lies === 6 ? .82 : lies === 4 ? .90 * (1 - .18 * wet_) : lies === 3 ? .95 : 1) * (1 - .18 * wet_) * (paint_ && lies !== 5 ? .82 * (1 - .22 * wet_) : 1), M = N * (1 - w.loss) * (srf === 2 ? GRASS : sf_ * w.mu * (1 - .11 * over_) * (1 - 1.2e-5 * (w.T - 80) * (w.T - 80)) * (mock || this.care ? 1 : 1 - .0035 * Math.max(0, w.T - 105))) * (inp.hand && !w.front ? .55 : 1) * help * (1 + mock * .10 * this.deep * this.play) * (w.front ? 1 : 1 - this.loose) * w.hold;
       // sideways: slip builds up over a third of a metre of rolling, so a standing tyre acts as a spring and does not creep
       const len = w.len, lim = avf < 2 ? .30 : 1.3; w.a = (w.a + dt * vs / len) / (1 + dt * avf / len); w.a = Math.max(-lim, Math.min(lim, w.a));
