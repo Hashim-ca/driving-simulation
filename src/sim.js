@@ -548,7 +548,17 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   function mayGo(c, m, g) { // the light, the others in the junction, and room on the far side
     const j = m.j, l = Sim.light(j.s, m.ax); if (l === 'g') c.no = false; if (l === 'r' && !onRed(c, m, j)) return false; if (l !== 'r' && c.no) return false; if (l === 'y' && c.v * c.v / (2 * max(g, .1)) < firm(c)) return false;
     for (const q of j.act) { if (q.m === m || q.m.from === m.from) continue; const e = q.m.clr[m.i]; if (e < 0) continue; const rear = q.c.link === q.m ? q.c.s - q.c.len / 2 : q.c.link === q.m.to ? q.m.len + q.c.s - q.c.len / 2 : -99; if (rear < e && !(q.c.link === q.m.to && rear > q.m.len)) return false; }
-    if (m.turn !== 'S' && !m.solo) for (const n of j.mv) { if (n.turn !== 'S' || n.from === m.from || n.clr[m.i] < 0 || n.ax !== m.ax) continue; const o = n.from.cars[0]; if (o && o.mv === n && !o.go && n.from.len - o.s < o.v * 4 + 14 && o.v > .3) return false; } // let oncoming traffic by before turning across it
+    if (m.turn !== 'S' && !m.solo) { // let oncoming traffic by before turning across it
+      const v = m.turn === 'L' ? me.vx * sin(c.yaw) + me.vz * cos(c.yaw) : 0;
+      for (const n of j.mv) {
+        if (n.turn !== 'S' || n.from === m.from || n.clr[m.i] < 0 || n.ax !== m.ax) continue;
+        const k = n.from, o = k.cars[0];
+        if (o && o.mv === n && !o.go && k.len - o.s < o.v * 4 + 14 && o.v > .3) return false;
+        // The player has no junction reservation. Use the longer approach window
+        // from onRed and wait for the tail to clear the crossing part of this lane.
+        if (v > .3 && !n.bike && !n.rail && k.L.within(me.x, me.z, 1.8, max(k.a, k.b - v * 6 - 16), k.b + n.clr[m.i] + 2.28)) return false;
+      }
+    }
     let room = 0; for (const q of j.act) if (q.c !== c && q.m.to === m.to && q.c.link !== m.to) room += q.c.len + 3; const b = tail(m.to); if (b && b.s - b.len / 2 + b.v * b.v / 5 < room + c.len + 2.5) return false;
     if (m.xw) for (const w of m.xw) if (w.X.busy(w, 1e9)) return false;
     if (barred(m)) { c.held += dt_; if (c.held > 4 + 5 * c.wits && !LONG[c.type] && c.type !== 'lrv') { const o = c.link.mv.find(o => o !== m && !o.only && !barred(o)); c.held = 0; if (o) c.mv = o; } return false; }
@@ -641,7 +651,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   Sim.step = function (dt, P) { // P: the player {x, z, yaw, speed}
     // In a slide the car can move across a lane even when its nose points straight ahead.
     Sim.t += dt; dt_ = dt; if (SIGHT.t > 0) SIGHT.t -= dt; me.x = P.x; me.z = P.z; me.v = abs(P.speed || 0); const pfx = -sin(P.yaw), pfz = -cos(P.yaw), pvx = P.vx ?? pfx * (P.speed || 0), pvz = P.vz ?? pfz * (P.speed || 0);
-    me.groundSpeed = hypot(pvx, pvz); // Include sideways motion when judging a right turn on red.
+    me.vx = pvx; me.vz = pvz; me.groundSpeed = hypot(pvx, pvz); // Include sideways motion when judging turns.
     if ((recycle -= dt) < 0) { recycle = .1; const turn = recycleTurn; recycleTurn = (recycleTurn + 1) % 3; if (turn === 0) company(P); else if (turn === 1) { const c = Sim.cars[floor(rnd() * Sim.cars.length)]; if (!c.link) reenter(c, P); else if (c.type !== 'lrv' && hypot(c.x - P.x, c.z - P.z) > 340 && !c.link.j?.act.some(q => q.c === c) && c.link.L) { hide(c); reenter(c, P); } } else for (const c of Sim.cars) if (!c.link) { reenter(c, P); break; } }
     for (const j of J) for (let i = j.act.length - 1; i >= 0; i--) { const { c, m } = j.act[i]; if (c.link === m.to ? c.s > c.len / 2 : c.link !== m && c.link !== m.from) j.act.splice(i, 1); } // out of the junction
     player2(dt, P); beeps(dt, P); Sim.save = 0; if (tryT > 0) tryT -= dt; ODD.length = CROSS.length = 0; for (const c of Sim.cars) if (c.live && c.link && (c.bad || c.pass || abs(c.off) > .35)) ODD.push(c); else if (c.link && (c.pk && (c.pk.kind === 'out' || c.pk.on) || c.pick && c.pick.limp)) CROSS.push(c); for (let i = GONE.length - 1; i >= 0; i--) { const s = GONE[i], q = s.gone; if (hypot(s.x - P.x, s.z - P.z) > (s.dmg ? 200 : 70) && !shown(s.x, s.z, P, 4, 3) && !shown(q.x, q.z, P, 4, 3) && !ROCK.some(o => o.s === s) && !inUse(s, q)) { s.x = q.x; s.z = q.z; s.yaw = q.yaw; s.y = q.y; s.pitch = q.p; s.roll = q.r; s.gone = null; GONE.splice(i, 1); if (s.dmg) Broken.forget(s.dmg); if (Sim.onGone) Sim.onGone(s); seat(s); if (Sim.onRock) Sim.onRock(s); } else ODD.push(s); }
