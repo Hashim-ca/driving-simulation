@@ -625,9 +625,15 @@ const Look = {}; window.Look = Look;
   };
   // A lamp in a wet road: it lies where the ray from the eye is thrown back, and the rougher the road the longer it is drawn out towards the eye: by some two degrees up and down
   const inRoad = (x, y, z, w, r, g, b, ex, ey, ez) => {
-    const foot = City.ground(x, z), high = y - foot, eye = ey - foot, dx = ex - x, dz = ez - z, l = Math.sqrt(dx * dx + dz * dz);
-    if (high < .1 || eye < .3 || l < 1 || l > 80 || glow.n > MAXG - 60) return;
-    const t = high / (high + eye), away = l * (1 - t), long = Math.max(.6, Math.min(18, away * .55, away * away * .12 / eye)), near = t + .3 * long / l; // the streak is drawn out towards the eye more than away from it
+    const dx = ex - x, dz = ez - z, q = dx * dx + dz * dz;
+    if (q < 1 || q > 6400 || glow.n > MAXG - 60) return;
+    // Mirror the eye across the road grade between lamp and camera. Uphill on
+    // Second the road under a lamp can already be above the driver's eye.
+    const foot = City.h(x, z), floor = City.h(ex, ez), rise = floor - foot, high = y - foot, eye = ey - floor;
+    if (high < .1 || eye < .3) return;
+    const t = high / (high + eye) * (1 + 2 * eye * rise / (q + rise * rise));
+    if (t <= 0 || t >= 1) return;
+    const l = Math.sqrt(q), away = l * (1 - t), long = Math.max(.6, Math.min(18, away * .55, away * away * .12 / eye)), near = t + .3 * long / l; // the streak is drawn out towards the eye more than away from it
     const px = x + dx * near, pz = z + dz * near;
     const film = window.SOMA_WET ? Ground.wet(px, pz) : Weather.wet;
     if (!film) return;

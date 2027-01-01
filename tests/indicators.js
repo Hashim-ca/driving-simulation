@@ -160,6 +160,29 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   // Check the actual glow vertices. The road slopes along x. The rider is 40 cm
   // inside a raised path, so sampling the road under two corners sinks the beam.
   const look = require('node:fs').readFileSync(require.resolve('../src/look.js'), 'utf8');
+  // A lamp 40 m ahead can be above eye level even on a modest grade. The
+  // incoming and reflected rays should make equal angles with the road.
+  {
+    let slope, patch, sample;
+    const h = (x, z) => 8 + slope * (.6 * x + .8 * z), glow = { n: 0 };
+    const reflect = vm.runInNewContext(look.slice(look.indexOf('  const inRoad ='), look.indexOf('  Look.lamp =')) + '\ninRoad', {
+      Look: { pool: (...p) => { patch = p; } }, City: { h, ground: h }, glow, MAXG: 360,
+      window: { SOMA_WET: true }, Ground: { wet: (x, z) => { sample = [x, z]; return .8; } }
+    });
+    const cast = () => { patch = null; reflect(0, h(0, 0) + .72, 0, .18, 1, .1, .1, 24, h(24, 32) + 1.2, 32); };
+    for (slope of [0, -.035, .035]) {
+      cast();
+      assert.ok(patch && patch[6] > 0, 'wet reflection survives both directions of the hill');
+      const [x, z, fx, fz, , length] = patch;
+      assert.deepEqual(sample, [x, z], 'read the film beneath the displaced glow');
+      // Remove the extra length towards the driver to recover the ray hit.
+      const d = x * fx + z * fz - .3 * length;
+      const fromLamp = Math.atan2(slope * d - .72, d), toEye = Math.atan2(slope * (40 - d) + 1.2, 40 - d);
+      assert.ok(Math.abs(fromLamp + toEye - 2 * Math.atan(slope)) < 1e-8, 'equal angles about the grade');
+    }
+    glow.n = 301; cast();
+    assert.equal(patch, null, 'leave the last slots for lights');
+  }
   let kerb = 98.6;
   const ground = x => 3 + .04 * (x - 276), surface = (x, z) => ground(x) + (z >= kerb ? .15 : 0);
   const batch = { D: new Float32Array(72), n: 0 };

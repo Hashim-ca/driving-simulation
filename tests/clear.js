@@ -53,6 +53,11 @@ function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
   assert.equal(decision(0, 0), 'cross', 'can cross with the car stationary further away');
   assert.equal(decision(6.2, 0), 'cross', 'can cross when the car drives away');
   assert.equal(decision(-6.2, PI), 'cross', 'can cross when the car backs away');
+  {
+    const [x, z, yaw] = k.to.at(36 - (k.len - s)), vx = sin(yaw) * 6.2, vz = cos(yaw) * 6.2;
+    assert.equal(approach({ x, z, yaw: yaw + PI / 2, speed: 0, vx, vz }), 'kerb', 'looks beyond four seconds for a car sliding towards the crossing');
+    assert.equal(approach({ x, z, yaw: yaw + PI / 2, speed: 0, vx: -vx, vz: -vz }), 'cross', 'can cross when the car slides away');
+  }
   console.log('ok   looks for approaching cars in either gear');
   // The light says WALK. From 45 m the player passes the stripes at 2.25 s,
   // about 5 m short at two seconds and 5 m beyond at two and a half.
