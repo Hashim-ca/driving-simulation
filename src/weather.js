@@ -153,7 +153,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     }
     if (token !== seq) return;
     // Overcast skies replace the exposure sampler with zero but leave the shadow map in place.
-    if (Sky.sweep && swept !== mode) { Sky.sweep(sunDir); swept = mode; sweptSun = Sky.sunny; }
+    if (Sky.sweep && swept !== mode) { Sky.sweep(sunDir); swept = mode; if (mode === 'clear') Sky.sunny = clear.sunny; sweptSun = Sky.sunny; }
     else if (swept === mode && sweptSun) Sky.sunny = sweptSun;
   }
 
