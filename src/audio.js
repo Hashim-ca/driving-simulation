@@ -789,7 +789,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     n.pat.set(now - sky.on < 4 ? 1 : 0, 1 + .025 * Math.sin(now * .071), .1); set(n.roof, wet * ROOF * (1 - .12 * wave), tc); set(n.glass, wet * GLASS * (1 + 2.4 * fast), tc);
     if (state !== 'drive') return;
     if (wet > .3 && !slow && (n.t.drop -= dt) < 0) { n.t.drop = .05 - Math.log(1 - Math.random() * .98) * .85 / (1 + .8 * fast); /* by chance, as drops come: nobody can count along */ const glass = Math.random() < .35 + .3 * mix(v, 2, 13.4) ? 1 : 0; shot('drop' + (glass + 2 * Math.floor(Math.random() * 2)), { g: DROP * wet * (glass ? .7 : 1) * (.35 + .65 * Math.random()), rate: .82 + Math.random() * .4, pan: rn() * .6, bus: n.car, keep: 1 }); }
-    if (typeof Cabin !== 'undefined' && Cabin.wipes !== me.wipes) { if (me.wipes !== undefined && E.inside) shot('wipe', { g: WIPE, rate: .96 + Math.random() * .08, pan: -.1, bus: n.car }); me.wipes = Cabin.wipes; }
+    if (typeof Cabin !== 'undefined' && Cabin.wipes !== me.wipes) { if (me.wipes !== undefined && E.inside) for (const k of [0, 1]) /* up, and .7 s later back */ shot('wipe', { g: WIPE * (k ? .75 : 1), at: k * .7, rate: (k ? .88 : .94) + Math.random() * .05, pan: k ? .1 : -.1, bus: n.car }); me.wipes = Cabin.wipes; }
     if (sky.fog) for (const h of PIERS) if ((h.t -= dt) < 0) { h.t += h.every; const o = place(h.x, h.z), g = HORN_FAR * 1180 / Math.max(900, o.d) * lerp(.6, 1, open) * (E.inside ? .6 : 1); for (const b of h.blasts) shot('foghorn', { bus: n.bed, g, at: b + .05, rate: h.rate, pan: o.pan * .7, lp: lerp(700, 1400, open), rev: .6, keep: 1 }); }
   }
 

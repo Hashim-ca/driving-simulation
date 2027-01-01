@@ -100,7 +100,7 @@ async function weather() {
   const edge = (a, b) => { let m = 0; for (let i = Math.round(a * SR); i < b * SR; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; }, still = edge(64.5, 69.9); ok('the change of weather makes no click', edge(69.95, 74) < still * 1.3 && edge(79.95, 80.3) < still * 1.3 && edge(109.95, 114) < still * 1.3, true);
   const D = of(/^drop/, 14, 50).sort((a, b) => a - b), G = D.slice(1).map((t, i) => t - D[i]), m = G.reduce((a, b) => a + b, 0) / G.length, cv = Math.sqrt(G.reduce((a, b) => a + (b - m) ** 2, 0) / G.length) / m; ok(`single drops, at no beat (${D.length} in 36 s, gaps vary by ${(cv * 100).toFixed(0)} %)`, D.length > 15 && D.length < 70 && cv > .6, true);
   ok('dry under the deck', none(/^drop/, 52, 60) && L[56 * 60][1] < most[1] * .01 && L[56 * 60][2] < most[2] * .01 && L[56 * 60][0] > most[0] * .2, true);
-  ok('the wiper is heard once for each sweep, from the seat only', of(/^wipe/, 0, END).length, 2);
+  const wipes = of(/^wipe/, 0, END); ok('the wiper is heard up and back for each sweep, from the seat only', wipes.length === 4 && [0, 2].every(i => Math.abs(wipes[i + 1] - wipes[i] - .7) < .02), true);
   const H = of(/^foghorn/, 0, END); ok(`horns in the fog (${H.map(t => t.toFixed(1)).join(' ')} s)`, H.length >= 6 && H.every(t => t > 111 && t < 193), true);
   ok('small birds by day only', of(/^(chirp|finch)/, 110, 190).length > 0 && none(/^(chirp|finch)/, 80.1, 110) && none(/^(chirp|finch)/, 190.1, END), true);
 }
