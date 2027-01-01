@@ -4,7 +4,7 @@
 //   Weather.set(name)      'clear', 'golden', 'night', 'fog' or 'rain'; returns a promise when a light bake is swapped on demand
 //   Weather.next()         the name that follows the present one
 //   Weather.name           what it is now
-//   Weather.step(dt, eye)  every picture: lets the rain fall round the eye; nothing to do in other weather
+//   Weather.step(dt, eye, cut, velocity)  rain round the eye, using the car's velocity when the view changes
 //   Weather.wet            wet roads under rain or after it. The drying preset samples Ground.wet at each tyre.
 //   Weather.night          0 by day, 1 at night/dusk: drives lit windows, streetlights and headlights
 //
@@ -288,17 +288,20 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     return { e, m, fell: [0, 0, 0], way: [0, -FALL * SHUTTER, 0], was: [0, 0, 0], first: true, much: 1 };
   }
 
-  Weather.step = (dt, eye) => {
+  Weather.step = (dt, eye, cut, velocity) => {
     if (!rain || !rain.e.enabled) return;
     const { fell, way, m, was } = rain;
+    // A switch from chase to seat moves the eye several metres in one frame.
+    // Start where the car is, or the drops can briefly streak upwards.
+    const fresh = rain.first || cut, follow = fresh ? 1 : Math.min(1, dt * 12);
     // under a bridge none falls: there the ground sees little of the sky
     const open = Math.max(0, Math.min(1, (Light.open(eye.x, eye.z) - .12) / .15));
-    rain.much += (open - rain.much) * Math.min(1, dt * 6);
+    rain.much = fresh ? open : rain.much + (open - rain.much) * Math.min(1, dt * 6);
     for (let k = 0; k < 3; k++) {
       const now = k === 0 ? eye.x : k === 1 ? eye.y : eye.z;
-      const v = !rain.first && dt > 0 ? (now - was[k]) / dt : 0;
+      const v = fresh ? velocity?.[k] ?? 0 : dt > 0 ? (now - was[k]) / dt : 0;
       fell[k] = (fell[k] + wind[k] * dt) % (BOX[k] * 64);
-      way[k] += ((wind[k] - Math.max(-40, Math.min(40, v))) * SHUTTER - way[k]) * Math.min(1, dt * 12);
+      way[k] += ((wind[k] - Math.max(-40, Math.min(40, v))) * SHUTTER - way[k]) * follow;
       was[k] = now;
     }
     rain.first = false;

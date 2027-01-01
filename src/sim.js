@@ -535,7 +535,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   // Right turn on red, as the law here allows after a full stop: where no sign forbids it, when nobody comes from the left and the player is not near
   function onRed(c, m, j) {
     if (m.turn !== 'R' || m.nor || m.bike || LONG[c.type] || c.v > .3 || c.held < 1.6 || Sim.walkLeft(j.s, m.ax) > 0) return false;
-    if (me.v > .5 && hypot(me.x - j.x, me.z - j.z) < 16 + me.v * 5) return false;
+    if (me.groundSpeed > .5 && hypot(me.x - j.x, me.z - j.z) < 16 + me.groundSpeed * 5) return false;
     for (const n of j.mv) { if (n.from === m.from || n.clr[m.i] < 0) continue; for (const o of n.from.cars) if (o.mv === n && n.from.len - o.s < o.v * 6 + 16 && (o.v > .3 || o.go)) return false; }
     return c.red = true;
   }
@@ -635,6 +635,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   Sim.step = function (dt, P) { // P: the player {x, z, yaw, speed}
     // In a slide the car can move across a lane even when its nose points straight ahead.
     Sim.t += dt; dt_ = dt; if (SIGHT.t > 0) SIGHT.t -= dt; me.x = P.x; me.z = P.z; me.v = abs(P.speed || 0); const pfx = -sin(P.yaw), pfz = -cos(P.yaw), pvx = P.vx ?? pfx * (P.speed || 0), pvz = P.vz ?? pfz * (P.speed || 0);
+    me.groundSpeed = hypot(pvx, pvz); // Include sideways motion when judging a right turn on red.
     if ((recycle -= dt) < 0) { recycle = .1; const turn = recycleTurn; recycleTurn = (recycleTurn + 1) % 3; if (turn === 0) company(P); else if (turn === 1) { const c = Sim.cars[floor(rnd() * Sim.cars.length)]; if (!c.link) reenter(c, P); else if (c.type !== 'lrv' && hypot(c.x - P.x, c.z - P.z) > 340 && !c.link.j?.act.some(q => q.c === c) && c.link.L) { hide(c); reenter(c, P); } } else for (const c of Sim.cars) if (!c.link) { reenter(c, P); break; } }
     for (const j of J) for (let i = j.act.length - 1; i >= 0; i--) { const { c, m } = j.act[i]; if (c.link === m.to ? c.s > c.len / 2 : c.link !== m && c.link !== m.from) j.act.splice(i, 1); } // out of the junction
     player2(dt, P); beeps(dt, P); Sim.save = 0; if (tryT > 0) tryT -= dt; ODD.length = CROSS.length = 0; for (const c of Sim.cars) if (c.live && c.link && (c.bad || c.pass || abs(c.off) > .35)) ODD.push(c); else if (c.link && (c.pk && (c.pk.kind === 'out' || c.pk.on) || c.pick && c.pick.limp)) CROSS.push(c); for (let i = GONE.length - 1; i >= 0; i--) { const s = GONE[i], q = s.gone; if (hypot(s.x - P.x, s.z - P.z) > (s.dmg ? 200 : 70) && !shown(s.x, s.z, P, 4, 3) && !shown(q.x, q.z, P, 4, 3) && !ROCK.some(o => o.s === s) && !inUse(s, q)) { s.x = q.x; s.z = q.z; s.yaw = q.yaw; s.y = q.y; s.pitch = q.p; s.roll = q.r; s.gone = null; GONE.splice(i, 1); if (s.dmg) Broken.forget(s.dmg); if (Sim.onGone) Sim.onGone(s); seat(s); if (Sim.onRock) Sim.onRock(s); } else ODD.push(s); }

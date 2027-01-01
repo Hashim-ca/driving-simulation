@@ -122,9 +122,29 @@ const light = (span, d) => span * gain(d, 1 / (span * d));
 ok('a long streak carries the same light as a short one', side > 2 * front &&
   [3.5, 6].every(d => Math.abs(light(side, d) / light(front, d) - 1) < .03));
 ok('looking into the rain keeps the normal exposure', light(front, 4) === front && gain(4, 1e4) === 1);
+// Switching from the chase camera to the seat moves the eye down and forward
+// in one picture. The rain should still pass a moving car at the same speed.
+for (const hz of [30, 60, 120]) {
+  const dt = 1 / hz, v = [0, 0, -12];
+  for (let i = 0; i < hz; i++) { eye.z += v[2] * dt; Weather.step(dt, eye); }
+  const before = p.wx_way;
+  eye.y -= 1; eye.z -= 6;
+  Weather.step(dt, eye, true, v);
+  ok('the seat change keeps the falling streak at ' + hz + ' Hz',
+    p.wx_way[1] < -.12 && p.wx_way.every((u, i) => Math.abs(u - before[i]) < .001), p.wx_way.map(x => x.toFixed(3)).join(' '));
+  eye.y += 1;
+}
 bridge = true;
 for (let i = 0; i < 90; i++) Weather.step(1 / 60, eye);
 ok('none under a bridge', drops.mesh.material.p.wx_much < .01);
+bridge = false;
+Weather.set('wetnight');
+Weather.step(1 / 60, eye, false, [0, 0, -12]);
+ok('starting wet night in the open uses the current speed and sky', p.wx_much > .79 && p.wx_way[2] > .27);
+bridge = true;
+Weather.set('rain');
+Weather.step(1 / 60, eye);
+ok('a shower starts under cover without a flash of rain', p.wx_much === 0);
 await Weather.set(Weather.next());
 ok('the clear horizon is restored', bay.p.far_high.data === 'clear horizon');
 ok('and back: every number and picture is the one it was', now() === before && sun.intensity === 5 && sun.shadowUpdateMode === 2 && Weather.wet === 0 && Weather.night === 0 && scope.resolve('wx_wet').value === 0 && scope.resolve('lt_night').value === 0 && !Sky.flat && bay.p.uSky.data === 'sky of its own' && swapped.at(-1) === 'buf:light' && swept.length === 2);

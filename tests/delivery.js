@@ -228,3 +228,25 @@ function slideIn(hz) {
 }
 slideIn(30);
 slideIn(60);
+
+// A sedan waiting on red at 2nd and Bryant must see the same crossing traffic
+// whether the approaching player is driving, reversing or sliding sideways.
+{
+  const turn = Sim.J.flatMap(j => j.mv).find(m => m.from.st === '2nd' && m.to.st === 'Bryant' && m.turn === 'R' && !m.nor && !m.bike);
+  const straight = turn.j.mv.find(m => m.to === turn.to && m.turn === 'S' && m.ax !== turn.ax);
+  const [x, z, yaw] = straight.from.at(straight.from.len - 10);
+  function accepts(player) {
+    reset();
+    Sim.t = 0; while (Sim.t < 70 && Sim.light(turn.j.s, straight.ax) !== 'g') Sim.t++;
+    assert.equal(Sim.light(turn.j.s, turn.ax), 'r');
+    const c = enter(turn.from, turn.from.len - 3.2, 0, 'sedan');
+    c.mv = turn; c.held = 2; c.go = c.red = false; c.wait = c.dwell = 0;
+    Sim.step(1 / 60, { x, z, ...player });
+    return c.go;
+  }
+  assert.equal(accepts({ yaw, speed: 10 }), false);
+  assert.equal(accepts({ yaw: yaw + Math.PI, speed: -10 }), false);
+  assert.equal(accepts({ yaw: yaw + Math.PI / 2, speed: 0, vx: -10 * Math.sin(yaw), vz: -10 * Math.cos(yaw) }), false);
+  assert.equal(accepts({ yaw, speed: 0 }), true);
+  console.log('ok   right turn on red waits for a sliding car');
+}
