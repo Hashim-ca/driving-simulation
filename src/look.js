@@ -399,7 +399,7 @@ const Look = {}; window.Look = Look;
     vec3 wetStreet(vec3 p, vec3 r, float gloss, vec3 dry) {
       vec3 o = p - mir_now; float near = 1.0 - smoothstep(70.0, 160.0, length(o.xz)); if (near <= 0.0) return dry;
       o += mir_off; r.y = max(r.y, 0.01); float flat_ = max(length(r.xz), 0.05), t = min(13.0 / flat_, 60.0); vec2 h = r.xz * t + o.xz;
-      vec3 c = textureLod(mir_map, vec3(h.x, length(h) * r.y / flat_, h.y), clamp((1.0 - gloss) * 9.0, 2.0, 5.0)).rgb; return mix(dry, processEnvironment(c * c * ${RANGE}.0), near);
+      vec3 c = textureLod(mir_map, vec3(h.x, length(h) * r.y / flat_, h.y), clamp((1.0 - gloss) * 9.0 + 1.5, 3.5, 5.0)).rgb; return mix(dry, processEnvironment(c * c * ${RANGE}.0), near);
     }`;
   const VS = `
     attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; uniform float mir_rear; varying vec3 vP; varying vec4 vN; varying vec4 vC;
