@@ -41,7 +41,7 @@ Levels are compared, never absolute: a phone has no fixed loudness. "Opened" mea
 | fta | Rail transit: SEL 82 dB(A) at 15 m and 50 mph, 20 log10(v) | turned into the highest level for one train at 20 mph: 12 dB over a car | [FTA manual, 5-1, 5-2](https://www.transit.dot.gov/sites/fta.dot.gov/files/docs/FTA_Noise_and_Vibration_Manual.pdf), opened; the last step is ours |
 | en1793 | Spectrum of road traffic | thirds of EN 1793-3 in octaves without the A-weighting, less 300 m of air | not opened |
 | squeal | Summer tyres in dry corners 830 to 980 Hz, higher when hot | the front pair of the game may go to 1,100; rear ones, wider, from 700 (assumed) | data/out_real_sound.md, 11; the paper could not be opened again |
-| crash | A crash is over in under 200 ms, about 145 dB in the car; the game's own car needs 84 to 105 ms at 30 mph | 10 dB down after .08 to .2 s | [Air bags and hearing](https://pmc.ncbi.nlm.nih.gov/articles/PMC3217582/), opened |
+| crash | The 30 mph test applies a 105 ms force pulse. The sound can persist as panels vibrate and street reflections arrive. | Last 10 dB crossing at .08 to .2 s (assumed) | [Impact measurements and test method](../data/out_impact_decay.md) |
 | peak | Headroom for converters and coders | under -1 dBFS between the samples too | EBU R128, not opened |
 | own | No source: our own demand | a loop must not be recognised | - |
 

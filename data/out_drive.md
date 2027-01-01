@@ -97,7 +97,7 @@ Half of the wait is left out on purpose: whoever presses a thumb on glass wants 
 - Braked to a stop the engine goes out while the car still rolls slower than 4 mph, as the maker says, and not 2.4 s after it stands.
 
 ## The road under each wheel (src/road.js)
-Asphalt: noise with waves from 8 m to half a metre, each half as long one lower by the root of two, as the road standard ISO 8608 describes roads; its strength lies about where a worn city street does (E). On top the patches, covers, seams, concrete slabs, setts and rails that ground.js draws, at the same spots, with heights that are assumed: patches 2 to 13 mm sunk or up to 8 mm proud, covers up to 20 mm sunk, plates 16 mm proud, rail grooves 9 mm. Steel has a fifth less grip.
+Asphalt: noise with waves from 8 m to half a metre, each half as long one lower by the root of two, as the road standard ISO 8608 describes roads; its strength lies about where a worn city street does (E). On top the patches, covers, seams, concrete slabs and setts that ground.js draws, at the same spots, with heights that are assumed: patches 2 to 13 mm sunk or up to 8 mm proud, covers up to 20 mm sunk, plates 16 mm proud. A wheel dips [0.65 mm over a streetcar rail](out_road_contact.md), calculated from the 42 mm groove drawn in street.js and an assumed 34 cm radius. Steel has a fifth less grip.
 
 ## The camera and the driver's eyes (25 December 2026)
 `src/lurch.js`, held by `node tests/feel.js`. The rule: the car moves, the street stands still.
