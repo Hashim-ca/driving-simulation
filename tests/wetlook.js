@@ -58,11 +58,19 @@ for (const k of ['road', 'paint', 'walk']) {
   let bend = 0;
   const City = { h: (x, z) => 3 + bend * z * z, ground: (x, z) => City.h(x, z) + (x > .5 ? .15 : 0) };
   const Look = new Function('glow', 'MAXG', 'City', 'Sky', 'Sim', 'window', 'Weather', 'const Look = {};' + cut('  const inRoad =', '  Look.lamps =') + 'return Look;')(glow, 360, City, {}, {}, { Weather: { wet: 1 } }, { wet: 1 });
-  const middle = () => (glow.D[1] + glow.D[19]) / 2;
-  for (bend of [-.002, 0, .002]) for (const x of [0, .4, .6, 2]) {
-    glow.n = 0; Look.pool(x, 0, 0, 1, .4, 24, 1, 1, 1, 2);
-    assert.ok(Math.abs(middle() - 3.19) < 1e-5, 'the streak lies on the road');
+  // the middle half, across both triangles, stays above the pavement and near the road
+  const height = (u, v) => { const P = i => glow.D[i * 9 + 1], a = (u + 1) / 2, c = (v + 1) / 2; return a >= c ? P(0) + (P(1) - P(0)) * a + (P(2) - P(1)) * c : P(0) + (P(3) - P(0)) * c + (P(2) - P(3)) * a; };
+  let last;
+  for (bend of [-.002, -.0005, 0, .0005, .0012]) for (const x of [0, .4, .6, 2]) {
+    glow.n = 0; Look.pool(x, 3, 0, 1, .4, 24, 1, 1, 1, 2);
+    assert.equal(glow.n, 1);
+    for (let v = -.5; v <= .5; v += .05) for (const u of [-.5, 0, .5]) {
+      const over = height(u, v) - City.h(x, 3 + 24 * v);
+      assert.ok(over > .2 - 1e-5 && over < .55, 'the streak lies on the road, over a crest and in a dip');
+    }
+    if (x) assert.ok(Math.abs(height(0, 0) - last) < 1e-5, 'a kerb does not move it'); else last = height(0, 0);
   }
+  bend = .01; glow.n = 0; Look.pool(0, 0, 0, 1, .4, 24, 1, 1, 1, 2); assert.equal(glow.n, 0, 'none floats over a sharp dip');
   bend = 0;
   const lamp = (...share) => { glow.n = 0; Look.lamp(0, 9, -40, .7, .6, .9, .6, .3, 1, 0, 0, 5, 0, ...share); return [glow.n, glow.D.slice((glow.n - 1) * 36 + 5, (glow.n - 1) * 36 + 8), glow.D[5]]; };
   const full = lamp(), third = lamp(1 / 3), none = lamp(0);

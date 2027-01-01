@@ -651,19 +651,26 @@ const Look = {}; window.Look = Look;
     if (glow.n >= MAXG) return;
     // A narrow beam can straddle the edge of a raised bike lane. Sampling the
     // gutter at one corner would bury its centre. Keep the road grade underneath.
+    let up = 0, lean = 0;
+    if (track > 1) {
+      // A streak many metres long lies over road and pavement alike, never on the kerb's own height, or it would jump there. Only its middle half is seen: that half follows the road's grade,
+      // flat from side to side, and lies a pavement's height above the highest spot under it. Bent over the corners it sank into rolling pavements with a zigzag edge.
+      // Over a sharp dip it would float: there it fades
+      const A = City.h(x - fx * l * .5, z - fz * l * .5), B = City.h(x + fx * l * .5, z + fz * l * .5); lean = B - A; up = (A + B) * .5;
+      let over = 0, dip = 0;
+      for (let i = -3; i < 4; i++) { const q = i / 8, e = City.h(x + fx * l * q, z + fz * l * q) - up - lean * q; over = Math.max(over, e); dip = Math.min(dip, e); }
+      const seen = Math.min(1, (.40 + dip - over) / .20);
+      if (seen <= 0) return;
+      up += over + .23; r *= seen; g *= seen; b *= seen;
+    }
     const D = glow.D, start = glow.n++ * 36; let o = start;
     for (let i = 0; i < 4; i++, o += 9) {
       const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1;
       const X = x + fx * c * l - fz * a * w, Z = z + fz * c * l + fx * a * w;
-      D[o] = X; D[o + 1] = track > 1 ? City.h(X, Z) + .19 /* a streak many metres long lies over road and pavement alike: with its corners on the ground it sank into it and came back whenever one of them crossed a kerb */ : track ? City.h(X, Z) : City.ground(X, Z) + .035; D[o + 2] = Z;
+      D[o] = X; D[o + 1] = track > 1 ? up + lean * c : track ? City.h(X, Z) : City.ground(X, Z) + .035; D[o + 2] = Z;
       D[o + 3] = a; D[o + 4] = c;
       const k = Sky.sunny ? 1 - Sky.sunny(X, Z) : 1;
       D[o + 5] = r * k; D[o + 6] = g * k; D[o + 7] = b * k; D[o + 8] = 1;
-    }
-    if (track > 1) {
-      // Its ends are clear: let the middle lie on the road, over a crest and in a dip alike.
-      const lift = City.h(x, z) + .19 - (D[start + 1] + D[start + 19]) * .5;
-      for (let i = start + 1; i < o; i += 9) D[i] += lift;
     }
     if (track === 1) {
       // The two triangles share the 0-2 diagonal. Pin its midpoint to the
