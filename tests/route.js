@@ -359,6 +359,30 @@ const start = () => {
   ok('nonsense finds nothing', !Places.search(list, 'xqzwv').length);
 }
 {
+  // Facing south on one-way 3rd. Once pointed north, starting the turn onto Townsend must never bring back "Turn round".
+  const from = { x: -3, z: 205, yaw: PI },
+    wrong = [];
+  let n = 0;
+  for (const place of list) {
+    const r = Route.find(net, from, Route.goal(net, place)),
+      [first, q] = r.steps;
+    if (!first.first || first.turn !== 'U' || q.name !== 'Townsend St' || !q.way) continue;
+    n++;
+    if (Route.follow(r, from).step !== first) wrong.push(place.name);
+    for (let s = 0; s <= 50; s += 2) Route.follow(r, { x: -3, z: 205 - s, yaw: 0 });
+    const [x, z, yaw] = q.way.path.at(q.way.len - 4, tmp);
+    Route.follow(r, { x, z, yaw: yaw + (q.turn === 'L' ? 1 : -1) });
+    if (r.step !== q || r.off) wrong.push(place.name);
+    if (n === 1) {
+      const again = Route.find(net, from, Route.goal(net, place));
+      Route.follow(again, { ...from, yaw: 0 });
+      for (let i = 0; i < 8; i++) Route.follow(again, from, 0.1);
+      ok('turning back after lining up calls for a new way', again.off > 0.7);
+    }
+  }
+  ok('the starting direction stays behind at Townsend', n > 0 && !wrong.length, `${wrong.length} errors in ${n} trips`);
+}
+{
   // on the way: a car that follows the line, and one that misses a turn
   const drive = (miss, from, place) => {
     let r = Route.find(net, from, Route.goal(net, place));

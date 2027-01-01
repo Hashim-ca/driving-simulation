@@ -843,14 +843,18 @@ if (typeof window !== 'undefined') window.Route = Route;
       car.x - P[k][0] - ((P[k + 1][0] - P[k][0]) * (w - S[k])) / (S[k + 1] - S[k] || 1),
       car.z - P[k][1] - ((P[k + 1][1] - P[k][1]) * (w - S[k])) / (S[k + 1] - S[k] || 1),
     );
-    const wrong = abs(wrap(yaw - car.yaw)) > 1.9 && !(r.steps[0].first && w < 30),
+    // Once the car has lined up, a later corner cannot bring back the starting instruction.
+    const first = r.steps[0],
+      starting = first.first && (!r.step || r.step === first) && w < 30,
+      angle = abs(wrap(yaw - car.yaw)),
+      wrong = angle > 1.9 && !starting,
       far = b > 8.5;
     r.off = far || wrong ? r.off + dt * (b > 14 ? 2 : 1) : 0;
     const i = r.i,
       l = S[i + 1] - S[i] || 1;
     r.left = r.len - w;
     r.secs = r.time - (r.T[i] + ((r.T[i + 1] - r.T[i]) * (w - S[i])) / l);
-    r.step = r.steps.find(q => (q.till || q.at) > w + 1 || q.turn === 'end' || (q.first && abs(wrap(yaw - car.yaw)) > 0.8));
+    r.step = starting && angle > 0.8 ? first : r.steps.find(q => (q.till || q.at) > w + 1 || q.turn === 'end');
     return r;
   };
 
