@@ -113,7 +113,9 @@ Also read, no law made of it: noise in Central SoMa 66 to 78 dB(A) Ldn, Bluxome 
 | a drive of 50 s, from behind | true peak, four times oversampled | under -1 dBFS | -0.61 dBTP | OUT | -1.4 dBTP | ok | inside | peak |
 | a drive of 50 s, from the seat | true peak, four times oversampled | under -1 dBFS | -2.61 dBTP | ok | -2.81 dBTP | ok | inside | peak |
 
-**58 of 59 kept; before it was 36.** The one that is not: at 1,500 to 3,000 rpm the overrun still lets too many orders through the noise (1.21 where 1.3 to 1.8 was measured on real engines). More noise in the overrun would mend it and take away what makes it a pleasure to hear.
+**On 26 December, 58 of 59 checks passed**, up from 36.
+
+On 1 January the [fuel-cut comparison](../data/out_engine_overrun.md) passed 57 of 59 checks on both builds. The outside crash at 30 mph took 0.21 s to drop 10 dB against a 0.20 s ceiling. The ratio of engine orders above the noise under load versus on overrun was 1.21 against a target of 1.3 to 1.8. Four other random seeds on the baseline gave 1.32 to 1.41. The change reduces pulsing above 2.5 kHz, while this count measures frequencies below 600 Hz.
 
 How to read this honestly:
 

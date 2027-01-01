@@ -61,4 +61,4 @@ Whether it can be heard. The band lies some 12 dB (2,500 rpm) under 400 to 1,000
 
 Repeat: `GRID=2500:1,2500:0 node tests/acoustics.js /tmp/a src/audio.js grid`, and `node tests/sound.js`.
 
-The whole table of `docs/sound.md`, old code beside new: 59 laws, 57 kept by both. The two that are not are the same before and now: the count of orders (1.21) and the length of the blow of a crash at 30 mph from outside (.21 s, limit .2; not touched here, `docs/sound.md` still says .2). Load lifts the top: 5.13 > 4.78 dB at 2,500 rpm, 3.9 > 4.23 at 4,500 (3 to 15 wanted).
+Both builds passed 57 of the 59 checks in `docs/sound.md`. Both missed the count of orders (1.21) and the length of the blow of a crash at 30 mph from outside (0.21 s, limit 0.2). The rise in high frequencies under load changed from 5.13 to 4.78 dB at 2,500 rpm and from 3.9 to 4.23 at 4,500 rpm (3 to 15 wanted).
