@@ -289,9 +289,9 @@ const Sky = {}; window.Sky = Sky;
     R.length = 0; for (const m of roofs) City.drop(m.mesh);
     for (const m of leaves) { yield; const p = geo(m)[0]; for (let i = 0; i < p.length; i += 6) { const a = Math.floor((p[i] - x0) / RS), b = Math.floor((p[i + 2] - z0) / RS); if (a > 0 && b > 0 && a < W - 1 && b < D - 1) for (const o of [0, 1, -1, W, -W]) { const k = b * W + a + o; if (p[i + 1] > T[k]) T[k] = p[i + 1]; } } City.drop(m.mesh); }
     const slope = SUN[2] / -SUN[0], drop = RS / -SUN[0] * SUN[1]; for (let k = -Math.ceil(Math.abs(slope) * W) - 1; k < D + Math.abs(slope) * W + 1; k++) { if (!(k & 63)) yield; let b = -50, t = -50; for (let i = 0; i < W; i++) { const j = Math.round(k - slope * i); b -= drop; t -= drop; if (j < 0 || j >= D) { b = t = -50; continue; } const q = j * W + i; if (B[q] > b) b = B[q]; if (T[q] > t) t = T[q]; HB[q] = b; HT[q] = t; } }
-    // Keep compact height grids (~1 MB on phones) so switching the sun's hour can re-sweep shadows in place with zero extra GPU memory
-    const encH = y => y <= -10 ? 0 : Math.min(255, Math.round((y + 10) * 1.4)), B8 = new Uint8Array(W * D), T8 = new Uint8Array(W * D);
-    for (let i = 0; i < W * D; i++) { B8[i] = encH(B[i]); T8[i] = encH(T[i]); }
+    // Keep compact height grids (3 mm a step, 4 bytes a point) so switching the sun's hour can re-sweep shadows in place with zero extra GPU memory. In steps of 0.7 m a roof threw its shade up to 2.5 m off under the low sun
+    const encH = y => y <= -10 ? 0 : Math.max(1, Math.min(65535, Math.round((y + 10) * 360))), BH = new Uint16Array(W * D), TH = new Uint16Array(W * D);
+    for (let i = 0; i < W * D; i++) { BH[i] = encH(B[i]); TH[i] = encH(T[i]); }
     City.free(B); City.free(T);
     const CS = 6, cw = Math.ceil(W * RS / CS) + 1, cd = Math.ceil(D * RS / CS) + 1, V = new Float32Array(cw * cd), GY = new Float32Array(cw * cd); for (let j = 0; j < cd; j++) for (let i = 0; i < cw; i++) { if (!i && !(j & 15)) yield; const x = x0 + i * CS, z = z0 + j * CS; GY[j * cw + i] = City.h(x, z); V[j * cw + i] = Light.tint(x, z); }
     const lerpC = (A, i, j) => { const u = Math.min(cw - 1.001, i * RS / CS), v = Math.min(cd - 1.001, j * RS / CS), a = u | 0, b = v | 0, q = b * cw + a; return mix(mix(A[q], A[q + 1], u - a), mix(A[q + cw], A[q + cw + 1], u - a), v - b); }, half = pc.FloatPacking.float2Half, out = new Uint16Array(W * D * 4);
@@ -309,7 +309,7 @@ const Sky = {}; window.Sky = Sky;
           const j = Math.round(k - sl * i);
           b -= dr; t -= dr;
           if (j < 0 || j >= D) { b = t = -50; continue; }
-          const q = j * W + i, bv = B8[q] ? B8[q] / 1.4 - 10 : -50, tv = T8[q] ? T8[q] / 1.4 - 10 : -50;
+          const q = j * W + i, bv = BH[q] ? BH[q] / 360 - 10 : -50, tv = TH[q] ? TH[q] / 360 - 10 : -50;
           if (bv > b) b = bv;
           if (tv > t) t = tv;
           hb[q] = b; ht[q] = t;
@@ -317,13 +317,15 @@ const Sky = {}; window.Sky = Sky;
       }
       const V2 = new Float32Array(cw * cd);
       for (let j = 0; j < cd; j++) for (let i = 0; i < cw; i++) V2[j * cw + i] = tint(x0 + i * CS, z0 + j * CS);
-      const buf = new Uint16Array(W * D * 4);
+      const buf = tex.lock(); // the texture's own store: the engine does not look at a list put in `levels` afterwards and sent nothing but noughts, so the whole city lay in blue shade
       for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) { const k = j * W + i; buf[k * 4] = half(hb[k]); buf[k * 4 + 1] = half(ht[k]); buf[k * 4 + 2] = half(lerpC(V2, i, j)); buf[k * 4 + 3] = half(lerpC(GY, i, j)); }
-      tex.levels = [buf]; tex.upload(); Tex.sent(tex);
+      tex.unlock(); Tex.sent(tex);
       Sky.sunny = makeSunny(hb, ht);
     };
     return { tex, rect: [x0, z0, 1 / (W * RS), 1 / (D * RS)], mb: W * D * 8 / 1e6 };
   }
+
+  Sky.cityMap = cityMap; // for the tests
 
   // ---------- light from the sky, the lit and shaded walls of a street, and the ground
   Sky.faces = function* () {

@@ -219,5 +219,65 @@ press(); press();
 ok('only one change can be pending after startup', pending.length === 1);
 await pending.shift()?.();
 ok('the first accepted press advances from the selected night sky', Weather.name === 'wetnight' && saved['soma-weather'] === 'wetnight');
+await round();
 process.exit(bad ? 1 : 0);
 })();
+
+// Once more with the real sky, the real baked light and the engine's own textures, over a town of four roofs and a tree: clear weather after any sky, and after any two, is the clear weather of the
+// start, in every number and on the graphics chip. The chip is a list here; what it is sent is copied, and a texture sent without a source is nought, as WebGL makes it
+async function round() {
+  const vm = require('vm'), real = await import('playcanvas'), chip = new Map(), vars = new Map(), blank = [];
+  const scope = { resolve: n => { if (!vars.has(n)) vars.set(n, { value: null, setValue(v) { this.value = v; } }); return vars.get(n); } };
+  const copy = l => Array.isArray(l) ? l.map(copy) : l && l.slice();
+  const dev = {
+    scope, _vram: { tex: 0, texture: 0 }, maxTextureSize: 4096, maxCubeMapSize: 4096, maxVolumeSize: 2048, isWebGL2: true, texturesToUpload: new Set(), textures: [], onTextureCreated() { }, onTextureDestroyed() { }, _isHTMLElementInterface: () => false, _isBrowserInterface: () => false,
+    createTextureImpl: () => ({ propertyChanged() { }, destroy() { }, uploadImmediate(d, t) { if (!t._levels[0]) blank.push(t.name); chip.set(t, t._levels[0] ? copy(t._levels) : [new Uint16Array(t.width * t.height * 4)]); t._needsUpload = false; } }),
+  };
+  const roof = {}, leaf = {}, box = (x, z, w, d, y) => [[x, y, z, x + w, y, z, x + w, y, z + d, x, y, z + d], [0, 1, 2, 0, 2, 3]], yes = [box(10, 10, 20, 15, 12.345), box(50, 14, 18, 30, 31.07), box(12, 60, 40, 12, 7.9), box(80, 70, 9, 9, 58.21)].map(([p, i]) => ({ material: roof, mesh: { getPositions: o => o.push(...p), getIndices: o => o.push(...i) } }));
+  yes.push({ material: leaf, mesh: { getPositions: o => o.push(40, 6.3, 50, 0, 0, 0, 41.5, 7.1, 51, 0, 0, 0), getIndices() { } } });
+  const sun = { ...{ intensity: 5, shadowUpdateMode: 2 }, color: { r: 1, g: .95, b: .85, set(r, g, b) { this.r = r; this.g = g; this.b = b; } } }, bay = { p: { uSky: { data: [1, 2, 3] }, far_high: { data: [4, 5, 6] } }, getParameter(n) { return this.p[n]; }, setParameter(n, data) { this.p[n] = { data }; } };
+  const app = { graphicsDevice: dev, root: { addChild() { }, findByName: n => n === 'yes' ? { render: { meshInstances: yes } } : { light: sun }, findComponents: () => [{ meshInstances: [{ material: bay }] }] } };
+  const bake = k => { // what scripts/pack.mjs hands over, small, with other numbers for each hour
+    const d = { x0: -60, z0: -60, gs: 4, gw: 70, gh: 60, ws: 8, ww: 32, wh: 28, wl: 8, tw: 9, th: 8, ps: 8, pw: 32, ph: 28, by: 'x'.repeat(16) }, head = Buffer.from(JSON.stringify(d)), list = [d.gw * d.gh * 2, d.ww * d.wh * d.wl * 2, d.tw * d.th, d.pw * d.ph * 16], at = 4 + (head.length + 3 & ~3), o = new Uint8Array(at + list.reduce((a, b) => a + b));
+    new Uint32Array(o.buffer, 0, 1)[0] = head.length; o.set(head, 4);
+    let q = at; list.forEach((n, l) => { for (let i = 0; i < n; i++) o[q++] = (i * 7 + k * 53 + l * 11) % (l === 2 ? 64 : 251); });
+    return o.buffer;
+  };
+  const pc = { ...real, Mesh, Entity, ShaderMaterial: Material, BoundingBox: class { }, Vec3: class { }, MeshInstance: class { constructor(mesh, material) { Object.assign(this, { mesh, material }); } } };
+  const Tex = { sent: t => { if (!t._needsUpload) t.releaseSources(); return t; } }, Load = { light: Promise.resolve([bake(0)]), model: async n => bake(n === 'light' ? 0 : 1) }, City = { mats: { roof, leaf }, drop() { }, free() { }, h: (x, z) => 2 + x * .01 + z * .003 }, Sim = {}, Ads = { plane: { enabled: true } }, W = { pc, Tex, Load, City, OwnShade: { glsl: () => '' }, Street: { lights: [30, 10, 30, 1] }, TextDecoder, performance, console, setTimeout };
+  W.window = W; vm.createContext(W);
+  const [Light, Sky] = ['light', 'sky'].map(f => vm.runInContext(fs.readFileSync(__dirname + '/../src/' + f + '.js', 'utf8') + '\n;' + (f === 'sky' ? 'Sky' : 'Light'), W));
+  await Load.light; await null;
+  for (const gen of [() => Light.build(app), () => Light.probes(dev)]) { const g = gen(); let v; while (!(v = g.next()).done) await v.value; }
+  const city = (() => { const g = Sky.cityMap(app, false); let v; while (!(v = g.next()).done); return v.value; })(), N = Sky.at(26.55, 198.38), set = (n, v) => scope.resolve(n).setValue(v);
+  N.fit.forEach((f, i) => set('sky_f' + i, f));
+  const first = { sky_sun: [...N.sun, N.haze], sky_sunRGB: N.sunColor, sky_amb: N.amb, sky_ground: N.farGround, lt_hor: N.hor, lt_zen: N.zen, sky_lut: new real.Texture(dev, { name: 'sky', width: 2, height: 1, format: real.PIXELFORMAT_RGBA16F, mipmaps: false, levels: [new Uint16Array(8).fill(5)] }), sky_env: { name: 'env' }, sky_city: city.tex, sky_L: N.sun };
+  for (const n in first) set(n, first[n]);
+  Light.shade(dev, N.amb, N.back);
+  Sky.aim = S => { Sky.sunDir = S; set('sky_L', S); };
+  const win = {}, Weather = new Function('Look', 'Load', 'pc', 'Light', 'Sky', 'Sim', 'Ads', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')({ glowing: () => new Material() }, Load, pc, Light, Sky, Sim, Ads, win, 390, 844);
+  Weather.prepare(app); Weather.init(app); Sim.wet = false;
+  const places = []; for (let x = -60; x < 200; x += 9) for (let z = -60; z < 150; z += 9) places.push([x, z]);
+  const state = () => {
+    const o = {}, put = (n, v) => { o[n] = v; }; for (const [n, q] of vars) { const v = q.value; put(n, v && chip.has(v) ? copy(chip.get(v)) : v && v.length ? Array.from(v) : v); }
+    put('sun', [sun.intensity, sun.shadowUpdateMode, sun.color.r, sun.color.g, sun.color.b]); put('Sky', [Sky.sunDir, Sky.sunColor, Sky.skyLight, !!Sky.flat].map(v => Array.from(v.length ? v : [v]))); put('Light', [Light.plain.sky, Light.plain.sun]); put('bay', [bay.p.uSky.data, bay.p.far_high.data]);
+    put('places', places.map(([x, z]) => [Sky.sunny(x, z), Light.open(x, z), Light.tint(x, z)])); put('rest', [Weather.name, Weather.wet, Weather.night, Sim.wet, Ads.plane.enabled]); return o;
+  };
+  const start = state(), tall = real.FloatPacking.half2Float ? real.FloatPacking.half2Float : h => { const e = h >> 10 & 31, m = h & 1023; return (h & 32768 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * m / 1024); };
+  const other = now => { // names of what differs. How high a shadow reaches is worked out again from heights kept in steps of 3 mm, and the texture holds steps of up to 3 cm: one of those is let be
+    const out = []; for (const n of new Set([...Object.keys(start), ...Object.keys(now)])) {
+      if (n === 'sky_city') { const a = start[n][0], b = now[n][0]; let far = 0, rest = 0; for (let i = 0; i < a.length; i++) if ((i & 3) < 2) far = Math.max(far, Math.abs(tall(a[i]) - tall(b[i]))); else if (a[i] !== b[i]) rest++; if (far > .035 || rest) out.push(`sky_city (${far.toFixed(2)} m, ${rest} others)`); }
+      else if (require('util').isDeepStrictEqual(start[n], now[n]) === false) out.push(n);
+    } return out;
+  };
+  ok('the small town has sun and shade, and its map is on the chip', new Set(start.places.map(p => p[0])).size > 1 && start.sky_city[0].some(v => v), start.sky_city[0].length / 4);
+  const skies = Weather.NAMES.filter(n => n !== 'clear'), wrong = []; let tried = 0;
+  for (const a of skies) for (const b of [null, ...skies]) {
+    if (a === b) continue;
+    await Weather.set(a); if (a === 'golden') { const g = state(); if (!g.sky_city[0].some((v, i) => (i & 3) === 2 && v) || g.sky_city[0].every((v, i) => v === start.sky_city[0][i])) wrong.push('golden has no map of its own'); }
+    if (b) await Weather.set(b); await Weather.set('clear'); tried++;
+    const d = other(state()); if (d.length) wrong.push([a, b].filter(Boolean).join(', ') + ': ' + d.join(' '));
+  }
+  ok('clear after every other sky, and after every two, is the clear of the start', tried === 36 && !wrong.length, tried + ' ways' + (wrong.length ? '\n     ' + wrong.slice(0, 8).join('\n     ') : ''));
+  ok('no texture is sent without a picture', !blank.length, blank.slice(0, 3).join(' '));
+}
