@@ -276,3 +276,27 @@ function signalQueue(hz, queued) {
 }
 for (const hz of [30, 60]) { signalQueue(hz, true); signalQueue(hz, false); }
 console.log('ok   leaves room to change lanes alongside a queue at red');
+
+// Both directions on 2nd have green. A sedan turning left onto Brannan
+// must give the player driving straight the same priority as other traffic.
+{
+  const turn = Sim.J.flatMap(j => j.mv).find(m => m.turn === 'L' && !m.bike && m.from.st === '2nd' && m.to.st === 'Brannan' && Math.cos(m.at(0)[2]) > .8);
+  const straight = turn.j.mv.find(n => n.turn === 'S' && n.ax === turn.ax && !n.bike && !n.rail && n.clr[turn.i] >= 0 && Math.cos(n.at(0)[2]) < -.8);
+  function approach(hz, speed, rolling = false) {
+    reset();
+    Sim.t = 0;
+    while (Sim.t < 70 && (Sim.light(turn.j.s, turn.ax) !== 'g' || Sim.walkLeft(turn.j.s, turn.ax) < 24)) Sim.t++;
+    assert.equal(Sim.light(turn.j.s, straight.ax), 'g');
+    const c = enter(turn.from, turn.from.len - (rolling ? 11 : 3.2), rolling ? 6 : 0, 'sedan');
+    c.mv = turn; c.go = c.red = false; c.wait = c.dwell = c.a = 0; c.look = 1; c.think = 60;
+    for (let i = 0; i < 20 * hz && c.link !== turn.to; i++) {
+      const s = speed * i / hz - (rolling ? 64 : 28), [x, z, yaw] = straight.from.L.at(straight.from.b + s);
+      Sim.step(1 / hz, { x, z, yaw, speed });
+      if (speed <= 0) { assert.ok(c.go, 'no delay for a stopped or receding car'); return; }
+      if (s < straight.clr[turn.i] + 2.28) assert.ok(!c.go && c.link === turn.from, 'waits for oncoming traffic to clear the turn');
+    }
+    assert.ok(c.link === turn.to, 'completes the turn on the same green');
+  }
+  approach(30, 8); approach(60, 8); approach(30, 11, true); approach(60, 0); approach(60, -8);
+  console.log('ok   left turn on green yields to the player');
+}

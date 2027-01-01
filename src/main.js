@@ -604,6 +604,26 @@
       if (rain !== wet) RoadWeather.set(rain);
     };
   }
+  // A drag points the camera. Only a finger still moving as it leaves the screen gives it momentum.
+  function pan(e) {
+    if (e.type === 'pointerdown') {
+      if (orb.id !== null || orb.mirror || e.target.closest('#steer,#ped,button')) return;
+      e.preventDefault(); orb.returning = 0; orb.id = e.pointerId; orb.x = e.clientX; orb.yy = e.clientY;
+      orb.stamp = e.timeStamp; orb.t = orb.v = 0;
+    } else if (e.pointerId === orb.id) {
+      if (e.type === 'pointermove') {
+        const k = 4.2 / Math.min(innerWidth, 560), a = (e.clientX - orb.x) * k * (camMode === 2 ? 1 : -1);
+        // Estimate angular speed in seconds, independent of how often the browser sends moves.
+        const dt = e.timeStamp > orb.stamp ? (e.timeStamp - orb.stamp) / 1000 : 1 / 60, keep = Math.exp(-30 * dt);
+        orb.v = orb.v * keep + a / dt * (1 - keep); orb.y += a; orb.p += (e.clientY - orb.yy) * k * .55;
+        orb.x = e.clientX; orb.yy = e.clientY; orb.stamp = e.timeStamp;
+      } else {
+        // Allow a sample at 30 Hz. After 100 ms without motion the driver has settled on a view.
+        const flick = !reduce && e.type === 'pointerup' ? Math.max(0, Math.min(1, (100 - (e.timeStamp - orb.stamp)) / 66)) : 0;
+        orb.v = Math.max(-3.5, Math.min(3.5, orb.v)) * flick; orb.id = null; orb.t = 0;
+      }
+    }
+  }
   function controls() {
     const hold = (el, k) => { let p = null; el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } p = e.pointerId; input[k] = 1; el.classList.add('on'); }); const up = e => { if (e.pointerId === p) { p = null; input[k] = 0; el.classList.remove('on'); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); }; hold($('horn'), 'hn');
     // Two thumbs, see touch.js. They are followed on the whole window, so one that slides out of its corner keeps its job; a newer finger in the same corner takes over, so a touch whose end the browser never told cannot stay
@@ -621,7 +641,7 @@
       mark(f, 'full', f.v > (f.full ? .86 : .90));
     };
     const land = e => { const g = gas.getBoundingClientRect(), b = brk.getBoundingClientRect(); F.down(e.clientX, e.clientY, e.timeStamp, { mid: (b.right + g.left) / 2, top: (b.top + slip.getBoundingClientRect().bottom) / 2, way: Touch.reach(innerWidth, innerHeight), foot: innerHeight }, P.speed); press(); }; // the page's layout is read once, when the thumb comes down
-    const offS = () => { sid = null; S.up(); st.classList.remove('on'); }, offP = t => { pid = null; F.up(t); press(); }, off = () => { offS(); offP(); orb.id = null; }, grab = (el, e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } };
+    const offS = () => { sid = null; S.up(); st.classList.remove('on'); }, offP = t => { pid = null; F.up(t); press(); }, off = () => { offS(); offP(); if (orb.id !== null) orb.v = 0; orb.id = null; }, grab = (el, e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } };
     const cancel = signals(grab), view = m => {
       cancel(); intro = 0; pull = 0;
       look(m); store.set('soma-view', String(m)); orb.y = orb.p = orb.v = orb.returning = 0;
@@ -629,8 +649,8 @@
     };
     options(direct => { S.direct = F.direct = input.direct = direct; kg = kb = input.key = 0; }, view);
     // A finger on the open picture walks round the car, or turns the driver's head. It lets go by itself once the car drives on
-    $('ui').addEventListener('pointerdown', e => { if (orb.id !== null || orb.mirror || e.target.closest('#steer,#ped,button')) return; e.preventDefault(); orb.returning = 0; orb.id = e.pointerId; orb.x = e.clientX; orb.yy = e.clientY; orb.t = 0; orb.v = 0; });
-    addEventListener('pointermove', e => { if (e.pointerId !== orb.id) return; const k = 4.2 / Math.min(innerWidth, 560), a = (e.clientX - orb.x) * k; const w = camMode === 2 ? 1 : -1; orb.y += a * w; orb.v = orb.v * .6 + a * w * 24; orb.p += (e.clientY - orb.yy) * k * .55; orb.x = e.clientX; orb.yy = e.clientY; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === orb.id) { orb.id = null; orb.t = 0; } });
+    $('ui').addEventListener('pointerdown', pan);
+    for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, pan);
     st.addEventListener('pointerdown', e => { grab(st, e); sid = e.pointerId; thumbs = true; S.down(e.clientX, Touch.travel(innerWidth, innerHeight)); W.down(e.clientX, e.clientY, e.timeStamp); st.classList.add('on'); }); ped.addEventListener('pointerdown', e => { grab(ped, e); pid = e.pointerId; land(e); });
     addEventListener('pointermove', e => { if (e.pointerId === sid) { S.move(e.clientX); const f = W.move(e.clientX, e.clientY, e.timeStamp); if (f) gears(f); } else if (e.pointerId === pid) { F.move(e.clientX, e.clientY, e.timeStamp, P.speed); press(); } }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === sid) offS(); if (e.pointerId === pid) offP(e.type === 'pointerup' ? e.timeStamp : 0); });
     for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { if (!e.touches.length) off(); }); addEventListener('blur', off); addEventListener('pagehide', off); document.addEventListener('visibilitychange', off);
@@ -671,7 +691,7 @@
   function unstick() { // nearest traffic lane, facing the right way
     let b = [1e9]; const o = [0, 0, 0]; for (const L of Sim.lanes) if (!L.rail) for (let d = 60; d < L.len - 45; d += 4) { L.at(d, o); const r = Math.hypot(o[0] - P.x, o[1] - P.z) + (Sim.cars.some(c => Math.hypot(c.x - o[0], c.z - o[1]) < 9) ? 40 : 0); if (r < b[0]) b = [r, ...o]; } car.reset(b[1], b[2], b[3]); snap = true; tick++; /* seen afresh: no vehicle is half way between two levels of detail */
   }
-  const orb = { id: null, mirror: 0, returning: 0, side: 0, phase: 0, y0: 0, p0: 0, x: 0, yy: 0, y: 0, p: 0, v: 0, t: 0 }; // y: how far round, radians; p: up and down; t: since the finger left
+  const orb = { id: null, stamp: 0, mirror: 0, returning: 0, side: 0, phase: 0, y0: 0, p0: 0, x: 0, yy: 0, y: 0, p: 0, v: 0, t: 0 }; // y: how far round, radians; p: up and down; t: since the finger left
   // The baked trim ends just behind the driver's head (cabin.py, vis). Keep the outer
   // corner of a wide or tilted view inside it, including when looking into a bend.
   function seatYaw(yaw, pitch, wide, fov) {
@@ -695,7 +715,7 @@
       orb.returning = !!orb.mirror || t < 1;
       return;
     }
-    const seat = camMode === 2, held = orb.id !== null, m = seat ? 1 : Math.PI; if (!held) { orb.t += dt; orb.y += orb.v * dt; orb.v = Math.max(-3.5, Math.min(3.5, orb.v)) * Math.exp(-dt * 9); }
+    const seat = camMode === 2, held = orb.id !== null, m = seat ? 1 : Math.PI; if (!held) { orb.t += dt; const keep = Math.exp(-dt * 9); orb.y += orb.v * (1 - keep) / 9; orb.v *= keep; }
     orb.y = seat ? Math.max(-m, Math.min(m, orb.y)) : orb.y - Math.round(orb.y / (2 * m)) * 2 * m; orb.p = Math.max(seat ? -.45 : -.55, Math.min(seat ? .45 : 1, orb.p));
     if (!held && orb.t > (Math.abs(P.speed) > 6 ? 1.1 : 1.6) && (Math.abs(P.speed) > 2 || input.gas > .1)) { const k = Math.exp(-dt * 3.4); orb.y *= k; orb.p *= k; if (Math.abs(orb.y) < .004) orb.y = 0; if (Math.abs(orb.p) < .004) orb.p = 0; }
   }

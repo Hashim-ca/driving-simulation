@@ -123,7 +123,7 @@ assert.equal(inspect('', null, true), false);
 console.log('ok   60 mph stop (m) dry, damp, wet, wet steel', ...[dry, damp, wet, steel].map(x => x.toFixed(2)));
 
 // The real instanced vapour draw on an empty, level road. Keep the engine off
-// so the only clouds are water thrown by tyres. Positions in metres.
+// so the only clouds come from the tyres. Positions in metres.
 const smoke = new Function('window', 'pc', 'Image', 'Sim', 'Sky', 'Ground', 'Weather',
   require('node:fs').readFileSync(__dirname + '/../src/smoke.js', 'utf8') + '\nreturn Smoke;');
 function wake(name, { speed = 16, level = 1, on = true, surface = 0, field, cars, work = 0 } = {}) {
@@ -132,24 +132,28 @@ function wake(name, { speed = 16, level = 1, on = true, surface = 0, field, cars
   const pc = {
     Mesh: class { setPositions() {} setIndices() {} update() {} }, Entity: class { addComponent(k, o) { this.mi = o.meshInstances[0]; } },
     ShaderMaterial: Material, Texture: class {}, VertexFormat: class { static getDefaultInstancingFormat() {} },
-    VertexBuffer: class { unlock() {} }, MeshInstance: class { setInstancing() {} },
+    VertexBuffer: class { constructor(dev, fmt, count, o) { this.data = o.data; } unlock() {} },
+    MeshInstance: class { setInstancing(vb) { this.rows = vb.data; } },
   };
   const S = smoke(
-    { Weather: weather }, pc, class {}, { TYPES: { sedan: 4.6 } }, { sunDir: [0, 1, 0], glsl: { MAP: '' } }, { tex: {} }, weather);
+    { Weather: weather }, pc, class {}, { TYPES: { sedan: 4.6 } }, { flat: name !== 'clear' && name !== 'golden', sunDir: [0, 1, 0], glsl: { MAP: '' } }, { tex: {} }, weather);
   S.init({ graphicsDevice: { width: 844, height: 390, scope: { resolve: () => ({ setValue() {} }) } },
     root: { addChild() {} }, systems: { camera: { cameras: [] } } }, 'test');
   const car = new Car({ ...flat, wet: field }), eye = { x: 0, y: 2, z: 8 };
   const pose = { data: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, body = { getWorldTransform: () => pose };
   S.level = level;
   car.run = 0; car.v[2] = -speed;
-  for (const w of car.wheels) Object.assign(w, { on, grass: surface === 2, srf: surface, wet: field ? field(w.x, w.z) : 0, work });
+  for (const w of car.wheels) Object.assign(w, { on, grass: surface === 2, srf: surface, wet: field ? field(w.x, w.z) : 0, work: !speed && w.front ? 0 : work });
   let peak = 0;
   for (let i = 0; i < 60; i++) {
     car.p[2] = pose.data[14] = -speed * i / 60; eye.z = car.p[2] + 8;
     S.step(1 / 60, car, body, eye, cars);
     peak = Math.max(peak, S.drawn);
   }
-  return { peak, track: S.rub.mi.visible, heat: S.surf[0] };
+  // Each shadow precedes its cloud batch and carries -1 in aB.y.
+  let shadows = 0;
+  while (shadows < S.drawn && S.mi.rows[shadows * 12 + 5] === -1) shadows++;
+  return { peak, track: S.rub.mi.visible, heat: S.surf[0], shadows, clouds: S.drawn - shadows };
 }
 const near = { x: 1, z: -4, v: 14, type: 'sedan', yaw: 0 };
 const rainWake = wake('rain').peak, darkWake = wake('wetnight').peak, low = wake('wetnight', { level: .45 }).peak;
@@ -166,3 +170,16 @@ assert.equal(wake('wetnight', { speed: 0, cars: [{ ...near, bike: true }, { ...n
 const slide = wake('clear', { work: 18000 }), shower = wake('rain', { work: 18000 });
 assert.ok(slide.track && !shower.track && slide.heat > shower.heat);
 console.log('ok   spray instances at 16 m/s in rain, wet night, low detail, nearby car', rainWake, darkWake, low, trafficWake);
+
+// Wheelspin at a standstill, 60 kW at each rear tyre (data/out_smoke.md).
+// Under a closed sky the cloud remains but casts no directional shadow.
+const spin = { speed: 0, work: 60000 }, sun = wake('clear', spin);
+assert.ok(sun.shadows > 0 && sun.clouds > 0);
+assert.equal(wake('golden', spin).shadows, sun.shadows);
+assert.equal(wake('clear', { ...spin, level: .45 }).shadows, 0);
+for (const sky of ['fog', 'morning', 'night', 'rain', 'wetnight']) {
+  const s = wake(sky, spin);
+  assert.ok(s.clouds > 0 && s.shadows === 0, sky);
+  if (sky !== 'rain' && sky !== 'wetnight') assert.equal(s.clouds, sun.clouds);
+}
+console.log('ok   smoke clouds and sun shadows after one second', sun.clouds, sun.shadows);
