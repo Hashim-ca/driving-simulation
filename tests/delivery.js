@@ -209,3 +209,22 @@ function shortQueue(hz) {
 }
 shortQueue(30);
 shortQueue(60);
+
+// A player sliding out of the lane on the left has no forward speed. Assume
+// 6 m/s sideways and 5.5 m/s² of deceleration, stopping in the sedan's lane.
+function slideIn(hz) {
+  reset();
+  const rear = enter(k, 75, 10, 'sedan'), [x, z, yaw] = k.at(89);
+  rear.think = 60; rear.a = 0; rear.T = 1.2;
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  let least = Infinity;
+  for (let i = 0; i < 2.5 * hz; i++) {
+    const t = Math.min(i / hz, 6 / 5.5), side = -3.5 + t * (6 - 2.75 * t), v = 6 - 5.5 * t;
+    Sim.step(1 / hz, { x: x + rx * side, z: z + rz * side, yaw, speed: 0, vx: rx * v, vz: rz * v });
+    least = Math.min(least, 89 - rear.s - 2.28 - rear.len / 2);
+  }
+  assert.ok(least > .5 && rear.v < .1, 'brakes before the sliding car reaches the lane');
+  console.log('ok  ', hz, 'Hz cross-lane slide, gap', least.toFixed(2), 'm');
+}
+slideIn(30);
+slideIn(60);

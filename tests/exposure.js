@@ -18,10 +18,27 @@ ok('towards the sun it closes a little', into < sun * .85 && into > sun * .65, i
 ok('in a shaded street the shade gets lighter', shade > 2.1 && shade < 3.2, shade);
 ok('but the whole picture opens by less than half a stop, or the sky would bleach', app.scene.exposure < 1.4, +app.scene.exposure.toFixed(2));
 
-settled(1, 1, AWAY);
+// Exercise the real camera handoff. Entering the seat cuts once, then the
+// driver should still adapt as the car passes from sun to shade.
+const main = fs.readFileSync(__dirname + '/../src/main.js', 'utf8');
+const camera = new Function(main.replace(/^\{$/m, '{ return camera;'))();
+const switchView = main.match(/const cut = snap[^;]+; camera\(dt\);/)[0];
+const noop = () => {}, transform = { set: noop, copy: () => transform, mul: noop, slerp: noop, setFromEulerAngles: noop, transformPoint: noop };
+const seat = require('node:vm').runInNewContext(`${camera}\ndt => { ${switchView} return cut; }`, {
+  state: 'drive', camMode: 2, snap: true, alpha: 1, reduce: false, R2D: 180 / Math.PI,
+  app: { graphicsDevice: { width: 844, height: 390 } }, City: { mats: {} }, wPx: { setValue: noop },
+  car: { p: [0, 0, 0], pp: [0, 0, 0], q: [], pq: [] }, cp: transform, qa: transform, qb: transform, EU: transform,
+  player: { setPosition: noop, setRotation: noop, getRotation: noop, children: [{ setLocalEulerAngles: noop, getWorldTransform: () => transform }] },
+  cam: { camera: { nearClip: .2, fov: 60 }, setPosition: noop, setRotation: noop },
+  Cabin: { view: () => ({ p: [0, 1, 0], yaw: 0, pitch: 0, fov: 60 }) }, orb: { y: 0, p: 0 },
+  stand: noop, spoiler: noop, ignite: noop, cockpit: noop, roam: noop, seatYaw: noop
+});
+Object.assign(place, { sun: 1, open: 1 });
+Look.step(1 / 60, eye, AWAY, seat(1 / 60));
+ok('entering the seat adapts at once', Math.abs(app.scene.exposure * lift - sun) < .01, app.scene.exposure * lift);
 Object.assign(place, { sun: 0, open: .5 });
 let last = app.scene.exposure * lift, fastest = 0;
-for (let i = 0; i < 600; i++) { Look.step(1 / 60, eye, AWAY, false); const seen = app.scene.exposure * lift; fastest = Math.max(fastest, Math.log2(seen / last) * 60); last = seen; }
+for (let i = 0; i < 600; i++) { Look.step(1 / 60, eye, AWAY, seat(1 / 60)); const seen = app.scene.exposure * lift; fastest = Math.max(fastest, Math.log2(seen / last) * 60); last = seen; }
 ok('driving into the shade it gets there within ten seconds', last > shade * .9, +last.toFixed(2));
 ok('never faster than a stop a second', fastest < 1, fastest.toFixed(2) + ' stops a second');
 process.exit(bad ? 1 : 0);
