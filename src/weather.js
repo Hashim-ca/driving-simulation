@@ -16,23 +16,27 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   // 22 December, 08:30 PST, San Francisco (68 min after sunrise at 07:22 PST, NOAA with refraction): altitude 10.27 deg, azimuth 130.58 deg, shining over the bay
   const MORNING_SUN = [0.0791, 0.1783, 0.9808];
   // 22 December, 16:00 PST, San Francisco (54 min before sunset at 16:54 PST, NOAA solar ephemeris with refraction): altitude 8.25 deg, azimuth 231.74 deg
-  const GOLDEN = { alt: 8.25, az: 231.74, light: 'light_golden' };
+  // haze: its colour round the horizon (sky.js, skyHaze). The fit in sky.js follows the glare beside a low sun so closely that hardly any red is left elsewhere, and the sky and all that
+  // is far stood in a dull teal. This is the same fit to the glare as the picture shows it (after skyKnee): right at 0, 90 and 180 degrees from the sun
+  const GOLDEN = { alt: 8.25, az: 231.74, light: 'light_golden', haze: [[.615, .674, .682], [-.552, -.615, -.635], [3.159, 2.499, 1.688]] };
   // see: how far one sees, metres (contrast down to 2 %, Koschmieder: 3.912 / see). Fog begins below 1000 m, by definition of the weather services; on a street with traffic 600 m is a light one.
+  // f1, f2: what the haze has more towards the sun than away from it, and close to the sun (skyHaze). fade: how fast the sky loses that with height, for red, green and blue
   // low, high: the light of the sky at the horizon and overhead, in the units of sky.js. top: how much of the light of the open sky reaches the ground. back: what walls and street throw back.
   // The levels are chosen so that a phone's picture comes out as in photos of a grey day: sky about 210 of 255, concrete about 130 [assumed, by eye]
+  const NONE = [0, 0, 0], DUSK = [-.935, .017, -.355];
   const LOOKS = {
     // 08:30 PST coastal bay fog: ~480 m visibility, cool silver-blue mist opposite the sun, warm golden-peach forward scatter toward the bay
-    morning: { see: 480, sun: MORNING_SUN, low: [1.14, 1.21, 1.29], high: [1.46, 1.54, 1.66], top: [1.42, 1.48, 1.56], back: [.86, .78, .66], f1: [.18, .12, .04], f2: [.85, .64, .34], glow: [.42, .31, .16] },
-    // 22 December, ~17:30 PST (36 min after sunset): deep twilight-indigo sky, warm sodium/LED street-level bounce, lit windows and streetlights
-    night: { see: 3500, night: 1, low: [.082, .098, .158], high: [.026, .044, .105], top: [.120, .155, .250], back: [.44, .30, .16] },
+    morning: { see: 480, sun: MORNING_SUN, low: [1.14, 1.21, 1.29], high: [1.46, 1.54, 1.66], top: [1.42, 1.48, 1.56], back: [.86, .78, .66], f1: [.18, .12, .04], f2: [.85, .64, .34], fade: [1.6, 1.6, 1.6], glow: [.25, .19, .10] },
+    // 22 December, ~17:30 PST (36 min after sunset): deep twilight-indigo sky, warm sodium/LED street-level bounce, lit windows and streetlights. The sun is 7.1 deg under the horizon at azimuth 246:
+    // a band of orange is left there, paler above it, gone some 15 deg up and to the sides [colours and brightness assumed]
+    night: { see: 3500, night: 1, sun: DUSK, f1: NONE, f2: [.30, .12, -.05], fade: [13, 8, 5], glow: [.20, .085, .012], low: [.082, .098, .158], high: [.026, .044, .105], top: [.120, .155, .250], back: [.44, .30, .16] },
     // rainy night: wet asphalt mirrors streetlights, headlights and lit shopfronts; falling drops catch the street glow
-    wetnight: { see: 2600, night: 1, wet: 1, low: [.068, .082, .132], high: [.022, .036, .085], top: [.105, .135, .220], back: [.40, .28, .15] },
+    wetnight: { see: 2600, night: 1, wet: 1, sun: DUSK, f1: NONE, f2: [.05, .03, .012], fade: [13, 8, 5], low: [.068, .082, .132], high: [.022, .036, .085], top: [.105, .135, .220], back: [.40, .28, .15] },
     fog: { see: 600, low: [1.27, 1.34, 1.40], high: [1.63, 1.70, 1.77], top: [1.58, 1.65, 1.72], back: [.75, .75, .72] },
-    // light rain, a millimetre or two an hour: some 4 km to see, clouds a third darker than fog with light coming through
-    rain: { see: 4000, wet: 1, low: [1.17, 1.25, 1.34], high: [1.45, 1.54, 1.64], top: [1.38, 1.47, 1.57], back: [.65, .66, .65] },
+    // light rain, a millimetre or two an hour: some 4 km to see, clouds a fifth darker than fog with light coming through
+    rain: { see: 4000, wet: 1, low: [1.00, 1.07, 1.15], high: [1.23, 1.31, 1.40], top: [1.24, 1.32, 1.41], back: [.65, .66, .65] },
   };
   const NAMES = ['sky_f0', 'sky_f1', 'sky_f2', 'sky_sun', 'sky_sunRGB', 'sky_amb', 'sky_ground', 'lt_hor', 'lt_zen', 'sky_lut', 'sky_env'];
-  const NONE = [0, 0, 0];
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   let app, dev, sun, clear, own = [], baked = 'light', swept = 'clear', sweptSun, seq = 0;
   const made = {};
@@ -47,6 +51,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     scope('wx_wet').setValue(rain);
     scope('cb_rain').setValue(Weather.wet); // beads on the unwiped glass during a shower and after it
     scope('lt_night').setValue(Weather.night);
+    if (typeof Ads !== 'undefined' && Ads.plane) Ads.plane.enabled = !Weather.night; // nobody tows a banner in the dark
     if (typeof Sim !== 'undefined') Sim.wet = Weather.wet > 0;
   }
 
@@ -134,6 +139,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
   function buildGolden() {
     const G = Sky.at(GOLDEN.alt, GOLDEN.az), E = pc.ADDRESS_CLAMP_TO_EDGE, F = pc.FILTER_LINEAR;
     const table = new pc.Texture(dev, { name: 'golden sky', width: 48, height: 64, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: F, magFilter: F, addressU: E, addressV: E, levels: [G.lutData()] });
+    G.fit = GOLDEN.haze;
     return { G, table, mirror: sunMirror(G), horizon: { uSky: waterSky(96, G.seen), far_high: G.seen(-.2, .55, .8) } };
   }
 
@@ -151,13 +157,27 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     else if (swept === mode && sweptSun) Sky.sunny = sweptSun;
   }
 
+  // The sky of a look, height su (sine), cc: cosine of the bearing from the sun. At the horizon it is the haze (sky.js, skyHaze), or far houses stand against it in another colour
+  function air(L, cc, su) {
+    const k = ((1 + cc) / 2) ** 6, c = mix(L.low, L.high, L.night ? su : 1 - Math.exp(-L.fade[0] * su));
+    return c.map((v, i) => v + (cc * L.f1[i] + k * L.f2[i]) * Math.exp(-L.fade[i] * su));
+  }
+
+  // The glow round the sun fades with height, after sunset sooner. None at the horizon: the haze before the houses has none either
+  const glowing = (L, su) => Math.exp(-su * (L.night ? 8 : 3.5)) * Math.min(1, su * 12);
+
   // The table the sky is read from (sky.js, SKYCOL): the same light at every bearing. The shader multiplies by the phase of clear air, which is taken out here
   function table(L) {
     const w = 48, h = 64, halfH = h / 2, data = new Uint16Array(w * h * 4), half = pc.FloatPacking.float2Half, S = L.sun || clear.sky_sun, flat = Math.hypot(S[0], S[2]);
     for (let j = 0; j < halfH; j++) {
-      const up = (j / (halfH - 1)) ** 2 * Math.PI / 2, su = Math.sin(up), c = mix(L.low, L.high, su), gFade = Math.exp(-su * 3.5);
+      const up = (j / (halfH - 1)) ** 2 * Math.PI / 2, su = Math.sin(up), grey = mix(L.low, L.high, su), gFade = glowing(L, su);
       for (let i = 0; i < w; i++) {
-        const toSun = Math.cos(up) * Math.cos(i / (w - 1) * Math.PI) * flat + su * S[1], phase = .0596831 * (1 + toSun * toSun);
+        const cc = Math.cos(i / (w - 1) * Math.PI), toSun = Math.cos(up) * cc * flat + su * S[1], phase = .0596831 * (1 + toSun * toSun);
+        let c = grey;
+        if (L.fade) { // SKYCOL lays a pale band of sky_f0 over the lowest sky: taken out here, so that air() is what one sees
+          const bay = .5 + .5 * cc * S[0] / flat, band = (.55 + .20 * bay * bay) * Math.exp(-su * (15 - 3 * bay));
+          c = air(L, cc, su).map((v, k) => Math.max(0, v - band * L.low[k] * 1.08) / (1 - band));
+        }
         for (let k = 0; k < 3; k++) data[(j * w + i) * 4 + k] = half(c[k] / phase);
         if (L.glow) for (let k = 0; k < 3; k++) data[((j + halfH) * w + i) * 4 + k] = half(L.glow[k] * gFade);
       }
@@ -199,13 +219,13 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
 
   // The bay and the far towers keep a picture of the sky of their own
   function horizon(L) {
-    // A tilted wave sees a different part of the sky. Only the morning glow
-    // needs finer steps: the same forward scattering as table() and sky.js.
-    const uSky = waterSky(L.glow ? 32 : 16, (x, y, z) => {
-      const c = mix(L.low, L.high, y);
+    // A tilted wave sees a different part of the sky. Only a glow
+    // needs finer steps. In the morning the same forward scattering as table() and sky.js.
+    const uSky = waterSky(L.fade ? 32 : 16, (x, y, z) => {
+      const S = L.sun, c = L.fade ? air(L, (x * S[0] + z * S[2]) / Math.max(1e-4, Math.hypot(x, z) * Math.hypot(S[0], S[2])), y) : mix(L.low, L.high, y);
       if (L.glow) {
-        const S = L.sun, t = x * S[0] + y * S[1] + z * S[2];
-        const f = Math.exp(-3.5 * y) * Math.min(3.2, Sky.phaseM(t));
+        const t = x * S[0] + y * S[1] + z * S[2];
+        const f = glowing(L, y) * Math.min(3.2, Sky.phaseM(t));
         for (let i = 0; i < 3; i++) c[i] += L.glow[i] * f;
       }
       return c;
@@ -245,15 +265,23 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
 
   // Part of the lamps' glow (look.js), so that rain needs no program more: Safari forgets a third of them at the 97th. seed: where in the box; corner: -1 or 1 across, 0 or 1 along. Gives the place, and in fade how much is seen
   Weather.DROP = `
-    uniform vec3 view_position; uniform vec3 wx_fell; uniform vec3 wx_way; uniform vec3 wx_light; uniform float wx_much; uniform vec4 uScreenSize;
+    uniform vec3 view_position; uniform vec3 wx_fell; uniform vec3 wx_way; uniform vec3 wx_sky; uniform vec3 wx_ahead; uniform float wx_much; uniform vec4 uScreenSize;
+    uniform highp vec4 beam_origin; uniform highp vec4 beam_axis; uniform highp vec4 beam_across;
+    vec3 wx_light; // what a drop shines with: look.js paints with it
+    // At night the player's own lamps (main.js) light the drops before the car: most below the cut of the dipped beam, a little above it
+    float dropBeam(vec3 p) {
+      if (beam_origin.w <= 0.0) return 0.0;
+      vec3 ray = p - beam_origin.xyz; float f = dot(ray, beam_axis.xyz), side = dot(ray, beam_across.xyz) / (0.9 + 0.30 * max(f, 0.0)), up = dot(ray, cross(beam_across.xyz, beam_axis.xyz));
+      return smoothstep(0.0, 1.0, f) * exp(-0.10 * max(f, 0.0) - side * side) * mix(1.0, 0.35, smoothstep(-0.1, 0.5, up)) * exp(-0.6 * max(up, 0.0)) * 0.8 * (beam_axis.w + beam_across.w);
+    }
     vec3 dropAt(vec3 seed, vec2 corner, out float fade) {
-      vec3 box = vec3(${BOX.map(v => v.toFixed(1)).join(', ')}), p = (fract(seed + (wx_fell - view_position) / box) - 0.5) * box;
-      float d = length(p); vec3 edge = abs(p) * 2.0 / box, side = cross(wx_way, p);
+      vec3 box = vec3(${BOX.map(v => v.toFixed(1)).join(', ')}), q = (fract(seed + (wx_fell - view_position - wx_ahead) / box) - 0.5) * box, p = q + wx_ahead;
+      float d = length(p), lit = dropBeam(p + view_position); wx_light = wx_sky + vec3(1.0, 0.96, 0.87) * lit; vec3 edge = abs(q) * 2.0 / box, side = cross(wx_way, p);
       float inv = inversesqrt(max(dot(side, side), 1e-8));
       vec3 across = side * inv; // the flat side always to the eye
       vec4 c = matrix_viewProjection * vec4(p + view_position, 1.0);
       float wide = 0.0014, pixel = 1.2 * max(c.w, 0.1) * uScreenSize.w; // never thinner than a pixel; what it is made wider it loses in strength
-      fade = smoothstep(2.0, 3.4, d) * (1.0 - smoothstep(0.75, 0.98, max(edge.x, max(edge.y, edge.z)))) * min(1.0, wide / pixel + 0.18) * wx_much; // none before the lens, none inside the car
+      fade = smoothstep(2.0, 3.4, d) * (1.0 - smoothstep(0.75, 0.98, max(edge.x, max(edge.y, edge.z)))) * min(1.0, wide / pixel + 0.18 + 0.30 * lit) * wx_much; // none before the lens, none inside the car
       // Spread the same light along a longer streak. Only travel across the
       // line of sight stretches it. Its length there is length(side) / d.
       fade *= min(1.0, ${(Math.hypot(...wind) * SHUTTER).toFixed(7)} * d * inv);
@@ -281,7 +309,8 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     mesh.update();
     mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
     const m = Look.glowing(); // the program of the lamps' glow, which knows drops by the colour's last number: no program of their own
-    m.setParameter('wx_light', [.88, .90, .92]);
+    m.setParameter('wx_sky', [.88, .90, .92]);
+    m.setParameter('wx_ahead', NONE);
     m.setParameter('wx_fell', [0, 0, 0]);
     m.setParameter('wx_way', [0, -FALL * SHUTTER, 0]);
     m.setParameter('wx_much', .5);
@@ -294,12 +323,12 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     mi.drawOrder = 9;
     e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false });
     app.root.addChild(e);
-    return { e, m, fell: [0, 0, 0], way: [0, -FALL * SHUTTER, 0], was: [0, 0, 0], first: true, much: 1 };
+    return { e, m, fell: [0, 0, 0], way: [0, -FALL * SHUTTER, 0], ahead: [0, 0, 0], was: [0, 0, 0], first: true, much: 1 };
   }
 
   Weather.step = (dt, eye, cut, velocity) => {
     if (!rain || !rain.e.enabled) return;
-    const { fell, way, m, was } = rain;
+    const { fell, way, ahead, m, was } = rain;
     // A switch from chase to seat moves the eye several metres in one frame.
     // Start where the car is, or the drops can briefly streak upwards.
     const fresh = rain.first || cut, follow = fresh ? 1 : Math.min(1, dt * 12);
@@ -313,7 +342,11 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
       way[k] += ((wind[k] - Math.max(-40, Math.min(40, v))) * SHUTTER - way[k]) * follow;
       was[k] = now;
     }
+    // From behind the car the drops stand some 7 m ahead, round the car and in its lamps, not half of them behind the camera. Nothing jumps when it moves: a drop keeps its place, only the edge of the box goes
+    const P = typeof window !== 'undefined' && window.SOMA && window.SOMA.P, x = P ? P.x - eye.x : 0, z = P ? P.z - eye.z : 0, far = Math.hypot(x, z), k = far > 2.5 ? Math.min(1, (far - 2.5) / 1.5) * 7 / far : 0;
+    ahead[0] = x * k; ahead[2] = z * k;
     rain.first = false;
+    m.setParameter('wx_ahead', ahead);
     m.setParameter('wx_fell', fell);
     m.setParameter('wx_way', way);
     m.setParameter('wx_much', rain.much * .8);
@@ -331,7 +364,7 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     if (rain) {
       rain.e.enabled = falling;
       rain.first = true;
-      if (falling) rain.m.setParameter('wx_light', L.night ? [.38, .36, .34] : [.88, .90, .92]);
+      if (falling) rain.m.setParameter('wx_sky', L.night ? [.38, .36, .34] : [.88, .90, .92]);
     }
     if (name === 'golden') {
       const T = made.golden || (made.golden = buildGolden()), G = T.G, m = Math.max(...G.sunColor);
