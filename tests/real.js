@@ -21,6 +21,13 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   ok('60-0 on damp painted lines (plain physics, longer than dry paint)', dampPnt / pnt, 1.06, 1.18, 'x');
   ok('60-0 on painted lines (default mode, unchanged)', defPnt / defDry, 1.00, 1.00, 'x');
   ok('60-0 on wet road (default mode, unchanged)', defWet / defDry, 1.00, 1.00, 'x'); }
+{ // over the edge of the water in a gentle bend. A film lowers the limit, hardly the stiffness, so far under the limit the side force must not fall or jump with it (data/out_wet_grip.md)
+  const bend = (real, mph, from, to) => { const c = new Car({ ...flat, wet: from }), V = mph / MPH, go = () => c.step({ steer: .1, gas: Math.max(0, Math.min(1, .2 + .5 * (V - c.speed))), brake: 0 }, dt), side = () => c.wheels.reduce((n, w) => n + w.Y, 0); c.real = real; c.reset(0, 0, 0); c.v[2] = -V; for (let i = 0; i < 360; i++) go(); const y = side(); c.w.wet = to; go(); return { jump: side() / y, c, go }; }, dry = () => 0, film = () => 1;
+  for (const real of [0, 1]) { const kind = real ? 'plain physics' : 'default mode';
+    for (const [mph, lo, hi] of [[20, .85, 1.15], [40, .74, 1.32]]) { ok(`onto water in a gentle bend, ${mph} mph: side force kept (${kind})`, bend(real, mph, dry, film).jump, lo, 1, 'x'); ok(`  and off it again (${kind})`, bend(real, mph, film, dry).jump, 1, hi, 'x'); }
+    const [a, b] = [0, 1].map(() => { const r = bend(real, 40, dry, film); for (let i = 0; i < 240; i++) { r.c.w.wet = i % 24 < 12 ? film : dry; r.go(); } return [...r.c.p, ...r.c.v, ...r.c.o, ...r.c.q].join(); }); ok(`  in and out of puddles twice: the same to the last bit (${kind})`, a === b ? 1 : 0, 1, 1); }
+  ok('onto an evenly wet road in a gentle bend, 40 mph (plain physics)', bend(1, 40, 0, 1).jump, .97, 1, 'x');
+  ok('  default mode does not feel it', bend(0, 40, 0, 1).jump === bend(0, 40, 0, 0).jump ? 1 : 0, 1, 1); }
 { // brake fade after repeated hard stops in plain physics only (single stop unaffected)
   const c = make(60); c.brakeT = 620; const z = c.p[2]; while (c.speed > .05) c.step({ steer: 0, gas: 0, brake: 1 }, dt);
   const d = make(60, 0); d.brakeT = 620; const z0 = d.p[2]; while (d.speed > .05) d.step({ steer: 0, gas: 0, brake: 1 }, dt);

@@ -188,12 +188,14 @@ class Car {
       // The tread has less time to displace water at speed. The player's safety stop keeps its full dry braking margin.
       // Fit full-film asphalt to a measured wet 80–5 km/h stop. Material penalties are estimates (data/out_rain.md).
       w.wet = patches && !srf ? this.w.wet(px, pz) : 0;
-      const film = this.care > 0 ? 0 : w.wet, loss = film ? (lies === 5 ? .37 : lies === 4 ? .29 : .25) + .22 * Math.min(1, avf / 24) : 0;
+      const film = this.care > 0 ? 0 : w.wet, thin = lies === 5 ? .37 : lies === 4 ? .29 : .25, loss = film ? thin + .22 * Math.min(1, avf / 24) : 0;
       w.loss = loss * film;
+      // A thin film makes the rubber slide sooner but no softer: the limit comes at a smaller angle. Only what grows with speed, water wedged under the tread, costs stiffness too (data/out_wet_grip.md).
+      const early = film ? 1 - thin * film : 1 - .18 * wet_;
       const over_ = N / w.n0 - 1, sf_ = mock ? (lies === 5 ? .80 : lies === 4 ? .94 : 1) : (lies === 5 ? .62 * (1 - .32 * wet_) : lies === 6 ? .82 : lies === 4 ? .90 * (1 - .18 * wet_) : lies === 3 ? .95 : 1) * (1 - .18 * wet_) * (paint_ && lies !== 5 ? .82 * (1 - .22 * wet_) : 1), M = N * (1 - w.loss) * (srf === 2 ? GRASS : sf_ * w.mu * (1 - .11 * over_) * (1 - 1.2e-5 * (w.T - 80) * (w.T - 80)) * (mock || this.care ? 1 : 1 - .0035 * Math.max(0, w.T - 105))) * (inp.hand && !w.front ? .55 : 1) * help * (1 + mock * .10 * this.deep * this.play) * (w.front ? 1 : 1 - this.loose) * w.hold;
       // sideways: slip builds up over a third of a metre of rolling, so a standing tyre acts as a spring and does not creep
       const len = w.len, lim = avf < 2 ? .30 : 1.3; w.a = (w.a + dt * vs / len) / (1 + dt * avf / len); w.a = Math.max(-lim, Math.min(lim, w.a));
-      const sl = Math.abs(w.a), q = sl / (w.best * (1 + .20 * over_) * w.limp), grip = curve(q); let Y = -Math.sign(w.a) * grip * M - vs * 12500 * Math.max(0, 1 - avf / 5) + w.tilt * N;
+      const sl = Math.abs(w.a), q = sl / (w.best * early * (1 + .20 * over_) * w.limp), grip = curve(q); let Y = -Math.sign(w.a) * grip * M - vs * 12500 * Math.max(0, 1 - avf / 5) + w.tilt * N;
       if (!mock && !w.front && this.play > 0 && this.over > 0 && q > 0) { const k = this.play * this.over / Math.max(avf, 3) / .10, c = Math.sqrt(q * q + k * k); Y *= curve(c) * q / (c * grip); } // both slips together, each over its best (.10 along the tyre, E): a wheel that spins has little left for the side
       // along the wheel: motor force, then brakes as dry friction that can hold a slope
       let X = 0; if (!w.front) { const o_ = W[5 - i].cap, h = Math.abs(this.motor) * .5, s_ = Math.sign(this.motor); X = s_ * (o_ < h ? h + Math.min(h - o_, h * 2 * LOCK) : h); } { const t = LONG * Math.sqrt(Math.max(M * M * .92 - Y * Y, M * M * ((this.sick ? .35 : .05) + (mock ? .30 * this.play * (1 - THRIFT * this.deep * Math.abs(this.sn)) : .85 * this.play)))); if (!w.front && X > t) much = Math.max(much, Math.min(1, (X - t) / (M * .4))); w.cap = t; if (!inp.hand) X = Math.max(-t, Math.min(t, X)); } // traction control: the tyres hold the line first
