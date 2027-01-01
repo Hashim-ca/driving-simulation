@@ -152,11 +152,16 @@ const Light = {}; window.Light = Light;
     uniform vec3 lt_zen;
     vec3 ltSunny = vec3(0.0); // what the sun falls on inside: it goes into the colour of the pane, so that the shadows on the wall lie on it as well
     float ltShut = 0.0; // 1: the shop behind this pane is closed at this hour, no lamp is on
+    // How bright the lamps of a room are, 0 = off, 1 = on by day. At night the eye is open: most rooms shine softly, a few brightly [assumed]
+    float ltEven(float r) { r = fract(r * 463.3); return 0.5 + 3.2 * r * r; }
+    // Their colour: white by day; at night, beside the blue of the sky, every office a little warmer, each its own way
+    vec3 ltTone(float r, float home) { return mix(mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.83, 0.60), lt_night * (0.25 + 0.75 * fract(r * 77.7))), vec3(1.0, 0.72, 0.42), home); }
+    float ltOn(float r, float use) { return (use > 0.5 && use < 1.5 ? 1.0 : step(mix(0.80, 0.52, step(use, 0.5)) - lt_night * 0.25, r)) * (1.0 + lt_night * ltEven(r)); }
     // use: 0 office, 1 lit home, 2 home, 3 workshop or store, 4 and up: at the street, see ltShop
     vec3 ltRoom(vec2 x, vec2 S, vec2 N, vec3 w, vec3 l, vec2 id, float use, float px) {
       float r = ltHash(id + 11.0), r2 = fract(r * 57.3), r3 = fract(r * 191.7), far = smoothstep(0.05, 0.25, px), office = step(use, 0.5), store = step(2.5, use);
-      float on = use > 0.5 && use < 1.5 ? 1.0 : step(mix(0.80, 0.52, office) - lt_night * 0.25, r);
-      vec3 lamp = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.94, 0.84), office);
+      float on = ltOn(r, use);
+      vec3 lamp = ltTone(r, 1.0 - office);
       vec3 calm = vec3(0.020, 0.0195, 0.019) + 0.014 * step(0.52, r) * office + on * lamp * lt_night * 0.80; if (px > 0.28) return calm; // a window of five pixels: a tone
       w = vec3(abs(w.x) < 0.001 ? 0.001 : w.x, abs(w.y) < 0.001 ? 0.001 : w.y, w.z);
       float foot = S.y > 2.53 ? 0.1 : 0.85, wide = S.x + 1.0 + 2.4 * r3, D = 3.4 + 3.4 * r2;
@@ -176,7 +181,7 @@ const Light = {}; window.Light = Light;
       }
       else { c = r2 < 0.5 ? vec3(0.13, 0.13, 0.14) : r2 < 0.8 ? vec3(0.27, 0.19, 0.12) : vec3(0.30, 0.29, 0.27); cs = l.y / max(l.z, 0.1); }
       // nothing stands in it: whatever was drawn here looked cut from paper, and by day one sees hardly more than the dark
-      vec3 light = on * lamp * mix(0.06, 0.16, office) * (1.0 + lt_night * mix(36.0, 18.0, office)) + vec3(0.40, 0.43, 0.46) * (1.0 - 0.85 * lt_night) * exp(-0.42 * q.z);
+      vec3 light = on * lamp * mix(0.06, 0.16, office) * (1.0 + lt_night * mix(36.0, 18.0, office)) * (1.0 - lt_night * 0.55 * (1.0 - q.y / R.y)) /* the lamps hang above: towards the floor it gets darker */ + vec3(0.40, 0.43, 0.46) * (1.0 - 0.85 * lt_night) * exp(-0.42 * q.z);
       if (l.z > 0.04) { // the sun through the window: a patch on the floor or the wall, with the shadows of the bars in it
         vec2 k = q.xy - o + l.xy * (q.z / l.z), b = abs(fract(k / S * N) - 0.5), v = smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), k) * smoothstep(vec2(0.0), vec2(0.06 + 0.08 * q.z), S - k); float soft = 0.04 + 0.04 * q.z;
         v *= 1.0 - (1.0 - smoothstep(0.02, 0.02 + soft, (0.5 - b) * S / N)) * 0.7 * step(1.5, N); ltSunny = 0.40 * c * v.x * v.y * min(cs, 1.6);
@@ -199,7 +204,7 @@ const Light = {}; window.Light = Light;
     // u, h: the place on the glass along the street and above the pavement. kind: Buildings.KIND in buildings.js. By day the first metre has the light of the street, the back wall that of the lamps
     vec3 ltShop(vec2 x, vec2 S, vec3 w, vec3 l, float u, float h, float kind, float r, float px) {
       float r2 = fract(r * 57.3), r3 = fract(r * 191.7), warm = step(kind, 2.5), bare = step(6.5, kind), on = (1.0 - bare) * step(0.15, r3) * (1.0 - ltShut);
-      vec3 day = lt_sky * 0.30 + lt_sun * (0.02 + 0.05 * max(l.z, 0.0)), glow = mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.70, 0.40), warm), fill = glow * on * (warm > 0.5 ? 0.020 : kind > 3.5 && kind < 5.5 ? 0.075 : 0.043) * (1.0 + lt_night * 20.0) /* lamps against the sky in the shade of a street, 9000 lux: a bar has 230, a market 900, an office 500 */ + lt_sky * 0.012 + lt_sun * 0.018 * smoothstep(0.02, 0.3, l.z); // what the sun on the floor throws about the room
+      vec3 day = lt_sky * 0.30 + lt_sun * (0.02 + 0.05 * max(l.z, 0.0)), glow = mix(ltTone(r, 0.0), vec3(1.0, 0.70, 0.40), warm), fill = glow * on * (warm > 0.5 ? 0.020 : kind > 3.5 && kind < 5.5 ? 0.075 : 0.043) * (1.0 + lt_night * 20.0) * (1.0 + lt_night * 0.7 * ltEven(r)) /* lamps against the sky in the shade of a street, 9000 lux: a bar has 230, a market 900, an office 500 */ + lt_sky * 0.012 + lt_sun * 0.018 * smoothstep(0.02, 0.3, l.z); // what the sun on the floor throws about the room
       vec3 calm = mix(vec3(0.30, 0.29, 0.27), vec3(0.30, 0.20, 0.13), warm) * (day * 0.16 + fill); if (px > 0.12) return calm; // from there on nobody sees more than a tone
       vec2 k = w.xy / w.z, o = vec2(u, h), sun = l.xy / max(l.z, 0.04), q; float D = 3.0 + 2.4 * r2, sill = h - x.y, top = max(3.3 + 0.8 * r2, sill + S.y + 0.12), zf = k.y < -0.001 ? -h / k.y : 99.0, zc = k.y > 0.001 ? (top - h) / k.y : 99.0, z = min(D, min(zf, zc)), sunny = step(0.05, l.z), cs = 1.0; vec3 c, shine = vec3(0.0);
       #define LT_IN(Z) (sunny * ltBox(x + (k + sun) * (Z) - 0.5 * S, 0.5 * S, 0.03 + 0.06 * (Z) + px))
@@ -211,6 +216,7 @@ const Light = {}; window.Light = Light;
         float at = q.x / 5.8 + r, own = ltHash(vec2(floor(at), r * 53.0)), i = kind < 1.5 ? (r3 < 0.6 ? 1.0 : 7.0) : kind < 2.5 ? 0.0 : kind < 3.5 ? 3.0 : kind < 4.5 ? 2.0 : kind < 5.5 ? 5.0 : own < 0.5 ? 6.0 : 4.0; vec2 f = vec2(fract(at), q.y / 2.9); if (fract(own * 7.0) > 0.5) f.x = 1.0 - f.x; // every piece of wall the one way or the other round
         c = ltPainted(i, f, px * 1.3); shine = glow * smoothstep(0.45, 0.95, dot(c, vec3(0.4, 0.4, 0.2))) * 0.10 * on; c *= 0.85;
       }
+      if (zc >= D) fill *= 1.0 - lt_night * (0.60 * (1.0 - q.y / top) + 0.25 * step(D, zf) * smoothstep(0.35, 0.0, abs(fract(q.x / 5.8 + r) - 0.5))); // at night the floor and the corners are darker than what hangs under the lamps
       vec3 lit = c * (day / (1.0 + 0.6 * z * z) + fill) + shine, sunlit = c * LT_IN(z) * cs;
       // things in the room, 1.6 m from the glass: tables and chairs, desks, racks, shelves
       float b = 1.25 + 0.7 * r3, W = kind < 2.5 ? 1.6 : kind < 3.5 ? 1.75 : kind < 4.5 ? 2.5 : kind < 5.5 ? 2.3 : 2.05, soft = max(px * 1.9, 0.004); q = o + k * b;
@@ -322,6 +328,10 @@ const Light = {}; window.Light = Light;
       // dust, more of it along the bars and at the foot, and what the last rain left
       float dust = 0.005 + 0.004 * noise.b * (0.6 + old) + old * (0.004 * k + 0.022 * step(0.86, fract(k * 71.3)) * (0.5 + noise.b)) + (0.022 * exp(-edge * 45.0) * near + 0.018 * noise.g * smoothstep(0.35, 0.0, x.y)) * (0.4 + 0.6 * old);
       vec3 o = mix(ltSunny * T * T, cloth * T, cover) + dust * (1.0 + step(3.5, use) * (0.5 + 0.9 * noise.g + 0.9 * smoothstep(0.02, 0.3, l.z) * (0.4 + noise.b))) * vec3(1.0, 0.96, 0.88); ltGlow = (1.0 - cover) * T * room + F * ltMirror(p, h, u, reflect(v, m), n, px);
+      if (lt_night > 0.5 && cover > 0.0) { // a lamp behind a drawn blind: the cloth glows, stronger towards the top
+        float q = use > 3.5 ? house : ltHash(id + 11.0), on = use > 3.5 ? step(kind, 6.5) * step(0.15, fract(house * 191.7)) * (1.0 - ltShut) * (1.0 + 0.7 * ltEven(house)) : ltOn(q, use);
+        ltGlow += cover * T * on * cloth * ltTone(q, use > 3.5 ? step(kind, 2.5) : step(0.5, use)) * mix(0.35, 0.95, x.y / S.y);
+      }
       if (bars > -0.5) { // looking in from the side one sees the side of a bar, where otherwise the glass would run on behind it; next to it the glass lies in its shade
         vec2 b = 1.0 - smoothstep(vec2(0.014), vec2(0.017 + px), rim); float s = max(b.x * step(1.5, N.x), b.y * step(1.5, N.y)) * (1.0 - smoothstep(0.02, 0.05, px)), d = 1.0 - 0.35 * exp(-max(edge - 0.014, 0.0) * 60.0) * near; o = mix(o * d, vec3(bars), s); ltGlow *= d * (1.0 - s);
       }
