@@ -671,7 +671,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     if (c.pk && c.pk.c === c && (c.pk.kind === 'out' || c.pk.on)) { if (!c.bad) { rollOn(c, k, dt, P); return; } c.pk = null; }
     // Follow the destination lane on the very step the car starts moving over.
     if (k.L !== undefined && !c.bike && !k.rail) { changeLane(c, k, dt); k = c.link; }
-    A.gap = A.hard = 999; A.lead = 0; A.who = null; const au = AUTO[c.type], onRoad = k.L !== undefined, half = c.len / 2, i = k.cars.indexOf(c), m = onRoad ? c.mv : k, base = onRoad ? k.len - c.s : -c.s; // base: distance from the vehicle's middle to the start of m
+    A.gap = A.hard = 999; A.yellow = Infinity; A.lead = 0; A.who = null; const au = AUTO[c.type], onRoad = k.L !== undefined, half = c.len / 2, i = k.cars.indexOf(c), m = onRoad ? c.mv : k, base = onRoad ? k.len - c.s : -c.s; // base: distance from the vehicle's middle to the start of m
     ahead(c, k, m, onRoad, base, i);
     let vmax = k.cap[min(k.cap.length - 1, floor(c.s / k.len * (k.cap.length - 1) + .5))] * (AUTO[c.type] ? .99 : c.f); vmax = min(vmax, c.top); const bc = c.type === 'lrv' ? 1.1 : LONG[c.type] || au ? 1.5 : 2;
     if (onRoad && m) { const g = k.len - c.s - half; vmax = min(vmax, Math.sqrt(m.lim * m.lim + 2 * 1.5 * max(0, g))); signal(c, k, m, g, bc, i, dt); if (au && !c.go) vmax = min(vmax, .4 + Math.sqrt(3 * max(0, g - 1.5))); }
@@ -791,7 +791,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   function signal(c, k, m, g, bc, i, dt) { // ask for the way through the junction, or give it back
     if (!c.go && g < c.v * c.v / (2 * bc) + c.v * .6 + 4 && (i <= 0 || k.cars[i - 1].go) && !c.pk && c.dwell <= 0 && c.wait <= 0 && !c.bad && !c.pass) { if (mayGo(c, m, g)) { c.go = true; m.j.act.push({ c, m }); } else if (c.v < .3 && m.turn !== 'S') { c.held += dt; if (c.held > (c.bike ? 9 : 55)) { /* a rider who gets no gap for the turn rides on */ const S = k.mv.find(q => q.turn === 'S'); if (S) { c.mv = S; c.held = 0; } } } }
     else if (c.go && !c.red && g > .8 && Sim.light(m.j.s, m.ax) !== 'g' && c.v * c.v / (2 * g) < firm(c)) { c.go = false; c.no = true; drop(c); } // turned yellow with room to stop
-    if (!c.go) take(AUTO[c.type] ? g + .7 : g + 1.3, 0);
+    if (!c.go) { const gap = AUTO[c.type] ? g + .7 : g + 1.3; if (c.no && gap < A.gap) A.yellow = gap; take(gap, 0); }
   }
   function player(c, half, P, pfx, pfz, pvx, pvz) { // the player's car, wherever this vehicle is about to be, now and half a second on
     const w = halfW(c.type) + 1.12, look = min(40, c.v * 3 + 7); for (let s = half + .4; s < half + look; s += 1.2) { along(c, c.s + s, tmp); if (c.pick) aside(c, c.s + s, tmp); if (c.lc && c.lc.on) slide(c, c.s + s, tmp); if (c.live) slant(c, c.s + s, tmp); let hit = false; for (let t = 0; t < 1; t += .5) { const ex = tmp[0] - P.x - pvx * t, ez = tmp[1] - P.z - pvz * t, al = clamp(ex * pfx + ez * pfz, -1.46, 1.46); if (hypot(ex - pfx * al, ez - pfz * al) < w) hit = true; } if (hit) { const hx = -sin(c.yaw), hz = -cos(c.yaw); take(s - half - .6, max(0, pvx * hx + pvz * hz), you); break; } }
@@ -806,7 +806,10 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     const amax = c.type === 'lrv' ? 1.0 : LONG[c.type] ? 1.1 : c.bike ? 1.2 : au ? 1.5 : 1.9, s0 = A.who && A.who !== you && own ? c.s0 : au ? 2.6 : 2.1, want = s0 + max(0, c.v * headway + c.v * (c.v - lead) / (2 * Math.sqrt(amax * bc))), free = c.v < vmax ? 1 - Math.pow(c.v / max(vmax, .1), 4) : -min(1.2, (c.v - vmax) * .9), acc = amax * (gap > 900 ? free : min(free, 1 - (want / max(gap, .2)) ** 2));
     if (c.v < .03 && own && !c.live) { if (acc < .3) { c.v = 0; c.a = 0; return; } if ((c.look += dt) < wake(c)) { c.v = 0; c.a = 0; return; } } else if (c.v > 1.5 && c.look) { c.look = 0; if (!c.bike && !au) c.wits = toss(); } // nobody creeps after a hand's breadth, and nobody is off at the very moment there is room
     // ease on and off the pedals; only an emergency is sudden
-    let to = max(-8, acc); if (to > -3.2 || gap > 25) to = max(to, -3.2); if (A.who === you && !c.brk) { const o = max(0, c.v - lead); to = max(to, -1.8 - 1.05 * o * o / max(.3, gap - 1.2)); } /* somebody has cut in: gently, if that will do */ if (c.brk) to = min(to, -c.brk); const jk = to < c.a ? (to < -3.5 ? 40 : au ? 4 : 7) : to > 0 && c.a < 0 ? 9 /* a foot comes off the brake much quicker than it presses the gas */ : au ? 2.4 : 3.5; c.a += clamp(to - c.a, -jk * dt, jk * dt); if (gap < s0 && c.v < .6 && lead < .3) { c.v = max(0, c.v - 2 * dt); c.a = min(0, c.a); } c.v = max(0, c.v + c.a * dt); if (c.v === 0) c.a = max(0, c.a);
+    let to = max(-8, acc);
+    // A surrendered green has a fixed stop line. Keep ordinary braking unless the remaining distance demands more (data/out_yellow.md).
+    if (to < -3.2 && gap === A.yellow && !c.bike && own && !au && !LONG[c.type]) to = max(to, min(-3.2, -c.v * c.v / (2 * max(.1, gap - s0))));
+    if (to > -3.2 || gap > 25) to = max(to, -3.2); if (A.who === you && !c.brk) { const o = max(0, c.v - lead); to = max(to, -1.8 - 1.05 * o * o / max(.3, gap - 1.2)); } /* somebody has cut in: gently, if that will do */ if (c.brk) to = min(to, -c.brk); const jk = to < c.a ? (to < -3.5 ? 40 : au ? 4 : 7) : to > 0 && c.a < 0 ? 9 /* a foot comes off the brake much quicker than it presses the gas */ : au ? 2.4 : 3.5; c.a += clamp(to - c.a, -jk * dt, jk * dt); if (gap < s0 && c.v < .6 && lead < .3) { c.v = max(0, c.v - 2 * dt); c.a = min(0, c.a); } c.v = max(0, c.v + c.a * dt); if (c.v === 0) c.a = max(0, c.a);
     const mv = min(c.v * dt, max(0, (c.v > 1.5 ? A.hard : gap) - .35)); if (mv < c.v * dt) c.v = mv / dt; c.s += mv;
   }
 
