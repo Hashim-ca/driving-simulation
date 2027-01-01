@@ -47,4 +47,11 @@ for (const mph of [8, 15, 25, 40, 60]) for (const yaw of HEADINGS) {
   ok('  the car keeps its way', a.off, 0, .15, ' m');
   ok('  and its heading', a.turn, 0, 1, ' deg');
 }
+// straight over both tracks of 4th Street north of Townsend, on level ground: the rails are felt as steel, and no wheel hangs in the air over their grooves
+for (const mph of [15, 25, 40, 60]) {
+  const car = new Car({ ground: () => 0, surf: () => 0, road: Road }), V = mph / MPH; let least = 9, steel = 0;
+  car.reset(-263.5, 46.3, Math.PI / 2); car.v = [-V, 0, 0];
+  for (let i = 0; i < 28 / V / STEP; i++) { car.step({ steer: 0, brake: 0, gas: Math.max(0, Math.min(1, .12 + (V - car.speed) * .5)) }, STEP); if (i > 40) for (const w of car.wheels) { least = Math.min(least, w.load / w.n0); if (w.srf === 5) steel++; } }
+  ok(`${mph} mph over the rails on 4th Street: the lightest wheel still carries`, least, .4, 1, ' of its share'); ok('  steps on steel', steel, 1, 200);
+}
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exit(bad ? 1 : 0);
