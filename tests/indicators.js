@@ -74,7 +74,7 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   const helper = source.slice(source.indexOf('  const riderPair ='), source.indexOf('  function vehicle('));
   const Damage = require('../src/damage.js'), blind = source.slice(source.indexOf('  let dead ='), source.indexOf('  function glow('));
   const render = vm.runInNewContext(blind + poolPower + helper + '\n' + glow + '\n(' + vehicle + ')', {
-    Weather, Sky, KIT, Seen: { V, inView: () => true, hidden: () => false, shades: () => false },
+    Weather, Sky, KIT, Seen: { V, inView: () => true, boxed: () => true, hidden: () => false, shades: () => false },
     Look: { lamp: (...args) => lights.push(args), pool: (...args) => pools.push(args) },
     Damage, Bodies: { of: () => null, soon: () => true }, Broken: { past() {} },
     zoom: 1, step: 0, tick: 0, RIDE: {}, worn: null, Wear: { STRIDE: {}, of: () => [0, 0, 0] }, put() {}
@@ -239,4 +239,25 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
     assert.deepEqual(arrows.sort(), expected, 'the dash shows the same sides as the lamps');
   }
 }
-console.log('ok   independent traffic flashers, mirror passes, recycling, rear lamps, rider lights and dashboard arrows');
+// A car beside the view is left out, one whose corner reaches into it is not. Checked against the eight corners themselves.
+{
+  const half = .4, V = { x: 0, y: 1.6, z: 0, fx: 0, fy: 0, fz: -1, rx: 1, ry: 0, rz: 0, ch: Math.cos(half), sh: Math.sin(half) };
+  const boxed = vm.runInNewContext('const all = false; ' + source.slice(source.indexOf('    const boxed ='), source.indexOf('    const casts =')) + '\nboxed', { V, Math });
+  const box = [0, 0, .95, 2.35, 1.5], more = 1;
+  let out = 0, shown = 0;
+  for (let i = 0; i < 4000; i++) {
+    const x = (i * .618034 % 1 - .5) * 24, z = (i * .754878 % 1) * -24 + 8, yaw = i * .569840 % 1 * 6.283, c = Math.cos(yaw), s = Math.sin(yaw);
+    const m = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, 0, z, 1];
+    let inside = false;
+    for (const e of [-1, 0, 1]) for (const f of [-1, -.5, 0, .5, 1]) {
+      const px = x + c * e * box[2] + s * f * box[3], pz = z - s * e * box[2] + c * f * box[3];
+      if (-pz > 0 && Math.abs(px) * V.ch + pz * V.sh < 0) inside = true;
+    }
+    const says = boxed(m, box, more);
+    if (inside) { shown++; assert.ok(says, `a car in the picture is drawn: ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+    if (!says) out++;
+  }
+  assert.ok(shown > 500 && out > 1000, `cars beside the picture are left out: ${shown} shown, ${out} left out`);
+  assert.equal(boxed([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 0, 1, 1], box, more), false, 'a parked car level with the camera');
+}
+console.log('ok   independent traffic flashers, mirror passes, recycling, rear lamps, rider lights, dashboard arrows and cars beside the picture');

@@ -26,6 +26,20 @@ function make(wet) {
 }
 const dry = make(false), rain = make(true);
 assert.deepEqual(rain.bytes, dry.bytes);
+// Wear multiplies a finished picture. As the road fades into haze the
+// multiplier must approach one, for both dark oil and bright survey paint.
+const wear = dry.g.mats.wear.shaderDesc;
+assert.deepEqual(wear, rain.g.mats.wear.shaderDesc);
+assert.match(wear.vertexGLSL, /exp\(-distance\(aPosition, view_position\) \* sky_sun\.w\)/);
+assert.match(wear.fragmentGLSL, /mix\(vec3\(1\.0\), mark, vP\.w\)/);
+const share = new Function('clear', 'lt_night', 'mix',
+  'return ' + wear.vertexGLSL.match(/vP = vec4\(aPosition, (.*)\);/)[1]);
+const contrast = (d, see, night = 0) => share(Math.exp(-3.912 * d / see), night, (a, b, t) => a + (b - a) * t);
+assert.equal(contrast(0, 600), 1);
+assert.ok(contrast(10, 600) > .7 && contrast(50, 600) < .31, 'oil fades along a foggy street');
+assert.ok(contrast(50, 480) < contrast(50, 600) && contrast(50, 600) < contrast(50, 4000));
+assert.ok(Math.abs(contrast(50, 2600, 1) - Math.exp(-3.912 * 50 / 2600)) < 1e-6, 'street lamps preserve contrast at night');
+console.log('ok   road wear contrast at 50 m in fog and rain', contrast(50, 600).toFixed(2), contrast(50, 4000).toFixed(2));
 for (const k of ['road', 'paint', 'walk']) {
   const a = dry.g.mats[k], b = rain.g.mats[k];
   assert.equal(a.getShaderChunks(lang).key, b.getShaderChunks(lang).key, 'weather must not add programs');

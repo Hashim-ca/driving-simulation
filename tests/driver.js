@@ -3,7 +3,35 @@ const assert = require('node:assert/strict'), Car = require('../src/car.js'), To
 
 { // Take the hoisted handlers from the game's outer block before boot. Supply a clock and controls instead of a browser.
   const main = require('node:fs').readFileSync(require.resolve('../src/main.js'), 'utf8');
-  const { signals, roam, seatYaw, pan } = new Function(main.replace(/^\{$/m, '{ return { signals, roam, seatYaw, pan };'))();
+  const { signals, roam, seatYaw, pan, controls } = new Function(main.replace(/^\{$/m, '{ return { signals, roam, seatYaw, pan, controls };'))();
+  { // An open settings panel sends blur. A phone leaving the page may send only pagehide or visibilitychange.
+    const win = new EventTarget(), document = new EventTarget(), elements = {}, input = {};
+    const $ = id => elements[id] ||= Object.assign(new EventTarget(), {
+      classList: { add() {}, remove() {}, toggle() {} }, querySelector() { return this; }, style: {}
+    });
+    require('node:vm').runInNewContext(`(${controls})()`, {
+      $, document, input, Touch, keys: {}, was: {}, orb: {}, held: false, muted: false, car: { speed: 0, play: 0 },
+      addEventListener: win.addEventListener.bind(win), matchMedia: () => ({}), store: { get() {} }, Sound: { pause() {} },
+      signals() {}, options() {}, pan() {}, repair() {}
+    });
+    const key = (code, type = 'keydown') => win.dispatchEvent(Object.assign(new Event(type), { code }));
+    const horn = (type, pointerId = 1) => $('horn').dispatchEvent(Object.assign(new Event(type), { pointerId }));
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      horn('pointerdown'); horn(end, 2); input.read(1 / 60);
+      assert.equal(input.horn, 1, 'another finger leaves the horn alone');
+      horn(end); input.read(1 / 60); assert.equal(input.horn, 0);
+    }
+    for (const stop of ['blur', 'pagehide', 'visibilitychange']) for (const code of ['KeyW', 'KeyS']) {
+      key(code); horn('pointerdown');
+      for (let i = 0; i < 30; i++) input.read(1 / 60);
+      assert.equal(input.horn, 1); assert.equal(code === 'KeyW' ? input.gas : input.brake, 1);
+      (stop === 'visibilitychange' ? document : win).dispatchEvent(new Event(stop));
+      input.read(1 / 60);
+      assert.deepEqual([input.horn, input.gas, input.brake], [0, 0, 0], stop + ' releases all held inputs on the first frame back');
+    }
+    key('KeyW'); input.read(1 / 60); key('KeyW', 'keyup'); input.read(1 / 60);
+    assert(input.gas > 0 && input.gas < .3, 'ordinary key release still eases the pedal');
+  }
   for (const wide of [390 / 844, 1, 1.6, 16 / 9, 844 / 390, 32 / 9]) {
     const fov = wide < 1 ? 78 : Math.max(50, Math.min(64, 62 - (wide - 1.6) * 9));
     for (const pitch of [-.45, -.07, 0, .35]) for (const look of [-1.4, -1, 0, .62, 1.4]) {
