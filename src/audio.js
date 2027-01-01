@@ -665,9 +665,12 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     // Water escaping from the tread adds a bright hiss. Each axle passes through the same wet patch a moment apart.
     const mapped = car && car.w && typeof car.w.wet === 'function';
     const water = mapped && W4 && W4.length === 4 ? ((W4[0].wet || 0) + (W4[1].wet || 0) + (W4[2].wet || 0) + (W4[3].wet || 0)) * .25 : 0;
-    const spray = water * mix(v, 1, 9);
+    const speed = mix(v, 1, 9), spray = water * speed;
     const wet = !mapped && typeof Weather !== 'undefined' ? clamp(Weather.wet || (Weather.name === 'fog' ? .22 : 0), 0, 1) : 0;
-    set(n.hiss.g, low * tin * air * (E.inside ? .4 : 1) * .145 * Math.pow(u, 1.75) * (grass ? .8 : sf ? .85 : 1) * (lay ? .6 : 1) * (2 - coarse) * (1 + .65 * wet + 1.65 * spray) / (1 + .15 * u), sky.tc); set(n.hiss.f, (grass ? 2700 : lay ? 1500 : sf === 3 ? 1250 : sf ? 760 : 930 + v * 5) * (1 - .22 * patch) * (1 + .55 * wet + .74 * spray), sky.tc);
+    // Outside on asphalt the extra sound is mostly above 1 kHz (data/out_wettyres.md). Keep the seat and other surfaces separate.
+    const asphalt = !E.inside && !sf && !lay, film = mapped ? spray : wet * speed;
+    const lift = asphalt ? .95 * film : .65 * wet + 1.65 * spray, bright = asphalt ? 2.1 * film : .55 * wet + .74 * spray;
+    set(n.hiss.g, low * tin * air * (E.inside ? .4 : 1) * .145 * Math.pow(u, 1.75) * (grass ? .8 : sf ? .85 : 1) * (lay ? .6 : 1) * (2 - coarse) * (1 + lift) / (1 + .15 * u), sky.tc); set(n.hiss.f, (grass ? 2700 : lay ? 1500 : sf === 3 ? 1250 : sf ? 760 : 930 + v * 5) * (1 - .22 * patch) * (1 + bright), sky.tc);
     n.setts.set(stone && v > .6 ? tin * air * .14 * (1 - .3 * me.bow) * Math.pow(clamp(v / 10, 0, 1.6), .8) : 0, Math.max(.1, v / 10), .06);
     me.gt -= dt; if (me.gt < 0) { me.gt = .5 + Math.random() * 1.6; me.gust = Math.random(); }
     set(n.wind.g, low * tin * .125 * Math.pow(v / 20, 2.6) * mix(v, 11, 21) /* under some 40 mph there is none to speak of */ * (1 + .16 * me.o[2] + .10 * me.o[1]) * (E.inside && K_.open ? 1 + 2.6 * Math.min(1.6, K_.open) * (1 + .35 * Math.sin(now * 71)) : 1), K_.open ? .03 : .15); // an open window beats like a drum, eleven times a second
