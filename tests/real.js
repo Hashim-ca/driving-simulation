@@ -59,6 +59,11 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   const originalPow = Math.pow(.5, 1.5) === .35355339059327373;
   const got = h.digest('hex'), want = originalPow ? '17899b244dc704437b73e9067cfd16e633bb9930' : '068f707391e30c92a721fc0c78e776bd609e10af';
   const same = got === want; if (!same) console.log('     default fingerprint got:', got); ok('default-mode bit-for-bit fingerprint unchanged', same ? 1 : 0, 1, 1); }
+{ // pulling away on a hill, in both kinds of handling: the brakes hold until the drive carries the weight. Bryant climbs about 6 % (data/out_hill_start.md)
+  const hill = (grade, yaw, pedal, real) => { const c = new Car({ ground: (x, z) => -z * grade, surf: () => 0 }); c.real = real; c.reset(0, 0, yaw); run(c, () => ({}), 1); const z = c.p[2]; let back = 0; run(c, () => { back = Math.max(back, c.p[2] - z); return pedal; }, 4); return { back: back * 100, up: (z - c.p[2]) * 100 }; };
+  for (const real of [0, 1]) { let back = 0, astern = 0; for (const grade of [.03, .07, .10, .15]) for (const p of [.05, .12, .15, .2, .25, .3, .5]) { back = Math.max(back, hill(grade, 0, { gas: p }, real).back); astern = Math.max(astern, hill(grade, Math.PI, { brake: p }, real).back); }
+    const kind = real ? 'plain physics' : 'default mode'; ok(`hill start, any light foot up to 15 %: rolls back (${kind})`, back, 0, 2, 'cm'); ok(`  the same in reverse (${kind})`, astern, 0, 2, 'cm'); ok(`  three tenths of the pedal still climb 7 % (${kind})`, hill(.07, 0, { gas: .3 }, real).up, 300, 1500, 'cm'); }
+  const c = new Car({ ground: (x, z) => z * .07, surf: () => 0 }); c.reset(0, 0, 0); run(c, () => ({}), 1); run(c, () => ({ gas: .15 }), 2); ok('  downhill nothing holds it', c.speed, 1, 5, 'm/s'); }
 { // an hour of random thumbs without the Drift button
   let s = 11, spins = 0, c = make(40), I = {}; const r = () => (s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296;
   for (let i = 0; i < 120 * 3600; i++) { if (i % 60 === 0) I = { steer: r() * 2 - 1, gas: r() > .4 ? r() : 0, brake: r() > .8 ? r() : 0 }; c.step(I, dt); if (!isFinite(c.v[0])) { bad++; break; } if (c.speed < -3 && c.gear > 0) { spins++; c = make(40); } }
