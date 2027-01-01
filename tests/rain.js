@@ -183,3 +183,31 @@ for (const sky of ['fog', 'morning', 'night', 'rain', 'wetnight']) {
   if (sky !== 'rain' && sky !== 'wetnight') assert.equal(s.clouds, sun.clouds);
 }
 console.log('ok   smoke clouds and sun shadows after one second', sun.clouds, sun.shadows);
+
+// The wiper seen from the seat: it goes while rain falls, one sweep for each five seconds of drops, and rests when the rain is over, under a bridge and for whoever asked for less motion.
+{
+  const fs = require('node:fs'), path = require('node:path'), read = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
+  const source = read('cabin.js'), inner = source.slice(0, source.lastIndexOf('}')) + '\n  Cabin.test = { wiper, set(d, g) { dev = d; glass = g; } };\n}\nreturn Cabin;';
+  const lurch = new Function('window', read('lurch.js') + '\nreturn Lurch;')({}), blank = () => { const f = function () {}; return new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'prototype' ? t[k] : blank(), construct: () => ({}) }); };
+  const ride = (rains, open, still, seconds) => {
+    const falls = { value: rains }, seen = [], glass = { setParameter: (k, v) => { if (k === 'cb_wipe') seen.push([...v]); } };
+    const cabin = new Function('window', 'pc', 'Sky', 'Look', 'Lurch', 'Light', 'matchMedia', inner)({}, blank(), { glsl: { MAP: '' } }, { BACK: { x: .7, y: .3 }, CRACK: '' }, lurch, { open: () => open }, () => ({ matches: still }));
+    cabin.test.set({ scope: { resolve: () => falls } }, glass);
+    for (let i = 0; i < seconds * 60; i++) cabin.test.wiper(1 / 60, { x: 0, z: 0 });
+    return { wipes: cabin.wipes, seen, most: Math.max(...seen.map(v => Math.atan2(v[1], v[0]))) };
+  };
+  const shower = ride(1, 1, false, 64);
+  assert.ok(shower.wipes >= 9 && shower.wipes <= 10 && shower.most > 1.6 && shower.most < 1.7, `${shower.wipes} sweeps in 64 s, up to ${shower.most}`);
+  const turns = shower.seen.map(v => Math.atan2(v[1], v[0]));
+  assert.ok(turns.every((a, i) => !i || Math.abs(a - turns[i - 1]) < .07), 'the blade never leaps');
+  for (const [name, r] of [['dry', ride(0, 1, false, 20)], ['under a bridge', ride(1, 0, false, 20)], ['less motion', ride(1, 1, true, 20)]]) assert.ok(!r.wipes && r.most === 0, name + ': the blade rests');
+  assert.ok(ride(0, 1, false, 1).seen.every(v => v[3] === 0), 'after the rain the swept glass stays clear');
+  // Cabin.strip finds the wiper in the model of the car by its place
+  const b = fs.readFileSync(path.join(__dirname, '../models/cars/coupe.glb')), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), M = J.meshes.find(m => m.name === 'matte').primitives[0];
+  const view = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView]; return [28 + n + (v.byteOffset || 0) + (a.byteOffset || 0), v.byteStride || 0, a]; };
+  const [p, step, A] = view(M.attributes.POSITION), [q, , I] = view(M.indices), wide = I.componentType === 5125 ? 4 : 2; assert.equal(A.componentType, 5126);
+  const at = k => { const o = p + (wide > 2 ? b.readUInt32LE(q + k * 4) : b.readUInt16LE(q + k * 2)) * (step || 12); return [0, 4, 8].map(d => b.readFloatLE(o + d)); };
+  let rods = 0; for (let k = 0; k < I.count; k += 3) rods += [k, k + 1, k + 2].every(c => { const [x, y, z] = at(c); return x > -.502 && x < .244 && y > .829 && y < .893 && z > -1.075 && z < -.980; });
+  assert.equal(rods, 84, 'triangles of the wiper');
+  console.log('ok   the wiper:', shower.wipes, 'sweeps in 64 s of rain, none when it is dry, under a bridge or for less motion');
+}

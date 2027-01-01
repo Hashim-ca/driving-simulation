@@ -66,6 +66,23 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   }
 }
 
+// Two rings of light, but one streak on a wet road: the last number is the share of the streak.
+{
+  const streaks = [], ring = vm.runInNewContext(`(${blink})`, { blind: () => false, Look: { lamp: (...a) => streaks.push(a[13]) } });
+  ring(pose, [{ p: [1, .5, 1.9], red: true }], 1, 0, 1, 7, true);
+  assert.deepEqual(streaks.sort(), [0, 1]);
+}
+
+// The head lamps of a tram: none in clear weather, two that look at the eye at night, none from behind.
+{
+  const t = require('node:fs').readFileSync(require.resolve('../src/trains.js'), 'utf8'), calls = [], Trains = {}, Weather = { night: 0 }, Sky = {};
+  const fronts = [0, 1.3, -11, 0, -1, 1, 1.8, 1.3, -11, 0, -1, 1]; fronts.n = 12;
+  vm.runInNewContext(t.slice(t.indexOf('  Trains.shine ='), t.indexOf('  function print1(')), { Trains, Weather, Sky, fronts, hypot: Math.hypot, min: Math.min, max: Math.max, Look: { lamp: (...a) => calls.push(a) } });
+  const seen = (z, night) => { Weather.night = night; Sky.flat = !!night; calls.length = 0; Trains.shine({ x: 0, y: 1.2, z }); return calls.length; };
+  assert.deepEqual([seen(-50, 0), seen(-50, 1), seen(40, 1)], [0, 2, 0]);
+  assert.ok(calls.flat().every(Number.isFinite));
+}
+
 // Follow the actual vehicle pass to Look.lamp and Look.pool. Turn across the street
 // and ride towards -x, so a lamp misplaced in world space cannot pass the check.
 {
@@ -141,6 +158,13 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   view('van', 12, { br: 1 });
   assert.ok(lights[0][5] > night, 'braking still brightens the van tail lamps');
 
+  // At night a head lamp carries as far as the car is drawn, spreads a little with distance and goes out with the car.
+  view('van', -12); const close = lights[0];
+  view('van', -90); const far = lights[0];
+  assert.ok(far[5] > .9 * close[5] && far[3] > close[3] && far[3] < .6, 'seen for blocks, and no ball of light');
+  view('van', -112); assert.ok(lights[0][5] < .25 * close[5], 'fades before the car goes');
+  view('van', -90, { night: 0 }); assert.equal(lights.length, 0, 'by day as before');
+
   // A damaged van mid-fade. View from ahead to check the surviving side as well as the patch.
   const dmg = Damage.make('van'), P = Damage.P;
   view('van', -45);
@@ -169,18 +193,38 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
       Look: { pool: (...p) => { patch = p; } }, City: { h, ground: h }, glow, MAXG: 360,
       window: { SOMA_WET: true }, Ground: { wet: (x, z) => { sample = [x, z]; return .8; } }
     });
-    const cast = () => { patch = null; reflect(0, h(0, 0) + .72, 0, .18, 1, .1, .1, 24, h(24, 32) + 1.2, 32); };
-    for (slope of [0, -.035, .035]) {
-      cast();
+    const cast = (up, far = 40) => { patch = null; reflect(0, h(0, 0) + up, 0, .18, 1, .1, .1, .6 * far, h(.6 * far, .8 * far) + 1.2, .8 * far); };
+    const middle = () => patch[0] * .6 + patch[1] * .8; // metres from the lamp to the middle of its streak
+    for (slope of [0, -.035, .035]) for (const up of [.72, 4.9]) {
+      cast(up);
       assert.ok(patch && patch[6] > 0, 'wet reflection survives both directions of the hill');
-      const [x, z, fx, fz, , length] = patch;
-      assert.deepEqual(sample, [x, z], 'read the film beneath the displaced glow');
-      // Remove the extra length towards the driver to recover the ray hit.
-      const d = x * fx + z * fz - .3 * length;
-      const fromLamp = Math.atan2(slope * d - .72, d), toEye = Math.atan2(slope * (40 - d) + 1.2, 40 - d);
-      assert.ok(Math.abs(fromLamp + toEye - 2 * Math.atan(slope)) < 1e-8, 'equal angles about the grade');
+      assert.deepEqual(sample, [patch[0], patch[1]], 'read the film beneath the displaced glow');
+      const length = patch[5];
+      // A streak runs from the ray's hit towards the lamp. The middle third of it is what one sees.
+      const angles = d => Math.atan2(slope * d - up, d) + Math.atan2(slope * (40 - d) + 1.2, 40 - d) - 2 * Math.atan(slope);
+      if (up > 1) assert.ok(Math.abs(angles(middle() + .5 * length)) < 1e-8, 'equal angles about the grade');
+      else {
+        let lo = 0, hi = 40; // equal angles, found by halving
+        for (let i = 0; i < 60; i++) { const d = (lo + hi) / 2; if (angles(d) < 0) lo = d; else hi = d; }
+        assert.ok(middle() < lo && middle() > lo - .55 * length, 'between the ray and the lamp');
+      }
+      assert.ok(middle() - .46 * length < 0 || up > 1, 'a tail lamp\'s streak hangs at its bumper');
+      assert.ok(middle() - length / 3 > 0, 'nothing bright behind the lamp');
     }
-    glow.n = 301; cast();
+    // It comes and goes softly, and never leaps while the car rolls on.
+    slope = 0;
+    for (const up of [.72, 4.9, 9]) {
+      let last = null;
+      for (let far = 125; far > 3; far -= .25) {
+        cast(up, far);
+        const now = patch ? [far - middle(), patch[5], patch[6]] : null;
+        if (now && last) { assert.ok(Math.abs(now[0] - last[0]) < .6 && Math.abs(now[1] - last[1]) < .6, 'no leap'); assert.ok(Math.abs(now[2] - last[2]) < .05, 'no blink'); }
+        else if (now) assert.ok(far < 120.1 && now[2] < .05, 'fades in');
+        last = now;
+      }
+      assert.ok(last, 'a lamp close by has its streak');
+    }
+    glow.n = 301; cast(.72);
     assert.equal(patch, null, 'leave the last slots for lights');
   }
   let kerb = 98.6;

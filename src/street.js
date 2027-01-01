@@ -129,12 +129,13 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
   Street.lens = () => {
     const m = new pc.ShaderMaterial({
       uniqueName: 'lamps', attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aColour: pc.SEMANTIC_COLOR },
-      vertexGLSL: `attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv; attribute vec4 aColour; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec2 vU; varying vec3 vC; varying float vFront;
-        void main(void) { vU = aUv; vC = aColour.rgb; vFront = dot(normalize(view_position - aPosition), normalize(aNormal)); gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }`,
+      vertexGLSL: `attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv; attribute vec4 aColour; uniform mat4 matrix_viewProjection; uniform vec3 view_position; varying vec2 vU; varying vec3 vC; varying float vFront; varying vec3 vV;
+        void main(void) { vV = aPosition - view_position; vU = aUv; vC = aColour.rgb; vFront = dot(normalize(view_position - aPosition), normalize(aNormal)); gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }`,
       fragmentGLSL: `
         #include "gammaPS"
         #include "tonemappingPS"
-        varying vec2 vU; varying vec3 vC; varying float vFront; uniform vec3 lt_sky;
+        varying vec2 vU; varying vec3 vC; varying float vFront; varying vec3 vV; uniform vec3 lt_sky;
+        ${Sky.glsl.HAZEFN}
         void main(void) {
           vec3 c = vC * 1.6; float front = smoothstep(0.05, 0.75, vFront);
           if (vU.x > 1.5) {
@@ -143,6 +144,10 @@ Street.kerbBy = 'ground'; // ground.js cuts the crossing ramps into the sidewalk
             c *= (1.10 - 0.35 * r * r) * mix(1.0, 0.52 + 1.35 * dot_, near); c += vec3(0.022) * lt_sky; // the dust on it
           } else c *= 1.0;
           c = mix(c * 0.22 + dot(c, vec3(0.3)) * 0.02, c, front);
+          // Fog lies before a lamp as before everything else. A lens is several times as bright as the grey behind it, and its colour is what one drives by: it gives way later than its housing,
+          // is still read at the next junction 100 m on, and all but gone at 400 m [strength and distances assumed]
+          float l = length(vV), fog = smoothstep(0.002, 0.005, sky_sun.w), clear = mix(1.0, exp(-l * l / (l + 200.0) * sky_sun.w), fog);
+          c = mix(skyHaze(vV), c * (1.0 + 3.5 * (1.0 - clear)), clear);
           gl_FragColor = vec4(gammaCorrectOutput(toneMap(c)), 1.0);
         }`,
     });

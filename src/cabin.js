@@ -15,7 +15,7 @@
 const Cabin = {}; window.Cabin = Cabin;
 {
   const R2D = 180 / Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  let app, dev, o, state = 0, ent, node = {}, meta, mats = [], shade, scr = [], U = {}, wait, made, early = {}, first = false; const EYE = [-.37, 1.07, .38];
+  let app, dev, o, state = 0, ent, glass, node = {}, meta, mats = [], shade, scr = [], U = {}, wait, made, early = {}, first = false; const EYE = [-.37, 1.07, .38];
   const pause = () => new Promise(r => setTimeout(r, 0)), idle = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 30));
 
   // ---------- detail tiles: heights from -1 to 1, turned into normals. b holds the height, or what is thread and what is leather
@@ -115,10 +115,12 @@ const Cabin = {}; window.Cabin = Cabin;
       if (u > 0.0) w = max(w, smoothstep(-e, e, g.y - 0.895) * smoothstep(-e, e, min(1.13, 1.03 + (g.z + 0.30) * 0.3) - g.y) * smoothstep(-e, e, g.z + 0.42) * smoothstep(-e, e, 0.66 - g.z));
       return w;
     }`;
-  const LIGHT = `
-    float cbShadow(vec3 p, float b) { vec3 q = (cb_sunM * vec4(p, 1.0)).xyz; q.z -= b; float s = 0.0; for (int i = 0; i < 9; i++) s += texture(cb_shadow, q + vec3(float(i / 3) - 1.0, float(i - i / 3 * 3) - 1.0, 0.0) * 0.0015); return s / 9.0; } /* nine looks, a good point of the map apart: with five close together its squares showed as teeth along slanting edges */
+  const WAY = `
     vec3 cbWay(vec3 d) { d = mat3(cb_car) * d; return d * min(min(1.0 / max(-d.y, 0.001), 13.0 / max(length(d.xz), 0.05)), 40.0) + mir_off; } // to the road or the fronts, seen from where the picture was taken (look.js: REFLECT)
     vec3 cbStreet(vec3 r, float rough) { vec3 c = textureLod(mir_map, cbWay(r), rough * 6.5).rgb; return c * c * 8.0; }`;
+  const LIGHT = `
+    float cbShadow(vec3 p, float b) { vec3 q = (cb_sunM * vec4(p, 1.0)).xyz; q.z -= b; float s = 0.0; for (int i = 0; i < 9; i++) s += texture(cb_shadow, q + vec3(float(i / 3) - 1.0, float(i - i / 3 * 3) - 1.0, 0.0) * 0.0015); return s / 9.0; } /* nine looks, a good point of the map apart: with five close together its squares showed as teeth along slanting edges */
+    ${WAY}`;
   const NOISE = `float cbHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float cbNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cbHash(i), cbHash(i + vec2(1, 0)), f.x), mix(cbHash(i + vec2(0, 1)), cbHash(i + vec2(1, 1)), f.x), f.y); }`;
   const FRAG = `
     #include "gammaPS"
@@ -218,11 +220,16 @@ const Cabin = {}; window.Cabin = Cabin;
     #include "gammaPS"
     #define TONE_CABIN
     #include "tonemappingPS"
-    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform float cb_rain; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
-    ${NOISE} ${Look.CRACK}
+    ${GLOB} uniform float cb_gain; uniform vec2 cb_open; uniform float cb_rain; uniform vec4 cb_wipe; uniform float cb_haste; uniform float lt_night; uniform samplerCube mir_map; uniform vec3 mir_off; uniform highp sampler2DArray cb_detail; varying vec3 vP; centroid varying vec3 vN; varying vec2 vU; centroid varying vec2 vL; centroid varying vec4 vC; flat varying float vId; varying float vOut;
+    ${NOISE} ${WAY} ${Look.CRACK}
     // The coupe has one wiper. Measure the tip's reach from the arm socket in car space,
     // so the slope of the glass counts too (models/coupe.py, loose, 0.721 m to the tip).
     float cbWiper(vec3 p) { return distance(p, vec3(-0.480, 0.843, -1.065)) - 0.721; }
+    // How far a place of the pane lies ahead of the blade on its way up, metres; way: cosine and sine of its turn. The blade is bowed as the model has it, with the line parked at 0
+    float cbAhead(vec3 p, vec2 way) {
+      vec3 o = p - vec3(-0.480, 0.843, -1.065); vec2 q = vec2(o.x, length(o.yz)); float s = dot(q, way) / 0.72;
+      return way.x * q.y - way.y * q.x - (0.05 + s * (0.16 - 0.20 * s));
+    }
     void main(void) {
       float side = vC.b, d = vU.x, a = 0.0; vec3 c = vec3(0.0), v = normalize(vP - cb_eye), n = normalize(vN); float w = fwidth(d);
       float solid = 1.0 - smoothstep(0.0085 - w, 0.0085 + w, d + side * 0.0015);
@@ -246,27 +253,49 @@ const Cabin = {}; window.Cabin = Cabin;
         c = mix(c, sky * (0.12 + 1.1 * k.x * k.x), min(1.0, k.x * 1.3)); a = max(a, min(0.88, k.x * 1.25)); c = mix(c, sky * 0.55, k.y); a = max(a, k.y * 0.75);
       }
       vec3 col = vec3(0.0); if (solid > 0.0 || a > 0.0 || c.r + c.g + c.b > 0.0) { col = mix(gammaCorrectOutput(toneMap(c * cb_gain)), vec3(0.012), frit); a = mix(a, 1.0, frit); } // most of the pane is clear: nothing to work out 
-      // A shower has passed. Beads cling to the unwiped margins and the door glass, anchored in pane coordinates.
-      // Leave the swept view clear. A bright rim faces the sky, a dark lip faces the road. No copy of the screen.
+      // Beads cling to the unwiped margins and the door glass, anchored in pane coordinates. After a shower the swept view is clear.
+      // While it rains (cb_wipe.w, the number of the wipe) drops land there too, one by one, until the blade takes them along.
+      // A drop is a lens: it shows the street upside down, the sky at its foot and the road at its crown.
       if (cb_rain > 0.5 && solid < 1.0) {
         vec2 pane = side < 0.5 ? vec2(vP.x, (vP.z + 0.95) * 1.25) : vP.zy;
-        float edge = side > 0.5 ? 0.66 : max(1.0 - smoothstep(0.014, 0.072, d), smoothstep(-0.018, 0.018, cbWiper(vP)));
+        float arc = cbWiper(vP), edge = side > 0.5 ? 0.66 : max(1.0 - smoothstep(0.014, 0.072, d), smoothstep(-0.018, 0.018, arc));
         vec2 cell = pane * 56.0;
-        float aa = clamp(0.5 * length(fwidth(cell)), 0.023, 0.28);
-        if (edge > 0.01) {
+        float fine = length(fwidth(cell)), aa = clamp(0.5 * fine, 0.023, 0.28), ahead = 1.0;
+        bool falls = cb_wipe.w > 0.5 && side < 0.5, swept = false;
+        if (falls) {
+          ahead = cbAhead(vP, cb_wipe.xy);
+          float last = cbAhead(vP, vec2(-0.119, 0.993)); /* where it turns back, short of the pillar */
+          swept = edge < 0.5 && last < 0.0;
+          edge = max(edge, smoothstep(-0.01, 0.01, last));
+        }
+        if (edge > 0.01 || swept) {
           vec2 id = floor(cell);
-          float h = cbHash(id), size = cbHash(id + 19.3);
+          if (swept) id += cb_wipe.w * 7.0;
+          float h = cbHash(id), size = cbHash(id + 19.3), there = step(0.38, h) * edge, radius = 0.047 + 0.10 * size * size;
+          if (swept) {
+            // some hundred drops of light rain a second and square metre: a third of the cells has one after five seconds [reckoned]
+            float since = cb_wipe.z - 15.0 * cbHash(id + 41.7);
+            there = smoothstep(0.0, 0.25, since) * step(0.0, ahead);
+            radius = 0.058 + 0.065 * size * size;
+          }
           vec2 s = fract(cell) - (0.22 + 0.56 * vec2(fract(h * 57.0), fract(h * 89.0)));
           s.y *= 1.03 - 0.29 * size;
-          float radius = 0.047 + 0.10 * size * size;
-          float bead = (1.0 - smoothstep(radius - aa, radius + aa, length(s))) * step(0.38, h) * edge;
-          float light = smoothstep(-0.02, 0.065, s.y - s.x * 0.33);
-          // The rim reflects the sky. This blend is after tone mapping, so approximate display brightness from the light at the windscreen.
-          vec3 rim = (vec3(0.75, 0.86, 0.95) + vOut * 0.15) * sqrt(clamp(cb_a0, 0.0, 1.0));
-          vec3 tint = mix(vec3(0.043, 0.059, 0.072), rim, light);
-          float alpha = bead * (0.37 + 0.16 * light);
-          col = col * (1.0 - alpha) + tint * alpha;
-          a += alpha * (1.0 - a);
+          float bead = (1.0 - smoothstep(radius - aa, radius + aa, length(s))) * there;
+          if (bead > 0.0) {
+            vec2 k = s / max(radius, length(s));
+            vec3 up = side < 0.5 ? vec3(0.0, 0.366, 0.931) : vec3(0.0, 1.0, 0.0), over = side < 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+            vec3 seen = cbStreet(normalize(v - 1.25 * (k.x * over + k.y * up)), 0.5);
+            seen += lt_night * vec3(0.110, 0.100, 0.085) * max(0.0, k.y); // the road in the car's own beams, which the mirror does not know [by eye]
+            float alpha = bead * 0.62;
+            col = col * (1.0 - alpha) + gammaCorrectOutput(toneMap(seen)) * alpha;
+            a += alpha * (1.0 - a);
+          }
+        }
+        if (falls && cb_wipe.y > 0.0 && arc < 0.01) { // the blade on its way, drawn on the pane; the one of the model is left out meanwhile (wiper). What it covers in a 120th of a second is smeared
+          float reach = arc + 0.721, half_ = 0.0055 + 0.0055 * smoothstep(0.46, 0.05, reach), blur = 0.5 * fine / 56.0 + 0.5 * cb_haste * reach;
+          float rod = clamp((half_ + blur - abs(ahead)) / (2.0 * min(half_, blur)), 0.0, 1.0) * min(1.0, half_ / blur) * smoothstep(0.004, -0.004, arc) * 0.94;
+          col = col * (1.0 - rod) + vec3(0.045, 0.048, 0.052) * sqrt(clamp(cb_a0, 0.0, 1.0)) * rod;
+          a += rod * (1.0 - a);
         }
       }
       if (side > 0.5 && (vP.x < 0.0 ? cb_open.x : cb_open.y) > 0.5) { // the window is out: crumbs of a few millimetres stay in its seal, here more, there none
@@ -297,7 +326,7 @@ const Cabin = {}; window.Cabin = Cabin;
     const K = pc.SEMANTIC_POSITION, base = { aPosition: K, aNormal: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR, aLm: pc.SEMANTIC_TEXCOORD1 }, make = (n, v, f, at) => { const m = new pc.ShaderMaterial({ uniqueName: 'cabin-' + n.replace(/\d$/, '') /* the name stands in the shader's text: the two screens share one program */, vertexGLSL: v, fragmentGLSL: f, attributes: at }); mats.push(m); return m; }, noLm = v => v.replace('attribute vec2 aLm;', '').replace('vL = aLm;', 'vL = vec2(0.0);');
     const solid = make('solid', VERT(false), FRAG, base), arm = make('arm', VERT(true), '#define SKIN\n varying float vThin;\n' + FRAG, { ...base, aBone: pc.SEMANTIC_TEXCOORD2, aWt: pc.SEMANTIC_TEXCOORD3 }), { aLm, ...few } = base; for (const m of [solid, arm]) { m.setParameter('cb_light', light); m.setParameter('cb_detail', detail); m.setParameter('cb_signs', sg); m.setParameter('cb_m[0]', new Float32Array(MAT.flatMap(q => q.slice(0, 4)))); m.setParameter('cb_k[0]', new Float32Array(MAT.flatMap(q => q.slice(4)))); m.setParameter('cb_glow', [.9, .9, .9]); m.setParameter('cb_hand[0]', m === solid ? NEAR : new Float32Array(8)); m.alphaToCoverage = true; } arm.setParameter('cb_skin', skin);
     scr = [['screen0', 640, 262], ['screen1', 448, 320]].map(([n, w, h], i) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { alpha: false, willReadFrequently: true /* drawn by the processor: Safari would have to fetch the picture back from the graphics chip for each of 18 uploads a second */ }), [t, u] = [0, 1].map(() => { const t = texture('cabin ' + n, w, h, pc.PIXELFORMAT_RGBA8, { anisotropy: 4 }); t.keep = true; t.setSource(c); return t; }); const m = make(n, noLm(VERT(false)), SCREEN, few); m.setParameter('cb_pic', t); m.setParameter('cb_detail', detail); m.setParameter('cb_rev', [0, 0, 0, i ? 0 : 1]); m.setParameter('cb_lum', 1.25); return { n, c, g, t, u, m, w, h, key: '' }; });
-    const glass = make('glass', noLm(VERT(false)), GLASS, few); glass.setParameter('cb_detail', detail); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; glass.bare = true; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.setParameter('cb_car', car_.data); m.setParameter('cb_sunM', look); m.setParameter('cb_sun', s3); m.setParameter('cb_sunC', Sky.sunColor); m.setParameter('cb_a0', AMB[0]); m.setParameter('cb_a1', AMB[1]); m.setParameter('cb_a2', AMB[2]); m.setParameter('cb_shade', 0); m.setParameter('cb_eye', eye); m.setParameter('cb_gain', Cabin.gain); m.update(); }
+    glass = make('glass', noLm(VERT(false)), GLASS, few); glass.setParameter('cb_detail', detail); glass.blendType = pc.BLEND_PREMULTIPLIED; glass.depthWrite = false; glass.bare = true; for (const m of mats) { m.cull = pc.CULLFACE_BACK; m.setParameter('cb_car', car_.data); m.setParameter('cb_sunM', look); m.setParameter('cb_sun', s3); m.setParameter('cb_sunC', Sky.sunColor); m.setParameter('cb_a0', AMB[0]); m.setParameter('cb_a1', AMB[1]); m.setParameter('cb_a2', AMB[2]); m.setParameter('cb_shade', 0); m.setParameter('cb_eye', eye); m.setParameter('cb_gain', Cabin.gain); m.update(); }
     ent = new pc.Entity('cabin'); const of = { static: solid, wheel: solid, hang: solid, arm0: arm, arm1: arm, screen0: scr[0].m, screen1: scr[1].m, glass }, mis = []; for (const k in of) { const p = G.parts[k]; if (!p) { delete of[k]; continue; } /* the charm is not in every model */ const mi = new pc.MeshInstance(p.mesh, of[k]); mi.cull = false; mi.setParameter('cb_q', p.q); mi.setParameter('cb_uv', { s: k[1] === 'c' ? 1.01 : 40, g: 6 }[k[0]] || 40); if (k === 'glass') mi.drawOrder = 9; node[k] = { mi, m: new pc.Mat4(), fore: new pc.Mat4(), up: new pc.Mat4(), bones: new Float32Array(168), ...p }; if (k[0] === 'a') { for (let b = 0; b < 21; b++) node[k].bones[b * 8 + 3] = 1; mi.setParameter('cb_b[0]', node[k].bones); } mi.setParameter('cb_part', node[k].m.data); mi.setParameter('cb_worn', k === 'wheel' ? 1 : 0); mis.push(mi); }
     node.shade = { ...G.parts.shade, m: new pc.Mat4() }; glasses = glassOf(G.parts.static); ent.addComponent('render', { meshInstances: mis, castShadows: false, receiveShadows: false }); ent.enabled = false; app.root.addChild(ent); sunInit(); await idle(); for (const s of scr) draw(s, null);
   })());
@@ -519,11 +548,28 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // two textures a screen, by turns: written is the one no picture has read since the last change, because Safari's page waits for the chip when it writes one still being read (see bones in main.js)
   const draw = (s, C) => { if (!(s.n === 'screen0' ? dial : nav)(s, C)) return; const t = s.u; s.u = s.t; s.t = t; t.upload(); s.m.setParameter('cb_pic', t); };
+  // ---------- the wiper. While it rains the swept part of the windscreen fills with drops for FULL seconds, then the blade goes up and back once, a STROKE each way. Who asked for less
+  // motion keeps a few drops that stay. wipe: cosine and sine of its turn, how long the drops have been falling, the number of the wipe (0: no rain)
+  const FULL = 5, STROKE = .7, TURN = 1.69, wipe = [1, 0, 0, 0]; let stroke = -1, wiped = 0, falls = null;
+  Cabin.wipes = 0; // goes up by one when a sweep begins; the sound hangs on it
+  const wiper = (dt, P) => {
+    falls = falls || dev.scope.resolve('wx_wet'); const was = stroke; let angle = 0, haste = 0;
+    if (!(falls.value > 0)) { stroke = -1; wipe[2] = wipe[3] = 0; }
+    else {
+      wipe[3] = wiped + 1;
+      if (calm) wipe[2] = 2;
+      else if (stroke < 0) { const open = clamp((Light.open(P.x, P.z) - .12) / .15, 0, 1); /* none falls under a bridge (weather.js) */ if ((wipe[2] += dt * open) > FULL) { stroke = 0; Cabin.wipes++; } }
+      else if ((stroke += dt) >= 2 * STROKE) { stroke = -1; wipe[2] = 0; wiped = (wiped + 1) % 50; }
+      if (stroke > 0) { const q = Math.PI * stroke / STROKE; angle = TURN * .5 * (1 - Math.cos(q)); haste = TURN * .5 * Math.PI / STROKE * Math.abs(Math.sin(q)) / 120; if (stroke > STROKE) wipe[2] = -1; /* on its way back the pane behind it is clean */ }
+    }
+    wipe[0] = Math.cos(angle); wipe[1] = Math.sin(angle); glass.setParameter('cb_wipe', wipe); glass.setParameter('cb_haste', haste);
+    if (was > 0 !== stroke > 0) strip(bare);
+  };
   let tick = 0, turn = 0, rev = 0, seen = null, told = 0; const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   Cabin.step = (dt, show, C) => {
     seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
-    const was = swing; swing = C.car.handwheel(calm); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C);
+    const was = swing; swing = C.car.handwheel(calm); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C); wiper(dt, C.P);
     rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; const wk = C.wake; scr[0].m.setParameter('cb_rev', wk < 1.4 ? [ss(.28, .74, wk) * (1 - ss(.78, 1.32, wk)), 0, 0, wk < .12 ? 0 : 1] /* the bar runs up and back once */ : [rev, hot, 0, 1]); if (C.car.knock !== told) { told = C.car.knock; draw(scr[0], C); } /* after a knock the speed is right in the same picture */ if ((tick += dt) > .055) { tick = 0; draw(scr[wk < 1.8 ? 0 : turn ^= 1], C); } return true;
   };
 
@@ -533,11 +579,11 @@ const Cabin = {}; window.Cabin = Cabin;
   const cut = [], HEAD = .30; let extra = [];
   const faces = (P, a, b, c) => { const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; return x * (EYE[0] - P[a]) + y * (EYE[1] - P[a + 1]) + z * (EYE[2] - P[a + 2]) > -HEAD * Math.hypot(x, y, z); };
   Cabin.strip = (meshes, more) => { extra = more; for (const mesh of meshes) { // the dull and the glossy parts of the body
-    const P = Fade.stream(mesh, pc.SEMANTIC_POSITION, new Float32Array(mesh.vertexBuffer.numVertices * 3)), I = new Uint32Array(mesh.indexBuffer[0].numIndices); mesh.getIndices(I); const A = [], B = [], back = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const in_ = Math.abs(x) < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012) || meshes.length > 1 && mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && y < 1.30 && z > .06 && z < 1.45 || mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && z > -.925 && z <= .06 && y < glass - .010; (in_ ? B : faces(P, a, b, c) ? A : back).push(I[i], I[i + 1], I[i + 2]); }
-    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(back, B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length, was: { mesh, all: I.length, out: A.length } }); }
+    const P = Fade.stream(mesh, pc.SEMANTIC_POSITION, new Float32Array(mesh.vertexBuffer.numVertices * 3)), I = new Uint32Array(mesh.indexBuffer[0].numIndices); mesh.getIndices(I); const A = [], B = [], back = [], rod = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, glass = .84 + (z + .935) * .393; const wipes = mesh === meshes[0] && [a, b, c].every(k => P[k] > -.502 && P[k] < .244 && P[k + 1] > .829 && P[k + 1] < .893 && P[k + 2] > -1.075 && P[k + 2] < -.980); /* the parked wiper: last of those that are drawn, so that it can be left out while it wipes */ const in_ = Math.abs(x) < .72 && y > .20 && z > -.925 && z < 1.45 && (z > .06 ? y < 1.235 : y < glass - .012) || meshes.length > 1 && mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && y < 1.30 && z > .06 && z < 1.45 || mesh === meshes[0] && Math.abs(x) < .80 && y > .20 && z > -.925 && z <= .06 && y < glass - .010; (in_ ? B : faces(P, a, b, c) ? wipes ? rod : A : back).push(I[i], I[i + 1], I[i + 2]); }
+    const ib = mesh.indexBuffer[0], T = ib.format === pc.INDEXFORMAT_UINT32 ? Uint32Array : Uint16Array; const blade = rod.length; for (const i of rod) A.push(i); const s = ib.lock(); (ArrayBuffer.isView(s) ? new T(s.buffer, s.byteOffset, I.length) : new T(s)).set(A.concat(back, B)); ib.unlock(); cut.push({ mesh, all: I.length, out: A.length, blade, was: { mesh, all: I.length, out: A.length, blade } }); }
   };
   // another mesh in place of one of them (wreck.js), null: the first one again
-  Cabin.swap = (was, now) => { const c = cut.find(q => q.was.mesh === was); if (!c) return; Object.assign(c, now || c.was); c.mesh.primitive[0].count = bare ? c.out : c.all; };
+  Cabin.swap = (was, now) => { const c = cut.find(q => q.was.mesh === was); if (!c) return; Object.assign(c, { blade: 0 }, now || c.was); c.mesh.primitive[0].count = bare ? c.out - (stroke > 0 ? c.blade : 0) : c.all; };
   // what else is broken, as seen from the seat: how far the door mirrors hang (radians, 9: gone), and which windows are out
   const hang = new Float32Array(2), open = new Float32Array(2); Cabin.broken = (l, r, wl, wr) => {
     hang[0] = l; hang[1] = r; open[0] = wl; open[1] = wr;
@@ -556,6 +602,6 @@ const Cabin = {}; window.Cabin = Cabin;
     return false;
   };
   Cabin.crack = on => { if (dev) dev.scope.resolve('hu_much').setValue(on ? 1 : 0); };
-  let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out : c.all; for (const e of extra) e.enabled = !on; };
+  let bare = false; const strip = on => { bare = on; for (const c of cut) c.mesh.primitive[0].count = on ? c.out - (stroke > 0 ? c.blade : 0) : c.all; for (const e of extra) e.enabled = !on; };
   Object.defineProperty(Cabin, 'ready', { get: () => state === 3 }); Cabin.debug = () => ({ bob, sway, node, scr, mats, HANDS, STICK, set swing(v) { swing = v; }, get swing() { return swing; }, sun, AMB, shadow });
 }

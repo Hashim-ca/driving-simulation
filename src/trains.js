@@ -80,6 +80,7 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   }
   const M = new pc.Mat4(), M2 = new pc.Mat4(), Q1 = new pc.Quat(), V1 = new pc.Vec3(), V2 = new pc.Vec3(), V3 = new pc.Vec3(), ONE = new pc.Vec3(1, 1, 1);
   function group(key, mesh, mat, cap, shadow) { const fmt = pc.VertexFormat.getDefaultInstancingFormat(app.graphicsDevice), data = new Float32Array(cap * 16), vb = new pc.VertexBuffer(app.graphicsDevice, fmt, cap, { usage: pc.BUFFER_DYNAMIC, data }), mi = new pc.MeshInstance(mesh, mat), e = new pc.Entity(key); mi.setInstancing(vb); mi.instancingCount = 0; mi.cull = false; e.addComponent('render', { meshInstances: [mi], castShadows: !!shadow }); e.enabled = false; root.addChild(e); return G[key] = { data, vb, mi, n: 0, cap, e, tris: mesh.primitive[0].count / 3 }; }
+  const fronts = []; fronts.n = 0; // the head lamps of the trains in this step: x, y, z and the way they look, twice to a train
   const add = (key, m) => { const g = G[key]; if (g && g.n < g.cap) { g.data.set(m.data, g.n * 16); g.data[g.n * 16 + 3] = FD; g.n++; } }; let FD = 0; // FD: how far the thing being drawn has dissolved (fade.js)
   // one changing mesh of textured rectangles, for signs that ride along with the cars
   class Cards { // position, normal and texture place side by side in one buffer; only the part in use is sent
@@ -193,7 +194,7 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   const local = (m, x, h, f, v) => { const D = m.data; return v.set(D[0] * x + D[4] * h - D[8] * f + D[12], D[1] * x + D[5] * h - D[9] * f + D[13], D[2] * x + D[6] * h - D[10] * f + D[14]); };
   // a round bar between two points
   function bar(m, ax, ah, af, bx, bh, bf, r) { local(m, ax, ah, af, V1); local(m, bx, bh, bf, V2); const x = V2.x - V1.x, y = V2.y - V1.y, z = V2.z - V1.z, l = hypot(x, y, z) || 1, D = M2.data, wx = -x / l, wy = -y / l, wz = -z / l; let ux = wz, uy = 0, uz = -wx; if (abs(wy) > .95) { ux = 1; uz = 0; } let q = ux * wx + uy * wy + uz * wz; ux -= q * wx; uy -= q * wy; uz -= q * wz; q = hypot(ux, uy, uz) || 1; ux /= q; uy /= q; uz /= q; const T = 2 * r; D[0] = ux * T; D[1] = uy * T; D[2] = uz * T; D[3] = 0; D[4] = (wy * uz - wz * uy) * T; D[5] = (wz * ux - wx * uz) * T; D[6] = (wx * uy - wy * ux) * T; D[7] = 0; D[8] = wx * l; D[9] = wy * l; D[10] = wz * l; D[11] = 0; D[12] = V1.x; D[13] = V1.y; D[14] = V1.z; D[15] = 1; add('bar', M2); }
-  const SIDES = [1, -1], PAN_X = [-.45, .45], PAN_F = [4.75, 6.35], PAN_C = [-.16, .16], SIGN_X = [-.80, .80], TRUCKS = [TRUCK, 0, -TRUCK];
+  const SIDES = [1, -1], PAN_X = [-.45, .45], PAN_F = [4.75, 6.35], PAN_C = [-.16, .16], SIGN_X = [-.80, .80], TRUCKS = [TRUCK, 0, -TRUCK], LAMPS = [-.92, .92];
   function pantograph(c, j, m) { // on the trailing section: base, thick lower arm, thin link, forked upper arm, two contact strips with horns
     const L = c.home, S = where(c) + ((st(c).cars - 1) / 2 - j) * 2 * HALF, f0 = 6.15, h0 = 3.52, f1 = 5.45; const H = clamp(hAt(L.wire, S - f1) - hAt(L.rail, S - f1) - .035, 3.95, 5.9), l1 = 1.42, l2 = 1.52, dy = H - .07 - h0, df = f1 - f0, D = min(l1 + l2 - .01, hypot(dy, df)), A = Math.acos(clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1)), g = atan2(dy, df) - A, kf = f0 + cos(g) * l1, kh = h0 + sin(g) * l1;
     for (let i = 0; i < 2; i++) bar(m, PAN_X[i], 3.46, 4.7, PAN_X[i], 3.46, 6.4, .035); for (let i = 0; i < 2; i++) bar(m, -.5, 3.46, PAN_F[i], .5, 3.46, PAN_F[i], .035); bar(m, 0, h0, f0, 0, kh, kf, .05); bar(m, .14, h0 - .02, f0 - .32, .10, kh - .13, kf + .03, .016); for (let i = 0; i < 2; i++) { const x = SIDES[i]; bar(m, x * .05, kh, kf, x * .36, H - .07, f1, .021); } bar(m, -.42, H - .07, f1, .42, H - .07, f1, .02);
@@ -208,12 +209,21 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   let stats = { hi: 0, lo: 0 };
   function draw(c, cam, hi0, far) {
     const t = st(c), L = c.home; for (let j = 0; j < t.cars; j++) { const S = where(c) + ((t.cars - 1) / 2 - j) * 2 * HALF, near = hypot(L.at(S, at_)[0] - cam.x, at_[1] - cam.z), full = hi0 && near < (small ? 48 : 62), mixd = hi0 ? Fade.turn(t, 'mix' + j, near, HI - 4, HI, time) : 1, hi = hi0 && mixd < 1; let any = false;
-      for (let k = 0; k < 2; k++) { const m = SEC[j * 2 + k]; section(c, j, k, m); local(m, 0, 1.7, 5.7, V1); const dx = V1.x - cam.x, dz = V1.z - cam.z, r = hypot(dx, dz); if (r > far || dx * FW.x + dz * FW.z < -15 || !shown(V1.x, V1.y, V1.z, 7.5)) continue; any = true; if (r < 80) under(m); const lead = j === 0 && k === 0, tail = j === t.cars - 1 && k === 1, set = (k ^ t.flip) ? 'ridersB' : 'ridersA'; if (lead) { add('head', m); if (full) { FD = -Fade.turn(t, 'cab', near, HI - 10, HI - 7, time); if (FD > -1) add('oper', m); FD = 0; } } else if (tail) add('tail', m);
+      for (let k = 0; k < 2; k++) { const m = SEC[j * 2 + k]; section(c, j, k, m); local(m, 0, 1.7, 5.7, V1); const dx = V1.x - cam.x, dz = V1.z - cam.z, r = hypot(dx, dz); if (r > far || dx * FW.x + dz * FW.z < -15 || !shown(V1.x, V1.y, V1.z, 7.5)) continue; any = true; if (r < 80) under(m); const lead = j === 0 && k === 0, tail = j === t.cars - 1 && k === 1, set = (k ^ t.flip) ? 'ridersB' : 'ridersA'; if (lead) { add('head', m); front(m, r, far); if (full) { FD = -Fade.turn(t, 'cab', near, HI - 10, HI - 7, time); if (FD > -1) add('oper', m); FD = 0; } } else if (tail) add('tail', m);
         if (!hi || mixd) { FD = r > far - 50 ? max(.001, (far - r) / 50) : hi ? mixd : 0; add('lo', m); if (!hi) { if (k) pantograph(c, j, m); FD = 0; print1(m, t, L, j, k, lead, tail, r, false); continue; } }
         FD = -mixd; if (!lead && !tail) add('tail', m); add('shell', m); add('glass', m); add('inside', m); if (full && G[set] && r < 40 && j === t.nearJ) { FD = -Fade.turn(t, 'seats' + k, r, 37, 39.5, time); if (FD > -1) add(set, m); FD = -mixd; } const open = t.open, sg = k ? -t.side : t.side; leaves(m, sg, open); leaves(m, -sg, 0); FD = 0; if (k) pantograph(c, j, m); print1(m, t, L, j, k, lead, tail, r, true); }
       if (!hi || !any) continue; FD = -mixd; for (let i = 0; i < 3; i++) { const f = TRUCKS[i], a = pt(L, S + f + .95, V1), y1 = V1.y; pt(L, S + f - .95, V2); const dx = V1.x - V2.x, dz = V1.z - V2.z; Q1.setFromEulerAngles(atan2(y1 - V2.y, hypot(dx, dz)) * R2D, atan2(-dx, -dz) * R2D, 0); V3.set((V1.x + V2.x) / 2, (y1 + V2.y) / 2, (V1.z + V2.z) / 2); M.setTRS(V3, Q1, ONE); add('truck', M); }
       const A = SEC[j * 2], B = SEC[j * 2 + 1], ya = atan2(A.data[8], A.data[10]), yb = atan2(-B.data[8], -B.data[10]); for (let i = 0; i < 7; i++) { const u = i / 6; local(A, 0, 0, .43, V1); local(B, 0, 0, .43, V2); V3.lerp(V2, V1, u); Q1.setFromEulerAngles(0, (yb + wrap(ya - yb) * u) * R2D, 0); M.setTRS(V3, Q1, ONE); add('fold', M); } FD = 0; }
   }
+  function front(m, r, far) { const D = m.data, k = min(1, (far - r) / 50); for (const x of LAMPS) { local(m, x, 1.28, 10.98, V2); const i = fronts.n; fronts[i] = V2.x; fronts[i + 1] = V2.y; fronts[i + 2] = V2.z; fronts[i + 3] = -D[8]; fronts[i + 4] = -D[10]; fronts[i + 5] = k; fronts.n += 6; } }
+  // The glow of the head lamps, once for every picture (main.js). Not in clear weather, as for the cars
+  Trains.shine = V => {
+    const night = Weather.night; if (!night && !Sky.flat) return;
+    for (let i = 0; i < fronts.n; i += 6) {
+      const x = fronts[i], y = fronts[i + 1], z = fronts[i + 2], dx = V.x - x, dz = V.z - z, l = hypot(dx, dz) || 1, f = (dx * fronts[i + 3] + dz * fronts[i + 4]) / l; if (f < .15) continue;
+      const k = f * f * fronts[i + 5] * (night ? 1.3 : .42 * min(1, 1.3 - l / 90)), w = .22 + (night ? max(0, l - 10) * .004 : 0); if (k > .01) Look.lamp(x, y, z, w, w * .9, k, k * .97, k * .86, dz / l, -dx / l, V.x, V.y, V.z, night ? .56 : 1);
+    }
+  };
   function print1(m, t, L, j, k, lead, tail, r, hi) { // lettering on and in one section
     const D = dest(L), ln = 'l' + L.st, cn = 'c' + (t.num + j) % 6; if (r > 75) { if (lead) led.on(m, D, 0, 2.85, 10.845, -1, 0, 1.16, .24); return; }
     if (lead || tail) { led.bow(m, D, 2.85, 1.16, .235); print.on(m, cn, 0, 1.40, 11.146, -1, 0, .40, .15); }
@@ -305,7 +315,7 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
   };
   let trainsOf = null, TL = [], camE = null;
   Trains.step = function (dt, P, cam, state) {
-    Trains.under.n = 0;
+    Trains.under.n = fronts.n = 0;
     Trains.events.length = 0; if (!Trains.ready) return; time += dt; if (trainsOf !== Sim.cars) { trainsOf = Sim.cars; TL = Sim.cars.filter(c => c.type === 'lrv'); } const L = TL; { const e = camE = camE || app.root.findByName('cam'); if (e) FW.copy(e.forward); else FW.set(-sin(P.yaw), 0, -cos(P.yaw)); }
     turnBack(L); for (const c of L) run(c, dt, P, cam); clocks(dt); for (const k in G) G[k].n = 0; print.n = print.base; led.n = 0;
     { let a = null, b = null; for (const c of L) if (c.link && c.tr.d < HI) { if (!a || c.tr.d < a.tr.d) { b = a; a = c; } else if (!b || c.tr.d < b.tr.d) b = c; } for (const c of L) if (c.link && c.tr.d < (small ? 300 : 420)) draw(c, cam, c === a || c === b, small ? 300 : 420); } // the two nearest trains in full detail
