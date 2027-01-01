@@ -136,7 +136,7 @@ const Touch = {};
         r = at();
         const e = F.PLAY / this.G.way; this.p = clamp(clamp(this.p, r - e, r + e), 0, 1); // a hair of play, as a cable has: trembling moves nothing, and a real movement is there at once
         if (this.direct && (r <= 0 || r >= 1)) this.p = clamp(r, 0, 1); // at either stop, no play and no residual throttle
-      } else if (this.on === 'brake') { if (this.slid && this.held < .13) return this.rush(); const d = this.y0 - y + (this.slid ? (this.x0 - x) * .8 : 0); if (!this.own && abs(d) > 5) { this.own = true; this.b0 = this.b - d / F.DEEP; } if (this.own) { const r = this.b0 + d / F.DEEP, e = F.PLAY / F.DEEP; this.b = clamp(clamp(this.b, r - e, r + e), 0, 1); if (r > 1 + F.SLACK / F.DEEP) this.b0 -= r - 1 - F.SLACK / F.DEEP; if (r < .06 - F.SLACK / F.DEEP) this.b0 += .06 - F.SLACK / F.DEEP - r; this.b = max(this.b, .06); } }
+      } else if (this.on === 'brake') { if (this.slid && this.held < .13) return this.rush(); const d = this.y0 - y + (this.slid ? (this.x0 - x) * .8 : 0); if (!this.own && abs(d) > 5) { this.own = true; this.b0 = this.b - sign(d) * 5 / F.DEEP; } if (this.own) { const r = this.b0 + d / F.DEEP, e = F.PLAY / F.DEEP; this.b = clamp(clamp(this.b, r - e, r + e), 0, 1); if (r > 1 + F.SLACK / F.DEEP) this.b0 -= r - 1 - F.SLACK / F.DEEP; if (r < .06 - F.SLACK / F.DEEP) this.b0 += .06 - F.SLACK / F.DEEP - r; this.b = max(this.b, .06); } }
     }
     up(t = 0) { if (this.on === 'gas' && !this.slid && t - this.t0 < 200 && abs(this.p - this.p0) < .06) { this.tapT = t; this.tapX = this.x; this.tapY = this.y; } this.on = ''; this.p = this.b = 0; }
     read(dt, car) { // what the pedals ask for now

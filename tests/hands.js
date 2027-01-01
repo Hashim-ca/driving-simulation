@@ -47,6 +47,35 @@ ok('difference between places under the same thumb', apart, apart === 0);
   ok('reset centres the hands', car.handwheel(), car.handwheel() === 0);
 }
 
+// A move can carry the whole stroke. Only the first 5 px belong to the resting thumb.
+{
+  const G = { mid: 299, top: 703, way: Touch.reach(390, 844), foot: 844 }, stops = [];
+  for (const hz of [30, 60, 120, 15]) {
+    const car = new Car({ ground: () => 0, surf: () => 0 }), foot = new Touch.Foot();
+    car.v[2] = -40 / 2.237;
+    foot.down(258, 759, 0, G, car.speed);
+    for (let i = 0; i < 600; i++) {
+      if (i > 0 && i <= 8 && i % (120 / hz) === 0) foot.move(258, 759 - 36 * i / 8, i * 1000 / 120, car.speed);
+      const q = foot.read(1 / 120, car);
+      car.step({ steer: 0, gas: 0, brake: q.brake, hand: 0 }, 1 / 120);
+      if (car.speed < .1) break;
+    }
+    stops.push(-car.p[2]);
+    ok((hz === 15 ? 'one move' : hz + ' Hz') + ', brake after 36 px and metres to stop from 40 mph', foot.b.toFixed(3) + ' ' + stops.at(-1).toFixed(2), foot.b > .67 && foot.b < .72 && car.speed < .1);
+  }
+  const spread = Math.max(...stops) - Math.min(...stops);
+  ok('metres between stops', spread.toFixed(2), spread < .5);
+
+  const foot = new Touch.Foot(), car = { speed: 12, gear: 1 };
+  foot.down(258, 759, 0, G, car.speed);
+  foot.move(258, 764, 10, car.speed);
+  ok('5 px still lets a held press squeeze', foot.read(.6, car).brake, foot.b === Touch.P.PRESS);
+  foot.move(258, 783, 640, car.speed);
+  ok('ease off 24 px in one move', foot.b.toFixed(3), foot.b > .14 && foot.b < .17);
+  foot.up(650);
+  ok('lift releases the brake', foot.read(DT, car).brake, foot.out.brake === 0);
+}
+
 // lifting and braking by itself: never in ordinary cornering, gently where the tires run out, and the driver's feet win at once
 { const Car_ = { constructor: Car, play: 0 }, side = (v, w) => v * v * Math.tan(w * Car.lock(v)) / 2.45 / 9.81; let early = 0, hard = 0, quick = 0;
   for (const v of [4, 7, 10, 13, 16, 22]) for (let w = .05; w <= 1; w += .05) { const s = new Touch.Steer(), car = { ...Car_, constructor: Car, speed: v }; s.raw = s.wish = w; let was = 0, F; for (let i = 0; i < 40; i++) { F = s.feet(DT, car, .4, 0, false); quick = Math.max(quick, F.drag - was); was = F.drag; } if (side(v, w) < .7 && (F.drag || F.gas < .4)) early++; hard = Math.max(hard, F.drag); }
