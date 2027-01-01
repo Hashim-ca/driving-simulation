@@ -28,8 +28,8 @@ const realSky = (() => {
 const Light = { open: () => bridge ? .02 : .8, plain: { sky: [.6, .77, 1.06], sun: [7, 6, 5] }, shade: (dev, sky, light) => shaded.push([sky, light]), swap: (a, b) => { swapped.push(b); return true; } };
 const Sky = { sunDir: [-.8, .447, .4], sunColor: [5, 4.4, 3.6], skyLight: [.39, .65, 1.11], sunny, at: realSky.at, phaseM: realSky.phaseM, aim: s => { Sky.sunDir = s; aimed.push(s); }, sweep: s => { swept.push(s); Sky.sunny = () => .4; } };
 const Load = { model: async n => 'buf:' + n };
-const Sim = {}, win = {};
-const Weather = new Function('Look', 'Load', 'pc', 'Light', 'Sky', 'Sim', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')({ glowing: () => new Material() }, Load, pc, Light, Sky, Sim, win, 390, 844);
+const Sim = {}, win = {}, Ads = { plane: {} };
+const Weather = new Function('Look', 'Load', 'pc', 'Light', 'Sky', 'Sim', 'Ads', 'window', 'innerWidth', 'innerHeight', fs.readFileSync(__dirname + '/../src/weather.js', 'utf8') + '\nreturn Weather;')({ glowing: () => new Material() }, Load, pc, Light, Sky, Sim, Ads, win, 390, 844);
 
 let bad = 0;
 const ok = (what, good, value = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', what, value); };
@@ -48,6 +48,19 @@ function reflectsSky() {
   return [0, .5, 1].every(up => reflected(Math.sqrt(1 - up * up), up, 0).every((v, i) =>
     Math.abs(v - low[i] - (high[i] - low[i]) * up) < .08 * Math.abs(high[i] - low[i]) + .001));
 }
+// What one sees of the sky (SKYCOL in sky.js) and of the haze before it (skyHaze), at a bearing from the sun and a height, both in degrees
+function seen(bearing, up) {
+  const S = scope.resolve('sky_sun').value, f = [0, 1, 2].map(i => scope.resolve('sky_f' + i).value), t = scope.resolve('sky_lut').value, b = bearing * Math.PI / 180, e = up * Math.PI / 180;
+  const flat = Math.hypot(S[0], S[2]), x = (S[0] * Math.cos(b) - S[2] * Math.sin(b)) / flat, z = (S[0] * Math.sin(b) + S[2] * Math.cos(b)) / flat, C = Math.cos(e) * flat * Math.cos(b) + Math.sin(e) * S[1];
+  const u = Math.abs(b) / Math.PI * 47, v = Math.sqrt(e / (Math.PI / 2)) * 31, i = Math.min(46, u | 0), j = Math.min(30, v | 0);
+  const at = (c, half) => { const q = (I, J) => t.levels[0][((J + half) * 48 + I) * 4 + c] / 1000, m = (a, b, k) => a + (b - a) * k; return m(m(q(i, j), q(i + 1, j), u - i), m(q(i, j + 1), q(i + 1, j + 1), u - i), v - j); };
+  const bay = .5 + .5 * x, w = (.55 + .2 * bay * bay) * Math.exp(-Math.sin(e) * (15 - 3 * bay)), k = ((1 + Math.cos(b)) / 2) ** 6;
+  return { sky: [0, 1, 2].map(c => (at(c, 0) * .0596831 * (1 + C * C) + at(c, 32) * Math.min(3.2, realSky.phaseM(C))) * (1 - w) + f[0][c] * 1.08 * w), haze: [0, 1, 2].map(c => f[0][c] + Math.cos(b) * f[1][c] + k * f[2][c]) };
+}
+const meets = () => Math.max(...[0, 30, 60, 90, 120, 180, -45, -90, -150].map(b => { const q = seen(b, 0); return Math.max(...q.sky.map((v, c) => Math.abs(v / q.haze[c] - 1))); }));
+const clock = (() => { const nav = fs.readFileSync(__dirname + '/../src/nav.js', 'utf8'), lines = nav.split('\n').filter(l => /^  const (HOUR|clock) = /.test(l)).join('\n'); let at = 0; const f = new Function('Nav', 'Weather', 'performance', lines + '\nreturn clock;')({}, Weather, { now: () => at }); return minutes => { at = minutes * 6e4; return f(); }; })();
+ok('the clock starts at 1:20 under the clear sky', clock(0) === '1:20' && clock(3) === '1:23');
+Ads.plane.enabled = true;
 Weather.prepare(app);
 Weather.prepare(app);
 ok('dry glass is ready before cabin warm-up', scope.resolve('cb_rain').value === 0);
@@ -71,7 +84,12 @@ const toward = reflected(...mSun), away = reflected(-mSun[0], mSun[1], -mSun[2])
 ok('morning waves facing the sun catch a warmer glow than waves facing away',
   toward[0] > away[0] + .4 && toward[0] - away[0] > 2 * (toward[2] - away[2]));
 ok('morning coastal fog comes first after clear: real 08:30 PST sun over the bay, warm forward haze, no shadow pass', Weather.name === 'morning' && Sky.flat && Weather.wet === 0 && Weather.night === 0 && mSun[2] > .95 && mSun[1] > .15 && mSun[1] < .21 && 3.912 / mSun[3] < 600 && mF2[0] > mF2[2] * 1.8 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
+// The table is the same left and right of the sun, the pale band of SKYCOL is not: some 6 % are left, two or three steps of 255
+ok('in the morning the sky meets the haze at the horizon, all round', meets() < .07, meets().toFixed(3));
+ok('at half past eight', clock(0) === '8:30');
 await Weather.set(Weather.next());
+ok('at four, and a drive of five minutes counts', clock(0) === '4:00' && clock(5) === '4:05');
+{ const q = seen(90, 0).haze; ok('across the low sun the haze is pale, not teal', q[0] > .9 * q[2] && q[1] < 1.1 * q[2], q.map(v => v.toFixed(2)).join(' ')); }
 ok('golden hour comes after morning fog', Weather.name === 'golden' && !Sky.flat && Weather.wet === 0);
 const gSun = scope.resolve('sky_sun').value, gCol = scope.resolve('sky_sunRGB').value, gCube = scope.resolve('sky_env').value.levels;
 ok('golden sun is low in the west and warm', gSun[1] > .12 && gSun[1] < .18 && gSun[0] < -.95 && gCol[0] > gCol[2] * 2.5, gSun.slice(0, 3).map(v => v.toFixed(3)).join(' '));
@@ -81,6 +99,12 @@ const goldenSun = Sky.sunny;
 ok('lt_night is off in golden hour', Weather.night === 0 && scope.resolve('lt_night').value === 0);
 Weather.set(Weather.next());
 ok('night comes after golden hour: dark sky, no sun, lit windows on', Weather.name === 'night' && Weather.night === 1 && scope.resolve('lt_night').value === 1 && Sky.flat && sun.intensity === 0 && sun.shadowUpdateMode === 0 && scope.resolve('lt_zen').value[2] < .15 && scope.resolve('lt_zen').value[2] > scope.resolve('lt_zen').value[0]);
+const west = seen(0, 3).sky, pale = seen(0, 14).sky, east = seen(180, 3).sky;
+ok('half an hour after sunset the west is orange low down', west[0] > 1.5 * west[2] && west[0] > 2.5 * east[0], west.map(v => v.toFixed(2)).join(' '));
+ok('blue again 14 degrees up', pale[2] > pale[0], pale.map(v => v.toFixed(2)).join(' '));
+ok('and none of it in the east', east[2] > 1.4 * east[0] && Math.abs(seen(180, 0).haze[0] - .082) < .001, east.map(v => v.toFixed(2)).join(' '));
+ok('at night the sky meets the haze', meets() < .03, meets().toFixed(3));
+ok('at half past five, and nobody tows a banner', clock(0) === '5:30' && !Ads.plane.enabled);
 ok('the road is dry at night', Weather.wet === 0 && scope.resolve('wx_wet').value === 0);
 ok('at night the bay reflects a bright horizon and dark sky overhead', reflectsSky());
 await Weather.set('golden');
@@ -90,10 +114,12 @@ ok('back from night restores golden exposure without another sweep or probe uplo
 Weather.set('night');
 Weather.set(Weather.next());
 ok('beads on the glass at wet night', scope.resolve('cb_rain').value === 1);
+ok('wet night keeps a little of the afterglow, and its sky meets the haze', meets() < .03 && seen(0, 3).sky[0] < .75 * west[0]);
 ok('wet night keeps its own reflected sky gradient', reflectsSky());
-ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_light[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
+ok('wet night pairs night and rain with dimmer drops and no sun', Weather.name === 'wetnight' && Weather.night === 1 && Weather.wet === 1 && Sim.wet && scope.resolve('lt_night').value === 1 && scope.resolve('wx_wet').value === 1 && added[0].enabled && added[0].mesh.material.p.wx_sky[0] < .5 && sun.intensity === 0 && sun.shadowUpdateMode === 0);
 Weather.set(Weather.next());
 const fog = scope.resolve('sky_sun').value;
+ok('by day the plane flies again', Ads.plane.enabled && clock(0) === '1:20');
 ok('fog: less than 1000 m to see, more than 200', 3.912 / fog[3] < 1000 && 3.912 / fog[3] > 200, Math.round(3.912 / fog[3]) + ' m');
 ok('the sun stays where it is, but does not shine', fog.slice(0, 3).join() === BASE.sky_sun.slice(0, 3).join() && sun.intensity === 0 && Sky.sunny() === 0);
 ok('no shadow map is drawn for it', sun.shadowUpdateMode === 0);
@@ -154,6 +180,11 @@ for (const hz of [30, 60, 120]) {
     p.wx_way[1] < -.12 && p.wx_way.every((u, i) => Math.abs(u - before[i]) < .001), p.wx_way.map(x => x.toFixed(3)).join(' '));
   eye.y += 1;
 }
+ok('from the seat the drops fall round the eye', Math.hypot(...p.wx_ahead) === 0);
+win.SOMA = { P: { x: eye.x, z: eye.z - 7 } };
+Weather.step(1 / 60, eye);
+ok('from behind the car they fall before the camera, round the car', Math.abs(p.wx_ahead[2] + 7) < .001 && p.wx_ahead[0] === 0);
+delete win.SOMA;
 bridge = true;
 for (let i = 0; i < 90; i++) Weather.step(1 / 60, eye);
 ok('none under a bridge', drops.mesh.material.p.wx_much < .01);

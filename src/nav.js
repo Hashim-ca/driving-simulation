@@ -91,8 +91,10 @@ window.Nav = Nav;
   };
   const icon = (d, box = 24, w = 1.8) =>
     `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true" style="stroke-width:${w}"><path d="${d}"/></svg>`;
-  // The sun stands at 13:20, so the clocks of the town start there and run on while one drives
-  const clock = Nav.time = (s = 0) => { const m = Math.floor(800 + (performance.now() / 1000 + s) / 60), h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
+  // The sun stands at 13:20, so the clocks of the town start there and run on while one drives. Another weather has another hour (weather.js): the clock changes with the sky, while the
+  // picture is closed for a blink, and the minutes already driven stay in it. Under one sky it only runs forward
+  const HOUR = { morning: 510, golden: 960, night: 1050, wetnight: 1050 }; // minutes since midnight
+  const clock = Nav.time = (s = 0) => { const m = Math.floor((typeof Weather !== 'undefined' && HOUR[Weather.name] || 800) + (performance.now() / 1000 + s) / 60), h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
 
   let D = null,
     O = null,
