@@ -1583,7 +1583,8 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   const bold = q => !q.pram && !q.mate && !q.lead && own(q, 9) > .2;
   function dares(q, w, T, dt, P) {
     if (!bold(q) || w.len > 25) return false; q.look = (q.look ?? 1.2) - dt; if (q.look > 0) return false; q.look = .5 + rnd(); const L = T + 2, x = w.x + w.ux * w.len / 2, z = w.z + w.uz * w.len / 2;
-    { const dx = x - P.x, dz = z - P.z, r = hypot(dx, dz), al = (-dx * sin(P.yaw) - dz * cos(P.yaw)) * (P.speed < 0 ? -1 : 1); if (r < 30 || al > 0 && abs(P.speed) > .3 && r < max(9, abs(P.speed)) * L * 1.2 && al > r * .5) return false; }
+    // Beyond the four seconds checked by safe(), use the direction of travel from forecast() even in a slide.
+    { const dx = x - P.x, dz = z - P.z, r = hypot(dx, dz); if (r < 30 || car.v > .3 && r < max(9, car.v) * L * 1.2 && dx * sin(car.dir) + dz * cos(car.dir) > r * .5) return false; }
     for (const [k, s] of w.cars) { for (const c of k.cars) { const g = s - c.s; if (g > -c.len && g - c.len / 2 < max(c.v, 7) * L) return false; } for (const m of k.turn ? [k.from] : J.flatMap(j => j.mv.filter(m => m.to === k))) for (const c of m.cars) { const g = m.len - c.s + s; if ((m !== k.from || c.mv === k) && g < max(c.v, 7) * L) return false; } }
     watch(q, .8); return true;
   }
