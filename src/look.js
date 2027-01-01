@@ -420,7 +420,7 @@ const Look = {}; window.Look = Look;
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
           shop = 1.0 - smoothstep(3.9, 4.1, h); float along = dot(vP.xz, vec2(-n.z, n.x)); vec2 g = vec2(along / mix(3.1, 4.6, shop), h / 3.9), w = vec2(fwidth(along) / 3.8, fwidth(h) / 3.9) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
-          if (lt_night > 0.5) lamp = glass * mix(step(0.60, mirHash(vec3(floor(g), floor(n.x * 3.0 + n.z * 7.0)))), 0.40, smoothstep(0.25, 0.7, max(w.x, w.y))) * mix(0.42, 0.75, shop); // rooms with a light on, four in ten. Too small to tell apart they are their mean
+          if (lt_night > 0.5) lamp = glass * mix(step(0.60, mirHash(vec3(floor(g), floor(n.x * 3.0 + n.z * 7.0)))), 0.40, smoothstep(0.25, 0.7, max(w.x, w.y))) * mix(0.42, 0.75, shop) * (mir_rear > 0.5 ? 0.25 + 0.35 * fract(g.y) : 1.0); // rooms with a light on, four in ten. Too small to tell apart they are their mean. In the car's own mirrors one sees them straight: dimmer, and lit from the ceiling
           ltPane = glass; al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
           if (mir_rear > 0.5) { vec2 id = floor(g); float q = mirHash(vec3(id, floor(vP.x * 0.02 + vP.z * 0.03))); al = mix(al, mix(vec3(0.012, 0.015, 0.018), vec3(0.30, 0.29, 0.26), step(0.80, q) * 0.7), glass * 0.85); al *= 1.0 - 0.45 * k.x * smoothstep(0.03, 0.0, abs(fract(g.y) - 1.0 + b.y)) * step(4.4, h); al *= 0.90 + 0.20 * mirNoise(vP * vec3(0.5, 0.12, 0.5)); }
            refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y)); if (mir_rear > 0.5) refl *= 0.25 + 0.75 * smoothstep(0.25, 0.65, r.y); // low down a pane shows the houses over the way, not the sky
@@ -702,7 +702,7 @@ const Look = {}; window.Look = Look;
     now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
     // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
     const whole = now > 0 ? now * (shut ? .4 : .2) : now;
-    // The low sun is a good half as bright as the one the picture is set for, and a phone opens for it. At once, together with the sky: eased in it would be a flash on the way back
+    // The low sun gives some six tenths of the light the picture is set for, and a phone opens for it [ASSUMED]. At once, together with the sky: eased in it would be a flash on the way back
     app.scene.exposure = Math.pow(2, whole + (typeof Weather !== 'undefined' && Weather.name === 'golden' ? .7 : 0));
     Light.lift(Look.lift = Math.pow(2, now - whole));
   };
