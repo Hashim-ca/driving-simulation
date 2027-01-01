@@ -290,7 +290,7 @@ const Light = {}; window.Light = Light;
       vec2 L = S / N, g = clamp(x / L, vec2(0.0), N - 0.001), c = floor(g), f = g - c, rim = min(f, 1.0 - f) * L; float edge = min(rim.x, rim.y), near = 1.0 - smoothstep(0.008, 0.035, px), calm = 1.0 - smoothstep(0.045, 0.09, px / min(1.0, min(L.x, L.y))); // from afar the leans rest: what is left is that one pane mirrors more than the next
       float r = ltHash(id + 3.0), r2 = fract(r * 57.3), r3 = fract(r * 191.7), k = ltHash(id * 3.1 + c * 7.0 + 5.0), k2 = fract(k * 91.7), kind = 0.0, house = 0.0;
       if (use > 3.5) { // a front at the street: one house or shop, one room behind all its windows
-        kind = floor((use - 4.0) * 10.0 + 0.5); ltShut = step(7.5, kind); kind -= 8.0 * ltShut; house = ltHash(vec2(floor((u - x.x + 0.5 * S.x) / 11.0), kind + floor(dot(p.xz, n.xz) * 0.1 + 0.0131))); if (kind < 0.5) kind = house < 0.80 ? 6.0 : 7.0;
+        kind = floor((use - 4.0) * 10.0 + 0.5); ltShut = step(7.5, kind); kind -= 8.0 * ltShut; ltShut *= 1.0 - lt_night * step(kind, 2.5); /* bars and kitchens that are shut at 13:20 have opened by half past five [assumed] */ house = ltHash(vec2(floor((u - x.x + 0.5 * S.x) / 11.0), kind + floor(dot(p.xz, n.xz) * 0.1 + 0.0131))); if (kind < 0.5) kind = house < 0.80 ? 6.0 : 7.0;
         if (hang < 0.5) hang = kind > 6.5 && fract(house * 13.0) < 0.4 ? 4.0 : kind > 5.5 && kind < 6.5 && fract(house * 13.0 + 0.3 * r) < 0.30 ? 3.0 : 0.0; // an empty shop papered up, an office with its blinds down
       }
       // no two lights hang quite alike, putty or gasket holds each its own way; sealed double panes bulge or sink a little; old glass is wavy
