@@ -17,4 +17,12 @@ say('a brick house over the way still turns no window red, red over blue', 1 / r
 let jump = 0; for (let a = 1; a < 52; a++) jump = Math.max(jump, lkBuilt(a / 255, smoothstep) - lkBuilt((a - 1) / 255, smoothstep)); // alpha comes in 255 steps
 say('between roof and sky the colour changes without a step', jump < .15, jump);
 say('the mirror cube marks the sky with 0', look.includes('kind < 0.5 ? 0.0 : min(1.0,'), 0);
+// Does a pane mirror as much as glass does, at each angle? Against Fresnel's own equations for two faces (n = 1.515), the inner one seen through the tint twice. wrFaces comes from the text of src/wear.js
+const wear = fs.readFileSync(dir + 'wear.js', 'utf8'), faces = new Function('c', 't', 'clamp', 'min', wear.match(/float wrFaces\(float c, float t\) \{ (.*?) \}/)[1].replace(/float /g, 'let '));
+const exact = (deg, t) => { const c = Math.cos(deg * Math.PI / 180), n = 1.515, s = Math.sqrt(1 - (1 - c * c) / n / n), f = (((c - n * s) / (c + n * s)) ** 2 + ((n * c - s) / (n * c + s)) ** 2) / 2, q = t * t / .8464; return f + (1 - f) ** 2 * f * q / (1 - f * f * q); };
+let off = 0; for (const t of [.2, .6, .92]) for (let deg = 0; deg < 86; deg += 5) off = Math.max(off, Math.abs(faces(Math.cos(deg * Math.PI / 180), t, clamp, Math.min) - exact(deg, t)));
+say('a pane mirrors what Fresnel says, to within 0.05 of the light, clear and dark, 0 to 85 degrees', off < .05, off);
+const dark = shown([.1, .1, .1], near / 20)[0], light = shown([1, 1, 1], near / 20)[0];
+say('light and dark over the way keep their distance in a pane, 10 : 1', Math.abs(light / dark - 10) < .01, light / dark);
+say('paint under lacquer mirrors with its metal only, and no more at a flat angle', look.includes('all_ = mix(all_, specularity * lkMetal, lkPaint * wrCoat);'), 1);
 process.exit(bad ? 1 : 0);
