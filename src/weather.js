@@ -239,10 +239,15 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     uniform vec3 view_position; uniform vec3 wx_fell; uniform vec3 wx_way; uniform vec3 wx_light; uniform float wx_much; uniform vec4 uScreenSize;
     vec3 dropAt(vec3 seed, vec2 corner, out float fade) {
       vec3 box = vec3(${BOX.map(v => v.toFixed(1)).join(', ')}), p = (fract(seed + (wx_fell - view_position) / box) - 0.5) * box;
-      float d = length(p); vec3 edge = abs(p) * 2.0 / box, across = normalize(cross(wx_way, p) + vec3(1e-5)); // the flat side always to the eye
+      float d = length(p); vec3 edge = abs(p) * 2.0 / box, side = cross(wx_way, p);
+      float inv = inversesqrt(max(dot(side, side), 1e-8));
+      vec3 across = side * inv; // the flat side always to the eye
       vec4 c = matrix_viewProjection * vec4(p + view_position, 1.0);
       float wide = 0.0014, pixel = 1.2 * max(c.w, 0.1) * uScreenSize.w; // never thinner than a pixel; what it is made wider it loses in strength
       fade = smoothstep(2.0, 3.4, d) * (1.0 - smoothstep(0.75, 0.98, max(edge.x, max(edge.y, edge.z)))) * min(1.0, wide / pixel + 0.18) * wx_much; // none before the lens, none inside the car
+      // Spread the same light along a longer streak. Only travel across the
+      // line of sight stretches it. Its length there is length(side) / d.
+      fade *= min(1.0, ${(Math.hypot(...wind) * SHUTTER).toFixed(7)} * d * inv);
       return p + view_position + across * corner.x * max(wide, pixel) + wx_way * corner.y;
     }`;
 

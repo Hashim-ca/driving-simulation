@@ -114,6 +114,14 @@ ok('they are drawn by the program of the lamps, marked as drops', drops.mesh.mes
 const p = drops.mesh.material.p, way = p.wx_way;
 ok('to one who drives they come from ahead, and still fall', way[0] < -.2 && way[1] < -.08, way.map(v => v.toFixed(2)).join(' '));
 ok('they fall 5.5 m a second', Math.abs(p.wx_fell[1] + 5.5) < .1, p.wx_fell[1].toFixed(2));
+// At 15 m/s along x the same drop streaks much farther across the side
+// window than the windscreen. Evaluate the shader's exposure on both rays.
+const gain = new Function('d', 'inv', 'const min = Math.min; return ' + (Weather.DROP.match(/fade \*= ([^;]+)/)?.[1] || '1'));
+const front = Math.hypot(way[1], way[2]), side = Math.hypot(way[0], way[1]);
+const light = (span, d) => span * gain(d, 1 / (span * d));
+ok('a long streak carries the same light as a short one', side > 2 * front &&
+  [3.5, 6].every(d => Math.abs(light(side, d) / light(front, d) - 1) < .03));
+ok('looking into the rain keeps the normal exposure', light(front, 4) === front && gain(4, 1e4) === 1);
 bridge = true;
 for (let i = 0; i < 90; i++) Weather.step(1 / 60, eye);
 ok('none under a bridge', drops.mesh.material.p.wx_much < .01);

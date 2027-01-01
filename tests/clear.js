@@ -74,6 +74,24 @@ function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
   assert.equal(approach({ x, z, yaw: yaw + PI / 2, speed: 0, vx, vz }), 'kerb', 'waits for a sliding car');
   assert.equal(approach({ x, z, yaw: yaw + PI / 2, speed: 0, vx: -vx, vz: -vz }), 'cross', 'slide away is clear');
   console.log('ok   checks the whole approach before stepping off on WALK');
+
+  // Near Bryant the first jump is settling when the car makes a second move
+  // necessary. Carrying its last 44 cm into the new jump would hit the wall.
+  const q = { ...walker, on: true, held: true, mode: 'home', home: [317.1, -243.7, 1.74], x: 317.1, z: -243.7,
+    wx: 317.1, wz: -243.7, yaw: 1.74, from: 1.74, to: 1.74, v: 0, act: 2, at: .70, an: .3935, far: 1.9,
+    rate: 1.3, ox: 317.1, oz: -245.2, ux: 0, uz: 1, cx: 0, cz: 0, alarm: 1 };
+  Sim.peds.splice(0, Sim.peds.length, q);
+  const player = { x: 315.5, z: -246.45, yaw: -3 * PI / 4, speed: 1.8 };
+  Sim.pedStep(1 / FPS, player, speeds);
+  assert.ok(q.act && q.at === 0, 'chose a second move');
+  assert.ok(City.open(q.px, q.pz), 'the new landing is outside the wall');
+  player.speed = 0;
+  for (let i = 0; q.act && i < 2 * FPS; i++) {
+    Sim.pedStep(1 / FPS, player, speeds);
+    assert.ok(City.open(q.x, q.z), 'clear of the wall throughout the second move');
+  }
+  assert.ok(!q.act, 'finished the second move');
+  console.log('ok   a second jump keeps clear of the wall');
 }
 console.log(`${all.n} approaches, ${(all.T / 60).toFixed(0)} minutes, ${N} wanted`); for (const k of KIND) if (S[k]) { const t = S[k]; console.log(`  ${k.padEnd(9)} ${String(t.n).padStart(5)}  nearest ${t.least.toFixed(2)} m  touched ${t.touched}  helped along ${t.pushed}  moves ${t.steps} of them jumps ${t.jumps}`); }
 console.log(`nearest of all ${least.toFixed(3)} m; pictures in which someone was helped along by more than 1 cm ${all.pushed}, by more than 9 cm ${all.wild} (in ${all.w ? all.w.size : 0} approaches); fastest person ${topV.toFixed(1)} m/s, pictures above 5.6 m/s ${all.fast}; in a wall ${all.wall}; the car braked by itself ${(all.careT / all.T * 100).toFixed(1)}% of the time`); console.log(`pedStep ${(ms / steps).toFixed(3)} ms a picture, worst ${worst.toFixed(1)} ms`); for (const b of bad) console.log('  ' + b);

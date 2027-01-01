@@ -259,7 +259,9 @@ const Cabin = {}; window.Cabin = Cabin;
           float radius = 0.047 + 0.10 * size * size;
           float bead = (1.0 - smoothstep(radius - aa, radius + aa, length(s))) * step(0.38, h) * edge;
           float light = smoothstep(-0.02, 0.065, s.y - s.x * 0.33);
-          vec3 tint = mix(vec3(0.043, 0.059, 0.072), vec3(0.75, 0.86, 0.95) + vOut * 0.15, light);
+          // The rim reflects the sky. This blend is after tone mapping, so approximate display brightness from the light at the windscreen.
+          vec3 rim = (vec3(0.75, 0.86, 0.95) + vOut * 0.15) * sqrt(clamp(cb_a0, 0.0, 1.0));
+          vec3 tint = mix(vec3(0.043, 0.059, 0.072), rim, light);
           float alpha = bead * (0.37 + 0.16 * light);
           col = col * (1.0 - alpha) + tint * alpha;
           a += alpha * (1.0 - a);
