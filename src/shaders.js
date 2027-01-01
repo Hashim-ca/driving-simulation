@@ -101,6 +101,9 @@ const Shaders = { cost: [], each: 0, made: 0, taken: 0, shared: 0, drawn: 0 }; i
     if (!zero) { zero = [0, 1, 2].map(() => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4096, gl.STATIC_DRAW); return b; }); blocks = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, blocks); gl.bufferData(gl.UNIFORM_BUFFER, 16384, gl.STATIC_DRAW); }
     dev.setFramebuffer(f); dev.setViewport(0, 0, 4, 4); dev.setScissor(0, 0, 4, 4); const b = old.clone(); b.attachment0 = blend; b._keyDirty = true; dev.setBlendState(b); dev.setAlphaToCoverage(!!cover);
     gl.useProgram(r.program); dev.shader = null; let u = 0; for (const s of r.found.samplers) { const n = r.sizes.get(s.scopeId.name) || 1; if (n > 1 || s.scopeId.name.endsWith(']')) { gl.uniform1iv(s.locationId, Array.from({ length: n }, () => u++)); } else { gl.uniform1i(s.locationId, s.slot = u++); } }
+    // A warm-up draw needs no image. A 2D texture left by the loader may not match a shadow sampler (WebGL 2, "A sampler type must match the internal texture format").
+    const slot = dev.targetToSlot[gl.TEXTURE_2D];
+    for (let i = 0; i < u; i++) if (dev.textureUnits[i][slot]) { dev.activeTexture(i); gl.bindTexture(gl.TEXTURE_2D, null); dev.textureUnits[i][slot] = null; }
     for (let i = 0; i < 4; i++) gl.bindBufferBase(gl.UNIFORM_BUFFER, i, blocks);
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); for (let i = 0; i < A.length; i += 9) { const [l, size, type, norm, stride, off, div, buf, int] = A.slice(i, i + 9); gl.bindBuffer(gl.ARRAY_BUFFER, zero[buf]); if (int) gl.vertexAttribIPointer(l, size, type, stride, off); else gl.vertexAttribPointer(l, size, type, !!norm, stride, off); gl.enableVertexAttribArray(l); if (div) gl.vertexAttribDivisor(l, div); }
     if (inst) gl.drawArraysInstanced(mode, 0, 3, 1); else gl.drawArrays(mode, 0, 3);
