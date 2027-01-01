@@ -32,6 +32,10 @@ None of these gives the rail section or the width of the groove on King or 4th S
 
 Half contact length, footprint share and the plain ellipse (exponent 2) are **A**; the ranges show how little hangs on them. With a gap of 64 mm a round wheel sinks 1.5 mm, still a sixth of the old figure. The rubber that bulges into the groove is left out. Running along a rail a tyre is several times wider than the groove, so there even 0.65 mm is too much.
 
+## Browser and test setup
+
+The comparisons below use the Node world, which already built the tracks before indexing the road. The browser used to call `Road.rails` before `Sim.steps` supplied any paths. It recorded zero steel samples on the 25 mph crossing. With the order corrected, Chromium found all four rails (`python3 tests/shot.py tests/scenes/rails.jsx`). Replaying the level-ground crossing from `tests/potholes.js` against the browser road gave 27, 17, 10 and 8 steel samples at 15, 25, 40 and 60 mph, matching Node. The old 9 mm results below describe the test model only.
+
 ## Before and after
 
 The real `Car` and `Road`, 120 steps a second, level street. Largest change of any wheel's load against the same street without rails, as a share of `w.n0`, over 15, 25, 40 and 60 mph (`tests/feel.js`):
@@ -67,7 +71,7 @@ Where the rails lie, `Road.on` 5 (steel) and with it the grip of steel, wet or d
 ## Not settled
 
 - **A real crossing can still thump**, because rail and paving are seldom at one height. No measurement of that was found for these streets, so none was invented. The 9 mm may have stood in for it; if so it has to come back as a step with a source, not as a groove.
-- The knock that `w.jolt` hands to the sound at a rail comes from the same height, so the rails are quieter now. Nobody has listened to it yet.
+- The knock that `w.jolt` hands to the sound at a rail comes from the same height, so the shallower groove should sound quieter than the 9 mm test model. Nobody has listened to it yet.
 - The dip is centred on the head of the rail, the drawn groove lies 57 mm further in. At 0.65 mm this cannot be felt.
 - Joints between concrete slabs (6 mm) and seams (5 mm) have the same look about them: a round wheel sinks 0.15 mm into a joint of 20 mm. But slabs also stand at different heights, which was not looked up, so they were left alone.
 - The doctoral thesis behind this tyre model (Zegelaar, Delft 1998, resolver.tudelft.nl/uuid:c623e3fc-b88a-4bec-804a-10bcb7e94124) and the TCRP 57 track handbook could not be opened from here: only the thesis' record page was read.
