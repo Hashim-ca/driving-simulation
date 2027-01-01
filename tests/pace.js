@@ -18,7 +18,7 @@ function drive(phone, seconds, kept = null, busy = () => false) {
     const l = log[log.length - 1]; if (l[1] !== p.ratio || l[2] !== p.work) { log.push([at, p.ratio, p.work]); if (b) inTurn++; }
     store = p.keep() || store;
   }
-  return { log, slow, kept: store, inTurn, at: t => log.filter(q => q[0] <= t).pop() };
+  return { log, slow, beat: p.beat(), kept: store, inTurn, at: t => log.filter(q => q[0] <= t).pop() };
 }
 const points = (full, fixed = 2) => (r, w) => fixed + full * (r / 3) ** 2 * (1 + .06 * (w - 2)); // fixed: what does not depend on the points
 const late = (a, b, from, to, end = 1e9) => (r, w, t) => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))) * (t > end ? Math.max(0, 1 - (t - end) / 30) : 1); return points(a + (b - a) * k)(r, w); };
@@ -55,6 +55,16 @@ const has = (a, t, r, w) => { const q = a.at(t); return q[1] >= r - .01 && q[2] 
 { const a = drive({ asked: 1, chip: late(8, 34, 60, 120, 300) }, 900); say('asked: gets hot, then cools', a, a.at(200)[1] <= 2.01 && a.at(200)[1] >= 1.5 && has(a, 420, 3, 3) && a.log.length <= 24 && a.slow < 1200); }
 // ---------- an iPhone as measured: 6.5 ms for two points to one at full speed, and a chip that slows down when it has little to do: 9 ms at three quarters of a point as well as at two
 const iphone = k => r => 6.5 * k * (.42 + .22 * r + .045 * r * r), base = { asked: 1, governed: 1, script: () => 4 };
+// A cap after loading, with enough time for the whole picture even at the faster beat.
+for (const hz of [60, 120]) {
+  const kept = JSON.stringify({ at60: { t: 1.7e12, r: 2, w: 2, s: 0 } });
+  const a = drive({ asked: 1, chip: iphone(hz === 60 ? 1 : .75), beat: t => t < 1 ? 60 : t < 40 ? 30 : hz }, 80, kept);
+  say('held at 30, then ' + hz + ': sharp during the hold', a, has(a, 20, 3, 4) && JSON.parse(a.kept).at30?.r === 3 && a.beat === 60 && a.slow === 0 && a.log.length <= 3);
+}
+for (const script of [false, true]) {
+  const a = drive({ asked: 1, chip: script ? () => 8 : points(26), script: () => script ? 20 : 4 }, 10, JSON.stringify({ at60: { t: 1.7e12, r: 2.5, w: 2, s: 0 } }));
+  say('missing every other beat: slow ' + (script ? 'script' : 'chip'), a, a.at(10)[1] === 2 && a.beat === 60 && !JSON.parse(a.kept || '{}').at30);
+}
 { const a = drive({ ...base, chip: iphone(1) }, 300); say('iPhone', a, a.log.every(q => q[1] >= 2) && has(a, 30, 3, 3) && a.log.length <= 8 && a.slow < 60); }
 { const a = drive({ ...base, chip: iphone(1), load: t => t < 6 ? 5 : 1 }, 300); say('iPhone: six heavy seconds at the start', a, a.log.every(q => q[1] >= 1.5) && has(a, 14, 2, 2) && has(a, 60, 2.5, 3)); }
 { const a = drive({ ...base, chip: iphone(1), hitch: t => t > 40 && t < 44 ? 45 : 0 }, 300, null, t => t > 40 && t < 45); say('iPhone: a crash that takes four seconds', a, a.log.every(q => q[1] >= 1.5) && has(a, 52, 2, 2) && has(a, 100, 2.5, 3)); }

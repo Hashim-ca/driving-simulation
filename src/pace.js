@@ -15,7 +15,7 @@
 // One up that costs pictures is taken back within a second, and that rung waits: one minute, then two, four, up to ten. So a warm phone goes down in steps, comes back when it has cooled, and nothing swings.
 // In a turn, a slide or a crash nothing changes, unless it runs under 27 pictures a second.
 // A phone that saves its battery shows 30 pictures a second whatever they cost. Then every picture has twice the time, and the limits are those of 30: it is as sharp as the chip can do in that time.
-// Whether it is one is told by the page, which counted the beat of the screen while the game loaded (p.saver), or found out: fewer points bring nothing, or there are none left to give.
+// Whether it is one is told by the page, which counted the beat of the screen while the game loaded (p.saver), or found out: both chip and script have time left, fewer points bring nothing, or there are none left to give.
 // What held is kept apart for 60 and for 30: a day with an empty battery does not make the next one blurred. A low rung is believed for twenty minutes only; a phone cools.
 //
 // The rate of the pictures alone is a poor witness: a browser that holds an embedded page at 30 until it is touched, a hiccup while loading, a phone call: all of it looks like a weak chip. On an iPhone that needs
@@ -87,7 +87,11 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
       toil = js > (half ? 22 : 11) ? Math.max(0, toil) + 1 : js < (half ? 12 : 7) ? Math.min(0, toil) - 1 : 0; // seconds in a row in which the script was the brake, or below nothing: in which it was not. One crash is no slow script
       if (script && heard && toil < -9 && !trial) { const [q, w] = L[i]; script = 0; L = ladders[0]; i = Math.max(at(q, w), at(q, 2)); go(i, null); changed = true; return; }
       if (half) { quick = mean < 24 ? quick + 1 : 0; if (quick > 1) { p.saver(false); return; } } // plugged in: 60 again
-      else { still = mean > 32 && mean < 35 ? still + 1 : 0; if (still > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01)) { p.saver(true); return; } } // 30, and there is nothing left to give
+      else {
+        still = mean > 32 && mean < 35 ? still + 1 : 0;
+        // A cap can start after loading. With time to spare the chip vetoes every step down, so there will be no trial to tell us.
+        if (still > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01 || even > 2 && spent && spent < room() && toil < -2 && !busy)) { p.saver(true); return; }
+      }
       if (heard && !spent && mean < AWFUL) return; // the chip has been asked and not answered yet: two seconds
       if (trial) {
         const t = trial;
