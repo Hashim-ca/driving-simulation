@@ -135,16 +135,17 @@ const Trains = { events: [], ready: false }; window.Trains = Trains;
 
   // ---------- fixed things on the platforms: name signs, poster cases, next-train displays
   function furnish() {
-    const B = new City.Buf(), K = City.kit, blue = [47, 70, 90], steel = [96, 104, 108], dark = [38, 42, 46]; let p = 0;
+    // a mesh for every stop: as one they reached right across the town, so all of them were drawn in every picture, and in every shadow map
+    let B = new City.Buf(); const made = [], done = () => { if (B.i.length) { const mi = City.meshFrom(B, City.mats.plain); made.push(mi); } B = new City.Buf(); }, K = City.kit, blue = [47, 70, 90], steel = [96, 104, 108], dark = [38, 42, 46]; let p = 0;
     for (const S of stops) { const len = S.hi - S.lo, cnt = max(2, min(4, floor(len / 24))), yaw = atan2(-S.A[1], S.A[0]), P = (s, h, w = S.wm) => { const q = S.at(s, w); return [q[0], S.top + h, q[1]]; }, U = [S.A[0], 0, S.A[1]], back = [-U[0], 0, -U[2]], up = [0, 1, 0], out = [-S.A[1], 0, S.A[0]];
       const both = (name, s, h, w, hh, t) => { for (const e of [1, -1]) { const q = P(s, h), n = e > 0 ? out : [-out[0], 0, -out[2]], u = [n[2], 0, -n[0]]; print.put(name, [q[0] + n[0] * t, q[1], q[2] + n[2] * t], u, up, w, hh); } };
       S.boards = []; for (let i = 0; i <= cnt; i++) { const s = S.lo + len * (i + .5) / (cnt + 1);
         if (i % 2 === 0) { for (const e of [-1.02, 1.02]) K.cyl(B, P(s + e, 0), P(s + e, 2.62), .040, .040, 10, blue); K.box(B, ...P(s, 2.02), 2.1, .54, .07, yaw, dark); both(S.sign, s, 2.29, 2.0, .5, .042); K.box(B, ...P(s, 1.12), .62, .34, .05, yaw, steel); K.cyl(B, P(s - 1, 1.045), P(s + 1, 1.045), .024, .024, 8, blue, false); both('x_line', s, 1.29, .58, .29, .031); if (i === floor(cnt / 2) || cnt === 2 && i === 0) { K.box(B, ...P(s, 2.66), 2.24, .52, .16, yaw, dark); S.boards.push([s, 2.92]); } }
-        else { K.box(B, ...P(s, .28), 1.3, 1.86, .15, yaw, steel, blue); for (const e of [-.5, .5]) K.box(B, ...P(s + e, 0), .1, .3, .1, yaw, dark); both('p' + (p % 6), s, 1.2, 1.12, 1.68, .082); p++; } } }
+        else { K.box(B, ...P(s, .28), 1.3, 1.86, .15, yaw, steel, blue); for (const e of [-.5, .5]) K.box(B, ...P(s + e, 0), .1, .3, .1, yaw, dark); both('p' + (p % 6), s, 1.2, 1.12, 1.68, .082); p++; } } done(); }
     // terminal tracks: sleepers near the station, rails and the contact wire, down to about 170 m out (ground.js lays the gravel)
     const y = (x, z) => City.h(max(x, -430), z) + .13; for (const r of d.rail || []) { if (r[0] !== 1) continue; const p = []; for (let i = 1; i + 1 < r.length; i += 2) p.push([C(r[i]), C(r[i + 1])]); const L = new Sim.Path(p), o = [0, 0, 0]; if (max(p[0][0], p[p.length - 1][0]) < -340) continue; const strip = (s0, s1, a, b, h, c) => { const e = L.at(s0, o).slice(), f = L.at(s1, o).slice(), X = (q, w) => [q[0] + cos(q[2]) * w, y(q[0], q[1]) + h, q[1] - sin(q[2]) * w]; B.quad(X(e, a), X(e, b), X(f, b), X(f, a), c, undefined, c, [0, 1, 0]); }, fwd = p[0][0] > p[p.length - 1][0], end = min(L.len, 176), S = s => fwd ? s : L.len - s, both = (s0, s1, ...q) => fwd ? strip(s0, s1, ...q) : strip(S(s1), S(s0), ...q);
       for (let s = .8; s < 74; s += .75) both(s, s + .24, -1.25, 1.25, .075, [136, 130, 121]); for (const g of [-.7525, .7525]) for (let s = .4; s < end; s += 5.5) { both(s, min(end, s + 5.5), g - .035, g + .035, .122, [168, 170, 172]); both(s, min(end, s + 5.5), g - .075, g + .075, .09, [92, 74, 62]); } const a = L.at(S(.4), o).slice(), b = L.at(S(end), o).slice(); K.cyl(B, [a[0], y(a[0], a[1]) + 6.0, a[1]], [b[0], y(b[0], b[1]) + 6.0, b[1]], .012, .012, 3, [38, 41, 42], false); }
-    print.base = print.n; if (B.i.length) { const mi = City.meshFrom(B, City.mats.plain), e = new pc.Entity('stops'); e.addComponent('render', { meshInstances: [mi], castShadows: true }); root.addChild(e); }
+    print.base = print.n; done(); if (made.length) { const e = new pc.Entity('stops'); e.addComponent('render', { meshInstances: made, castShadows: true }); root.addChild(e); }
   }
   // minutes until the next train at each stopping point
   let boardT = 0; const eta = {};
