@@ -73,6 +73,27 @@ for (const [name, brake, most] of [['a light brake', .2, .20], ['a firm brake', 
   check('worn road at 35 mph: the camera behind bobs less than the car', rms(slow(cam)) < rms(slow(car)) * .8, `${rms(slow(car)).toFixed(1)} and ${rms(slow(cam)).toFixed(1)} mm`);
   check('  and trembles by a twentieth of a degree or less', rms(tremor) < .05, rms(tremor).toFixed(3) + ' deg');
 }
+{ // streetcar rails: a round wheel bridges a groove of 42 mm (data/out_road_contact.md). The same street with and without them, far from the drive above
+  delete require.cache[require.resolve('../src/road.js')]; // a second road, which the rails are laid into; Road stays without
+  const railed = require('../src/road.js'), X = 300, Z = 100, sag = R => .021 ** 2 / (2 * R) * 1000;
+  railed.rails([{ p: [[X, Z - 60], [X, Z + 63]] }]); // no joint between two pieces lies at Z
+  let deep = 0, steel = 0;
+  for (const reach of [.1, .15, .22]) for (let u = -1.2; u < 1.2; u += .01) { deep = Math.max(deep, (Road.h(X + u, Z, reach) - railed.h(X + u, Z, reach)) * 1000); if (railed.on === 5) steel++; }
+  check('a wheel sinks into the groove of a rail no deeper than a round one can', deep > sag(.362) * .9 && deep < sag(.341) * 1.1, `${deep.toFixed(2)} mm of ${sag(.362).toFixed(2)} to ${sag(.341).toFixed(2)}`);
+  check('  and the rail is still steel under the tread', steel > 30, steel + ' samples');
+  const over = (road, mph, yaw, x) => { // the load of every wheel, step by step
+    const c = new Car({ ...FLAT, road }), V = mph / MPH, L = [];
+    c.reset(x + Math.sin(yaw) * 12, Z + Math.cos(yaw) * 12, yaw);
+    c.v = [-Math.sin(yaw) * V, 0, -Math.cos(yaw) * V];
+    for (let i = 0; i < 20 / V / DT; i++) { c.step({ steer: 0, gas: hold(mph)(c), brake: 0 }, DT); L.push(c.wheels.map(w => w.load / w.n0)); }
+    return L;
+  };
+  for (const [name, yaw, x] of [['across', Math.PI / 2, X], ['along, left wheels on it', 0, X + .095]]) {
+    let most = 0;
+    for (const mph of [15, 25, 40, 60]) { const a = over(railed, mph, yaw, x), b = over(Road, mph, yaw, x); a.forEach((l, i) => l.forEach((v, k) => { most = Math.max(most, Math.abs(v - b[i][k])); })); }
+    check(`  ${name}, 15 to 60 mph: no load changes by a tenth`, most > 0 && most < .1, (most * 100).toFixed(1) + ' %');
+  }
+}
 { // over the foot and the top of a hill of 6 percent at 25 mph
   const hill = (x, z) => .06 * Math.max(0, Math.min(40, -20 - z)), c = rolling(25, { ...FLAT, ground: hill }), off = [];
   c.p[2] = 20;
