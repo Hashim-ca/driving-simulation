@@ -553,7 +553,14 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
       for (const n of j.mv) {
         if (n.turn !== 'S' || n.from === m.from || n.clr[m.i] < 0 || n.ax !== m.ax) continue;
         const k = n.from, o = k.cars[0];
-        if (o && o.mv === n && !o.go && k.len - o.s < o.v * 4 + 14 && o.v > .3) return false;
+        if (o && o.mv === n && !o.go) {
+          const left = k.len - o.s;
+          if (o.v > .3 && left < o.v * 4 + 14) return false;
+          // Cars update before riders. Give a stopped rider at the line the first
+          // second of green to claim the straight crossing ahead of a right turn.
+          if (n.bike && m.turn === 'R' && !m.bike && k.L.sg === m.from.L.sg && left - o.len / 2 < 4 &&
+              l === 'g' && clock(j.s, m.ax) < LPI + 1 && o.wait <= 0 && o.dwell <= 0 && !o.bad) return false;
+        }
         // The player has no junction reservation. Use the longer approach window
         // from onRed and wait for the tail to clear the crossing part of this lane.
         if (v > .3 && !n.bike && !n.rail && k.L.within(me.x, me.z, 1.8, max(k.a, k.b - v * 6 - 16), k.b + n.clr[m.i] + 2.28)) return false;

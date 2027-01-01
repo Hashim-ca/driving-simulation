@@ -18,6 +18,12 @@ const G = Sim.going; for (let g = 0; t < MIN * 60; g++) {
 console.log(`${(t / 60).toFixed(0)} minutes: ${limps} limped to the kerb, ${G.in} parked, ${G.out} pulled out; riders in a car ${hits} times, ${worst.toFixed(2)} m at worst; standing longer than 75 s ${stuck}`);
 const LIMIT = MIN / 5; /* before riders looked out for them it was one every minute or two */ console.log(hits > LIMIT ? 'FAIL riders in cars ' + hits : 'ok   riders and cars across their lane'); process.exitCode = hits > LIMIT ? 1 : 0;
 
+function enter(base, link, s, type, v) {
+  const [x, z, yaw] = link.at(s);
+  const c = { ...base, x, z, yaw, type, len: Sim.TYPES[type], s, v, link, L: link.L, goal: -1, mv: link.mv.find(m => m.turn === 'S'), think: 60, T: 1.2, wits: .4, f: 1, born: 1 };
+  link.cars.push(c); Sim.cars.push(c); return c;
+}
+
 // Recreate two queues from seed 5 after the random drives, on their actual links.
 // King has space farther along, across the cycle track. On Townsend the track
 // bends in at the sedan's nose, though the middle of the car looks clear.
@@ -28,11 +34,6 @@ function kerb(st, x, z, start, type, bike) {
   for (const j of Sim.J) j.act.length = 0;
   const lane = b => Sim.links.find(k => k.st === st && k.L.sg === '+x' && (b ? k.bike : k.L.right && !k.bike && !k.rail) && k.L.within(x, z, 5, k.a, k.b));
   const k = lane(false), path = lane(true), at = path.L.near(x, z, path.a, path.b)[1] - path.a;
-  function enter(base, link, s, type, v) {
-    const [x, z, yaw] = link.at(s);
-    const c = { ...base, x, z, yaw, type, len: Sim.TYPES[type], s, v, link, L: link.L, goal: -1, mv: link.mv.find(m => m.turn === 'S'), think: 60, T: 1.2, wits: .4, f: 1, born: 1 };
-    link.cars.push(c); Sim.cars.push(c); return c;
-  }
   const c = enter(driver, k, start, type, 5);
   // On King two cars need the kerb before either has arrived.
   const next = st === 'King' && enter(driver, k, start - 18, 'cross', 5);
@@ -72,3 +73,37 @@ function kerb(st, x, z, start, type, bike) {
 kerb('King', 871.04, -118.50, 100.79, 'oldsedan', 'scooter_r');
 kerb('Townsend', -81.02, 140.53, 22.866, 'sedan', 'cargobike');
 kerb('Brannan', -48, -57, 211.47, 'oldsuv', 'cyclist');
+
+// At 2nd and Brannan, the sedan and through rider are stopped together.
+// Reverse their update order too. It should not decide who gets the green.
+function turnAcross(hz, riderFirst, blocked = false) {
+  const assert = require('node:assert/strict');
+  Sim.cars.length = 0;
+  for (const k of Sim.links) k.cars.length = 0;
+  for (const j of Sim.J) { j.act.length = 0; for (const m of j.mv) m.cars.length = 0; }
+  const turn = Sim.J.flatMap(j => j.mv).find(m => m.from.st === '2nd' && m.from.L.sg === '-z' && m.to.st === 'Brannan' && m.turn === 'R' && !m.bike);
+  const straight = turn.j.mv.find(n => n.from.st === '2nd' && n.from.L.sg === '-z' && n.bike && n.turn === 'S');
+  const j = turn.j, ax = turn.ax;
+  Sim.t = 0;
+  while (Sim.t < 70 && (Sim.light(j.s, ax) !== 'r' || !Sim.walkLeft(j.s, ax))) Sim.t++;
+  assert.ok(Sim.t < 70 && straight.clr[turn.i] >= 0, 'both stop before the same conflict');
+  const c = enter(driver, turn.from, turn.from.len - Sim.TYPES.sedan / 2 - .9, 'sedan', 0);
+  const b = enter(rider, straight.from, straight.from.len - Sim.TYPES.cargobike / 2 - .9, 'cargobike', 0);
+  c.mv = turn; b.top = 4.8;
+  if (riderFirst) Sim.cars.reverse();
+  if (blocked) enter(rider, straight.to, 2, 'cyclist', 0).wait = 20;
+  const P = { x: j.x + 37, z: j.z - 31, yaw: 0, speed: 0 };
+  let green = 0;
+  for (let i = 0; i < 20 * hz; i++) {
+    Sim.step(1 / hz, P);
+    if (Sim.light(j.s, ax) !== 'g') continue;
+    green++;
+    if (blocked && c.go) { assert.ok(green <= hz + 2 && !b.go, 'a blocked bike lane does not hold the turn'); return; }
+    if (!blocked && green === 1) assert.ok(b.go && !c.go, 'through rider gets the first green ahead of the right turn');
+    assert.equal(deep(box(c), box(b)), 0, 'no overlap crossing the bike lane');
+    if (!blocked && b.link === straight.to && c.link === turn.to) return;
+  }
+  assert.fail('the crossing clears on this green');
+}
+for (const hz of [30, 60]) { turnAcross(hz, false); turnAcross(hz, true); turnAcross(hz, false, true); }
+console.log('ok   right turn yields to a rider starting on green');

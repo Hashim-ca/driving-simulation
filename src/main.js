@@ -615,7 +615,10 @@
     }
   }
   function controls() {
-    const hold = (el, k) => { let p = null; el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } p = e.pointerId; input[k] = 1; el.classList.add('on'); }); const up = e => { if (e.pointerId === p) { p = null; input[k] = 0; el.classList.remove('on'); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); }; hold($('horn'), 'hn');
+    const horn = $('horn'); let hornId = null;
+    const quiet = () => { hornId = null; input.hn = 0; horn.classList.remove('on'); };
+    horn.addEventListener('pointerdown', e => { grab(horn, e); hornId = e.pointerId; input.hn = 1; horn.classList.add('on'); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) horn.addEventListener(t, e => { if (e.pointerId === hornId) quiet(); });
     // Two thumbs, see touch.js. They are followed on the whole window, so one that slides out of its corner keeps its job; a newer finger in the same corner takes over, so a touch whose end the browser never told cannot stay
     const st = $('steer'), ped = $('ped'), gas = $('gas'), brk = $('brake'), slip = $('slip'), knob = $('knob'), S = new Touch.Steer(), F = new Touch.Foot(), W = new Touch.Flick(), gears = d => { if (state !== 'drive') return; const ok = car.paddle(d); hud = 1; if (ok) { store.set('soma-gears', '9'); shown2 = 9; if (navigator.vibrate && !reduce) navigator.vibrate(12); } knob.classList.remove('up', 'dn'); void knob.offsetWidth; knob.classList.add(d > 0 ? 'up' : 'dn'); }; let sid = null, pid = null, thumbs = matchMedia('(pointer:coarse)').matches, shown = 0, foot = '', knows = store.get('soma-slid') === '1', kg = 0, kb = 0;
     // Each pedal fills from below by as much as it gives. The bar follows with a small, even lag, so that it glides between two reports of the thumb
@@ -643,11 +646,18 @@
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, pan);
     st.addEventListener('pointerdown', e => { grab(st, e); sid = e.pointerId; thumbs = true; S.down(e.clientX, Touch.travel(innerWidth, innerHeight)); W.down(e.clientX, e.clientY, e.timeStamp); st.classList.add('on'); }); ped.addEventListener('pointerdown', e => { grab(ped, e); pid = e.pointerId; land(e); });
     addEventListener('pointermove', e => { if (e.pointerId === sid) { S.move(e.clientX); const f = W.move(e.clientX, e.clientY, e.timeStamp); if (f) gears(f); } else if (e.pointerId === pid) { F.move(e.clientX, e.clientY, e.timeStamp, P.speed); press(); } }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === sid) offS(); if (e.pointerId === pid) offP(e.type === 'pointerup' ? e.timeStamp : 0); });
-    for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { if (!e.touches.length) off(); }); addEventListener('blur', off); addEventListener('pagehide', off); document.addEventListener('visibilitychange', off);
+    for (const t of ['touchend', 'touchcancel']) addEventListener(t, e => { if (!e.touches.length) off(); });
+    // Losing focus can swallow the release. Do not sound the horn or carry a pedal press through a pause.
+    const interrupt = () => {
+      off(); quiet(); F.twice = false;
+      for (const k in keys) keys[k] = 0;
+      kg = kb = input.key = 0;
+    };
+    addEventListener('blur', interrupt); addEventListener('pagehide', interrupt); document.addEventListener('visibilitychange', interrupt);
     addEventListener('keydown', e => { if (e.repeat || held) return;
       if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey) { $('options').click(); return; }
       // Space always drifts, even just after a toolbar click. Enter activates a focused button.
-      keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyC') $('cam').click(); if (e.code === 'KeyR') $('reset').click(); if (e.code === 'KeyM') $('mute').click(); if (e.code === 'KeyV') $('air').click(); if (e.code === 'KeyE') F.twice = true; if (e.code === 'KeyX') gears(1); if (e.code === 'KeyZ') gears(-1); if (e.code === 'Enter' && state === 'menu') start(); }); addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+      keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyC') $('cam').click(); if (e.code === 'KeyR') $('reset').click(); if (e.code === 'KeyM') $('mute').click(); if (e.code === 'KeyV') $('air').click(); if (e.code === 'KeyE') F.twice = true; if (e.code === 'KeyX') gears(1); if (e.code === 'KeyZ') gears(-1); if (e.code === 'Enter' && state === 'menu') start(); }); addEventListener('keyup', e => keys[e.code] = 0);
     for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault()); $('ui').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
     { const T = $('tools'), M = $('more'); let t = 0; const open = on => { T.classList.toggle('open', on); M.setAttribute('aria-expanded', on); }, wait = () => { clearTimeout(t); t = setTimeout(open, 3500, false); }; M.onclick = () => { open(!T.classList.contains('open')); wait(); }; T.addEventListener('pointerdown', wait); } /* upright, one key holds the other five */
     $('cam').onclick = () => view([2, 0, 1][camMode]); $('mute').onclick = () => { muted = !muted; store.set('soma-mute', muted ? '1' : '0'); Sound.mute(muted); $('mute').setAttribute('aria-pressed', muted); $('mute').classList.toggle('off', muted); }; $('mute').classList.toggle('off', muted); $('reset').onclick = () => { cancel(); stalk.reset(); unstick(); if (Wreck.on) { Wreck.mend(car); mended(); } }; $('mend').onclick = repair; $('air').onclick = () => weather(Weather.next());

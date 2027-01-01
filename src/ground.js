@@ -1108,10 +1108,22 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       }
       dAlbedo = material_diffuse * c * m;
     }`;
-  const WEARF = `
-    varying vec4 vU; varying vec4 vC; varying vec3 vP; uniform sampler2D gd_noise; uniform vec3 view_position;
+  // The same share of visible road as contact shade (shade.js). Oil, tyre marks and
+  // sprayed lines change the road below the haze, never the air in front of it.
+  const WEARV = `
+    attribute vec3 aPosition; attribute vec4 aUv; attribute vec4 aCol;
+    uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform vec4 sky_sun; uniform float lt_night;
+    varying vec4 vU; varying vec4 vC; varying vec4 vP;
     void main(void) {
-      float k = floor(vC.a * 255.0 + 0.5), s = vC.r, m = 1.0, far = length(vP - view_position); vec2 p = vP.xz; vec4 a = texture2D(gd_noise, p * 0.19), b = texture2D(gd_noise, p * 0.9 + 0.3);
+      float clear = exp(-distance(aPosition, view_position) * sky_sun.w);
+      vU = aUv; vC = aCol;
+      vP = vec4(aPosition, clear / (clear + mix(6.0, 1.0, lt_night) * (1.0 - clear)));
+      gl_Position = matrix_viewProjection * vec4(aPosition, 1.0);
+    }`;
+  const WEARF = `
+    varying vec4 vU; varying vec4 vC; varying vec4 vP; uniform sampler2D gd_noise; uniform vec3 view_position;
+    void main(void) {
+      float k = floor(vC.a * 255.0 + 0.5), s = vC.r, m = 1.0, far = length(vP.xyz - view_position); vec2 p = vP.xz; vec4 a = texture2D(gd_noise, p * 0.19), b = texture2D(gd_noise, p * 0.9 + 0.3);
       if (k < 3.5) { float o = abs(vU.x) / vU.z + (b.b - 0.5) * 0.5; float w = fwidth(o); m = 1.0 - 0.52 * s * (1.0 - smoothstep(0.65 - w * 0.5, 1.0 + w, o)) / (1.0 + w); }
       else if (k < 4.5) { float r = length(vU.xy) + (a.b - 0.5) * 0.7 + (b.b - 0.5) * 0.35; m = 1.0 - s * (0.30 * (1.0 - smoothstep(0.35, 0.85, r)) + 0.42 * (1.0 - smoothstep(0.10, 0.42, r + (b.a - 0.5) * 0.5))) * (1.0 - smoothstep(0.8, 1.0, max(abs(vU.x), abs(vU.y)))); }
       else if (k < 5.5) { m = 1.0 - s * 0.42 * (1.0 - smoothstep(0.55, 1.0, abs(vU.x) / vU.z)) * (0.5 + b.r); }
@@ -1120,7 +1132,9 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       vec3 col = vec3(1.0); if (k > 7.5) { // sprayed by whoever has a pipe down there: blue water, orange phone, red power, yellow gas, white for the digger
         vec2 u = vec2(vU.x + (a.r - 0.5) * 0.10, vU.y); float l = vU.w, y = abs(u.y - l * 0.5), w = 0.017 + 0.012 * b.r, d = max(abs(u.x) - w, y - l * 0.5 + 0.06), tip = max(abs(abs(u.x) - (l * 0.5 - 0.06 - y) * 0.7) - w * 0.8, abs(l * 0.5 - 0.15 - y) - 0.09); if (u.y > l * 0.5 && abs(vC.b - 0.4) > 0.2) d = min(d, tip); if (vC.b > 0.75) d = min(d, max(abs(length(u - vec2(0.22, l * 0.62)) - 0.075) - 0.018, 0.0)); if (abs(vC.b - 0.25) < 0.1) d = abs(length(vec2(u.x, vU.y - l * 0.5)) - l * 0.44 + (b.b - 0.5) * 0.05) - 0.030; float in_ = (1.0 - smoothstep(-0.006, 0.016 + fwidth(vU.x), d)) * smoothstep(0.40, 0.66, b.b + s * 0.34);
         float q = floor(vC.g * 255.0 / 40.0 + 0.5); col = mix(vec3(1.0), q < 0.5 ? vec3(0.75, 1.10, 1.70) : q < 1.5 ? vec3(1.80, 1.15, 0.62) : q < 2.5 ? vec3(1.65, 0.72, 0.70) : q < 3.5 ? vec3(1.75, 1.45, 0.50) : vec3(1.75), in_ * s); m = 1.0; }
-      m = mix(m, 1.0, smoothstep(70.0, 150.0, far)); gl_FragColor = vec4(clamp(m * mix(col, vec3(1.0), smoothstep(40.0, 90.0, far)), 0.0, 2.0) * 0.5, 1.0);
+      m = mix(m, 1.0, smoothstep(70.0, 150.0, far));
+      vec3 mark = m * mix(col, vec3(1.0), smoothstep(40.0, 90.0, far));
+      gl_FragColor = vec4(mix(vec3(1.0), mark, vP.w) * 0.5, 1.0);
     }`;
 
   // ---------- materials and meshes
@@ -1168,7 +1182,7 @@ for (const k in SURVEY) { const V = SURVEY[k]; for (const [t, s, o, f] of V.K ||
       if (bias) { c.set('litUserDeclarationVS', (defs || '') + RANKED); c.set('litUserMainEndVS', LIFT); m.setParameter('gd_near', NEAR); }
       m.update(); return m; };
     const mats = Ground.mats = { road: std(road, ROAD, 0), paint: std(road, ROAD, -2, '\n#define GD_PAINT\n'), walk: std(walk, WALK, -1), grass: std(grass, GRASS, -1) };
-    const w = mats.wear = new pc.ShaderMaterial({ uniqueName: 'groundWear', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: 'attribute vec3 aPosition; attribute vec4 aUv; attribute vec4 aCol; uniform mat4 matrix_viewProjection; varying vec4 vU; varying vec4 vC; varying vec3 vP; void main(void) { vU = aUv; vC = aCol; vP = aPosition; gl_Position = matrix_viewProjection * vec4(aPosition, 1.0); }', fragmentGLSL: WEARF });
+    const w = mats.wear = new pc.ShaderMaterial({ uniqueName: 'groundWear', attributes: { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_COLOR }, vertexGLSL: WEARV, fragmentGLSL: WEARF });
     w.blendType = pc.BLEND_MULTIPLICATIVE2X; w.depthWrite = false; w.depthBias = -3; w.slopeDepthBias = -3; w.setParameter('gd_noise', noise); w.update();
     const list = [];
     let tris = 0; for (const [n, B, data, c] of cooked || woven()) {
