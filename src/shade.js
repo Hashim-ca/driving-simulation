@@ -93,13 +93,20 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     uniform mat4 matrix_viewProjection;
     uniform vec3 view_position;
     uniform float gd_near;
+    uniform vec4 sky_sun;
+    uniform float lt_night;
     varying vec4 vB;
     varying vec3 vS;
     varying float vD;
+    varying float vV;
     void main(void) {
       vB = aBox;
       vS = aSun;
       vD = distance(aPosition, view_position);
+      // Shade darkens the road, never the haze in front of it: the share of what one sees there that comes from the road itself.
+      // Haze is as bright as the horizon, asphalt in the light of the same sky some six times darker; at night lamps make them alike [both assumed]
+      float clear = exp(-vD * sky_sun.w);
+      vV = clear / (clear + mix(6.0, 1.0, lt_night) * (1.0 - clear));
       gl_Position = matrix_viewProjection * vec4(aPosition, 1.0);
       gl_Position.z -= 0.0167 * gd_near; // as LIFT in ground.js, twice as much as paint has: else lines and arrows lie bright on the shade under a car
     }`;
@@ -107,6 +114,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     varying vec4 vB;
     varying vec3 vS;
     varying float vD;
+    varying float vV;
     float off(vec2 p, vec2 h) { vec2 q = abs(p) - h + 0.42; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.42; }
     vec2 edge(vec2 u) { return u / sqrt(1.0 + u * u); }
     void main(void) {
@@ -122,12 +130,12 @@ if (typeof window !== 'undefined') window.Shade = Shade;
             sun = mix(1.0, 0.30, lit * smoothstep(-0.10, 0.16, in_));
           }
           a = 0.985 * (1.0 - o) * (1.0 - smoothstep(0.25, 0.80, d)) * sun;
-          a = (1.0 - pow(1.0 - a, 0.55)) * (1.0 - smoothstep(70.0, 110.0, vD));
+          a = (1.0 - pow(1.0 - a * vV, 0.55)) * (1.0 - smoothstep(70.0, 110.0, vD));
         }
       } else if (kind > 3.5) {
         vec2 k = max(abs(p) - h, 0.0) / vec2(0.09, 0.12);
         a = 1.0 - smoothstep(0.0, 1.0, length(k));
-        a *= a * 0.85;
+        a *= a * 0.85 * vV;
       } else {
         if (kind < 2.5) {
           vec2 q = max(abs(p) - h, 0.0);
@@ -137,7 +145,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
           vec2 t = (edge((p + h) / vS.x) - edge((p - h) / vS.x)) * 0.5;
           a = t.x * t.y * 1.25;
         }
-        a = (1.0 - sqrt(1.0 - min(a * vS.y, 0.91) * sky)) * (1.0 - smoothstep(48.0, 76.0, vD));
+        a = (1.0 - sqrt(1.0 - min(a * vS.y, 0.91) * sky * vV)) * (1.0 - smoothstep(48.0, 76.0, vD));
         a = max(0.0, a - 0.012); // the quad ends here
       }
       gl_FragColor = vec4(0.0, 0.0, 0.0, a);
