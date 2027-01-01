@@ -310,10 +310,14 @@ class Car {
     { const e = Math.min(1, as / 2.2), hard = Math.max(0, Math.min(1, this.br * 1.5 - .5)), least = .16 + .56 * hard; B += this.br * m * 14.0 * (sp > 0 && !back ? least + (1 - least) * e * (2 - e) : 1) * (this.real && !this.care ? 1 - .42 * Math.max(0, Math.min(1, (this.brakeT - 420) / 300)) : 1); }
     if (this.real) this.brakeT = Math.max(30, Math.min(780, this.brakeT + dt * (B * as / 14700 - (.008 + .0016 * as) * (this.brakeT - 30)))); // rotor heat and fade above 420 C, plain physics only
     // Standing, the brakes close by themselves and hold the car, also on a hill. They come in over a quarter of a second at a crawl, so that the very last bit of a gentle stop is no jerk
-    { const still = as < (this.grab > 0 ? .3 : .12) && (lift > 0 || this.br > .05 && !back); this.grab = still ? Math.min(1, this.grab + dt * 4) : 0; B += 13000 * this.grab * this.grab * (this.br > .05 && !back ? 1 : lift); }
+    // On a hill they let go only as the drive takes over the weight: until then they carry what is missing, with a tenth to spare (data/out_hill_start.md)
+    { const slope = as < .3 ? this.climb() * (back ? -1 : 1) : 0, short = Math.max(0, 1.1 * m * this.g * slope - Math.abs(F)), still = as < (this.grab > 0 ? .3 : .12) && (lift > 0 || short > 0 || this.br > .05 && !back); this.grab = still ? Math.min(1, this.grab + dt * 4) : 0; const held = 13000 * this.grab * this.grab * (this.br > .05 && !back ? 1 : lift); B += held + Math.max(0, this.grab * this.grab * short - held); }
     B += (this.deep > .1 && !back && !this.real ? DAB * m * this.deep * Math.abs(this.sn) * Math.max(0, Math.min(1, (this.aim - Math.abs(this.slid)) / .25)) * Math.max(0, Math.min(1, (sp - 9) / 5)) : 0); /* at speed the Drift button starts with a dab of the brake, so that the slide fits into a crossing */ F *= (1 - .9 * this.jar) * (1 - .5 * this.against) * (back && this.time - this.bump < 4 ? 1.4 : 1); /* backing off after a knock: a little more push, one wants to get away */ { const c = this.care; if (as > .15) this.going = Math.sign(sp); if (c > 0 && (as > 1 || F * this.going > 0)) { F *= 1 - c; B = Math.max(B, c * m * 14); } } if (this.sick && F > 0) F *= Math.max(0, Math.min(1, (this.top - sp) / 1.5)); this.motor = F; this.brakeF = B; this.reversing = back && (sp < -.05 || t > .1);
     this.braking = this.br > .05 || as > 1 && this.care > .05 || (back && B > 4000) || (sp < -.5 && go > 0) || (as < .22 && lift > .5);
   }
+
+  // How steeply the ground rises ahead, as a sine: from the ground under both axles, for the body also nods on its springs
+  climb() { const f = this.head(RS), [x, , z] = this.p, h = this.gh(x - f[0] * FZ, z - f[2] * FZ) - this.gh(x - f[0] * RZ, z - f[2] * RZ); return h / Math.hypot(h, WB); }
 
   // A kickdown: for DROP seconds the clutch of the old gear carries on, while the engine takes a part of its own push to run up to the revs of the new one; then the new gear takes hold
   gearing() { const g = GEARS[this.cog - 1]; if (this.drop <= 0) return g; const k = Math.min(1, this.drop / .07); return g + (this.old * (1 - .25 * this.hard) - g) * k; }
