@@ -37,6 +37,25 @@ for (let i = 0; i < 18; i++) { const f = figure(i); for (const from of ['idle', 
     for (let k = 0; k < 60 * 60; k++) { if (rnd() < .1) q.st = rnd() < .5 ? 'walk' : 'idle'; if (rnd() < .05) q.talk = !q.talk; if (rnd() < .02) q.phone = rnd() < .3; if (rnd() < .05) q.mode = rnd() < .5 ? 'kerb' : 'loop'; q.v = q.st === 'walk' ? rnd() * .4 : 0; q.yaw += (rnd() - .5) * .1;
       const w = Folk.does(o, q, 1 / 60, has); since += 1 / 60; if (w !== last) { if (k > 1) { note('changes sooner than half a second, s', .5 - since, .35, `${last} to ${w}`); times.push(k / 60); note('changes in 7 s', times.filter(t => t > k / 60 - 7).length, 8, who); } last = w; since = 0; } }
     o.does = 'walk'; o.held = 0; q.act = 1; q.phone = false; note('a leap waits, pictures', Folk.does(o, q, 1 / 60, has) === 'idle' ? 0 : 1, 0, who); q.act = 0; } }
+// At 2nd and Brannan, take a gap on red, see the sign change on the way, or start on green.
+{ const { Sim } = require('./town.js')(undefined, 0, 1), initial = Sim.peds[0], base = require('../models/people/meta.json').p0, speeds = [base];
+  const walks = Sim.walks.filter(w => hypot(w.x - 276, w.z + 63) < 18 && w.sig && w.end0 && w.end1);
+  note('missing crossings at 2nd and Brannan', 4 - walks.length, 0, '');
+  for (const w of walks) for (const e of [0, 1]) for (const phase of [40, 65, 0]) {
+    const s = e ? -1 : 1, P = { x: w.x + 45, z: w.z + 25, yaw: 0, speed: 0 }, who = 'walk ' + Sim.walks.indexOf(w) + ' end ' + e + ' phase ' + phase;
+    const q = Sim.peds[0] = { ...initial, on: true, mode: 'kerb', w, e, lat: .5, x: w.x + w.ux * w.len * e, z: w.z + w.uz * w.len * e, yaw: Math.atan2(-s * w.ux, -s * w.uz), L: w['end' + e].L };
+    w.wait[e].push(q); let start = -1, samples = 0;
+    for (let i = 0; i < 600; i++) {
+      Sim.t = 70 + phase + (w.ax === 'x' ? 0 : 32) - w.sig.ph * 19 + i / 30;
+      Sim.pedStep(1 / 30, P, speeds);
+      if (q.mode === 'loop') break;
+      if (q.mode !== 'cross') continue;
+      if (start < 0) { start = i; note('wrong signal at departure', (Sim.walkLeft(w.sig, w.ax) > 0) === (phase === 0) ? 0 : 1, 0, who); }
+      const left = e ? q.u : w.len - q.u;
+      if (left > 1 && left < 3) { samples++; note('pace error near far kerb, m/s', abs(q.v - base * (phase ? 1.5 : 1)), .05, who); }
+    }
+    note('incomplete crossing', samples && q.mode === 'loop' ? 0 : 1, 0, who);
+  } }
 // A // in the middle of a line eats what follows: once the pace of everybody's legs was part of a remark. No remark may hold two assignments to parts of things
 { const fs = require('fs'), dir = require('path').join(__dirname, '../src'); let n = 0, where = ''; for (const f of fs.readdirSync(dir)) if (/\.js$/.test(f)) fs.readFileSync(dir + '/' + f, 'utf8').split('\n').forEach((l, i) => { const c = (l.match(/(^|[^:])\/\/(.*)$/) || [])[2]; if (c && /\w\.\w+ [-+*]?= [^;]*;[^;]*\w\.\w+ [-+*]?= [^;]*;/.test(c)) { n++; where = f + ' ' + (i + 1); } }); note('lines of code inside a remark', n, 0, where); }
 let bad = 0; for (const [k, q] of Object.entries(T)) { const ok = q.worst <= q.lim; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${k}: ${q.worst.toFixed(2)}  [at most ${q.lim}]  ${q.who}`); } console.log(`${runs} moves on 18 figures; ${(us / calls).toFixed(1)} us for a person and picture`); process.exit(bad ? 1 : 0);
