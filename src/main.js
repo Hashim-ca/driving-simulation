@@ -263,9 +263,11 @@
     if (L && L.length) for (let i = 0; i < L.length; i += 4) {
       const x = L[i], y = L[i + 1], z = L[i + 2], dx = V.x - x, dz = V.z - z, q = dx * dx + dz * dz;
       if (q > 15625) continue;
-      if (!Seen.inView(x, y, z, 3)) continue;
+      const seen = Seen.inView(x, y, z, 3);
+      if (!seen && !(Weather.wet && q < 6400)) continue;
       const d = Math.sqrt(q) || 1, fade = Math.min(1, (125 - d) / 40), warm = L[i + 3] > .5;
       const r = fade * (warm ? 1.15 : 1.05), g = fade * (warm ? .78 : .82), b = fade * (warm ? .34 : .46);
+      if (!seen) { Look.mirrored(x, y, z, warm ? .62 : .75, r * .65, g * .65, b * .65, V.x, V.y, V.z); continue; } // over the upper edge of the picture, but its streak still lies on the road
       Look.lamp(x, y, z, warm ? .62 : .75, warm ? .62 : .55, r * .65, g * .65, b * .65, dz / d, -dx / d, V.x, V.y, V.z);
     }
     const H = window.Street && Street.heads, lamps = City.lamps;

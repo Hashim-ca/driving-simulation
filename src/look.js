@@ -637,9 +637,10 @@ const Look = {}; window.Look = Look;
     const px = x + dx * near, pz = z + dz * near;
     const film = window.SOMA_WET ? Ground.wet(px, pz) : Weather.wet;
     if (!film) return;
-    const steep = eye / Math.sqrt(away * away + eye * eye), k = (.04 + .75 * (1 - steep) ** 5) * film; // looked down upon water throws back a twentieth, along it most
-    Look.pool(px, pz, dx / l, dz / l, w * .62, long, r * k, g * k, b * k);
+    const steep = eye / Math.sqrt(away * away + eye * eye), k = (.04 + .75 * (1 - steep) ** 5) * film * Math.min(1, (80 - l) / 20); // looked down upon water throws back a twentieth, along it most; far off it fades
+    Look.pool(px, pz, dx / l, dz / l, w * .62, long, r * k, g * k, b * k, 2);
   };
+  Look.mirrored = inRoad; // the streak alone, of a lamp that is out of the picture itself
   // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
   Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez) => { if (glow.n >= MAXG) return; if (window.Weather && Weather.wet) inRoad(x, y, z, w, r, g, b, ex, ey, ez); const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
   // light of lamps on the road, in the same draw: a soft patch w metres to each side and l metres to each end, lying on the ground; (fx, fz) is the way it points
@@ -651,12 +652,12 @@ const Look = {}; window.Look = Look;
     for (let i = 0; i < 4; i++, o += 9) {
       const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1;
       const X = x + fx * c * l - fz * a * w, Z = z + fz * c * l + fx * a * w;
-      D[o] = X; D[o + 1] = track ? City.h(X, Z) : City.ground(X, Z) + .035; D[o + 2] = Z;
+      D[o] = X; D[o + 1] = track > 1 ? City.h(X, Z) + .19 /* a streak many metres long lies over road and pavement alike: with its corners on the ground it sank into it and came back whenever one of them crossed a kerb */ : track ? City.h(X, Z) : City.ground(X, Z) + .035; D[o + 2] = Z;
       D[o + 3] = a; D[o + 4] = c;
       const k = Sky.sunny ? 1 - Sky.sunny(X, Z) : 1;
       D[o + 5] = r * k; D[o + 6] = g * k; D[o + 7] = b * k; D[o + 8] = 1;
     }
-    if (track) {
+    if (track === 1) {
       // The two triangles share the 0-2 diagonal. Pin its midpoint to the
       // higher surface where paint spans a kerb cut.
       const floor = Math.max(City.ground(x, z), Sim.riderHeight(x, z));
