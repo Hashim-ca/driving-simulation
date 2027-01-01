@@ -32,7 +32,7 @@
 // and throw the sound to and fro between them; together with n.rev that gives 7 dB of direct sound over echo and 1.2 s of dying away in a street 22 m wide, next to nothing by the open water. data/out_real3_sound.md
 // Phones play little below 400 Hz, so all has its body between 400 and 2000 Hz; the low orders are there for headphones.
 // Horn: two fanfares, 405 and 505 Hz. Tyres: a hum that climbs with the speed, a whisper from .6 g, a quiet singing from two thirds of the slip where they hold best, a howl from each axle that really slides, rubber dragging at parking speed.
-// Buses are hybrids (none of them carries poles), sirens come from the two fire stations next to the map, no foghorn on a clear day.
+// Buses are hybrids (none of them carries poles), sirens come from the two fire stations next to the map, foghorns in fog only, from the piers of the Bay Bridge: see weather().
 // Assumed: pipe and air box resonances, turbo and gear pitch, which other vehicles are electric, bell pitches.
 const Sound = {}; if (typeof window === 'undefined') self.window = self; window.Sound = Sound; // this file also runs as a worker, which renders the sound bank
 {
@@ -67,6 +67,10 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   const burst = (a, t, f, q, tau, g, T) => { const F = bq('bp', f, q, S2), i0 = Math.round(t * S2), n = Math.min(Math.round(tau * 6 * S2), a.length - i0), k = Math.exp(-1 / (tau * S2)), at = Math.max(3, T * .5 * S2); let e = g * 1.6 * push(f, T); for (let i = 0; i < n; i++) { a[i0 + i] += F(rn()) * (i < at ? e * i / at : e); if (i >= at) e *= k; } };
   const panel = (a, t, lo, hi, n, N, slope, g, T) => { const r = Math.log(hi / lo); for (let k = 0; k < n; k++) { const f = lo * Math.exp(r * (k + r01()) / n); ring(a, t, f, N * (.6 + r01() * .9), g * 2.6 / Math.sqrt(n) * (.3 + r01()) * Math.pow(lo / f, slope), T); } for (let k = 0; k < 5; k++) { const f = lo * Math.exp(r * (k + .5) / 5); burst(a, t, f, 1.1, N * .6 / f, g * .5 * Math.pow(lo / f, slope * .8), T); } };
   const fold = (a, t, n, spread, g) => { for (let k = 0; k < n; k++) { const u = t - Math.log(1 - r01() * .985) * spread, h = g * Math.min(1, .15 * Math.pow(r01() + .004, -.62)) * Math.exp(-(u - t) / spread * .25), f = 340 * Math.pow(16, r01()); if (u > a.length / S2 - .06) continue; ring(a, u, f, 3.5 + r01() * 4.5, h, .0005); ring(a, u, f * (1.35 + r01() * .5), 3.5 + r01() * 3.5, h * .6, .0005); burst(a, u, f * 1.6, 1.2, .0022 + r01() * .004, h * .9, .0003); } };
+
+  // one drop on the car, added to a loop that runs round. c: 0 on the roof, 1 on the glass
+  const dice = s => (s = s * 30269311 % 2147483647, () => { s = s * 16807 % 2147483647; return s / 2147483647; });
+  const tap = (a, i0, sr, r, c, g) => { const n = a.length, f0 = c ? 1100 * Math.pow(3, r()) : 300 * Math.pow(3.4, r()), T = c ? .0022 + .0020 * r() : .0060 + .0060 * r(); for (const [f, k, t] of [[f0, 1, T], [f0 * 1.63, .55, T * .7], [f0 * 2.7, c ? .30 : .16, T * .4]]) { if (f > sr * .45) continue; const w = TAU * f / sr, m = Math.min(n, Math.round(t * 7 * sr)), p = r() * .6; for (let i = 0; i < m; i++) a[(i0 + i) % n] += g * k * Math.sin(w * i + p) * Math.min(1, i / (c ? 4 : 9)) * Math.exp(-i / sr / t); } };
 
   // name, revs, turns of the cam in the loop, thrust or drag, fall and rise of a pulse (ms), how unlike the cylinders are, how unlike one firing is to the next, breath, right bank late by (ms), sample rate
   const SIX = [['on0', 850, 37, 1, 1.5, .24, .20, .15, .55, 1.0, 24000], ['on1', 2000, 47, 1, 1.0, .15, .14, .07, .30, .75, 24000], ['on2', 4200, 83, 1, .62, .10, .10, .055, .25, .40, SR], ['on3', 6900, 89, 1, .42, .070, .07, .045, .22, .13, SR], ['off0', 1700, 31, 0, 1.9, .6, .20, .17, 1.5, .85, 24000], ['off1', 4600, 53, 0, .95, .30, .14, .09, .6, .42, SR]], cyc = (rpm, sr) => Math.round(sr * 120 / rpm);
@@ -236,6 +240,16 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     ...many('flop', 3, function* (v) { const a = L2(.20), how = [1, .86, 1.18][v]; for (const [f, w] of [[148, .5], [236, .8], [361, .9], [520, .9], [790, .7], [1240, .4]]) ring(a, 0, f * how * (1 + rn() * .10), 1.8 + r01(), w * (.4 + r01() * .7), .001); burst(a, 0, 1400, .7, .006, .7, .0006); burst(a, .012 + r01() * .02, 1000 + r01() * 900, 1, .005, .3, .0008); yield; return done(a, 480, 1.4); }),
     ...many('plate', 2, function* (v) { const a = L2(.42); panel(a, 0, 210 - 25 * v, 4600, 26, 10, .12, 1.3, .0005); panel(a, .019 + .012 * v, 380, 3600, 12, 8, .15, .5, .0005); yield; return done(a, 480, 1.6); }),
     ...many('plink', 3, function* (v) { const a = L2(.09), f = [1500, 2300, 1050][v]; burst(a, 0, f, 2, .0022, 1, .0003); ring(a, 0, f * 1.32, 4.5, .6, .0003); ring(a, 0, f * .47, 3.5, .4, .0006); burst(a, .008 + r01() * .02, f * 1.4, 2, .002, .35, .0003); yield; return done(a, 200, 1.1); }),
+    // ---------- weather. With dice of their own, so that all the others keep theirs
+    // Light rain on the car, heard from the seat: some ninety small drops a second. Left channel the roof, thin steel with a lining under it, dull; right channel the glass, drier and brighter.
+    // No drop in it stands out, or one would know it when it comes round. Those that do stand out are dropped one by one: drop, and weather()
+    *patter() { const sr = 16000, L = Math.round(7.3 * sr), r = dice(41), ch = [0, 1].map(c => { const a = new Float32Array(L); for (let k = 0; k < 660; k++) tap(a, Math.floor(r() * L), sr, r, c, .40 + .45 * r() * r()); return a; }); yield; rms2(ch, .2); ch[0].sr = sr; return ch; },
+    ...many('drop', 4, function* (v) { const sr = 16000, a = len(.14, sr), r = dice(53 + v); tap(a, 0, sr, r, v & 1, 1); if (v > 1) tap(a, Math.round((.018 + .012 * r()) * sr), sr, r, v & 1, .28); yield; peak(fade(a, 300), .8); a.sr = sr; return [a]; }),
+    // a horn on a pier a kilometre off: one plain note that swells and sinks, and what comes back over the water after it. No edge, no second note, nothing above 1 kHz: a car's horn has all three
+    *foghorn() { const sr = 8000, a = len(3.2, sr), o = len(3.2, sr), lp = bq('lp', 900, .6, sr); for (let i = 0; i < sr * 1.15; i++) { const t = i / sr, e = mix(t, 0, .16) * mix(1.15 - t, 0, .20), w = TAU * 320 * (t - .0016 * Math.exp(-t / .1)); a[i] = lp(Math.sin(w) + .42 * Math.sin(2 * w + .6) + .14 * Math.sin(3 * w + 1.1)) * e * e * (3 - 2 * e); } yield;
+      for (const [t, g] of [[0, 1], [.37, .22], [.61, .17], [.94, .12], [1.38, .07], [1.9, .04]]) { const d = Math.round(t * sr); for (let i = d; i < o.length; i++) o[i] += g * a[i - d]; } peak(fade(o, 1600), .8); o.sr = sr; return [o]; },
+    // the wiper: a rubber lip drawn over wet glass, half a second, and the soft fall when it turns over
+    *wipe() { const sr = 16000, a = len(.62, sr), r = dice(67), A = bq('bp', 620, .8, sr), C = bq('bp', 1500, .9, sr), T = bq('bp', 210, 1.2, sr); let z = 0; for (let i = 0; i < a.length; i++) { const t = i / sr, n = r() * 2 - 1, u = clamp(t / .5, 0, 1); z += ((r() * 2 - 1) - z) * .004; a[i] = (A(n) + C(n) * (.25 + .35 * u)) * Math.pow(Math.sin(Math.PI * u), .8) * (1 + z * 5) + T(n) * .9 * (t > .47 ? Math.min(1, (t - .47) / .012) * Math.exp(-(t - .47) / .028) : 0); } yield; peak(fade(a, 400), .8); a.sr = sr; return [a]; },
     // a tyre lets go: the crack of the wall, the thud of the car coming down on the rim, and two bars of air leaving through a slit
     *blowout() { const a = L2(1.1), N1 = bq('bp', 2400, .5, S2), N2 = bq('hp', 900, .6, S2); burst(a, 0, 420, .5, .014, 2.2, .0004); burst(a, 0, 1900, .5, .008, 1.4, .0003); ding(a, 0, 88, .05, 1, 58, false, S2); yield; for (let i = 0; i < a.length; i++) { const t = i / S2; a[i] += (N1(rn()) * .5 + N2(rn()) * .22) * Math.exp(-t / .17) * Math.min(1, t / .004); } ding(a, .11, 104, .035, .55, 76, false, S2); burst(a, .11, 760, .8, .010, .4, .001); return done(a, 1200, 1.5); },
     // without air: the loose wall is folded under the rim and slaps the road once a turn
@@ -397,11 +411,12 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     yield;
     n.city = new Loop('city', n.bed); n.fwP = panner(n.bed); n.fwy = band('lowpass', 520, .4, n.st, n.fwP.n); { const h = filt('highpass', 95, .5, n.fwP.n); n.fwy.b.disconnect(); const g = gain(0, h); n.fwy.b.connect(g); n.fwy.g = par(g.gain, 0); }
     yield;
-    n.sea = band('bandpass', 380, .35, n.st2, n.bed); n.lapP = panner(n.bed); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.bed); n.mur = new Loop('murmur', n.murP.n); n.rain = new Loop('rain', n.bed); n.rainIn = band('bandpass', 2400, .9, n.st2, n.car);
+    n.sea = band('bandpass', 380, .35, n.st2, n.bed); n.lapP = panner(n.bed); n.lap = new Loop('lap', n.lapP.n); n.murP = panner(n.bed); n.mur = new Loop('murmur', n.murP.n); { const f = filt('highshelf', 2500, 1, n.bed); n.rainF = par(f.gain, 0); n.rain = new Loop('rain', f); } n.rainIn = band('bandpass', 2400, .9, n.st2, n.car);
+    { const roof = gain(0, n.car), glass = gain(0, n.car), q = A.createChannelSplitter(2); q.connect(roof, 0); q.connect(glass, 1); n.pat = new Loop('patter', q); n.roof = par(roof.gain, 0); n.glass = par(glass.gain, 0); }
     yield;
     n.sigP = panner(n.bed); n.walk = new Loop('walk', n.sigP.n); n.loc = new Loop('locate', n.sigP.n); n.walk.sync = n.loc.sync = true; const sg = gain(.12, n.bed.rv); n.sigP.n.connect(sg);
     yield;
-    n.t = { lion: 6, gull: 4, bird: 1.5, siren: 45 + Math.random() * 60, pick: 0 };
+    n.t = { lion: 6, gull: 4, bird: 1.5, siren: 45 + Math.random() * 60, pick: 0, drop: 0 };
     n.master.gain.value = muted ? 0 : 1; n.mg.v = n.master.gain.value; N = n;
   }
 
@@ -589,6 +604,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   }
   const dot = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return (h - Math.floor(h)) * 2 - 1; }, grain = (x, z) => { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j; return lerp(lerp(dot(i, j), dot(i + 1, j), a), lerp(dot(i, j + 1), dot(i + 1, j + 1), a), b); }; // -1..1, fixed to the ground
   const FOUR = [[-.8, -1.5], [.8, -1.5], [-.8, .9], [.8, .9]];
+  const ROOF = .0080, GLASS = .0053, DROP = .030, WIPE = .016, HORN_FAR = .022; // rain on the car, the wiper, the horns in the fog
   const HORN = .23, me = { v: 0, a: 0, x: 0, z: 0, gust: 0, gt: 0, o: [0, 0, 0, 0], far: [0, 1, 2].map(k => ({ t: -k * 3, d: 5, g: .6 })), jolt: [1, 1, 1, 1], rest: [0, 0, 0, 0], on: [0, 0, 0, 0] };
   function player(dt, car, input, state) {
     const W = city(), n = N, sp = car ? car.speed : 0, v = Math.abs(sp), on = state === 'drive', px = car ? car.p[0] : 0, pz = car ? car.p[2] : 0, yaw = car ? car.yaw : 0, jump = Math.hypot(px - me.x, pz - me.z) > 4; me.x = px; me.z = pz; if (jump) { me.v = v; me.jolt.fill(1); }
@@ -649,7 +665,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     const water = mapped && W4 && W4.length === 4 ? ((W4[0].wet || 0) + (W4[1].wet || 0) + (W4[2].wet || 0) + (W4[3].wet || 0)) * .25 : 0;
     const spray = water * mix(v, 1, 9);
     const wet = !mapped && typeof Weather !== 'undefined' ? clamp(Weather.wet || (Weather.name === 'fog' ? .22 : 0), 0, 1) : 0;
-    set(n.hiss.g, low * tin * air * (E.inside ? .4 : 1) * .145 * Math.pow(u, 1.75) * (grass ? .8 : sf ? .85 : 1) * (lay ? .6 : 1) * (2 - coarse) * (1 + .65 * wet + 1.65 * spray) / (1 + .15 * u), .05); set(n.hiss.f, (grass ? 2700 : lay ? 1500 : sf === 3 ? 1250 : sf ? 760 : 930 + v * 5) * (1 - .22 * patch) * (1 + .55 * wet + .74 * spray), .05);
+    set(n.hiss.g, low * tin * air * (E.inside ? .4 : 1) * .145 * Math.pow(u, 1.75) * (grass ? .8 : sf ? .85 : 1) * (lay ? .6 : 1) * (2 - coarse) * (1 + .65 * wet + 1.65 * spray) / (1 + .15 * u), sky.tc); set(n.hiss.f, (grass ? 2700 : lay ? 1500 : sf === 3 ? 1250 : sf ? 760 : 930 + v * 5) * (1 - .22 * patch) * (1 + .55 * wet + .74 * spray), sky.tc);
     n.setts.set(stone && v > .6 ? tin * air * .14 * (1 - .3 * me.bow) * Math.pow(clamp(v / 10, 0, 1.6), .8) : 0, Math.max(.1, v / 10), .06);
     me.gt -= dt; if (me.gt < 0) { me.gt = .5 + Math.random() * 1.6; me.gust = Math.random(); }
     set(n.wind.g, low * tin * .125 * Math.pow(v / 20, 2.6) * mix(v, 11, 21) /* under some 40 mph there is none to speak of */ * (1 + .16 * me.o[2] + .10 * me.o[1]) * (E.inside && K_.open ? 1 + 2.6 * Math.min(1.6, K_.open) * (1 + .35 * Math.sin(now * 71)) : 1), K_.open ? .03 : .15); // an open window beats like a drum, eleven times a second
@@ -722,16 +738,16 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       // The moving tyre hiss follows the two rear tracks that throw spray (smoke.js).
       // Keep the engine, panning and Doppler shift. The extra gain and brightness are estimates.
       let spray = 0;
-      if (v > 3 && dd < 32) {
+      if (v > 3 && dd < 90) {
         let film = typeof Weather !== 'undefined' && Weather.wet ? .60 : 0;
         if (typeof field === 'function') {
           const a = Math.sin(c.yaw), b = Math.cos(c.yaw), rear = (S.TYPES[c.type] || 4.6) * .32, half = bus ? 1.04 : .83;
           const X = c.x + a * rear, Z = c.z + b * rear;
           film = .5 * (field(X - b * half, Z + a * half) + field(X + b * half, Z - a * half));
         }
-        spray = film * mix(v, 3, 12) * (1 - mix(dd, 18, 32));
+        spray = film * mix(v, 3, 12) * (1 - mix(dd, 50, 90));
       }
-      s.eng.set(g * near * 1.7, rate * dop, .05); const u = v / 11; set(s.tg, s.even * near * (bus ? .85 : .30) * Math.pow(u, 1.95) * (1 + .30 * spray), .05); /* 38 log10 of the speed, with the engine the curve of the US road administration (docs/sound.md) */ set(s.tf, (bus ? 700 : 940) * dop * (1 + v * .008) * (1 + .50 * spray), .05);
+      s.eng.set(g * near * 1.7, rate * dop, .05); const u = v / 11; set(s.tg, s.even * near * (bus ? .85 : .30) * Math.pow(u, 1.95) * (1 + .49 * (1 - Math.pow(1 - spray, 1.6))) /* deep water is hardly louder than a film */, sky.tc); /* 38 log10 of the speed, with the engine the curve of the US road administration (docs/sound.md) */ set(s.tf, (bus ? 700 : 940) * dop * (1 + v * .008) * (1 + .90 * spray), sky.tc);
     }
     train(dt, best, turn);
   }
@@ -755,6 +771,28 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   }
   function toot(c, dur, at) { const o = place(c.x, c.z), oc = blocked(c.x, c.z), r = ({ bus: .74, van: .86, pickup: .84, suv: .95, sedan: 1.04, hatch: 1.12 }[c.type] || 1) * (1 + (c.col % 5 - 2) * .012); shot('horn', { g: .60 * 6 / Math.max(6, o.d) * (1 - .55 * oc), rate: r, dur, at: at + o.d / SPEED, pan: o.pan, lp: airF(o.d, o.back, oc), rev: .4, keep: 1 }); }
 
+  // Rain, fog and night. What a change of weather does to a sound takes two seconds: sky.tc is the time constant for all that hangs on it
+  const sky = { name: null, at: -9, on: -9, tc: .05, rain: 0, fog: 0, night: 0 };
+  function outlook() {
+    const W = typeof Weather !== 'undefined' ? Weather : null, name = W ? W.name : 'clear'; if (name !== sky.name) { if (sky.name !== null) sky.at = now; sky.name = name; sky.rain = name === 'rain' || name === 'wetnight' ? 1 : 0; sky.fog = name === 'fog' || name === 'morning' ? 1 : 0; sky.night = name === 'night' || name === 'wetnight' ? 1 : 0; if (sky.fog) for (const h of PIERS) h.t = h.first; }
+    sky.tc = now - sky.at < 2.5 ? .6 : .05;
+  }
+  // The fog signals of the Bay Bridge nearest to South Beach. Places and patterns: Coast Guard Light List VI, 2022, nos. 4420 and 4425 [published; the pattern read off the order of the remarks]:
+  // pier A one blast of a second every 30 s, pier B two with 1.5 s between them. Pitch and level are ASSUMED: 320 Hz; a maker gives 120 dB at 1 m for a horn of half a mile, which leaves some 55 dB here in the open
+  const PIERS = [{ x: 1386, z: -404, every: 30, blasts: [0], rate: 1, first: 8, t: 8 }, { x: 2086, z: -460, every: 30.4, blasts: [0, 2.5], rate: .84, first: 21, t: 21 }];
+  function weather(dt, P, state, open) { // open: 1 by the water, 0 behind the houses
+    const n = N, v = Math.abs(P && P.speed || 0), slow = now - sky.at < 2.5, wave = Math.sin(now * .23) * .6 + Math.sin(now * .087 + 1) * .4; // it comes in waves, and at no time with quite the same voice
+    n.rain.set(sky.rain * .038 * (1 - .7 * under) * (1 + .16 * wave), 1 + .03 * Math.sin(now * .061 + 2), slow ? .8 : .35); if (sky.rain) set(n.rainF, n.rain.src && n.rain.src.buffer.sampleRate < 15000 ? 8 : 0, .1); // the recording is dull, the synthesised one is not
+    // From the seat: drops on roof and glass over a little hiss. The roof hears the same whatever the speed; into the windscreen one drives, and there are more and harder ones. Under a deck it stops
+    const wet = sky.rain * E.inside * (1 - mix(under, .15, .75)), fast = mix(v, 2, 13.4) + .5 * mix(v, 13.4, 27), tc = slow ? .8 : .2; if (wet) sky.on = now;
+    set(n.rainIn.g, wet * .0105 * (1 + 1.5 * fast) * (1 + .12 * wave), tc); if (wet) set(n.rainIn.f, 2200 + v * 28, .15);
+    n.pat.set(now - sky.on < 4 ? 1 : 0, 1 + .025 * Math.sin(now * .071), .1); set(n.roof, wet * ROOF * (1 - .12 * wave), tc); set(n.glass, wet * GLASS * (1 + 2.4 * fast), tc);
+    if (state !== 'drive') return;
+    if (wet > .3 && !slow && (n.t.drop -= dt) < 0) { n.t.drop = .05 - Math.log(1 - Math.random() * .98) * .85 / (1 + .8 * fast); /* by chance, as drops come: nobody can count along */ const glass = Math.random() < .35 + .3 * mix(v, 2, 13.4) ? 1 : 0; shot('drop' + (glass + 2 * Math.floor(Math.random() * 2)), { g: DROP * wet * (glass ? .7 : 1) * (.35 + .65 * Math.random()), rate: .82 + Math.random() * .4, pan: rn() * .6, bus: n.car, keep: 1 }); }
+    if (typeof Cabin !== 'undefined' && Cabin.wipes !== me.wipes) { if (me.wipes !== undefined && E.inside) shot('wipe', { g: WIPE, rate: .96 + Math.random() * .08, pan: -.1, bus: n.car }); me.wipes = Cabin.wipes; }
+    if (sky.fog) for (const h of PIERS) if ((h.t -= dt) < 0) { h.t += h.every; const o = place(h.x, h.z), g = HORN_FAR * 1180 / Math.max(900, o.d) * lerp(.6, 1, open) * (E.inside ? .6 : 1); for (const b of h.blasts) shot('foghorn', { bus: n.bed, g, at: b + .05, rate: h.rate, pan: o.pan * .7, lp: lerp(700, 1400, open), rev: .6, keep: 1 }); }
+  }
+
   const walkT = {}, walking = (s, ax, t) => t > .4 && (Sim.walkLeft ? Sim.walkLeft(s, ax) > 15 : t < 9); // Walk ends while there is still time to finish crossing
   function street(dt, P, state) { // signals, people, birds, water, weather
     const n = N, W = city(), S = sim();
@@ -769,14 +807,14 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     if ((turn & 3) === 0 || !shore) nearestSea(); const sd = sea.d, so = place(sea.x, sea.z); if (n.lapP.pan) set(n.lapP.pan, so.pan * .7, .3); n.lap.set(sd < 85 ? .085 * Math.pow(10 / Math.max(10, sd), 1.1) * (1 - mix(sd, 55, 85)) : 0, 1, .4);
     const open = 1 - mix(sd, 25, 260); set(n.sea.g, open * (.036 + .055 * me.gust), .9); set(n.sea.f, 260 + 330 * me.gust, .9); if (turn % 15 === 9) under = roofed(); set(n.rg, lerp(.5, .16, open) * (1 + .8 * under), .5); set(n.exE, (.20 + .34 * (me.narrow || 0)) * (1 + under), .5); /* the more house there is on both sides, the more comes back from everywhere */
     const Z = typeof Animals !== 'undefined' && Animals.debug, call = (name, x, z, y, g, ref) => { const d = Math.hypot(x - E.x, z - E.z, (y || 0) - E.y), o = place(x, z); shot(name, { bus: n.bed, g: g * ref / Math.max(ref, d), rate: .92 + Math.random() * .16, pan: o.pan, lp: airF(d * .7, 0, 0), rev: .3 }); };
-    n.t.gull -= dt; if (n.t.gull < 0) { const near = 1 - mix(sd, 40, 520), real = Z && Z.gulls ? Z.gulls.filter(q => q.st !== 'new' && Math.hypot(q.x - E.x, q.z - E.z) < 90) : []; n.t.gull = near > 0 ? lerp(34, 6, near) * (.5 + Math.random()) : 8; const name = 'gull' + Math.floor(Math.random() * 3); if (real.length) { const q = real[Math.floor(Math.random() * real.length)]; call(name, q.x, q.z, q.y, .10, 22); } else if (near > .02) { const d = 18 + Math.random() * 70 + sd * .5, to = Math.atan2(sea.z - E.z, sea.x - E.x) + rn() * (sd < 60 ? 3 : .9); call(name, E.x + Math.cos(to) * d, E.z + Math.sin(to) * d, E.y, .09, 25); } }
+    n.t.gull -= dt; if (n.t.gull < 0) { const near = 1 - mix(sd, 40, 520), real = Z && Z.gulls ? Z.gulls.filter(q => q.st !== 'new' && Math.hypot(q.x - E.x, q.z - E.z) < 90) : []; n.t.gull = near > 0 ? lerp(34, 6, near) * (.5 + Math.random()) * (sky.night ? 3 : 1) /* a few call in the dark too */ : 8; const name = 'gull' + Math.floor(Math.random() * 3); if (real.length) { const q = real[Math.floor(Math.random() * real.length)]; call(name, q.x, q.z, q.y, .10, 22); } else if (near > .02) { const d = 18 + Math.random() * 70 + sd * .5, to = Math.atan2(sea.z - E.z, sea.x - E.x) + rn() * (sd < 60 ? 3 : .9); call(name, E.x + Math.cos(to) * d, E.z + Math.sin(to) * d, E.y, .09, 25); } }
     if (Z && Z.flocks) for (const f of Z.flocks) { if (f.up && !f.was && Math.hypot(f.x - E.x, f.z - E.z) < 60) call('flap', f.x, f.z, E.y, .22, 7); f.was = f.up; }
     n.t.lion -= dt; if (n.t.lion < 0) { n.t.lion = 9 + Math.random() * 20; const q = Z && Z.seals && Z.seals.find(q => q.lion && q.st === 'up'); if (q) call('bark', q.x, q.z, E.y, .16, 14); }
     // birds: busy in South Park, sparse elsewhere
-    n.t.bird -= dt; if (n.t.bird < 0) { const dx = Math.max(5 - E.x, 0, E.x - 270), dz = Math.max(-182 - E.z, 0, E.z + 138), pk = Math.hypot(dx, dz), inP = 1 - mix(pk, 0, 45); n.t.bird = lerp(16, 2, inP) * (.4 + Math.random() * 1.2); const a = Math.random() * TAU, d = 7 + Math.random() * 22 + Math.min(pk, 45) * .6, o = place(E.x + Math.cos(a) * d, E.z + Math.sin(a) * d); shot(inP > .3 && Math.random() < .22 ? 'finch' : 'chirp' + Math.floor(Math.random() * 3), { bus: n.bed, g: .052 * 9 / Math.max(9, d), rate: .9 + Math.random() * .25, pan: o.pan, lp: airF(d, 0, 0), rev: .15 }); }
+    n.t.bird -= dt; if (n.t.bird < 0) { const dx = Math.max(5 - E.x, 0, E.x - 270), dz = Math.max(-182 - E.z, 0, E.z + 138), pk = Math.hypot(dx, dz), inP = 1 - mix(pk, 0, 45); n.t.bird = lerp(16, 2, inP) * (.4 + Math.random() * 1.2); const a = Math.random() * TAU, d = 7 + Math.random() * 22 + Math.min(pk, 45) * .6, o = place(E.x + Math.cos(a) * d, E.z + Math.sin(a) * d); /* small birds are silent after dark, and sit out the rain */ if (!sky.night && (!sky.rain || Math.random() < .33)) shot(inP > .3 && Math.random() < .22 ? 'finch' : 'chirp' + Math.floor(Math.random() * 3), { bus: n.bed, g: .052 * 9 / Math.max(9, d), rate: .9 + Math.random() * .25, pan: o.pan, lp: airF(d, 0, 0), rev: .15 }); }
     // the city further off, and the elevated freeway north of Bryant
     { const W = me.far; for (const w of W) if ((w.t += dt) > w.d) { w.t = -Math.random() * 5; w.d = 3.5 + Math.random() * 6; w.g = .25 + 1.1 * Math.random() * Math.random(); } /* somebody drives by two streets away */ let far = .8; for (const w of W) if (w.t > 0) { const h = Math.sin(Math.PI * w.t / w.d); far += w.g * h * h * h; } n.city.set(.031 * far, .97 + .03 * me.o[0] * .3, .3); } const fd = Math.max(0, E.z + 345), fw = place(E.x, -365), near = 55 / (55 + fd); set(n.fwy.g, .30 * near * near + .012, .5); set(n.fwy.f, lerp(380, 1100, near), .5); if (n.fwP.pan) set(n.fwP.pan, fw.pan * .55, .3);
-    { const rw = typeof Weather !== 'undefined' && (Weather.name === 'rain' || Weather.name === 'wetnight') ? 1 : 0, openR = rw * (1 - .7 * under); n.rain.set(openR ? .095 * openR : 0, 1, .35); set(n.rainIn.g, openR && E.inside ? .055 * openR * (1 + .15 * me.o[1]) : 0, .15); if (openR && E.inside) set(n.rainIn.f, 2200 + Math.abs(P && P.speed || 0) * 28, .15); }
+    weather(dt, P, state, open);
     if (state !== 'drive') return;
     n.t.siren -= dt; if (n.t.siren < 0) { n.t.siren = 130 + Math.random() * 190; const q = Math.random() < .5 ? [-320, 35] : [1140, -469], o = place(q[0], q[1]); /* from Fire Station 8 on Bluxome or Station 35 on the Embarcadero */ shot('siren', { bus: n.bed, g: .035 + Math.random() * .03, pan: o.pan * .8, rate: .96 + Math.random() * .08, lp: 1300, rev: .5 }); }
   }
@@ -797,7 +835,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     const t0 = performance.now(); now = A.currentTime; if (now === lastT) { if ((stall += dt) < .5) return; } else stall = 0; lastT = now; dt = clamp(dt || .016, .001, .1);
     try {
       if (o.cam) { const c = o.cam.getPosition(), f = o.cam.forward, l = Math.hypot(f.x, f.z) || 1; E.x = c.x; E.y = c.y; E.z = c.z; E.fx = f.x / l; E.fz = f.z / l; E.rx = -E.fz; E.rz = E.fx; if (o.car) { const k = o.car, dx = c.x - k.p[0], dz = c.z - k.p[2]; E.inside = Math.hypot(dx, c.y - k.p[1], dz) < 1.5 ? 1 : 0; E.front = !E.inside && -dx * Math.sin(k.yaw || 0) - dz * Math.cos(k.yaw || 0) > 1.5 ? 1 : 0; } }
-      set(N.wf, E.inside ? -29 * (1 - .5 * Math.min(1, K_.open || 0)) : 0, .08); N.noise.set(1, 1 + .015 * clamp(me.o[0], -2, 2), .3); /* never at quite the same speed, or one hears the same second and a half of asphalt come round */ turn++; contacts(dt, o.car, o.state); ailing(dt, o.car, o.state); set(N.wl, E.inside ? .5 : 1, .08);
+      set(N.wf, E.inside ? -29 * (1 - .5 * Math.min(1, K_.open || 0)) : 0, .08); N.noise.set(1, 1 + .015 * clamp(me.o[0], -2, 2), .3); /* never at quite the same speed, or one hears the same second and a half of asphalt come round */ turn++; contacts(dt, o.car, o.state); ailing(dt, o.car, o.state); set(N.wl, E.inside ? .5 : 1, .08); outlook();
       player(dt, o.car, o.input, o.state); traffic(dt, o.P || { x: 0, z: 0, speed: 0 }, turn, o.car?.w?.wet); others(dt); street(dt, o.P, o.state); room(dt, o.car, o.state); if (o.state === 'drive') recordings(dt); bad = 0;
     } catch (e) { if (++bad === 1) console.warn('Sound: ' + (e.stack || e)); if (bad > 30) { muted = true; N.master.gain.value = 0; } }
     liveMax = Math.max(liveMax, live); const ms = performance.now() - t0; cost += (ms - cost) * .03; seen = Math.max(seen, ms);

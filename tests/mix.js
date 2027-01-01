@@ -1,5 +1,6 @@
 // What covers the engine? Drives the car through the real city, with its traffic and people, and measures every kind of sound for itself, just before the compressor. No browser, no picture.
 //   node tests/mix.js [audio.js=src/audio.js] [view=both|far|cabin] [out.json] [places, first letters, e.g. 2K]       about five minutes for one file and both views, half a minute for one place and view
+//   WEATHER=rain node tests/mix.js ...                       the same under another sky (weather.js, NAMES)
 //   node tests/mix.js table before.json after.json           the engine against everything else, before and after
 // The same seed gives the same drive, traffic and people whichever audio.js is measured: the sound has dice of its own.
 // How it tells the sounds apart: the renderer (webaudio.js) is asked a second time for each group, down the same wires and through the same filters, with only that group's sources sounding ("lanes"). So nothing in
@@ -26,6 +27,8 @@ function town() {
 for (const s of Sim.standing) if (!Sim.blocks(s.x, s.z, s.yaw, s.type)) { const k = K(s.x, s.z); PG.has(k) ? PG.get(k).push(s) : PG.set(k, [s]); } window.CARX = car; })(); window.T = { car: window.CARX, P, Sim, City };`, W); W.T.W = W; return W.T;
 }
 
+// what has ended gives its voice back before the next picture: nothing else would run in between here, and after twenty short sounds no more would come
+const ENDED = []; globalThis.setImmediate = f => ENDED.push(f);
 // ---------- lanes
 const lanes = proto => { // a shadow of a node: the same settings, its own memory, fed by the shadows of what feeds the node
   const sh = Object.create(proto); sh.at = -1; sh.out = null; if (proto.s) sh.s = []; if ('ring' in proto) sh.ring = 0; if (proto.b && proto.delayTime) { sh.b = []; sh.w = 0; } if (proto.H) { const M = proto.M; sh.X = [[], []]; for (const k of ['inp', 'tail', 'res']) sh[k] = [new Float64Array(M), new Float64Array(M)]; sh.n = 0; } return sh; };
@@ -40,13 +43,13 @@ function lane(n, g, k, o) { // g: number of the group, and 32 more for its echo
   const L = n.shadows || (n.shadows = []); let sh = L[g]; if (!sh) { sh = L[g] = lanes(n); const q = n.echo ? g - 32 : g; sh.mix = (i, k) => { let c = 0, X = []; for (const e of n.src[i]) { mask(e[0], k); const x = lane(e[0], q, k, e[1]); if (x) { X.push(x); c = Math.max(c, x.length); } } if (!X.length) return null; if (n.channelCountMode === 'explicit') { sh.src = n.src.map((_, j) => j === i ? X.map(x => [{ pull: () => x }, 0]) : []); return mixOf.call(sh, i, k); } if (X.length === 1) return X[0];
     const O = c > 1 ? [new Float32Array(128), new Float32Array(128)] : [new Float32Array(128)]; for (const x of X) for (let j = 0; j < c; j++) { const p = O[j], y = x[j] || x[0]; for (let i = 0; i < 128; i++) p[i] += y[i]; } return O; }; } return sh.pull(k, o);
 }
-const NAMES = [[/^(crank|fire|pop|crack|gurgle|on\d|off\d)/, 'engine'], [/^sigh/, 'whine'], [/^(thump|kerb|clink|joint|rim|tick)/, 'bumps'], [/^air/, 'vehicles'], [/^(horn|gong|chime)/, 'signals'], [/^clack/, 'train'], [/^step/, 'steps'], [/^(gull|bark|flap|chirp|finch|siren)/, 'birds'], [/^(knock|body|sheet|crush|wreck|thud|split|flop|plate|plink|crumbs|bits|blowout|slap|grind|rod|rattle|drip|glass|pane|post|trunk|twigs|rails|grit|cabin|creak|cool|rasp|shriek|groan)/, 'crash']];
+const NAMES = [[/^(crank|fire|pop|crack|gurgle|on\d|off\d)/, 'engine'], [/^sigh/, 'whine'], [/^(thump|kerb|clink|joint|rim|tick)/, 'bumps'], [/^air/, 'vehicles'], [/^(horn|gong|chime)/, 'signals'], [/^clack/, 'train'], [/^step/, 'steps'], [/^(gull|bark|flap|chirp|finch|siren)/, 'birds'], [/^(drop|wipe|patter|rain)/, 'rain'], [/^foghorn/, 'foghorn'], [/^(knock|body|sheet|crush|wreck|thud|split|flop|plate|plink|crumbs|bits|blowout|slap|grind|rod|rattle|drip|glass|pane|post|trunk|twigs|rails|grit|cabin|creak|cool|rasp|shriek|groan)/, 'crash']];
 let bank = null; function labelOf(n) { const b = n.buffer; if (b.label) return b.label; let name = ''; for (const k in bank) { const a = bank[k]; if (a[0].length !== b.length) continue; let same = true; for (let i = 0; i < b.length && same; i += 37) same = a[0][i] === b.ch[0][i]; if (same) { name = k; break; } } const l = NAMES.find(q => q[0].test(name)); if (!l && name) console.error('no group for ' + name); return b.label = l ? l[1] : 'other'; }
-const GROUPS = ['engine', 'whine', 'tyres', 'squeal', 'wind', 'bumps', 'vehicles', 'train', 'signals', 'city', 'freeway', 'sea', 'crowd', 'steps', 'walk', 'birds', 'horn', 'crash', 'other'];
+const GROUPS = ['engine', 'whine', 'tyres', 'squeal', 'wind', 'bumps', 'vehicles', 'train', 'signals', 'city', 'freeway', 'sea', 'crowd', 'steps', 'walk', 'birds', 'horn', 'crash', 'other', 'rain', 'foghorn'];
 function tag(n) { // names the wires of audio.js
   const t = (l, ...a) => { for (const x of a) { const q = x && x.out && !x.src ? x.out : x && x.out && x.set ? x.out : x && x.p && x.p.owner ? x.p.owner : x; if (!q || !q.pull) throw Error('audio.js has changed: ' + l); q.label = l; } };
   t('engine', n.exV, n.inV); t('whine', n.turbo.out, n.motor.out, n.gear.out, n.spool.g); t('tyres', n.roar.g, n.hum.g, n.hiss.g, n.setts.out); t('squeal', n.whis.g, n.rub.out, n.squeal.out, n.squeal2.out); t('wind', n.wind.g); for (const s of n.slots) t('vehicles', s.eng.out, s.tg); t('train', n.train.roll.out, n.train.hum.out, n.train.fl.out); t('signals', n.alarm.l.out, n.skid.l.out);
-  t('city', n.city.out); t('freeway', n.fwy.g); t('sea', n.sea.g, n.lap.out); t('crowd', n.mur.out); t('walk', n.walk.out, n.loc.out); t('horn', n.horn[0].out, n.horn[1].out); t('crash', n.hx);
+  t('city', n.city.out); t('freeway', n.fwy.g); t('sea', n.sea.g, n.lap.out); t('crowd', n.mur.out); t('walk', n.walk.out, n.loc.out); t('horn', n.horn[0].out, n.horn[1].out); t('crash', n.hx); t('rain', n.rain.out, n.rainIn.g, ...(n.roof ? [n.roof, n.glass] : []));
 }
 
 // ---------- spectra: 4096 points, one every 2048. One number for each third of an octave, A-weighted
@@ -84,9 +87,10 @@ function drive(T, src, inside) {
 // the renderer, with a memory in its settings (they are now asked for more than once a block) and a tap after every block
 { const G = Offline.prototype.createGain.call({ sampleRate: SR }), PP = Object.getPrototypeOf(G.gain), run = PP.run; PP.run = function (t) { if (this.when === t) return this.buf; this.when = t; return run.call(this, t); };
   const mc = Offline.prototype.createConvolver; Offline.prototype.createConvolver = function () { const c = mc.call(this); (this.convs = this.convs || []).push(c); return c; };
-  const until = Offline.prototype.until; Offline.prototype.until = function (t) { if (!this.tap) return until.call(this, t); while (this.currentTime < t && this.k * 128 < this.length) { const k = this.k; until.call(this, (k + .5) * 128 / SR); this.tap(k); } }; }
+  const until = Offline.prototype.until; Offline.prototype.until = function (t) { while (ENDED.length) ENDED.pop()(); if (!this.tap) return until.call(this, t); while (this.currentTime < t && this.k * 128 < this.length) { const k = this.k; until.call(this, (k + .5) * 128 / SR); this.tap(k); } }; }
 
-const T = town(), code = fs.readFileSync(file, 'utf8'), MEAN = {}, SPOTS = {}, info = {};
+const WX = process.env.WEATHER || 'clear', T = town(), code = fs.readFileSync(file, 'utf8'), MEAN = {}, SPOTS = {}, info = {};
+vm.runInContext(`if (!Weather.NAMES.includes('${WX}')) throw Error('no such weather: ${WX}'); Weather.name = '${WX}'; Weather.wet = ${/rain|wetnight/.test(WX) ? 1 : 0}; Weather.night = ${/night/.test(WX) ? 1 : 0}; Sim.wet = Weather.wet > 0;`, T.W);
 for (const v of view === 'both' ? ['far', 'cabin'] : [view]) {
   const r = drive(T, code, v === 'cabin'); info[v] = { peak: r.peak, ms: r.ms, stats: r.stats, off: r.worst };
   console.log(`\n${v === 'far' ? 'BEHIND THE CAR' : 'FROM THE SEAT'}   ${path.relative(ROOT, file)}   rendered in ${r.took.toFixed(0)} s, highest peak ${r.peak.toFixed(3)}, lanes add up to the whole within ${r.worst.toExponential(1)}, update ${r.ms.toFixed(3)} ms, most voices ${r.stats.max}`);

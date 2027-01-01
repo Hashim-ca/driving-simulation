@@ -79,6 +79,31 @@ async function room() {
   ok('the drying field takes precedence and fog alone adds no spray', bare.gain === dry.gain && bare.hz === dry.hz && fog.gain === dry.gain, true);
   ok('no traffic spray at walking pace', pass('clear', null, 2).gain === pass('rain', null, 2).gain, true);
 }
+// ---- the weather: comes and goes without a click, drops fall by chance, a deck keeps them off, small birds sleep at night, horns on the bay only in fog, the wiper only when it moves
+async function weather() {
+  const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, END = 236, sb = { performance, console, Math: Object.create(Math), setTimeout, addEventListener() {}, document: {} };
+  for (const k of Object.getOwnPropertyNames(Math)) sb.Math[k] = Math[k]; let sd = 11; sb.Math.random = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  sb.Weather = { name: 'clear', wet: 0, night: 0 }; sb.Cabin = {}; sb.City = { surf: () => 0, near() {}, d: { mk: [], play: [300, 900, -400, 400], fwy: [[0, 1600, 0, 50000, -30000, 50000, -29500]], shore: [[75000, -40000, 75000, 40000]] } };
+  sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
+  const S = sb.Sound, ctx = new Offline(2, END * SR, SR), heard = [], names = Object.entries(S._bank()).map(([k, a]) => [k, a[0].length, Float32Array.from(a[0].subarray(0, 400))]), at = { x: 500, z: 0 }, eye = { x: 500, y: 1.2, z: 0 }, cam = { getPosition: () => eye, forward: { x: 0, y: 0, z: -1 } };
+  const make = ctx.createBufferSource; ctx.createBufferSource = function () { const s = make.call(this), go = s.start; s.start = function (t, o) { const n = names.find(q => q[1] === s.buffer.length && q[2].every((v, i) => v === s.buffer.ch[0][i])); heard.push([Math.max(t || 0, ctx.currentTime), n && n[0]]); return go.call(this, t, o); }; return s; };
+  const car = { p: [500, 0, 0], yaw: 0, speed: 0, rpm: 0, cog: 1, load: 0, shift: 0, on: 4, o: [0, 0, 0], run: 0, out: 99, cranks: 0, fires: 0, stops: 0, crank: 0, lit: 0 };
+  S.start(false, ctx); const n = S._nodes(); n.t.siren = n.t.lion = 1e9;
+  const sky = [[0, 'clear'], [10, 'rain'], [70, 'clear'], [80, 'wetnight'], [110, 'fog'], [190, 'night']], deck = [50, 60], out = 64, L = []; // from 50 to 60 s under the ramp, from 64 s on behind the car
+  for (let f = 0; f < END * 60; f++) {
+    if (f % 20 === 0) await new Promise(setImmediate); /* lets what has ended give its voice back */ const t = f / 60; sb.Weather.name = sky.filter(q => q[0] <= t).pop()[1]; sb.Weather.night = /night/.test(sb.Weather.name) ? 1 : 0; sb.Weather.wet = /rain|wet/.test(sb.Weather.name) ? 1 : 0; car.p[2] = eye.z = t >= deck[0] && t < deck[1] ? -298 : 0; car.p[1] = t < out ? .3 : -1; eye.z += t < out ? 0 : 6; if (t > 30) sb.Cabin.wipes = t < 35 ? 0 : t < 40 ? 1 : t < 100 ? 2 : 3;
+    ctx.until(t); S.update(1 / 60, { car, input: {}, P: { x: 500, z: car.p[2], yaw: 0, speed: 0 }, state: 'drive', cam }); L.push([n.rain.out.gain.value, n.pat.out.gain.value * n.roof.p.value, n.rainIn.g.p.value]);
+  }
+  ctx.until(END); const x = ctx.res[0], of = (re, a, b) => heard.filter(q => re.test(q[1]) && q[0] >= a && q[0] < b).map(q => q[0]), none = (re, a, b) => of(re, a, b).length === 0;
+  ok('no rain, no horn and no wiper under a clear sky', none(/^(rain|patter|drop|foghorn|wipe)/, 0, 9.9) && L[9 * 60].every(v => v === 0), true);
+  let jump = 0, most = L.reduce((m, q) => q.map((v, i) => Math.max(v, m[i])), [0, 0, 0]); for (let i = 1; i < L.length; i++) for (const k of [0, 1, 2]) jump = Math.max(jump, Math.abs(L[i][k] - L[i - 1][k]) / most[k]); ok(`rain comes, goes and stops under a deck softly (${(jump * 100).toFixed(0)} % of it between two pictures at most)`, jump > 0 && jump < .2, true);
+  const edge = (a, b) => { let m = 0; for (let i = Math.round(a * SR); i < b * SR; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; }, still = edge(64.5, 69.9); ok('the change of weather makes no click', edge(69.95, 74) < still * 1.3 && edge(79.95, 80.3) < still * 1.3 && edge(109.95, 114) < still * 1.3, true);
+  const D = of(/^drop/, 14, 50).sort((a, b) => a - b), G = D.slice(1).map((t, i) => t - D[i]), m = G.reduce((a, b) => a + b, 0) / G.length, cv = Math.sqrt(G.reduce((a, b) => a + (b - m) ** 2, 0) / G.length) / m; ok(`single drops, at no beat (${D.length} in 36 s, gaps vary by ${(cv * 100).toFixed(0)} %)`, D.length > 15 && D.length < 70 && cv > .6, true);
+  ok('dry under the deck', none(/^drop/, 52, 60) && L[56 * 60][1] < most[1] * .01 && L[56 * 60][2] < most[2] * .01 && L[56 * 60][0] > most[0] * .2, true);
+  ok('the wiper is heard once for each sweep, from the seat only', of(/^wipe/, 0, END).length, 2);
+  const H = of(/^foghorn/, 0, END); ok(`horns in the fog (${H.map(t => t.toFixed(1)).join(' ')} s)`, H.length >= 6 && H.every(t => t > 111 && t < 193), true);
+  ok('small birds by day only', of(/^(chirp|finch)/, 110, 190).length > 0 && none(/^(chirp|finch)/, 80.1, 110) && none(/^(chirp|finch)/, 190.1, END), true);
+}
 (async () => {
   const start = () => Sound.start(false); addEventListener('touchend', start); touch(); await wait(60); L.touchend.splice(L.touchend.indexOf(start), 1); ok('first finger-up', CTX.state, 'running');
   Sound.pause(true); await wait(150); ok('game left', CTX.state, 'suspended'); Sound.pause(false); await wait(100); ok('game back', CTX.state, 'running');
@@ -86,6 +111,6 @@ async function room() {
   CTX.state = 'interrupted'; CTX.onstatechange(); touch(); await wait(100); ok('touched after a phone call', CTX.state, 'running');
   Sound.mute(true); await wait(450); ok('switched off', CTX.state, 'suspended'); Sound.pause(true); Sound.pause(false); touch(); await wait(200); ok('switched off, left and back', CTX.state, 'suspended');
   Sound.mute(false); await wait(100); ok('switched on', CTX.state, 'running'); Sound.mute(true); await wait(270); Sound.mute(false); await wait(200); ok('off and on again at once', CTX.state, 'running');
-  await contacts(); await crash(); await room();
+  await contacts(); await crash(); await room(); await weather();
   console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
 })();

@@ -116,6 +116,18 @@ Does the engine still stand out, now that buses and lorries are as loud as they 
 
 Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The time in a browser's sound thread was not measured.
 
+## Weather
+
+| What | Known | In the game |
+|---|---|---|
+| Wet road | [3 dB(A) louder than a dry one at 70 km/h](https://trid.trb.org/View/42858); [1.6 dB(A) for one car, 45 to 90 km/h](http://www.conforg.fr/internoise2000/cdrom/data/articles/001040.pdf); [nearly all of it above 1 kHz](https://www.ioa.org.uk/system/files/proceedings/sj_butler_rn_vasudevan_the_effect_of_road_surfaces_on_vehicle_noise_in_dry_and_wet_conditions.pdf) | own tyres +4 dB, others' +2.8 dB of gain and a brighter band; heard as far as the car itself |
+| Fog | [keeps back next to nothing](https://www.ioa.org.uk/system/files/publications/MR%20DELANY%20A%20REVIEW%20OF%20SOUND%20PROPAGATION%20IN%20THE%20LOWER%20ATMOSPHERE.pdf) | no filter for it |
+| Horns in the fog | [Coast Guard Light List VI, 2022](https://navcen.uscg.gov/sites/default/files/pdf/lightLists/LightList_V6_2022.pdf), nos. 4420 and 4425, piers A and B of the Bay Bridge. The remarks stand apart from the names in the text that was read; by their order pier A gives one blast of 1 s every 30 s, pier B two with 1.5 s between | both, at their places. Pitch (320 Hz) and level ASSUMED; [a maker's horn for half a mile](https://sabik.com/wp-content/uploads/2024/10/sabik_marine_datasheet_sfh_1__sfh_6.pdf) has 653 Hz and 120.5 dB at 1 m |
+| Rain | no measured level of a light rain found | levels ASSUMED: outside some 5 dB under the idling engine, from the seat about level with it |
+| Birds | small ones are silent after dark [ASSUMED]; [some gulls call at night](https://yalerecord.org/?p=5723) | no chirping at night, a third of it in rain, a third of the gulls at night |
+
+`node tests/sound.js` holds the coming and going of all of it, `WEATHER=rain node tests/mix.js` measures the balance.
+
 ## All sounds, and what is known of each
 
 | Sound | State |
