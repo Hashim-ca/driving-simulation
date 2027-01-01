@@ -53,7 +53,7 @@ async function crash() {
 // ---- the city makes room for the engine (audio.js: LEVEL, room): softly, without a jump, and it does not pump when the pedal is tapped. Read from the settings of the three groups as the sound engine follows them
 async function room() {
   const vm = require('vm'), { Offline } = require('./webaudio.js'), SR = 48000, END = 38, sb = { performance, console, setTimeout, addEventListener() {}, document: {} }; sb.self = sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/../src/audio.js', 'utf8') + ';globalThis.Sound = Sound', sb);
-  const S = sb.Sound, ctx = new Offline(2, (END + .25) * SR, SR), car = { p: [0, 0, 0], yaw: 0, speed: 0, rpm: 0, cog: 1, load: 0, shift: 0, on: 4, o: [0, 0, 0], run: 0, out: 9, cranks: 0, fires: 0, stops: 0, crank: 0, lit: 0 }, eye = { x: 0, y: 1.6, z: 6 }, cam = { getPosition: () => eye, forward: { x: 0, y: 0, z: -1 } }; S.start(false, ctx); const n = S._nodes(), at = g => 20 * Math.log10(n[g].gain.v), L = [], D = [[0, 0, 0, 0], [4, 1, 780, .02], [8, 1, 6500, 1], [14, 1, 2000, .07], [22, 1, 2500, 'tap'], [32, 0, 0, 0]]; // from, engine on, revs, load: out, idling, full gas, city pace, tapping the pedal once a second, out
+  const S = sb.Sound, ctx = new Offline(2, (END + 1.5) * SR, SR), car = { p: [0, 0, 0], yaw: 0, speed: 0, rpm: 0, cog: 1, load: 0, shift: 0, on: 4, o: [0, 0, 0], run: 0, out: 9, cranks: 0, fires: 0, stops: 0, crank: 0, lit: 0 }, eye = { x: 0, y: 1.6, z: 6 }, cam = { getPosition: () => eye, forward: { x: 0, y: 0, z: -1 } }; S.start(false, ctx); const n = S._nodes(), at = g => 20 * Math.log10(n[g].gain.v), L = [], D = [[0, 0, 0, 0], [4, 1, 780, .02], [8, 1, 6500, 1], [14, 1, 2000, .07], [22, 1, 2500, 'tap'], [32, 0, 0, 0]]; // from, engine on, revs, load: out, idling, full gas, city pace, tapping the pedal once a second, out
   for (let f = 0; f < END * 60; f++) { const t = f / 60, d = D.filter(d => d[0] <= t).pop(), load = d[3] === 'tap' ? (t % 1 < .5 ? .8 : 0) : d[3]; if (car.run !== d[1]) { car.run = d[1]; car[d[1] ? 'fires' : 'stops']++; car.out = d[1] ? 0 : 0; } if (!car.run) car.out += 1 / 60; car.rpm += (d[2] - car.rpm) * .1; car.load += (load - car.load) * .3; ctx.until(t); S.update(1 / 60, { car, input: {}, P: { x: 0, z: 0, yaw: 0, speed: 0 }, state: 'drive', cam }); L.push([at('bed'), at('traf'), at('world')]); }
   const v = (t, i = 0) => L[Math.round(t * 60)][i], out = v(3.9), idle = v(7.9), full = v(13.9), city = v(21.9), span = i => { const q = L.slice(24 * 60, 32 * 60).map(l => l[i]); return Math.max(...q) - Math.min(...q); }; let step = 0; for (let i = 1; i < L.length; i++) for (const k of [0, 1, 2]) step = Math.max(step, Math.abs(L[i][k] - L[i - 1][k]));
   ok(`the city steps back as the engine works (idling ${(idle - out).toFixed(1)}, full gas ${(full - out).toFixed(1)}, city pace ${(city - out).toFixed(1)} dB)`, idle < out - 1 && full < idle - 3 && city > full + 2, true); ok(`down within a second (${(v(9) - full).toFixed(1)} dB left), back slowly (${(v(15) - v(14)).toFixed(1)} dB in the first second)`, v(9) - full < .7 && v(15) - v(14) < 3 && v(37.9) - out > -.5, true);
@@ -78,6 +78,16 @@ async function room() {
   ok('only one rear tyre crosses water', dry.gain < stripe.gain && stripe.gain < pool.gain && pool.gain < 1.5 * dry.gain, true);
   ok('the drying field takes precedence and fog alone adds no spray', bare.gain === dry.gain && bare.hz === dry.hz && fog.gain === dry.gain, true);
   ok('no traffic spray at walking pace', pass('clear', null, 2).gain === pass('rain', null, 2).gain, true);
+  for (const x of [15, 20, 25, 30]) sb.Sim.cars.push({ ...c, x, v: 13.4 });
+  for (let i = 0; i < 20; i++) pass('clear');
+  const passing = { ...c, x: 29 };
+  sb.Sim.cars.push(passing);
+  for (let i = 0; i < 20; i++) pass('clear');
+  ok('a near tie keeps all five traffic sounds steady', n.slots.every(s => s.car && s.car !== passing && !s.t), true);
+  passing.x = 5;
+  for (let i = 0; i < 24; i++) pass('clear');
+  const gain = n.slots.find(s => s.car === passing)?.tg.v || 0;
+  ok(`the closest pass gets a channel in traffic (tyre gain ${gain.toFixed(3)})`, gain > dry.gain && !n.slots.some(s => s.car?.x === 30), true);
 }
 // ---- the weather: comes and goes without a click, drops fall by chance, a deck keeps them off, small birds sleep at night, horns on the bay only in fog, the wiper only when it moves
 async function weather() {

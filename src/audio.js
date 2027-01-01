@@ -695,7 +695,7 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
 
   // vehicles: which are electric is a guess by colour index
   const HEAVY = { bus: 1, coach: 1, garbage: 1, boxtruck: 1, stepvan: 1 }, kind = c => (Sim.AUTO || {})[c.type] || c.type === 'cart' || (c.type === 'sedan' && c.col % 3 === 0) ? 'ev' : c.type === 'bus' ? 'bus' : c.type === 'stepvan' ? (c.col % 2 ? 'ev' : 'diesel') : HEAVY[c.type] ? 'diesel' : 'ice';
-  const TOP_C = new Array(7), TOP_S = new Float64Array(7), USED = new Array(5), R_BUS = [[2.6, 620], [6, 270], [10, 170], [99, 115]], R_CAR = [[4.2, 480], [7.6, 290], [11.5, 205], [99, 150]];
+  const TOP_C = new Array(5), TOP_S = new Float64Array(5), USED = new Array(5), R_BUS = [[2.6, 620], [6, 270], [10, 170], [99, 115]], R_CAR = [[4.2, 480], [7.6, 290], [11.5, 205], [99, 150]];
   const mem = new WeakMap(), memo = c => { let m = mem.get(c); if (!m) mem.set(c, m = { v: c.v, a: 0, wait: 0, stuck: 0, honk: 0, gong: 0, last: 0, x: c.x, z: c.z }); return m; };
   function traffic(dt, P, turn, field) {
     const S = sim(), n = N; if (!S || !S.cars) return; n.t.pick -= dt;
@@ -707,19 +707,17 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
       if (HEAVY[c.type] && c.type !== 'stepvan') { if (c.v > 3) m.roll = 1; if (m.roll && c.v < .25) { m.roll = 0; const o = place(...along(c, 5)); shot(pickOf('air', 2), { bus: N.traf, rate: .92 + Math.random() * .16, g: .24 * 7 / Math.max(7, o.d), at: o.d / SPEED, pan: o.pan, lp: airF(o.d, o.back, blocked(c.x, c.z)), rev: .3, keep: 1 }); } }
       honk(c, m, dt, P);
     }
-    // give the five channels to the five loudest vehicles (reused top-7 selection, zero allocations)
+    // Give cars already heard a 10% edge so near ties do not keep fading in and out.
     if (n.t.pick < 0) {
       n.t.pick = .16; let tn = 0;
+      for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (s.car && memo(s.car).d > 105) s.car = null; USED[i] = s.t > 0 ? s.next : s.car; }
       for (const c of S.cars) {
         if (c.type === 'lrv' || c.bike) continue; const d = memo(c).d; if (d >= 95) continue;
-        const sc = (HEAVY[c.type] ? 2.2 : 1) * (.35 + Math.min(c.v, 14) * .1) / (4 + d);
-        if (tn < 7 || sc > TOP_S[tn - 1]) { let k = tn < 7 ? tn++ : 6; while (k > 0 && sc > TOP_S[k - 1]) { TOP_S[k] = TOP_S[k - 1]; TOP_C[k] = TOP_C[k - 1]; k--; } TOP_S[k] = sc; TOP_C[k] = c; }
+        const sc = (USED.includes(c) ? 1.1 : 1) * (HEAVY[c.type] ? 2.2 : 1) * (.35 + Math.min(c.v, 14) * .1) / (4 + d);
+        if (tn < 5 || sc > TOP_S[tn - 1]) { let k = tn < 5 ? tn++ : 4; while (k > 0 && sc > TOP_S[k - 1]) { TOP_S[k] = TOP_S[k - 1]; TOP_C[k] = TOP_C[k - 1]; k--; } TOP_S[k] = sc; TOP_C[k] = c; }
       }
-      for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (s.car && memo(s.car).d > 105) s.car = null; USED[i] = s.t > 0 ? s.next : s.car; }
-      const nTop = tn < 5 ? tn : 5;
-      for (let j = 0; j < nTop; j++) {
-        const c = TOP_C[j]; let has = false; for (let i = 0; i < 5; i++) if (USED[i] === c) { has = true; break; }
-        if (has) continue;
+      for (let j = 0; j < tn; j++) {
+        const c = TOP_C[j]; if (USED.includes(c)) continue;
         let pick = null;
         for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (!s.car && s.t <= 0) { pick = s; break; } }
         if (!pick) for (let i = 0; i < 5; i++) { const s = n.slots[i]; if (s.t > 0) continue; let kept = false; for (let k = 0; k < tn; k++) if (TOP_C[k] === s.car) { kept = true; break; } if (!kept) { pick = s; break; } }
