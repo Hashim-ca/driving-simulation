@@ -29,7 +29,7 @@ const Look = {}; window.Look = Look;
     #endif
     // alpha 3 and 5 of the models: black glass, and panes that are drawn on
     #define LKHARD (vVertexColor.a > 0.0098 && vVertexColor.a < 0.0275)
-    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust, lkSeam; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); vec3 lkPane(vec3 c); `;
+    float lkPaint, lkMetal, lkMatte, lkLamp, lkAO, lkVar, lkRim, lkDust, lkSeam; vec3 lkFrom(); float lkGuess(vec3 r); vec3 lkShown(vec3 c, vec3 r); vec3 lkPane(vec3 c, float a); vec3 lkPane(vec3 c); float lkBuilt(float a); `;
   // what a spot is: the paint, a fixed colour under lacquer, or something dull. Meshes that hold several parts say so in the vertex alpha: 1 paint, .2 matte, .1 lamp, 0 the rest
   const ALBEDO = `
     uniform vec3 material_diffuse;
@@ -268,8 +268,11 @@ const Look = {}; window.Look = Look;
     float lkGuess(vec3 r) { return min(min(lkRoad(r), 13.0 / max(length(r.xz), 0.05)), 40.0); }
     float lkFar(vec3 w, float t, float a) { vec3 m = abs(w); return t * ${NEAR.toFixed(1)} / (max(a, 0.002) * max(m.x, max(m.y, m.z))); }
     float lkLod(vec3 r, float gloss) { vec3 dx = dFdx(r), dy = dFdy(r); return clamp(max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-9) + LKSIZE - 1.0, (1.0 - gloss) * 9.0 - 0.7), 1.0, LKSIZE - 1.0); } // never the first copy: it is drawn without smooth edges, and a flat door enlarges its steps. The second one is the mean of four
+    // 0 where the ray reached the sky (alpha 0), 1 on what stands within some 50 m. Glass and clear coat mirror every colour of light alike: the blue of the sky stays blue in them
+    float lkBuilt(float a) { return smoothstep(0.0, 0.05, a); }
     // What stands opposite is in truth broken up by windows, sky and shade: less of one colour and less of one brightness than the simple city, so a pane does not turn red or white all over
-    vec3 lkPane(vec3 c) { float l = dot(c, vec3(0.3, 0.55, 0.15)); float g = mix(0.50, 1.0, smoothstep(0.06, 0.45, abs(dot(dNormalW, dViewDirW)))); return mix(vec3(l), c, 0.22) * 0.80 * g / (1.0 + 0.55 * l); } // dimmer and with little colour: one brick house, taken whole, turned the windows of every car in the street red
+    vec3 lkPane(vec3 c, float a) { float l = dot(c, vec3(0.3, 0.55, 0.15)); float g = mix(0.50, 1.0, smoothstep(0.06, 0.45, abs(dot(dNormalW, dViewDirW)))); return mix(vec3(l), c, mix(1.0, 0.22, lkBuilt(a))) * 0.80 * g / (1.0 + 0.55 * l); } // dimmer and with little colour: one brick house, taken whole, turned the windows of every car in the street red
+    vec3 lkPane(vec3 c) { return lkPane(c, 1.0); } // for what is seen through a cabin (wear.js)
     vec3 lkShown(vec3 c, vec3 r) {
       float dark = r.y < 0.0 ? mix(0.34, 1.0, smoothstep(0.0, 1.2, lkRoad(r))) : 1.0; // the car shades the road beside it
       return processEnvironment(c * c * ${RANGE}.0 * dark * mix(lkAO, 1.0, 0.45) * (1.0 - lk_dim));
@@ -282,9 +285,9 @@ const Look = {}; window.Look = Look;
           { float up = smoothstep(0.55, 0.95, dNormalW.y); q = normalize(q + vec3(0.0, 0.55 * up, 0.0)); r = normalize(r + vec3(0.0, 0.55 * up, 0.0)); soft = 1.4 + 1.6 * (1.0 - smoothstep(0.02, 0.24, abs(r.y))); if (LKHARD) soft = wr_pane.w > 9.0 ? 1.7 : 2.8; /* the flat sheets of a bus show the street across, a car's bent panes only its light and dark */ } // a roof mirrors the sky, not the houses beside it; and where street and houses meet there is no ruled line: every panel is bent a little
         #endif
         float t = lkGuess(q); w = q * t + o; vec4 u = textureLod(mir_map, w, lkLod(q, litArgs_gloss)); lkUnder = lkShown(u.rgb, q);
-        vec3 sharp = lkShown(textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)).rgb, r);
+        vec4 s = textureLod(mir_map, r * min(lkRoad(r), lkFar(w, t, u.a)) + o, max(lkLod(r, gloss), soft)); vec3 sharp = lkShown(s.rgb, r);
         #ifdef LKWEAR
-          if (LKHARD) { float two = wr_pane.w > 9.0 ? 1.45 : 1.0; /* a bus has double panes: four faces mirror */ sharp = lkPane(sharp) * two; lkUnder = lkPane(lkUnder) * two; } else { float k = mix(0.36, 0.30, smoothstep(0.55, 0.95, dNormalW.y)); sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, k); lkUnder = mix(vec3(dot(lkUnder, vec3(0.3, 0.55, 0.15))), lkUnder, k); } // a roof mirrors the sky pale and greyish
+          if (LKHARD) { float two = wr_pane.w > 9.0 ? 1.45 : 1.0; /* a bus has double panes: four faces mirror */ sharp = lkPane(sharp, s.a) * two; lkUnder = lkPane(lkUnder, u.a) * two; } else { float k = mix(0.36, 0.30, smoothstep(0.55, 0.95, dNormalW.y)); sharp = mix(vec3(dot(sharp, vec3(0.3, 0.55, 0.15))), sharp, mix(1.0, k, lkBuilt(s.a))); lkUnder = mix(vec3(dot(lkUnder, vec3(0.3, 0.55, 0.15))), lkUnder, mix(1.0, k, lkBuilt(u.a))); } // houses give a car little colour, the sky all of its own
         #endif
         return sharp;
       }
@@ -295,9 +298,9 @@ const Look = {}; window.Look = Look;
         #if LK == 2
           vec3 w = r * t + o; t = min(lkRoad(r), lkFar(w, t, textureLod(mir_map, w, max(lod, 2.5)).a));
         #endif
-        vec3 seen = lkShown(textureLod(mir_map, r * t + o, lod).rgb, r);
+        vec4 s = textureLod(mir_map, r * t + o, lod); vec3 seen = lkShown(s.rgb, r);
         #if LK == 2 && defined(LKWEAR)
-          seen = lkPane(seen) / max(dAlpha, 0.08); // what a pane mirrors lies over what one sees through it, however clear it is
+          seen = lkPane(seen, s.a) / max(dAlpha, 0.08); // what a pane mirrors lies over what one sees through it, however clear it is
         #endif
         return seen;
       }
