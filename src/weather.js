@@ -143,14 +143,17 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     return { G, table, mirror: sunMirror(G), horizon: { uSky: waterSky(96, G.seen), far_high: G.seen(-.2, .55, .8) } };
   }
 
+  // The light thrown back by streets and walls. Golden hour has a bake of its own; every other sky was made with the one of noon, whichever sky came before it
+  async function bake(want, token) {
+    if (baked === want || typeof Load === 'undefined' || !Load.model || !Light.swap) return;
+    try {
+      const buf = await Load.model(want);
+      if (token === seq && Light.swap(app, buf)) baked = want;
+    } catch (e) { console.warn('light bake ' + want + ' did not load', e); }
+  }
+
   async function swapLight(want, sunDir, mode, token) {
-    if (baked !== want && typeof Load !== 'undefined' && Load.model && Light.swap) {
-      try {
-        const buf = await Load.model(want);
-        if (token !== seq) return;
-        if (Light.swap(app, buf)) baked = want;
-      } catch (e) { console.warn('light bake ' + want + ' did not load', e); }
-    }
+    await bake(want, token);
     if (token !== seq) return;
     // Overcast skies replace the exposure sampler with zero but leave the shadow map in place.
     if (Sky.sweep && swept !== mode) { Sky.sweep(sunDir); swept = mode; if (mode === 'clear') Sky.sunny = clear.sunny; sweptSun = Sky.sunny; }
@@ -427,5 +430,6 @@ if (typeof window !== 'undefined') { window.Weather = Weather; Weather.wet = win
     sun.shadowUpdateMode = pc.SHADOWUPDATE_NONE;
     Sky.sunny = () => 0;
     Sky.flat = true;
+    if (baked !== 'light') return bake('light', token);
   };
 }

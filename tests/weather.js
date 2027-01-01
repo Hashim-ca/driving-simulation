@@ -208,6 +208,7 @@ for (const sky of ['golden', 'night', 'wetnight', 'fog', 'rain', 'clear']) {
   const falling = sky === 'rain' || sky === 'wetnight';
   ok('the margins stay beaded after a shower under ' + sky, scope.resolve('cb_rain').value === 1);
   ok('drops only fall under a rain sky', drops.enabled === falling);
+  ok('the light of golden hour stays in golden hour: ' + sky, swapped.at(-1) === (sky === 'golden' ? 'buf:light_golden' : 'buf:light'));
   ok('after rain keeps its own surface and longer gaps under ' + sky, Sim.wet && Weather.wet === 1 && scope.resolve('wx_wet').value === +falling);
 }
 const count = swapped.length, late = Weather.set('golden');
