@@ -66,6 +66,23 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   }
 }
 
+// Two rings of light, but one streak on a wet road: the last number is the share of the streak.
+{
+  const streaks = [], ring = vm.runInNewContext(`(${blink})`, { blind: () => false, Look: { lamp: (...a) => streaks.push(a[13]) } });
+  ring(pose, [{ p: [1, .5, 1.9], red: true }], 1, 0, 1, 7, true);
+  assert.deepEqual(streaks.sort(), [0, 1]);
+}
+
+// The head lamps of a tram: none in clear weather, two that look at the eye at night, none from behind.
+{
+  const t = require('node:fs').readFileSync(require.resolve('../src/trains.js'), 'utf8'), calls = [], Trains = {}, Weather = { night: 0 }, Sky = {};
+  const fronts = [0, 1.3, -11, 0, -1, 1, 1.8, 1.3, -11, 0, -1, 1]; fronts.n = 12;
+  vm.runInNewContext(t.slice(t.indexOf('  Trains.shine ='), t.indexOf('  function print1(')), { Trains, Weather, Sky, fronts, hypot: Math.hypot, min: Math.min, max: Math.max, Look: { lamp: (...a) => calls.push(a) } });
+  const seen = (z, night) => { Weather.night = night; Sky.flat = !!night; calls.length = 0; Trains.shine({ x: 0, y: 1.2, z }); return calls.length; };
+  assert.deepEqual([seen(-50, 0), seen(-50, 1), seen(40, 1)], [0, 2, 0]);
+  assert.ok(calls.flat().every(Number.isFinite));
+}
+
 // Follow the actual vehicle pass to Look.lamp and Look.pool. Turn across the street
 // and ride towards -x, so a lamp misplaced in world space cannot pass the check.
 {
@@ -140,6 +157,13 @@ for (const [side, expected] of [[1, ['right']], [2, ['left']], [3, ['left', 'rig
   assert.ok(night > day && pools[0][4] > 1 && pools[0][5] > 4.5, 'a van keeps its two rear lamps and wide throw');
   view('van', 12, { br: 1 });
   assert.ok(lights[0][5] > night, 'braking still brightens the van tail lamps');
+
+  // At night a head lamp carries as far as the car is drawn, spreads a little with distance and goes out with the car.
+  view('van', -12); const close = lights[0];
+  view('van', -90); const far = lights[0];
+  assert.ok(far[5] > .9 * close[5] && far[3] > close[3] && far[3] < .6, 'seen for blocks, and no ball of light');
+  view('van', -112); assert.ok(lights[0][5] < .25 * close[5], 'fades before the car goes');
+  view('van', -90, { night: 0 }); assert.equal(lights.length, 0, 'by day as before');
 
   // A damaged van mid-fade. View from ahead to check the surviving side as well as the patch.
   const dmg = Damage.make('van'), P = Damage.P;
