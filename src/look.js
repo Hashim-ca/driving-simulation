@@ -392,13 +392,14 @@ const Look = {}; window.Look = Look;
   const REACH = 125, REACH2 = 420, STEP = 12, BACKWARD = 400; // metres: the simple city reaches this far, high houses farther; its lists are made anew after so many. The inside mirror looks one way only and is looked at straight: there low houses, trees and cars stand as far as BACKWARD, or King Street would end in an empty sky
   const SKY = 0, GROUND = 1, WALL = 2, CROWN = 3, SHELL = 4;
   // The same for a wet road: what stands along the ray that p throws back. The farther from where the picture was taken, the less it knows; there the sky picture takes over (dry).
+  // The picture is asked at the height above the horizon at which p itself mirrors, not as seen from the car: far off a wet street throws back the low sky at its end and shines
   // All of it is taken to stand as far off as the house fronts: with the depths the picture keeps (above) the likeness of a car ahead flashed from one place to another, and nobody misses them in a wet road
   Look.WET = `
     uniform samplerCube mir_map; uniform vec3 mir_now; uniform vec3 mir_off;
     vec3 wetStreet(vec3 p, vec3 r, float gloss, vec3 dry) {
-      vec3 o = p - mir_now; float near = 1.0 - smoothstep(22.0, 45.0, length(o.xz)); if (near <= 0.0) return dry;
-      o += mir_off; r.y = max(r.y, 0.01); float t = min(13.0 / max(length(r.xz), 0.05), 60.0);
-      vec3 c = textureLod(mir_map, r * t + o, clamp((1.0 - gloss) * 9.0, 2.0, 5.0)).rgb; return mix(dry, processEnvironment(c * c * ${RANGE}.0), near);
+      vec3 o = p - mir_now; float near = 1.0 - smoothstep(70.0, 160.0, length(o.xz)); if (near <= 0.0) return dry;
+      o += mir_off; r.y = max(r.y, 0.01); float flat_ = max(length(r.xz), 0.05), t = min(13.0 / flat_, 60.0); vec2 h = r.xz * t + o.xz;
+      vec3 c = textureLod(mir_map, vec3(h.x, length(h) * r.y / flat_, h.y), clamp((1.0 - gloss) * 9.0, 2.0, 5.0)).rgb; return mix(dry, processEnvironment(c * c * ${RANGE}.0), near);
     }`;
   const VS = `
     attribute vec3 aPos; attribute vec4 aNor; attribute vec4 aCol; uniform vec3 mir_eye; uniform vec3 mir_s; uniform vec3 mir_t; uniform vec3 mir_r; uniform float mir_rear; varying vec3 vP; varying vec4 vN; varying vec4 vC;
@@ -414,11 +415,12 @@ const Look = {}; window.Look = Look;
       vec3 v = vP - mir_eye, d = normalize(v), n = normalize(vN.xyz), al = vC.rgb * vC.rgb, c; float l = length(v), kind = floor(vC.a * 6.375 + 0.3), cl;
       if (kind < 0.5) { c = skyKnee(skyColour(normalize(vec3(d.x, max(d.y, 0.012), d.z)), cl)); float C = max(0.0, dot(d, sky_sun.xyz)); c += sky_sunRGB * (0.5 * pow(C, 400.0) + 0.10 * pow(C, 40.0)); }
       else {
-        vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skySunAt(city, vP.y), h = vP.y - city.a;
+        vec4 city = skyCity(vP, n); vec3 refl = vec3(0.0); float lit = skySunAt(city, vP.y), h = vP.y - city.a, lamp = 0.0, shop = 0.0;
         if (kind < 1.5) { float s = texture2D(mir_surf, (vP.xz - mir_surfR.xy) * mir_surfR.zw).r; al = mix(vec3(0.125, 0.122, 0.118), vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.45, s)); al = mix(al, vec3(0.215, 0.153, 0.093), smoothstep(0.56, 0.70, s)); al = mix(al, vec3(0.09, 0.12, 0.045), smoothstep(0.80, 0.97, s)); if (mir_rear > 0.5) al *= 0.94 + 0.12 * mirNoise(vec3(vP.xz * 0.7, 3.0)); }
         else if (kind < 2.5) { // windows by storey, a glazed ground floor
-          float shop = 1.0 - smoothstep(3.9, 4.1, h); float along = dot(vP.xz, vec2(-n.z, n.x)); vec2 g = vec2(along / mix(3.1, 4.6, shop), h / 3.9), w = vec2(fwidth(along) / 3.8, fwidth(h) / 3.9) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
+          shop = 1.0 - smoothstep(3.9, 4.1, h); float along = dot(vP.xz, vec2(-n.z, n.x)); vec2 g = vec2(along / mix(3.1, 4.6, shop), h / 3.9), w = vec2(fwidth(along) / 3.8, fwidth(h) / 3.9) + 1e-4, b = mix(vec2(0.23, 0.20), vec2(0.08, 0.14), shop);
           vec2 k = smoothstep(b - w, b + w, 0.5 - abs(fract(g) - 0.5)); float glass = mix(k.x * k.y, (1.0 - 2.0 * b.x) * (1.0 - 2.0 * b.y), smoothstep(0.4, 1.0, max(w.x, w.y))); vec3 r = reflect(d, n);
+          if (lt_night > 0.5) lamp = glass * mix(step(0.60, mirHash(vec3(floor(g), floor(n.x * 3.0 + n.z * 7.0)))), 0.40, smoothstep(0.25, 0.7, max(w.x, w.y))) * mix(0.42, 0.75, shop); // rooms with a light on, four in ten. Too small to tell apart they are their mean
           ltPane = glass; al = mix(al, mix(vec3(0.022, 0.026, 0.03), al, 0.62), glass); /* dark panes in a sunlit brick wall, bent over black paint, looked like a leopard's coat: only a breath darker than the wall */
           if (mir_rear > 0.5) { vec2 id = floor(g); float q = mirHash(vec3(id, floor(vP.x * 0.02 + vP.z * 0.03))); al = mix(al, mix(vec3(0.012, 0.015, 0.018), vec3(0.30, 0.29, 0.26), step(0.80, q) * 0.7), glass * 0.85); al *= 1.0 - 0.45 * k.x * smoothstep(0.03, 0.0, abs(fract(g.y) - 1.0 + b.y)) * step(4.4, h); al *= 0.90 + 0.20 * mirNoise(vP * vec3(0.5, 0.12, 0.5)); }
            refl = skyHaze(r) * glass * (0.07 + 0.30 * pow(1.0 - abs(dot(d, n)), 4.0)) * mix(0.35, 1.0, smoothstep(0.02, 0.35, r.y)); if (mir_rear > 0.5) refl *= 0.25 + 0.75 * smoothstep(0.25, 0.65, r.y); // low down a pane shows the houses over the way, not the sky
@@ -433,7 +435,7 @@ const Look = {}; window.Look = Look;
         if (kind > 3.5 && mir_rear > 0.5) { al *= smoothstep(0.10, 0.34, h); vec3 r = reflect(d, n); refl = skyHaze(vec3(r.x, abs(r.y), r.z)) * (0.02 + 0.12 * pow(1.0 - abs(dot(d, n)), 5.0)); } // cars: dark below the sills, a breath of sky on the sides
         vec2 e = ltAt(vP, n, h - 0.15); float open = min(1.25, (e.x + 0.8 * e.y) * mix(1.9, 1.05, max(0.0, n.y))); // skyOpen() of light.js, without reading the city map once more
         ltC = city; // let the same lamps fall on the road behind and on the streets reflected in the paint
-        c = al * (sky_sunRGB * sun * lit + sky_amb * max(mir_rear, 1.0) * open * (0.72 + 0.28 * n.y) + ltStreet(vP, n)) + refl; c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
+        c = al * (sky_sunRGB * sun * lit + sky_amb * max(mir_rear, 1.0) * open * (0.72 + 0.28 * n.y) + ltStreet(vP, n)) + refl + lamp * vec3(1.0, 0.74, 0.44); c = mix(skyHaze(d), c, exp(-l * sky_sun.w));
       }
       c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.66, 1.0, min(mir_rear, 1.0))); vec3 m = abs(v); gl_FragColor = vec4(sqrt(clamp(c / ${RANGE}.0, 0.0, 1.0)), kind < 0.5 ? 0.0 : min(1.0, ${NEAR.toFixed(1)} / max(m.x, max(m.y, m.z))) * vN.w);
     }`;
@@ -623,26 +625,27 @@ const Look = {}; window.Look = Look;
     const m = Look.glowing();
     m.blendType = pc.BLEND_ADDITIVE; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.update(); const mi = new pc.MeshInstance(mesh, m); mi.cull = false; mi.drawOrder = 5; const e = new pc.Entity('glow'); e.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false }); app.root.addChild(e); glow = { D, vb, mesh, e, n: 0 };
   };
-  // A lamp in a wet road: it lies where the ray from the eye is thrown back, and the rougher the road the longer it is drawn out towards the eye: by some two degrees up and down
+  // A lamp in a wet road. It begins where the ray from the eye is thrown back and is drawn out from there towards the lamp: the flatter one looks, the more a rough road mirrors, so a head lamp's streak
+  // hangs at its bumper and a street lamp's reaches half way to the post. If the list fills up, the lamps beyond 60 m go without first
   const inRoad = (x, y, z, w, r, g, b, ex, ey, ez) => {
     const dx = ex - x, dz = ez - z, q = dx * dx + dz * dz;
-    if (q < 1 || q > 6400 || glow.n > MAXG - 60) return;
+    if (q < 1 || q > 14400 || glow.n > MAXG - (q > 3600 ? 100 : 60)) return;
     // Mirror the eye across the road grade between lamp and camera. Uphill on
     // Second the road under a lamp can already be above the driver's eye.
     const foot = City.h(x, z), floor = City.h(ex, ez), rise = floor - foot, high = y - foot, eye = ey - floor;
     if (high < .1 || eye < .3) return;
     const t = high / (high + eye) * (1 + 2 * eye * rise / (q + rise * rise));
     if (t <= 0 || t >= 1) return;
-    const l = Math.sqrt(q), away = l * (1 - t), long = Math.max(.6, Math.min(18, away * .55, away * away * .12 / eye)), near = t + .3 * long / l; // the streak is drawn out towards the eye more than away from it
+    const l = Math.sqrt(q), away = l * (1 - t), long = Math.min(24, 1.4 * away, 2 * (l - away)), near = Math.max(t - .5 * long / l, .45 * long / l); // only the middle third is seen, the ends are thin
     const px = x + dx * near, pz = z + dz * near;
     const film = window.SOMA_WET ? Ground.wet(px, pz) : Weather.wet;
     if (!film) return;
-    const steep = eye / Math.sqrt(away * away + eye * eye), k = (.04 + .75 * (1 - steep) ** 5) * film * Math.min(1, (80 - l) / 20); // looked down upon water throws back a twentieth, along it most; far off it fades
+    const steep = eye / Math.sqrt(away * away + eye * eye), k = (.10 + 1.9 * (1 - steep) ** 5) * film * Math.min(1, (120 - l) / 30); // ASSUMED two and a half times what water mirrors: a lamp is far brighter than its halo here. Looked down upon water throws back a twentieth, along it most; far off it fades
     Look.pool(px, pz, dx / l, dz / l, w * .62, long, r * k, g * k, b * k, 2);
   };
   Look.mirrored = inRoad; // the streak alone, of a lamp that is out of the picture itself
-  // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez)
-  Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez) => { if (glow.n >= MAXG) return; if (window.Weather && Weather.wet) inRoad(x, y, z, w, r, g, b, ex, ey, ez); const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
+  // at x, y, z; w metres across, h high; colour r, g, b; (rx, rz) to the right of the picture, seen from (ex, ey, ez); streak: how much of the colour goes to its streak on a wet road, 0 for none
+  Look.lamp = (x, y, z, w, h, r, g, b, rx, rz, ex, ey, ez, streak = 1) => { if (glow.n >= MAXG) return; if (streak && window.Weather && Weather.wet) inRoad(x, y, z, w, r * streak, g * streak, b * streak, ex, ey, ez); const dx = ex - x, dy = ey - y, dz = ez - z, d = Math.hypot(dx, dy, dz), k = Math.min(.35, d * .1) / d, D = glow.D; x += dx * k; y += dy * k; z += dz * k; let o = glow.n++ * 36; for (let i = 0; i < 4; i++, o += 9) { const a = i === 1 || i === 2 ? 1 : -1, c = i > 1 ? 1 : -1; D[o] = x + rx * a * w; D[o + 1] = y + c * h; D[o + 2] = z + rz * a * w; D[o + 3] = a; D[o + 4] = c; D[o + 5] = r; D[o + 6] = g; D[o + 7] = b; D[o + 8] = 1; } };
   // light of lamps on the road, in the same draw: a soft patch w metres to each side and l metres to each end, lying on the ground; (fx, fz) is the way it points
   Look.pool = (x, z, fx, fz, w, l, r, g, b, track = 0) => {
     if (glow.n >= MAXG) return;
@@ -656,6 +659,11 @@ const Look = {}; window.Look = Look;
       D[o + 3] = a; D[o + 4] = c;
       const k = Sky.sunny ? 1 - Sky.sunny(X, Z) : 1;
       D[o + 5] = r * k; D[o + 6] = g * k; D[o + 7] = b * k; D[o + 8] = 1;
+    }
+    if (track > 1) {
+      // Its ends are clear: let the middle lie on the road, over a crest and in a dip alike.
+      const lift = City.h(x, z) + .19 - (D[start + 1] + D[start + 19]) * .5;
+      for (let i = start + 1; i < o; i += 9) D[i] += lift;
     }
     if (track === 1) {
       // The two triangles share the 0-2 diagonal. Pin its midpoint to the
@@ -694,7 +702,8 @@ const Look = {}; window.Look = Look;
     now += e * (1 - Math.exp(-dt / (turning ? 1 : 12)));
     // a fifth of it by opening for the whole picture, the rest by lifting only what lies in the shade: so the sky stays blue and the sunlit end of the street keeps its colours
     const whole = now > 0 ? now * (shut ? .4 : .2) : now;
-    app.scene.exposure = Math.pow(2, whole);
+    // The low sun is a good half as bright as the one the picture is set for, and a phone opens for it. At once, together with the sky: eased in it would be a flash on the way back
+    app.scene.exposure = Math.pow(2, whole + (typeof Weather !== 'undefined' && Weather.name === 'golden' ? .7 : 0));
     Light.lift(Look.lift = Math.pow(2, now - whole));
   };
 }

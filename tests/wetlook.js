@@ -51,6 +51,25 @@ for (const k of ['road', 'paint', 'walk']) {
   assert.equal(a.getParameter('gd_rain').data, 0);
   assert.equal(b.getParameter('gd_rain').data, 1);
 }
+// The streak of a lamp is a long flat patch. Its middle, the part one sees, lies on the road over a crest and in a dip,
+// and stays level while it is pushed across a kerb. The share for the streak leaves the halo alone.
+{
+  const look = fs.readFileSync(__dirname + '/../src/look.js', 'utf8'), glow = { D: new Float32Array(9 * 36), n: 0 }, cut = (a, b) => look.slice(look.indexOf(a), look.indexOf(b));
+  let bend = 0;
+  const City = { h: (x, z) => 3 + bend * z * z, ground: (x, z) => City.h(x, z) + (x > .5 ? .15 : 0) };
+  const Look = new Function('glow', 'MAXG', 'City', 'Sky', 'Sim', 'window', 'Weather', 'const Look = {};' + cut('  const inRoad =', '  Look.lamps =') + 'return Look;')(glow, 360, City, {}, {}, { Weather: { wet: 1 } }, { wet: 1 });
+  const middle = () => (glow.D[1] + glow.D[19]) / 2;
+  for (bend of [-.002, 0, .002]) for (const x of [0, .4, .6, 2]) {
+    glow.n = 0; Look.pool(x, 0, 0, 1, .4, 24, 1, 1, 1, 2);
+    assert.ok(Math.abs(middle() - 3.19) < 1e-5, 'the streak lies on the road');
+  }
+  bend = 0;
+  const lamp = (...share) => { glow.n = 0; Look.lamp(0, 9, -40, .7, .6, .9, .6, .3, 1, 0, 0, 5, 0, ...share); return [glow.n, glow.D.slice((glow.n - 1) * 36 + 5, (glow.n - 1) * 36 + 8), glow.D[5]]; };
+  const full = lamp(), third = lamp(1 / 3), none = lamp(0);
+  assert.deepEqual([full[0], third[0], none[0]], [2, 2, 1]);
+  assert.deepEqual(full[1], third[1]); assert.deepEqual(full[1], none[1]);
+  assert.ok(Math.abs(full[2] / third[2] - 3) < 1e-5);
+}
 // Sample the tile as the shader does at the nearest level, including negative world
 // coordinates and both edges of the repeat. Work per channel before mixing the colours.
 const pixel = (x, y, c) => rain.bytes[4 * ((y & 255) * 256 + (x & 255)) + c] / 255;
