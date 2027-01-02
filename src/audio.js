@@ -790,14 +790,21 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
   // pier A one blast of a second every 30 s, pier B two with 1.5 s between them. Pitch and level are ASSUMED: 320 Hz; a maker gives 120 dB at 1 m for a horn of half a mile, which leaves some 55 dB here in the open
   const PIERS = [{ x: 1386, z: -404, every: 30, blasts: [0], rate: 1, first: 8, t: 8 }, { x: 2086, z: -460, every: 30.4, blasts: [0, 2.5], rate: .84, first: 21, t: 21 }];
   function weather(dt, P, state, open) { // open: 1 by the water, 0 behind the houses
-    const n = N, v = Math.abs(P && P.speed || 0), slow = now - sky.at < 2.5, wave = Math.sin(now * .23) * .6 + Math.sin(now * .087 + 1) * .4; // it comes in waves, and at no time with quite the same voice
+    const n = N, v = P && P.speed || 0, slow = now - sky.at < 2.5, wave = Math.sin(now * .23) * .6 + Math.sin(now * .087 + 1) * .4; // it comes in waves, and at no time with quite the same voice
     n.rain.set(sky.rain * .038 * (1 - .7 * under) * (1 + .16 * wave), 1 + .03 * Math.sin(now * .061 + 2), slow ? .8 : .35); if (sky.rain) set(n.rainF, n.rain.src && n.rain.src.buffer.sampleRate < 15000 ? 8 : 0, .1); // the recording is dull, the synthesised one is not
     // From the seat: drops on roof and glass over a little hiss. The roof hears the same whatever the speed; into the windscreen one drives, and there are more and harder ones. Under a deck it stops
     const wet = sky.rain * E.inside * (1 - mix(under, .15, .75)), fast = mix(v, 2, 13.4) + .5 * mix(v, 13.4, 27), tc = slow ? .8 : .2; if (wet) sky.on = now;
-    set(n.rainIn.g, wet * .0105 * (1 + 1.5 * fast) * (1 + .12 * wave), tc); if (wet) set(n.rainIn.f, 2200 + v * 28, .15);
-    n.pat.set(now - sky.on < 4 ? 1 : 0, 1 + .025 * Math.sin(now * .071), .1); set(n.roof, wet * ROOF * (1 - .12 * wave), tc); set(n.glass, wet * GLASS * (1 + 2.4 * fast), tc);
+    // Signed flux from cabin.js. Assume sound power follows normal impact energy per second, with the existing mix ceiling (data/out_rainimpact.md).
+    const flux = Math.max(0, 1 + v * (.47 / 5.5));
+    set(n.rainIn.g, wet * .0105 * (1 + 1.5 * fast) * (1 + .12 * wave), tc); if (wet) set(n.rainIn.f, 2200 + Math.max(0, v) * 28, .15);
+    n.pat.set(now - sky.on < 4 ? 1 : 0, 1 + .025 * Math.sin(now * .071), .1); set(n.roof, wet * ROOF * (1 - .12 * wave), tc); set(n.glass, wet * GLASS * Math.min(4.6, flux * Math.sqrt(flux)), tc);
     if (state !== 'drive') return;
-    if (wet > .3 && !slow && (n.t.drop -= dt) < 0) { n.t.drop = .05 - Math.log(1 - Math.random() * .98) * .85 / (1 + .8 * fast); /* by chance, as drops come: nobody can count along */ const glass = Math.random() < .35 + .3 * mix(v, 2, 13.4) ? 1 : 0; shot('drop' + (glass + 2 * Math.floor(Math.random() * 2)), { g: DROP * wet * (glass ? .7 : 1) * (.35 + .65 * Math.random()), rate: .82 + Math.random() * .4, pan: rn() * .6, bus: n.car, keep: 1 }); }
+    if (wet > .3 && !slow && (n.t.drop -= dt) < 0) {
+      const hits = .65 + .35 * Math.min(flux, 4); // keep roof arrivals independent of glass, cap the number of voices
+      n.t.drop = .05 - Math.log(1 - Math.random() * .98) * .85 / hits;
+      const glass = Math.random() < 1 - .65 / hits ? 1 : 0;
+      shot('drop' + (glass + 2 * Math.floor(Math.random() * 2)), { g: DROP * wet * (glass ? .7 : 1) * (.35 + .65 * Math.random()), rate: .82 + Math.random() * .4, pan: rn() * .6, bus: n.car, keep: 1 });
+    }
     if (typeof Cabin !== 'undefined' && Cabin.wipes !== me.wipes) { if (me.wipes !== undefined && E.inside) for (const k of [0, 1]) /* up, and .7 s later back */ shot('wipe', { g: WIPE * (k ? .75 : 1), at: k * .7, rate: (k ? .88 : .94) + Math.random() * .05, pan: k ? .1 : -.1, bus: n.car }); me.wipes = Cabin.wipes; }
     if (sky.fog) for (const h of PIERS) if ((h.t -= dt) < 0) { h.t += h.every; const o = place(h.x, h.z), g = HORN_FAR * 1180 / Math.max(900, o.d) * lerp(.6, 1, open) * (E.inside ? .6 : 1); for (const b of h.blasts) shot('foghorn', { bus: n.bed, g, at: b + .05, rate: h.rate, pan: o.pan * .7, lp: lerp(700, 1400, open), rev: .6, keep: 1 }); }
   }

@@ -105,10 +105,15 @@ async function weather() {
   const sky = [[0, 'clear'], [10, 'rain'], [70, 'clear'], [80, 'wetnight'], [110, 'fog'], [190, 'night']], deck = [50, 60], out = 64, L = []; // from 50 to 60 s under the ramp, from 64 s on behind the car
   for (let f = 0; f < END * 60; f++) {
     if (f % 20 === 0) await new Promise(setImmediate); /* lets what has ended give its voice back */ const t = f / 60; sb.Weather.name = sky.filter(q => q[0] <= t).pop()[1]; sb.Weather.night = /night/.test(sb.Weather.name) ? 1 : 0; sb.Weather.wet = /rain|wet/.test(sb.Weather.name) ? 1 : 0; car.p[2] = eye.z = t >= deck[0] && t < deck[1] ? -298 : 0; car.p[1] = t < out ? .3 : -1; eye.z += t < out ? 0 : 6; if (t > 30) sb.Cabin.wipes = t < 35 ? 0 : t < 40 ? 1 : t < 100 ? 2 : 3;
-    ctx.until(t); S.update(1 / 60, { car, input: {}, P: { x: 500, z: car.p[2], yaw: 0, speed: 0 }, state: 'drive', cam }); L.push([n.rain.out.gain.value, n.pat.out.gain.value * n.roof.p.value, n.rainIn.g.p.value]);
+    const speed = t < 20 || t >= 45 ? 0 : t < 25 ? -5 : t < 30 ? 5 : t < 35 ? -12 : t < 40 ? 12 : 30;
+    ctx.until(t); S.update(1 / 60, { car, input: {}, P: { x: 500, z: car.p[2], yaw: 0, speed }, state: 'drive', cam }); L.push([n.rain.out.gain.value, n.pat.out.gain.value * n.roof.p.value, n.rainIn.g.p.value, n.glass.p.value]);
   }
   ctx.until(END); const x = ctx.res[0], of = (re, a, b) => heard.filter(q => re.test(q[1]) && q[0] >= a && q[0] < b).map(q => q[0]), none = (re, a, b) => of(re, a, b).length === 0;
   ok('no rain, no horn and no wiper under a clear sky', none(/^(rain|patter|drop|foghorn|wipe)/, 0, 9.9) && L[9 * 60].every(v => v === 0), true);
+  const glass = [24, 29, 34, 39, 44].map(t => L[t * 60][3] / L[19 * 60][3]);
+  ok(`windshield gain relative to parked at -5, 5, -12, 12, 30 m/s: ${glass.map(v => v.toFixed(2)).join(' ')}`,
+    glass.every((v, i) => Math.abs(v - [.43, 1.71, 0, 2.88, 4.6][i]) < .03), true);
+  ok('roof still audible while backing away from the rain on the windshield', L[34 * 60][1] > .005 && none(/^drop[13]$/, 30, 35), true);
   let jump = 0, most = L.reduce((m, q) => q.map((v, i) => Math.max(v, m[i])), [0, 0, 0]); for (let i = 1; i < L.length; i++) for (const k of [0, 1, 2]) jump = Math.max(jump, Math.abs(L[i][k] - L[i - 1][k]) / most[k]); ok(`rain comes, goes and stops under a deck softly (${(jump * 100).toFixed(0)} % of it between two pictures at most)`, jump > 0 && jump < .2, true);
   const edge = (a, b) => { let m = 0; for (let i = Math.round(a * SR); i < b * SR; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; }, still = edge(64.5, 69.9); ok('the change of weather makes no click', edge(69.95, 74) < still * 1.3 && edge(79.95, 80.3) < still * 1.3 && edge(109.95, 114) < still * 1.3, true);
   const D = of(/^drop/, 14, 50).sort((a, b) => a - b), G = D.slice(1).map((t, i) => t - D[i]), m = G.reduce((a, b) => a + b, 0) / G.length, cv = Math.sqrt(G.reduce((a, b) => a + (b - m) ** 2, 0) / G.length) / m; ok(`single drops, at no beat (${D.length} in 36 s, gaps vary by ${(cv * 100).toFixed(0)} %)`, D.length > 15 && D.length < 70 && cv > .6, true);
