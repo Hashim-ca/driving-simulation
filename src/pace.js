@@ -58,7 +58,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     i = old ? Math.max(at(old.r, old.w), script ? 1 : start() - 3) : start(); /* never from the very bottom: whoever is there climbs for a minute */ p.ratio = L[i][0]; p.work = L[i][1]; p.known = !!old; p.top = L.length - 1;
     if (!old && small && i) trial = { from: i - 2 < 0 ? 0 : i - 2, was: 0, up: true, n: 0, first: true }; // a first visit begins with a step up on trial
 
-    p.pause = s => { sum = n = late = severe = 0; worst.fill(0); rest = Math.max(rest, s); };
+    p.pause = s => { sum = n = sat = late = severe = 0; slim.fill(0); worst.fill(0); rest = Math.max(rest, s); };
     p.keep = () => { if (!changed) return null; changed = false; notes[half ? 'at30' : 'at60'] = { t: Math.round(p.now || now), r: L[i][0], w: L[i][1], s: script }; return JSON.stringify(notes); };
     p.saver = on => { // from here on by the limits of 30, or again by those of 60
       const w24 = on === 24; on = !!on; if (on === half && w24 === hold24) return; if (on && half) { hold24 = w24; [GOOD, SLOW, BAD, AWFUL, LATE] = AT30.map(m => m * (w24 ? 1.25 : 1)); good = slow = bad = rough = 0; trial = null; wait.clear(); climbing = true; return; }
