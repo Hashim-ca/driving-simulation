@@ -122,6 +122,8 @@ How to read this honestly:
 - 59 laws are those that somebody could be found to have measured, or that follow from geometry; they are not all that makes a sound real.
 - Where the key is own, or the law says "our reading", the limit is ours. Laws were sharpened and faults of the test were mended while it was written: the length of a crash is counted from the touch and is the mean of four, which showed that it had been right before; the older version was measured again with the final test.
 - The bus remains 3.7 dB under its target. The corrected width-dependent tail now measures 1.02 s at 22 m and 1.81 s at 30 m; both remain within the 0.8–2 s tolerance.
+
+The offline Node harness rendered the four echo scenes (`echo7`, `echo`, `echo15`, `echo99`) in about 0.5 s each on GitHub Actions with the current graph, the same as the pre-feed baseline. Peak resident memory was 179,432 KB current versus 191,768 KB baseline. This is a deterministic runner comparison, not a real-phone CPU measurement.
 Does the engine still stand out, now that buses and lorries are as loud as they should be? `tests/mix.js`, 2nd Street, from behind, engine minus everything else above 350 Hz, before > now: idling 11.7 > 11.4, 25 mph 6.2 > 8.1, half pedal 13.0 > 14.5, full gas 23.9 > 24.8, lifting off -2.5 > -1.7 dB. The city with the engine out: +.2 dB. One place, one drive.
 
 Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The time in a browser's sound thread was not measured.
