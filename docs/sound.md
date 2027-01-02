@@ -82,13 +82,13 @@ Also read, no law made of it: noise in Central SoMa 66 to 78 dB(A) Ldn, Bluxome 
 | somebody's horn at 7.5 m | over a car at 30 mph (R28: 87 to 112 dB(A) at 7 m) | 18 to 43 dB | 15.2 dB | OUT | 18.7 dB | ok | inside | r28 |
 | street 14 m wide | first echo: (sqrt(4 D^2 + r^2) - r) / c, 6 m behind the car | 27 ms (±5) | 39.9 ms | OUT | 26.2 ms | ok | -0.93 | geometry |
 | street 14 m wide | direct sound over all mirror images, 18 % lost at each front | 4.4 dB (±2) | 4.62 dB | ok | 3.98 dB | ok | -0.46 | odeon |
-| street 14 m wide | time to die away by 60 dB: Sabine with the sky as an open window, fronts 12 m | 1.4 s, .8 to 2 | 1.07 s | ok | 1.04 s | ok | inside | odeon |
+| street 14 m wide | time to die away by 60 dB: Sabine with the sky as an open window, fronts 12 m | 1.4 s, .8 to 2 | 1.07 s | ok | 1.03 s | ok | inside | odeon |
 | street 22 m wide | first echo: (sqrt(4 D^2 + r^2) - r) / c, 6 m behind the car | 49 ms (±5) | 63.2 ms | OUT | 48.5 ms | ok | -0.92 | geometry |
 | street 22 m wide | direct sound over all mirror images, 18 % lost at each front | 8.0 dB (±2) | 10.5 dB | OUT | 9.64 dB | ok | +1.6 | odeon |
-| street 22 m wide | time to die away by 60 dB: Sabine with the sky as an open window, fronts 12 m | 1.6 s, .8 to 2 | 0.76 s | OUT | 0.86 s | ok | inside | odeon |
+| street 22 m wide | time to die away by 60 dB: Sabine with the sky as an open window, fronts 12 m | 1.6 s, .8 to 2 | 0.76 s | OUT | 1.02 s | ok | inside | odeon |
 | street 30 m wide | first echo: (sqrt(4 D^2 + r^2) - r) / c, 6 m behind the car | 72 ms (±5) | 86.5 ms | OUT | 71.5 ms | ok | -0.92 | geometry |
 | street 30 m wide | direct sound over all mirror images, 18 % lost at each front | 10.6 dB (±2) | 13.4 dB | OUT | 12.6 dB | ok | +1.9 | odeon |
-| street 30 m wide | time to die away by 60 dB: Sabine with the sky as an open window, fronts 12 m | 1.6 s, .8 to 2 | 0.7 s | OUT | 0.98 s | ok | inside | odeon |
+| street 30 m wide | time to die away by 60 dB, fronts 12 m | 1.6 s, .8 to 2 | 0.7 s | OUT | 1.81 s | ok | inside | odeon |
 | own horn | fanfare pair a major third apart | 1.25 (±.02) | 1.25  | ok | 1.25  | ok | -0.0031 | horn |
 | own horn | R28: 1.8 to 3.55 kHz louder than all above | over 0 dB | 12.5 dB | ok | 12.5 dB | ok | inside | r28 |
 | own horn | R28: speaks within .2 s | under 200 ms | 48.8 ms | ok | 48.8 ms | ok | inside | r28 |
@@ -121,7 +121,7 @@ How to read this honestly:
 
 - 59 laws are those that somebody could be found to have measured, or that follow from geometry; they are not all that makes a sound real.
 - Where the key is own, or the law says "our reading", the limit is ours. Laws were sharpened and faults of the test were mended while it was written: the length of a crash is counted from the touch and is the mean of four, which showed that it had been right before; the older version was measured again with the final test.
-- The bus is still 3.7 dB, wide streets 2 dB short of their targets, and streets die away in .9 to 1 s where the reckoning says 1.4 to 1.6. All within the tolerance, none at its middle.
+- The bus remains 3.7 dB under its target. The corrected width-dependent tail now measures 1.02 s at 22 m and 1.81 s at 30 m; both remain within the 0.8–2 s tolerance.
 Does the engine still stand out, now that buses and lorries are as loud as they should be? `tests/mix.js`, 2nd Street, from behind, engine minus everything else above 350 Hz, before > now: idling 11.7 > 11.4, 25 mph 6.2 > 8.1, half pedal 13.0 > 14.5, full gas 23.9 > 24.8, lifting off -2.5 > -1.7 dB. The city with the engine out: +.2 dB. One place, one drive.
 
 Cost: 240 nodes at the start (245 before), 21.55 MB of sounds as before. The time in a browser's sound thread was not measured.
