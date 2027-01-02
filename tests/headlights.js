@@ -128,9 +128,10 @@ for (const name of ['clear', 'morning', 'golden', 'fog', 'rain']) {
   const render = new Function('Weather', 'Look', 'player', 'Damage',
     main.slice(main.indexOf('  let dead ='), main.indexOf('  const shadM =')) +
     main.slice(main.indexOf('  const riderPair ='), main.indexOf('  function vehicle(')) + `
-    const day = 1, line = 9;
+    const day = 1, line = 9, Sky = {};
     let lit;
     return (m, V, traffic, brake, flash, damage) => {
+      Sky.flat = !['clear', 'golden'].includes(Weather.name); // preset selector stub stops before the sky update
       lit = brake;
       dead = damage;
       if (traffic) roadLights({ flash }, m, { glow: player.glow.slice(0, 2) }, V, 12, brake);
@@ -146,7 +147,11 @@ for (const name of ['clear', 'morning', 'golden', 'fog', 'rain']) {
     }
     const running = light('clear', false), tail = light('clear', true);
     settings.SOMA_WET = true;
-    for (const name of ['morning', 'golden', 'clear']) {
+    if (traffic) {
+      assert.equal(light('morning', false), light('fog', false));
+      assert.equal(light('morning', true), light('fog', true));
+    }
+    for (const name of traffic ? ['golden', 'clear'] : ['morning', 'golden', 'clear']) {
       assert.equal(light(name, false), running);
       assert.equal(light(name, true), tail);
       assert.equal(Weather.wet, 1);
