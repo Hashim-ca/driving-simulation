@@ -2,7 +2,7 @@
 //
 //   Shade.stands           set by detail.js: what stands where, with its kind and its heading (City.stands)
 //   Shade.build(boxes)     generator, called by life.js once everything stands. boxes: [x, z, yaw, half width, half depth, clear height below it (0: it stands on the ground), height]
-//   Shade.look(x)          once a picture: only the strips of the city within sight of x are drawn
+//   Shade.look(x)          once a picture: only the strips of the city within sight of x are drawn. If the weather has changed the sun, all of it is told once
 //   Shade.material()       the one material for these and for what moves (sky.js, contacts)
 //
 // Worked out, not painted. Of an evenly bright sky a level spot loses, beside
@@ -206,21 +206,36 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     return all;
   };
 
-  let mesh = null, strips = null, x0 = 0;
+  let mesh = null, strips = null, x0 = 0, corners = null, feet = null, sunny = null; // corners: kept here, since City.release drops the buffer's own copy
+  const sunAt = (x, z) => sunny ? Math.min(1, sunny(x, z)) * .99 : .99;
+  const relight = () => {
+    sunny = Sky.sunny;
+    let changed = false;
+    for (let i = 0; i < feet.length; i += 2) {
+      const o = i * 20 + 9, was = corners[o], packed = Math.fround(Math.floor(was / 10) * 10 + sunAt(feet[i], feet[i + 1]));
+      if (packed === was) continue;
+      corners[o] = corners[o + 10] = corners[o + 20] = corners[o + 30] = packed;
+      changed = true;
+    }
+    if (changed) mesh.vertexBuffer.setData(corners);
+  };
   Shade.build = function* (boxes) {
     const all = gather(boxes).slice(0, 16000);
     Shade.stands = null;
     all.sort((a, b) => a.x - b.x);
     yield;
-    const n = all.length, D = new Float32Array(n * 40), I = new Uint16Array(n * 6), S = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    sunny = Sky.sunny;
+    const n = all.length, D = new Float32Array(n * 40), I = new Uint16Array(n * 6), S = [[-1, -1], [1, -1], [1, 1], [-1, 1]], at = new Float64Array(n * 2);
     for (let i = 0; i < n; i++) {
-      const { shape, x, z, yaw, hx, hz, h, strong } = all[i], g = reach(shape, hx, h), c = Math.cos(yaw), s = Math.sin(yaw), y = City.ground(x, z), lit = Sky.sunny ? Math.min(1, Sky.sunny(x, z)) : 1;
+      const { shape, x, z, yaw, hx, hz, h, strong } = all[i], g = reach(shape, hx, h), c = Math.cos(yaw), s = Math.sin(yaw), y = City.ground(x, z), lit = sunAt(x, z);
+      at[i * 2] = x;
+      at[i * 2 + 1] = z;
       for (let k = 0; k < 4; k++) {
         const a = S[k][0] * (hx + g), b = S[k][1] * (hz + g), X = x + a * c + b * s, Z = z - a * s + b * c, Y = City.ground(X, Z), o = (i * 4 + k) * 10;
         D[o] = X;
         D[o + 1] = (Math.abs(Y - y) > .09 ? y : Y) + .012; // beyond a kerb it goes on at the height of the pavement
         D[o + 2] = Z;
-        D.set([a, b, hx, hz, h, strong, 10 * shape + lit * .99], o + 3);
+        D.set([a, b, hx, hz, h, strong, 10 * shape + lit], o + 3);
       }
       I.set([0, 1, 2, 0, 2, 3].map(k => i * 4 + k), i * 6);
       if ((i & 511) === 511) yield;
@@ -232,6 +247,8 @@ if (typeof window !== 'undefined') window.Shade = Shade;
     mesh.indexBuffer[0] = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT16, n * 6, pc.BUFFER_STATIC, I);
     mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: n * 6, indexed: true };
     mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 200, 2000));
+    corners = D;
+    feet = at;
     x0 = all[0].x;
     strips = [];
     for (let i = 0; i < n; i++) for (const k = Math.floor((all[i].x - x0) / STRIP); strips.length <= k;) strips.push(i);
@@ -244,6 +261,7 @@ if (typeof window !== 'undefined') window.Shade = Shade;
   };
   Shade.look = x => {
     if (!mesh) return;
+    if (sunny !== Sky.sunny) relight();
     const last = strips.length - 1, at = v => Math.max(0, Math.min(last, v)), a = strips[at(Math.floor((x - NEAR - x0) / STRIP))], b = strips[at(Math.floor((x + NEAR - x0) / STRIP) + 1)], p = mesh.primitive[0];
     p.base = a * 6;
     p.count = (b - a) * 6;
