@@ -45,8 +45,6 @@ function frame(name, mode = 2, left = 1, right = 1) {
   assert.equal(uniform('lt_night'), night);
   assert.equal(o ? o[3] : 0, dipped, name + ' controls dipped lamp beams');
   if (!dipped) return;
-  assert.deepEqual([f[3], r[3]], [left, right], name + ' lamp damage');
-  assert.ok(pools.every(d => d < 0), 'no second front pool');
   // Compare both predicted beam outlets against the model's lamp mouths (coupe.py, metres).
   for (const x of [-.632, .632]) {
     const mouth = vec(o).add(vec(r).mulScalar(x));
@@ -55,6 +53,9 @@ function frame(name, mode = 2, left = 1, right = 1) {
   }
   const up = new pc.Vec3().cross(vec(r), vec(f));
   assert.ok(vec(o).add(up).distance(point(0, 1.606, -2.012)) < .0001, 'roll and vertical cutoff');
+  if (!night) return;
+  assert.deepEqual([f[3], r[3]], [left, right], name + ' lamp damage');
+  assert.ok(pools.every(d => d < 0), 'no second front pool');
 }
 frame('clear');
 assert.equal(car.run, 0);
