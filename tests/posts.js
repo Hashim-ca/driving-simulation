@@ -2,6 +2,11 @@
 // They stand where the lists have them, in nobody's way: outside every traffic lane and every bicycle's path, and no parked car touches one. Driven over they lie down and come up again.
 const fs = require('fs'), { City, Sim } = require('./town.js')(), { hypot, min, max } = Math; let bad = 0;
 const ok = (name, v, lo, hi) => { const good = v >= lo && v <= hi; if (!good) bad++; console.log(`${good ? 'ok  ' : 'BAD '} ${name}: ${+v.toFixed(3)} (${lo} to ${hi})`); };
+for (const [street, x, z, mph, yaw] of [
+  ['Bryant north side', 51, -265, 25, -1.57], ['Bryant south side', 48, -243, 25, -1.57],
+  ['Townsend at Fourth', -288, 120, 20, 1.57], ['Townsend at Second', 285, 144, 20, -1.57],
+  ['Fourth', -287, -15, 20, 3.14], ['Zoe', -121, -142, 15, 0]
+]) ok(street + ' speed limit facing the approach', City.hw.filter(([k, X, , Z, , , o]) => k === 'face' && o.n === 'speed' + mph && hypot(X - x, Z - z) < 2 && Math.cos(o.yaw - yaw) > .99).length, 1, 1);
 const Posts = new Function('City', 'Sim', 'window', fs.readFileSync(__dirname + '/../src/posts.js', 'utf8') + '\nreturn Posts;')(City, Sim, {}), all = Posts.all = Posts.place(), o = [0, 0, 0];
 const gap = L => all.reduce((a, p) => { for (const l of L) { if (l.far(p.x, p.z, 3)) continue; const [q] = l.near(p.x, p.z, 0, l.len, 3); a = min(a, q); } return a; }, 9), on = (x0, x1, z0, z1) => all.filter(p => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1).length;
 console.log('left out, because of:', JSON.stringify(Posts.left));

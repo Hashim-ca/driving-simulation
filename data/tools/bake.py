@@ -667,6 +667,8 @@ for g in(kb.geoms if hasattr(kb,'geoms') else [kb]):
 print('lamps real',nl,'filled',len(lp)-nl)
 OUT['pr']=PR
 # ---------- signs
+# Outward normals in the SoMa grid, opposite the named traffic direction (data/out_speedfaces.md).
+speed_faces = {'EASTBOUND TRAFFIC': -math.pi/2, 'WESTBOUND TRAFFIC': math.pi/2, 'NORTHBOUND TRAFFIC': 0, 'SOUTHBOUND TRAFFIC': math.pi}
 SG=[('stop',r'^STOP$'),('oneway_r',r'ONE WAY \(RA\)'),('oneway_l',r'ONE WAY \(LA\)'),('dne','DO NOT ENTER'),('speed25','SPEED LIMIT 25'),('speed15','SPEED LIMIT 15|15 MPH'),('speed30','SPEED LIMIT 30'),('speed20','SPEED LIMIT 20'),('noleft','NO LEFT TURN'),('noright',r'NO RIGHT TURN \(SYM\)$|NO RIGHT TURN$'),('nor_red','NO RIGHT TURN.*ON RED|NO TURN ON RED'),('nouturn','NO U TURN'),('ped','PEDESTRIAN \(SYM\)'),('muni',r'MUNI.*(FLAG|LOCAL|RAPID)'),('bikeway','BIKE WAYFINDING|BIKE ROUTE'),('tow',r'^(TAN|TA\b|TANS|TANP)'),('nopark',r'^(NPRK|NP\b|NO PARK|NS\b)'),('p2hr',r'^(1|2|3|4) ?HR'),('load',r'LOAD|PLO|PASSENGER'),('hist','SOUTH END HISTORIC'),('rtl','RIGHT LANE MUST'),('ltl','LEFT LANE MUST'),('hump','SPEED (BUMP|HUMP)'),('hc',r'H/C')]
 SI=[];cnt=collections.Counter();post=collections.defaultdict(list)
 for s in J('signs'):
@@ -692,6 +694,8 @@ for ky,L_ in post.items():
             cx=min(MAJ,key=lambda v:abs(v-x));cz=min(MZ,key=lambda v:abs(v-z))
             ya=(0 if z>cz else math.pi) if axis=='z' else (math.pi/2 if x>cx else -math.pi/2)
             if SG[k][0] in('dne','oneway_r'):pass
+            if SG[k][0].startswith('speed') and sn in {'BRYANT ST','BRANNAN ST','TOWNSEND ST','02ND ST','03RD ST','04TH ST','WELSH ST','FREELON ST','TABER PL','ZOE ST'}:
+                ya = speed_faces.get((s.get('corner_side_facing') or '').split(', ')[-1], ya)
         SI.append([k,cm(x),cm(z),round(ya,2),lv]);cnt[SG[k][0]]+=1;lv+=1
 OUT['signs']=SI;OUT['sgn']=[n for n,_ in SG];print('signs',len(SI),cnt)
 # ---------- signals
