@@ -21,6 +21,7 @@ export async function build({ cdn = false, out = at('dist'), quiet = false, city
   rmSync(join(out, 'models'), { recursive: true, force: true }); mkdirSync(join(out, 'models'), { recursive: true });
   const texts = fresh(); rmSync(join(out, 'shaders.json'), { force: true }); // finished shader texts that no longer fit the code stay at home: the game would make every program twice
   const html = readFileSync(at('src/index.html'), 'utf8'), js = [...html.matchAll(/<script src="([\w.]+\.js)"/g)].map(m => m[1]);
+  js.push('diagnostics.js'); // fetched on demand by the phone test
   for (const f of [...js, 'city.json', ...(texts ? ['shaders.json'] : []), ...(existsSync(at('src/mirror.json')) ? ['mirror.json'] : [])]) if (esbuild && f.endsWith('.js')) writeFileSync(join(out, f), esbuild.transformSync(readFileSync(at('src', f), 'utf8'), { minify: !process.env.PLAIN, legalComments: 'none' }).code); else copyFileSync(at('src', f), join(out, f)); // names that other files use stay
   if (existsSync(at('media'))) cpSync(at('media'), join(out, 'media'), { recursive: true }); // pictures of the loading screen
   // everything big travels in bundles: the baked light, the cars, each followed by its simpler versions, the driver's cabin (early: the first drive waits for it), the people, the rest.

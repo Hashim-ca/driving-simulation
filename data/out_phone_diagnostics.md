@@ -27,3 +27,11 @@ The sampler adds two 1,200-entry Float32 buffers (9,600 bytes total, cap chosen 
 Run `node tests/diagnostics.js` for controlled clock, counters, privacy and interruption tests. These run in Node only. Device validation requires opening the isolated page on the phone.
 
 A smoke run injected the script into a build of 64b47ba in Chromium with SwiftShader at 390 × 700, touch emulation, no packed city. It completed all four scenes. Max draws by scene were 166, 189, 190 and 153. Triangle maxima were 445643, 482941, 457950 and 472934, within the project ceilings of 350 calls and 900000 triangles in those samples. The hook counted 94 programs at entry and zero added. Software rendering produced only 6–7 samples per scene. This checks hook wiring, not phone speed. No physical iPhone, Safari, full host navigation or matched on-device overhead comparison was tested here.
+
+## Sending a report
+
+Under Driving settings tap Run performance test. Keep the page visible while it loads and runs the four scenes. On completion, use Share report or Copy to send the text to chat. Back to drive reloads the prior query and restores the car position when session storage is available. The test does not restore traffic or momentum. It never submits a report automatically. Browser sharing needs a fresh user gesture after the drive ends ([Web Share specification, share method](https://www.w3.org/TR/web-share/#share-method)). Where clipboard access is denied the text is selected for manual copy.
+
+The report contains the code and map fingerprint, test outcome and numeric measurements. No screenshots, route history, user agent or page address are included. Stalls over 100 ms count frame gaps of at least that duration. A dropped tab or an OS kill can prevent a report. The phone runs the on-device workload, while build and simulation regression tests run separately in Node.
+
+Run `python3 tests/phone_report.py dist` after building. The test intercepts sharing locally, checks the manual copy fallback and returns from a dry benchmark to a wet drive.
