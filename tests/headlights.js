@@ -14,8 +14,9 @@ for (const file of ['damage', 'car', 'sky', 'weather', 'wreck']) {
   assert.ok(i >= 0 && i < index.indexOf('<script src="main.js"'), file + ' before main');
 }
 // Exercise the actual preset selector up to its surface update. The sky textures are tested in weather.js.
-const Weather = new Function('Light', 'Sky', read('weather.js').replace('surface(L);', 'surface(L); return;') +
-  '\nreturn Weather;')({ plain: {} }, {});
+const settings = {};
+const Weather = new Function('Light', 'Sky', 'window', read('weather.js').replace('surface(L);', 'surface(L); return;') +
+  '\nreturn Weather;')({ plain: {} }, {}, settings);
 Weather.init(app);
 const player = new pc.GraphNode(), body = new pc.GraphNode();
 player.addChild(body);
@@ -100,13 +101,13 @@ for (const name of ['clear', 'morning', 'golden', 'fog', 'rain']) {
     '\nconst camMode = 0, day = .3; let lit; return (m, brake) => { lit = brake; extras(m, {x:0,y:1,z:9}); };')(
     app, car, Weather, Damage, { pool: (...args) => patches.push(args), lamp: x => bars.push(x) });
   const draw = (d, brake) => { car.D = d; patches.length = bars.length = 0; render(m, brake); };
-  for (const name of ['clear', 'night', 'wetnight']) for (const action of ['idle', 'brake', 'reverse']) {
+  for (const name of ['clear', 'rain', 'fog', 'night', 'wetnight']) for (const action of ['idle', 'brake', 'reverse']) {
     Weather.set(name);
     const brake = action === 'brake', d = Damage.make('coupe');
     car.reversing = action === 'reverse';
     draw(null, brake);
     const full = patches.slice(), both = bars.slice();
-    assert.equal(full.length, 1 + (action !== 'idle') + (name === 'clear'));
+    assert.equal(full.length, 1 + (action !== 'idle') + (!Weather.night));
     assert.equal(both.length, car.reversing ? 16 : 0);
     for (const [fl, fr, rl, rr, front, rear] of [[1, 1, 1, 1, 1, 1], [2, 0, 0, 3, .5, .5],
       [0, 3, 2, 0, .5, .5], [3, 2, 0, 0, 0, 1], [0, 0, 2, 3, 1, 0], [3, 3, 3, 3, 0, 0]]) {
@@ -118,6 +119,49 @@ for (const name of ['clear', 'morning', 'golden', 'fog', 'rain']) {
     }
     d.mend(); draw(d, brake);
     assert.deepEqual(patches, full); assert.deepEqual(bars, both);
+  }
+}
+// End-on at 12 m. Measure the colour sent to the halo pass, before exposure.
+{
+  const m = new pc.Mat4().data, lamps = [], pair = [false, true].map(red => ({ red, p: [0, .7, red ? 2 : -2], w: .1, h: .05 }));
+  const own = { glow: [...pair, { ...pair[1], stop: true }] };
+  const render = new Function('Weather', 'Look', 'player', 'Damage',
+    main.slice(main.indexOf('  let dead ='), main.indexOf('  const shadM =')) +
+    main.slice(main.indexOf('  const riderPair ='), main.indexOf('  function vehicle(')) + `
+    const day = 1, line = 9;
+    let lit;
+    return (m, V, traffic, brake, flash, damage) => {
+      lit = brake;
+      dead = damage;
+      if (traffic) roadLights({ flash }, m, { glow: player.glow.slice(0, 2) }, V, 12, brake);
+      else playerLights(m, V);
+    };`)(Weather, { lamp: (...args) => lamps.push(args) }, own, Damage);
+  for (const traffic of [false, true]) {
+    function light(name, rear, brake = false, flash = 0, damage = null) {
+      Weather.set(name);
+      lamps.length = 0;
+      render(m, { x: 0, y: .7, z: rear ? 12 : -12 }, traffic, brake, flash, damage);
+      if (name === 'rain' || name === 'fog') assert.equal(lamps.length, damage ? 0 : !traffic && rear && brake ? 2 : 1, name + ' visible lamps');
+      if (!damage) return lamps[0][5];
+    }
+    const running = light('clear', false), tail = light('clear', true);
+    settings.SOMA_WET = true;
+    for (const name of ['morning', 'golden', 'clear']) {
+      assert.equal(light(name, false), running);
+      assert.equal(light(name, true), tail);
+      assert.equal(Weather.wet, 1);
+    }
+    settings.SOMA_WET = false;
+    for (const name of ['rain', 'fog']) {
+      const beam = light(name, false), rear = light(name, true);
+      assert.ok(beam > running && rear > tail, name + ' brighter at both ends');
+      assert.ok(light(name, true, true) >= 2 * rear, name + ' brake contrast');
+      if (!traffic) continue;
+      assert.ok(light(name, false, false, .2) > beam, name + ' flashing brightens the headlamps');
+      const d = Damage.make('van');
+      d.part[P.lampFR] = d.part[P.lampRR] = 2;
+      light(name, false, false, 0, d); light(name, true, true, 0, d);
+    }
   }
 }
 // Confirm the shader actually uses the same handedness and damage order as the CPU.
