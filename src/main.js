@@ -372,7 +372,7 @@
     }
     const end = Weather.night ? Math.min(1, (T.end - d) / 20) : 1; // gone when the car is
     const flash = s.flash > 0 && s.flash % .31 > .13, dipped = daytimeBeams();
-    const rear = Weather.night ? (on ? 1.5 : .75) * end : on ? dipped ? .84 : .62 : Sky.flat ? .42 : .10;
+    const rear = Weather.night ? (on ? 1.5 : .75) * end : on ? dipped ? .84 : .62 : Sky.flat ? .42 : .14;
     const front = Weather.night ? (flash ? 3.6 : 2.3) * end : flash ? dipped ? 2.8 : 1.5 : Sky.flat ? 2 : .30;
     glow(m, T.glow, rear, front, V.x, V.y, V.z);
     if (Weather.night && d < 55) {
