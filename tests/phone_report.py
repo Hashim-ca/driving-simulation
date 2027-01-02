@@ -26,8 +26,9 @@ with sync_playwright() as p:
     page.evaluate("document.getElementById('options').click()")
     assert not page.locator('#sendCheck').is_checked()
     page.locator('#sendCheck').check()
+    page.evaluate("() => { window.closedSetup = new Promise(resolve => document.getElementById('setup').addEventListener('close', () => resolve(true), {once: true})); }")
     page.locator('#discard').tap()
-    page.wait_for_function("!document.getElementById('setup').open")
+    page.evaluate("window.closedSetup")
     page.evaluate("document.getElementById('options').click()")
     assert not page.locator('#sendCheck').is_checked()
     if consent:
