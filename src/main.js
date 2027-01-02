@@ -599,8 +599,12 @@
       $('apply').textContent = (fields.road.value === 'wet') === wet ? 'Resume' : 'Reload drive';
     };
     mode(store.get('soma-sim') === '1');
-    $('options').onclick = () => {
+    $('report').onclick = $('options').onclick = e => {
       if (held || state !== 'drive') return;
+      const report = e.currentTarget === $('report');
+      box.classList.toggle('report', report);
+      $('setupTitle').textContent = report ? 'Performance report' : 'Driving settings';
+      $('sendCheck').checked = false;
       fields.driving.value = input.direct ? '1' : '0';
       fields.road.value = wet ? 'wet' : 'dry';
       fields.view.value = String(camMode);

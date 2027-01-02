@@ -24,12 +24,17 @@ with sync_playwright() as p:
     page.wait_for_function("window.READY === 1 && document.body.classList.contains('drive')")
     assert not page.evaluate('!!window.DriveDiagnostics')
     page.evaluate("document.getElementById('options').click()")
+    assert page.locator('#apply').is_visible()
+    assert page.locator('#setupTitle').inner_text() == 'Driving settings'
     assert not page.locator('#sendCheck').is_checked()
     page.locator('#sendCheck').check()
     page.evaluate("() => { window.closedSetup = new Promise(resolve => document.getElementById('setup').addEventListener('close', () => resolve(true), {once: true})); }")
     page.locator('#discard').tap()
     page.evaluate("window.closedSetup")
-    page.evaluate("document.getElementById('options').click()")
+    page.locator('#report').tap()
+    assert page.locator('#setupTitle').inner_text() == 'Performance report'
+    assert page.locator('#apply').is_hidden()
+    assert page.locator('#runCheck').evaluate("el => el.getBoundingClientRect().bottom <= innerHeight")
     assert not page.locator('#sendCheck').is_checked()
     if consent:
         page.locator('#sendCheck').check()

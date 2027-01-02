@@ -35,3 +35,18 @@ Under Driving settings tap Run performance test. Keep the page visible while it 
 The report contains the code and map fingerprint, test outcome and numeric measurements. No screenshots, route history, user agent or page address are included. Stalls over 100 ms count frame gaps of at least that duration. A dropped tab or an OS kill can prevent a report. The phone runs the on-device workload, while build and simulation regression tests run separately in Node.
 
 Run `python3 tests/phone_report.py dist` after building. The test intercepts sharing locally, checks the manual copy fallback and returns from a dry benchmark to a wet drive.
+
+## Finding the test on a phone
+
+The street-name gesture in gauge.js opens the live meter. The benchmark was
+at the bottom of Driving settings. Give it a visible Report button in the
+unused repair space, using the same paused dialog and one-shot consent.
+Hide the shortcut when the moving, damage or navigation UI needs the space.
+Settings still offers the test. The 88 × 44 CSS pixel target follows the
+[W3C enhanced target size guidance](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+of at least 44 × 44. The location and visibility rules are design choices.
+
+The supplied e4eed5f36b8c seat sample had 68 of 83 frame intervals at least
+50 ms, none at least 100 ms. Reporting only the latter missed every hitch.
+Show the existing 50 ms count and denominator. At a target of 60 Hz that
+threshold spans three frame periods. Keep both counts in the shared data.
