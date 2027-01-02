@@ -66,7 +66,7 @@ ok('full gas, wheel hard over: stability control holds the tail', run(make(40), 
   // Probe the maths independently of Car so each runtime still has exactly one accepted trace.
   // Reproduce the former on Node 24 with node --no-use-std-math-pow tests/real.js.
   const originalPow = Math.pow(.5, 1.5) === .35355339059327373;
-  const got = h.digest('hex'), want = originalPow ? '17899b244dc704437b73e9067cfd16e633bb9930' : '068f707391e30c92a721fc0c78e776bd609e10af';
+  const got = h.digest('hex'), want = originalPow ? 'c1242bae9db2c88f14836acc6e5a8ddca3072a07' : '1ea13679587650ecfa113eff2e7b3d7d6d839475';
   const same = got === want; if (!same) console.log('     default fingerprint got:', got); ok('default-mode bit-for-bit fingerprint unchanged', same ? 1 : 0, 1, 1); }
 { // pulling away on a hill, in both kinds of handling: the brakes hold until the drive carries the weight. Bryant climbs about 6 % (data/out_hill_start.md)
   const hill = (grade, yaw, pedal, real) => { const c = new Car({ ground: (x, z) => -z * grade, surf: () => 0 }); c.real = real; c.reset(0, 0, yaw); run(c, () => ({}), 1); const z = c.p[2]; let back = 0; run(c, () => { back = Math.max(back, c.p[2] - z); return pedal; }, 4); return { back: back * 100, up: (z - c.p[2]) * 100 }; };

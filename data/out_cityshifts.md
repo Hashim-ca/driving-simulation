@@ -76,7 +76,7 @@ A patent describes a design, not a measured car. No shift map, road-test trace o
 ## Cost and limits
 
 - One number and a few comparisons a step, no garbage, nothing drawn.
-- The car slows a little more while it coasts, because the longer gear brakes more: .4 mph after 3 s. It is also louder there.
-- The fingerprint in `tests/real.js` changes, as with every change of the drive, and that check fails until it is renewed: `1ea13679587650ecfa113eff2e7b3d7d6d839475`, and `c1242bae9db2c88f14836acc6e5a8ddca3072a07` with `--no-use-std-math-pow` (Node 24.24).
-- Steering by thumb is as good as before: 72 other routes of `tests/thumb.js`, 179 hits before and 183 after, off the lane 4.7 and 4.8 %.
+- The car slows a little more while it coasts, because holding the lower gear increases engine braking: .4 mph after 3 s. It is also louder there.
+- The two independently reproduced traces for `tests/real.js` are `1ea13679587650ecfa113eff2e7b3d7d6d839475`, and `c1242bae9db2c88f14836acc6e5a8ddca3072a07` with `--no-use-std-math-pow` (Node 24.24).
+- Small differences in simulated steering, without a significance test, on 72 other routes of `tests/thumb.js`, 179 hits before and 183 after, off the lane 4.7 and 4.8 %.
 - Not tried: a phone, a browser, a slope together with this change, or what it sounds like.
