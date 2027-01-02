@@ -1,0 +1,22 @@
+name: Codex acoustics verification
+on:
+  push:
+    branches: [codex/acoustics-fix]
+jobs:
+  acoustics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Render acoustic scenes
+        run: |
+          npm ci
+          rm -rf /tmp/acoustics
+          node tests/acoustics.js /tmp/acoustics
+      - name: Measure acoustic laws
+        run: |
+          python3 -m pip install --disable-pip-version-check numpy scipy
+          python3 tests/acoustics.py /tmp/acoustics
