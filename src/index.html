@@ -325,14 +325,15 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
       const text = JSON.stringify({ game: 'SoMa Drive', build: window.CODEMARK, result });
       output.value = text;
       $('copyCheck').hidden = false;
-      const scenes = (result.scenes || []).filter(s => Number.isFinite(s.fps));
+      const scenes = result.scenes || [];
       if (scenes.length) {
         const labels = { street: 'Street', park: 'Park', water: 'Waterfront', seat: 'Cockpit' };
-        $('checkSummary').textContent = scenes.map(s => (labels[s.name] || s.name) + '   ' + Math.round(s.fps) + ' fps   ·   ' + s.over100 + ' pauses over 100 ms').join('\n');
+        $('checkSummary').textContent = scenes.map(s => (labels[s.name] || s.name) + (s.skipped ? ' · Skipped' : '   ' + Math.round(s.fps) + ' fps   ·   ' + s.over100 + ' gaps ≥100 ms')).join('\n');
         $('checkSummary').hidden = false;
       }
       $('exitCheck').textContent = 'Back to drive';
-      tell(result.status === 'complete' ? 'Test complete. Share or copy this report into chat.' : 'Test interrupted. You can still share the partial report.');
+      const outcome = result.status !== 'complete' ? 'Test interrupted.' : scenes.some(s => s.skipped) ? 'Partial results.' : 'Test complete.';
+      tell(outcome + ' Share or copy this report into chat.');
       if (navigator.share) {
         $('shareCheck').hidden = false;
         $('shareCheck').onclick = async () => {
@@ -349,7 +350,7 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
     script.src = 'diagnostics.js';
     script.onerror = () => finish({ status: 'failed', failure: 'script-load' });
     script.onload = async () => {
-      try { finish(await DriveDiagnostics.run({ onProgress: tell, signal: controller.signal })); }
+      try { finish(await DriveDiagnostics.run({ onProgress: message => tell(message + ' · Keep the screen awake'), signal: controller.signal })); }
       catch { finish({ status: 'failed', failure: 'runner' }); }
     };
     document.head.append(script);

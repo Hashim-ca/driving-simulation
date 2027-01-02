@@ -44,6 +44,7 @@ function page(search = '?diagnostics=1') {
   const p = page(), messages = [], result = p.run({ onProgress: s => messages.push(s) });
   assert.equal((await p.run()).failure, 'invalid-session');
   for (let i = 0; i < 4; i++) {
+    assert.equal(p.S.input.tb, 0, "settle without engaging reverse");
     p.frame(1200);
     assert.equal(!!p.S.input.tg, i !== 2);
     p.dev.extMultiDraw = i > 0;

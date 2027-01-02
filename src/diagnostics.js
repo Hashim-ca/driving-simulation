@@ -99,7 +99,7 @@ window.DriveDiagnostics = (() => {
         progress(message);
         if (done) return;
         S.input.tg = 0;
-        S.input.tb = 1;
+        S.input.tb = 0;
         S.mode = name === 'seat' ? 2 : 0;
         S.tp(x, z, yaw);
         warm = performance.now() + 1200;
