@@ -62,16 +62,16 @@ function landing(name, step, P, endX, endZ, limit) {
   assert.ok(City.open(x, z), name + ' starts outside');
   Sim.pedStep(1 / 60, P, [step.i === 3 ? 1.275 : 1.281]);
   assert.ok(person.on && gap(P, person) >= 0, name + ' emergency separation');
-  const open = City.open(person.x, person.z);
-  console.log(`${name}: ${person.leap.toFixed(4)} m correction, ${open ? 'open' : 'closed'} cell`);
-  if (!open) assert.ok(hypot(person.x - endX, person.z - endZ) < .001, name + ' unrecognised wall entry');
-  assert.ok(person.leap <= limit, name + ' larger correction');
-  return open;
+  const clearance = gap(P, person);
+  assert.ok(clearance >= gap(P, { x: endX, z: endZ }) - .000002, name + ' retained corner clearance');
+  assert.ok(City.open(person.x, person.z), name + ' lands outside');
+  assert.ok(person.leap <= limit, name + ' excessive correction');
+  console.log(`${name}: ${person.leap.toFixed(4)} m correction, ${clearance.toFixed(4)} m gap, open cell`);
 }
-const swerve = landing('B308', { i: 3, x: 66.078400, z: -242.764373, yaw: 1.460547, at: .64, an: .3935, far: 1.9, rate: 1.6,
+landing('B308', { i: 3, x: 66.078400, z: -242.764373, yaw: 1.460547, at: .64, an: .3935, far: 1.9, rate: 1.6,
   ox: 67.292175, oz: -243.308453, ux: -.912517, uz: .409040, bar: .05 },
-  { x: 64.176805, z: -244.488649, yaw: -2.160079, speed: 2.528110, vx: 1.713778, vz: 1.976264 }, 65.545942, -242.069760, .8353);
-const chase = landing('B013', { i: 4, x: -290.097086, z: -217.444805, yaw: 2.351228, at: .65, an: .4195, far: 2.3, rate: 1,
+  { x: 64.176805, z: -244.488649, yaw: -2.160079, speed: 2.528110, vx: 1.713778, vz: 1.976264 }, 65.545942, -242.069760, .20);
+landing('B013', { i: 4, x: -290.097086, z: -217.444805, yaw: 2.351228, at: .65, an: .4195, far: 2.3, rate: 1,
   ox: -290.162715, oz: -219.026837, ux: .041448, uz: .999141 },
-  { x: -288.108112, z: -215.908719, yaw: .593237, speed: 11.539436, vx: -6.002277, vz: -9.867756 }, -290.452265, -217.149438, .4311);
-if (process.argv.includes('--strict')) assert.ok(!count && swerve && chase, 'large Bryant correction or closed landing cell');
+  { x: -288.108112, z: -215.908719, yaw: .593237, speed: 11.539436, vx: -6.002277, vz: -9.867756 }, -290.452265, -217.149438, .31);
+if (process.argv.includes('--strict')) assert.ok(!count, 'large Bryant correction');
