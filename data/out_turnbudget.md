@@ -76,7 +76,7 @@ turn, to take the phone for one held at 30. It then got more points, not fewer,
 and with those it could not reach 60 again on the straight. The same mistake
 could come from a second that was half turn, half straight.
 
-Now the three seconds before that decision must all be calm. The thresholds,
+This decision requires three consecutive calm samples at the ends of the one-second windows. A brief turn between samples can go unnoticed. The separate failed quality trial can still infer a cap on very slow devices. The thresholds,
 ladder, shaders and per-frame work are as before.
 
 Simulated with the chip curve of tests/pace.js (6.5 ms at two points, times a
@@ -103,7 +103,7 @@ has measured it.
 
 A real cap is still found, but later if one turns a lot: 2.5 points after 12 s
 instead of 10 with 5 of 10 s in turns, 10 instead of 8 with 3 of 8, the same
-with 6 of 20. Someone who never drives three calm seconds keeps the softer picture.
+with 6 of 20. Someone who never reaches three calm samples keeps the softer picture.
 
 ## Checks and limits
 
