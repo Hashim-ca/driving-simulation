@@ -1702,7 +1702,23 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
     around(q); const g = slack(q.x, q.z), a = (q.x - P.x) * fx + (q.z - P.z) * fz, b = (q.x - P.x) * fz - (q.z - P.z) * fx, s = b >= 0 ? 1 : -1, u = a >= 0 ? 1 : -1, ca = abs(a) - HALF[0], cb = abs(b) - HALF[1], h0 = ca > 0 && cb > 0 ? atan2(fx * ca * u + fz * cb * s, fz * ca * u - fx * cb * s) : ca > cb ? atan2(fx * u, fz * u) : atan2(fz * s, -fx * s); // h0: straight away from its side
     for (const flat of FLAT) for (const d of NUDGE) for (let k = 0; k < 10; k++) { const h = h0 + (k + 1 >> 1) * (k & 1 ? 1 : -1) * PI / 8, X = q.x + sin(h) * d, Z = q.z + cos(h) * d; if (inCar(X, Z, P, fx, fz, BODY) || !press(q, X, Z, min(flat, g))) continue; q.leap = max(q.leap || 0, d); setAt(q, X, Z); q.bar += .02; return; }
     let D = 1e9, X = q.x, Z = q.z; const m = HALF[1] + BODY + .02, n = HALF[0] + BODY + .02; for (let i = 0; i < 6; i++) { /* the near side, pressed there, off either end; through to the other side never */ const A = i < 2 ? a : i < 4 ? u * n : -u * n, B = i < 2 ? s * m : i & 1 ? s * m : b, x = P.x + fx * A + fz * B, z = P.z + fz * A - fx * B, e = hypot(x - q.x, z - q.z); if (e < D && press(q, x, z, min(i ? .06 : .25, g))) { D = e; X = x; Z = z; } }
-    if (D > .5) { X = P.x + fx * a + fz * s * m; Z = P.z + fz * a - fx * s * m; } q.leap = max(q.leap || 0, hypot(X - q.x, Z - q.z)); setAt(q, X, Z);
+    if (D > .5) {
+      X = P.x + fx * a + fz * s * m; Z = P.z + fz * a - fx * s * m;
+      // Already beyond the bumper, but the sideways exit is shut. Keep its full corner
+      // clearance and search along the end, nearest first, without crossing a wall.
+      if (ca > 0 && cb < 0 && !City.open(X, Z)) {
+        const out = hypot(ca, m - HALF[1]) - ca, limit = min(.5, m - abs(b)), room = min(.06, g);
+        search: for (let i = 0; i <= 100; i++) {
+          const across = (i + 1 >> 1) * (i & 1 ? -1 : 1) * .01, d = hypot(out, across);
+          if (d >= limit) break;
+          const dx = fx * u * out + fz * across, dz = fz * u * out - fx * across, x = q.x + dx, z = q.z + dz;
+          if (!press(q, x, z, room) || crowded(q, x, z) >= 1) continue;
+          for (let t = .01 / d; t < 1; t += .01 / d) if (!press(q, q.x + dx * t, q.z + dz * t, room)) continue search;
+          X = x; Z = z; break;
+        }
+      }
+    }
+    q.leap = max(q.leap || 0, hypot(X - q.x, Z - q.z)); setAt(q, X, Z);
   }
   Sim.placeAll = P => { if (Sim.links) for (let i = 0; i < wanted + 2; i++) company(P, true); for (const q of Sim.peds) if (!q.held) { leaveScene(q); part(q); q.clip = null; q.on = false; } for (const L of Sim.lines) { L.on = false; L.q = []; L.at = []; if (hypot(L.x - P.x, L.z - P.z) < 90) fill(L, P); } scenes(P, true); for (const f of FAR) { f.on = false; f.q = null; for (let t = 0; t < 40 && !f.on; t++) settleFar(f, P, true); } for (const q of Sim.peds) q.far_ = null; for (const q of Sim.peds) if (!q.held && !q.on) place(q, P, false); };
 }
