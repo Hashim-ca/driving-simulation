@@ -44,13 +44,13 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     let L = ladders[0], i, script = 0, changed = false;
     let sum = 0, n = 0, late = 0, worst = [0, 0, 0], rest = 2, good = 0, slow = 0, bad = 0, held = 0, rough = 0, calm = 0, climbing = true, trial = null, sat = 0;
     const wait = new Map(); // rung (as text) -> [not before this many seconds of driving, how long the next wait is]
-    let time = 0, asked = 0, spent = 0, heard = false, deep = 0, toil = 0, half = false, hold24 = false, odd = 0, even = 0, slim = [0, 0], still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
+    let time = 0, asked = 0, spent = 0, heard = false, deep = 0, toil = 0, severe = 0, half = false, hold24 = false, odd = 0, even = 0, slim = [0, 0], still = 0, quick = 0, [GOOD, SLOW, BAD, AWFUL, LATE] = AT60; // half: the screen is held at 30
     const name = k => L[k].join(' ');
     const at = (r, w) => { let b = 0; for (let k = 0; k < L.length; k++) if (L[k][0] <= r + .01 && L[k][1] <= w) b = k; return b; };
     const later = (k, first) => { const w = wait.get(name(k)), s = w ? Math.min(LONG, w[1] * 2) : first; wait.set(name(k), [time + s, s]); };
 
     const p = { ratio: 1, work: 2, moves: 0, downs: 0, path: [] }; // path: the last changes, for the gauge
-    const go = (k, how) => { i = k; p.ratio = L[k][0]; p.work = L[k][1]; p.moves++; p.path.push(`${p.ratio} at ${Math.round(time)} s`); if (p.path.length > 7) p.path.shift(); good = slow = bad = rough = 0; rest = .7; trial = how; asked = spent = 0; };
+    const go = (k, how) => { i = k; p.ratio = L[k][0]; p.work = L[k][1]; p.moves++; p.path.push(`${p.ratio} at ${Math.round(time)} s`); if (p.path.length > 7) p.path.shift(); good = slow = bad = rough = severe = 0; rest = .7; trial = how; asked = spent = 0; };
     let notes = null; try { notes = kept && JSON.parse(kept); } catch { notes = null; } if (!notes || typeof notes !== 'object') notes = {};
     const start = () => at(small ? 2.5 : 1.6, 2), note = k => { const o = notes[k]; if (!o || now - o.t > DAYS || !(o.r > 0) || !(o.w >= 0)) return null; const T = ladders[0], low = T.findIndex(q => q[0] >= o.r - .01 && q[1] >= o.w), mid = start(); return low >= 0 && low < mid && now - o.t > COOL ? null : o; };
     const old = note('at60');
@@ -58,7 +58,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
     i = old ? Math.max(at(old.r, old.w), script ? 1 : start() - 3) : start(); /* never from the very bottom: whoever is there climbs for a minute */ p.ratio = L[i][0]; p.work = L[i][1]; p.known = !!old; p.top = L.length - 1;
     if (!old && small && i) trial = { from: i - 2 < 0 ? 0 : i - 2, was: 0, up: true, n: 0, first: true }; // a first visit begins with a step up on trial
 
-    p.pause = s => { sum = n = late = 0; worst.fill(0); rest = Math.max(rest, s); };
+    p.pause = s => { sum = n = late = severe = 0; worst.fill(0); rest = Math.max(rest, s); };
     p.keep = () => { if (!changed) return null; changed = false; notes[half ? 'at30' : 'at60'] = { t: Math.round(p.now || now), r: L[i][0], w: L[i][1], s: script }; return JSON.stringify(notes); };
     p.saver = on => { // from here on by the limits of 30, or again by those of 60
       const w24 = on === 24; on = !!on; if (on === half && w24 === hold24) return; if (on && half) { hold24 = w24; [GOOD, SLOW, BAD, AWFUL, LATE] = AT30.map(m => m * (w24 ? 1.25 : 1)); good = slow = bad = rough = 0; trial = null; wait.clear(); climbing = true; return; }
@@ -93,6 +93,9 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         // Seconds in a turn are no witness: a chip that misses every other beat there shows 33 ms as well, and would be held at 30 on the straight after it.
         if (still > 2 && calm > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01 || even > 2 && spent && spent < room() && toil < -2)) { p.saver(true); return; }
       }
+      // A short fence clears bad each second. Count sustained heavy work separately while even 20 pictures a second is out of reach.
+      const spare = spent && spent < room() * 1.12;
+      severe = spare && !half && !busy && mean > AWFUL && toil > 0 ? severe + 1 : 0;
       if (heard && !spent && mean < AWFUL) return; // the chip has been asked and not answered yet: two seconds
       if (trial) {
         const t = trial;
@@ -112,8 +115,8 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
         } else changed = true;
       }
       good = mean < GOOD ? good + 1 : 0; slow = mean > SLOW && mean <= BAD ? slow + 1 : 0; bad = mean > AWFUL ? bad + 2 : mean > BAD ? bad + 1 : 0; rough = late > 2 && mean < BAD ? rough + 1 : Math.max(0, rough - 1); // rough: three or more late pictures a second, again and again
-      if (heard && !script && toil > 3 && slow + bad > 1) { const [q] = L[i]; script = 1; L = ladders[1]; p.downs++; go(Math.min(at(Math.max(2, q), 1), L.length - 1), null); changed = true; return; } // the script is the brake, second after second: what spares it comes first
-      if (spent && spent < room() * 1.12 && (bad > 1 || slow > 3 || rough > 11)) { bad = slow = rough = 0; return; } // slow, but not the chip: fewer points would bring nothing
+      if (heard && !script && (toil > 3 || severe > 1) && slow + bad > 1) { const [q] = L[i]; script = 1; L = ladders[1]; p.downs++; go(Math.min(at(Math.max(2, q), 1), L.length - 1), null); changed = true; return; } // the script is the brake, second after second: what spares it comes first
+      if (spare && (bad > 1 || slow > 3 || rough > 11)) { bad = slow = rough = 0; return; } // slow, but not the chip: fewer points would bring nothing
       if (heard) { // too much for it: at once to what it can do, but not under one and a half points for a few heavy seconds
         const floor = at(1.5, 0), press = bad > (busy ? 7 : 2) || (slow > 3 || rough > 11) && calm; deep = i <= floor && bad ? deep + 1 : 0;
         if (press && spent && i > floor) { const from = i, k = Math.min(i - 1, Math.max(fitting(Math.min(spent, mean)), L.findIndex(q => q[0] >= L[i][0] * .76), floor)); /* not more than a quarter of the sharpness at once: that is hardly seen */ later(i, 30); p.downs++; go(k, { from, was: mean }); return; }

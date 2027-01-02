@@ -55,6 +55,29 @@ const has = (a, t, r, w) => { const q = a.at(t); return q[1] >= r - .01 && q[2] 
 { const a = drive({ asked: 1, chip: late(8, 34, 60, 120, 300) }, 900); say('asked: gets hot, then cools', a, a.at(200)[1] <= 2.01 && a.at(200)[1] >= 1.5 && has(a, 420, 3, 3) && a.log.length <= 24 && a.slow < 1200); }
 // ---------- an iPhone as measured: 6.5 ms for two points to one at full speed, and a chip that slows down when it has little to do: 9 ms at three quarters of a point as well as at two
 const iphone = k => r => 6.5 * k * (.42 + .22 * r + .045 * r * r), base = { asked: 1, governed: 1, script: () => 4 };
+// Same counts and nearest ranks as the seat report, in an assumed order. Work and gaps stand in for main.js's slightly different clocks.
+{
+  const gaps = [41, ...Array(14).fill(40), ...Array(57).fill(64), ...Array(10).fill(70), 83];
+  const work = [...Array(78).fill(16), 22, 22, 22, 22, 34];
+  for (const name of ['sustained', 'brief', 'turn', 'battery saver', 'light work']) {
+    const seconds = name === 'brief' ? 1 : name === 'turn' ? 3 : 5;
+    const p = Pace.make({ dpr: 3, kept: JSON.stringify({ at60: { t: 0, r: 3, w: 4, s: 0 } }) });
+    if (name === 'battery saver') p.saver(true);
+    for (let j = 0; j < 100; j++) p.frame(20, 4);
+    for (let j = 0; j < 3; j++) p.chip(10);
+    let elapsed = 0, first = 0, ask = 0;
+    for (let j = 0; j < gaps.length; j++) {
+      const k = j * 17 % gaps.length, heavy = elapsed < seconds * 1000, ms = heavy ? gaps[k] : 17;
+      if (elapsed >= ask) { ask = elapsed + p.ask() * 1000; p.chip(10); }
+      p.frame(ms, heavy && name !== 'light work' ? work[k] : 4, name === 'turn');
+      elapsed += ms;
+      if (p.moves && !first) first = elapsed;
+    }
+    const ok = name === 'sustained' ? elapsed === 5032 && p.moves === 1 && first > 1000 && first < 2200 && p.ratio === 2 && p.work === 1 && p.rung() === 3 : !first;
+    if (!ok) wrong++;
+    console.log(`${ok ? 'ok   ' : 'WRONG'}  seat: ${name}, first change ${first} ms, ${p.ratio}/${p.work} after ${elapsed} ms`);
+  }
+}
 // A cap after loading, with enough time for the whole picture even at the faster beat.
 for (const hz of [60, 120]) {
   const kept = JSON.stringify({ at60: { t: 1.7e12, r: 2, w: 2, s: 0 } });
