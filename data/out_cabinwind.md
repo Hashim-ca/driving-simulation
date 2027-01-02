@@ -27,25 +27,25 @@ Only the relative speed trend transfers. The phone gets audible filtered noise a
 ## Matched renders
 
 ```sh
-git show 443fa2c:src/audio.js > /tmp/cabinwind-old.js
+git show 7bc9654:src/audio.js > /tmp/cabinwind-old.js
 flock /tmp/lock node tests/cabinwind.js /tmp/cabinwind-old.js
 flock /tmp/lock node tests/cabinwind.js
 ```
 
-Seed 7, stereo 48 kHz offline Web Audio, 60 updates/s, engine off, seat camera, intact or left pane gone. Tap only wind before the car bus and compressor. Average squared samples across both channels over the final two seconds of each four-second plateau. RMS is relative to digital amplitude 1. Subtract shut power from open power before taking the dB rise from 40 km/h.
+Seed 7, stereo 48 kHz offline Web Audio, 60 updates/s, engine off, seat camera, intact or left pane gone. Tap only wind before the car bus and compressor. Average squared samples across both channels over the final two seconds of each four-second plateau. Restart the audio engine at each speed to hold the gust sequence constant. Running speeds sequentially after the upstream reverb change gave a 2.11 dB error at 100 km/h with different gusts at each speed. RMS is relative to digital amplitude 1. Subtract shut power from open power before taking the dB rise from 40 km/h.
 
 | km/h | Shut both, dBFS | Open before, dBFS | Open after, dBFS | Rise before, dB | Rise after, dB |
 |---:|---:|---:|---:|---:|---:|
 | 0 | silent | silent | silent | — | — |
-| 20 | silent | silent | -63.64 | — | -14.10 |
-| 30 | silent | silent | -54.92 | — | -5.37 |
-| 40 | -100.64 | -89.50 | -49.55 | 0 | 0 |
-| 60 | -56.41 | -45.10 | -39.90 | 44.41 | 9.55 |
-| 80 | -45.59 | -34.34 | -34.32 | 55.17 | 14.89 |
-| 100 | -39.94 | -28.74 | -31.47 | 60.78 | 17.41 |
-| 120 | -36.03 | -24.92 | -29.71 | 64.59 | 18.69 |
-| 140 | -32.73 | -21.55 | -27.89 | 67.96 | 19.93 |
+| 20 | silent | silent | -63.64 | — | -14.43 |
+| 30 | silent | silent | -55.20 | — | -5.99 |
+| 40 | -100.44 | -89.17 | -49.22 | 0 | 0 |
+| 60 | -57.15 | -45.88 | -40.68 | 43.29 | 8.44 |
+| 80 | -45.74 | -34.47 | -34.45 | 54.70 | 14.43 |
+| 100 | -40.71 | -29.45 | -32.19 | 59.72 | 16.37 |
+| 120 | -36.61 | -25.35 | -30.14 | 63.83 | 17.97 |
+| 140 | -33.15 | -21.88 | -28.21 | 67.29 | 19.33 |
 
-Largest absolute error in rise across the measured points fell from 47.96 to 1.30 dB. The test allows 2 dB for filter movement and gusts and holds the 80 km/h open/shut difference within 0.5 dB of baseline. These are engineering tolerances on a fitted curve. The roughly 40 dB change at 40 km/h is for isolated wind only. Tyres, engine and traffic can mask it.
+Largest absolute error in rise across the measured points fell from 47.29 to 0.88 dB. The test allows 2 dB for filter movement and gusts and holds the 80 km/h open/shut difference within 0.5 dB of baseline. These are engineering tolerances on a fitted curve. The roughly 40 dB change at 40 km/h is for isolated wind only. Tyres, engine and traffic can mask it.
 
 Phone cost by inspection and byte count against 443fa2c: no additional audio nodes, buffers, per-sample work, frame allocations or parameter call sites. With glass missing in the seat view, one extra power, minimum and square root per sound update plus scalar arithmetic. Below the old cutoff the gain can now schedule up to one target per update. Source grew 220 bytes, 83 bytes with gzip -9n. No device timing, speaker listening test or whole-mix loudness measurement.
