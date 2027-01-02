@@ -541,7 +541,7 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   const firm = c => AUTO[c.type] ? 1.7 : c.type === 'lrv' ? 1.8 : LONG[c.type] ? 2 : 2.7; // braking a driver accepts for a yellow light
   // Right turn on red, as the law here allows after a full stop: where no sign forbids it, when nobody comes from the left and the player is not near
   function onRed(c, m, j) {
-    if (m.turn !== 'R' || m.nor || m.bike || LONG[c.type] || c.v > .3 || c.held < 1.6 || Sim.walkLeft(j.s, m.ax) > 0) return false;
+    if (m.turn !== 'R' || m.nor || m.bike || LONG[c.type] || c.v !== 0 || c.held < 1.6 || Sim.walkLeft(j.s, m.ax) > 0) return false;
     if (me.groundSpeed > .5 && hypot(me.x - j.x, me.z - j.z) < 16 + me.groundSpeed * 5) return false;
     for (const n of j.mv) { if (n.from === m.from || n.clr[m.i] < 0) continue; for (const o of n.from.cars) if (o.mv === n && n.from.len - o.s < o.v * 6 + 16 && (o.v > .3 || o.go)) return false; }
     return c.red = true;
