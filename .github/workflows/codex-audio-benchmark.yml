@@ -14,6 +14,7 @@ jobs:
       - name: Render current and baseline scenes
         run: |
           npm ci
+          git fetch --no-tags --depth=1 origin 7bc96545cca5fb63f5b730156816a103922bbd77f9
           git show 7bc96545cca5fb63f5b730156816a103922bbd77f9:src/audio.js > /tmp/audio-baseline.js
           /usr/bin/time -v node tests/acoustics.js /tmp/audio-current src/audio.js echo7,echo,echo15,echo99 2>&1 | tee /tmp/current.log
           /usr/bin/time -v node tests/acoustics.js /tmp/audio-baseline /tmp/audio-baseline.js echo7,echo,echo15,echo99 2>&1 | tee /tmp/baseline.log
