@@ -548,8 +548,8 @@ const Cabin = {}; window.Cabin = Cabin;
   }
   // two textures a screen, by turns: written is the one no picture has read since the last change, because Safari's page waits for the chip when it writes one still being read (see bones in main.js)
   const draw = (s, C) => { if (!(s.n === 'screen0' ? dial : nav)(s, C)) return; const t = s.u; s.u = s.t; s.t = t; t.upload(); s.m.setParameter('cb_pic', t); };
-  // ---------- the wiper. While it rains the swept part of the windscreen fills with drops for FULL seconds, then the blade goes up and back once, a STROKE each way. Who asked for less
-  // motion keeps a few drops that stay. wipe: cosine and sine of its turn, how long the drops have been falling, the number of the wipe (0: no rain)
+  // ---------- the wiper. While it rains the swept part of the windscreen takes FULL seconds to fill at rest, then the blade goes up and back once, a STROKE each way. Who asked for less
+  // motion keeps a few drops that stay. wipe: cosine and sine of its turn, equivalent seconds of rain at rest, the number of the wipe (0: no rain)
   const FULL = 5, STROKE = .7, TURN = 1.69, wipe = [1, 0, 0, 0]; let stroke = -1, wiped = 0, falls = null;
   Cabin.wipes = 0; // goes up by one when a sweep begins; the sound hangs on it
   const wiper = (dt, P) => {
@@ -558,7 +558,11 @@ const Cabin = {}; window.Cabin = Cabin;
     else {
       wipe[3] = wiped + 1;
       if (calm) wipe[2] = 2;
-      else if (stroke < 0) { const open = clamp((Light.open(P.x, P.z) - .12) / .15, 0, 1); /* none falls under a bridge (weather.js) */ if ((wipe[2] += dt * open) > FULL) { stroke = 0; Cabin.wipes++; } }
+      else if (stroke < 0) {
+        // Rain crossing the pane relative to rest: rise/run of the swept glass, fall speed in m/s (weather.js). See data/out_windshield.md.
+        const open = clamp((Light.open(P.x, P.z) - .12) / .15, 0, 1), rate = Math.max(0, 1 + (P.speed ?? 0) * (.47 / 5.5));
+        if ((wipe[2] += dt * open * rate) > FULL) { wipe[2] = FULL; stroke = 0; Cabin.wipes++; }
+      }
       else if ((stroke += dt) >= 2 * STROKE) { stroke = -1; wipe[2] = 0; wiped = (wiped + 1) % 50; }
       if (stroke > 0) { const q = Math.PI * stroke / STROKE; angle = TURN * .5 * (1 - Math.cos(q)); haste = TURN * .5 * Math.PI / STROKE * Math.abs(Math.sin(q)) / 120; if (stroke > STROKE) wipe[2] = -1; /* on its way back the pane behind it is clean */ }
     }
