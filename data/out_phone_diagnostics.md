@@ -39,7 +39,7 @@ Run `python3 tests/phone_report.py dist` after building. The test intercepts sha
 ## Finding the test on a phone
 
 The street-name gesture in gauge.js opens the live meter. The benchmark was
-at the bottom of Driving settings. Give it a visible Report button in the
+at the bottom of Driving settings. Give it a visible FPS report button in the
 unused repair space, using the same paused dialog and one-shot consent.
 Hide the shortcut when the moving, damage or navigation UI needs the space.
 Settings still offers the test. The 88 × 44 CSS pixel target follows the
