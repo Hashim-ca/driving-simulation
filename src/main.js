@@ -515,8 +515,22 @@
   const LOD1 = 14, LOD2 = 18, GONE1 = 70, GONE2 = 81; // simple model from here on, dissolved by there. Sim puts new people beyond GONE2 or out of sight
   const UNIFORM = [[.045, .066, .135], [.10, .13, .19]]; // what jacket and trousers of the figure are multiplied by: dark blue
   function wear(o, on) { o.uniform = on; for (const m of [...o.mh, ...o.ml]) { if (on && !m.own) m.own = [m.getParameter('ppl_a')?.data, m.getParameter('ppl_b')?.data]; m.setParameter('ppl_a', on ? UNIFORM[0] : m.own[0]); m.setParameter('ppl_b', on ? UNIFORM[1] : m.own[1]); } }
-  function pose(o, q, dt, cut) { // whoever is out of the picture or behind a building, and throws no shadow into it, need not be moved or animated
-    if (q.on) { if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) > 3) o.a = cut ? 1 : 0; o.x = q.x; o.z = q.z; } o.a = q.on ? cut ? 1 : Math.min(1, o.a + dt * 3) : Math.max(0, o.a - dt * 3); if (!o.a && q.leave) q.held = q.leave = false; // comes and goes in a third of a second
+  function pose(o, q, dt, cut) {
+    if (q.on) {
+      const tx = q.x, tz = q.z, px = o.tx === undefined ? tx : o.tx, pz = o.tz === undefined ? tz : o.tz;
+      const step = Math.hypot(tx - px, tz - pz), targetD = Math.hypot(tx - Seen.V.x, tz - Seen.V.z), active = o.a > 0;
+      o.tx = tx; o.tz = tz;
+      if (Math.abs(tx - o.x) + Math.abs(tz - o.z) > 3) o.a = cut ? 1 : 0;
+      const leap = active && !cut && step > .25 && step < 3 && q.leap > .3 && targetD > 12;
+      if (leap) o.ease = .35;
+      if (o.rx === undefined || o.rz === undefined || cut || targetD <= 12 || o.a <= 0) { o.rx = tx; o.rz = tz; o.ease = 0; }
+      if (o.ease > 0 && targetD > 12 && o.a > 0 && !cut) {
+        const k = 1 - Math.exp(-dt * 10);
+        o.rx += (tx - o.rx) * k; o.rz += (tz - o.rz) * k; o.ease = Math.max(0, o.ease - dt);
+        if (Math.hypot(tx - o.rx, tz - o.rz) < .02 || o.ease === 0) { o.rx = tx; o.rz = tz; o.ease = 0; }
+      } else { o.rx = tx; o.rz = tz; }
+      o.x = o.rx; o.z = o.rz;
+    } o.a = q.on ? cut ? 1 : Math.min(1, o.a + dt * 3) : Math.max(0, o.a - dt * 3); if (!o.a && q.leave) q.held = q.leave = false;
     if (!!q.uniform !== !!o.uniform) wear(o, !!q.uniform); const c = Seen.V, e = o.e, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), y = City.ground(o.x, o.z); let vis = o.a > 0 && d < GONE2 && dx * c.fx + dz * c.fz > -6; if (vis && d > 12) vis = Seen.inView(o.x, c.y, o.z, 1.2 + d * (e.enabled ? .09 : .06)) && !Seen.hidden(o.x, o.z, 1.2, y + 2.2) || d < 60 && Seen.casts(o.x, y + .9, o.z, 2, 1.9); q.seen = vis; if (e.enabled !== vis) e.enabled = vis; if (!vis) { o.ran = false; o.does = ''; return; } // what they have with them shows with them
     const busy = o.rig && Folk.busy(q, o.rig), want = Folk.does(o, q, dt, o.anims), walk = want === 'walk' || want === 'walkphone', round = o.round, a = e.anim; if (o.clip !== want) { const has = o.has = o.has || {}; if (!has[want]) { has[want] = true; a.assignAnimation(want, o.anims[want], undefined, 1, true); } if (o.clip) a.baseLayer.transition(want, walk ? .22 : /^walk/.test(o.clip) ? .32 : .5); else { a.baseLayer.play(want); if (!walk) a.baseLayer.activeStateCurrentTime = o.i * 1.37 % 3.9; } o.clip = want; }
     const tall = dots / d, every = busy || tall > (o.every === 1 ? 56 : 62) ? 1 : tall > (o.every === 2 ? 28 : 32) ? 2 : 3; o.every = every; const go = q.st === 'walk' || q.dodge > 0 ? q.k : .35, near = o.rig && !q.act && d * zoom < 22, amp = near ? Math.min(1, Math.sqrt(go)) : 1;
