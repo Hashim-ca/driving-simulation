@@ -99,6 +99,12 @@ function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
     x: -290.426, z: -217.917, wx: -290.426, wz: -217.917, yaw: -.117, from: -.117, to: -.117,
     act: 2, at: .213333, an: .4195, far: 2.3, rate: 1.6, ox: -290.343651, oz: -218.366829,
     ux: .391371, uz: .920233, cx: -1.429268, cz: 2.766435, px: -289.629303, pz: -215.890657 };
+  function checkWalls(person) {
+    City.near(person.x, person.z, ([a, b, c, d]) => {
+      const dx = c - a, dz = d - b, u = max(0, min(1, ((person.x - a) * dx + (person.z - b) * dz) / (dx * dx + dz * dz || 1)));
+      assert.ok(hypot(person.x - a - u * dx, person.z - b - u * dz) >= BODY - 1e-9, 'body clears the corner');
+    });
+  }
   Sim.peds.splice(0, Sim.peds.length, jumper);
   assert.ok(City.open(jumper.px, jumper.pz), 'the original landing alone looks safe');
   for (let i = 0; jumper.act && i < FPS; i++) {
@@ -106,13 +112,22 @@ function r_(o, P) { return hypot(o.x - P.x, o.z - P.z); }
     Sim.pedStep(1 / FPS, player, speeds);
     assert.ok(hypot(jumper.x - x, jumper.z - z) * FPS < 5.6, 'no jump in position');
     assert.ok(City.open(jumper.x, jumper.z), 'outside the building throughout the flight');
-    City.near(jumper.x, jumper.z, ([a, b, c, d]) => {
-      const dx = c - a, dz = d - b, u = max(0, min(1, ((jumper.x - a) * dx + (jumper.z - b) * dz) / (dx * dx + dz * dz || 1)));
-      assert.ok(hypot(jumper.x - a - u * dx, jumper.z - b - u * dz) >= BODY - 1e-9, 'body clears the corner');
-    });
+    checkWalls(jumper);
   }
   assert.ok(!jumper.act && jumper.x > -290.16, 'finished the jump beyond the corner');
   console.log('ok   a shifted jump clears both faces of the corner');
+
+  // A 9 cm step into the recess at B290. Sliding along the second face
+  // can undo the clearance gained at the first one.
+  const bx = 146.699813, bz = -196.817164;
+  const corner = { ...jumper, on: true, held: true, home: [bx, bz, 0], x: bx, z: bz, wx: bx, wz: bz, act: 2, at: .2,
+    ox: bx - .088271, oz: bz + .017558, ux: 0, uz: 0, cx: 0, cz: 0, px: bx, pz: bz };
+  Sim.peds.splice(0, Sim.peds.length, corner);
+  checkWalls(corner);
+  Sim.pedStep(1 / FPS, player, speeds);
+  assert.ok(corner.x < bx, 'can still step into the recess');
+  checkWalls(corner);
+  console.log('ok   a second wall cannot undo clearance at the first');
 }
 console.log(`${all.n} approaches, ${(all.T / 60).toFixed(0)} minutes, ${N} wanted`); for (const k of KIND) if (S[k]) { const t = S[k]; console.log(`  ${k.padEnd(9)} ${String(t.n).padStart(5)}  nearest ${t.least.toFixed(2)} m  touched ${t.touched}  helped along ${t.pushed}  moves ${t.steps} of them jumps ${t.jumps}`); }
 console.log(`nearest of all ${least.toFixed(3)} m; pictures in which someone was helped along by more than 1 cm ${all.pushed}, by more than 9 cm ${all.wild} (in ${all.w ? all.w.size : 0} approaches); fastest person ${topV.toFixed(1)} m/s, pictures above 5.6 m/s ${all.fast}; in a wall ${all.wall}; the car braked by itself ${(all.careT / all.T * 100).toFixed(1)}% of the time`); console.log(`pedStep ${(ms / steps).toFixed(3)} ms a picture, worst ${worst.toFixed(1)} ms`); for (const b of bad) console.log('  ' + b);

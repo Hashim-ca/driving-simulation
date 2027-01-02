@@ -1484,13 +1484,23 @@ const Sim = { wet: typeof window !== 'undefined' && !!window.SOMA_WET };
   // it, don't force the person back out into the car.
   function alongWall(s) {
     const ex = s[2] - s[0], ez = s[3] - s[1], x = near_.x - s[0], z = near_.z - s[1], t = clamp((x * ex + z * ez) / (ex * ex + ez * ez || 1), 0, 1), nx = x - ex * t, nz = z - ez * t, d = hypot(nx, nz);
-    const into = (near_.x - at_.x) * nx + (near_.z - at_.z) * nz - d * max(0, d - BODY);
-    if (into > 0) { at_.x += nx * into / (d * d); at_.z += nz * into / (d * d); }
+    const toward = (near_.x - at_.x) * nx + (near_.z - at_.z) * nz, left = d * max(0, d - BODY);
+    if (toward <= left + d * 1e-10) return;
+    if (near_.trim) {
+      const f = left / toward;
+      at_.x = near_.x + (at_.x - near_.x) * f; at_.z = near_.z + (at_.z - near_.z) * f;
+      return;
+    }
+    at_.x += nx * (toward - left) / (d * d); at_.z += nz * (toward - left) / (d * d);
   }
   // on the way: along the line that folk.js knows, picture by picture. Returns true while it lasts
   function moving(q, dt, P) {
     if (hypot(q.x - q.wx, q.z - q.wz) > .7) { q.act = 0; return false; } /* was put somewhere else */ if (q.bar > .12) { q.act = 0; q.bar = .05; q.calm = max(q.calm, .8); q.v = 0; watch(q, 1.5); return false; } /* the way out is shut, the car stands in it: they stop where they are */ const was = q.at; q.at += dt * q.rate; Folk.at(q, q.at, at_); near_.x = q.x; near_.z = q.z;
-    q.x = at_.x; q.z = at_.z; City.near(near_.x, near_.z, alongWall); setAt(q, at_.x, at_.z);
+    q.x = at_.x; q.z = at_.z; near_.trim = false; City.near(near_.x, near_.z, alongWall);
+    // A second face can undo the first slide. Shortening toward the start
+    // keeps every previously satisfied wall constraint intact.
+    if (q.x !== at_.x || q.z !== at_.z) { near_.trim = true; City.near(near_.x, near_.z, alongWall); }
+    setAt(q, at_.x, at_.z);
     const T = Folk.span(q.act, q.an); if (q.to !== q.from) { const u = min(1, q.at / T); q.yaw = wrap(q.from + wrap(q.to - q.from) * u * u * u * (10 - 15 * u + 6 * u * u)); } if (q.w && q.mode === 'cross') q.u = clamp((q.x - q.w.x) * q.w.ux + (q.z - q.w.z) * q.w.uz, 0, q.w.len);
     if (q.act === 2 && was < .28 + q.an && q.at >= .28 + q.an) cries(q, 'land', min(1, q.far / 2)); q.fear = .3;
     // will it do? else once more, from where the feet are, and the car brakes
