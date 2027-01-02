@@ -15,4 +15,5 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      - name: npm test (bounded)
+        run: timeout --signal=TERM --kill-after=30s 20m npm test
