@@ -306,6 +306,7 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
 <script>
 {
   const $ = id => document.getElementById(id);
+  $('options').addEventListener('click', () => { $('sendCheck').checked = false; });
   $('runCheck').onclick = () => {
     try {
       sessionStorage.setItem('soma.return', location.search);

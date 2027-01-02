@@ -25,6 +25,11 @@ with sync_playwright() as p:
     assert not page.evaluate('!!window.DriveDiagnostics')
     page.evaluate("document.getElementById('options').click()")
     assert not page.locator('#sendCheck').is_checked()
+    page.locator('#sendCheck').check()
+    page.locator('#discard').tap()
+    page.wait_for_function("!document.getElementById('setup').open")
+    page.evaluate("document.getElementById('options').click()")
+    assert not page.locator('#sendCheck').is_checked()
     if consent:
         page.locator('#sendCheck').check()
     page.locator('#runCheck').tap()
