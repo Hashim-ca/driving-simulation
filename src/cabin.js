@@ -569,12 +569,15 @@ const Cabin = {}; window.Cabin = Cabin;
     wipe[0] = Math.cos(angle); wipe[1] = Math.sin(angle); glass.setParameter('cb_wipe', wipe); glass.setParameter('cb_haste', haste);
     if (was > 0 !== stroke > 0) strip(bare);
   };
-  let tick = 0, turn = 0, rev = 0, seen = null, told = 0; const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let tick = 0, turn = 0, rev = 0, seen = null, told = 0; const tach = [0, 0, 0, 1], calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   Cabin.step = (dt, show, C) => {
     seen = C;     if (state === 0 && show) Cabin.load(); if (state !== 3) return false; if (ent.enabled !== show) { ent.enabled = show; last[0] = 9; strip(show); if (show) { for (const h of HANDS) { h.t = 1; h.g = h.open = 0; h.d = 0; } for (const s of scr) { s.key = ''; draw(s, C); } } } if (!show) return true;
     const was = swing; swing = C.car.handwheel(calm); moved += Math.abs(swing - was) + (HANDS[0].t < 1 || HANDS[1].t < 1 || STICK.k > 0 ? .05 : 0); place(dt, C); lights(dt, C); wiper(dt, C.P);
-    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; const wk = C.wake; scr[0].m.setParameter('cb_rev', wk < 1.4 ? [ss(.28, .74, wk) * (1 - ss(.78, 1.32, wk)), 0, 0, wk < .12 ? 0 : 1] /* the bar runs up and back once */ : [rev, hot, 0, 1]); if (C.car.knock !== told) { told = C.car.knock; draw(scr[0], C); } /* after a knock the speed is right in the same picture */ if ((tick += dt) > .055) { tick = 0; draw(scr[wk < 1.8 ? 0 : turn ^= 1], C); } return true;
+    rev += (clamp((C.car.rpm || 0) / 8000, 0, 1) - rev) * Math.min(1, dt * 14); const hot = C.car.rpm > 6900 && (performance.now() / 70 | 0) & 1 ? 1 : 0; const wk = C.wake;
+    if (wk < 1.4) { tach[0] = ss(.28, .74, wk) * (1 - ss(.78, 1.32, wk)); tach[1] = 0; tach[3] = wk < .12 ? 0 : 1; } /* the bar runs up and back once */
+    else { tach[0] = rev; tach[1] = hot; tach[3] = 1; }
+    scr[0].m.setParameter('cb_rev', tach); if (C.car.knock !== told) { told = C.car.knock; draw(scr[0], C); } /* after a knock the speed is right in the same picture */ if ((tick += dt) > .055) { tick = 0; draw(scr[wk < 1.8 ? 0 : turn ^= 1], C); } return true;
   };
 
   // ---------- the simple cabin that the model of the car carries gives way: its triangles go to the end of the list and are left out while this one is drawn
