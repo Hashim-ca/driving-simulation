@@ -90,7 +90,8 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
       else {
         still = mean > 32 && mean < 35 ? still + 1 : 0;
         // A cap can start after loading. With time to spare the chip vetoes every step down, so there will be no trial to tell us.
-        if (still > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01 || even > 2 && spent && spent < room() && toil < -2 && !busy)) { p.saver(true); return; }
+        // Seconds in a turn are no witness: a chip that misses every other beat there shows 33 ms as well, and would be held at 30 on the straight after it.
+        if (still > 2 && calm > 2 && !trial && (i === 0 || L[i - 1][0] < 1.5 - .01 || even > 2 && spent && spent < room() && toil < -2)) { p.saver(true); return; }
       }
       if (heard && !spent && mean < AWFUL) return; // the chip has been asked and not answered yet: two seconds
       if (trial) {
