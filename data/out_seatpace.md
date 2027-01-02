@@ -8,10 +8,10 @@ intervals in 5032 ms (16.5 fps), 68 at least 50 ms. Median/p95/max in ms were
 64/70/83 for gaps and 16/22/34 for work. One observed change ended on rung 3
 at 880 × 1672, ratio 2, tier 1, reach 1.9, no fence estimate, zero late programs.
 
-[Published Pace](https://github.com/Hashim-ca/driving-simulation/blob/dfc6678/src/pace.js)
-and [bb091d4](https://github.com/Hashim-ca/driving-simulation/blob/bb091d4/src/pace.js)
-differ in detecting a 30 Hz cap. Both take four high-work windows to switch
-ladders here. Rung 3 at ratio 2 and tier 1 identifies the script ladder.
+The [published controller](https://www.hashimkhawaja.com/drive-around-soma/v-66fc9e92a0/pace.js)
+matches the built file from bb091d4 byte for byte (SHA-256
+42be1f3decf71c860b39a2ad001851a5edd0ffe2b07fb85109428a13bfa518a0).
+It takes four high-work windows to switch ladders here. Rung 3 at ratio 2 and tier 1 identifies the script ladder.
 A change clears the median until three fence readings arrive. A null final
 value cannot establish the earlier GPU cost. [WebGL sync objects](https://registry.khronos.org/webgl/specs/latest/2.0/)
 mark command completion. The game's polling includes queue and scheduling
@@ -32,7 +32,6 @@ period and prior window phase are unknown inputs to the real decision.
 
 | Controller | First change from sample start | End ratio / tier |
 |---|---:|---:|
-| dfc6678 | 4172 ms | 2 / 1 |
 | bb091d4 | 4172 ms | 2 / 1 |
 | Two severe windows | 2103 ms | 2 / 1 |
 
