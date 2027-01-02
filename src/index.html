@@ -221,7 +221,11 @@ body.seat #dash,body.seat #ui::after{display:none}
 <label><input type="radio" name="view" value="1"><span>High</span></label>
 <label><input type="radio" name="view" value="2"><span>Cockpit</span></label>
 </div><p id="mirrorHelp">Tap a turn arrow to signal. Hold it in the cockpit to check the mirror.</p></fieldset>
+<div id="checkOptions">
+<label><input id="sendCheck" type="checkbox" autocomplete="off"> Send this test to the developer</label>
+<p>Private performance data only. No screenshots. A daily network code limits spam.</p>
 <button id="runCheck" type="button">Run performance test · ~30 s</button>
+</div>
 <button id="apply" type="submit">Resume</button>
 </form>
 </dialog>
@@ -282,6 +286,7 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
 }
 </script>
 <style>
+#checkOptions label{display:flex;align-items:center;gap:8px;min-height:44px}#sendCheck{width:20px;height:20px;accent-color:#ff6937}#runCheck{width:100%;margin-top:10px}
 #runCheck,#phoneCheck button{min-height:44px;padding:0 13px;border-radius:14px;background:#30393f;color:#fff;font-weight:600}
 #phoneCheck{position:fixed;inset:0;z-index:1000;display:grid;align-content:start;justify-items:center;padding:var(--t) var(--r) var(--b) var(--l);pointer-events:auto}
 #phoneCheck[hidden]{display:none}#phoneCheck section{box-sizing:border-box;width:min(100%,390px);padding:16px;background:#171c20;color:#fff;border-radius:18px;max-height:80dvh;overflow:auto;touch-action:pan-y}
@@ -302,12 +307,21 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
 {
   const $ = id => document.getElementById(id);
   $('runCheck').onclick = () => {
-    try { sessionStorage.setItem('soma.return', location.search); } catch { }
+    try {
+      sessionStorage.setItem('soma.return', location.search);
+      sessionStorage.setItem('soma.sendCheck', $('sendCheck').checked ? String(Date.now()) : '0');
+    } catch { /* still offer manual sharing */ }
     window.checkLeaving = true;
     location.replace('?diagnostics=1&ads=7&weather=clear&wet=0');
   };
   if (window.phoneTest) {
     const controller = new AbortController(), panel = $('phoneCheck'), output = $('checkText');
+    let send = false;
+    try {
+      const age = Date.now() - Number(sessionStorage.getItem('soma.sendCheck'));
+      sessionStorage.removeItem('soma.sendCheck');
+      send = age >= 0 && age < 60000;
+    } catch { /* no stored consent */ }
     panel.hidden = false;
     const tell = message => $('checkState').textContent = message;
     for (const event of ['pointerdown', 'pointerup', 'touchstart', 'keydown', 'keyup']) {
@@ -318,6 +332,17 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
       let query;
       try { query = sessionStorage.getItem('soma.return'); sessionStorage.removeItem('soma.return'); } catch { }
       location.replace(location.pathname + (query?.startsWith('?') ? query : ''));
+    };
+    const deliver = async text => {
+      tell('Sending the private report…');
+      const request = new AbortController(), timeout = setTimeout(() => request.abort(), 10000);
+      try {
+        const r = await fetch('/api/drive-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: text, credentials: 'omit', redirect: 'error', referrerPolicy: 'origin', signal: request.signal });
+        if (r.status === 201 && (await r.json()).received === true) tell('Report sent privately. Thank you.');
+        else tell(r.status === 429 ? 'Report limit reached. Share or copy instead.' : 'Report not accepted. Share or copy instead.');
+      } catch { tell('Delivery unconfirmed. Share or copy instead.'); }
+      finally { clearTimeout(timeout); }
     };
     const finish = result => {
       if (controller.signal.aborted) return;
@@ -334,6 +359,7 @@ for (const id of ['steer', 'ped']) document.getElementById(id).addEventListener(
       $('exitCheck').textContent = 'Back to drive';
       const outcome = result.status !== 'complete' ? 'Test interrupted.' : scenes.some(s => s.skipped) ? 'Partial results.' : 'Test complete.';
       tell(outcome + ' Share or copy this report into chat.');
+      if (send && result.status === 'complete') deliver(text);
       if (navigator.share) {
         $('shareCheck').hidden = false;
         $('shareCheck').onclick = async () => {
