@@ -673,7 +673,13 @@ const Sound = {}; if (typeof window === 'undefined') self.window = self; window.
     set(n.hiss.g, low * tin * air * (E.inside ? .4 : 1) * .145 * Math.pow(u, 1.75) * (grass ? .8 : sf ? .85 : 1) * (lay ? .6 : 1) * (2 - coarse) * (1 + lift) / (1 + .15 * u), sky.tc); set(n.hiss.f, (grass ? 2700 : lay ? 1500 : sf === 3 ? 1250 : sf ? 760 : 930 + v * 5) * (1 - .22 * patch) * (1 + bright), sky.tc);
     n.setts.set(stone && v > .6 ? tin * air * .14 * (1 - .3 * me.bow) * Math.pow(clamp(v / 10, 0, 1.6), .8) : 0, Math.max(.1, v / 10), .06);
     me.gt -= dt; if (me.gt < 0) { me.gt = .5 + Math.random() * 1.6; me.gust = Math.random(); }
-    set(n.wind.g, low * tin * .125 * Math.pow(v / 20, 2.6) * mix(v, 11, 21) /* under some 40 mph there is none to speak of */ * (1 + .16 * me.o[2] + .10 * me.o[1]) * (E.inside && K_.open ? 1 + 2.6 * Math.min(1.6, K_.open) * (1 + .35 * Math.sin(now * 71)) : 1), K_.open ? .03 : .15); // an open window beats like a drum, eleven times a second
+    // Flow through missing glass starts below the sealed cabin's wind threshold. Add its power on the same noise band, with slower growth above 80 km/h (data/out_cabinwind.md).
+    let wind = Math.pow(v / 20, 2.6) * mix(v, 11, 21);
+    if (E.inside && K_.open) {
+      const rush = 4.1 * Math.min(1.6, K_.open) * (1 + .26 * Math.sin(now * 71)) * (v / 20) * Math.pow(Math.min(1, v / (80 / 3.6)), 1.4);
+      wind = Math.sqrt(wind * wind + rush * rush);
+    }
+    set(n.wind.g, low * tin * .125 * wind * (1 + .16 * me.o[2] + .10 * me.o[1]), K_.open ? .03 : .15);
     set(n.wind.f, (330 + v * 16) * (1 + .10 * me.o[0] + .05 * me.o[2]), .08);
     { // What each tyre does: q is its slip against the slip where it holds best, both ways together. From two thirds of that on it sings, quietly and higher the nearer the limit is, so that the thumb knows; past it the tread blocks catch and let go, and it howls: narrow front tyres near 900 Hz,
       // the wide rear ones near 750, lower the harder they are pressed on the road. Each axle is heard from the side that carries the load
