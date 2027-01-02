@@ -521,10 +521,10 @@
       const step = Math.hypot(tx - px, tz - pz), targetD = Math.hypot(tx - Seen.V.x, tz - Seen.V.z), active = o.a > 0;
       o.tx = tx; o.tz = tz;
       if (Math.abs(tx - o.x) + Math.abs(tz - o.z) > 3) o.a = cut ? 1 : 0;
-      const leap = active && !cut && step > .25 && step < 3 && q.leap > .3 && targetD > 12;
-      if (leap) o.ease = .35;
+      const leap = active && !cut && step > .25 && step < 3 && q.leap > .3 && targetD > 18;
+      if (leap) o.ease = .15;
       if (o.rx === undefined || o.rz === undefined || cut || targetD <= 12 || o.a <= 0) { o.rx = tx; o.rz = tz; o.ease = 0; }
-      if (o.ease > 0 && targetD > 12 && o.a > 0 && !cut) {
+      if (o.ease > 0 && targetD > 18 && o.a > 0 && !cut) {
         const k = 1 - Math.exp(-dt * 10);
         o.rx += (tx - o.rx) * k; o.rz += (tz - o.rz) * k; o.ease = Math.max(0, o.ease - dt);
         if (Math.hypot(tx - o.rx, tz - o.rz) < .02 || o.ease === 0) { o.rx = tx; o.rz = tz; o.ease = 0; }
