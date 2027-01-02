@@ -1,0 +1,23 @@
+name: Codex audio benchmark
+on:
+  push:
+    branches: [codex/audio-benchmark]
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Render current and baseline scenes
+        run: |
+          npm ci
+          git show 64b47bab4c955394b78aacae74cc18654ed9e40c:src/audio.js > /tmp/audio-baseline.js
+          /usr/bin/time -v node tests/acoustics.js /tmp/audio-current src/audio.js echo7,echo,echo15,echo99 2>&1 | tee /tmp/current.log
+          /usr/bin/time -v node tests/acoustics.js /tmp/audio-baseline /tmp/audio-baseline.js echo7,echo,echo15,echo99 2>&1 | tee /tmp/baseline.log
+          echo "CURRENT"
+          grep -E '^(echo|Maximum resident set size|real)' /tmp/current.log || true
+          echo "BASELINE"
+          grep -E '^(echo|Maximum resident set size|real)' /tmp/baseline.log || true
