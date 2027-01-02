@@ -47,6 +47,13 @@ try {
   global.Weather.wet = 0;
   assert.equal(plainStop(null), plainStop(.22));
 } finally { delete global.Weather; }
+
+// Keep the uniform falling-rain assumption distinct from a wheel-sampled full film.
+global.Weather = { name: 'rain', wet: 1 };
+try {
+  const fallingRain = brake(null, 0, 0, 80 / 3.6, 5 / 3.6, true);
+  assert.ok(Math.abs(fallingRain - 25.2) < 1, `falling rain stop was ${fallingRain.toFixed(2)} m`);
+} finally { delete global.Weather; }
 const split = new Car({ ...flat, wet: x => x < 0 ? .8 : 0 });
 for (let i = 0; i < 120; i++) split.step({ brake: 1 }, dt);
 for (const w of split.wheels) assert.equal(w.wet, w.x < 0 ? .8 : 0);
