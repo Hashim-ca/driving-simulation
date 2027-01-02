@@ -67,3 +67,11 @@ Turning rate one second after driving onto the film, as a share of before, defau
 - Smoke, spray and squeal read the slip as a share of the best one, so near the limit on water they start a little sooner.
 - Not mended: plain physics under falling rain stops from 80 to 5 km/h in 25.2 m, while the drying road and the track test need 33.6. No source here says how deep a light rain stands on this asphalt.
 - No aquaplaning, no water carried in the tread onto a dry road. Not tried: a phone, or the picture.
+
+
+## Hydroplaning evidence and next calibration gate (2 January 2027)
+
+- [S] The U.S. Federal Highway Administration notes that water-film thickness has little effect below 20 mph but becomes more important above 40 mph; thicker films can cause hydroplaning, and tire design and condition change the result: https://highways.dot.gov/safety/speed-management/guidelines-use-variable-speed-limit-systems-wet-weather/chapter-2-driver
+- [S] FHWA HEC-22 describes full dynamic hydroplaning as a water wedge lifting the tread and gives 89 km/h (55 mph) at 2 mm (0.08 in) as a possible onset, while warning that speed and depth can be lower or higher with different tires, loads, inflation, tread and pavement: https://www.fhwa.dot.gov/engineering/hydraulics/pubs/10009/10009.pdf
+- [A] These measurements do not justify changing the current rain multiplier. The game presently exposes a wetness scalar and a mapped film, but not water depth, tread depth or drainage state. Any hydroplaning implementation must add those inputs and first hold a deterministic test for a measured puddle case.
+- [M] The 25.2 m falling-rain stop and the 33.65 m full-film stop are intentionally separate scenarios: the former uses the global uniform rain/fog wetness assumption, while the latter uses a wheel-sampled full-film patch. They must not be compared as one calibration target.
