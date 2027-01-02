@@ -47,3 +47,9 @@ policy and 4 ms work each kept full quality in their controls. All 52 prior
 Pace output lines matched bb091d4. No drawing limits, allocations per frame
 or shader changes. No device or browser run. The 2069 ms difference measures
 earlier adaptation only. Frame rate after the change needs a phone run.
+
+Only accelerate the switch above tier 1 and at ratio 2 or higher. In a second
+replay starting at 1.75 and tier 2, the early switch raised the ratio to 2
+after two severe windows, adding 31% more pixels while under load. With the
+guard, three seconds at that starting point keep the original policy. This
+does not change what the four-window policy does on a prolonged stall.

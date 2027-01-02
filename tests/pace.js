@@ -59,9 +59,10 @@ const iphone = k => r => 6.5 * k * (.42 + .22 * r + .045 * r * r), base = { aske
 {
   const gaps = [41, ...Array(14).fill(40), ...Array(57).fill(64), ...Array(10).fill(70), 83];
   const work = [...Array(78).fill(16), 22, 22, 22, 22, 34];
-  for (const name of ['sustained', 'brief', 'turn', 'battery saver', 'light work']) {
-    const seconds = name === 'brief' ? 1 : name === 'turn' ? 3 : 5;
-    const p = Pace.make({ dpr: 3, kept: JSON.stringify({ at60: { t: 0, r: 3, w: 4, s: 0 } }) });
+  for (const name of ['sustained', 'brief', 'turn', 'battery saver', 'light work', 'low resolution']) {
+    const seconds = name === 'brief' ? 1 : name === 'turn' || name === 'low resolution' ? 3 : 5;
+    const low = name === 'low resolution';
+    const p = Pace.make({ dpr: 3, kept: JSON.stringify({ at60: { t: 0, r: low ? 1.75 : 3, w: low ? 2 : 4, s: 0 } }) });
     if (name === 'battery saver') p.saver(true);
     for (let j = 0; j < 100; j++) p.frame(20, 4);
     for (let j = 0; j < 3; j++) p.chip(10);

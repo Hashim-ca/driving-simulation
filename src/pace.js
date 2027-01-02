@@ -95,7 +95,7 @@ const Pace = {}; if (typeof window !== 'undefined') window.Pace = Pace;
       }
       // A short fence clears bad each second. Count sustained heavy work separately while even 20 pictures a second is out of reach.
       const spare = spent && spent < room() * 1.12;
-      severe = spare && !half && !busy && mean > AWFUL && toil > 0 ? severe + 1 : 0;
+      severe = spare && p.ratio >= 2 && p.work > 1 && !half && !busy && mean > AWFUL && toil > 0 ? severe + 1 : 0;
       if (heard && !spent && mean < AWFUL) return; // the chip has been asked and not answered yet: two seconds
       if (trial) {
         const t = trial;
