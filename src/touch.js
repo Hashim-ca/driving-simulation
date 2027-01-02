@@ -15,10 +15,10 @@ const Touch = {};
   Touch.most = v => 1 - (1 - K.LEAST) * fast(v); // full lock in a junction, less of it at speed
 
   Touch.Steer = class {
-    constructor() { this.on = false; this.raw = this.seen = this.slow = this.wish = this.full = 0; this.R = this.L = 78; this.p0 = -1; }
-    down(x, travel) { this.on = true; this.x0 = x; this.R = travel; this.L = clamp(x - 8, travel * .55, travel); this.raw = 0; } // near the edge of the screen the way to the left is shorter, so that full lock stays in reach
-    move(x) { if (this.on) { const d = x - this.x0, u = d / this.R, l = d < 0 ? this.L / this.R : 1; this.raw = clamp(u + (1 - l) * (abs(u) / l) ** 3 * sign(u), -1, 1); } } // and where it is shorter, only its outer part is steeper: around the middle left and right feel the same
-    up() { this.on = false; this.raw = 0; }
+    constructor() { this.on = false; this.raw = this.seen = this.slow = this.wish = this.full = this.peak = this.last = this.gone = this.then = 0; this.R = this.L = 78; this.p0 = -1; }
+    down(x, travel) { this.on = true; this.x0 = x; this.R = travel; this.L = clamp(x - 8, travel * .55, travel); this.raw = this.peak = this.gone = 0; } // near the edge of the screen the way to the left is shorter, so that full lock stays in reach
+    move(x) { if (this.on) { let d = x - this.x0; const e = d < 0 ? this.L : this.R; if (d * this.peak <= 0) this.peak = 0; if (abs(d) > max(e, abs(this.peak))) this.peak = d; /* gone past full lock: the way back counts from the farthest place, so the wheel turns back with the thumb and not only once it is in reach again. The middle stays where it is, and past it all is as before */ if (this.peak) d *= e / abs(this.peak); const u = d / this.R, l = d < 0 ? this.L / this.R : 1; this.raw = clamp(u + (1 - l) * (abs(u) / l) ** 3 * sign(u), -1, 1); } } // and where it is shorter, only its outer part is steeper: around the middle left and right feel the same
+    up() { if (this.on && Touch.clock) { this.last = this.raw; this.gone = Touch.clock(); } this.on = false; this.raw = 0; }
     key(k) { if (abs(k) > .02) { this.on = this.keyed = true; this.raw = k; } else if (this.keyed) { this.keyed = false; this.up(); } } // an arrow key is a thumb that goes right over and comes back by itself
     read(dt, car) { // the wish, + to the right. In small steps along the way the thumb has come since the last picture, so 30, 60 and 120 pictures a second steer alike
       if (car && car.real !== Touch.real) car.real = Touch.real; const v = car ? car.speed : 0, f = fast(v), n = max(1, Math.ceil(dt * 240 - .01)), h = dt / n, from = this.seen, most = Touch.most(v);
@@ -26,6 +26,8 @@ const Touch = {};
         this.slow += (from + (this.raw - from) * i / n - this.slow) * (1 - Math.exp(-h / K.TAU));
         const goal = Touch.curve(this.slow, v) * most, out = abs(goal) > abs(this.wish) && goal * this.wish >= 0, r = (out ? K.OUT + (K.CALM - K.OUT) * f : K.BACK) * h; this.wish = clamp(this.wish + clamp(goal - this.wish, -r, r), -1, 1);
       }
+      // A lift comes at a moment, not with a picture. Everywhere else the car has the thumb's newest place for the whole picture, half a picture early on average; a thumb that left late in the picture is owed what is missing to that
+      if (Touch.clock) { const now = Touch.clock(); if (this.gone) { const owed = Touch.curve(this.last, v) * most * (clamp((this.gone - this.then) / (now - this.then), 0, 1) - .5); if (owed * this.last > 0 && abs(owed) > abs(this.wish)) this.wish = owed; this.gone = 0; } this.then = now; }
       this.seen = this.raw; return this.wish;
     }
     // The feet. What a driver lifts for anyway: when the wheel asks for more side force than SIDE of what the tires have (g), the holding gas goes down, and if that is not enough the brakes help a little, more
@@ -148,6 +150,7 @@ const Touch = {};
 }
 // Plain physics (car.real, see car.js) is off until somebody asks for it: key T, or the reset button held down for most of a second. Remembered for the next visit; ?real in the address turns it on once
 Touch.real = 0;
+if (typeof document !== 'undefined') Touch.clock = () => performance.now(); // ms. Without a page there is none, and a lift counts from the last picture: tests run faster than the clock
 if (typeof document !== 'undefined' && typeof addEventListener === 'function' && document.getElementById('reset')) {
   const KEY = 'soma-real', $ = id => document.getElementById(id), HOLD = 700; let hide = 0, wait = 0, eaten = false;
   try { Touch.real = /[?&]real\b/.test(location.search) || localStorage.getItem(KEY) === '1' ? 1 : 0; } catch { }
