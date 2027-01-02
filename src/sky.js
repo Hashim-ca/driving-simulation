@@ -215,6 +215,8 @@ const Sky = {}; window.Sky = Sky;
         col += sky_sunRGB * (1.0 - 0.75 * cl) * (90.0 * (1.0 - smoothstep(0.90, 1.12, r)) * (1.0 - 0.45 * min(1.0, r * r)) + 2.2 * exp(-ang * 60.0) + 0.22 * exp(-ang * 14.0));
       }
       if (d.y < 0.0) { float t = exp(1.6 * sky_sun.w * (vEye - 1.0) / min(-0.0002, d.y)); col = mix(skyHaze(d), sky_ground, t); }
+      // In fog the skyline fades to air. Give the sky behind it the same colour and exposure as far.js, or even fully obscured towers have dark outlines.
+      else if (sky_sun.w >= 0.005) col = mix(skyHaze(d), col, smoothstep(0.30, 1.0, d.y)) * mix(1.0, vOpen, smoothstep(0.0, 0.30, d.y));
       else { if (d.y < 0.03) { col = mix(skyHaze(d), col, smoothstep(0.0, 0.03, d.y)); } col *= mix(1.0, vOpen, smoothstep(0.02, 0.45, d.y)); } // the eye opens for the street, less so for the sky: what a phone does with its frames
       gl_FragColor = vec4(gammaCorrectOutput(toneMap(col)) + grain(), 1.0);
     }`;
