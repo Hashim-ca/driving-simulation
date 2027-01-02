@@ -317,7 +317,7 @@
     scope.resolve('beam_across').setValue(across);
   }
   function extras(m, V) { // the player's own: a white bar each side under the light line while reversing; the indicators; what its lamps throw on the road where no sun is
-    { const dim = (1 - day) * (1 - day), nt = Weather.night || 0, dipped = nt || daytimeBeams(), fx = -m[8], fz = -m[10], X = m[12], Z = m[14];
+    { const dim = (1 - day) * (1 - day), nt = Weather.night || 0, dipped = nt || Weather.name === 'rain' || Weather.name === 'fog', fx = -m[8], fz = -m[10], X = m[12], Z = m[14];
       headlights(m, dipped);
       if (nt > 0) {
         POOL.X = X; POOL.Z = Z; POOL.fx = fx; POOL.fz = fz; POOL.k = nt;
