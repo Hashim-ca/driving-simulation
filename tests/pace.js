@@ -73,6 +73,13 @@ for (const script of [false, true]) {
 { const a = drive({ ...base, chip: iphone(1.6) }, 300); say('iPhone, hot', a, a.at(60)[1] >= 1.75 && a.log.every(q => q[1] >= 1.5) && a.log.length <= 14 && a.slow < 500); }
 { const a = drive({ ...base, chip: iphone(1.6), saver: true }, 300); say('iPhone, hot, battery saver', a, has(a, 30, 2.5, 2) && a.slow < 60); }
 { const a = drive({ ...base, chip: iphone(1), script: w => 13 + w * 4 }, 300); say('iPhone: a script that is slow for good', a, a.at(60)[1] >= 2 && a.at(60)[2] <= 1 && a.log.length <= 16); }
+// A weak chip that needs more than one beat in a turn: 33 ms there is no battery saver, and the straight after it must come at 60 again. A real cap is still found between the turns.
+for (const [name, turn] of [['5 of 10', t => t % 10 > 5], ['3 of 8', t => t % 8 > 5], ['6 of 20', t => t % 20 > 14]]) {
+  const a = drive({ ...base, chip: iphone(2.2), load: t => turn(t) ? 1.6 : 1 }, 300, null, turn);
+  say(`iPhone, weak: heavy turns, ${name} s`, a, a.beat === 60 && a.inTurn === 0 && a.at(299)[1] >= 1.5 && a.log.length <= 6, `, ${a.inTurn} in a turn`);
+  const b = drive({ asked: 1, chip: iphone(1), beat: t => t < 1 ? 60 : 30 }, 120, JSON.stringify({ at60: { t: 1.7e12, r: 2, w: 2, s: 0 } }), turn);
+  say(`  a real cap at 30, turns ${name} s`, b, b.beat === 30 && has(b, 60, 2.5, 2) && b.slow === 0);
+}
 // a page held at 24, from the start and only later; and a heavy place at 30: from all points to what fits, by small steps
 { const hot = { ...base, chip: iphone(1.6), fill: .75, beat: () => 24 }, a = drive(hot, 200), b = drive({ ...hot, beat: t => t < 40 ? 30 : 24 }, 300), c = drive({ ...hot, beat: t => t < 60 ? 24 : 30 }, 300); for (const [n, q] of [['from the start', a], ['after 40 s', b], ['30 again after 60 s', c]]) say('iPhone held at 24: ' + n, q, q.log.every(v => v[1] >= 2) && has(q, 130, 3, 3) && q.log.length <= 9); }
 { const a = drive({ ...base, saver: true, told: true, fill: .9, queue: 1, chip: (r, w, t) => iphone(t > 32 ? 4.2 : 2)(r) }, 200); const f = a.log.map((v, k) => k ? v[1] / a.log[k - 1][1] : 1); say('iPhone, battery saver: a heavy place', a, f.every(v => v > .745) && a.at(60)[1] >= 1.75 && a.log.every(v => v[1] >= 1.75) && a.log.length <= 14); }
